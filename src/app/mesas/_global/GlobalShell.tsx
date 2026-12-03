@@ -429,6 +429,10 @@ export function GlobalShell({
                   {/* A etiqueta era "Online" fixo — dizia a mesma coisa
                       para quem tinha acabado de se esconder. */}
                   <span className="v1-perfil-linha">
+                    {/* Sem reservar a largura de OFFLINE: em repouso (ONLINE) o
+                        "· N campanhas" andaria um caractere. A troca só vem do
+                        clique em "Aparecer offline" logo abaixo, então mexer
+                        ali é resposta ao clique, não salto. */}
                     <span className="v1-perfil-presenca" data-offline={aparecerOffline || undefined} data-testid="topbar-presenca">
                       {aparecerOffline ? "○ " : "● "}<span className="ra-online-txt">{aparecerOffline ? "Offline" : "Online"}</span>
                     </span>

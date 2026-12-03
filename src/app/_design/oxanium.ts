@@ -15,4 +15,7 @@ export const oxanium = Oxanium({
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-oxanium",
   display: "swap",
+  // Reserva medida por peso (fontes-reserva.css): a da Arial deixava a marca 7,6% mais larga.
+  adjustFontFallback: false,
+  fallback: ["Ruptura Oxanium Reserva", "sans-serif"],
 });

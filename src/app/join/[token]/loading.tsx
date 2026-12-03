@@ -1,20 +1,11 @@
-import { AuthMoldura } from "../../LoginForm";
-import { Spinner } from "../../_design/icons";
+import { TelaJoinVerificando } from "./JoinTelas";
 import "../../_design/auth.css";
 
-/** Enquanto o convite é lido: já dentro da moldura de acesso, sem trocar de cenário. */
+/**
+ * Enquanto o convite é lido: já dentro da moldura de acesso, com as peças
+ * e medidas da confirmação (o caso de quem já está logado), para a página
+ * entrar no lugar sem empurrar nada.
+ */
 export default function JoinLoading() {
-  return (
-    <AuthMoldura>
-      <div className="rv-header">
-        <div className="rv-brand">
-          <h1 className="rv-join-titulo">Convite</h1>
-        </div>
-      </div>
-      <div className="rv-alert rv-alert--info" role="status">
-        <Spinner size={12} className="rv-spin" />
-        <span>Verificando convite…</span>
-      </div>
-    </AuthMoldura>
-  );
+  return <TelaJoinVerificando />;
 }

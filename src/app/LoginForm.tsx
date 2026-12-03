@@ -29,7 +29,6 @@ import {
 import { activatePendingEmailInvites } from "../lib/table/storage";
 import {
   AlertCircle,
-  CheckCircle,
   Eye,
   EyeOff,
   Lock,
@@ -475,6 +474,10 @@ export function LoginForm({
   const [feedback, setFeedback] = useState<Feedback>({ kind: "none" });
   const [formKey, setFormKey] = useState(0);
   const [abalo, setAbalo] = useState(0);
+  /** Conta só as respostas do servidor: é a `key` dos avisos. Não usa
+      `abalo` porque a validação local também o incrementa, e isso
+      remontaria (e reanunciaria) um erro antigo que não mudou. */
+  const [avisoSeq, setAvisoSeq] = useState(0);
   const [recuperando, setRecuperando] = useState(false);
   const [fase, setFase] = useState(0);
   // Tela de toque: o e-mail desliga corretor e ortografia do teclado
@@ -522,8 +525,10 @@ export function LoginForm({
     if (busy) return;
     if (!validate()) return;
 
+    // O aviso anterior fica onde está até a resposta trocá-lo no mesmo
+    // lugar: zerar aqui encolhia o painel no clique e o esticava de novo
+    // na volta. O botão já mostra que está ocupado.
     setBusy(true);
-    setFeedback({ kind: "none" });
 
     if (isLogin) {
       const res = await signInWithPassword(email, password);
@@ -531,6 +536,7 @@ export function LoginForm({
         setBusy(false);
         setFeedback({ kind: "error", message: res.error ?? "Erro desconhecido no login." });
         setAbalo((n) => n + 1);
+        setAvisoSeq((n) => n + 1);
         return;
       }
       await activatePendingEmailInvites().catch(() => []);
@@ -548,6 +554,7 @@ export function LoginForm({
       setBusy(false);
       setFeedback({ kind: "error", message: res.error ?? "Erro desconhecido no cadastro." });
       setAbalo((n) => n + 1);
+      setAvisoSeq((n) => n + 1);
       return;
     }
     if (res.needsConfirmation) {
@@ -562,20 +569,25 @@ export function LoginForm({
 
   async function handleRecover() {
     if (busy) return;
+    // Mesmo motivo do envio: o aviso anterior só sai quando o novo chega.
     setBusy(true);
     setRecuperando(true);
-    setFeedback({ kind: "none" });
     const res = await requestPasswordReset(email);
     setBusy(false);
     setRecuperando(false);
     if (!res.ok) {
       setFeedback({ kind: "error", message: res.error ?? "Não foi possível pedir a redefinição." });
+      // Conta como erro novo: remonta o alerta (anuncia de novo mesmo com o
+      // texto igual) e sacode os campos, como no envio.
+      setAbalo((n) => n + 1);
+      setAvisoSeq((n) => n + 1);
       return;
     }
     setFeedback({
       kind: "info",
       message: "Se existir uma conta com esse e-mail, enviamos um link de redefinição de senha.",
     });
+    setAvisoSeq((n) => n + 1);
   }
 
   const concedido = feedback.kind === "success";
@@ -685,24 +697,28 @@ export function LoginForm({
               </div>
             </div>
 
+            {/* `key`: sem o aviso sumir entre um envio e outro, um aviso com o
+                mesmo texto não mudaria nada no DOM; remontar faz o leitor de
+                tela anunciá-lo de novo. */}
             {feedback.kind === "error" && (
-              <div className="rv-alert rv-alert--error" role="alert" data-testid="login-erro">
+              <div key={avisoSeq} className="rv-alert rv-alert--error" role="alert" data-testid="login-erro">
                 <AlertCircle size={12} style={{ flexShrink: 0, marginTop: 1 }} />
                 <span>{feedback.message}</span>
               </div>
             )}
             {feedback.kind === "info" && (
-              <div className="rv-alert rv-alert--info" role="status">
+              <div key={avisoSeq} className="rv-alert rv-alert--info" role="status">
                 <Mail size={12} style={{ flexShrink: 0, marginTop: 1 }} />
                 <span>{feedback.message}</span>
               </div>
             )}
-            {feedback.kind === "success" && (
-              <div className="rv-alert rv-alert--success" role="status">
-                <CheckCircle size={12} style={{ flexShrink: 0, marginTop: 1 }} />
-                <span>{feedback.message}</span>
-              </div>
-            )}
+            {/* Sucesso não ganha aviso visível: o botão já diz ACESSO CONCEDIDO
+                e a saída de cena começa em seguida; o aviso entrava no fluxo e
+                empurrava o painel um instante antes. Fica só para leitor de
+                tela, numa região que existe desde o início (anuncia ao encher). */}
+            <span className="mo-sr-only" role="status">
+              {feedback.kind === "success" ? feedback.message : ""}
+            </span>
             {feedback.kind === "needsConfirmation" && (
               <div className="rv-alert rv-alert--info" role="status" data-testid="login-verifique-email">
                 <Mail size={12} style={{ flexShrink: 0, marginTop: 1 }} />

@@ -20,7 +20,7 @@ import { traduzirErroAuth } from "../../lib/auth/mensagens";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getBrowserRecoveryClient } from "../../lib/supabase/browserClient";
-import { AlertCircle, CheckCircle, KeyRound, Lock, Spinner } from "../_design/icons";
+import { AlertCircle, CheckCircle, KeyRound, Lock } from "../_design/icons";
 import { AuthMoldura, Decodifica } from "../LoginForm";
 import "../_design/auth.css";
 
@@ -89,6 +89,8 @@ export default function RedefinirSenhaPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // Enquanto o link é validado (ou a senha é salva) não há o que enviar.
+    if (phase.kind !== "ready") return;
     setFieldError(null);
     if (password.length < 8) { setFieldError("Mínimo de 8 caracteres"); setAbalo((n) => n + 1); return; }
     if (password !== confirm) { setFieldError("As senhas não coincidem"); setAbalo((n) => n + 1); return; }
@@ -103,7 +105,8 @@ export default function RedefinirSenhaPage() {
     setPhase({ kind: "done" });
   }
 
-  const busy = phase.kind === "saving" || phase.kind === "verifying";
+  const verificando = phase.kind === "verifying";
+  const busy = phase.kind === "saving" || verificando;
 
   return (
     <AuthMoldura
@@ -116,13 +119,6 @@ export default function RedefinirSenhaPage() {
               <p className="rv-subtitle"><Decodifica texto="REDEFINIÇÃO DE ACESSO" atraso={250} /></p>
             </div>
           </div>
-
-          {phase.kind === "verifying" && (
-            <div className="rv-alert rv-alert--info" role="status">
-              <Spinner size={12} className="rv-spin" />
-              <span>Validando o link de redefinição…</span>
-            </div>
-          )}
 
           {phase.kind === "error" && (
             <div className="rv-alert rv-alert--error" role="alert">
@@ -138,8 +134,12 @@ export default function RedefinirSenhaPage() {
             </div>
           )}
 
-          {(phase.kind === "ready" || phase.kind === "saving") && (
-            <form onSubmit={handleSubmit} noValidate className="rv-form">
+          {/* O formulário já sai do servidor na fase "verifying", com os campos
+              travados e o botão dizendo o que acontece: antes, o primeiro
+              paint era só um aviso de uma linha e o painel crescia ~210px
+              quando o Supabase validava o link. */}
+          {(verificando || phase.kind === "ready" || phase.kind === "saving") && (
+            <form onSubmit={handleSubmit} noValidate className="rv-form" aria-busy={verificando || undefined}>
               <div className="rv-fields">
                 <div className="rv-field">
                   <label className="rv-label" htmlFor="nova-senha">NOVA SENHA</label>
@@ -151,6 +151,7 @@ export default function RedefinirSenhaPage() {
                       className="rv-input"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      readOnly={verificando}
                       autoComplete="new-password"
                       placeholder="•••••••••"
                     />
@@ -166,6 +167,7 @@ export default function RedefinirSenhaPage() {
                       className="rv-input"
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
+                      readOnly={verificando}
                       autoComplete="new-password"
                       placeholder="•••••••••"
                     />
@@ -182,10 +184,10 @@ export default function RedefinirSenhaPage() {
                 type="submit"
                 disabled={busy}
                 className="auth-submit-btn auth-submit-btn--cyan"
-                data-estado={phase.kind === "saving" ? "ocupado" : undefined}
-                aria-busy={phase.kind === "saving" || undefined}
+                data-estado={busy ? "ocupado" : undefined}
+                aria-busy={busy || undefined}
               >
-                {phase.kind === "saving" ? "SALVANDO" : "DEFINIR SENHA"}
+                {verificando ? "VALIDANDO LINK" : phase.kind === "saving" ? "SALVANDO" : "DEFINIR SENHA"}
               </button>
             </form>
           )}

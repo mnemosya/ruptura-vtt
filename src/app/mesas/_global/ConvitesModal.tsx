@@ -28,6 +28,21 @@ import {
 import { capaDaCampanha } from "./parts";
 import { useCamada } from "../../_design/camadas";
 
+/**
+ * Remover/Revogar → Confirmar → spinner, empilhados (`.v1-rotulos`): o botão
+ * tem sempre a largura de "Confirmar" e não salta ao armar. O spinner vem
+ * por último porque o primeiro rótulo dá a linha de base.
+ */
+function RotulosPerigo({ ocioso, confirma, ocupado }: { ocioso: string; confirma: boolean; ocupado: boolean }) {
+  return (
+    <span className="v1-rotulos">
+      <span data-inativo={ocupado || confirma || undefined}>{ocioso}</span>
+      <span data-inativo={ocupado || !confirma || undefined}>Confirmar</span>
+      <span data-inativo={!ocupado || undefined}><Spinner size={11} className="mo-spin" /></span>
+    </span>
+  );
+}
+
 function iniciais(nome: string): string {
   return nome.trim().split(/\s+/).map((w) => w.charAt(0)).join("").slice(0, 2).toUpperCase() || "?";
 }
@@ -43,6 +58,8 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
   const [campanhaId, setCampanhaId] = useState<string | null>(campanhaInicial);
   const [troca, setTroca] = useState(0);
   const [dados, setDados] = useState<DadosJogadoresConvites | null>(null);
+  /** De qual campanha são os `dados` na tela: na troca, os anteriores ficam até os novos chegarem. */
+  const [dadosDe, setDadosDe] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [rotulo, setRotulo] = useState("");
   const [email, setEmail] = useState("");
@@ -74,15 +91,25 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
     setErro(null);
     const r = await lerJogadoresConvitesAction(id);
     if (contexto.current !== contextoAtual) return;
-    if (r.ok && r.dados) setDados(r.dados);
-    else { setDados(null); setErro(r.erro ?? "Falha ao carregar jogadores e convites."); }
+    if (r.ok && r.dados) { setDados(r.dados); setDadosDe(id); }
+    else { setDados(null); setDadosDe(null); setErro(r.erro ?? "Falha ao carregar jogadores e convites."); }
   }, []);
 
+  // Sem limpar `dados` aqui: na troca de campanha a lista sumia e voltava.
+  // A resposta da campanha anterior já é descartada pelo `contexto`.
   useEffect(() => {
     if (!aberto || !campanhaId) return;
-    setDados(null);
     void carregar(campanhaId);
   }, [aberto, campanhaId, carregar]);
+
+  // Limpa depois de fechar (fim da saída), não durante: reabrir não mostra
+  // a lista de outra campanha, e a saída não encolhe o modal.
+  useEffect(() => {
+    if (montado) return;
+    setDados(null);
+    setDadosDe(null);
+    setErro(null);
+  }, [montado]);
 
   // Esc fecha só se esta for a camada de cima; Tab fica contido no modal.
   useCamada({ aberta: aberto, fechar: onClose, raiz: modalRef, modal: true });
@@ -108,9 +135,12 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
 
   async function executar(chave: string, fn: () => Promise<{ ok: boolean; erro?: string }>) {
     if (!campanhaId || ocupado) return;
+    const contextoDaAcao = contexto.current;
     setOcupado(chave); setErro(null);
     const r = await fn();
     setOcupado(null);
+    // Trocou de campanha no meio: recarregar aqui traria a lista da anterior.
+    if (contexto.current !== contextoDaAcao) return;
     if (!r.ok) { setErro(r.erro ?? "Falha na operação."); return; }
     await carregar(campanhaId);
   }
@@ -118,9 +148,11 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
   async function gerar() {
     if (!campanhaId || ocupado) return;
     setStatusEnvio(null);
+    const contextoDaAcao = contexto.current;
     setOcupado("novo"); setErro(null); setCopiado(false);
     const r = await criarConviteAction(campanhaId, rotulo, window.location.origin);
     setOcupado(null);
+    if (contexto.current !== contextoDaAcao) return;
     if (!r.ok || !r.dados) { setErro(r.erro ?? "Falha ao criar o convite."); return; }
     setLinkNovo(r.dados.link);
     setRotulo("");
@@ -161,6 +193,8 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
   // "sai" só quando está fechando (ver a nota no modal de criar campanha).
   const sai = aberto ? "" : " sai";
   const participantes = dados?.participantes ?? [];
+  /** A lista na tela ainda é da campanha anterior. */
+  const pendente = dados !== null && dadosDe !== campanhaId;
 
   return (
     <>
@@ -190,7 +224,7 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
           </div>
         )}
 
-        <div className="v1-conv-corpo">
+        <div className="v1-conv-corpo" aria-busy={pendente || undefined}>
           {erro && <span role="alert" className="v1-campo-erro">{erro}</span>}
           {!dados && !erro ? (
             <span className="v1-painel-nota v1-carregando">Carregando…</span>
@@ -205,17 +239,18 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
                   const chave = `m:${p.userId}`, conf = confirma === chave;
                   const narrador = p.role === "narrator";
                   return (
-                    <li key={`${troca}-${p.userId}`} className="v1-rede v1-carta-a v1-conv-pessoa" style={{ animationDelay: `${(i * 0.03).toFixed(2)}s` }}>
+                    // Chave pela campanha dos dados: a cascata entra quando a lista nova chega, não no clique.
+                    <li key={`${dadosDe}-${p.userId}`} className="v1-rede v1-carta-a v1-conv-pessoa" style={{ animationDelay: `${(i * 0.03).toFixed(2)}s` }}>
                       <span className={`v1-hex v1-pessoa-hex${narrador ? " v1-pessoa-hex--eu" : ""}`} aria-hidden="true">{iniciais(p.displayName)}</span>
                       <span className="v1-pessoa-texto">
                         <span className="v1-pessoa-nome">{p.displayName}</span>
                         <span className={`v1-conv-papel${narrador ? " v1-conv-papel--narrador" : ""}`}>◆ {narrador ? "Narrador" : "Jogador"}</span>
                       </span>
                       {!narrador && (
-                        <button type="button" className={`v1-u v1-ghost v1-perigo${conf ? " on" : ""}`} disabled={ocupado === chave}
+                        <button type="button" className={`v1-u v1-ghost v1-perigo${conf ? " on" : ""}`} disabled={ocupado === chave || pendente}
                           data-testid="dash-convites-remover-participante"
                           onClick={() => confirmar(chave, () => executar(chave, () => removerParticipanteAction(campanhaId!, p.userId)))}>
-                          {ocupado === chave ? <Spinner size={11} className="mo-spin" /> : conf ? "Confirmar" : "Remover"}
+                          <RotulosPerigo ocioso="Remover" confirma={conf} ocupado={ocupado === chave} />
                         </button>
                       )}
                     </li>
@@ -231,8 +266,13 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
                     placeholder="Ex.: grupo da terça" data-testid="dash-convites-rotulo" />
                 </label>
                 <button type="button" className="v1-u v1-criar v1-btn-gerar" onClick={() => void gerar()} disabled={ocupado !== null} data-testid="dash-convites-gerar">
-                  {ocupado === "novo" ? <Spinner size={13} className="mo-spin" /> : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>}
-                  {ocupado === "novo" ? "Gerando…" : "Gerar link de convite"}
+                  <span className="v1-rotulos">
+                    <span data-inativo={ocupado === "novo" || undefined}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+                      Gerar link de convite
+                    </span>
+                    <span data-inativo={ocupado !== "novo" || undefined}><Spinner size={13} className="mo-spin" /> Gerando…</span>
+                  </span>
                 </button>
                 <form className="v1-campo-grupo" onSubmit={(event) => {
                   event.preventDefault();
@@ -248,7 +288,10 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
                     <input type="checkbox" name="textoSimples" disabled={ocupado !== null} /> Enviar em texto simples
                   </label>
                   <button type="submit" className="v1-u v1-criar v1-btn-gerar" disabled={ocupado !== null} data-testid="dash-convites-enviar">
-                    {ocupado === "email" ? "Enviando…" : "Enviar convite"}
+                    <span className="v1-rotulos">
+                      <span data-inativo={ocupado === "email" || undefined}>Enviar convite</span>
+                      <span data-inativo={ocupado !== "email" || undefined}>Enviando…</span>
+                    </span>
                   </button>
                 </form>
                 {statusEnvio && <p role="status" className="v1-painel-nota">{statusEnvio}</p>}
@@ -257,7 +300,13 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
                     <input readOnly value={linkNovo} className="v1-u v1-conv-link-txt" data-testid="dash-convites-link" onFocus={(e) => e.currentTarget.select()} />
                     <button type="button" className={`v1-u v1-criar v1-btn-copiar${copiado ? " v1-btn-copiar--ok" : ""}`}
                       onClick={() => { void navigator.clipboard?.writeText(linkNovo).then(() => setCopiado(true)); }}>
-                      {copiado && <Check size={12} className="v1-check" />}{copiado ? "Copiado" : "Copiar"}
+                      {/* O check fica sempre no rótulo "Copiado" (escondido, ele
+                          conta na largura reservada); a classe só entra ao
+                          copiar, para a animação rodar nessa hora. */}
+                      <span className="v1-rotulos">
+                        <span data-inativo={copiado || undefined}>Copiar</span>
+                        <span data-inativo={!copiado || undefined}><Check size={12} className={copiado ? "v1-check" : undefined} />Copiado</span>
+                      </span>
                     </button>
                   </div>
                 )}
@@ -277,10 +326,10 @@ export function ConvitesModal({ aberto, campanhas, campanhaInicial, onClose }: {
                           <span className="v1-pessoa-status">{c.kind === "email" ? "Por e-mail" : "Reutilizável"} · {estado}</span>
                         </span>
                         {c.ativo && (
-                          <button type="button" className={`v1-u v1-ghost v1-perigo${conf ? " on" : ""}`} disabled={ocupado === chave}
+                          <button type="button" className={`v1-u v1-ghost v1-perigo${conf ? " on" : ""}`} disabled={ocupado === chave || pendente}
                             data-testid="dash-convites-revogar"
                             onClick={() => confirmar(chave, () => executar(chave, () => revogarConviteAction(campanhaId!, c.id)))}>
-                            {ocupado === chave ? <Spinner size={11} className="mo-spin" /> : conf ? "Confirmar" : "Revogar"}
+                            <RotulosPerigo ocioso="Revogar" confirma={conf} ocupado={ocupado === chave} />
                           </button>
                         )}
                       </li>

@@ -294,7 +294,13 @@ export default function ContaClient({
                 onClick={handleSignOut}
                 disabled={signingOut}
               >
-                <LogOut size={14} /> {signingOut ? "Encerrando…" : "Encerrar sessão"}
+                {/* Rótulos empilhados: o botão guarda a largura de "Encerrar
+                    sessão" e o ícone não anda ao trocar para "Encerrando…". */}
+                <LogOut size={14} />
+                <span className="v1-rotulos">
+                  <span data-inativo={signingOut || undefined}>Encerrar sessão</span>
+                  <span data-inativo={!signingOut || undefined}>Encerrando…</span>
+                </span>
               </button>
             </section>
           </div>

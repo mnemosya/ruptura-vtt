@@ -292,7 +292,8 @@ function PainelPersonagem({ p, onEnviar }: { p: PersonagemLinha; onEnviar: () =>
             )}
             {estado === "pendente" && (
               <button type="button" className="v1-u v1-ghost v1-pd-secundario v1-pd-secundario--am" onClick={() => void cancelar()} disabled={ocupado}>
-                {ocupado ? <Spinner size={13} className="mo-spin" /> : null} Cancelar pedido
+                {/* Fora do fluxo (`v1-pd-spinner`): no fluxo ele empurrava o rótulo centralizado. */}
+                {ocupado ? <Spinner size={13} className="mo-spin v1-pd-spinner" /> : null} Cancelar pedido
               </button>
             )}
             {estado !== "campanha" && (
@@ -414,7 +415,13 @@ function DialogoEnviar({ p, destinos, onFechar }: { p: PersonagemLinha | null; d
             <button type="button" className="v1-u v1-ghost v1-btn-cancelar" onClick={onFechar} disabled={ocupado}>Cancelar</button>
             {destinos.length > 0 && (
               <button type="button" className="v1-u v1-criar v1-btn-primario" onClick={() => void enviar()} disabled={ocupado} data-testid="personagem-enviar-confirmar">
-                {ocupado ? <><Spinner size={13} className="mo-spin" /> Enviando…</> : <>{narra ? "Adicionar à campanha" : "Enviar pedido"} <Seta /></>}
+                {/* Os três rótulos empilhados: trocar o destino (narra ou não)
+                    e enviar não mudam a largura, e o Cancelar não desliza. */}
+                <span className="v1-rotulos">
+                  <span data-inativo={ocupado || narra || undefined}>Enviar pedido <Seta /></span>
+                  <span data-inativo={ocupado || !narra || undefined}>Adicionar à campanha <Seta /></span>
+                  <span data-inativo={!ocupado || undefined}><Spinner size={13} className="mo-spin" /> Enviando…</span>
+                </span>
               </button>
             )}
           </div>

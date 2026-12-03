@@ -36,7 +36,10 @@
   box-sizing: border-box;
   position: relative;
   width: 100%;
-  min-height: 100dvh;
+  /* svh, não dvh: com dvh, quando a barra do navegador recolhe ao rolar a
+     página (celular, tela curta), a raiz muda de altura e o painel
+     centralizado recentra no meio da rolagem. */
+  min-height: 100svh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -218,8 +221,10 @@
   /* Teto de altura: com conteúdo extra (cadastro + cartão do convite)
      o painel passava da viewport e desmontava o layout. Acima do teto,
      rola por dentro, com a barra de rolagem escondida. O teto é só
-     relativo à viewport (88%), pra acompanhar qualquer altura de tela. */
-  max-height: 88dvh;
+     relativo à viewport (88%), pra acompanhar qualquer altura de tela.
+     svh pelo mesmo motivo da raiz: o teto não acompanha a barra do
+     navegador recolhendo. */
+  max-height: 88svh;
   overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: none;
 }
@@ -643,6 +648,18 @@
 }
 @media (hover: hover) { .rv-join-voltar:hover { color: rgba(84, 172, 190, 1); } }
 .rv-join-voltar:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.5); outline-offset: 2px; }
+/* Carregamento do convite (`TelaJoinVerificando`): barras paradas no lugar
+   do nome e do e-mail. Inline-block mais baixo que a linha: quem dá a
+   altura é a própria linha de texto (mesma fonte do dado real), então o
+   cartão já nasce com a altura que vai ter. */
+.rv-join-reserva {
+  display: inline-block; height: 0.7em; vertical-align: middle; max-width: 100%;
+  background: rgba(0, 212, 255, 0.08);
+}
+.rv-join-reserva--nome { width: 60%; }
+.rv-join-reserva--email { width: 14em; }
+/* O AGORA NÃO ocupa o lugar, mas só aparece com a página (lá é um link). */
+.rv-join-voltar--reserva { visibility: hidden; }
 
 /* Os campos e o botão legado permanecem retos; o botão atual de login
    conserva o recorte de 8px da Forja. */
@@ -1088,6 +1105,11 @@ body:has(.fj-shell) :is(.rv-cursor-dot, .rv-cursor-ring) { display: none !import
 @media (max-width: 900px), (max-height: 660px) {
   .rv-panel { max-height: none; overflow: visible; }
   .rv-mundo, .rv-root > .rv-depth-foreground, .rv-atmosfera, .rv-particles, .rv-scan-sweep, .rv-saida { position: fixed; }
+  /* Aqui a página rola. Um erro que estica o painel fazia a barra de
+     rolagem surgir e deslocava tudo para o lado; com a calha reservada, ela
+     ocupa um espaço que já existia. O fundo da calha é o da raiz, para não
+     aparecer na cor do body. */
+  html:has(.rv-root) { scrollbar-gutter: stable; background: #07090f; }
 }
 /* Reserva da base: até 1034px de largura a ficha do Compêndio (até x=264)
    pode cruzar o painel centrado, então a base inteira fica livre. */

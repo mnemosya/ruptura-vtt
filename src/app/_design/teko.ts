@@ -13,4 +13,7 @@ export const teko = Teko({
   weight: ["500", "600", "700"],
   variable: "--font-teko",
   display: "swap",
+  // Uma reserva por peso, medida em maiúsculas (fontes-reserva.css).
+  adjustFontFallback: false,
+  fallback: ["Ruptura Teko Reserva", "sans-serif"],
 });

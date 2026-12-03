@@ -297,9 +297,31 @@
 .v1-sel:focus-visible,.v1-campo:focus-visible,.v1-busca input:focus-visible{outline:none}
 
 
+/* ── Rótulos empilhados ──
+   Botão que troca de rótulo (Criar → Forjando…, Copiar → Copiado) tomava a
+   largura do rótulo da vez e empurrava o vizinho no clique. Todos os rótulos
+   ficam na mesma célula e o inativo só some (`visibility`), então a caixa
+   tem sempre a largura do mais longo. Ícone e spinner vão DENTRO do rótulo
+   deles, e o gap do botão passa para cada rótulo. O primeiro rótulo dá a
+   linha de base, então o de texto vem antes do só-spinner. */
+.v1-rotulos{display:inline-grid;gap:inherit}
+.v1-rotulos>*{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:inherit}
+.v1-rotulos>[data-inativo]{visibility:hidden}
+/* Spinner escondido não precisa girar. */
+.v1-rotulos>[data-inativo] .mo-spin{animation-play-state:paused}
+
+
 
 /* ═════════════════════════ Casca ═════════════════════════ */
-.v1.ra-root { min-height: 100dvh; background: var(--v1-abismo); color: var(--v1-texto); font-family: var(--v1-exo); display: flex; flex-direction: column; }
+/* `svh`, não `dvh`: no celular o `dvh` acompanha a barra do navegador e
+   recalculava a altura da casca no meio da rolagem. */
+.v1.ra-root { min-height: 100svh; background: var(--v1-abismo); color: var(--v1-texto); font-family: var(--v1-exo); display: flex; flex-direction: column; }
+/* A barra de rolagem aparecia e sumia entre rotas curtas e longas (e quando
+   o modal trava a rolagem), e a casca andava a largura dela para o lado.
+   Com a calha fixa a largura não muda; a calha leva a cor da casca
+   (`--v1-abismo`, que só existe dentro de `.v1`). Só na área global: o VTT
+   não rola. */
+html:has(.v1.ra-root) { scrollbar-gutter: stable; background: #06121c; }
 .v1 .v1-fundo { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .v1 .v1-fundo > div { position: absolute; inset: 0; }
 .v1 .v1-fundo-img { background: url("/brand/campaigns-hud.jpg") center / cover no-repeat; filter: brightness(0.98) saturate(1.02); }
@@ -546,6 +568,10 @@
 .v1 .vb-cursor { color: var(--v1-cy); }
 
 /* Cortina de entrada na mesa */
+/* A raiz `.v1` da cortina não pode ser caixa: dentro de `.v1-camp` (flex com
+   gap) ela virava um item vazio e abria um vão de 24px na página de baixo.
+   Sem o prefixo `.v1` porque o VTT também usa, e lá não há `.v1` acima. */
+.v1-entrada-raiz { display: contents; }
 .v1 .v1-entrada { position: fixed; inset: 0; z-index: 300; overflow: hidden; background: var(--v1-abismo); }
 .v1 .v1-entrada-arte { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0.5; }
 .v1 .v1-entrada--continua .v1-entrada-arte { transform: scale(1.06); }
@@ -631,6 +657,10 @@
 .v1 .v1-dest:hover .v1-dest-arte, .v1 .v1-dest.on .v1-dest-arte { opacity: 1; }
 .v1 .v1-dest-nome { font-family: var(--v1-teko); font-weight: 600; font-size: 21px; line-height: 1; text-transform: uppercase; color: var(--v1-gelo); white-space: nowrap; }
 .v1 .v1-conv-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 28px 26px; display: flex; flex-direction: column; gap: 14px; }
+/* Trocando de campanha, a lista anterior fica até a nova chegar (em vez de
+   sumir e voltar) e só os filhos esmaecem, para não parecer da campanha nova. */
+.v1 .v1-conv-corpo > * { transition: opacity .15s ease; }
+.v1 .v1-conv-corpo[aria-busy="true"] > * { opacity: 0.5; }
 .v1 .v1-conv-secao { display: flex; align-items: baseline; justify-content: space-between; }
 .v1 .v1-conv-titulo { margin: 0; font-family: var(--v1-teko); font-weight: 600; font-size: 26px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--v1-gelo); }
 .v1 .v1-conv-pessoas { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -719,6 +749,10 @@
 .v1 .v1-pd-primario--am { background: var(--v1-am); }
 .v1 .v1-pd-secundario { cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; border: 1px solid rgba(0,212,255,0.45); color: var(--v1-cy); font-family: var(--v1-ox); font-weight: 700; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; }
 .v1 .v1-pd-secundario--am { border-color: var(--v1-am); color: var(--v1-am); }
+/* O spinner do "Cancelar pedido" entrava no fluxo e empurrava o rótulo
+   centralizado. Fica fora do fluxo, à esquerda, sobre o padding (12px). Sem
+   `transform` para centrar: o `mo-spin` já anima o transform. */
+.v1 .v1-pd-secundario .v1-pd-spinner { position: absolute; left: 12px; top: calc(50% - 6.5px); }
 
 /* Vazio */
 .v1 .v1-pg-vazio { position: relative; height: 600px; overflow: hidden; background: var(--v1-fundo); clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px)); }
