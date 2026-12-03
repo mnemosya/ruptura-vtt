@@ -41,7 +41,7 @@ export function PerfilAvatar({ userId, versao, nome }: { userId: string; versao?
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={`Avatar de ${nome}`} />
       </div>
-      <footer className="rv-avatar-footer"><span>Imagem de perfil</span><span>ESC para fechar</span></footer>
+      <footer className="rv-avatar-footer"><span>Imagem de perfil</span><span className="rv-avatar-tecla">ESC para fechar</span></footer>
     </dialog>
   </>;
 }

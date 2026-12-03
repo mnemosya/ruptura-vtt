@@ -21,8 +21,14 @@ export function MarcaEntrada({ className = "" }: { className?: string }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setPronto(true); return; }
     const letras = Array.from(el.querySelectorAll<HTMLElement>(".ds-marca__letra"));
+    // Sem a entrada, as letras precisam ser marcadas fixas aqui: nascem
+    // com data-fixa="0" (transparentes) e só o intervalo as virava.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      letras.forEach((l) => { l.dataset.fixa = "1"; });
+      setPronto(true);
+      return;
+    }
     const inicio = performance.now() + 120;
     // setInterval e não rAF: numa aba que carrega escondida o rAF não roda
     // e as letras ficariam transparentes até alguém olhar.

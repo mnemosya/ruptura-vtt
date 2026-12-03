@@ -298,6 +298,19 @@ export function GlobalShell({
   // Navegar fecha o menu de perfil (o Link já trocou a rota).
   useEffect(() => { setMenuOpen(false); }, [pathname]);
 
+  // No celular estreito a nav vira faixa com rolagem lateral (sem barra):
+  // a seção ativa podia nascer fora da tela. Rola só a faixa, nunca a página.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !item || nav.scrollWidth <= nav.clientWidth) return;
+    const n = nav.getBoundingClientRect();
+    const a = item.getBoundingClientRect();
+    if (a.left < n.left) nav.scrollLeft += a.left - n.left;
+    else if (a.right > n.right) nav.scrollLeft += a.right - n.right;
+  }, [pathname]);
+
   /**
    * A preferência é da CONTA, não deste navegador — por isso não vai
    * para o localStorage junto das preferências visuais, e por isso um
@@ -374,7 +387,7 @@ export function GlobalShell({
               <MarcaRuptura como="span" />
             </Link>
 
-            <nav className="v1-nav" aria-label="Navegação global">
+            <nav ref={navRef} className="v1-nav" aria-label="Navegação global">
               {NAV_ITEMS.filter((item) => item.key !== "account").map((item) => {
                 const isActive = ativo === item.key;
                 return (

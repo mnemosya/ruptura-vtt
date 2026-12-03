@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Chakra_Petch, Exo_2, Orbitron, JetBrains_Mono, Teko, Oxanium } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -80,6 +80,16 @@ const oxanium = Oxanium({
 export const metadata: Metadata = {
   title: "Ruptura VTT",
   description: "Ruptura VTT — mesa virtual de Ruptura.",
+};
+
+/**
+ * No celular, a barra do navegador (e a área atrás do notch no iOS)
+ * pinta com `theme-color`. Sem ele vinha branca/cinza por cima de um app
+ * todo escuro — o mesmo #07090f do fundo do login e da área global.
+ * Largura/escala continuam os padrões do Next (`device-width`, 1).
+ */
+export const viewport: Viewport = {
+  themeColor: "#07090f",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

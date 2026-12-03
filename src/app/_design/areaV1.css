@@ -395,7 +395,8 @@
   .v1 .v1-nav { order: 3; flex-basis: 100%; }
   .v1 .v1-perfil-ancora { margin-left: auto; }
   .v1 .v1-elenco-retratos { flex-wrap: wrap; }
-  .v1 .v1-destaque-corpo { padding: 24px 20px; gap: 18px; }
+  /* O padding menor do destaque mora no bloco de encaixe do fim do arquivo:
+     aqui ele perdia para a regra base, que vem depois. */
 }
 
 /* ═════════════════════════ Minhas Campanhas ═════════════════════════ */
@@ -934,3 +935,214 @@ body:has(.v1-chegada[data-ativa]) .v1-e2 { animation-delay: 0.46s; }
 body:has(.v1-chegada[data-ativa]) .v1-e3 { animation-delay: 0.54s; }
 @keyframes v1-chegada-abre { from { opacity: 1; } to { opacity: 0; } }
 @keyframes v1-chegada-pousa { from { transform: scale(1.12); } to { transform: none; } }
+
+/* ═════════════════════════ Encaixe: celular, tablet e toque ═════════════════════════
+   Só encaixe abaixo do desktop aprovado: em ≥1280 nada muda. Fica no fim do
+   arquivo de propósito, porque as regras base acima têm a mesma especificidade
+   e uma media declarada antes delas perde (era o caso do padding do destaque). */
+
+/* Qualquer largura: só mudam os casos que já estouravam a caixa. */
+.v1 .v1-item svg { flex: none; } /* no menu estreito o ícone encolhia até 0px */
+.v1 .v1-pd-linha dd { min-width: 0; overflow-wrap: anywhere; } /* valor sem espaço empurrava o painel */
+/* Nome comprido saía do modal. Teko com line-height 1 desenha o acento das
+   maiúsculas acima da caixa: o padding estica o recorte do overflow para
+   cima e a margem negativa devolve o espaço, sem mexer no alinhamento. */
+.v1 .v1-dest--linha .v1-dest-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-top: 0.2em; margin-top: -0.2em; }
+/* O Enviar começa em 110px, mas o limite base só descontava 72: o rodapé ficava fora da tela. */
+.v1 .v1-modal--enviar { max-height: calc(100dvh - 146px); }
+/* No fim da rolagem do modal o gesto passava para a página de trás. */
+.v1 .v1-modal, .v1 .v1-conv-corpo { overscroll-behavior: contain; }
+
+@media (max-width: 1279px) {
+  /* Com base de 760px a coluna não cabia ao lado do painel em 1024 e ele caía
+     sozinho embaixo, com a direita vazia. Onde ainda quebra, ocupa a linha. */
+  .v1 .v1-camp-col, .v1 .v1-pg-col { flex-basis: 600px; }
+  /* Sem o teto de 340/380px, o min-content dos nomes (nowrap) inchava o painel:
+     min-width 0 devolve a reticência, e a base é a largura que ele tem em 1280. */
+  .v1 .v1-lado, .v1 .v1-pg-lado { max-width: none; min-width: 0; }
+  .v1 .v1-lado { flex-basis: 324px; }
+  .v1 .v1-pg-lado { flex-basis: 320px; }
+  /* Quando a barra quebra, o vão abria a 2ª linha e empurrava a busca para o
+     meio. Com teto de 24px a busca cresce e fica com o espaço. Na linha única
+     o vão tem ≤22px até 1279, então ali nada muda. */
+  .v1 .v1-pg .v1-barra-vao { max-width: 24px; }
+}
+
+@media (max-width: 1100px) {
+  /* A rolagem da nav corta o que passa da caixa, e o sublinhado da aba ativa
+     fica 3px abaixo dela: 4px de respiro, devolvidos pela margem. */
+  .v1 .v1-nav { padding-bottom: 4px; margin-bottom: -4px; }
+  /* O menu herdava a largura do botão compacto (98px) e os itens vazavam. */
+  .v1 .v1-menu { left: auto; right: 0; width: max-content; min-width: 240px; max-width: calc(100vw - 32px); }
+  /* Quebrado em duas linhas, o line-height normal da Teko abria um vão entre elas. */
+  .v1 .v1-modulo-titulo { line-height: 1; }
+}
+
+@media (min-width: 641px) and (max-width: 1279px) {
+  /* Rede e Atividade lado a lado quando o painel desce para baixo da grade, em
+     vez de duas faixas largas e quase vazias. Ao lado da grade (324px) cada um
+     quebra para a própria linha, como antes; flex-start impede as linhas de
+     esticarem até a altura da coluna. */
+  .v1 .v1-lado { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+  .v1 .v1-lado > * { flex: 1 1 300px; min-width: 0; }
+}
+@media (min-width: 1101px) and (max-width: 1279px) {
+  /* Logo acima de 1100 a nav de desktop (559px) não cabia na caixa (523px em
+     1101) e Compêndio encostava no perfil. Vão e respiro dos itens crescem até
+     os 44px/16px de 1280, então a borda do desktop fica igual. */
+  .v1 .v1-nav { gap: clamp(16px, calc(16px + (100vw - 1101px) * 0.1564), 44px); }
+  .v1 .v1-nav-item { padding-inline: clamp(12px, calc(12px + (100vw - 1101px) * 0.0223), 16px); }
+}
+@media (min-width: 641px) and (max-width: 760px) {
+  /* Com a nav na linha do cabeçalho, a 24px Compêndio ficava cortado até ~760px.
+     A fonte volta aos 24px exatamente em 760, onde a faixa termina. */
+  .v1 .v1-cab { gap: 14px; }
+  .v1 .v1-nav { gap: 4px; }
+  .v1 .v1-nav-item { font-size: clamp(18px, calc(7.5vw - 33px), 24px); padding: 6px 6px 8px; }
+  /* Sessão: o e-mail quebrava em duas linhas alinhadas à direita. */
+  .v1 .v1-conta-kv > div { flex-direction: column; gap: 2px; }
+  .v1 .v1-conta-kv dd { text-align: left; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  /* Sessão estreita ao lado das preferências: o e-mail quebrava no hífen,
+     alinhado à direita em duas linhas. Valor embaixo da chave, como no celular. */
+  .v1 .v1-conta-kv > div { flex-direction: column; gap: 2px; }
+  .v1 .v1-conta-kv dd { text-align: left; }
+  /* No cartão de 252px o nome a 52px quebrava no meio da palavra. */
+  .v1 .v1-operador-nome { font-size: clamp(36px, 3.9vw, 52px); }
+}
+
+@media (max-width: 640px) {
+  /* Cabeçalho: os três itens da nav cabem a partir de ~360px; abaixo disso a
+     faixa rola e o GlobalShell traz a seção ativa para a vista. */
+  .v1 .v1-cab { padding: 12px 16px; }
+  .v1 .v1-nav { gap: 4px; }
+  .v1 .v1-nav-item { font-size: clamp(18px, 5.2vw, 24px); padding: 6px 8px 8px; }
+
+  /* Destaque */
+  .v1 .v1-destaque-corpo { padding: 24px 20px; gap: 18px; }
+  .v1 .v1-destaque-nome { font-size: clamp(44px, 13vw, 64px); line-height: 0.86; }
+  .v1 .v1-papel { flex: none; white-space: nowrap; }
+  /* O botão tinha 310px fixos e o recorte cortava a ponta (e o chanfro) em 320. */
+  .v1 .v1-destaque-acao { flex: 1 1 100%; align-items: stretch; }
+  .v1 .v1-destaque-acao .v1-tecla { align-self: flex-end; }
+  .v1 .v1-play { display: flex; width: auto; justify-content: center; padding-inline: 24px; }
+
+  /* Barra de filtros: as abas rolam em vez de estourar a página; a busca ocupa a linha. */
+  .v1 .v1-barra > .v1-abas { flex: 1 1 100%; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; gap: 4px; }
+  .v1 .v1-aba { flex: none; white-space: nowrap; font-size: 20px; padding: 4px 10px 2px; }
+  .v1 .v1-barra-vao { display: none; }
+  .v1 .v1-busca { flex: 1 1 100%; max-width: none; }
+
+  /* Vazio de campanhas: o título de 111px não cabia no cartão de 320. O corpo
+     fica acima do canto de baixo para o botão não passar por cima dele. */
+  .v1 .vb-corpo { left: 20px; right: 20px; bottom: 60px; gap: 10px; }
+  .v1 .vb-titulo { font-size: clamp(64px, 24vw, 111px); }
+  /* Os botões dos dois vazios (Criar campanha/personagem) cabem em 248px. */
+  .v1 .vb-play { gap: 10px; padding: 16px 20px 16px 18px; font-size: 13px; letter-spacing: 0.18em; white-space: nowrap; }
+  .v1 .vb-link { padding: 14px 16px; font-size: 13px; }
+
+  /* Personagens */
+  .v1 .v1-pg-titulo { font-size: clamp(44px, 15vw, 64px); }
+  .v1 .v1-pd-nome { font-size: clamp(40px, 12vw, 64px); }
+  .v1 .v1-pg-vazio { height: auto; min-height: 520px; }
+  .v1 .v1-pg-vazio-corpo { padding: 56px 20px 40px; }
+  .v1 .v1-pg-vagas { gap: 4px; }
+  .v1 .v1-pg-vaga { width: 44px; height: 58px; }
+  .v1 .v1-pg-vaga--alta { height: 66px; }
+  .v1 .v1-pg-vaga--meio { width: 54px; height: 74px; }
+  .v1 .v1-pg-vazio-titulo { font-size: clamp(40px, 13vw, 72px); }
+
+  /* Conta: e-mail e nome quebravam letra a letra. */
+  .v1 .v1-conta-kv > div { flex-direction: column; gap: 2px; }
+  .v1 .v1-conta-kv dd { text-align: left; }
+  .v1 .v1-operador-nome { font-size: clamp(36px, 11vw, 52px); }
+  .v1 .v1-conta-titulo { font-size: clamp(44px, 14vw, 56px); }
+
+  /* Faixa de campanhas do Convites: um nome comprido virava um chip maior que o modal. */
+  .v1 .v1-conv-campanhas .v1-dest { max-width: 80%; }
+  .v1 .v1-conv-campanhas .v1-dest-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-top: 0.2em; margin-top: -0.2em; } /* acento: ver .v1-dest--linha */
+
+  /* Cortina de entrada: margens de 72px deixavam 176px para o nome em 320. */
+  .v1 .v1-entrada-corpo { left: 20px; right: 20px; bottom: 48px; }
+  .v1 .v1-entrada-nome { font-size: clamp(44px, 14vw, 150px); }
+
+  /* Aviso: centrado com left 50%, o fixo só tinha meia tela de largura. */
+  .v1 .v1-toasts { left: 16px; right: 16px; translate: none; }
+  .v1 .v1-toast { align-self: stretch; }
+
+  /* Rótulos mono de 9px no limite da leitura no celular. */
+  .v1 .v1-pc-estado, .v1 .v1-pc-meta, .v1 .v1-pc-lugar,
+  .v1 .v1-operador-rot, .v1 .v1-conv-papel, .v1 .v1-rotulo-sub { font-size: 10px; }
+}
+
+@media (max-width: 480px) {
+  /* Enviar: com arte, papel e marca sem encolher, o nome era o único item que
+     cedia e sumia em 4px. O papel desce para baixo do nome, alinhado a ele. */
+  .v1 .v1-dest--linha { flex-wrap: wrap; row-gap: 2px; }
+  .v1 .v1-dest--linha .v1-dest-papel { order: 3; flex-basis: 100%; box-sizing: border-box; text-align: left; }
+  .v1 .v1-dest--linha .v1-dest-arte + .v1-dest-nome ~ .v1-dest-papel { padding-left: 62px; }
+}
+
+@media (max-width: 420px) {
+  /* Remover e Trocar capa dividiam a mesma linha e se sobrepunham: Remover desce. */
+  .v1 .v1-capa-btn--remover { left: auto; right: 56px; top: 54px; }
+}
+
+/* Celular deitado: pouca altura. */
+@media (max-height: 500px) {
+  .v1 .v1-modal { top: 12px; max-height: calc(100dvh - 24px); }
+  .v1 .v1-modal--enviar { top: 12px; max-height: calc(100dvh - 24px); }
+  .v1 .v1-modal-capa, .v1 .v1-modal-capa--enviar { height: 104px; }
+  .v1 .v1-conv-capa { height: 80px; }
+  .v1 .v1-modal-nome, .v1 .v1-modal--convites .v1-modal-nome { font-size: 36px; }
+  .v1 .v1-modal-campos { padding-top: 12px; gap: 12px; }
+}
+@media (max-height: 500px) and (max-width: 1100px) {
+  /* O destaque de 440px empurrava "Entrar na mesa" para baixo da dobra. */
+  .v1 .v1-cab { padding-block: 8px; }
+  .v1 .v1-destaque { min-height: 0; }
+  .v1 .v1-destaque-corpo { padding: 18px 24px; gap: 12px; }
+  .v1 .v1-destaque-nome { font-size: clamp(40px, 7vw, 64px); }
+  .v1 .v1-retrato, .v1 .v1-retrato-extra, .v1 .v1-retrato-vazio { width: 48px; height: 66px; }
+}
+
+/* Celular deitado com até 640px: a nav descia para uma 2ª linha (cabeçalho de
+   131px) e "Entrar na mesa" ficava fora da tela. A nav volta para a linha do
+   cabeçalho, e o botão divide a base do destaque com o elenco. */
+@media (max-width: 640px) and (max-height: 500px) {
+  .v1 .v1-cab { flex-wrap: nowrap; gap: 14px; }
+  .v1 .v1-nav { order: 0; flex-basis: 0; }
+  .v1 .v1-nav-item { font-size: 18px; padding: 6px 6px 8px; }
+  .v1 .v1-destaque-corpo { padding: 14px 20px; gap: 8px; }
+  .v1 .v1-destaque-nome { font-size: 36px; }
+  .v1 .v1-retrato, .v1 .v1-retrato-extra, .v1 .v1-retrato-vazio { width: 40px; height: 54px; }
+  .v1 .v1-destaque-acao { flex: 1 1 240px; }
+}
+
+/* Toque. */
+@media (hover: none) {
+  /* Sem teclado físico, as dicas "/" e "Enter" não servem. */
+  .v1 .v1-tecla { display: none; }
+  /* A faixa Entrar dos cards só aparecia no hover. */
+  .v1 .v1-card .v1-entrar { transform: none; }
+  .v1 .v1-card .v1-texto { bottom: 58px; }
+}
+@media (pointer: coarse) {
+  /* Abaixo de 16px o iOS dá zoom na página ao focar o campo. */
+  .v1 .v1-busca input, .v1 .v1-campo--peq, .v1 .v1-campo--area, .v1 .v1-conv-link-txt { font-size: 16px; }
+  /* Com modal aberto, a página de trás não rola no toque. */
+  html:has(.v1 .v1-veu:not(.sai)) { overflow: hidden; }
+  /* Alvos de toque: o pseudo-elemento amplia a área sem mudar o desenho. */
+  .v1 .v1-fechar::after, .v1 .v1-capa-btn::after, .v1 .v1-switch::after { content: ""; position: absolute; inset: -8px; }
+  .v1 .v1-rk { padding: 10px 0 8px; }
+  .v1 .v1-perigo, .v1 .v1-btn-copiar { min-height: 40px; }
+  .v1 .v1-perigo { display: inline-flex; align-items: center; justify-content: center; }
+  .v1 .v1-modal--convites label.v1-painel-nota { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+  .v1 .v1-modal--convites input[type="checkbox"] { width: 20px; height: 20px; }
+  /* Itens do menu do avatar tinham 37px. */
+  .v1 .v1-item { min-height: 40px; }
+  /* Rótulos mono de 9px no limite da leitura também no celular deitado e no tablet. */
+  .v1 .v1-pc-estado, .v1 .v1-pc-meta, .v1 .v1-pc-lugar,
+  .v1 .v1-operador-rot, .v1 .v1-conv-papel, .v1 .v1-rotulo-sub { font-size: 10px; }
+}

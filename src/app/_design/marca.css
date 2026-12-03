@@ -60,3 +60,10 @@
 @media (prefers-reduced-motion: reduce) {
   .ds-marca--entrada .ds-marca__letra { animation: none; }
 }
+/* Com "reduzir movimento" a entrada não roda: a letra já nasce assentada.
+   Em CSS (e não só no efeito) para valer também antes da hidratação, senão
+   a marca fica transparente até o JS chegar. */
+@media (prefers-reduced-motion: reduce) {
+  .ds-marca--entrada .ds-marca__letra[data-fixa="0"] { color: inherit; text-shadow: inherit; }
+  .ds-marca--entrada .ds-marca__letra[data-fixa="0"]::after { content: none; }
+}
