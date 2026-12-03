@@ -58,12 +58,18 @@
 .rv-perfil-vazio-nota { margin: 0; padding: 14px 0; font-size: 14px; color: #7f95b3; }
 .rv-perfil-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .rv-perfil-linha {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: baseline;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: baseline;
   padding: 10px 12px; border: 1px solid rgba(127, 149, 179, 0.3); transition: border-color .18s ease, background .18s ease;
   animation: pf-entra .4s cubic-bezier(.2,.8,.2,1) both;
 }
 .rv-perfil-linha:nth-child(2) { animation-delay: .05s; } .rv-perfil-linha:nth-child(3) { animation-delay: .1s; } .rv-perfil-linha:nth-child(4) { animation-delay: .15s; }
-.rv-perfil-linha:hover, .rv-perfil-linha:focus-within { border-color: #00d4ff; background: rgba(0, 212, 255, 0.12); }
+/* Hover só onde o ponteiro paira: no toque a linha ficava acesa depois do toque. */
+@media (hover: hover) { .rv-perfil-linha:hover { border-color: #00d4ff; background: rgba(0, 212, 255, 0.12); } }
+.rv-perfil-linha:focus-within { border-color: #00d4ff; background: rgba(0, 212, 255, 0.12); }
+/* No toque a linha inteira leva à campanha (papel e personagens são alvo
+   pequeno demais). Só no toque: com mouse, o link esticado acendia o nome
+   em qualquer ponto da linha, e no desktop só o nome acende. */
+@media (pointer: coarse) { .rv-perfil-campanha::after { content: ""; position: absolute; inset: 0; } }
 .rv-perfil-campanha { font-family: var(--pf-teko); font-weight: 600; font-size: 24px; line-height: 1; text-transform: uppercase; color: #cfeff4; text-decoration: none; }
 .rv-perfil-campanha:hover, .rv-perfil-campanha:focus-visible { text-decoration: none; color: #00d4ff; outline: none; }
 .rv-perfil-papel { font-family: var(--pf-mono); font-weight: 700; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #00d4ff; }
@@ -78,7 +84,7 @@
   position: fixed; inset: 0; z-index: 70; display: grid; place-items: start center; padding: 130px 16px 24px;
   background: rgba(3, 9, 14, 0.8); animation: pf-veu .2s ease both;
 }
-.rv-perfil-caixa { position: relative; width: 100%; max-width: 580px; max-height: calc(100dvh - 154px); overflow-y: auto; animation: pf-modal .3s cubic-bezier(.2,.8,.2,1) both; }
+.rv-perfil-caixa { position: relative; width: 100%; max-width: 580px; max-height: calc(100dvh - 154px); overflow-y: auto; overscroll-behavior: contain; animation: pf-modal .3s cubic-bezier(.2,.8,.2,1) both; }
 .rv-perfil-caixa > .rv-perfil { max-width: none; }
 .rv-perfil-caixa .rv-perfil-cab { padding-right: 56px; }
 .rv-perfil-caixa:focus { outline: none; }
@@ -87,7 +93,8 @@
   width: 32px; height: 32px; padding: 0; border: 0; cursor: pointer;
   background: rgba(6, 18, 28, 0.6); color: #b8d8e8; transition: color .15s ease, background .15s ease, transform .2s cubic-bezier(.3,1.4,.5,1);
 }
-.rv-perfil-fechar:hover, .rv-perfil-fechar:focus-visible { color: #06121c; background: #cfeff4; transform: rotate(90deg); outline: none; }
+@media (hover: hover) { .rv-perfil-fechar:hover { color: #06121c; background: #cfeff4; transform: rotate(90deg); outline: none; } }
+.rv-perfil-fechar:focus-visible { color: #06121c; background: #cfeff4; transform: rotate(90deg); outline: none; }
 
 @keyframes pf-veu { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pf-modal { from { opacity: 0; transform: translateY(28px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -98,8 +105,24 @@
 
 @media (max-width: 520px) {
   .rv-perfil-veu { padding-top: 24px; }
+  /* O teto descontava os 130px de cima do desktop mesmo com o véu a 24. */
+  .rv-perfil-caixa { max-height: calc(100dvh - 48px); }
   .rv-perfil-cab { flex-wrap: wrap; }
   .rv-perfil-conta { margin-left: 0; flex-basis: 100%; width: fit-content; }
+  /* Teko a 52px partia nomes comuns no meio da palavra em 320–360px. */
+  .rv-perfil-nome { font-size: clamp(36px, 12vw, 52px); hyphens: auto; }
+  /* No modal o X reserva a direita do cabeçalho e a coluna do nome fica
+     mais estreita que na página: menos reserva (o X ocupa 32 + 14 de
+     margem, mais 4 de folga) e um corpo menor, para a palavra quebrar no
+     máximo em dois pedaços. */
+  .rv-perfil-caixa .rv-perfil-cab { padding-right: 50px; }
+  .rv-perfil-caixa .rv-perfil-nome { font-size: clamp(30px, 9.5vw, 52px); }
+}
+/* Celular deitado: a caixa começava em y=130 e mostrava só o cabeçalho. */
+@media (max-height: 500px) {
+  .rv-perfil-veu { padding-top: 16px; padding-bottom: 16px; }
+  .rv-perfil-caixa { max-height: calc(100dvh - 32px); }
+  .rv-perfil-nome, .rv-perfil-caixa .rv-perfil-nome { font-size: 40px; hyphens: auto; }
 }
 
 /* Retrato ampliado — o dialog nativo mantém foco e fica acima do perfil. */
@@ -120,11 +143,16 @@
 .rv-avatar-heading > div { min-width: 0; }
 .rv-avatar-eyebrow { color: #70b5c4; font: 9px var(--font-mono), monospace; letter-spacing: .18em; text-transform: uppercase; }
 .rv-avatar-heading h2 { margin: 6px 0 0; font: 700 16px var(--font-orbitron), sans-serif; overflow-wrap: anywhere; }
-.rv-avatar-heading button { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid #54acbe40; border-radius: 3px; background: #00d4ff08; color: #9ebecb; cursor: pointer; }
+.rv-avatar-heading button { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid #54acbe40; border-radius: 3px; background: #00d4ff08; color: #9ebecb; cursor: pointer; }
 .rv-avatar-heading button:hover, .rv-avatar-heading button:focus-visible { background: #00d4ff18; color: #b9f3ff; outline: 1px solid #00d4ff; outline-offset: 2px; }
 .rv-avatar-frame { position: relative; display: grid; place-items: center; margin: 20px; padding: 10px; border: 1px solid #54acbe30; background: #030c12; }
 .rv-avatar-frame::after { content: ""; position: absolute; inset: -1px; pointer-events: none; border: 1px solid #00d4ff; clip-path: polygon(0 0, 18px 0, 18px 1px, 1px 1px, 1px 18px, 0 18px, 0 0, 100% 0, 100% 18px, calc(100% - 1px) 18px, calc(100% - 1px) 1px, calc(100% - 18px) 1px, calc(100% - 18px) 0, 100% 0, 100% 100%, calc(100% - 18px) 100%, calc(100% - 18px) calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) calc(100% - 18px), 100% calc(100% - 18px), 100% 100%, 0 100%, 0 calc(100% - 18px), 1px calc(100% - 18px), 1px calc(100% - 1px), 18px calc(100% - 1px), 18px 100%, 0 100%); }
 .rv-avatar-frame img { display: block; width: 100%; max-height: max(120px, calc(100dvh - 230px)); object-fit: contain; }
 .rv-avatar-footer { display: flex; justify-content: space-between; gap: 12px; padding: 0 20px 18px; color: #7897a5; font: 9px var(--font-mono), monospace; letter-spacing: .06em; }
-@media (hover: none) { .rv-avatar-zoom { opacity: 1; } }
+/* Sem teclado físico (toque), a dica do Esc não diz nada. */
+@media (hover: none) { .rv-avatar-zoom { opacity: 1; } .rv-avatar-tecla { display: none; } }
+/* Alvos de fechar maiores no toque, sem mudar o desenho. */
+@media (pointer: coarse) {
+  .rv-perfil-fechar::before, .rv-avatar-heading button::before { content: ""; position: absolute; inset: -6px; }
+}
 @media (prefers-reduced-motion: reduce) { .rv-avatar-trigger, .rv-avatar-trigger > img, .rv-avatar-zoom { transition: none; } .rv-avatar-trigger:not(:disabled):hover > img { transform: none; } }

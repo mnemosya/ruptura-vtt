@@ -18,7 +18,7 @@
  *   - "RECUPERAR SENHA" sem ação: agora chama `requestPasswordReset`.
  */
 
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { preload } from "react-dom";
 import {
@@ -58,7 +58,8 @@ type Feedback =
   | { kind: "needsConfirmation"; email: string };
 
 function TextField({
-  id, name, label, type, inputMode, spellCheck, value, onChange, error, icon, placeholder, autoComplete, readOnly, testId,
+  id, name, label, type, inputMode, spellCheck, autoCapitalize, autoCorrect, enterKeyHint,
+  value, onChange, error, icon, placeholder, autoComplete, readOnly, testId,
 }: {
   id: string;
   name?: string;
@@ -66,6 +67,9 @@ function TextField({
   type: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   spellCheck?: boolean;
+  autoCapitalize?: string;
+  autoCorrect?: string;
+  enterKeyHint?: React.InputHTMLAttributes<HTMLInputElement>["enterKeyHint"];
   value: string;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   error?: string;
@@ -86,6 +90,9 @@ function TextField({
           type={type}
           inputMode={inputMode}
           spellCheck={spellCheck}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
+          enterKeyHint={enterKeyHint}
           value={value}
           onChange={onChange}
           readOnly={readOnly}
@@ -107,7 +114,7 @@ function TextField({
 }
 
 function PasswordField({
-  id, label, value, onChange, onKeyDown, error, show, onToggle, autoComplete, placeholder, testId,
+  id, label, value, onChange, onKeyDown, error, show, onToggle, autoComplete, placeholder, testId, enterKeyHint,
 }: {
   id: string;
   label: string;
@@ -120,6 +127,7 @@ function PasswordField({
   autoComplete?: string;
   placeholder?: string;
   testId?: string;
+  enterKeyHint?: React.InputHTMLAttributes<HTMLInputElement>["enterKeyHint"];
 }) {
   // Caps Lock: o navegador só conta o estado da tecla dentro de um evento
   // de teclado, então o aviso nasce na primeira tecla e some ao sair do campo.
@@ -145,6 +153,7 @@ function PasswordField({
           aria-describedby={error ? `${id}-err` : undefined}
           aria-invalid={error ? true : undefined}
           autoComplete={autoComplete ?? "current-password"}
+          enterKeyHint={enterKeyHint}
         />
         {caps && <span className="rv-caps" role="status">CAPS LOCK</span>}
         <button
@@ -435,6 +444,9 @@ function sairDeCena(destino: string) {
 const FASES_ENTRAR = ["VALIDANDO CHAVE", "ABRINDO CANAL", "SINCRONIZANDO"];
 const FASES_CRIAR = ["REGISTRANDO CONTA", "ABRINDO CANAL"];
 
+const semInscricao = () => () => {};
+const ponteiroGrosso = () => window.matchMedia("(pointer: coarse)").matches;
+
 export function LoginForm({
   redirectTo,
   context,
@@ -465,6 +477,10 @@ export function LoginForm({
   const [abalo, setAbalo] = useState(0);
   const [recuperando, setRecuperando] = useState(false);
   const [fase, setFase] = useState(0);
+  // Tela de toque: o e-mail desliga corretor e ortografia do teclado
+  // virtual. No Mac o spellCheck fica ligado, porque é ele que mantém as
+  // substituições de texto do sistema (motivo do type="text").
+  const toque = useSyncExternalStore(semInscricao, ponteiroGrosso, () => false);
 
   // Enquanto o servidor responde, o botão narra o aperto de mão em etapas
   // (para na última — não finge progresso que não existe).
@@ -604,6 +620,8 @@ export function LoginForm({
                   testId="login-nome"
                   label="NOME DE EXIBIÇÃO"
                   type="text"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   error={errors.name}
@@ -621,7 +639,10 @@ export function LoginForm({
                 // A validação do endereço já acontece em `validate()`.
                 type="text"
                 inputMode="email"
-                spellCheck
+                spellCheck={!toque}
+                autoCorrect={toque ? "off" : undefined}
+                autoCapitalize="none"
+                enterKeyHint="next"
                 value={email}
                 onChange={lockedEmail ? undefined : (e) => setEmail(e.target.value)}
                 readOnly={!!lockedEmail}
@@ -647,6 +668,7 @@ export function LoginForm({
                   show={showPwd}
                   onToggle={() => setShowPwd((v) => !v)}
                   autoComplete={isLogin ? "current-password" : "new-password"}
+                  enterKeyHint={isLogin ? "go" : "done"}
                 />
                 {isLogin && (
                   <div className="rv-recover">

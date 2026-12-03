@@ -34,6 +34,12 @@ import type { TableLogEntry } from "../../../lib/table";
 import { CampaignRealtimeProvider } from "./_shell/CampaignRealtimeProvider";
 import { CampaignShell } from "./_shell/CampaignShell";
 
+// Margem vertical no <main> atravessava o `.rm-root` (sem padding nem borda)
+// e deixava 80px do fundo do body no topo, mais 80px de rolagem à toa: por
+// isso o respiro de cima é padding. O link ganha área de toque de 40px; a
+// margem negativa devolve o espaço para o texto não sair do lugar.
+const LINK_VOLTAR = { color: "var(--cy)", fontSize: 13, display: "inline-block", padding: "12px 8px", margin: "-12px -8px" } as const;
+
 interface LayoutProps {
   children: React.ReactNode;
   params: Promise<{ campaignId: string }>;
@@ -54,10 +60,10 @@ export default async function CampaignLayout({ children, params }: LayoutProps) 
       // deste escopo — sem ele, as classes abaixo cairiam pro valor
       // inicial do CSS, não pra cor nenhuma.
       <div className="rm-root">
-        <main className="rm-page" style={{ maxWidth: 560, margin: "80px auto", padding: "0 20px", textAlign: "center" }}>
+        <main className="rm-page" style={{ maxWidth: 560, margin: "0 auto", padding: "80px 20px", textAlign: "center" }}>
           <h1 className="rm-page-title" style={{ marginBottom: 12 }}>Campanha não encontrada</h1>
           <p className="rm-faint" style={{ marginBottom: 20 }}>Esta campanha não existe ou foi removida.</p>
-          <Link href="/mesas" style={{ color: "var(--cy)", fontSize: 13 }}>← Minhas Campanhas</Link>
+          <Link href="/mesas" style={LINK_VOLTAR}>← Minhas Campanhas</Link>
         </main>
       </div>
     );
@@ -66,12 +72,12 @@ export default async function CampaignLayout({ children, params }: LayoutProps) 
   if (access.kind === "no_access") {
     return (
       <div className="rm-root">
-        <main className="rm-page" style={{ maxWidth: 560, margin: "80px auto", padding: "0 20px", textAlign: "center" }} role="alert">
+        <main className="rm-page" style={{ maxWidth: 560, margin: "0 auto", padding: "80px 20px", textAlign: "center" }} role="alert">
           <h1 className="rm-page-title" style={{ marginBottom: 12 }}>Sem acesso a esta campanha</h1>
           <p className="rm-faint" style={{ marginBottom: 20 }}>
             Sua conta não participa desta campanha. Peça um convite ao narrador ou volte para as suas campanhas.
           </p>
-          <Link href="/mesas" style={{ color: "var(--cy)", fontSize: 13 }}>← Minhas Campanhas</Link>
+          <Link href="/mesas" style={LINK_VOLTAR}>← Minhas Campanhas</Link>
         </main>
       </div>
     );

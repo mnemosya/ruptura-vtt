@@ -11,6 +11,8 @@
  * `.rv-field-hint`: eles vivem colados ao campo que os gerou, em mono
  * de alto contraste, e são a única coisa que muda naquele ponto da
  * tela — o que sustenta 9px ali é a atenção já estar no lugar certo.
+ * No celular (≤480px de largura ou ≤500px de altura) esses avisos sobem
+ * de tamanho: lá são conteúdo a ler (ver o fim da folha).
  */
 /*
  * Identidade visual da TELA DE AUTENTICAÇÃO (terminal de acesso à malha).
@@ -343,7 +345,8 @@
     box-shadow var(--mo-dur-micro) var(--mo-ease-standard),
     background var(--mo-dur-micro) var(--mo-ease-standard);
 }
-.rv-input-wrap:hover { background: rgba(14, 107, 127, 0.14); }
+/* Hover só onde há ponteiro que paira: no toque ele grudava após o toque. */
+@media (hover: hover) { .rv-input-wrap:hover { background: rgba(14, 107, 127, 0.14); } }
 .rv-input-wrap:focus-within {
   border-color: #0e6b7f; background: rgba(14, 107, 127, 0.14);
   box-shadow: inset 0 0 14px rgba(0, 212, 255, 0.06);
@@ -370,7 +373,8 @@
   position: absolute; right: 12px; background: none; border: none; color: #418292;
   padding: 2px; display: flex; align-items: center; transition: color 0.15s; line-height: 0;
 }
-.rv-toggle-btn:hover { color: #54acbe; }
+/* Hover só onde o ponteiro paira: no toque ficava aceso depois do toque. */
+@media (hover: hover) { .rv-toggle-btn:hover { color: #54acbe; } }
 .rv-toggle-btn:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.5); outline-offset: 2px; }
 .rv-field-error {
   font-family: var(--font-mono), monospace; font-size: 9px; letter-spacing: 0.08em; color: rgba(255, 90, 110, 0.95);
@@ -385,7 +389,7 @@
   background: none; border: none; padding: 4px 2px; font-family: var(--font-mono), monospace;
   font-size: 10px; letter-spacing: 0.15em; color: rgba(84, 172, 190, 0.6); text-transform: uppercase; transition: color 0.18s;
 }
-.rv-recover-btn:hover:not(:disabled) { color: rgba(84, 172, 190, 1); }
+@media (hover: hover) { .rv-recover-btn:hover:not(:disabled) { color: rgba(84, 172, 190, 1); } }
 .rv-recover-btn:disabled { opacity: 0.5; }
 .rv-recover-btn:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.5); outline-offset: 2px; }
 
@@ -496,7 +500,7 @@
 .rv-foot-line { width: 54px; height: 1px; background: rgba(0, 212, 255, 0.08); }
 .rv-foot-txt { font-family: var(--font-mono), monospace; font-size: 10px; color: rgba(0, 212, 255, 0.33); letter-spacing: 0.1em; white-space: nowrap; }
 .rv-foot-link { color: rgba(0, 212, 255, 0.55); text-decoration: none; }
-.rv-foot-link:hover { color: rgba(0, 212, 255, 0.9); }
+@media (hover: hover) { .rv-foot-link:hover { color: rgba(0, 212, 255, 0.9); } }
 
 @keyframes rv-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
@@ -537,8 +541,10 @@
   color: #06121c;
   box-shadow: 0 0 18px rgba(255, 138, 31, 0.35);
 }
-.auth-submit-btn--cyan:hover:not(:disabled) { background: #cfeff4; }
-.auth-submit-btn--amber:hover:not(:disabled) { background: #ffe6bd; }
+@media (hover: hover) {
+  .auth-submit-btn--cyan:hover:not(:disabled) { background: #cfeff4; }
+  .auth-submit-btn--amber:hover:not(:disabled) { background: #ffe6bd; }
+}
 .auth-submit-btn:active:not(:disabled) { transform: scale(0.98); }
 .auth-submit-btn:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.7); outline-offset: 3px; }
 
@@ -635,7 +641,7 @@
   align-self: center; padding: 4px 2px; font-family: var(--font-mono), monospace; font-size: 10px;
   letter-spacing: 0.15em; color: rgba(84, 172, 190, 0.7); text-decoration: none; transition: color 0.18s;
 }
-.rv-join-voltar:hover { color: rgba(84, 172, 190, 1); }
+@media (hover: hover) { .rv-join-voltar:hover { color: rgba(84, 172, 190, 1); } }
 .rv-join-voltar:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.5); outline-offset: 2px; }
 
 /* Os campos e o botão legado permanecem retos; o botão atual de login
@@ -675,7 +681,12 @@
 
 /* O segundo pixel é desenhado por dentro, sem alterar a caixa do controle:
    texto e ícones permanecem no mesmo lugar durante o hover. */
-.rv-input-wrap:is(:hover, :focus-within) {
+@media (hover: hover) {
+  .rv-input-wrap:hover {
+    box-shadow: inset 0 0 0 1px var(--control-outline), inset 0 0 14px rgba(0, 212, 255, 0.06);
+  }
+}
+.rv-input-wrap:focus-within {
   box-shadow: inset 0 0 0 1px var(--control-outline), inset 0 0 14px rgba(0, 212, 255, 0.06);
 }
 .auth-submit-btn:is(:hover:not(:disabled), :focus-visible),
@@ -765,7 +776,7 @@
 .rv-input { height: 52px; padding: 0 16px; font-size: 16px; color: #e8f5fb; }
 .rv-input--pwd { padding-right: 44px; }
 .rv-input-wrap--caps .rv-input--pwd { padding-right: 124px; }
-.rv-input-wrap:hover { background: rgba(12, 19, 26, 0.5); border-color: #2f4a5a; }
+@media (hover: hover) { .rv-input-wrap:hover { background: rgba(12, 19, 26, 0.5); border-color: #2f4a5a; } }
 .rv-input-wrap:focus-within {
   background: rgba(10, 16, 22, 0.6); border-color: #00d4ff; --control-outline: #00d4ff;
   box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.13);
@@ -956,10 +967,10 @@ body:has(.fj-shell) :is(.rv-cursor-dot, .rv-cursor-ring) { display: none !import
   border-bottom: 1px solid rgba(0, 212, 255, 0.35); transition: color 0.18s ease, border-color 0.18s ease;
 }
 @media (pointer: fine) { .rv-root .rv-troca-btn { cursor: none; } }
-.rv-troca-btn:hover { color: #e8f5fb; border-color: #e8f5fb; }
+@media (hover: hover) { .rv-troca-btn:hover { color: #e8f5fb; border-color: #e8f5fb; } }
 .rv-troca-btn:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.7); outline-offset: 3px; }
 .rv-root[data-modo="register"] .rv-troca-btn { color: #ff8a1f; border-color: rgba(255, 138, 31, 0.4); }
-.rv-root[data-modo="register"] .rv-troca-btn:hover { color: #ffe3c4; border-color: #ffe3c4; }
+@media (hover: hover) { .rv-root[data-modo="register"] .rv-troca-btn:hover { color: #ffe3c4; border-color: #ffe3c4; } }
 .rv-form .auth-submit-btn { margin-top: 12px; }
 /* O rodapé desce para a base da tela, centralizado no eixo. */
 .rv-root > .rv-foot { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; margin: 0; z-index: 6; }
@@ -993,8 +1004,14 @@ body:has(.fj-shell) :is(.rv-cursor-dot, .rv-cursor-ring) { display: none !import
   content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
   background: repeating-linear-gradient(180deg, rgba(6, 18, 28, 0.26) 0 1px, transparent 1px 4px);
 }
-.rv-root .auth-submit-btn:is(:hover:not(:disabled), :focus-visible):not([data-estado]) { animation: rv-clarao 0.3s cubic-bezier(0.23, 1, 0.32, 1) both; }
-.rv-root .auth-submit-btn:is(:hover:not(:disabled), :focus-visible):not([data-estado])::after { animation: rv-linhas 0.3s cubic-bezier(0.23, 1, 0.32, 1) both; }
+/* O foco por teclado vale em qualquer aparelho; o hover só onde o ponteiro
+   paira (no toque o clarão repetia preso ao último toque). */
+@media (hover: hover) {
+  .rv-root .auth-submit-btn:hover:not(:disabled):not([data-estado]) { animation: rv-clarao 0.3s cubic-bezier(0.23, 1, 0.32, 1) both; }
+  .rv-root .auth-submit-btn:hover:not(:disabled):not([data-estado])::after { animation: rv-linhas 0.3s cubic-bezier(0.23, 1, 0.32, 1) both; }
+}
+.rv-root .auth-submit-btn:focus-visible:not(:disabled):not([data-estado]) { animation: rv-clarao 0.3s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.rv-root .auth-submit-btn:focus-visible:not(:disabled):not([data-estado])::after { animation: rv-linhas 0.3s cubic-bezier(0.23, 1, 0.32, 1) both; }
 
 /* Clique: onda (::before) do ponto do clique até as pontas. */
 .rv-root .auth-submit-btn[data-transmite]:not([data-estado])::before {
@@ -1040,4 +1057,89 @@ body:has(.fj-shell) :is(.rv-cursor-dot, .rv-cursor-ring) { display: none !import
 }
 @media (prefers-reduced-motion: reduce) {
   .rv-root .auth-submit-btn, .rv-root .auth-submit-btn::before, .rv-root .auth-submit-btn::after { animation: none !important; }
+}
+
+/* ============================================================
+   CELULAR E TELA CURTA — só encaixe. Tudo abaixo vive em media de tela
+   estreita, curta ou de toque; a exceção é o `nowrap` da marca, que no
+   desktop não muda nada (lá ela já cabe numa linha).
+   ============================================================ */
+
+/* A marca é feita de letras inline-block: sem `nowrap` ela quebrava em
+   "RUPTUR / A" quando não cabia. O tamanho acompanha o miolo do painel
+   (RUPTURA mede ~4,94× o corpo): até 480px o miolo é 100vw − 96 (raiz e
+   painel a 24 de cada lado); acima, o painel tem até 472 com 48 de cada
+   lado, então 100vw − 144 é o pior caso entre 481 e 520px. */
+.rv-marca { white-space: nowrap; }
+@media (max-width: 900px) {
+  .rv-brand { --ds-marca-tamanho: min(15vw, 75px, calc((100vw - 144px) / 5)); }
+}
+@media (max-width: 480px) {
+  .rv-brand { --ds-marca-tamanho: min(15vw, calc((100vw - 96px) / 5)); }
+}
+
+/* Tela estreita ou curta: o painel deixa de rolar por dentro (com a barra
+   escondida ninguém percebia que rolava) e a PÁGINA rola. A base da raiz
+   fica reservada para o rodapé e a ficha do Compêndio, que são absolutos
+   e cobriam os campos. O cenário vira fixo para não esticar junto.
+   660px de altura: abaixo de ~645 o painel mais alto (recuperar, 562px)
+   já encosta no rodapé; também pega 1280x720 com zoom de 125% (1024x576).
+   1280x720 e acima ficam como estavam. */
+@media (max-width: 900px), (max-height: 660px) {
+  .rv-panel { max-height: none; overflow: visible; }
+  .rv-mundo, .rv-root > .rv-depth-foreground, .rv-atmosfera, .rv-particles, .rv-scan-sweep, .rv-saida { position: fixed; }
+}
+/* Reserva da base: até 1034px de largura a ficha do Compêndio (até x=264)
+   pode cruzar o painel centrado, então a base inteira fica livre. */
+@media (max-width: 900px), (max-width: 1034px) and (max-height: 660px) {
+  .rv-root { padding-bottom: 116px; }
+}
+/* Desktop largo e baixo (notebook 1366x768 com a barra do navegador dá
+   ~657px): a ficha fica à esquerda, fora do painel, e só o rodapé (base a
+   28–41px) disputa espaço. Reserva simétrica: o painel continua centrado
+   onde sempre esteve e a página só rola quando ele não cabe mesmo. */
+@media (min-width: 1035px) and (max-height: 660px) {
+  .rv-root { padding-block: 44px; }
+}
+/* Tela curta (celular deitado, zoom alto): menos respiro entre as peças. */
+@media (max-height: 500px) {
+  .rv-brand { --ds-marca-tamanho: min(48px, calc((100vw - 144px) / 5)); gap: 8px; }
+  .rv-header { margin-bottom: 4px; }
+  .rv-panel { padding-top: 16px; padding-bottom: 16px; gap: 18px; }
+  .rv-fields { gap: 12px; }
+}
+
+@media (max-width: 480px) {
+  /* "Ainda não tem conta?" + botão não cabem lado a lado: o botão desce inteiro. */
+  .rv-troca { flex-wrap: wrap; row-gap: 4px; text-align: center; }
+  .rv-troca-btn { white-space: nowrap; }
+  /* Rótulo sobre o valor: o e-mail ganha a largura do cartão em vez de
+     quebrar em pedaços alinhados à direita. */
+  .rv-join-credencial-linhas div { flex-direction: column; gap: 2px; }
+  .rv-join-credencial-linhas dd { text-align: left; }
+}
+
+/* No celular (em pé ou deitado) o aviso é conteúdo a ler, não moldura:
+   sobe do piso de 9px. */
+@media (max-width: 480px), (max-height: 500px) {
+  .rv-alert { font-size: 11px; }
+  .rv-field-error, .rv-field-hint { font-size: 10.5px; }
+  .rv-join-papel, .rv-join-credencial-linhas dt { font-size: 10px; }
+}
+
+@media (pointer: coarse) {
+  /* O iOS amplia a tela ao focar campo com fonte abaixo de 16px; vazio, o
+     input assumia os 11px do placeholder. O placeholder continua com 11px
+     pela própria regra (`::placeholder`). */
+  .rv-input:placeholder-shown { font-size: 16px; line-height: normal; }
+  /* Alvos de toque maiores sem mudar o desenho: o olho ganha padding (o
+     ícone fica onde estava, a 16px da borda) e os links, uma área
+     invisível em volta. A do RECUPERAR SENHA cresce pouco para cima, onde
+     o campo de senha está a 5px. */
+  .rv-toggle-btn { padding: 13px; right: 3px; }
+  .rv-recover-btn, .rv-troca-btn, .rv-join-voltar, .rv-foot-link { position: relative; }
+  .rv-troca-btn::after, .rv-join-voltar::after { content: ""; position: absolute; inset: -10px -8px; }
+  /* O link do rodapé tem só 13px de altura: precisa de mais para chegar a 40. */
+  .rv-foot-link::after { content: ""; position: absolute; inset: -14px -8px; }
+  .rv-recover-btn::after { content: ""; position: absolute; inset: -2px -8px -18px; }
 }
