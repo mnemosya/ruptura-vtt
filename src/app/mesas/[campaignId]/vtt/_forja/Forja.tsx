@@ -38,6 +38,8 @@ import { Progressao, ProgressaoLateral } from "./passos/Progressao";
 import { ProgressaoFluxo } from "./progressao/ProgressaoFluxo";
 import { eventoDaForjaDisponivel } from "./atalhos";
 import { avancarRankingV12Action } from "../_acoes/evolucaoV12Actions";
+import { ListOrdered } from "lucide-react";
+import { GavetaForja, ProvedorForjaCompacta, useMedidaForja } from "./compacta";
 
 export interface ForjaProps {
   catalogos: CatalogosCriacaoV12;
@@ -117,10 +119,16 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
     onConcluir?.(id);
   };
 
+  // Abaixo de 900px a Forja é compacta: o menu de passos vira gaveta.
+  const medida = useMedidaForja();
+  const [passosAbertos, setPassosAbertos] = useState(false);
+  const compacta = medida.valor.compacta;
+  useEffect(() => { if (!compacta) setPassosAbertos(false); }, [compacta]);
+
   const raiz = `fj-root ${oxanium.variable} mo-scope fj-forja`;
   if (!started) {
     return (
-      <div style={vars} className={raiz}>
+      <div ref={medida.ref} style={vars} className={raiz}>
         <Titulo
           semCampanha={semCampanha}
           nomeMesa={nomeMesa}
@@ -138,8 +146,14 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
   // Progressão em sub-etapas: ocupa o palco (sem menu, lateral nem doca; o rodapé é dela).
   const fluxoProgressao = passo === 8 && Boolean(d.classeSlug) && c.etapas.length > 0;
   const status = !c.persiste ? "" : c.conflito ? "Salvamento pausado" : c.salvando ? "Salvando…" : c.temRascunhoSalvo ? "Rascunho salvo" : "";
+  // Passos que existem agora (Progressão só acima de F): numeram o topo compacto e o trilho.
+  const visiveis = PASSOS.map((_, i) => i).filter((i) => !ocultoPasso(i));
+  const indice = `${String(visiveis.indexOf(passo) + 1).padStart(2, "0")} / ${String(visiveis.length).padStart(2, "0")}`;
+  const ranking = d.rankingInicial ?? rankingInicial;
+  const mudarRanking = (r: RankingV12) => set({ rankingInicial: r });
   return (
-    <div style={vars} className={raiz}>
+    <ProvedorForjaCompacta value={medida.valor}>
+    <div ref={medida.ref} style={vars} className={raiz}>
       {/* o mundo ao fundo reage à região */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {reg && <img key={reg.id} src={reg.img} alt="" className="fj-boot fj-palco__fundo" />}
@@ -149,7 +163,13 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
       <div className="fj-scan fj-cobre fj-palco__scan" />
 
       <div className="fj-palco">
-        <BarraTopo group={cur.group} label={cur.label} onExit={() => { void c.salvarAgora(); setStarted(false); }} />
+        <BarraTopo group={cur.group} label={cur.label} indice={indice} onExit={() => { void c.salvarAgora(); setStarted(false); }}
+          identidade={<>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <span className="fj-ch-hex fj-topo__avatar"><img src={avatar.url} alt="" /></span>
+            <SeletorRank ranking={ranking} onRankingChange={mudarRanking} />
+          </>} />
+        <TrilhoPassos passos={visiveis} atual={passo} completos={c.passosCompletos} />
 
         <div className={`fj-sem-barra fj-grade ${fluxoProgressao ? "fj-grade--progressao" : ""}`}>
           {!fluxoProgressao && <MenuLateral step={passo} setStep={c.irPara} completos={c.passosCompletos} nomeMesa={nomeMesa} status={status} oculto={ocultoPasso} />}
@@ -157,7 +177,7 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
             {centro({ c, catalogos, classe, view, onView, avatar, nomeAntecedente })}
           </main>
           {!fluxoProgressao && <aside className="fj-sem-barra fj-lateral">
-            <PlacaIdentidade d={d} avatar={avatar.url} progress={c.sincronia} ranking={d.rankingInicial ?? rankingInicial} onRankingChange={(ranking) => set({ rankingInicial: ranking })} />
+            <PlacaIdentidade d={d} avatar={avatar.url} progress={c.sincronia} ranking={ranking} onRankingChange={mudarRanking} />
             {c.conflito && (
               <div className="fj-aviso" role="alert">
                 <span>Este rascunho foi alterado em outra janela; o salvamento foi pausado para não sobrescrever.</span>
@@ -176,13 +196,14 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
                 <button type="button" onClick={avatar.limparErro} aria-label="Dispensar aviso">✕</button>
               </div>
             )}
-            <div key={passo} className="fj-boot">{lateral({ c, catalogos, classe, view, regiaoCampanha, setRegiaoCampanha, pn, setPn })}</div>
+            <div key={passo} className="fj-boot">{lateral({ c, catalogos, classe, view, regiaoCampanha, setRegiaoCampanha, pn, setPn, avatar: avatar.url })}</div>
           </aside>}
         </div>
 
         {!fluxoProgressao && <Doca
           step={passo}
           setStep={c.irPara}
+          onPassos={() => setPassosAbertos(true)}
           oculto={ocultoPasso}
           pendentes={c.pendencias.length}
           podeSelar={Boolean(campaignId) || semCampanha}
@@ -192,6 +213,10 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
           onSelar={() => void selar()}
         />}
       </div>
+
+      <GavetaForja aberta={passosAbertos} onFechar={() => setPassosAbertos(false)} rotulo={indice} titulo="Passos da forja" className="fj-gaveta--passos">
+        <MenuLateral step={passo} setStep={(n) => { c.irPara(n); setPassosAbertos(false); }} completos={c.passosCompletos} nomeMesa={nomeMesa} status={status} oculto={ocultoPasso} />
+      </GavetaForja>
 
       {avatar.abrindo && (
         <EnvioImagem
@@ -216,6 +241,7 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
         characterId={progressao.characterId} alvo={progressao.alvo}
         onConcluir={() => { const id = progressao.characterId; setProgressao(null); onConcluir?.(id); }} />}
     </div>
+    </ProvedorForjaCompacta>
   );
 }
 
@@ -290,20 +316,63 @@ function useAvatarDaForja() {
 }
 type AvatarDaForja = ReturnType<typeof useAvatarDaForja>;
 
-export function BarraTopo({ group, label, onExit }: { group: string; label: string; onExit: () => void }) {
+/**
+ * Topo da Forja. Compacta (abaixo de 900px), vira uma linha só: sair,
+ * o passo com o `indice` ("03 / 09") no lugar do grupo, e a `identidade`
+ * (avatar e Rank), que no desktop fica na placa da lateral.
+ */
+export function BarraTopo({ group, label, onExit, indice, identidade }: { group: string; label: string; onExit: () => void; indice?: string; identidade?: ReactNode }) {
   return (
     <header className="fj-topo">
       <button type="button" onClick={onExit} className="fj-topo__sair">
-        <span className="fj-topo__sair-seta" aria-hidden="true">«</span> Sair da forja
+        <span className="fj-topo__sair-seta" aria-hidden="true">«</span> <span className="fj-topo__sair-texto">Sair da forja</span>
       </button>
       <div className="fj-topo__placa">
         <div className="fj-ch-plate fj-topo__placa-corpo">
           <div className="fj-topo__grupo">{group}</div>
+          {indice && <div className="fj-topo__indice" aria-hidden="true">{indice}</div>}
           <div className="fj-topo__passo fj-glow">{label}</div>
         </div>
         <div className="fj-topo__placa-fio" />
       </div>
+      {identidade && <div className="fj-topo__identidade">{identidade}</div>}
     </header>
+  );
+}
+
+/** Trilho da Forja compacta: um segmento por passo; ciano feito, âmbar o atual. Só leitura. */
+function TrilhoPassos({ passos, atual, completos }: { passos: number[]; atual: number; completos: boolean[] }) {
+  return (
+    <div className="fj-trilho" aria-hidden="true">
+      {passos.map((i) => <span key={i} className={`fj-trilho__passo ${i === atual ? "fj-trilho__passo--atual" : completos[i] ? "fj-trilho__passo--feito" : ""}`} />)}
+    </div>
+  );
+}
+
+/** Rank inicial com o menu de troca (placa da lateral e topo compacto). */
+function SeletorRank({ ranking, onRankingChange }: { ranking: RankingV12; onRankingChange?: (ranking: RankingV12) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fechar = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setAberto(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAberto(false); };
+    document.addEventListener("pointerdown", fechar);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", fechar); document.removeEventListener("keydown", escape); };
+  }, [aberto]);
+  return (
+    <div className="fj-placa__rank-wrap" ref={menuRef}>
+      <button type="button" className="fj-placa__rank" aria-label={onRankingChange ? `Ranking ${ranking}. Alterar ranking inicial` : `Ranking ${ranking}`}
+        aria-expanded={aberto} aria-haspopup="true" disabled={!onRankingChange} onClick={() => setAberto((v) => !v)}>
+        <span className="fj-placa__rank-rotulo">Rank</span>
+        <span className="fj-placa__rank-valor fj-glow">{ranking}</span>
+      </button>
+      {aberto && <div className="fj-placa__rank-menu" role="group" aria-label="Ranking inicial do personagem">
+        {RANKINGS_V12.map((rank) => <button key={rank} type="button" aria-pressed={ranking === rank}
+          onClick={() => { onRankingChange?.(rank); setAberto(false); }} className="fj-placa__rank-opcao">{rank}</button>)}
+      </div>}
+    </div>
   );
 }
 
@@ -353,18 +422,8 @@ function MenuLateral({ step, setStep, completos, nomeMesa, status, oculto = () =
 }
 
 function PlacaIdentidade({ d, avatar, progress, ranking, onRankingChange }: { d: DraftV12; avatar: string; progress: number; ranking: RankingV12; onRankingChange?: (ranking: RankingV12) => void }) {
-  const [aberto, setAberto] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!aberto) return;
-    const fechar = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setAberto(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAberto(false); };
-    document.addEventListener("pointerdown", fechar);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", fechar); document.removeEventListener("keydown", escape); };
-  }, [aberto]);
   return (
-    <div>
+    <div className="fj-placa-wrap">
       <div className="fj-placa">
         <div className="fj-ch-l fj-placa__corpo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -374,17 +433,7 @@ function PlacaIdentidade({ d, avatar, progress, ranking, onRankingChange }: { d:
             <Mono tom="cy">RPI #0417 · {d.codinome || "—"}</Mono>
           </div>
         </div>
-        <div className="fj-placa__rank-wrap" ref={menuRef}>
-          <button type="button" className="fj-placa__rank" aria-label={onRankingChange ? `Ranking ${ranking}. Alterar ranking inicial` : `Ranking ${ranking}`}
-            aria-expanded={aberto} aria-haspopup="true" disabled={!onRankingChange} onClick={() => setAberto((v) => !v)}>
-            <span className="fj-placa__rank-rotulo">Rank</span>
-            <span className="fj-placa__rank-valor fj-glow">{ranking}</span>
-          </button>
-          {aberto && <div className="fj-placa__rank-menu" role="group" aria-label="Ranking inicial do personagem">
-            {RANKINGS_V12.map((rank) => <button key={rank} type="button" aria-pressed={ranking === rank}
-              onClick={() => { onRankingChange?.(rank); setAberto(false); }} className="fj-placa__rank-opcao">{rank}</button>)}
-          </div>}
-        </div>
+        <SeletorRank ranking={ranking} onRankingChange={onRankingChange} />
       </div>
       <div className="fj-sincronia">
         <Mono>Sincronia</Mono>
@@ -398,8 +447,10 @@ function PlacaIdentidade({ d, avatar, progress, ranking, onRankingChange }: { d:
   );
 }
 
-function Doca({ step, setStep, oculto = () => false, pendentes, podeSelar, enviando, erro, rotuloSelar, onSelar }: {
+function Doca({ step, setStep, onPassos, oculto = () => false, pendentes, podeSelar, enviando, erro, rotuloSelar, onSelar }: {
   step: number;
+  /** Abre a gaveta com os passos (só aparece na Forja compacta). */
+  onPassos: () => void;
   /** Passo que não existe agora (Progressão com rank F): a navegação pula. */
   oculto?: (i: number) => boolean;
   setStep: (n: number) => void;
@@ -433,7 +484,10 @@ function Doca({ step, setStep, oculto = () => false, pendentes, podeSelar, envia
   const motivo = pendentes > 0 ? "Resolva as pendências da Revisão." : !podeSelar ? "O Selar cria o personagem dentro da mesa." : undefined;
   return (
     <footer className="fj-doca">
-      <button type="button" onClick={() => setStep(anterior(step))} className="fj-doca__voltar"><Key k="Q" /> Voltar</button>
+      <button type="button" onClick={() => setStep(anterior(step))} className="fj-doca__voltar"><Key k="Q" /> <span className="fj-doca__voltar-seta" aria-hidden="true">‹</span> Voltar</button>
+      <button type="button" onClick={onPassos} className="fj-doca__passos" aria-label="Passos da forja" aria-haspopup="dialog">
+        <ListOrdered aria-hidden="true" size={20} strokeWidth={2} />
+      </button>
       {!mostrarSelar ? (
         <button type="button" onClick={() => setStep(proximo(step))} className="fj-doca__avancar">
           <span className="fj-ch fj-doca__proximo">{PASSOS[proximo(step)].label} ›</span>
@@ -441,7 +495,7 @@ function Doca({ step, setStep, oculto = () => false, pendentes, podeSelar, envia
         </button>
       ) : (
         <div className="fj-doca__selo">
-          {erro ? <span className="fj-doca__erro" role="alert">{erro}</span> : pendentes > 0 ? <Mono tom="am">{pendentes} pendência{pendentes > 1 ? "s" : ""}</Mono> : null}
+          {erro ? <span className="fj-doca__erro" role="alert">{erro}</span> : pendentes > 0 ? <Mono tom="am" className="fj-doca__pendencias">{pendentes} pendência{pendentes > 1 ? "s" : ""}</Mono> : null}
           <button type="button" disabled={!podeSelarAgora} aria-busy={enviando} onClick={onSelar} title={motivo} className="fj-ch fj-doca__selar">
             {enviando ? "Selando…" : rotuloSelar}
           </button>
@@ -702,7 +756,8 @@ const RECURSOS: Array<{ id: string; nome: string; base: string }> = [
   { id: "correr", nome: "Correr", base: "CORPO" },
 ];
 
-function lateral({ c, catalogos, classe, view, regiaoCampanha, setRegiaoCampanha, pn, setPn }: Contexto & {
+function lateral({ c, catalogos, classe, view, regiaoCampanha, setRegiaoCampanha, pn, setPn, avatar }: Contexto & {
+  avatar: string;
   regiaoCampanha: RegiaoIdV12 | null;
   setRegiaoCampanha?: (id: RegiaoIdV12) => void;
   pn: boolean;
@@ -759,11 +814,11 @@ function lateral({ c, catalogos, classe, view, regiaoCampanha, setRegiaoCampanha
     case 6: return <PericiasLateral classe={classe} catalogos={catalogos} />;
     case 7: return <VertenteLateral d={d} set={set} id={view.vertente} />;
     case 8: return <ProgressaoLateral etapas={c.etapas} />;
-    default: return <Revisao c={c} catalogos={catalogos} classe={classe} pn={pn} setPn={setPn} />;
+    default: return <Revisao c={c} catalogos={catalogos} classe={classe} pn={pn} setPn={setPn} avatar={avatar} />;
   }
 }
 
-function Revisao({ c, catalogos, classe, pn, setPn }: { c: Criacao; catalogos: CatalogosCriacaoV12; classe?: ClassContentV12; pn: boolean; setPn: (v: boolean) => void }) {
+function Revisao({ c, catalogos, classe, pn, setPn, avatar }: { c: Criacao; catalogos: CatalogosCriacaoV12; classe?: ClassContentV12; pn: boolean; setPn: (v: boolean) => void; avatar: string }) {
   const { d, forja } = c;
   const nomes = (lista: { slug: string; nome: string }[], escolhas: DraftV12["qualidades"]) => escolhas.map((e) => `${lista.find((x) => x.slug === e.id)?.nome ?? e.titulo?.trim() ?? e.id} (${e.pontos})`).join(", ");
   const regiao = REGIOES.find((r) => r.id === d.regiaoId)?.nome ?? "";
@@ -783,7 +838,16 @@ function Revisao({ c, catalogos, classe, pn, setPn }: { c: Criacao; catalogos: C
     ["Vertente", VERTENTES_ACERVO.find((x) => x.id === d.vertente)?.nome ?? ""],
   ];
   return (
-    <div className="fj-pilha">
+    <div className="fj-pilha fj-revisao">
+      {/* Compacta: o holograma do centro sai e o retrato fica aqui, ao lado do nome. */}
+      <div className="fj-revisao__id">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <span className="fj-ch-shield fj-revisao__retrato"><img src={avatar} alt="" /></span>
+        <div className="fj-revisao__id-texto">
+          <div className="fj-revisao__nome">{d.nome || "Sem nome"}</div>
+          <Mono tom="cy">RPI #0417 · {d.codinome || "—"}</Mono>
+        </div>
+      </div>
       <Panel title="Registro final" right={<Mono tom="cy">RPI #0417</Mono>}>
         {forja.conceito && <p className="fj-revisao__conceito">“{forja.conceito}”</p>}
         {rows.map(([k, v]) => (
@@ -801,7 +865,7 @@ function Revisao({ c, catalogos, classe, pn, setPn }: { c: Criacao; catalogos: C
         )}
       </Panel>
       {c.pendencias.length > 0 && (
-        <Panel ambar title="Pendências" right={<span className="fj-ficha-tracos__sobra fj-ficha-tracos__sobra--escuro">{c.pendencias.length}</span>}>
+        <Panel ambar className="fj-revisao__pendencias" title="Pendências" right={<span className="fj-ficha-tracos__sobra fj-ficha-tracos__sobra--escuro">{c.pendencias.length}</span>}>
           <ul className="fj-pendencias">
             {c.pendencias.map((p) => (
               <li key={p.texto}>
