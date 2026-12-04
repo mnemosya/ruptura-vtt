@@ -1002,7 +1002,7 @@ export function PersonagensTab({
                     <IconeVazio size={22} strokeWidth={1.5} />
                   </span>
                   <strong>
-                    {buscando ? "Nenhum resultado" : ehNarrador ? "Nenhum personagem na campanha" : "Nenhum personagem sob seu controle"}
+                    {buscando ? "Nenhum resultado" : ehNarrador ? "Nenhum personagem na campanha" : "Sem personagens"}
                   </strong>
                   {buscando && <p>Tente buscar por outro nome.</p>}
                   {!buscando && !ehNarrador && <p>Quando você controlar um personagem nesta campanha, ele aparecerá aqui.</p>}
