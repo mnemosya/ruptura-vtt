@@ -69,9 +69,9 @@ export const ABAS: ConsoleTabDef[] = [
   { id: "mochila", label: "Inventário", Icon: iconeMercado("backpack") },
   { id: "magias", label: "Magias", Icon: MagiasIcon },
   { id: "escalpos", label: "Escalpos", Icon: EscalposIcon },
-  { id: "caracteristicas", label: "Identidade", Icon: iconeMercado("noun_id_7920951") },
   { id: "acoes", label: "Ações", Icon: AcoesIcon },
   { id: "ruptura", label: "Rupturas", Icon: iconeMercado("rupturas-2-cartas") },
+  { id: "caracteristicas", label: "Identidade", Icon: iconeMercado("noun_id_7920951") },
   { id: "classe", label: "Classe", Icon: EscudoIcon },
 ];
 

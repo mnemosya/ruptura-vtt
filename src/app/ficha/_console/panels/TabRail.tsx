@@ -6,7 +6,7 @@
  * ícone, no hover ou no foco por teclado, com um pequeno atraso (evita
  * flicker ao passar o mouse de raspão).
  *
- * Divisores separam Personagem e Classe das demais abas.
+ * Um divisor separa Personagem, Classe e Ações das demais abas.
  * O modo Painel saiu — o Console é sempre "Foco" (uma aba por vez,
  * com Personagem como aba própria), então não há mais grupo de modos.
  *
@@ -15,7 +15,6 @@
  */
 
 import { ABAS, ICONES_CLASSE, PersonagemIcon, type ConsoleTabDef, type AbaId } from "../tabs";
-import { Fragment } from "react";
 import { useFichaCompacta } from "../useFichaCompacta";
 
 const NOMES_CLASSE: Readonly<Record<string, string | undefined>> = {
@@ -82,6 +81,11 @@ export function TabRail({
 }) {
   // Na ficha compacta (celular) o trilho vira a barra de abas embaixo.
   const compacta = useFichaCompacta();
+  const acoes = ABAS.find(({ id }) => id === "acoes");
+  const classe = ABAS.find(({ id }) => id === "classe");
+  const nomeClasse = classeId ? NOMES_CLASSE[classeId] : undefined;
+  const tituloClasse = nomeClasse ? `Classe: ${nomeClasse}` : "Classe";
+  const IconeClasse = classeId ? ICONES_CLASSE[classeId] ?? classe?.Icon : classe?.Icon;
   return (
     <nav className="rc-tabrail" role="tablist" aria-label="Seções do console" aria-orientation={compacta ? "horizontal" : "vertical"}>
       <div className="rc-tabrail-group">
@@ -92,29 +96,37 @@ export function TabRail({
           id="personagem"
           Icon={PersonagemIcon}
         />
+        {temClasse && classe && IconeClasse && <TabBotao
+          selecionada={aba === classe.id}
+          label={alertas?.[classe.id] ? `${tituloClasse} · pendente` : tituloClasse}
+          alerta={!!alertas?.[classe.id]}
+          onClick={() => onChangeAba(classe.id)}
+          id={classe.id}
+          Icon={IconeClasse}
+        />}
+        {acoes && <TabBotao
+          selecionada={aba === acoes.id}
+          label={alertas?.[acoes.id] ? `${acoes.label} · pendente` : acoes.label}
+          alerta={!!alertas?.[acoes.id]}
+          onClick={() => onChangeAba(acoes.id)}
+          id={acoes.id}
+          Icon={acoes.Icon}
+        />}
       </div>
       <div className="rc-tabrail-divider" aria-hidden="true" />
 
       <div className="rc-tabrail-group">
-        {ABAS.filter(({ id }) => id !== "classe" || temClasse).map(({ id, label, Icon: IconAba }) => {
-          const slug = id === "classe" ? classeId : undefined;
-          const nome = slug ? NOMES_CLASSE[slug] : undefined;
-          const titulo = nome ? `${label}: ${nome}` : label;
-          const Icon = slug ? ICONES_CLASSE[slug] ?? IconAba : IconAba;
-          return (
-            <Fragment key={id}>
-              {id === "classe" && <div className="rc-tabrail-divider" aria-hidden="true" />}
+        {ABAS.filter(({ id }) => id !== "acoes" && id !== "classe").map(({ id, label, Icon }) => (
               <TabBotao
+              key={id}
               selecionada={aba === id}
-              label={alertas?.[id] ? `${titulo} · pendente` : titulo}
+              label={alertas?.[id] ? `${label} · pendente` : label}
               alerta={!!alertas?.[id]}
               onClick={() => onChangeAba(id)}
               id={id}
               Icon={Icon}
               />
-            </Fragment>
-          );
-        })}
+        ))}
       </div>
 
     </nav>
