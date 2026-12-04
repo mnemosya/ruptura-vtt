@@ -930,6 +930,7 @@ export function PersonagensTab({
 
   const buscando = consulta.trim().length > 0;
   const IconeVazio = buscando ? Search : UserRound;
+  const temPersonagens = dados?.entradas.some((entrada) => incluirArquivados || !entrada.arquivado);
 
   return (
     <div className="rv-pn-aba">
@@ -1020,10 +1021,9 @@ export function PersonagensTab({
             {arvore && renderizarNo(arvore, 0)}
           </div>
 
-          {/* RODAPÉ — criar personagem e pasta para quem organiza a mesa. */}
-          <RodapeAcoes>
-            <div className="rv-pn-filtros">
-              {podeCriarPersonagem && (
+          {temPersonagens && podeCriarPersonagem && (
+            <RodapeAcoes>
+              <div className="rv-pn-filtros">
                 <span className="rv-pn-filtros-acoes">
                   <BotaoNovoPersonagem
                     desabilitado={ocupado}
@@ -1047,9 +1047,9 @@ export function PersonagensTab({
                     </BotaoAba>
                   )}
                 </span>
-              )}
-            </div>
-          </RodapeAcoes>
+              </div>
+            </RodapeAcoes>
+          )}
         </div>
 
         {/* Só aparece na janela larga (ver `painel.css`) — na coluna
