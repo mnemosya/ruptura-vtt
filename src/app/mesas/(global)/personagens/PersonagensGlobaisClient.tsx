@@ -16,7 +16,7 @@
  * campanha, o personagem volta para cá como "sem campanha".
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { capaDaCampanha, relativeTime } from "../../_global/parts";
@@ -26,6 +26,16 @@ import { usePresence } from "../../../_design/usePresence";
 import { useCamada } from "../../../_design/camadas";
 import { JanelaNovoPersonagem } from "../../[campaignId]/vtt/_painel/janelas/JanelaNovoPersonagem";
 import { cancelarPedidoAction, enviarParaCampanhaAction } from "./acoes";
+
+/** Até 900px o painel do personagem vira gaveta (mesmo corte do `@media` em `areaV1.css`). */
+const MQ_COMPACTO = "(max-width: 900px)";
+function useCompacto(): boolean {
+  return useSyncExternalStore(
+    (avisar) => { const mq = window.matchMedia(MQ_COMPACTO); mq.addEventListener("change", avisar); return () => mq.removeEventListener("change", avisar); },
+    () => window.matchMedia(MQ_COMPACTO).matches,
+    () => false,
+  );
+}
 
 export interface PersonagemLinha {
   id: string;
@@ -107,6 +117,10 @@ export default function PersonagensGlobaisClient({
   const [criando, setCriando] = useState(false);
   const [enviando, setEnviando] = useState<PersonagemLinha | null>(null);
   const [selId, setSelId] = useState<string | null>(personagens[0]?.id ?? null);
+  // No celular o painel fica embaixo da lista inteira: tocar num card abre ele numa gaveta.
+  const compacto = useCompacto();
+  const [gaveta, setGaveta] = useState(false);
+  useEffect(() => { if (!compacto) setGaveta(false); }, [compacto]);
   /** Cresce a cada filtro/busca: os cards entram de novo em cascata. */
   const [lista, setLista] = useState(0);
 
@@ -204,7 +218,7 @@ export default function PersonagensGlobaisClient({
                   return (
                     <li key={`${p.id}-${lista}`} className="v1-carta-a" style={{ animationDelay: `${(0.12 + i * 0.03).toFixed(2)}s` }}>
                       <div className={`v1-card v1-pc${sel ? " is-sel" : ""}`} data-estado={estado} data-testid="personagem-item">
-                        <button type="button" className="v1-u v1-sel" onClick={() => setSelId(p.id)} aria-pressed={sel} aria-label={`Selecionar ${p.name}`}>
+                        <button type="button" className="v1-u v1-sel" onClick={() => { setSelId(p.id); if (compacto) setGaveta(true); }} aria-pressed={sel} aria-label={`Selecionar ${p.name}`}>
                           <Rosto p={p} classe="v1-arte" />
                           <span className="v1-pc-veu" aria-hidden="true" />
                           <span className="v1-canto v1-c1" aria-hidden="true" /><span className="v1-canto v1-c2" aria-hidden="true" />
@@ -228,14 +242,17 @@ export default function PersonagensGlobaisClient({
       </div>
 
       {!errorInicial && selecionado && (
-        <PainelPersonagem key={selecionado.id} p={selecionado} onEnviar={() => setEnviando(selecionado)} />
+        <PainelPersonagem key={selecionado.id} p={selecionado} onEnviar={() => setEnviando(selecionado)}
+          gaveta={compacto && gaveta} onFechar={() => setGaveta(false)} />
       )}
     </main>
   );
 }
 
-function PainelPersonagem({ p, onEnviar }: { p: PersonagemLinha; onEnviar: () => void }) {
+function PainelPersonagem({ p, onEnviar, gaveta, onFechar }: { p: PersonagemLinha; onEnviar: () => void; gaveta: boolean; onFechar: () => void }) {
   const router = useRouter();
+  const ref = useRef<HTMLElement | null>(null);
+  useCamada({ aberta: gaveta, fechar: onFechar, raiz: ref, modal: true });
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const estado = estadoDe(p);
@@ -258,9 +275,14 @@ function PainelPersonagem({ p, onEnviar }: { p: PersonagemLinha; onEnviar: () =>
   ];
 
   return (
-    <aside className="v1-pg-lado v1-e3" aria-label="Personagem selecionado">
+    <>
+    {/* Na gaveta (celular) o véu reaproveita o dos modais: trava a rolagem de trás no toque. */}
+    {gaveta && <div className="v1-veu v1-pg-veu" onMouseDown={onFechar} aria-hidden="true" />}
+    <aside ref={ref} className={`v1-pg-lado v1-e3${gaveta ? " is-aberta" : ""}`} aria-label="Personagem selecionado"
+      {...(gaveta ? { role: "dialog", "aria-modal": true, tabIndex: -1 } : {})}>
       <section className="v1-pd" data-estado={estado}>
         <div className="v1-pd-arte">
+          {gaveta && <button type="button" className="v1-u v1-fechar" onClick={onFechar} aria-label="Fechar"><X size={14} /></button>}
           <Rosto p={p} classe="v1-pd-img v1-wipe-a" />
           <div className="v1-pd-veu" aria-hidden="true" />
           <span className="v1-desliza-a v1-d1 v1-pd-estado">◆ {ROTULO_ESTADO[estado]}</span>
@@ -303,6 +325,7 @@ function PainelPersonagem({ p, onEnviar }: { p: PersonagemLinha; onEnviar: () =>
         </div>
       </section>
     </aside>
+    </>
   );
 }
 
