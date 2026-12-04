@@ -4,10 +4,7 @@
 .ar-raiz{--ar-fundo:#06121c;--ar-verde:#3ddc84;--ar-oxa:var(--font-oxanium),"Oxanium",sans-serif;--ar-mono:var(--font-mono),"JetBrains Mono",ui-monospace,monospace;--ar-plex:var(--font-plex),"IBM Plex Sans",sans-serif;
   color:#d6e6ee;font-family:var(--ar-plex)}
 /* Cartão padrão do console (`.rc-eq-card-outer`): cabeçalho no topo, conteúdo rolando por dentro, rodapé fixo. */
-/* Mesmo chão dos outros módulos (`.hx` + `.hx-scan` de hud-base.css):
-   abismo #06121c e linhas de varredura, sem a grade. */
-.ar-tela{position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;background-color:var(--ar-fundo)}
-.ar-tela::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-linear-gradient(0deg,color-mix(in srgb,#00d4ff 4%,transparent) 0 1px,transparent 1px 3px)}
+.ar-tela{position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 .ar-rolagem{flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;padding-bottom:28px}
 .ar-rolagem::-webkit-scrollbar{display:none}
 .ar-rolagem>*{flex:none}

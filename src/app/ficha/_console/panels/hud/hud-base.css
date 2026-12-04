@@ -1,3 +1,5 @@
+@import "../../../../_design/console-fundo.css";
+
 /* =====================================================================
    Base das prévias HUD (Mercado, Equipamento, Magias) — tradução das
    utilidades Tailwind do protótipo `inventario equip magia/` para a
@@ -29,7 +31,7 @@
   --hx-r-raro: #8b5cf6;
 
   position: relative; color: var(--hx-ice); font-family: var(--hx-corpo);
-  background: var(--hx-abismo); box-sizing: border-box;
+  background-color: var(--hx-abismo); box-sizing: border-box;
 }
 .hx *, .hx *::before, .hx *::after { box-sizing: border-box; }
 :where(.hx) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -58,11 +60,6 @@
 /* texturas */
 .hx-scan { background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--hx-cy) 4%, transparent) 0 1px, transparent 1px 3px); }
 .hx-hexgrid { background-image: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--hx-cy) 8%, transparent) 1px, transparent 1.5px); background-size: 22px 22px; }
-.hx-grade::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
-  background-image: linear-gradient(color-mix(in srgb, var(--hx-cy) 6%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--hx-cy) 6%, transparent) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
 
 /* moldura no tamanho do Console (860 × 760), com o cabeçalho canônico */
 .hx-console { position: relative; display: flex; flex-direction: column; width: 860px; height: 760px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--hx-cy) 15%, transparent); background: var(--hx-casco); }
@@ -588,7 +585,7 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 /* ── Equipamentos na ficha compacta (celular) ──────────────────────
    Sem silhueta: os encaixes em grade de duas colunas, em três grupos.
    A gaveta do encaixe e a ficha do item sobem de baixo como folha. */
-.hx-eqc { display: flex; flex-direction: column; gap: 18px; padding: 14px 12px 20px; background: transparent; }
+.hx-eqc { display: flex; flex-direction: column; gap: 18px; padding: 14px 12px 20px; }
 .hx-eqc-titulo { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--hx-cy, #00d4ff); }
 .hx-eqc-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hx-eqc-celula {

@@ -233,7 +233,7 @@ export function InventarioHud(props: PropsInventarioHud) {
   const livre = capacidade - ocupados;
 
   return (
-    <div className={`ih ${oxanium.variable}`} data-selecao={emSelecao || undefined} onKeyDown={aoTeclar}>
+    <div className={`ih rc-fundo-modulo ${oxanium.variable}`} data-selecao={emSelecao || undefined} onKeyDown={aoTeclar}>
       <div className="ih-topo">
         {/* Faixa 1: onde o item está + saldo. Faixa 2: ferramentas. */}
         <div className="ih-topo-linha">

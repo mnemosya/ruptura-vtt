@@ -310,9 +310,8 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
     <section className="rc-eq-outer" aria-label="Ações">
       <div className="rc-eq-card-outer rc-inv-moldura">
         <CabecalhoModulo id="ID://AÇÕES" mod="MOD.ACTIONS // 11" />
-        <div className={`rc-inv hx hx-grade ha ${oxanium.variable}`} data-testid="console-acoes" data-vivo={vivo || undefined} style={{ ["--ha-k" as string]: COR_CENA[cena] }}>
+        <div className={`rc-inv hx rc-fundo-modulo ha ${oxanium.variable}`} data-testid="console-acoes" data-vivo={vivo || undefined} style={{ ["--ha-k" as string]: COR_CENA[cena] }}>
           {/* Mesmo fundo de Magias: abismo + grade + varredura. */}
-          <div className="hx-scan" style={{ position: "absolute", inset: 0, opacity: .6, pointerEvents: "none" }} aria-hidden="true" />
           <div className="ha-topo">
             <div className="ha-cenas" role="tablist" aria-label="Cena">
               {(["combate", "investigacao", "trama"] as CenaAcao[]).map((c) => (

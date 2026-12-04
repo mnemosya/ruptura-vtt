@@ -299,7 +299,7 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
   if (passo === "marca") {
     const cor = COR_FAMILIA[marca.familia];
     return (
-      <Moldura><div className={`hx hx-grade rp ${oxanium.variable}`} data-passo="marca" data-testid="console-ruptura">
+      <Moldura><div className={`hx rc-fundo-modulo rp ${oxanium.variable}`} data-passo="marca" data-testid="console-ruptura">
         {cabecalhoPasso}
         <div className="rp-marca-legenda" aria-hidden="true">
           <span className="rp-k">Escolha 1 Marca · é permanente</span>
@@ -376,7 +376,7 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
     const tipo = TIPOS_TRACO[tipoVisto - 1];
     const corTipo = COR_TIPO_TRACO[tipoVisto - 1];
     return (
-      <Moldura><div className={`hx hx-grade rp ${oxanium.variable}`} data-passo="traco" data-testid="console-ruptura">
+      <Moldura><div className={`hx rc-fundo-modulo rp ${oxanium.variable}`} data-passo="traco" data-testid="console-ruptura">
         {cabecalhoPasso}
         <div className="rp-traco">
           <div className="rp-traco-roda">
@@ -440,7 +440,7 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
   );
 
   return (
-    <Moldura><div className={`hx hx-grade rp ${oxanium.variable}`} data-passo="visao" data-testid="console-ruptura">
+    <Moldura><div className={`hx rc-fundo-modulo rp ${oxanium.variable}`} data-passo="visao" data-testid="console-ruptura">
 
       <section className="rp-hero" data-pendente={pendente || undefined}>
         <div className="rp-anel">

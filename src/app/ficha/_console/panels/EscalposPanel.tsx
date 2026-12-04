@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Cpu, Layers, Search, Trash2, Wrench, X, type LucideProps } from "lucide-react";
 import { formatTechnicalContentField, type TechnicalContentItem } from "../../../../lib/content";
@@ -137,7 +137,7 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
   const contar = (id: string) => registros.filter(e => regiaoEscalpo(e.modelo).id === id).length;
   return <section className="rc-eq-outer" aria-label="Escalpos"><div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://ESCALPOS" mod="MOD.SCALPS // 08" />
-    <div className={`rc-inv hx hx-grade hs hs-motion ${oxanium.variable}`} data-testid="console-escalpos" data-entrada-encerrada={entradaEncerrada || undefined} onPointerDownCapture={() => setEntradaEncerrada(true)} onFocusCapture={() => setEntradaEncerrada(true)} style={{ ["--hs-cor" as string]: COR }}>
+    <div className={`rc-inv hx rc-fundo-modulo rc-fundo-modulo--animado hs hs-motion ${oxanium.variable}`} data-testid="console-escalpos" data-entrada-encerrada={entradaEncerrada || undefined} onPointerDownCapture={() => setEntradaEncerrada(true)} onFocusCapture={() => setEntradaEncerrada(true)} style={{ ["--hs-cor" as string]: COR }}>
       <div className="hs-body-column">
         <div className="hs-body-tools">{regiao !== "todos" && <button type="button" onClick={() => setRegiao("todos")}>Ver todos os escalpos</button>}<button type="button" onClick={() => setGuia(true)} aria-label="Guia de escalpos"><BookOpen size={15} /></button></div>
         <nav className="hs-mobile-systems" aria-label="Sistemas de escalpos">{REGIOES_ESCALPOS.filter(r => NOS.some(n => n.id === r.id) || contar(r.id) > 0).map(r => { const Icon = ICONES[r.id]; return <button type="button" key={r.id} aria-pressed={regiao === r.id} onClick={() => setRegiao(regiao === r.id ? "todos" : r.id)}><Icon size={16} /><span>{r.nome}</span></button>; })}</nav>
@@ -214,7 +214,6 @@ function pecaEscalpo(registro: Registro, api: EscalposApi): PecaHud {
         const quantidade = (api.character.inventario ?? []).filter(i => i.itemSlug === m.slug).reduce((s,i) => s + i.quantidade, 0);
         return <details key={m.slug}><summary><Layers size={14} /><span>{m.nome}{quantidade > 0 && <small>{quantidade} no inventário</small>}</span><ChevronDown size={13} /></summary><div><TextoComRegras texto={itemDescription(m)} glossario={api.glossario} /><p className="hs-module-price">{m.preco == null ? "Preço não informado" : moeda(m.preco)}</p></div></details>;
       })}<p className="hs-muted">Opções do catálogo; confirme os módulos instalados com o narrador.</p></section>}
-      {instancia && <details className="hs-record"><summary>Registro de instalação <ChevronDown size={13} /></summary>{Number.isFinite(Date.parse(instancia.instaladoEm)) && <p>Instalado em {new Date(instancia.instaladoEm).toLocaleDateString("pt-BR")}.</p>}<p className="hs-muted">Módulos instalados ainda não estão registrados nesta ficha.</p>{instancia.notas && <TextoComRegras texto={instancia.notas} glossario={api.glossario} />}{api.escalpos.comEfeitoAutomatico.has(instancia.id) && <p>Modificador passivo aplicado nas rolagens.</p>}</details>}
     </>,
   };
 }
@@ -222,23 +221,32 @@ function pecaEscalpo(registro: Registro, api: EscalposApi): PecaHud {
 function AcoesEscalpo({ registro, api, onConcluir }: { registro: Registro; api: EscalposApi; onConcluir: () => void }) {
   const [confirmando, setConfirmando] = useState(false);
   const [regiaoArs, setRegiaoArs] = useState<ArsRegiao | "">("");
+  const grupoDesgaste = useId();
   if (api.somenteLeitura || (!registro.instancia && !registro.modelo)) return null;
   const remover = !!registro.instancia;
   const escolherArs = !remover && ars(registro.modelo);
   const ocupadas = new Set((api.character.escalpos_instalados ?? []).filter(i => i.contentId === ARS_CONTENT_ID).map(i => i.regiaoArs));
   const selecionada = ARS_REGIOES.find(r => r.id === regiaoArs);
   const arsNaMochila = escolherArs && (api.character.inventario ?? []).some(i => i.itemSlug === ARS_CONTENT_ID && i.quantidade > 0);
-  return <footer className="hs-actions">
-    {remover && <label className="hs-region-label">Desgaste
-      <select aria-label={`Desgaste de ${registro.nome}`} value={registro.instancia?.desgaste ?? 0} onChange={e => api.escalpos.definirDesgaste(registro.instancia!.id, Number(e.target.value) as 0 | 1 | 2)}>
-        <option value={0}>0 · Íntegro</option><option value={1}>1 · Danificado</option><option value={2}>2 · Inativo</option>
-      </select>
-    </label>}
+  const instancia = registro.instancia;
+  return <footer className="hs-actions" data-instalado={remover || undefined}>
+    {instancia && <fieldset className="hs-wear">
+      <legend>Desgaste</legend>
+      <div className="hs-wear-options">
+        {([0, 1, 2] as const).map(nivel => (
+          <label key={nivel} className="hs-wear-option" data-nivel={nivel}>
+            <input type="radio" name={grupoDesgaste} value={nivel} checked={(instancia.desgaste ?? 0) === nivel}
+              onChange={() => api.escalpos.definirDesgaste(instancia.id, nivel)} />
+            <span className="hs-wear-cell"><span className="hs-wear-level">{nivel}</span>{" "}{nomeDesgaste(nivel)}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>}
     {confirmando ? <>
       <p>{remover ? "Remover o registro e seus modificadores automáticos?" : `O procedimento já foi realizado? ${selecionada ? `${selecionada.nome}: ${selecionada.mit} MIT, 1 espaço e −1 Integridade. ` : ""}${arsNaMochila ? "Uma ARS já comprada será retirada da mochila. " : "O registro não compra o escalpo nem retira itens do inventário. "}A Integridade atual não é ajustada automaticamente.`}</p>
       {escolherArs && <label className="hs-region-label">Região da ARS<select aria-label="Região da ARS" value={regiaoArs} onChange={e => setRegiaoArs(e.target.value as ArsRegiao | "")}><option value="">Selecione uma região</option>{ARS_REGIOES.map(r => <option key={r.id} value={r.id} disabled={ocupadas.has(r.id)}>{r.nome} · {r.mit} MIT · Ⱥ 1.500{ocupadas.has(r.id) ? " · instalada" : ""}</option>)}</select></label>}
       {escolherArs && ocupadas.size >= ARS_REGIOES.length && <p>Todas as regiões já estão registradas.</p>}
-      <div><button type="button" className="hs-back" onClick={() => setConfirmando(false)}><ArrowLeft size={14} /> Voltar</button><button type="button" className="cm-aprender" disabled={escolherArs && (!regiaoArs || ocupadas.has(regiaoArs))} onClick={() => { if (remover) api.escalpos.remover(registro.instancia!.id); else api.escalpos.instalar(registro.modelo!.slug, escolherArs ? regiaoArs as ArsRegiao : undefined); onConcluir(); setConfirmando(false); }}>{remover ? "Confirmar remoção" : "Confirmar instalação"}</button></div>
+      <div><button type="button" className="hs-back" onClick={() => setConfirmando(false)}><ArrowLeft size={14} /> Voltar</button><button type="button" className={remover ? "hs-remove hs-remove-confirm" : "cm-aprender"} disabled={escolherArs && (!regiaoArs || ocupadas.has(regiaoArs))} onClick={() => { if (instancia) api.escalpos.remover(instancia.id); else api.escalpos.instalar(registro.modelo!.slug, escolherArs ? regiaoArs as ArsRegiao : undefined); onConcluir(); setConfirmando(false); }}>{remover ? "Confirmar remoção" : "Confirmar instalação"}</button></div>
     </>
     : <button type="button" className={remover ? "hs-remove" : "cm-aprender"} onClick={() => setConfirmando(true)}>{remover ? <Trash2 size={14} /> : <Wrench size={14} />}{remover ? "Remover instalação" : "Registrar instalação"}</button>}
   </footer>;

@@ -139,7 +139,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
   return <section className={`rc-eq-outer ar-raiz ${oxanium.variable} ${plex.variable}`} aria-label="Classe Âncora">
     <div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
-    <div className="ar-tela" data-fase={fase}>
+    <div className="ar-tela rc-fundo-modulo" data-fase={fase}>
     <div className="ar-rolagem">
     <header className="ar-cab">
       <h2>ÂNCORA</h2>

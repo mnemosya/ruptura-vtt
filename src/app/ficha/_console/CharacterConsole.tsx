@@ -133,7 +133,7 @@ const ATRASOS_DA_TROCA = [0, 25, 45, 60, 70, 80];
 const BLOCOS_DA_ABA: Partial<Record<AbaId, string>> = {
   personagem: ".rc-nric-card, .rc-npr-card, .rc-vitals, .rc-ncond-wrap, .rc-skills-wrap, .rc-pins",
   ruptura: ".rp-anel, .rp-hero-lado, .rp-trilho, .rp-escada",
-  magias: ".rc-inv > .hx-grade > div:not(.hx-scan) > div > *",
+  magias: ".rc-inv > .rc-fundo-modulo > div > div > *",
 };
 
 export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAberto }: { aberto: boolean; onClose: () => void; api: ConsoleApi; abaInicial?: AbaId; comandoAberto?: { familia: "a" | "m"; id: string } | null }) {
@@ -592,7 +592,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       estados e perícias lado a lado (`.rc-foco-personagem`). */
   function renderPersonagem() {
     return (
-      <div className="rc-foco-personagem">
+      <div className="rc-foco-personagem rc-fundo-modulo">
         <IdentityAside
           api={api}
           avatarUrl={avatarUrl}

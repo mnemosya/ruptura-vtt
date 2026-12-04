@@ -223,9 +223,8 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
   if (compacta) return <EquipamentoCompacto {...props} sel={sel} ver={ver} abrir={abrir} setVer={setVer} />;
 
   return (
-    <div className={`hx hx-grade hx-eq-motion ${oxanium.variable}`} data-eq-entrada-encerrada={entradaEncerrada || undefined} onFocusCapture={() => setEntradaEncerrada(true)} style={{ position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}
+    <div className={`hx rc-fundo-modulo rc-fundo-modulo--animado hx-eq-motion ${oxanium.variable}`} data-eq-entrada-encerrada={entradaEncerrada || undefined} onFocusCapture={() => setEntradaEncerrada(true)} style={{ position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}
       onKeyDown={(ev) => { if (ev.key === "Escape") { if (ver) setVer(null); else setSel(null); } }}>
-      <div className="hx-scan" style={{ position: "absolute", inset: 0, opacity: .6, pointerEvents: "none" }} />
       <div style={{ position: "relative", display: "flex", height: "100%" }}>
         <div ref={palcoRef} style={{ position: "relative", minWidth: 0, flex: 1 }} onClick={(ev) => { if (!(ev.target as Element).closest("button,g[data-r]")) abrir(null); }}>
           <div style={{ position: "absolute", top: 0, height: "100%", width: PALCO, left: `calc(50% - ${PALCO / 2}px)` }}>
@@ -307,7 +306,7 @@ const GRUPOS_COMPACTOS: { titulo: string; encaixes: EncaixeHud[] }[] = [
 function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | null; ver: PecaHud | null; abrir: (e: EncaixeHud | null) => void; setVer: (p: PecaHud | null) => void }) {
   const { encaixes, sel, ver, abrir, setVer } = props;
   return (
-    <div className={`hx hx-grade hx-eqc ${oxanium.variable}`}>
+    <div className={`hx rc-fundo-modulo hx-eqc ${oxanium.variable}`}>
       {GRUPOS_COMPACTOS.map((g) => (
         <section key={g.titulo} className="hx-eqc-grupo" aria-label={g.titulo}>
           <h3 className="hx-mono hx-eqc-titulo">{g.titulo}</h3>

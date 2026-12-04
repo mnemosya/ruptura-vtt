@@ -159,7 +159,7 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
   return <section className={`rc-eq-outer ar-raiz ca-raiz te-raiz ${oxanium.variable} ${plex.variable}`} aria-label="Classe Técnico">
     <div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
-    <div className="ar-tela">
+    <div className="ar-tela rc-fundo-modulo">
     <div className="ar-rolagem">
       <header className="ar-cab">
         <h2>TÉCNICO</h2>

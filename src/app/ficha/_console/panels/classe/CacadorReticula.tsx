@@ -303,7 +303,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
   return <section className={`rc-eq-outer ar-raiz cr-raiz ${oxanium.variable} ${plex.variable}`} aria-label="Classe Caçador">
     <div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
-    <div className="ar-tela">
+    <div className="ar-tela rc-fundo-modulo">
     <div className="ar-rolagem">
     <header className="ar-cab">
       <h2>CAÇADOR</h2>

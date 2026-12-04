@@ -1,3 +1,5 @@
+@import "./console-fundo.css";
+
 /*
  * CONSOLE DO PERSONAGEM — janela flutuante da ficha.
  *
@@ -1678,7 +1680,6 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
 .rc-tabpanel {
   flex: 1; min-width: 0; min-height: 0; overflow: auto;
   border: 1px solid var(--rc-line);
-  background: var(--rc-panel);
   padding: 12px;
   display: flex; flex-direction: column;
 }
@@ -5162,35 +5163,13 @@ body.rc-livro-por-cima .fj-shell { z-index: 700; }
 .rc-tabpanel > .rc-eq-outer > .rc-eq-card-outer > .rc-modcab,
 .rc-tabpanel > .hc-panel > .rc-modcab,
 .rc-tabpanel > .hi-painel > .rc-modcab { display: none; }
+.rc-tabpanel > .rc-eq-outer > .rc-eq-card-outer { background: none; }
 .rc-tabpanel > .rc-eq-outer > .rc-eq-card-outer,
 .rc-tabpanel > .rc-eq-outer > .rc-eq-card-outer > .hx,
 .rc-tabpanel > .rc-eq-outer > .rc-eq-card-outer > .rc-inv > .hx,
 .rc-tabpanel > .hc-panel,
-.rc-tabpanel > .hi-painel { background: none; border: 0; border-radius: 0; }
-/* FUNDO DAS ABAS — o do Inventário, em todas menos Personagem.
-   As três camadas de `.ih` (inventario-hud.css): o degradê radial, a
-   grade de 48px que some nas bordas e as linhas de varredura. Moram no
-   contêiner das abas, que não rola (o `.rc-tabpanel` rola por dentro),
-   atrás do conteúdo. No Inventário o `.ih` cobre isto com o mesmo
-   desenho. Personagem não tem `.rc-tabsarea-main`. */
-.rc-tabsarea-main {
-  isolation: isolate;
-  background: radial-gradient(ellipse 70% 60% at 50% 45%, #0c1f2b 0%, #06121c 75%);
-}
-.rc-tabsarea-main::before,
-.rc-tabsarea-main::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.rc-tabsarea-main::before {
-  opacity: .35;
-  background-image:
-    linear-gradient(color-mix(in srgb, #00d4ff 6%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, #00d4ff 6%, transparent) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
-}
-.rc-tabsarea-main::after {
-  opacity: .6;
-  background-image: repeating-linear-gradient(0deg, color-mix(in srgb, #00d4ff 4%, transparent) 0 1px, transparent 1px 3px);
-}
+.rc-tabpanel > .hi-painel { border: 0; border-radius: 0; }
+.rc-tabsarea-main { isolation: isolate; }
 
 /* TROCA DE ABA — volta a uma aba de coreografia longa.
    A entrada por blocos é de CharacterConsole.tsx (e das folhas de

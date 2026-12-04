@@ -20,7 +20,7 @@
   --hi-pad:22px; --hi-fio:rgba(0,212,255,.14); --hi-ease:cubic-bezier(.23,1,.32,1);
   --hi-ch:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));
   flex:0 0 auto; width:100%; min-height:100%; border:1px solid #00d4ff30;
-  background:linear-gradient(#00d4ff03 1px,transparent 1px),#06121c; background-size:100% 4px; container-type:inline-size;
+  container-type:inline-size;
 }
 .hi-painel>.rc-modcab {--rc-cab-pad:0px;margin:0;width:100%;padding:0 10px;background:rgba(17,37,49,.7);}
 .hi-corpo {display:flex;flex-direction:column;gap:28px;padding:var(--hi-pad);}

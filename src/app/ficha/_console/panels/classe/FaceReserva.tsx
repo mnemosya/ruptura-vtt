@@ -226,7 +226,7 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
   return <section className={`rc-eq-outer ar-raiz ca-raiz fr-raiz ${oxanium.variable} ${plex.variable}`} aria-label="Classe Face">
     <div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
-    <div className="ar-tela">
+    <div className="ar-tela rc-fundo-modulo">
     <div className="ar-rolagem">
       <header className="ar-cab">
         <h2>FACE</h2>

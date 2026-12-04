@@ -547,8 +547,7 @@ export function MagiasHud(props: PropsMagiasHud) {
   const R = C_ANEL - 50, C = C_ANEL;
 
   return (
-    <div className={`hx hx-grade ${oxanium.variable}`} data-compacta={compacta || undefined} style={compacta ? { position: "relative", minHeight: "100%" } : { position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}>
-      <div className="hx-scan" style={{ position: "absolute", inset: 0, opacity: .6, pointerEvents: "none" }} />
+    <div className={`hx rc-fundo-modulo ${oxanium.variable}`} data-compacta={compacta || undefined} style={compacta ? { position: "relative", minHeight: "100%" } : { position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}>
       <div style={compacta ? { position: "relative", display: "flex", flexDirection: "column" } : { position: "relative", display: "grid", gridTemplateColumns: "420px minmax(0, 1fr)", height: "100%" }}>
         {/* anel */}
         <div ref={colunaAnel} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", ...(compacta ? { borderBottom: "1px solid rgba(0,212,255,.1)" } : { borderRight: "1px solid rgba(0,212,255,.1)" }) }}>
