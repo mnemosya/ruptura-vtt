@@ -2583,6 +2583,8 @@ textarea.rv-pn-input.rv-pn-input {
   border-radius: 0 10px 0 0 !important;
   corner-shape: round bevel round round !important;
 }
+/* Separa criar do zero ("Com assistente", "Em branco") de "Trazer existente". */
+.rv-pn-menu-novo .rv-pn-menu-divisor { flex: none; height: 1px; margin: 3px 8px; background: #16233a; }
 
 /* Busca de Personagens com o mesmo campo de "Buscar campanha" da área
    autenticada. A linha envolve só esta aba; BuscaDiretorio também serve

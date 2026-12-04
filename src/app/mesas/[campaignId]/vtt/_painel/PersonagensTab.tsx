@@ -33,13 +33,14 @@
  * substitui a ficha completa.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Archive,
   ArchiveRestore,
   ChevronDown,
   Copy,
+  CopyPlus,
   FolderPlus,
   FolderOpen,
   Folder,
@@ -75,6 +76,7 @@ import {
   criarPastaAction,
   criarPersonagemPainelAction,
   criarMeuPersonagemAction,
+  trazerPersonagemAction,
   duplicarPersonagemPainelAction,
   lerDiretorioPersonagensAction,
   lerResumoPersonagemAction,
@@ -93,6 +95,7 @@ import { useRolagemVelada } from "../_shell/useRolagemVelada";
 import { useJanelasDaMesa } from "../_shell/JanelasDaMesa";
 import { comecarLeitura, dadosDoEstado, falharLeitura, type EstadoAba } from "./tipos";
 import { DialogoConfirmar, DialogoTexto } from "./ui/Dialogo";
+import { JanelaTrazerPersonagem } from "./JanelaTrazerPersonagem";
 import { MIME_ITEM_BANDO, desserializarItemBando, type ItemTransferivel } from "./bandoModelo";
 
 
@@ -248,6 +251,7 @@ export function PersonagensTab({
     onConfirmar: (valor: string, marcado: boolean) => void;
   } | null>(null);
   const [confirmacao, setConfirmacao] = useState<{ titulo: string; mensagem: string; rotulo: string; onConfirmar: () => void } | null>(null);
+  const [trazendo, setTrazendo] = useState(false);
   const jaCarregouRef = useRef(false);
 
   // ── Prévia do dossiê (só aparece na janela larga; ver `painel.css`) ──
@@ -384,6 +388,15 @@ export function PersonagensTab({
         if (criado?.id) setPreviaId(criado.id);
       },
     });
+  }
+
+  /** "Trazer existente": a janela devolve o erro para mostrar no próprio rodapé. */
+  async function trazerPersonagem(characterId: string): Promise<string | null> {
+    const r = await trazerPersonagemAction(campaignId, characterId);
+    if (!r.ok) return r.erro ?? "Falha ao trazer o personagem.";
+    await carregar(incluirArquivados);
+    if (r.dados?.id) setPreviaId(r.dados.id);
+    return null;
   }
 
   function menuDaEntrada(e: React.MouseEvent, entrada: EntradaDiretorio) {
@@ -1014,6 +1027,7 @@ export function PersonagensTab({
                     testId="painel-personagens-vazio-criar"
                     onAssistente={abrirAssistente}
                     onEmBranco={pedirPersonagemEmBranco}
+                    onTrazer={() => setTrazendo(true)}
                   />
                 )}
               </div>
@@ -1030,6 +1044,7 @@ export function PersonagensTab({
                     testId={ehNarrador ? "painel-personagens-criar" : "painel-personagens-criar-jogador"}
                     onAssistente={abrirAssistente}
                     onEmBranco={pedirPersonagemEmBranco}
+                    onTrazer={() => setTrazendo(true)}
                   />
                   {podeAdministrar && (
                     <BotaoAba
@@ -1163,6 +1178,13 @@ export function PersonagensTab({
         onFechar={() => setMenu(null)}
       />
 
+      <JanelaTrazerPersonagem
+        aberto={trazendo}
+        campaignId={campaignId}
+        onFechar={() => setTrazendo(false)}
+        onTrazer={trazerPersonagem}
+      />
+
       <DialogoTexto
         aberto={pedido !== null}
         titulo={pedido?.titulo ?? ""}
@@ -1200,12 +1222,15 @@ function BotaoNovoPersonagem({
   testId,
   onEmBranco,
   onAssistente,
+  onTrazer,
 }: {
   abrirAbaixo?: boolean;
   desabilitado?: boolean;
   testId?: string;
   onEmBranco: () => void;
   onAssistente: () => void;
+  /** "Trazer existente": copia um personagem da conta de outra campanha ou sem campanha. */
+  onTrazer: () => void;
 }) {
   const ancora = useRef<HTMLSpanElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -1214,6 +1239,8 @@ function BotaoNovoPersonagem({
   const opcoes = [
     { id: "assistente", rotulo: "Com assistente", descricao: "Passo a passo da criação.", icone: <Wand2 size={12} />, acao: onAssistente },
     { id: "em-branco", rotulo: "Em branco", descricao: "Só o nome; a ficha se preenche depois.", icone: <UserPlus size={12} />, acao: onEmBranco },
+    // O divisor antes deste separa criar do zero de trazer um que já existe.
+    { id: "trazer", rotulo: "Trazer existente", descricao: "Copia um personagem seu de outra campanha ou sem campanha.", icone: <CopyPlus size={12} />, acao: onTrazer, divisor: true },
   ];
   useEffect(() => {
     if (!pos) return;
@@ -1255,14 +1282,17 @@ function BotaoNovoPersonagem({
         <div ref={lista} className="rv-seletor-lista rv-pn-menu-novo" role="menu" aria-label="Novo personagem"
           style={pos} data-testid={testId ? `${testId}-menu` : undefined}>
           {opcoes.map((o) => (
-            <button key={o.id} type="button" role="menuitem" className="rv-seletor-opcao" data-com-descricao="true"
-              onClick={() => { fechar(); o.acao(); }}>
-              <span className="rv-seletor-icone" aria-hidden="true">{o.icone}</span>
-              <span className="rv-seletor-texto">
-                <span className="rv-seletor-nome">{o.rotulo}</span>
-                <span className="rv-seletor-desc">{o.descricao}</span>
-              </span>
-            </button>
+            <Fragment key={o.id}>
+              {"divisor" in o && o.divisor && <span className="rv-pn-menu-divisor" role="separator" />}
+              <button type="button" role="menuitem" className="rv-seletor-opcao" data-com-descricao="true"
+                onClick={() => { fechar(); o.acao(); }} data-testid={testId ? `${testId}-${o.id}` : undefined}>
+                <span className="rv-seletor-icone" aria-hidden="true">{o.icone}</span>
+                <span className="rv-seletor-texto">
+                  <span className="rv-seletor-nome">{o.rotulo}</span>
+                  <span className="rv-seletor-desc">{o.descricao}</span>
+                </span>
+              </button>
+            </Fragment>
           ))}
         </div>,
         document.body,

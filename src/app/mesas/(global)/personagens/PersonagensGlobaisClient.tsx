@@ -11,8 +11,8 @@
  * decide a ação: abrir ficha · enviar para campanha · cancelar pedido.
  *
  * "Criar personagem" abre a Forja sem campanha. "Enviar para campanha"
- * abre um diálogo com as campanhas da conta: o pedido fica pendente até
- * o narrador aceitar (quem narra o destino entra direto). Ao sair de uma
+ * abre um diálogo com as campanhas da conta: o personagem entra direto,
+ * sem pedido ao narrador ("Pendente" sobra só para pedidos antigos). Ao sair de uma
  * campanha, o personagem volta para cá como "sem campanha".
  */
 
@@ -365,8 +365,7 @@ function VazioPersonagens({ onCriar }: { onCriar: () => void }) {
 
 /**
  * Escolha da campanha de destino, no modal da V1: faixa com o retrato e o
- * nome do personagem, a lista de campanhas e o rodapé com a nota e as
- * duas ações.
+ * nome do personagem, a lista de campanhas e o rodapé com as duas ações.
  */
 function DialogoEnviar({ p, destinos, onFechar }: { p: PersonagemLinha | null; destinos: CampanhaDestino[]; onFechar: () => void }) {
   const router = useRouter();
@@ -383,7 +382,6 @@ function DialogoEnviar({ p, destinos, onFechar }: { p: PersonagemLinha | null; d
   useCamada({ aberta: !!p, fechar: () => { if (!ocupado) onFechar(); }, raiz: modalRef, modal: true });
 
   if (!montado || !ultimo) return null;
-  const narra = destinos.find((d) => d.id === destino)?.narra ?? false;
 
   const enviar = async () => {
     if (!destino) { setErro("Escolha uma campanha."); return; }
@@ -434,15 +432,12 @@ function DialogoEnviar({ p, destinos, onFechar }: { p: PersonagemLinha | null; d
           )}
           {erro && <span role="alert" className="v1-campo-erro">{erro}</span>}
           <div className="v1-modal-rodape">
-            {destinos.length > 0 && <span className={`v1-modal-nota${narra ? " v1-modal-nota--am" : ""}`}>{narra ? "Você narra: entra direto." : "O narrador precisa aceitar."}</span>}
             <button type="button" className="v1-u v1-ghost v1-btn-cancelar" onClick={onFechar} disabled={ocupado}>Cancelar</button>
             {destinos.length > 0 && (
               <button type="button" className="v1-u v1-criar v1-btn-primario" onClick={() => void enviar()} disabled={ocupado} data-testid="personagem-enviar-confirmar">
-                {/* Os três rótulos empilhados: trocar o destino (narra ou não)
-                    e enviar não mudam a largura, e o Cancelar não desliza. */}
+                {/* Os dois rótulos empilhados: enviar não muda a largura, e o Cancelar não desliza. */}
                 <span className="v1-rotulos">
-                  <span data-inativo={ocupado || narra || undefined}>Enviar pedido <Seta /></span>
-                  <span data-inativo={ocupado || !narra || undefined}>Adicionar à campanha <Seta /></span>
+                  <span data-inativo={ocupado || undefined}>Adicionar à campanha <Seta /></span>
                   <span data-inativo={!ocupado || undefined}><Spinner size={13} className="mo-spin" /> Enviando…</span>
                 </span>
               </button>

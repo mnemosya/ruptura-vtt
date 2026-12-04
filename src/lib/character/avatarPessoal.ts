@@ -23,6 +23,7 @@ import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { getScopedTableClient } from "../auth/scopedClient";
 import { getAdminSupabaseClient } from "../supabase/adminClient";
+import { BUCKET_IMAGENS_VTT } from "../vtt/imageGc";
 
 export const BUCKET_AVATAR_PESSOAL = "character-avatars";
 const BYTES_MAXIMO = 2 * 1024 * 1024;
@@ -119,9 +120,6 @@ export function urlAvatarPessoal(characterId: string, caminho: string | null | u
  * chamada tenta de novo.
  */
 export async function promoverAvatarPessoal(characterId: string): Promise<void> {
-  // Import tardio: o módulo de ações de imagem é "use server" e puxa o resto do VTT.
-  const { reservarUploadAction, finalizarUploadAvatarAction, definirAvatarPersonagemAction, cancelarUploadAction } =
-    await import("../../app/mesas/[campaignId]/vtt/_acoes/imageActions");
   const a = admin();
   const { data } = await a.from("characters").select("owner_id, campaign_id, avatar_path, avatar_image_id").eq("id", characterId).maybeSingle();
   const linha = data as Omit<LinhaAvatar, "id"> | null;
@@ -132,19 +130,56 @@ export async function promoverAvatarPessoal(characterId: string): Promise<void> 
   if (!linha.avatar_image_id) {
     const { data: blob, error } = await a.storage.from(BUCKET_AVATAR_PESSOAL).download(caminho);
     if (error || !blob) return;
-    const bytes = Buffer.from(await blob.arrayBuffer());
-    const sha256 = createHash("sha256").update(bytes).digest("hex");
-    const reserva = await reservarUploadAction(campaignId, sha256, "avatar", null, characterId);
-    if (!reserva.ok || !reserva.dados) return;
-    if (reserva.dados.reutilizado) {
-      const r = await definirAvatarPersonagemAction(campaignId, characterId, reserva.dados.assetId);
-      if (!r.ok) return;
-    } else {
-      const put = await fetch(reserva.dados.uploadUrl!, { method: "PUT", headers: { "content-type": "image/webp" }, body: new Uint8Array(bytes) });
-      const r = put.ok ? await finalizarUploadAvatarAction(campaignId, reserva.dados.reservaId!, sha256, characterId) : { ok: false };
-      if (!r.ok) { void cancelarUploadAction(campaignId, reserva.dados.reservaId!).catch(() => {}); return; }
-    }
+    if (!(await enviarAvatarParaCampanha(campaignId, characterId, Buffer.from(await blob.arrayBuffer())))) return;
   }
   await a.from("characters").update({ avatar_path: null }).eq("id", characterId);
   void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([caminho]);
+}
+
+/**
+ * Põe `bytes` (webp) como avatar do personagem na biblioteca da campanha,
+ * pelo fluxo de sempre (reserva → upload → finalize). Roda como quem fez a
+ * ação. `false` quando algo falhou no caminho.
+ */
+async function enviarAvatarParaCampanha(campaignId: string, characterId: string, bytes: Buffer): Promise<boolean> {
+  // Import tardio: o módulo de ações de imagem é "use server" e puxa o resto do VTT.
+  const { reservarUploadAction, finalizarUploadAvatarAction, definirAvatarPersonagemAction, cancelarUploadAction } =
+    await import("../../app/mesas/[campaignId]/vtt/_acoes/imageActions");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const reserva = await reservarUploadAction(campaignId, sha256, "avatar", null, characterId);
+  if (!reserva.ok || !reserva.dados) return false;
+  if (reserva.dados.reutilizado) {
+    return (await definirAvatarPersonagemAction(campaignId, characterId, reserva.dados.assetId)).ok;
+  }
+  const put = await fetch(reserva.dados.uploadUrl!, { method: "PUT", headers: { "content-type": "image/webp" }, body: new Uint8Array(bytes) });
+  const r = put.ok ? await finalizarUploadAvatarAction(campaignId, reserva.dados.reservaId!, sha256, characterId) : { ok: false };
+  if (!r.ok) void cancelarUploadAction(campaignId, reserva.dados.reservaId!).catch(() => {});
+  return r.ok;
+}
+
+/**
+ * Cópia trazida de outra campanha (ou sem campanha): leva a cara do
+ * original para a biblioteca da campanha da cópia. Só chamar depois que
+ * `trazer_personagem_para_campanha` confirmou que quem age é o dono do
+ * original. Falhar aqui nunca desfaz a cópia: ela fica só com a sigla.
+ */
+export async function copiarAvatarParaCopia(origemId: string, copiaId: string): Promise<void> {
+  const a = admin();
+  const [{ data: origem }, { data: copia }] = await Promise.all([
+    a.from("characters").select("owner_id, avatar_path, avatar_image_id").eq("id", origemId).maybeSingle(),
+    a.from("characters").select("owner_id, campaign_id").eq("id", copiaId).maybeSingle(),
+  ]);
+  const o = origem as { owner_id: string | null; avatar_path: string | null; avatar_image_id: string | null } | null;
+  const c = copia as { owner_id: string | null; campaign_id: string | null } | null;
+  if (!o || !c?.campaign_id || !o.owner_id || o.owner_id !== c.owner_id) return;
+  let blob: Blob | null = null;
+  if (o.avatar_image_id) {
+    const { data: asset } = await a.from("vtt_image_assets").select("storage_path").eq("id", o.avatar_image_id).maybeSingle();
+    const caminho = (asset as { storage_path: string } | null)?.storage_path;
+    if (caminho) blob = (await a.storage.from(BUCKET_IMAGENS_VTT).download(caminho)).data;
+  } else if (o.avatar_path?.startsWith(`${o.owner_id}/${origemId}/`)) {
+    blob = (await a.storage.from(BUCKET_AVATAR_PESSOAL).download(o.avatar_path)).data;
+  }
+  if (!blob) return;
+  await enviarAvatarParaCampanha(c.campaign_id, copiaId, Buffer.from(await blob.arrayBuffer()));
 }
