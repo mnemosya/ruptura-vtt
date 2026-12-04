@@ -13,9 +13,8 @@ import type { TermoDeRegra } from "../../../../../ficha/_console/types";
 import { abrirConsoleAction, carregarCatalogosConsoleAction, comprarNoMercadoAction } from "../acoes/consolePainel";
 import { listarPersonagensDaMesaAction, type PersonagemDaMesa } from "../../_acoes/campanhaActions";
 
-export function JanelaMercado({ campaignId, ehNarrador, onFechar }: {
+export function JanelaMercado({ campaignId, onFechar }: {
   campaignId: string;
-  ehNarrador: boolean;
   onFechar: () => void;
 }) {
   const [personagens, setPersonagens] = useState<PersonagemDaMesa[]>([]);
@@ -73,6 +72,7 @@ export function JanelaMercado({ campaignId, ehNarrador, onFechar }: {
   const carga = personagem && catalogo ? resumoDeCarga(personagem, catalogo) : null;
   const saldo = personagem ? personagem.carteira?.aretz_informal ?? 0 : null;
   const regioesArs = (personagem?.escalpos_instalados ?? []).filter(i => i.contentId === ARS_CONTENT_ID && i.regiaoArs).map(i => i.regiaoArs!);
+  const aviso = erro ?? (carregando ? "Carregando Mercado…" : null);
 
   const comprar = async (slug: string, quantidade: number, precoUnitario: number, regiaoArs?: ArsRegiao): Promise<boolean> => {
     if (!compradorId || !personagem) return false;
@@ -104,8 +104,8 @@ export function JanelaMercado({ campaignId, ehNarrador, onFechar }: {
         onFechar={fechar}
         erroCompra={erroCompra}
       />
-      {(carregando || erro || (!carregando && personagens.length === 0)) && <div role={erro ? "alert" : "status"} style={{ position: "absolute", top: 75, left: "50%", transform: "translateX(-50%)", zIndex: 5, padding: "10px 16px", background: "#081925", border: "1px solid #ff8a1f", color: "#e8f5ff", fontSize: 13, maxWidth: "90%", textAlign: "center" }}>
-        {erro ?? (carregando ? "Carregando Mercado…" : ehNarrador ? "Nenhum personagem nesta campanha ainda. O catálogo pode ser consultado." : "Você ainda não controla um personagem nesta campanha. O catálogo pode ser consultado.")}
+      {aviso && <div role={erro ? "alert" : "status"} style={{ position: "absolute", top: 75, left: "50%", transform: "translateX(-50%)", zIndex: 5, padding: "10px 16px", background: "#081925", border: "1px solid #ff8a1f", color: "#e8f5ff", fontSize: 13, maxWidth: "90%", textAlign: "center" }}>
+        {aviso}
       </div>}
     </>}
   </JanelaMercadoConsole>;

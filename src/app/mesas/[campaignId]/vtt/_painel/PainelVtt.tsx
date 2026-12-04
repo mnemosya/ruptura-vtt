@@ -689,7 +689,6 @@ export function PainelVtt({
       {janelas.aberta("mercado") && (
         <JanelaMercado
           campaignId={campaignId}
-          ehNarrador={ehNarrador}
           onFechar={() => janelas.fechar("mercado")}
         />
       )}
