@@ -249,7 +249,7 @@ export function Composer({
   const periciaPrevia = leituraPericia.tipo === "ok" ? fichaPericias?.pericias.find((p) => p.id === leituraPericia.comando.periciaId) : null;
   const atributoPadrao = leituraPericia.tipo === "ok" ? periciaPrevia?.atributoPrimario ?? pericias.find((p) => p.id === leituraPericia.comando.periciaId)?.atributoPrimario : null;
   const atributoPrevia = leituraPericia.tipo === "ok" ? leituraPericia.comando.atributoId ?? atributoPadrao : null;
-  const mostrarPainel = campoFocado && !sugestoesFechadas && !anexo && (mostrarSugestoes || leituraPericia.tipo === "ok" || leituraConteudo.tipo === "ok");
+  const mostrarPainel = campoFocado && !sugestoesFechadas && !anexo && (mostrarSugestoes || familia === "r" || leituraPericia.tipo === "ok" || leituraConteudo.tipo === "ok");
   const escolherSugestao = (indice: number) => {
     const escolhida = sugestoes[indice];
     if (!escolhida) return;
@@ -279,7 +279,7 @@ export function Composer({
 
   const aoTeclar = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Escape" && mostrarSugestoes) { e.preventDefault(); setSugestoesFechadas(true); return; }
+      if (e.key === "Escape" && mostrarPainel) { e.preventDefault(); setSugestoesFechadas(true); return; }
       if (mostrarSugestoes && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         e.preventDefault();
         setSugestaoAtiva((n) => (n + (e.key === "ArrowDown" ? 1 : -1) + sugestoes.length) % sugestoes.length);
@@ -303,7 +303,7 @@ export function Composer({
         onTexto(ultimaEnviada);
       }
     },
-    [onEnviar, texto, ultimaEnviada, onTexto, mostrarSugestoes, etapaMagia, leituraSobrecarga.tipo, leituraFicha.tipo, leituraPericia.tipo, leituraConteudo.tipo, sugestoes, sugestaoAtiva, sugestaoNavegada],
+    [onEnviar, texto, ultimaEnviada, onTexto, mostrarSugestoes, mostrarPainel, etapaMagia, leituraSobrecarga.tipo, leituraFicha.tipo, leituraPericia.tipo, leituraConteudo.tipo, sugestoes, sugestaoAtiva, sugestaoNavegada],
   );
 
   useEffect(() => {
@@ -498,22 +498,23 @@ export function Composer({
             placeholder={anexo ? "Legenda (opcional)…" : "Mensagem ou /"}
             data-testid="painel-chat-input"
           />
+          <button
+            type="submit"
+            className="pn-composer-enviar"
+            disabled={!podeEnviar}
+            aria-label="Enviar mensagem"
+            aria-busy={enviando || undefined}
+            data-testid="painel-chat-enviar"
+          >
+            {enviando ? <Loader2 size={14} className="rv-spin" /> : <SetaEnviar />}
+          </button>
         </div>
-        <button
-          type="submit"
-          className="pn-composer-enviar"
-          disabled={!podeEnviar}
-          aria-label="Enviar mensagem"
-          aria-busy={enviando || undefined}
-          data-testid="painel-chat-enviar"
-        >
-          {enviando ? <Loader2 size={14} className="rv-spin" /> : <SetaEnviar />}
-        </button>
       </div>
 
       {mostrarPainel && (
         <div ref={sugestoesRef} className="pn-comando-sugestoes" data-testid="painel-chat-sugestoes">
-          <div className="pn-comando-cab"><span className="pn-comando-cab-titulo">{etapaMagia?.etapa.rotulo ?? (argumentos.length ? "COMPLETAR ROLAGEM" : familia === "p" ? "PERÍCIAS" : familia === "a" ? "AÇÕES" : familia === "m" ? "MAGIAS" : familia === "s" ? "SURTOS DE SOBRECARGA" : familia === "f" ? "ABRIR FICHA" : "COMANDOS")}</span><span>↑↓ NAVEGAR · TAB ESCOLHER · ESC FECHAR</span></div>
+          <div className="pn-comando-cab"><span className="pn-comando-cab-titulo">{etapaMagia?.etapa.rotulo ?? (argumentos.length ? "COMPLETAR ROLAGEM" : familia === "p" ? "PERÍCIAS" : familia === "a" ? "AÇÕES" : familia === "m" ? "MAGIAS" : familia === "r" ? "ROLAR DADOS" : familia === "s" ? "SURTOS DE SOBRECARGA" : familia === "f" ? "ABRIR FICHA" : "COMANDOS")}</span><span>{mostrarSugestoes ? "↑↓ NAVEGAR · TAB ESCOLHER · ESC FECHAR" : "ESC FECHAR"}</span></div>
+          {familia === "r" && <div className="pn-comando-status">Use /r 1d8 + 2. Você também pode combinar dados: /r 1d8 + 1d6.</div>}
           {sugestoes.length > 0 && <div id="pn-composer-sugestoes" role="listbox" aria-label="Sugestões de comando">
             {sugestoes.map((s, i) => (
               <button key={s.id} id={`pn-sugestao-${i}`} type="button" role="option" aria-selected={i === sugestaoAtiva}

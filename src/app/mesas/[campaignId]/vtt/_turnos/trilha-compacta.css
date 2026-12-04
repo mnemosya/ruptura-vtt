@@ -318,7 +318,7 @@
   background: #0c1f2b; clip-path: polygon(0 0, 100% 0, 100% 100%, 9px 100%, 0 calc(100% - 9px));
 }
 :root[data-tema="forja"] .rv-painel .pn-composer-input { color: #cfeff4; font: var(--corpo-peso) 13px/1.45 var(--font-corpo),"Exo 2",sans-serif; letter-spacing: var(--corpo-espaco); }
-:root[data-tema="forja"] .rv-painel .pn-composer-enviar { border: 0; border-radius: 0; background: rgba(0,212,255,.14); color: #00d4ff; }
+:root[data-tema="forja"] .rv-painel .pn-composer-enviar { top: calc(50% - 1px); border: 0; border-radius: 0; background: rgba(0,212,255,.14); color: #00d4ff; }
 :root[data-tema="forja"] .rv-painel .pn-composer-enviar:not(:disabled) { background: #00d4ff; color: #06121c; }
 
 /* Com a lateral aberta, os controles adicionais do VTT alargam a

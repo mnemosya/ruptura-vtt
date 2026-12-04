@@ -779,7 +779,7 @@
 .pn-composer-campo {
   position: relative;
   flex: 1; min-width: 0; display: flex; align-items: flex-start;
-  padding: 8px 12px;
+  padding: 8px 54px 8px 12px;
   border: 1px solid var(--rv-line, var(--rv-line, #182338)); border-radius: var(--rv-r);
   background: var(--rv-panel, var(--rv-panel, #0c1420));
   transition: border-color .14s, background .14s;
@@ -822,10 +822,10 @@
    467:5996 (desabilitado): 36×36, raio 2px, fundo `#0b1924`, fio
    `#1c4a52`, seta de 14px preenchida em `#35c7d8`. Entre os dois
    estados MUDA SÓ a opacidade da seta (`fill-opacity: .4`) — chassi,
-   fundo e fio são os mesmos. Alinhado à base do campo, que aqui é
-   mais alto que no design. */
+   fundo e fio são os mesmos. Centralizado na altura do campo. */
 .pn-composer-enviar {
-  flex: none; width: 36px; height: 36px; align-self: flex-end;
+  position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
+  width: 36px; height: 36px;
   display: grid; place-items: center;
   border: 1px solid #1c4a52; border-radius: var(--rv-r);
   background: var(--fj-fundo-4, #0b1924); color: var(--rv-cy-texto, #35c7d8); cursor: pointer;
