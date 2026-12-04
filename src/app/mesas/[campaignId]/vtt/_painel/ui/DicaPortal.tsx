@@ -8,7 +8,8 @@
  * `position: fixed` no próprio lugar — e dentro de `.pn-jan` isso não
  * vale: a janela cria um novo referencial para `fixed`, e a dica ia
  * parar longe do botão. Aqui ela sai por PORTAL para o `body`, medida
- * a partir do alvo, e abre ACIMA dele, centrada.
+ * a partir do alvo, e abre ACIMA dele, centrada (ou abaixo, ou à
+ * direita, centrada na altura — `lado`).
  */
 
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
@@ -35,7 +36,7 @@ export function descreverAlvo(el: HTMLElement, texto: ReactNode, id: string): ((
   };
 }
 
-export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abaixo" } = {}): {
+export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abaixo" | "direita" } = {}): {
   alvo: {
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => void;
     onMouseLeave: () => void;
@@ -52,7 +53,9 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
     soltar.current?.();
     soltar.current = descreverAlvo(el, texto, id);
     const r = el.getBoundingClientRect();
-    setPos({ x: r.left + r.width / 2, y: lado === "acima" ? r.top : r.bottom });
+    setPos(lado === "direita"
+      ? { x: r.right, y: r.top + r.height / 2 }
+      : { x: r.left + r.width / 2, y: lado === "acima" ? r.top : r.bottom });
   }, [lado, texto, id]);
   const fechar = useCallback(() => {
     soltar.current?.();

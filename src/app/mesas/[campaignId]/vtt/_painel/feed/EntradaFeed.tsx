@@ -12,6 +12,7 @@
 import { Lock, ShieldAlert } from "lucide-react";
 import { ChatMessageEntry } from "./ChatMessageEntry";
 import { RollCard } from "./RollCard";
+import { ClassAbilityCard } from "./ClassAbilityCard";
 import { ContentReferenceCard, ContentUseCard } from "./ContentReferenceCard";
 import { AttackWorkflowCard } from "./AttackWorkflowCard";
 import { SpellCastWorkflowCard } from "./SpellCastWorkflowCard";
@@ -57,6 +58,10 @@ export interface AcoesFeed {
   /** Personagens que esta conta controla — decide quem vê cada passo. */
   meusPersonagens?: readonly string[];
   ehNarrador?: boolean;
+  montarHabilidades?: (cartao: CartaoFeed) => React.ReactNode;
+  /** Troca pelo Dado de Sobrecarga num card de rolagem. */
+  onUsarSobrecarga?: (cartaoId: string) => void;
+  onDesfazerSobrecarga?: (cartaoId: string) => void;
 }
 
 export function EntradaFeed({
@@ -99,11 +104,22 @@ export function EntradaFeed({
     case "rolagem":
       // Sem `expandido`/`alternar`: nenhum dos dois desenhos de
       // rolagem tem gaveta — dados e modificadores ficam à mostra.
-      return <RollCard cartao={cartao} hora={hora} visibilidade={vis} />;
+      return (
+        <RollCard cartao={cartao} hora={hora} visibilidade={vis} habilidade={acoes.montarHabilidades?.(cartao)}
+          sobrecarga={acoes.onUsarSobrecarga && acoes.onDesfazerSobrecarga ? {
+            pode: !!cartao.autoria.characterId && (!!acoes.ehNarrador || !!acoes.meusPersonagens?.includes(cartao.autoria.characterId)),
+            ocupado: false,
+            erro: acoes.errosPorCartao[cartao.id] ?? null,
+            onUsar: () => acoes.onUsarSobrecarga!(cartao.id),
+            onDesfazer: () => acoes.onDesfazerSobrecarga!(cartao.id),
+          } : undefined} />
+      );
     case "referencia":
       return <ContentReferenceCard cartao={cartao} hora={hora} expandido={expandido} onAlternar={alternar} visibilidade={vis} />;
     case "uso":
       return <ContentUseCard cartao={cartao} hora={hora} expandido={expandido} onAlternar={alternar} visibilidade={vis} />;
+    case "habilidade":
+      return <ClassAbilityCard cartao={cartao} hora={hora} visibilidade={vis} />;
     case "ataque":
       return (
         <AttackWorkflowCard
@@ -116,6 +132,7 @@ export function EntradaFeed({
           aplicando={acoes.aplicandoId === cartao.id}
           erro={acoes.errosPorCartao[cartao.id] ?? null}
           onAplicarDano={() => acoes.onAplicarDano(cartao.id)}
+          habilidade={acoes.montarHabilidades?.(cartao)}
           onFocarAlvo={acoes.onFocarToken}
           podeDefender={!!acoes.ehNarrador || (!!cartao.alvoCharacterId && !!acoes.meusPersonagens?.includes(cartao.alvoCharacterId))}
           podeInformarDefesa={!!acoes.ehNarrador}

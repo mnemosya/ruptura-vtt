@@ -40,7 +40,7 @@ import {
   type BodyRegion,
 } from "../../../../../../lib/character";
 import { listItems } from "../../../../../../lib/content";
-import { getRupturaPool, resolverPericia } from "../../../../../../lib/dice";
+import { FACES_DO_TESTE, resolverPericia } from "../../../../../../lib/dice";
 import { addLog } from "../../../../../../lib/table/storage";
 import type { TableLogEntry } from "../../../../../../lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
@@ -62,7 +62,9 @@ export type TipoDefesaMesa = keyof typeof DEFESAS;
 type P = Record<string, unknown>;
 const txt = (p: P, k: string) => (typeof p[k] === "string" && p[k] ? (p[k] as string) : null);
 const num = (p: P, k: string) => (typeof p[k] === "number" && Number.isFinite(p[k]) ? (p[k] as number) : null);
-const d8 = () => 1 + Math.floor(Math.random() * 8);
+const d10 = () => 1 + Math.floor(Math.random() * FACES_DO_TESTE);
+/** O teste rola UM d10 (o Dado Normal, cap. 13). */
+const dadoNormalValido = (dados: number[]) => dados.length === 1 && dados[0] >= 1 && dados[0] <= FACES_DO_TESTE;
 
 async function lerEntrada(campaignId: string, logId: string): Promise<TableLogEntry | null> {
   const client = await getScopedTableClient();
@@ -91,10 +93,9 @@ async function podeAgirPor(campaignId: string, ehNarrador: boolean, characterId:
   return meus.some((c) => c.id === characterId);
 }
 
-/** Teste de perícia rolado no servidor (pool derivado do atributo do banco). */
+/** Teste de perícia rolado no servidor (1d10 + atributo do banco + perícia). */
 function rolarTeste(personagem: ReturnType<typeof normalizeCharacter>, atributoId: string, periciaId: string | null, modificador: number) {
   const atributoValor = Math.trunc(personagem.atributos[atributoId as "corpo" | "mente" | "animo"] ?? 0);
-  const { quantidadeDados } = getRupturaPool(atributoValor);
   return resolverPericia({
     atributoId: atributoId as "corpo" | "mente" | "animo",
     atributoNome: ATRIBUTOS[atributoId] ?? atributoId,
@@ -102,7 +103,7 @@ function rolarTeste(personagem: ReturnType<typeof normalizeCharacter>, atributoI
     periciaId: periciaId ?? undefined,
     periciaValor: periciaId ? Math.trunc(personagem.pericias[periciaId] ?? 0) : 0,
     modificador,
-  }, Array.from({ length: quantidadeDados }, d8));
+  }, [d10()]);
 }
 
 /* ═════════ 1. declarar ═════════ */
@@ -147,10 +148,9 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
     const modificador = Math.trunc(params.modificador) + (range?.penalty ?? 0);
     if (!Number.isFinite(modificador) || Math.abs(modificador) > MODIFICADOR_MAX) return { ok: false, erro: "Modificador fora da faixa." };
     const atributoValor = Math.trunc(atacante.atributos[params.atributoId as "corpo"] ?? 0);
-    const pool = getRupturaPool(atributoValor);
     const dados = (params.dados ?? []).map((d) => Math.trunc(d));
-    if (dados.length !== pool.quantidadeDados || dados.some((d) => !(d >= 1 && d <= 8))) {
-      return { ok: false, erro: "Dados do ataque inconsistentes com o atributo." };
+    if (!dadoNormalValido(dados)) {
+      return { ok: false, erro: "O ataque rola 1d10." };
     }
     const ataque = resolverPericia({
       atributoId: params.atributoId as "corpo",
@@ -221,7 +221,7 @@ export interface RegistrarDefesaParams {
   /** Rolar uma defesa da regra… */
   defesa?: TipoDefesaMesa;
   modificador?: number;
-  /** Faces roladas na mesa 3D por quem defende — conferidas contra a pool do atributo. */
+  /** Faces roladas na mesa 3D por quem defende — conferidas: o teste rola 1d10. */
   dados?: number[];
   /** …ou (só o narrador) informar o total. */
   total?: number;
@@ -260,10 +260,9 @@ export async function registrarDefesaAction(params: RegistrarDefesaParams): Prom
       let r;
       if (params.dados) {
         const atributoValor = Math.trunc(alvo.atributos[def.atributo as "corpo"] ?? 0);
-        const pool = getRupturaPool(atributoValor);
         const faces = params.dados.map((d) => Math.trunc(d));
-        if (faces.length !== pool.quantidadeDados || faces.some((d) => !(d >= 1 && d <= 8))) {
-          return { ok: false, erro: "Dados da defesa inconsistentes com o atributo." };
+        if (!dadoNormalValido(faces)) {
+          return { ok: false, erro: "A defesa rola 1d10." };
         }
         r = resolverPericia({
           atributoId: def.atributo as "corpo", atributoNome: ATRIBUTOS[def.atributo] ?? def.atributo, atributoValor,
@@ -350,10 +349,10 @@ export async function resolverDanoAction(params: {
     const critico = faixa.modifierType === "extraDie";
     const pedido = dadosDoDano(formula, critico);
     let bruto: number, ajuste: number, facesDano: number[] = [];
-    if (pedido && params.dados) {
-      // Faces da mesa 3D: a contagem e os lados têm que ser os da arma
-      // (+1 dado no crítico). O dado extra é o ÚLTIMO.
-      const faces = params.dados.map((d) => Math.trunc(d));
+    if (pedido && pedido.quantidade > 0 && pedido.quantidade <= 100 && pedido.lados >= 2 && pedido.lados <= 100) {
+      // Mesmo sem a física da mesa, retenha cada face para Rerrolar Dano.
+      const faces = params.dados?.map((d) => Math.trunc(d)) ??
+        Array.from({ length: pedido.quantidade }, () => 1 + Math.floor(Math.random() * pedido.lados));
       if (faces.length !== pedido.quantidade || faces.some((d) => !(d >= 1 && d <= pedido.lados))) {
         return { ok: false, erro: `O dano pede ${pedido.quantidade}d${pedido.lados}.` };
       }

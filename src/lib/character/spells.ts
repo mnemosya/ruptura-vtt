@@ -510,9 +510,9 @@ export function rollSpellHeal(spell: SpellContent, rng?: () => number): number |
 // (detecção por payload, nunca por nome). O teste de acerto usa a
 // perícia de `pericia_teste` e a quantidade de dados vem de
 // `atributo_ataque`: no catálogo atual, `atributo_ataque: "vertente"`
-// significa "role (nível de vertente)d8 + perícia" — a MESMA rolagem
-// base do Ruptura (`rollPericia`), só que a quantidade de dados vem do
-// nível investido na vertente em vez de um atributo tradicional.
+// significa que o nível investido na vertente ocupa o lugar do
+// Atributo no teste base do Ruptura (`rollPericia`, cap. 13):
+// 1d10 + nível de vertente + perícia + modificadores.
 //
 // Nunca inventa perícia/atributo/dado/CD: se o payload não declarar
 // `pericia_teste` ou `atributo_ataque`, a magia NÃO é rolada
@@ -605,7 +605,7 @@ export function getSpellAttackProfile(spell: SpellContent): SpellAttackProfile {
 export interface SpellAttackRoll {
   attackSkill: string;
   attackAttribute: string;
-  /** Quantidade de d8 rolados (= nível de vertente). */
+  /** Nível de vertente — entra no lugar do Atributo (1d10 + vertente + perícia). */
   diceCount: number;
   dice: number[];
   highestDie: number;
@@ -617,8 +617,8 @@ export interface SpellAttackRoll {
 
 /**
  * Rola o teste de acerto do ataque mágico com o helper canônico
- * (`rollPericia`) — (nível de vertente)d8 + perícia + modificador.
- * `vertenteLevel` é a quantidade de dados. Devolve `null` quando a
+ * (`rollPericia`) — 1d10 + nível de vertente + perícia + modificador.
+ * `vertenteLevel` entra no lugar do Atributo. Devolve `null` quando a
  * magia não é ataque rolável (ver `getSpellAttackProfile`) ou quando o
  * nível de vertente é desconhecido (`null`) — nunca inventa dado/perícia.
  */
@@ -650,7 +650,7 @@ export function rollSpellAttack(params: {
     attackAttribute: profile.attackAttribute ?? "vertente",
     diceCount,
     dice: resultado.dados,
-    highestDie: resultado.maiorDado,
+    highestDie: resultado.dadoEscolhido,
     skillValue,
     modifiersTotal: modifier,
     total: resultado.total,

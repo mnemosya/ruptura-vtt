@@ -171,6 +171,7 @@ export function TempoDaCampanha({ campaignId, ehNarrador }: { campaignId: string
   const visto = ehNarrador ? rascunho : atual;
   const resumo = ehNarrador && existeEstado ? rascunho : atual;
   const IconeResumo = ICONES_CONDICAO[resumo.condicao];
+  if (!ehNarrador && (carregando || !existeEstado)) return null;
   return <>
     <button ref={chipRef} type="button" className="rv-tempo-chip" onClick={() => { setAberto((v) => !v); setErro(null); }}
       aria-label={`Tempo da campanha: ${tituloData(resumo)}. ${existeEstado ? nomeCondicao(resumo.condicao) : "Clima não definido"}.${temMudancas && existeEstado ? " Alterações não publicadas." : ""} Abrir detalhes`}

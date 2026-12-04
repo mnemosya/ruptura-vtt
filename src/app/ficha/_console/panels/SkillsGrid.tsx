@@ -213,7 +213,7 @@ export function SkillsGrid({ api, onRolar }: { api: ConsoleApi; onRolar: (perici
                     <span className="rc-sensor-index">{indice}</span>
                     <span className="rc-sensor-name">{skill.nome}</span>
                     <span className="rc-sensor-link">{abrev}</span>
-                    <span className="rc-sensor-pool">{dados}d8</span>
+                    <span className="rc-sensor-pool">+{dados}</span>
                   </>
                 );
 
@@ -261,7 +261,7 @@ export function SkillsGrid({ api, onRolar }: { api: ConsoleApi; onRolar: (perici
                     onBlur={fecharDica}
                     aria-describedby={dica?.skill.id === skill.id ? `rc-pericia-dica-${skill.id}` : undefined}
                     data-testid={`console-pericia-${skill.id}`}
-                    aria-label={`Rolar ${skill.nome}: ${dados}d8, valor ${valor}`}
+                    aria-label={`Rolar ${skill.nome}: d10 + ${dados} do atributo + ${valor}`}
                   >
                     {celulas}
                     <span className="rc-sensor-rank" data-treinada={valor > 0 || undefined}>{valor}</span>

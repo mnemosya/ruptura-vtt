@@ -8,7 +8,8 @@
  * faixa com um conjunto diferente de dados: perícia tem bônus, atributo
  * não tem, e defesa entra com modificador negativo.
  *
- * Não afirma nada sozinho: deixa os PNGs em `.artefatos-visuais/`.
+ * Não afirma nada sozinho: deixa os PNGs em `.artefatos-visuais/`
+ * (ou em `ARTEFATOS=...`).
  *
  * Uso: npx tsx scripts/dev/check-console-rolagem-visual.ts
  */
@@ -29,6 +30,8 @@ function requireEnv(nome: string): string {
 }
 const supabaseUrl = requireEnv("SUPABASE_URL");
 const anonKey = requireEnv("SUPABASE_ANON_KEY");
+/** Onde as capturas vão (`ARTEFATOS=...` para não tocar nas versionadas). */
+const ARTEFATOS = process.env.ARTEFATOS ?? "scripts/dev/.artefatos-visuais";
 const admin = createClient(supabaseUrl, requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -47,7 +50,7 @@ async function capturar(page: Page, nome: string) {
   const painel = page.locator('[data-testid="console-painel-rolagem"]');
   await painel.waitFor({ timeout: 10000 });
   await page.waitForTimeout(400);
-  await painel.screenshot({ path: `scripts/dev/.artefatos-visuais/console-rolagem-${nome}.png` });
+  await painel.screenshot({ path: `${ARTEFATOS}/console-rolagem-${nome}.png` });
   console.log(`ok - ${nome}`);
 }
 
@@ -57,7 +60,7 @@ async function rolar(page: Page) {
   // Retrato da TELA INTEIRA no meio do voo — é onde se vê se os d8
   // estão caindo sobre a mesa ou presos numa caixinha do painel.
   await page.waitForTimeout(700);
-  await page.screenshot({ path: "scripts/dev/.artefatos-visuais/console-rolagem-na-mesa.png" });
+  await page.screenshot({ path: `${ARTEFATOS}/console-rolagem-na-mesa.png` });
   await page.locator('[data-testid="console-roll-total"]').waitFor({ timeout: 30000 });
   await page.waitForTimeout(600);
 }
@@ -123,7 +126,7 @@ async function main() {
     // centro DELE, não no da tela.
     await page.locator('[data-testid="console-pericia-balistica"]').click();
     await page.waitForTimeout(500);
-    await page.screenshot({ path: "scripts/dev/.artefatos-visuais/console-rolagem-posicao.png" });
+    await page.screenshot({ path: `${ARTEFATOS}/console-rolagem-posicao.png` });
     await capturar(page, "pericia-aberto");
     await rolar(page);
     await capturar(page, "pericia-rolado");
@@ -145,6 +148,11 @@ async function main() {
     }
   } finally {
     await browser.close();
+    const { data: logs } = await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", "rolagem_pericia");
+    for (const l of logs ?? []) {
+      const pl = l.payload as Record<string, unknown>;
+      console.log(`log: regra=${pl.regra} dados=${JSON.stringify(pl.dados)} atributo=${pl.atributoValor} pericia=${pl.periciaValor} total=${pl.total}`);
+    }
     await admin.from("table_logs").delete().eq("campaign_id", campaignId);
     await admin.from("characters").delete().eq("campaign_id", campaignId);
     await admin.from("campaigns").delete().eq("id", campaignId);

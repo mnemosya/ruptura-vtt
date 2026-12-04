@@ -6739,6 +6739,8 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-dica-portal { --cy: var(--rv-cy); --sombra: 0 10px 28px rgba(0, 0, 0, .5); }
 /* Abaixo do alvo — pra controles no TOPO da tela (núcleo da rodada). */
 .rv-dica--portal[data-lado="abaixo"] { transform: translate(-50%, 8px); }
+/* À direita do alvo, centrada na altura (o "quem vê" do Rolar Dados). */
+.rv-dica--portal[data-lado="direita"] { transform: translate(8px, -50%); }
 
 /* Atalho do item do menu de contexto: a `.rv-dica` de sempre, ao lado
    do menu, só no hover/foco do item. */

@@ -35,6 +35,7 @@ import catalogoJson from "../../../../../content/v12/db_acoes_v1_2.json";
 import {
   buscarAcoes, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type CustoAcaoV12, type OpcaoAcaoV12, type CatalogoAcoesV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
 } from "../../../../lib/character/abaAcoes";
+import { ehCuraHabilidade } from "../../../../lib/character/classAbilityLog";
 import { oxanium } from "../../../_design/oxanium";
 import { TextoComRegras } from "../TextoComRegras";
 import type { ConsoleApi } from "../types";
@@ -100,9 +101,10 @@ function ataquesDaFicha(api: AcoesApi, nomePericia: (id: string) => string): Ata
   return out;
 }
 
-export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
+export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial }: {
   api: AcoesApi;
   acaoInicial?: string | null;
+  onAbrirClasse?: () => void;
   /** Abre o painel de rolagem com a ação como intenção. */
   onRolar: (prefill: PrefillRolagem) => void;
   /** Fluxo de ataque do Console (alvo no mapa na mesa, janela da arma fora dela). `null` = desarmado. */
@@ -237,6 +239,11 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
     const { acao } = item;
     setAutoExecutarComando(null);
     fecharJa();
+    if (ehCuraHabilidade(acao.classe?.id)) {
+      if (onAbrirClasse) onAbrirClasse();
+      else avisar({ texto: "Use esta habilidade na aba Classe para escolher o aliado." });
+      return;
+    }
     if (acao.estado === "postura") {
       const ativa = item.ativa;
       const outra = acao.slug === "postura_ofensiva" ? "postura_defensiva" : "postura_ofensiva";

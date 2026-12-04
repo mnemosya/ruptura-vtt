@@ -536,6 +536,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             ) : aba === "acoes" ? (
               <AcoesPanel
                 api={api}
+                onAbrirClasse={() => escolherAba("classe")}
                 acaoInicial={comandoAberto?.familia === "a" ? comandoAberto.id : null}
                 onRolar={(prefill) => { if (!api.somenteLeitura) setAux({ tipo: "rolagem", prefill }); }}
                 onAtacar={(instanceId) => {

@@ -18,7 +18,7 @@ import { oxanium } from "../../../_design/oxanium";
 import { Plus as ConsolePlus } from "../../../_design/icons";
 import type { RupturaRollResult } from "../../../../lib/dice/types";
 import {
-  ACCENTS, BODY, DISPLAY, DadosRolados, FaixaResultado, GroupLabel, INK, INK_FAINT, Leitura, MONO,
+  DISPLAY, DadosRolados, FaixaResultado, GroupLabel, INK, INK_FAINT, Leitura, MONO,
   MolduraRolagem, RESULTS, Stack, type ResultKey,
 } from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import type { InventoryItemInstance, ItemContent } from "../../../../lib/character";
@@ -216,8 +216,8 @@ function PickerOption({
  *
  * Antes era uma lista de números em texto corrido. Agora é o MESMO
  * corpo da ferramenta flutuante do VTT (`_dados3d/RoladorDados`), pelas
- * mesmas peças (`_dados3d/ResultadoRolagem`): a fileira de d8 com o
- * maior aceso e a faixa de resultado com a classificação de margem.
+ * mesmas peças (`_dados3d/ResultadoRolagem`): o d10 rolado e a faixa
+ * de resultado com a classificação de margem.
  * Vale pra TODA rolagem do Console — atributo, perícia e as quatro
  * defesas passam por aqui.
  *
@@ -249,7 +249,7 @@ function PickerOption({
  *    depois que os dados param.
  *
  * E o que é do Console e a ferramenta não tinha: o aviso de defesa sem
- * Reação, o talento que promoveu a margem e os dados de gatilho.
+ * Reação.
  */
 export function RollResultModal({
   resultado,
@@ -264,21 +264,12 @@ export function RollResultModal({
   onFechar: () => void;
 }) {
   const centro = useCentroDoConsole();
-  const nd8 = resultado.quantidadeDados;
-  const rotuloSelecao = resultado.modoSelecao === "lowest" ? "menor dado" : "maior dado";
+  const base = resultado.atributoValor + resultado.periciaValor + resultado.modificador;
   const natureza = defesa
     ? "Defesa"
     : resultado.periciaNome
       ? "Teste de perícia"
       : "Teste de atributo";
-  // Dados de gatilho (Pistoleiro) já vêm somados em `dados`/`maiorDado`;
-  // aqui é só dizer QUAIS foram, senão a fileira mostra um dado a mais
-  // que o atributo permite sem explicar de onde saiu.
-  const gatilho = resultado.dadosGatilhoResultados?.length
-    ? resultado.dadosGatilhoResultados
-    : resultado.dadoGatilhoResultado != null
-      ? [resultado.dadoGatilhoResultado]
-      : [];
 
   return (
     <div style={CAMADA_ROLAGEM}>
@@ -289,7 +280,7 @@ export function RollResultModal({
         indice="01"
         codigo="Rolagem"
         titulo="Rolar Dados"
-        modo={`d8 · ${rotuloSelecao} + perícia + modificadores`}
+        modo="d10 + atributo + perícia + modificadores"
         aoFechar={onFechar}
         rotuloFechar="Fechar rolagem"
       >
@@ -315,7 +306,7 @@ export function RollResultModal({
             {natureza}
           </GroupLabel>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <Leitura label="Atributo · nº d8">{resultado.atributoNome} · {nd8}d8</Leitura>
+            <Leitura label="Atributo · bônus">{resultado.atributoNome} · +{resultado.atributoValor}</Leitura>
             <Leitura label="Perícia · bônus">
               {resultado.periciaNome ? `${resultado.periciaNome} · +${resultado.periciaValor}` : "Sem perícia"}
             </Leitura>
@@ -333,7 +324,7 @@ export function RollResultModal({
         <div style={{ borderRadius: 0, padding: 14, background: "#0c1920", border: "1px solid #162d3a" }}>
           <div style={{ marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontFamily: MONO, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: INK_FAINT }}>
-              Pool · <span style={{ color: "#00d4ff" }}>{nd8}d8</span> · {rotuloSelecao}
+              <span style={{ color: "#00d4ff" }}>1d10</span> {base >= 0 ? "+" : "−"} {Math.abs(base)}
             </span>
             <span style={{ fontFamily: MONO, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.1em", color: INK_FAINT }}>
               {resultado.cd == null ? "sem CD definida" : `cd ${resultado.cd}`}
@@ -342,7 +333,7 @@ export function RollResultModal({
           <div data-testid="console-roll-dados">
             <DadosRolados
               dados={resultado.dados}
-              maiorDado={resultado.maiorDado}
+              maiorDado={resultado.dadoEscolhido}
               size={40}
               landed
               acento={resultado.classificacaoMargem ? RESULTS[resultado.classificacaoMargem as ResultKey].accent : undefined}
@@ -352,8 +343,9 @@ export function RollResultModal({
             <FaixaResultado
               testIdTotal="console-roll-total"
               r={{
-                maiorDado: resultado.maiorDado,
-                modoSelecao: resultado.modoSelecao,
+                maiorDado: resultado.dadoEscolhido,
+                faces: 10,
+                atributo: { nome: resultado.atributoNome, valor: resultado.atributoValor },
                 pericia: resultado.periciaNome ?? null,
                 periciaValor: resultado.periciaValor,
                 modificador: resultado.modificador,
@@ -361,19 +353,8 @@ export function RollResultModal({
                 cd: resultado.cd ?? null,
                 classificacao: resultado.classificacaoMargem ?? null,
               }}
-              nota={resultado.promocaoAplicada ? (
-                <div style={{ marginTop: 4, fontFamily: MONO, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.05em", color: ACCENTS.arcane.hex }}>
-                  margem promovida por {resultado.promocaoAplicada}
-                </div>
-              ) : undefined}
             />
           </div>
-          {gatilho.length > 0 && (
-            <p style={{ margin: "10px 0 0", fontFamily: BODY, fontSize: 11.5, lineHeight: 1.5, color: INK_FAINT }}>
-              Dado de gatilho: {gatilho.join(", ")}
-              {resultado.dadoGatilhoEscolhido ? ` — foi o ${rotuloSelecao} da rolagem.` : " — já incluído no pool acima."}
-            </p>
-          )}
         </div>
       </Stack>
 

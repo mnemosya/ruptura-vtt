@@ -281,6 +281,11 @@ export interface ConsoleApi {
     atualizarAlvos?: () => void;
     alvos: { id: string; nome: string; aliado: boolean; pv?: number; pe?: number; pvMax?: number; peMax?: number; condicoes?: string[]; avatarUrl?: string | null }[];
     executar: (comando: import("../../../lib/character/classManagement").ClassCommand) => void;
+    curar?: (habilidade: import("../../../lib/character/classAbilityLog").CuraHabilidadeId, alvoId: string) =>
+      Promise<{ mensagem: string; erro?: boolean }>;
+    manutencao?: (unidade: number, itemId: string) => Promise<{ mensagem: string; erro?: boolean }>;
+    testeComBrecha?: (pedido: Omit<import("../../mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel").RegistrarRolagemPericiaParams,
+      "campaignId" | "characterId" | "usarBrecha">) => Promise<{ erro?: string }>;
   };
   editarIdentidade?: (dados: import("../../../lib/character/identity").IdentityDossier) => void;
 

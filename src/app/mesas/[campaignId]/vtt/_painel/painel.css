@@ -2863,3 +2863,25 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-chat-notificacao-texto small { color: #7f95b3; font: 9px var(--font-mono), monospace; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes rv-chat-notificacao-entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .rv-chat-notificacao { animation: none; } }
+
+.rv-pn-chat .pn-classe-efeitos,
+.rv-pn-chat .pn-classe-comandos {
+  color: var(--rv-ink-dim);
+  font: 11px/1.45 var(--font-mono), monospace;
+}
+.rv-pn-chat .pn-classe-efeitos { border-left: 2px solid var(--pn-a); padding-inline-start: 8px; }
+.rv-pn-chat .pn-classe-efeitos strong,
+.rv-pn-chat .pn-classe-comandos summary { color: var(--rv-cy); }
+.rv-pn-chat .pn-classe-comandos summary { cursor: pointer; width: fit-content; }
+.rv-pn-chat .pn-classe-comandos form { display: grid; gap: 6px; margin-top: 8px; }
+.rv-pn-chat .pn-classe-comandos :is(select, button) {
+  min-width: 0;
+  padding: 5px 8px;
+  color: var(--rv-ink);
+  background: var(--rv-sunken);
+  border: 1px solid var(--rv-line-strong);
+  font: inherit;
+}
+.rv-pn-chat .pn-classe-comandos button { justify-self: start; }
+.rv-pn-chat .pn-classe-comandos button:disabled { opacity: .55; }
+.rv-pn-chat .pn-classe-comandos p { margin: 6px 0 0; }

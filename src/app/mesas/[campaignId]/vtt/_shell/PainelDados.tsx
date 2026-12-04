@@ -4,17 +4,17 @@
  * PAINEL FLUTUANTE “ROLAR DADOS”.
  *
  * A moldura é a de `JanelaFerramenta` (linha F), compartilhada com
- * todas as outras ferramentas. Aqui sobra só o CORPO: o rolador na
- * pele F (`variante="f"`, estilo em `_tema/janela-dados.css`). Sem
- * linha de estado no cabeçalho: o que vai ser rolado já está escrito
- * na vitrine e no botão, e a frase longa de regra só truncava.
+ * todas as outras ferramentas. Dentro, a composição da proposta E
+ * (`/dev/rolagem-e`): quem rola no cabeçalho, ao lado do fechar; no
+ * corpo, a linha do teste e o Rolar com "quem vê". O estado mora aqui
+ * (`useRoladorF`) porque cabeçalho e corpo leem o mesmo.
  *
  * A rolagem acontece na MESA do próprio painel — é ali que o design
  * coloca a arena 3D, e é dela que sai o valor lido da face superior.
  */
 
 import { Dices } from "lucide-react";
-import { RoladorDados, type PersonagemSugerido } from "../_dados3d/RoladorDados";
+import { CabecalhoRoladorF, CorpoRoladorF, useRoladorF, type PersonagemSugerido } from "../_dados3d/RoladorDados";
 import { JanelaFerramenta } from "./JanelaFerramenta";
 
 export function PainelDados({ onFechar, campaignId, personagemSugerido }: {
@@ -24,6 +24,7 @@ export function PainelDados({ onFechar, campaignId, personagemSugerido }: {
   /** Personagem do token selecionado — sugestão de identidade; o servidor revalida. */
   personagemSugerido: PersonagemSugerido | null;
 }) {
+  const r = useRoladorF(campaignId, personagemSugerido);
   return (
     <JanelaFerramenta
       id="dados"
@@ -32,13 +33,12 @@ export function PainelDados({ onFechar, campaignId, personagemSugerido }: {
       rotulo="Ferramenta Rolar Dados"
       rotuloFechar="Fechar ferramenta Rolar Dados"
       aoFechar={onFechar}
-      className="rv-dados-painel"
+      className="rv-dados-painel rv-re-janela"
       testId="painel-dados"
       atributos={{ "data-design": "ferramenta-flutuante" }}
+      acoesCabecalho={<CabecalhoRoladorF r={r} />}
     >
-      <div className="rv-dados-corpo jf-corpo rup-scroll">
-        <RoladorDados campaignId={campaignId} personagemSugerido={personagemSugerido} variante="f" />
-      </div>
+      <CorpoRoladorF r={r} />
     </JanelaFerramenta>
   );
 }

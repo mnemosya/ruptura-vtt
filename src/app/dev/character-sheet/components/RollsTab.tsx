@@ -15,6 +15,7 @@ import {
   rollExpression,
   rollPericia,
   DiceExpressionError,
+  FACES_DO_TESTE,
   type DiceRollResult,
   type MargemClassificacao,
   type PreparedRoll,
@@ -70,7 +71,7 @@ const VISIBILITY_LABELS: Record<TableLogVisibility, string> = {
 
 const MARGEM_LABELS: Record<MargemClassificacao, string> = {
   falha_critica: "Falha crítica",
-  falha: "Falha",
+  falha_padrao: "Falha padrão",
   falha_limitada: "Falha limitada",
   sucesso_limitado: "Sucesso limitado",
   sucesso_padrao: "Sucesso padrão",
@@ -79,7 +80,7 @@ const MARGEM_LABELS: Record<MargemClassificacao, string> = {
 
 const MARGEM_CORES: Record<MargemClassificacao, string> = {
   falha_critica: "#c0392b",
-  falha: "#ff6b6b",
+  falha_padrao: "#ff6b6b",
   falha_limitada: "#ff9f6b",
   sucesso_limitado: "#f5a623",
   sucesso_padrao: "#4caf50",
@@ -307,11 +308,11 @@ export function RollsTab({
       pericia: resultado.periciaNome ?? null,
       periciaValor: resultado.periciaValor,
       modificador: resultado.modificador,
+      // `regra` separa estes logs (1d10, cap. 13) dos antigos em d8.
+      regra: "1d10",
       dados: resultado.dados,
-      quantidadeDados: resultado.quantidadeDados,
-      modoSelecao: resultado.modoSelecao,
+      faces: FACES_DO_TESTE,
       dadoEscolhido: resultado.dadoEscolhido,
-      maiorDado: resultado.maiorDado,
       total: resultado.total,
       cd: resultado.cd ?? null,
       sucesso: resultado.sucesso ?? null,
@@ -632,10 +633,9 @@ function PericiaResultado({ resultado, origem }: { resultado: RupturaRollResult;
     <div>
       {origem && <div data-testid="roll-historico-item-origem" style={{ fontSize: 11, opacity: 0.5 }}>Origem: {origem}</div>}
       <div style={{ fontWeight: 700, marginBottom: 4 }}>
-        {resultado.atributoNome} ({resultado.atributoValor}d8) + {resultado.periciaNome ?? "Sem perícia"}
+        {resultado.atributoNome} (+{resultado.atributoValor}) + {resultado.periciaNome ?? "Sem perícia"}
       </div>
-      <div>Resultados individuais: {resultado.dados.join(", ") || "—"}</div>
-      <div>{resultado.modoSelecao === "lowest" ? "Menor" : "Maior"} d8: {resultado.dadoEscolhido}</div>
+      <div>d10: {resultado.dadoEscolhido}</div>
       <div>Bônus de perícia: {resultado.periciaValor >= 0 ? "+" : ""}{resultado.periciaValor}</div>
       <div>Modificador: {resultado.modificador >= 0 ? "+" : ""}{resultado.modificador}</div>
       <div style={{ fontWeight: 700 }}>Total: {resultado.total}</div>
@@ -652,11 +652,6 @@ function PericiaResultado({ resultado, origem }: { resultado: RupturaRollResult;
               style={{ color: MARGEM_CORES[resultado.classificacaoMargem], fontWeight: 700 }}
             >
               {MARGEM_LABELS[resultado.classificacaoMargem]}
-            </div>
-          )}
-          {resultado.promocaoAplicada && (
-            <div data-testid="roll-historico-item-promocao" style={{ color: "#5ec8ff" }}>
-              Promoção de margem: {resultado.promocaoAplicada}
             </div>
           )}
         </>

@@ -185,6 +185,7 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   transform: translate(-50%, calc(-100% - 8px));
 }
 .rv-dica-portal .rv-dica--portal[data-lado="abaixo"] { transform: translate(-50%, 8px); }
+.rv-dica-portal .rv-dica--portal[data-lado="direita"] { transform: translate(8px, -50%); }
 /* ── Descanso: painel com prévia do resultado ───────────────────────
    Seletor Curto | Longo, uma linha por recurso (antes → depois e pips
    na cor do recurso: cheio é o que já há, contorno é o que o descanso

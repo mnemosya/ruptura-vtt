@@ -22,15 +22,13 @@
  *     MESMO passo é recusado pelo BANCO, não por um booleano de
  *     interface: duplo clique, retry de rede e duas sessões
  *     simultâneas convergem para uma aplicação só.
- *  5. ORDEM SEGURA — a trava é inserida ANTES de mexer no personagem.
- *     Se a inserção falha por conflito, ninguém tomou dano; se ela
- *     passa e a escrita seguinte falha, o passo fica marcado e a
- *     mensagem diz o que aconteceu — nunca dano dobrado.
+ *  5. ATÔMICA — a trava, a ficha e o log de dano são gravados juntos,
+ *     sobre a versão do ataque e da ficha usadas para calcular a perda.
  */
 
 import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { getCurrentUser } from "../../../../../../lib/auth/session";
-import { getCharacter, updateCharacter } from "../../../../../../lib/character/storage";
+import { getCharacter } from "../../../../../../lib/character/storage";
+import { reduzirPerdaPvDaClasse } from "../../../../../../lib/character/classDamage";
 import {
   applyGmDamage,
   armaduraDaRegiao,
@@ -41,12 +39,11 @@ import {
   type BodyRegion,
 } from "../../../../../../lib/character";
 import { listItems } from "../../../../../../lib/content";
-import { addLog } from "../../../../../../lib/table/storage";
 import type { TableLogEntry } from "../../../../../../lib/table";
+import { lerTrilhaDaCenaAtiva } from "../../../../../../lib/vtt/sceneStorage";
 import { exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 const TABELA_PASSOS = "campaign_workflow_steps";
-const PASSO_DANO = "aplicar_dano";
 
 export interface ResultadoAplicacaoDano {
   /** `true` quando ESTA chamada foi a que aplicou; `false` quando o passo já estava aplicado. */
@@ -87,7 +84,7 @@ async function lerEntrada(campaignId: string, logId: string): Promise<TableLogEn
  * com o tipo de dano). Devolve o personagem com o desgaste de MIT/PD já
  * aplicado — quem chama decide se grava (aplicar) ou só mostra (prévia).
  */
-async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharacter>, p: Record<string, unknown>, dano: number) {
+async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharacter>, p: Record<string, unknown>, dano: number, escopo: { cena: number; rodada: number }) {
   let personagem = personagemInicial;
   const regiaoBruta = typeof p.regiao === "string" ? p.regiao : null;
   const regiao = regiaoBruta && (REGIOES as readonly string[]).includes(regiaoBruta) ? (regiaoBruta as BodyRegion) : null;
@@ -125,7 +122,13 @@ async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharac
       if (r.ars) camadas.push({ nome: "ARS", antes: r.ars.before, depois: r.ars.after });
     }
   }
-  return { personagem, danoFinal, mitigado, resumoDefesa, armaduraNome, regiao, bloqueou, protecao, camadas };
+  const reducao = reduzirPerdaPvDaClasse(personagem, danoFinal, p.reducaoClasse, escopo);
+  if (reducao.efeito) {
+    mitigado += danoFinal - reducao.perda;
+    resumoDefesa = [resumoDefesa, reducao.efeito.nome, reducao.efeito.detalhe].filter(Boolean).join(" · ");
+  }
+  return { personagem: reducao.personagem, danoFinal: reducao.perda, mitigado, resumoDefesa, armaduraNome, regiao,
+    bloqueou, protecao, camadas, efeitoClasse: reducao.efeito };
 }
 
 export interface PreviaDano {
@@ -155,10 +158,13 @@ export async function preverDanoAction(params: { campaignId: string; logId: stri
     const dano = typeof p.dano === "number" ? p.dano : null;
     const alvoId = typeof p.alvoCharacterId === "string" ? p.alvoCharacterId : null;
     if (dano == null || !alvoId) return { ok: false, erro: "Sem dano ou alvo para prever." };
-    const alvo = await getCharacter(alvoId);
+    const [alvo, trilha] = await Promise.all([getCharacter(alvoId), lerTrilhaDaCenaAtiva(params.campaignId).catch(() => null)]);
     if (!alvo) return { ok: false, erro: "Personagem alvo não encontrado." };
     const personagem = normalizeCharacter(alvo.payload);
-    const c = await calcularDano(personagem, p, dano);
+    const c = await calcularDano(personagem, p, dano, {
+      cena: v.acesso.campaign.current_scene,
+      rodada: (trilha as { rodada?: number } | null)?.rodada ?? Math.max(v.acesso.campaign.current_round, personagem.current_round ?? 1),
+    });
     const simulado = applyGmDamage(c.personagem, "pv", c.danoFinal, new Date().toISOString());
     return {
       ok: true,
@@ -188,7 +194,6 @@ export async function aplicarDanoDoAtaqueAction(params: {
     if (!entrada) return { ok: false, erro: "Este ataque não está mais disponível." };
 
     const p = entrada.payload as Record<string, unknown>;
-    const workflowId = typeof p.workflowId === "string" && p.workflowId ? p.workflowId : entrada.id;
     const dano = typeof p.dano === "number" ? p.dano : typeof p.danoTotal === "number" ? p.danoTotal : null;
     const alvoId =
       typeof p.alvoCharacterId === "string"
@@ -202,85 +207,49 @@ export async function aplicarDanoDoAtaqueAction(params: {
     if (dano == null || dano <= 0) return { ok: false, erro: "Este ataque não registrou dano a aplicar." };
     if (!alvoId) return { ok: false, erro: "Este ataque não registrou um personagem alvo." };
 
-    const alvo = await getCharacter(alvoId);
-    if (!alvo) return { ok: false, erro: "Personagem alvo não encontrado." };
-    if (alvo.campaign_id !== params.campaignId) return { ok: false, erro: "O alvo não é desta campanha." };
-
     const client = await getScopedTableClient();
-    const usuario = await getCurrentUser();
-
-    // ── A TRAVA. Antes de qualquer escrita no personagem. ──
-    const { error: erroPasso } = await client.from(TABELA_PASSOS).insert({
-      campaign_id: params.campaignId,
-      workflow_id: workflowId,
-      step: PASSO_DANO,
-      log_id: entrada.id,
-      resultado: { dano, alvoId },
-      applied_by: usuario?.id ?? null,
-    });
-    if (erroPasso) {
-      // 23505 = unique_violation: o passo JÁ foi aplicado. Não é erro
-      // para quem clicou — é a resposta certa, e devolve o estado atual.
-      if (erroPasso.code === "23505") {
-        const atual = normalizeCharacter(alvo.payload);
-        const pv = atual.recursos_atuais?.pv ?? 0;
-        return {
-          ok: true,
-          dados: { aplicadoAgora: false, pvAntes: pv, pvDepois: pv, alvoNome: alvo.name },
-        };
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const [alvo, trilha] = await Promise.all([getCharacter(alvoId), lerTrilhaDaCenaAtiva(params.campaignId).catch(() => null)]);
+      if (!alvo || alvo.campaign_id !== params.campaignId || alvo.archived_at) {
+        return { ok: false, erro: "O personagem alvo está indisponível nesta campanha." };
       }
-      throw new Error(erroPasso.message);
-    }
-
-    // ── Regra canônica de dano (a MESMA conta da prévia). ──
-    const agoraIso = new Date().toISOString();
-    const calc = await calcularDano(normalizeCharacter(alvo.payload), p, dano);
-    const { danoFinal, mitigado, resumoDefesa, armaduraNome, regiao } = calc;
-    const personagem = calc.personagem;
-
-    const resultado = applyGmDamage(personagem, "pv", danoFinal, agoraIso);
-    const ehPn = personagem.metadados?.tipo_personagem === "pn";
-    const salvo = await updateCharacter(alvoId, resultado.character);
-
-    try {
-      await addLog({
-        campaignId: params.campaignId,
-        // Do atacante: o cartão do ataque é dele do começo ao fim (retrato).
-        characterId: typeof p.atacanteCharacterId === "string" ? p.atacanteCharacterId : alvoId,
-        type: "attack_damage_applied",
-        visibility: entrada.visibility,
-        payload: {
-          // Snapshot completo do ataque, para o card se redesenhar sem
-          // depender de reler o evento original.
-          ...p,
-          workflowId,
-          ataqueLogId: entrada.id,
-          characterNome: salvo.name,
-          alvoNome: salvo.name,
-          alvoCharacterId: alvoId,
-          dano: danoFinal,
-          danoBruto: dano,
-          regiao,
-          armadura: armaduraNome,
-          mitigado,
-          resumoDefesa,
-          /* PV de PN não vai para o registro: o cartão é visto pela mesa
-             inteira e o número exporia a vida do PN aos jogadores. Fica só
-             a marca de que o dano entrou. Personagem de jogador mantém. */
+      const agoraIso = new Date().toISOString();
+      const calc = await calcularDano(normalizeCharacter(alvo.payload), p, dano, {
+        cena: v.acesso.campaign.current_scene,
+        rodada: (trilha as { rodada?: number } | null)?.rodada ?? Math.max(v.acesso.campaign.current_round, alvo.payload.current_round ?? 1),
+      });
+      const { danoFinal, mitigado, resumoDefesa, armaduraNome, regiao, efeitoClasse } = calc;
+      const resultado = applyGmDamage(calc.personagem, "pv", danoFinal, agoraIso);
+      const ehPn = alvo.payload.metadados?.tipo_personagem === "pn";
+      const efeitos = Array.isArray(p.efeitosClasse) ? p.efeitosClasse.filter(
+        (efeito) => efeito?.id !== p.reducaoClasse,
+      ) : [];
+      if (efeitoClasse) efeitos.push(efeitoClasse);
+      else if (p.reducaoClasse) efeitos.push({
+        id: p.reducaoClasse, nome: p.reducaoClasse === "absorver_impacto" ? "Absorver Impacto" : "Negar a Dor",
+        autor: alvo.name, detalhe: "Nenhuma redução foi aplicada. Ímpeto preservado.",
+      });
+      const { data, error } = await client.rpc("vtt_commit_class_aware_damage", {
+        p_campaign: params.campaignId, p_log: entrada.id, p_target: alvoId,
+        p_expected: alvo.updated_at, p_character: resultado.character,
+        p_result: {
+          characterNome: alvo.name, alvoNome: alvo.name, alvoCharacterId: alvoId, dano: danoFinal, danoBruto: dano,
+          regiao, armadura: armaduraNome, mitigado, resumoDefesa, efeitosClasse: efeitos,
           ...(ehPn ? {} : { pvAntes: resultado.before, pvDepois: resultado.after }),
-          danoAplicado: true,
           source: "vtt_painel_combate",
         },
       });
-    } catch {
-      // O dano já foi aplicado e a trava já está gravada; falhar o log
-      // não pode desfazer nem repetir a aplicação.
+      if (error?.code === "40001" && tentativa === 0) continue;
+      if (error) return { ok: false, erro: error.message };
+      if (data !== true) {
+        const pv = normalizeCharacter(alvo.payload).recursos_atuais?.pv ?? 0;
+        return { ok: true, dados: { aplicadoAgora: false, pvAntes: pv, pvDepois: pv, alvoNome: alvo.name } };
+      }
+      return { ok: true, dados: {
+        aplicadoAgora: true, pvAntes: resultado.before, pvDepois: resultado.after, alvoNome: alvo.name, mitigado,
+      } };
     }
-
-    return {
-      ok: true,
-      dados: { aplicadoAgora: true, pvAntes: resultado.before, pvDepois: resultado.after, alvoNome: salvo.name, mitigado },
-    };
+    return { ok: false, erro: "O alvo mudou antes de aplicar dano." };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao aplicar o dano.") };
   }

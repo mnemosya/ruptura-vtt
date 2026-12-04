@@ -183,8 +183,8 @@ export const BODY_REGION_LABELS: Record<BodyRegion, string> = {
 
 /**
  * Margem negativa: ataque errou, nenhuma região liberada (bloqueado, a
- * menos que o narrador use override). Margem 0–1: só Tronco, -1 no
- * dano. Margem 2–4: Tronco/Braços/Pernas, sem ajuste. Margem 5+: todas
+ * menos que o narrador use override). Margem 0–2: só Tronco, -1 no
+ * dano. Margem 3–6: Tronco/Braços/Pernas, sem ajuste. Margem 7+: todas
  * as regiões, +1 dado de dano (regra de margem crítica — não é
  * propriedade de arma, não confundir com `deriveCriticalItemPropertySuggestions`).
  */
@@ -192,10 +192,12 @@ export function resolveMarginBand(margin: number): MarginBandRules {
   if (margin < 0) {
     return { band: "miss", allowedRegions: [], modifierType: "none", flatModifier: 0 };
   }
-  if (margin <= 1) {
+  // Cap. 13, MARGENS DE IMPACTO EM COMBATE: 0 a +2 limitado (tronco,
+  // –1 no dano), +3 a +6 padrão, +7 ou mais crítico (+1 dado de dano).
+  if (margin <= 2) {
     return { band: "limited", allowedRegions: ["tronco"], modifierType: "flat", flatModifier: -1 };
   }
-  if (margin <= 4) {
+  if (margin <= 6) {
     return { band: "standard", allowedRegions: ["tronco", "bracos", "pernas"], modifierType: "none", flatModifier: 0 };
   }
   return { band: "critical", allowedRegions: [...BODY_REGIONS], modifierType: "extraDie", flatModifier: 0 };

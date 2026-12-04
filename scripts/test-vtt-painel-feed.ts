@@ -21,6 +21,7 @@ import {
   EXCLUIDOS_DO_FEED,
   PROJETORES,
   acentoDoCartao,
+  classificacaoVisivelDaRolagem,
   ehContinuacao,
   projetarEntrada,
   projetarFeed,
@@ -129,6 +130,22 @@ function log(tipo: string, payload: Record<string, unknown>, extra: Partial<Tabl
     created_at: extra.created_at ?? new Date(Date.UTC(2026, 1, 1, 10, 0, seq)).toISOString(),
     created_by_user_id: extra.created_by_user_id ?? "u1",
   };
+}
+
+{
+  const uso = { characterNome: "Lia", nome: "Aterramento", alvo: "Ravi", formula: "1d6 + 2 PE", custoPa: 2 };
+  const pendente = projetarEntrada(log("class_ability_used", uso, { character_id: "lia" }));
+  ok("H1 (habilidade sem cura confirmada)", pendente?.kind === "habilidade" && pendente.resultado === null &&
+    pendente.alvo === "Ravi" && pendente.custoPa === 2 && acentoDoCartao(pendente) === "neutro", JSON.stringify(pendente));
+  const resultado = { valor: 5, rotulo: "PE recuperados", antes: 3, depois: 8 };
+  const confirmado = projetarEntrada(log("class_ability_used", { ...uso, resultado, dado: 3, faces: 6, bonus: 2 }));
+  ok("H2 (resultado em destaque usa os valores do log)", confirmado?.kind === "habilidade" &&
+    confirmado.resultado?.valor === 5 && confirmado.resultado.antes === 3 && confirmado.resultado.depois === 8 &&
+    confirmado.dado?.valor === 3 && confirmado.dado.faces === 6 && confirmado.dado.bonus === 2 &&
+    acentoDoCartao(confirmado) === "ok", JSON.stringify(confirmado));
+  ok("H3 (habilidade sem nome é ignorada)", projetarEntrada(log("class_ability_used", {})) === null, "payload sem nome");
+  const dadoInvalido = projetarEntrada(log("class_ability_used", { ...uso, resultado, dado: 7, faces: 6 }));
+  ok("H4 (dado fora da faixa não aparece)", dadoInvalido?.kind === "habilidade" && dadoInvalido.dado === null, JSON.stringify(dadoInvalido));
 }
 
 // ═════════════════ ALLOWLIST ═════════════════
@@ -373,6 +390,32 @@ ok(
 // existe maior dado nem classificação, e a faixa de teste diria
 // "maior 7 · sem perícia" sobre uma soma.
 {
+  const base = { regra: "1d10", atributo: "Mente", atributoValor: 3, pericia: "Furtividade", periciaValor: 2, cd: 12 };
+  const ajuste = { id: "ajustar", nome: "Ajustar", autor: "Lia", detalhe: "+1 no resultado" };
+  const brecha = { id: "brecha_margem", nome: "Brecha", autor: "Bia", detalhe: "+2 na margem" };
+  const sucesso = projetarEntrada(log("rolagem_pericia", {
+    ...base, dadoEscolhido: 8, dados: [8], modificador: 1, total: 14, margem: 4, bonusMargemClasse: 2,
+    classificacaoMargem: "sucesso_padrao", sucesso: true, efeitosClasse: [brecha, ajuste],
+  })) as CartaoRolagem;
+  const efeitos = sucesso.efeitosClasse?.map((efeito) => efeito.detalhe);
+  ok("H5 (efeitos em sequência mostram o valor antes e depois de cada habilidade)",
+    sucesso.total === 14 && sucesso.teste?.margem === 4 && efeitos?.[0] === "Margem +1 → +3 (+2)" &&
+    efeitos[1] === "Total 13 → 14 (+1)", JSON.stringify(efeitos));
+
+  const falha = projetarEntrada(log("rolagem_pericia", {
+    ...base, dadoEscolhido: 3, dados: [3], total: 8, margem: -4, classificacaoMargem: "falha_padrao", sucesso: false,
+    efeitosClasse: [{ id: "conter", nome: "Conter a Consequência", autor: "Lia", detalhe: "Consequência de falha limitada" }],
+  })) as CartaoRolagem;
+  ok("H6 (Conter destaca Falha limitada e guarda a margem original)",
+    falha.total === 8 && falha.teste?.classificacao === "falha_padrao" &&
+    falha.teste.margem === -4 && classificacaoVisivelDaRolagem(falha) === "falha_limitada" && acentoDoCartao(falha) === "am" &&
+    falha.efeitosClasse?.[0]?.detalhe === "Consequência de falha padrão → limitada", JSON.stringify(falha.efeitosClasse));
+  ok("H7 (Conter reduz a falha em uma faixa)",
+    classificacaoVisivelDaRolagem(falha, "falha_critica") === "falha_padrao" &&
+    classificacaoVisivelDaRolagem(falha, "falha_limitada") === "falha_limitada" &&
+    classificacaoVisivelDaRolagem(falha, "sucesso_padrao") === "sucesso_padrao", "crítica → padrão");
+}
+{
   const teste = projetarEntrada(log("rolagem_pericia", {
     characterNome: "Mara Venn", atributo: "Corpo", atributoValor: 2, pericia: null, periciaValor: 0,
     modificador: 3, cd: 8, total: 10, dados: [6, 7], maiorDado: 7, classificacaoMargem: "sucesso_padrao",
@@ -382,15 +425,22 @@ ok(
     teste.teste != null && teste.teste.maiorDado === 7 && teste.teste.cd === 8 && teste.teste.classificacao === "sucesso_padrao",
     JSON.stringify(teste.teste),
   );
-  const atributoZero = projetarEntrada(log("rolagem_pericia", {
-    characterNome: "Mara Venn", atributo: "Corpo", atributoValor: 0, pericia: null, periciaValor: 0,
-    modificador: 0, total: 2, dados: [7, 2], quantidadeDados: 2, modoSelecao: "lowest", dadoEscolhido: 2,
-    maiorDado: 2,
+  // Log da regra em d10 (cap. 13): o atributo SOMA e vira parcela; o
+  // log antigo em d8 (sem `regra`) continua lido com as faces dele.
+  const d10 = projetarEntrada(log("rolagem_pericia", {
+    characterNome: "Mara Venn", atributo: "Corpo", atributoValor: 2, pericia: "Luta", periciaValor: 1,
+    modificador: 0, regra: "1d10", dados: [6], faces: 10, dadoEscolhido: 6, total: 9,
+    oponenteResultado: 9, oponenteIniciou: "eu", empate: "eu", margem: 0, sucesso: true, classificacaoMargem: "sucesso_limitado",
   })) as CartaoRolagem;
   ok(
-    "L1b (Atributo 0 preserva no feed que o menor dado decidiu)",
-    atributoZero.teste?.modoSelecao === "lowest" && atributoZero.teste.maiorDado === 2,
-    JSON.stringify(atributoZero.teste),
+    "L1b (teste em d10 lê faces, atributo somado, oponente e empate)",
+    d10.teste?.faces === 10 && d10.teste.atributo?.valor === 2 && d10.teste.oponente?.resultado === 9 && d10.teste.empate === "eu",
+    JSON.stringify(d10.teste),
+  );
+  ok(
+    "L1c (log antigo em d8 segue em d8, sem atributo somado)",
+    teste.teste?.faces === 8 && teste.teste.atributo === null,
+    JSON.stringify(teste.teste),
   );
   const livre = projetarEntrada(log("rolagem_expressao", { expressao: "3d8", dados: [7, 3, 6], modo: "sum", total: 16 })) as CartaoRolagem;
   ok("L2 (bandeja livre NÃO ganha leitura de teste — lá os dados são somados)", livre.teste === null, String(livre.teste));

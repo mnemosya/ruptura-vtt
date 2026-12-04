@@ -312,6 +312,10 @@ type FaceInfo = {
 export type PhysicsDieSpec = {
   id: string;
   sides: number;
+  /** Cor própria deste dado (ex.: o de Sobrecarga, laranja). */
+  accent?: string;
+  /** Corpo próprio, acima do estilo escolhido (o de Sobrecarga é brasa). */
+  corpo?: "brasa";
 };
 
 export type PhysicsDieResult = PhysicsDieSpec & {
@@ -678,28 +682,30 @@ export function PhysicsDiceArena({
     const origemZ = -dirZ * recuo(arenaHalfZ, meioPunhadoZ);
 
     const physicalDice = dice.map((die, index) => {
+      const cor = die.accent ?? accent;
       const model = buildDieModel(die.sides, escala);
-      const estilizado = estiloAtivo === "atual"
+      const estiloDoDado = die.corpo ?? estiloAtivo;
+      const estilizado = estiloDoDado === "atual"
         ? null
-        : criarVisualEstilizado(model.geo, die.sides, TRIS_PER_FACE[die.sides] ?? 1, accent, estiloAtivo);
-      const halo = estilizado ? criarHalo(accent, CIRCUNRAIO_ALVO * escala * 3.4) : null;
+        : criarVisualEstilizado(model.geo, die.sides, TRIS_PER_FACE[die.sides] ?? 1, cor, estiloDoDado);
+      const halo = estilizado ? criarHalo(cor, CIRCUNRAIO_ALVO * escala * 3.4) : null;
       if (halo) scene.add(halo.mesh);
       const material = new THREE.MeshPhongMaterial({
         color: new THREE.Color("#07101d"),
-        emissive: new THREE.Color(accent),
+        emissive: new THREE.Color(cor),
         emissiveIntensity: 0.055,
-        specular: new THREE.Color(accent),
+        specular: new THREE.Color(cor),
         shininess: 105,
       });
       const mesh = new THREE.Mesh(model.geo, material);
       mesh.castShadow = true;
       const edgeGeo = new THREE.EdgesGeometry(model.geo, 12);
-      const edgeMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color(accent) });
+      const edgeMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color(cor) });
       const edges = new THREE.LineSegments(edgeGeo, edgeMaterial);
       const group = estilizado ? estilizado.group : new THREE.Group();
       if (!estilizado) {
         group.add(mesh, edges);
-        addFaceLabels(model.geo, group, die.sides, accent, escala);
+        addFaceLabels(model.geo, group, die.sides, cor, escala);
       }
       scene.add(group);
 
