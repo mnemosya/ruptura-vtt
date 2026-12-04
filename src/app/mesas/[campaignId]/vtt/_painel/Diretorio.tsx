@@ -19,6 +19,7 @@
  */
 
 import { ChevronDown, Search, X } from "lucide-react";
+import { useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { BotaoTecnico } from "./ui/primitivas";
 
@@ -35,10 +36,20 @@ export function BuscaDiretorio({
   placeholder: string;
   testId?: string;
 }) {
+  const campo = useRef<HTMLInputElement>(null);
+
   return (
-    <div className="rv-pn-busca">
+    <div
+      className="rv-pn-busca"
+      onClick={(e) => {
+        if (e.target instanceof Element && !e.target.closest("button")) {
+          campo.current?.focus();
+        }
+      }}
+    >
       <Search size={13} aria-hidden="true" />
       <input
+        ref={campo}
         type="search"
         className="rv-pn-busca-input"
         value={valor}
