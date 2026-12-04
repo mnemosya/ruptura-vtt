@@ -117,7 +117,7 @@ export function PainelAnotacoes(p: PropsPainelAnotacoes) {
       className={`rv-janela-anotacoes rv-anot${desenho ? " rv-janela-desenhar" : ""}`}>
       <div className="rv-fp-corpo jf-corpo rv-anot-corpo" style={{ ["--jf-k" as string]: hex }}>
         {/* ── Vitrine: como vai sair no mapa ── */}
-        <div className="jf-hero rv-anot-hero" style={{ ["--jf-hero" as string]: hex }}>
+        <div className="jf-hero rv-anot-hero">
           {desenho ? (
             <svg className="rv-anot-palco" width="300" height="96" viewBox="0 0 300 96" aria-hidden="true">
               <path className="rv-anot-traco" d="M24 64C58 18 92 18 112 50S168 86 196 50S252 18 276 40"

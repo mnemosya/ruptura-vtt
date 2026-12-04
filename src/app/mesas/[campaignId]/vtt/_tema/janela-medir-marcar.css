@@ -10,7 +10,6 @@
 /* ── MEDIR · vitrine ───────────────────────────────────────────────── */
 .jmed-hero {
   min-height: 132px; box-sizing: border-box;
-  padding: 18px 18px 16px;
   display: flex; flex-direction: column; justify-content: center;
 }
 
@@ -79,14 +78,7 @@
 .jf-atalhos .jf-kbd svg { display: block; }
 
 /* ── MARCAR · vitrine ──────────────────────────────────────────────── */
-.jmar-hero { display: flex; align-items: center; gap: 18px; padding: 14px 18px 14px 10px; }
-/* O brilho sai de trás da célula (à esquerda), não do centro. */
-.jmar-hero::before {
-  background:
-    radial-gradient(ellipse at 25% 50%, color-mix(in srgb, var(--jmar-k) 12%, transparent), transparent 60%),
-    var(--fj-fundo-1, #05101a);
-  transition: background 160ms ease-out;
-}
+.jmar-hero { display: flex; align-items: center; gap: 18px; }
 .jmar-arte { flex: none; }
 .jmar-hx { fill: rgba(17, 42, 57, .28); stroke: #1a3a4b; stroke-width: 1; }
 .jmar-hx-on {
@@ -149,5 +141,5 @@
 .jf-cor:focus-visible { outline: 1px solid var(--jf-acento); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .jmar-hero::before, .jmar-hx-on { transition: none; }
+  .jmar-hx-on { transition: none; }
 }

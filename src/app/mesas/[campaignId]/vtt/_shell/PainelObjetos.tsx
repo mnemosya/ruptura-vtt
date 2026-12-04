@@ -516,7 +516,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
             pra pular direto. Passar o mouse num ícone só ESPIA. */}
         {estado === "criando" && (
           <>
-            <div className="jf-hero rv-obj-vitrine" aria-live="polite">
+            <div className="rv-obj-vitrine" aria-live="polite">
               <div className="rv-obj-sel">
                 <button type="button" className="rv-obj-seta" aria-label="Preset anterior" disabled={p.criando}
                   onClick={() => p.onPresetObjeto(CHAVES_PRESET[(idxSel - 1 + CHAVES_PRESET.length) % CHAVES_PRESET.length])}>

@@ -15,7 +15,7 @@
  * por teclado: setas move entre itens, Enter/Espaço ativa, Esc fecha.
  */
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 export interface ItemMenuContextual {
   id: string;
@@ -42,14 +42,14 @@ const LARGURA_ESTIMADA = 216;
 const MARGEM = 8;
 
 export function MenuContextual({
-  posicao, itens, onFechar, retornarFocoPara, codigo = "A\u00e7\u00f5es", alvo, semEspinha = false,
+  posicao, itens, onFechar, gatilhoRef, codigo = "A\u00e7\u00f5es", alvo, semEspinha = false,
 }: {
   /** `null` = fechado. Coordenadas de TELA (`clientX/clientY`) de onde abrir. */
   posicao: { x: number; y: number } | null;
   itens: ItemMenuContextual[];
   onFechar: () => void;
-  /** Elemento que recebe o foco de volta ao fechar (o alvo do clique direito, tipicamente). */
-  retornarFocoPara?: HTMLElement | null;
+  /** Botão que alterna o menu e recebe o foco de volta ao fechar por Esc. */
+  gatilhoRef?: RefObject<HTMLElement | null>;
   /** Texto VERTICAL da espinha — a mesma coluna das janelas de ferramenta. Curto: uma palavra. */
   codigo?: string;
   /** Sobre o que este menu age (nome do token, coordenada do hex) — vira o cabe\u00e7alho em mono. Sem ele o cabe\u00e7alho n\u00e3o aparece. */
@@ -73,7 +73,7 @@ export function MenuContextual({
   useEffect(() => {
     if (!posicao) return;
     function aoTeclar(e: KeyboardEvent) {
-      if (e.key === "Escape") { e.preventDefault(); onFechar(); retornarFocoPara?.focus(); return; }
+      if (e.key === "Escape") { e.preventDefault(); onFechar(); gatilhoRef?.current?.focus(); return; }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const botoes = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
@@ -90,7 +90,8 @@ export function MenuContextual({
       }
     }
     function aoClicarFora(e: PointerEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onFechar();
+      const alvo = e.target as Node;
+      if (ref.current && !ref.current.contains(alvo) && !gatilhoRef?.current?.contains(alvo)) onFechar();
     }
     window.addEventListener("keydown", aoTeclar);
     window.addEventListener("pointerdown", aoClicarFora);
@@ -98,7 +99,7 @@ export function MenuContextual({
       window.removeEventListener("keydown", aoTeclar);
       window.removeEventListener("pointerdown", aoClicarFora);
     };
-  }, [posicao, onFechar, retornarFocoPara]);
+  }, [posicao, onFechar, gatilhoRef]);
 
   if (!posicao) return null;
 

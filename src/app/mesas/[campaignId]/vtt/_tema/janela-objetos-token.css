@@ -1,7 +1,6 @@
 /* Linha F — CSS próprio desta janela. As peças compartilhadas estão em `janelas-f.css`. */
 
 /* ═══ OBJETOS — o "Seletor" (protótipo I-Objetos-B) ═══════════════════ */
-.rv-obj-vitrine { padding: 18px 14px 16px; }
 .rv-obj-sel { display: flex; align-items: center; justify-content: space-between; }
 .rv-obj-seta {
   width: 34px; height: 34px; padding: 0; border: 0; background: transparent; color: #4f7086;
@@ -13,7 +12,7 @@
 .rv-obj-peca svg { color: var(--jf-acento); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--jf-acento) 45%, transparent)); }
 .rv-obj-peca b { font: 700 16px var(--rv-display), sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #eaf6ff; }
 .rv-obj-peca .jf-leg { margin-top: -4px; }
-.rv-obj-medidores { display: flex; flex-direction: column; gap: 10px; margin: 18px 6px 0; padding-top: 14px; border-top: 1px solid #122a38; }
+.rv-obj-medidores { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #122a38; }
 .rv-obj-med { display: grid; grid-template-columns: 96px auto 1fr; align-items: center; gap: 12px; min-height: 24px; }
 .rv-obj-med .jf-l { font: 600 9.5px var(--rv-display), sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #4f7086; }
 .rv-obj-segs { display: flex; gap: 3px; }
@@ -51,7 +50,7 @@
 /* ═══ TOKEN — a peça é o formulário (protótipo H-Token) ═══════════════ */
 .rv-fp--f.rv-tok-janela { padding-left: 0; }
 .rv-tok-janela .rv-janela-token-corpo { gap: 24px; overflow-y: auto; }
-.rv-tok-vitrine { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 20px 18px; }
+.rv-tok-vitrine { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .rv-tok-disco {
   order: -1; position: relative; width: 84px; height: 84px; border-radius: 50%; box-sizing: border-box;
   display: grid; place-items: center; overflow: visible;

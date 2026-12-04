@@ -84,7 +84,7 @@ export function PainelAbas({
           aria-expanded={false}
           data-testid="painel-expandir"
         >
-          <ChevronRight size={17} strokeWidth={3} aria-hidden="true" />
+          <ChevronLeft size={17} strokeWidth={3} aria-hidden="true" />
           <span className="rv-dica">Expandir painel</span>
         </button>
       )}
@@ -132,7 +132,7 @@ export function PainelAbas({
           aria-label="Recolher painel"
           data-testid="painel-recolher"
         >
-          <ChevronLeft size={17} strokeWidth={3} aria-hidden="true" />
+          <ChevronRight size={17} strokeWidth={3} aria-hidden="true" />
           <span className="rv-dica">Recolher painel</span>
         </button>
       )}

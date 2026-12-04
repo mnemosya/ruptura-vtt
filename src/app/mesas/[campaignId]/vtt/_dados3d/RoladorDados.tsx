@@ -928,9 +928,8 @@ type OpcaoLista = { id: string; rotulo: string; valor?: string; lado?: "pj" | "p
 /**
  * Seletor em "token" (sublinhado tracejado) com LISTA PRÓPRIA — não o
  * `<select>` do navegador. A lista mora dentro da vitrine (posição
- * absoluta), e não por portal: o chanfro da `jf-hero` está num
- * `::before` justamente pra ela poder sair da caixa, e assim ela
- * acompanha a janela quando arrasta ou rola. Abre pra cima quando
+ * absoluta) e acompanha a janela quando ela arrasta ou rola.
+ * Abre pra cima quando
  * pedido e couber no corpo da janela; senão abre pra baixo.
  * Fecha com clique fora, Esc ou escolha; ↑/↓ andam pela lista.
  */

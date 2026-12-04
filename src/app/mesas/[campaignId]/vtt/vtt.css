@@ -6829,14 +6829,12 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
    jogo: hover acende borda/brilho em ~120ms sem mudar tamanho; clique
    afunda de leve e o anel dá um flash curto; tooltip com atraso.
    ===================================================================== */
-.rv-mk-faixa,
-.rv-mk-pop {
-  --mk-cor: var(--rv-cy);
-}
+.rv-mk-faixa { --mk-cor: var(--rv-cy); }
+.rv-mk-form { --mk-cor: var(--jf-acento); }
 /* Vazio tingido pelo próprio tipo: com o fio neutro (`--rv-line-max`,
    petróleo no Forja) uma Pressão zerada lia como ciano. */
 .rv-mk-item { --mk-vazio: color-mix(in srgb, var(--mk-cor) 22%, var(--rv-line)); }
-:is(.rv-mk-item, .rv-mk-pop, .rv-mk-tipo)[data-tipo="pressao"] { --mk-cor: var(--rv-am); }
+:is(.rv-mk-item, .rv-mk-tipo)[data-tipo="pressao"] { --mk-cor: var(--rv-am); }
 .rv-mk-tipo[data-tipo="progresso"] { --mk-cor: var(--rv-cy); }
 
 /* Fora da combinação: a faixa chega 4px depois de quem a abriu. */
@@ -6856,6 +6854,9 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
    própria altura (translate −100%), a folga embaixo é sempre 20px,
    com ou sem nome nos marcadores. */
 .rv-mk-faixa[data-combate] { top: 100%; transform: translate(-50%, calc(-100% - 20px)); }
+
+/* O z-index da dica fica limitado pela faixa. No hover, a faixa sobe acima do relógio (14). */
+.rv-mk-faixa:has(.rv-mk-item:hover) { z-index: 15; }
 
 .rv-mk-item {
   position: relative; width: 128px; pointer-events: auto;
@@ -6963,26 +6964,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-mk-aviso-desfazer:hover { background: var(--rv-cy-soft); border-color: var(--rv-cy); }
 
 /* ── Criação ───────────────────────────────────────────────────────── */
-.rv-mk-pop {
-  position: absolute; left: 50%; top: 150px; z-index: 17; width: 432px; max-width: calc(100% - 24px);
-  box-sizing: border-box; padding: 26px 28px 28px;
-  display: flex; flex-direction: column; gap: 24px;
-  background: var(--rv-panel); border: 1px solid var(--rv-line);
-  box-shadow: var(--rv-shadow-pop);
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  transform: translateX(-50%);
-  animation: rv-mk-pop-entra 160ms var(--mo-ease-out, cubic-bezier(.16, 1, .3, 1)) backwards;
-  font-family: var(--rv-body); color: var(--rv-ink);
-}
-.rv-mk-pop[data-combate] { top: 250px; }
-@keyframes rv-mk-pop-entra { from { opacity: 0; transform: translateX(-50%) translateY(-4px); } }
-
-.rv-mk-pop-cab { display: flex; justify-content: space-between; align-items: center; cursor: grab; touch-action: none; user-select: none; }
-.rv-mk-pop-cab:active { cursor: grabbing; }
-/* Arrastada: a posição é a da pessoa, sem o centramento padrão. */
-.rv-mk-pop[data-solto] { transform: none; animation-name: rv-mk-fade; }
-.rv-mk-pop-titulo { font: 700 13px var(--rv-display); letter-spacing: .14em; color: var(--rv-ink); }
-.rv-mk-pop-atalhos { font: 10px var(--rv-mono); color: var(--rv-ink-faint); }
+.rv-fp--f .rv-fp-corpo.rv-mk-form { gap: 24px; }
 
 .rv-mk-tipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .rv-mk-tipo {
@@ -7063,7 +7045,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-mk-criar:active { transform: scale(.985); filter: brightness(.95); }
 .rv-mk-criar:disabled { cursor: progress; filter: saturate(.6); }
 
-.rv-mk-pop button:focus-visible { outline: 1px solid var(--rv-cy); outline-offset: 2px; }
+.rv-mk-form button:focus-visible { outline: 1px solid var(--rv-cy); outline-offset: 2px; }
 
 /* Caixa alta em Oxanium: recorta a caixa na altura da maiúscula (mesmo
    padrão de `_forja/forja.css`) para centrar opticamente; sem suporte,
@@ -7074,7 +7056,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rv-mk-faixa, .rv-mk-item, .rv-mk-anel, .rv-mk-dica, .rv-mk-selo, .rv-mk-pop,
+  .rv-mk-faixa, .rv-mk-item, .rv-mk-anel, .rv-mk-dica, .rv-mk-selo,
   .rv-mk-tipo, .rv-mk-chip, .rv-mk-passo, .rv-mk-input, .rv-mk-criar {
     animation: none !important; transition: none !important;
   }

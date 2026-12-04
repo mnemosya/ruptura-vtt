@@ -249,6 +249,7 @@
 }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn svg { width: 24px; height: 24px; }
 .rv-ferr-icone-design { display: block; width: 24px; height: 24px; flex: none; background: currentColor; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }
+.rv-ferr-btn:is([data-janela-id="token"], [data-janela-id="areas"]) > .rv-ferr-icone-design { width: 22px; height: 22px; }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn:hover { color: #cfeff4; background: rgba(0,212,255,.16); transform: translateY(-2px); }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn[aria-pressed="true"] { color: #06121c; background: #00d4ff; box-shadow: 0 0 18px rgba(0,212,255,.5); }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn[data-ativo="true"]:not([aria-pressed="true"]) { color: #f5a200; background: rgba(245,162,0,.11); }

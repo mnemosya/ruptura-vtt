@@ -8,8 +8,6 @@
    Princípios que estas classes codificam:
      · zonas por CONTRASTE DE VALOR, não por borda — só o que está
        escolhido ganha borda e brilho no acento (`--jf-acento`);
-     · uma VITRINE por janela (`.jf-hero`), a zona afundada que mostra
-       o que vai acontecer no mapa;
      · uma FRASE DE AJUDA (`.jf-desc`) que mostra a descrição do que
        está sob o mouse — no lugar de subtítulo em cada opção;
      · rótulos de grupo pequenos (`.jf-rot`) e teclas reais (`kbd`).
@@ -108,21 +106,8 @@
 }
 .jf-nota { margin: -8px 0 0; text-align: center; font: 11px var(--rv-body), sans-serif; color: #4f7086; }
 
-/* ── Vitrine ───────────────────────────────────────────────────────── */
-/* A zona afundada da janela — o "destaque" que mostra o que vai
-   acontecer. O chanfro mora num `::before` para que listas abertas
-   dentro dela possam sair da caixa sem ser recortadas. */
-.jf-hero {
-  position: relative; isolation: isolate;
-  padding: 14px 16px 16px;
-}
-.jf-hero::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background:
-    radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--jf-hero, var(--jf-acento)) 12%, transparent), transparent 65%),
-    var(--fj-fundo-1, #05101a);
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
-}
+/* Mantém as listas e outros controles posicionados junto à prévia. */
+.jf-hero { position: relative; }
 
 /* ── Blocos de escolha ─────────────────────────────────────────────── */
 /* Sem borda quando não escolhido (zona por contraste); escolhido ganha

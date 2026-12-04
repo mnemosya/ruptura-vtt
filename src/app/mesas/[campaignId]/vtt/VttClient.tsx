@@ -2648,15 +2648,14 @@ export function VttClient({
   //  - "posicionando"/"erro": cancela primeiro (descarta o rascunho,
   //    nunca chama RPC) e SÓ ENTÃO troca — exceto se a ferramenta
   //    pedida já é a ativa (nada a cancelar).
-  //  - "configurando" (ou fluxo fechado): troca direta — o modal tem
-  //    seu próprio backdrop bloqueando o mapa, trocar de ferramenta
-  //    por baixo dele não tem efeito colateral nenhum.
+  //  - "configurando" em modo criar: fecha a janela antes da troca.
   const trocarFerramenta = useCallback((nova: FerramentaId) => {
     const f = fluxoTokenRef.current;
     const fase = f && (f.fase === "posicionando" || f.fase === "enviando" || f.fase === "erro") ? f.fase : null;
     const decisao = decidirTrocaFerramenta(fase, nova, ferramenta);
     if (decisao === "bloqueada") return;
     if (decisao === "cancelar-e-trocar") cancelarPosicionamento();
+    if (f?.fase === "configurando" && f.modo === "criar") fecharGerenciador();
     // Seleção pendente de objeto é rascunho puramente local (nunca foi
     // pra RPC) — trocar de ferramenta descarta, igual ao cancelamento
     // de posicionamento de token acima. Seleção, "movendo" e rascunho de
@@ -2684,7 +2683,18 @@ export function VttClient({
     setPainelCamadasAberto(false);
     setPainelCenasAberto(false);
     setFerramenta(nova);
-  }, [ferramenta, cancelarPosicionamento]);
+  }, [ferramenta, cancelarPosicionamento, fecharGerenciador]);
+
+  const alternarCriarToken = useCallback(() => {
+    const fluxo = fluxoTokenRef.current;
+    if (!estadoCenaRef.current || fluxo?.fase === "enviando") return;
+    if (fluxo?.fase === "configurando" && fluxo.modo === "criar") {
+      fecharGerenciador();
+      return;
+    }
+    trocarFerramenta("interagir");
+    abrirCriarToken();
+  }, [abrirCriarToken, fecharGerenciador, trocarFerramenta]);
 
   const moverPosicionamento = useCallback((hex: Hex) => {
     setFluxoToken((f) => (f && (f.fase === "posicionando" || f.fase === "erro") ? { ...f, ancora: hex } : f));
@@ -6032,14 +6042,14 @@ export function VttClient({
       // Estes controles são do NARRADOR — mesma regra dos botões, que não
       // aparecem pro jogador. O servidor recusa de qualquer jeito; isto
       // é só o teclado concordando com a tela.
-      else if (acao.tipo === "adicionar-token") { if (ehNarrador && estadoCenaRef.current) abrirCriarToken(); }
+      else if (acao.tipo === "adicionar-token") { if (ehNarrador) alternarCriarToken(); }
       else if (acao.tipo === "camadas") { if (ehNarrador) alternarCamadas(); }
       else if (acao.tipo === "camada-narrador") { if (ehNarrador) alternarCamadaNarrador(); }
       else if (acao.tipo === "enquadrar") enquadrarMapa();
     }
     window.addEventListener("keydown", ouvir);
     return () => window.removeEventListener("keydown", ouvir);
-  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, selecionadosIds, selecionadoId, tokenPorId, abrirCriarToken, alternarCamadas, alternarCamadaNarrador, enquadrarMapa]);
+  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, enquadrarMapa]);
 
   // Ferramenta ativa some da barra (ex.: papel mudou) — nunca fica presa numa ferramenta invisível. Passa por `trocarFerramenta` como qualquer outra troca — nunca um `setFerramenta` divergente.
   useEffect(() => { if (!ferramentasDisponiveis.includes(ferramenta)) trocarFerramenta("interagir"); }, [ferramentasDisponiveis, ferramenta, trocarFerramenta]);
@@ -6124,7 +6134,7 @@ export function VttClient({
   }
 
   const ferramentasDeTodos = ferramentasDisponiveis.filter((id) =>
-    !["texto", "terreno", "objetos", "imagens", "marcadores"].includes(id));
+    !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas"].includes(id));
   const ferramentasDoNarrador = (["terreno", "objetos", "imagens", "marcadores"] as FerramentaId[])
     .filter((id) => ferramentasDisponiveis.includes(id));
   const iconeCompacto = (arquivo: string) => {
@@ -6207,7 +6217,10 @@ export function VttClient({
             type="button" className="rv-ferr-btn rv-ferr-menu" data-janela-id="menu"
             aria-label="Menu da mesa" aria-haspopup="menu" aria-expanded={menuMesa !== null}
             data-testid="vtt-menu-mesa-btn"
-            onClick={() => setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botaoMenuMesaRef.current)))}
+            onClick={() => {
+              if (!menuMesa && fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar") fecharGerenciador();
+              setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botaoMenuMesaRef.current)));
+            }}
           >
             <Menu size={17} />
             <span className="rv-dica">Menu da mesa</span>
@@ -6222,7 +6235,9 @@ export function VttClient({
         {ehNarrador && (
           <>
             <span className="rv-ferr-sep" />
-            <button type="button" className="rv-ferr-btn" data-janela-id="token" aria-label="Adicionar token (N)" onClick={() => estadoCena && abrirCriarToken()}>
+            {botaoDeFerramenta("rodadas")}
+            <button type="button" className="rv-ferr-btn" data-janela-id="token" aria-label="Adicionar token (N)"
+              aria-pressed={fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar"} onClick={alternarCriarToken}>
               {iconeCompacto("adicionar-token-v2")}
               <span className="rv-ferr-tecla" aria-hidden="true">N</span>
               <span className="rv-dica">Adicionar token<kbd>N</kbd></span>
@@ -6244,6 +6259,7 @@ export function VttClient({
               <span className="rv-ferr-tecla" aria-hidden="true">C</span>
               <span className="rv-dica">Camadas do mapa<kbd>C</kbd></span>
             </button>
+            {ferramentasDoNarrador.map(botaoDeFerramenta)}
             {/* Camada do narrador (TOK-03): um MODO, não uma janela nem
                 uma ferramenta de ponteiro — dá para selecionar, arrastar
                 da aba Personagens e criar com N normalmente; só muda que
@@ -6258,7 +6274,6 @@ export function VttClient({
               <span className="rv-ferr-tecla" aria-hidden="true">G</span>
               <span className="rv-dica">{camadaNarrador ? "Camada do narrador (ligada)" : "Camada do narrador"}<kbd>G</kbd></span>
             </button>
-            {ferramentasDoNarrador.map(botaoDeFerramenta)}
           </>
         )}
 
@@ -6748,9 +6763,6 @@ export function VttClient({
         />
         {ferramenta === "marcadores" && ehNarrador && (
           <PainelMarcadores
-            campaignId={campaignId}
-            usuarioId={usuarioId}
-            emCombate={trilha !== null && !trilhaOculta}
             onCriar={marcadores.criar}
             onFechar={() => trocarFerramenta("interagir")}
           />
@@ -6771,7 +6783,7 @@ export function VttClient({
           />
         )}
 
-        {ferramenta === "rodadas" && (
+        {ferramenta === "rodadas" && ehNarrador && (
           <PainelRodadas
             ehNarrador={ehNarrador}
             tokens={tokensApresentacao}

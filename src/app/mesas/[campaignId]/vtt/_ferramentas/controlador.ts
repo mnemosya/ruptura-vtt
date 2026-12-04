@@ -57,17 +57,12 @@ export const ATALHO_FERRAMENTA: Record<FerramentaId, string> = {
 const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r: "dados", m: "medir", d: "marcar", f: "desenhar", x: "texto", t: "terreno", o: "objetos", i: "imagens", a: "areas", l: "rodadas", k: "marcadores" };
 
 /**
- * Ferramentas visíveis pro papel — Terreno é sempre narrador; ÁREAS e
- * RODADAS são dos dois papéis. Apontar deixou de ser uma ferramenta:
+ * Ferramentas visíveis pro papel — Terreno e Rodadas são do narrador;
+ * Áreas é dos dois papéis. Apontar deixou de ser uma ferramenta:
  * é gesto global (segurar o botão esquerdo, `_mapa/MapaHex.tsx`),
  * disponível em qualquer papel sem precisar aparecer aqui.
  *
- * Rodadas (migration 0088): o painel é dos dois papéis porque CONSULTAR
- * o estado do combate é de todo mundo — jogador precisa ver rodada,
- * janela e quem está agindo. O que é só do narrador (iniciar, editar
- * elenco, encerrar) fica desabilitado dentro do painel E é recusado
- * pelo servidor nas RPCs; esconder o botão inteiro só tiraria a
- * consulta de quem tem direito a ela.
+ * Jogadores acompanham e comandam seus turnos pela trilha de combate.
  *
  * Áreas (migration 0083): qualquer participante VÁLIDO da campanha
  * pode criar — não existe mais autorização explícita por jogador. A
@@ -77,14 +72,14 @@ const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r:
  * `pode_editar_vtt_area`), nunca só por esconder ou mostrar o botão.
  */
 export function ferramentasParaPapel(ehNarrador: boolean): FerramentaId[] {
-  const base: FerramentaId[] = ["interagir", "dados", "areas", "medir", "marcar", "desenhar", "texto", "rodadas"];
+  const base: FerramentaId[] = ["interagir", "dados", "areas", "medir", "marcar", "desenhar", "texto"];
   // Imagem de cena é montagem de mesa, mesma categoria de terreno e
   // objetos. O retrato de token, que o jogador pode trocar, NÃO passa
   // por esta ferramenta — ele vive no HUD do token selecionado.
   // Marcadores: o jogador VÊ a faixa no mapa, mas criar e avançar é do
   // narrador (RLS de `vtt_markers`) — a ferramenta não tem o que oferecer
   // a quem não pode escrever.
-  return ehNarrador ? [...base, "terreno", "objetos", "imagens", "marcadores"] : base;
+  return ehNarrador ? [...base, "rodadas", "terreno", "objetos", "imagens", "marcadores"] : base;
 }
 
 /**
