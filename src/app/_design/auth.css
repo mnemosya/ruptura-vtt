@@ -150,9 +150,7 @@
 }
 
 .rv-scan-sweep {
-  position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(to bottom, transparent 0%, rgba(0, 212, 255, 0.03) 50%, transparent 100%);
-  animation: rv-sweep 6s ease-in-out infinite;
+  display: none;
 }
 @keyframes rv-sweep {
   0% { transform: translateY(-100%); opacity: 0; }
@@ -769,7 +767,7 @@
 .rv-saida {
   position: absolute; inset: 0; z-index: 8; pointer-events: none; opacity: 0;
   display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: radial-gradient(ellipse at center, rgba(7, 9, 15, 0.82) 0%, #07090f 75%);
+  background: repeating-linear-gradient(0deg, rgba(0,212,255,0.05) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, rgba(7, 9, 15, 0.82) 0%, #07090f 75%);
   font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.32em; color: rgba(143, 236, 255, 0.85);
 }
 .rv-saida-dot {

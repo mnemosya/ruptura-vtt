@@ -3,6 +3,7 @@ import { AmmoIcon } from "./AmmoIcon";
 import { ArmorIcon } from "./ArmorIcon";
 import { DorsalStructureIcon } from "./DorsalStructureIcon";
 import { FilledIcon } from "./FilledIcon";
+import { IconeModa } from "./IconeModa";
 import { filledCategoryIcon, filledWeaponIconForName } from "./filledIconMapping";
 import { WeaponIcon } from "./WeaponIcon";
 import { weaponIconForName } from "./weaponIconMapping";
@@ -29,6 +30,7 @@ const ICONS: Record<string, ComponentType<LucideProps>> = {
 const key = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
 export function ItemCategoryIcon({ category, group, weaponName, itemType, armorRegions, ...props }: LucideProps & { category: string; group?: string; weaponName?: string; itemType?: string | null; armorRegions?: string[] }) {
+  if ([category, group].some(value => value && ["escalpo", "escalpos"].includes(key(value))) && ["moda", "de_moda", "escalpos_de_moda"].includes(key(itemType ?? ""))) return <IconeModa {...props} />;
   const isWeapon = ["arma", "armas"].includes(key(category)) || group && key(group) === "armas";
   const filledWeapon = isWeapon ? filledWeaponIconForName(weaponName) : null;
   if (filledWeapon) return <FilledIcon icon={filledWeapon} {...props} />;

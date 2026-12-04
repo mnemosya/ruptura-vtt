@@ -401,6 +401,7 @@ export function produtoDoModelo(api: Pick<ConsoleApi, "catalogo" | "glossario" |
     vertente: VERTENTE_DA_CATEGORIA[modelo.categoria] ?? "nenhuma",
     preco: modelo.preco ?? 0,
     espacos: espacosDoItem(modelo),
+    espacosTexto: modelo.espacosTexto,
     raridade: modelo.raridade ?? null,
     descricao: descricao ? <TextoComRegras texto={descricao} glossario={api.glossario} /> : null,
     destaque: dano ? { rotulo: "Dano", valor: dano.dado, sufixo: dano.tipo } : null,

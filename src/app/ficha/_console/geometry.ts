@@ -127,7 +127,7 @@ const ALTURA_INICIAL_VH = 0.9;
  * `ALTURA_INICIAL_FALLBACK` é só o valor de PARTIDA — some assim que a
  * altura natural do conteúdo da aba ativa é medida.
  */
-export const LARGURA_INICIAL_MAX = 818;
+export const LARGURA_INICIAL_MAX = 880;
 export const ALTURA_INICIAL_FALLBACK = 726;
 
 function clamp(v: number, min: number, max: number): number {

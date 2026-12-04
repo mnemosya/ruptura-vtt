@@ -45,6 +45,7 @@ export interface ProdutoHud {
   vertente: string;
   preco: number;
   espacos: number;
+  espacosTexto?: string | null;
   raridade?: string | null;
   descricao?: ReactNode;
   destaque?: { rotulo: string; valor: string; sufixo?: string | null } | null;
@@ -106,12 +107,12 @@ export interface ModoProjeto {
 const Tag = ({ children, style, className = "" }: { children: ReactNode; style?: React.CSSProperties; className?: string }) =>
   <span className={`hx-tag ${className}`} style={style}>{children}</span>;
 const Aretz = () => <span className="hx-amb">₳</span>;
-const Espacos = ({ n }: { n: number }) => {
-  const rotulo = `Ocupa ${n} espaço${n === 1 ? "" : "s"} no inventário`;
+const Espacos = ({ n, carga = false }: { n: number; carga?: boolean }) => {
+  const rotulo = carga ? "Carga: levada à mão ou à parte" : `Ocupa ${n} espaço${n === 1 ? "" : "s"} no inventário`;
   const { alvo, dica } = useDicaPortal(rotulo, { lado: "abaixo" });
   return <>
     <span {...alvo} role="img" aria-label={rotulo} style={{ display: "flex", gap: 2 }}>
-      {Array.from({ length: Math.max(n, 0) }, (_, i) => <span key={i} aria-hidden="true" style={{ width: 10, height: 8, background: "var(--k)" }} />)}
+      {carga ? <span className="hm-card-carga" aria-hidden="true">Carga</span> : Array.from({ length: Math.max(n, 0) }, (_, i) => <span key={i} aria-hidden="true" style={{ width: 10, height: 8, background: "var(--k)" }} />)}
     </span>
     {dica}
   </>;
@@ -123,6 +124,7 @@ const Stat = ({ k, v }: { k: string; v: ReactNode }) => (
 );
 /** "AS-10 Overdrive (Pistola pesada)" → título e tipo. Sem parênteses, o tipo é null. */
 const separarTipo = (nome: string): { titulo: string; tipo: string | null } => {
+  if (/^RPI Forjado\s*\(Nível\s+\d+\)\s*$/i.test(nome)) return { titulo: nome, tipo: null };
   const m = /^(.+?)\s*\(([^)]+)\)\s*$/.exec(nome);
   return m ? { titulo: m[1], tipo: m[2] } : { titulo: nome, tipo: null };
 };
@@ -409,7 +411,7 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
                       <div key={p.slug} className="hm-cartao" data-vertente={wishlistAberta || ordenacao !== "categorias" ? p.vertente : undefined} style={wishlistAberta || ordenacao !== "categorias" ? estiloGrupo(p.grupo?.nome ?? p.categoriaRotulo, p.vertente) : undefined} data-complementos={filhos.length > 0 || undefined}><button type="button" onClick={(e) => { ultimoCartao.current = e.currentTarget; setSel(p.slug); escolherComplemento(null); setDetalheAberto(true); }} className="hx-produto" data-ativo={on || undefined} aria-pressed={on}>
                         <span className="hx-produto-arte">
                           <span className="hx-produto-trama" />
-                          <span className="hm-card-espacos-arte"><Espacos n={p.espacos} /></span>
+                          <span className="hm-card-espacos-arte"><Espacos n={p.espacos} carga={p.espacosTexto?.trim().toLowerCase() === "carga"} /></span>
                           <ItemCategoryIcon category={p.categoria} group={p.grupo?.nome} weaponName={p.nome} itemType={p.tipo} armorRegions={p.regioes} size={52} color="var(--k)" strokeWidth={1.1} style={{ opacity: .85, filter: "drop-shadow(0 0 10px color-mix(in srgb, var(--k) 50%, transparent))" }} />
                           <span style={{ position: "absolute", right: 0, top: 0, width: 0, height: 0, borderLeft: "14px solid transparent", borderTop: `14px solid ${corRaridade(p.raridade)}` }} />
                           {/* O tipo vai no pé da arte, logo acima do nome: no rodapé ele quebrava o cartão. */}
@@ -469,7 +471,7 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
                   </div>
                 )}
                 <div>
-                  <Stat k="Espaços / item" v={sel.espacos} />
+                  <Stat k="Espaços / item" v={sel.espacosTexto || sel.espacos} />
                   {sel.pa != null && <Stat k="Custo" v={`${sel.pa} PA`} />}
                   {sel.municao != null && !sel.linhas?.some(l => l.rotulo === "Munição") && <Stat k="Munição" v={sel.municao} />}
                   {sel.cargas != null && <Stat k="Cargas" v={sel.cargas} />}
