@@ -1008,7 +1008,6 @@ export function PersonagensTab({
                 </div>
                 {!buscando && podeCriarPersonagem && (
                   <BotaoNovoPersonagem
-                    rotulo="Adicionar personagem"
                     abrirAbaixo
                     desabilitado={ocupado}
                     testId="painel-personagens-vazio-criar"
@@ -1191,19 +1190,17 @@ export function PersonagensTab({
 }
 
 /**
- * "Personagem ▾" — um botão só para os dois jeitos de criar (pelo
+ * "Adicionar personagem ▾" — um botão só para os dois jeitos de criar (pelo
  * assistente ou em branco). A lista é a do seletor do VTT (`Select`, o
  * mesmo do A–Z ao lado): mesmas classes, mesma posição, mesmo teclado.
  */
 function BotaoNovoPersonagem({
-  rotulo = "Personagem",
   abrirAbaixo = false,
   desabilitado,
   testId,
   onEmBranco,
   onAssistente,
 }: {
-  rotulo?: string;
   abrirAbaixo?: boolean;
   desabilitado?: boolean;
   testId?: string;
@@ -1251,7 +1248,7 @@ function BotaoNovoPersonagem({
     <>
       <span ref={ancora} style={{ display: "inline-flex" }}>
         <BotaoAba desabilitado={desabilitado} testId={testId} onClick={() => (pos ? fechar() : abrir())}>
-          <UserPlus size={13} /> {rotulo} <ChevronDown size={12} aria-hidden="true" />
+          <UserPlus size={13} /> Adicionar personagem <ChevronDown size={12} aria-hidden="true" />
         </BotaoAba>
       </span>
       {pos && typeof document !== "undefined" && createPortal(
