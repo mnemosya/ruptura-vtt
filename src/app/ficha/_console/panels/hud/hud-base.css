@@ -584,3 +584,38 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .pa-confirmar { height: 34px; padding: 0 18px; border: 0; background: var(--hx-cy); color: var(--hx-abismo); cursor: pointer; font: 700 11px var(--font-mono), monospace !important; letter-spacing: 1.6px; text-transform: uppercase; white-space: nowrap; transition: background .18s, box-shadow .22s; }
 .pa-confirmar:hover:not(:disabled) { background: #45e0ff; box-shadow: 0 0 14px rgba(0, 212, 255, .45); }
 .pa-confirmar:disabled { background: #16303f; color: #4f6285; cursor: default; }
+
+/* ── Equipamentos na ficha compacta (celular) ──────────────────────
+   Sem silhueta: os encaixes em grade de duas colunas, em três grupos.
+   A gaveta do encaixe e a ficha do item sobem de baixo como folha. */
+.hx-eqc { display: flex; flex-direction: column; gap: 18px; padding: 14px 12px 20px; background: transparent; }
+.hx-eqc-titulo { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--hx-cy, #00d4ff); }
+.hx-eqc-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hx-eqc-celula {
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 64px;
+  padding: 8px 10px 8px 8px; cursor: pointer;
+  border: 1px solid rgba(0, 212, 255, .14); background: rgba(12, 31, 43, .55);
+  transition: border-color .15s, background-color .15s;
+}
+.hx-eqc-celula[data-ativo] { border-color: var(--eq-item-cor); background: color-mix(in srgb, var(--eq-item-cor) 12%, rgba(12, 31, 43, .55)); }
+.hx-eqc-celula:active { background: rgba(0, 212, 255, .08); }
+.hx-eqc-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hx-eqc-nome { font-size: 13px; font-weight: 700; line-height: 1.2; text-transform: uppercase; letter-spacing: .03em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.hx-eqc-celula[data-vazio] .hx-eqc-nome { font-weight: 500; opacity: .45; text-transform: none; }
+/* O selo de MIT/PD sai do encaixe em direção ao fio; sem fio, ele fica dentro. */
+.hx-eqc .hx-encaixe > .hx-display[style*="calc(100% - 9px)"] { left: auto !important; right: -6px !important; top: -6px !important; transform: none !important; }
+
+.hx-folha-raiz { position: fixed; inset: 0; z-index: 540; background: transparent; }
+.hx-folha-veu { position: absolute; inset: 0; background: rgba(4, 12, 18, .62); animation: hx-folha-veu .2s ease-out; }
+.hx-folha {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column; max-height: 88dvh; min-height: 40dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #081925; border-top: 1px solid rgba(0, 212, 255, .35);
+  box-shadow: 0 -24px 60px -20px #000;
+  animation: hx-folha-sobe .28s cubic-bezier(.32, .72, 0, 1);
+}
+.hx-folha:focus { outline: none; }
+@keyframes hx-folha-sobe { from { transform: translateY(100%); } }
+@keyframes hx-folha-veu { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hx-folha, .hx-folha-veu { animation: none; } }

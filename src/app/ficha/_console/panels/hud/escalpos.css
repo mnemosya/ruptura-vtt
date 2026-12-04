@@ -1,6 +1,6 @@
 /* Aba corporal: mesma densidade do equipamento e do grimório.
    Catálogo usa JanelaMercado + catalogo-magias.css; detalhes usam FichaItemConteudo. */
-.hs { container-type: inline-size; display: grid !important; grid-template-columns: 44% minmax(0,1fr); flex: 1; overflow: hidden; background: var(--hx-abismo); }
+.hs { container-type: inline-size; display: grid !important; grid-template-columns: 420px minmax(0,1fr); flex: 1; overflow: hidden; background: var(--hx-abismo); }
 .hs button:focus-visible, .hs-catalog button:focus-visible, .hs-dialog button:focus-visible, .hs-dialog summary:focus-visible { outline: 2px solid var(--hx-cy); outline-offset: -2px; }
 .hs-body-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid #00d4ff18; padding: 16px 18px 20px; }
 .hs-body-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }

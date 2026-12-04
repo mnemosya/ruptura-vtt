@@ -37,6 +37,7 @@ import { PassoValor } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { DiamondPip } from "../pips";
 import { ehEnter } from "../../../_design/teclado";
+import { useFichaCompacta } from "../useFichaCompacta";
 
 const ATRIBUTOS: { id: keyof CharacterAttributes; nome: string }[] = [
   { id: "corpo", nome: "Corpo" },
@@ -592,7 +593,108 @@ export function IdentityAside({
   /* Trocar de personagem com a pergunta aberta a deixaria pendurada
      sobre o avatar do próximo. */
   useEffect(() => { setConfirmandoRemocao(false); }, [avatarUrl]);
+  const compacta = useFichaCompacta();
 
+  /* Deslocamento, Integridade e Sobrecarga. No desktop vivem dentro do
+     card de identidade, logo abaixo dos atributos; na ficha compacta
+     (celular) viram um card próprio DEPOIS de Ações, na ordem de
+     leitura de uma coluna só (identidade → vitais → estados → ações →
+     corpo → perícias). */
+  const corpo = (
+    <>
+          {/* Deslocamento é leitura DOS ATRIBUTOS (sai de Corpo), então
+              fica logo abaixo deles em vez de virar um card avulso no
+              fim da coluna. */}
+          <div className="rc-nric-faixa rc-ndesl-card">
+            <span className="rc-ndesl-label">Deslocamento</span>
+            <span className="rc-ndesl-val">
+              <span className="rc-ndesl-medida" tabIndex={0} aria-label={`${derivados.andar_m} metros, andar`}>
+                {derivados.andar_m}m
+                <span className="rc-ndesl-dica" role="tooltip">Andar</span>
+              </span>
+              <span className="rc-ndesl-separador" aria-hidden="true"> · </span>
+              <span className="rc-ndesl-medida rc-ndesl-correr" tabIndex={0} aria-label={`${derivados.correr_m} metros, correr`}>
+                {derivados.correr_m}m
+                <span className="rc-ndesl-dica" role="tooltip">Correr</span>
+              </span>
+            </span>
+          </div>
+
+          <TrilhaIntegridade
+            atual={integridade}
+            max={derivados.integridade_max}
+            onDefinir={api.editarIntegridade}
+            distorcoes={character.distorcoes_identidade ?? []}
+            onEscolherDistorcao={api.editarDistorcaoIdentidade}
+            leitura={leitura}
+          />
+
+          {/* Sobrecarga logo abaixo da Integridade: é o recurso que se
+              gasta ao custo dela. */}
+          {/* O card inteiro libera um surto (abre a janela); o hover acende o
+              próximo segmento. O último segmento usado continua desfazendo. */}
+          <div
+            className="rc-nric-faixa rc-nsob-card"
+            data-clicavel={podeLiberarSurto || undefined}
+            role={podeLiberarSurto ? "button" : undefined}
+            tabIndex={podeLiberarSurto ? 0 : undefined}
+            aria-label={podeLiberarSurto ? `Liberar surto de Sobrecarga (${sobrecarga} de ${limiteSurtos})` : undefined}
+            onClick={podeLiberarSurto ? () => guard(onEscolherSurto) : undefined}
+            onKeyDown={podeLiberarSurto ? (e) => {
+              if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              guard(onEscolherSurto);
+            } : undefined}
+            data-testid="console-sobrecarga"
+          >
+          <div className="rc-nsob-head">
+            <span className="rc-nsob-label">Sobrecarga</span>
+            <span className="rc-nsob-val">
+              {sobrecarga}
+              <span className="rc-nsob-total">/{limiteSurtos}</span>
+            </span>
+          </div>
+          <div className="rc-nsob-pips" data-n={limiteSurtos}>
+            {Array.from({ length: limiteSurtos }, (_, i) => {
+              const usada = i < sobrecarga;
+              const position: "first" | "middle" | "last" =
+                i === 0 ? "first" : i === limiteSurtos - 1 ? "last" : "middle";
+              if (leitura) {
+                return (
+                  <span key={i} className="rc-nsob-pip" aria-label={`Sobrecarga ${i + 1} de ${limiteSurtos}${usada ? " (usada)" : ""}`}>
+                    <SurgePip position={position} usada={usada} />
+                  </span>
+                );
+              }
+              // O último surto usado é clicável: remove (desfaz) aquele surto.
+              const ultimaUsada = usada && i === sobrecarga - 1;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className="rc-nsob-pip"
+                  disabled={ultimaUsada ? false : usada || !api.podeUsarSobrecarga}
+                  data-proximo={i === sobrecarga || undefined}
+                  tabIndex={ultimaUsada ? 0 : -1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (ultimaUsada) guard(api.removerSobrecarga);
+                    else guard(onEscolherSurto);
+                  }}
+                  data-testid={`console-surto-${i + 1}`}
+                  title={ultimaUsada ? "Remover este surto" : undefined}
+                  aria-label={ultimaUsada
+                    ? `Remover sobrecarga ${i + 1} de ${limiteSurtos}`
+                    : `Sobrecarga ${i + 1} de ${limiteSurtos}${usada ? " (usada)" : ""}`}
+                >
+                  <SurgePip position={position} usada={usada} />
+                </button>
+              );
+            })}
+          </div>
+          </div>
+    </>
+  );
 
   return (
     <aside className="rc-aside">
@@ -793,97 +895,7 @@ export function IdentityAside({
           })}
         </div>
 
-        {/* Deslocamento é leitura DOS ATRIBUTOS (sai de Corpo), então
-            fica logo abaixo deles em vez de virar um card avulso no
-            fim da coluna. */}
-        <div className="rc-nric-faixa rc-ndesl-card">
-          <span className="rc-ndesl-label">Deslocamento</span>
-          <span className="rc-ndesl-val">
-            <span className="rc-ndesl-medida" tabIndex={0} aria-label={`${derivados.andar_m} metros, andar`}>
-              {derivados.andar_m}m
-              <span className="rc-ndesl-dica" role="tooltip">Andar</span>
-            </span>
-            <span className="rc-ndesl-separador" aria-hidden="true"> · </span>
-            <span className="rc-ndesl-medida rc-ndesl-correr" tabIndex={0} aria-label={`${derivados.correr_m} metros, correr`}>
-              {derivados.correr_m}m
-              <span className="rc-ndesl-dica" role="tooltip">Correr</span>
-            </span>
-          </span>
-        </div>
-
-        <TrilhaIntegridade
-          atual={integridade}
-          max={derivados.integridade_max}
-          onDefinir={api.editarIntegridade}
-          distorcoes={character.distorcoes_identidade ?? []}
-          onEscolherDistorcao={api.editarDistorcaoIdentidade}
-          leitura={leitura}
-        />
-
-        {/* Sobrecarga logo abaixo da Integridade: é o recurso que se
-            gasta ao custo dela. */}
-        {/* O card inteiro libera um surto (abre a janela); o hover acende o
-            próximo segmento. O último segmento usado continua desfazendo. */}
-        <div
-          className="rc-nric-faixa rc-nsob-card"
-          data-clicavel={podeLiberarSurto || undefined}
-          role={podeLiberarSurto ? "button" : undefined}
-          tabIndex={podeLiberarSurto ? 0 : undefined}
-          aria-label={podeLiberarSurto ? `Liberar surto de Sobrecarga (${sobrecarga} de ${limiteSurtos})` : undefined}
-          onClick={podeLiberarSurto ? () => guard(onEscolherSurto) : undefined}
-          onKeyDown={podeLiberarSurto ? (e) => {
-            if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-            e.preventDefault();
-            guard(onEscolherSurto);
-          } : undefined}
-          data-testid="console-sobrecarga"
-        >
-        <div className="rc-nsob-head">
-          <span className="rc-nsob-label">Sobrecarga</span>
-          <span className="rc-nsob-val">
-            {sobrecarga}
-            <span className="rc-nsob-total">/{limiteSurtos}</span>
-          </span>
-        </div>
-        <div className="rc-nsob-pips" data-n={limiteSurtos}>
-          {Array.from({ length: limiteSurtos }, (_, i) => {
-            const usada = i < sobrecarga;
-            const position: "first" | "middle" | "last" =
-              i === 0 ? "first" : i === limiteSurtos - 1 ? "last" : "middle";
-            if (leitura) {
-              return (
-                <span key={i} className="rc-nsob-pip" aria-label={`Sobrecarga ${i + 1} de ${limiteSurtos}${usada ? " (usada)" : ""}`}>
-                  <SurgePip position={position} usada={usada} />
-                </span>
-              );
-            }
-            // O último surto usado é clicável: remove (desfaz) aquele surto.
-            const ultimaUsada = usada && i === sobrecarga - 1;
-            return (
-              <button
-                key={i}
-                type="button"
-                className="rc-nsob-pip"
-                disabled={ultimaUsada ? false : usada || !api.podeUsarSobrecarga}
-                data-proximo={i === sobrecarga || undefined}
-                tabIndex={ultimaUsada ? 0 : -1}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (ultimaUsada) guard(api.removerSobrecarga);
-                  else guard(onEscolherSurto);
-                }}
-                data-testid={`console-surto-${i + 1}`}
-                title={ultimaUsada ? "Remover este surto" : undefined}
-                aria-label={ultimaUsada
-                  ? `Remover sobrecarga ${i + 1} de ${limiteSurtos}`
-                  : `Sobrecarga ${i + 1} de ${limiteSurtos}${usada ? " (usada)" : ""}`}
-              >
-                <SurgePip position={position} usada={usada} />
-              </button>
-            );
-          })}
-        </div>
-        </div>
+        {!compacta && corpo}
       </div>
 
       <div className="rc-npr-card">
@@ -898,6 +910,8 @@ export function IdentityAside({
         />
         {!leitura && <BotaoDefesa onRolarDefesa={onRolarDefesa} />}
       </div>
+
+      {compacta && <div className="rc-nric-card rc-nric-corpo">{corpo}</div>}
     </aside>
   );
 }

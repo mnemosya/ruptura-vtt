@@ -66,6 +66,8 @@
 .hm-produto-nome { margin: 0; font-size: 26px; font-weight: 900; text-transform: uppercase; line-height: 1.1; letter-spacing: .02em; text-shadow: 0 2px 0 #000; overflow-wrap: anywhere; outline: none; }
 .hm-leitura { min-height: 0; flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #24404c transparent; }
 .hm-descricao { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+.hm-detalhe { --hm-cor-texto: var(--k); }
+.hm-descricao .rc-negrito { color: var(--hm-cor-texto); }
 .hm-descricao > * { flex-shrink: 0; }
 /* Campos editoriais do Notion (Efeito, PA para uso etc.) precisam da
    largura inteira nesta coluna; a ficha genérica de duas colunas os espreme. */
@@ -226,5 +228,6 @@
 .hm-wishlist-acesso[aria-pressed="true"], .hm-wishlist-acesso:hover { background: var(--hx-cy) !important; color: var(--hx-abismo) !important; }
 @container mercado (width < 720px) { .hm-cab-acoes { grid-column: 2; grid-row: 1; align-self: start; } }
 .hm-card-espacos-arte { position: absolute; top: 12px; left: 12px; z-index: 1; }
+.hm-card-carga { color: var(--k); font: 700 11px/1 var(--hx-mono, monospace); letter-spacing: .12em; text-transform: uppercase; }
 .hm-ars-region { display: grid; gap: 6px; margin: 0 0 12px; color: var(--hx-dim); font: 11px var(--hx-mono); text-transform: uppercase; }
 .hm-ars-region select { width: 100%; min-height: 40px; padding: 8px 10px; color: var(--hx-texto); background: #081925; border: 1px solid #ff8a1f66; font: 13px var(--hx-corpo); }

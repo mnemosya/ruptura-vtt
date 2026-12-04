@@ -40,6 +40,10 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["300", "400", "500", "600", "700", "800"],
   variable: "--font-mono",
   display: "swap",
+  // Reserva monoespaçada medida (fontes-reserva.css): a da Arial saía até
+  // 26% mais larga nas maiúsculas e o texto encolhia quando a fonte chegava.
+  adjustFontFallback: false,
+  fallback: ["Ruptura Mono Reserva", "Ruptura Mono Reserva Consolas", "Ruptura Mono Reserva Courier", "monospace"],
 });
 
 /**
@@ -68,6 +72,10 @@ const teko = Teko({
   weight: ["500", "600", "700"],
   variable: "--font-teko",
   display: "swap",
+  // Uma reserva por peso, medida em maiúsculas (fontes-reserva.css): a
+  // única da Arial errava até 16% no 700 e os títulos mudavam de largura.
+  adjustFontFallback: false,
+  fallback: ["Ruptura Teko Reserva", "sans-serif"],
 });
 
 const oxanium = Oxanium({
@@ -75,6 +83,9 @@ const oxanium = Oxanium({
   weight: ["600", "700", "800"],
   variable: "--font-oxanium",
   display: "swap",
+  // Reserva medida por peso (fontes-reserva.css), como em _design/oxanium.ts.
+  adjustFontFallback: false,
+  fallback: ["Ruptura Oxanium Reserva", "sans-serif"],
 });
 
 export const metadata: Metadata = {

@@ -236,7 +236,9 @@
 .fj-palco__grade { position: absolute; inset: 0; opacity: 0.6; }
 .fj-palco { position: relative; display: flex; height: 100%; flex-direction: column; padding: var(--hud-space-4); }
 
-.fj-grade { display: grid; min-height: 0; flex: 1; gap: var(--hud-space-6); overflow-y: auto; padding: var(--hud-space-5) var(--hud-space-3); }
+/* A coluna é sempre definida: implícita, ela crescia até o filho mais
+   largo e o `overflow: hidden` da Forja cortava o resto à direita. */
+.fj-grade { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--hud-space-6); overflow-y: auto; padding: var(--hud-space-5) var(--hud-space-3); }
 .fj-centro { position: relative; min-height: 520px; }
 .fj-lateral { display: flex; min-height: 0; flex-direction: column; gap: var(--hud-space-5); }
 
@@ -285,16 +287,22 @@
 .fj-menu__rotulo { font: 600 15px var(--fj-display); text-transform: uppercase; letter-spacing: 0.1em; }
 .fj-menu__estado { margin-left: auto; margin-right: var(--hud-space-6); width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid color-mix(in srgb, var(--fj-apagado) 60%, transparent); }
 .fj-menu__estado--feito { border-color: transparent; background: var(--fj-cy); box-shadow: 0 0 6px var(--fj-cy); }
-/* Abaixo de 1280px: faixa compacta com os passos no topo. */
-@container forja (max-width: 1279.98px) {
-  .fj-menu__titulo, .fj-menu__grupo, .fj-menu__mesa, .fj-menu__sublinhado { display: none; }
-  .fj-menu__lista { flex-direction: row; gap: var(--hud-space-1); overflow-x: auto; scrollbar-width: none; }
-  .fj-menu__lista > div { flex: none; }
-  .fj-menu__passo { gap: var(--hud-space-2); padding: var(--hud-space-2) var(--hud-space-3); border-bottom: 2px solid transparent; }
-  .fj-menu__passo--atual { border-bottom-color: var(--fj-am); }
-  .fj-menu__rotulo { font-size: 12px; }
-  .fj-menu__passo:not(.fj-menu__passo--atual) .fj-menu__rotulo { display: none; }
-  .fj-menu__estado { margin-right: 0; }
+/* De 900 a 1279px: faixa de passos no topo, sobre as duas colunas.
+   Abaixo de 900px o menu sai da grade e vira a gaveta de passos
+   (com o desenho do desktop: ver FORJA COMPACTA no fim do arquivo). */
+@container forja (min-width: 900px) and (max-width: 1279.98px) {
+  .fj-grade > .fj-menu { grid-column: 1 / -1; }
+  .fj-grade > .fj-menu :is(.fj-menu__titulo, .fj-menu__grupo, .fj-menu__mesa, .fj-menu__sublinhado) { display: none; }
+  .fj-grade > .fj-menu .fj-menu__lista { flex-direction: row; gap: var(--hud-space-1); overflow-x: auto; scrollbar-width: none; }
+  .fj-grade > .fj-menu .fj-menu__lista > div { flex: 1 1 auto; }
+  .fj-grade > .fj-menu .fj-menu__passo { gap: var(--hud-space-2); min-height: 40px; padding: var(--hud-space-2) var(--hud-space-3); border-bottom: 2px solid transparent; }
+  .fj-grade > .fj-menu .fj-menu__passo--atual { border-bottom-color: var(--fj-am); }
+  .fj-grade > .fj-menu .fj-menu__rotulo { font-size: 12px; }
+  .fj-grade > .fj-menu .fj-menu__estado { margin-right: 0; }
+}
+/* Os nove rótulos só cabem a partir de ~1180px; abaixo, só o passo atual tem nome. */
+@container forja (min-width: 900px) and (max-width: 1179.98px) {
+  .fj-grade > .fj-menu .fj-menu__passo:not(.fj-menu__passo--atual) .fj-menu__rotulo { display: none; }
 }
 
 /* ── Placa de identidade e sincronia ── */
@@ -1524,3 +1532,242 @@
 .fj-vertente-regra__formula > b { padding: 5px 10px; color: var(--fj-cy); border: 1px solid color-mix(in srgb, var(--fj-cy) 45%, transparent); border-left: 0; }
 .fj-vertente-regra p { margin: 0; font-size: 14px; color: color-mix(in srgb, var(--fj-texto) 85%, transparent); }
 .fj-vertente-regra strong { color: var(--fj-gelo); font-weight: 600; }
+
+/* ════════════════════════ FORJA COMPACTA E INTERMEDIÁRIA ════════════════════════
+   Medidas pela largura da PRÓPRIA Forja (`@container forja`), que também abre
+   dentro da mesa. De 1280px em diante nada aqui se aplica.
+   · 900–1279px: duas colunas (centro e lateral) com a faixa de passos em cima.
+   · abaixo de 900px (compacta): uma coluna e uma rolagem só; topo de uma linha
+     com o passo, o avatar e o Rank; trilho de passos; doca Voltar · Passos ·
+     Próximo; o menu de passos e os detalhes de lista viram gaveta. */
+
+/* Peças que só existem na Forja compacta. */
+.fj-topo__indice, .fj-topo__identidade, .fj-trilho, .fj-doca__passos, .fj-doca__voltar-seta, .fj-revisao__id { display: none; }
+/* Setas do carrossel: o triângulo é pequeno; a área de toque não. */
+.fj-seta { position: relative; }
+.fj-seta::after { content: ""; position: absolute; inset: -16px -14px; }
+
+@container forja (min-width: 900px) and (max-width: 1279.98px) {
+  .fj-grade { grid-template-columns: minmax(0, 1fr) 340px; }
+  /* Atributos: o centro não comporta atributo | holograma | atributo. Sem o
+     holograma (a placa da lateral já mostra o personagem), Corpo e Mente em
+     cima, perfis e Ânimo embaixo. */
+  .fj-atributos__linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--hud-space-5); }
+  .fj-atributos > .fj-atributos__linha > .fj-holo, .fj-atributos__linha--base > div:empty { display: none; }
+  .fj-atributos__esq, .fj-atributos__dir { justify-content: stretch; }
+  .fj-atributos__meio { width: auto; }
+  .fj-atributos__perfis { width: auto; }
+  .fj-atributo { width: 100%; max-width: none; }
+}
+
+/* ── Gaveta (passos da forja; detalhe de Antecedente e Traços) ── */
+.fj-gaveta { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: flex-end; }
+.fj-gaveta__veu { position: absolute; inset: 0; background: color-mix(in srgb, var(--fj-abismo) 78%, transparent); transition: opacity 240ms var(--mo-ease-standard, ease); }
+/* O painel é o fio (cor chapada) e o miolo o vidro: o chanfro corta os dois
+   em paralelo e a borda acompanha a diagonal. */
+.fj-gaveta__painel {
+  position: relative; display: flex; min-height: 0; max-height: calc(100% - 40px); padding: 1px 0 0 1px; outline: none;
+  background: color-mix(in srgb, var(--fj-cy) 60%, transparent);
+  clip-path: polygon(22px 0, 100% 0, 100% 100%, 0 100%, 0 22px);
+  transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.fj-gaveta__miolo {
+  display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column;
+  background: linear-gradient(180deg, var(--fj-fundo), var(--fj-abismo) 60%);
+  clip-path: polygon(21.414px 0, 100% 0, 100% 100%, 0 100%, 0 21.414px);
+}
+@starting-style {
+  .fj-gaveta__veu { opacity: 0; }
+  .fj-gaveta__painel { transform: translateY(100%); }
+}
+.fj-gaveta__cab { display: flex; flex: none; align-items: center; gap: var(--hud-space-4); padding: 10px 10px 10px var(--hud-space-7); border-bottom: 1px solid color-mix(in srgb, var(--fj-cy) 18%, transparent); background: linear-gradient(to right, color-mix(in srgb, var(--fj-cy) 14%, transparent), transparent); }
+.fj-gaveta__titulos { min-width: 0; flex: 1; }
+.fj-gaveta__titulo { font: 800 17px/1.25 var(--fj-display); text-transform: uppercase; letter-spacing: 0.14em; color: var(--fj-gelo); }
+.fj-gaveta__fechar { display: grid; width: 44px; height: 44px; flex: none; place-items: center; border: 1px solid color-mix(in srgb, var(--fj-cy) 35%, transparent); color: color-mix(in srgb, var(--fj-gelo) 80%, transparent); transition: var(--fj-trans); }
+.fj-gaveta__fechar:hover { border-color: var(--fj-cy); color: var(--fj-cy); }
+.fj-gaveta__corpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--hud-space-4) var(--hud-space-4) max(var(--hud-space-4), env(safe-area-inset-bottom)); }
+.fj-gaveta .fj-boot { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fj-gaveta__veu, .fj-gaveta__painel { transition: none; }
+}
+
+/* Passos na gaveta: o menu lateral do desktop, com alvos de 44px. */
+.fj-gaveta--passos .fj-menu__titulo { display: none; }
+.fj-gaveta--passos .fj-menu__grupo { margin-top: var(--hud-space-3); }
+.fj-gaveta--passos .fj-menu__lista > div:first-child .fj-menu__grupo { margin-top: 0; }
+.fj-gaveta--passos .fj-menu__passo { min-height: 44px; }
+.fj-gaveta--passos .fj-menu__mesa { padding-top: var(--hud-space-5); }
+
+/* Detalhe na gaveta: o registro inteiro rola com a gaveta e a ação fica presa no pé. */
+.fj-gaveta--registro .fj-gaveta__corpo { padding: var(--hud-space-3) var(--hud-space-3) 0; }
+.fj-gaveta--registro .fj-registro { height: auto; max-height: none; overflow: visible; padding: var(--hud-space-5) var(--hud-space-5) 0; }
+.fj-gaveta--registro .fj-registro__marca-dagua { font-size: 96px; top: -12px; }
+.fj-gaveta--registro .fj-registro__texto { font-size: 16px; line-height: 1.45; }
+.fj-gaveta--registro .fj-registro__trilho { display: none; }
+.fj-gaveta--registro :is(.fj-registro__acoes, .fj-traco__acoes) {
+  position: sticky; bottom: 0; z-index: 2; margin: var(--hud-space-5) calc(-1 * var(--hud-space-5)) 0;
+  padding: var(--hud-space-4) var(--hud-space-5) max(var(--hud-space-4), env(safe-area-inset-bottom));
+  border-top: 1px solid color-mix(in srgb, var(--fj-cy) 18%, transparent); background: var(--fj-abismo);
+}
+.fj-gaveta--registro .fj-registro__acoes > button, .fj-gaveta--registro .fj-traco__botoes { flex: 1; }
+.fj-gaveta--registro :is(.fj-botao-vincular, .fj-botao-tipo, .fj-botao-fantasma) { min-height: 48px; }
+.fj-gaveta--registro .fj-traco__botoes > button { flex: 1; }
+.fj-gaveta--registro .fj-custo-seg__op { height: 40px; }
+.fj-passo--gaveta { height: auto; display: block; }
+
+/* Teclas de atalho não existem no toque. */
+@media (hover: none) {
+  .fj-root .fj-tecla, .fj-root .fj-titulo__dica { display: none; }
+  .fj-root .fj-conceito__carregar { opacity: 1; }
+}
+
+@container forja (max-width: 899.98px) {
+  /* ── Casca ── */
+  .fj-palco { padding: 0; }
+  .fj-mono--pequeno { font-size: 11px; }
+
+  .fj-topo { align-items: center; gap: var(--hud-space-3); padding: max(var(--hud-space-3), env(safe-area-inset-top)) var(--hud-space-4) 0; }
+  .fj-topo__sair { display: grid; width: 44px; height: 44px; flex: none; place-items: center; padding: 0; border: 1px solid color-mix(in srgb, var(--fj-cy) 25%, transparent); }
+  .fj-topo__sair-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fj-topo__placa { position: static; min-width: 0; flex: 1; transform: none; }
+  .fj-topo__placa-corpo { padding: var(--hud-space-1) 26px; }
+  .fj-topo__grupo { display: none; }
+  .fj-topo__indice { display: block; font: 400 11px var(--fj-mono); letter-spacing: 0.3em; color: var(--fj-cy); }
+  .fj-topo__passo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 1.35; letter-spacing: 0.2em; }
+  .fj-topo__placa-fio { width: 70%; }
+  .fj-topo__identidade { display: flex; flex: none; align-items: center; gap: var(--hud-space-2); }
+  .fj-topo__avatar { display: block; width: 40px; height: 36px; overflow: hidden; background: color-mix(in srgb, var(--fj-cy) 30%, transparent); }
+  .fj-topo__avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .fj-topo .fj-placa__rank { width: 44px; height: 44px; min-height: 44px; }
+  .fj-topo .fj-placa__rank-valor { font-size: 20px; }
+
+  .fj-trilho { display: flex; gap: 3px; padding: var(--hud-space-3) var(--hud-space-5) 0; }
+  .fj-trilho__passo { height: 3px; flex: 1; transform: skewX(-20deg); background: color-mix(in srgb, var(--fj-cy) 14%, transparent); }
+  .fj-trilho__passo--feito { background: var(--fj-cy); }
+  .fj-trilho__passo--atual { background: var(--fj-am); box-shadow: 0 0 8px var(--fj-am); }
+
+  /* Linhas do tamanho do conteúdo, empilhadas do topo: esticadas, dividiam a
+     altura da tela por igual e o centro invadia a lateral. */
+  .fj-grade { align-content: start; gap: var(--hud-space-6); padding: var(--hud-space-5) var(--hud-space-4) var(--hud-space-7); }
+  .fj-grade > .fj-menu { display: none; }
+  .fj-centro { min-height: auto; }
+  .fj-centro > :is(.fj-conceito, .fj-carrossel, .fj-atributos, .fj-passo) { height: auto; }
+  .fj-lateral { gap: var(--hud-space-5); }
+  .fj-lateral .fj-placa-wrap { display: none; }
+
+  .fj-doca {
+    display: grid; grid-template-columns: auto 48px minmax(0, 1fr); gap: var(--hud-space-2);
+    padding: var(--hud-space-3) var(--hud-space-4) max(var(--hud-space-3), env(safe-area-inset-bottom));
+    border-top: 1px solid color-mix(in srgb, var(--fj-cy) 18%, transparent); background: color-mix(in srgb, var(--fj-abismo) 92%, transparent);
+  }
+  .fj-doca__voltar { justify-content: center; gap: var(--hud-space-2); min-height: 48px; padding: 0 var(--hud-space-4); border: 1px solid color-mix(in srgb, var(--fj-apagado) 40%, transparent); font-size: 13px; }
+  .fj-doca__voltar-seta { display: inline; font-size: 18px; line-height: 1; color: var(--fj-cy); }
+  .fj-doca__passos { display: grid; height: 48px; place-items: center; border: 1px solid color-mix(in srgb, var(--fj-cy) 45%, transparent); background: color-mix(in srgb, var(--fj-cy) 8%, transparent); color: var(--fj-cy); transition: var(--fj-trans); }
+  .fj-doca__passos:hover { background: color-mix(in srgb, var(--fj-cy) 18%, transparent); }
+  .fj-doca__avancar { min-width: 0; }
+  .fj-doca__proximo { display: flex; min-width: 0; min-height: 48px; flex: 1; align-items: center; justify-content: center; padding: 0 var(--hud-space-4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+  .fj-doca__selo { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: var(--hud-space-2); }
+  .fj-doca__pendencias { display: none; }
+  .fj-doca__selar { min-height: 48px; flex: 1; padding: 0 var(--hud-space-4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; letter-spacing: 0.14em; }
+  .fj-doca__erro { order: -1; flex-basis: 100%; max-width: none; text-align: left; }
+
+  /* ── Tela inicial ── */
+  .fj-titulo__conteudo { padding-inline: var(--hud-space-7); }
+  .fj-titulo__item { min-height: 56px; padding-right: var(--hud-space-7); }
+  .fj-titulo__versao { right: var(--hud-space-7); bottom: max(var(--hud-space-7), env(safe-area-inset-bottom)); }
+
+  /* ── Conceito ── */
+  .fj-conceito { gap: var(--hud-space-3); }
+  .fj-holo--lg { width: min(250px, 64cqi); }
+  .fj-holo--lg .fj-holo__pedestal { margin-top: var(--hud-space-5); }
+
+  /* ── Carrossel (Região, Classe, Vertente) ── */
+  .fj-carrossel { height: auto; margin-inline: calc(-1 * var(--hud-space-4)); overflow-x: clip; }
+  .fj-carrossel__trilho { display: none; }
+  .fj-carrossel__palco { height: 320px; }
+  .fj-carta { width: 210px; height: 300px; }
+  .fj-carta__nome { font-size: 24px; }
+  .fj-carta__sub { font-size: 14px; }
+  .fj-carrossel__controles { width: 100%; justify-content: center; gap: var(--hud-space-5); margin-top: var(--hud-space-4); }
+  .fj-carrossel__cta { min-width: 0; min-height: 44px; max-width: 250px; flex: 1; overflow: hidden; padding: 10px var(--hud-space-5); white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 14px; letter-spacing: 0.16em; }
+
+  /* ── Lista e detalhe (Antecedente, Traços) ── */
+  .fj-cabecalho__titulo { font-size: 28px; }
+  .fj-mestre-detalhe > .fj-mestre-detalhe__registro { display: none; }
+  .fj-indice-lista { height: auto; max-height: none; overflow: visible; }
+  .fj-indice-lista__item { min-height: 44px; }
+  .fj-tracos__rolagem { height: auto; overflow: visible; }
+  .fj-tracos__item { min-height: 44px; }
+  .fj-segmentado--largo { position: sticky; top: calc(-1 * var(--hud-space-5)); z-index: 3; background: var(--fj-abismo); box-shadow: 0 10px 14px -8px #000c; }
+  .fj-segmentado--largo .fj-segmentado__op { height: 44px; padding-inline: var(--hud-space-4); }
+  .fj-segmentado--largo .fj-segmentado__op--qualidades { padding-right: calc(var(--hud-space-4) + var(--fj-costura)); }
+  .fj-segmentado--largo .fj-segmentado__op--complicacoes { padding-left: calc(var(--hud-space-4) + var(--fj-costura)); }
+  .fj-segmentado--largo .fj-pips { gap: 6px; }
+  .fj-segmentado--largo .fj-pips__pip { width: 10px; height: 10px; }
+  .fj-identidade .fj-campo__input:not(textarea), .fj-campo__input--curto, .fj-rpi__input { min-height: 40px; }
+  .fj-escolha { min-height: 44px; }
+  .fj-campo__ajuda { position: relative; }
+  .fj-campo__ajuda::after { content: ""; position: absolute; inset: -14px; }
+
+  /* ── Atributos: perfil primeiro, depois as três linhas; sem holograma ── */
+  .fj-atributos { height: auto; min-height: 0; max-width: none; align-items: stretch; justify-content: flex-start; gap: var(--hud-space-4); }
+  .fj-atributos__linha { display: contents; }
+  .fj-atributos > .fj-atributos__linha > .fj-holo, .fj-atributos__linha--base > div:empty { display: none; }
+  .fj-atributos__perfis { order: 1; width: 100%; }
+  .fj-atributos__perfis .fj-perfil--compacto { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; padding-inline: var(--hud-space-5); }
+  .fj-atributos__esq { order: 2; }
+  .fj-atributos__dir { order: 3; }
+  .fj-atributos__meio { order: 4; width: auto; }
+  .fj-atributos__esq, .fj-atributos__dir { display: block; }
+  .fj-atributo { width: 100%; max-width: none; }
+  .fj-atributo__valor { font-size: 44px; }
+  .fj-atributo__opcao { width: 44px; height: 44px; }
+
+  /* ── Perícias ── */
+  .fj-pericias-bloco, .fj-pericias { flex: none; }
+  .fj-pericias-bloco .fj-pericias__rolagem { height: auto; max-height: none; overflow: visible; padding: var(--hud-space-3) var(--hud-space-4); }
+  .fj-perfis--faixa { grid-template-columns: minmax(0, 1fr); gap: var(--hud-space-1); }
+  .fj-perfis--faixa .fj-perfil,
+  .fj-perfis--faixa .fj-perfil + .fj-perfil,
+  .fj-perfis--faixa .fj-perfil:is(:first-child, :last-child, :not(:first-child):not(:last-child)) {
+    flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; margin-left: 0; padding: var(--hud-space-2) var(--hud-space-5);
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--hud-notch-md)) 100%, 0 100%);
+  }
+  .fj-pericia__nome { min-width: 0; font-size: 15px; }
+  .fj-nivel-btn { width: 40px; height: 40px; }
+  .fj-pericias .fj-pericia { padding-block: var(--hud-space-1); }
+
+  /* ── Revisão: retrato ao lado do nome; pendências antes do registro ── */
+  .fj-centro:has(> .fj-revisao-centro) { display: none; }
+  .fj-revisao__id { display: flex; order: -2; align-items: center; gap: var(--hud-space-5); }
+  .fj-revisao__retrato { display: block; width: 72px; height: 88px; flex: none; overflow: hidden; background: color-mix(in srgb, var(--vc) 30%, transparent); }
+  .fj-revisao__retrato img { width: 100%; height: 100%; object-fit: cover; }
+  .fj-revisao__id-texto { min-width: 0; }
+  .fj-revisao__nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 22px/1.3 var(--fj-display); color: var(--fj-gelo); }
+  .fj-revisao__pendencias { order: -1; }
+  .fj-pendencias__item { min-height: 44px; justify-content: center; }
+}
+
+/* ── Códex em tela de celular (o modal é fixo na janela, fora da Forja) ── */
+@media (max-width: 767.98px) {
+  .fj-shell { padding: 0; }
+  .fj-shell__caixa { max-height: none; }
+  .fj-codex-cab { gap: var(--hud-space-3) var(--hud-space-4); padding: var(--hud-space-3) var(--hud-space-3) var(--hud-space-3) var(--hud-space-5); }
+  .fj-codex-cab__titulos { flex: 1; }
+  .fj-codex-cab__titulo { font-size: 17px; line-height: 1.3; }
+  /* Fechar sobe para a linha do título; a escolha ocupa a linha de baixo. */
+  .fj-codex-cab__acoes { display: contents; }
+  .fj-codex-cab__acoes > .fj-fechar { order: 2; min-height: 44px; padding: 0 var(--hud-space-3); border: 1px solid color-mix(in srgb, var(--fj-cy) 35%, transparent); }
+  .fj-codex-cab__acoes > :not(.fj-fechar) { order: 3; flex: 1 1 100%; }
+  .fj-codex-cab__acoes > .fj-escolha { min-height: 44px; }
+  /* Índice: faixa de seções rolável no topo da leitura. */
+  .fj-codex__grade { grid-template-rows: auto minmax(0, 1fr); }
+  .fj-indice { display: flex; gap: var(--hud-space-1); overflow-x: auto; padding: var(--hud-space-2) var(--hud-space-3); border-right: 0; border-bottom: 1px solid color-mix(in srgb, var(--fj-cy) 15%, transparent); scrollbar-width: none; }
+  .fj-indice__grupo { flex: none; margin: 0; }
+  .fj-indice__sub { display: none; }
+  .fj-indice__item { min-height: 40px; padding: var(--hud-space-2) var(--hud-space-3); border-left: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .fj-indice__item--ativo { border-bottom-color: var(--fj-am); }
+  .fj-codex__heroi-texto { padding: var(--hud-space-7) var(--hud-space-5); }
+  .fj-codex__coluna { padding-inline: var(--hud-space-5); }
+  .fj-sec-head__t { font-size: 22px; }
+}

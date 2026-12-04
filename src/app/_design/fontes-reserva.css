@@ -1,0 +1,154 @@
+/*
+ * FONTES DE RESERVA COM A MEDIDA CERTA
+ *
+ * Enquanto a fonte de verdade baixa, o navegador desenha o texto com a
+ * de reserva e troca quando ela chega (`display: swap`). Se as duas não
+ * têm a mesma largura, o texto encolhe ou alarga na troca e empurra o
+ * que está ao lado: era o salto de ~3,5s no login e na área logada.
+ *
+ * O `next/font` gera uma reserva por fonte a partir da Arial, calibrada
+ * pela largura média do alfabeto em minúsculas. Três das nossas fogem
+ * dessa média e ganham reserva própria aqui (em `layout.tsx`, `teko.ts`
+ * e `oxanium.ts` elas usam `adjustFontFallback: false` e apontam para
+ * estas famílias). A Oxanium está no fim da folha.
+ *
+ * - JetBrains Mono é monoespaçada e aparece quase sempre em maiúsculas
+ *   espaçadas. Na Arial calibrada, maiúsculas saíam 14–26% mais largas.
+ *   Reserva monoespaçada do sistema tem o mesmo avanço por caractere:
+ *   Menlo (Mac, iOS) e Courier New (Windows, Mac) dão 0,60em como a
+ *   JetBrains; Consolas (Windows) é mais estreita e sobe 9,13%.
+ *   Vertical da JetBrains: ascendente 1,02em, descendente 0,30em.
+ *
+ * - Teko é usada em maiúsculas e em três pesos (500, 600, 700), e a
+ *   largura muda muito entre eles. Uma reserva por peso, medida contra
+ *   a Arial num corpus de maiúsculas e números como os da interface
+ *   (nav, títulos, nomes de campanha). Vertical da Teko: ascendente
+ *   0,958em, descendente 0,475em.
+ *
+ * Os números vêm das fontes (avanço/unidades por em) e da medição no
+ * navegador, não de chute: ascent/descent-override = métrica ÷ size-adjust.
+ * Para recalcular: `scripts/dev/medir-saltos.ts` (cabeçalho).
+ */
+
+/* ---------- JetBrains Mono ---------- */
+
+@font-face {
+  font-family: "Ruptura Mono Reserva";
+  src: local("Menlo-Regular"), local("Menlo");
+  font-weight: 100 549;
+  size-adjust: 99.66%;
+  ascent-override: 102.35%;
+  descent-override: 30.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Ruptura Mono Reserva";
+  src: local("Menlo-Bold"), local("Menlo Bold");
+  font-weight: 550 900;
+  size-adjust: 99.66%;
+  ascent-override: 102.35%;
+  descent-override: 30.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Ruptura Mono Reserva Consolas";
+  src: local("Consolas");
+  font-weight: 100 549;
+  size-adjust: 109.13%;
+  ascent-override: 93.47%;
+  descent-override: 27.49%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Ruptura Mono Reserva Consolas";
+  src: local("Consolas Bold"), local("Consolas-Bold");
+  font-weight: 550 900;
+  size-adjust: 109.13%;
+  ascent-override: 93.47%;
+  descent-override: 27.49%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Ruptura Mono Reserva Courier";
+  src: local("Courier New"), local("CourierNewPSMT");
+  font-weight: 100 549;
+  size-adjust: 99.98%;
+  ascent-override: 102.02%;
+  descent-override: 30.01%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Ruptura Mono Reserva Courier";
+  src: local("Courier New Bold"), local("CourierNewPS-BoldMT");
+  font-weight: 550 900;
+  size-adjust: 99.98%;
+  ascent-override: 102.02%;
+  descent-override: 30.01%;
+  line-gap-override: 0%;
+}
+
+/* ---------- Teko ---------- */
+
+@font-face {
+  font-family: "Ruptura Teko Reserva";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 100 549;
+  size-adjust: 61.59%;
+  ascent-override: 155.54%;
+  descent-override: 77.12%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Ruptura Teko Reserva";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 550 649;
+  size-adjust: 66.8%;
+  ascent-override: 143.41%;
+  descent-override: 71.11%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Ruptura Teko Reserva";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 650 900;
+  size-adjust: 73.84%;
+  ascent-override: 129.74%;
+  descent-override: 64.33%;
+  line-gap-override: 0%;
+}
+
+/* ---------- Oxanium ----------
+ * Marca RUPTURA (800, maiúsculas), nome no cartão de perfil (700) e
+ * leituras do Console. A reserva única da Arial deixava a marca 7,6%
+ * mais larga e a navegação inteira andava 12px quando a fonte chegava.
+ * Pesos leves calibrados entre maiúsculas e minúsculas; 800 só em
+ * maiúsculas, que é como a marca aparece. Vertical da Oxanium:
+ * ascendente 0,790em, descendente 0,210em, entrelinha 0,250em.
+ */
+@font-face {
+  font-family: "Ruptura Oxanium Reserva";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 100 549;
+  size-adjust: 98%;
+  ascent-override: 80.62%;
+  descent-override: 21.43%;
+  line-gap-override: 25.51%;
+}
+@font-face {
+  font-family: "Ruptura Oxanium Reserva";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 550 749;
+  size-adjust: 96%;
+  ascent-override: 82.3%;
+  descent-override: 21.88%;
+  line-gap-override: 26.04%;
+}
+@font-face {
+  font-family: "Ruptura Oxanium Reserva";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 750 900;
+  size-adjust: 96.44%;
+  ascent-override: 81.92%;
+  descent-override: 21.78%;
+  line-gap-override: 25.92%;
+}

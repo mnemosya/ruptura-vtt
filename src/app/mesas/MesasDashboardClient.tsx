@@ -22,7 +22,7 @@
  * sabe; "não deu para saber" jamais é exibido como "não tem ninguém".
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createCampaignWithMetadata } from "../../lib/campaign/metadataActions";
@@ -215,12 +215,33 @@ export default function MesasDashboardClient({
     };
   }, [router]);
 
-  const selecionar = useCallback((id: string) => {
+  /**
+   * Onde estava o que a pessoa tocou para trocar o destaque. Até 900px o
+   * destaque tem altura do conteúdo: trocar a campanha muda a altura dele e
+   * a grade embaixo pulava sob o dedo. Depois da troca, se o destaque está
+   * acima da tela, a rolagem devolve o card ao lugar.
+   */
+  const ancoraRef = useRef<{ el: HTMLElement; top: number } | null>(null);
+
+  const selecionar = useCallback((id: string, ancora?: HTMLElement) => {
     if (id === destaqueId) return;
+    ancoraRef.current = ancora ? { el: ancora, top: ancora.getBoundingClientRect().top } : null;
     const atual = campanhas.find((c) => c.campaign.id === destaqueId);
     setArteAnterior(atual ? capaDaCampanha(atual.campaign) : null);
     setDestaqueId(id);
   }, [campanhas, destaqueId]);
+
+  // Antes da pintura, para o card não chegar a sair do lugar.
+  useLayoutEffect(() => {
+    const ancora = ancoraRef.current;
+    ancoraRef.current = null;
+    if (!ancora?.el.isConnected) return;
+    const destaqueEl = document.querySelector<HTMLElement>('[data-testid="dash-mesa-destaque"]');
+    // Destaque com o topo na tela: a pessoa vê a troca acontecer, a rolagem fica.
+    if (!destaqueEl || destaqueEl.getBoundingClientRect().top >= 0) return;
+    const desvio = ancora.el.getBoundingClientRect().top - ancora.top;
+    if (Math.abs(desvio) >= 1) window.scrollBy(0, desvio);
+  }, [destaqueId]);
 
   const entrar = useCallback((data: CampaignCardData) => {
     setEntrando(data);
@@ -316,7 +337,7 @@ export default function MesasDashboardClient({
                 {filtradas.map((item, i) => (
                   <div key={`${item.campaign.id}-${lista}`} className="v1-carta-a" style={{ animationDelay: `${(0.2 + i * 0.06).toFixed(2)}s` }}>
                     <CardCampanha data={item} selecionado={item.campaign.id === destaqueId}
-                      onSelecionar={() => selecionar(item.campaign.id)} onEntrar={() => entrar(item)} />
+                      onSelecionar={(el) => selecionar(item.campaign.id, el)} onEntrar={() => entrar(item)} />
                   </div>
                 ))}
               </div>
@@ -424,13 +445,13 @@ function Retrato({ m, delay }: { m: MembroElenco; delay: number }) {
 }
 
 // ── Card ────────────────────────────────────────────────────────────
-function CardCampanha({ data, selecionado, onSelecionar, onEntrar }: { data: CampaignCardData; selecionado: boolean; onSelecionar: () => void; onEntrar: () => void }) {
+function CardCampanha({ data, selecionado, onSelecionar, onEntrar }: { data: CampaignCardData; selecionado: boolean; onSelecionar: (el: HTMLElement) => void; onEntrar: () => void }) {
   const { campaign, role } = data;
   const regiao = nomeDaRegiao(campaign);
   const narrador = role === "narrator";
   return (
     <div className={`v1-card${selecionado ? " is-sel" : ""}${narrador ? "" : " v1-card--jogador"}`} data-testid="dash-mesa-item">
-      <button type="button" className="v1-u v1-sel" onClick={onSelecionar} aria-pressed={selecionado} aria-label={`Selecionar ${campaign.name}`}>
+      <button type="button" className="v1-u v1-sel" onClick={(e) => onSelecionar(e.currentTarget)} aria-pressed={selecionado} aria-label={`Selecionar ${campaign.name}`}>
         <span className="v1-arte" style={capaDaCampanha(campaign)} aria-hidden="true" />
         <span className="v1-card-veu" aria-hidden="true" />
         <span className="v1-canto v1-c1" aria-hidden="true" /><span className="v1-canto v1-c2" aria-hidden="true" />
@@ -519,7 +540,7 @@ function PainelRede({ campanhas, currentUserId, currentUserName, presenca, indis
   );
 }
 
-function PainelAtividade({ campanhas, destaqueId, onSelecionar }: { campanhas: CampaignCardData[]; destaqueId: string | null; onSelecionar: (id: string) => void }) {
+function PainelAtividade({ campanhas, destaqueId, onSelecionar }: { campanhas: CampaignCardData[]; destaqueId: string | null; onSelecionar: (id: string, ancora?: HTMLElement) => void }) {
   const rows = useMemo(
     () => campanhas.filter((item) => !item.sessionError && item.latestSession)
       .sort((a, b) => b.latestSession!.started_at.localeCompare(a.latestSession!.started_at) || a.campaign.id.localeCompare(b.campaign.id))
@@ -537,7 +558,7 @@ function PainelAtividade({ campanhas, destaqueId, onSelecionar }: { campanhas: C
             const sel = row.campaign.id === destaqueId;
             return (
               <li key={row.campaign.id}>
-                <button type="button" className={`v1-u v1-linha${sel ? " v1-linha--sel" : ""}`} onClick={() => onSelecionar(row.campaign.id)}>
+                <button type="button" className={`v1-u v1-linha${sel ? " v1-linha--sel" : ""}`} onClick={(e) => onSelecionar(row.campaign.id, e.currentTarget)}>
                   <span className="v1-losango" aria-hidden="true" />
                   <span className="v1-linha-texto">
                     <span className="v1-linha-nome" title={row.campaign.name}>{row.campaign.name}</span>
@@ -830,7 +851,11 @@ function CreateCampaignModal({
             </span>
             <button type="button" className="v1-u v1-ghost v1-btn-cancelar" onClick={onClose} disabled={busy}>Cancelar</button>
             <button type="button" className="v1-u v1-criar v1-btn-primario" data-testid="dash-criar-mesa" onClick={handleCreate} disabled={busy || !nomeOk}>
-              {busy ? <><Spinner size={13} className="mo-spin" /> Forjando…</> : "Criar campanha"}
+              {/* Rótulos empilhados: com o spinner o botão encolhia e o Cancelar deslizava. */}
+              <span className="v1-rotulos">
+                <span data-inativo={busy || undefined}>Criar campanha</span>
+                <span data-inativo={!busy || undefined}><Spinner size={13} className="mo-spin" /> Forjando…</span>
+              </span>
             </button>
           </div>
         </div>

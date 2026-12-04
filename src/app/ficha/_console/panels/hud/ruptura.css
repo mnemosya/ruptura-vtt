@@ -130,11 +130,12 @@
 .rp-status { margin: 0; padding: 10px 14px; border-left: 2px solid var(--rp-linha-forte); font-size: 13px; line-height: 1.5; color: var(--rp-apagado); }
 
 /* ------------------------------------------------------------ visão: coleção */
-.rp-colecao { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.rp[data-passo="visao"] > section { flex-shrink: 0; }
+.rp-colecao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .rp-trilho { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rp-trilho-titulo { display: flex; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--rp-linha-forte); }
 .rp-trilho-titulo b { font-family: var(--hx-display); font-weight: 600; font-size: 12px; letter-spacing: 0; color: var(--rp-branco); }
-.rp-slots { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: thin; }
+.rp-slots { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 4px; }
 /* Cards da coleção, à moda das runas de jogo: moldura com cantos
    chanfrados e borda dupla, medalhão com anel duplo na cor da família,
    fita com o numeral da Ruptura. */
@@ -395,7 +396,6 @@ div.rp-card { cursor: default; }
 @container (max-width: 640px) {
   .rp-hero { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
   .rp-anel { width: min(240px, 100%); margin: 0 auto; }
-  .rp-colecao { grid-template-columns: minmax(0, 1fr); }
   .rp-escada-faixas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rp-etapa-fio { width: 16px; }
   .rp-marca-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }

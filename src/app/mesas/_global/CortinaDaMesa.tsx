@@ -47,7 +47,9 @@ export function CortinaDaMesa({ nome, papel, regiao, capa, continuacao = false }
     if (img.complete) setCarregada(true);
   }, [url]);
   return (
-    <div className={`v1 ${teko.variable} ${oxanium.variable}`}>
+    // `v1-entrada-raiz` (display: contents): a raiz só leva variáveis e
+    // fontes; como caixa, abria um vão no flex de quem a monta.
+    <div className={`v1 v1-entrada-raiz ${teko.variable} ${oxanium.variable}`}>
       <div className={`v1-entrada ${entra("v1-cortina")}${continuacao ? " v1-entrada--continua" : ""}`} role="status" aria-live="polite" aria-label={`Entrando em ${nome}`} data-testid="cortina-da-mesa">
         <div className={`v1-entrada-arte ${entra("v1-kenburns")}${carregada ? "" : " v1-entrada-arte--carregando"}`} style={capa} aria-hidden="true" />
         <div className="v1-entrada-veu" aria-hidden="true" />

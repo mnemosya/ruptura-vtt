@@ -80,8 +80,12 @@ export function TelaJoinLogin({ token, campanha, emailTravado }: { token: string
   );
 }
 
-/** Credencial do convite: campanha em destaque e os dados em linhas. */
-function CartaoCredencial({ nome, email, papel = "Jogador" }: { nome: string; email: string | null; papel?: string }) {
+/**
+ * Credencial do convite: campanha em destaque e os dados em linhas.
+ * `nome` e `email` aceitam nó para o carregamento (`TelaJoinVerificando`)
+ * pôr barras de reserva nas mesmas linhas.
+ */
+function CartaoCredencial({ nome, email, papel = "Jogador" }: { nome: ReactNode; email: ReactNode | null; papel?: string }) {
   return (
     <div className="rv-join-credencial-cartao">
       <span className="rv-label">CAMPANHA</span>
@@ -94,15 +98,51 @@ function CartaoCredencial({ nome, email, papel = "Jogador" }: { nome: string; em
   );
 }
 
+/** Cabeçalho da confirmação; o carregamento usa o mesmo para ocupar as mesmas linhas. */
+const CONFIRMAR_BADGE = "CONVITE RECEBIDO";
+const CONFIRMAR_TITULO = "Entrar na campanha?";
+
 /** Logado e ainda fora da campanha: confirma antes de entrar. */
 export function TelaJoinConfirmar({ token, campanha, email, demo }: {
   token: string; campanha: string; email: string | null; demo?: boolean;
 }) {
   return (
     <AuthMoldura>
-      <Cabecalho badge="CONVITE RECEBIDO" titulo="Entrar na campanha?" />
+      <Cabecalho badge={CONFIRMAR_BADGE} titulo={CONFIRMAR_TITULO} />
       <div className="rv-form" data-testid="join-confirmacao">
         <ConfirmarEntrada token={token} demo={demo} cartao={<CartaoCredencial nome={campanha} email={email} />} />
+      </div>
+    </AuthMoldura>
+  );
+}
+
+/**
+ * Carregamento de `/join/[token]` (`loading.tsx`): a confirmação acima
+ * peça por peça, com reserva onde o dado ainda não chegou. O fallback
+ * antigo (título de uma linha e um aviso, ~120px) dava lugar a um painel
+ * de ~400px e tudo pulava. Mudou `TelaJoinConfirmar`, muda aqui junto.
+ */
+export function TelaJoinVerificando() {
+  return (
+    <AuthMoldura>
+      <Cabecalho badge={CONFIRMAR_BADGE} titulo={CONFIRMAR_TITULO} />
+      <div className="rv-form" aria-busy="true">
+        <span className="mo-sr-only" role="status">Verificando convite…</span>
+        {/* Mesma árvore do `ConfirmarEntrada`, para herdar as mesmas regras
+            (`.rv-form .rv-join-credencial .auth-submit-btn`). */}
+        <div className="rv-join-acoes">
+          <div className="rv-join-credencial">
+            <CartaoCredencial
+              nome={<span className="rv-join-reserva rv-join-reserva--nome" />}
+              email={<span className="rv-join-reserva rv-join-reserva--email" />}
+            />
+            <button type="button" disabled className="auth-submit-btn auth-submit-btn--cyan" data-estado="ocupado" aria-busy="true">
+              VERIFICANDO…
+            </button>
+          </div>
+          {/* Só o lugar do AGORA NÃO: o link real chega com a página. */}
+          <span className="rv-join-voltar rv-join-voltar--reserva" aria-hidden="true">AGORA NÃO</span>
+        </div>
       </div>
     </AuthMoldura>
   );

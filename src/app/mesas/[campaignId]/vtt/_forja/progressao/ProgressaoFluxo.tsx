@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CatalogosCriacaoV12 } from "../../_acoes/criacaoV12Actions";
 import type { ClassContentV12, DraftAvancoV12, DraftV12, EtapaProgressaoV12 } from "../../../../../../lib/rulesetV12";
 import { Cabecalho, HexRanking, Rodape, Stepper, type Acao, type ItemStepper } from "./Partes";
@@ -53,6 +53,11 @@ export function ProgressaoFluxo({ contexto, d, set, catalogos, etapas, classe, s
   const irPara = (para: string, tipo: TipoPasso) => setChave(`${para}:${tipo}`);
   const anterior = idx > 0 ? () => ir(idx - 1) : voltarForja?.onClick;
   const ultimo = idx === passos.length - 1;
+
+  // Na Forja compacta o console é a própria página e rola: cada sub-etapa nova abre no topo.
+  useLayoutEffect(() => {
+    document.querySelectorAll<HTMLElement>(".fj-root .fj-pg").forEach((el) => { el.scrollTop = 0; });
+  }, [passo?.chave]);
 
   // Q volta, E avança — os mesmos atalhos da doca da Forja, que some nesta tela.
   useEffect(() => {

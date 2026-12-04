@@ -28,6 +28,9 @@ import { createPortal } from "react-dom";
 import { BODY_PATHS, type BodyRegiao } from "../../bodySilhouette";
 import { oxanium } from "../../../../_design/oxanium";
 import { useCentroDoConsole } from "../../useCentroDoConsole";
+import { useFichaCompacta } from "../../useFichaCompacta";
+import { BODY_SLOT_LABELS } from "../../slots";
+import { useCamada } from "../../../../_design/camadas";
 import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
 import { useDicaPortal } from "../../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 import { ResourceValueCard } from "../ResourceValueCard";
@@ -212,6 +215,12 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
   }, [gavetaAberta]);
   const folga = FOLGA_FECHADO + (FOLGA_ABERTO - FOLGA_FECHADO) * aberturaGaveta;
   const PALCO = FW + 2 * (S + folga), FX = (PALCO - FW) / 2;
+  const compacta = useFichaCompacta();
+
+  /* FICHA COMPACTA (celular): sem silhueta. Os 15 encaixes em grade de
+     duas colunas, em três grupos; tocar abre a mesma gaveta, aqui como
+     folha que sobe de baixo. */
+  if (compacta) return <EquipamentoCompacto {...props} sel={sel} ver={ver} abrir={abrir} setVer={setVer} />;
 
   return (
     <div className={`hx hx-grade hx-eq-motion ${oxanium.variable}`} data-eq-entrada-encerrada={entradaEncerrada || undefined} onFocusCapture={() => setEntradaEncerrada(true)} style={{ position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}
@@ -286,6 +295,74 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
         </div>
       )}
     </div>
+  );
+}
+
+const GRUPOS_COMPACTOS: { titulo: string; encaixes: EncaixeHud[] }[] = [
+  { titulo: "Corpo", encaixes: ["cabeca", "tronco", "membro_superior", "membro_inferior", "traje", "estrutura_dorsal"] },
+  { titulo: "Armas e acesso rápido", encaixes: ["arma_primaria", "arma_secundaria", "acesso_rapido_1", "acesso_rapido_2"] },
+  { titulo: "Acessórios e suporte", encaixes: ["acessorio_1", "acessorio_2", "mochila_equipada", "suporte_municao", "locomocao"] },
+];
+
+function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | null; ver: PecaHud | null; abrir: (e: EncaixeHud | null) => void; setVer: (p: PecaHud | null) => void }) {
+  const { encaixes, sel, ver, abrir, setVer } = props;
+  return (
+    <div className={`hx hx-grade hx-eqc ${oxanium.variable}`}>
+      {GRUPOS_COMPACTOS.map((g) => (
+        <section key={g.titulo} className="hx-eqc-grupo" aria-label={g.titulo}>
+          <h3 className="hx-mono hx-eqc-titulo">{g.titulo}</h3>
+          <div className="hx-eqc-grade">
+            {g.encaixes.map((e) => {
+              const p = encaixes[e];
+              return (
+                // A célula inteira é o alvo; o botão de verdade (rótulo,
+                // estado, foco) é o encaixe, e a célula só repassa o toque
+                // que cai no texto.
+                <div key={e} className="hx-eqc-celula" data-vazio={!p || undefined} data-ativo={sel === e || undefined} style={{ ["--eq-item-cor" as string]: p ? corDe(p) : CY }}
+                  onClick={(ev) => { if (!(ev.target as Element).closest("button")) abrir(sel === e ? null : e); }}>
+                  <Encaixe peca={p} encaixe={e} ativo={sel === e} onClick={() => abrir(sel === e ? null : e)} />
+                  <span className="hx-eqc-txt">
+                    <Tag className="hx-dim" style={{ fontSize: 10 }}>{BODY_SLOT_LABELS[e]}</Tag>
+                    <span className="hx-display hx-eqc-nome">{p ? p.nome : "vazio"}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {sel && <FolhaEquipamento {...props} sel={sel} onFechar={() => abrir(null)} onVer={setVer} />}
+      {ver && <FolhaItem p={ver} onFechar={() => setVer(null)} />}
+    </div>
+  );
+}
+
+/** A gaveta do encaixe como folha de baixo, por cima da ficha (portal). */
+function FolhaEquipamento(props: PropsEquipamentoHud & { sel: EncaixeHud; onFechar: () => void; onVer: (p: PecaHud) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useCamada({ aberta: true, fechar: props.onFechar, raiz: ref, modal: true });
+  return createPortal(
+    <div className={`hx ${oxanium.variable} hx-folha-raiz`}>
+      <div className="hx-folha-veu" onClick={props.onFechar} />
+      <div ref={ref} className="hx-folha" role="dialog" aria-modal="true" aria-label={ROTULO[props.sel]}>
+        <Gaveta key={props.sel} {...props} />
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function FolhaItem({ p, onFechar }: { p: PecaHud; onFechar: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useCamada({ aberta: true, fechar: onFechar, raiz: ref, modal: true });
+  return createPortal(
+    <div className={`hx ${oxanium.variable} hx-folha-raiz`} style={{ zIndex: 541 }}>
+      <div className="hx-folha-veu" onClick={onFechar} />
+      <div ref={ref} className="hx-folha" role="dialog" aria-modal="true" aria-label={p.nome}>
+        <FichaItemConteudo p={p} voltar={onFechar} />
+      </div>
+    </div>,
+    document.body,
   );
 }
 

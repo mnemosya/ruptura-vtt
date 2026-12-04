@@ -42,6 +42,14 @@
 }
 .rv-perfil-presenca-dot { flex: none; width: 5px; height: 5px; rotate: 45deg; background: currentColor; }
 .rv-perfil-presenca[data-offline] { color: #96aeba; border-color: rgba(150, 174, 186, 0.35); }
+/* Carregamento (`loading.tsx`): régua invisível e BootPanel empilhados na
+   mesma célula, então o cabeçalho já tem a altura do nome + presença
+   reais. Sem pop no hexágono: o retrato real já entra com o dele. */
+.rv-perfil-ident--carregando { display: grid; align-items: center; }
+.rv-perfil-ident--carregando > * { grid-area: 1 / 1; min-width: 0; }
+.rv-perfil-ident-regua { display: flex; flex-direction: column; gap: 8px; visibility: hidden; }
+.rv-perfil-ident-regua > .rv-perfil-nome { animation: none; }
+.rv-perfil-face--reserva { animation: none; }
 .rv-perfil-conta {
   position: relative; flex: none; margin-left: auto; padding: 9px 12px; text-decoration: none; overflow: hidden;
   border: 1px solid rgba(0, 212, 255, 0.45); color: #00d4ff;

@@ -632,6 +632,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         aberto={aberto}
         onClose={onClose}
         titulo="Console do Personagem"
+        subtitulo={aba === "personagem" ? "Personagem" : ABAS.find((a) => a.id === aba)?.label}
         titlebarExtra={
           <>
             {api.somenteLeitura ? (

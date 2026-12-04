@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Art-only boxes for exports with attribution margins.
 ART_BOXES = {'noun_Audio_8196748': [0, 0, 100, 100],
+ 'noun_Anchor_8188130': [0, 0, 100, 100],
  'noun_Climbing_5026510(ascensor)': [0, 0, 32.0, 32.0],
  'noun_Gloves_8340735': [0, 0, 100, 100],
  'noun_Handcuffs_699304': [0, 0, 60.0, 60.0],

@@ -33,6 +33,8 @@
  * rolagem, e o aviso aparece junto do resultado.
  */
 
+import { useFichaCompacta } from "../useFichaCompacta";
+import { useCamada } from "../../../_design/camadas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CharacterAttributes } from "../../../../lib/character";
 import type { RupturaRollResult } from "../../../../lib/dice/types";
@@ -185,6 +187,10 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
      só pelo X: fechar no clique fora derrubava a rolagem quando a pessoa
      trocava de aba (chat, Console) no meio do ataque. */
   const janelaRef = useRef<HTMLDivElement>(null);
+  /* Ficha compacta (celular): a rolagem vira folha modal — Esc fecha e o
+     Tab fica dentro dela, porque o Console por baixo está coberto. */
+  const compacta = useFichaCompacta();
+  useCamada({ aberta: compacta, fechar: onFechar, raiz: janelaRef, modal: true });
 
   // Linha de modo da janela: só o teste decisivo de Colapso usa.
   const modo = prefill.tipo === "colapso"

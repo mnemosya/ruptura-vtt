@@ -23,6 +23,7 @@ import { oxanium } from "../../../../_design/oxanium";
 import { IconeVertente } from "../../../../_design/IconeVertente";
 import { CartaoListaHud } from "./CartaoListaHud";
 import "./hud-base.css";
+import { useFichaCompacta } from "../../useFichaCompacta";
 
 export const VERTENTES_HUD = [
   { id: "cinetica", nome: "Cinética", c: "#e0455f", s: "CIN" },
@@ -499,6 +500,18 @@ export function MagiasHud(props: PropsMagiasHud) {
   const [opcoesEscolhidas, setOpcoesEscolhidas] = useState<Record<string, string>>({});
   const [menu, setMenu] = useState<{ slug: string; x: number; y: number } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const compacta = useFichaCompacta();
+  /* No celular o anel encolhe até caber na largura da coluna. */
+  const colunaAnel = useRef<HTMLDivElement>(null);
+  const [larguraAnel, setLarguraAnel] = useState(340);
+  useEffect(() => {
+    const el = colunaAnel.current;
+    if (!compacta || !el) return;
+    const ro = new ResizeObserver(([e]) => setLarguraAnel(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [compacta]);
+  const C_ANEL = compacta ? Math.max(130, Math.min(170, Math.floor(larguraAnel / 2) - 4)) : 170;
   useEffect(() => { if (!aviso) return; const t = window.setTimeout(() => setAviso(null), 3000); return () => window.clearTimeout(t); }, [aviso]);
   /* escolha opcional: clicar de novo na mesma opção desmarca */
   const alternarOpcao = (id: string, o: string) => setOpcoesEscolhidas((v) => {
@@ -529,14 +542,16 @@ export function MagiasHud(props: PropsMagiasHud) {
   const semMana = !!magiaAberta && custoEfetivo != null && custoEfetivo > mana.atual;
   const nomesEscolhidos = (magiaAberta?.escolhasConjuracao ?? []).map((e) => e.opcoes.find((o) => o.id === opcoesEscolhidas[e.id])?.nome).filter(Boolean);
   const conjuravel = (m: MagiaHud) => !m.bloqueada && (m.mana == null || m.mana <= mana.atual) && (!m.escolha || opcao != null);
-  const R = 120, C = 170;
+  /* FICHA COMPACTA (celular): anel em cima, do tamanho que couber, e o
+     grimório embaixo; a aba rola inteira, sem rolagem interna. */
+  const R = C_ANEL - 50, C = C_ANEL;
 
   return (
-    <div className={`hx hx-grade ${oxanium.variable}`} style={{ position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}>
+    <div className={`hx hx-grade ${oxanium.variable}`} data-compacta={compacta || undefined} style={compacta ? { position: "relative", minHeight: "100%" } : { position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}>
       <div className="hx-scan" style={{ position: "absolute", inset: 0, opacity: .6, pointerEvents: "none" }} />
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "360px 1fr", height: "100%" }}>
+      <div style={compacta ? { position: "relative", display: "flex", flexDirection: "column" } : { position: "relative", display: "grid", gridTemplateColumns: "420px minmax(0, 1fr)", height: "100%" }}>
         {/* anel */}
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", borderRight: "1px solid rgba(0,212,255,.1)" }}>
+        <div ref={colunaAnel} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", ...(compacta ? { borderBottom: "1px solid rgba(0,212,255,.1)" } : { borderRight: "1px solid rgba(0,212,255,.1)" }) }}>
           <div className="hx-anel" style={{ position: "relative", marginTop: 32, width: C * 2, height: C * 2 }}>
             <svg style={{ position: "absolute", inset: 0 }} width={C * 2} height={C * 2}>
               <circle cx={C} cy={C} r={R} fill="none" stroke={CY} strokeOpacity=".12" strokeDasharray="2 6" />
@@ -575,7 +590,7 @@ export function MagiasHud(props: PropsMagiasHud) {
               </div>
             </div>
           </div>
-          <div key={vid} className="hx-rise" style={{ marginTop: 24, width: "100%", padding: "0 24px", textAlign: "center" }}>
+          <div key={vid} className="hx-rise" style={{ marginTop: 24, width: "100%", padding: compacta ? "0 12px" : "0 24px", textAlign: "center" }}>
             <div className="hx-display" style={{ fontSize: 24, fontWeight: 900, textTransform: "uppercase", lineHeight: 1, letterSpacing: ".18em", color: c }}>{v.nome}</div>
             <Tag className="hx-dim" style={{ marginTop: 8, display: "block", fontSize: 10 }}>{vid === props.primaria ? "vertente primária" : nv ? "vertente aprendida" : "vertente adormecida"}</Tag>
             <div className="hx-ch" style={{ marginTop: 16, padding: 1, background: "rgba(0,212,255,.1)" }}>
@@ -600,11 +615,11 @@ export function MagiasHud(props: PropsMagiasHud) {
               </div>
             </div>
           </div>
-          <div style={{ marginTop: "auto", width: "100%", padding: "16px 24px 20px" }}><BarraMana mana={mana} /></div>
+          <div style={{ marginTop: "auto", width: "100%", padding: compacta ? "16px 12px 20px" : "16px 24px 20px" }}><BarraMana mana={mana} /></div>
         </div>
 
         {/* grimório */}
-        <div style={{ display: "flex", minHeight: 0, flexDirection: "column", padding: "20px 24px 0" }}>
+        <div style={{ display: "flex", minHeight: 0, flexDirection: "column", padding: compacta ? "20px 12px 0" : "20px 24px 0" }}>
           {/* mesma barra do inventário: busca ocupando a largura + botão com contorno ao lado */}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Busca q={q} setQ={setQ} />
@@ -615,7 +630,7 @@ export function MagiasHud(props: PropsMagiasHud) {
               </button>
             )}
           </div>
-          <div className="hx-semsb" style={{ marginTop: 8, minHeight: 0, flex: 1, overflowY: "auto", paddingBottom: 20 }}>
+          <div className="hx-semsb" style={{ marginTop: 8, minHeight: 0, flex: 1, overflowY: compacta ? "visible" : "auto", paddingBottom: 20 }}>
             {Array.from({ length: nivelMax }, (_, i) => i + 1).map((n) => {
               const linha = lista.filter((m) => m.nivel === n);
               if (!linha.length) return null;

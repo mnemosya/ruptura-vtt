@@ -28,6 +28,7 @@
  * lista e o atributo primário vêm de `regras_personagem`.
  */
 
+import { useFichaCompacta } from "../useFichaCompacta";
 import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "../../../../lib/rulesetV12";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -157,7 +158,10 @@ export function SkillsGrid({ api, onRolar }: { api: ConsoleApi; onRolar: (perici
     return () => window.removeEventListener("scroll", fecharDica, true);
   }, [dica]);
   const medidaRef = useRef<HTMLDivElement>(null);
-  const [colunas, setColunas] = useState(2);
+  const [colunasMedidas, setColunas] = useState(2);
+  /* Ficha compacta (celular): uma perícia por linha, sempre. */
+  const compacta = useFichaCompacta();
+  const colunas = compacta ? 1 : colunasMedidas;
 
   useEffect(() => {
     const alvo = medidaRef.current;

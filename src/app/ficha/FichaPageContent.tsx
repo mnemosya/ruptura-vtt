@@ -60,8 +60,11 @@ export async function FichaPageContent({ searchParams }: { searchParams: Promise
     }
   }
 
+  // A classe sai já no HTML do servidor: a ficha compacta (celular)
+  // reserva a faixa do cabeçalho desde o primeiro quadro, em vez de
+  // descer quando o portal do cabeçalho monta (`console.css`).
   return (
-    <div>
+    <div className={header ? "ficha-com-cabecalho" : undefined}>
       {header}
       <CharacterSheetView campaignId={campaignId} characterId={characterId} mode="product" initialTab={params.tab ?? null} />
     </div>

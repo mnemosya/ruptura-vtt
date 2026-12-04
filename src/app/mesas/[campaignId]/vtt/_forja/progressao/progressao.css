@@ -529,3 +529,168 @@
   .fj-pg .pg-sb-heroi .pg-sb-camada .pg-arte, .fj-pg .pg-sb-heroi__nome { transition: none; }
   .pg-ampliada, .pg-ampliada__quadro { animation-duration: .01s; }
 }
+
+/* ════════════ PROGRESSÃO INTERMEDIÁRIA (900–1279px) ════════════
+   Mesma composição do desktop, com as colunas fixas mais estreitas: o texto
+   da subclasse e o nome da Vertente cabem sem cortar. */
+@container forja (min-width: 900px) and (max-width: 1279.98px) {
+  .fj-pg .pg-en-id { width: 300px; }
+  .fj-pg :is(.pg-sb-heroi, .pg-vg-retrato) { width: 34%; }
+  .fj-pg .pg-sb-indice { width: 150px; }
+  .fj-pg :is(.pg-sb-heroi__nome, .pg-vg-retrato__txt) b { font-size: 24px; overflow-wrap: anywhere; }
+  .fj-pg .pg-vt-lista { width: 300px; }
+  .fj-pg .pg-vt-arte { max-width: 38%; }
+  .fj-pg .pg-vt-nome { font-size: 30px; }
+  .fj-pg .pg-at-foco__nome { font-size: 38px; }
+}
+
+/* ════════════ PROGRESSÃO COMPACTA (Forja abaixo de 900px) ════════════
+   O console vira a própria página: ocupa o palco inteiro, rola na vertical e
+   o rodapé fica preso embaixo, no formato da doca da Forja. Cada sub-etapa
+   empilha numa coluna: a arte vira uma faixa no topo, a lista de escolhas vem
+   embaixo em cartões de largura total e nada rola por dentro. */
+@container forja (max-width: 899.98px) {
+  .fj-root .fj-grade.fj-grade--progressao > .fj-centro { display: block; height: 100%; }
+  .fj-root .fj-pg {
+    width: 100%; height: 100%; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain;
+    padding: 16px 16px 0; border-inline: 0; border-bottom: 0; border-radius: 0; box-shadow: none;
+    scrollbar-width: none;
+  }
+  .fj-root .fj-pg::-webkit-scrollbar { display: none; }
+  .fj-root .fj-pg::before { left: 16px; }
+  .fj-pg > :is(.pg-cab, .pg-corpo, .pg-rod) { flex: none; }
+  .fj-pg .pg-corpo { flex-direction: column; gap: 16px; padding: 16px 0 20px; }
+  .fj-pg .pg-rolagem { overflow: visible; padding-right: 0; }
+
+  /* Cabeçalho: rótulo em cima, stepper (ou trilha de Rankings) embaixo, rolando de lado se faltar espaço. */
+  .fj-pg .pg-cab { flex-wrap: wrap; gap: 10px 12px; padding-bottom: 12px; }
+  .fj-pg .pg-cab__esq { min-width: 0; flex: 1 1 100%; }
+  .fj-pg .pg-cab__dir { flex: 1 1 100%; justify-content: space-between; gap: 10px; min-width: 0; }
+  .fj-pg .pg-cab__esq:has(.pg-stps) { flex-basis: 0; }
+  .fj-pg .pg-cab__esq:has(.pg-stps) + .pg-cab__dir { flex: none; align-self: flex-start; }
+  .fj-pg .pg-cab__esq:has(.pg-stps) + .pg-cab__dir > .pg-mono { display: none; }
+  .fj-pg .pg-stps { gap: 6px; margin-inline: -4px; padding-inline: 4px; overflow-x: auto; scrollbar-width: none; }
+  .fj-pg .pg-stps::-webkit-scrollbar { display: none; }
+  .fj-pg .pg-stp { flex: none; min-height: 40px; white-space: nowrap; }
+  .fj-pg .pg-stp-fio { flex: none; width: 10px; }
+  .fj-pg .pg-trilha { gap: 3px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .fj-pg .pg-trilha::-webkit-scrollbar { display: none; }
+  .fj-pg .pg-rk { flex: none; }
+  .fj-pg .pg-rk-fio { flex: none; width: 6px; }
+
+  /* Rodapé = doca: voltar à esquerda, avançar ocupando o resto; nota e erro numa linha acima. */
+  .fj-pg .pg-rod {
+    position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; gap: 8px; margin: auto -16px 0;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid rgba(0,212,255,.18); background: color-mix(in srgb, var(--fj-abismo) 94%, transparent);
+  }
+  .fj-pg .pg-rod > .pg-voltar, .fj-pg .pg-rod > span:empty { flex: none; }
+  .fj-pg .pg-voltar { min-height: 48px; padding: 0 14px; border: 1px solid rgba(127,149,179,.4); font-size: 13px; }
+  .fj-pg .pg-rod__dir { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .fj-pg .pg-nota { display: none; }
+  .fj-pg .pg-erro { order: -1; flex-basis: 100%; max-width: none; text-align: left; font-size: 13px; }
+  .fj-pg .pg-avancar { flex: 1 1 0; min-width: 0; }
+  .fj-pg :is(.pg-proximo, .pg-selar) {
+    display: flex; flex: 1; min-width: 0; min-height: 48px; box-sizing: border-box; align-items: center; justify-content: center;
+    padding: 0 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px;
+  }
+  .fj-pg .pg-selar { letter-spacing: .14em; }
+
+  /* ── Entrada: a identidade vira uma faixa com a arte da classe; o Ranking e a lista embaixo ── */
+  .fj-pg .pg-en-id { width: auto; container-type: normal; min-height: 0; }
+  .fj-pg .pg-en-id .pg-arte, .fj-pg .pg-en-id__veu { height: 100%; }
+  .fj-pg .pg-en-id .pg-arte { -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 100%); mask-image: linear-gradient(to bottom, #000 35%, transparent 100%); }
+  .fj-pg .pg-en-id__placa { padding: 96px 16px 16px; }
+  .fj-pg .pg-en-id__nome { font-size: 26px; }
+  .fj-pg .pg-en-sinc { margin-top: 16px; }
+  .fj-pg .pg-en-rank { gap: 14px; }
+  .fj-pg .pg-en-rank__hex { width: 48px; height: 53px; font-size: 21px; }
+  .fj-pg .pg-en-rank__titulo { font-size: 30px; }
+  .fj-pg .pg-en-secao { margin-top: 20px; }
+  .fj-pg .pg-en-lista { flex: none; overflow: visible; }
+  .fj-pg .pg-en-item { flex: none; max-height: none; min-height: 72px; gap: 12px; padding: 12px 14px; }
+  .fj-pg .pg-en-ic { width: 40px; height: 40px; }
+  .fj-pg .pg-en-item__nome { font-size: 14px; line-height: 1.15; }
+  .fj-pg .pg-en-item__sub { font-size: 12.5px; }
+
+  /* ── Subclasse: herói em faixa, roster logo abaixo (rolando de lado), texto integral depois ── */
+  .fj-pg .pg-sb-topo { display: contents; }
+  .fj-pg .pg-sb-heroi { order: 1; width: auto; height: 200px; flex: none; }
+  .fj-pg .pg-sb-heroi__nome b { font-size: 24px; }
+  .fj-pg .pg-sb-heroi__ampliar { opacity: 1; transform: none; }
+  .fj-pg .pg-sb-roster {
+    order: 2; display: flex; height: auto; margin: 0 -16px; padding: 0 16px; gap: 10px;
+    overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 16px; scrollbar-width: none;
+  }
+  .fj-pg .pg-sb-roster::-webkit-scrollbar { display: none; }
+  .fj-pg .pg-sb-tile { flex: none; width: 148px; height: 96px; scroll-snap-align: start; }
+  .fj-pg .pg-sb-tile__txt b { font-size: 13px; }
+  .fj-pg .pg-sb-texto { order: 3; }
+  .fj-pg .pg-sb-papel { flex-wrap: wrap; row-gap: 6px; }
+  .fj-pg .pg-sb-papel .pg-mono { margin-left: 0; flex-basis: 100%; }
+  .fj-pg .pg-sb-ler { flex-direction: column; gap: 14px; }
+  .fj-pg .pg-sb-scroll { padding-right: 0; }
+  .fj-pg .pg-sb-feat { margin-left: 0; }
+  .fj-pg .pg-sb-lore { font-size: 14px; }
+  /* O índice lateral vira uma fileira de fichas acima do texto. */
+  .fj-pg .pg-sb-indice {
+    order: -1; width: auto; flex-direction: row; gap: 6px; margin: 0 -16px; padding: 0 16px; border-left: 0;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .fj-pg .pg-sb-indice::-webkit-scrollbar { display: none; }
+  .fj-pg .pg-sb-indice__rk { flex: none; flex-direction: row; align-items: center; gap: 6px; }
+  .fj-pg .pg-sb-indice__rk .pg-mono { white-space: nowrap; }
+  .fj-pg .pg-sb-indice__item {
+    flex: none; min-height: 36px; padding: 0 12px; white-space: nowrap; border: 1px solid rgba(0,212,255,.2);
+    background: rgba(6,18,28,.55); border-radius: 0 8px 0 8px; corner-shape: bevel;
+  }
+
+  /* ── Você ganha: retrato em faixa, características embaixo ── */
+  .fj-pg .pg-vg-retrato { width: auto; height: 180px; }
+  .fj-pg .pg-vg-retrato__txt b { font-size: 22px; }
+  .fj-pg .pg-vg-titulo h2 { font-size: 20px; }
+  .fj-pg .pg-vg-lista { flex: none; padding-right: 0; }
+  .fj-pg .pg-feat { padding: 14px 14px 14px 18px; }
+  .fj-pg .pg-feat .pg-md { font-size: 14px; }
+  .fj-pg .pg-md-tabela { margin-inline: -4px; }
+
+  /* ── Vertente: o foco vira cartão com a arte em faixa; a lista em cartões de largura total ── */
+  .fj-pg .pg-vt-foco { flex: none; flex-direction: column; }
+  .fj-pg .pg-vt-arte { width: auto; height: 160px; max-width: none; aspect-ratio: auto; }
+  .fj-pg .pg-vt-arte .pg-arte { object-position: 50% 30%; -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); }
+  .fj-pg .pg-vt-placa { margin-top: -40px; position: relative; padding: 0 16px 16px; }
+  .fj-pg .pg-vt-nome { margin-bottom: 10px; font-size: 32px; }
+  .fj-pg .pg-vt-frase { margin-bottom: 14px; }
+  .fj-pg .pg-vt-lista { width: auto; flex: none; overflow: visible; }
+  .fj-pg .pg-vt-row { flex: none; max-height: none; min-height: 64px; }
+
+  /* ── Perícias: saldo e legenda em cima, cartas em duas colunas ── */
+  .fj-pg .pg-pk-lado { width: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+  .fj-pg .pg-pk-saldo { padding: 12px 16px; }
+  .fj-pg .pg-pk-saldo b { margin: 6px 0 2px; font-size: 40px; }
+  .fj-pg .pg-pk-leg { gap: 8px; font-size: 12.5px; }
+  .fj-pg .pg-pk-recs { grid-column: 1 / -1; margin-top: 0; }
+  .fj-pg .pg-pk-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(76px, auto); padding-right: 0; }
+  .fj-pg .pg-pk-menos { width: 32px; height: 32px; right: 6px; bottom: 6px; font-size: 16px; }
+
+  /* ── Atributo: foco em cima, opções em cartões embaixo ── */
+  .fj-pg .pg-at-foco { flex: none; padding: 16px 16px 14px; }
+  .fj-pg .pg-at-foco__nome { font-size: 32px; }
+  .fj-pg .pg-at-valor { margin: 16px 0; gap: 20px; }
+  .fj-pg .pg-at-valor__n { font-size: 52px; }
+  .fj-pg .pg-at-valor__seta { font-size: 30px; }
+  .fj-pg .pg-at-lista { flex: none; overflow: visible; }
+  .fj-pg .pg-at-row { flex: none; padding: 14px 16px 12px 18px; }
+  .fj-pg .pg-at-afeta { flex-wrap: wrap; }
+
+  /* Arte ampliada: sem a moldura larga. */
+  .pg-ampliada { padding: 16px; }
+  .pg-ampliada__fechar { top: 12px; right: 12px; width: 44px; height: 44px; }
+}
+/* Toque: sem as teclas Q/E; o voltar ganha a seta da doca. */
+@container forja (max-width: 899.98px) {
+  @media (hover: none) {
+    .fj-pg .pg-tecla { display: none; }
+    .fj-pg .pg-voltar::before { content: "‹"; font-size: 18px; line-height: 1; color: var(--fj-cy); }
+  }
+}

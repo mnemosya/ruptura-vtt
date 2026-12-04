@@ -5,6 +5,7 @@ import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "../../_acoes/criac
 import { ANTECEDENTE_PERSONALIZADO_ID, isCustomTraitIdV12, somaPontosV12, type DraftEscolhaV12, type DraftForjaV12, type DraftV12 } from "../../../../../../lib/rulesetV12";
 import { Mono, Panel, Rich } from "../ui";
 import { CATEGORIAS_TRACO, type SetDraft } from "../tipos";
+import { GavetaForja, useForjaCompacta } from "../compacta";
 
 const pad = (i: number) => String(i + 1).padStart(2, "0");
 
@@ -37,6 +38,11 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
   // registro; o botão "Vincular antecedente" é que grava a escolha.
   // Nada vem vinculado; sem escolha, abre no primeiro registro (Acadêmico) só para leitura.
   const [vendo, setVendo] = useState<string>(d.antecedenteId || lista[0]?.slug || ANTECEDENTE_PERSONALIZADO_ID);
+  // Forja compacta: a lista ocupa a largura e o registro abre numa gaveta.
+  const { compacta } = useForjaCompacta();
+  const [aberto, setAberto] = useState(false);
+  const ver = (slug: string) => { setVendo(slug); setAberto(true); };
+  const vincular = (id: string) => { set({ antecedenteId: id }); setAberto(false); };
   const idx = lista.findIndex((x) => x.slug === vendo);
   const cur = idx >= 0 ? lista[idx] : undefined;
   const custom = vendo === ANTECEDENTE_PERSONALIZADO_ID;
@@ -54,21 +60,22 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
             {lista.map((bg, i) => {
               const on = bg.slug === d.antecedenteId;
               return (
-                <button type="button" key={bg.slug} onClick={() => setVendo(bg.slug)} aria-current={bg.slug === cur?.slug ? "true" : undefined} className={`fj-indice-lista__item ${on ? "fj-indice-lista__item--on" : ""} ${bg.slug === cur?.slug ? "fj-indice-lista__item--vendo" : ""}`}>
+                <button type="button" key={bg.slug} onClick={() => ver(bg.slug)} aria-current={bg.slug === cur?.slug ? "true" : undefined} className={`fj-indice-lista__item ${on ? "fj-indice-lista__item--on" : ""} ${bg.slug === cur?.slug ? "fj-indice-lista__item--vendo" : ""}`}>
                   <span className="fj-indice-lista__n">{pad(i)}</span>
                   <span className="fj-indice-lista__nome">{bg.nome}</span>
                   {on && <span className="fj-losango fj-losango--sm fj-losango--ambar fj-indice-lista__marca" />}
                 </button>
               );
             })}
-            <button type="button" onClick={() => setVendo(ANTECEDENTE_PERSONALIZADO_ID)} aria-current={custom ? "true" : undefined} className={`fj-indice-lista__item fj-indice-lista__item--custom ${customLinked ? "fj-indice-lista__item--on" : ""} ${custom ? "fj-indice-lista__item--vendo" : ""}`}>
+            <button type="button" onClick={() => ver(ANTECEDENTE_PERSONALIZADO_ID)} aria-current={custom ? "true" : undefined} className={`fj-indice-lista__item fj-indice-lista__item--custom ${customLinked ? "fj-indice-lista__item--on" : ""} ${custom ? "fj-indice-lista__item--vendo" : ""}`}>
               <span className="fj-indice-lista__n">{pad(lista.length)}</span>
               <span className="fj-indice-lista__nome">Personalizado</span>
               <span className="fj-indice-lista__mais" aria-hidden="true">＋</span>
             </button>
           </div>
         </div>
-        {custom ? (
+        {(() => {
+          const registro = custom ? (
           <div className={`${customLinked ? "fj-borda-ambar" : "fj-borda"} fj-ch fj-mestre-detalhe__registro`}>
             <div className="fj-ch fj-vidro fj-sem-barra fj-registro fj-registro--custom">
               <div className="fj-registro__linha"><Mono tom="am">ANT-{pad(lista.length)} · AUTORAL</Mono><span className="fj-registro__fio" /><Mono tom={customLinked ? "am" : undefined}>{customLinked ? "✓ Vinculado" : "Seu registro"}</Mono></div>
@@ -82,7 +89,7 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
               <div className="fj-registro__acoes">
                 {customLinked
                   ? <button type="button" onClick={() => set({ antecedenteId: "" })} className="fj-ch fj-botao-fantasma">Desvincular</button>
-                  : <button type="button" disabled={!customReady} onClick={() => set({ antecedenteId: ANTECEDENTE_PERSONALIZADO_ID })} className="fj-ch fj-botao-vincular" data-testid="forja-vincular-antecedente-personalizado">Vincular antecedente</button>}
+                  : <button type="button" disabled={!customReady} onClick={() => vincular(ANTECEDENTE_PERSONALIZADO_ID)} className="fj-ch fj-botao-vincular" data-testid="forja-vincular-antecedente-personalizado">Vincular antecedente</button>}
               </div>
             </div>
           </div>
@@ -113,14 +120,18 @@ export function Antecedente({ d, set, catalogos }: { d: DraftV12; set: SetDraft;
             <div className="fj-registro__acoes">
               {linked
                 ? <button type="button" onClick={() => set({ antecedenteId: "" })} className="fj-ch fj-botao-fantasma">Desvincular</button>
-                : <button type="button" onClick={() => set({ antecedenteId: cur.slug })} className="fj-ch fj-botao-vincular" data-testid="forja-vincular-antecedente">Vincular antecedente</button>}
+                : <button type="button" onClick={() => vincular(cur.slug)} className="fj-ch fj-botao-vincular" data-testid="forja-vincular-antecedente">Vincular antecedente</button>}
             </div>
             <div className="fj-registro__trilho" aria-hidden="true">
               {lista.map((x, i) => <span key={x.slug} className={`fj-registro__passo ${i === idx ? "fj-registro__passo--atual" : i < idx ? "fj-registro__passo--antes" : ""}`} />)}
             </div>
           </div>
         </div>
-        )}
+          );
+          return compacta
+            ? <GavetaForja aberta={aberto} onFechar={() => setAberto(false)} rotulo="Trajetória" titulo="Antecedente" className="fj-gaveta--registro">{registro}</GavetaForja>
+            : registro;
+        })()}
       </div>
     </div>
   );
@@ -268,6 +279,9 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
   const abaComplicacoes = useRef<HTMLButtonElement>(null);
   const [viewId, setViewId] = useState<Record<Tipo, string>>({ qualidades: catalogos.qualidades[0]?.slug ?? "", complicacoes: catalogos.complicacoes[0]?.slug ?? "" });
   const [lvl, setLvl] = useState<number | null>(null);
+  // Forja compacta: o registro abre numa gaveta; adquirir fecha.
+  const { compacta } = useForjaCompacta();
+  const [aberto, setAberto] = useState(false);
   const [novo, setNovo] = useState<Record<Tipo, { titulo: string; descricao: string; pontos: 1 | 2 }>>({
     qualidades: { titulo: "", descricao: "", pontos: 1 },
     complicacoes: { titulo: "", descricao: "", pontos: 1 },
@@ -306,13 +320,16 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
     gravar([...escolhas, { id, pontos: customData.pontos, titulo: customData.titulo.trim(), descricao: customData.descricao.trim() }]);
     setNovo((atual) => ({ ...atual, [tipo]: { titulo: "", descricao: "", pontos: 1 } }));
     view(id);
+    setAberto(false);
   };
   const adquirir = () => {
     if (!cur) return;
     const pontos = level as 1 | 2;
     if (cur.repetivel) gravar([...escolhas, { id: cur.slug, pontos }]);
     else gravar([...escolhas.filter((e) => e.id !== cur.slug), { id: cur.slug, pontos }]);
+    setAberto(false);
   };
+  const abrir = (id: string) => { view(id); setAberto(true); };
   const remover = () => {
     if (!cur) return;
     // Repetível: tira a última compra; não repetível: tira a única.
@@ -349,7 +366,7 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
                       const doTipo = escolhas.filter((e) => e.id === t.slug);
                       const on = doTipo.length > 0, viewing = t.slug === viewId[tipo];
                       return (
-                        <button type="button" key={t.slug} onClick={() => view(t.slug)} className={`fj-tracos__item ${viewing ? "fj-tracos__item--vendo" : ""}`}>
+                        <button type="button" key={t.slug} onClick={() => abrir(t.slug)} className={`fj-tracos__item ${viewing ? "fj-tracos__item--vendo" : ""}`}>
                           <span className="fj-tracos__item-nome">
                             <span className={`fj-losango fj-losango--sm ${on ? "fj-losango--tipo" : "fj-losango--vazio"}`} />
                             <span className={on ? "fj-tracos__nome--on" : ""}>{t.nome}{doTipo.length > 1 ? ` ×${doTipo.length}` : ""}</span>
@@ -361,12 +378,12 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
                   </div>
                 );
               })}
-              <button type="button" onClick={() => view(NOVO_TRACO)} className={`fj-tracos__item fj-tracos__item--custom ${viewId[tipo] === NOVO_TRACO ? "fj-tracos__item--vendo" : ""}`}>
+              <button type="button" onClick={() => abrir(NOVO_TRACO)} className={`fj-tracos__item fj-tracos__item--custom ${viewId[tipo] === NOVO_TRACO ? "fj-tracos__item--vendo" : ""}`}>
                 <span className="fj-tracos__item-nome"><span className="fj-losango fj-losango--sm fj-losango--vazio" /><span className="fj-indice-lista__nome">Personalizado</span></span>
                 <span className="fj-tracos__mais" aria-hidden="true" />
               </button>
               {escolhas.filter((e) => isCustomTraitIdV12(e.id)).map((e) => (
-                <button type="button" key={e.id} onClick={() => view(e.id)} className={`fj-tracos__item fj-tracos__item--custom-salvo ${viewId[tipo] === e.id ? "fj-tracos__item--vendo" : ""}`}>
+                <button type="button" key={e.id} onClick={() => abrir(e.id)} className={`fj-tracos__item fj-tracos__item--custom-salvo ${viewId[tipo] === e.id ? "fj-tracos__item--vendo" : ""}`}>
                   <span className="fj-tracos__item-nome"><span className="fj-losango fj-losango--sm fj-losango--tipo" /><span className="fj-tracos__nome--on">{e.titulo?.trim() || "Sem título"}</span></span>
                   <Mono tom={tipo === "qualidades" ? "cy" : "am"}>{e.pontos} pt</Mono>
                 </button>
@@ -375,6 +392,8 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
           </div>
         </div>
 
+        {(() => {
+          const registro = (
         <div className={`${tipo === "complicacoes" ? "fj-borda-ambar" : "fj-borda"} fj-ch fj-mestre-detalhe__registro`}>
           {customMode ? <div key={tipo + (customSelected?.id ?? NOVO_TRACO)} className="fj-ch fj-vidro fj-boot fj-sem-barra fj-registro fj-registro--traco fj-registro--traco-custom">
             <div className="fj-registro__linha"><Mono className="fj-tom-tipo">{tipo === "qualidades" ? "QUALIDADE" : "COMPLICAÇÃO"} · AUTORAL</Mono><span className="fj-registro__fio fj-registro__fio--cy" /><Mono className={customSelected ? "fj-tom-tipo" : ""}>{customSelected ? "✓ Adquirida" : "Novo registro"}</Mono></div>
@@ -420,6 +439,14 @@ export function Tracos({ d, set, catalogos }: { d: DraftV12; set: SetDraft; cata
             </div>
           </div>}
         </div>
+          );
+          return compacta
+            ? <GavetaForja aberta={aberto} onFechar={() => setAberto(false)} rotulo="Trajetória" titulo={ROTULO[tipo]} className="fj-gaveta--registro">
+                {/* A gaveta fica fora do passo: leva junto a cor do tipo. */}
+                <div className="fj-passo fj-passo--gaveta" data-tipo={tipo}>{registro}</div>
+              </GavetaForja>
+            : registro;
+        })()}
       </div>
     </div>
   );

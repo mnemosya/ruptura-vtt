@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, BookOpen, BrainCircuit, Check, ChevronDown, Cpu, Ear, Eye, Fingerprint, Footprints, Hand, HeartPulse, Layers, Search, Sparkles, Trash2, Wrench, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Cpu, Layers, Search, Trash2, Wrench, X, type LucideProps } from "lucide-react";
 import { formatTechnicalContentField, type TechnicalContentItem } from "../../../../lib/content";
 import type { InstalledEscalpo } from "../../../../lib/character";
 import { ARS_CONTENT_ID, ARS_REGIOES, arsMitMax, type ArsRegiao } from "../../../../lib/character/escalpos";
 import { dadosEscalpo, normalizarEscalpo, REGIOES_ESCALPOS, regiaoEscalpo } from "../../../../lib/character/escalpoPresentation";
 import { marketEscalpoParents } from "../../../../lib/character/marketEscalpos";
 import { itemDescription } from "../../../../lib/character/itemDescription";
+import { IconeModa } from "../../../_design/IconeModa";
 import { corCategoria } from "../../../_design/itemCategoryColors";
 import { oxanium } from "../../../_design/oxanium";
 import { BODY_PATHS } from "../bodySilhouette";
@@ -35,7 +36,68 @@ const nomeInstalacao = (i: InstalledEscalpo, modelo?: TechnicalContentItem) => {
 };
 const integridadeEscalpo = (item?: TechnicalContentItem) => ars(item) ? 1 : dadosEscalpo(item).integridade;
 const nomeDesgaste = (nivel: number) => ["Íntegro", "Danificado", "Inativo"][nivel] ?? "Desconhecido";
-const ICONES = { neurais: BrainCircuit, opticos: Eye, auditivos: Ear, de_braco: Hand, internos: HeartPulse, de_perna: Footprints, de_moda: Sparkles, identidade: Fingerprint, proteses: Wrench, outros: Cpu };
+function IconeNeurais({ size = 24, ...props }: LucideProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+    <circle cx="7.5" cy="12" r="0.25" />
+    <circle cx="10.5" cy="18" r="0.25" />
+    <circle cx="12" cy="12.5" r="0.25" />
+    <circle cx="4.5" cy="14" r="0.25" />
+    <circle cx="13.5" cy="8" r="0.25" />
+    <circle cx="16.5" cy="10" r="0.25" />
+    <circle cx="14.5" cy="12" r="0.25" />
+    <circle cx="14.5" cy="4" r="0.25" />
+    <circle cx="8" cy="7.5" r="0.25" />
+    <circle cx="9.5" cy="10" r="0.25" />
+    <circle cx="14.5" cy="20" r="0.25" />
+    <circle cx="11" cy="6.5" r="0.25" />
+    <circle cx="12.5" cy="16" r="0.25" />
+    <circle cx="18.5" cy="16" r="0.25" />
+    <path d="M18.5,16.75a.75.75,0,1,1,.6993-1h1.7763a2.1261,2.1261,0,0,0-.1007-.4253,3.047,3.047,0,0,0,.84-1.0747H17.8281a2.2657,2.2657,0,0,1-1.5908-.6592l-1.1482-1.1482A.7373.7373,0,0,1,14.5,12.75a.75.75,0,0,1,0-1.5.7412.7412,0,0,1,.7237.62l1.3671,1.3671a1.7625,1.7625,0,0,0,1.2373.5127H21.896a2.8783,2.8783,0,0,0-.4762-2.5H18.8281a2.2657,2.2657,0,0,1-1.5908-.6592l-.1482-.1482A.7373.7373,0,0,1,16.5,10.75a.75.75,0,0,1,0-1.5.7412.7412,0,0,1,.7237.62l.3671.3671a1.7625,1.7625,0,0,0,1.2373.5127h2.1283a3.0524,3.0524,0,0,0-.5168-.3666A1.9965,1.9965,0,0,0,19,7c-.0649,0-.1263.0131-.19.0191a3.2,3.2,0,0,0,.1513-.6273l-1.199,1.199a2.2656,2.2656,0,0,1-1.5908.6592H14.1993a.75.75,0,1,1,0-.5h1.9726a1.7625,1.7625,0,0,0,1.2373-.5127l1.5584-1.5584a2.9716,2.9716,0,0,0-.54-1.4289H15.1993a.75.75,0,1,1,0-.5h2.7661A2.9754,2.9754,0,0,0,16,3a2,2,0,0,0-4,0,1.9935,1.9935,0,0,0-1.75-1.9748V2.1714a2.2364,2.2364,0,0,1-.6592,1.5913l-.8281.8281A1.7367,1.7367,0,0,0,8.25,5.8286v.972a.75.75,0,1,1-.5,0v-.972a2.2364,2.2364,0,0,1,.6592-1.5913l.8281-.8281A1.7367,1.7367,0,0,0,9.75,2.1714V1.0252A1.9935,1.9935,0,0,0,8,3,2.974,2.974,0,0,0,5.19,7.0191C5.1263,7.0131,5.0649,7,5,7a1.9876,1.9876,0,0,0-1.55.75h.7216a2.2656,2.2656,0,0,1,1.5908.6592l.8281.8281A1.7625,1.7625,0,0,0,7.8281,9.75h.9726a.75.75,0,1,1,0,.5H7.8281a2.2657,2.2657,0,0,1-1.5908-.6592l-.8281-.8281A1.7625,1.7625,0,0,0,4.1719,8.25H3.1483A1.9907,1.9907,0,0,0,3,9a1.9625,1.9625,0,0,0,.1942.8406l1.3966,1.3967a1.7625,1.7625,0,0,0,1.2373.5127h.9726a.75.75,0,1,1,0,.5H5.8281a2.2657,2.2657,0,0,1-1.5908-.6592L3.2366,10.59A2.9734,2.9734,0,0,0,2,13a2.92,2.92,0,0,0,.1041.75H3.8007a.75.75,0,1,1,0,.5H2.2855a3.0481,3.0481,0,0,0,.84,1.0747A1.9293,1.9293,0,0,0,3.1483,16.75H5.1719a1.7625,1.7625,0,0,0,1.2373-.5127l.8281-.8281A2.2657,2.2657,0,0,1,8.8281,14.75h.3438a1.7625,1.7625,0,0,0,1.2373-.5127l1.1482-1.1482A.737.737,0,0,1,11.25,12.5a.75.75,0,0,1,1.5,0,.741.741,0,0,1-.62.7237l-1.3671,1.3671a2.2656,2.2656,0,0,1-1.5908.6592H8.8281a1.7625,1.7625,0,0,0-1.2373.5127l-.8281.8281a2.2656,2.2656,0,0,1-1.5908.6592H3.45A1.9876,1.9876,0,0,0,5,18a2.9717,2.9717,0,0,0,.1061.75H8.1719a1.7625,1.7625,0,0,0,1.2373-.5127l.3671-.3671a.7412.7412,0,0,1,.7237-.62.75.75,0,0,1,0,1.5.7373.7373,0,0,1-.5891-.3074l-.1482.1482a2.2656,2.2656,0,0,1-1.5908.6592H5.2805A2.9942,2.9942,0,0,0,8,21a2,2,0,0,0,4,0,2,2,0,0,0,4,0,2.9754,2.9754,0,0,0,1.9654-.75H15.1993a.75.75,0,1,1,0-.5h3.2284a2.9727,2.9727,0,0,0,.5471-1.5H17.8281a2.2657,2.2657,0,0,1-1.5908-.6592l-.8281-.8281a1.7625,1.7625,0,0,0-1.2373-.5127h-.9726a.75.75,0,1,1,0-.5h.9726a2.2656,2.2656,0,0,1,1.5908.6592l.8281.8281a1.7625,1.7625,0,0,0,1.2373.5127H19.95a1.9872,1.9872,0,0,0,1.0253-1.5H19.1993A.7452.7452,0,0,1,18.5,16.75ZM11,7.25a.7455.7455,0,0,1-.25-1.4494V4a.25.25,0,0,1,.5,0V5.8006A.7455.7455,0,0,1,11,7.25Z" />
+  </svg>;
+}
+
+function IconePernas({ size = 24, ...props }: LucideProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+    <path fillRule="evenodd" d="M8 2H16L17 10 14.5 13H9.5L7 10ZM12 5A2.5 2.5 0 1 0 12 10 2.5 2.5 0 0 0 12 5Z" />
+    <path d="M9.5 15H14.5L15.5 19H19Q22 19 22 22H8Q6 22 6.5 20Z" />
+  </svg>;
+}
+
+function IconeInternos({ size = 24, ...props }: LucideProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+    <path fillRule="evenodd" d="M8 2H16V5L21 7Q23 8 22 11L20 21H4L2 11Q1 8 3 7L8 5ZM9 8L6.5 12 9 16H15L17.5 12 15 8ZM10 10H14V14H10Z" />
+  </svg>;
+}
+
+function IconeIdentidade({ size = 24, ...props }: LucideProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+    <path fillRule="evenodd" d="M2 11A10 10 0 0 1 22 11V15H19.7V11A7.7 7.7 0 0 0 4.3 11V14H2ZM6 11A6 6 0 0 1 18 11V15Q18 19 16.5 22L14.4 21Q15.7 18 15.7 15V11A3.7 3.7 0 1 0 8.3 11V15Q8.3 18 6.3 20L4.6 18.5Q6 17 6 15ZM10 11A2 2 0 1 1 14 11V15Q14 19.7 11.5 23L9.6 21.7Q11.7 18.5 11.7 15V11Z" />
+  </svg>;
+}
+
+function IconeAuditivos({ size = 24, ...props }: LucideProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+    <path fillRule="evenodd" d="M12 1.5C6.6 1.5 2.5 5.5 2.5 10.7C2.5 13.6 4 16 6.2 17.6V19Q6.2 22.5 9.8 22.5C12.3 22.5 13.8 20.8 14.5 18.5Q14.9 17.2 16.6 16C19.8 13.7 21.5 11.5 21.5 8.9C21.5 4.4 17.5 1.5 12 1.5ZM7.2 7H10V10.3L13 13.3V17.5H10.6V14.3L7.2 10.9ZM14.5 5.5A3.4 3.4 0 1 0 14.5 12.3 3.4 3.4 0 0 0 14.5 5.5Z" />
+    <circle cx="14.5" cy="8.9" r="1.5" />
+  </svg>;
+}
+
+function IconeOpticos({ size = 24, ...props }: LucideProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+    <path fillRule="evenodd" d="M1 12C4.1 7.4 8 5 12 5S19.9 7.4 23 12C19.9 16.6 16 19 12 19S4.1 16.6 1 12ZM11.2 7.1A5 5 0 0 0 7.1 11.2H9.1A3 3 0 0 1 11.2 9.1ZM7.1 12.8A5 5 0 0 0 11.2 16.9V14.9A3 3 0 0 1 9.1 12.8ZM12.8 7.1V9.1A3 3 0 0 1 12.8 14.9V16.9A5 5 0 0 0 12.8 7.1Z" />
+  </svg>;
+}
+
+function IconeBracos({ size = 24, ...props }: LucideProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+    <path fillRule="evenodd" d="M8 11V4.5A1.5 1.5 0 0 1 11 4.5V9H12.3V2.5A1.5 1.5 0 0 1 15.3 2.5V9H16.6V4A1.5 1.5 0 0 1 19.6 4V10H20.7V7.5A1.4 1.4 0 0 1 23.5 7.5V13.3Q23.5 17 20.1 19H9.8L2 12Q.9 10.8 2 9.7Q3.1 8.6 4.3 9.6L8 12.7ZM9.2 13.7L12.5 17H15V14.6H13.5L10.8 11.9ZM17 12V14.5H20.2V12Z" />
+    <path fillRule="evenodd" d="M10 20.5H20V23H10Z" />
+  </svg>;
+}
+
+
+
+const ICONES = { neurais: IconeNeurais, opticos: IconeOpticos, auditivos: IconeAuditivos, de_braco: IconeBracos, internos: IconeInternos, de_perna: IconePernas, de_moda: IconeModa, identidade: IconeIdentidade, proteses: Wrench, outros: Cpu };
 type Registro = { id: string; nome: string; modelo?: TechnicalContentItem; instancia?: InstalledEscalpo };
 type EscalposApi = Pick<ConsoleApi, "character" | "derivados" | "catalogo" | "escalpos" | "glossario" | "somenteLeitura">;
 const NOS = [
