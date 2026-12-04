@@ -27,6 +27,7 @@ import { useConsoleAncorado } from "./ConsoleCloseContext";
 import { Scrollbar } from "./scrollbar";
 import { HudCursor } from "../../mesas/_global/GlobalShell";
 import { useCamada } from "../../_design/camadas";
+import { useFichaCompacta } from "./useFichaCompacta";
 import "../../_design/console.css";
 
 /** Não inicia arraste quando o clique nasce num elemento interativo. */
@@ -50,6 +51,7 @@ export function ConsoleWindow({
   aberto,
   onClose,
   titulo,
+  subtitulo,
   titlebarExtra,
   dockContent,
   tablist,
@@ -61,6 +63,9 @@ export function ConsoleWindow({
   aberto: boolean;
   onClose: () => void;
   titulo: string;
+  /** Na ficha compacta (celular) o topo mostra isto no lugar do título:
+      o nome da aba atual, já que as abas viram só ícones embaixo. */
+  subtitulo?: string;
   /** Conteúdo extra da topbar (ex.: status de sync) — opcional. */
   titlebarExtra?: ReactNode;
   /** Conteúdo do console minimizado — domínio de quem chama (nome,
@@ -70,7 +75,7 @@ export function ConsoleWindow({
       borda direita (spec "JANELA CONSOLE"). Opcional pra manter
       `ConsoleWindow` reutilizável por quem não tem abas. */
   tablist?: ReactNode;
-  /** Largura com que a janela NASCE (Console: 818px) — teto só da
+  /** Largura com que a janela NASCE (Console: 880px) — teto só da
       abertura; arrastar e maximizar podem passar dela. Quando
       informada, substitui a largura medida de `.rc-grid`. */
   larguraInicialMax?: number;
@@ -85,8 +90,11 @@ export function ConsoleWindow({
 }) {
   const ancorado = useConsoleAncorado();
   const win = useConsoleWindow(aberto, { larguraInicialMax, alturaInicialFallback, ancorado });
+  // Compacta (celular): tela cheia, sem arrastar, redimensionar,
+  // minimizar nem maximizar — a geometria da janela fica sem uso.
+  const compacta = useFichaCompacta();
   // Só a maximização pedida pela pessoa torna a ficha ancorada modal.
-  const modal = !ancorado || win.mode === "maximized";
+  const modal = compacta || !ancorado || win.mode === "maximized";
   const cursorHabilitado = useCursorHabilitado();
   const windowRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -104,7 +112,7 @@ export function ConsoleWindow({
     abridorRef.current?.focus?.();
   }, [onClose]);
 
-  const minimizada = win.mode === "minimized";
+  const minimizada = win.mode === "minimized" && !compacta;
 
   // Mede o tamanho NATURAL do conteúdo que não estica — coluna 1
   // (`.rc-aside`) ou a aba Personagem (`.rc-foco-personagem`) na
@@ -246,33 +254,35 @@ export function ConsoleWindow({
       <div
         ref={windowRef}
         className="rc-window-wrap"
-        data-mode={win.mode}
-        data-trilho={ladoTrilho}
+        data-mode={compacta ? "normal" : win.mode}
+        data-trilho={compacta ? "embaixo" : ladoTrilho}
+        data-compacta={compacta || undefined}
         role="dialog"
         aria-modal={!minimizada && modal}
-        aria-labelledby={tituloId}
+        aria-labelledby={compacta && subtitulo ? undefined : tituloId}
+        aria-label={compacta && subtitulo ? `${titulo} · ${subtitulo}` : undefined}
         // `inert` enquanto minimizada: some da navegação por teclado sem
         // desmontar (o que preservaria o estado interno). Vive aqui (não
         // só em `.rc-window`) pra cobrir o trilho de abas também, que
         // agora é irmão da janela, fora do seu conteúdo interno.
         inert={minimizada || undefined}
-        style={{ left: win.geo.x, top: win.geo.y }}
+        style={compacta ? undefined : { left: win.geo.x, top: win.geo.y }}
       >
-        <div className="rc-window" data-testid="console-window" style={{ width: win.geo.w, height: win.geo.h }}>
+        <div className="rc-window" data-testid="console-window" style={compacta ? undefined : { width: win.geo.w, height: win.geo.h }}>
           <div
             className="rc-topbar"
-            data-draggable={win.podeManipular}
+            data-draggable={!compacta && win.podeManipular}
             onPointerDown={(e) => {
-              if (!ehInterativo(e.target)) win.iniciarArraste(e);
+              if (!compacta && !ehInterativo(e.target)) win.iniciarArraste(e);
             }}
           >
             <span className="rc-topbar-title" id={tituloId}>
-              {titulo}
+              {compacta && subtitulo ? subtitulo : titulo}
             </span>
             <div className="rc-topbar-right">
               {titlebarExtra}
               <div className="rc-winbtns">
-                <button
+                {!compacta && <button
                   type="button"
                   className="rc-winbtn"
                   onClick={win.minimizar}
@@ -280,8 +290,8 @@ export function ConsoleWindow({
                 >
                   <Minus size={15} />
                   <span className="rc-winbtn-dica" role="tooltip">Minimizar</span>
-                </button>
-                <button
+                </button>}
+                {!compacta && <button
                   type="button"
                   className="rc-winbtn"
                   onClick={win.alternarMaximizar}
@@ -292,7 +302,7 @@ export function ConsoleWindow({
                   <span className="rc-winbtn-dica" role="tooltip">
                     {win.mode === "maximized" ? "Restaurar" : "Maximizar"}
                   </span>
-                </button>
+                </button>}
                 <button
                   type="button"
                   className="rc-winbtn rc-winbtn--close"
@@ -313,7 +323,7 @@ export function ConsoleWindow({
           <Scrollbar targetRef={bodyRef} orientacao="horizontal" />
           <Scrollbar targetRef={bodyRef} orientacao="vertical" />
 
-          {win.podeManipular && (
+          {!compacta && win.podeManipular && (
             <>
               <div
                 className="rc-resize rc-resize--direita"
