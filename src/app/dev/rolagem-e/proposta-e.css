@@ -1,111 +1,58 @@
 /* =====================================================================
-   PROPOSTA E — CARTA. Escopo `.pe` (raiz da mesa simulada).
-   A mão mora no pé do palco, centrada entre a bancada e o chat.
+   PROPOSTA E — CARTA (refinada). Escopo `.pe` (raiz da mesa simulada).
+   A janela sai da barra de ferramentas, com a moldura F das outras
+   janelas; o resultado e a troca moram no cartão do chat.
    ===================================================================== */
 
 .pe {
-  --re-carta-l: 292px;
-  --re-vao: 18px;
-  --re-fundo: #0a1923;
-  --re-fundo-2: #0d212e;
   --re-linha: #1b3a4b;
   --re-tinta: #b8d8e8;
   --re-clara: #eaf6ff;
   --re-apagada: #5d7a90;
   --re-ciano: #00d4ff;
+  --re-gap: 2px;
 }
 
-.pe .re-mao :is(button, input, [role="option"], [role="radio"]):not(#_):not(#_) { border-radius: 0 !important; corner-shape: round !important; }
+.pe :is(.re-janela, .re-barra, .rp-chat) :is(button, input, [role="option"], [role="radio"]):not(#_):not(#_) { border-radius: 0 !important; corner-shape: round !important; }
 
-.pe .re-mao {
-  --rp-acento: var(--re-ciano);
-  --jf-acento: var(--re-ciano);
-  position: absolute; z-index: 16; left: 16px; right: 340px; bottom: 18px;
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  pointer-events: none; color: var(--re-tinta);
+/* ── barra de ferramentas (cópia da barra horizontal da mesa) ──────── */
+/* Mesmas medidas e placas de `trilha-compacta.css` (tema Forja), no pé
+   do palco e centrada no espaço que o chat deixa livre. */
+.pe .rv-palco > .rv-ferramentas.re-barra {
+  position: absolute; z-index: 20;
+  left: calc((100% - 332px) / 2); right: auto; top: auto; bottom: 22px; width: max-content;
+  margin: 0; transform: translateX(-50%);
+  display: flex; flex-direction: row; align-items: center; gap: 4px;
+  max-width: calc(100% - 356px); height: 60px; max-height: 60px; padding: 6px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
-.pe .re-mao > * { pointer-events: auto; }
-/* Quem observa não tem a faixa de ações: a carta baixada não pode encostar no pé da tela. */
-.pe .re-mao[data-observa] { bottom: 34px; }
+.pe .re-barra .rv-menu-cena { width: 46px; height: 46px; }
+.pe .re-barra .rv-ferr-sep { flex: none; width: 1px; height: 28px; margin: 0 3px; background: rgba(0, 212, 255, .25); }
+.pe .re-barra .rv-ferr-btn {
+  position: relative; width: 46px; height: 46px; flex: none; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: rgba(12, 31, 43, .85); color: #b8d8e8; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  transition: color .15s ease, background .15s ease, transform .15s ease;
+}
+.pe .re-barra .rv-ferr-btn svg { width: 24px; height: 24px; }
+.pe .re-barra .rv-ferr-icone-design {
+  display: block; width: 24px; height: 24px; flex: none; background: currentColor;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+.pe .re-barra .rv-ferr-btn:hover { color: #cfeff4; background: rgba(0, 212, 255, .16); transform: translateY(-2px); }
+.pe .re-barra .rv-ferr-btn[aria-pressed="true"] { color: #06121c; background: #00d4ff; box-shadow: 0 0 18px rgba(0, 212, 255, .5); }
+.pe .re-barra .rv-ferr-btn:focus-visible { outline: 1px solid #eaf6ff; outline-offset: -4px; }
+.pe .re-barra .rv-ferr-tecla { position: absolute; right: 3px; bottom: 2px; color: #7f95b3; font: 700 9px var(--font-mono), monospace; line-height: 1; pointer-events: none; }
+.pe .re-barra .rv-ferr-btn[aria-pressed="true"] .rv-ferr-tecla { color: #06121c; }
 
-/* ── o par de cartas ───────────────────────────────────────────────── */
-.pe .re-par { position: relative; display: flex; gap: var(--re-vao); align-items: flex-end; padding-top: 26px; }
-/* A carta baixada desce 20 px: o espaço dela não pode cair no botão. */
-.pe .re-mao[data-par] .re-par { margin-bottom: 18px; }
+/* ── janela: a composição da carta ─────────────────────────────────── */
+.pe .re-janela { --jf-acento: var(--re-ciano); --rp-acento: var(--re-ciano); }
+.pe .re-corpo { gap: 12px; }
+.pe .re-vitrine { display: flex; flex-direction: column; gap: 10px; }
 
-.pe .re-carta {
-  --px: 0px; --py: 0px; --ps: 1;
-  --tom: var(--re-ciano);
-  position: relative; display: block; width: var(--re-carta-l); padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit;
-  transform: translate(var(--px), var(--py)) scale(var(--ps)); transform-origin: 50% 100%;
-  transition: transform 260ms cubic-bezier(.23, 1, .32, 1), filter 200ms ease-out;
-  filter: drop-shadow(0 22px 34px rgba(0, 0, 0, .55));
-}
-/* A carta que vale sobe; a outra baixa e apaga. */
-.pe .re-mao[data-par] .re-carta[data-vale="true"] {
-  --py: -6px;
-  filter: drop-shadow(0 22px 34px rgba(0, 0, 0, .55)) drop-shadow(0 0 22px color-mix(in srgb, var(--tom) 32%, transparent));
-}
-.pe .re-carta[data-vale="false"] { --py: 20px; --ps: .93; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .5)) saturate(.5) brightness(.66); }
-.pe button.re-carta[data-vale="false"] { cursor: pointer; }
-.pe button.re-carta[data-vale="false"]:hover,
-.pe .re-carta[data-vale="false"]:has(.re-voltar:hover) { --py: 8px; --ps: .96; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .5)) saturate(.9) brightness(.92); }
-.pe button.re-carta:focus-visible { outline: none; }
-.pe button.re-carta:focus-visible .re-face { outline: 2px solid var(--re-clara); outline-offset: -5px; }
-.pe button.re-carta:active { --ps: .95; transition-duration: 80ms; }
-
-/* Fita "vale" sobre a carta levantada (só com as duas na mesa). */
-.pe .re-mao[data-par] .re-carta[data-vale="true"]::after {
-  content: "Vale"; position: absolute; left: 50%; top: -22px; transform: translateX(-50%);
-  padding: 3px 10px; background: var(--tom); color: #06121c;
-  font: 800 9.5px var(--font-mono), monospace; letter-spacing: .22em; text-transform: uppercase;
-  animation: re-fita 180ms cubic-bezier(.23, 1, .32, 1) both;
-}
-@keyframes re-fita { from { opacity: 0; transform: translate(-50%, 4px); } }
-
-/* A vaga do Sobrecarga: escondida atrás da carta do teste até rolar. */
-.pe .re-vaga {
-  transition: transform 280ms cubic-bezier(.23, 1, .32, 1), opacity 200ms ease-out;
-}
-.pe .re-vaga:not([data-aberta]) {
-  transform: translateX(calc(-100% - var(--re-vao))) scale(.9); opacity: 0; pointer-events: none;
-}
-/* Sem a do Sobrecarga, a carta do teste fica no centro. */
-.pe .re-par:has(> .re-vaga:not([data-aberta])) > .re-principal { --px: calc(var(--re-carta-l) / 2 + var(--re-vao) / 2); }
-.pe .re-par:has(> .re-vaga:not([data-aberta])) > .re-vaga { margin-left: calc(-1 * var(--re-carta-l) - var(--re-vao)); }
-
-/* ── a face (moldura em duas camadas: borda e recheio) ─────────────── */
-.pe .re-face {
-  position: relative; display: block;
-  background: linear-gradient(170deg, var(--tom), #173547 38%, #10293a 70%, color-mix(in srgb, var(--tom) 45%, #10293a));
-  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
-}
-.pe .re-face::before {
-  content: ""; position: absolute; inset: 1.5px; z-index: 0;
-  background:
-    radial-gradient(ellipse 80% 46% at 50% 52%, color-mix(in srgb, var(--cor, var(--tom)) 13%, transparent), transparent 70%),
-    repeating-linear-gradient(135deg, rgba(234, 246, 255, .018) 0 1px, transparent 1px 7px),
-    linear-gradient(180deg, var(--re-fundo-2), var(--re-fundo));
-  clip-path: polygon(0 0, calc(100% - 15.4px) 0, 100% 15.4px, 100% 100%, 15.4px 100%, 0 calc(100% - 15.4px));
-}
-.pe .re-face > * { position: relative; z-index: 1; }
-
-/* Virar: frente (montar) e verso (o Normal) na mesma célula. */
-.pe .re-principal { perspective: 1400px; }
-.pe .re-giro {
-  display: grid; transform-style: preserve-3d;
-  transition: transform 300ms cubic-bezier(.23, 1, .32, 1);
-}
-.pe .re-giro > .re-face { grid-area: 1 / 1; backface-visibility: hidden; transition: visibility 0s linear 0s; }
-.pe .re-giro > .re-face[data-oculta] { visibility: hidden; transition: visibility 0s linear 150ms; }
-.pe .re-verso { transform: rotateY(180deg); }
-.pe .re-principal[data-virada] .re-giro { transform: rotateY(180deg); }
-
-.pe .re-frente-in, .pe .re-verso-in, .pe .re-sobre .re-face {
-  display: flex; flex-direction: column; gap: 10px; min-height: 312px; padding: 16px 18px 18px;
-}
-
-/* ── cabeçalho comum ───────────────────────────────────────────────── */
 .pe .re-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
 .pe .re-esc-quem { min-width: 0; }
 .pe .re-esc-quem .rp-esc-gatilho { height: 32px; color: var(--re-clara); }
@@ -124,20 +71,7 @@
 .pe .re-visib:hover { color: var(--re-clara); box-shadow: inset 0 0 0 1px #2c5a72; }
 .pe .re-visib:focus-visible { outline: 1px solid var(--re-ciano); outline-offset: 2px; }
 
-.pe .re-tipo { font: 700 9px var(--font-mono), monospace; letter-spacing: .22em; text-transform: uppercase; color: var(--re-apagada); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pe .re-dado-rot { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font: 700 10px var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--re-tinta); }
-.pe .re-dado-rot > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* A gema da CD: o alvo no canto, como o custo de uma carta. */
-.pe .re-gema { flex: none; display: inline-flex; align-items: center; gap: 8px; }
-.pe .re-gema-rot { font: 700 9px var(--font-mono), monospace; letter-spacing: .18em; color: var(--re-apagada); }
-.pe .re-gema-pedra {
-  width: 30px; height: 30px; display: grid; place-items: center; transform: rotate(45deg);
-  background: linear-gradient(135deg, #eaf6ff, #9fc3d6); box-shadow: 0 0 12px rgba(234, 246, 255, .25);
-}
-.pe .re-gema-pedra b { transform: rotate(-45deg); font: 600 19px/1 var(--font-teko), sans-serif; color: #06121c; padding-top: 2px; }
-
-/* ── frente: montar o teste ────────────────────────────────────────── */
+.pe .re-tipo { margin-top: 4px; font: 700 9px var(--font-mono), monospace; letter-spacing: .22em; text-transform: uppercase; color: var(--re-apagada); }
 .pe .re-esc-titulo { min-width: 0; margin-top: -4px; }
 .pe .re-esc-titulo .rp-esc-gatilho { gap: 8px; max-width: 100%; color: var(--re-clara); }
 .pe .re-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 25px/1.1 var(--rv-display), sans-serif; letter-spacing: .04em; text-transform: uppercase; }
@@ -147,13 +81,13 @@
 
 .pe .re-atributos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .pe .re-atributos button {
-  display: flex; align-items: baseline; justify-content: center; gap: 6px; height: 34px; padding: 0 6px;
-  border: 0; background: rgba(4, 14, 22, .45); color: var(--re-apagada); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 6px;
+  border: 0; background: rgba(12, 31, 43, .6); color: var(--re-apagada); cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--re-linha);
   transition: color 120ms ease-out, background 120ms ease-out, box-shadow 120ms ease-out;
 }
 .pe .re-atributos span { font: 700 9.5px var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; }
-.pe .re-atributos b { font: 600 19px/1 var(--font-teko), sans-serif; }
+.pe .re-atributos b { font: 600 19px/1 var(--font-teko), sans-serif; padding-top: 3px; }
 .pe .re-atributos button:hover:not(:disabled),
 .pe .re-atributos button[aria-checked="true"] {
   color: var(--re-clara); background: color-mix(in srgb, var(--re-ciano) 12%, transparent);
@@ -163,27 +97,24 @@
 .pe .re-atributos button:focus-visible { outline: 1px solid var(--re-ciano); outline-offset: 1px; }
 .pe .re-atributos button:disabled { cursor: default; }
 
-.pe .re-formula {
-  display: flex; align-items: baseline; gap: 8px; padding: 12px 2px 10px; margin: 2px 0;
-  border-top: 1px solid var(--re-linha); border-bottom: 1px solid var(--re-linha);
-}
+.pe .re-formula { display: flex; align-items: baseline; gap: 8px; padding: 8px 2px 4px; }
 .pe .re-formula-d { font: 800 15px var(--rv-display), sans-serif; letter-spacing: .08em; color: var(--re-tinta); }
 .pe .re-formula-op { font: 600 26px/1 var(--font-teko), sans-serif; color: var(--re-apagada); }
 .pe .re-formula-n { font: 600 52px/.74 var(--font-teko), sans-serif; color: var(--re-clara); font-variant-numeric: tabular-nums; }
 .pe .re-formula-faixa { margin-left: auto; font: 700 10px var(--font-mono), monospace; letter-spacing: .12em; color: var(--re-apagada); }
 
-.pe .re-ajustes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: auto; }
+.pe .re-ajustes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
 .pe .re-ajuste {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 34px; padding: 0 2px 0 8px;
-  box-shadow: inset 0 0 0 1px var(--re-linha); background: rgba(4, 14, 22, .45);
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 40px; padding: 0 4px 0 10px;
+  background: rgba(5, 16, 26, .55);
 }
 .pe .re-ajuste.is-largo { grid-column: 1 / -1; }
-.pe .re-rot { font: 700 9px var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--re-apagada); }
-.pe .re-ajuste .rp-passo-b { width: 22px; }
-.pe .re-ajuste .rp-passo-v { width: 30px; }
+.pe .re-rot { font: 600 10.5px var(--rv-display), sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #8fb0c2; }
+.pe .re-ajuste .rp-passo-b { width: 24px; }
+.pe .re-ajuste .rp-passo-v { width: 32px; }
 .pe .re-seg { display: inline-flex; gap: 2px; }
 .pe .re-seg button {
-  height: 22px; padding: 0 6px; border: 0; background: transparent; color: var(--re-apagada); cursor: pointer;
+  height: 24px; padding: 0 7px; border: 0; background: transparent; color: var(--re-apagada); cursor: pointer;
   font: 700 9.5px var(--font-mono), monospace; letter-spacing: .14em;
   transition: color 120ms ease-out, background 120ms ease-out, box-shadow 120ms ease-out;
 }
@@ -194,140 +125,247 @@
 .pe .re-seg.is-largo button { min-width: 0; max-width: 62%; }
 .pe .re-seg.is-largo button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ── verso e carta do Sobrecarga: o resultado ──────────────────────── */
-.pe .re-miolo { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 4px 0; }
-.pe .re-total {
-  font: 600 116px/.74 var(--font-teko), sans-serif; font-variant-numeric: tabular-nums;
-  color: var(--cor, var(--re-clara)); text-shadow: 0 0 34px color-mix(in srgb, var(--cor, #eaf6ff) 45%, transparent);
-  animation: re-total 220ms cubic-bezier(.23, 1, .32, 1) both;
-}
-@keyframes re-total { from { opacity: 0; transform: translateY(8px) scale(.94); } }
-.pe .re-veredito {
-  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
-  font: 800 14px/1 var(--rv-display), sans-serif; letter-spacing: .13em; text-transform: uppercase; color: var(--cor, var(--re-tinta));
-}
-.pe .re-veredito svg { flex: none; }
-.pe .re-veredito-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pe .re-veredito b { flex: none; font: 700 14px var(--font-mono), monospace; letter-spacing: 0; }
-.pe .re-conta { font: 10px/1.4 var(--font-mono), monospace; letter-spacing: .05em; text-transform: uppercase; color: var(--re-apagada); }
-.pe .re-conta b { color: var(--cor); }
-.pe .re-miolo.is-rolando .re-total { color: #2c4a5e; text-shadow: none; animation: re-pisca 900ms ease-in-out infinite; }
-.pe .re-miolo.is-rolando .re-veredito { color: var(--re-apagada); }
-@keyframes re-pisca { 50% { opacity: .4; } }
-.pe .re-girando-grande { display: block; margin: 18px 0 10px; animation: re-gira 900ms cubic-bezier(.45, .05, .55, .95) infinite; }
-
-/* Selo do preço: o que se perde ao usar a carta. */
-.pe .re-sobre .re-cab { min-height: 44px; padding-left: 56px; }
-.pe .re-selo {
-  position: absolute !important; top: 16px; left: 16px; z-index: 2 !important;
-  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tom) 55%, #fff), var(--tom) 60%);
-  box-shadow: 0 0 0 3px #0a1923, 0 0 0 4px color-mix(in srgb, var(--tom) 70%, transparent), 0 0 18px color-mix(in srgb, var(--tom) 60%, transparent);
-  animation: re-selo 2.4s ease-in-out infinite;
-}
-.pe .re-selo b { font: 600 22px/1 var(--font-teko), sans-serif; color: #12051a; padding-top: 3px; }
-@keyframes re-selo { 50% { box-shadow: 0 0 0 3px #0a1923, 0 0 0 4px color-mix(in srgb, var(--tom) 70%, transparent), 0 0 26px color-mix(in srgb, var(--tom) 85%, transparent); } }
-.pe .re-sobre[data-vale="true"] .re-selo { animation: none; }
-
-.pe .re-preco {
-  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; margin: 0 -4px -4px;
-  background: color-mix(in srgb, var(--tom) 13%, transparent); box-shadow: inset 2px 0 0 var(--tom);
-}
-.pe .re-preco b { font: 800 11px var(--rv-display), sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--tom); }
-.pe .re-preco span { font: 10px var(--font-mono), monospace; letter-spacing: .03em; color: var(--re-tinta); }
-.pe .re-preco[data-pendente] b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--tom); vertical-align: middle; animation: re-pisca 900ms ease-in-out infinite; }
-.pe .re-sobre[data-vale="false"] .re-preco { padding-right: 84px; }
-.pe .re-usar {
-  position: absolute !important; right: 14px; bottom: 21px;
-  padding: 6px 10px; background: var(--tom); color: #12051a;
-  font: 800 10px var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase;
-  transition: transform 160ms cubic-bezier(.23, 1, .32, 1);
-}
-.pe button.re-sobre:hover .re-usar { transform: translateY(-1px); }
-.pe .re-sobre[data-voo] .re-face::before { background: repeating-linear-gradient(135deg, rgba(157, 140, 255, .05) 0 2px, transparent 2px 9px), linear-gradient(180deg, var(--re-fundo-2), var(--re-fundo)); }
-.pe .re-sobre .re-dado-rot.is-sobre > span:last-child { color: var(--tom); }
-
-/* A carta do Normal baixada é o desfazer. */
-.pe .re-voltar {
-  position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 18px;
-  border: 0; background: transparent; cursor: pointer;
-}
-.pe .re-voltar span {
-  display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
-  background: rgba(6, 18, 28, .92); color: var(--re-clara); box-shadow: inset 0 0 0 1px #2c5a72;
-  font: 800 10px var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase;
-}
-.pe .re-voltar:focus-visible span { outline: 2px solid var(--re-clara); outline-offset: 2px; }
-
-/* ── ações (sob a mão) ─────────────────────────────────────────────── */
-.pe .re-acoes {
-  display: flex; align-items: center; gap: 10px; width: var(--re-carta-l);
-  transition: width 260ms cubic-bezier(.23, 1, .32, 1);
-}
-.pe .re-mao[data-par] .re-acoes { width: calc(var(--re-carta-l) * 2 + var(--re-vao)); }
-.pe .re-editar {
-  flex: none; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 14px;
-  border: 0; background: rgba(6, 18, 28, .88); color: var(--re-tinta); cursor: pointer; box-shadow: inset 0 0 0 1px var(--re-linha);
-  font: 700 10px var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase;
-}
-.pe .re-editar:hover:not(:disabled) { color: var(--re-clara); box-shadow: inset 0 0 0 1px #2c5a72; }
-.pe .re-editar:disabled { opacity: .45; cursor: default; }
-.pe .re-editar:focus-visible { outline: 1px solid var(--re-ciano); outline-offset: 2px; }
-.pe .re-pool { flex: none; display: flex; gap: 2px; margin-left: auto; }
-.pe .re-mao:not([data-par]) .re-pool { margin-left: 0; }
+.pe .re-acoes { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.pe .re-pool { flex: none; display: flex; gap: 2px; }
 .pe .re-pool-s { filter: drop-shadow(0 0 calc(2px + var(--brilho, 0) * 10px) color-mix(in srgb, var(--tom) calc(30% + var(--brilho, 0) * 60%), transparent)); }
 .pe .re-girando { animation: re-gira 900ms cubic-bezier(.45, .05, .55, .95) infinite; }
 @keyframes re-gira { 50% { transform: rotate(18deg) scale(.92); opacity: .7; } }
 .pe .re-acoes .rv-rolar-f {
-  flex: 1; min-width: 0; max-width: 300px;
+  flex: 1; min-width: 0;
   clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px));
 }
-.pe .re-acoes .jf-prim { min-height: 44px; font-size: 12px; letter-spacing: .22em; }
+.pe .re-acoes .jf-prim { min-height: 46px; font-size: 12px; letter-spacing: .22em; }
 .pe .re-acoes .jf-prim:focus-visible { outline: 1px solid #eaf6ff; outline-offset: -4px; }
 
-/* ── quem observa: recolhida ───────────────────────────────────────── */
-.pe .re-recolhida {
-  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 8px;
-  border: 0; background: rgba(8, 20, 30, .94); color: var(--re-tinta); cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--re-linha), inset 3px 0 0 var(--cor), 0 14px 30px rgba(0, 0, 0, .45);
-  font: 800 11px var(--rv-display), sans-serif; letter-spacing: .12em; text-transform: uppercase;
-  animation: re-fita 200ms cubic-bezier(.23, 1, .32, 1) both;
+/* ── chat: régua ───────────────────────────────────────────────────── */
+.pe .re-regua {
+  --casa: calc((100% - 9 * var(--re-gap)) / 10);
+  --passo: calc(var(--casa) + var(--re-gap));
+  --alt: 22px;
+  position: relative; margin: 12px 0 2px; padding-bottom: 12px;
 }
-.pe .re-recolhida b { font: 600 24px/.8 var(--font-teko), sans-serif; color: var(--cor); margin-right: 4px; }
-.pe .re-recolhida-s { width: 8px; height: 8px; transform: rotate(45deg); background: #9d8cff; }
+.pe .re-casas { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: var(--re-gap); margin: 0; padding: 0; list-style: none; }
+.pe .re-casa {
+  --cf: #6f83a3;
+  height: var(--alt); display: grid; place-items: center; opacity: .42;
+  background: color-mix(in srgb, var(--cf) 11%, transparent);
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--cf) 75%, transparent);
+  transition: opacity 200ms ease-out;
+}
+.pe .re-casa-total { font: 600 14px/.8 var(--font-teko), sans-serif; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--cf) 70%, #eaf6ff); transition: color 200ms ease-out; }
+.pe .re-casa[data-outra] { opacity: .8; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cf) 60%, transparent); }
+.pe .re-casa[data-acesa] { opacity: 1; background: transparent; box-shadow: none; }
+.pe .re-casa[data-acesa] .re-casa-total { color: #06121c; }
 
-/* ── chat ──────────────────────────────────────────────────────────── */
+/* A luz que vale: atrás dos números, desliza na troca. */
+.pe .re-foco {
+  position: absolute; z-index: 0; top: -2px; height: calc(var(--alt) + 4px); width: var(--casa);
+  left: calc(var(--i) * var(--passo));
+  background: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
+  transition: left 260ms cubic-bezier(.23, 1, .32, 1), background-color 200ms ease-out, box-shadow 200ms ease-out;
+}
+.pe .re-foco.is-previa {
+  z-index: 2; background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--c); outline: 1px dashed color-mix(in srgb, var(--c) 70%, transparent); outline-offset: 2px;
+  animation: re-previa 140ms cubic-bezier(.23, 1, .32, 1) both;
+}
+@keyframes re-previa { from { opacity: 0; } }
+
+/* A CD entre duas casas. */
+.pe .re-portao {
+  position: absolute; z-index: 3; top: -3px; height: calc(var(--alt) + 6px); width: 2px;
+  left: calc(var(--portao) * var(--passo) - var(--re-gap) / 2 - 1px);
+  background: var(--re-clara); box-shadow: 0 0 10px rgba(234, 246, 255, .55);
+}
+.pe .re-portao[data-borda="inicio"] { left: -1px; }
+.pe .re-portao[data-borda="fim"] { left: calc(100% - 1px); }
+
+/* O Sobrecarga: um losango violeta sob a casa em que caiu. */
+.pe .re-losango {
+  position: absolute; z-index: 3; top: calc(var(--alt) + 7px); width: 6px; height: 6px;
+  left: calc(var(--i) * var(--passo) + var(--casa) / 2 - 3px);
+  background: #ff8a1f; transform: rotate(45deg); box-shadow: 0 0 8px rgba(255, 138, 31, .7);
+}
+.pe .re-losango[data-usado] { box-shadow: 0 0 12px 2px rgba(255, 138, 31, .85); }
+
+/* ── chat: o par Normal / Sobrecarga ───────────────────────────────── */
 .pe .re-c-antes { font: 10px var(--font-mono), monospace; text-transform: uppercase; letter-spacing: .05em; color: #7f95b3; text-decoration: line-through; text-decoration-color: rgba(127, 149, 179, .6); }
-.pe .re-c-par { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.pe .re-c-par { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .pe .re-mini {
   display: flex; flex-direction: column; gap: 4px; padding: 7px 9px;
   box-shadow: inset 0 0 0 1px rgba(127, 149, 179, .25); opacity: .6;
+  transition: opacity 140ms ease-out, box-shadow 140ms ease-out;
 }
 .pe .re-mini[data-vale] { opacity: 1; box-shadow: inset 0 0 0 1px var(--cor); background: color-mix(in srgb, var(--cor) 9%, transparent); }
+.pe .re-mini[data-previa] { opacity: 1; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor) 70%, transparent); }
 .pe .re-mini-rot { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; font: 700 8.5px var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--re-apagada); }
 .pe .re-mini-rot i { font-style: normal; font-weight: 400; color: var(--re-apagada); }
-.pe .re-mini[data-natureza="sobrecarga"] .re-mini-rot { color: #9d8cff; }
+.pe .re-mini[data-natureza="sobrecarga"] .re-mini-rot > span { color: #ff8a1f; }
 .pe .re-mini-v { display: flex; align-items: baseline; gap: 8px; font: 700 10px var(--font-mono), monospace; color: var(--cor); }
 .pe .re-mini-v b { font: 600 24px/.8 var(--font-teko), sans-serif; }
+
+/* ── chat: usar e desfazer ─────────────────────────────────────────── */
+/* O selo: o que se perde ao usar, na cor do preço. */
+/* O painel força canto reto em tudo; o selo é redondo (mesmo idioma de `.pn-av`). */
+.pe .re-selo:not(#_):not(#_) { border-radius: 50% !important; corner-shape: round !important; }
+.pe .re-selo {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tom) 55%, #fff), var(--tom) 60%);
+  box-shadow: 0 0 0 2px #0a1923, 0 0 0 3px color-mix(in srgb, var(--tom) 70%, transparent);
+}
+.pe .re-selo b { font: 600 16px/1 var(--font-teko), sans-serif; color: #12051a; padding-top: 2px; }
+
+.pe .re-c-usar {
+  --tom: #9d8cff;
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 8px 12px 8px 8px;
+  border: 0; color: var(--re-clara); text-align: left; cursor: pointer;
+  background: color-mix(in srgb, var(--tom) 12%, #08131c);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tom) 55%, transparent);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  transition: background 120ms ease-out, box-shadow 120ms ease-out;
+}
+.pe .re-c-usar:hover { background: color-mix(in srgb, var(--tom) 22%, #08131c); box-shadow: inset 0 0 0 1px var(--tom); }
+.pe .re-c-usar:active { background: color-mix(in srgb, var(--tom) 28%, #08131c); }
+.pe .re-c-usar:focus-visible { outline: 1px solid var(--re-clara); outline-offset: -4px; }
+.pe .re-c-usar-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pe .re-c-usar-txt b { font: 800 11px/1.15 var(--rv-display), sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--tom); }
+.pe .re-c-usar-txt span { font: 10px/1.3 var(--font-mono), monospace; letter-spacing: .03em; color: var(--re-tinta); }
+.pe .re-c-usar-chip {
+  flex: none; padding: 6px 9px; background: var(--tom); color: #12051a;
+  font: 800 9.5px var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase;
+  transition: transform 160ms cubic-bezier(.23, 1, .32, 1);
+}
+.pe .re-c-usar:hover .re-c-usar-chip { transform: translateY(-1px); }
+
 .pe .re-c-sobre {
   --tom: #9d8cff;
-  display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 7px 8px;
+  display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 8px;
   background: color-mix(in srgb, var(--tom) 9%, transparent); box-shadow: inset 2px 0 0 var(--tom);
 }
 .pe .re-c-sobre-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 10px/1.35 var(--font-mono), monospace; color: var(--re-tinta); }
 .pe .re-c-sobre-txt b { color: var(--tom); text-transform: uppercase; letter-spacing: .08em; }
+.pe .re-c-sobre[data-pendente] .re-c-sobre-txt b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--tom); vertical-align: middle; animation: re-pisca 900ms ease-in-out infinite; }
+@keyframes re-pisca { 50% { opacity: .4; } }
 .pe .re-c-desfazer {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px;
   border: 0; background: transparent; color: var(--re-clara); cursor: pointer; box-shadow: inset 0 0 0 1px #2c5a72;
   font: 700 9px var(--font-mono), monospace; letter-spacing: .12em; text-transform: uppercase;
 }
 .pe .re-c-desfazer:hover { background: rgba(234, 246, 255, .08); }
+.pe .re-c-desfazer:focus-visible { outline: 1px solid var(--re-clara); outline-offset: 2px; }
 
 /* ── movimento reduzido ────────────────────────────────────────────── */
-.rp-escopo[data-reduzido] .pe :is(.re-carta, .re-giro, .re-vaga, .re-acoes, .re-total, .re-selo, .re-girando, .re-girando-grande, .re-recolhida, .re-usar),
-.rp-escopo[data-reduzido] .pe .re-carta::after,
-.rp-escopo[data-reduzido] .pe .re-giro > .re-face { animation: none !important; transition: none !important; }
+.rp-escopo[data-reduzido] .pe :is(.re-girando, .re-foco, .re-casa, .re-mini),
+.rp-escopo[data-reduzido] .pe .re-c-sobre-txt b::after,
+.rp-escopo[data-reduzido] .pe .re-barra .rv-ferr-btn { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .pe :is(.re-carta, .re-giro, .re-vaga, .re-acoes, .re-total, .re-selo, .re-girando, .re-girando-grande, .re-recolhida, .re-usar),
-  .pe .re-carta::after, .pe .re-giro > .re-face { animation: none !important; transition: none !important; }
+  .pe :is(.re-girando, .re-foco, .re-casa, .re-mini), .pe .re-barra .rv-ferr-btn { animation: none !important; transition: none !important; }
 }
+
+/* Frase atributo + perícia: alinhada à esquerda, como o resto da janela. */
+.pe .re-frase { justify-content: flex-start; margin: 2px 0 4px; }
+/* As listas dos seletores saem da janela em vez de serem cortadas por ela. */
+.pe .rv-fp.re-janela { overflow: visible; }
+/* Janela mais larga e mais baixa: a conta fica ao lado da frase. */
+.pe .rv-fp.re-janela { width: 540px; }
+.pe .re-linha-teste { display: flex; align-items: center; gap: 20px; }
+.pe .re-linha-teste .re-frase { flex: 1; min-width: 0; margin: 0; }
+.pe .re-linha-teste .re-formula { flex: none; padding: 0; gap: 6px; }
+.pe .re-linha-teste .re-formula-faixa { margin-left: 6px; align-self: flex-end; }
+/* Quem rola, no cabeçalho, à esquerda do fechar. */
+.pe .re-cab-janela { display: inline-flex; align-items: center; gap: 8px; min-height: 0; margin-left: auto; }
+.pe .re-cab-janela .re-visib { width: 28px; height: 28px; }
+.pe .re-janela .rv-fp-cab-txt { flex: none; }
+/* O card do Sobrecarga é o botão de usar. */
+.pe .re-mini-botao { display: grid; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pe .re-mini-botao .re-mini { transition: opacity 140ms ease-out, box-shadow 140ms ease-out, background 140ms ease-out; }
+.pe .re-mini-botao:hover .re-mini { background: color-mix(in srgb, var(--cor) 12%, transparent); }
+.pe .re-mini-botao:active .re-mini { background: color-mix(in srgb, var(--cor) 18%, transparent); }
+.pe .re-mini-botao:focus-visible { outline: 1px solid var(--re-clara); outline-offset: 2px; }
+
+/* ── variantes da linha de ajustes (?linha=1, ?linha=2) ─────────────── */
+/* Termo: rótulo colado no valor, com o − + junto, na altura dos seletores. */
+.pe .re-termo { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.pe .re-termo-rot, .pe .re-alvo-tipo { font: 600 10.5px var(--rv-display), sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #8fb0c2; }
+.pe .re-termo .rp-passo { box-shadow: inset 0 -1px 0 #2c5a72; }
+.pe .re-termo .rp-passo-b { width: 22px; height: 28px; }
+.pe .re-termo .rp-passo-v { width: 30px; font: 700 16px var(--rv-display), sans-serif; text-align: center; }
+.pe .re-alvo-tipo { padding: 4px 6px; border: 0; background: rgba(0, 212, 255, .1); color: var(--re-clara); box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .5); cursor: pointer; transition: background 120ms ease-out; }
+.pe .re-alvo-tipo:hover { background: rgba(0, 212, 255, .2); }
+.pe .re-alvo-tipo:focus-visible { outline: 1px solid var(--re-clara); outline-offset: 2px; }
+/* 1: a conta à direita termina no alvo. */
+.pe .re-linha-teste > .re-alvo { margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--re-linha); }
+/* 2: linha compacta, alinhada à esquerda. */
+.pe .re-ajustes.is-compacto { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
+.pe .re-ajustes.is-compacto .re-ajuste.is-largo { flex-basis: 100%; }
+/* 1: a frase (com o MOD) ocupa a linha; embaixo, a conta e o alvo. */
+.pe .re-linha-teste[data-linha="1"] { flex-wrap: wrap; row-gap: 14px; }
+.pe .re-linha-teste[data-linha="1"] .re-frase { flex: 1 0 100%; flex-wrap: nowrap; }
+.pe .re-linha-teste[data-linha="1"] > .re-alvo { margin-left: auto; }
+/* Linha única (padrão): frase + MOD, conta e alvo lado a lado; a janela alarga. */
+.pe .rv-fp.re-janela:has(.re-linha-teste[data-linha="1"]) { width: 800px; }
+.pe .re-linha-teste[data-linha="1"] { flex-wrap: nowrap; gap: 18px; }
+.pe .re-linha-teste[data-linha="1"] .re-frase { flex: 0 1 auto; }
+.pe .re-linha-teste[data-linha="1"] > .re-formula { margin-left: auto; }
+.pe .re-linha-teste[data-linha="1"] > .re-alvo { margin-left: 0; }
+/* Empate no contestado: a pergunta mora no cartão. */
+.pe .re-c-empate { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 7px 8px; box-shadow: inset 2px 0 0 #eaf6ff; background: rgba(234, 246, 255, .05); }
+.pe .re-c-empate-txt { display: flex; flex-direction: column; gap: 2px; font: 10px/1.3 var(--font-mono), monospace; color: var(--re-tinta); }
+.pe .re-c-empate-txt b { color: var(--re-clara); text-transform: uppercase; letter-spacing: .08em; }
+.pe .re-c-empate .re-seg button:disabled { cursor: default; }
+.pe .re-dado { flex: none; }
+.pe .re-cab-janela .rv-rf-sel { position: relative; }
+/* Os dados de cada personagem na lista, à esquerda da tag PJ/PN. */
+.pe .re-opt-dados { display: inline-flex; gap: 2px; margin-left: auto; margin-right: 10px; }
+.pe .rv-rf-opt:has(.re-opt-dados) .rv-rf-opt-v { margin-left: 0; }
+/* Coluna fixa: o Normal de todos fica na mesma vertical. */
+.pe .re-opt-dados { width: 40px; justify-content: flex-start; }
+/* Mais perto da tag; no gatilho, colado no nome. */
+.pe .rv-rf-opt .re-opt-dados { margin-right: 2px; }
+.pe .rv-rf-token .re-opt-dados { width: auto; margin: 0 0 0 2px; }
+.pe .rv-fp--f .rv-rf-opt:has(.re-opt-dados) .rv-rf-opt-v { padding-left: 0; }
+.pe .rv-fp--f .rv-rf-opt .re-opt-dados { margin-right: 0; }
+.pe .rv-fp--f .rv-rf-token .re-opt-dados { margin-left: -3px; }
+
+/* Dica do botão "quem vê": vai pro body por portal (a janela tem
+   transform, que prenderia o `fixed`) e se ancora pelo ponto medido. */
+.pe > .rv-dica.rv-dica--fixa { background: #0a1622; box-shadow: inset 0 0 0 1px #1c2b45, inset 2px 0 0 #31e1f7, 0 8px 24px rgba(0,0,0,.5); backdrop-filter: none; position: fixed; right: auto; bottom: auto; opacity: 1; z-index: 9999; transform: translateY(-50%); pointer-events: none; }
+.pe > .rv-dica.rv-dica--fixa[data-lado="pn"] { transform: translate(-100%, -50%); }
+
+/* Quem vê, colado no Rolar: quadrado da mesma altura. */
+.pe .re-acoes .re-visib-rolar { width: 46px; height: 46px; }
+.pe .re-acoes .re-visib-rolar[data-visib="public"] { color: var(--re-ciano); box-shadow: inset 0 0 0 1px #2c5a72; }
+.pe .re-acoes .re-visib-rolar:disabled { cursor: default; }
+.pe .re-acoes .re-visib-rolar:not(:disabled):hover { color: var(--rv-am, #ff8a1f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rv-am, #ff8a1f) 60%, transparent); }
+.pe .re-acoes .jf-prim:not(:disabled):hover { background: var(--rv-am, #ff8a1f); --jf-acento: var(--rv-am, #ff8a1f); }
+
+/* Transição do âmbar: cor entra rápida e suave; ao apertar, o botão cede. */
+.pe .re-acoes :is(.jf-prim, .re-visib-rolar):not(#_) {
+  transition: background-color 180ms cubic-bezier(.23, 1, .32, 1), color 180ms cubic-bezier(.23, 1, .32, 1),
+    box-shadow 180ms cubic-bezier(.23, 1, .32, 1), transform 160ms cubic-bezier(.23, 1, .32, 1);
+}
+.pe .re-acoes .re-visib-rolar:not(:disabled):active { transform: scale(.97); }
+/* O Rolar põe a transição inline; aqui só a troca de cor ganha a curva. */
+.pe .re-acoes .jf-prim:not(#_) { transition: transform 90ms ease-out, color 180ms cubic-bezier(.23, 1, .32, 1), background-color 180ms cubic-bezier(.23, 1, .32, 1), filter 120ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  .pe .re-acoes :is(.jf-prim, .re-visib-rolar):not(#_) { transition: background-color 120ms linear, color 120ms linear, box-shadow 120ms linear; }
+  .pe .re-acoes .re-visib-rolar:not(:disabled):active { transform: none; }
+}
+/* A janela fica em meio pixel (y fracionário); sem camada fixa, o navegador
+   promove o botão só durante a transição e o ícone salta de pixel. */
+.pe .re-acoes :is(.jf-prim, .re-visib-rolar) { will-change: transform; }
+.pe .re-acoes .re-visib-rolar svg { display: block; }
+
+/* Fórmula colada no resto da frase, depois de um "=". */
+.pe .re-linha-teste[data-linha="1"] > .re-formula { margin-left: -4px; }
+.pe .re-linha-teste[data-linha="1"] > .re-alvo { margin-left: auto; }
+.pe .re-formula .re-igual { align-self: center; margin-right: 8px; }
+.pe .re-linha-teste > .re-alvo { border-left: 0; padding-left: 0; }
+/* Mais respiro entre o cabeçalho e a linha do teste. */
+.pe .re-janela .re-vitrine { margin-top: 8px; }
+/* d10, +, número e faixa na mesma linha de base. */
+.pe .re-linha-teste .re-formula { align-items: baseline; }
+.pe .re-linha-teste .re-formula > :not(.re-igual) { align-self: baseline; line-height: 1; }
+/* Teko deixa folga sob o algarismo grande; compensa no olho. */
+.pe .re-linha-teste .re-formula-n { position: relative; top: 3px; }
+.pe .re-linha-teste .re-formula-faixa { position: relative; top: -1px; }

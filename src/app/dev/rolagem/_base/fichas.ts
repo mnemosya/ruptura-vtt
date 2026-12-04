@@ -177,16 +177,16 @@ export const FICHAS: Ficha[] = [
     nome: "Carta",
     rota: "/dev/rolagem-e",
     ideia:
-      "Sem janela: o teste é uma carta. Na frente ela se monta: a perícia como título, o atributo, a conta e a CD. Ao rolar, ela vira e mostra o Dado Normal, e a carta do Sobrecarga desliza de trás dela, com o preço num selo no canto. A carta que vale fica levantada; trocar é levantar a outra.",
+      "A janela Rolar Dados sai da barra de ferramentas (R), com a moldura das outras janelas, e monta o teste como carta: a perícia como título, o atributo, a conta e a CD. Rolar não muda a janela; o resultado vai para o chat. No cartão do chat, a régua das dez faces mostra onde caíram o Normal e o Sobrecarga, e a faixa Usar, com o preço num selo, faz a troca.",
     eixos: {
-      troca: "Clicando na carta do Sobrecarga, que é o botão inteiro. Desfazer é clicar na carta do Normal baixada (ou no chat).",
-      segundoDado: "Uma carta do mesmo tamanho, baixada e apagada ao lado, já com o total e a faixa que daria.",
-      preco: "No selo do canto, o que se perde: +1 (violeta), −N de Integridade (magenta, Ruptura) ou kd4 (vermelho, excedente). O rodapé da carta explica.",
-      espaco: "O maior momento: ~420 px no centro do palco enquanto a carta está virada; montando, uma carta de 292 px. Não magista: uma carta só.",
+      troca: "No cartão do chat, na faixa com o selo e o Usar. Com o ponteiro em cima, a casa do Sobrecarga se acende tracejada na régua. Depois da troca, a mesma faixa vira a consequência com o Desfazer.",
+      segundoDado: "No chat: um losango sob a casa em que caiu, na régua, e o par Normal/Sobrecarga com os dois totais e margens.",
+      preco: "No selo da faixa Usar, o que se perde: +1 (violeta), −N de Integridade (magenta, Ruptura) ou kd4 (vermelho, excedente), com o título e o detalhe ao lado.",
+      espaco: "A janela de ferramenta de 420 px, de altura fixa: rolar não a faz crescer. No chat, a régua e o par somam ~110 px ao cartão. Não magista: sem losango, sem par e sem faixa.",
       arremesso: "Normal em metal ciano. Sobrecarga em brasa na cor do preço da próxima troca, respirando mais rápido quanto mais cara. Acima do limite, os d4 vermelhos da perda caem na mesa.",
       ambar: "Fica onde está. O Sobrecarga não tem cor fixa: tem a cor do preço, cores que já significam isso no VTT (magia, Ruptura, dano).",
       mesaNaTroca: "Com os dados na mesa, a brasa acende e o Normal apaga. Acima do limite, os d4 caem, e a Integridade só cai quando eles assentam.",
-      console: "A carta cabe como peça (292 px), mas no Console substituiria o corpo inteiro da janela: seria refazer o Console.",
+      console: "A composição cabe no corpo da janela do Console; a troca já mora no chat, que o Console também mostra.",
     },
     referencias: [
       "Slay the Spire — o custo num selo no canto da carta; aqui o selo diz o que se perde.",
@@ -195,13 +195,12 @@ export const FICHAS: Ficha[] = [
       "Inscryption — o preço pago com algo seu, à vista na mesa; aqui os d4 da perda caindo diante de todos.",
     ],
     pontoFraco:
-      "Ocupa o centro do palco por mais tempo, e os dados 3D assentam por cima do topo das cartas. É a que mais se afasta do Console. Quem observa recebe as cartas de outra pessoa na própria tela (elas recolhem sozinhas em 6 s).",
+      "A decisão sai de onde se rolou: é preciso olhar para o chat para trocar. Com o chat fechado, a troca fica escondida.",
     linhaDoTempo: [
       "Carga: a do RollButton real; os dois dados da faixa de ações tremem juntos.",
-      "Lance: a carta vira em 300 ms (meio giro), e a do Sobrecarga desliza de trás em 280 ms.",
-      "Cada dado assentou: o total da carta entra em 220 ms (8 px e escala 0,94 → 1).",
-      "Troca: as cartas trocam de altura em 260 ms (a que vale sobe 6 px; a outra desce 20 px e apaga); a fita Vale entra em 180 ms.",
-      "Quem observa: as cartas recolhem para uma pílula depois de 6 s sem mudança.",
+      "Os dois dados assentaram: o cartão entra no chat com a régua e o par.",
+      "Prévia: ponteiro no Usar acende a casa do Sobrecarga tracejada em 140 ms.",
+      "Troca: a luz da régua desliza até a casa nova em 260 ms; acima do limite, os d4 caem na mesa.",
     ],
   },
 ];

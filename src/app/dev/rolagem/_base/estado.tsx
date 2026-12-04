@@ -192,6 +192,8 @@ export interface ProtoApi {
   desfazer: (id: string) => void;
   /** Muda o total do oponente da rolagem (o narrador corrige / o oponente também trocou). */
   ajustarOponente: (id: string, oponente: number) => void;
+  /** Muda quem iniciou a ação (decide o empate do contestado depois de rolar). */
+  definirIniciou: (id: string, iniciou: "eu" | "oponente") => void;
   trocando: string | null;
   limparChat: () => void;
   telemetria: Telemetria;
@@ -417,6 +419,10 @@ export function ProvedorProto({ proposta, reduzidoSimulado, setReduzidoSimulado,
     atualizar(id, (r) => (r.teste.alvo.tipo === "contestado" ? { ...r, teste: { ...r.teste, alvo: { ...r.teste.alvo, oponente } } } : r));
   }, [atualizar]);
 
+  const definirIniciou = useCallback((id: string, iniciou: "eu" | "oponente") => {
+    atualizar(id, (r) => (r.teste.alvo.tipo === "contestado" ? { ...r, teste: { ...r.teste, alvo: { ...r.teste.alvo, iniciou } } } : r));
+  }, [atualizar]);
+
   const aplicarCenario = useCallback((c: CenarioId) => {
     const base = { atributoId: "corpo", periciaId: "mobilidade", modificador: 0, alvoTipo: "cd" as const, cd: "12" };
     const ilya = () => { setPersonagemId("ilya"); setMagistas((m) => ({ ...m, ilya: true })); };
@@ -439,12 +445,12 @@ export function ProvedorProto({ proposta, reduzidoSimulado, setReduzidoSimulado,
     conduto, setConduto: (c) => { condutoRef.current = c; setConduto(c); }, custo: custoDaTroca(conduto),
     substituicaoNaAcao, setSubstituicaoNaAcao, forcar, setForcar, papel, setPapel, reduzidoSimulado, setReduzidoSimulado,
     teste, setTeste, rolagens, atual: rolagens.find((r) => r.id === atualId) ?? null, rolando, carga, setCarga,
-    rolar, trocar, desfazer, ajustarOponente, trocando,
+    rolar, trocar, desfazer, ajustarOponente, definirIniciou, trocando,
     limparChat: () => { setRolagens([]); setAtualId(null); },
     telemetria, janelaAberta, setJanelaAberta, aplicarCenario, focoCartao, focarCartao,
   }), [
     proposta, personagem, magista, nomeVisivel, escolherPersonagem, nomeLongo, conduto, substituicaoNaAcao, forcar, papel,
-    reduzidoSimulado, setReduzidoSimulado, teste, setTeste, rolagens, atualId, rolando, carga, rolar, trocar, desfazer, ajustarOponente, trocando,
+    reduzidoSimulado, setReduzidoSimulado, teste, setTeste, rolagens, atualId, rolando, carga, rolar, trocar, desfazer, ajustarOponente, definirIniciou, trocando,
     telemetria, janelaAberta, aplicarCenario, focoCartao,
   ]);
 
