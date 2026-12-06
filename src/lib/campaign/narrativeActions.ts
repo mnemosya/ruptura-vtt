@@ -34,8 +34,12 @@ export interface PaginaResumo {
   character_id: string | null;
 }
 
+/** Documento do editor de blocos (JSON do TipTap). `corpo` guarda o texto puro, para a busca. */
+export type Blocos = { type: "doc"; content?: unknown[] };
+
 export interface Pagina extends PaginaResumo {
   corpo: string | null;
+  blocos: Blocos | null;
   versao: number;
   /** Lista de exceções: vazia com `publica` = a mesa toda. */
   escolhidos: string[];
@@ -103,7 +107,7 @@ export async function lerPagina(campaignId: string, id: string): Promise<Resulta
     await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
     const [p, v] = await Promise.all([
-      client.from("campaign_narrative_entries").select(`${RESUMO},corpo,versao`)
+      client.from("campaign_narrative_entries").select(`${RESUMO},corpo,blocos,versao`)
         .eq("campaign_id", campaignId).eq("id", id).maybeSingle(),
       client.from("campaign_narrative_visibility").select("user_id").eq("entry_id", id),
     ]);
@@ -137,14 +141,14 @@ export async function buscarPaginas(
 // ── Escrita ─────────────────────────────────────────────────────────
 
 export async function criarPagina(campaignId: string, tipo: MenuOrganizador, opcoes: {
-  titulo?: string | null; parentId?: string | null; corpo?: string | null;
+  titulo?: string | null; parentId?: string | null; corpo?: string | null; blocos?: Blocos | null;
 } = {}): Promise<Resultado<PaginaResumo>> {
   try {
     const access = await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
     const { data, error } = await client.from("campaign_narrative_entries").insert({
       campaign_id: campaignId, tipo, titulo: opcoes.titulo?.trim() || null,
-      corpo: opcoes.corpo ?? null, parent_id: opcoes.parentId ?? null,
+      corpo: opcoes.corpo ?? null, blocos: opcoes.blocos ?? null, parent_id: opcoes.parentId ?? null,
       publica: false, criado_por: access.user.id,
       acontecida_em: tipo === "sessao" ? new Date().toISOString() : null,
     }).select(RESUMO).single();
@@ -160,13 +164,14 @@ export async function criarPagina(campaignId: string, tipo: MenuOrganizador, opc
  * salvou antes, nada é gravado e volta `conflito` (Parte 2, 3.7).
  */
 export async function salvarPagina(campaignId: string, id: string, versao: number, campos: {
-  titulo?: string | null; corpo?: string | null;
+  titulo?: string | null; corpo?: string | null; blocos?: Blocos | null;
 }): Promise<{ ok: true; versao: number; atualizado_em: string } | { ok: false; conflito?: boolean; error: string }> {
   try {
     await exigirNarrador(campaignId);
     const patch: Record<string, unknown> = {};
     if (campos.titulo !== undefined) patch.titulo = campos.titulo?.trim() || null;
     if (campos.corpo !== undefined) patch.corpo = campos.corpo ?? null;
+    if (campos.blocos !== undefined) patch.blocos = campos.blocos ?? null;
     const client = await getScopedTableClient();
     const { data, error } = await client.from("campaign_narrative_entries")
       .update(patch).eq("id", id).eq("campaign_id", campaignId).eq("versao", versao)
@@ -235,6 +240,7 @@ export async function duplicarPagina(campaignId: string, id: string): Promise<Re
   return criarPagina(campaignId, p.tipo === "sessao" ? "anotacao" : p.tipo, {
     titulo: `${p.titulo?.trim() || "Sem título"} (cópia)`,
     corpo: p.corpo,
+    blocos: p.blocos,
     parentId: p.tipo === "sessao" ? null : p.parent_id,
   });
 }

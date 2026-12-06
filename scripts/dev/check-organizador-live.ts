@@ -33,7 +33,7 @@ function registrar(criterio: string, ok: boolean, detalhe: string) {
   else { falhou++; console.error(`FALHA - ${criterio}: ${detalhe}`); }
 }
 
-const criados = { usuarios: [] as string[], campanhas: [] as string[] };
+const criados = { usuarios: [] as string[], campanhas: [] as string[], imagens: [] as string[] };
 async function criarConta(prefixo: string, nome: string) {
   const email = `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@ruptura.dev`;
   const senha = randomUUID();
@@ -61,7 +61,7 @@ async function contextoDe(email: string, senha: string) {
     domain: "localhost", path: "/", httpOnly: true, secure: false, sameSite: "Lax",
     expires: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7,
   }]);
-  return { page: await context.newPage(), close: () => browser.close() };
+  return { page: await context.newPage(), context, close: () => browser.close() };
 }
 
 async function abrirMenu(page: Page) {
@@ -104,6 +104,13 @@ async function cap(page: Page, nome: string) {
 async function limpar() {
   for (const cid of criados.campanhas) {
     await admin.from("campaign_narrative_entries").delete().eq("campaign_id", cid);
+    const { data: assets } = await admin.from("vtt_image_assets").select("id,storage_path").eq("campaign_id", cid);
+    if (assets?.length) {
+      await admin.storage.from("vtt-imagens").remove(assets.map((a) => a.storage_path as string));
+      await admin.from("vtt_image_upload_reservations").delete().eq("campaign_id", cid);
+      await admin.from("vtt_image_assets").delete().eq("campaign_id", cid);
+      await admin.from("vtt_campaign_storage_usage").delete().eq("campaign_id", cid);
+    }
     await admin.from("campaign_narrative_prefs").delete().eq("campaign_id", cid);
     await admin.from("campaign_session_heartbeats").delete().eq("campaign_id", cid);
     await admin.from("campaign_online_sessions").delete().eq("campaign_id", cid);
@@ -129,7 +136,7 @@ async function main() {
 
   const fechar: (() => Promise<void>)[] = [];
   try {
-    const { page: pn, close: fn } = await contextoDe(narrador.email, narrador.senha);
+    const { page: pn, context: cn, close: fn } = await contextoDe(narrador.email, narrador.senha);
     fechar.push(fn);
     pn.on("console", (m) => { if (m.type() === "error" && !m.text().includes("favicon")) console.error("  [console]", m.text().slice(0, 300)); });
     pn.on("pageerror", (e) => console.error("  [pageerror]", String(e).slice(0, 300)));
@@ -247,6 +254,124 @@ async function main() {
       registrar("10 (Preparar próxima sessão abre o preparo sem duplicar)", !!prep && preps.length === 1, `"${prep?.titulo}", ${preps.length} preparo(s)`);
     }
 
+    // ── Fase 2: editor de blocos (na página do preparo, aberta no 10) ──
+    const preparo = async () => (await entradas(campaignId, { tipo: "anotacao" })).find((x) => x.titulo?.startsWith("Preparo"));
+    const blocosDe = async () => {
+      const { data } = await admin.from("campaign_narrative_entries").select("blocos").eq("id", (await preparo())!.id).single();
+      return JSON.stringify(data?.blocos ?? null);
+    };
+    const ed = pn.locator('[data-testid="organizador-texto"]');
+
+    // 17. Atalhos de começo de linha viram blocos.
+    {
+      await ed.click();
+      await pn.keyboard.type("## Abertura");
+      await pn.keyboard.press("Enter");
+      await pn.keyboard.type("- vigia");
+      await pn.keyboard.press("Enter"); await pn.keyboard.press("Enter");
+      await pn.keyboard.type("[] montar a cena");
+      await pn.keyboard.press("Enter"); await pn.keyboard.press("Enter");
+      await pn.keyboard.type("> Ninguém sai das docas.");
+      await esperarSalvo(pn);
+      const b = await blocosDe();
+      registrar("17 (atalhos: ##, -, [] e > viram título, lista, tarefa e citação)",
+        b.includes('"level":2') && b.includes("bulletList") && b.includes("taskList") && b.includes("blockquote"),
+        `h2=${b.includes('"level":2')}, lista=${b.includes("bulletList")}, tarefa=${b.includes("taskList")}, citação=${b.includes("blockquote")}`);
+    }
+
+    // 18. Menu / filtra por apelido e insere com o teclado.
+    {
+      await pn.keyboard.press("Enter"); await pn.keyboard.press("Enter");
+      await pn.keyboard.type("/tab");
+      await pn.waitForSelector(".og-ed-barra", { timeout: 5000 });
+      const primeiro = (await pn.locator(".og-ed-barra .og-mi").first().textContent()) ?? "";
+      await cap(pn, "barra");
+      await pn.keyboard.press("Enter");
+      await pn.waitForSelector(".og-ed table", { timeout: 5000 });
+      await pn.keyboard.type("Personagem");
+      await esperarSalvo(pn);
+      const b = await blocosDe();
+      registrar("18 (o / filtra por apelido e o Enter insere a tabela 3×3 com cabeçalho)",
+        primeiro.includes("Tabela") && b.includes('"tableHeader"') && (b.match(/"tableRow"/g) ?? []).length === 3,
+        `primeiro="${primeiro.trim().slice(0, 20)}", linhas=${(b.match(/"tableRow"/g) ?? []).length}`);
+    }
+
+    // 19. Recolher nasce fechado; listas param no 3º nível.
+    {
+      await pn.locator(".og-ed table").last().evaluate((t) => t.scrollIntoView());
+      await pn.keyboard.press("Control+End").catch(() => {});
+      await ed.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection()!; s.removeAllRanges(); s.addRange(r); (el as HTMLElement).focus(); });
+      await pn.keyboard.press("Enter");
+      await pn.keyboard.type("/recolher");
+      await pn.waitForSelector(".og-ed-barra", { timeout: 5000 });
+      await pn.keyboard.press("Enter");
+      await pn.waitForSelector(".og-ed .og-ed-recolher", { timeout: 5000 });
+      const fechado = await pn.locator(".og-ed .og-ed-recolher").last().evaluate((el) => !el.classList.contains("is-open"));
+      await ed.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection()!; s.removeAllRanges(); s.addRange(r); (el as HTMLElement).focus(); });
+      await pn.keyboard.press("Enter");
+      await pn.keyboard.type("- um");
+      for (const t of ["dois", "tres", "quatro"]) { await pn.keyboard.press("Enter"); await pn.keyboard.press("Tab"); await pn.keyboard.type(t); }
+      const prof = await ed.evaluate((el) => {
+        let max = 0;
+        el.querySelectorAll("li").forEach((li) => { let d = 0; let n: Element | null = li; while (n && n !== el) { if (n.tagName === "UL" || n.tagName === "OL") d++; n = n.parentElement; } max = Math.max(max, d); });
+        return max;
+      });
+      await esperarSalvo(pn);
+      registrar("19 (Recolher nasce fechado; Tab aninha só até 3 níveis)", fechado && prof === 3, `fechado=${fechado}, níveis=${prof}`);
+    }
+
+    // 20. Negrito pela barrinha de seleção.
+    {
+      await pn.keyboard.press("Enter"); await pn.keyboard.press("Enter"); await pn.keyboard.press("Enter"); await pn.keyboard.press("Enter");
+      await pn.keyboard.type("palavra forte");
+      await pn.keyboard.down("Shift");
+      for (let i = 0; i < 5; i++) await pn.keyboard.press("ArrowLeft");
+      await pn.keyboard.up("Shift");
+      await pn.waitForSelector(".og-ed-bolha", { state: "visible", timeout: 5000 });
+      await cap(pn, "bolha");
+      await pn.locator('.og-ed-bolha [aria-label="Negrito"]').click();
+      await esperarSalvo(pn);
+      const b = await blocosDe();
+      registrar("20 (a barrinha aplica negrito)", b.includes('"bold"'), `negrito=${b.includes('"bold"')}`);
+    }
+
+    // 21. Imagem pelo / : sobe, aparece e conta como uso do arquivo.
+    {
+      await ed.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection()!; s.removeAllRanges(); s.addRange(r); (el as HTMLElement).focus(); });
+      await pn.keyboard.press("Enter");
+      const png = await pn.screenshot({ clip: { x: 0, y: 0, width: 64, height: 48 } });
+      const escolha = pn.waitForEvent("filechooser", { timeout: 8000 });
+      await pn.keyboard.type("/img");
+      await pn.waitForSelector(".og-ed-barra", { timeout: 5000 });
+      await pn.keyboard.press("Enter");
+      const fc = await escolha;
+      await fc.setFiles({ name: "planta.png", mimeType: "image/png", buffer: png });
+      await pn.waitForSelector(".og-ed-imagem img", { timeout: 20000 });
+      await esperarSalvo(pn);
+      const b = await blocosDe();
+      const assetId = b.match(/"assetId":"([0-9a-f-]{36})"/)?.[1] ?? null;
+      registrar("21 (imagem entra pelo /, sobe para a campanha e aparece)", !!assetId, `assetId=${assetId}`);
+      if (assetId) criados.imagens.push(assetId);
+    }
+
+    // 22. Sem conexão: continua editável, guarda no aparelho e sobe quando volta.
+    {
+      await ed.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection()!; s.removeAllRanges(); s.addRange(r); (el as HTMLElement).focus(); });
+      await cn.setOffline(true);
+      await pn.keyboard.press("Enter");
+      await pn.keyboard.type("Escrito sem rede.");
+      await pn.waitForFunction(() => /Sem conexão/.test(document.querySelector('[data-testid="organizador-salvo"]')?.textContent ?? ""), null, { timeout: 10000 });
+      const marcas = await pn.locator(".og-pg[data-offline] .og-nao-salvo").count();
+      const guardado = await pn.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("og-rascunho:") && (localStorage.getItem(k) ?? "").includes("Escrito sem rede.")));
+      await cap(pn, "offline");
+      await cn.setOffline(false);
+      await pn.evaluate(() => window.dispatchEvent(new Event("online")));
+      await esperarSalvo(pn);
+      const p = await preparo();
+      registrar("22 (sem conexão guarda no aparelho, marca os blocos e sobe quando volta)",
+        marcas > 0 && guardado && !!p?.corpo?.includes("Escrito sem rede."), `marcas=${marcas}, guardado=${guardado}, subiu=${!!p?.corpo?.includes("Escrito sem rede.")}`);
+    }
+
     // 11. Excluir leva as de dentro; a lixeira mostra uma linha só.
     {
       await menu(pn, "lugar");
@@ -278,13 +403,17 @@ async function main() {
     {
       await itens(pn).filter({ hasText: "Beldran" }).first().click();
       await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Beldran", null, { timeout: 10000 });
-      await admin.from("campaign_narrative_entries").update({ corpo: "Escrito em outra aba." }).eq("id", beldran);
-      await pn.locator('[data-testid="organizador-texto"]').fill("Escrito aqui.");
+      await admin.from("campaign_narrative_entries").update({
+        corpo: "Escrito em outra aba.",
+        blocos: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Escrito em outra aba." }] }] },
+      }).eq("id", beldran);
+      await pn.locator('[data-testid="organizador-texto"]').click();
+      await pn.keyboard.type(" Escrito aqui.");
       await pn.waitForSelector(".og-faixa", { timeout: 10000 });
       const [e] = (await entradas(campaignId, { tipo: "lugar" })).filter((x) => x.id === beldran);
       await pn.locator(".og-faixa button", { hasText: "Recarregar" }).click();
       await pn.waitForSelector(".og-faixa", { state: "detached", timeout: 10000 });
-      const texto = await pn.locator('[data-testid="organizador-texto"]').inputValue();
+      const texto = ((await pn.locator('[data-testid="organizador-texto"]').textContent()) ?? "").trim();
       registrar("13 (conflito: não grava por cima, mostra a faixa e recarrega)",
         e?.corpo === "Escrito em outra aba." && texto === "Escrito em outra aba.", `banco="${e?.corpo}", tela="${texto}"`);
     }

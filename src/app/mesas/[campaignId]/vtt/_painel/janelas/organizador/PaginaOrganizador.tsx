@@ -1,28 +1,42 @@
 "use client";
 
 /**
- * Coluna da página (pranchetas E2-A, E3-4, E4-3, E7-4).
+ * Coluna da página (pranchetas E2-A, E3-1, E3-4, E4-3, E7-3, E7-4).
  *
- * Topo: caminho, "Salvo", o selo de quem vê (abre o popover E3-4) e o
- * menu ⋯. Corpo: título e texto (texto simples até a fase 2, que traz
- * o editor de blocos). Salva sozinho; se outra aba salvou antes, mostra
- * a faixa de conflito e não grava por cima.
+ * Topo: caminho, estado do salvamento, o selo de quem vê (abre o
+ * popover E3-4) e o menu ⋯. Corpo: título e o editor de blocos.
+ *
+ * Salva sozinho. Cada mudança também fica neste aparelho
+ * (`localStorage`) até o servidor confirmar: sem conexão, a página
+ * continua editável, marca os blocos que faltam subir e envia quando a
+ * conexão volta. Se outra aba salvou antes, mostra a faixa de conflito
+ * e não grava por cima.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { JSONContent } from "@tiptap/react";
 import {
   AlertTriangle, ChevronRight, Copy, FileText, MapPin, CornerDownRight, Eye, Lock, MoreHorizontal, Pin, PinOff, Plus, Trash2, Check,
 } from "lucide-react";
 import {
-  definirVisibilidade, lerPagina, salvarPagina, type Pagina, type PaginaResumo,
+  definirVisibilidade, lerPagina, salvarPagina, type Blocos, type Pagina, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
 import { lerJogadoresConvitesAction } from "../../acoes/administracaoPainel";
 import { menuDe, quando, tituloDe } from "./menus";
 import { ParticipantesDaSessao } from "./ParticipantesDaSessao";
+import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./editor/EditorBlocos";
 
 interface Pessoa { userId: string; nome: string; role: string }
 
-type Salvo = "salvo" | "salvando" | "pendente" | "erro";
+type Salvo = "salvo" | "salvando" | "pendente" | "offline" | "erro";
+
+interface Rascunho { versao: number; titulo: string; blocos: JSONContent; corpo: string; em: number }
+type Campos = { titulo?: string; corpo?: string; blocos?: Blocos };
+
+const chaveRascunho = (campaignId: string, id: string) => `og-rascunho:${campaignId}:${id}`;
+function lerRascunho(chave: string): Rascunho | null {
+  try { const r = localStorage.getItem(chave); return r ? (JSON.parse(r) as Rascunho) : null; } catch { return null; }
+}
 
 export function PaginaOrganizador({
   campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro,
@@ -44,42 +58,95 @@ export function PaginaOrganizador({
 }) {
   const [pagina, setPagina] = useState<Pagina | null>(null);
   const [titulo, setTitulo] = useState("");
-  const [corpo, setCorpo] = useState("");
+  const [inicial, setInicial] = useState<JSONContent | null>(null);
   const [salvo, setSalvo] = useState<Salvo>("salvo");
   const [conflito, setConflito] = useState(false);
   const [aberto, setAberto] = useState<"vis" | "mais" | "mover" | null>(null);
   const [elenco, setElenco] = useState<Pessoa[] | null>(null);
   const versao = useRef(1);
-  const sujo = useRef<{ titulo?: string; corpo?: string }>({});
+  const sujo = useRef<Campos>({});
+  const atual = useRef<{ titulo: string; blocos: JSONContent | null; corpo: string }>({ titulo: "", blocos: null, corpo: "" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gravando = useRef(false);
+  const conflitoRef = useRef(false);
   const tituloRef = useRef<HTMLTextAreaElement>(null);
-  const textoRef = useRef<HTMLTextAreaElement>(null);
+  const editorApi = useRef<EditorBlocosApi>(null);
   const ovlRef = useRef<HTMLDivElement>(null);
+  const chave = chaveRascunho(campaignId, id);
+  conflitoRef.current = conflito;
 
-  // Carrega a página. Trocar de página grava o que estava pendente antes.
+  function guardarRascunho() {
+    try {
+      const { titulo: t, blocos, corpo } = atual.current;
+      localStorage.setItem(chave, JSON.stringify({ versao: versao.current, titulo: t, blocos: blocos ?? { type: "doc" }, corpo, em: Date.now() } satisfies Rascunho));
+    } catch { /* aparelho sem espaço: segue só com o servidor */ }
+  }
+
+  // Carrega a página. Rascunho deste aparelho na mesma versão volta e sobe;
+  // rascunho de uma versão mais velha é conflito (outra aba salvou depois).
   useEffect(() => {
     let vivo = true;
-    setPagina(null); setConflito(false); setAberto(null); setSalvo("salvo");
+    setPagina(null); setInicial(null); setConflito(false); setAberto(null); setSalvo("salvo");
+    sujo.current = {};
     lerPagina(campaignId, id).then((r) => {
       if (!vivo) return;
       if (!r.ok) { onErro(r.error); return; }
-      setPagina(r.data); setTitulo(r.data.titulo ?? ""); setCorpo(r.data.corpo ?? "");
+      const servidor = (r.data.blocos as JSONContent | null) ?? docDeTexto(r.data.corpo);
       versao.current = r.data.versao;
+      const rasc = lerRascunho(chave);
+      if (rasc && rasc.versao <= r.data.versao) {
+        atual.current = { titulo: rasc.titulo, blocos: rasc.blocos, corpo: rasc.corpo };
+        setPagina(r.data); setTitulo(rasc.titulo); setInicial(rasc.blocos);
+        if (rasc.versao < r.data.versao) { setConflito(true); setSalvo("erro"); return; }
+        sujo.current = { titulo: rasc.titulo, blocos: rasc.blocos as Blocos, corpo: rasc.corpo };
+        setSalvo("pendente");
+        timer.current = setTimeout(() => { void gravar(); }, 300);
+        return;
+      }
+      if (rasc) { try { localStorage.removeItem(chave); } catch { /* */ } }
+      atual.current = { titulo: r.data.titulo ?? "", blocos: servidor, corpo: r.data.corpo ?? "" };
+      setPagina(r.data); setTitulo(r.data.titulo ?? ""); setInicial(servidor);
     });
     return () => { vivo = false; void gravar(); };
   }, [campaignId, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A conexão volta: envia o que ficou guardado.
+  useEffect(() => {
+    const volta = () => { if (Object.keys(sujo.current).length) void gravar(); };
+    const cai = () => { if (Object.keys(sujo.current).length) setSalvo("offline"); };
+    window.addEventListener("online", volta);
+    window.addEventListener("offline", cai);
+    return () => { window.removeEventListener("online", volta); window.removeEventListener("offline", cai); };
+  }); // usa o `gravar` desta renderização
+
   async function gravar() {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const campos = sujo.current;
-    if (!Object.keys(campos).length) return;
+    if (!Object.keys(campos).length || conflitoRef.current) return;
+    if (gravando.current) { timer.current = setTimeout(() => { void gravar(); }, 400); return; }
+    if (typeof navigator !== "undefined" && !navigator.onLine) { setSalvo("offline"); return; }
     sujo.current = {};
+    gravando.current = true;
     setSalvo("salvando");
-    const r = await salvarPagina(campaignId, id, versao.current, campos);
+    let r: Awaited<ReturnType<typeof salvarPagina>>;
+    try {
+      r = await salvarPagina(campaignId, id, versao.current, campos);
+    } catch {
+      // Sem resposta do servidor: fica guardado aqui e tenta de novo quando a conexão voltar.
+      gravando.current = false;
+      sujo.current = { ...campos, ...sujo.current };
+      setSalvo("offline");
+      return;
+    }
+    gravando.current = false;
     if (r.ok) {
       versao.current = r.versao;
-      setSalvo(Object.keys(sujo.current).length ? "pendente" : "salvo");
+      const resta = Object.keys(sujo.current).length > 0;
+      if (resta) guardarRascunho();
+      else { try { localStorage.removeItem(chave); } catch { /* */ } editorApi.current?.marcarSalvo(); }
+      setSalvo(resta ? "pendente" : "salvo");
       onMudou(id, { ...(campos.titulo !== undefined ? { titulo: campos.titulo.trim() || null } : {}), atualizado_em: r.atualizado_em });
+      if (resta) timer.current = setTimeout(() => { void gravar(); }, 700);
     } else if (r.conflito) {
       sujo.current = { ...campos, ...sujo.current };
       setConflito(true); setSalvo("erro");
@@ -89,22 +156,44 @@ export function PaginaOrganizador({
     }
   }
 
-  const mudar = (campo: "titulo" | "corpo", valor: string) => {
-    if (campo === "titulo") setTitulo(valor); else setCorpo(valor);
-    if (conflito) return; // não grava por cima enquanto a faixa estiver aberta
-    sujo.current = { ...sujo.current, [campo]: valor };
-    setSalvo("pendente");
+  function agendar(campos: Campos) {
+    sujo.current = { ...sujo.current, ...campos };
+    guardarRascunho();
+    if (conflitoRef.current) return; // não grava por cima enquanto a faixa estiver aberta
+    setSalvo(typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "pendente");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { void gravar(); }, 700);
+  }
+
+  const mudarTitulo = (valor: string) => {
+    setTitulo(valor);
+    atual.current.titulo = valor;
+    agendar({ titulo: valor });
+  };
+  const mudarDoc = (doc: JSONContent, texto: string) => {
+    atual.current.blocos = doc; atual.current.corpo = texto;
+    agendar({ blocos: doc as Blocos, corpo: texto });
   };
 
-  // Título e texto crescem com o conteúdo.
+  async function recarregar() {
+    sujo.current = {};
+    const r = await lerPagina(campaignId, id);
+    if (!r.ok) { onErro(r.error); return; }
+    try { localStorage.removeItem(chave); } catch { /* */ }
+    const doc = (r.data.blocos as JSONContent | null) ?? docDeTexto(r.data.corpo);
+    atual.current = { titulo: r.data.titulo ?? "", blocos: doc, corpo: r.data.corpo ?? "" };
+    setPagina(r.data); setTitulo(r.data.titulo ?? "");
+    editorApi.current?.trocar(doc);
+    versao.current = r.data.versao; setConflito(false); setSalvo("salvo");
+    onMudou(id, { titulo: r.data.titulo, atualizado_em: r.data.atualizado_em });
+  }
+
+  // O título cresce com o conteúdo.
   useLayoutEffect(() => {
-    for (const el of [tituloRef.current, textoRef.current]) {
-      if (!el) continue;
-      el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`;
-    }
-  }, [titulo, corpo, pagina]);
+    const el = tituloRef.current;
+    if (!el) return;
+    el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`;
+  }, [titulo, pagina]);
 
   // Fecha popover com clique fora e Esc (sem fechar a janela).
   useEffect(() => {
@@ -146,10 +235,18 @@ export function PaginaOrganizador({
   const filhos = paginas.filter((p) => p.parent_id === id)
     .sort((a, b) => tituloDe(a, numeros).localeCompare(tituloDe(b, numeros), "pt-BR"));
 
-  const tag = pagina.tipo === "sessao"
-    ? `Sessão ${numeros.get(id) ?? ""} · ${new Date(pagina.acontecida_em ?? pagina.criado_em).toLocaleDateString("pt-BR")}`
-    : pagina.tipo === "npc" ? (pagina.character_id ? "PJ" : "PN")
-    : pais.length ? `${menu.singular} · dentro de ${tituloDe(pais[pais.length - 1], numeros)}` : menu.singular;
+  // Linha acima do título: o que é, se está fixada, quando mudou. Laranja
+  // fixada, verde pública, apagada nos demais (E3-1, E3-4, E4-3).
+  const feminino = pagina.tipo === "sessao" || pagina.tipo === "anotacao";
+  const tag = [
+    pagina.tipo === "sessao"
+      ? `Sessão ${numeros.get(id) ?? ""} · ${new Date(pagina.acontecida_em ?? pagina.criado_em).toLocaleDateString("pt-BR")}`
+      : pagina.tipo === "npc" ? (pagina.character_id ? "PJ" : "PN")
+      : pais.length ? `${menu.singular} · dentro de ${tituloDe(pais[pais.length - 1], numeros)}` : menu.singular,
+    ...(fixada ? [feminino ? "Fixada" : "Fixado"] : []),
+    `${feminino ? "Editada" : "Editado"} ${quando(resumo?.atualizado_em ?? pagina.atualizado_em)}`,
+  ].join(" · ");
+  const corTag = fixada ? "var(--og-am)" : pagina.publica ? "var(--og-ok)" : "var(--og-apagado)";
 
   const escolhidos = pagina.escolhidos;
   const nomeDe = (uid: string) => jogadores?.find((j) => j.userId === uid)?.nome ?? "…";
@@ -165,7 +262,9 @@ export function PaginaOrganizador({
     if (!r.ok) { setPagina(antes); onMudou(id, { publica: antes.publica }); onErro(r.error); }
   }
 
-  const textoSalvo = salvo === "salvo" ? "Salvo" : salvo === "salvando" ? "Salvando" : salvo === "pendente" ? "Editando" : "Não salvo";
+  const textoSalvo = salvo === "salvo" ? "Salvo"
+    : salvo === "salvando" || salvo === "pendente" ? "Salvando…"
+    : salvo === "offline" ? "Sem conexão · guardando neste aparelho" : "Não salvo";
 
   // Destinos de "Mover para dentro de…": mesmo menu, não ela nem as de dentro dela.
   const descendentes = new Set<string>();
@@ -181,7 +280,9 @@ export function PaginaOrganizador({
           {menu.nome}{pais.map((p) => <span key={p.id}> / {tituloDe(p, numeros)}</span>)} / <b>{nomeAtual}</b>
         </span>
         <i />
-        <span className="og-tag og-salvo" data-tom={salvo === "erro" ? "am" : undefined} data-testid="organizador-salvo">{textoSalvo}</span>
+        <span className="og-tag og-salvo" data-tom={salvo === "erro" || salvo === "offline" ? "am" : undefined} data-testid="organizador-salvo">
+          {salvo === "offline" && <i className="og-salvo-dot" aria-hidden="true" />}{textoSalvo}
+        </span>
         <button type="button" className="og-vis" data-publica={pagina.publica || undefined} data-og-abre
           aria-expanded={aberto === "vis"} onClick={() => setAberto((a) => (a === "vis" ? null : "vis"))} data-testid="organizador-visibilidade">
           {rotuloVis}
@@ -200,17 +301,9 @@ export function PaginaOrganizador({
             <div>O que você escreveu aqui não foi salvo. Copie antes de recarregar.</div>
           </div>
           <button type="button" className="og-sec" onClick={() => {
-            void navigator.clipboard?.writeText(`${titulo}\n\n${corpo}`);
+            void navigator.clipboard?.writeText(`${atual.current.titulo}\n\n${atual.current.corpo}`);
           }}>Copiar o que escrevi</button>
-          <button type="button" className="og-pri" onClick={() => {
-            sujo.current = {};
-            lerPagina(campaignId, id).then((r) => {
-              if (!r.ok) { onErro(r.error); return; }
-              setPagina(r.data); setTitulo(r.data.titulo ?? ""); setCorpo(r.data.corpo ?? "");
-              versao.current = r.data.versao; setConflito(false); setSalvo("salvo");
-              onMudou(id, { titulo: r.data.titulo, atualizado_em: r.data.atualizado_em });
-            });
-          }}>Recarregar</button>
+          <button type="button" className="og-pri" onClick={() => void recarregar()}>Recarregar</button>
         </div>
       )}
 
@@ -297,16 +390,21 @@ export function PaginaOrganizador({
       )}
 
       <div className="og-doc og-rol">
-        <div className="og-pg">
-          <div className="og-tag">{tag}</div>
+        <div className="og-pg" data-offline={salvo === "offline" || undefined}>
+          <div className="og-tag" style={{ color: corTag }}>{tag}</div>
           <textarea ref={tituloRef} className="og-titulo" rows={1} value={titulo} aria-label="Título"
             placeholder={pagina.tipo === "sessao" ? `Sessão ${numeros.get(id) ?? ""}` : "Sem título"}
-            onChange={(e) => mudar("titulo", e.target.value.replace(/\n/g, " "))}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); textoRef.current?.focus(); } }}
+            onChange={(e) => mudarTitulo(e.target.value.replace(/\n/g, " "))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || (e.key === "ArrowDown" && e.currentTarget.selectionStart === e.currentTarget.value.length)) {
+                e.preventDefault(); editorApi.current?.focar();
+              }
+            }}
             onBlur={() => void gravar()} data-testid="organizador-titulo" />
-          <textarea ref={textoRef} className="og-texto" value={corpo} aria-label="Texto"
-            placeholder="Escreva aqui."
-            onChange={(e) => mudar("corpo", e.target.value)} onBlur={() => void gravar()} data-testid="organizador-texto" />
+          {inicial && (
+            <EditorBlocos ref={editorApi} campaignId={campaignId} conteudo={inicial} onMudou={mudarDoc} onErro={onErro}
+              onSubir={() => { const el = tituloRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }} />
+          )}
 
           {pagina.tipo === "sessao" && pagina.online_session_id && (
             <>

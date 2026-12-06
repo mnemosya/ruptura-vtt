@@ -60,10 +60,14 @@ export function tituloDe(p: Pick<PaginaResumo, "id" | "tipo" | "titulo">, numero
 const DIA = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 const MES = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
 
-/** "hoje", "ontem", "há 3 dias" até uma semana; depois "28/11". */
+/** "agora", "há 5 min", "há 2 h" no mesmo dia; "ontem", "há 3 dias" até uma semana; depois "28/11". */
 export function quando(iso: string): string {
   const d = new Date(iso);
   const hoje = new Date();
+  const min = Math.floor((hoje.getTime() - d.getTime()) / 60000);
+  if (min < 1) return "agora";
+  if (min < 60) return `há ${min} min`;
+  if (min < 12 * 60 && d.getDate() === hoje.getDate()) return `há ${Math.floor(min / 60)} h`;
   const zero = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dias = Math.round((zero(hoje) - zero(d)) / 86400000);
   if (dias <= 0) return "hoje";
