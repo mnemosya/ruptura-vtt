@@ -2721,7 +2721,7 @@ export function VttClient({
   const pinosHandout = usePinosDeHandout(campaignId, estadoCena?.cena.id ?? null);
   const relerPinosHandout = pinosHandout.reler;
   /* "Colocar no mapa" no Organizador: a janela fecha e o narrador escolhe
-     o hex com o mouse (ColocarHandout); o pino nasce escondido e o menu
+     o ponto com o mouse (ColocarHandout); o pino nasce escondido e o menu
      dele já abre. */
   const [colocandoHandout, setColocandoHandout] = useState<{ entryId: string; titulo: string } | null>(null);
   useEffect(() => {
@@ -2744,7 +2744,8 @@ export function VttClient({
     });
   }, [colocandoHandout, estadoCena?.cena.id, campaignId, relerPinosHandout]);
   const cancelarColocarHandout = useCallback(() => setColocandoHandout(null), []);
-  const paraHex = useCallback((x: number, y: number) => conversorHexRef.current?.(x, y) ?? null, []);
+  // Pino de handout fica em qualquer ponto do mapa, fora da grade.
+  const paraHex = useCallback((x: number, y: number) => conversorPontoRef.current?.(x, y) ?? null, []);
 
   const aoArrastarSobreMapa = useCallback((e: React.DragEvent) => {
     if (e.dataTransfer.types.includes(MIME_HANDOUT)) {
@@ -2917,7 +2918,7 @@ export function VttClient({
     if (handoutId) {
       e.preventDefault();
       const cenaId = estadoCena?.cena.id;
-      const hexPino = conversorHexRef.current?.(e.clientX, e.clientY) ?? null;
+      const hexPino = conversorPontoRef.current?.(e.clientX, e.clientY) ?? null;
       if (!ehNarrador || !cenaId || !hexPino) return;
       void porPino(campaignId, handoutId, cenaId, hexPino.q, hexPino.r).then((r) => {
         if (!r.ok) setErroAcao(r.error);
@@ -6736,8 +6737,8 @@ export function VttClient({
             botão "Cancelar"). Os atalhos de teclado continuam
             disponíveis durante a edição. */}
         {estadoCena ? (
-          <PinosDeHandout campaignId={campaignId} pinos={pinosHandout.pinos} ehNarrador={ehNarrador}
-            mundoParaTela={mundoParaTela} onMudou={() => void relerPinosHandout()} onErro={setErroAcao} />
+          <PinosDeHandout campaignId={campaignId} sceneId={estadoCena.cena.id} pinos={pinosHandout.pinos} ehNarrador={ehNarrador}
+            mundoParaTela={mundoParaTela} paraHex={paraHex} onMudou={() => void relerPinosHandout()} onErro={setErroAcao} />
         ) : null}
         {colocandoHandout && estadoCena ? (
           <ColocarHandout titulo={colocandoHandout.titulo} paraHex={paraHex} mundoParaTela={mundoParaTela}

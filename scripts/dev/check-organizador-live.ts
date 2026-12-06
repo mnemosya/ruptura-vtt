@@ -891,7 +891,7 @@ async function main() {
       await pn.locator('[data-testid="organizador-entregar"]').click();
       await pn.locator('[data-testid="organizador-deixar-mapa"]').click();
       const fechouM = await pn.waitForSelector(J, { state: "detached", timeout: 5000 }).then(() => true).catch(() => false);
-      // O pino segue o mouse; o clique escolhe o hex.
+      // O pino segue o mouse; o clique escolhe o ponto.
       await pn.locator('[data-testid="handout-colocar"]').waitFor({ state: "attached", timeout: 5000 });
       await pn.mouse.move(420, 380, { steps: 4 });
       await pn.mouse.wheel(0, -200);
@@ -904,8 +904,30 @@ async function main() {
       const pinoM = (await admin.from("vtt_handout_pinos").select("id,visivel").eq("campaign_id", campaignId)).data ?? [];
       const menuM = (await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false)) && zoomOk;
       await capTela(pn, "colocar-no-mapa");
-      registrar("56 (Colocar no mapa: o clique escolhe o hex, o pino nasce e o menu abre)", fechouM && pinoM.length === 1 && pinoM[0].visivel === false && menuM,
+      registrar("56 (Colocar no mapa: o clique escolhe o ponto, o pino nasce e o menu abre)", fechouM && pinoM.length === 1 && pinoM[0].visivel === false && menuM,
         `fechou=${fechouM}, pinos=${pinoM.length}, menu=${menuM}`);
+      // 57. O narrador arrasta o pino para qualquer ponto (fora da grade); clicar sem mover abre o menu.
+      await pn.keyboard.press("Escape");
+      await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ state: "detached", timeout: 5000 }).catch(() => undefined);
+      const antesP = (await admin.from("vtt_handout_pinos").select("q,r").eq("campaign_id", campaignId).single()).data!;
+      const bx = (await pn.locator('[data-testid="handout-pino"]').boundingBox())!;
+      const cx = bx.x + bx.width / 2, cy = bx.y + bx.height / 2;
+      await pn.mouse.move(cx, cy);
+      await pn.mouse.down();
+      await pn.mouse.move(cx + 20, cy + 10, { steps: 4 });
+      await pn.mouse.move(cx + 83, cy + 41, { steps: 10 });
+      await pn.mouse.up();
+      await ate(async () => { const d = (await admin.from("vtt_handout_pinos").select("q,r").eq("campaign_id", campaignId).single()).data; return !!d && (d.q !== antesP.q || d.r !== antesP.r); });
+      const depoisP = (await admin.from("vtt_handout_pinos").select("q,r").eq("campaign_id", campaignId).single()).data!;
+      const fora = !Number.isInteger(depoisP.q) || !Number.isInteger(depoisP.r);
+      await pn.waitForTimeout(600);
+      const bx2 = (await pn.locator('[data-testid="handout-pino"]').boundingBox())!;
+      const seguiu = Math.abs(bx2.x + bx2.width / 2 - (cx + 83)) < 4 && Math.abs(bx2.y + bx2.height / 2 - (cy + 41)) < 4;
+      const menuFechado = !(await pn.locator('[data-testid="handout-pino-menu"]').isVisible());
+      await pn.locator('[data-testid="handout-pino"]').click();
+      const menuClique = await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      registrar("57 (narrador arrasta o pino para qualquer ponto; clique sem mover abre o menu)", fora && seguiu && menuFechado && menuClique,
+        `q=${depoisP.q.toFixed(2)}, r=${depoisP.r.toFixed(2)}, seguiu=${seguiu}, menu após arrasto=${!menuFechado}, menu no clique=${menuClique}`);
       await pn.locator('[data-testid="handout-pino-tirar"]').click().catch(() => undefined);
 
       await admin.from("campaign_online_sessions").update({ ended_at: new Date().toISOString() }).eq("id", viva!.id);

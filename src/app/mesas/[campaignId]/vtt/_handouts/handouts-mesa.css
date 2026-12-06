@@ -48,3 +48,8 @@ html[data-colocando-handout] .rv-mapa-camada, html[data-colocando-handout] .rv-m
 .hm.colocar-dica { position: fixed; z-index: 16; display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; pointer-events: none; white-space: nowrap; background: #0b1622; box-shadow: inset 0 0 0 1px rgba(255,138,31,.45), 0 8px 18px rgba(0,0,0,.5); font-size: 12px; color: #b8d8e8; }
 .hm.colocar-dica svg { flex: none; color: #ff8a1f; }
 .hm.colocar-dica b { margin-right: 6px; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #eaf6ff; }
+
+/* Narrador arrasta o pino: mão de pegar, e o pino acompanha o mouse. */
+.hm.pino { touch-action: none; }
+html[data-arrastando-pino], html[data-arrastando-pino] * { cursor: grabbing !important; }
+.hm.pino.arrastando .k { transform: rotate(45deg) scale(1.25); outline-color: #ff8a1f; outline-offset: 4px; }

@@ -12,8 +12,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpenText, Eye, EyeOff, MapPinXInside, MousePointerClick } from "lucide-react";
 import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
-import { abrirPino, mudarPino, pinosDaCena, type PinoHandout } from "../../../../../lib/campaign/handoutMesaActions";
-import { hexParaPixel } from "../_mapa/hex";
+import { abrirPino, mudarPino, pinosDaCena, porPino, type PinoHandout } from "../../../../../lib/campaign/handoutMesaActions";
+import { hexParaPixel, type Hex } from "../_mapa/hex";
 import { TAM } from "../_mapa/MapaHex";
 import { MiniPele } from "./MiniPele";
 import { EVENTO_SELECIONAR_PINO, lerNaMesa, pedirOrganizador } from "./mime";
@@ -49,8 +49,11 @@ export function usePinosDeHandout(campaignId: string, sceneId: string | null) {
 
 const lista = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "");
 
-export function PinosDeHandout({ campaignId, pinos, ehNarrador, mundoParaTela, onMudou, onErro }: {
+export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoParaTela, paraHex, onMudou, onErro }: {
   campaignId: string;
+  sceneId: string;
+  /** Tela → ponto do mapa (axial fracionário), para arrastar o pino. */
+  paraHex: (x: number, y: number) => Hex | null;
   pinos: PinoHandout[];
   ehNarrador: boolean;
   mundoParaTela: Tela;
@@ -60,6 +63,39 @@ export function PinosDeHandout({ campaignId, pinos, ehNarrador, mundoParaTela, o
   const [sel, setSel] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
+  /* Narrador arrasta o pino para qualquer ponto; sem mover, o clique abre o menu. */
+  const [arrasto, setArrasto] = useState<{ id: string; q: number; r: number } | null>(null);
+  const engolirClique = useRef(false);
+  function comecarArrasto(e: React.PointerEvent, p: PinoHandout) {
+    if (!ehNarrador || e.button !== 0) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let movendo = false, ultimo: Hex | null = null;
+    const mover = (ev: PointerEvent) => {
+      if (!movendo && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      if (!movendo) { movendo = true; setSel(null); document.documentElement.dataset.arrastandoPino = ""; }
+      const h = paraHex(ev.clientX, ev.clientY);
+      if (h) { ultimo = h; setArrasto({ id: p.id, q: h.q, r: h.r }); }
+    };
+    const soltar = () => {
+      window.removeEventListener("pointermove", mover, true);
+      window.removeEventListener("pointerup", soltar, true);
+      window.removeEventListener("pointercancel", soltar, true);
+      delete document.documentElement.dataset.arrastandoPino;
+      if (!movendo) return;
+      engolirClique.current = true;
+      setTimeout(() => { engolirClique.current = false; }, 0);
+      if (!ultimo || (ultimo.q === p.q && ultimo.r === p.r)) { setArrasto(null); return; }
+      const destino = ultimo;
+      void porPino(campaignId, p.entryId, sceneId, destino.q, destino.r).then((r) => {
+        if (!r.ok) onErro(r.error);
+        onMudou();
+        setTimeout(() => setArrasto(null), 400);
+      });
+    };
+    window.addEventListener("pointermove", mover, true);
+    window.addEventListener("pointerup", soltar, true);
+    window.addEventListener("pointercancel", soltar, true);
+  }
 
   useEffect(() => {
     if (!ehNarrador) return;
@@ -81,7 +117,7 @@ export function PinosDeHandout({ campaignId, pinos, ehNarrador, mundoParaTela, o
     return () => { window.removeEventListener("pointerdown", fora, true); window.removeEventListener("keydown", esc); };
   }, [sel]);
 
-  const telaDe = (p: PinoHandout) => mundoParaTela(hexParaPixel({ q: p.q, r: p.r }, TAM));
+  const telaDe = (p: PinoHandout) => mundoParaTela(hexParaPixel(arrasto?.id === p.id ? arrasto : { q: p.q, r: p.r }, TAM));
 
   async function mudar(p: PinoHandout, visivel: boolean | null) {
     const r = await mudarPino(campaignId, p.id, visivel);
@@ -110,14 +146,14 @@ export function PinosDeHandout({ campaignId, pinos, ehNarrador, mundoParaTela, o
         const t = telaDe(p);
         if (!t) return null;
         return (
-          <button key={p.id} type="button" className={`hm u pino${sel === p.id ? " sel" : ""}`} data-pino-handout={p.id}
+          <button key={p.id} type="button" className={`hm u pino${sel === p.id ? " sel" : ""}${arrasto?.id === p.id ? " arrastando" : ""}`} data-pino-handout={p.id}
             data-testid="handout-pino" data-visivel={p.visivel ? "sim" : "nao"}
             aria-label={ehNarrador ? `${p.titulo}, ${p.visivel ? "visível" : "escondido dos jogadores"}` : `${p.titulo}. Abrir`}
             title={ehNarrador ? p.titulo : undefined}
             style={{ left: t.x, top: t.y }}
-            onPointerDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => { e.stopPropagation(); comecarArrasto(e, p); }}
             onMouseEnter={() => setSobre(p.id)} onMouseLeave={() => setSobre((s) => (s === p.id ? null : s))}
-            onClick={() => (ehNarrador ? setSel((s) => (s === p.id ? null : p.id)) : void abrir(p))}>
+            onClick={() => (engolirClique.current ? undefined : ehNarrador ? setSel((s) => (s === p.id ? null : p.id)) : void abrir(p))}>
             <span className={`k${p.visivel ? "" : " esc"}`}>{p.visivel ? <i /> : null}</span>
           </button>
         );

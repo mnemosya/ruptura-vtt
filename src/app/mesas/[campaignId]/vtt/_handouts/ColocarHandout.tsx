@@ -2,7 +2,7 @@
 
 /**
  * "Colocar no mapa" (Organizador): a janela fecha e o pino segue o mouse,
- * encaixado no hex. Clique escolhe o lugar; Esc ou botão direito cancela.
+ * em qualquer ponto (fora da grade). Clique escolhe o lugar; Esc ou botão direito cancela.
  * Só a área visível do mapa recebe (o painel lateral fica de fora).
  */
 
@@ -26,7 +26,7 @@ export function ColocarHandout({ titulo, paraHex, mundoParaTela, onColocar, onCa
 
   /* Sem camada por cima do mapa: a roda continua dando zoom e o arrasto
      com o botão do meio continua movendo a câmera. Só o clique esquerdo
-     na área visível do mapa é tomado para escolher o hex. */
+     na área visível do mapa é tomado para escolher o ponto. */
   useEffect(() => {
     const dentro = (x: number, y: number) => {
       const camada = document.querySelector(".rv-mapa-camada")?.getBoundingClientRect();
@@ -64,7 +64,7 @@ export function ColocarHandout({ titulo, paraHex, mundoParaTela, onColocar, onCa
     };
   }, [paraHex, onColocar, onCancelar]);
 
-  // Recalculado a cada render: com zoom ou câmera mudando, o pino continua no hex sob o mouse.
+  // Recalculado a cada render: com zoom ou câmera mudando, o pino continua sob o mouse.
   const hex = mouse ? paraHex(mouse.x, mouse.y) : null;
   const tela = hex ? mundoParaTela(hexParaPixel(hex, TAM)) : null;
 
