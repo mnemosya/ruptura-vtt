@@ -4,7 +4,7 @@
 **Versão:** 0.1 (em construção, por partes)
 **Data:** 05 de dezembro de 2026
 **Status:** Rascunho. Substitui a interface de CONT-03 e revê a taxonomia de CONT-01.
-**Escopo desta versão:** só o narrador. O que os jogadores veem fica para uma parte própria.
+**Escopo desta versão:** o narrador escreve no Organizador; o jogador lê na aba Arquivo (Parte 7).
 
 Este PRD é escrito por partes. Cada parte fecha as próprias decisões antes da próxima começar. O design de verdade vem depois do PRD.
 
@@ -16,7 +16,7 @@ Este PRD é escrito por partes. Cada parte fecha as próprias decisões antes da
 | 4 | PN/PJs e vínculo com ficha | **Decidida** (5/12) |
 | 5 | Handouts (props) | **Decidida** (5/12) |
 | 6 | Lugares, Anotações e regras das listas | **Decidida** (5/12) |
-| 7 | O que o jogador vê | Fora desta versão |
+| 7 | O que o jogador vê (aba Arquivo) | **Decidida** (6/12) |
 
 ---
 
@@ -50,7 +50,7 @@ O Organizador tem cinco menus. Cada um é uma lista de páginas, e toda página 
 - **Duplicar página** existe em todos os menus. É como se faz uma versão para a mesa a partir das notas privadas.
 - **A visibilidade aparece sempre**: na linha da lista e no cabeçalho da página, com quem pode ler ("Privada", "Pública · todos", "Pública · Iara, Maru").
 - **Toda página aceita importar Markdown** (`.md`), convertido para os blocos do editor (Parte 2).
-- Quando e onde os jogadores leem as páginas públicas fica para a Parte 7.
+- Os jogadores leem as páginas públicas na aba **Arquivo** do painel lateral (Parte 7).
 - **Preparar sessão é anotação.** Não existe sessão criada antes de acontecer. Quem quer preparar a próxima escreve em Anotações.
 - **Toda página pode citar qualquer outra**, de qualquer menu, com `@` (Parte 3).
 - **Sem etiquetas, estados ou campos por tipo** nesta versão. O menu já diz o que a página é.
@@ -407,7 +407,7 @@ Copiado da ficha **uma vez**, quando a página nasce, já em blocos:
 
 ### 5.9 Jogador
 
-O jogador dono **não edita** a página nesta versão. O que ele lê, se ela for pública, fica para a Parte 7.
+O jogador dono **não edita** a página nesta versão. Se ela for pública, ele a lê na aba Arquivo (Parte 7).
 
 ### 5.10 Decisões da Parte 4
 
@@ -514,7 +514,7 @@ O narrador escolhe, e pode usar mais de um com o mesmo handout. Os destinatário
 
 ### 6.7 Onde o jogador relê
 
-Fica para a Parte 7.
+Na aba **Arquivo** do painel lateral (Parte 7).
 
 ### 6.8 Fora desta versão
 
@@ -621,3 +621,52 @@ Lugares e Anotações usam o mesmo editor das outras páginas e não têm cabeç
 - Fixar e desafixar funcionam em todos os menus; a ordem escolhida (recente ou A–Z) fica salva por menu.
 - A busca do menu acha por título e texto; a busca geral acha nos cinco menus e diz de qual menu é cada resultado.
 - Excluir manda à lixeira; restaurar devolve ao mesmo lugar, com as menções religadas e a numeração de sessões ajustada; após 30 dias a página some de vez.
+
+---
+
+## 8. PARTE 7 — O QUE O JOGADOR VÊ (ABA ARQUIVO)
+
+### 8.1 Onde fica
+
+- Uma aba **Arquivo** no painel lateral da mesa, ao lado do Chat. Só o jogador tem a aba; o narrador usa o Organizador.
+- A aba é a lista. Clicar num item abre a **leitura por cima do mapa**, com o painel e o chat ainda à mão. Fecha com Esc, com o X ou clicando fora.
+- A aba mostra quantos itens novos há.
+
+### 8.2 A lista
+
+- Quatro grupos, nesta ordem: **Handouts**, **PN/PJs**, **Lugares**, **Anotações**. Grupo vazio não aparece.
+- **Handouts:** os que algum personagem do jogador tem, do mais recente ao mais antigo, com a pele e a sessão em que chegou.
+- **Páginas:** só as Públicas que o jogador pode ler (para todos ou com ele entre os escolhidos). Lugares e Anotações mantêm a árvore: a página de dentro aparece recuada abaixo da de fora, se o jogador puder ler as duas.
+- **Sessões não aparecem** para o jogador.
+- Uma busca no topo procura no título e no texto, sem diferenciar acento e maiúscula.
+
+### 8.3 A leitura
+
+- **Handout:** o documento com a pele, exatamente como no "Ver" do narrador, e a linha de como chegou ("Mostrado ao grupo · Sessão 13", "Entregue a Maru · Sessão 12", "Encontrado no mapa").
+- **Página:** título, tipo (Lugar, Anotação, PN, PJ) e o texto, sem nenhum controle de edição.
+- **Menções:** a página que o jogador pode ler vira link e abre na mesma leitura. A que ele não pode ler, e a cena do mapa, aparecem como texto comum (regras 4.6 e 4.9).
+- **"Lugares aqui dentro"** e **"Mencionada em"** aparecem no fim, só com o que o jogador pode ler.
+
+### 8.4 Novo e Mudou
+
+- **Novo:** item que o jogador ainda não abriu. Some ao abrir.
+- **Mudou:** página que o narrador editou desde a última vez que o jogador leu. Ao abrir, uma faixa avisa, e os parágrafos novos ou alterados vêm marcados. A marca some quando o jogador fecha ou abre outra página.
+- O que foi lido é guardado por conta, não por aparelho.
+
+### 8.5 Decisões da Parte 7 (06/12/2026)
+
+| Pergunta | Decisão |
+|---|---|
+| Onde o jogador lê? | Aba Arquivo no painel lateral, com leitura por cima do mapa (direção E8-B). |
+| O jogador vê Sessões? | Não. |
+| Menção a página que ele não lê | Texto comum, sem link. |
+| Marcas | Novo (nunca aberto) e Mudou (editado desde a última leitura), com o trecho marcado. |
+| O narrador tem a aba? | Não; ele usa o Organizador. |
+
+### 8.6 Critérios de aceite da Parte 7
+
+- O jogador vê na aba Arquivo os handouts dos seus personagens e só as páginas Públicas que pode ler, nos quatro grupos, sem Sessões.
+- Tornar uma página Privada a tira da lista do jogador; torná-la Pública para ele a põe na lista com a marca Novo.
+- Menção a página que o jogador não lê aparece como texto comum; "Mencionada em" só lista o que ele lê.
+- Editar uma página já lida mostra Mudou na lista e marca os parágrafos alterados na leitura; ao reabrir, a marca não aparece mais.
+- O narrador não vê a aba Arquivo.

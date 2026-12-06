@@ -77,7 +77,8 @@ import { JanelaAcessoPersonagem, JanelaJogadoresConvites } from "./janelas/Janel
 import { JanelaInterna } from "./ui/JanelaInterna";
 import type { ItemTransferivel } from "./bandoModelo";
 import type { PersonagemArrastado } from "./personagensModelo";
-import { ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
+import { ABAS_JOGADOR, ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
+import { ArquivoTab } from "./ArquivoTab";
 import {
   PREFERENCIAS_PAINEL_PADRAO,
   carregarPreferenciasPainel,
@@ -483,7 +484,10 @@ export function PainelVtt({
   const aquecerConsole = useCallback(() => consoleDaMesa?.aquecer(), [consoleDaMesa]);
 
   const aberto = prefs.aberto;
-  const abaAtiva = prefs.aba;
+  // O narrador não tem o Arquivo (usa o Organizador): preferência salva nele cai no Chat.
+  const abas = ehNarrador ? ABAS_ORDEM : ABAS_JOGADOR;
+  const abaAtiva: AbaId = abas.includes(prefs.aba) ? prefs.aba : "chat";
+  const [novosArquivo, setNovosArquivo] = useState(0);
 
   /* O painel FLUTUA por cima do mapa — aberto, com largura escolhida
      pela pessoa; recolhido, como a coluna de abas. Quanto ele ocupa da
@@ -566,6 +570,9 @@ export function PainelVtt({
         onAbrir={(destino) => { setDestinoCompendio(destino); setCompendioAberto(true); }}
         fixtureVisual={fixtureVisual?.compendio}
       />
+    ),
+    arquivo: ehNarrador ? null : (
+      <ArquivoTab campaignId={campaignId} visivel={aberto && abaAtiva === "arquivo"} onNovos={setNovosArquivo} />
     ),
   };
 
@@ -651,12 +658,14 @@ export function PainelVtt({
           onRecolher={recolher}
           onExpandir={expandir}
           idPainelDe={idPainelDe}
+          abas={abas}
+          contagem={novosArquivo ? { arquivo: novosArquivo } : undefined}
         />
 
         {/* Corpo: os cinco painéis existem sempre; só um fica visível.
             `hidden` (não desmontar) é o que preserva scroll e estado. */}
         <div className="rv-painel-corpo" hidden={!aberto}>
-          {ABAS_ORDEM.map((id) => (
+          {abas.map((id) => (
             <section
               key={id}
               id={idPainelDe(id)}
