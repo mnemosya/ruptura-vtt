@@ -16,6 +16,7 @@ import { chromium, type Page } from "playwright";
 import { BASE_URL } from "./authSession";
 import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
+import { personagemV12 } from "./fixtures/personagemV12";
 import { importarMarkdown } from "../../src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/markdown";
 
 loadDotenv({ path: ".env.local" });
@@ -110,6 +111,8 @@ async function cap(page: Page, nome: string) {
 async function limpar() {
   for (const cid of criados.campanhas) {
     await admin.from("campaign_narrative_entries").delete().eq("campaign_id", cid);
+    await admin.from("character_controllers").delete().eq("campaign_id", cid);
+    await admin.from("characters").delete().eq("campaign_id", cid);
     const { data: assets } = await admin.from("vtt_image_assets").select("id,storage_path").eq("campaign_id", cid);
     if (assets?.length) {
       await admin.storage.from("vtt-imagens").remove(assets.map((a) => a.storage_path as string));
@@ -575,6 +578,96 @@ async function main() {
       } else {
         registrar("33 (cena do mapa: aparece no @ e o clique abre a cena)", false, "campanha sem cena");
       }
+    }
+
+    // 34–40. Sessões e PN/PJs (fase 5).
+    {
+      const pjId = randomUUID(), pnId = randomUUID();
+      const ficha = (nome: string, tipo: string, conceito: string) => {
+        const p = personagemV12(nome, { metadados: { tipo_personagem: tipo } }) as unknown as Record<string, Record<string, unknown>>;
+        p.trajetoria = { ...p.trajetoria, codinome: tipo === "pj" ? "Rubro" : "", conceito };
+        return p;
+      };
+      const ins = await admin.from("characters").insert([
+        { id: pjId, campaign_id: campaignId, owner_id: jogador.id, name: "Corvo Rubro", payload: ficha("Corvo Rubro", "pj", "Batedora do porto.") },
+        { id: pnId, campaign_id: campaignId, owner_id: narrador.id, name: "Madame Vex", payload: ficha("Madame Vex", "pn", "Contrabandista de Beldran.") },
+      ]);
+      if (ins.error) throw new Error(`Falha ao criar fichas: ${ins.error.message}`);
+      await admin.from("character_controllers").insert({ character_id: pjId, campaign_id: campaignId, user_id: jogador.id });
+      const comFicha = async () => (await admin.from("campaign_narrative_entries").select("id,titulo,corpo,publica,character_id,ficha_excluida,nao_conta")
+        .eq("campaign_id", campaignId).not("character_id", "is", null)).data ?? [];
+      await pn.reload({ waitUntil: "networkidle" });
+      await pn.waitForSelector(".rv-ferramentas", { timeout: 20000 });
+      await abrirOrganizador(pn);
+      await menu(pn, "npc");
+      await ate(async () => (await comFicha()).length === 2);
+      const ps = await comFicha();
+      const pjP = ps.find((e) => e.character_id === pjId), pnP = ps.find((e) => e.character_id === pnId);
+      registrar("34 (toda ficha ganha página: PJ Pública, PN Privada, corpo copiado da Forja)",
+        pjP?.publica === true && pnP?.publica === false && !!pjP?.corpo?.includes("Batedora") && pjP?.titulo === "Corvo Rubro",
+        `páginas=${ps.length}, pj publica=${pjP?.publica}, pn publica=${pnP?.publica}`);
+
+      // 35. Cabeçalho do PJ lido da ficha; título travado.
+      await itens(pn).filter({ hasText: "Corvo Rubro" }).first().click();
+      await pn.waitForSelector('[data-testid="organizador-cab-personagem"]', { timeout: 10000 });
+      const cab = (await pn.locator('[data-testid="organizador-cab-personagem"]').textContent()) ?? "";
+      const travado = await pn.locator('[data-testid="organizador-titulo"]').evaluate((el) => (el as HTMLTextAreaElement).readOnly);
+      await cap(pn, "personagem");
+      registrar("35 (cabeçalho do PJ: jogadora, classe e vertente da ficha; título travado)",
+        cab.includes("Jogadora Org") && cab.includes("Âncora") && cab.includes("Vertente") && travado, `cab="${cab.slice(0, 120)}", travado=${travado}`);
+
+      // 36. Abas PJs/PNs.
+      await pn.locator('[data-testid="organizador-aba-pn"]').click();
+      const soPn = await itens(pn).allTextContents();
+      await pn.locator('[data-testid="organizador-aba-todos"]').click();
+      registrar("36 (aba PNs mostra só PNs)", soPn.some((t) => t.includes("Madame Vex")) && !soPn.some((t) => t.includes("Corvo Rubro")), soPn.join(" | ").slice(0, 120));
+
+      // 37. Desassociar devolve o título livre; associar religa.
+      await itens(pn).filter({ hasText: "Madame Vex" }).first().click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Madame Vex", null, { timeout: 10000 });
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-desassociar"]').click();
+      await ate(async () => !(await comFicha()).some((e) => e.id === pnP?.id));
+      const livre = await pn.locator('[data-testid="organizador-titulo"]').evaluate((el) => !(el as HTMLTextAreaElement).readOnly);
+      await pn.locator('[data-testid="organizador-associar"]').click();
+      await pn.locator('[role="menu"][aria-label="Associar ficha"] .og-mi', { hasText: "Madame Vex" }).click();
+      await ate(async () => (await comFicha()).some((e) => e.id === pnP?.id && e.character_id === pnId));
+      const religada = (await comFicha()).some((e) => e.id === pnP?.id && e.character_id === pnId);
+      registrar("37 (desassociar solta o título; associar religa a mesma página)", livre && religada, `livre=${livre}, religada=${religada}`);
+
+      // 38. Ficha excluída: a página fica e avisa.
+      await admin.from("characters").delete().eq("id", pnId);
+      const marcada = (await comFicha()).length === 1
+        && !!(await admin.from("campaign_narrative_entries").select("ficha_excluida").eq("id", pnP!.id).single()).data?.ficha_excluida;
+      await pn.reload({ waitUntil: "networkidle" });
+      await pn.waitForSelector(".rv-ferramentas", { timeout: 20000 });
+      await abrirOrganizador(pn);
+      await menu(pn, "npc");
+      await itens(pn).filter({ hasText: "Madame Vex" }).first().click();
+      const aviso = await pn.locator('[data-testid="organizador-cab-personagem"]', { hasText: "ficha excluída" }).waitFor({ timeout: 10000 }).then(() => 1).catch(() => 0);
+      registrar("38 (excluir a ficha mantém a página e avisa)", marcada && aviso === 1, `marcada=${marcada}, aviso=${aviso}`);
+
+      // 39. Registrar sessão à mão, com data passada.
+      await menu(pn, "sessao");
+      await pn.locator('[data-testid="organizador-novo"]').click();
+      await pn.waitForSelector('[data-testid="organizador-registrar-sessao"]', { timeout: 10000 });
+      await pn.locator('[data-testid="organizador-reg-dia"]').fill("2026-11-20");
+      await pn.locator('[data-testid="organizador-reg-confirmar"]').click();
+      await pn.waitForSelector('[data-testid="organizador-registrar-sessao"]', { state: "detached", timeout: 10000 });
+      const { data: sess } = await admin.from("campaign_online_sessions").select("id,manual,started_at,ended_at").eq("campaign_id", campaignId).eq("manual", true);
+      const cabS = await pn.locator(`${J} .og-pagina .og-cab`, { hasText: "registrada à mão" }).first().textContent({ timeout: 10000 }).catch(() => "") ?? "";
+      await cap(pn, "sessao");
+      registrar("39 (registrar sessão à mão: encerrada, no dia escolhido, marcada como manual)",
+        sess?.length === 1 && !!sess[0].ended_at && new Date(sess[0].started_at).toLocaleDateString("sv-SE") === "2026-11-20" && cabS.includes("registrada à mão"),
+        `sessões manuais=${sess?.length}, início=${sess?.[0]?.started_at}, cab="${cabS.slice(0, 100)}"`);
+
+      // 40. Não conta: sai da numeração.
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-nao-conta"]').click();
+      await ate(async () => !!(await admin.from("campaign_narrative_entries").select("nao_conta").eq("online_session_id", sess![0].id).single()).data?.nao_conta);
+      const selo = await pn.locator(`${J} .og-nao-conta`).first().waitFor({ timeout: 10000 }).then(() => 1).catch(() => 0);
+      const lista = (await itens(pn).allTextContents()).join(" | ");
+      registrar("40 (não conta: selo e fora da numeração)", selo > 0 && lista.includes("não conta"), `selo=${selo}, lista="${lista.slice(0, 120)}"`);
     }
 
     // 14. Excluir de vez pede confirmação e apaga.

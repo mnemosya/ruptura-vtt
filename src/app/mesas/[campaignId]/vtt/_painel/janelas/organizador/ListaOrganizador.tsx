@@ -11,17 +11,18 @@
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { ArrowUpDown, ChevronRight, Pin, Plus, Search } from "lucide-react";
 import {
-  buscarPaginas, type MenuOrganizador, type OrdemLista, type PaginaResumo,
+  buscarPaginas, type InfoSessao, type MenuOrganizador, type OrdemLista, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
+import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
 import { diaMes, mesAno, quando, tituloDe, type MenuDef } from "./menus";
 
-const CY = "#00d4ff", AM = "#ff8a1f", OK = "#22d3aa";
+const CY = "#00d4ff", AM = "#ff8a1f", OK = "#22d3aa", AP = "#4f7086";
 
 interface Grupo { nome: string; cor: string; itens: { p: PaginaResumo; nivel: number }[] }
 
 export function ListaOrganizador({
   campaignId, menu, paginas, ordem, selId, numeros, onSelecionar, onCriar, onPreparar, rotuloPreparo,
-  onMover, onOrdem, onBuscarEmTudo, onImportar, importadas,
+  onMover, onOrdem, onBuscarEmTudo, onImportar, importadas, sessoes, fichas,
 }: {
   campaignId: string;
   menu: MenuDef;
@@ -41,7 +42,11 @@ export function ListaOrganizador({
   onImportar?: () => void;
   /** Páginas da última importação → quantos avisos cada uma teve (E7-5). */
   importadas?: Map<string, number>;
+  sessoes: Record<string, InfoSessao>;
+  fichas: Record<string, Ficha>;
 }) {
+  const [aba, setAba] = useState<"todos" | "pj" | "pn">("todos");
+  const ehPj = (p: PaginaResumo) => !!(p.character_id && fichas[p.character_id]?.pj);
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [termo, setTermo] = useState("");
   const [achados, setAchados] = useState<PaginaResumo[] | null>(null);
@@ -82,9 +87,11 @@ export function ListaOrganizador({
     if (fixadas.length) gs.push({ nome: "Fixadas", cor: AM, itens: fixadas.map((p) => ({ p, nivel: 0 })) });
     if (menu.id === "sessao") {
       const porMes = new Map<string, PaginaResumo[]>();
-      const sessoes = lista.filter((p) => !p.fixada_em)
+      const todasS = lista.filter((p) => !p.fixada_em)
         .sort((a, b) => (b.acontecida_em ?? b.criado_em).localeCompare(a.acontecida_em ?? a.criado_em));
-      for (const s of sessoes) {
+      const vivas = todasS.filter((p) => sessoes[p.id]?.aoVivo);
+      if (vivas.length) gs.push({ nome: "Ao vivo", cor: AM, itens: vivas.map((p) => ({ p, nivel: 0 })) });
+      for (const s of todasS.filter((p) => !sessoes[p.id]?.aoVivo)) {
         const k = mesAno(s.acontecida_em ?? s.criado_em);
         porMes.set(k, [...(porMes.get(k) ?? []), s]);
       }
@@ -101,7 +108,7 @@ export function ListaOrganizador({
       if (itens.length) gs.push({ nome: menu.id === "lugar" ? "Lugares" : ordem === "az" ? "A–Z" : "Recentes", cor: CY, itens });
     } else if (menu.id === "npc") {
       const resto = lista.filter((p) => !p.fixada_em);
-      const pjs = ordenar(resto.filter((p) => p.character_id)), pns = ordenar(resto.filter((p) => !p.character_id));
+      const pjs = aba === "pn" ? [] : ordenar(resto.filter(ehPj)), pns = aba === "pj" ? [] : ordenar(resto.filter((p) => !ehPj(p)));
       if (pjs.length) gs.push({ nome: "PJs", cor: CY, itens: pjs.map((p) => ({ p, nivel: 0 })) });
       if (pns.length) gs.push({ nome: "PNs", cor: AM, itens: pns.map((p) => ({ p, nivel: 0 })) });
     } else {
@@ -109,18 +116,34 @@ export function ListaOrganizador({
       if (resto.length) gs.push({ nome: menu.nome, cor: CY, itens: resto.map((p) => ({ p, nivel: 0 })) });
     }
     return gs;
-  }, [paginas, menu, ordem, fechados, filhos, numeros, importadas]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paginas, menu, ordem, fechados, filhos, numeros, importadas, sessoes, aba, fichas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const masculino = menu.id === "lugar" || menu.id === "handout" || menu.id === "npc";
   const meta = (p: PaginaResumo) => {
     const avisos = importadas?.get(p.id);
     if (avisos !== undefined) return avisos ? `Importada · ${avisos} ${avisos === 1 ? "aviso" : "avisos"}` : "Importada";
-    if (p.tipo === "sessao") return `${diaMes(p.acontecida_em ?? p.criado_em)}${p.publica ? " · Pública" : ""}`;
+    if (p.tipo === "sessao") {
+      const info = sessoes[p.id];
+      const dia = info?.aoVivo ? `Hoje · ${new Date(info.inicio).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}` : diaMes(p.acontecida_em ?? p.criado_em);
+      if (p.nao_conta) return `${dia} · não conta`;
+      return info ? `${dia} · ${info.presentes} ${info.presentes === 1 ? "presente" : "presentes"}` : dia;
+    }
+    if (p.tipo === "npc") {
+      const f = p.character_id ? fichas[p.character_id] : null;
+      if (f?.pj) return ["PJ", f.jogador, f.classe].filter(Boolean).join(" · ");
+      if (f) return `PN · ${f.classe ?? (p.publica ? "Pública" : "Privada")}`;
+      return p.character_id ? "PN · Privada" : "PN · sem ficha";
+    }
     const n = filhos.get(p.id)?.length ?? 0;
     if (n) return `${n} dentro`;
     return `${masculino ? "Editado" : "Editada"} ${quando(p.atualizado_em)}`;
   };
-  const cor = (p: PaginaResumo) => (p.fixada_em ? AM : p.publica ? OK : CY);
+  const cor = (p: PaginaResumo) => {
+    if (p.fixada_em) return AM;
+    if (p.tipo === "sessao") return p.nao_conta ? AP : sessoes[p.id]?.aoVivo ? AM : CY;
+    if (p.tipo === "npc") return !p.character_id ? AP : ehPj(p) ? CY : AM;
+    return p.publica ? OK : CY;
+  };
 
   /** Não deixa soltar uma página dentro dela mesma ou de uma das suas. */
   const descendeDe = (id: string, ancestral: string): boolean => {
@@ -184,6 +207,15 @@ export function ListaOrganizador({
             </button>
           )}
         </div>
+        {menu.id === "npc" && (
+          <div className="og-abas" role="group" aria-label="Filtrar">
+            {([["todos", "Todos", paginas.length], ["pj", "PJs", paginas.filter(ehPj).length], ["pn", "PNs", paginas.filter((p) => !ehPj(p)).length]] as const).map(([id, nome, n]) => (
+              <button key={id} type="button" aria-pressed={aba === id} onClick={() => setAba(id)} data-testid={`organizador-aba-${id}`}>
+                <span>{nome}</span><span>{n}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <label className="og-busca-menu">
           <Search size={14} strokeWidth={2} aria-hidden="true" />
           <input value={termo} onChange={(e) => setTermo(e.target.value)} placeholder={`Buscar em ${menu.nome}`} aria-label={`Buscar em ${menu.nome}`}

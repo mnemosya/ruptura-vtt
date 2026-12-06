@@ -16,7 +16,7 @@ import { Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, 
 import { useCamada } from "../../../../../../_design/camadas";
 import {
   buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarLixeira, listarPaginas, moverPagina,
-  previaPagina,
+  previaPagina, lerFichas, associarFicha, desassociarFicha, definirNaoConta, registrarSessao, type InfoSessao,
   prepararProximaSessao,
   type MenuOrganizador, type OrdemLista, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
@@ -25,6 +25,8 @@ import { ListaOrganizador } from "./ListaOrganizador";
 import { PaginaOrganizador } from "./PaginaOrganizador";
 import { LixeiraOrganizador } from "./LixeiraOrganizador";
 import { RelatorioImportacao, type Relatorio } from "./RelatorioImportacao";
+import { RegistrarSessao } from "./RegistrarSessao";
+import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
 import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from "./markdown";
 import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
 import { listarCenasAction, listarPastasAction } from "../../../_acoes/sceneActions";
@@ -36,11 +38,13 @@ const ICONES: Record<MenuOrganizador, typeof Calendar> = {
 };
 const SAIDA_MS = 160;
 
-interface Dados { paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string }
+interface Dados { paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string; sessoes: Record<string, InfoSessao> }
 
-export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCena }: {
+export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCena, onAbrirFicha }: {
   campaignId: string;
   onFechar: () => void;
+  /** "Abrir ficha" no cabeçalho de PN/PJ (PRD 5.3). */
+  onAbrirFicha?: (characterId: string) => void;
   /** Clicar numa menção de cena abre a cena no mapa só para o narrador (PRD 4.9). */
   onAbrirCena?: (sceneId: string) => void;
 }) {
@@ -73,6 +77,8 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
   const [recentes, setRecentes] = useState<string[]>([]);
   const [voltar, setVoltar] = useState<string | null>(null);
   const previas = useRef(new Map<string, string>());
+  const [fichas, setFichas] = useState<Record<string, Ficha>>({});
+  const [registrando, setRegistrando] = useState(false);
 
   const onFechar = useCallback(() => {
     if (saida.current) return;
@@ -98,6 +104,19 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
     return r.data;
   }, [campaignId]);
   useEffect(() => { void carregar(); }, [carregar]);
+
+  // Cabeçalho de PN/PJ ao vivo (PRD 5.3): relê ao voltar para a janela e a cada 20 s.
+  const carregarFichas = useCallback(async () => {
+    const r = await lerFichas(campaignId);
+    if (r.ok) setFichas(r.data);
+  }, [campaignId]);
+  useEffect(() => {
+    void carregarFichas();
+    const t = setInterval(() => { if (document.visibilityState === "visible") void carregarFichas(); }, 20000);
+    const foco = () => void carregarFichas();
+    window.addEventListener("focus", foco);
+    return () => { clearInterval(t); window.removeEventListener("focus", foco); };
+  }, [carregarFichas]);
 
   const carregarApagados = useCallback(async () => {
     const r = await listarLixeira(campaignId);
@@ -209,6 +228,8 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
   const nomeAtual = useCallback((id: string, nome: string) => alvos.find((a) => a.id === id)?.nome ?? apagados.get(id) ?? nome, [alvos, apagados]);
 
   async function criar(tipo: MenuOrganizador, opcoes: { titulo?: string; parentId?: string } = {}) {
+    // Sessão nova é só o registro de uma que já aconteceu (PRD 2.3).
+    if (tipo === "sessao" && !opcoes.titulo) { setMenu("sessao"); setLixeira(false); setVerRelatorio(false); setRegistrando(true); return; }
     const r = await criarPagina(campaignId, tipo, opcoes);
     if (!r.ok) { avisar(r.error, true); return; }
     mexer((ps) => [...ps, r.data]);
@@ -449,7 +470,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
               <>
                 <ListaOrganizador
                   campaignId={campaignId} menu={menuDe(menu)} paginas={doMenu} ordem={ordem} selId={selId} numeros={numeros}
-                  onSelecionar={(id) => { setVerRelatorio(false); setVoltar(null); setSel((s) => ({ ...s, [menu]: id })); }}
+                  onSelecionar={(id) => { setVerRelatorio(false); setVoltar(null); setRegistrando(false); setSel((s) => ({ ...s, [menu]: id })); }}
                   onCriar={() => void criar(menu)}
                   onPreparar={() => void preparar()}
                   rotuloPreparo={`Abre o preparo da Sessão ${proxima}`}
@@ -458,8 +479,20 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                   onBuscarEmTudo={buscarEmTudo}
                   onImportar={menu === "sessao" ? undefined : () => arquivoRef.current?.click()}
                   importadas={importadas?.menu === menu ? importadas.avisos : undefined}
+                  sessoes={dados.sessoes}
+                  fichas={fichas}
                 />
-                {relatorio && verRelatorio ? (
+                {registrando && menu === "sessao" && !lixeira ? (
+                  <RegistrarSessao campaignId={campaignId} onCancelar={() => setRegistrando(false)}
+                    onRegistrar={async (d) => {
+                      const r = await registrarSessao(campaignId, d);
+                      if (!r.ok) { avisar(r.error, true); return false; }
+                      setRegistrando(false);
+                      await carregar();
+                      abrir(r.data.id, "sessao");
+                      return true;
+                    }} />
+                ) : relatorio && verRelatorio ? (
                   <RelatorioImportacao r={relatorio} onFechar={() => { setVerRelatorio(false); setRelatorio(null); }}
                     onAbrir={(id) => { setVerRelatorio(false); abrir(id); }} />
                 ) : selId ? (
@@ -478,6 +511,29 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                     onExportar={(id) => void exportar(id)}
                     onExportarMenu={() => void exportarMenu()}
                     onVoltar={voltar && voltar !== selId ? () => { const v = voltar; setVoltar(null); abrir(v); } : undefined}
+                    sessao={dados.sessoes[selId] ?? null}
+                    fichas={fichas}
+                    preparo={(() => {
+                      const n = numeros.get(selId);
+                      const p = n ? paginas.find((x) => x.tipo === "anotacao" && x.titulo?.trim() === `Preparo — Sessão ${n}`) : null;
+                      return p ? { id: p.id, nome: p.titulo! } : null;
+                    })()}
+                    onAbrirFicha={(cid) => { if (onAbrirFicha) { onAbrirFicha(cid); onFechar(); } }}
+                    onAssociar={async (pid, cid) => {
+                      const r = await associarFicha(campaignId, pid, cid);
+                      if (!r.ok) { avisar(r.error, true); return false; }
+                      await carregar(); void carregarApagados(); return true;
+                    }}
+                    onDesassociar={async (pid) => {
+                      const r = await desassociarFicha(campaignId, pid);
+                      if (!r.ok) { avisar(r.error, true); return false; }
+                      mexer((ps) => ps.map((p) => (p.id === pid ? { ...p, character_id: null } : p))); return true;
+                    }}
+                    onNaoConta={async (pid, v) => {
+                      const r = await definirNaoConta(campaignId, pid, v);
+                      if (!r.ok) { avisar(r.error, true); return false; }
+                      mexer((ps) => ps.map((p) => (p.id === pid ? { ...p, nao_conta: v } : p))); return true;
+                    }}
                   />
                 ) : (
                   <article className="og-pagina"><div className="og-sem-pagina">Nenhuma página aberta</div></article>

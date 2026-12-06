@@ -17,14 +17,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import {
   AlertTriangle, ChevronRight, Copy, FileText, MapPin, CornerDownRight, Eye, Lock, MoreHorizontal, Pin, PinOff, Plus, Trash2, Check,
-  FileDown, FileUp, FolderDown,
+  FileDown, FileUp, FolderDown, Hash, Unlink,
 } from "lucide-react";
 import {
-  definirVisibilidade, lerPagina, salvarPagina, type Blocos, type Pagina, type PaginaResumo,
+  definirVisibilidade, lerPagina, salvarPagina, type Blocos, type InfoSessao, type Pagina, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
 import { lerJogadoresConvitesAction } from "../../acoes/administracaoPainel";
 import { menuDe, quando, tituloDe } from "./menus";
-import { ParticipantesDaSessao } from "./ParticipantesDaSessao";
+import { CabecalhoSessao } from "./CabecalhoSessao";
+import { CabecalhoPersonagem } from "./CabecalhoPersonagem";
+import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
 import { MencionadaEm } from "./MencionadaEm";
 import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./editor/EditorBlocos";
 
@@ -42,6 +44,7 @@ function lerRascunho(chave: string): Rascunho | null {
 
 export function PaginaOrganizador({
   campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro, onImportar, onExportar, onExportarMenu, onVoltar,
+  sessao, fichas, preparo, onAbrirFicha, onAssociar, onDesassociar, onNaoConta,
 }: {
   campaignId: string;
   id: string;
@@ -62,6 +65,16 @@ export function PaginaOrganizador({
   onExportarMenu: () => void;
   /** Veio por uma menção: volta para a página de onde se clicou. */
   onVoltar?: () => void;
+  /** Sessão online por trás desta página (Sessões). */
+  sessao: InfoSessao | null;
+  /** Fichas da campanha, para o cabeçalho de PN/PJs. */
+  fichas: Record<string, Ficha>;
+  /** Anotação de preparo desta sessão, se houver. */
+  preparo: { id: string; nome: string } | null;
+  onAbrirFicha: (characterId: string) => void;
+  onAssociar: (id: string, characterId: string) => Promise<boolean>;
+  onDesassociar: (id: string) => Promise<boolean>;
+  onNaoConta: (id: string, valor: boolean) => Promise<boolean>;
   onErro: (m: string) => void;
 }) {
   const [pagina, setPagina] = useState<Pagina | null>(null);
@@ -256,6 +269,21 @@ export function PaginaOrganizador({
   ].join(" · ");
   const corTag = fixada ? "var(--og-am)" : pagina.publica ? "var(--og-ok)" : "var(--og-apagado)";
 
+  const ficha = resumo?.character_id ? fichas[resumo.character_id] ?? null : null;
+  // Com ficha, o título é o nome do personagem: muda na ficha, não aqui (PRD 5.3).
+  const tituloTravado = pagina.tipo === "npc" && !!ficha;
+  const campoTitulo = (
+    <textarea ref={tituloRef} className="og-titulo" rows={1} value={titulo} aria-label="Título" readOnly={tituloTravado}
+      placeholder={pagina.tipo === "sessao" ? `Sessão ${numeros.get(id) ?? ""}` : "Sem título"}
+      onChange={(e) => mudarTitulo(e.target.value.replace(/\n/g, " "))}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || (e.key === "ArrowDown" && e.currentTarget.selectionStart === e.currentTarget.value.length)) {
+          e.preventDefault(); editorApi.current?.focar();
+        }
+      }}
+      onBlur={() => void gravar()} data-testid="organizador-titulo" />
+  );
+
   const escolhidos = pagina.escolhidos;
   const nomeDe = (uid: string) => jogadores?.find((j) => j.userId === uid)?.nome ?? "…";
   const quemVe = !pagina.publica ? "só você"
@@ -377,6 +405,18 @@ export function PaginaOrganizador({
               <CornerDownRight size={16} aria-hidden="true" /><span className="og-mi-t">Mover para dentro de…</span>
             </button>
           )}
+          {pagina.tipo === "sessao" && (
+            <button type="button" role="menuitem" className="og-mi" data-testid="organizador-nao-conta"
+              onClick={() => { setAberto(null); void onNaoConta(id, !resumo?.nao_conta); }}>
+              <Hash size={16} aria-hidden="true" /><span className="og-mi-t">{resumo?.nao_conta ? "Voltar a contar" : "Não conta (sessão zero, teste)"}</span>
+            </button>
+          )}
+          {pagina.tipo === "npc" && resumo?.character_id && (
+            <button type="button" role="menuitem" className="og-mi" data-testid="organizador-desassociar"
+              onClick={() => { setAberto(null); void onDesassociar(id).then((ok) => { if (ok) void recarregar(); }); }}>
+              <Unlink size={16} aria-hidden="true" /><span className="og-mi-t">Desassociar ficha</span>
+            </button>
+          )}
           <div className="og-mi-sep" />
           {onImportar && (
             <button type="button" role="menuitem" className="og-mi" onClick={() => { setAberto(null); onImportar(); }} data-testid="organizador-importar">
@@ -416,31 +456,23 @@ export function PaginaOrganizador({
 
       <div className="og-doc og-rol">
         <div className="og-pg" data-offline={salvo === "offline" || undefined}>
-          <div className="og-tag" style={{ color: corTag }}>{tag}</div>
-          <textarea ref={tituloRef} className="og-titulo" rows={1} value={titulo} aria-label="Título"
-            placeholder={pagina.tipo === "sessao" ? `Sessão ${numeros.get(id) ?? ""}` : "Sem título"}
-            onChange={(e) => mudarTitulo(e.target.value.replace(/\n/g, " "))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || (e.key === "ArrowDown" && e.currentTarget.selectionStart === e.currentTarget.value.length)) {
-                e.preventDefault(); editorApi.current?.focar();
-              }
-            }}
-            onBlur={() => void gravar()} data-testid="organizador-titulo" />
+          {pagina.tipo === "sessao" ? (
+            <CabecalhoSessao campaignId={campaignId} sessionId={pagina.online_session_id} numero={numeros.get(id) ?? null}
+              naoConta={!!resumo?.nao_conta} info={sessao} titulo={campoTitulo} preparo={preparo} onAbrirPreparo={onAbrir} onErro={onErro} />
+          ) : pagina.tipo === "npc" ? (
+            <CabecalhoPersonagem ficha={ficha} temFicha={!!resumo?.character_id} fichaExcluida={!!resumo?.ficha_excluida} titulo={campoTitulo}
+              livres={Object.values(fichas).map((f) => ({ ...f, comPagina: paginas.some((p) => p.character_id === f.id && p.id !== id) }))}
+              onAbrirFicha={onAbrirFicha}
+              onAssociar={(cid) => void onAssociar(id, cid).then((ok) => { if (ok) void recarregar(); })} />
+          ) : (
+            <>
+              <div className="og-tag" style={{ color: corTag }}>{tag}</div>
+              {campoTitulo}
+            </>
+          )}
           {inicial && (
             <EditorBlocos ref={editorApi} campaignId={campaignId} conteudo={inicial} onMudou={mudarDoc} onErro={onErro}
               onSubir={() => { const el = tituloRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }} />
-          )}
-
-          {pagina.tipo === "sessao" && pagina.online_session_id && (
-            <>
-              <div className="og-dentro-cab">
-                <span>Presentes</span>
-                <i />
-                <span className="og-tag">automático</span>
-              </div>
-              <ParticipantesDaSessao campaignId={campaignId} sessionId={pagina.online_session_id}
-                pessoas={elenco ? new Map(elenco.map((p) => [p.userId, p.nome])) : null} ocupado={false} />
-            </>
           )}
 
           {menu.arvore && (

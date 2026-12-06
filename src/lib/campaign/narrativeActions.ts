@@ -2,6 +2,9 @@
 
 import { getScopedTableClient } from "../auth/scopedClient";
 import { resolveCampaignAccess } from "./access";
+import { garantirPaginasDePersonagens, lerFichasDaCampanha, type Ficha } from "./fichasDoOrganizador";
+import { listCampaignRoster } from "../table/storage";
+import { listCharacterControllers, listCharactersForNarratorCampaign } from "../character/storage";
 
 /**
  * Organizador da campanha (PRD_ORGANIZADOR_DA_CAMPANHA).
@@ -32,6 +35,19 @@ export interface PaginaResumo {
   acontecida_em: string | null;
   online_session_id: string | null;
   character_id: string | null;
+  /** Sessão zero ou teste: fica na lista, sem número (PRD 2.5). */
+  nao_conta: boolean;
+  /** A ficha desta página foi excluída (PRD 5.7): o cabeçalho avisa. */
+  ficha_excluida: boolean;
+}
+
+/** Sessão online por trás da página de sessão: hora de fim, ao vivo, quantos estavam. */
+export interface InfoSessao {
+  inicio: string;
+  fim: string | null;
+  aoVivo: boolean;
+  manual: boolean;
+  presentes: number;
 }
 
 /** Documento do editor de blocos (JSON do TipTap). `corpo` guarda o texto puro, para a busca. */
@@ -60,7 +76,7 @@ export interface PaginaNaLixeira {
 
 type Resultado<T> = { ok: true; data: T } | { ok: false; error: string };
 const FALHA = "Não foi possível completar a operação. Atualize e tente de novo.";
-const RESUMO = "id,tipo,titulo,parent_id,publica,fixada_em,atualizado_em,criado_em,acontecida_em,online_session_id,character_id";
+const RESUMO = "id,tipo,titulo,parent_id,publica,fixada_em,atualizado_em,criado_em,acontecida_em,online_session_id,character_id,nao_conta,ficha_excluida";
 
 async function exigirNarrador(campaignId: string) {
   const access = await resolveCampaignAccess(campaignId);
@@ -82,21 +98,39 @@ function mensagem(e: unknown): string {
 /** Todas as páginas fora da lixeira, mais a ordem escolhida em cada menu. */
 export async function listarPaginas(campaignId: string): Promise<Resultado<{
   paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string;
+  sessoes: Record<string, InfoSessao>;
 }>> {
   try {
     const access = await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
-    const [p, o] = await Promise.all([
+    // Toda ficha selada tem página (PRD 5.2); as que faltam nascem agora.
+    await garantirPaginasDePersonagens(campaignId, access.user.id).catch(() => undefined);
+    const [p, o, s] = await Promise.all([
       client.from("campaign_narrative_entries").select(RESUMO)
         .eq("campaign_id", campaignId).is("excluida_em", null)
         .order("atualizado_em", { ascending: false }),
       client.from("campaign_narrative_prefs").select("tipo,ordem")
         .eq("campaign_id", campaignId).eq("user_id", access.user.id),
+      client.from("campaign_online_sessions").select("id,started_at,ended_at,manual").eq("campaign_id", campaignId),
     ]);
     if (p.error) throw p.error;
     const ordem: Partial<Record<MenuOrganizador, OrdemLista>> = {};
     for (const r of (o.data ?? []) as { tipo: MenuOrganizador; ordem: OrdemLista }[]) ordem[r.tipo] = r.ordem;
-    return { ok: true, data: { paginas: (p.data ?? []) as PaginaResumo[], ordem, campanha: access.campaign.name } };
+    const paginas = (p.data ?? []) as PaginaResumo[];
+    const online = (s.data ?? []) as { id: string; started_at: string; ended_at: string | null; manual: boolean }[];
+    const contagem = new Map<string, number>();
+    if (online.length) {
+      const { data: part } = await client.from("campaign_session_participants").select("session_id")
+        .in("session_id", online.map((x) => x.id)).eq("incluido", true);
+      for (const r of part ?? []) contagem.set(r.session_id as string, (contagem.get(r.session_id as string) ?? 0) + 1);
+    }
+    const porSessao = new Map(online.map((x) => [x.id, x]));
+    const sessoes: Record<string, InfoSessao> = {};
+    for (const pg of paginas) {
+      const x = pg.online_session_id ? porSessao.get(pg.online_session_id) : null;
+      if (x) sessoes[pg.id] = { inicio: x.started_at, fim: x.ended_at, aoVivo: !x.ended_at, manual: x.manual, presentes: contagem.get(x.id) ?? 0 };
+    }
+    return { ok: true, data: { paginas, ordem, campanha: access.campaign.name, sessoes } };
   } catch (e) {
     return { ok: false, error: mensagem(e) === FALHA ? "Não foi possível carregar o Organizador." : mensagem(e) };
   }
@@ -470,5 +504,126 @@ export async function setSessionParticipant(
     return { ok: true, data: null };
   } catch {
     return { ok: false, error: FALHA };
+  }
+}
+
+
+// ── PN/PJs (PRD, Parte 4) ───────────────────────────────────────────
+
+/** Cabeçalho ao vivo de todas as fichas da campanha (5.3). */
+export async function lerFichas(campaignId: string): Promise<Resultado<Record<string, Ficha>>> {
+  try {
+    await exigirNarrador(campaignId);
+    return { ok: true, data: await lerFichasDaCampanha(campaignId) };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+/** Associa uma ficha a uma página de PN (5.5); a automática vai para a lixeira e as menções vêm junto. */
+export async function associarFicha(campaignId: string, id: string, characterId: string): Promise<Resultado<null>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { error } = await client.rpc("narrativa_associar_ficha", { p_entry: id, p_character: characterId });
+    if (error) throw error;
+    return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+/** Tira o cabeçalho e devolve o título livre; a página e o corpo ficam. */
+export async function desassociarFicha(campaignId: string, id: string): Promise<Resultado<null>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { error } = await client.from("campaign_narrative_entries").update({ character_id: null })
+      .eq("campaign_id", campaignId).eq("id", id);
+    if (error) throw error;
+    return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+// ── Sessões (PRD, Parte 1) ──────────────────────────────────────────
+
+export interface Presente {
+  userId: string;
+  nome: string;
+  /** Personagem que a pessoa usou (2.4); "narração" para o narrador. */
+  personagem: string | null;
+  narrador: boolean;
+  origem: "automatico" | "manual" | null;
+  incluido: boolean;
+  primeiro: string | null;
+  ultimo: string | null;
+}
+
+/** Presentes de uma sessão, mais quem da mesa não está (para corrigir à mão). */
+export async function lerPresentes(campaignId: string, sessionId: string): Promise<Resultado<Presente[]>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const [part, elenco, controles, fichas] = await Promise.all([
+      client.from("campaign_session_participants").select("user_id,primeiro_visto,ultimo_visto,origem,incluido").eq("session_id", sessionId),
+      listCampaignRoster(campaignId),
+      listCharacterControllers(campaignId).catch(() => []),
+      listCharactersForNarratorCampaign(campaignId).catch(() => []),
+    ]);
+    if (part.error) throw part.error;
+    const nomeFicha = new Map(fichas.filter((c) => c.status !== "removed" && !c.archived_at).map((c) => [c.id, c.name]));
+    const linhas = new Map((part.data ?? []).map((r) => [r.user_id as string, r]));
+    const lista: Presente[] = elenco.map((m) => {
+      const r = linhas.get(m.userId);
+      const ficha = controles.find((c) => c.user_id === m.userId && nomeFicha.has(c.character_id));
+      return {
+        userId: m.userId, nome: m.displayName, narrador: m.role === "narrator",
+        personagem: m.role === "narrator" ? "narração" : ficha ? nomeFicha.get(ficha.character_id) ?? null : null,
+        origem: r ? (r.origem as "automatico" | "manual") : null,
+        incluido: r ? !!r.incluido : false,
+        primeiro: r ? (r.primeiro_visto as string) : null,
+        ultimo: r ? (r.ultimo_visto as string) : null,
+      };
+    });
+    lista.sort((a, b) => Number(b.narrador) - Number(a.narrador) || Number(b.incluido) - Number(a.incluido) || (a.primeiro ?? "").localeCompare(b.primeiro ?? ""));
+    return { ok: true, data: lista };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+/** Registra uma sessão que já aconteceu fora do VTT (2.3). */
+export async function registrarSessao(campaignId: string, dados: {
+  inicio: string; fim: string | null; presentes: string[];
+}): Promise<Resultado<PaginaResumo>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data: id, error } = await client.rpc("narrativa_registrar_sessao", {
+      p_campaign_id: campaignId, p_inicio: dados.inicio, p_fim: dados.fim, p_presentes: dados.presentes,
+    });
+    if (error) throw error;
+    const r = await client.from("campaign_narrative_entries").select(RESUMO).eq("id", id as string).single();
+    if (r.error) throw r.error;
+    return { ok: true, data: r.data as PaginaResumo };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : (e as { message?: string })?.message;
+    return { ok: false, error: m && /no passado/.test(m) ? m : mensagem(e) };
+  }
+}
+
+/** "Não conta" (2.5): sessão zero ou teste fica na lista, sem número. */
+export async function definirNaoConta(campaignId: string, id: string, naoConta: boolean): Promise<Resultado<null>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { error } = await client.from("campaign_narrative_entries").update({ nao_conta: naoConta })
+      .eq("campaign_id", campaignId).eq("id", id).eq("tipo", "sessao");
+    if (error) throw error;
+    return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }

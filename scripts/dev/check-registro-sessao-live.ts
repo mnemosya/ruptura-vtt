@@ -154,12 +154,10 @@ async function main() {
     // --- 3. O narrador já está na lista, como autor ---
     {
       await pn.locator('[data-testid="organizador-item"]').first().click();
-      await pn.waitForSelector('[data-testid="organizador-participantes"]', { timeout: 15000 });
-      await pn.waitForFunction(() =>
-        !document.querySelector(".rv-org-part-nome[data-carregando]"), null, { timeout: 20000 });
-      const nomes = await pn.locator(".rv-org-part-nome").allTextContents();
+      await pn.waitForSelector('[data-testid="organizador-presente"]', { timeout: 15000 });
+      const nomes = await pn.locator('[data-testid="organizador-presente"]').allTextContents();
       registrar("3 (o narrador entra na lista desde o início)",
-        nomes.length === 1 && nomes[0].includes("Narrador Reg"), `nomes=${JSON.stringify(nomes)}`);
+        nomes.length === 1 && nomes[0].includes("Você") && nomes[0].includes("narração"), `nomes=${JSON.stringify(nomes)}`);
     }
 
     // --- 4. Jogadora visível entra ao abrir a mesa ---
@@ -172,15 +170,11 @@ async function main() {
       await pn.waitForSelector(".rv-ferramentas", { timeout: 20000 });
       await abrirOrganizador(pn);
       await pn.locator('[data-testid="organizador-item"]').first().click();
-      await pn.waitForSelector('[data-testid="organizador-participantes"]', { timeout: 15000 });
       await pn.waitForFunction(() =>
-        document.querySelectorAll(".rv-org-part-nome").length === 2
-        && !document.querySelector(".rv-org-part-nome[data-carregando]"), null, { timeout: 20000 });
-      const nomes = await pn.locator(".rv-org-part-nome").allTextContents();
-      registrar("4 (quem abre a mesa entra na lista, com horários)",
-        nomes.some((n) => n.includes("Jogadora Visível"))
-        && (await pn.locator(".rv-org-part-horas").count()) === 2,
-        `nomes=${JSON.stringify(nomes)}`);
+        document.querySelectorAll('[data-testid="organizador-presente"]').length === 2, null, { timeout: 20000 });
+      const nomes = await pn.locator('[data-testid="organizador-presente"]').allTextContents();
+      registrar("4 (quem abre a mesa entra na lista dos presentes)",
+        nomes.some((n) => n.includes("Jogadora Visível")), `nomes=${JSON.stringify(nomes)}`);
     }
 
     // --- 5. Quem está aparecendo offline NÃO entra ---
@@ -204,14 +198,11 @@ async function main() {
       await pn.waitForSelector(".rv-ferramentas", { timeout: 20000 });
       await abrirOrganizador(pn);
       await pn.locator('[data-testid="organizador-item"]').first().click();
-      await pn.waitForSelector('[data-testid="organizador-participantes"]', { timeout: 15000 });
-      await pn.waitForFunction(() =>
-        !document.querySelector(".rv-org-part-nome[data-carregando]"), null, { timeout: 20000 });
-      await pn.locator('[data-testid="organizador-participante-alternar"]').last().click();
-      await pn.waitForFunction(() =>
-        !!document.querySelector('[data-testid="organizador-participante"][data-incluido="false"]'),
-        null, { timeout: 15000 });
-      const manual = await pn.locator(".rv-org-part-manual").count();
+      await pn.waitForSelector('[data-testid="organizador-presente"]', { timeout: 15000 });
+      await pn.locator('[data-testid="organizador-corrigir"]').click();
+      await pn.locator('[data-testid="organizador-presente"]', { hasText: "Jogadora Visível" }).click();
+      await pn.locator('[data-testid="organizador-presente"][data-fora]', { hasText: "manual" }).waitFor({ timeout: 15000 });
+      const manual = await pn.locator('[data-testid="organizador-presente"][data-fora]', { hasText: "manual" }).count();
       const { data: sessao } = await admin.from("campaign_online_sessions")
         .select("id").eq("campaign_id", campaignId).is("ended_at", null).single();
       const { data: log } = await admin.from("campaign_session_participants_log").select("incluido").eq("session_id", sessao!.id);
@@ -242,17 +233,37 @@ async function main() {
         `registrados após o fim=${data?.length}`);
     }
 
-    // --- 8. Nova sessão gera novo registro, sem mexer no anterior ---
+    // --- 8. Reabrir em até 2 h é a mesma sessão; depois disso, uma nova ---
     {
-      await abrirMenu(pn);
-      await pn.locator(".rv-session-toggle").click();
-      await pn.waitForFunction(() =>
-        document.querySelector(".rv-session-status")?.textContent?.trim() === "ONLINE", null, { timeout: 15000 });
-      const { data } = await admin.from("campaign_narrative_entries")
-        .select("online_session_id").eq("campaign_id", campaignId).eq("tipo", "sessao");
-      const distintas = new Set((data ?? []).map((e) => e.online_session_id));
-      registrar("8 (nova sessão gera novo registro, preservando o anterior)",
-        data?.length === 2 && distintas.size === 2, `registros=${data?.length}, sessões distintas=${distintas.size}`);
+      const ligar = async () => {
+        await abrirMenu(pn);
+        await pn.locator(".rv-session-toggle").click();
+        await pn.waitForFunction(() =>
+          document.querySelector(".rv-session-status")?.textContent?.trim() === "ONLINE", null, { timeout: 15000 });
+      };
+      const desligar = async () => {
+        await abrirMenu(pn);
+        await pn.locator(".rv-session-toggle").click();
+        await pn.locator(".rv-session-confirm .rv-session-button--danger").click();
+        await pn.waitForFunction(() =>
+          document.querySelector(".rv-session-status")?.textContent?.trim() === "OFFLINE", null, { timeout: 15000 });
+      };
+      const registros = async () => (await admin.from("campaign_narrative_entries")
+        .select("online_session_id").eq("campaign_id", campaignId).eq("tipo", "sessao")).data ?? [];
+      await ligar();
+      const r1 = await registros();
+      registrar("8a (reabrir logo depois retoma a mesma sessão)", r1.length === 1, `registros=${r1.length}`);
+      await desligar();
+      // Simula a sessão encerrada há 3 horas.
+      await admin.from("campaign_online_sessions").update({
+        started_at: new Date(Date.now() - 5 * 3600e3).toISOString(), ended_at: new Date(Date.now() - 3 * 3600e3).toISOString(),
+      })
+        .eq("campaign_id", campaignId).not("ended_at", "is", null);
+      await ligar();
+      const r2 = await registros();
+      const distintas = new Set(r2.map((e) => e.online_session_id));
+      registrar("8b (depois de 2 h, nova sessão gera novo registro, preservando o anterior)",
+        r2.length === 2 && distintas.size === 2, `registros=${r2.length}, sessões distintas=${distintas.size}`);
     }
   } finally {
     for (const f of fechar) await f();

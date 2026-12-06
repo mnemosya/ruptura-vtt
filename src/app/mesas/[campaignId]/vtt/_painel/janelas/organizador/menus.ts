@@ -23,7 +23,7 @@ export interface MenuDef {
 }
 
 export const MENUS: MenuDef[] = [
-  { id: "sessao", nome: "Sessões", singular: "Sessão", novo: "Registrar sessão à mão", arvore: false, criar: false,
+  { id: "sessao", nome: "Sessões", singular: "Sessão", novo: "Registrar sessão à mão", arvore: false, criar: true,
     vazioT: "Nenhuma sessão ainda", vazioX: "A primeira aparece aqui sozinha quando você abrir a mesa online.", dentro: "", novoDentro: "" },
   { id: "npc", nome: "PN/PJs", singular: "Personagem", novo: "Novo PN", arvore: false, criar: true,
     vazioT: "Nenhum personagem", vazioX: "Cada PJ que entrar na campanha ganha a página dele aqui, sozinho. PNs você cria.", dentro: "", novoDentro: "" },
@@ -42,7 +42,8 @@ export const menuDe = (id: MenuOrganizador) => MENUS.find((m) => m.id === id)!;
  * fora da lixeira (Parte 1, 2.5). Excluir uma renumera as seguintes.
  */
 export function numerarSessoes(paginas: PaginaResumo[]): Map<string, number> {
-  const sessoes = paginas.filter((p) => p.tipo === "sessao")
+  // "Não conta" fica fora da contagem e não empurra as outras (PRD 2.5).
+  const sessoes = paginas.filter((p) => p.tipo === "sessao" && !p.nao_conta)
     .sort((a, b) => (a.acontecida_em ?? a.criado_em).localeCompare(b.acontecida_em ?? b.criado_em));
   return new Map(sessoes.map((s, i) => [s.id, i + 1]));
 }
@@ -51,8 +52,8 @@ export function tituloDe(p: Pick<PaginaResumo, "id" | "tipo" | "titulo">, numero
   const t = p.titulo?.trim();
   if (p.tipo === "sessao") {
     const n = numeros?.get(p.id);
-    const base = n ? `Sessão ${n}` : "Sessão";
-    return t ? `${base} · ${t}` : base;
+    if (!n) return t || "Sessão";
+    return t ? `Sessão ${n} · ${t}` : `Sessão ${n}`;
   }
   return t || "Sem título";
 }

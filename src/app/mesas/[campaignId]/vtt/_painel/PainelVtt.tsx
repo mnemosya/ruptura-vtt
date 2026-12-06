@@ -724,7 +724,7 @@ export function PainelVtt({
         <JanelaConteudo campaignId={campaignId} onFechar={() => janelas.fechar("conteudo")} />
       )}
       {ehNarrador && janelas.aberta("organizador") && (
-        <JanelaOrganizador campaignId={campaignId} onFechar={() => janelas.fechar("organizador")} onAbrirCena={onAbrirCena} />
+        <JanelaOrganizador campaignId={campaignId} onFechar={() => janelas.fechar("organizador")} onAbrirCena={onAbrirCena} onAbrirFicha={abrirConsole} />
       )}
       {ehNarrador && janelas.aberta("configuracoes") && (
         <JanelaConfiguracoes campaignId={campaignId} onFechar={() => janelas.fechar("configuracoes")} />
