@@ -1,274 +1,330 @@
 "use client";
 
 /**
- * ORGANIZADOR DA CAMPANHA (CONT-03) — sessões, anotações, handouts,
- * NPCs e lugares.
+ * ORGANIZADOR DA CAMPANHA — só o narrador. Porte da prancheta E2-A
+ * (três colunas: trilha dos cinco menus, lista, página), com a busca em
+ * tudo (E7-2), a lixeira (E4-4) e as listas vazias (E7-1).
  *
- * NÃO é a janela "Conteúdo da campanha": aquela é o editor TÉCNICO de
- * regras (biblioteca, homebrew, override, diff de três vias), e as duas
- * dividiam um nome sem ter nada em comum. Ficaram separadas, com nomes
- * que dizem o que cada uma faz.
- *
- * Forma: lista com filtros e detalhe ao lado. Sem pastas e sem árvore —
- * a taxonomia de CONT-01 não tem hierarquia, e desenhar uma obrigaria a
- * inventar um pai para cada item. O que organiza são os cinco tipos e
- * as etiquetas livres.
- *
- * Nada aqui decide quem vê o quê: a leitura já chega filtrada pela RLS
- * (`narrativa_pode_ver`, 0142). Esta janela é do narrador, que vê tudo
- * — inclusive rascunho — e por isso a etiqueta de visibilidade precisa
- * ser explícita em cada linha: aqui nada some, e sem o selo não se
- * distingue o que a mesa já viu do que ainda é segredo.
+ * Não é a janela "Conteúdo da campanha" (editor técnico de regras).
+ * Quem vê o quê é decidido por página, no selo do topo (E3-4); a
+ * leitura dos jogadores é filtrada no banco (`narrativa_pode_ver`).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, Eye, EyeOff, FileText, Link2, Search, Trash2, Undo2 } from "lucide-react";
-import { Plus } from "../../../../../../_design/icons";
-import { JanelaInterna } from "../../ui/JanelaInterna";
-import { DialogoConfirmar } from "../../ui/Dialogo";
-import { BotaoTecnico, Caption, Chips } from "../../ui/primitivas";
-import { EstadoCarregando, EstadoErro } from "../../Estados";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle } from "lucide-react";
+import { useCamada } from "../../../../../../_design/camadas";
 import {
-  createNarrativeEntry, deleteNarrativeEntry, linkNarrativeEntries, listNarrativeEntries,
-  setNarrativeEstado, setNarrativeVisibility, updateNarrativeEntry,
-  type NarrativeEntry, type NarrativeEstado, type NarrativeTipo,
+  buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, listarPaginas, moverPagina,
+  prepararProximaSessao,
+  type MenuOrganizador, type OrdemLista, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
-import { ESTADOS, TIPOS, rotuloDoTipo, tituloVisivel } from "./tipos";
-import { DetalheDaEntrada } from "./DetalheDaEntrada";
+import { MENUS, menuDe, numerarSessoes, tituloDe } from "./menus";
+import { ListaOrganizador } from "./ListaOrganizador";
+import { PaginaOrganizador } from "./PaginaOrganizador";
+import { LixeiraOrganizador } from "./LixeiraOrganizador";
+import "./organizador.css";
 
-/**
- * Chip de FILTRO. O `Chip` das primitivas é um `<span>` de exibição, sem
- * clique nem estado — usá-lo aqui daria uma coisa que parece botão e
- * não responde a teclado.
- */
-function ChipFiltro({ ativo, onClick, acento = "cy", children, testId }: {
-  ativo: boolean; onClick: () => void; acento?: "cy" | "am"; children: React.ReactNode; testId?: string;
-}) {
-  return (
-    <button type="button" className="rv-org-chip" data-ativo={ativo || undefined} data-acento={acento}
-      aria-pressed={ativo} onClick={onClick} data-testid={testId}>
-      {children}
-    </button>
-  );
-}
+const ICONES: Record<MenuOrganizador, typeof Calendar> = {
+  sessao: Calendar, npc: Users, handout: FileText, lugar: MapPin, anotacao: NotebookPen,
+};
+const SAIDA_MS = 160;
 
-export function JanelaOrganizador({ campaignId, onFechar }: { campaignId: string; onFechar: () => void }) {
-  const [entradas, setEntradas] = useState<NarrativeEntry[] | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [selecionada, setSelecionada] = useState<string | null>(null);
-  const [tipo, setTipo] = useState<NarrativeTipo | null>(null);
-  const [estado, setEstado] = useState<NarrativeEstado | null>(null);
-  const [etiqueta, setEtiqueta] = useState<string | null>(null);
-  const [busca, setBusca] = useState("");
-  const [ocupado, setOcupado] = useState(false);
-  const [aExcluir, setAExcluir] = useState<NarrativeEntry | null>(null);
+interface Dados { paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string }
 
-  /**
-   * Devolve o erro em vez de gravá-lo: `agir` recarrega DEPOIS de agir,
-   * e se `carregar` limpasse o estado de erro por conta própria, a falha
-   * da ação sumiria da tela antes de alguém ler. Foi exatamente isso que
-   * escondeu o primeiro defeito desta janela.
-   */
-  const carregar = useCallback(async (): Promise<string | null> => {
-    const r = await listNarrativeEntries(campaignId);
-    setEntradas(r.entries);
-    return r.error ?? null;
+export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campaignId: string; onFechar: () => void }) {
+  const [montado, setMontado] = useState(false);
+  const [saindo, setSaindo] = useState(false);
+  const saida = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const janela = useRef<HTMLDivElement>(null);
+
+  const [dados, setDados] = useState<Dados | null>(null);
+  const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [menu, setMenu] = useState<MenuOrganizador>("sessao");
+  const [sel, setSel] = useState<Partial<Record<MenuOrganizador, string>>>({});
+  const [lixeira, setLixeira] = useState(false);
+  const [toast, setToast] = useState<{ m: string; erro?: boolean; n: number } | null>(null);
+
+  const [termo, setTermo] = useState("");
+  const [achados, setAchados] = useState<PaginaResumo[] | null>(null);
+  const [dropAberto, setDropAberto] = useState(false);
+  const buscaRef = useRef<HTMLInputElement>(null);
+  const buscaCaixa = useRef<HTMLDivElement>(null);
+
+  const onFechar = useCallback(() => {
+    if (saida.current) return;
+    const reduz = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setSaindo(true);
+    saida.current = setTimeout(fecharDeVez, reduz ? 1 : SAIDA_MS);
+  }, [fecharDeVez]);
+  useEffect(() => () => { if (saida.current) clearTimeout(saida.current); }, []);
+  useEffect(() => { setMontado(true); }, []);
+  useCamada({ aberta: montado, fechar: onFechar, raiz: janela, modal: true });
+
+  const avisar = useCallback((m: string, erro?: boolean) => setToast({ m, erro, n: Date.now() }), []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const carregar = useCallback(async () => {
+    const r = await listarPaginas(campaignId);
+    if (!r.ok) { setErroCarga(r.error); return null; }
+    setErroCarga(null); setDados(r.data);
+    return r.data;
   }, [campaignId]);
-  const recarregar = useCallback(async () => { setErro(await carregar()); }, [carregar]);
-  useEffect(() => { void recarregar(); }, [recarregar]);
+  useEffect(() => { void carregar(); }, [carregar]);
 
-  /**
-   * Os filtros são aplicados aqui, e não refazendo a consulta a cada
-   * tecla: a lista de uma campanha cabe na memória, e ir ao servidor a
-   * cada letra tornaria a busca mais lenta do que ler.
-   */
-  const visiveis = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    return (entradas ?? []).filter((e) => {
-      if (tipo && e.tipo !== tipo) return false;
-      if (estado && e.estado !== estado) return false;
-      if (etiqueta && !e.etiquetas.includes(etiqueta)) return false;
-      if (termo && !`${e.titulo ?? ""} ${e.corpo ?? ""}`.toLowerCase().includes(termo)) return false;
-      return true;
-    });
-  }, [entradas, tipo, estado, etiqueta, busca]);
+  const paginas = useMemo(() => dados?.paginas ?? [], [dados]);
+  const numeros = useMemo(() => numerarSessoes(paginas), [paginas]);
+  const doMenu = useMemo(() => paginas.filter((p) => p.tipo === menu), [paginas, menu]);
+  const ordem: OrdemLista = dados?.ordem[menu] ?? "recentes";
 
-  const etiquetasUsadas = useMemo(
-    () => Array.from(new Set((entradas ?? []).flatMap((e) => e.etiquetas))).sort(),
-    [entradas],
-  );
-  const atual = (entradas ?? []).find((e) => e.id === selecionada) ?? null;
+  // Seleção do menu: a escolhida, se ainda existe; senão a primeira da lista.
+  const selId = useMemo(() => {
+    const s = sel[menu];
+    if (s && doMenu.some((p) => p.id === s)) return s;
+    if (!doMenu.length) return null;
+    if (menu === "sessao") {
+      return [...doMenu].sort((a, b) => (b.acontecida_em ?? b.criado_em).localeCompare(a.acontecida_em ?? a.criado_em))[0].id;
+    }
+    const fixadas = doMenu.filter((p) => p.fixada_em).sort((a, b) => a.fixada_em!.localeCompare(b.fixada_em!));
+    if (fixadas.length) return fixadas[0].id;
+    return [...doMenu].sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em))[0].id;
+  }, [sel, menu, doMenu]);
 
-  /**
-   * A operação devolve a mensagem de falha, ou null. O erro é gravado
-   * DEPOIS do recarregamento, senão a lista nova apagaria o aviso.
-   */
-  async function agir(operacao: () => Promise<string | null>) {
-    if (ocupado) return;
-    setOcupado(true);
-    try {
-      const falha = await operacao();
-      const falhaAoLer = await carregar();
-      setErro(falha ?? falhaAoLer);
-    } finally { setOcupado(false); }
+  const abrir = useCallback((id: string, tipo?: MenuOrganizador) => {
+    const t = tipo ?? paginas.find((p) => p.id === id)?.tipo;
+    if (!t) return;
+    setMenu(t); setSel((s) => ({ ...s, [t]: id })); setLixeira(false);
+  }, [paginas]);
+
+  const mexer = (fn: (ps: PaginaResumo[]) => PaginaResumo[]) => setDados((d) => (d ? { ...d, paginas: fn(d.paginas) } : d));
+
+  async function criar(tipo: MenuOrganizador, opcoes: { titulo?: string; parentId?: string } = {}) {
+    const r = await criarPagina(campaignId, tipo, opcoes);
+    if (!r.ok) { avisar(r.error, true); return; }
+    mexer((ps) => [...ps, r.data]);
+    abrir(r.data.id, tipo);
   }
 
-  async function criar(t: NarrativeTipo) {
-    await agir(async () => {
-      const r = await createNarrativeEntry(campaignId, {
-        tipo: t,
-        // Handout nasce sem título de propósito — é o único tipo que
-        // pode ficar assim, e forçar um placeholder aqui obrigaria a
-        // apagar texto que ninguém escreveu.
-        titulo: t === "handout" ? null : `${rotuloDoTipo(t)} sem título`,
-      });
-      if (!r.ok) return r.error;
-      setSelecionada(r.data.id);
-      setEstado(null);
-      return null;
-    });
+  async function preparar() {
+    const r = await prepararProximaSessao(campaignId);
+    if (!r.ok) { avisar(r.error, true); return; }
+    mexer((ps) => (ps.some((p) => p.id === r.data.id) ? ps : [...ps, r.data]));
+    abrir(r.data.id, "anotacao");
   }
 
-  return (
-    <JanelaInterna
-      aberta titulo="Organizador da campanha"
-      subtitulo="Sessões, anotações, handouts, NPCs e lugares"
-      largura={980} altura={620} onFechar={onFechar} testId="painel-janela-organizador"
-    >
-      {erro && <EstadoErro mensagem={erro} onTentarDeNovo={recarregar} testId="organizador-erro" />}
-      {entradas === null ? <EstadoCarregando /> : (
-        <div className="rv-org">
-          <div className="rv-org-lista">
-            <div className="rv-org-criar">
-              <Caption>Criar</Caption>
-              <Chips>
-                {TIPOS.map((t) => (
-                  <BotaoTecnico key={t.id} onClick={() => void criar(t.id)} desabilitado={ocupado}
-                    icone={<Plus size={12} />} testId={`organizador-criar-${t.id}`}>{t.rotulo}</BotaoTecnico>
-                ))}
-              </Chips>
+  async function mover(id: string, parentId: string | null) {
+    const antes = paginas;
+    mexer((ps) => ps.map((p) => (p.id === id ? { ...p, parent_id: parentId } : p)));
+    const r = await moverPagina(campaignId, id, parentId);
+    if (!r.ok) { setDados((d) => (d ? { ...d, paginas: antes } : d)); avisar(r.error, true); }
+  }
+
+  async function mudarOrdem(o: OrdemLista) {
+    setDados((d) => (d ? { ...d, ordem: { ...d.ordem, [menu]: o } } : d));
+    const r = await definirOrdem(campaignId, menu, o);
+    if (!r.ok) avisar(r.error, true);
+  }
+
+  async function fixar(id: string, f: boolean) {
+    const antes = paginas.find((p) => p.id === id)?.fixada_em ?? null;
+    mexer((ps) => ps.map((p) => (p.id === id ? { ...p, fixada_em: f ? new Date().toISOString() : null } : p)));
+    const r = await fixarPagina(campaignId, id, f);
+    if (!r.ok) { mexer((ps) => ps.map((p) => (p.id === id ? { ...p, fixada_em: antes } : p))); avisar(r.error, true); }
+  }
+
+  async function duplicar(id: string) {
+    const r = await duplicarPagina(campaignId, id);
+    if (!r.ok) { avisar(r.error, true); return; }
+    mexer((ps) => [...ps, r.data]);
+    abrir(r.data.id, r.data.tipo);
+  }
+
+  async function excluir(id: string) {
+    const p = paginas.find((x) => x.id === id);
+    const r = await excluirPagina(campaignId, id);
+    if (!r.ok) { avisar(r.error, true); return; }
+    // A página e as de dentro saem da lista.
+    const fora = new Set([id]);
+    let mudou = true;
+    while (mudou) {
+      mudou = false;
+      for (const x of paginas) if (x.parent_id && fora.has(x.parent_id) && !fora.has(x.id)) { fora.add(x.id); mudou = true; }
+    }
+    mexer((ps) => ps.filter((x) => !fora.has(x.id)));
+    if (p) avisar(`${tituloDe(p, numeros)} foi para a lixeira.`);
+  }
+
+  // Busca em tudo.
+  useEffect(() => {
+    const t = termo.trim();
+    if (!t) { setAchados(null); return; }
+    const h = setTimeout(async () => {
+      const r = await buscarPaginas(campaignId, t);
+      setAchados(r.ok ? r.data : []);
+    }, 220);
+    return () => clearTimeout(h);
+  }, [termo, campaignId]);
+
+  // ⌘K / Ctrl+K foca a busca em tudo.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); buscaRef.current?.focus(); setDropAberto(true); }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+
+  // Clique fora fecha o dropdown da busca.
+  useEffect(() => {
+    if (!dropAberto) return;
+    const fora = (e: PointerEvent) => { if (!buscaCaixa.current?.contains(e.target as Node)) setDropAberto(false); };
+    document.addEventListener("pointerdown", fora);
+    return () => document.removeEventListener("pointerdown", fora);
+  }, [dropAberto]);
+
+  const buscarEmTudo = (t: string) => { setTermo(t); setDropAberto(true); buscaRef.current?.focus(); };
+  const termoLimpo = termo.trim();
+  const tituloNovo = termoLimpo ? termoLimpo.charAt(0).toUpperCase() + termoLimpo.slice(1) : "";
+
+  if (!montado) return null;
+
+  const contagem = (id: MenuOrganizador) => paginas.filter((p) => p.tipo === id).length;
+  const proxima = (numeros.size || 0) + 1;
+
+  return createPortal(
+    <div className="og-fundo rc-cursor-scope" data-saindo={saindo || undefined}
+      onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
+      <div ref={janela} className="og og-ch" role="dialog" aria-modal="true" aria-label="Organizador da campanha"
+        tabIndex={-1} data-testid="painel-janela-organizador">
+        <div className="og-casco og-ch">
+          <div className="og-cab">
+            <div className="og-marca">
+              <div className="og-tag">// {dados?.campanha ?? ""}</div>
+              <h2>Organizador<span>.</span></h2>
             </div>
-
-            <div className="rv-org-filtros">
-              <label className="rv-org-busca">
-                <Search size={13} aria-hidden="true" />
-                <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Buscar por título ou texto" aria-label="Buscar no organizador"
+            <div className="og-busca-geral" ref={buscaCaixa}>
+              <label>
+                <Search size={16} strokeWidth={2} aria-hidden="true" />
+                <input ref={buscaRef} value={termo} placeholder="Buscar em tudo" aria-label="Buscar em tudo"
+                  onChange={(e) => { setTermo(e.target.value); setDropAberto(true); }}
+                  onFocus={() => setDropAberto(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && (termo || dropAberto)) { e.stopPropagation(); e.preventDefault(); if (termo) setTermo(""); else setDropAberto(false); }
+                    if (e.key === "Enter" && achados?.length) { abrir(achados[0].id, achados[0].tipo); setDropAberto(false); }
+                  }}
                   data-testid="organizador-busca" />
+                <span className="og-tag">⌘K</span>
               </label>
-              <Chips>
-                <ChipFiltro ativo={tipo === null} onClick={() => setTipo(null)} testId="organizador-filtro-todos">Todos</ChipFiltro>
-                {TIPOS.map((t) => (
-                  <ChipFiltro key={t.id} ativo={tipo === t.id} onClick={() => setTipo(tipo === t.id ? null : t.id)}
-                    testId={`organizador-filtro-${t.id}`}>{t.plural}</ChipFiltro>
-                ))}
-              </Chips>
-              <Chips>
-                {ESTADOS.map((e) => (
-                  <ChipFiltro key={e.id} ativo={estado === e.id} acento={e.id === "rascunho" ? "am" : "cy"}
-                    onClick={() => setEstado(estado === e.id ? null : e.id)}
-                    testId={`organizador-estado-${e.id}`}>{e.rotulo}</ChipFiltro>
-                ))}
-              </Chips>
-              {etiquetasUsadas.length > 0 && (
-                <Chips>
-                  {etiquetasUsadas.map((t) => (
-                    <ChipFiltro key={t} ativo={etiqueta === t} onClick={() => setEtiqueta(etiqueta === t ? null : t)}>#{t}</ChipFiltro>
-                  ))}
-                </Chips>
+              {dropAberto && termoLimpo && achados && (
+                <div className="og-drop og-rol" role="dialog" aria-label="Busca em tudo">
+                  <div className="og-drop-cab">
+                    <div className="og-tag">Cinco menus</div>
+                    <div>{achados.length ? `${achados.length} ${achados.length === 1 ? "página" : "páginas"}` : `Nada com “${termoLimpo}”`}</div>
+                  </div>
+                  {achados.length > 0 ? (
+                    <div className="og-drop-res">
+                      {achados.map((p) => (
+                        <button key={p.id} type="button" className="og-res" onClick={() => { abrir(p.id, p.tipo); setDropAberto(false); }}>
+                          <span>{tituloDe(p, numeros)}</span>
+                          <span>{menuDe(p.tipo).nome}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="og-drop-novo">
+                      <div>Criar a página “{tituloNovo}” em</div>
+                      <div>
+                        {(["npc", "lugar", "anotacao", "handout"] as const).map((t) => {
+                          const I = ICONES[t];
+                          return (
+                            <button key={t} type="button" className="og-chip" onClick={() => { setDropAberto(false); setTermo(""); void criar(t, { titulo: tituloNovo }); }}>
+                              <I size={14} aria-hidden="true" />{menuDe(t).nome}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
-
-            <ul className="rv-org-itens" data-testid="organizador-itens">
-              {visiveis.length === 0 && (
-                <li className="rv-org-vazio">
-                  {(entradas.length === 0)
-                    ? "Nada por aqui ainda. Crie a primeira entrada acima."
-                    : "Nenhuma entrada corresponde a estes filtros."}
-                </li>
-              )}
-              {visiveis.map((e) => (
-                <li key={e.id}>
-                  <button type="button"
-                    className={`rv-org-item${selecionada === e.id ? " rv-org-item--sel" : ""}`}
-                    onClick={() => setSelecionada(e.id)} data-testid="organizador-item"
-                    aria-current={selecionada === e.id}>
-                    <span className="rv-org-item-tipo">{rotuloDoTipo(e.tipo)}</span>
-                    <span className="rv-org-item-titulo">{tituloVisivel(e)}</span>
-                    {/* O selo de estado é obrigatório aqui: o narrador vê
-                        rascunho e publicado na mesma lista, e sem ele não
-                        dá para saber o que a mesa já leu. */}
-                    <span className="rv-org-selo" data-estado={e.estado}>
-                      {e.estado === "rascunho" ? <EyeOff size={11} aria-hidden="true" />
-                        : e.estado === "arquivado" ? <Archive size={11} aria-hidden="true" />
-                        : <Eye size={11} aria-hidden="true" />}
-                      {ESTADOS.find((x) => x.id === e.estado)?.rotulo}
-                    </span>
-                    {e.etiquetas.length > 0 && (
-                      <span className="rv-org-item-etiquetas">{e.etiquetas.map((t) => `#${t}`).join(" ")}</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div style={{ flex: 1 }} />
+            <button type="button" className="og-quad" aria-label="Lixeira" title="Lixeira" data-on={lixeira || undefined}
+              aria-pressed={lixeira} onClick={() => setLixeira((l) => !l)} data-testid="organizador-abrir-lixeira">
+              <Trash2 size={17} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+            <button type="button" className="og-quad" aria-label="Fechar" onClick={onFechar}>
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="rv-org-detalhe">
-            {atual ? (
-              <DetalheDaEntrada
-                key={atual.id}
-                campaignId={campaignId} entrada={atual} todas={entradas} ocupado={ocupado}
-                onSalvar={(campos) => agir(async () => {
-                  const r = await updateNarrativeEntry(campaignId, atual.id, campos);
-                  return r.ok ? null : r.error;
-                })}
-                onEstado={(novo) => agir(async () => {
-                  const r = await setNarrativeEstado(campaignId, atual.id, novo);
-                  return r.ok ? null : r.error;
-                })}
-                onVisibilidade={(ids) => agir(async () => {
-                  const r = await setNarrativeVisibility(campaignId, atual.id, ids);
-                  return r.ok ? null : r.error;
-                })}
-                onRelacionar={(outro, ligar) => agir(async () => {
-                  const r = await linkNarrativeEntries(campaignId, atual.id, outro, ligar);
-                  return r.ok ? null : r.error;
-                })}
-                onExcluir={() => setAExcluir(atual)}
-              />
+          <div className="og-corpo">
+            <nav className="og-trilha" aria-label="Menus">
+              <div className="og-tag">Menus</div>
+              {MENUS.map((m) => {
+                const I = ICONES[m.id];
+                return (
+                  <button key={m.id} type="button" className="og-cat og-ch" aria-current={!lixeira && m.id === menu}
+                    onClick={() => { setMenu(m.id); setLixeira(false); }} data-testid={`organizador-menu-${m.id}`}>
+                    <I size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{m.nome}</span><span>{dados ? contagem(m.id) : ""}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {!dados ? (
+              <div className="og-carregando" style={{ gridColumn: "2 / 4" }}>{erroCarga ?? "Carregando"}</div>
             ) : (
-              <p className="rv-org-nenhuma">
-                <FileText size={15} aria-hidden="true" />
-                Escolha uma entrada à esquerda, ou crie uma nova.
-              </p>
+              <>
+                <ListaOrganizador
+                  campaignId={campaignId} menu={menuDe(menu)} paginas={doMenu} ordem={ordem} selId={selId} numeros={numeros}
+                  onSelecionar={(id) => setSel((s) => ({ ...s, [menu]: id }))}
+                  onCriar={() => void criar(menu)}
+                  onPreparar={() => void preparar()}
+                  rotuloPreparo={`Abre o preparo da Sessão ${proxima}`}
+                  onMover={(id, pid) => void mover(id, pid)}
+                  onOrdem={(o) => void mudarOrdem(o)}
+                  onBuscarEmTudo={buscarEmTudo}
+                />
+                {selId ? (
+                  <PaginaOrganizador
+                    key={selId}
+                    campaignId={campaignId} id={selId} paginas={paginas} numeros={numeros}
+                    onAbrir={(id) => abrir(id)}
+                    onMudou={(id, campos) => mexer((ps) => ps.map((p) => (p.id === id ? { ...p, ...campos } : p)))}
+                    onCriarDentro={(pid) => void criar(menu, { parentId: pid })}
+                    onDuplicar={(id) => void duplicar(id)}
+                    onFixar={(id, f) => void fixar(id, f)}
+                    onMoverPara={(id, pid) => void mover(id, pid)}
+                    onExcluir={(id) => void excluir(id)}
+                    onErro={(m) => avisar(m, true)}
+                  />
+                ) : (
+                  <article className="og-pagina"><div className="og-sem-pagina">Nenhuma página aberta</div></article>
+                )}
+              </>
+            )}
+
+            {lixeira && (
+              <LixeiraOrganizador campaignId={campaignId} onSair={() => setLixeira(false)} onToast={avisar}
+                onRestaurada={async (id, tipo) => { await carregar(); setMenu(tipo); setSel((s) => ({ ...s, [tipo]: id })); }} />
             )}
           </div>
-        </div>
-      )}
 
-      {/* Excluir é diferente de arquivar, e o texto diz a diferença —
-          senão "arquivar" vira o botão que ninguém usa por medo. */}
-      <DialogoConfirmar
-        aberto={aExcluir !== null}
-        titulo="Excluir esta entrada?"
-        mensagem={<>
-          <strong>{aExcluir ? tituloVisivel(aExcluir) : ""}</strong> e suas relações somem para sempre.
-          Isto não é arquivar: arquivada, a entrada sai das listas e pode voltar.
-        </>}
-        rotuloConfirmar="Excluir"
-        onCancelar={() => setAExcluir(null)}
-        onConfirmar={() => {
-          const alvo = aExcluir;
-          setAExcluir(null);
-          if (!alvo) return;
-          void agir(async () => {
-            const r = await deleteNarrativeEntry(campaignId, alvo.id);
-            if (r.ok) setSelecionada(null);
-            return r.ok ? null : r.error;
-          });
-        }}
-        testId="organizador-confirmar-exclusao"
-      />
-    </JanelaInterna>
+          {toast && (
+            <div key={toast.n} className="og-toast" data-erro={toast.erro || undefined} role="status">
+              {toast.erro ? <AlertTriangle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
+              {toast.m}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,0 +1,354 @@
+"use client";
+
+/**
+ * Coluna da página (pranchetas E2-A, E3-4, E4-3, E7-4).
+ *
+ * Topo: caminho, "Salvo", o selo de quem vê (abre o popover E3-4) e o
+ * menu ⋯. Corpo: título e texto (texto simples até a fase 2, que traz
+ * o editor de blocos). Salva sozinho; se outra aba salvou antes, mostra
+ * a faixa de conflito e não grava por cima.
+ */
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  AlertTriangle, ChevronRight, Copy, FileText, MapPin, CornerDownRight, Eye, Lock, MoreHorizontal, Pin, PinOff, Plus, Trash2, Check,
+} from "lucide-react";
+import {
+  definirVisibilidade, lerPagina, salvarPagina, type Pagina, type PaginaResumo,
+} from "../../../../../../../lib/campaign/narrativeActions";
+import { lerJogadoresConvitesAction } from "../../acoes/administracaoPainel";
+import { menuDe, quando, tituloDe } from "./menus";
+import { ParticipantesDaSessao } from "./ParticipantesDaSessao";
+
+interface Pessoa { userId: string; nome: string; role: string }
+
+type Salvo = "salvo" | "salvando" | "pendente" | "erro";
+
+export function PaginaOrganizador({
+  campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro,
+}: {
+  campaignId: string;
+  id: string;
+  /** Todas as páginas fora da lixeira (para caminho e "aqui dentro"). */
+  paginas: PaginaResumo[];
+  numeros: Map<string, number>;
+  onAbrir: (id: string) => void;
+  /** Avisa a janela do que mudou nesta página (título, visibilidade…). */
+  onMudou: (id: string, campos: Partial<PaginaResumo>) => void;
+  onCriarDentro: (parentId: string) => void;
+  onDuplicar: (id: string) => void;
+  onFixar: (id: string, fixar: boolean) => void;
+  onMoverPara: (id: string, parentId: string | null) => void;
+  onExcluir: (id: string) => void;
+  onErro: (m: string) => void;
+}) {
+  const [pagina, setPagina] = useState<Pagina | null>(null);
+  const [titulo, setTitulo] = useState("");
+  const [corpo, setCorpo] = useState("");
+  const [salvo, setSalvo] = useState<Salvo>("salvo");
+  const [conflito, setConflito] = useState(false);
+  const [aberto, setAberto] = useState<"vis" | "mais" | "mover" | null>(null);
+  const [elenco, setElenco] = useState<Pessoa[] | null>(null);
+  const versao = useRef(1);
+  const sujo = useRef<{ titulo?: string; corpo?: string }>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tituloRef = useRef<HTMLTextAreaElement>(null);
+  const textoRef = useRef<HTMLTextAreaElement>(null);
+  const ovlRef = useRef<HTMLDivElement>(null);
+
+  // Carrega a página. Trocar de página grava o que estava pendente antes.
+  useEffect(() => {
+    let vivo = true;
+    setPagina(null); setConflito(false); setAberto(null); setSalvo("salvo");
+    lerPagina(campaignId, id).then((r) => {
+      if (!vivo) return;
+      if (!r.ok) { onErro(r.error); return; }
+      setPagina(r.data); setTitulo(r.data.titulo ?? ""); setCorpo(r.data.corpo ?? "");
+      versao.current = r.data.versao;
+    });
+    return () => { vivo = false; void gravar(); };
+  }, [campaignId, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function gravar() {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    const campos = sujo.current;
+    if (!Object.keys(campos).length) return;
+    sujo.current = {};
+    setSalvo("salvando");
+    const r = await salvarPagina(campaignId, id, versao.current, campos);
+    if (r.ok) {
+      versao.current = r.versao;
+      setSalvo(Object.keys(sujo.current).length ? "pendente" : "salvo");
+      onMudou(id, { ...(campos.titulo !== undefined ? { titulo: campos.titulo.trim() || null } : {}), atualizado_em: r.atualizado_em });
+    } else if (r.conflito) {
+      sujo.current = { ...campos, ...sujo.current };
+      setConflito(true); setSalvo("erro");
+    } else {
+      sujo.current = { ...campos, ...sujo.current };
+      setSalvo("erro"); onErro(r.error);
+    }
+  }
+
+  const mudar = (campo: "titulo" | "corpo", valor: string) => {
+    if (campo === "titulo") setTitulo(valor); else setCorpo(valor);
+    if (conflito) return; // não grava por cima enquanto a faixa estiver aberta
+    sujo.current = { ...sujo.current, [campo]: valor };
+    setSalvo("pendente");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { void gravar(); }, 700);
+  };
+
+  // Título e texto crescem com o conteúdo.
+  useLayoutEffect(() => {
+    for (const el of [tituloRef.current, textoRef.current]) {
+      if (!el) continue;
+      el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`;
+    }
+  }, [titulo, corpo, pagina]);
+
+  // Fecha popover com clique fora e Esc (sem fechar a janela).
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (ovlRef.current?.contains(t) || t.closest("[data-og-abre]")) return;
+      setAberto(null);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); setAberto(null); } };
+    document.addEventListener("pointerdown", fora);
+    window.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", esc, true); };
+  }, [aberto]);
+
+  // Quem está na campanha: jogadores para "Só quem eu escolher" e nomes dos presentes.
+  useEffect(() => {
+    let vivo = true;
+    lerJogadoresConvitesAction(campaignId).then((r) => {
+      if (!vivo) return;
+      if (!r.ok || !r.dados) { setElenco([]); return; }
+      setElenco(r.dados.participantes.map((p) => ({ userId: p.userId, nome: p.displayName, role: p.role })));
+    });
+    return () => { vivo = false; };
+  }, [campaignId]);
+  const jogadores = elenco?.filter((p) => p.role === "player") ?? null;
+
+  if (!pagina) return <article className="og-pagina"><div className="og-carregando">Carregando</div></article>;
+
+  const menu = menuDe(pagina.tipo);
+  const resumo = paginas.find((p) => p.id === id);
+  const fixada = !!resumo?.fixada_em;
+
+  // Caminho: Menu / pais / esta.
+  const pais: PaginaResumo[] = [];
+  let cur = resumo?.parent_id ?? null;
+  while (cur) { const p = paginas.find((x) => x.id === cur); if (!p) break; pais.unshift(p); cur = p.parent_id; }
+  const nomeAtual = tituloDe({ id, tipo: pagina.tipo, titulo: titulo || null }, numeros);
+  const filhos = paginas.filter((p) => p.parent_id === id)
+    .sort((a, b) => tituloDe(a, numeros).localeCompare(tituloDe(b, numeros), "pt-BR"));
+
+  const tag = pagina.tipo === "sessao"
+    ? `Sessão ${numeros.get(id) ?? ""} · ${new Date(pagina.acontecida_em ?? pagina.criado_em).toLocaleDateString("pt-BR")}`
+    : pagina.tipo === "npc" ? (pagina.character_id ? "PJ" : "PN")
+    : pais.length ? `${menu.singular} · dentro de ${tituloDe(pais[pais.length - 1], numeros)}` : menu.singular;
+
+  const escolhidos = pagina.escolhidos;
+  const nomeDe = (uid: string) => jogadores?.find((j) => j.userId === uid)?.nome ?? "…";
+  const quemVe = !pagina.publica ? "só você"
+    : escolhidos.length ? `você, ${escolhidos.map(nomeDe).join(", ")}` : "você e toda a mesa";
+  const rotuloVis = !pagina.publica ? "Privada" : escolhidos.length ? `Pública · ${escolhidos.length}` : "Pública · todos";
+
+  async function aplicarVis(publica: boolean, lista: string[]) {
+    const antes = pagina!;
+    setPagina({ ...antes, publica, escolhidos: publica ? lista : [] });
+    onMudou(id, { publica });
+    const r = await definirVisibilidade(campaignId, id, publica, publica && lista.length ? lista : null);
+    if (!r.ok) { setPagina(antes); onMudou(id, { publica: antes.publica }); onErro(r.error); }
+  }
+
+  const textoSalvo = salvo === "salvo" ? "Salvo" : salvo === "salvando" ? "Salvando" : salvo === "pendente" ? "Editando" : "Não salvo";
+
+  // Destinos de "Mover para dentro de…": mesmo menu, não ela nem as de dentro dela.
+  const descendentes = new Set<string>();
+  const marcar = (pid: string) => paginas.filter((p) => p.parent_id === pid).forEach((p) => { descendentes.add(p.id); marcar(p.id); });
+  marcar(id);
+  const destinos = paginas.filter((p) => p.tipo === pagina.tipo && p.id !== id && !descendentes.has(p.id))
+    .sort((a, b) => tituloDe(a, numeros).localeCompare(tituloDe(b, numeros), "pt-BR"));
+
+  return (
+    <article className="og-pagina" data-testid="organizador-pagina">
+      <div className="og-topo">
+        <span className="og-tag og-caminho">
+          {menu.nome}{pais.map((p) => <span key={p.id}> / {tituloDe(p, numeros)}</span>)} / <b>{nomeAtual}</b>
+        </span>
+        <i />
+        <span className="og-tag og-salvo" data-tom={salvo === "erro" ? "am" : undefined} data-testid="organizador-salvo">{textoSalvo}</span>
+        <button type="button" className="og-vis" data-publica={pagina.publica || undefined} data-og-abre
+          aria-expanded={aberto === "vis"} onClick={() => setAberto((a) => (a === "vis" ? null : "vis"))} data-testid="organizador-visibilidade">
+          {rotuloVis}
+        </button>
+        <button type="button" className="og-quad og-p" aria-label="Mais ações" data-og-abre aria-expanded={aberto === "mais" || aberto === "mover"}
+          onClick={() => setAberto((a) => (a ? null : "mais"))}>
+          <MoreHorizontal size={16} aria-hidden="true" />
+        </button>
+      </div>
+
+      {conflito && (
+        <div className="og-faixa" role="alert">
+          <AlertTriangle size={18} aria-hidden="true" />
+          <div>
+            <div>Esta página mudou em outra aba</div>
+            <div>O que você escreveu aqui não foi salvo. Copie antes de recarregar.</div>
+          </div>
+          <button type="button" className="og-sec" onClick={() => {
+            void navigator.clipboard?.writeText(`${titulo}\n\n${corpo}`);
+          }}>Copiar o que escrevi</button>
+          <button type="button" className="og-pri" onClick={() => {
+            sujo.current = {};
+            lerPagina(campaignId, id).then((r) => {
+              if (!r.ok) { onErro(r.error); return; }
+              setPagina(r.data); setTitulo(r.data.titulo ?? ""); setCorpo(r.data.corpo ?? "");
+              versao.current = r.data.versao; setConflito(false); setSalvo("salvo");
+              onMudou(id, { titulo: r.data.titulo, atualizado_em: r.data.atualizado_em });
+            });
+          }}>Recarregar</button>
+        </div>
+      )}
+
+      {aberto === "vis" && (
+        <div ref={ovlRef} className="og-ovl" role="dialog" aria-label="Quem vê esta página" style={{ right: 64, top: 52, width: 340, padding: 8 }}>
+          <div className="og-tag">Quem vê esta página</div>
+          <button type="button" className="og-mi" data-on={!pagina.publica || undefined} onClick={() => aplicarVis(false, [])}>
+            <span className="og-ico"><Lock size={15} aria-hidden="true" /></span>
+            <span className="og-mi-dois"><span>Privada</span><span>Só você.</span></span>
+          </button>
+          <button type="button" className="og-mi" data-on={pagina.publica || undefined} onClick={() => aplicarVis(true, escolhidos)}>
+            <span className="og-ico" style={{ color: "var(--og-ok)" }}><Eye size={15} aria-hidden="true" /></span>
+            <span className="og-mi-dois"><span>Pública</span><span>Os jogadores podem ler.</span></span>
+          </button>
+          {pagina.publica && (
+            <div className="og-alcance">
+              <div>
+                <button type="button" className="og-alc" data-on={!escolhidos.length || undefined} onClick={() => aplicarVis(true, [])}>Toda a mesa</button>
+                <button type="button" className="og-alc" data-on={escolhidos.length > 0 || undefined}
+                  disabled={!jogadores?.length}
+                  onClick={() => { if (!escolhidos.length && jogadores?.length) aplicarVis(true, [jogadores[0].userId]); }}>Só quem eu escolher</button>
+              </div>
+              {escolhidos.length > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  {(jogadores ?? []).map((j) => {
+                    const on = escolhidos.includes(j.userId);
+                    return (
+                      <button key={j.userId} type="button" className="og-mi" role="checkbox" aria-checked={on} style={{ padding: "7px 8px" }}
+                        onClick={() => {
+                          const lista = on ? escolhidos.filter((u) => u !== j.userId) : [...escolhidos, j.userId];
+                          // Desmarcar o último volta para a mesa toda: lista vazia não pode virar "ninguém".
+                          void aplicarVis(true, lista);
+                        }}>
+                        <span className="og-cx" data-ok={on || undefined}>{on && <Check size={12} strokeWidth={3} color="#06121c" aria-hidden="true" />}</span>
+                        <span style={{ flex: 1, fontSize: 13.5 }}>{j.nome}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="og-quem">Quem vê: <b>{quemVe}</b></div>
+        </div>
+      )}
+
+      {aberto === "mais" && (
+        <div ref={ovlRef} className="og-ovl" role="menu" aria-label="Mais ações" style={{ right: 24, top: 52, width: 250, padding: 6 }}>
+          <button type="button" role="menuitem" className="og-mi" onClick={() => { setAberto(null); onDuplicar(id); }}>
+            <Copy size={16} aria-hidden="true" /><span className="og-mi-t">Duplicar</span>
+          </button>
+          <button type="button" role="menuitem" className="og-mi" onClick={() => { setAberto(null); onFixar(id, !fixada); }}>
+            {fixada ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
+            <span className="og-mi-t">{fixada ? "Desafixar" : "Fixar no topo"}</span>
+          </button>
+          {menu.arvore && (
+            <button type="button" role="menuitem" className="og-mi" onClick={() => setAberto("mover")}>
+              <CornerDownRight size={16} aria-hidden="true" /><span className="og-mi-t">Mover para dentro de…</span>
+            </button>
+          )}
+          <div className="og-mi-sep" />
+          <button type="button" role="menuitem" className="og-mi" data-perigo onClick={() => { setAberto(null); onExcluir(id); }} data-testid="organizador-excluir">
+            <Trash2 size={16} aria-hidden="true" /><span className="og-mi-t">Mandar para a lixeira</span>
+          </button>
+        </div>
+      )}
+
+      {aberto === "mover" && (
+        <div ref={ovlRef} className="og-ovl og-rol" role="menu" aria-label="Mover para dentro de" style={{ right: 24, top: 52, width: 280, maxHeight: 380, padding: 6 }}>
+          <div className="og-tag">Mover para dentro de</div>
+          {resumo?.parent_id && (
+            <button type="button" role="menuitem" className="og-mi" onClick={() => { setAberto(null); onMoverPara(id, null); }}>
+              <span className="og-mi-t">Nenhuma (tirar de dentro)</span>
+            </button>
+          )}
+          {destinos.map((p) => (
+            <button key={p.id} type="button" role="menuitem" className="og-mi" data-on={p.id === resumo?.parent_id || undefined}
+              onClick={() => { setAberto(null); if (p.id !== resumo?.parent_id) onMoverPara(id, p.id); }}>
+              <span className="og-mi-t">{tituloDe(p, numeros)}</span>
+            </button>
+          ))}
+          {!destinos.length && <div className="og-quem" style={{ border: 0, marginTop: 0 }}>Nenhuma outra página em {menu.nome}.</div>}
+        </div>
+      )}
+
+      <div className="og-doc og-rol">
+        <div className="og-pg">
+          <div className="og-tag">{tag}</div>
+          <textarea ref={tituloRef} className="og-titulo" rows={1} value={titulo} aria-label="Título"
+            placeholder={pagina.tipo === "sessao" ? `Sessão ${numeros.get(id) ?? ""}` : "Sem título"}
+            onChange={(e) => mudar("titulo", e.target.value.replace(/\n/g, " "))}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); textoRef.current?.focus(); } }}
+            onBlur={() => void gravar()} data-testid="organizador-titulo" />
+          <textarea ref={textoRef} className="og-texto" value={corpo} aria-label="Texto"
+            placeholder="Escreva aqui."
+            onChange={(e) => mudar("corpo", e.target.value)} onBlur={() => void gravar()} data-testid="organizador-texto" />
+
+          {pagina.tipo === "sessao" && pagina.online_session_id && (
+            <>
+              <div className="og-dentro-cab">
+                <span>Presentes</span>
+                <i />
+                <span className="og-tag">automático</span>
+              </div>
+              <ParticipantesDaSessao campaignId={campaignId} sessionId={pagina.online_session_id}
+                pessoas={elenco ? new Map(elenco.map((p) => [p.userId, p.nome])) : null} ocupado={false} />
+            </>
+          )}
+
+          {menu.arvore && (
+            <>
+              <div className="og-dentro-cab">
+                <span>{menu.dentro}</span>
+                <span className="og-tag">{filhos.length}</span>
+                <i />
+                <span className="og-tag">automático</span>
+              </div>
+              {filhos.length > 0 && (
+                <div className="og-dentro">
+                  {filhos.map((f) => (
+                    <button key={f.id} type="button" className="og-card" onClick={() => onAbrir(f.id)}>
+                      {menu.id === "lugar" ? <MapPin size={16} aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
+                      <span>{tituloDe(f, numeros)}</span>
+                      <span className="og-tag">{menu.id === "lugar" ? "editado" : "editada"} {quando(f.atualizado_em)}</span>
+                      <ChevronRight size={16} color="var(--og-faint)" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {pais.length < 2 && (
+                <button type="button" className="og-novo-dentro" onClick={() => onCriarDentro(id)}>
+                  <Plus size={16} aria-hidden="true" />{menu.novoDentro}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -3,286 +3,349 @@
 import { getScopedTableClient } from "../auth/scopedClient";
 import { resolveCampaignAccess } from "./access";
 
-export type NarrativeTipo = "sessao" | "anotacao" | "handout" | "npc" | "lugar";
-export type NarrativeEstado = "rascunho" | "publicado" | "arquivado";
+/**
+ * Organizador da campanha (PRD_ORGANIZADOR_DA_CAMPANHA).
+ *
+ * Cada menu é uma lista de páginas. A página é um documento livre com
+ * uma visibilidade (Privada ou Pública, para a mesa toda ou escolhidos),
+ * pode ficar dentro de outra (Lugares e Anotações, até 3 níveis), pode
+ * ser fixada no topo e vai para a lixeira por 30 dias antes de sumir.
+ *
+ * Nada aqui decide quem vê o quê: a RLS (`narrativa_pode_ver_valores`)
+ * faz isso. As regras de árvore, lixeira e visibilidade também vivem no
+ * banco (migration 20261206120000), para não existirem duas versões.
+ */
 
-export interface NarrativeEntry {
+export type MenuOrganizador = "sessao" | "npc" | "handout" | "lugar" | "anotacao";
+export type OrdemLista = "recentes" | "az";
+
+/** O que a lista precisa de cada página — sem o texto. */
+export interface PaginaResumo {
   id: string;
-  campaign_id: string;
-  tipo: NarrativeTipo;
+  tipo: MenuOrganizador;
   titulo: string | null;
-  corpo: string | null;
-  etiquetas: string[];
-  estado: NarrativeEstado;
+  parent_id: string | null;
+  publica: boolean;
+  fixada_em: string | null;
+  atualizado_em: string;
+  criado_em: string;
   acontecida_em: string | null;
   online_session_id: string | null;
   character_id: string | null;
-  criado_em: string;
-  atualizado_em: string;
-  arquivado_em: string | null;
 }
 
-export interface NarrativeFiltro {
-  tipo?: NarrativeTipo;
-  etiqueta?: string;
-  estado?: NarrativeEstado;
-  busca?: string;
-  ordem?: "recentes" | "titulo" | "sessao";
+export interface Pagina extends PaginaResumo {
+  corpo: string | null;
+  versao: number;
+  /** Lista de exceções: vazia com `publica` = a mesa toda. */
+  escolhidos: string[];
+}
+
+export interface PaginaNaLixeira {
+  id: string;
+  tipo: MenuOrganizador;
+  titulo: string | null;
+  corpo: string | null;
+  excluida_em: string;
+  parent_id: string | null;
+  /** Páginas que foram excluídas junto (as de dentro). */
+  dentro: number;
+  /** Título da página de fora, se ela ainda existe. */
+  fora: string | null;
 }
 
 type Resultado<T> = { ok: true; data: T } | { ok: false; error: string };
 const FALHA = "Não foi possível completar a operação. Atualize e tente de novo.";
-
-/**
- * Conteúdo narrativo da campanha (CONT-02).
- *
- * Nada aqui decide quem vê o quê: a RLS de `campaign_narrative_entries`
- * e a função `narrativa_pode_ver` (0142) fazem isso, e este módulo só
- * conversa com elas. Filtrar no servidor de aplicação seria uma segunda
- * implementação da regra, divergindo no primeiro caso difícil.
- *
- * O `estado` também não se escreve direto por aqui — publicar, arquivar
- * e revelar têm função própria abaixo, para que "arquivado sem data" ou
- * "revelado sem limpar exceção" não sejam nem expressáveis.
- */
-export async function listNarrativeEntries(
-  campaignId: string, filtro: NarrativeFiltro = {},
-): Promise<{ entries: NarrativeEntry[]; error?: string }> {
-  try {
-    const client = await getScopedTableClient();
-    let q = client.from("campaign_narrative_entries").select("*").eq("campaign_id", campaignId);
-    if (filtro.tipo) q = q.eq("tipo", filtro.tipo);
-    if (filtro.estado) q = q.eq("estado", filtro.estado);
-    if (filtro.etiqueta) q = q.contains("etiquetas", [filtro.etiqueta]);
-    if (filtro.busca?.trim()) {
-      const termo = `%${filtro.busca.trim()}%`;
-      q = q.or(`titulo.ilike.${termo},corpo.ilike.${termo}`);
-    }
-    q = filtro.ordem === "titulo" ? q.order("titulo", { ascending: true, nullsFirst: false })
-      : filtro.ordem === "sessao" ? q.order("acontecida_em", { ascending: false, nullsFirst: false })
-      : q.order("atualizado_em", { ascending: false });
-    const { data, error } = await q;
-    if (error) throw error;
-    return { entries: (data ?? []) as NarrativeEntry[] };
-  } catch {
-    return { entries: [], error: "Não foi possível carregar o conteúdo da campanha." };
-  }
-}
+const RESUMO = "id,tipo,titulo,parent_id,publica,fixada_em,atualizado_em,criado_em,acontecida_em,online_session_id,character_id";
 
 async function exigirNarrador(campaignId: string) {
   const access = await resolveCampaignAccess(campaignId);
   if (access.kind !== "ok" || access.role !== "narrator") {
-    throw new Error("Só o narrador organiza o conteúdo da campanha.");
+    throw new Error("Só o narrador organiza a campanha.");
+  }
+  return access;
+}
+
+/** Mensagem do banco que pode ir para a tela (regras de árvore e permissão). */
+function mensagem(e: unknown): string {
+  const m = e instanceof Error ? e.message : (e as { message?: string })?.message;
+  if (m && /níveis|dentro dela mesma|mesmo menu|Lugares e Anotações|narrador/.test(m)) return m;
+  return FALHA;
+}
+
+// ── Leitura ─────────────────────────────────────────────────────────
+
+/** Todas as páginas fora da lixeira, mais a ordem escolhida em cada menu. */
+export async function listarPaginas(campaignId: string): Promise<Resultado<{
+  paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string;
+}>> {
+  try {
+    const access = await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const [p, o] = await Promise.all([
+      client.from("campaign_narrative_entries").select(RESUMO)
+        .eq("campaign_id", campaignId).is("excluida_em", null)
+        .order("atualizado_em", { ascending: false }),
+      client.from("campaign_narrative_prefs").select("tipo,ordem")
+        .eq("campaign_id", campaignId).eq("user_id", access.user.id),
+    ]);
+    if (p.error) throw p.error;
+    const ordem: Partial<Record<MenuOrganizador, OrdemLista>> = {};
+    for (const r of (o.data ?? []) as { tipo: MenuOrganizador; ordem: OrdemLista }[]) ordem[r.tipo] = r.ordem;
+    return { ok: true, data: { paginas: (p.data ?? []) as PaginaResumo[], ordem, campanha: access.campaign.name } };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) === FALHA ? "Não foi possível carregar o Organizador." : mensagem(e) };
   }
 }
 
-export async function createNarrativeEntry(campaignId: string, entrada: {
-  tipo: NarrativeTipo; titulo?: string | null; corpo?: string | null; etiquetas?: string[];
-  acontecidaEm?: string | null; onlineSessionId?: string | null; characterId?: string | null;
-}): Promise<Resultado<NarrativeEntry>> {
+export async function lerPagina(campaignId: string, id: string): Promise<Resultado<Pagina>> {
   try {
     await exigirNarrador(campaignId);
-    const titulo = entrada.titulo?.trim() || null;
-    if (!titulo && entrada.tipo !== "handout") {
-      return { ok: false, error: "Dê um título a esta entrada." };
-    }
     const client = await getScopedTableClient();
-    const { data, error } = await client.from("campaign_narrative_entries").insert({
-      campaign_id: campaignId, tipo: entrada.tipo, titulo, corpo: entrada.corpo?.trim() || null,
-      etiquetas: normalizarEtiquetas(entrada.etiquetas),
-      // Cada campo só viaja no seu tipo — o banco recusaria de todo
-      // jeito, e mandar mesmo assim tornaria o erro mais confuso.
-      acontecida_em: entrada.tipo === "sessao" ? entrada.acontecidaEm ?? null : null,
-      online_session_id: entrada.tipo === "sessao" ? entrada.onlineSessionId ?? null : null,
-      character_id: entrada.tipo === "npc" ? entrada.characterId ?? null : null,
-    }).select().single();
-    if (error) throw error;
-    return { ok: true, data: data as NarrativeEntry };
+    const [p, v] = await Promise.all([
+      client.from("campaign_narrative_entries").select(`${RESUMO},corpo,versao`)
+        .eq("campaign_id", campaignId).eq("id", id).maybeSingle(),
+      client.from("campaign_narrative_visibility").select("user_id").eq("entry_id", id),
+    ]);
+    if (p.error) throw p.error;
+    if (!p.data) return { ok: false, error: "Esta página não existe mais." };
+    return { ok: true, data: { ...(p.data as Omit<Pagina, "escolhidos">), escolhidos: (v.data ?? []).map((r) => r.user_id as string) } };
   } catch (e) {
-    return { ok: false, error: e instanceof Error && e.message.includes("narrador") ? e.message : FALHA };
+    return { ok: false, error: mensagem(e) };
   }
 }
 
-export async function updateNarrativeEntry(campaignId: string, entryId: string, campos: {
-  titulo?: string | null; corpo?: string | null; etiquetas?: string[];
-  acontecidaEm?: string | null; characterId?: string | null;
-}): Promise<Resultado<NarrativeEntry>> {
+/** Busca no título e no texto, sem acento nem maiúscula. Sem `tipo`, nos cinco menus. */
+export async function buscarPaginas(
+  campaignId: string, termo: string, tipo?: MenuOrganizador,
+): Promise<Resultado<PaginaResumo[]>> {
+  try {
+    await exigirNarrador(campaignId);
+    const t = termo.trim();
+    if (!t) return { ok: true, data: [] };
+    const client = await getScopedTableClient();
+    const { data, error } = await client.rpc("narrativa_buscar", {
+      p_campaign_id: campaignId, p_termo: t, p_tipo: tipo ?? null,
+    });
+    if (error) throw error;
+    return { ok: true, data: (data ?? []) as PaginaResumo[] };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+// ── Escrita ─────────────────────────────────────────────────────────
+
+export async function criarPagina(campaignId: string, tipo: MenuOrganizador, opcoes: {
+  titulo?: string | null; parentId?: string | null; corpo?: string | null;
+} = {}): Promise<Resultado<PaginaResumo>> {
+  try {
+    const access = await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data, error } = await client.from("campaign_narrative_entries").insert({
+      campaign_id: campaignId, tipo, titulo: opcoes.titulo?.trim() || null,
+      corpo: opcoes.corpo ?? null, parent_id: opcoes.parentId ?? null,
+      publica: false, criado_por: access.user.id,
+      acontecida_em: tipo === "sessao" ? new Date().toISOString() : null,
+    }).select(RESUMO).single();
+    if (error) throw error;
+    return { ok: true, data: data as PaginaResumo };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+/**
+ * Salva título e texto. `versao` é a que a tela carregou: se outra aba
+ * salvou antes, nada é gravado e volta `conflito` (Parte 2, 3.7).
+ */
+export async function salvarPagina(campaignId: string, id: string, versao: number, campos: {
+  titulo?: string | null; corpo?: string | null;
+}): Promise<{ ok: true; versao: number; atualizado_em: string } | { ok: false; conflito?: boolean; error: string }> {
   try {
     await exigirNarrador(campaignId);
     const patch: Record<string, unknown> = {};
     if (campos.titulo !== undefined) patch.titulo = campos.titulo?.trim() || null;
-    if (campos.corpo !== undefined) patch.corpo = campos.corpo?.trim() || null;
-    if (campos.etiquetas !== undefined) patch.etiquetas = normalizarEtiquetas(campos.etiquetas);
-    if (campos.acontecidaEm !== undefined) patch.acontecida_em = campos.acontecidaEm;
-    if (campos.characterId !== undefined) patch.character_id = campos.characterId;
+    if (campos.corpo !== undefined) patch.corpo = campos.corpo ?? null;
     const client = await getScopedTableClient();
     const { data, error } = await client.from("campaign_narrative_entries")
-      .update(patch).eq("id", entryId).eq("campaign_id", campaignId).select().single();
+      .update(patch).eq("id", id).eq("campaign_id", campaignId).eq("versao", versao)
+      .select("versao,atualizado_em").maybeSingle();
     if (error) throw error;
-    return { ok: true, data: data as NarrativeEntry };
-  } catch {
-    return { ok: false, error: FALHA };
+    if (!data) return { ok: false, conflito: true, error: "Esta página mudou em outra aba." };
+    return { ok: true, versao: data.versao as number, atualizado_em: data.atualizado_em as string };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
 /**
- * Publicar, arquivar e voltar a rascunho. `arquivado_em` acompanha o
- * estado aqui porque o banco exige os dois juntos — e exige de
- * propósito: arquivado sem data seria um registro sem quando.
+ * Privada, Pública para a mesa toda, ou Pública só para escolhidos —
+ * uma RPC, uma transação: a lista nunca fica vazia por engano, o que
+ * nesta modelagem revelaria a página para todos.
  */
-export async function setNarrativeEstado(
-  campaignId: string, entryId: string, estado: NarrativeEstado,
-): Promise<Resultado<NarrativeEntry>> {
-  try {
-    await exigirNarrador(campaignId);
-    const client = await getScopedTableClient();
-    const { data, error } = await client.from("campaign_narrative_entries")
-      .update({ estado, arquivado_em: estado === "arquivado" ? new Date().toISOString() : null })
-      .eq("id", entryId).eq("campaign_id", campaignId).select().single();
-    if (error) throw error;
-    return { ok: true, data: data as NarrativeEntry };
-  } catch {
-    return { ok: false, error: FALHA };
-  }
-}
-
-/**
- * Exceção de visibilidade, numa transação só (RPC `set_narrative_visibility`,
- * 0143).
- *
- * Antes isto eram duas instruções, apagar e inserir. Falhar entre elas
- * deixava a lista vazia — que nesta modelagem significa "a mesa toda
- * vê". A falha revelava. Num recurso cujo propósito é o segredo, o erro
- * tem de cair para o lado de esconder.
- *
- * `null` ou lista vazia = revelar para a mesa toda. Não se insere uma
- * linha por jogador para dizer "todos": com linhas por jogador, quem
- * entrasse na campanha depois ficaria de fora sem ninguém perceber.
- */
-export async function setNarrativeVisibility(
-  campaignId: string, entryId: string, userIds: string[] | null,
+export async function definirVisibilidade(
+  campaignId: string, id: string, publica: boolean, escolhidos: string[] | null,
 ): Promise<Resultado<null>> {
   try {
     await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
-    const { error } = await client.rpc("set_narrative_visibility", {
-      p_entry_id: entryId,
-      p_user_ids: userIds && userIds.length > 0 ? userIds : null,
+    const { error } = await client.rpc("narrativa_definir_visibilidade", {
+      p_entry: id, p_publica: publica, p_user_ids: publica && escolhidos && escolhidos.length ? escolhidos : null,
     });
     if (error) throw error;
     return { ok: true, data: null };
-  } catch {
-    return { ok: false, error: FALHA };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
-/**
- * Excluir de vez — diferente de arquivar, e por isso função própria. As
- * relações e os comentários vão junto por cascata do banco; o texto da
- * confirmação na interface é que precisa dizer isso a quem clica.
- */
-export async function deleteNarrativeEntry(campaignId: string, entryId: string): Promise<Resultado<null>> {
+export async function fixarPagina(campaignId: string, id: string, fixar: boolean): Promise<Resultado<null>> {
   try {
     await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
     const { error } = await client.from("campaign_narrative_entries")
-      .delete().eq("id", entryId).eq("campaign_id", campaignId);
+      .update({ fixada_em: fixar ? new Date().toISOString() : null }).eq("id", id).eq("campaign_id", campaignId);
     if (error) throw error;
     return { ok: true, data: null };
-  } catch {
-    return { ok: false, error: FALHA };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
-/** Relação simétrica: o par é ordenado aqui para bater com o check do banco. */
-export async function linkNarrativeEntries(
-  campaignId: string, a: string, b: string, ligar: boolean,
-): Promise<Resultado<null>> {
+/** Põe a página dentro de outra (ou na raiz, com `null`). O banco recusa 4º nível e ciclo. */
+export async function moverPagina(campaignId: string, id: string, parentId: string | null): Promise<Resultado<null>> {
   try {
     await exigirNarrador(campaignId);
-    if (a === b) return { ok: false, error: "Um item não se relaciona consigo mesmo." };
-    const [entry_a, entry_b] = a < b ? [a, b] : [b, a];
     const client = await getScopedTableClient();
-    const { error } = ligar
-      ? await client.from("campaign_narrative_links").upsert({ campaign_id: campaignId, entry_a, entry_b })
-      : await client.from("campaign_narrative_links").delete().eq("entry_a", entry_a).eq("entry_b", entry_b);
+    const { error } = await client.from("campaign_narrative_entries")
+      .update({ parent_id: parentId }).eq("id", id).eq("campaign_id", campaignId);
     if (error) throw error;
     return { ok: true, data: null };
-  } catch {
-    return { ok: false, error: FALHA };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
-export interface NarrativeComment {
-  id: string; entry_id: string; autor_id: string; corpo: string;
-  criado_em: string; editado_em: string | null;
+/** Cópia Privada, no mesmo lugar — é como se faz a versão que a mesa conhece. */
+export async function duplicarPagina(campaignId: string, id: string): Promise<Resultado<PaginaResumo>> {
+  const original = await lerPagina(campaignId, id);
+  if (!original.ok) return original;
+  const p = original.data;
+  return criarPagina(campaignId, p.tipo === "sessao" ? "anotacao" : p.tipo, {
+    titulo: `${p.titulo?.trim() || "Sem título"} (cópia)`,
+    corpo: p.corpo,
+    parentId: p.tipo === "sessao" ? null : p.parent_id,
+  });
 }
 
-export async function listNarrativeComments(entryId: string): Promise<{ comments: NarrativeComment[]; error?: string }> {
+export async function definirOrdem(campaignId: string, tipo: MenuOrganizador, ordem: OrdemLista): Promise<Resultado<null>> {
   try {
+    const access = await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
-    const { data, error } = await client.from("campaign_narrative_comments")
-      .select("id,entry_id,autor_id,corpo,criado_em,editado_em").eq("entry_id", entryId).order("criado_em");
+    const { error } = await client.from("campaign_narrative_prefs")
+      .upsert({ campaign_id: campaignId, user_id: access.user.id, tipo, ordem });
     if (error) throw error;
-    return { comments: (data ?? []) as NarrativeComment[] };
-  } catch {
-    return { comments: [], error: "Não foi possível carregar os comentários." };
+    return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
 /**
- * Comentar, editar e remover. A autoria não vem do cliente: a RLS exige
- * `autor_id = auth.uid()` no insert, então assinar como outro não é
- * possível nem mandando o id de outra pessoa. Remover é do autor OU do
- * narrador; editar é só do autor — o narrador apaga, mas não reescreve
- * a fala de ninguém.
+ * "Preparar a próxima sessão" (Parte 6, 7.2): abre "Preparo — Sessão N"
+ * em Anotações, criando-a Privada e vazia se ainda não existe. N é o
+ * número da próxima sessão: as sessões fora da lixeira, mais um.
  */
-export async function addNarrativeComment(entryId: string, campaignId: string, corpo: string): Promise<Resultado<null>> {
+export async function prepararProximaSessao(campaignId: string): Promise<Resultado<PaginaResumo>> {
   try {
-    const texto = corpo.trim();
-    if (!texto) return { ok: false, error: "Escreva algo antes de enviar." };
-    const access = await resolveCampaignAccess(campaignId);
-    if (access.kind !== "ok") throw new Error("Sem acesso.");
+    await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
-    const { error } = await client.from("campaign_narrative_comments")
-      .insert({ entry_id: entryId, campaign_id: campaignId, autor_id: access.user.id, corpo: texto });
+    const { count, error } = await client.from("campaign_narrative_entries")
+      .select("id", { count: "exact", head: true })
+      .eq("campaign_id", campaignId).eq("tipo", "sessao").is("excluida_em", null);
     if (error) throw error;
-    return { ok: true, data: null };
-  } catch {
-    return { ok: false, error: FALHA };
+    const titulo = `Preparo — Sessão ${(count ?? 0) + 1}`;
+    const existente = await client.from("campaign_narrative_entries").select(RESUMO)
+      .eq("campaign_id", campaignId).eq("tipo", "anotacao").eq("titulo", titulo).is("excluida_em", null)
+      .limit(1).maybeSingle();
+    if (existente.error) throw existente.error;
+    if (existente.data) return { ok: true, data: existente.data as PaginaResumo };
+    return criarPagina(campaignId, "anotacao", { titulo });
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
-export async function editNarrativeComment(commentId: string, corpo: string): Promise<Resultado<null>> {
+// ── Lixeira ─────────────────────────────────────────────────────────
+
+export async function excluirPagina(campaignId: string, id: string): Promise<Resultado<null>> {
   try {
-    const texto = corpo.trim();
-    if (!texto) return { ok: false, error: "Escreva algo antes de salvar." };
+    await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
-    const { error } = await client.from("campaign_narrative_comments")
-      .update({ corpo: texto, editado_em: new Date().toISOString() }).eq("id", commentId);
+    const { error } = await client.rpc("narrativa_excluir", { p_entry: id });
     if (error) throw error;
     return { ok: true, data: null };
-  } catch {
-    return { ok: false, error: FALHA };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
-export async function deleteNarrativeComment(commentId: string): Promise<Resultado<null>> {
+export async function restaurarPagina(campaignId: string, id: string): Promise<Resultado<null>> {
   try {
+    await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
-    const { error } = await client.from("campaign_narrative_comments").delete().eq("id", commentId);
+    const { error } = await client.rpc("narrativa_restaurar", { p_entry: id });
     if (error) throw error;
     return { ok: true, data: null };
-  } catch {
-    return { ok: false, error: FALHA };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
   }
 }
 
-/** Etiquetas são o que substitui o tipo "outros": minúsculas, sem repetição, sem vazias. */
-function normalizarEtiquetas(etiquetas?: string[]): string[] {
-  if (!etiquetas) return [];
-  return Array.from(new Set(etiquetas.map((e) => e.trim().toLowerCase()).filter(Boolean)));
+/** Excluir de vez: a página e as que estavam dentro somem (cascata do banco). */
+export async function excluirDeVez(campaignId: string, id: string): Promise<Resultado<null>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { error } = await client.from("campaign_narrative_entries")
+      .delete().eq("id", id).eq("campaign_id", campaignId).not("excluida_em", "is", null);
+    if (error) throw error;
+    return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
 }
+
+export async function listarLixeira(campaignId: string): Promise<Resultado<PaginaNaLixeira[]>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data, error } = await client.from("campaign_narrative_entries")
+      .select("id,tipo,titulo,corpo,excluida_em,excluida_com,parent_id")
+      .eq("campaign_id", campaignId).not("excluida_em", "is", null)
+      .order("excluida_em", { ascending: false });
+    if (error) throw error;
+    const linhas = (data ?? []) as (Omit<PaginaNaLixeira, "dentro" | "fora"> & { excluida_com: string | null })[];
+    const paisIds = [...new Set(linhas.map((l) => l.parent_id).filter((x): x is string => !!x))];
+    const pais = paisIds.length
+      ? await client.from("campaign_narrative_entries").select("id,titulo,excluida_em").in("id", paisIds)
+      : { data: [] as { id: string; titulo: string | null; excluida_em: string | null }[] };
+    const fora = new Map((pais.data ?? []).filter((p) => !p.excluida_em).map((p) => [p.id, p.titulo?.trim() || "Sem título"]));
+    return {
+      ok: true,
+      data: linhas.filter((l) => !l.excluida_com).map((l) => ({
+        id: l.id, tipo: l.tipo, titulo: l.titulo, corpo: l.corpo, excluida_em: l.excluida_em, parent_id: l.parent_id,
+        dentro: linhas.filter((x) => x.excluida_com === l.id).length,
+        fora: l.parent_id ? fora.get(l.parent_id) ?? null : null,
+      })),
+    };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+// ── Sessões (Parte 1) ───────────────────────────────────────────────
 
 export interface SessionParticipant {
   user_id: string;
@@ -293,14 +356,8 @@ export interface SessionParticipant {
 }
 
 /**
- * Participantes de uma sessão registrada (CONT-04).
- *
- * A lista é acumulada pelos batimentos durante a sessão — não é uma
- * foto do fim, que registraria só quem ficou até o fim. Quem estava com
- * "Aparecer offline" não está aqui, por PRES-01.
- *
- * A RLS segue a visibilidade da própria entrada: enquanto o registro é
- * rascunho, só o narrador lê.
+ * Participantes de uma sessão registrada (0146), acumulados pelos
+ * batimentos. Quem estava com "Aparecer offline" não está aqui (PRES-01).
  */
 export async function listSessionParticipants(sessionId: string): Promise<{
   participants: SessionParticipant[]; error?: string;

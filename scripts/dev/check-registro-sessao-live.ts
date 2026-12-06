@@ -68,10 +68,10 @@ async function abrirMenu(page: Page) {
  * por isso o menu da mesa não é alcançável enquanto ela estiver aberta.
  */
 async function fecharJanela(page: Page) {
-  const fechar = page.locator('[data-testid="painel-janela-fechar"]');
-  if (await fechar.count() > 0) {
-    await fechar.first().click();
-    await page.waitForSelector(".pn-jan-fundo", { state: "detached", timeout: 10000 }).catch(() => {});
+  const janela = page.locator('[data-testid="painel-janela-organizador"]');
+  if (await janela.count() > 0) {
+    await janela.locator('[aria-label="Fechar"]').first().click();
+    await page.waitForSelector('[data-testid="painel-janela-organizador"]', { state: "detached", timeout: 10000 }).catch(() => {});
   }
 }
 
@@ -124,7 +124,7 @@ async function main() {
       await po.goto(`${BASE_URL}/mesas`, { waitUntil: "networkidle" });
       await po.locator('[data-testid="topbar-perfil"]').click();
       await po.locator('[data-testid="account-aparecer-offline"]').click();
-      await po.locator(".ra-toast", { hasText: "Você está aparecendo offline." }).waitFor({ timeout: 15000 });
+      await po.locator(".v1-toast", { hasText: "Você está aparecendo offline." }).waitFor({ timeout: 15000 });
     }
 
     // --- 1. Iniciar a sessão pela UI faz nascer o registro ---
@@ -135,9 +135,9 @@ async function main() {
       await pn.waitForFunction(() =>
         document.querySelector(".rv-session-status")?.textContent?.trim() === "ONLINE", null, { timeout: 15000 });
       const { data } = await admin.from("campaign_narrative_entries")
-        .select("tipo,estado,online_session_id,titulo,acontecida_em").eq("campaign_id", campaignId);
-      registrar("1 (iniciar a sessão cria uma entrada de sessão em rascunho)",
-        data?.length === 1 && data[0].tipo === "sessao" && data[0].estado === "rascunho"
+        .select("tipo,publica,online_session_id,titulo,acontecida_em").eq("campaign_id", campaignId);
+      registrar("1 (iniciar a sessão cria a página da sessão, Privada e sem título)",
+        data?.length === 1 && data[0].tipo === "sessao" && data[0].publica === false && data[0].titulo === null
         && !!data[0].online_session_id && !!data[0].acontecida_em,
         `entradas=${data?.length}, título="${data?.[0]?.titulo}"`);
     }
@@ -147,8 +147,8 @@ async function main() {
       await abrirOrganizador(pn);
       await pn.waitForSelector('[data-testid="organizador-item"]', { timeout: 15000 });
       const texto = (await pn.locator('[data-testid="organizador-item"]').first().textContent()) ?? "";
-      registrar("2 (o registro nasce no organizador, marcado como rascunho)",
-        /Sessão/.test(texto) && /Rascunho/.test(texto), `"${texto.trim().replace(/\s+/g, " ")}"`);
+      registrar("2 (o registro nasce no organizador como Sessão 1)",
+        /Sessão 1/.test(texto), `"${texto.trim().replace(/\s+/g, " ")}"`);
     }
 
     // --- 3. O narrador já está na lista, como autor ---
@@ -221,7 +221,7 @@ async function main() {
     }
 
     if (process.argv.includes("--captura")) {
-      await pn.locator('[data-testid="organizador-detalhe"]').screenshot({ path: "/tmp/registro-sessao.png" });
+      await pn.locator('[data-testid="organizador-pagina"]').screenshot({ path: "/tmp/registro-sessao.png" });
       console.log("captura: /tmp/registro-sessao.png");
     }
 

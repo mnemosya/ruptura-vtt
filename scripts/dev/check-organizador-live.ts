@@ -1,11 +1,11 @@
 /**
- * CONT-03 — o organizador da campanha em navegador real, pelos
- * critérios de aceite: criar, editar, filtrar, relacionar, arquivar e
- * localizar; visibilidade evidente; revelar/ocultar na lista e no
- * detalhe; confirmação para destrutivo; e o editor de REGRAS continuando
- * acessível sem ambiguidade de nome.
+ * Organizador da campanha (fase 1 do porte) em navegador real:
+ * três colunas, listas vazias, criar e salvar sozinho, páginas dentro
+ * de páginas, busca no menu e em tudo (sem acento), visibilidade,
+ * fixar, "Preparar próxima sessão", lixeira (restaurar e excluir de
+ * vez) e a faixa de conflito entre abas.
  *
- * Uso: npx tsx scripts/dev/check-organizador-live.ts
+ * Uso: npx tsx scripts/dev/check-organizador-live.ts [--captura]
  * (servidor dev já rodando em localhost:3000).
  */
 
@@ -44,15 +44,20 @@ async function criarConta(prefixo: string, nome: string) {
   criados.usuarios.push(data.user.id);
   return { id: data.user.id, email, senha };
 }
-async function contextoDe(email: string, senha: string) {
+async function sessaoDe(email: string, senha: string) {
   const anon = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await anon.auth.signInWithPassword({ email, password: senha });
   if (error || !data.session) throw new Error(`Falha ao logar ${email}: ${error?.message}`);
+  return { anon, session: data.session };
+}
+async function contextoDe(email: string, senha: string) {
+  const { session } = await sessaoDe(email, senha);
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE_URL });
   await context.addCookies([{
     name: "ruptura_auth",
-    value: JSON.stringify({ access_token: data.session.access_token, refresh_token: data.session.refresh_token }),
+    value: JSON.stringify({ access_token: session.access_token, refresh_token: session.refresh_token }),
     domain: "localhost", path: "/", httpOnly: true, secure: false, sameSite: "Lax",
     expires: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7,
   }]);
@@ -60,34 +65,46 @@ async function contextoDe(email: string, senha: string) {
 }
 
 async function abrirMenu(page: Page) {
-  await fecharJanela(page);
   if (await page.locator(".rv-menu-mesa").count() === 0) {
     await page.locator('[data-testid="vtt-menu-mesa-btn"]').click();
   }
   await page.waitForSelector(".rv-menu-mesa", { timeout: 10000 });
 }
-/**
- * A janela é modal: o fundo dela (`pn-jan-fundo`) intercepta cliques, e
- * por isso o menu da mesa não é alcançável enquanto ela estiver aberta.
- */
-async function fecharJanela(page: Page) {
-  const fechar = page.locator('[data-testid="painel-janela-fechar"]');
-  if (await fechar.count() > 0) {
-    await fechar.first().click();
-    await page.waitForSelector(".pn-jan-fundo", { state: "detached", timeout: 10000 }).catch(() => {});
-  }
-}
-
 async function abrirOrganizador(page: Page) {
   await abrirMenu(page);
   await page.locator(".rv-menu-mesa-item", { hasText: "Organizador" }).first().click();
-  await page.waitForSelector('[data-testid="painel-janela-organizador"]', { timeout: 15000 });
+  await page.waitForSelector('[data-testid="painel-janela-organizador"] .og-trilha', { timeout: 15000 });
 }
-const itens = (page: Page) => page.locator('[data-testid="organizador-item"]');
+const J = '[data-testid="painel-janela-organizador"]';
+const itens = (page: Page) => page.locator(`${J} [data-testid="organizador-item"]`);
+const menu = (page: Page, id: string) => page.locator(`[data-testid="organizador-menu-${id}"]`).click();
+async function esperarSalvo(page: Page) {
+  await page.waitForFunction(() =>
+    document.querySelector('[data-testid="organizador-salvo"]')?.textContent?.trim() === "Salvo", null, { timeout: 15000 });
+}
+async function entradas(campaignId: string, filtro: Record<string, unknown> = {}) {
+  let q = admin.from("campaign_narrative_entries").select("id,tipo,titulo,corpo,parent_id,publica,fixada_em,excluida_em,versao").eq("campaign_id", campaignId);
+  for (const [k, v] of Object.entries(filtro)) q = v === null ? q.is(k, null) : q.eq(k, v as string);
+  const { data } = await q;
+  return data ?? [];
+}
+
+/** A gravação é assíncrona: espera o banco refletir a ação (até 10 s). */
+async function ate(cond: () => Promise<boolean>) {
+  for (let i = 0; i < 40; i++) { if (await cond()) return; await new Promise((r) => setTimeout(r, 250)); }
+}
+
+const CAPTURA = process.argv.includes("--captura");
+async function cap(page: Page, nome: string) {
+  if (!CAPTURA) return;
+  await page.waitForTimeout(350);
+  await page.locator(J).screenshot({ path: `/tmp/organizador-${nome}.png` });
+}
 
 async function limpar() {
   for (const cid of criados.campanhas) {
     await admin.from("campaign_narrative_entries").delete().eq("campaign_id", cid);
+    await admin.from("campaign_narrative_prefs").delete().eq("campaign_id", cid);
     await admin.from("campaign_session_heartbeats").delete().eq("campaign_id", cid);
     await admin.from("campaign_online_sessions").delete().eq("campaign_id", cid);
     await admin.from("vtt_scenes").delete().eq("campaign_id", cid);
@@ -119,183 +136,203 @@ async function main() {
     await pn.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
     await pn.waitForSelector(".rv-ferramentas", { timeout: 20000 });
 
-    // --- 1. As duas janelas existem com nomes que não se confundem ---
+    // 1. Nomes que não se confundem no menu da mesa.
     {
       await abrirMenu(pn);
       const texto = (await pn.locator(".rv-menu-mesa").textContent()) ?? "";
-      registrar("1 (organizador e editor de regras têm nomes distintos no menu)",
-        texto.includes("Organizador") && texto.includes("Regras da campanha") && !texto.includes("Conteúdo da campanha"),
-        `menu tem Organizador=${texto.includes("Organizador")}, Regras=${texto.includes("Regras da campanha")}`);
+      registrar("1 (Organizador e Regras da campanha com nomes distintos)",
+        texto.includes("Organizador") && texto.includes("Regras da campanha"), `menu ok`);
     }
 
-    // --- 2. Abre vazio, dizendo que está vazio ---
+    // 2. Três colunas e lista vazia com o texto da prancheta E7-1.
     {
       await abrirOrganizador(pn);
-      const vazio = await pn.locator(".rv-org-vazio").textContent();
-      registrar("2 (abre vazio e explica o vazio, em vez de só não mostrar nada)",
-        await itens(pn).count() === 0 && /Crie a primeira/.test(vazio ?? ""), `"${vazio?.trim()}"`);
+      const colunas = await pn.locator(`${J} .og-corpo`).evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+      const chanfro = await pn.locator(J).evaluate((el) => getComputedStyle(el).clipPath);
+      await menu(pn, "anotacao");
+      const vazio = (await pn.locator('[data-testid="organizador-vazio"]').textContent()) ?? "";
+      await cap(pn, "vazio");
+      registrar("2 (três colunas chanfradas; lista vazia explica o vazio)",
+        colunas.startsWith("232px 320px") && chanfro.startsWith("polygon") && vazio.includes("Nenhuma anotação"),
+        `colunas="${colunas}", chanfro=${chanfro.startsWith("polygon")}, vazio ok=${vazio.includes("Nenhuma anotação")}`);
     }
 
-    // --- 3. Criar: os cinco tipos, e nasce como rascunho ---
+    // 3. Criar um lugar: nasce Privado e salva sozinho.
+    let beldran = "";
     {
-      for (const t of ["sessao", "anotacao", "handout", "npc", "lugar"]) {
-        await pn.locator(`[data-testid="organizador-criar-${t}"]`).click();
-        await pn.waitForTimeout(350);
-      }
-      await pn.waitForFunction(() => document.querySelectorAll('[data-testid="organizador-item"]').length === 5, null, { timeout: 15000 });
-      const { data } = await admin.from("campaign_narrative_entries").select("tipo,estado").eq("campaign_id", campaignId);
-      registrar("3 (cria os cinco tipos, todos nascendo rascunho)",
-        data?.length === 5 && data.every((e) => e.estado === "rascunho"),
-        `criadas=${data?.length}, todas rascunho=${data?.every((e) => e.estado === "rascunho")}`);
+      await menu(pn, "lugar");
+      await pn.locator('[data-testid="organizador-novo"]').click();
+      await pn.waitForSelector('[data-testid="organizador-titulo"]', { timeout: 10000 });
+      await pn.locator('[data-testid="organizador-titulo"]').fill("Beldran");
+      await pn.locator('[data-testid="organizador-texto"]').fill("Neblina de óleo sobre o porto.");
+      await esperarSalvo(pn);
+      const [e] = await entradas(campaignId, { tipo: "lugar" });
+      beldran = e?.id ?? "";
+      registrar("3 (cria Privado e salva sozinho)",
+        e?.titulo === "Beldran" && e.corpo?.includes("Neblina") && e.publica === false && e.versao > 1,
+        `titulo=${e?.titulo}, publica=${e?.publica}, versao=${e?.versao}`);
     }
 
-    // --- 4. O estado é evidente na lista, sem abrir o item ---
+    // 4. Página dentro de página.
     {
-      const selos = await pn.locator(".rv-org-selo").allTextContents();
-      registrar("4 (o selo de estado aparece em cada linha da lista)",
-        selos.length === 5 && selos.every((s) => s.trim() === "Rascunho"), `selos=${JSON.stringify(selos)}`);
+      await pn.locator(".og-novo-dentro").click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "", null, { timeout: 10000 });
+      await pn.locator('[data-testid="organizador-titulo"]').fill("Distrito Portuário");
+      await esperarSalvo(pn);
+      const filho = (await entradas(campaignId, { tipo: "lugar" })).find((x) => x.titulo === "Distrito Portuário");
+      const caminho = (await pn.locator(".og-caminho").textContent()) ?? "";
+      registrar("4 (cria lugar dentro de outro e mostra o caminho)",
+        filho?.parent_id === beldran && caminho.includes("Beldran"), `parent ok=${filho?.parent_id === beldran}, caminho="${caminho}"`);
     }
 
-    // --- 5. Editar: título, texto e etiquetas, com salvamento explícito ---
+    // 5. Busca do menu pelo texto.
     {
-      await pn.locator('[data-testid="organizador-item"]').filter({ hasText: "NPC" }).first().click();
-      await pn.waitForSelector('[data-testid="organizador-detalhe"]', { timeout: 10000 });
-      const salvar = pn.locator('[data-testid="organizador-salvar"]');
-      const antesDeMexer = (await salvar.textContent())?.trim();
-      await pn.locator('[data-testid="organizador-titulo"]').fill("Taverneiro Brum");
-      await pn.locator('[data-testid="organizador-corpo"]').fill("Guarda a chave do porão.");
-      await pn.locator('[data-testid="organizador-etiquetas"]').fill("vila-alta, chave");
-      const depoisDeMexer = (await salvar.textContent())?.trim();
-      await salvar.click();
-      await pn.waitForFunction(() =>
-        document.querySelector('[data-testid="organizador-salvar"]')?.textContent?.trim() === "Salvo",
-        null, { timeout: 15000 });
-      const { data } = await admin.from("campaign_narrative_entries")
-        .select("titulo,corpo,etiquetas").eq("campaign_id", campaignId).eq("tipo", "npc").single();
-      registrar("5 (edita e salva; o botão distingue pendente de salvo)",
-        antesDeMexer === "Salvo" && depoisDeMexer === "Salvar"
-        && data?.titulo === "Taverneiro Brum" && data.etiquetas.includes("vila-alta"),
-        `botão ${antesDeMexer}→${depoisDeMexer}, etiquetas=${JSON.stringify(data?.etiquetas)}`);
-    }
-
-    // --- 6. Buscar encontra pelo texto, não só pelo título ---
-    {
-      await pn.locator('[data-testid="organizador-busca"]').fill("porão");
+      await pn.locator(".og-busca-menu input").fill("neblina");
       await pn.waitForFunction(() => document.querySelectorAll('[data-testid="organizador-item"]').length === 1, null, { timeout: 10000 });
       const achado = (await itens(pn).first().textContent()) ?? "";
-      await pn.locator('[data-testid="organizador-busca"]').fill("");
-      registrar("6 (busca encontra pelo corpo do texto, não só pelo título)",
-        achado.includes("Taverneiro Brum"), `achou "${achado.trim().slice(0, 40)}"`);
+      await pn.locator(".og-busca-menu input").fill("");
+      registrar("5 (busca do menu acha pelo texto)", achado.includes("Beldran"), `achou "${achado.trim().slice(0, 30)}"`);
     }
 
-    // --- 7. Filtrar por tipo e por etiqueta ---
+    // 6. Busca em tudo sem acento; 7. sem resultado oferece criar.
     {
-      await pn.locator('[data-testid="organizador-filtro-lugar"]').click();
-      await pn.waitForFunction(() => document.querySelectorAll('[data-testid="organizador-item"]').length === 1, null, { timeout: 10000 });
-      const porTipo = await itens(pn).count();
-      await pn.locator('[data-testid="organizador-filtro-lugar"]').click();
-      await pn.locator(".rv-org-chip", { hasText: "#vila-alta" }).click();
-      await pn.waitForFunction(() => document.querySelectorAll('[data-testid="organizador-item"]').length === 1, null, { timeout: 10000 });
-      const porEtiqueta = (await itens(pn).first().textContent()) ?? "";
-      await pn.locator(".rv-org-chip", { hasText: "#vila-alta" }).click();
-      registrar("7 (filtra por tipo e por etiqueta)",
-        porTipo === 1 && porEtiqueta.includes("Taverneiro Brum"), `tipo=${porTipo}, etiqueta ok`);
+      await pn.locator('[data-testid="organizador-busca"]').fill("distrito portuario");
+      await pn.waitForSelector(".og-res", { timeout: 10000 });
+      const res = (await pn.locator(".og-res").first().textContent()) ?? "";
+      registrar("6 (busca em tudo ignora acento)", res.includes("Distrito Portuário"), `"${res.trim()}"`);
+
+      await pn.locator('[data-testid="organizador-busca"]').fill("karsa");
+      await pn.waitForSelector(".og-drop-novo", { timeout: 10000 });
+      await cap(pn, "busca");
+      await pn.locator(".og-chip", { hasText: "Anotações" }).click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Karsa", null, { timeout: 10000 });
+      const [nota] = await entradas(campaignId, { tipo: "anotacao" });
+      registrar("7 (busca sem resultado cria a página no menu escolhido)", nota?.titulo === "Karsa", `titulo=${nota?.titulo}`);
     }
 
-    // --- 8. Revelar à mesa: o estado muda no banco e na lista ---
+    // 8. Visibilidade: Pública para a mesa; a jogadora lê só ela.
     {
-      await itens(pn).filter({ hasText: "Taverneiro Brum" }).first().click();
-      await pn.locator('[data-testid="organizador-revelar"]').click();
-      await pn.waitForFunction(() =>
-        !!Array.from(document.querySelectorAll('[data-testid="organizador-item"]'))
-          .find((n) => n.textContent?.includes("Taverneiro Brum") && n.textContent?.includes("Publicado")),
-        null, { timeout: 15000 });
-      const { data } = await admin.from("campaign_narrative_entries")
-        .select("estado").eq("campaign_id", campaignId).eq("tipo", "npc").single();
-      registrar("8 (revelar à mesa publica e o selo acompanha na lista)", data?.estado === "publicado", `estado=${data?.estado}`);
+      await pn.locator('[data-testid="organizador-visibilidade"]').click();
+      await pn.locator(".og-ovl .og-mi", { hasText: "Pública" }).click();
+      await pn.waitForFunction(() => /Pública/.test(document.querySelector('[data-testid="organizador-visibilidade"]')?.textContent ?? ""), null, { timeout: 10000 });
+      await ate(async () => (await entradas(campaignId, { tipo: "anotacao" }))[0]?.publica === true);
+      await cap(pn, "visibilidade");
+      await pn.keyboard.press("Escape");
+      const { anon } = await sessaoDe(jogador.email, jogador.senha);
+      const { data: vistas } = await anon.from("campaign_narrative_entries").select("titulo").eq("campaign_id", campaignId);
+      const janelaAberta = await pn.locator(J).count();
+      registrar("8 (Pública: a jogadora lê só a página pública; Esc fecha só o popover)",
+        vistas?.length === 1 && vistas[0].titulo === "Karsa" && janelaAberta === 1,
+        `jogadora vê ${JSON.stringify(vistas?.map((v) => v.titulo))}, janela aberta=${janelaAberta === 1}`);
+    }
+
+    // 9. Fixar no topo.
+    {
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator(".og-mi", { hasText: "Fixar no topo" }).click();
+      await pn.waitForSelector(`${J} .og-grupo:has-text("Fixadas")`, { timeout: 10000 });
+      await ate(async () => !!(await entradas(campaignId, { tipo: "anotacao" }))[0]?.fixada_em);
+      const [nota] = await entradas(campaignId, { tipo: "anotacao" });
+      registrar("9 (fixar grava e mostra o grupo Fixadas)", !!nota?.fixada_em, `fixada_em=${!!nota?.fixada_em}`);
+    }
+
+    // 10. Preparar próxima sessão.
+    {
+      await pn.locator('[data-testid="organizador-preparar"]').click();
+      await pn.waitForFunction(() => /Preparo — Sessão \d+/.test((document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value ?? ""), null, { timeout: 10000 });
+      const prep = (await entradas(campaignId, { tipo: "anotacao" })).find((x) => x.titulo?.startsWith("Preparo"));
+      await pn.locator('[data-testid="organizador-preparar"]').click();
+      await pn.waitForTimeout(800);
+      const preps = (await entradas(campaignId, { tipo: "anotacao" })).filter((x) => x.titulo?.startsWith("Preparo"));
+      registrar("10 (Preparar próxima sessão abre o preparo sem duplicar)", !!prep && preps.length === 1, `"${prep?.titulo}", ${preps.length} preparo(s)`);
+    }
+
+    // 11. Excluir leva as de dentro; a lixeira mostra uma linha só.
+    {
+      await menu(pn, "lugar");
+      await itens(pn).filter({ hasText: "Beldran" }).first().click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Beldran", null, { timeout: 10000 });
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-excluir"]').click();
+      await pn.waitForSelector(".og-toast", { timeout: 10000 });
+      const naLixeira = (await entradas(campaignId, { tipo: "lugar" })).filter((x) => x.excluida_em).length;
+      await pn.locator('[data-testid="organizador-abrir-lixeira"]').click();
+      await pn.waitForSelector('[data-testid="organizador-lixeira"] .og-row', { timeout: 10000 });
+      const linhas = await pn.locator('[data-testid="organizador-lixeira"] .og-row').count();
+      const efeitos = (await pn.locator(".og-ul").textContent()) ?? "";
+      await cap(pn, "lixeira");
+      registrar("11 (excluir manda a página e a de dentro para a lixeira)",
+        naLixeira === 2 && linhas === 1 && /dentro volta junto/.test(efeitos), `excluídas=${naLixeira}, linhas=${linhas}`);
+    }
+
+    // 12. Restaurar devolve as duas.
+    {
+      await pn.locator('[data-testid="organizador-restaurar"]').click();
+      await pn.waitForSelector(".og-vz-lix", { timeout: 10000 });
+      const vivas = (await entradas(campaignId, { tipo: "lugar", excluida_em: null })).length;
+      registrar("12 (restaurar devolve a página e a de dentro)", vivas === 2, `vivas=${vivas}`);
+      await pn.locator('[aria-label="Sair da lixeira"]').click();
+    }
+
+    // 13. Conflito entre abas: outra aba salvou antes.
+    {
+      await itens(pn).filter({ hasText: "Beldran" }).first().click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Beldran", null, { timeout: 10000 });
+      await admin.from("campaign_narrative_entries").update({ corpo: "Escrito em outra aba." }).eq("id", beldran);
+      await pn.locator('[data-testid="organizador-texto"]').fill("Escrito aqui.");
+      await pn.waitForSelector(".og-faixa", { timeout: 10000 });
+      const [e] = (await entradas(campaignId, { tipo: "lugar" })).filter((x) => x.id === beldran);
+      await pn.locator(".og-faixa button", { hasText: "Recarregar" }).click();
+      await pn.waitForSelector(".og-faixa", { state: "detached", timeout: 10000 });
+      const texto = await pn.locator('[data-testid="organizador-texto"]').inputValue();
+      registrar("13 (conflito: não grava por cima, mostra a faixa e recarrega)",
+        e?.corpo === "Escrito em outra aba." && texto === "Escrito em outra aba.", `banco="${e?.corpo}", tela="${texto}"`);
     }
 
     if (process.argv.includes("--captura")) {
-      await pn.locator('[data-testid="painel-janela-organizador"]').screenshot({ path: "/tmp/organizador.png" });
+      await pn.locator(J).screenshot({ path: "/tmp/organizador.png" });
       console.log("captura: /tmp/organizador.png");
     }
 
-    // --- 9. O jogador vê o publicado e NÃO vê os rascunhos ---
+    // 14. Excluir de vez pede confirmação e apaga.
+    {
+      await menu(pn, "anotacao");
+      await itens(pn).filter({ hasText: "Karsa" }).first().click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Karsa", null, { timeout: 10000 });
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-excluir"]').click();
+      await pn.waitForTimeout(500);
+      await pn.locator('[data-testid="organizador-abrir-lixeira"]').click();
+      await pn.locator('[data-testid="organizador-lixeira"] .og-row', { hasText: "Karsa" }).click();
+      await pn.locator(".og-btn-perigo").click();
+      await pn.waitForSelector(".og-confirma", { timeout: 10000 });
+      const ainda = (await entradas(campaignId)).some((x) => x.titulo === "Karsa");
+      await pn.locator(".og-btn-excluir").click();
+      await pn.waitForSelector(".og-confirma", { state: "detached", timeout: 10000 });
+      await pn.waitForTimeout(500);
+      const depois = (await entradas(campaignId)).some((x) => x.titulo === "Karsa");
+      registrar("14 (excluir de vez confirma antes e apaga)", ainda && !depois, `antes=${ainda}, depois=${depois}`);
+    }
+
+    // 15. Esc fecha a lixeira e depois a janela.
+    {
+      await pn.keyboard.press("Escape");
+      await pn.waitForSelector('[data-testid="organizador-lixeira"]', { state: "detached", timeout: 5000 });
+      await pn.locator(`${J} .og-trilha`).click({ position: { x: 5, y: 5 } });
+      await pn.keyboard.press("Escape");
+      const fechou = await pn.waitForSelector(J, { state: "detached", timeout: 5000 }).then(() => true).catch(() => false);
+      registrar("15 (Esc sai da lixeira e depois fecha a janela)", fechou, `fechou=${fechou}`);
+    }
+
+    // 16. O jogador não tem o Organizador no menu.
     {
       const { page: pj, close } = await contextoDe(jogador.email, jogador.senha);
       fechar.push(close);
       await pj.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
       await pj.waitForSelector(".rv-ferramentas", { timeout: 20000 });
       await abrirMenu(pj);
-      const menu = (await pj.locator(".rv-menu-mesa").textContent()) ?? "";
-      const { data } = await admin.from("campaign_narrative_entries").select("id").eq("campaign_id", campaignId).eq("estado", "rascunho");
-      registrar("9 (o organizador é do narrador; o jogador não tem o item no menu)",
-        !menu.includes("Organizador") && (data?.length ?? 0) === 4,
-        `jogador vê Organizador=${menu.includes("Organizador")}, rascunhos=${data?.length}`);
-    }
-
-    // --- 10. Arquivar tira da lista padrão e o filtro traz de volta ---
-    {
-      await itens(pn).filter({ hasText: "Lugar" }).first().click();
-      await pn.locator('[data-testid="organizador-arquivar"]').click();
-      await pn.waitForFunction(() =>
-        !!Array.from(document.querySelectorAll(".rv-org-selo")).find((n) => n.textContent?.includes("Arquivado")),
-        null, { timeout: 15000 });
-      await pn.locator('[data-testid="organizador-estado-arquivado"]').click();
-      await pn.waitForFunction(() => document.querySelectorAll('[data-testid="organizador-item"]').length === 1, null, { timeout: 10000 });
-      const sozinho = await itens(pn).count();
-      await pn.locator('[data-testid="organizador-estado-arquivado"]').click();
-      const { data } = await admin.from("campaign_narrative_entries")
-        .select("estado,arquivado_em").eq("campaign_id", campaignId).eq("tipo", "lugar").single();
-      registrar("10 (arquivar marca a data e é achável pelo filtro de arquivados)",
-        data?.estado === "arquivado" && !!data.arquivado_em && sozinho === 1,
-        `estado=${data?.estado}, com data=${!!data?.arquivado_em}, no filtro=${sozinho}`);
-    }
-
-    // --- 11. Relacionar dois itens, simetricamente ---
-    {
-      await itens(pn).filter({ hasText: "Taverneiro Brum" }).first().click();
-      await pn.locator('[data-testid="organizador-relacionar"]').first().click();
-      await pn.waitForTimeout(1200);
-      const { data } = await admin.from("campaign_narrative_links").select("entry_a,entry_b").eq("campaign_id", campaignId);
-      registrar("11 (relacionar grava uma linha só, com o par ordenado)",
-        data?.length === 1 && !!data[0].entry_a && data[0].entry_a < data[0].entry_b,
-        `linhas=${data?.length}, ordenado=${data?.[0] && data[0].entry_a < data[0].entry_b}`);
-    }
-
-    // --- 12. Excluir pede confirmação e diz a diferença de arquivar ---
-    {
-      const antes = await itens(pn).count();
-      await pn.locator('[data-testid="organizador-excluir"]').click();
-      await pn.waitForSelector('[data-testid="organizador-confirmar-exclusao"]', { timeout: 10000 });
-      const aviso = (await pn.locator('[data-testid="organizador-confirmar-exclusao"]').textContent()) ?? "";
-      const { data: aindaLa } = await admin.from("campaign_narrative_entries")
-        .select("id").eq("campaign_id", campaignId).eq("tipo", "npc");
-      registrar("12 (excluir confirma antes, e o texto distingue de arquivar)",
-        /não é arquivar/i.test(aviso) && aindaLa?.length === 1 && antes > 0,
-        `texto explica=${/não é arquivar/i.test(aviso)}, ainda existe=${aindaLa?.length === 1}`);
-    }
-
-    // --- 13. Confirmada, a exclusão leva a relação junto ---
-    {
-      await pn.locator('[data-testid="organizador-confirmar-exclusao"] button', { hasText: "Excluir" }).click();
-      await pn.waitForFunction(() =>
-        !Array.from(document.querySelectorAll('[data-testid="organizador-item"]'))
-          .find((n) => n.textContent?.includes("Taverneiro Brum")),
-        null, { timeout: 15000 });
-      const { data: entradas } = await admin.from("campaign_narrative_entries").select("id").eq("campaign_id", campaignId);
-      const { data: links } = await admin.from("campaign_narrative_links").select("entry_a").eq("campaign_id", campaignId);
-      registrar("13 (excluir remove a entrada e as relações dela)",
-        entradas?.length === 4 && links?.length === 0, `entradas=${entradas?.length}, relações=${links?.length}`);
-    }
-
-    // --- 14. O editor de regras continua abrindo, e é outra janela ---
-    {
-      await abrirMenu(pn);
-      await pn.locator(".rv-menu-mesa-item", { hasText: "Regras da campanha" }).first().click();
-      const abriu = await pn.waitForSelector('[data-testid="painel-janela-conteudo"], .rv-pn-janela', { timeout: 15000 })
-        .then(() => true).catch(() => false);
-      registrar("14 (o editor técnico de regras continua acessível, em janela própria)", abriu, "abriu");
+      const m = (await pj.locator(".rv-menu-mesa").textContent()) ?? "";
+      registrar("16 (o jogador não tem o Organizador)", !m.includes("Organizador"), `vê=${m.includes("Organizador")}`);
     }
   } finally {
     for (const f of fechar) await f();

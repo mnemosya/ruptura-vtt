@@ -1,0 +1,237 @@
+"use client";
+
+/**
+ * Coluna do meio: a lista do menu (pranchetas E2-A, E4-3, E7-1, E7-2).
+ *
+ * Fixadas num grupo à parte; Lugares e Anotações em árvore, com seta
+ * para abrir e fechar e arrastar uma página para cima de outra (ou para
+ * a raiz). A busca do menu procura no título e no texto, no servidor.
+ */
+
+import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { ArrowUpDown, ChevronRight, Pin, Plus, Search } from "lucide-react";
+import {
+  buscarPaginas, type MenuOrganizador, type OrdemLista, type PaginaResumo,
+} from "../../../../../../../lib/campaign/narrativeActions";
+import { diaMes, mesAno, quando, tituloDe, type MenuDef } from "./menus";
+
+const CY = "#00d4ff", AM = "#ff8a1f", OK = "#22d3aa";
+
+interface Grupo { nome: string; cor: string; itens: { p: PaginaResumo; nivel: number }[] }
+
+export function ListaOrganizador({
+  campaignId, menu, paginas, ordem, selId, numeros, onSelecionar, onCriar, onPreparar, rotuloPreparo,
+  onMover, onOrdem, onBuscarEmTudo,
+}: {
+  campaignId: string;
+  menu: MenuDef;
+  /** Só as páginas deste menu. */
+  paginas: PaginaResumo[];
+  ordem: OrdemLista;
+  selId: string | null;
+  numeros: Map<string, number>;
+  onSelecionar: (id: string) => void;
+  onCriar: () => void;
+  onPreparar: () => void;
+  rotuloPreparo: string;
+  onMover: (id: string, parentId: string | null) => void;
+  onOrdem: (o: OrdemLista) => void;
+  onBuscarEmTudo: (termo: string) => void;
+}) {
+  const [fechados, setFechados] = useState<Set<string>>(new Set());
+  const [termo, setTermo] = useState("");
+  const [achados, setAchados] = useState<PaginaResumo[] | null>(null);
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [alvo, setAlvo] = useState<string | null>(null);
+
+  // Trocar de menu limpa a busca dele.
+  useEffect(() => { setTermo(""); setAchados(null); }, [menu.id]);
+
+  useEffect(() => {
+    const t = termo.trim();
+    if (!t) { setAchados(null); return; }
+    const id = setTimeout(async () => {
+      const r = await buscarPaginas(campaignId, t, menu.id);
+      setAchados(r.ok ? r.data : []);
+    }, 220);
+    return () => clearTimeout(id);
+  }, [termo, campaignId, menu.id]);
+
+  const filhos = useMemo(() => {
+    const m = new Map<string, PaginaResumo[]>();
+    for (const p of paginas) if (p.parent_id) m.set(p.parent_id, [...(m.get(p.parent_id) ?? []), p]);
+    return m;
+  }, [paginas]);
+
+  const ordenar = (lista: PaginaResumo[]) => [...lista].sort(ordem === "az"
+    ? (a, b) => tituloDe(a, numeros).localeCompare(tituloDe(b, numeros), "pt-BR")
+    : (a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
+
+  const grupos = useMemo<Grupo[]>(() => {
+    const ids = new Set(paginas.map((p) => p.id));
+    const fixadas = paginas.filter((p) => p.fixada_em).sort((a, b) => a.fixada_em!.localeCompare(b.fixada_em!));
+    const gs: Grupo[] = [];
+    if (fixadas.length) gs.push({ nome: "Fixadas", cor: AM, itens: fixadas.map((p) => ({ p, nivel: 0 })) });
+    if (menu.id === "sessao") {
+      const porMes = new Map<string, PaginaResumo[]>();
+      const sessoes = paginas.filter((p) => !p.fixada_em)
+        .sort((a, b) => (b.acontecida_em ?? b.criado_em).localeCompare(a.acontecida_em ?? a.criado_em));
+      for (const s of sessoes) {
+        const k = mesAno(s.acontecida_em ?? s.criado_em);
+        porMes.set(k, [...(porMes.get(k) ?? []), s]);
+      }
+      for (const [nome, l] of porMes) gs.push({ nome, cor: CY, itens: l.map((p) => ({ p, nivel: 0 })) });
+    } else if (menu.arvore) {
+      const raizes = ordenar(paginas.filter((p) => (!p.parent_id || !ids.has(p.parent_id)) && !p.fixada_em));
+      const itens: Grupo["itens"] = [];
+      const descer = (p: PaginaResumo, nivel: number) => {
+        itens.push({ p, nivel });
+        if (fechados.has(p.id)) return;
+        for (const f of ordenar(filhos.get(p.id) ?? [])) descer(f, nivel + 1);
+      };
+      raizes.forEach((r) => descer(r, 0));
+      if (itens.length) gs.push({ nome: menu.id === "lugar" ? "Lugares" : ordem === "az" ? "A–Z" : "Recentes", cor: CY, itens });
+    } else if (menu.id === "npc") {
+      const resto = paginas.filter((p) => !p.fixada_em);
+      const pjs = ordenar(resto.filter((p) => p.character_id)), pns = ordenar(resto.filter((p) => !p.character_id));
+      if (pjs.length) gs.push({ nome: "PJs", cor: CY, itens: pjs.map((p) => ({ p, nivel: 0 })) });
+      if (pns.length) gs.push({ nome: "PNs", cor: AM, itens: pns.map((p) => ({ p, nivel: 0 })) });
+    } else {
+      const resto = ordenar(paginas.filter((p) => !p.fixada_em));
+      if (resto.length) gs.push({ nome: menu.nome, cor: CY, itens: resto.map((p) => ({ p, nivel: 0 })) });
+    }
+    return gs;
+  }, [paginas, menu, ordem, fechados, filhos, numeros]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const masculino = menu.id === "lugar" || menu.id === "handout" || menu.id === "npc";
+  const meta = (p: PaginaResumo) => {
+    if (p.tipo === "sessao") return `${diaMes(p.acontecida_em ?? p.criado_em)}${p.publica ? " · Pública" : ""}`;
+    const n = filhos.get(p.id)?.length ?? 0;
+    if (n) return `${n} dentro`;
+    return `${masculino ? "Editado" : "Editada"} ${quando(p.atualizado_em)}`;
+  };
+  const cor = (p: PaginaResumo) => (p.fixada_em ? AM : p.publica ? OK : CY);
+
+  /** Não deixa soltar uma página dentro dela mesma ou de uma das suas. */
+  const descendeDe = (id: string, ancestral: string): boolean => {
+    let cur = paginas.find((p) => p.id === id)?.parent_id ?? null;
+    while (cur) { if (cur === ancestral) return true; cur = paginas.find((p) => p.id === cur)?.parent_id ?? null; }
+    return false;
+  };
+  const podeSoltar = (alvoId: string) => !!arrastando && arrastando !== alvoId && !descendeDe(alvoId, arrastando);
+  const fimArrasto = () => { setArrastando(null); setAlvo(null); };
+
+  const linha = ({ p, nivel }: Grupo["itens"][number], chave: string) => {
+    const temFilhos = menu.arvore && (filhos.get(p.id)?.length ?? 0) > 0;
+    const aberta = !fechados.has(p.id);
+    const arrastavel = menu.arvore;
+    return (
+      <div key={chave} className="og-linha" style={{ paddingLeft: nivel * 16 }}>
+        {menu.arvore && (temFilhos
+          ? <button type="button" className="og-seta" aria-expanded={aberta} aria-label={aberta ? "Fechar" : "Abrir"}
+              onClick={() => setFechados((s) => { const n = new Set(s); if (aberta) n.add(p.id); else n.delete(p.id); return n; })}>
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          : <span className="og-seta-vazia" />)}
+        <button type="button" className="og-row" aria-current={p.id === selId} data-testid="organizador-item"
+          data-alvo={alvo === p.id || undefined}
+          draggable={arrastavel}
+          onDragStart={arrastavel ? (e: DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.id); setArrastando(p.id); } : undefined}
+          onDragEnd={fimArrasto}
+          onDragOver={arrastavel ? (e: DragEvent) => { if (podeSoltar(p.id)) { e.preventDefault(); setAlvo(p.id); } } : undefined}
+          onDragLeave={() => setAlvo((a) => (a === p.id ? null : a))}
+          onDrop={arrastavel ? (e: DragEvent) => { e.preventDefault(); const id = arrastando; fimArrasto(); if (id && id !== p.id && p.parent_id !== id) onMover(id, p.id); } : undefined}
+          onClick={() => onSelecionar(p.id)}>
+          <b style={{ background: cor(p) }} />
+          <span>
+            <span className="og-row-nome">{tituloDe(p, numeros)}</span>
+            <span className="og-row-meta">{meta(p)}</span>
+          </span>
+          {p.fixada_em && <Pin size={14} aria-label="Fixada" />}
+        </button>
+      </div>
+    );
+  };
+
+  const vazio = paginas.length === 0;
+  const buscando = achados !== null;
+
+  return (
+    <section className="og-lista" aria-label={menu.nome}>
+      <div className="og-lista-cab">
+        <div>
+          <h3>{menu.nome}</h3>
+          {menu.id !== "sessao" && (
+            <button type="button" className="og-quad" aria-label={ordem === "az" ? "Ordem: A–Z. Trocar para editada por último" : "Ordem: editada por último. Trocar para A–Z"}
+              title={ordem === "az" ? "A–Z" : "Editada por último"} data-on={ordem === "az" || undefined}
+              onClick={() => onOrdem(ordem === "az" ? "recentes" : "az")}>
+              <ArrowUpDown size={17} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
+          {menu.criar && (
+            <button type="button" className="og-quad" data-acento aria-label={menu.novo} title={menu.novo} onClick={onCriar} data-testid="organizador-novo">
+              <Plus size={17} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <label className="og-busca-menu">
+          <Search size={14} strokeWidth={2} aria-hidden="true" />
+          <input value={termo} onChange={(e) => setTermo(e.target.value)} placeholder={`Buscar em ${menu.nome}`} aria-label={`Buscar em ${menu.nome}`}
+            onKeyDown={(e) => { if (e.key === "Escape" && termo) { e.stopPropagation(); setTermo(""); } }} />
+        </label>
+      </div>
+      <div className="og-itens og-rol">
+        {buscando ? (
+          achados!.length ? (
+            <>
+              <div className="og-grupo"><b style={{ background: CY }} /><span>Encontradas</span><i /></div>
+              {achados!.map((p) => linha({ p, nivel: 0 }, `b-${p.id}`))}
+            </>
+          ) : (
+            <div className="og-vz">
+              <div className="og-vz-t">Nada em {menu.nome}</div>
+              <p className="og-vz-x">Nenhum título ou texto de {menu.nome} tem “{termo.trim()}”.</p>
+              <div className="og-vz-a"><button type="button" className="og-sec" onClick={() => onBuscarEmTudo(termo.trim())}>Procurar nos cinco menus</button></div>
+            </div>
+          )
+        ) : (
+          <>
+            {menu.id === "anotacao" && (
+              <button type="button" className="og-preparo" onClick={onPreparar} data-testid="organizador-preparar">
+                <span>Preparar próxima sessão</span>
+                <span>{rotuloPreparo}</span>
+              </button>
+            )}
+            {vazio ? (
+              <div className="og-vz" data-testid="organizador-vazio">
+                <div className="og-vz-t">{menu.vazioT}</div>
+                <p className="og-vz-x">{menu.vazioX}</p>
+                <div className="og-vz-a">
+                  {menu.id === "anotacao"
+                    ? <button type="button" className="og-sec" onClick={onCriar}>+ {menu.novo}</button>
+                    : menu.id === "sessao"
+                      ? <button type="button" className="og-sec" onClick={onCriar}>{menu.novo}</button>
+                      : <button type="button" className="og-pri" onClick={onCriar}>+ {menu.novo}</button>}
+                </div>
+              </div>
+            ) : grupos.map((g) => (
+              <div key={g.nome}>
+                <div className="og-grupo"><b style={{ background: g.cor }} /><span>{g.nome}</span><i /></div>
+                {g.itens.map((it) => linha(it, `${g.nome}-${it.p.id}`))}
+              </div>
+            ))}
+            {arrastando && paginas.find((p) => p.id === arrastando)?.parent_id && (
+              <div className="og-raiz-alvo"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); const id = arrastando; fimArrasto(); if (id) onMover(id, null); }}>
+                Soltar aqui para tirar de dentro
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export type { MenuOrganizador };
