@@ -11,6 +11,13 @@
 }
 .og-fundo[data-saindo] { animation: og-fundo-out 160ms ease-in both; }
 .og-fundo[data-saindo] .og { animation: og-sai 160ms ease-in both; }
+/* Handout sendo arrastado para a cena: a janela sai do caminho do mapa
+   e volta ao soltar. filter, não opacity, porque a animação de entrada
+   prende a opacidade. */
+.og-fundo { transition: background 160ms ease-out, backdrop-filter 160ms ease-out; }
+.og-fundo .og { transition: filter 160ms ease-out; }
+html[data-arrastando-handout] .og-fundo { pointer-events: none; background: transparent; backdrop-filter: none; }
+html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 @keyframes og-fundo-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes og-fundo-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes og-entra { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }

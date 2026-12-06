@@ -809,16 +809,22 @@ async function main() {
       await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
       await pn.waitForSelector(`${H}[data-pele="papel"]`, { timeout: 15000 });
       // Arrasto HTML5 sintético: a lista entrega o id, o mapa recebe no ponto (300, 460).
-      await pn.evaluate(() => {
+      // No meio do arraste a janela sai do caminho: o ponto cai no mapa.
+      const recuo = await pn.evaluate(async () => {
         const linha = [...document.querySelectorAll('[data-testid="painel-janela-organizador"] [data-testid="organizador-item"]')]
           .find((e) => e.textContent?.includes("Planta do Armazém 7"))!;
         const dt = new DataTransfer();
         linha.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: dt }));
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 250)));
+        const livre = !document.elementFromPoint(300, 460)?.closest(".og-fundo");
         const mapa = document.querySelector(".rv-mapa-camada")!;
         const ini = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 300, clientY: 460 };
         mapa.dispatchEvent(new DragEvent("dragover", ini));
         mapa.dispatchEvent(new DragEvent("drop", ini));
         linha.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: dt }));
+        await new Promise((r) => setTimeout(r, 250));
+        const voltou = !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest(".og-fundo");
+        return { livre, voltou };
       });
       await ate(async () => ((await admin.from("vtt_handout_pinos").select("id").eq("campaign_id", campaignId)).data ?? []).length === 1);
       const { data: pinos } = await admin.from("vtt_handout_pinos").select("id,visivel").eq("campaign_id", campaignId);
@@ -829,8 +835,8 @@ async function main() {
       const pinoN = await pn.locator('[data-testid="handout-pino"][data-visivel="nao"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
       await pj.waitForTimeout(1500);
       const pinoJ0 = await pj.locator('[data-testid="handout-pino"]').count();
-      registrar("52 (arrastar da lista põe um pino escondido, só o narrador vê)", pinos?.length === 1 && pinos[0].visivel === false && pinoN && pinoJ0 === 0,
-        `pinos=${pinos?.length}, narrador vê=${pinoN}, jogador vê=${pinoJ0}`);
+      registrar("52 (arrastar da lista põe um pino escondido, só o narrador vê)", pinos?.length === 1 && pinos[0].visivel === false && pinoN && pinoJ0 === 0 && recuo.livre && recuo.voltou,
+        `pinos=${pinos?.length}, narrador vê=${pinoN}, jogador vê=${pinoJ0}, janela saiu=${recuo.livre}, voltou=${recuo.voltou}`);
 
       // 53. Mostrar aos jogadores.
       await pn.locator('[data-testid="handout-pino"]').click();

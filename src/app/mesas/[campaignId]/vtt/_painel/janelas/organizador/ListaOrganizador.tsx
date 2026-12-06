@@ -191,8 +191,8 @@ export function ListaOrganizador({
           draggable={arrastavel || menu.id === "handout"}
           onDragStart={arrastavel ? (e: DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.id); setArrastando(p.id); }
             // Handout vai da lista até a cena e vira pino (PRD 6.4).
-            : menu.id === "handout" ? (e: DragEvent) => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData(MIME_HANDOUT, p.id); } : undefined}
-          onDragEnd={fimArrasto}
+            : menu.id === "handout" ? (e: DragEvent) => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData(MIME_HANDOUT, p.id); requestAnimationFrame(() => { document.documentElement.dataset.arrastandoHandout = ""; }); } : undefined}
+          onDragEnd={() => { fimArrasto(); delete document.documentElement.dataset.arrastandoHandout; }}
           onDragOver={arrastavel ? (e: DragEvent) => { if (podeSoltar(p.id)) { e.preventDefault(); setAlvo(p.id); } } : undefined}
           onDragLeave={() => setAlvo((a) => (a === p.id ? null : a))}
           onDrop={arrastavel ? (e: DragEvent) => { e.preventDefault(); const id = arrastando; fimArrasto(); if (id && id !== p.id && p.parent_id !== id) onMover(id, p.id); } : undefined}
