@@ -21,7 +21,7 @@ interface Grupo { nome: string; cor: string; itens: { p: PaginaResumo; nivel: nu
 
 export function ListaOrganizador({
   campaignId, menu, paginas, ordem, selId, numeros, onSelecionar, onCriar, onPreparar, rotuloPreparo,
-  onMover, onOrdem, onBuscarEmTudo,
+  onMover, onOrdem, onBuscarEmTudo, onImportar, importadas,
 }: {
   campaignId: string;
   menu: MenuDef;
@@ -37,6 +37,10 @@ export function ListaOrganizador({
   onMover: (id: string, parentId: string | null) => void;
   onOrdem: (o: OrdemLista) => void;
   onBuscarEmTudo: (termo: string) => void;
+  /** Ausente nos menus que não importam Markdown (Sessões). */
+  onImportar?: () => void;
+  /** Páginas da última importação → quantos avisos cada uma teve (E7-5). */
+  importadas?: Map<string, number>;
 }) {
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [termo, setTermo] = useState("");
@@ -68,13 +72,17 @@ export function ListaOrganizador({
     : (a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
 
   const grupos = useMemo<Grupo[]>(() => {
-    const ids = new Set(paginas.map((p) => p.id));
-    const fixadas = paginas.filter((p) => p.fixada_em).sort((a, b) => a.fixada_em!.localeCompare(b.fixada_em!));
+    const todas = paginas;
+    const lista = importadas?.size ? todas.filter((p) => !importadas.has(p.id) || p.fixada_em) : todas;
+    const ids = new Set(lista.map((p) => p.id));
+    const fixadas = lista.filter((p) => p.fixada_em).sort((a, b) => a.fixada_em!.localeCompare(b.fixada_em!));
     const gs: Grupo[] = [];
+    const novas = todas.filter((p) => importadas?.has(p.id) && !p.fixada_em);
+    if (novas.length) gs.push({ nome: "Importadas agora", cor: OK, itens: novas.map((p) => ({ p, nivel: 0 })) });
     if (fixadas.length) gs.push({ nome: "Fixadas", cor: AM, itens: fixadas.map((p) => ({ p, nivel: 0 })) });
     if (menu.id === "sessao") {
       const porMes = new Map<string, PaginaResumo[]>();
-      const sessoes = paginas.filter((p) => !p.fixada_em)
+      const sessoes = lista.filter((p) => !p.fixada_em)
         .sort((a, b) => (b.acontecida_em ?? b.criado_em).localeCompare(a.acontecida_em ?? a.criado_em));
       for (const s of sessoes) {
         const k = mesAno(s.acontecida_em ?? s.criado_em);
@@ -82,7 +90,7 @@ export function ListaOrganizador({
       }
       for (const [nome, l] of porMes) gs.push({ nome, cor: CY, itens: l.map((p) => ({ p, nivel: 0 })) });
     } else if (menu.arvore) {
-      const raizes = ordenar(paginas.filter((p) => (!p.parent_id || !ids.has(p.parent_id)) && !p.fixada_em));
+      const raizes = ordenar(lista.filter((p) => (!p.parent_id || !ids.has(p.parent_id)) && !p.fixada_em));
       const itens: Grupo["itens"] = [];
       const descer = (p: PaginaResumo, nivel: number) => {
         itens.push({ p, nivel });
@@ -92,19 +100,21 @@ export function ListaOrganizador({
       raizes.forEach((r) => descer(r, 0));
       if (itens.length) gs.push({ nome: menu.id === "lugar" ? "Lugares" : ordem === "az" ? "A–Z" : "Recentes", cor: CY, itens });
     } else if (menu.id === "npc") {
-      const resto = paginas.filter((p) => !p.fixada_em);
+      const resto = lista.filter((p) => !p.fixada_em);
       const pjs = ordenar(resto.filter((p) => p.character_id)), pns = ordenar(resto.filter((p) => !p.character_id));
       if (pjs.length) gs.push({ nome: "PJs", cor: CY, itens: pjs.map((p) => ({ p, nivel: 0 })) });
       if (pns.length) gs.push({ nome: "PNs", cor: AM, itens: pns.map((p) => ({ p, nivel: 0 })) });
     } else {
-      const resto = ordenar(paginas.filter((p) => !p.fixada_em));
+      const resto = ordenar(lista.filter((p) => !p.fixada_em));
       if (resto.length) gs.push({ nome: menu.nome, cor: CY, itens: resto.map((p) => ({ p, nivel: 0 })) });
     }
     return gs;
-  }, [paginas, menu, ordem, fechados, filhos, numeros]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paginas, menu, ordem, fechados, filhos, numeros, importadas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const masculino = menu.id === "lugar" || menu.id === "handout" || menu.id === "npc";
   const meta = (p: PaginaResumo) => {
+    const avisos = importadas?.get(p.id);
+    if (avisos !== undefined) return avisos ? `Importada · ${avisos} ${avisos === 1 ? "aviso" : "avisos"}` : "Importada";
     if (p.tipo === "sessao") return `${diaMes(p.acontecida_em ?? p.criado_em)}${p.publica ? " · Pública" : ""}`;
     const n = filhos.get(p.id)?.length ?? 0;
     if (n) return `${n} dentro`;
@@ -212,6 +222,7 @@ export function ListaOrganizador({
                     : menu.id === "sessao"
                       ? <button type="button" className="og-sec" onClick={onCriar}>{menu.novo}</button>
                       : <button type="button" className="og-pri" onClick={onCriar}>+ {menu.novo}</button>}
+                  {onImportar && <button type="button" className="og-sec" onClick={onImportar} data-testid="organizador-importar-vazio">Importar .md</button>}
                 </div>
               </div>
             ) : grupos.map((g) => (

@@ -17,6 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import {
   AlertTriangle, ChevronRight, Copy, FileText, MapPin, CornerDownRight, Eye, Lock, MoreHorizontal, Pin, PinOff, Plus, Trash2, Check,
+  FileDown, FileUp, FolderDown,
 } from "lucide-react";
 import {
   definirVisibilidade, lerPagina, salvarPagina, type Blocos, type Pagina, type PaginaResumo,
@@ -39,7 +40,7 @@ function lerRascunho(chave: string): Rascunho | null {
 }
 
 export function PaginaOrganizador({
-  campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro,
+  campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro, onImportar, onExportar, onExportarMenu,
 }: {
   campaignId: string;
   id: string;
@@ -54,6 +55,10 @@ export function PaginaOrganizador({
   onFixar: (id: string, fixar: boolean) => void;
   onMoverPara: (id: string, parentId: string | null) => void;
   onExcluir: (id: string) => void;
+  /** Ausente nos menus que não importam Markdown (Sessões). */
+  onImportar?: () => void;
+  onExportar: (id: string) => void;
+  onExportarMenu: () => void;
   onErro: (m: string) => void;
 }) {
   const [pagina, setPagina] = useState<Pagina | null>(null);
@@ -364,6 +369,18 @@ export function PaginaOrganizador({
               <CornerDownRight size={16} aria-hidden="true" /><span className="og-mi-t">Mover para dentro de…</span>
             </button>
           )}
+          <div className="og-mi-sep" />
+          {onImportar && (
+            <button type="button" role="menuitem" className="og-mi" onClick={() => { setAberto(null); onImportar(); }} data-testid="organizador-importar">
+              <FileUp size={16} aria-hidden="true" /><span className="og-mi-t">Importar Markdown</span>
+            </button>
+          )}
+          <button type="button" role="menuitem" className="og-mi" onClick={() => { setAberto(null); onExportar(id); }} data-testid="organizador-exportar">
+            <FileDown size={16} aria-hidden="true" /><span className="og-mi-t">Exportar Markdown</span>
+          </button>
+          <button type="button" role="menuitem" className="og-mi" onClick={() => { setAberto(null); onExportarMenu(); }} data-testid="organizador-exportar-menu">
+            <FolderDown size={16} aria-hidden="true" /><span className="og-mi-t">Exportar o menu (.zip)</span>
+          </button>
           <div className="og-mi-sep" />
           <button type="button" role="menuitem" className="og-mi" data-perigo onClick={() => { setAberto(null); onExcluir(id); }} data-testid="organizador-excluir">
             <Trash2 size={16} aria-hidden="true" /><span className="og-mi-t">Mandar para a lixeira</span>

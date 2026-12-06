@@ -7,9 +7,9 @@
  * documento guarda só o id do arquivo.
  */
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
-import { ImageIcon, X } from "lucide-react";
+import { ImageIcon, ImageUp, X } from "lucide-react";
 import {
   assinarImagensAction, cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction,
 } from "../../../../_acoes/imageActions";
@@ -61,6 +61,19 @@ export function ImagemBloco({ node, updateAttributes, selected }: ReactNodeViewP
   const [url, setUrl] = useState<string | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [grande, setGrande] = useState(false);
+  const [subindo, setSubindo] = useState<string | null>(null);
+  const arquivo = useRef<HTMLInputElement>(null);
+
+  async function subir(f: File) {
+    setSubindo("Enviando…");
+    try {
+      const r = await enviarImagem(campaignId, f);
+      updateAttributes({ assetId: r.assetId, largura: r.largura, altura: r.altura, origem: null });
+      setSubindo(null);
+    } catch (e) {
+      setSubindo(e instanceof Error ? e.message : "Não foi possível enviar a imagem.");
+    }
+  }
 
   useEffect(() => {
     let vivo = true;
@@ -90,6 +103,17 @@ export function ImagemBloco({ node, updateAttributes, selected }: ReactNodeViewP
           <span className="og-ed-imagem-vazia">
             <ImageIcon size={28} strokeWidth={1.5} aria-hidden="true" />
             {falhou && <span>Imagem indisponível</span>}
+            {!assetId && node.attrs.origem && <span>{String(node.attrs.origem)}</span>}
+            {!assetId && editavel && (
+              <span contentEditable={false} style={{ display: "contents" }}>
+                <button type="button" className="og-sec" onClick={() => arquivo.current?.click()} data-testid="organizador-subir-imagem">
+                  <ImageUp size={14} aria-hidden="true" />Subir imagem
+                </button>
+                {subindo && <span>{subindo}</span>}
+                <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp" hidden
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void subir(f); }} />
+              </span>
+            )}
           </span>
         )}
         {editavel && selected && (

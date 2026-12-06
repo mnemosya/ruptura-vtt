@@ -14,6 +14,9 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "./authSession";
+import { readFileSync } from "node:fs";
+import { unzipSync } from "fflate";
+import { importarMarkdown } from "../../src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/markdown";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
@@ -83,11 +86,14 @@ async function esperarSalvo(page: Page) {
     document.querySelector('[data-testid="organizador-salvo"]')?.textContent?.trim() === "Salvo", null, { timeout: 15000 });
 }
 async function entradas(campaignId: string, filtro: Record<string, unknown> = {}) {
-  let q = admin.from("campaign_narrative_entries").select("id,tipo,titulo,corpo,parent_id,publica,fixada_em,excluida_em,versao").eq("campaign_id", campaignId);
+  let q = admin.from("campaign_narrative_entries").select("id,tipo,titulo,corpo,blocos,parent_id,publica,fixada_em,excluida_em,versao").eq("campaign_id", campaignId);
   for (const [k, v] of Object.entries(filtro)) q = v === null ? q.is(k, null) : q.eq(k, v as string);
   const { data } = await q;
   return data ?? [];
 }
+
+/** JSON com as chaves em ordem: o jsonb do banco reordena as chaves. */
+const canonico = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
 
 /** A gravação é assíncrona: espera o banco refletir a ação (até 10 s). */
 async function ate(cond: () => Promise<boolean>) {
@@ -421,6 +427,55 @@ async function main() {
     if (process.argv.includes("--captura")) {
       await pn.locator(J).screenshot({ path: "/tmp/organizador.png" });
       console.log("captura: /tmp/organizador.png");
+    }
+
+    // ── Fase 3: Markdown (importar com relatório, exportar página e menu) ──
+    {
+      await menu(pn, "anotacao");
+      const md1 = "# Porto Cinza\n\nFala com [[Ninguém Daqui]] e **Varek**.\n\n- [ ] pendente\n- [x] feito\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n![mapa](mapa.png)\n";
+      const md2 = "## Rumores\n\n1. um\n2. dois\n";
+      const escolha = pn.waitForEvent("filechooser");
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-importar"]').click();
+      await (await escolha).setFiles([
+        { name: "Porto Cinza.md", mimeType: "text/markdown", buffer: Buffer.from(md1) },
+        { name: "Rumores.md", mimeType: "text/markdown", buffer: Buffer.from(md2) },
+        { name: "mapa.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") },
+      ]);
+      const rel = pn.locator('[data-testid="organizador-relatorio"]');
+      await rel.waitFor({ timeout: 15000 });
+      const t = (await rel.textContent()) ?? "";
+      const porto = (await entradas(campaignId, { tipo: "anotacao" })).find((x) => x.titulo === "Porto Cinza");
+      const b = JSON.stringify(porto?.blocos ?? {});
+      registrar("23 (importar: relatório com o que entrou, menções, imagens e recusados)",
+        t.includes("2 páginas em Anotações") && t.includes("[[Ninguém Daqui]]") && t.includes("mapa.png") && t.includes("Não é .md")
+          && b.includes('"level":1') && b.includes('"checked":true') && b.includes('"tableHeader"') && b.includes('"imagem"'),
+        `relatorio="${t.slice(0, 120)}", blocos=${b.length}`);
+      if (CAPTURA) await cap(pn, "relatorio");
+      const grupo = ((await pn.locator(".og-grupo", { hasText: "Importadas agora" }).count()) > 0)
+        && ((await itens(pn).filter({ hasText: "Importada · 2 avisos" }).count()) === 1);
+      registrar("24 (a lista mostra as importadas no topo, com os avisos)", grupo, `grupo=${grupo}`);
+
+      await rel.locator(".og-rel-a", { hasText: "Abrir" }).first().click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Porto Cinza", null, { timeout: 10000 });
+      const baixa = pn.waitForEvent("download");
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-exportar"]').click();
+      const d = await baixa;
+      const texto = readFileSync((await d.path())!, "utf8");
+      const volta = importarMarkdown(texto).doc;
+      registrar("25 (exportar a página e importar de volta dá o mesmo documento)",
+        d.suggestedFilename() === "Porto Cinza.md" && canonico(volta) === canonico(porto?.blocos),
+        `arquivo=${d.suggestedFilename()}`);
+
+      const baixaZip = pn.waitForEvent("download");
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-exportar-menu"]').click();
+      const z = await baixaZip;
+      const nomes = Object.keys(unzipSync(readFileSync((await z.path())!)));
+      registrar("26 (exportar o menu baixa um .zip com uma página por arquivo)",
+        z.suggestedFilename() === "Anotações.zip" && nomes.includes("Porto Cinza.md") && nomes.includes("Rumores.md"),
+        `zip=${z.suggestedFilename()}, arquivos=${nomes.join(", ")}`);
     }
 
     // 14. Excluir de vez pede confirmação e apaga.

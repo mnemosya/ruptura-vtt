@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle } from "lucide-react";
 import { useCamada } from "../../../../../../_design/camadas";
 import {
-  buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, listarPaginas, moverPagina,
+  buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarPaginas, moverPagina,
   prepararProximaSessao,
   type MenuOrganizador, type OrdemLista, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
@@ -23,6 +23,8 @@ import { MENUS, menuDe, numerarSessoes, tituloDe } from "./menus";
 import { ListaOrganizador } from "./ListaOrganizador";
 import { PaginaOrganizador } from "./PaginaOrganizador";
 import { LixeiraOrganizador } from "./LixeiraOrganizador";
+import { RelatorioImportacao, type Relatorio } from "./RelatorioImportacao";
+import { exportarMarkdown, importarMarkdown, nomeDeArquivo } from "./markdown";
 import "./organizador.css";
 
 const ICONES: Record<MenuOrganizador, typeof Calendar> = {
@@ -50,6 +52,11 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
   const [dropAberto, setDropAberto] = useState(false);
   const buscaRef = useRef<HTMLInputElement>(null);
   const buscaCaixa = useRef<HTMLDivElement>(null);
+
+  const arquivoRef = useRef<HTMLInputElement>(null);
+  const [relatorio, setRelatorio] = useState<Relatorio | null>(null);
+  const [verRelatorio, setVerRelatorio] = useState(false);
+  const [importadas, setImportadas] = useState<{ menu: MenuOrganizador; avisos: Map<string, number> } | null>(null);
 
   const onFechar = useCallback(() => {
     if (saida.current) return;
@@ -107,6 +114,68 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
     if (!r.ok) { avisar(r.error, true); return; }
     mexer((ps) => [...ps, r.data]);
     abrir(r.data.id, tipo);
+  }
+
+  async function importar(arquivos: File[]) {
+    const destino = menu;
+    const rel: Relatorio = {
+      em: new Date().toISOString(), arquivos: arquivos.length, menuNome: menuDe(destino).nome,
+      entraram: [], mencoes: [], imagens: [], recusados: [],
+    };
+    const porNome = new Map<string, number>();
+    for (const p of paginas) {
+      const t = tituloDe(p, numeros).trim().toLowerCase();
+      porNome.set(t, (porNome.get(t) ?? 0) + 1);
+    }
+    const avisos = new Map<string, number>();
+    const novas: PaginaResumo[] = [];
+    for (const f of arquivos) {
+      if (!/\.(md|markdown)$/i.test(f.name)) { rel.recusados.push({ arquivo: f.name, motivo: "Não é .md" }); continue; }
+      const titulo = f.name.replace(/\.(md|markdown)$/i, "").trim() || "Sem título";
+      const md = importarMarkdown(await f.text());
+      const r = await criarPagina(campaignId, destino, { titulo, blocos: md.doc as never, corpo: md.texto });
+      if (!r.ok) { rel.recusados.push({ arquivo: f.name, motivo: r.error }); continue; }
+      novas.push(r.data);
+      rel.entraram.push({ id: r.data.id, titulo, arquivo: f.name, blocos: md.blocos });
+      let n = 0;
+      for (const nome of md.wiki) {
+        const c = porNome.get(nome.toLowerCase()) ?? 0;
+        if (c === 1) continue;
+        n++;
+        rel.mencoes.push({ nome, motivo: c ? `${c} páginas com esse nome` : "Nenhuma página com esse nome", paginaId: r.data.id, pagina: titulo });
+      }
+      for (const im of md.imagens) { n++; rel.imagens.push({ arquivo: im, paginaId: r.data.id, pagina: titulo }); }
+      avisos.set(r.data.id, n);
+    }
+    if (novas.length) mexer((ps) => [...ps, ...novas]);
+    setImportadas({ menu: destino, avisos });
+    setRelatorio(rel); setVerRelatorio(true); setLixeira(false);
+  }
+
+  function baixar(nome: string, dados: BlobPart, tipo: string) {
+    const url = URL.createObjectURL(new Blob([dados], { type: tipo }));
+    const a = document.createElement("a");
+    a.href = url; a.download = nome; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportar(id: string) {
+    const r = await lerPagina(campaignId, id);
+    if (!r.ok) { avisar(r.error, true); return; }
+    baixar(nomeDeArquivo(tituloDe(r.data, numeros), new Set()), exportarMarkdown(r.data.blocos as never), "text/markdown;charset=utf-8");
+  }
+
+  async function exportarMenu() {
+    const { zipSync, strToU8 } = await import("fflate");
+    const lidas = await Promise.all(doMenu.map((p) => lerPagina(campaignId, p.id)));
+    const usados = new Set<string>();
+    const arquivos: Record<string, Uint8Array> = {};
+    for (const r of lidas) {
+      if (!r.ok) { avisar(r.error, true); return; }
+      arquivos[nomeDeArquivo(tituloDe(r.data, numeros), usados)] = strToU8(exportarMarkdown(r.data.blocos as never));
+    }
+    const zip = zipSync(arquivos);
+    baixar(`${menuDe(menu).nome}.zip`, zip.slice().buffer as ArrayBuffer, "application/zip");
   }
 
   async function preparar() {
@@ -269,7 +338,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
                 const I = ICONES[m.id];
                 return (
                   <button key={m.id} type="button" className="og-cat og-ch" aria-current={!lixeira && m.id === menu}
-                    onClick={() => { setMenu(m.id); setLixeira(false); }} data-testid={`organizador-menu-${m.id}`}>
+                    onClick={() => { setMenu(m.id); setLixeira(false); setVerRelatorio(false); }} data-testid={`organizador-menu-${m.id}`}>
                     <I size={18} strokeWidth={1.8} aria-hidden="true" />
                     <span>{m.nome}</span><span>{dados ? contagem(m.id) : ""}</span>
                   </button>
@@ -283,15 +352,20 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
               <>
                 <ListaOrganizador
                   campaignId={campaignId} menu={menuDe(menu)} paginas={doMenu} ordem={ordem} selId={selId} numeros={numeros}
-                  onSelecionar={(id) => setSel((s) => ({ ...s, [menu]: id }))}
+                  onSelecionar={(id) => { setVerRelatorio(false); setSel((s) => ({ ...s, [menu]: id })); }}
                   onCriar={() => void criar(menu)}
                   onPreparar={() => void preparar()}
                   rotuloPreparo={`Abre o preparo da Sessão ${proxima}`}
                   onMover={(id, pid) => void mover(id, pid)}
                   onOrdem={(o) => void mudarOrdem(o)}
                   onBuscarEmTudo={buscarEmTudo}
+                  onImportar={menu === "sessao" ? undefined : () => arquivoRef.current?.click()}
+                  importadas={importadas?.menu === menu ? importadas.avisos : undefined}
                 />
-                {selId ? (
+                {relatorio && verRelatorio ? (
+                  <RelatorioImportacao r={relatorio} onFechar={() => { setVerRelatorio(false); setRelatorio(null); }}
+                    onAbrir={(id) => { setVerRelatorio(false); abrir(id); }} />
+                ) : selId ? (
                   <PaginaOrganizador
                     key={selId}
                     campaignId={campaignId} id={selId} paginas={paginas} numeros={numeros}
@@ -303,6 +377,9 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
                     onMoverPara={(id, pid) => void mover(id, pid)}
                     onExcluir={(id) => void excluir(id)}
                     onErro={(m) => avisar(m, true)}
+                    onImportar={menu === "sessao" ? undefined : () => arquivoRef.current?.click()}
+                    onExportar={(id) => void exportar(id)}
+                    onExportarMenu={() => void exportarMenu()}
                   />
                 ) : (
                   <article className="og-pagina"><div className="og-sem-pagina">Nenhuma página aberta</div></article>
@@ -315,6 +392,9 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
                 onRestaurada={async (id, tipo) => { await carregar(); setMenu(tipo); setSel((s) => ({ ...s, [tipo]: id })); }} />
             )}
           </div>
+
+          <input ref={arquivoRef} type="file" accept=".md,.markdown,text/markdown" multiple hidden data-testid="organizador-arquivo"
+            onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void importar(fs); }} />
 
           {toast && (
             <div key={toast.n} className="og-toast" data-erro={toast.erro || undefined} role="status">

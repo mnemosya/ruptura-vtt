@@ -46,6 +46,8 @@ export const Imagem = Node.create<{ visao: ComponentType<ReactNodeViewProps> | n
     tamanho: { default: "g" as TamanhoImagem },
     largura: { default: null },
     altura: { default: null },
+    /** Nome do arquivo de origem, numa imagem importada que ainda não subiu. */
+    origem: { default: null },
   }),
   parseHTML: () => [{ tag: "figure[data-imagem]" }],
   renderHTML: ({ HTMLAttributes }) => ["figure", mergeAttributes(HTMLAttributes, { "data-imagem": "" })],
