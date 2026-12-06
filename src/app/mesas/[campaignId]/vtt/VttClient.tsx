@@ -90,8 +90,9 @@ import { type PontoAxial, axialParaMundo } from "./_dominio/escalaMapa";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, limitarTraco, type AnotacaoCena, type CorAnotacao, type CorPredefinida } from "./_dominio/anotacoes";
 import { useAnotacoesDaCena } from "./_shell/useAnotacoesDaCena";
 import { PinosDeHandout, usePinosDeHandout } from "./_handouts/PinosDeHandout";
+import { ColocarHandout } from "./_handouts/ColocarHandout";
 import { HandoutsNaMesa } from "./_handouts/HandoutsNaMesa";
-import { MIME_HANDOUT } from "./_handouts/mime";
+import { EVENTO_POR_NO_MAPA, MIME_HANDOUT, selecionarPino } from "./_handouts/mime";
 import { porPino } from "../../../../lib/campaign/handoutMesaActions";
 import { useMarcadoresDaCampanha } from "./_shell/useMarcadoresDaCampanha";
 import { FaixaMarcadores } from "./_shell/FaixaMarcadores";
@@ -2719,6 +2720,31 @@ export function VttClient({
   /** Handouts no mapa (Organizador, fase 7): o narrador arrasta da lista e vira pino. */
   const pinosHandout = usePinosDeHandout(campaignId, estadoCena?.cena.id ?? null);
   const relerPinosHandout = pinosHandout.reler;
+  /* "Colocar no mapa" no Organizador: a janela fecha e o narrador escolhe
+     o hex com o mouse (ColocarHandout); o pino nasce escondido e o menu
+     dele já abre. */
+  const [colocandoHandout, setColocandoHandout] = useState<{ entryId: string; titulo: string } | null>(null);
+  useEffect(() => {
+    if (!ehNarrador) return;
+    const por = (e: Event) => {
+      if (!estadoCena?.cena.id) { setErroAcao("Abra uma cena para colocar o handout no mapa."); return; }
+      setColocandoHandout((e as CustomEvent<{ entryId: string; titulo: string }>).detail);
+    };
+    window.addEventListener(EVENTO_POR_NO_MAPA, por);
+    return () => window.removeEventListener(EVENTO_POR_NO_MAPA, por);
+  }, [ehNarrador, estadoCena?.cena.id]);
+  const colocarHandoutEm = useCallback((hex: Hex) => {
+    const alvo = colocandoHandout, cenaId = estadoCena?.cena.id;
+    setColocandoHandout(null);
+    if (!alvo || !cenaId) return;
+    void porPino(campaignId, alvo.entryId, cenaId, hex.q, hex.r).then(async (r) => {
+      if (!r.ok) { setErroAcao(r.error); return; }
+      await relerPinosHandout();
+      selecionarPino(r.data);
+    });
+  }, [colocandoHandout, estadoCena?.cena.id, campaignId, relerPinosHandout]);
+  const cancelarColocarHandout = useCallback(() => setColocandoHandout(null), []);
+  const paraHex = useCallback((x: number, y: number) => conversorHexRef.current?.(x, y) ?? null, []);
 
   const aoArrastarSobreMapa = useCallback((e: React.DragEvent) => {
     if (e.dataTransfer.types.includes(MIME_HANDOUT)) {
@@ -6712,6 +6738,10 @@ export function VttClient({
         {estadoCena ? (
           <PinosDeHandout campaignId={campaignId} pinos={pinosHandout.pinos} ehNarrador={ehNarrador}
             mundoParaTela={mundoParaTela} onMudou={() => void relerPinosHandout()} onErro={setErroAcao} />
+        ) : null}
+        {colocandoHandout && estadoCena ? (
+          <ColocarHandout titulo={colocandoHandout.titulo} paraHex={paraHex} mundoParaTela={mundoParaTela}
+            onColocar={colocarHandoutEm} onCancelar={cancelarColocarHandout} />
         ) : null}
         <HandoutsNaMesa campaignId={campaignId} ehNarrador={ehNarrador} />
         {(ferramenta === "areas" || estadoAreas.fase === "editando") && (

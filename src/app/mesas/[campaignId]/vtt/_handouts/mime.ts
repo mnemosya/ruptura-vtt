@@ -20,3 +20,15 @@ export type ComoChegou = "mostrado" | "entregue" | "liberado" | "mapa" | "aberto
 export function lerNaMesa(entryId: string, como: ComoChegou) {
   window.dispatchEvent(new CustomEvent(EVENTO_LER_HANDOUT, { detail: { entryId, como } }));
 }
+
+/** "Colocar no mapa" no Organizador: a mesa entra no modo de escolher o hex. */
+export const EVENTO_POR_NO_MAPA = "rv:handout-no-mapa";
+export function porNoMapa(entryId: string, titulo: string) {
+  window.dispatchEvent(new CustomEvent(EVENTO_POR_NO_MAPA, { detail: { entryId, titulo } }));
+}
+
+/** Abre o menu do pino recém-posto (o narrador mostra ou esconde dali). */
+export const EVENTO_SELECIONAR_PINO = "rv:selecionar-pino";
+export function selecionarPino(pinoId: string) {
+  window.dispatchEvent(new CustomEvent(EVENTO_SELECIONAR_PINO, { detail: { pinoId } }));
+}

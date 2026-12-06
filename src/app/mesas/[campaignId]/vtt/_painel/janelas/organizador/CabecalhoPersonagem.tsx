@@ -6,13 +6,62 @@
  * livre e o botão Associar ficha.
  */
 
-import { useState, type ReactNode } from "react";
-import { FileUser, Link2, Radio, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FileUser, ImagePlus, Link2, Radio, UserRound, X } from "lucide-react";
+import { enviarImagem, urlDaImagem } from "./editor/ImagemBloco";
 import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
 
+/** Retrato da página sem ficha: clicar ou soltar um arquivo escolhe a imagem. */
+function RetratoLivre({ campaignId, assetId, onMudar, onErro }: {
+  campaignId: string; assetId: string | null; onMudar: (assetId: string | null) => void; onErro: (m: string) => void;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [sobre, setSobre] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let vivo = true;
+    setUrl(null);
+    if (assetId) void urlDaImagem(campaignId, assetId).then((u) => { if (vivo) setUrl(u); });
+    return () => { vivo = false; };
+  }, [campaignId, assetId]);
+  async function subir(f: File | undefined) {
+    if (!f) return;
+    setEnviando(true);
+    try { onMudar((await enviarImagem(campaignId, f)).assetId); }
+    catch (e) { onErro(e instanceof Error ? e.message : "Não foi possível enviar a imagem."); }
+    finally { setEnviando(false); }
+  }
+  return (
+    <div className="og-cab-ret og-ret-livre" data-sem={!assetId || undefined} data-sobre={sobre || undefined} data-enviando={enviando || undefined}
+      style={url ? { backgroundImage: `url(${url})` } : undefined}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setSobre(true); } }}
+      onDragLeave={() => setSobre(false)}
+      onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setSobre(false); void subir(e.dataTransfer.files[0]); }}>
+      <button type="button" className="og-ret-escolher" onClick={() => input.current?.click()} disabled={enviando}
+        aria-label={assetId ? "Trocar imagem do personagem" : "Escolher imagem do personagem"} data-testid="organizador-retrato">
+        {!assetId && <UserRound size={40} strokeWidth={1.4} aria-hidden="true" className="og-ret-pessoa" />}
+        <span className="og-ret-acao"><ImagePlus size={18} strokeWidth={1.8} aria-hidden="true" />{enviando ? "Enviando" : assetId ? "Trocar" : "Imagem"}</span>
+      </button>
+      {assetId && !enviando && (
+        <button type="button" className="og-ret-tirar" aria-label="Tirar a imagem" onClick={() => onMudar(null)} data-testid="organizador-retrato-tirar">
+          <X size={14} strokeWidth={2} aria-hidden="true" />
+        </button>
+      )}
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden
+        onChange={(e) => { void subir(e.target.files?.[0]); e.target.value = ""; }} />
+    </div>
+  );
+}
+
 export function CabecalhoPersonagem({
-  ficha, temFicha, fichaExcluida, titulo, livres, onAbrirFicha, onAssociar,
+  ficha, temFicha, fichaExcluida, titulo, livres, onAbrirFicha, onAssociar, campaignId, retrato, onRetrato, onErro,
 }: {
+  campaignId: string;
+  /** Imagem escolhida para a página sem ficha. */
+  retrato: string | null;
+  onRetrato: (assetId: string | null) => void;
+  onErro: (m: string) => void;
   ficha: Ficha | null;
   /** A página aponta para uma ficha (que pode ter deixado a campanha). */
   temFicha: boolean;
@@ -66,7 +115,7 @@ export function CabecalhoPersonagem({
 
   return (
     <div className="og-cab og-cab-pj" data-testid="organizador-cab-personagem" style={{ position: "relative" }}>
-      <div className="og-cab-ret" data-sem><UserRound size={40} strokeWidth={1.4} aria-hidden="true" /></div>
+      <RetratoLivre campaignId={campaignId} assetId={retrato} onMudar={onRetrato} onErro={onErro} />
       <div className="og-cab-corpo">
         <span className="og-tag" style={{ color: "var(--og-am)" }}>{sumiu ? "PN/PJ · ficha excluída" : "PN · sem ficha"}</span>
         {titulo}

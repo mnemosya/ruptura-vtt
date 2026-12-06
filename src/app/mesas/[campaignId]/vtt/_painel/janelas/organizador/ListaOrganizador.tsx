@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useMemo, useState, type DragEvent } from "react";
-import { ArrowUpDown, ChevronRight, Pin, Plus, Search } from "lucide-react";
+import { ArrowUpDown, CalendarPlus, ChevronRight, Pin, Plus, Search } from "lucide-react";
 import {
   buscarPaginas, type InfoSessao, type MenuOrganizador, type OrdemLista, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
@@ -218,14 +218,16 @@ export function ListaOrganizador({
           <h3>{menu.nome}</h3>
           {menu.id !== "sessao" && (
             <button type="button" className="og-quad" aria-label={ordem === "az" ? "Ordem: A–Z. Trocar para editada por último" : "Ordem: editada por último. Trocar para A–Z"}
-              title={ordem === "az" ? "A–Z" : "Editada por último"} data-on={ordem === "az" || undefined}
+              data-on={ordem === "az" || undefined} data-testid="organizador-ordem"
               onClick={() => onOrdem(ordem === "az" ? "recentes" : "az")}>
               <ArrowUpDown size={17} strokeWidth={1.8} aria-hidden="true" />
+              <span className="og-dica" aria-hidden="true">{ordem === "az" ? "Ordem: A–Z" : "Ordem: editadas por último"}</span>
             </button>
           )}
           {menu.criar && (
-            <button type="button" className="og-quad" data-acento aria-label={menu.novo} title={menu.novo} onClick={onCriar} data-testid="organizador-novo">
+            <button type="button" className="og-quad" data-acento aria-label={menu.novo} onClick={onCriar} data-testid="organizador-novo">
               <Plus size={17} strokeWidth={2} aria-hidden="true" />
+              <span className="og-dica" aria-hidden="true">{menu.novo}</span>
             </button>
           )}
         </div>
@@ -262,8 +264,9 @@ export function ListaOrganizador({
           <>
             {menu.id === "anotacao" && (
               <button type="button" className="og-preparo" onClick={onPreparar} data-testid="organizador-preparar">
-                <span>Preparar próxima sessão</span>
-                <span>{rotuloPreparo}</span>
+                <CalendarPlus size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span><span>Preparar próxima sessão</span><span>{rotuloPreparo}</span></span>
+                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
             {vazio ? (

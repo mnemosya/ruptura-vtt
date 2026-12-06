@@ -36,7 +36,7 @@ interface Pessoa { userId: string; nome: string; role: string }
 type Salvo = "salvo" | "salvando" | "pendente" | "offline" | "erro";
 
 interface Rascunho { versao: number; titulo: string; blocos: JSONContent; corpo: string; em: number }
-type Campos = { titulo?: string; corpo?: string; blocos?: Blocos };
+type Campos = { titulo?: string; corpo?: string; blocos?: Blocos; retrato?: string | null };
 
 const chaveRascunho = (campaignId: string, id: string) => `og-rascunho:${campaignId}:${id}`;
 function lerRascunho(chave: string): Rascunho | null {
@@ -464,6 +464,8 @@ export function PaginaOrganizador({
             <CabecalhoPersonagem ficha={ficha} temFicha={!!resumo?.character_id} fichaExcluida={!!resumo?.ficha_excluida} titulo={campoTitulo}
               livres={Object.values(fichas).map((f) => ({ ...f, comPagina: paginas.some((p) => p.character_id === f.id && p.id !== id) }))}
               onAbrirFicha={onAbrirFicha}
+              campaignId={campaignId} retrato={pagina.retrato_image_id ?? null} onErro={onErro}
+              onRetrato={(a) => { setPagina((pg) => (pg ? { ...pg, retrato_image_id: a } : pg)); sujo.current = { ...sujo.current, retrato: a }; void gravar(); }}
               onAssociar={(cid) => void onAssociar(id, cid).then((ok) => { if (ok) void recarregar(); })} />
           ) : (
             <>

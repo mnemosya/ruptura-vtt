@@ -70,6 +70,10 @@
 .og-hd .jf-tile.is-on svg{color:#ff8a1f}
 .og-hd .row.arr{outline:1px dashed #ff8a1f;outline-offset:2px}
 .og-hd .mi.off{opacity:.45;cursor:default}
+/* Menu ⋯: mesmo corpo e ícone do menu ⋯ das outras páginas (.og-mi). */
+.og-hd .mi.mi-mais{font:500 13px var(--font-corpo),sans-serif}
+.og-hd .mi.mi-mais>svg{flex:none;color:#00d4ff}
+.og-hd .mi.mi-mais.perigo,.og-hd .mi.mi-mais.perigo>svg{color:#ff5f74}
 .og-hd .mi.off:hover{border-color:transparent;background:none}
 .og-hd .caret{display:inline-block;width:2px;height:1.1em;vertical-align:-2px;margin-left:2px;animation:og-hd-pisca 1s steps(1) infinite}
 @keyframes og-hd-pisca{50%{opacity:0}}

@@ -632,6 +632,19 @@ async function main() {
       await pn.locator('[data-testid="organizador-desassociar"]').click();
       await ate(async () => !(await comFicha()).some((e) => e.id === pnP?.id));
       const livre = await pn.locator('[data-testid="organizador-titulo"]').evaluate((el) => !(el as HTMLTextAreaElement).readOnly);
+      // 37b. Sem ficha, o quadro do retrato escolhe uma imagem.
+      const png = await pn.evaluate(() => {
+        const c = document.createElement("canvas"); c.width = c.height = 96;
+        const x = c.getContext("2d")!; x.fillStyle = "#c8844a"; x.fillRect(0, 0, 96, 96);
+        return c.toDataURL("image/png").split(",")[1];
+      });
+      await pn.locator('.og-ret-livre input[type="file"]').setInputFiles({ name: "retrato.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+      await ate(async () => !!(await admin.from("campaign_narrative_entries").select("retrato_image_id").eq("id", pnP!.id).single()).data?.retrato_image_id);
+      const retrato = (await admin.from("campaign_narrative_entries").select("retrato_image_id").eq("id", pnP!.id).single()).data?.retrato_image_id;
+      await pn.waitForFunction(() => getComputedStyle(document.querySelector(".og-ret-livre")!).backgroundImage.startsWith("url("), null, { timeout: 10000 }).catch(() => undefined);
+      const fundo = await pn.locator(".og-ret-livre").evaluate((el) => getComputedStyle(el).backgroundImage).catch(() => "");
+      await cap(pn, "retrato");
+      registrar("37b (PN sem ficha: escolher imagem no retrato)", !!retrato && fundo.startsWith("url("), `asset=${!!retrato}, mostra=${fundo.slice(0, 20)}`);
       await pn.locator('[data-testid="organizador-associar"]').click();
       await pn.locator('[role="menu"][aria-label="Associar ficha"] .og-mi', { hasText: "Madame Vex" }).click();
       await ate(async () => (await comFicha()).some((e) => e.id === pnP?.id && e.character_id === pnId));
@@ -784,7 +797,12 @@ async function main() {
       const mostrou = await pj.locator(`${T}[data-como="mostrado"]`, { hasText: "Conversa no celular do vigia" }).waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
       await capTela(pj, "mostrado");
       await pj.keyboard.press("Escape");
-      registrar("50 (Mostrar ao grupo abre o handout na tela do jogador)", mostrou, `abriu=${mostrou}`);
+      const fechouJ = await pn.waitForSelector(J, { state: "detached", timeout: 5000 }).then(() => true).catch(() => false);
+      const narradorVe = await pn.locator(`${T}[data-como="mostrado"]`).waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await pn.keyboard.press("Escape");
+      registrar("50 (Mostrar ao grupo: abre no jogador, fecha a janela e o narrador vê igual)", mostrou && fechouJ && narradorVe, `abriu=${mostrou}, fechou=${fechouJ}, narrador vê=${narradorVe}`);
+      await abrirOrganizador(pn);
+      await menu(pn, "handout");
 
       // 51. Entregar avisa "Você recebeu".
       await pn.locator('[data-testid="organizador-novo"]').click();
@@ -792,6 +810,7 @@ async function main() {
       await pn.locator('[data-testid="organizador-pele-terminal"]').click();
       await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
       await pn.waitForSelector(`${H}[data-pele="terminal"]`, { timeout: 15000 });
+      const chipNinguem = await pn.locator(`${H} [aria-label="Quem tem"]`).count();
       await pn.locator('[data-testid="organizador-entregar"]').click();
       await pn.locator('[data-testid="organizador-entregar-pessoas"]:not(.off)').click();
       await pn.locator('[data-testid="organizador-entregar-pj"]', { hasText: "Corvo Rubro" }).click();
@@ -801,31 +820,26 @@ async function main() {
       await pj.locator('[data-testid="handout-voce-recebeu-abrir"]').click().catch(() => undefined);
       const abriuRec = await pj.locator(`${T}[data-como="entregue"]`).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
       await pj.keyboard.press("Escape");
-      registrar("51 (Entregar avisa 'Você recebeu' e Abrir mostra o documento)", recebeu && abriuRec, `aviso=${recebeu}, abriu=${abriuRec}`);
+      registrar("51 (Entregar avisa 'Você recebeu' e Abrir mostra o documento; sem 'Ninguém ainda')", recebeu && abriuRec && chipNinguem === 0, `aviso=${recebeu}, abriu=${abriuRec}, chip=${chipNinguem}`);
 
       // 52. Arrastar da lista até a cena vira pino escondido.
       await pn.locator('[data-testid="organizador-novo"]').click();
       await pn.locator('[data-testid="organizador-novo-handout-nome"]').fill("Planta do Armazém 7");
       await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
       await pn.waitForSelector(`${H}[data-pele="papel"]`, { timeout: 15000 });
-      // Arrasto HTML5 sintético: a lista entrega o id, o mapa recebe no ponto (300, 460).
-      // No meio do arraste a janela sai do caminho: o ponto cai no mapa.
-      const recuo = await pn.evaluate(async () => {
-        const linha = [...document.querySelectorAll('[data-testid="painel-janela-organizador"] [data-testid="organizador-item"]')]
-          .find((e) => e.textContent?.includes("Planta do Armazém 7"))!;
-        const dt = new DataTransfer();
-        linha.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: dt }));
-        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 250)));
-        const livre = !document.elementFromPoint(300, 460)?.closest(".og-fundo");
-        const mapa = document.querySelector(".rv-mapa-camada")!;
-        const ini = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 300, clientY: 460 };
-        mapa.dispatchEvent(new DragEvent("dragover", ini));
-        mapa.dispatchEvent(new DragEvent("drop", ini));
-        linha.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: dt }));
-        await new Promise((r) => setTimeout(r, 250));
-        const voltou = !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest(".og-fundo");
-        return { livre, voltou };
-      });
+      // Arrasto com o mouse de verdade: a linha da lista até o ponto (300, 460) do mapa.
+      const linhaP = itens(pn).filter({ hasText: "Planta do Armazém 7" }).first();
+      const caixaL = (await linhaP.boundingBox())!;
+      await pn.mouse.move(caixaL.x + 40, caixaL.y + caixaL.height / 2);
+      await pn.mouse.down();
+      await pn.mouse.move(caixaL.x + 60, caixaL.y + caixaL.height / 2 + 10, { steps: 4 });
+      await pn.mouse.move(300, 460, { steps: 16 });
+      await pn.waitForTimeout(250);
+      const livre = await pn.evaluate(() => !document.elementFromPoint(300, 460)?.closest(".og-fundo"));
+      await pn.mouse.up();
+      await pn.waitForTimeout(300);
+      const voltou = await pn.evaluate(() => !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest(".og-fundo"));
+      const recuo = { livre, voltou };
       await ate(async () => ((await admin.from("vtt_handout_pinos").select("id").eq("campaign_id", campaignId)).data ?? []).length === 1);
       const { data: pinos } = await admin.from("vtt_handout_pinos").select("id,visivel").eq("campaign_id", campaignId);
       // Fecha o Organizador para ver o mapa.
@@ -869,6 +883,31 @@ async function main() {
       const aindaTem = ((await admin.from("campaign_handout_posse").select("character_id").eq("entry_id", planta!.id)).data ?? []).length === 1;
       registrar("55 (tirar do mapa some para todos e quem abriu continua com ele)", semPino && sumiuJ && aindaTem, `sem pino=${semPino}, sumiu p/ jogador=${sumiuJ}, ainda tem=${aindaTem}`);
 
+      // 56. Colocar no mapa: pino escondido no centro, janela fechada, menu do pino aberto.
+      await abrirOrganizador(pn);
+      await menu(pn, "handout");
+      await itens(pn).filter({ hasText: "Log do cofre" }).first().click();
+      await pn.waitForSelector(`${H}[data-pele="terminal"]`, { timeout: 15000 });
+      await pn.locator('[data-testid="organizador-entregar"]').click();
+      await pn.locator('[data-testid="organizador-deixar-mapa"]').click();
+      const fechouM = await pn.waitForSelector(J, { state: "detached", timeout: 5000 }).then(() => true).catch(() => false);
+      // O pino segue o mouse; o clique escolhe o hex.
+      await pn.locator('[data-testid="handout-colocar"]').waitFor({ state: "attached", timeout: 5000 });
+      await pn.mouse.move(420, 380, { steps: 4 });
+      await pn.mouse.wheel(0, -200);
+      await pn.waitForTimeout(300);
+      const zoomOk = await pn.locator('[data-testid="handout-colocar"]').count() === 1;
+      await pn.mouse.move(420, 380, { steps: 6 });
+      await capTela(pn, "colocar-escolhendo");
+      await pn.mouse.click(420, 380);
+      await ate(async () => ((await admin.from("vtt_handout_pinos").select("id").eq("campaign_id", campaignId)).data ?? []).length === 1);
+      const pinoM = (await admin.from("vtt_handout_pinos").select("id,visivel").eq("campaign_id", campaignId)).data ?? [];
+      const menuM = (await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false)) && zoomOk;
+      await capTela(pn, "colocar-no-mapa");
+      registrar("56 (Colocar no mapa: o clique escolhe o hex, o pino nasce e o menu abre)", fechouM && pinoM.length === 1 && pinoM[0].visivel === false && menuM,
+        `fechou=${fechouM}, pinos=${pinoM.length}, menu=${menuM}`);
+      await pn.locator('[data-testid="handout-pino-tirar"]').click().catch(() => undefined);
+
       await admin.from("campaign_online_sessions").update({ ended_at: new Date().toISOString() }).eq("id", viva!.id);
       await abrirOrganizador(pn);
     }
@@ -876,6 +915,18 @@ async function main() {
     // 14. Excluir de vez pede confirmação e apaga.
     {
       await menu(pn, "anotacao");
+      // 14a. Ordenar alterna A–Z e a lista segue.
+      const nomes = () => pn.locator(`${J} .og-itens [data-testid="organizador-item"] .og-row-nome`).allTextContents();
+      const ordemAntes = (await pn.locator('[data-testid="organizador-ordem"]').getAttribute("data-on")) !== null;
+      await pn.locator('[data-testid="organizador-ordem"]').click();
+      await pn.waitForTimeout(300);
+      const az = (await pn.locator('[data-testid="organizador-ordem"]').getAttribute("data-on")) !== null;
+      const lista = await nomes();
+      const ordenada = [...lista].sort((x, y) => x.localeCompare(y, "pt-BR"));
+      if (ordemAntes === az) registrar("14a (ordenar alterna)", false, "o botão não mudou de estado");
+      else registrar("14a (ordenar alterna A–Z e a lista segue)", !az || JSON.stringify(lista) === JSON.stringify(ordenada), `az=${az}, lista=${lista.join(" | ").slice(0, 120)}`);
+      if (CAPTURA) { await pn.locator('[data-testid="organizador-novo"]').hover(); await pn.waitForTimeout(600); await cap(pn, "lista-cab"); }
+      if (az !== ordemAntes) { await pn.locator('[data-testid="organizador-ordem"]').click(); await pn.waitForTimeout(300); }
       await itens(pn).filter({ hasText: "Karsa" }).first().click();
       await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Karsa", null, { timeout: 10000 });
       await pn.locator('[aria-label="Mais ações"]').click();

@@ -543,6 +543,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                     }}
                     onDuplicar={(id) => void duplicar(id)}
                     onExcluir={(id) => void excluir(id)}
+                    onFecharJanela={onFechar}
                     onNovoAPartir={(t, h) => void criarHandout(t, h, false)}
                     onErro={(m) => avisar(m, true)}
                   />

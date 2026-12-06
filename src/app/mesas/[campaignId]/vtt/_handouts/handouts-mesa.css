@@ -1,8 +1,8 @@
 /* Handouts na mesa (pranchetas E6-1 a E6-5 e E6-7 K), escopado em `.hm`. */
 .hm, .hm * { box-sizing: border-box; }
 .hm { font-family: var(--font-corpo), sans-serif; color: #cfeff4; }
-.hm .u { all: unset; box-sizing: border-box; cursor: pointer; }
-.hm .u:focus-visible { outline: 2px solid #ff8a1f; outline-offset: 2px; }
+.hm .u, .hm.u { all: unset; box-sizing: border-box; cursor: pointer; }
+.hm .u:focus-visible, .hm.u:focus-visible { outline: 2px solid #ff8a1f; outline-offset: 2px; }
 .hm .tag { font: 600 10px var(--font-mono), monospace; letter-spacing: .2em; text-transform: uppercase; }
 .hm .kbd { font: 600 9.5px var(--font-mono), monospace; letter-spacing: .06em; color: #7f95b3; padding: 2px 5px; box-shadow: inset 0 0 0 1px rgba(127,149,179,.35); }
 .hm .quad { display: grid; place-items: center; width: 34px; height: 34px; box-shadow: inset 0 0 0 1px rgba(0,212,255,.3); color: #b8d8e8; background: rgba(6,16,26,.7); transition: box-shadow 120ms, color 120ms; }
@@ -40,3 +40,11 @@
 .hm.leitura .leitura-doc { min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 0 24px; }
 .hm.leitura .og-hd { min-height: 0; }
 .hm.leitura .og-hd .rol { padding: 18px 0 0; }
+
+/* Colocar no mapa: o pino segue o mouse e o clique escolhe o hex. */
+html[data-colocando-handout] .rv-mapa-camada, html[data-colocando-handout] .rv-mapa-camada * { cursor: crosshair !important; }
+.hm.pino.fantasma { pointer-events: none; z-index: 15; }
+.hm.pino.fantasma .k { transform: rotate(45deg) scale(1.2); background: rgba(255,138,31,.25); box-shadow: inset 0 0 0 1px #ff8a1f, 0 0 8px rgba(255,138,31,.45); outline-color: rgba(255,138,31,.45); outline-offset: 4px; }
+.hm.colocar-dica { position: fixed; z-index: 16; display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; pointer-events: none; white-space: nowrap; background: #0b1622; box-shadow: inset 0 0 0 1px rgba(255,138,31,.45), 0 8px 18px rgba(0,0,0,.5); font-size: 12px; color: #b8d8e8; }
+.hm.colocar-dica svg { flex: none; color: #ff8a1f; }
+.hm.colocar-dica b { margin-right: 6px; font: 700 11px var(--font-oxanium), sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #eaf6ff; }

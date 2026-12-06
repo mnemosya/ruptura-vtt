@@ -16,7 +16,7 @@ import { abrirPino, mudarPino, pinosDaCena, type PinoHandout } from "../../../..
 import { hexParaPixel } from "../_mapa/hex";
 import { TAM } from "../_mapa/MapaHex";
 import { MiniPele } from "./MiniPele";
-import { lerNaMesa, pedirOrganizador } from "./mime";
+import { EVENTO_SELECIONAR_PINO, lerNaMesa, pedirOrganizador } from "./mime";
 import "./handouts-mesa.css";
 
 type Tela = (mundo: { x: number; y: number }) => { x: number; y: number } | null;
@@ -60,6 +60,13 @@ export function PinosDeHandout({ campaignId, pinos, ehNarrador, mundoParaTela, o
   const [sel, setSel] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!ehNarrador) return;
+    const ir = (e: Event) => setSel((e as CustomEvent<{ pinoId: string }>).detail.pinoId);
+    window.addEventListener(EVENTO_SELECIONAR_PINO, ir);
+    return () => window.removeEventListener(EVENTO_SELECIONAR_PINO, ir);
+  }, [ehNarrador]);
 
   useEffect(() => {
     if (!sel) return;

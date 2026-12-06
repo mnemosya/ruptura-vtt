@@ -65,6 +65,8 @@ export interface Pagina extends PaginaResumo {
   corpo: string | null;
   blocos: Blocos | null;
   handout: DocHandout | null;
+  /** Retrato de PN sem ficha (arquivo da campanha). */
+  retrato_image_id: string | null;
   versao: number;
   /** Lista de exceções: vazia com `publica` = a mesa toda. */
   escolhidos: string[];
@@ -159,7 +161,7 @@ export async function lerPagina(campaignId: string, id: string): Promise<Resulta
     await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
     const [p, v] = await Promise.all([
-      client.from("campaign_narrative_entries").select(`${RESUMO},corpo,blocos,versao,handout`)
+      client.from("campaign_narrative_entries").select(`${RESUMO},corpo,blocos,versao,handout,retrato_image_id`)
         .eq("campaign_id", campaignId).eq("id", id).maybeSingle(),
       client.from("campaign_narrative_visibility").select("user_id").eq("entry_id", id),
     ]);
@@ -293,7 +295,7 @@ export async function criarPagina(campaignId: string, tipo: MenuOrganizador, opc
  * salvou antes, nada é gravado e volta `conflito` (Parte 2, 3.7).
  */
 export async function salvarPagina(campaignId: string, id: string, versao: number, campos: {
-  titulo?: string | null; corpo?: string | null; blocos?: Blocos | null; handout?: DocHandout | null;
+  titulo?: string | null; corpo?: string | null; blocos?: Blocos | null; handout?: DocHandout | null; retrato?: string | null;
 }): Promise<{ ok: true; versao: number; atualizado_em: string } | { ok: false; conflito?: boolean; error: string }> {
   try {
     await exigirNarrador(campaignId);
@@ -302,6 +304,7 @@ export async function salvarPagina(campaignId: string, id: string, versao: numbe
     if (campos.corpo !== undefined) patch.corpo = campos.corpo ?? null;
     if (campos.blocos !== undefined) patch.blocos = campos.blocos ?? null;
     if (campos.handout !== undefined) patch.handout = campos.handout ?? null;
+    if (campos.retrato !== undefined) patch.retrato_image_id = campos.retrato ?? null;
     const client = await getScopedTableClient();
     const { data, error } = await client.from("campaign_narrative_entries")
       .update(patch).eq("id", id).eq("campaign_id", campaignId).eq("versao", versao)

@@ -41,6 +41,8 @@ html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 }
 .og *, .og *::before, .og *::after { box-sizing: border-box; }
 :where(.og) button { all: unset; box-sizing: border-box; cursor: pointer; }
+/* `all: unset` apaga a regra do navegador que torna `draggable` arrastável. */
+:where(.og) [draggable="true"] { -webkit-user-drag: element; }
 .og button:focus-visible, .og input:focus-visible, .og textarea:focus-visible { outline: 2px solid var(--og-am); outline-offset: 2px; }
 .og button:disabled { cursor: default; opacity: .5; }
 .og-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
@@ -60,9 +62,14 @@ html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 .og-busca-geral input { all: unset; flex: 1; min-width: 0; font: 400 14px var(--og-corpo); color: var(--og-gelo); }
 .og-busca-geral input::placeholder { color: var(--og-apagado); }
 .og-busca-geral .og-tag { color: var(--og-faint); letter-spacing: .08em; }
-.og-quad { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border: 1px solid rgba(0, 212, 255, .25); color: var(--og-apagado); transition: border-color .15s, color .15s; }
+.og-quad { position: relative; display: grid; place-items: center; width: 38px; height: 38px; flex: none; border: 1px solid rgba(0, 212, 255, .25); color: var(--og-apagado); transition: border-color .15s, color .15s, background .15s; }
 .og-quad:hover, .og-quad[data-on] { border-color: var(--og-am); color: var(--og-am); }
+.og-quad:hover { background: rgba(255, 138, 31, .1); }
 .og-quad[data-acento] { color: var(--og-am); border-color: rgba(255, 138, 31, .55); }
+.og-quad[data-acento]:hover { border-color: var(--og-am); background: rgba(255, 138, 31, .16); color: #ffb066; }
+/* Dica desenhada (mesma linguagem das dicas dos botões de janela), sempre opaca. */
+.og-dica { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; padding: 5px 9px 5px 10px; white-space: nowrap; pointer-events: none; background: #0b1622; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .3), inset 2px 0 0 var(--og-cy), 0 10px 26px rgba(0, 0, 0, .42); color: var(--og-gelo); font: 600 10px var(--og-mono); letter-spacing: .1em; text-transform: uppercase; opacity: 0; transition: opacity .12s; }
+.og-quad:hover .og-dica, .og-quad:focus-visible .og-dica { opacity: 1; transition-delay: .35s; }
 .og-quad.og-p { width: 32px; height: 32px; }
 
 /* ── Três colunas ── */
@@ -104,9 +111,16 @@ html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 .og-row > svg { flex: none; color: var(--og-am); }
 .og-raiz-alvo { margin-top: 8px; padding: 10px; border: 1px dashed rgba(255, 138, 31, .5); text-align: center; font: 600 10px var(--og-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--og-am); }
 
-.og-preparo { display: block; width: 100%; margin: 8px 0 4px; padding: 12px 14px 10px; background: linear-gradient(90deg, rgba(0, 212, 255, .22), rgba(0, 212, 255, .06)); box-shadow: inset 0 -2px 0 var(--og-am); clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); text-align: left; }
-.og-preparo > span:first-child { display: block; font: 800 12.5px var(--og-display); letter-spacing: .14em; text-transform: uppercase; color: var(--og-gelo); }
-.og-preparo > span:last-child { display: block; margin-top: 3px; font: 10px var(--og-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--og-apagado); }
+/* Preparar próxima sessão: botão de verdade (ícone, seta, borda, hover). */
+.og-preparo { display: flex; align-items: center; gap: 12px; width: 100%; margin: 8px 0 4px; padding: 11px 12px; background: linear-gradient(180deg, #0f4a5e, #0b3445); box-shadow: inset 0 -2px 0 var(--og-am), inset 0 0 0 1px rgba(0, 212, 255, .35); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); text-align: left; cursor: pointer; transition: filter 120ms, transform 120ms; }
+.og-preparo:hover { filter: brightness(1.18); }
+.og-preparo:active { transform: translateY(1px); }
+.og-preparo > svg:first-child { flex: none; color: var(--og-am); }
+.og-preparo > svg:last-child { flex: none; color: var(--og-gelo); transition: transform 120ms; }
+.og-preparo:hover > svg:last-child { transform: translateX(2px); }
+.og-preparo > span { flex: 1; min-width: 0; }
+.og-preparo > span > span:first-child { display: block; font: 800 12px var(--og-display); letter-spacing: .14em; text-transform: uppercase; color: #eaf6ff; }
+.og-preparo > span > span:last-child { display: block; margin-top: 3px; font: 10px var(--og-mono); letter-spacing: .12em; text-transform: uppercase; color: #8fb3c9; }
 
 /* Lista vazia e busca sem resultado (E7-1, E7-2) */
 .og-vz { margin-top: 12px; padding: 22px 16px; border: 1px dashed rgba(0, 212, 255, .3); text-align: center; }
@@ -181,7 +195,7 @@ html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 .og-mi { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 1px solid transparent; color: var(--og-texto); text-align: left; transition: background .15s, border-color .15s; }
 .og-mi:hover, .og-mi[data-on] { border-color: rgba(255, 138, 31, .45); background: rgba(255, 138, 31, .12); color: var(--og-gelo); }
 .og-mi > svg { flex: none; color: var(--og-cy); }
-.og-mi > span.og-mi-t { flex: 1; font: 500 13.5px var(--og-corpo); }
+.og-mi > span.og-mi-t { flex: 1; font: 500 13px var(--og-corpo); }
 .og-mi[data-perigo] { color: var(--og-perigo); }
 .og-mi[data-perigo] > svg { color: var(--og-perigo); }
 .og-mi-sep { height: 1px; margin: 6px 4px; background: rgba(0, 212, 255, .12); }
@@ -312,10 +326,23 @@ button.og-chip-p:hover { box-shadow: inset 0 0 0 1px var(--og-am); }
 .og-cab-atr { display: inline-flex; gap: 8px; align-items: baseline; padding: 5px 10px; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .2); }
 .og-cab-atr > .og-tag { color: var(--og-apagado); font-size: 9.5px; letter-spacing: .14em; }
 .og-cab-atr > span:last-child { font-size: 12.5px; font-weight: 600; color: var(--og-gelo); }
+/* Retrato de PN sem ficha: escolher, trocar e tirar a imagem. */
+.og-ret-livre { position: relative; display: block; padding: 0; }
+.og-ret-livre[data-sobre] { box-shadow: inset 0 0 0 1px var(--og-am), inset 0 0 0 3px rgba(255, 138, 31, .25); }
+.og-ret-escolher { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; color: var(--og-faint); cursor: pointer; }
+.og-ret-escolher:focus-visible { outline: 2px solid var(--og-am); outline-offset: -4px; }
+.og-ret-acao { display: inline-flex; align-items: center; gap: 6px; font: 700 10px var(--og-display); letter-spacing: .16em; text-transform: uppercase; color: var(--og-am); opacity: 0; transition: opacity 120ms; }
+.og-ret-livre:not([data-sem]) .og-ret-acao { padding: 6px 9px; background: rgba(6, 14, 22, .88); box-shadow: inset 0 0 0 1px rgba(255, 138, 31, .5); }
+.og-ret-livre:hover .og-ret-acao, .og-ret-escolher:focus-visible .og-ret-acao, .og-ret-livre[data-enviando] .og-ret-acao, .og-ret-livre[data-sobre] .og-ret-acao { opacity: 1; }
+.og-ret-livre[data-sem]:hover { box-shadow: inset 0 0 0 1px rgba(255, 138, 31, .6); }
+.og-ret-livre[data-sem]:hover .og-ret-pessoa { display: none; }
+.og-ret-tirar { position: absolute; top: 6px; right: 14px; display: grid; place-items: center; width: 24px; height: 24px; background: rgba(6, 14, 22, .88); box-shadow: inset 0 0 0 1px rgba(127, 149, 179, .45); color: var(--og-texto); opacity: 0; transition: opacity 120ms, color 120ms, box-shadow 120ms; cursor: pointer; }
+.og-ret-livre:hover .og-ret-tirar, .og-ret-tirar:focus-visible { opacity: 1; }
+.og-ret-tirar:hover { color: var(--og-perigo); box-shadow: inset 0 0 0 1px var(--og-perigo); }
 .og-cab-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; box-shadow: inset 0 0 0 1px currentColor; font: 700 11px var(--og-display); letter-spacing: .16em; text-transform: uppercase; transition: filter 120ms; }
 .og-cab-btn:hover { filter: brightness(1.25); }
-.og-abas { display: flex; gap: 20px; border-bottom: 1px solid rgba(0, 212, 255, .1); }
-.og-abas > button { position: relative; display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 0 9px; color: var(--og-apagado); transition: color 120ms; }
+.og-abas { display: flex; gap: 28px; border-bottom: 1px solid rgba(0, 212, 255, .1); }
+.og-abas > button { position: relative; display: inline-flex; gap: 8px; align-items: baseline; padding: 4px 0 9px; color: var(--og-apagado); transition: color 120ms; }
 .og-abas > button[aria-pressed="true"] { color: var(--og-gelo); box-shadow: inset 0 -2px 0 var(--og-am); }
 .og-abas > button > span:first-child { font: 700 12px var(--og-display); letter-spacing: .14em; text-transform: uppercase; }
 .og-abas > button > span:last-child { font: 10.5px var(--og-mono); color: var(--og-apagado); }
