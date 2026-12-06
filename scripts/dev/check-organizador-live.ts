@@ -110,6 +110,7 @@ async function cap(page: Page, nome: string) {
 
 async function limpar() {
   for (const cid of criados.campanhas) {
+    await admin.from("vtt_handout_pinos").delete().eq("campaign_id", cid);
     await admin.from("campaign_handout_posse").delete().eq("campaign_id", cid);
     await admin.from("campaign_handout_entregas").delete().eq("campaign_id", cid);
     await admin.from("campaign_narrative_entries").delete().eq("campaign_id", cid);
@@ -758,7 +759,112 @@ async function main() {
       await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
       await pn.waitForSelector(`${H}[data-pele="mensagem"]`, { timeout: 15000 });
       await cap(pn, "handout-mensagem");
+
+      // ── Fase 7: handouts na mesa ──────────────────────────────────
+      const T = '[data-testid="handout-na-tela"]';
+      const capTela = async (pg: Page, nome: string) => { if (CAPTURA) { await pg.waitForTimeout(400); await pg.screenshot({ path: `/tmp/organizador-${nome}.png` }); } };
+      const { page: pj, close: fecharPj } = await contextoDe(jogador.email, jogador.senha);
+      fechar.push(fecharPj);
+
+      // 49. Ao entrar: o que chegou enquanto estava fora.
+      await pj.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
+      const aoEntrar = await pj.locator('[data-testid="handout-ao-entrar"]', { hasText: "Carta de Vesna" }).waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+      await capTela(pj, "ao-entrar");
+      await pj.locator('[data-testid="handout-ao-entrar-abrir"]').first().click();
+      const leu = await pj.locator(T, { hasText: "Queime esta carta." }).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      await pj.locator('[data-testid="handout-na-tela-fechar"]').click();
+      await ate(async () => ((await admin.from("campaign_handout_posse").select("visto_em").eq("campaign_id", campaignId)).data ?? []).every((x) => x.visto_em));
+      const vistos = ((await admin.from("campaign_handout_posse").select("visto_em").eq("campaign_id", campaignId)).data ?? []).every((x) => x.visto_em);
+      registrar("49 (ao entrar: 'Enquanto você estava fora' e Abrir lê o documento)", aoEntrar && leu && vistos, `aviso=${aoEntrar}, leu=${leu}, visto=${vistos}`);
+
+      // 50. Mostrar ao grupo abre na tela do jogador.
+      await pn.locator('[data-testid="organizador-entregar"]').click();
+      await pn.locator('[data-testid="organizador-mostrar"]').click();
+      await pn.locator('[data-testid="organizador-mostrar-agora"]').click();
+      const mostrou = await pj.locator(`${T}[data-como="mostrado"]`, { hasText: "Conversa no celular do vigia" }).waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+      await capTela(pj, "mostrado");
+      await pj.keyboard.press("Escape");
+      registrar("50 (Mostrar ao grupo abre o handout na tela do jogador)", mostrou, `abriu=${mostrou}`);
+
+      // 51. Entregar avisa "Você recebeu".
+      await pn.locator('[data-testid="organizador-novo"]').click();
+      await pn.locator('[data-testid="organizador-novo-handout-nome"]').fill("Log do cofre");
+      await pn.locator('[data-testid="organizador-pele-terminal"]').click();
+      await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
+      await pn.waitForSelector(`${H}[data-pele="terminal"]`, { timeout: 15000 });
+      await pn.locator('[data-testid="organizador-entregar"]').click();
+      await pn.locator('[data-testid="organizador-entregar-pessoas"]:not(.off)').click();
+      await pn.locator('[data-testid="organizador-entregar-pj"]', { hasText: "Corvo Rubro" }).click();
+      await pn.locator('[data-testid="organizador-entregar-confirmar"]').click();
+      const recebeu = await pj.locator('[data-testid="handout-voce-recebeu"]', { hasText: "Log do cofre" }).waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+      await capTela(pj, "voce-recebeu");
+      await pj.locator('[data-testid="handout-voce-recebeu-abrir"]').click().catch(() => undefined);
+      const abriuRec = await pj.locator(`${T}[data-como="entregue"]`).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      await pj.keyboard.press("Escape");
+      registrar("51 (Entregar avisa 'Você recebeu' e Abrir mostra o documento)", recebeu && abriuRec, `aviso=${recebeu}, abriu=${abriuRec}`);
+
+      // 52. Arrastar da lista até a cena vira pino escondido.
+      await pn.locator('[data-testid="organizador-novo"]').click();
+      await pn.locator('[data-testid="organizador-novo-handout-nome"]').fill("Planta do Armazém 7");
+      await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
+      await pn.waitForSelector(`${H}[data-pele="papel"]`, { timeout: 15000 });
+      // Arrasto HTML5 sintético: a lista entrega o id, o mapa recebe no ponto (300, 460).
+      await pn.evaluate(() => {
+        const linha = [...document.querySelectorAll('[data-testid="painel-janela-organizador"] [data-testid="organizador-item"]')]
+          .find((e) => e.textContent?.includes("Planta do Armazém 7"))!;
+        const dt = new DataTransfer();
+        linha.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: dt }));
+        const mapa = document.querySelector(".rv-mapa-camada")!;
+        const ini = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 300, clientY: 460 };
+        mapa.dispatchEvent(new DragEvent("dragover", ini));
+        mapa.dispatchEvent(new DragEvent("drop", ini));
+        linha.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: dt }));
+      });
+      await ate(async () => ((await admin.from("vtt_handout_pinos").select("id").eq("campaign_id", campaignId)).data ?? []).length === 1);
+      const { data: pinos } = await admin.from("vtt_handout_pinos").select("id,visivel").eq("campaign_id", campaignId);
+      // Fecha o Organizador para ver o mapa.
+      await pn.locator(`${J} .og-trilha`).click({ position: { x: 5, y: 5 } });
+      await pn.keyboard.press("Escape");
+      await pn.waitForSelector(J, { state: "detached", timeout: 5000 }).catch(() => undefined);
+      const pinoN = await pn.locator('[data-testid="handout-pino"][data-visivel="nao"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await pj.waitForTimeout(1500);
+      const pinoJ0 = await pj.locator('[data-testid="handout-pino"]').count();
+      registrar("52 (arrastar da lista põe um pino escondido, só o narrador vê)", pinos?.length === 1 && pinos[0].visivel === false && pinoN && pinoJ0 === 0,
+        `pinos=${pinos?.length}, narrador vê=${pinoN}, jogador vê=${pinoJ0}`);
+
+      // 53. Mostrar aos jogadores.
+      await pn.locator('[data-testid="handout-pino"]').click();
+      await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 5000 });
+      await capTela(pn, "pino-narrador");
+      await pn.locator('[data-testid="handout-pino-alternar"]').click();
+      await ate(async () => (await admin.from("vtt_handout_pinos").select("visivel").eq("campaign_id", campaignId).single()).data?.visivel === true);
+      const pinoJ = await pj.locator('[data-testid="handout-pino"]').waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      registrar("53 (Mostrar aos jogadores faz o pino aparecer para eles)", pinoJ, `jogador vê=${pinoJ}`);
+
+      // 54. O jogador abre pelo pino e o personagem guarda.
+      await pj.locator('[data-testid="handout-pino"]').hover();
+      await capTela(pj, "pino-jogador");
+      await pj.locator('[data-testid="handout-pino"]').click();
+      const abriuPino = await pj.locator(`${T}[data-como="aberto"]`, { hasText: "Planta do Armazém 7" }).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      await capTela(pj, "encontrado");
+      await pj.keyboard.press("Escape");
+      const { data: planta } = await admin.from("campaign_narrative_entries").select("id").eq("campaign_id", campaignId).eq("titulo", "Planta do Armazém 7").single();
+      const { data: posseP } = await admin.from("campaign_handout_posse").select("character_id").eq("entry_id", planta!.id);
+      const { data: entP } = await admin.from("campaign_handout_entregas").select("modo").eq("entry_id", planta!.id);
+      registrar("54 (abrir pelo pino: o personagem guarda, entrega 'aberto')", abriuPino && posseP?.length === 1 && entP?.[0]?.modo === "aberto",
+        `abriu=${abriuPino}, posse=${posseP?.length}, modo=${entP?.[0]?.modo}`);
+
+      // 55. Tirar do mapa não tira de quem abriu.
+      if (!(await pn.locator('[data-testid="handout-pino-menu"]').isVisible())) await pn.locator('[data-testid="handout-pino"]').click();
+      await pn.locator('[data-testid="handout-pino-tirar"]').click();
+      await ate(async () => ((await admin.from("vtt_handout_pinos").select("id").eq("campaign_id", campaignId)).data ?? []).length === 0);
+      const semPino = ((await admin.from("vtt_handout_pinos").select("id").eq("campaign_id", campaignId)).data ?? []).length === 0;
+      const sumiuJ = await pj.locator('[data-testid="handout-pino"]').waitFor({ state: "detached", timeout: 15000 }).then(() => true).catch(() => false);
+      const aindaTem = ((await admin.from("campaign_handout_posse").select("character_id").eq("entry_id", planta!.id)).data ?? []).length === 1;
+      registrar("55 (tirar do mapa some para todos e quem abriu continua com ele)", semPino && sumiuJ && aindaTem, `sem pino=${semPino}, sumiu p/ jogador=${sumiuJ}, ainda tem=${aindaTem}`);
+
       await admin.from("campaign_online_sessions").update({ ended_at: new Date().toISOString() }).eq("id", viva!.id);
+      await abrirOrganizador(pn);
     }
 
     // 14. Excluir de vez pede confirmação e apaga.

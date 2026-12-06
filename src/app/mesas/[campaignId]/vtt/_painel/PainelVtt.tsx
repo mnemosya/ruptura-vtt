@@ -45,6 +45,7 @@ import { BandoTab } from "./BandoTab";
 import { CompendioTab } from "./CompendioTab";
 import { LivroCodex } from "../_compendio/LivroCodex";
 import { EVENTO_ABRIR_COMPENDIO, type DestinoLivro } from "../_compendio/modelo";
+import { EVENTO_ABRIR_ORGANIZADOR } from "../_handouts/mime";
 import { LimiteErroAba } from "./LimiteErroAba";
 import { TransferenciaBando, type AlvoTransferencia } from "./TransferenciaBando";
 import { useConsoleDaMesa } from "../../_shell/ConsoleDaMesa";
@@ -462,6 +463,12 @@ export function PainelVtt({
     window.addEventListener(EVENTO_ABRIR_COMPENDIO, abrir);
     return () => window.removeEventListener(EVENTO_ABRIR_COMPENDIO, abrir);
   }, [janelas]);
+  useEffect(() => {
+    if (!ehNarrador) return;
+    const abrir = () => janelas.abrir("organizador");
+    window.addEventListener(EVENTO_ABRIR_ORGANIZADOR, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_ORGANIZADOR, abrir);
+  }, [janelas, ehNarrador]);
   const setParticipantesAberto = (v: boolean) => (v ? janelas.abrir("participantes") : janelas.fechar("participantes"));
   const setPersonagensAberto = (v: boolean) => (v ? janelas.abrir("personagens") : janelas.fechar("personagens"));
 

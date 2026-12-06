@@ -1,0 +1,22 @@
+/** Arrastar um handout da lista do Organizador até a cena (pino no mapa). */
+export const MIME_HANDOUT = "application/x-ruptura-handout";
+
+/** Abrir o Organizador numa página (do pino no mapa: "Abrir no Organizador"). */
+export const EVENTO_ABRIR_ORGANIZADOR = "rv:abrir-organizador";
+export type AlvoOrganizador = { menu: "handout"; id: string };
+/** O pedido fica guardado até a janela montar e ler. */
+let pendente: AlvoOrganizador | null = null;
+export function pedirOrganizador(alvo: AlvoOrganizador) {
+  pendente = alvo;
+  window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_ORGANIZADOR, { detail: alvo }));
+}
+export function tirarPedidoOrganizador(): AlvoOrganizador | null {
+  const p = pendente; pendente = null; return p;
+}
+
+/** Abrir um handout na tela do jogador (pino, aviso, "ao entrar"). */
+export const EVENTO_LER_HANDOUT = "rv:ler-handout";
+export type ComoChegou = "mostrado" | "entregue" | "liberado" | "mapa" | "aberto";
+export function lerNaMesa(entryId: string, como: ComoChegou) {
+  window.dispatchEvent(new CustomEvent(EVENTO_LER_HANDOUT, { detail: { entryId, como } }));
+}

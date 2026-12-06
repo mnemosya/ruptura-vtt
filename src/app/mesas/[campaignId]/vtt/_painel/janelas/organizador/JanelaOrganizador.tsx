@@ -34,6 +34,7 @@ import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from
 import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
 import { listarCenasAction, listarPastasAction } from "../../../_acoes/sceneActions";
 import { assinarImagensAction } from "../../../_acoes/imageActions";
+import { EVENTO_ABRIR_ORGANIZADOR, tirarPedidoOrganizador } from "../../../_handouts/mime";
 import "./organizador.css";
 
 const ICONES: Record<MenuOrganizador, typeof Calendar> = {
@@ -92,6 +93,13 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
   }, [fecharDeVez]);
   useEffect(() => () => { if (saida.current) clearTimeout(saida.current); }, []);
   useEffect(() => { setMontado(true); }, []);
+  // "Abrir no Organizador" do pino no mapa: vai direto à página.
+  useEffect(() => {
+    const ir = () => { const a = tirarPedidoOrganizador(); if (a) { setMenu(a.menu); setSel((s) => ({ ...s, [a.menu]: a.id })); } };
+    ir();
+    window.addEventListener(EVENTO_ABRIR_ORGANIZADOR, ir);
+    return () => window.removeEventListener(EVENTO_ABRIR_ORGANIZADOR, ir);
+  }, []);
   useCamada({ aberta: montado, fechar: onFechar, raiz: janela, modal: true });
 
   const avisar = useCallback((m: string, erro?: boolean) => setToast({ m, erro, n: Date.now() }), []);

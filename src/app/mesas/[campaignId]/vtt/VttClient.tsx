@@ -89,6 +89,10 @@ import {
 import { type PontoAxial, axialParaMundo } from "./_dominio/escalaMapa";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, limitarTraco, type AnotacaoCena, type CorAnotacao, type CorPredefinida } from "./_dominio/anotacoes";
 import { useAnotacoesDaCena } from "./_shell/useAnotacoesDaCena";
+import { PinosDeHandout, usePinosDeHandout } from "./_handouts/PinosDeHandout";
+import { HandoutsNaMesa } from "./_handouts/HandoutsNaMesa";
+import { MIME_HANDOUT } from "./_handouts/mime";
+import { porPino } from "../../../../lib/campaign/handoutMesaActions";
 import { useMarcadoresDaCampanha } from "./_shell/useMarcadoresDaCampanha";
 import { FaixaMarcadores } from "./_shell/FaixaMarcadores";
 import { PainelMarcadores } from "./_shell/PainelMarcadores";
@@ -2712,8 +2716,17 @@ export function VttClient({
     conversorHexRef.current = fn;
   }, []);
   const [arrastandoPersonagem, setArrastandoPersonagem] = useState(false);
+  /** Handouts no mapa (Organizador, fase 7): o narrador arrasta da lista e vira pino. */
+  const pinosHandout = usePinosDeHandout(campaignId, estadoCena?.cena.id ?? null);
+  const relerPinosHandout = pinosHandout.reler;
 
   const aoArrastarSobreMapa = useCallback((e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes(MIME_HANDOUT)) {
+      if (!ehNarrador) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      return;
+    }
     // Jogador também solta aqui: o painel só deixa ele arrastar os
     // personagens que controla, e `create_vtt_token` confere de novo.
     if (!e.dataTransfer.types.includes(MIME_PERSONAGEM_ARRASTADO)) return;
@@ -2741,7 +2754,7 @@ export function VttClient({
       return;
     }
     moverPosicionamento(hex);
-  }, [moverPosicionamento]);
+  }, [moverPosicionamento, ehNarrador]);
 
   /**
    * ENVIA O RETRATO de um token recém-criado — os mesmos três passos do
@@ -2874,6 +2887,18 @@ export function VttClient({
 
   const aoSoltarNoMapa = useCallback((e: React.DragEvent) => {
     setArrastandoPersonagem(false);
+    const handoutId = e.dataTransfer.getData(MIME_HANDOUT);
+    if (handoutId) {
+      e.preventDefault();
+      const cenaId = estadoCena?.cena.id;
+      const hexPino = conversorHexRef.current?.(e.clientX, e.clientY) ?? null;
+      if (!ehNarrador || !cenaId || !hexPino) return;
+      void porPino(campaignId, handoutId, cenaId, hexPino.q, hexPino.r).then((r) => {
+        if (!r.ok) setErroAcao(r.error);
+        void relerPinosHandout();
+      });
+      return;
+    }
     const bruto = e.dataTransfer.getData(MIME_PERSONAGEM_ARRASTADO);
     const personagem = bruto ? desserializarPersonagemArrastado(bruto) : null;
     if (!personagem) return;
@@ -2894,7 +2919,7 @@ export function VttClient({
       return;
     }
     iniciarTokenDePersonagem(personagem, hex);
-  }, [iniciarTokenDePersonagem, criarTokenEm]);
+  }, [iniciarTokenDePersonagem, criarTokenEm, ehNarrador, estadoCena?.cena.id, campaignId, relerPinosHandout]);
 
   const girarPosicionamento = useCallback((direcao: 1 | -1) => {
     setFluxoToken((f) => {
@@ -6684,6 +6709,11 @@ export function VttClient({
             editando — certo pro Esc no meio de um arrasto, errado pro
             botão "Cancelar"). Os atalhos de teclado continuam
             disponíveis durante a edição. */}
+        {estadoCena ? (
+          <PinosDeHandout campaignId={campaignId} pinos={pinosHandout.pinos} ehNarrador={ehNarrador}
+            mundoParaTela={mundoParaTela} onMudou={() => void relerPinosHandout()} onErro={setErroAcao} />
+        ) : null}
+        <HandoutsNaMesa campaignId={campaignId} ehNarrador={ehNarrador} />
         {(ferramenta === "areas" || estadoAreas.fase === "editando") && (
           <AcoesAreaFlutuantes
             ancoraTela={ancoraAcoesTela}

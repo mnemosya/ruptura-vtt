@@ -15,6 +15,7 @@ import {
 } from "../../../../../../../lib/campaign/narrativeActions";
 import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
 import { nomeDaPele } from "./handout/partes";
+import { MIME_HANDOUT } from "../../../_handouts/mime";
 import { diaMes, mesAno, quando, tituloDe, type MenuDef } from "./menus";
 
 const CY = "#00d4ff", AM = "#ff8a1f", OK = "#22d3aa", AP = "#4f7086";
@@ -187,8 +188,10 @@ export function ListaOrganizador({
           : <span className="og-seta-vazia" />)}
         <button type="button" className="og-row" aria-current={p.id === selId} data-testid="organizador-item"
           data-alvo={alvo === p.id || undefined}
-          draggable={arrastavel}
-          onDragStart={arrastavel ? (e: DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.id); setArrastando(p.id); } : undefined}
+          draggable={arrastavel || menu.id === "handout"}
+          onDragStart={arrastavel ? (e: DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.id); setArrastando(p.id); }
+            // Handout vai da lista até a cena e vira pino (PRD 6.4).
+            : menu.id === "handout" ? (e: DragEvent) => { e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData(MIME_HANDOUT, p.id); } : undefined}
           onDragEnd={fimArrasto}
           onDragOver={arrastavel ? (e: DragEvent) => { if (podeSoltar(p.id)) { e.preventDefault(); setAlvo(p.id); } } : undefined}
           onDragLeave={() => setAlvo((a) => (a === p.id ? null : a))}
