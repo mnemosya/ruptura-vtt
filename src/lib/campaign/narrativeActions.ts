@@ -53,9 +53,18 @@ export interface InfoSessao {
 /** Documento do editor de blocos (JSON do TipTap). `corpo` guarda o texto puro, para a busca. */
 export type Blocos = { type: "doc"; content?: unknown[] };
 
+/** Documento de um handout (PRD 6.2): pele, ajustes, campos soltos e partes. */
+export interface DocHandout {
+  pele: string;
+  aj: Record<string, string>;
+  f: Record<string, string | null>;
+  doc: { k: string; x?: string; r?: string; t?: string; v?: string; w?: string; lado?: string; apagada?: boolean; antes?: string }[];
+}
+
 export interface Pagina extends PaginaResumo {
   corpo: string | null;
   blocos: Blocos | null;
+  handout: DocHandout | null;
   versao: number;
   /** Lista de exceções: vazia com `publica` = a mesa toda. */
   escolhidos: string[];
@@ -89,7 +98,7 @@ async function exigirNarrador(campaignId: string) {
 /** Mensagem do banco que pode ir para a tela (regras de árvore e permissão). */
 function mensagem(e: unknown): string {
   const m = e instanceof Error ? e.message : (e as { message?: string })?.message;
-  if (m && /níveis|dentro dela mesma|mesmo menu|Lugares e Anotações|narrador/.test(m)) return m;
+  if (m && /níveis|dentro dela mesma|mesmo menu|Lugares e Anotações|narrador|Handout não encontrado|Escolha quem ainda/.test(m)) return m;
   return FALHA;
 }
 
@@ -99,6 +108,8 @@ function mensagem(e: unknown): string {
 export async function listarPaginas(campaignId: string): Promise<Resultado<{
   paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string;
   sessoes: Record<string, InfoSessao>;
+  /** Handouts: pele e quem tem (ids de personagem). */
+  handouts: Record<string, { pele: string; quem: string[] }>;
 }>> {
   try {
     const access = await exigirNarrador(campaignId);
@@ -113,6 +124,13 @@ export async function listarPaginas(campaignId: string): Promise<Resultado<{
         .eq("campaign_id", campaignId).eq("user_id", access.user.id),
       client.from("campaign_online_sessions").select("id,started_at,ended_at,manual").eq("campaign_id", campaignId),
     ]);
+    const [hp, hq] = await Promise.all([
+      client.from("campaign_narrative_entries").select("id,pele:handout->>pele").eq("campaign_id", campaignId).eq("tipo", "handout"),
+      client.from("campaign_handout_posse").select("entry_id,character_id").eq("campaign_id", campaignId),
+    ]);
+    const handouts: Record<string, { pele: string; quem: string[] }> = {};
+    for (const r of (hp.data ?? []) as unknown as { id: string; pele: string | null }[]) handouts[r.id] = { pele: r.pele ?? "papel", quem: [] };
+    for (const r of hq.data ?? []) handouts[r.entry_id as string]?.quem.push(r.character_id as string);
     if (p.error) throw p.error;
     const ordem: Partial<Record<MenuOrganizador, OrdemLista>> = {};
     for (const r of (o.data ?? []) as { tipo: MenuOrganizador; ordem: OrdemLista }[]) ordem[r.tipo] = r.ordem;
@@ -130,7 +148,7 @@ export async function listarPaginas(campaignId: string): Promise<Resultado<{
       const x = pg.online_session_id ? porSessao.get(pg.online_session_id) : null;
       if (x) sessoes[pg.id] = { inicio: x.started_at, fim: x.ended_at, aoVivo: !x.ended_at, manual: x.manual, presentes: contagem.get(x.id) ?? 0 };
     }
-    return { ok: true, data: { paginas, ordem, campanha: access.campaign.name, sessoes } };
+    return { ok: true, data: { paginas, ordem, campanha: access.campaign.name, sessoes, handouts } };
   } catch (e) {
     return { ok: false, error: mensagem(e) === FALHA ? "Não foi possível carregar o Organizador." : mensagem(e) };
   }
@@ -141,7 +159,7 @@ export async function lerPagina(campaignId: string, id: string): Promise<Resulta
     await exigirNarrador(campaignId);
     const client = await getScopedTableClient();
     const [p, v] = await Promise.all([
-      client.from("campaign_narrative_entries").select(`${RESUMO},corpo,blocos,versao`)
+      client.from("campaign_narrative_entries").select(`${RESUMO},corpo,blocos,versao,handout`)
         .eq("campaign_id", campaignId).eq("id", id).maybeSingle(),
       client.from("campaign_narrative_visibility").select("user_id").eq("entry_id", id),
     ]);
@@ -251,7 +269,7 @@ export async function buscarPaginas(
 // ── Escrita ─────────────────────────────────────────────────────────
 
 export async function criarPagina(campaignId: string, tipo: MenuOrganizador, opcoes: {
-  titulo?: string | null; parentId?: string | null; corpo?: string | null; blocos?: Blocos | null;
+  titulo?: string | null; parentId?: string | null; corpo?: string | null; blocos?: Blocos | null; handout?: DocHandout | null;
 } = {}): Promise<Resultado<PaginaResumo>> {
   try {
     const access = await exigirNarrador(campaignId);
@@ -259,6 +277,7 @@ export async function criarPagina(campaignId: string, tipo: MenuOrganizador, opc
     const { data, error } = await client.from("campaign_narrative_entries").insert({
       campaign_id: campaignId, tipo, titulo: opcoes.titulo?.trim() || null,
       corpo: opcoes.corpo ?? null, blocos: opcoes.blocos ?? null, parent_id: opcoes.parentId ?? null,
+      handout: tipo === "handout" ? opcoes.handout ?? null : null,
       publica: false, criado_por: access.user.id,
       acontecida_em: tipo === "sessao" ? new Date().toISOString() : null,
     }).select(RESUMO).single();
@@ -274,7 +293,7 @@ export async function criarPagina(campaignId: string, tipo: MenuOrganizador, opc
  * salvou antes, nada é gravado e volta `conflito` (Parte 2, 3.7).
  */
 export async function salvarPagina(campaignId: string, id: string, versao: number, campos: {
-  titulo?: string | null; corpo?: string | null; blocos?: Blocos | null;
+  titulo?: string | null; corpo?: string | null; blocos?: Blocos | null; handout?: DocHandout | null;
 }): Promise<{ ok: true; versao: number; atualizado_em: string } | { ok: false; conflito?: boolean; error: string }> {
   try {
     await exigirNarrador(campaignId);
@@ -282,6 +301,7 @@ export async function salvarPagina(campaignId: string, id: string, versao: numbe
     if (campos.titulo !== undefined) patch.titulo = campos.titulo?.trim() || null;
     if (campos.corpo !== undefined) patch.corpo = campos.corpo ?? null;
     if (campos.blocos !== undefined) patch.blocos = campos.blocos ?? null;
+    if (campos.handout !== undefined) patch.handout = campos.handout ?? null;
     const client = await getScopedTableClient();
     const { data, error } = await client.from("campaign_narrative_entries")
       .update(patch).eq("id", id).eq("campaign_id", campaignId).eq("versao", versao)
@@ -351,6 +371,7 @@ export async function duplicarPagina(campaignId: string, id: string): Promise<Re
     titulo: `${p.titulo?.trim() || "Sem título"} (cópia)`,
     corpo: p.corpo,
     blocos: p.blocos,
+    handout: p.handout,
     parentId: p.tipo === "sessao" ? null : p.parent_id,
   });
 }
@@ -623,6 +644,108 @@ export async function definirNaoConta(campaignId: string, id: string, naoConta: 
       .eq("campaign_id", campaignId).eq("id", id).eq("tipo", "sessao");
     if (error) throw error;
     return { ok: true, data: null };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+// ── Handouts (PRD, Parte 5) ─────────────────────────────────────────
+
+export interface PersonagemDaMesa {
+  id: string;
+  nome: string;
+  jogador: string | null;
+  /** Está com a mesa aberta agora (sessão ao vivo, visto há pouco). */
+  naMesa: boolean;
+}
+
+/** PJs da campanha, para Entregar e Mostrar ao grupo. */
+export async function personagensDaMesa(campaignId: string): Promise<Resultado<PersonagemDaMesa[]>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const [ids, controles, elenco, fichas, viva] = await Promise.all([
+      client.rpc("handout_pjs_da_campanha", { p_campaign_id: campaignId }),
+      listCharacterControllers(campaignId).catch(() => []),
+      listCampaignRoster(campaignId).catch(() => []),
+      listCharactersForNarratorCampaign(campaignId).catch(() => []),
+      client.from("campaign_online_sessions").select("id").eq("campaign_id", campaignId).is("ended_at", null).maybeSingle(),
+    ]);
+    if (ids.error) throw ids.error;
+    const pjs = new Set(((ids.data ?? []) as unknown[]).map((x) => (typeof x === "string" ? x : Object.values(x as object)[0] as string)));
+    const nomes = new Map(elenco.map((p) => [p.userId, p]));
+    const recentes = new Set<string>();
+    if (viva.data?.id) {
+      const desde = new Date(Date.now() - 3 * 60e3).toISOString();
+      const { data } = await client.from("campaign_session_participants").select("user_id")
+        .eq("session_id", viva.data.id).eq("incluido", true).gte("ultimo_visto", desde);
+      for (const r of data ?? []) recentes.add(r.user_id as string);
+    }
+    const lista = fichas.filter((c) => pjs.has(c.id)).map((c) => {
+      const dono = controles.find((x) => x.character_id === c.id && nomes.get(x.user_id)?.role === "player")?.user_id;
+      return { id: c.id, nome: c.name, jogador: dono ? nomes.get(dono)?.displayName ?? null : null, naMesa: !!dono && recentes.has(dono) };
+    }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    return { ok: true, data: lista };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+export interface EntregaHandout {
+  id: string;
+  entryId: string;
+  modo: "mostrado" | "entregue" | "liberado" | "mapa" | "aberto";
+  personagens: string[];
+  grupo: boolean;
+  sessionId: string | null;
+  em: string;
+}
+
+const entregaDe = (r: Record<string, unknown>): EntregaHandout => ({
+  id: r.id as string, entryId: r.entry_id as string, modo: r.modo as EntregaHandout["modo"],
+  personagens: (r.personagens as string[]) ?? [], grupo: !!r.grupo, sessionId: (r.session_id as string) ?? null, em: r.criado_em as string,
+});
+
+/** Seção Entregas da página do handout (6.5). */
+export async function listarEntregas(campaignId: string, entryId: string): Promise<Resultado<EntregaHandout[]>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data, error } = await client.from("campaign_handout_entregas").select("id,entry_id,modo,personagens,grupo,session_id,criado_em")
+      .eq("campaign_id", campaignId).eq("entry_id", entryId).order("criado_em");
+    if (error) throw error;
+    return { ok: true, data: (data ?? []).map(entregaDe) };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+/** Seção Handouts da página da sessão (6.5). */
+export async function handoutsDaSessao(campaignId: string, sessionId: string): Promise<Resultado<EntregaHandout[]>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data, error } = await client.from("campaign_handout_entregas").select("id,entry_id,modo,personagens,grupo,session_id,criado_em")
+      .eq("campaign_id", campaignId).eq("session_id", sessionId).order("criado_em");
+    if (error) throw error;
+    return { ok: true, data: (data ?? []).map(entregaDe) };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+/** Entregar a personagens, liberar para mais gente ou mostrar ao grupo (6.4). */
+export async function entregarHandout(campaignId: string, entryId: string, dados: {
+  modo: EntregaHandout["modo"]; personagens: string[]; grupo: boolean;
+}): Promise<Resultado<string>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data, error } = await client.rpc("narrativa_entregar_handout", {
+      p_entry: entryId, p_modo: dados.modo, p_personagens: dados.personagens, p_grupo: dados.grupo,
+    });
+    if (error) throw error;
+    return { ok: true, data: data as string };
   } catch (e) {
     return { ok: false, error: mensagem(e) };
   }

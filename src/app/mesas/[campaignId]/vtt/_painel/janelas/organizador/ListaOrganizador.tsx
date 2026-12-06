@@ -14,6 +14,7 @@ import {
   buscarPaginas, type InfoSessao, type MenuOrganizador, type OrdemLista, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
 import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
+import { nomeDaPele } from "./handout/partes";
 import { diaMes, mesAno, quando, tituloDe, type MenuDef } from "./menus";
 
 const CY = "#00d4ff", AM = "#ff8a1f", OK = "#22d3aa", AP = "#4f7086";
@@ -22,7 +23,7 @@ interface Grupo { nome: string; cor: string; itens: { p: PaginaResumo; nivel: nu
 
 export function ListaOrganizador({
   campaignId, menu, paginas, ordem, selId, numeros, onSelecionar, onCriar, onPreparar, rotuloPreparo,
-  onMover, onOrdem, onBuscarEmTudo, onImportar, importadas, sessoes, fichas,
+  onMover, onOrdem, onBuscarEmTudo, onImportar, importadas, sessoes, fichas, handouts,
 }: {
   campaignId: string;
   menu: MenuDef;
@@ -44,9 +45,13 @@ export function ListaOrganizador({
   importadas?: Map<string, number>;
   sessoes: Record<string, InfoSessao>;
   fichas: Record<string, Ficha>;
+  /** Pele e quem tem cada handout. */
+  handouts: Record<string, { pele: string; quem: string[] }>;
 }) {
   const [aba, setAba] = useState<"todos" | "pj" | "pn">("todos");
   const ehPj = (p: PaginaResumo) => !!(p.character_id && fichas[p.character_id]?.pj);
+  const pjIds = Object.values(fichas).filter((f) => f.pj).map((f) => f.id);
+  const quemTem = (p: PaginaResumo) => (handouts[p.id]?.quem ?? []).filter((x) => pjIds.includes(x));
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [termo, setTermo] = useState("");
   const [achados, setAchados] = useState<PaginaResumo[] | null>(null);
@@ -111,12 +116,20 @@ export function ListaOrganizador({
       const pjs = aba === "pn" ? [] : ordenar(resto.filter(ehPj)), pns = aba === "pj" ? [] : ordenar(resto.filter((p) => !ehPj(p)));
       if (pjs.length) gs.push({ nome: "PJs", cor: CY, itens: pjs.map((p) => ({ p, nivel: 0 })) });
       if (pns.length) gs.push({ nome: "PNs", cor: AM, itens: pns.map((p) => ({ p, nivel: 0 })) });
+    } else if (menu.id === "handout") {
+      // Por quem tem (prancheta E5-1): o grupo inteiro, alguns, ninguém.
+      const resto = ordenar(lista.filter((p) => !p.fixada_em));
+      const n = (p: PaginaResumo) => (handouts[p.id]?.quem ?? []).filter((x) => pjIds.includes(x)).length;
+      const grupo = resto.filter((p) => pjIds.length > 0 && n(p) === pjIds.length), alguns = resto.filter((p) => n(p) > 0 && n(p) < pjIds.length), nada = resto.filter((p) => n(p) === 0);
+      if (grupo.length) gs.push({ nome: "Com o grupo", cor: OK, itens: grupo.map((p) => ({ p, nivel: 0 })) });
+      if (alguns.length) gs.push({ nome: "Com alguns", cor: CY, itens: alguns.map((p) => ({ p, nivel: 0 })) });
+      if (nada.length) gs.push({ nome: "Ninguém ainda", cor: AP, itens: nada.map((p) => ({ p, nivel: 0 })) });
     } else {
       const resto = ordenar(lista.filter((p) => !p.fixada_em));
       if (resto.length) gs.push({ nome: menu.nome, cor: CY, itens: resto.map((p) => ({ p, nivel: 0 })) });
     }
     return gs;
-  }, [paginas, menu, ordem, fechados, filhos, numeros, importadas, sessoes, aba, fichas]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [paginas, menu, ordem, fechados, filhos, numeros, importadas, sessoes, aba, fichas, handouts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const masculino = menu.id === "lugar" || menu.id === "handout" || menu.id === "npc";
   const meta = (p: PaginaResumo) => {
@@ -134,6 +147,11 @@ export function ListaOrganizador({
       if (f) return `PN · ${f.classe ?? (p.publica ? "Pública" : "Privada")}`;
       return p.character_id ? "PN · Privada" : "PN · sem ficha";
     }
+    if (p.tipo === "handout") {
+      const q = quemTem(p);
+      const quem = q.length === 0 ? "Ninguém ainda" : pjIds.length > 0 && q.length === pjIds.length ? "Grupo inteiro" : q.map((x) => fichas[x]?.nome).filter(Boolean).join(", ");
+      return `${nomeDaPele(handouts[p.id]?.pele ?? "papel")} · ${quem}`;
+    }
     const n = filhos.get(p.id)?.length ?? 0;
     if (n) return `${n} dentro`;
     return `${masculino ? "Editado" : "Editada"} ${quando(p.atualizado_em)}`;
@@ -142,6 +160,7 @@ export function ListaOrganizador({
     if (p.fixada_em) return AM;
     if (p.tipo === "sessao") return p.nao_conta ? AP : sessoes[p.id]?.aoVivo ? AM : CY;
     if (p.tipo === "npc") return !p.character_id ? AP : ehPj(p) ? CY : AM;
+    if (p.tipo === "handout") { const q = quemTem(p).length; return q === 0 ? AP : pjIds.length > 0 && q === pjIds.length ? OK : CY; }
     return p.publica ? OK : CY;
   };
 

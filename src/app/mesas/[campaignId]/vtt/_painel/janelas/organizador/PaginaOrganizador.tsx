@@ -28,6 +28,7 @@ import { CabecalhoSessao } from "./CabecalhoSessao";
 import { CabecalhoPersonagem } from "./CabecalhoPersonagem";
 import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
 import { MencionadaEm } from "./MencionadaEm";
+import { HandoutsDaSessao } from "./handout/HandoutsDaSessao";
 import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./editor/EditorBlocos";
 
 interface Pessoa { userId: string; nome: string; role: string }
@@ -501,6 +502,9 @@ export function PaginaOrganizador({
                 </button>
               )}
             </>
+          )}
+          {pagina.tipo === "sessao" && pagina.online_session_id && (
+            <HandoutsDaSessao campaignId={campaignId} sessionId={pagina.online_session_id} paginas={paginas} fichas={fichas} onAbrir={onAbrir} />
           )}
           <MencionadaEm key={id} campaignId={campaignId} id={id} numeros={numeros} onAbrir={onAbrir} />
         </div>

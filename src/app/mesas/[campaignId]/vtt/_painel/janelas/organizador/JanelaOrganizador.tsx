@@ -18,7 +18,7 @@ import {
   buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarLixeira, listarPaginas, moverPagina,
   previaPagina, lerFichas, associarFicha, desassociarFicha, definirNaoConta, registrarSessao, type InfoSessao,
   prepararProximaSessao,
-  type MenuOrganizador, type OrdemLista, type PaginaResumo,
+  type MenuOrganizador, type OrdemLista, type PaginaResumo, type DocHandout,
 } from "../../../../../../../lib/campaign/narrativeActions";
 import { MENUS, menuDe, numerarSessoes, tituloDe } from "./menus";
 import { ListaOrganizador } from "./ListaOrganizador";
@@ -26,6 +26,9 @@ import { PaginaOrganizador } from "./PaginaOrganizador";
 import { LixeiraOrganizador } from "./LixeiraOrganizador";
 import { RelatorioImportacao, type Relatorio } from "./RelatorioImportacao";
 import { RegistrarSessao } from "./RegistrarSessao";
+import { PaginaHandout } from "./handout/PaginaHandout";
+import { NovoHandout } from "./handout/NovoHandout";
+import { docInicial } from "./handout/partes";
 import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
 import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from "./markdown";
 import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
@@ -38,7 +41,7 @@ const ICONES: Record<MenuOrganizador, typeof Calendar> = {
 };
 const SAIDA_MS = 160;
 
-interface Dados { paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string; sessoes: Record<string, InfoSessao> }
+interface Dados { paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string; sessoes: Record<string, InfoSessao>; handouts: Record<string, { pele: string; quem: string[] }> }
 
 export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCena, onAbrirFicha }: {
   campaignId: string;
@@ -79,6 +82,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
   const previas = useRef(new Map<string, string>());
   const [fichas, setFichas] = useState<Record<string, Ficha>>({});
   const [registrando, setRegistrando] = useState(false);
+  const [novoHandout, setNovoHandout] = useState(false);
 
   const onFechar = useCallback(() => {
     if (saida.current) return;
@@ -230,11 +234,25 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
   async function criar(tipo: MenuOrganizador, opcoes: { titulo?: string; parentId?: string } = {}) {
     // Sessão nova é só o registro de uma que já aconteceu (PRD 2.3).
     if (tipo === "sessao" && !opcoes.titulo) { setMenu("sessao"); setLixeira(false); setVerRelatorio(false); setRegistrando(true); return; }
+    // Handout escolhe a pele ao nascer (PRD 6.2).
+    if (tipo === "handout" && !opcoes.titulo) { setMenu("handout"); setLixeira(false); setVerRelatorio(false); setNovoHandout(true); return; }
     const r = await criarPagina(campaignId, tipo, opcoes);
     if (!r.ok) { avisar(r.error, true); return; }
     mexer((ps) => [...ps, r.data]);
     abrir(r.data.id, tipo);
   }
+
+  async function criarHandout(titulo: string, handout: DocHandout, abrirDepois: boolean) {
+    const r = await criarPagina(campaignId, "handout", { titulo: titulo || null, handout });
+    if (!r.ok) { avisar(r.error, true); return; }
+    setDados((d) => (d ? { ...d, paginas: [...d.paginas, r.data], handouts: { ...d.handouts, [r.data.id]: { pele: handout.pele, quem: [] } } } : d));
+    if (abrirDepois) abrir(r.data.id, "handout");
+  }
+  /** "Sessão 13" de uma sessão online, para as Entregas. */
+  const sessaoDe = (sessionId: string | null) => {
+    const p = sessionId ? paginas.find((x) => x.tipo === "sessao" && x.online_session_id === sessionId) : null;
+    return p ? tituloDe(p, numeros) : null;
+  };
 
   async function importar(arquivos: File[]) {
     const destino = menu;
@@ -325,6 +343,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
     const r = await duplicarPagina(campaignId, id);
     if (!r.ok) { avisar(r.error, true); return; }
     mexer((ps) => [...ps, r.data]);
+    if (r.data.tipo === "handout") void carregar();
     abrir(r.data.id, r.data.tipo);
   }
 
@@ -477,11 +496,18 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                   onMover={(id, pid) => void mover(id, pid)}
                   onOrdem={(o) => void mudarOrdem(o)}
                   onBuscarEmTudo={buscarEmTudo}
-                  onImportar={menu === "sessao" ? undefined : () => arquivoRef.current?.click()}
+                  onImportar={menu === "sessao" || menu === "handout" ? undefined : () => arquivoRef.current?.click()}
                   importadas={importadas?.menu === menu ? importadas.avisos : undefined}
                   sessoes={dados.sessoes}
                   fichas={fichas}
+                  handouts={dados.handouts}
                 />
+                {novoHandout && menu === "handout" && !lixeira && (
+                  <div style={{ position: "absolute", left: 232, top: 0, width: 0, height: 0, zIndex: 30 }}>
+                    <NovoHandout onFechar={() => setNovoHandout(false)}
+                      onCriar={(nome, pele) => { setNovoHandout(false); void criarHandout(nome, { pele, aj: {}, f: {}, doc: docInicial(pele) }, true); }} />
+                  </div>
+                )}
                 {registrando && menu === "sessao" && !lixeira ? (
                   <RegistrarSessao campaignId={campaignId} onCancelar={() => setRegistrando(false)}
                     onRegistrar={async (d) => {
@@ -495,6 +521,23 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                 ) : relatorio && verRelatorio ? (
                   <RelatorioImportacao r={relatorio} onFechar={() => { setVerRelatorio(false); setRelatorio(null); }}
                     onAbrir={(id) => { setVerRelatorio(false); abrir(id); }} />
+                ) : selId && paginas.find((x) => x.id === selId)?.tipo === "handout" ? (
+                  <PaginaHandout
+                    key={selId}
+                    campaignId={campaignId} id={selId} quem={dados.handouts[selId]?.quem ?? []} sessaoDe={sessaoDe}
+                    onMudou={(id, c) => {
+                      if (c.titulo !== undefined) mexer((ps) => ps.map((p) => (p.id === id ? { ...p, titulo: c.titulo ?? null } : p)));
+                      if (c.pele) setDados((d) => (d ? { ...d, handouts: { ...d.handouts, [id]: { quem: d.handouts[id]?.quem ?? [], pele: c.pele! } } } : d));
+                    }}
+                    onEntregou={(novos) => {
+                      setDados((d) => (d ? { ...d, handouts: { ...d.handouts, [selId]: { pele: d.handouts[selId]?.pele ?? "papel", quem: [...new Set([...(d.handouts[selId]?.quem ?? []), ...novos])] } } } : d));
+                      void carregar();
+                    }}
+                    onDuplicar={(id) => void duplicar(id)}
+                    onExcluir={(id) => void excluir(id)}
+                    onNovoAPartir={(t, h) => void criarHandout(t, h, false)}
+                    onErro={(m) => avisar(m, true)}
+                  />
                 ) : selId ? (
                   <PaginaOrganizador
                     key={selId}

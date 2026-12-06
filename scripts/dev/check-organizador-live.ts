@@ -110,6 +110,8 @@ async function cap(page: Page, nome: string) {
 
 async function limpar() {
   for (const cid of criados.campanhas) {
+    await admin.from("campaign_handout_posse").delete().eq("campaign_id", cid);
+    await admin.from("campaign_handout_entregas").delete().eq("campaign_id", cid);
     await admin.from("campaign_narrative_entries").delete().eq("campaign_id", cid);
     await admin.from("character_controllers").delete().eq("campaign_id", cid);
     await admin.from("characters").delete().eq("campaign_id", cid);
@@ -668,6 +670,95 @@ async function main() {
       const selo = await pn.locator(`${J} .og-nao-conta`).first().waitFor({ timeout: 10000 }).then(() => 1).catch(() => 0);
       const lista = (await itens(pn).allTextContents()).join(" | ");
       registrar("40 (não conta: selo e fora da numeração)", selo > 0 && lista.includes("não conta"), `selo=${selo}, lista="${lista.slice(0, 120)}"`);
+    }
+
+    // 41–48. Handouts no Organizador (fase 6).
+    {
+      const H = '[data-testid="organizador-handout"]';
+      const handout = async () => (await admin.from("campaign_narrative_entries").select("id,titulo,handout,versao")
+        .eq("campaign_id", campaignId).eq("tipo", "handout").order("criado_em")).data ?? [];
+      await menu(pn, "handout");
+      await pn.locator('[data-testid="organizador-novo"]').click();
+      await pn.waitForSelector('[data-testid="organizador-novo-handout"]', { timeout: 10000 });
+      await pn.locator('[data-testid="organizador-novo-handout-nome"]').fill("Carta de Vesna");
+      await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
+      await pn.waitForSelector(`${H}[data-pele="papel"]`, { timeout: 15000 });
+      const [h1] = await handout();
+      await cap(pn, "handout-papel");
+      registrar("41 (novo handout: nome e pele; nasce em Papel)", h1?.titulo === "Carta de Vesna" && h1.handout?.pele === "papel",
+        `titulo=${h1?.titulo}, pele=${h1?.handout?.pele}`);
+
+      // 42. Escrever no próprio documento.
+      const p0 = pn.locator(`${H} .blk p[contenteditable="true"]`).first();
+      await p0.click();
+      await pn.keyboard.press("ControlOrMeta+A");
+      await pn.keyboard.type("Queime esta carta.");
+      await pn.keyboard.press("Enter");
+      await ate(async () => (await handout())[0]?.handout?.doc?.[0]?.x === "Queime esta carta.");
+      const h2 = (await handout())[0];
+      registrar("42 (texto se edita no documento e salva sozinho)", h2?.handout?.doc?.[0]?.x === "Queime esta carta.", `x=${h2?.handout?.doc?.[0]?.x}`);
+
+      // 43. Adicionar parte.
+      const antes = h2?.handout?.doc?.length ?? 0;
+      await pn.locator(`${H} .addb`, { hasText: "Rasura" }).first().click();
+      await ate(async () => ((await handout())[0]?.handout?.doc?.length ?? 0) === antes + 1);
+      const h3 = (await handout())[0];
+      registrar("43 (Adicionar insere a parte da pele)", (h3?.handout?.doc?.length ?? 0) === antes + 1 && h3!.handout.doc.some((b: { k: string }) => b.k === "tarja"),
+        `partes ${antes}→${h3?.handout?.doc?.length}`);
+
+      // 44. Trocar de pele só dentro da família.
+      await pn.locator('[data-testid="organizador-trocar-pele"]').click();
+      const fam = await pn.locator(`${H} [aria-label="Pele"] .jf-tile`).allTextContents();
+      await pn.locator(`${H} [aria-label="Pele"] .jf-tile`, { hasText: "Terminal" }).click();
+      await pn.waitForSelector(`${H}[data-pele="terminal"]`, { timeout: 10000 });
+      await ate(async () => (await handout())[0]?.handout?.pele === "terminal");
+      registrar("44 (trocar pele oferece só a família texto livre)",
+        fam.length === 7 && !fam.some((t) => t.includes("Mensagem")) && (await handout())[0]?.handout?.pele === "terminal", `família=${fam.length}`);
+
+      // 45. Entregar a um personagem, com a sessão ao vivo.
+      const { data: viva } = await admin.from("campaign_online_sessions").insert({ campaign_id: campaignId, started_by: narrador.id, started_at: new Date().toISOString() }).select("id").single();
+      await admin.rpc("garantir_entrada_de_sessao", { p_session_id: viva!.id });
+      await pn.locator('[data-testid="organizador-entregar"]').click();
+      await pn.locator('[data-testid="organizador-entregar-pessoas"]').click();
+      await pn.locator('[data-testid="organizador-entregar-pj"]', { hasText: "Corvo Rubro" }).click();
+      await pn.locator('[data-testid="organizador-entregar-confirmar"]').click();
+      await ate(async () => ((await admin.from("campaign_handout_posse").select("character_id").eq("campaign_id", campaignId)).data ?? []).length === 1);
+      const { data: ent } = await admin.from("campaign_handout_entregas").select("modo,session_id,personagens").eq("campaign_id", campaignId);
+      await pn.waitForSelector('[data-testid="organizador-entregas"]', { timeout: 10000 });
+      const linhas = await pn.locator(`${H} b`, { hasText: /^Entregue$/ }).first().waitFor({ timeout: 10000 }).then(() => 1).catch(() => 0);
+      await cap(pn, "handout-entregue");
+      registrar("45 (entregar grava quem tem, a sessão e aparece em Entregas)",
+        ent?.length === 1 && ent[0].session_id === viva!.id && linhas >= 1, `entregas=${ent?.length}, sessão ok=${ent?.[0]?.session_id === viva!.id}, linhas=${linhas}`);
+
+      // 46. Lista agrupa por quem tem.
+      await pn.locator(`${J} .og-grupo`, { hasText: "Com o grupo" }).waitFor({ timeout: 10000 }).catch(() => undefined);
+      const grupos = await pn.locator(`${J} .og-grupo`).allTextContents();
+      registrar("46 (lista: 'Com o grupo' quando todos os PJs têm)", grupos.some((g) => g.includes("Com o grupo")), grupos.join(" | ").slice(0, 120));
+
+      // 47. Modo Ver: sem controles nem edição.
+      await pn.locator('[data-testid="organizador-modo-ver"]').click();
+      const editaveis = await pn.locator(`${H} [contenteditable="true"]`).count();
+      const barra = await pn.locator(`${H} .bar`).isVisible();
+      await pn.locator('[data-testid="organizador-modo-editar"]').click();
+      registrar("47 (Ver mostra o documento como o jogador recebe)", editaveis === 0 && !barra, `editáveis=${editaveis}, barra=${barra}`);
+
+      // 48. Página da sessão lista o handout entregue.
+      await menu(pn, "sessao");
+      await itens(pn).filter({ hasText: "Ao vivo" }).first().click().catch(() => undefined);
+      const { data: pgViva } = await admin.from("campaign_narrative_entries").select("id").eq("online_session_id", viva!.id).single();
+      await itens(pn).nth(0).click();
+      const naSessao = await pn.locator('[data-testid="organizador-handout-da-sessao"]', { hasText: "Carta de Vesna" }).waitFor({ timeout: 10000 }).then(() => 1).catch(() => 0);
+      registrar("48 (seção Handouts da sessão se preenche sozinha)", naSessao === 1 && !!pgViva, `na sessão=${naSessao}`);
+
+      // Captura de uma pele com estrutura, para conferir com a prancheta.
+      await menu(pn, "handout");
+      await pn.locator('[data-testid="organizador-novo"]').click();
+      await pn.locator('[data-testid="organizador-novo-handout-nome"]').fill("Conversa no celular do vigia");
+      await pn.locator('[data-testid="organizador-pele-mensagem"]').click();
+      await pn.locator('[data-testid="organizador-novo-handout-criar"]').click();
+      await pn.waitForSelector(`${H}[data-pele="mensagem"]`, { timeout: 15000 });
+      await cap(pn, "handout-mensagem");
+      await admin.from("campaign_online_sessions").update({ ended_at: new Date().toISOString() }).eq("id", viva!.id);
     }
 
     // 14. Excluir de vez pede confirmação e apaga.

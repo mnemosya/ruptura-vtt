@@ -50,6 +50,9 @@ async function urlDe(campaignId: string, assetId: string): Promise<string | null
   return url;
 }
 
+/** URL assinada de uma imagem da campanha (com cache de 4 min). */
+export const urlDaImagem = urlDe;
+
 const TAMANHOS: { id: TamanhoImagem; nome: string }[] = [
   { id: "p", nome: "Pequeno" }, { id: "m", nome: "Médio" }, { id: "g", nome: "Largura toda" },
 ];
