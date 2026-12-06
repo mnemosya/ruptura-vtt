@@ -6947,6 +6947,7 @@ export function VttClient({
         ehNarrador={ehNarrador}
         personagemDoTokenSelecionado={personagemDoTokenSelecionado}
         onAdicionarPersonagemACena={iniciarTokenDePersonagem}
+        onAbrirCena={abrirCena}
         onArrastarPersonagem={(p) => {
           personagemArrastadoRef.current = p;
           // Fim do arrasto sem drop no mapa (soltou no painel, ou

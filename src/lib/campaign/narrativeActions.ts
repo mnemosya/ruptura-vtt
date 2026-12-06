@@ -120,6 +120,82 @@ export async function lerPagina(campaignId: string, id: string): Promise<Resulta
 }
 
 /** Busca no título e no texto, sem acento nem maiúscula. Sem `tipo`, nos cinco menus. */
+/** Pedaço do trecho de "Mencionada em": texto, ou a menção (que a tela mostra com o nome atual). */
+export type PedacoTrecho = { t: string } | { m: { alvo: string; id: string; nome: string } };
+
+export interface Mencao extends PaginaResumo {
+  trecho: PedacoTrecho[];
+}
+
+type No = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: No[] };
+
+/** O bloco de texto em volta da primeira menção a `alvo`, cortado a ~70 letras de cada lado. */
+function trechoDe(doc: No, alvo: string): PedacoTrecho[] {
+  let achado: No | null = null;
+  const procurar = (n: No): boolean => {
+    if (n.content?.some((c) => c.type === "mencao" && c.attrs?.id === alvo)) { achado = n; return true; }
+    return (n.content ?? []).some(procurar);
+  };
+  procurar(doc);
+  const bloco = achado as No | null;
+  if (!bloco) return [];
+  const pedacos: PedacoTrecho[] = (bloco.content ?? []).map((c) => (c.type === "mencao"
+    ? { m: { alvo: String(c.attrs?.alvo ?? "pagina"), id: String(c.attrs?.id ?? ""), nome: String(c.attrs?.nome ?? "") } }
+    : { t: c.type === "hardBreak" ? " " : c.text ?? "" }));
+  const i = pedacos.findIndex((x) => "m" in x && x.m.id === alvo);
+  const LADO = 70;
+  let antes = 0;
+  for (let k = i - 1; k >= 0; k--) {
+    const x = pedacos[k];
+    const n = "t" in x ? x.t.length : x.m.nome.length;
+    if (antes + n > LADO && "t" in x) { pedacos[k] = { t: `…${x.t.slice(x.t.length - (LADO - antes)).replace(/^\S*\s/, "")}` }; pedacos.splice(0, k); break; }
+    antes += n;
+  }
+  const j = pedacos.findIndex((x) => "m" in x && x.m.id === alvo);
+  let depois = 0;
+  for (let k = j + 1; k < pedacos.length; k++) {
+    const x = pedacos[k];
+    const n = "t" in x ? x.t.length : x.m.nome.length;
+    if (depois + n > LADO && "t" in x) { pedacos[k] = { t: `${x.t.slice(0, LADO - depois).replace(/\s\S*$/, "")}…` }; pedacos.splice(k + 1); break; }
+    depois += n;
+  }
+  return pedacos;
+}
+
+/** "Mencionada em" (PRD 4.4): as páginas que citam `alvoId` (página ou cena), com o trecho. */
+export async function mencionadaEm(campaignId: string, alvoId: string): Promise<Resultado<Mencao[]>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data, error } = await client.rpc("narrativa_mencionada_em", { p_campaign_id: campaignId, p_alvo: alvoId });
+    if (error) throw error;
+    const linhas = (data ?? []) as (PaginaResumo & { blocos: No | null })[];
+    return {
+      ok: true,
+      data: linhas.map(({ blocos, ...r }) => {
+        const resumo = Object.fromEntries(RESUMO.split(",").map((k) => [k, (r as Record<string, unknown>)[k]])) as unknown as PaginaResumo;
+        return { ...resumo, trecho: blocos ? trechoDe(blocos, alvoId) : [] };
+      }),
+    };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
+/** Primeiras linhas de uma página, para a prévia da menção. */
+export async function previaPagina(campaignId: string, id: string): Promise<Resultado<string>> {
+  try {
+    await exigirNarrador(campaignId);
+    const client = await getScopedTableClient();
+    const { data, error } = await client.from("campaign_narrative_entries").select("corpo").eq("campaign_id", campaignId).eq("id", id).maybeSingle();
+    if (error) throw error;
+    const t = String(data?.corpo ?? "").replace(/\s+/g, " ").trim();
+    return { ok: true, data: t.length > 160 ? `${t.slice(0, 160).replace(/\s\S*$/, "")}…` : t };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
 export async function buscarPaginas(
   campaignId: string, termo: string, tipo?: MenuOrganizador,
 ): Promise<Resultado<PaginaResumo[]>> {

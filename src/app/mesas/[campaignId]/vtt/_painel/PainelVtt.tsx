@@ -113,6 +113,7 @@ export function PainelVtt({
   ehNarrador,
   personagemDoTokenSelecionado,
   onAdicionarPersonagemACena,
+  onAbrirCena,
   onArrastarPersonagem,
   onFocarToken,
   fixtureVisual,
@@ -124,6 +125,8 @@ export function PainelVtt({
   personagemDoTokenSelecionado: { id: string; nome: string } | null;
   /** Inicia o fluxo CANÔNICO de criação de token vinculado (posicionamento no mapa). */
   onAdicionarPersonagemACena: (p: PersonagemArrastado) => void;
+  /** Menção de cena no Organizador: abre a cena só para o narrador. */
+  onAbrirCena?: (sceneId: string) => void;
   /** Repassado ao diretório: quem está sendo arrastado pro mapa. */
   onArrastarPersonagem?: (p: PersonagemArrastado | null) => void;
   /**
@@ -721,7 +724,7 @@ export function PainelVtt({
         <JanelaConteudo campaignId={campaignId} onFechar={() => janelas.fechar("conteudo")} />
       )}
       {ehNarrador && janelas.aberta("organizador") && (
-        <JanelaOrganizador campaignId={campaignId} onFechar={() => janelas.fechar("organizador")} />
+        <JanelaOrganizador campaignId={campaignId} onFechar={() => janelas.fechar("organizador")} onAbrirCena={onAbrirCena} />
       )}
       {ehNarrador && janelas.aberta("configuracoes") && (
         <JanelaConfiguracoes campaignId={campaignId} onFechar={() => janelas.fechar("configuracoes")} />

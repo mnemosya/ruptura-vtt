@@ -147,10 +147,37 @@ function blocos(tokens: Token[], nivel = 1): JSONContent[] {
   return out;
 }
 
-export function importarMarkdown(md: string): ResultadoImportacao {
+export type AlvoWiki = { alvo: string; id: string; nome: string; tipo: string };
+
+/** Troca `[[Nome]]` pela menção, quando `achar` reconhece o nome. Devolve os que ficaram como texto. */
+function ligarWiki(n: JSONContent, achar: (nome: string) => AlvoWiki | null, sobrou: Set<string>) {
+  if (!n.content) return;
+  const novo: JSONContent[] = [];
+  for (const c of n.content) {
+    if (c.type !== "text" || !c.text?.includes("[[")) { ligarWiki(c, achar, sobrou); novo.push(c); continue; }
+    let resto = c.text, m: RegExpExecArray | null;
+    const re = new RegExp(WIKI.source, "g");
+    let ultimo = 0;
+    while ((m = re.exec(c.text))) {
+      const nome = m[1].trim();
+      const a = achar(nome);
+      if (!a) { sobrou.add(nome); continue; }
+      if (m.index > ultimo) novo.push({ ...c, text: c.text.slice(ultimo, m.index) });
+      novo.push({ type: "mencao", attrs: { alvo: a.alvo, id: a.id, nome: a.nome, tipo: a.tipo } });
+      ultimo = m.index + m[0].length;
+    }
+    resto = c.text.slice(ultimo);
+    if (resto) novo.push({ ...c, text: resto });
+  }
+  n.content = novo;
+}
+
+export function importarMarkdown(md: string, achar?: (nome: string) => AlvoWiki | null): ResultadoImportacao {
   const conteudo = blocos(Lexer.lex(md.replace(/\r\n?/g, "\n"), { gfm: true }));
   const doc: JSONContent = { type: "doc", content: conteudo.length ? conteudo : [{ type: "paragraph" }] };
-  const wiki = [...new Set([...md.matchAll(WIKI)].map((m) => m[1].trim()))];
+  const sobrou = new Set<string>();
+  if (achar) ligarWiki(doc, achar, sobrou);
+  const wiki = achar ? [...sobrou] : [...new Set([...md.matchAll(WIKI)].map((m) => m[1].trim()))];
   const imagens: string[] = [];
   percorrer(doc, (n) => { if (n.type === "imagem" && !n.attrs?.assetId) imagens.push(String(n.attrs?.origem ?? "imagem")); });
   return { doc, texto: textoDe(doc), blocos: conteudo.length, wiki, imagens };
@@ -164,7 +191,7 @@ function percorrer(n: JSONContent, f: (n: JSONContent) => void) {
 /** Texto puro do documento, para a busca (o mesmo papel do `getText` do editor). */
 export function textoDe(doc: JSONContent): string {
   const linhas: string[] = [];
-  const bloco = (n: JSONContent): string => (n.content ?? []).map((c) => (c.type === "text" ? c.text ?? "" : c.type === "hardBreak" ? "\n" : bloco(c))).join("");
+  const bloco = (n: JSONContent): string => (n.content ?? []).map((c) => (c.type === "text" ? c.text ?? "" : c.type === "hardBreak" ? "\n" : c.type === "mencao" ? String(c.attrs?.nome ?? "") : bloco(c))).join("");
   percorrer(doc, (n) => {
     if (["paragraph", "heading", "codeBlock", "detailsSummary"].includes(n.type ?? "")) linhas.push(bloco(n));
     if (n.type === "imagem" && n.attrs?.legenda) linhas.push(String(n.attrs.legenda));
@@ -176,10 +203,14 @@ export function textoDe(doc: JSONContent): string {
 
 const escapar = (s: string) => s.replace(/([\\`*_~])/g, "\\$1").replace(/^(\s*)([#>]|\d+\.|[-+](?=\s))/gm, "$1\\$2");
 
+/** Nome atual de quem a menção cita (a exportação sai com o nome de hoje). */
+let nomeDaMencao: (id: string, nome: string) => string = (_id, nome) => nome;
+
 function exportarInline(nos: JSONContent[] | undefined): string {
   let out = "";
   for (const n of nos ?? []) {
     if (n.type === "hardBreak") { out += "  \n"; continue; }
+    if (n.type === "mencao") { out += `[[${nomeDaMencao(String(n.attrs?.id ?? ""), String(n.attrs?.nome ?? ""))}]]`; continue; }
     if (n.type !== "text") { out += exportarInline(n.content); continue; }
     const marcas = n.marks ?? [];
     const temCodigo = marcas.some((m) => m.type === "code");
@@ -239,7 +270,8 @@ function exportarBloco(n: JSONContent): string {
   }
 }
 
-export function exportarMarkdown(doc: JSONContent | null): string {
+export function exportarMarkdown(doc: JSONContent | null, nomeDe?: (id: string, nome: string) => string): string {
+  nomeDaMencao = nomeDe ?? ((_id, nome) => nome);
   return `${(doc?.content ?? []).map(exportarBloco).filter((b) => b !== "").join("\n\n")}\n`;
 }
 

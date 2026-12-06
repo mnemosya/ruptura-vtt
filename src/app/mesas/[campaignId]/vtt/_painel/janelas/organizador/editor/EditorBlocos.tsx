@@ -10,7 +10,7 @@
  * arrastar. Quem salva é a página: aqui só avisamos o que mudou.
  */
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor, type JSONContent, type Range } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
@@ -24,6 +24,7 @@ import { Bold, Copy, GripVertical, Italic, Link2, Plus, Strikethrough, Trash2 } 
 import { BLOCOS, TRANSFORMAVEIS, type BlocoDef } from "./blocos";
 import { Barra, Destaque, Imagem, LimiteListas, NaoSalvo, marcarSalvo, type EstadoBarra } from "./extensoes";
 import { ContextoImagem, ImagemBloco, enviarImagem } from "./ImagemBloco";
+import { Arroba, ContextoMencoes, LinhaAlvo, Mencao, NOME_TIPO, buscarAlvos, type EstadoArroba, type ItemArroba } from "./mencoes";
 import "./editor.css";
 
 export interface EditorBlocosApi {
@@ -67,6 +68,13 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
   const casco = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Editor | null>(null);
   barraRef.current = barra; ativoRef.current = ativo;
+  const ctxMencoes = useContext(ContextoMencoes);
+  const ctxRef = useRef(ctxMencoes); ctxRef.current = ctxMencoes;
+  const [arroba, setArroba] = useState<EstadoArroba | null>(null);
+  const [ativoA, setAtivoA] = useState(0);
+  const arrobaRef = useRef<EstadoArroba | null>(null);
+  const ativoARef = useRef(0);
+  arrobaRef.current = arroba; ativoARef.current = ativoA;
   const onMudouRef = useRef(onMudou); onMudouRef.current = onMudou;
   const onErroRef = useRef(onErro); onErroRef.current = onErro;
   const onSubirRef = useRef(onSubir); onSubirRef.current = onSubir;
@@ -94,6 +102,7 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
 
   /** Aplica um bloco do `/`: linha vazia vira o bloco; linha com texto ganha o bloco logo abaixo. */
   const aplicar = useCallback((ed: Editor, range: Range, bloco: BlocoDef) => {
+    if (bloco.id === "mencao") { ed.chain().focus().deleteRange(range).insertContent("@").run(); return; }
     ed.chain().focus().deleteRange(range).run();
     const { $from } = ed.state.selection;
     const vazia = $from.parent.isTextblock && $from.parent.content.size === 0;
@@ -108,6 +117,19 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
     else ed.chain().insertContentAt(fim, no).run();
     ed.commands.focus();
   }, [pedirImagem]);
+
+  /** Insere a menção escolhida no `@` (ou cria a página e então insere). */
+  const inserirMencao = useCallback((ed: Editor, range: Range, item: ItemArroba) => {
+    ed.chain().focus().deleteRange(range).run();
+    const pos = range.from;
+    const no = (a: { alvo: string; id: string; nome: string; tipo: string }) => [
+      { type: "mencao", attrs: { alvo: a.alvo, id: a.id, nome: a.nome, tipo: a.tipo } }, { type: "text", text: " " },
+    ];
+    if (item.tipo === "alvo") { ed.chain().insertContentAt(pos, no(item.a)).run(); return; }
+    void ctxRef.current?.criar(item.nome, item.menu).then((a) => {
+      if (a) ed.chain().focus().insertContentAt(pos, no(a)).run();
+    });
+  }, []);
 
   const extensoes = useMemo(() => [
     StarterKit.configure({
@@ -131,6 +153,20 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
         return ed.state.doc.childCount <= 1 ? "Escreva aqui, ou / para blocos." : "/ para blocos";
       },
     }),
+    Mencao,
+    Arroba.configure({
+      buscar: (q) => (ctxRef.current ? buscarAlvos(ctxRef.current, q) : []),
+      onEstado: (e) => { setArroba(e); if (!e || e.consulta !== arrobaRef.current?.consulta) setAtivoA(0); },
+      onTecla: (ev) => {
+        const a = arrobaRef.current;
+        if (!a || !a.itens.length) return false;
+        if (ev.key === "ArrowDown") { setAtivoA((i) => (i + 1) % a.itens.length); return true; }
+        if (ev.key === "ArrowUp") { setAtivoA((i) => (i - 1 + a.itens.length) % a.itens.length); return true; }
+        if (ev.key === "Enter" || ev.key === "Tab") { a.escolher(a.itens[Math.min(ativoARef.current, a.itens.length - 1)]); return true; }
+        return false;
+      },
+      inserir: inserirMencao,
+    }),
     Barra.configure({
       onEstado: (e) => { setBarra(e); if (!e || e.consulta !== barraRef.current?.consulta) setAtivo(0); },
       onTecla: (ev) => {
@@ -143,7 +179,7 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
       },
       aplicar,
     }),
-  ], [aplicar]);
+  ], [aplicar, inserirMencao]);
 
   const editor = useEditor({
     extensions: extensoes,
@@ -202,13 +238,13 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
     return () => { document.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", esc, true); };
   }, [blocoMenu]);
 
-  // Esc com o menu `/` aberto não pode fechar a janela.
+  // Esc com o menu `/` ou o `@` aberto não pode fechar a janela.
   useEffect(() => {
-    if (!barra) return;
+    if (!barra && !arroba) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") e.preventDefault(); };
     window.addEventListener("keydown", esc, true);
     return () => window.removeEventListener("keydown", esc, true);
-  }, [barra]);
+  }, [barra, arroba]);
 
   if (!editor) return <div className="og-ed og-ed-carregando" />;
 
@@ -307,6 +343,35 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
             <div className="og-ed-barra-pe"><span>↑↓ escolher</span><span>Enter inserir</span><span>Esc fechar</span></div>
           </div>
         )}
+
+        {arroba && arroba.itens.length > 0 && (() => {
+          const alvos = arroba.itens.filter((i): i is Extract<ItemArroba, { tipo: "alvo" }> => i.tipo === "alvo");
+          const criar = arroba.itens.filter((i): i is Extract<ItemArroba, { tipo: "criar" }> => i.tipo === "criar");
+          return (
+            <div className="og-ed-barra og-ed-arroba og-rol" role="listbox" aria-label="Mencionar" style={posMenu(arroba.rect, 380)} data-testid="organizador-arroba">
+              <div className="og-ed-barra-cab"><span>Mencionar</span><span>5 menus e cenas</span></div>
+              {alvos.map((it, i) => (
+                <button key={it.a.id} type="button" role="option" aria-selected={i === ativoA} className="og-mi" data-on={i === ativoA || undefined}
+                  onMouseEnter={() => setAtivoA(i)} onMouseDown={(e) => { e.preventDefault(); arroba.escolher(it); }}>
+                  <LinhaAlvo a={it.a} />
+                </button>
+              ))}
+              {criar.length > 0 && (
+                <div className="og-ed-arroba-criar">
+                  <div>Criar “{criar[0].nome}” em…</div>
+                  <div>
+                    {criar.map((it, k) => (
+                      <button key={it.menu} type="button" data-on={alvos.length + k === ativoA || undefined}
+                        onMouseDown={(e) => { e.preventDefault(); arroba.escolher(it); }} data-testid={`organizador-criar-${it.menu}`}>
+                        {NOME_TIPO[it.menu]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {blocoMenu && (
           <div className="og-ed-blocomenu og-ovl og-rol" role="menu" aria-label="Menu do bloco" style={{ left: blocoMenu.x, top: blocoMenu.y, width: 230, padding: 6 }}>

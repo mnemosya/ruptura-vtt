@@ -25,6 +25,7 @@ import {
 import { lerJogadoresConvitesAction } from "../../acoes/administracaoPainel";
 import { menuDe, quando, tituloDe } from "./menus";
 import { ParticipantesDaSessao } from "./ParticipantesDaSessao";
+import { MencionadaEm } from "./MencionadaEm";
 import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./editor/EditorBlocos";
 
 interface Pessoa { userId: string; nome: string; role: string }
@@ -40,7 +41,7 @@ function lerRascunho(chave: string): Rascunho | null {
 }
 
 export function PaginaOrganizador({
-  campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro, onImportar, onExportar, onExportarMenu,
+  campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro, onImportar, onExportar, onExportarMenu, onVoltar,
 }: {
   campaignId: string;
   id: string;
@@ -59,6 +60,8 @@ export function PaginaOrganizador({
   onImportar?: () => void;
   onExportar: (id: string) => void;
   onExportarMenu: () => void;
+  /** Veio por uma menção: volta para a página de onde se clicou. */
+  onVoltar?: () => void;
   onErro: (m: string) => void;
 }) {
   const [pagina, setPagina] = useState<Pagina | null>(null);
@@ -281,6 +284,11 @@ export function PaginaOrganizador({
   return (
     <article className="og-pagina" data-testid="organizador-pagina">
       <div className="og-topo">
+        {onVoltar && (
+          <button type="button" className="og-voltar" onClick={onVoltar} data-testid="organizador-voltar">
+            <ChevronRight size={13} style={{ transform: "rotate(180deg)" }} aria-hidden="true" />Voltar
+          </button>
+        )}
         <span className="og-tag og-caminho">
           {menu.nome}{pais.map((p) => <span key={p.id}> / {tituloDe(p, numeros)}</span>)} / <b>{nomeAtual}</b>
         </span>
@@ -462,6 +470,7 @@ export function PaginaOrganizador({
               )}
             </>
           )}
+          <MencionadaEm key={id} campaignId={campaignId} id={id} numeros={numeros} onAbrir={onAbrir} />
         </div>
       </div>
     </article>

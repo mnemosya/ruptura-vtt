@@ -26,6 +26,7 @@
  * Fora daqui, por fase: pastas e pesquisa (5), mover jogadores (6).
  */
 
+import { MencoesDaCena } from "./MencoesDaCena";
 import { useEffect, useRef, useState } from "react";
 import {
   Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, Copy,
@@ -512,6 +513,7 @@ export function CartaoCena(p: PropsCartaoCena) {
                   : "Excluir — arquivar é o caminho reversível"}
                 onClick={() => doMenu(() => setModo("excluindo"))}
               ><Trash2 size={12} aria-hidden="true" /> Excluir…</button>
+              <MencoesDaCena sceneId={p.cena.id} />
             </span>
           )}
         </span>

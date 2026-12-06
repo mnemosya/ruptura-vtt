@@ -250,3 +250,23 @@
 .og-rel-m { flex: none; font: 10px var(--og-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--og-apagado); }
 .og-rel-a { flex: none; height: 26px; padding: 0 10px; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .3); color: var(--og-texto); font: 700 9.5px var(--og-display); letter-spacing: .16em; text-transform: uppercase; transition: box-shadow 120ms, color 120ms; }
 .og-rel-a:hover { box-shadow: inset 0 0 0 1px var(--og-am); color: var(--og-am); }
+
+/* Mencionada em (E3-5) */
+.og-mencionada-cab { display: flex; align-items: center; gap: 10px; margin: 34px 0 14px; padding-top: 18px; border-top: 1px solid rgba(0, 212, 255, .12); }
+.og-mencionada-cab > span:first-child { font: 700 13px var(--og-display); letter-spacing: .18em; text-transform: uppercase; color: var(--og-gelo); }
+.og-mencionada-cab > .og-tag { color: var(--og-am); letter-spacing: .1em; }
+.og-mencionada-cab > i { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255, 138, 31, .36), transparent); }
+.og-mencionada-cab > .og-tag:last-child { color: var(--og-faint); }
+.og-mencionada-grupo { margin: 0 0 8px; color: var(--og-apagado); letter-spacing: .14em; }
+.og-mencionada-lista { display: flex; flex-direction: column; gap: 6px; }
+.og-mencionada-nada { margin: 0; font: 400 13.5px/1.55 var(--og-corpo); color: var(--og-apagado); }
+.og-mz { display: block; width: 100%; padding: 12px 14px; background: #081925; text-align: left; transition: background 120ms; }
+.og-mz:hover { background: #0b2231; }
+.og-mz-cab { display: flex; align-items: center; gap: 8px; }
+.og-mz-cab > .og-tag { color: var(--og-faint); letter-spacing: .1em; }
+.og-mz-nome { font: 700 12.5px var(--og-display); letter-spacing: .04em; text-transform: uppercase; color: var(--og-gelo); }
+.og-mz-trecho { display: block; margin-top: 6px; font: 400 13.5px/1.55 var(--og-corpo); color: var(--og-apagado); }
+.og-mz-trecho .og-men { cursor: inherit; }
+.og-mz-trecho .og-men[data-morta] { color: var(--og-faint); }
+.og-voltar { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .3); color: var(--og-texto); font: 600 10px var(--og-mono); letter-spacing: .12em; text-transform: uppercase; transition: box-shadow 120ms, color 120ms; }
+.og-voltar:hover { box-shadow: inset 0 0 0 1px var(--og-am); color: var(--og-am); }

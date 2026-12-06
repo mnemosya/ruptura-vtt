@@ -15,7 +15,8 @@ import { createPortal } from "react-dom";
 import { Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle } from "lucide-react";
 import { useCamada } from "../../../../../../_design/camadas";
 import {
-  buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarPaginas, moverPagina,
+  buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarLixeira, listarPaginas, moverPagina,
+  previaPagina,
   prepararProximaSessao,
   type MenuOrganizador, type OrdemLista, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
@@ -24,7 +25,10 @@ import { ListaOrganizador } from "./ListaOrganizador";
 import { PaginaOrganizador } from "./PaginaOrganizador";
 import { LixeiraOrganizador } from "./LixeiraOrganizador";
 import { RelatorioImportacao, type Relatorio } from "./RelatorioImportacao";
-import { exportarMarkdown, importarMarkdown, nomeDeArquivo } from "./markdown";
+import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from "./markdown";
+import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
+import { listarCenasAction, listarPastasAction } from "../../../_acoes/sceneActions";
+import { assinarImagensAction } from "../../../_acoes/imageActions";
 import "./organizador.css";
 
 const ICONES: Record<MenuOrganizador, typeof Calendar> = {
@@ -34,7 +38,12 @@ const SAIDA_MS = 160;
 
 interface Dados { paginas: PaginaResumo[]; ordem: Partial<Record<MenuOrganizador, OrdemLista>>; campanha: string }
 
-export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campaignId: string; onFechar: () => void }) {
+export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCena }: {
+  campaignId: string;
+  onFechar: () => void;
+  /** Clicar numa menção de cena abre a cena no mapa só para o narrador (PRD 4.9). */
+  onAbrirCena?: (sceneId: string) => void;
+}) {
   const [montado, setMontado] = useState(false);
   const [saindo, setSaindo] = useState(false);
   const saida = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -57,6 +66,13 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
   const [relatorio, setRelatorio] = useState<Relatorio | null>(null);
   const [verRelatorio, setVerRelatorio] = useState(false);
   const [importadas, setImportadas] = useState<{ menu: MenuOrganizador; avisos: Map<string, number> } | null>(null);
+
+  // Menções: cenas do mapa, nomes de quem está na lixeira, páginas recentes e o Voltar.
+  const [cenas, setCenas] = useState<AlvoMencao[]>([]);
+  const [apagados, setApagados] = useState<Map<string, string>>(new Map());
+  const [recentes, setRecentes] = useState<string[]>([]);
+  const [voltar, setVoltar] = useState<string | null>(null);
+  const previas = useRef(new Map<string, string>());
 
   const onFechar = useCallback(() => {
     if (saida.current) return;
@@ -83,6 +99,36 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
   }, [campaignId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
+  const carregarApagados = useCallback(async () => {
+    const r = await listarLixeira(campaignId);
+    if (r.ok) setApagados(new Map(r.data.map((p) => [p.id, p.titulo?.trim() || "Sem título"])));
+  }, [campaignId]);
+  useEffect(() => { void carregarApagados(); }, [carregarApagados]);
+
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      const [c, f] = await Promise.all([listarCenasAction(campaignId, true), listarPastasAction(campaignId)]);
+      if (!vivo || !c.ok || !c.dados) return;
+      const pastas = new Map((f.ok && f.dados ? f.dados.pastas : []).map((x) => [x.id, x.nome]));
+      const lista: AlvoMencao[] = c.dados.cenas.map((x) => ({
+        alvo: "cena", id: x.id, nome: x.nome, tipo: "cena",
+        meta: x.pastaId && pastas.get(x.pastaId) ? `Cena · pasta ${pastas.get(x.pastaId)}` : "Cena",
+        dentro: x.pastaId ? pastas.get(x.pastaId) ?? null : null,
+        arquivada: !!x.arquivadaEm, apresentada: x.apresentada, miniatura: null,
+      }));
+      setCenas(lista);
+      const ids = c.dados.cenas.map((x) => x.miniaturaImageId).filter((x): x is string => !!x);
+      if (!ids.length) return;
+      const u = await assinarImagensAction(campaignId, ids);
+      if (!vivo || !u.ok || !u.dados) return;
+      const urls = u.dados;
+      const porCena = new Map(c.dados.cenas.map((x) => [x.id, x.miniaturaImageId ? urls[x.miniaturaImageId] ?? null : null]));
+      setCenas((l) => l.map((x) => ({ ...x, miniatura: porCena.get(x.id) ?? null })));
+    })();
+    return () => { vivo = false; };
+  }, [campaignId]);
+
   const paginas = useMemo(() => dados?.paginas ?? [], [dados]);
   const numeros = useMemo(() => numerarSessoes(paginas), [paginas]);
   const doMenu = useMemo(() => paginas.filter((p) => p.tipo === menu), [paginas, menu]);
@@ -101,6 +147,25 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
     return [...doMenu].sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em))[0].id;
   }, [sel, menu, doMenu]);
 
+  useEffect(() => {
+    if (selId) setRecentes((r) => [selId, ...r.filter((x) => x !== selId)].slice(0, 8));
+  }, [selId]);
+
+  const alvos = useMemo<AlvoMencao[]>(() => {
+    const porId = new Map(paginas.map((p) => [p.id, p]));
+    const meta = (p: PaginaResumo) => {
+      if (p.tipo === "sessao") return `Sessões · ${new Date(p.acontecida_em ?? p.criado_em).toLocaleDateString("pt-BR")}`;
+      if (p.tipo === "npc") return `PN/PJs · ${p.character_id ? "PJ" : "PN"}`;
+      const mae = p.parent_id ? porId.get(p.parent_id) : null;
+      return mae ? `${NOME_TIPO[p.tipo]} · em ${tituloDe(mae, numeros)}` : NOME_TIPO[p.tipo];
+    };
+    const ps: AlvoMencao[] = [...paginas].sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em)).map((p) => ({
+      alvo: "pagina", id: p.id, nome: tituloDe(p, numeros), tipo: p.tipo, meta: meta(p), publica: p.publica,
+      dentro: p.parent_id && porId.get(p.parent_id) ? tituloDe(porId.get(p.parent_id)!, numeros) : null,
+    }));
+    return [...ps, ...cenas];
+  }, [paginas, numeros, cenas]);
+
   const abrir = useCallback((id: string, tipo?: MenuOrganizador) => {
     const t = tipo ?? paginas.find((p) => p.id === id)?.tipo;
     if (!t) return;
@@ -108,6 +173,40 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
   }, [paginas]);
 
   const mexer = (fn: (ps: PaginaResumo[]) => PaginaResumo[]) => setDados((d) => (d ? { ...d, paginas: fn(d.paginas) } : d));
+
+  const selRef = useRef(selId); selRef.current = selId;
+  const contexto = useMemo<ContextoMencoesValor>(() => ({
+    alvos, recentes, apagados,
+    abrir: ({ alvo, id }) => {
+      if (alvo === "cena") { if (onAbrirCena) { onAbrirCena(id); onFechar(); } return; }
+      const de = selRef.current;
+      abrir(id);
+      if (de && de !== id) setVoltar(de);
+    },
+    criar: async (nome, tipo) => {
+      const r = await criarPagina(campaignId, tipo, { titulo: nome });
+      if (!r.ok) { avisar(r.error, true); return null; }
+      setDados((d) => (d ? { ...d, paginas: [...d.paginas, r.data] } : d));
+      avisar(`${nome} criada em ${NOME_TIPO[tipo]}.`);
+      return { alvo: "pagina", id: r.data.id, nome, tipo, meta: NOME_TIPO[tipo], publica: false };
+    },
+    previa: async (id) => {
+      const c = previas.current.get(id);
+      if (c !== undefined) return c;
+      const r = await previaPagina(campaignId, id);
+      const t = r.ok ? r.data : "";
+      previas.current.set(id, t);
+      return t;
+    },
+  }), [alvos, recentes, apagados, abrir, onAbrirCena, onFechar, campaignId, avisar]);
+
+  /** `[[Nome]]` vira menção quando há exatamente uma página ou cena com esse nome (PRD 4.7). */
+  const acharWiki = useCallback((nome: string): AlvoWiki | null => {
+    const n = normalizar(nome);
+    const achados = alvos.filter((a) => normalizar(a.nome) === n);
+    return achados.length === 1 ? { alvo: achados[0].alvo, id: achados[0].id, nome: achados[0].nome, tipo: achados[0].tipo } : null;
+  }, [alvos]);
+  const nomeAtual = useCallback((id: string, nome: string) => alvos.find((a) => a.id === id)?.nome ?? apagados.get(id) ?? nome, [alvos, apagados]);
 
   async function criar(tipo: MenuOrganizador, opcoes: { titulo?: string; parentId?: string } = {}) {
     const r = await criarPagina(campaignId, tipo, opcoes);
@@ -123,24 +222,20 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
       entraram: [], mencoes: [], imagens: [], recusados: [],
     };
     const porNome = new Map<string, number>();
-    for (const p of paginas) {
-      const t = tituloDe(p, numeros).trim().toLowerCase();
-      porNome.set(t, (porNome.get(t) ?? 0) + 1);
-    }
+    for (const a of alvos) porNome.set(normalizar(a.nome), (porNome.get(normalizar(a.nome)) ?? 0) + 1);
     const avisos = new Map<string, number>();
     const novas: PaginaResumo[] = [];
     for (const f of arquivos) {
       if (!/\.(md|markdown)$/i.test(f.name)) { rel.recusados.push({ arquivo: f.name, motivo: "Não é .md" }); continue; }
       const titulo = f.name.replace(/\.(md|markdown)$/i, "").trim() || "Sem título";
-      const md = importarMarkdown(await f.text());
+      const md = importarMarkdown(await f.text(), acharWiki);
       const r = await criarPagina(campaignId, destino, { titulo, blocos: md.doc as never, corpo: md.texto });
       if (!r.ok) { rel.recusados.push({ arquivo: f.name, motivo: r.error }); continue; }
       novas.push(r.data);
       rel.entraram.push({ id: r.data.id, titulo, arquivo: f.name, blocos: md.blocos });
       let n = 0;
       for (const nome of md.wiki) {
-        const c = porNome.get(nome.toLowerCase()) ?? 0;
-        if (c === 1) continue;
+        const c = porNome.get(normalizar(nome)) ?? 0;
         n++;
         rel.mencoes.push({ nome, motivo: c ? `${c} páginas com esse nome` : "Nenhuma página com esse nome", paginaId: r.data.id, pagina: titulo });
       }
@@ -162,7 +257,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
   async function exportar(id: string) {
     const r = await lerPagina(campaignId, id);
     if (!r.ok) { avisar(r.error, true); return; }
-    baixar(nomeDeArquivo(tituloDe(r.data, numeros), new Set()), exportarMarkdown(r.data.blocos as never), "text/markdown;charset=utf-8");
+    baixar(nomeDeArquivo(tituloDe(r.data, numeros), new Set()), exportarMarkdown(r.data.blocos as never, nomeAtual), "text/markdown;charset=utf-8");
   }
 
   async function exportarMenu() {
@@ -172,7 +267,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
     const arquivos: Record<string, Uint8Array> = {};
     for (const r of lidas) {
       if (!r.ok) { avisar(r.error, true); return; }
-      arquivos[nomeDeArquivo(tituloDe(r.data, numeros), usados)] = strToU8(exportarMarkdown(r.data.blocos as never));
+      arquivos[nomeDeArquivo(tituloDe(r.data, numeros), usados)] = strToU8(exportarMarkdown(r.data.blocos as never, nomeAtual));
     }
     const zip = zipSync(arquivos);
     baixar(`${menuDe(menu).nome}.zip`, zip.slice().buffer as ArrayBuffer, "application/zip");
@@ -225,6 +320,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
     }
     mexer((ps) => ps.filter((x) => !fora.has(x.id)));
     if (p) avisar(`${tituloDe(p, numeros)} foi para a lixeira.`);
+    void carregarApagados();
   }
 
   // Busca em tudo.
@@ -331,6 +427,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
             </button>
           </div>
 
+          <ContextoMencoes.Provider value={contexto}>
           <div className="og-corpo">
             <nav className="og-trilha" aria-label="Menus">
               <div className="og-tag">Menus</div>
@@ -338,7 +435,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
                 const I = ICONES[m.id];
                 return (
                   <button key={m.id} type="button" className="og-cat og-ch" aria-current={!lixeira && m.id === menu}
-                    onClick={() => { setMenu(m.id); setLixeira(false); setVerRelatorio(false); }} data-testid={`organizador-menu-${m.id}`}>
+                    onClick={() => { setMenu(m.id); setLixeira(false); setVerRelatorio(false); setVoltar(null); }} data-testid={`organizador-menu-${m.id}`}>
                     <I size={18} strokeWidth={1.8} aria-hidden="true" />
                     <span>{m.nome}</span><span>{dados ? contagem(m.id) : ""}</span>
                   </button>
@@ -352,7 +449,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
               <>
                 <ListaOrganizador
                   campaignId={campaignId} menu={menuDe(menu)} paginas={doMenu} ordem={ordem} selId={selId} numeros={numeros}
-                  onSelecionar={(id) => { setVerRelatorio(false); setSel((s) => ({ ...s, [menu]: id })); }}
+                  onSelecionar={(id) => { setVerRelatorio(false); setVoltar(null); setSel((s) => ({ ...s, [menu]: id })); }}
                   onCriar={() => void criar(menu)}
                   onPreparar={() => void preparar()}
                   rotuloPreparo={`Abre o preparo da Sessão ${proxima}`}
@@ -380,6 +477,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
                     onImportar={menu === "sessao" ? undefined : () => arquivoRef.current?.click()}
                     onExportar={(id) => void exportar(id)}
                     onExportarMenu={() => void exportarMenu()}
+                    onVoltar={voltar && voltar !== selId ? () => { const v = voltar; setVoltar(null); abrir(v); } : undefined}
                   />
                 ) : (
                   <article className="og-pagina"><div className="og-sem-pagina">Nenhuma página aberta</div></article>
@@ -389,9 +487,11 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez }: { campa
 
             {lixeira && (
               <LixeiraOrganizador campaignId={campaignId} onSair={() => setLixeira(false)} onToast={avisar}
-                onRestaurada={async (id, tipo) => { await carregar(); setMenu(tipo); setSel((s) => ({ ...s, [tipo]: id })); }} />
+                onRestaurada={async (id, tipo) => { await carregar(); void carregarApagados(); setMenu(tipo); setSel((s) => ({ ...s, [tipo]: id })); }} />
             )}
           </div>
+
+          </ContextoMencoes.Provider>
 
           <input ref={arquivoRef} type="file" accept=".md,.markdown,text/markdown" multiple hidden data-testid="organizador-arquivo"
             onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void importar(fs); }} />

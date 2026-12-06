@@ -6,7 +6,7 @@
 import type { JSONContent } from "@tiptap/react";
 import {
   AlertTriangle, ChevronsDownUp, Code2, Heading1, Heading2, Heading3, Image as ImageIcon, List, ListChecks,
-  ListOrdered, Minus, Quote, Table, Type, type LucideIcon,
+  ListOrdered, Minus, Quote, Table, Type, AtSign, type LucideIcon,
 } from "lucide-react";
 
 export interface BlocoDef {
@@ -38,6 +38,7 @@ export const BLOCOS: BlocoDef[] = [
   { id: "destaque", nome: "Destaque", desc: "Regra da casa ou aviso", apelidos: ["destaque", "aviso", "callout", "alerta", "regra"], Icone: AlertTriangle, criar: () => ({ type: "destaque", content: [p()] }) },
   { id: "citacao", nome: "Citação", desc: "Fala ou trecho de documento", atalho: "> espaço", apelidos: ["citacao", "quote", "fala"], Icone: Quote, criar: () => ({ type: "blockquote", content: [p()] }) },
   { id: "codigo", nome: "Código", desc: "Texto monoespaçado", atalho: "```", apelidos: ["codigo", "code", "mono", "terminal"], Icone: Code2, criar: () => ({ type: "codeBlock" }) },
+  { id: "mencao", nome: "Menção", desc: "Cita outra página ou cena", atalho: "@", apelidos: ["mencao", "citar", "link", "pagina", "cena"], Icone: AtSign, criar: () => p() },
   { id: "imagem", nome: "Imagem", desc: "Do computador; colar ou arrastar também", apelidos: ["imagem", "img", "foto", "figura"], Icone: ImageIcon, criar: null },
 ];
 

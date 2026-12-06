@@ -478,6 +478,105 @@ async function main() {
         `zip=${z.suggestedFilename()}, arquivos=${nomes.join(", ")}`);
     }
 
+    // ── Fase 4: menções ──
+    {
+      const ed = pn.locator('[data-testid="organizador-texto"]');
+      const abrirPorto = async () => {
+        await menu(pn, "anotacao");
+        await itens(pn).filter({ hasText: "Porto Cinza" }).first().click();
+        await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Porto Cinza", null, { timeout: 10000 });
+      };
+      await abrirPorto();
+      const fimDoTexto = async () => { await ed.click(); await pn.keyboard.press("Meta+ArrowDown"); await pn.keyboard.press("End"); await pn.keyboard.press("Enter"); };
+      await fimDoTexto();
+      await pn.keyboard.type("Mora em @portuario");
+      const pop = pn.locator('[data-testid="organizador-arroba"]');
+      await pop.waitFor({ timeout: 5000 });
+      const primeiro = ((await pop.locator(".og-mi").first().textContent()) ?? "").trim();
+      await pn.keyboard.press("Enter");
+      await pn.keyboard.type("e no @beldr");
+      await pop.waitFor({ timeout: 5000 });
+      if (CAPTURA) await cap(pn, "arroba");
+      await pn.keyboard.press("Enter");
+      await esperarSalvo(pn);
+      const porto = (await entradas(campaignId, { tipo: "anotacao" })).find((x) => x.titulo === "Porto Cinza");
+      const b = JSON.stringify(porto?.blocos ?? {});
+      registrar("27 (@ busca sem acento em todos os menus e insere a menção)",
+        primeiro.startsWith("Distrito Portuário") && b.includes(`"id":"${beldran}"`) && (await ed.locator('[data-testid="organizador-mencao"]', { hasText: "Beldran" }).count()) === 1,
+        `primeiro="${primeiro}"`);
+
+      const men = ed.locator('[data-testid="organizador-mencao"]', { hasText: "Beldran" });
+      await men.hover();
+      const previa = ((await pn.locator('[data-testid="organizador-previa"]').textContent({ timeout: 5000 })) ?? "");
+      if (CAPTURA) await cap(pn, "previa");
+      await men.click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Beldran", null, { timeout: 10000 });
+      const card = pn.locator('[data-testid="organizador-mencionada"]', { hasText: "Porto Cinza" });
+      await card.waitFor({ timeout: 10000 });
+      const trecho = (await card.textContent()) ?? "";
+      if (CAPTURA) { await card.scrollIntoViewIfNeeded(); await cap(pn, "mencionada"); }
+      const temVoltar = await pn.locator('[data-testid="organizador-voltar"]').isVisible();
+      registrar("28 (prévia, clique abre com Voltar, e \"Mencionada em\" mostra o trecho)",
+        previa.includes("Lugares") && previa.includes("Beldran") && temVoltar && trecho.includes("Mora em"),
+        `previa="${previa.slice(0, 60)}", voltar=${temVoltar}, trecho="${trecho.slice(0, 80)}"`);
+
+      // Renomear muda todas as menções.
+      const titulo = pn.locator('[data-testid="organizador-titulo"]');
+      await titulo.fill("Beldran Alta");
+      await esperarSalvo(pn);
+      await pn.locator('[data-testid="organizador-voltar"]').click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Porto Cinza", null, { timeout: 10000 });
+      const renomeada = await ed.locator('[data-testid="organizador-mencao"]', { hasText: "Beldran Alta" }).count();
+      registrar("29 (Voltar volta, e renomear atualiza a menção)", renomeada === 1, `etiquetas="Beldran Alta"×${renomeada}`);
+
+      // Criar pela menção.
+      await fimDoTexto();
+      await pn.keyboard.type("Quem paga é @Corvo Azul");
+      await pn.locator('[data-testid="organizador-criar-npc"]').click();
+      await ed.locator('[data-testid="organizador-mencao"]', { hasText: "Corvo Azul" }).waitFor({ timeout: 10000 });
+      await esperarSalvo(pn);
+      const corvo = (await entradas(campaignId, { tipo: "npc" })).find((x) => x.titulo === "Corvo Azul");
+      registrar("30 (@ com nome novo cria a página Privada em PN/PJs, com a menção no texto)",
+        !!corvo && corvo.publica === false, `corvo=${!!corvo}, publica=${corvo?.publica}`);
+
+      // Exportar sai como [[Nome]] com o nome de hoje.
+      const baixa = pn.waitForEvent("download");
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-exportar"]').click();
+      const md = readFileSync((await (await baixa).path())!, "utf8");
+      registrar("31 (exportar: a menção sai como [[Nome]])", md.includes("[[Beldran Alta]]") && md.includes("[[Corvo Azul]]"), md.split("\n").filter((l) => l.includes("[[")).join(" | "));
+
+      // Excluir deixa a menção apagada com o último nome.
+      await menu(pn, "npc");
+      await itens(pn).filter({ hasText: "Corvo Azul" }).first().click();
+      await pn.waitForFunction(() => (document.querySelector('[data-testid="organizador-titulo"]') as HTMLTextAreaElement | null)?.value === "Corvo Azul", null, { timeout: 10000 });
+      await pn.locator('[aria-label="Mais ações"]').click();
+      await pn.locator('[data-testid="organizador-excluir"]').click();
+      await pn.waitForTimeout(600);
+      await abrirPorto();
+      const morta = await ed.locator('[data-testid="organizador-mencao"][data-morta]', { hasText: "Corvo Azul" }).count();
+      registrar("32 (excluir deixa a menção apagada com o último nome)", morta === 1, `apagadas=${morta}`);
+
+      // Cena do mapa: aparece no @ e o clique abre a cena (fecha o Organizador).
+      const { data: cenasDb } = await admin.from("vtt_scenes").select("id,nome").eq("campaign_id", campaignId).limit(1);
+      const cena = cenasDb?.[0];
+      if (cena) {
+        await fimDoTexto();
+        await pn.keyboard.type(`Mapa: @${cena.nome.slice(0, 4)}`);
+        await pop.waitFor({ timeout: 5000 });
+        const linhaCena = pop.locator(".og-mi", { hasText: "Cena" }).first();
+        const temCena = (await linhaCena.count()) > 0;
+        if (temCena) await linhaCena.dispatchEvent("mousedown");
+        await esperarSalvo(pn);
+        await ed.locator('[data-testid="organizador-mencao"]', { hasText: cena.nome }).click();
+        const fechou = await pn.waitForSelector(J, { state: "detached", timeout: 8000 }).then(() => true).catch(() => false);
+        registrar("33 (cena do mapa: aparece no @ e o clique abre a cena)", temCena && fechou, `cena="${cena.nome}", fechou=${fechou}`);
+        await abrirOrganizador(pn);
+      } else {
+        registrar("33 (cena do mapa: aparece no @ e o clique abre a cena)", false, "campanha sem cena");
+      }
+    }
+
     // 14. Excluir de vez pede confirmação e apaga.
     {
       await menu(pn, "anotacao");
