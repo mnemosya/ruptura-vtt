@@ -917,6 +917,16 @@ async function main() {
       await pn.mouse.move(cx + 20, cy + 10, { steps: 4 });
       await pn.mouse.move(cx + 83, cy + 41, { steps: 10 });
       await pn.mouse.up();
+      // Depois de soltar, o pino não pode voltar para onde estava (nem por um instante).
+      const voltouAtras = await pn.evaluate(async ([ox, oy]) => {
+        for (let i = 0; i < 60; i++) {
+          const b = document.querySelector('[data-testid="handout-pino"]')?.getBoundingClientRect();
+          if (b && Math.abs(b.x + b.width / 2 - ox) < 6 && Math.abs(b.y + b.height / 2 - oy) < 6) return true;
+          await new Promise((r) => requestAnimationFrame(r));
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        return false;
+      }, [cx, cy]);
       await ate(async () => { const d = (await admin.from("vtt_handout_pinos").select("q,r").eq("campaign_id", campaignId).single()).data; return !!d && (d.q !== antesP.q || d.r !== antesP.r); });
       const depoisP = (await admin.from("vtt_handout_pinos").select("q,r").eq("campaign_id", campaignId).single()).data!;
       const fora = !Number.isInteger(depoisP.q) || !Number.isInteger(depoisP.r);
@@ -926,8 +936,8 @@ async function main() {
       const menuFechado = !(await pn.locator('[data-testid="handout-pino-menu"]').isVisible());
       await pn.locator('[data-testid="handout-pino"]').click();
       const menuClique = await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
-      registrar("57 (narrador arrasta o pino para qualquer ponto; clique sem mover abre o menu)", fora && seguiu && menuFechado && menuClique,
-        `q=${depoisP.q.toFixed(2)}, r=${depoisP.r.toFixed(2)}, seguiu=${seguiu}, menu após arrasto=${!menuFechado}, menu no clique=${menuClique}`);
+      registrar("57 (narrador arrasta o pino para qualquer ponto, sem voltar atrás; clique sem mover abre o menu)", fora && seguiu && menuFechado && menuClique && !voltouAtras,
+        `q=${depoisP.q.toFixed(2)}, r=${depoisP.r.toFixed(2)}, seguiu=${seguiu}, voltou atrás=${voltouAtras}, menu após arrasto=${!menuFechado}, menu no clique=${menuClique}`);
       await pn.locator('[data-testid="handout-pino-tirar"]').click().catch(() => undefined);
 
       await admin.from("campaign_online_sessions").update({ ended_at: new Date().toISOString() }).eq("id", viva!.id);

@@ -64,7 +64,12 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
   const [sobre, setSobre] = useState<string | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
   /* Narrador arrasta o pino para qualquer ponto; sem mover, o clique abre o menu. */
-  const [arrasto, setArrasto] = useState<{ id: string; q: number; r: number } | null>(null);
+  const [arrasto, setArrasto] = useState<{ id: string; q: number; r: number; solto?: boolean } | null>(null);
+  useEffect(() => {
+    if (!arrasto?.solto) return;
+    const p = pinos.find((x) => x.id === arrasto.id);
+    if (!p || (Math.abs(p.q - arrasto.q) < 1e-6 && Math.abs(p.r - arrasto.r) < 1e-6)) setArrasto(null);
+  }, [pinos, arrasto]);
   const engolirClique = useRef(false);
   function comecarArrasto(e: React.PointerEvent, p: PinoHandout) {
     if (!ehNarrador || e.button !== 0) return;
@@ -86,10 +91,11 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
       setTimeout(() => { engolirClique.current = false; }, 0);
       if (!ultimo || (ultimo.q === p.q && ultimo.r === p.r)) { setArrasto(null); return; }
       const destino = ultimo;
+      // O pino fica no destino até a lista do servidor chegar com ele (efeito abaixo).
+      setArrasto({ id: p.id, q: destino.q, r: destino.r, solto: true });
       void porPino(campaignId, p.entryId, sceneId, destino.q, destino.r).then((r) => {
-        if (!r.ok) onErro(r.error);
+        if (!r.ok) { onErro(r.error); setArrasto(null); }
         onMudou();
-        setTimeout(() => setArrasto(null), 400);
       });
     };
     window.addEventListener("pointermove", mover, true);
@@ -146,7 +152,7 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
         const t = telaDe(p);
         if (!t) return null;
         return (
-          <button key={p.id} type="button" className={`hm u pino${sel === p.id ? " sel" : ""}${arrasto?.id === p.id ? " arrastando" : ""}`} data-pino-handout={p.id}
+          <button key={p.id} type="button" className={`hm u pino${sel === p.id ? " sel" : ""}${arrasto?.id === p.id && !arrasto.solto ? " arrastando" : ""}`} data-pino-handout={p.id}
             data-testid="handout-pino" data-visivel={p.visivel ? "sim" : "nao"}
             aria-label={ehNarrador ? `${p.titulo}, ${p.visivel ? "visível" : "escondido dos jogadores"}` : `${p.titulo}. Abrir`}
             title={ehNarrador ? p.titulo : undefined}
