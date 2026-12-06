@@ -12,7 +12,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle } from "lucide-react";
+import {
+  Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle,
+  Copy, CornerDownRight, FileDown, FileUp, FileUser, FolderDown, Hash, MonitorPlay, PanelRightOpen, Pin, PinOff, Plus, Send, Unlink,
+} from "lucide-react";
+import { MenuContexto, type ItemContexto, type MenuContextoEstado } from "./MenuContexto";
 import { useCamada } from "../../../../../../_design/camadas";
 import {
   buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarLixeira, listarPaginas, moverPagina,
@@ -34,7 +38,7 @@ import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from
 import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
 import { listarCenasAction, listarPastasAction } from "../../../_acoes/sceneActions";
 import { assinarImagensAction } from "../../../_acoes/imageActions";
-import { EVENTO_ABRIR_ORGANIZADOR, tirarPedidoOrganizador } from "../../../_handouts/mime";
+import { EVENTO_ABRIR_ORGANIZADOR, porNoMapa, tirarPedidoOrganizador } from "../../../_handouts/mime";
 import "./organizador.css";
 
 const ICONES: Record<MenuOrganizador, typeof Calendar> = {
@@ -307,9 +311,9 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
     baixar(nomeDeArquivo(tituloDe(r.data, numeros), new Set()), exportarMarkdown(r.data.blocos as never, nomeAtual), "text/markdown;charset=utf-8");
   }
 
-  async function exportarMenu() {
+  async function exportarMenu(tipo: MenuOrganizador = menu) {
     const { zipSync, strToU8 } = await import("fflate");
-    const lidas = await Promise.all(doMenu.map((p) => lerPagina(campaignId, p.id)));
+    const lidas = await Promise.all(paginas.filter((p) => p.tipo === tipo).map((p) => lerPagina(campaignId, p.id)));
     const usados = new Set<string>();
     const arquivos: Record<string, Uint8Array> = {};
     for (const r of lidas) {
@@ -317,7 +321,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
       arquivos[nomeDeArquivo(tituloDe(r.data, numeros), usados)] = strToU8(exportarMarkdown(r.data.blocos as never, nomeAtual));
     }
     const zip = zipSync(arquivos);
-    baixar(`${menuDe(menu).nome}.zip`, zip.slice().buffer as ArrayBuffer, "application/zip");
+    baixar(`${menuDe(tipo).nome}.zip`, zip.slice().buffer as ArrayBuffer, "application/zip");
   }
 
   async function preparar() {
@@ -353,6 +357,66 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
     mexer((ps) => [...ps, r.data]);
     if (r.data.tipo === "handout") void carregar();
     abrir(r.data.id, r.data.tipo);
+  }
+
+  // ── Botão direito ───────────────────────────────────────────────
+  const [ctx, setCtx] = useState<MenuContextoEstado | null>(null);
+  const fecharCtx = useCallback(() => setCtx(null), []);
+  /** Ação pedida pelo botão direito que a página aberta atende ao montar. */
+  const [pedido, setPedido] = useState<{ id: string; acao: "mover" | "pessoas" | "confirma" } | null>(null);
+  const pedir = (id: string, acao: "mover" | "pessoas" | "confirma") => { abrir(id); setPedido({ id, acao }); };
+  const ic = (I: typeof Calendar) => <I size={16} aria-hidden="true" />;
+
+  function itensDaPagina(p: PaginaResumo): ItemContexto[] {
+    const def = menuDe(p.tipo);
+    const it: ItemContexto[] = [{ rotulo: "Abrir", icone: ic(PanelRightOpen), acao: () => abrir(p.id), testid: "organizador-ctx-abrir" }];
+    if (p.tipo === "handout") {
+      const pjs = Object.values(fichas).filter((f) => f.pj).map((f) => f.id);
+      const quem = dados?.handouts[p.id]?.quem ?? [];
+      const todosTem = pjs.length > 0 && pjs.every((x) => quem.includes(x));
+      it.push({ tipo: "sep" }, { tipo: "titulo", rotulo: "Entregar" },
+        { rotulo: "Mostrar ao grupo…", icone: ic(MonitorPlay), acao: () => pedir(p.id, "confirma"), testid: "organizador-ctx-mostrar" },
+        { rotulo: "Entregar a personagens…", icone: ic(Send), acao: () => pedir(p.id, "pessoas"), testid: "organizador-ctx-pessoas", desligado: todosTem },
+        { rotulo: "Colocar no mapa", icone: ic(MapPin), acao: () => { porNoMapa(p.id, tituloDe(p, numeros)); onFechar(); }, testid: "organizador-ctx-mapa" });
+    }
+    if (p.tipo === "npc" && p.character_id && onAbrirFicha && fichas[p.character_id]) {
+      const cid = p.character_id;
+      it.push({ rotulo: "Abrir ficha", icone: ic(FileUser), acao: () => { onAbrirFicha(cid); onFechar(); } });
+    }
+    it.push({ tipo: "sep" },
+      { rotulo: "Duplicar", icone: ic(Copy), acao: () => void duplicar(p.id), testid: "organizador-ctx-duplicar" },
+      { rotulo: p.fixada_em ? "Desafixar" : "Fixar no topo", icone: ic(p.fixada_em ? PinOff : Pin), acao: () => void fixar(p.id, !p.fixada_em), testid: "organizador-ctx-fixar" });
+    if (def.arvore) {
+      it.push({ rotulo: "Nova página dentro", icone: ic(Plus), acao: () => void criar(p.tipo, { parentId: p.id }) },
+        { rotulo: "Mover para dentro de…", icone: ic(CornerDownRight), acao: () => pedir(p.id, "mover") });
+    }
+    if (p.tipo === "sessao") {
+      it.push({ rotulo: p.nao_conta ? "Voltar a contar" : "Não conta (sessão zero, teste)", icone: ic(Hash), acao: () => void (async () => {
+        const r = await definirNaoConta(campaignId, p.id, !p.nao_conta);
+        if (!r.ok) { avisar(r.error, true); return; }
+        mexer((ps) => ps.map((x) => (x.id === p.id ? { ...x, nao_conta: !p.nao_conta } : x)));
+      })() });
+    }
+    if (p.tipo === "npc" && p.character_id) {
+      it.push({ rotulo: "Desassociar ficha", icone: ic(Unlink), acao: () => void (async () => {
+        const r = await desassociarFicha(campaignId, p.id);
+        if (!r.ok) { avisar(r.error, true); return; }
+        mexer((ps) => ps.map((x) => (x.id === p.id ? { ...x, character_id: null } : x)));
+      })() });
+    }
+    if (p.tipo !== "handout") it.push({ tipo: "sep" }, { rotulo: "Exportar Markdown", icone: ic(FileDown), acao: () => void exportar(p.id) });
+    it.push({ tipo: "sep" }, { rotulo: "Mandar para a lixeira", icone: ic(Trash2), perigo: true, acao: () => void excluir(p.id), testid: "organizador-ctx-excluir" });
+    return it;
+  }
+
+  function itensDoMenu(id: MenuOrganizador): ItemContexto[] {
+    const def = menuDe(id);
+    const ir = () => { setMenu(id); setLixeira(false); setVerRelatorio(false); setVoltar(null); };
+    const it: ItemContexto[] = [{ rotulo: def.novo, icone: ic(Plus), acao: () => void criar(id), testid: "organizador-ctx-novo" }];
+    if (id === "anotacao") it.push({ rotulo: "Preparar próxima sessão", icone: ic(Calendar), acao: () => void preparar() });
+    if (id !== "sessao") it.push({ rotulo: "Importar Markdown", icone: ic(FileUp), acao: () => { ir(); arquivoRef.current?.click(); } });
+    if (paginas.some((p) => p.tipo === id) && id !== "handout") it.push({ rotulo: "Exportar o menu (.zip)", icone: ic(FolderDown), acao: () => void exportarMenu(id) });
+    return it;
   }
 
   async function excluir(id: string) {
@@ -466,12 +530,14 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
               )}
             </div>
             <div style={{ flex: 1 }} />
-            <button type="button" className="og-quad" aria-label="Lixeira" title="Lixeira" data-on={lixeira || undefined}
+            <button type="button" className="og-quad" aria-label="Lixeira" data-on={lixeira || undefined}
               aria-pressed={lixeira} onClick={() => setLixeira((l) => !l)} data-testid="organizador-abrir-lixeira">
               <Trash2 size={17} strokeWidth={1.8} aria-hidden="true" />
+              <span className="og-dica" aria-hidden="true">{lixeira ? "Sair da lixeira" : "Lixeira"}</span>
             </button>
             <button type="button" className="og-quad" aria-label="Fechar" onClick={onFechar}>
               <X size={18} strokeWidth={2} aria-hidden="true" />
+              <span className="og-dica" aria-hidden="true">Fechar · Esc</span>
             </button>
           </div>
 
@@ -483,7 +549,8 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                 const I = ICONES[m.id];
                 return (
                   <button key={m.id} type="button" className="og-cat og-ch" aria-current={!lixeira && m.id === menu}
-                    onClick={() => { setMenu(m.id); setLixeira(false); setVerRelatorio(false); setVoltar(null); }} data-testid={`organizador-menu-${m.id}`}>
+                    onClick={() => { setMenu(m.id); setLixeira(false); setVerRelatorio(false); setVoltar(null); }} data-testid={`organizador-menu-${m.id}`}
+                    onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, titulo: m.nome, itens: itensDoMenu(m.id) }); }}>
                     <I size={18} strokeWidth={1.8} aria-hidden="true" />
                     <span>{m.nome}</span><span>{dados ? contagem(m.id) : ""}</span>
                   </button>
@@ -503,6 +570,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                   rotuloPreparo={`Abre o preparo da Sessão ${proxima}`}
                   onMover={(id, pid) => void mover(id, pid)}
                   onOrdem={(o) => void mudarOrdem(o)}
+                  onContexto={(e, p) => setCtx({ x: e.clientX, y: e.clientY, titulo: tituloDe(p, numeros), itens: itensDaPagina(p) })}
                   onBuscarEmTudo={buscarEmTudo}
                   onImportar={menu === "sessao" || menu === "handout" ? undefined : () => arquivoRef.current?.click()}
                   importadas={importadas?.menu === menu ? importadas.avisos : undefined}
@@ -544,6 +612,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                     onDuplicar={(id) => void duplicar(id)}
                     onExcluir={(id) => void excluir(id)}
                     onFecharJanela={onFechar}
+                    pedido={pedido?.id === selId && pedido.acao !== "mover" ? pedido.acao : null} onPedidoLido={() => setPedido(null)}
                     onNovoAPartir={(t, h) => void criarHandout(t, h, false)}
                     onErro={(m) => avisar(m, true)}
                   />
@@ -581,6 +650,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                       if (!r.ok) { avisar(r.error, true); return false; }
                       mexer((ps) => ps.map((p) => (p.id === pid ? { ...p, character_id: null } : p))); return true;
                     }}
+                    pedido={pedido?.id === selId && pedido.acao === "mover" ? "mover" : null} onPedidoLido={() => setPedido(null)}
                     onNaoConta={async (pid, v) => {
                       const r = await definirNaoConta(campaignId, pid, v);
                       if (!r.ok) { avisar(r.error, true); return false; }
@@ -593,6 +663,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
               </>
             )}
 
+            {ctx && <MenuContexto estado={ctx} onFechar={fecharCtx} />}
             {lixeira && (
               <LixeiraOrganizador campaignId={campaignId} onSair={() => setLixeira(false)} onToast={avisar}
                 onRestaurada={async (id, tipo) => { await carregar(); void carregarApagados(); setMenu(tipo); setSel((s) => ({ ...s, [tipo]: id })); }} />

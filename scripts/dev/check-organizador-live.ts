@@ -150,8 +150,6 @@ async function main() {
   try {
     const { page: pn, context: cn, close: fn } = await contextoDe(narrador.email, narrador.senha);
     fechar.push(fn);
-    pn.on("console", (m) => { if (m.type() === "error" && !m.text().includes("favicon")) console.error("  [console]", m.text().slice(0, 300)); });
-    pn.on("pageerror", (e) => console.error("  [pageerror]", String(e).slice(0, 300)));
     await pn.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
     await pn.waitForSelector(".rv-ferramentas", { timeout: 20000 });
 
@@ -886,6 +884,30 @@ async function main() {
       // 56. Colocar no mapa: pino escondido no centro, janela fechada, menu do pino aberto.
       await abrirOrganizador(pn);
       await menu(pn, "handout");
+      // 58. Botão direito na linha do handout: ações do ⋯ e do Entregar.
+      await pn.locator('[data-testid="organizador-handout"]').waitFor({ timeout: 20000 });
+      await itens(pn).filter({ hasText: "Log do cofre" }).first().click({ button: "right" });
+      const ctxH = (await pn.locator('[data-testid="organizador-ctx"] .og-mi-t').allTextContents()).join(" | ");
+      const rowB = (await itens(pn).filter({ hasText: "Log do cofre" }).first().boundingBox())!;
+      const ctxB = (await pn.locator('[data-testid="organizador-ctx"]').boundingBox())!;
+      const colado = Math.abs(ctxB.x - (rowB.x + rowB.width / 2)) < 8 && Math.abs(ctxB.y - (rowB.y + rowB.height / 2)) < 8;
+      await capTela(pn, "ctx-menu");
+      const pessoasOff = await pn.locator('[data-testid="organizador-ctx-pessoas"]').isDisabled();
+      await pn.locator('[data-testid="organizador-ctx-mostrar"]').click();
+      const abriuMostrar = await pn.locator('[data-testid="organizador-mostrar-agora"]').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+      const abriuPessoas = pessoasOff && abriuMostrar;
+      await capTela(pn, "ctx-handout");
+      await pn.keyboard.press("Escape");
+      await pn.waitForTimeout(300);
+      // Botão direito no menu da coluna: criar, importar, exportar.
+      await pn.locator('[data-testid="organizador-menu-anotacao"]').click({ button: "right" });
+      const ctxM = (await pn.locator('[data-testid="organizador-ctx"] .og-mi-t').allTextContents()).join(" | ");
+      await pn.keyboard.press("Escape");
+      const ctxFechou = await pn.locator('[data-testid="organizador-ctx"]').count() === 0 && await pn.locator(J).count() === 1;
+      registrar("58 (botão direito: handout traz ⋯ + Entregar; menu da coluna traz criar/importar; Esc fecha só o menu)",
+        ["Mostrar ao grupo…", "Entregar a personagens…", "Colocar no mapa", "Duplicar", "Mandar para a lixeira"].every((x) => ctxH.includes(x)) && abriuPessoas
+        && ctxM.includes("Nova anotação") && ctxM.includes("Importar Markdown") && ctxFechou && colado,
+        `colado no mouse=${colado}, handout="${ctxH}", entregar desligado=${pessoasOff}, mostrar abriu=${abriuMostrar}, menu="${ctxM}", esc=${ctxFechou}`);
       await itens(pn).filter({ hasText: "Log do cofre" }).first().click();
       await pn.waitForSelector(`${H}[data-pele="terminal"]`, { timeout: 15000 });
       await pn.locator('[data-testid="organizador-entregar"]').click();
@@ -934,10 +956,15 @@ async function main() {
       const bx2 = (await pn.locator('[data-testid="handout-pino"]').boundingBox())!;
       const seguiu = Math.abs(bx2.x + bx2.width / 2 - (cx + 83)) < 4 && Math.abs(bx2.y + bx2.height / 2 - (cy + 41)) < 4;
       const menuFechado = !(await pn.locator('[data-testid="handout-pino-menu"]').isVisible());
+      await pn.locator('[data-testid="handout-pino"]').click({ button: "right" });
+      const menuDireito = await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      const menuMapa = await pn.locator(".rv-menu-contextual, [data-testid='menu-contextual']").count();
+      await pn.keyboard.press("Escape");
+      await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ state: "detached", timeout: 5000 }).catch(() => undefined);
       await pn.locator('[data-testid="handout-pino"]').click();
-      const menuClique = await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      const menuClique = (await pn.locator('[data-testid="handout-pino-menu"]').waitFor({ timeout: 5000 }).then(() => true).catch(() => false)) && menuDireito && menuMapa === 0;
       registrar("57 (narrador arrasta o pino para qualquer ponto, sem voltar atrás; clique sem mover abre o menu)", fora && seguiu && menuFechado && menuClique && !voltouAtras,
-        `q=${depoisP.q.toFixed(2)}, r=${depoisP.r.toFixed(2)}, seguiu=${seguiu}, voltou atrás=${voltouAtras}, menu após arrasto=${!menuFechado}, menu no clique=${menuClique}`);
+        `q=${depoisP.q.toFixed(2)}, r=${depoisP.r.toFixed(2)}, seguiu=${seguiu}, voltou atrás=${voltouAtras}, menu após arrasto=${!menuFechado}, menu no clique/direito=${menuClique}, menu do mapa=${menuMapa}`);
       await pn.locator('[data-testid="handout-pino-tirar"]').click().catch(() => undefined);
 
       await admin.from("campaign_online_sessions").update({ ended_at: new Date().toISOString() }).eq("id", viva!.id);
@@ -965,8 +992,16 @@ async function main() {
       await pn.locator('[data-testid="organizador-excluir"]').click();
       await pn.waitForTimeout(500);
       await pn.locator('[data-testid="organizador-abrir-lixeira"]').click();
-      await pn.locator('[data-testid="organizador-lixeira"] .og-row', { hasText: "Karsa" }).click();
-      await pn.locator(".og-btn-perigo").click();
+      // 14b. Botão direito na lixeira: Restaurar e Excluir de vez…; Esc fecha só o menu.
+      await pn.locator('[data-testid="organizador-lixeira"] .og-row', { hasText: "Karsa" }).click({ button: "right" });
+      const ctxL = (await pn.locator('[data-testid="organizador-ctx"] .og-mi-t').allTextContents()).join(" | ");
+      await pn.keyboard.press("Escape");
+      const lixAinda = await pn.locator('[data-testid="organizador-lixeira"]').count() === 1;
+      await pn.locator('[data-testid="organizador-lixeira"] .og-row', { hasText: "Karsa" }).click({ button: "right" });
+      await pn.locator('[data-testid="organizador-ctx-excluir-de-vez"]').click();
+      const confirmaCtx = await pn.locator(".og-confirma").waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      registrar("14b (botão direito na lixeira: Restaurar, Excluir de vez… com confirmação)", ctxL.includes("Restaurar") && ctxL.includes("Excluir de vez") && lixAinda && confirmaCtx,
+        `menu="${ctxL}", lixeira ficou=${lixAinda}, confirmação=${confirmaCtx}`);
       await pn.waitForSelector(".og-confirma", { timeout: 10000 });
       const ainda = (await entradas(campaignId)).some((x) => x.titulo === "Karsa");
       await pn.locator(".og-btn-excluir").click();

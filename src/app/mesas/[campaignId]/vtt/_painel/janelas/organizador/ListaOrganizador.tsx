@@ -24,8 +24,10 @@ interface Grupo { nome: string; cor: string; itens: { p: PaginaResumo; nivel: nu
 
 export function ListaOrganizador({
   campaignId, menu, paginas, ordem, selId, numeros, onSelecionar, onCriar, onPreparar, rotuloPreparo,
-  onMover, onOrdem, onBuscarEmTudo, onImportar, importadas, sessoes, fichas, handouts,
+  onMover, onOrdem, onBuscarEmTudo, onImportar, importadas, sessoes, fichas, handouts, onContexto,
 }: {
+  /** Botão direito numa linha: o menu de ações da página. */
+  onContexto?: (e: React.MouseEvent, p: PaginaResumo) => void;
   campaignId: string;
   menu: MenuDef;
   /** Só as páginas deste menu. */
@@ -196,7 +198,8 @@ export function ListaOrganizador({
           onDragOver={arrastavel ? (e: DragEvent) => { if (podeSoltar(p.id)) { e.preventDefault(); setAlvo(p.id); } } : undefined}
           onDragLeave={() => setAlvo((a) => (a === p.id ? null : a))}
           onDrop={arrastavel ? (e: DragEvent) => { e.preventDefault(); const id = arrastando; fimArrasto(); if (id && id !== p.id && p.parent_id !== id) onMover(id, p.id); } : undefined}
-          onClick={() => onSelecionar(p.id)}>
+          onClick={() => onSelecionar(p.id)}
+          onContextMenu={onContexto ? (e) => { e.preventDefault(); onContexto(e, p); } : undefined}>
           <b style={{ background: cor(p) }} />
           <span>
             <span className="og-row-nome">{tituloDe(p, numeros)}</span>

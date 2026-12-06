@@ -51,7 +51,7 @@ const quando = (iso: string) => {
 };
 
 export function PaginaHandout({
-  campaignId, id, quem, sessaoDe, onMudou, onEntregou, onDuplicar, onExcluir, onNovoAPartir, onErro, leitor, onFecharJanela,
+  campaignId, id, quem, sessaoDe, onMudou, onEntregou, onDuplicar, onExcluir, onNovoAPartir, onErro, leitor, onFecharJanela, pedido, onPedidoLido,
 }: {
   campaignId: string;
   id: string;
@@ -70,6 +70,9 @@ export function PaginaHandout({
   leitor?: { titulo: string; handout: DocHandout };
   /** Fecha o Organizador (Colocar no mapa e Mostrar ao grupo levam à mesa). */
   onFecharJanela?: () => void;
+  /** Pedido do botão direito na lista: abrir já em Entregar a personagens ou em Mostrar ao grupo. */
+  pedido?: "pessoas" | "confirma" | null;
+  onPedidoLido?: () => void;
 }) {
   const [d, setD] = useState<DocHandout | null>(null);
   const [nome, setNome] = useState("");
@@ -238,6 +241,13 @@ export function PaginaHandout({
     const ids = ((r.dados as { id: string }[] | null) ?? []).map((x) => x.id);
     setUi((u) => ({ ...u, acervo: ids }));
   }
+
+  // Pedido do botão direito: atende depois que o documento carregou (o carregamento zera os menus).
+  useEffect(() => {
+    if (!pedido || leitor || !d) return;
+    setUi((u) => ({ ...u, peleMenu: false, ajMenu: null, mais: false, acervo: null, ent: pedido }));
+    onPedidoLido?.();
+  }, [pedido, d]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!d) return <div className="og-pagina og-hd-carregando" aria-busy="true" />;
   const vm = montar();

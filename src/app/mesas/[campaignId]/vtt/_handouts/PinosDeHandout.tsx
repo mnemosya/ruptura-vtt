@@ -158,6 +158,8 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
             title={ehNarrador ? p.titulo : undefined}
             style={{ left: t.x, top: t.y }}
             onPointerDown={(e) => { e.stopPropagation(); comecarArrasto(e, p); }}
+            // Botão direito: o narrador abre o menu do pino; ninguém vê o menu do mapa por cima.
+            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (ehNarrador) setSel(p.id); }}
             onMouseEnter={() => setSobre(p.id)} onMouseLeave={() => setSobre((s) => (s === p.id ? null : s))}
             onClick={() => (engolirClique.current ? undefined : ehNarrador ? setSel((s) => (s === p.id ? null : p.id)) : void abrir(p))}>
             <span className={`k${p.visivel ? "" : " esc"}`}>{p.visivel ? <i /> : null}</span>

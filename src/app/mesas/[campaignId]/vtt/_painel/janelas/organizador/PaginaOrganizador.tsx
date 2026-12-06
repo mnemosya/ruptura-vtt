@@ -45,7 +45,7 @@ function lerRascunho(chave: string): Rascunho | null {
 
 export function PaginaOrganizador({
   campaignId, id, paginas, numeros, onAbrir, onMudou, onCriarDentro, onDuplicar, onFixar, onMoverPara, onExcluir, onErro, onImportar, onExportar, onExportarMenu, onVoltar,
-  sessao, fichas, preparo, onAbrirFicha, onAssociar, onDesassociar, onNaoConta,
+  sessao, fichas, preparo, onAbrirFicha, onAssociar, onDesassociar, onNaoConta, pedido, onPedidoLido,
 }: {
   campaignId: string;
   id: string;
@@ -76,6 +76,9 @@ export function PaginaOrganizador({
   onAssociar: (id: string, characterId: string) => Promise<boolean>;
   onDesassociar: (id: string) => Promise<boolean>;
   onNaoConta: (id: string, valor: boolean) => Promise<boolean>;
+  /** Pedido do botão direito na lista: abrir já num menu desta página. */
+  pedido?: "mover" | null;
+  onPedidoLido?: () => void;
   onErro: (m: string) => void;
 }) {
   const [pagina, setPagina] = useState<Pagina | null>(null);
@@ -84,6 +87,10 @@ export function PaginaOrganizador({
   const [salvo, setSalvo] = useState<Salvo>("salvo");
   const [conflito, setConflito] = useState(false);
   const [aberto, setAberto] = useState<"vis" | "mais" | "mover" | null>(null);
+  useEffect(() => {
+    if (!pedido || !pagina) return;
+    setAberto(pedido); onPedidoLido?.();
+  }, [pedido, pagina]); // eslint-disable-line react-hooks/exhaustive-deps
   const [elenco, setElenco] = useState<Pessoa[] | null>(null);
   const versao = useRef(1);
   const sujo = useRef<Campos>({});
@@ -332,7 +339,7 @@ export function PaginaOrganizador({
         <button type="button" className="og-quad og-p" aria-label="Mais ações" data-og-abre aria-expanded={aberto === "mais" || aberto === "mover"}
           onClick={() => setAberto((a) => (a ? null : "mais"))}>
           <MoreHorizontal size={16} aria-hidden="true" />
-        </button>
+        <span className="og-dica" aria-hidden="true">Mais ações</span></button>
       </div>
 
       {conflito && (

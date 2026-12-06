@@ -54,7 +54,7 @@ export function RegistrarSessao({ campaignId, onRegistrar, onCancelar }: {
       <div className="og-topo">
         <span className="og-tag og-caminho">Sessões / <b>Registrar sessão</b></span>
         <i />
-        <button type="button" className="og-quad" aria-label="Cancelar" onClick={onCancelar} style={{ width: 32, height: 32 }}><X size={16} aria-hidden="true" /></button>
+        <button type="button" className="og-quad" aria-label="Cancelar" onClick={onCancelar} style={{ width: 32, height: 32 }}><X size={16} aria-hidden="true" /><span className="og-dica" aria-hidden="true">Cancelar</span></button>
       </div>
       <div className="og-doc og-rol">
         <div className="og-pg">

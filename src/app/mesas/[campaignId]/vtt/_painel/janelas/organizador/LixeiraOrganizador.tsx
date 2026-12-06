@@ -6,8 +6,9 @@
  * ao lugar de antes (ou à raiz, se a de fora também foi excluída).
  */
 
-import { useEffect, useState } from "react";
-import { Clock, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Clock, Eye, RotateCcw, Trash2, X } from "lucide-react";
+import { MenuContexto, type MenuContextoEstado } from "./MenuContexto";
 import {
   excluirDeVez, listarLixeira, restaurarPagina, type PaginaNaLixeira,
 } from "../../../../../../../lib/campaign/narrativeActions";
@@ -62,16 +63,19 @@ export function LixeiraOrganizador({
     });
   }, [campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Botão direito numa linha: Ver, Restaurar, Excluir de vez (com a confirmação de sempre).
+  const [ctx, setCtx] = useState<MenuContextoEstado | null>(null);
+  const fecharCtx = useCallback(() => setCtx(null), []);
   // Esc fecha primeiro a confirmação, depois sai da lixeira (sem fechar a janela).
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || ctx) return;
       e.stopPropagation(); e.preventDefault();
       if (confirma) setConfirma(false); else onSair();
     };
     window.addEventListener("keydown", esc, true);
     return () => window.removeEventListener("keydown", esc, true);
-  }, [confirma, onSair]);
+  }, [confirma, onSair, ctx]);
 
   const atual = itens?.find((p) => p.id === sel) ?? null;
   const tirar = (id: string) => {
@@ -79,15 +83,15 @@ export function LixeiraOrganizador({
     setItens(resto); setSel(resto[0]?.id ?? null);
   };
 
-  async function restaurar() {
-    if (!atual || ocupado) return;
+  async function restaurar(alvo: PaginaNaLixeira | null = atual) {
+    if (!alvo || ocupado) return;
     setOcupado(true);
-    const r = await restaurarPagina(campaignId, atual.id);
+    const r = await restaurarPagina(campaignId, alvo.id);
     setOcupado(false);
     if (!r.ok) { onToast(r.error, true); return; }
-    onToast(`${nomeDe(atual)} voltou para ${menuDe(atual.tipo).nome}.`);
-    tirar(atual.id);
-    onRestaurada(atual.id, atual.tipo);
+    onToast(`${nomeDe(alvo)} voltou para ${menuDe(alvo.tipo).nome}.`);
+    tirar(alvo.id);
+    onRestaurada(alvo.id, alvo.tipo);
   }
 
   async function excluir() {
@@ -102,11 +106,12 @@ export function LixeiraOrganizador({
 
   return (
     <div className="og-lixeira" data-testid="organizador-lixeira">
+      {ctx && <MenuContexto estado={ctx} onFechar={fecharCtx} />}
       <section>
         <div className="og-lix-cab">
           <div>
             <h3>Lixeira <span>{itens?.length ?? ""}</span></h3>
-            <button type="button" className="og-quad" onClick={onSair} aria-label="Sair da lixeira"><X size={18} strokeWidth={2} aria-hidden="true" /></button>
+            <button type="button" className="og-quad" onClick={onSair} aria-label="Sair da lixeira"><X size={18} strokeWidth={2} aria-hidden="true" /><span className="og-dica" aria-hidden="true">Sair da lixeira · Esc</span></button>
           </div>
           <p>Os cinco menus. Cada página some de vez 30 dias depois de excluída.</p>
         </div>
@@ -114,7 +119,16 @@ export function LixeiraOrganizador({
           {itens?.map((p) => {
             const d = diasRestantes(p.excluida_em);
             return (
-              <button key={p.id} type="button" className="og-row" aria-current={p.id === sel} onClick={() => setSel(p.id)}>
+              <button key={p.id} type="button" className="og-row" aria-current={p.id === sel} onClick={() => setSel(p.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault(); setSel(p.id); setConfirma(false);
+                  setCtx({ x: e.clientX, y: e.clientY, titulo: nomeDe(p), itens: [
+                    { rotulo: "Ver", icone: <Eye size={16} aria-hidden="true" />, acao: () => setSel(p.id) },
+                    { rotulo: "Restaurar", icone: <RotateCcw size={16} aria-hidden="true" />, acao: () => void restaurar(p), testid: "organizador-ctx-restaurar" },
+                    { tipo: "sep" },
+                    { rotulo: "Excluir de vez…", icone: <Trash2 size={16} aria-hidden="true" />, perigo: true, acao: () => { setSel(p.id); setConfirma(true); }, testid: "organizador-ctx-excluir-de-vez" },
+                  ] });
+                }}>
                 <b style={{ background: "#4f7086" }} />
                 <span>
                   <span className="og-row-nome" style={{ color: "var(--og-texto)" }}>{nomeDe(p)}</span>
@@ -133,7 +147,7 @@ export function LixeiraOrganizador({
             <div className="og-lix-faixa">
               <Clock size={16} aria-hidden="true" />
               <span>Na lixeira · some de vez em {diasRestantes(atual.excluida_em)} dias</span>
-              <button type="button" className="og-btn-cy" onClick={restaurar} disabled={ocupado} data-testid="organizador-restaurar">Restaurar</button>
+              <button type="button" className="og-btn-cy" onClick={() => void restaurar()} disabled={ocupado} data-testid="organizador-restaurar">Restaurar</button>
               <button type="button" className="og-btn-perigo" onClick={() => setConfirma(true)} disabled={ocupado}>Excluir de vez</button>
             </div>
             <div className="og-lix-doc og-rol">
