@@ -478,7 +478,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
       <div ref={janela} className="og og-ch" role="dialog" aria-modal="true" aria-label="Organizador da campanha"
         tabIndex={-1} data-testid="painel-janela-organizador">
         <div className="og-casco og-ch">
-          <div className="og-cab">
+          <div className="og-janela-cab">
             <div className="og-marca">
               <div className="og-tag">// {dados?.campanha ?? ""}</div>
               <h2>Organizador<span>.</span></h2>

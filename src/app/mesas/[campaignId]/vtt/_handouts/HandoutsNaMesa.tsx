@@ -146,8 +146,8 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
 
       {aviso && !leitura ? (
         <div role="status" className="hm ch6" data-testid="handout-voce-recebeu"
-          style={{ position: "fixed", zIndex: 60, right: window.innerWidth - areaDoMapa().largura + 80, top: 112, width: 360, padding: 1, background: "rgba(255,138,31,.55)", boxShadow: "0 16px 34px rgba(0,0,0,.55)" }}>
-          <div className="ch6" style={{ display: "flex", gap: 12, padding: 12, background: "linear-gradient(180deg, #0c1828, #08111c)" }}>
+          style={{ position: "fixed", zIndex: 60, right: window.innerWidth - areaDoMapa().largura + 80, top: 112, width: 360, boxShadow: "0 16px 34px rgba(0,0,0,.55)" }}>
+          <div className="ch6 anel6" style={{ display: "flex", gap: 12, padding: 12, background: "linear-gradient(180deg, #0c1828, #08111c)" }}>
             <MiniPele pele={aviso.pele} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="tag" style={{ color: "#ff8a1f" }}>Você recebeu</div>
@@ -172,8 +172,8 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
 
       {mostraFora ? (
         <div role="dialog" aria-label="Enquanto você estava fora" className="hm ch6" data-testid="handout-ao-entrar"
-          style={{ position: "fixed", zIndex: 60, left: areaDoMapa().largura / 2, top: "40%", width: 420, transform: "translate(-50%, -50%)", padding: 1, background: "rgba(255,138,31,.55)", boxShadow: "0 20px 44px rgba(0,0,0,.6)" }}>
-          <div className="ch6" style={{ padding: 16, background: "linear-gradient(180deg, #0c1828, #08111c)" }}>
+          style={{ position: "fixed", zIndex: 60, left: areaDoMapa().largura / 2, top: "40%", width: 420, transform: "translate(-50%, -50%)", boxShadow: "0 20px 44px rgba(0,0,0,.6)" }}>
+          <div className="ch6 anel6" style={{ padding: 16, background: "linear-gradient(180deg, #0c1828, #08111c)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ flex: 1 }}>
                 <div className="tag" style={{ color: "#ff8a1f" }}>Enquanto você estava fora</div>

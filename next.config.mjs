@@ -13,6 +13,12 @@ const nextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: version },
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   /**
+   * Só no `next dev`: a mesa aberta em 127.0.0.1 tem cookies separados dos
+   * de localhost, o que deixa testar narrador e jogador lado a lado no
+   * mesmo navegador.
+   */
+  allowedDevOrigins: ["127.0.0.1"],
+  /**
    * O servidor lê `content/` em tempo de execução (schemas do validador,
    * ajustes e revisão do Compêndio) por caminhos montados com
    * `process.cwd()`, que o rastreamento de arquivos não enxerga. Sem isto,
