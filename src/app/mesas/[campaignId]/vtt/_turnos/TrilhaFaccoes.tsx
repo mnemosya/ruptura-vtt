@@ -1,6 +1,8 @@
 "use client";
 
 import { Check, X } from "lucide-react";
+import { CONDICOES, type CondicaoSlug } from "../_dados/cenaDemo";
+import { useDicaPortal } from "../_painel/ui/DicaPortal";
 
 /**
  * Trilha de turnos — direção visual "Facções em confronto".
@@ -93,6 +95,13 @@ const GLIFO_CONDICAO: Record<string, { glifo: string; cor: string }> = {
   lento: { glifo: "≈", cor: "#f5a200" },
   caido: { glifo: "▼", cor: "#ff6b7d" },
 };
+
+function IndicadorCondicao({ condicao, lado }: { condicao: string; lado: Participante["lado"] }) {
+  const { glifo, cor } = GLIFO_CONDICAO[condicao] ?? { glifo: condicao.slice(0, 1).toUpperCase(), cor: "#ff6b7d" };
+  const rotulo = CONDICOES[condicao as CondicaoSlug]?.rotulo ?? condicao;
+  const { alvo, dica } = useDicaPortal(rotulo, { lado: lado === "pj" ? "direita" : "acima" });
+  return <span {...alvo} style={{ color: cor, borderColor: cor }}>{glifo}{dica}</span>;
+}
 
 function situacaoDe(p: Participante, trilha: EstadoTrilha): Situacao {
   if (trilha.agindoId === p.id) return "agindo";
@@ -288,8 +297,7 @@ function Ator({
           <span className="rv-ator-retrato-sombra" aria-hidden="true" />
           {token?.condicoes && token.condicoes.length > 0 && <span className="rv-ator-condicoes" aria-label={`Condições: ${token.condicoes.join(", ")}`}>
             {token.condicoes.slice(0, 2).map((condicao) => {
-              const { glifo, cor } = GLIFO_CONDICAO[condicao] ?? { glifo: condicao.slice(0, 1).toUpperCase(), cor: "#ff6b7d" };
-              return <span key={condicao} style={{ color: cor, borderColor: cor }}>{glifo}</span>;
+              return <IndicadorCondicao key={condicao} condicao={condicao} lado={p.lado} />;
             })}
           </span>}
           <span className="rv-ator-pa">{restante}/{p.paTotal}</span>

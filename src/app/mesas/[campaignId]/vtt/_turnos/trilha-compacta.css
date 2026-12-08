@@ -324,7 +324,7 @@
 
 /* Com a lateral aberta, os controles adicionais do VTT alargam a
    faixa. O aviso permanece no canto direito sem tapar esses botões. */
-:root[data-tema="forja"] .rv-mesa:has(.rv-painel[data-aberto="true"]) .rv-chat-notificacao { bottom: 94px; }
+:root[data-tema="forja"] .rv-mesa:has(.rv-painel[data-aberto="true"]) .rv-rodape-direito:not(:has(.rc-dock)) { bottom: 94px; }
 @media (max-width: 1500px) {
-  :root[data-tema="forja"] .rv-mesa .rv-chat-notificacao { bottom: 94px; }
+  :root[data-tema="forja"] .rv-mesa .rv-rodape-direito:not(:has(.rc-dock)) { bottom: 94px; }
 }
