@@ -23,7 +23,7 @@ import { Minus, Square, Minimize2, Maximize2, X } from "lucide-react";
 import { oxanium } from "../../_design/oxanium";
 import { useConsoleWindow } from "./useConsoleWindow";
 import { ladoDoTrilho, type LadoTrilho } from "./geometry";
-import { useConsoleAncorado } from "./ConsoleCloseContext";
+import { useConsoleAncorado, useDestinoDockConsole, usePedidoAberturaConsole } from "./ConsoleCloseContext";
 import { Scrollbar } from "./scrollbar";
 import { HudCursor } from "../../mesas/_global/GlobalShell";
 import { useCamada } from "../../_design/camadas";
@@ -89,7 +89,9 @@ export function ConsoleWindow({
   children: ReactNode;
 }) {
   const ancorado = useConsoleAncorado();
-  const win = useConsoleWindow(aberto, { larguraInicialMax, alturaInicialFallback, ancorado });
+  const pedidoAbertura = usePedidoAberturaConsole();
+  const destinoDock = useDestinoDockConsole();
+  const win = useConsoleWindow(aberto, { larguraInicialMax, alturaInicialFallback, ancorado, pedidoAbertura });
   // Compacta (celular): tela cheia, sem arrastar, redimensionar,
   // minimizar nem maximizar — a geometria da janela fica sem uso.
   const compacta = useFichaCompacta();
@@ -245,6 +247,33 @@ export function ConsoleWindow({
 
   if (!aberto || !win.geo) return null;
 
+  const dock = minimizada && (
+    <div className="rc-dock" data-testid="console-dock">
+      {dockContent}
+      <div className="rc-dock-acoes">
+        <button
+          type="button"
+          className="rc-winbtn"
+          onClick={win.restaurar}
+          aria-label="Restaurar console"
+          data-testid="console-restaurar"
+        >
+          <Maximize2 size={14} />
+          <span className="rc-winbtn-dica rc-winbtn-dica--acima" role="tooltip">Restaurar</span>
+        </button>
+        <button
+          type="button"
+          className="rc-winbtn rc-winbtn--close"
+          onClick={fechar}
+          aria-label="Fechar console"
+        >
+          <X size={14} />
+          <span className="rc-winbtn-dica rc-winbtn-dica--acima" role="tooltip">Fechar</span>
+        </button>
+      </div>
+    </div>
+  );
+
   const conteudo = (
     <div className={`rc-cursor-scope ${oxanium.variable}`}>
       <HudCursor enabled={cursorHabilitado} />
@@ -350,33 +379,10 @@ export function ConsoleWindow({
         {tablist}
       </div>
 
-      {minimizada && (
-        <div className="rc-dock" data-testid="console-dock">
-          {dockContent}
-          <div className="rc-dock-acoes">
-            <button
-              type="button"
-              className="rc-winbtn"
-              onClick={win.restaurar}
-              aria-label="Restaurar console"
-              data-testid="console-restaurar"
-            >
-              {/* Cantos se afastando — comunica expansão, não "desfazer". */}
-              <Maximize2 size={14} />
-              <span className="rc-winbtn-dica rc-winbtn-dica--acima" role="tooltip">Restaurar</span>
-            </button>
-            <button
-              type="button"
-              className="rc-winbtn rc-winbtn--close"
-              onClick={fechar}
-              aria-label="Fechar console"
-            >
-              <X size={14} />
-              <span className="rc-winbtn-dica rc-winbtn-dica--acima" role="tooltip">Fechar</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {dock && (destinoDock ? createPortal(
+        <div className={`rc-cursor-scope ${oxanium.variable}`}>{dock}</div>,
+        destinoDock,
+      ) : destinoDock === undefined ? dock : null)}
     </div>
   );
 

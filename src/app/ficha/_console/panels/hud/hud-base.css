@@ -616,3 +616,36 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 @keyframes hx-folha-sobe { from { transform: translateY(100%); } }
 @keyframes hx-folha-veu { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hx-folha, .hx-folha-veu { animation: none; } }
+
+.hx-menu.hx-menu-contexto { max-width: calc(100vw - 16px); outline: none; }
+
+.hx-menu-magia-escolhas { display: grid; gap: 8px; padding: 0 10px 10px; }
+/* 13px + 1px de borda alinham com os 14px do botão Conjurar. */
+.hx-menu-magia-escolhas .rv-seletor-gatilho { padding-inline: 13px; }
+.hx-menu-magia-escolhas .rv-seletor-seta { width: 16px; height: 16px; }
+.hx-menu-magia-grupo { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hx-menu-magia-grupo legend {
+  color: #9fb2c8;
+  font: 600 10px var(--font-corpo), sans-serif;
+  letter-spacing: .12em; text-transform: uppercase;
+}
+.hx-menu-magia-grupo legend { margin-bottom: 5px; padding: 0; }
+.hx-menu-magia-opcoes { display: flex; flex-wrap: wrap; gap: 4px; }
+.hx-menu-magia-opcao { position: relative; flex: 1 1 auto; min-width: 0; }
+.hx-menu-magia-opcao input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.hx-menu-magia-opcao span {
+  display: grid; place-items: center; min-height: 28px; padding: 3px 8px;
+  border: 1px solid #1a3646; background: #081925; color: #9fb2c8;
+  font: 600 11px var(--font-corpo), sans-serif;
+  text-align: center; overflow-wrap: anywhere;
+}
+.hx-menu-magia-opcao input:hover + span { color: #e6f6ff; border-color: var(--k); }
+.hx-menu-magia-opcao input:checked + span {
+  border-color: var(--k); color: var(--k);
+  background: color-mix(in srgb, var(--k) 13%, #081925);
+}
+.hx-menu-magia-opcao input:focus-visible + span { outline: 2px solid var(--k); outline-offset: -2px; }
+.rv-seletor-lista.hx-menu-magia-lista { z-index: 641; }
+.hx-menu-magia-motivo { margin: -4px 10px 10px; color: #9fb2c8; font-size: 11px; }
+.hx-menu-acao:disabled { opacity: .45; cursor: not-allowed; }
+.hx-menu-acao:disabled:hover { background: #00d4ff; letter-spacing: 2px; }

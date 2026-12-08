@@ -13,7 +13,8 @@
  * divergem.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { PedidoAberturaConsole } from "./ConsoleCloseContext";
 import {
   areaLivreDaMesa,
   geometriaFlutuante,
@@ -66,10 +67,13 @@ export interface OpcoesConsoleWindow {
   alturaInicialFallback?: number;
   /** Dentro da mesa, os controles ao redor do mapa definem onde a janela cabe. */
   ancorado?: boolean;
+  pedidoAbertura?: PedidoAberturaConsole;
 }
 
 export function useConsoleWindow(aberto: boolean, opts?: OpcoesConsoleWindow) {
-  const [mode, setMode] = useState<WindowMode>("normal");
+  const pedidoAbertura = opts?.pedidoAbertura;
+  const [mode, setMode] = useState<WindowMode>(pedidoAbertura?.minimizado ? "minimized" : "normal");
+  const pedidoAplicado = useRef(pedidoAbertura);
   const [geo, setGeo] = useState<Geometry | null>(null);
   /** Geometria de antes de maximizar — devolvida intacta no restaurar. */
   const geoAntesDeMaximizar = useRef<Geometry | null>(null);
@@ -329,6 +333,13 @@ export function useConsoleWindow(aberto: boolean, opts?: OpcoesConsoleWindow) {
   const restaurar = useCallback(() => {
     setMode(modoAntesDeMinimizar.current);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!aberto || !pedidoAbertura || pedidoAplicado.current === pedidoAbertura) return;
+    pedidoAplicado.current = pedidoAbertura;
+    if (pedidoAbertura.minimizado) minimizar();
+    else if (mode === "minimized") restaurar();
+  }, [aberto, pedidoAbertura, mode, minimizar, restaurar]);
 
   return {
     mode,

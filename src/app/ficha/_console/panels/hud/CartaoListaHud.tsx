@@ -1,15 +1,16 @@
 "use client";
 
-import type { MouseEventHandler, ReactNode } from "react";
+import type { KeyboardEventHandler, MouseEventHandler, ReactNode } from "react";
 
 /** Card compacto compartilhado pelo grimório e pelos implantes. */
-export function CartaoListaHud({ nome, subtitulo, cor, metricas, onClick, onContextMenu, opacidade = 1, className = "", ariaLabel, icone, nota, disabled }: {
+export function CartaoListaHud({ nome, subtitulo, cor, metricas, onClick, onContextMenu, onKeyDown, opacidade = 1, className = "", ariaLabel, icone, nota, disabled }: {
   nome: ReactNode;
   subtitulo: ReactNode;
   cor: string;
   metricas: { valor: ReactNode; unidade: string; cor: string; tamanho?: number }[];
   onClick: () => void;
   onContextMenu?: MouseEventHandler<HTMLButtonElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLButtonElement>;
   opacidade?: number;
   className?: string;
   ariaLabel?: string;
@@ -19,7 +20,7 @@ export function CartaoListaHud({ nome, subtitulo, cor, metricas, onClick, onCont
   nota?: ReactNode;
   disabled?: boolean;
 }) {
-  return <button type="button" onClick={onClick} disabled={disabled} onContextMenu={onContextMenu} aria-label={ariaLabel}
+  return <button type="button" onClick={onClick} disabled={disabled} onContextMenu={onContextMenu} onKeyDown={onKeyDown} aria-haspopup={onKeyDown && onContextMenu ? "menu" : undefined} aria-label={ariaLabel}
     className={`hx-ch hx-cartao-magia ${className}`} style={{ display: "block", width: "100%", padding: 1, opacity: opacidade, cursor: disabled ? "not-allowed" : undefined }}>
     <span className="hx-ch" style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 16px", background: "#081925", textAlign: "left" }}>
       <span style={{ width: 3, flexShrink: 0, alignSelf: "stretch", background: cor }} />

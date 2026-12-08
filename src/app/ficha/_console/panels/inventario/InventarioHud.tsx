@@ -1,6 +1,7 @@
 "use client";
 
 import { estiloCategoria } from "../../../../_design/itemCategoryColors";
+import { AcaoPrincipalMenuItemHud, CabecalhoMenuItemHud } from "../hud/MenuContextoHud";
 import { FichaItemModal, type PecaHud } from "../hud/EquipamentoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
@@ -887,16 +888,11 @@ function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsa
     <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${it.nome}`}
       style={{ ...estiloCategoria(it.temaCategoria ?? it.categoria, it.vertente), left: pos.left, top: pos.top }}
       onContextMenu={(ev) => ev.preventDefault()}>
-      <div className="hx-menu-cab">
-        <span className="hx-menu-icone" aria-hidden="true"><ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={18} strokeWidth={1.6} /></span>
-        <span className="hx-menu-id">
-          <span className="hx-menu-nome">{separarTipo(it.nome).titulo}</span>
-          <span className="hx-menu-meta"><span>{it.categoriaRotulo}</span>{it.quantidade > 1 && <span>×{it.quantidade}</span>}</span>
-        </span>
-      </div>
-      {it.usavel
-        ? <button type="button" role="menuitem" className="hx-menu-acao" onClick={fazer(onUsar)}>Usar<ArrowRight aria-hidden="true" /></button>
-        : <button type="button" role="menuitem" className="hx-menu-acao" onClick={fazer(verItem)}>Ver item<ArrowRight aria-hidden="true" /></button>}
+      <CabecalhoMenuItemHud titulo={separarTipo(it.nome).titulo}
+        icone={<ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={18} strokeWidth={1.6} />}
+        detalhes={<><span>{it.categoriaRotulo}</span>{it.quantidade > 1 && <span>×{it.quantidade}</span>}</>}
+      />
+      <AcaoPrincipalMenuItemHud rotulo={it.usavel ? "Usar" : "Ver item"} agir={fazer(it.usavel ? onUsar : verItem)} />
       <div className="hx-menu-secao">
         {it.usavel && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(verItem)}><Eye aria-hidden="true" />Ver item</button>}
         {possiveis.map((d) => (

@@ -16,6 +16,7 @@ import { BODY_PATHS } from "../bodySilhouette";
 import type { ConsoleApi } from "../types";
 import { TextoComRegras } from "../TextoComRegras";
 import { CabecalhoModulo } from "./CabecalhoModulo";
+import { gatilhoMenuHud, MenuContextoHud, type AncoraMenuHud } from "./hud/MenuContextoHud";
 import { CartaoListaHud } from "./hud/CartaoListaHud";
 import { JanelaMercado } from "./hud/JanelaMercado";
 import { FichaItemConteudo, type PecaHud } from "./hud/EquipamentoHud";
@@ -115,9 +116,12 @@ const NOS = [
 export function EscalposPanel({ api }: { api: EscalposApi }) {
   const [busca, setBusca] = useState("");
   const [regiao, setRegiao] = useState("todos");
-  const [aberto, setAberto] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<{ id: string; remover?: boolean } | null>(null);
   const [pendenteAberto, setPendenteAberto] = useState(false);
-  const [catalogoAberto, setCatalogoAberto] = useState(false);
+  const [catalogoRegiao, setCatalogoRegiao] = useState<string | null>(null);
+  const [menu, setMenu] = useState<(
+    { tipo: "regiao"; id: string; nome: string } | { tipo: "instalacao"; id: string; nome: string }
+  ) & { ancora: AncoraMenuHud } | null>(null);
   /* A primeira interação encerra a entrada até a aba ser remontada. */
   const [entradaEncerrada, setEntradaEncerrada] = useState(false);
   const [guia, setGuia] = useState(false);
@@ -133,14 +137,22 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
   const total = custos.every(n => n != null) ? custos.reduce<number>((s, n) => s + (n ?? 0), 0) : null;
   const atual = api.character.recursos_atuais?.integridade, max = api.derivados.integridade_max;
   const ativa = REGIOES_ESCALPOS.find(r => r.id === regiao);
-  const registro = registros.find(r => r.id === aberto);
+  const registro = registros.find(r => r.id === aberto?.id);
+  const registroDoMenu = menu?.tipo === "instalacao" ? registros.find(r => r.id === menu.id) : undefined;
+  const regiaoDoMenu = menu?.tipo === "regiao"
+    ? REGIOES_ESCALPOS.find(r => r.id === menu.id)
+    : registroDoMenu ? regiaoEscalpo(registroDoMenu.modelo) : undefined;
+  const IconeMenu = regiaoDoMenu ? ICONES[regiaoDoMenu.id] : Cpu;
+  const abrirMenuDaRegiao = (id: string, nome: string, ancora: AncoraMenuHud) =>
+    setMenu({ tipo: "regiao", id, nome, ancora });
   const contar = (id: string) => registros.filter(e => regiaoEscalpo(e.modelo).id === id).length;
   return <section className="rc-eq-outer" aria-label="Escalpos"><div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://ESCALPOS" mod="MOD.SCALPS // 08" />
     <div className={`rc-inv hx rc-fundo-modulo rc-fundo-modulo--animado hs hs-motion ${oxanium.variable}`} data-testid="console-escalpos" data-entrada-encerrada={entradaEncerrada || undefined} onPointerDownCapture={() => setEntradaEncerrada(true)} onFocusCapture={() => setEntradaEncerrada(true)} style={{ ["--hs-cor" as string]: COR }}>
       <div className="hs-body-column">
         <div className="hs-body-tools">{regiao !== "todos" && <button type="button" onClick={() => setRegiao("todos")}>Ver todos os escalpos</button>}<button type="button" onClick={() => setGuia(true)} aria-label="Guia de escalpos"><BookOpen size={15} /></button></div>
-        <nav className="hs-mobile-systems" aria-label="Sistemas de escalpos">{REGIOES_ESCALPOS.filter(r => NOS.some(n => n.id === r.id) || contar(r.id) > 0).map(r => { const Icon = ICONES[r.id]; return <button type="button" key={r.id} aria-pressed={regiao === r.id} onClick={() => setRegiao(regiao === r.id ? "todos" : r.id)}><Icon size={16} /><span>{r.nome}</span></button>; })}</nav>
+        <nav className="hs-mobile-systems" aria-label="Sistemas de escalpos">{REGIOES_ESCALPOS.filter(r => NOS.some(n => n.id === r.id) || contar(r.id) > 0).map(r => { const Icon = ICONES[r.id]; return <button type="button" key={r.id} aria-pressed={regiao === r.id} onClick={() => setRegiao(regiao === r.id ? "todos" : r.id)} aria-haspopup="menu"
+          {...gatilhoMenuHud<HTMLButtonElement>(ancora => abrirMenuDaRegiao(r.id, r.nome, ancora))}><Icon size={16} /><span>{r.nome}</span></button>; })}</nav>
         <div className="hs-body-stage">
           <svg viewBox="0 0 360 535" role="group" aria-label="Filtrar escalpos por sistema corporal">
             <g className="hs-corpo" aria-hidden="true"><g transform="translate(98 22) scale(.8)">{BODY_PATHS.map((p, i) => {
@@ -149,7 +161,12 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
             })}</g></g>
             {NOS.map(n => {
               const r = REGIOES_ESCALPOS.find(r => r.id === n.id)!, Icon = ICONES[r.id], quantidade = contar(r.id), selecionado = regiao === r.id;
-              return <g key={r.id} className="hs-node-link" data-ativo={selecionado || undefined} style={{ ["--hs-delay" as string]: `${300 + NOS.indexOf(n) * 70}ms` }}>{r.corpo != null && <><path pathLength="1" d={`M${n.x} ${n.y}H${n.x < 180 ? 76 : 284}L${n.px} ${n.py}`} className="hs-wire" /><circle cx={n.px} cy={n.py} r="2" className="hs-wire-dot" /></>}<g className="hs-node" data-ativo={selecionado || undefined} data-ocupado={quantidade > 0 || undefined} role="button" tabIndex={0} aria-label={`${r.nome}: ${quantidade} ${quantidade === 1 ? "escalpo" : "escalpos"}`} aria-pressed={selecionado} onClick={() => setRegiao(selecionado ? "todos" : r.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegiao(selecionado ? "todos" : r.id); } }}>
+              return <g key={r.id} className="hs-node-link" data-ativo={selecionado || undefined} style={{ ["--hs-delay" as string]: `${300 + NOS.indexOf(n) * 70}ms` }}>{r.corpo != null && <><path pathLength="1" d={`M${n.x} ${n.y}H${n.x < 180 ? 76 : 284}L${n.px} ${n.py}`} className="hs-wire" /><circle cx={n.px} cy={n.py} r="2" className="hs-wire-dot" /></>}<g className="hs-node" data-ativo={selecionado || undefined} data-ocupado={quantidade > 0 || undefined} role="button" tabIndex={0} aria-label={`${r.nome}: ${quantidade} ${quantidade === 1 ? "escalpo" : "escalpos"}`} aria-pressed={selecionado} aria-haspopup="menu" onClick={() => setRegiao(selecionado ? "todos" : r.id)}
+                onContextMenu={gatilhoMenuHud<SVGGElement>(ancora => abrirMenuDaRegiao(r.id, r.nome, ancora)).onContextMenu}
+                onKeyDown={e => {
+                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setRegiao(selecionado ? "todos" : r.id); }
+                  else gatilhoMenuHud<SVGGElement>(ancora => abrirMenuDaRegiao(r.id, r.nome, ancora)).onKeyDown(e);
+                }}>
                 <rect x={n.x - 22} y={n.y - 22} width="44" height="44" className="hs-node-box" />
                 <Icon x={n.x - 11} y={n.y - 11} width={22} height={22} strokeWidth={1.5} />
                 <text x={n.x} y={n.y + 38} textAnchor="middle" className="hs-node-label">{r.nome}</text>
@@ -164,7 +181,7 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
         {arsInstaladas.length > 0 && <div className="hs-ars-control"><span>ARS {arsAtiva ? "ativa" : "inativa"} · {arsInstaladas.length} {arsInstaladas.length === 1 ? "região" : "regiões"}</span>{!api.somenteLeitura && <button type="button" onClick={arsAtiva ? api.escalpos.desativarArs : api.escalpos.ativarArs}>{arsAtiva ? "Desativar" : "Ativar · 1 PA"}</button>}</div>}
       </div>
       <div className="hs-installed-column">
-        <div className="hs-toolbar"><label className="cm-busca"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Buscar escalpo" placeholder="Buscar escalpo…" value={busca} onChange={e => setBusca(e.target.value)} /></label><button type="button" className="hx-catalogo" onClick={() => setCatalogoAberto(true)}><BookOpen size={17} /><span className="hx-catalogo-rot">Catálogo</span></button></div>
+        <div className="hs-toolbar"><label className="cm-busca"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Buscar escalpo" placeholder="Buscar escalpo…" value={busca} onChange={e => setBusca(e.target.value)} /></label><button type="button" className="hx-catalogo" onClick={() => setCatalogoRegiao("todos")}><BookOpen size={17} /><span className="hx-catalogo-rot">Catálogo</span></button></div>
         {api.escalpos.erro && <p role="alert" className="hs-alert">Catálogo indisponível. Registros preservados.</p>}
         <div className="hs-installed-list hx-semsb">
           {REGIOES_ESCALPOS.map((r, i) => {
@@ -174,7 +191,10 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
               const d = dadosEscalpo(e.modelo);
               return <CartaoListaHud key={e.id} className="hs-implant" ariaLabel={`Ver ${e.nome}`}
                 nome={e.nome} subtitulo={`${e.modelo?.raridadeLabel ?? e.modelo?.raridade ?? "Modelo indisponível"} · ${nomeDesgaste(e.instancia?.desgaste ?? 0)}`} cor={COR}
-                onClick={() => setAberto(e.id)} metricas={[
+                onClick={() => setAberto({ id: e.id })}
+                {...(!api.somenteLeitura ? gatilhoMenuHud<HTMLButtonElement>(ancora =>
+                  setMenu({ tipo: "instalacao", id: e.id, nome: e.nome, ancora })) : {})}
+                metricas={[
                   { valor: custo(integridadeEscalpo(e.modelo)), unidade: "INT", cor: "#00d4ff" },
                   { valor: e.instancia?.regiaoArs ? e.instancia.arsMitAtual ?? arsMitMax(e.instancia.regiaoArs) : d.modulos ?? "—", unidade: e.instancia?.regiaoArs ? "MIT" : "módulos", cor: "#ff8a1f" },
                 ]} />;
@@ -185,9 +205,23 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
         </div>
       </div>
     </div>
-    {registro && <JanelaEscalpo titulo={registro.nome} onFechar={() => setAberto(null)}><FichaItemConteudo p={pecaEscalpo(registro, api)} voltar={() => setAberto(null)} /><AcoesEscalpo registro={registro} api={api} onConcluir={() => setAberto(null)} /></JanelaEscalpo>}
+    {registro && <JanelaEscalpo titulo={registro.nome} onFechar={() => setAberto(null)}><FichaItemConteudo p={pecaEscalpo(registro, api)} voltar={() => setAberto(null)} /><AcoesEscalpo key={registro.id} registro={registro} api={api} confirmarAoAbrir={aberto?.remover} onConcluir={() => setAberto(null)} /></JanelaEscalpo>}
     {pendenteAberto && modeloArs && <JanelaEscalpo titulo="ARS comprada" onFechar={() => setPendenteAberto(false)}><FichaItemConteudo p={pecaEscalpo({ id: ARS_CONTENT_ID, nome: modeloArs.nome, modelo: modeloArs }, api)} voltar={() => setPendenteAberto(false)} /><AcoesEscalpo registro={{ id: ARS_CONTENT_ID, nome: modeloArs.nome, modelo: modeloArs }} api={api} onConcluir={() => setPendenteAberto(false)} /></JanelaEscalpo>}
-    {catalogoAberto && <JanelaMercado titulo="Catálogo de escalpos" onFechar={() => setCatalogoAberto(false)}>{fechar => <CatalogoEscalpos api={api} onFechar={fechar} />}</JanelaMercado>}
+    {menu && (menu.tipo === "regiao" || (registroDoMenu && !api.somenteLeitura)) && (
+      <MenuContextoHud ancora={menu.ancora} titulo={menu.nome} cor={COR} icone={<IconeMenu size={18} />}
+        detalhes={<span>{menu.tipo === "regiao" ? "Região do corpo" : regiaoDoMenu?.nome ?? "Escalpo instalado"}</span>}
+        principal={menu.tipo === "regiao"
+          ? { rotulo: "Abrir catálogo", agir: () => setCatalogoRegiao(menu.id) }
+          : { rotulo: "Ver item", agir: () => setAberto({ id: menu.id }) }}
+        onFechar={() => setMenu(null)}
+        itens={menu.tipo === "instalacao"
+          ? [{ rotulo: "Remover instalação…", icone: <Trash2 aria-hidden />, perigo: true, agir: () => setAberto({ id: menu.id, remover: true }) }]
+          : []}
+      />
+    )}
+    {catalogoRegiao !== null && <JanelaMercado titulo="Catálogo de escalpos" onFechar={() => setCatalogoRegiao(null)}>{fechar =>
+      <CatalogoEscalpos api={api} regiaoInicial={catalogoRegiao} onFechar={fechar} />
+    }</JanelaMercado>}
     {guia && <JanelaEscalpo titulo="Guia de escalpos" onFechar={() => setGuia(false)}><div className="hs-guide"><button type="button" className="hx-ch-hex hx-fechar" aria-label="Fechar" onClick={() => setGuia(false)}><X size={15} /></button><h2>Escalpos</h2><p>Corpo, máquina e runas. A Integridade, definida pelo Ânimo, mede a capacidade de suportar os escalpos.</p><h3>Instalação</h3><p>Exige um biomecânico e normalmente leva 1 hora. O serviço já está incluído quando oferecido pela clínica. Caso contrário, a referência é 20% do preço.</p><h3>Módulos</h3><p>Ocupam espaços próprios no escalpo e normalmente não reduzem a Integridade. Possuir um módulo não significa que esteja instalado.</p><h3>Desgaste</h3><p><b>1 · Danificado:</b> funções especiais e módulos ficam inativos; funções naturais permanecem.</p><p><b>2 · Inativo:</b> deixa de funcionar completamente, inclusive como substituto de uma parte natural.</p><h3>Reparo</h3><p>Cada ponto exige um biomecânico: normalmente 1 hora e cerca de 10% do preço. Descansos não removem Desgaste. Gás arcano e manutenção cotidiana fazem parte da rotina.</p></div></JanelaEscalpo>}
   </div></section>;
 }
@@ -218,8 +252,10 @@ function pecaEscalpo(registro: Registro, api: EscalposApi): PecaHud {
   };
 }
 
-function AcoesEscalpo({ registro, api, onConcluir }: { registro: Registro; api: EscalposApi; onConcluir: () => void }) {
-  const [confirmando, setConfirmando] = useState(false);
+function AcoesEscalpo({ registro, api, onConcluir, confirmarAoAbrir = false }: {
+  registro: Registro; api: EscalposApi; onConcluir: () => void; confirmarAoAbrir?: boolean;
+}) {
+  const [confirmando, setConfirmando] = useState(confirmarAoAbrir);
   const [regiaoArs, setRegiaoArs] = useState<ArsRegiao | "">("");
   const grupoDesgaste = useId();
   if (api.somenteLeitura || (!registro.instancia && !registro.modelo)) return null;
@@ -253,8 +289,8 @@ function AcoesEscalpo({ registro, api, onConcluir }: { registro: Registro; api: 
 }
 
 /** Mesma casca, grade, filtros e ficha lateral do catálogo de Magias. */
-function CatalogoEscalpos({ api, onFechar }: { api: EscalposApi; onFechar: () => void }) {
-  const [regiao, setRegiao] = useState("todos"), [busca, setBusca] = useState("");
+function CatalogoEscalpos({ api, onFechar, regiaoInicial }: { api: EscalposApi; onFechar: () => void; regiaoInicial: string }) {
+  const [regiao, setRegiao] = useState(regiaoInicial), [busca, setBusca] = useState("");
   const [selecionado, setSelecionado] = useState<string | null>(null), [detalhe, setDetalhe] = useState(false);
   const catalogo = api.escalpos.catalogo.filter(e => e.status === "published");
   const visiveis = catalogo.filter(e => (regiao === "todos" || regiaoEscalpo(e).id === regiao) && normalizarEscalpo(`${e.nome} ${e.descricaoCurta ?? ""}`).includes(normalizarEscalpo(busca.trim())));

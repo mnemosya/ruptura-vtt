@@ -31,8 +31,9 @@ import { useCentroDoConsole } from "../../useCentroDoConsole";
 import { useFichaCompacta } from "../../useFichaCompacta";
 import { BODY_SLOT_LABELS } from "../../slots";
 import { useCamada } from "../../../../_design/camadas";
-import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, Plus, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
 import { useDicaPortal } from "../../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
+import { gatilhoMenuHud, MenuContextoHud, type AncoraMenuHud } from "./MenuContextoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import "./hud-base.css";
 import "./equipamento-motion.css";
@@ -215,14 +216,41 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
   }, [gavetaAberta]);
   const folga = FOLGA_FECHADO + (FOLGA_ABERTO - FOLGA_FECHADO) * aberturaGaveta;
   const PALCO = FW + 2 * (S + folga), FX = (PALCO - FW) / 2;
+  const [menuDoEncaixe, setMenuDoEncaixe] = useState<{ encaixe: EncaixeHud; ancora: AncoraMenuHud } | null>(null);
+  const abrirMenuDoEncaixe = (encaixe: EncaixeHud, ancora: AncoraMenuHud) => {
+    setMenuDoEncaixe({ encaixe, ancora });
+  };
+  const pecaDoMenu = menuDoEncaixe ? encaixes[menuDoEncaixe.encaixe] : null;
+  const menuEncaixe = menuDoEncaixe && (pecaDoMenu || !props.somenteLeitura) ? (
+    <MenuContextoHud ancora={menuDoEncaixe.ancora}
+      titulo={pecaDoMenu ? separarTipo(pecaDoMenu.nome).titulo : ROTULO[menuDoEncaixe.encaixe]}
+      cor={pecaDoMenu ? corDe(pecaDoMenu) : CY}
+      icone={pecaDoMenu
+        ? <ItemCategoryIcon category={pecaDoMenu.categoria} itemType={pecaDoMenu.tipo}
+            weaponName={pecaDoMenu.weaponName ?? pecaDoMenu.nome} size={18} strokeWidth={1.6} />
+        : <Plus size={18} aria-hidden />}
+      detalhes={<span>{pecaDoMenu?.categoriaRotulo ?? "Encaixe vazio"}</span>}
+      principal={pecaDoMenu
+        ? { rotulo: "Ver item", agir: () => { abrir(null); setVer(pecaDoMenu); } }
+        : { rotulo: "Equipar…", agir: () => abrir(menuDoEncaixe.encaixe) }}
+      onFechar={() => setMenuDoEncaixe(null)}
+      itens={pecaDoMenu && !props.somenteLeitura ? [
+        { rotulo: "Trocar…", icone: <ArrowLeftRight aria-hidden />, agir: () => abrir(menuDoEncaixe.encaixe) },
+        { rotulo: "Desequipar", icone: <X aria-hidden />, agir: () => props.onTirar(pecaDoMenu.id) },
+      ] : []}
+    />
+  ) : null;
   const compacta = useFichaCompacta();
 
   /* FICHA COMPACTA (celular): sem silhueta. Os 15 encaixes em grade de
      duas colunas, em três grupos; tocar abre a mesma gaveta, aqui como
      folha que sobe de baixo. */
-  if (compacta) return <EquipamentoCompacto {...props} sel={sel} ver={ver} abrir={abrir} setVer={setVer} />;
+  if (compacta) return <>
+    <EquipamentoCompacto {...props} sel={sel} ver={ver} abrir={abrir} setVer={setVer} onMenuEncaixe={abrirMenuDoEncaixe} />
+    {menuEncaixe}
+  </>;
 
-  return (
+  return (<>
     <div className={`hx rc-fundo-modulo rc-fundo-modulo--animado hx-eq-motion ${oxanium.variable}`} data-eq-entrada-encerrada={entradaEncerrada || undefined} onFocusCapture={() => setEntradaEncerrada(true)} style={{ position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}
       onKeyDown={(ev) => { if (ev.key === "Escape") { if (ver) setVer(null); else setSel(null); } }}>
       <div style={{ position: "relative", display: "flex", height: "100%" }}>
@@ -251,7 +279,8 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
               return (
                 <div key={w.e} className="hx-eq-slot" data-lado={w.lado} style={{ ["--eq-slot-delay" as string]: `${160 + (w.pt[1] / 613) * 1050}ms`, ["--eq-item-cor" as string]: p ? corDe(p) : CY, position: "absolute", top: topoSlot(w), [w.lado === "e" ? "left" : "right"]: 0, display: "flex", flexDirection: "column", alignItems: w.lado === "e" ? "flex-start" : "flex-end", gap: 4 }}
                   onMouseEnter={() => setHover(w.e)} onMouseLeave={() => setHover(null)}>
-                  <Encaixe peca={p} encaixe={w.e} lado={w.lado} ativo={sel === w.e} quente={mesmoAlvo(encaixes, hover, w.e)} onClick={() => abrir(sel === w.e ? null : w.e)} />
+                  <Encaixe peca={p} encaixe={w.e} lado={w.lado} ativo={sel === w.e} quente={mesmoAlvo(encaixes, hover, w.e)} onClick={() => abrir(sel === w.e ? null : w.e)}
+                    onMenu={p || !props.somenteLeitura ? (ancora) => abrirMenuDoEncaixe(w.e, ancora) : undefined} />
                   <Tag className="hx-dim" style={{ fontSize: 10, opacity: .7 }}>{ROTULO[w.e]}</Tag>
                 </div>
               );
@@ -260,7 +289,8 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
           <div style={{ position: "absolute", bottom: 38, left: `calc(50% - ${PALCO / 2}px)`, width: PALCO, display: "grid", gridTemplateColumns: `minmax(0, 1fr) ${S}px minmax(0, 1fr)`, alignItems: "end", gap: 12, pointerEvents: "none" }}>
             {([["acessorio_1", "acessorio_2"], ["mochila_equipada"], ["locomocao"]] as EncaixeHud[][]).map((grupo, index) => <div key={index} style={{ display: "flex", flexDirection: index === 0 ? "column" : "row", gap: 20, alignItems: index === 0 ? "flex-start" : "center", justifyContent: index === 2 ? "flex-end" : "center", pointerEvents: "none" }}>
               {grupo.map(e => <div key={e} style={{ width: S, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, pointerEvents: "auto" }} onMouseEnter={() => setHover(e)} onMouseLeave={() => setHover(null)}>
-                <Encaixe peca={encaixes[e]} encaixe={e} lado={index === 2 ? "d" : "e"} ativo={sel === e} quente={hover === e} onClick={() => abrir(sel === e ? null : e)} />
+                <Encaixe peca={encaixes[e]} encaixe={e} lado={index === 2 ? "d" : "e"} ativo={sel === e} quente={hover === e} onClick={() => abrir(sel === e ? null : e)}
+                    onMenu={encaixes[e] || !props.somenteLeitura ? (ancora) => abrirMenuDoEncaixe(e, ancora) : undefined} />
                 <Tag className="hx-dim" style={{ fontSize: 10, opacity: .7, whiteSpace: "nowrap" }}>{ROTULO[e]}</Tag>
               </div>)}
             </div>)}
@@ -294,7 +324,8 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
         </div>
       )}
     </div>
-  );
+    {menuEncaixe}
+  </>);
 }
 
 const GRUPOS_COMPACTOS: { titulo: string; encaixes: EncaixeHud[] }[] = [
@@ -303,7 +334,7 @@ const GRUPOS_COMPACTOS: { titulo: string; encaixes: EncaixeHud[] }[] = [
   { titulo: "Acessórios e suporte", encaixes: ["acessorio_1", "acessorio_2", "mochila_equipada", "suporte_municao", "locomocao"] },
 ];
 
-function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | null; ver: PecaHud | null; abrir: (e: EncaixeHud | null) => void; setVer: (p: PecaHud | null) => void }) {
+function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | null; ver: PecaHud | null; abrir: (e: EncaixeHud | null) => void; setVer: (p: PecaHud | null) => void; onMenuEncaixe: (e: EncaixeHud, ancora: AncoraMenuHud) => void }) {
   const { encaixes, sel, ver, abrir, setVer } = props;
   return (
     <div className={`hx rc-fundo-modulo hx-eqc ${oxanium.variable}`}>
@@ -319,7 +350,8 @@ function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | nu
                 // que cai no texto.
                 <div key={e} className="hx-eqc-celula" data-vazio={!p || undefined} data-ativo={sel === e || undefined} style={{ ["--eq-item-cor" as string]: p ? corDe(p) : CY }}
                   onClick={(ev) => { if (!(ev.target as Element).closest("button")) abrir(sel === e ? null : e); }}>
-                  <Encaixe peca={p} encaixe={e} ativo={sel === e} onClick={() => abrir(sel === e ? null : e)} />
+                  <Encaixe peca={p} encaixe={e} ativo={sel === e} onClick={() => abrir(sel === e ? null : e)}
+                    onMenu={p || !props.somenteLeitura ? (ancora) => props.onMenuEncaixe(e, ancora) : undefined} />
                   <span className="hx-eqc-txt">
                     <Tag className="hx-dim" style={{ fontSize: 10 }}>{BODY_SLOT_LABELS[e]}</Tag>
                     <span className="hx-display hx-eqc-nome">{p ? p.nome : "vazio"}</span>
@@ -405,7 +437,7 @@ function separarTipo(nome: string): { titulo: string; tipo: string | null } {
   return m ? { titulo: m[1], tipo: m[2] } : { titulo: nome, tipo: null };
 }
 
-function Encaixe({ peca, encaixe, ativo, quente, onClick, lado = "e" }: { peca: PecaHud | null; encaixe: EncaixeHud; ativo: boolean; quente?: boolean; onClick: () => void; lado?: "e" | "d" }) {
+function Encaixe({ peca, encaixe, ativo, quente, onClick, onMenu, lado = "e" }: { peca: PecaHud | null; encaixe: EncaixeHud; ativo: boolean; quente?: boolean; onClick: () => void; onMenu?: (ancora: AncoraMenuHud) => void; lado?: "e" | "d" }) {
   const previaId = useId();
   const cor = peca ? corDe(peca) : CY;
   const resumo = peca?.categoria === "arma" && peca.dano
@@ -416,7 +448,8 @@ function Encaixe({ peca, encaixe, ativo, quente, onClick, lado = "e" }: { peca: 
         ? `PD ${peca.pd[0]}/${peca.pd[1]}` : null;
   const selo = peca?.mit ? peca.mit[0] : peca?.pd ? peca.pd[0] : undefined;
   return (
-    <button type="button" onClick={onClick} className="hx-encaixe" data-vazio={!peca || undefined} data-ativo={ativo || undefined} data-quente={quente || undefined}
+    <button type="button" onClick={onClick} className="hx-encaixe" aria-haspopup={onMenu ? "menu" : undefined}
+      {...(onMenu ? gatilhoMenuHud<HTMLButtonElement>(onMenu) : {})} data-vazio={!peca || undefined} data-ativo={ativo || undefined} data-quente={quente || undefined}
       aria-label={`${ROTULO[encaixe]}: ${peca ? peca.nome : "vazio"}`} aria-pressed={ativo} aria-describedby={peca ? previaId : undefined} style={{ width: S, height: S, ["--k" as string]: cor }}>
       <span className="hx-encaixe-placa" />
       {peca && (
