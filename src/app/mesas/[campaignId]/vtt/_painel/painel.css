@@ -2885,3 +2885,8 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-chat .pn-classe-comandos button { justify-self: start; }
 .rv-pn-chat .pn-classe-comandos button:disabled { opacity: .55; }
 .rv-pn-chat .pn-classe-comandos p { margin: 6px 0 0; }
+
+/* Avatar no lugar do ícone, ao lado do nome (cards e conversa): o card
+   ocupa a largura toda, e o avatar fica do tamanho do quadrado do ícone. */
+.rv-pn-chat .pn-cartao-cab .pn-av,
+.rv-pn-chat .pn-msg-cab .pn-msg-av { width: 34px; height: 34px; font-size: 11px; }

@@ -16,7 +16,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ImageOff, Lock, MessageSquare, ShieldAlert, X } from "lucide-react";
+import { ImageOff, Lock, ShieldAlert, X } from "lucide-react";
 import type { CartaoMensagem } from "./contratos";
 import { rotuloVisibilidade } from "./contratos";
 import { BotaoMenuCard } from "./MenuCard";
@@ -113,23 +113,19 @@ export function ChatMessageEntry({
       data-visibility={cartao.visibilidade}
     >
       <div className="pn-msg-linha">
-        {continuacao ? (
-          <span className="pn-msg-av pn-msg-av--vazio" aria-hidden="true" />
-        ) : (
-          <span
-            className="pn-msg-av"
-            style={{ "--fg-a": personagem ? corLado : "var(--pn-txt)" } as React.CSSProperties}
-            aria-hidden="true"
-          >
-            {avatarUrl
-              ? <img className="pn-msg-av-img" src={avatarUrl} alt="" draggable={false} />
-              : iniciais(cartao.autoria.nome)}
-          </span>
-        )}
         <div className="pn-msg-bolha">
           {!continuacao && (
             <div className="pn-msg-cab">
-              <MessageSquare className="pn-msg-tipo" size={13} strokeWidth={2.2} aria-hidden="true" />
+              {/* O avatar ocupa o lugar do ícone, ao lado do nome. */}
+              <span
+                className="pn-msg-av"
+                style={{ "--fg-a": personagem ? corLado : "var(--pn-txt)" } as React.CSSProperties}
+                aria-hidden="true"
+              >
+                {avatarUrl
+                  ? <img className="pn-msg-av-img" src={avatarUrl} alt="" draggable={false} />
+                  : iniciais(cartao.autoria.nome)}
+              </span>
               <span className="pn-msg-meta"><span className="pn-msg-autor">{cartao.autoria.nome}</span>
                 <span className="pn-msg-descricao"> · {narracao ? "narração" : propria ? "você" : cartao.autoria.tipo === "narrador" ? "narrador" : "mensagem"}</span>
               </span>
