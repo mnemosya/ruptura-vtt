@@ -299,6 +299,18 @@ export interface ImagemBiblioteca {
   usosRetrato: number;
   /** Quantas fichas o usam como avatar. */
   usosAvatar: number;
+  /** Quantas fichas o usam como imagem de companheiro. */
+  usosCompanheiro: number;
+  /** Quantas mensagens de chat o anexam. */
+  usosChat: number;
+  /** Foi a pessoa logada quem enviou o arquivo. */
+  minha: boolean;
+  /** A mensagem mais recente que usa o arquivo. */
+  chat: { autor: string; em: string } | null;
+  /** Nomes das fichas/tokens que o usam, separados por vírgula. */
+  avatarDe: string | null;
+  companheiroDe: string | null;
+  retratoDe: string | null;
 }
 
 /**
@@ -337,7 +349,83 @@ export function imagemBibliotecaDeJson(bruto: unknown): ImagemBiblioteca | null 
     usosCena: numero(j.usos_cena) ?? 0,
     usosRetrato: numero(j.usos_retrato) ?? 0,
     usosAvatar: numero(j.usos_avatar) ?? 0,
+    usosCompanheiro: numero(j.usos_companheiro) ?? 0,
+    usosChat: numero(j.usos_chat) ?? 0,
+    minha: j.minha === true,
+    chat: (() => {
+      const c = j.chat as Record<string, unknown> | null | undefined;
+      if (!c || typeof c !== "object") return null;
+      return { autor: texto(c.autor) ?? "alguém", em: texto(c.em) ?? "" };
+    })(),
+    avatarDe: texto(j.avatar_de),
+    companheiroDe: texto(j.companheiro_de),
+    retratoDe: texto(j.retrato_de),
   };
+}
+
+/* ── ACERVO (aba Imagens do painel) ─────────────────────────────────
+   O arquivo não tem nome próprio: o que a aba mostra é DE ONDE ele
+   vem — o selo — e um nome tirado desse uso. */
+
+export type OrigemImagem = "fundo" | "peca" | "chat" | "retrato" | "ficha" | "solta";
+
+export const SELO_ORIGEM: Record<OrigemImagem, string> = {
+  fundo: "Fundo", peca: "Peça", chat: "Chat", retrato: "Retrato", ficha: "Ficha", solta: "Solta",
+};
+
+/** Origem de um arquivo que NÃO está na cena atual (essa vem da colocação). */
+export function origemDaImagem(img: ImagemBiblioteca): OrigemImagem {
+  if (img.usosAvatar > 0 || img.usosCompanheiro > 0) return "ficha";
+  if (img.usosRetrato > 0) return "retrato";
+  if (img.usosChat > 0) return "chat";
+  if (img.usosCena > 0) return "peca";
+  return "solta";
+}
+
+/** Nome mostrado no cartão: de quem é o uso, ou o tamanho do arquivo. */
+export function nomeDaImagem(img: ImagemBiblioteca): string {
+  const primeiro = (v: string | null) => (v ? v.split(", ")[0] : null);
+  return primeiro(img.avatarDe)
+    ?? primeiro(img.companheiroDe)
+    ?? primeiro(img.retratoDe)
+    ?? (img.chat ? `Mensagem de ${img.chat.autor}` : null)
+    ?? `Imagem ${img.widthPx} × ${img.heightPx}`;
+}
+
+/** "ontem", "3 dias", "12/11" — idade curta para a legenda mono. */
+export function quandoCurto(iso: string, agora = Date.now()): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const dias = Math.floor((agora - t) / 86_400_000);
+  if (dias <= 0) return "hoje";
+  if (dias === 1) return "ontem";
+  if (dias < 30) return `${dias} dias`;
+  const d = new Date(t);
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Legenda mono do cartão (em caixa alta pelo CSS). */
+export function detalheDaImagem(img: ImagemBiblioteca, origem: OrigemImagem): string {
+  switch (origem) {
+    case "chat": return img.chat ? `Enviada por ${img.minha ? "você" : img.chat.autor} · ${quandoCurto(img.chat.em)}` : "Chat";
+    case "ficha": return img.avatarDe ? `Avatar de ${img.avatarDe}` : `Companheiro de ${img.companheiroDe ?? ""}`;
+    case "retrato": return `Token de ${img.retratoDe ?? ""}`;
+    default: return `${img.widthPx} × ${img.heightPx} px · ${pesoLegivel(img.bytes)}`;
+  }
+}
+
+/**
+ * O que some junto ao excluir o arquivo — o texto da caixa de
+ * confirmação. Mesma cascata da RPC (`vtt_excluir_imagem_da_campanha`).
+ */
+export function efeitoDeExcluir(img: ImagemBiblioteca): string {
+  const partes: string[] = [];
+  if (img.usosCena > 0) partes.push(img.usosCena === 1 ? "Sai do mapa da cena onde está." : `Sai de ${img.usosCena} lugares nos mapas.`);
+  if (img.chat) partes.push(img.usosChat === 1 ? `Sai da mensagem de ${img.chat.autor} no chat.` : `Sai de ${img.usosChat} mensagens do chat.`);
+  if (img.avatarDe) partes.push(`A ficha de ${img.avatarDe} fica sem avatar.`);
+  if (img.companheiroDe) partes.push(`A ficha de ${img.companheiroDe} fica sem companheiro.`);
+  if (img.retratoDe) partes.push(`O token de ${img.retratoDe} volta ao retrato padrão.`);
+  return partes.length > 0 ? partes.join(" ") : "Não está em uso em nenhum lugar.";
 }
 
 /** "1,2 MB", "840 KB" — peso legível para a legenda da miniatura. */

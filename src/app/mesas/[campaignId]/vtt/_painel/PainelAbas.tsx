@@ -24,7 +24,7 @@
  */
 
 import { useRef } from "react";
-import { Archive, ChevronLeft, ChevronRight, Tent, MessageSquare, UsersRound, Users, BookText } from "lucide-react";
+import { Archive, ChevronLeft, ChevronRight, Tent, MessageSquare, UsersRound, Users, BookText, Images } from "lucide-react";
 import { ABAS_ORDEM, ROTULO_ABA, proximaAbaPorSeta, type AbaId } from "./tipos";
 
 const ICONE: Record<AbaId, typeof MessageSquare> = {
@@ -33,9 +33,10 @@ const ICONE: Record<AbaId, typeof MessageSquare> = {
   participantes: UsersRound,
   bando: Tent,
   compendio: BookText,
+  imagens: Images,
   arquivo: Archive,
 };
-const ICONES_TRILHA = new Set<AbaId>(["chat", "personagens", "bando", "compendio"]);
+const ICONES_TRILHA = new Set<AbaId>(["chat", "personagens", "bando", "compendio", "imagens"]);
 
 export function PainelAbas({
   abaAtiva,

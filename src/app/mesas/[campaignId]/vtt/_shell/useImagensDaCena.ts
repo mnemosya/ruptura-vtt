@@ -384,8 +384,8 @@ export function useImagensDaCena(params: {
   const [biblioteca, setBiblioteca] = useState<ImagemBiblioteca[] | null>(null);
   const [carregandoBiblioteca, setCarregandoBiblioteca] = useState(false);
 
+  /* Participante também lê: a RPC devolve só o que ELE enviou. */
   const carregarBiblioteca = useCallback(async () => {
-    if (!ehNarrador) return;
     setCarregandoBiblioteca(true);
     setErro(null);
     try {
@@ -407,7 +407,7 @@ export function useImagensDaCena(params: {
     } finally {
       setCarregandoBiblioteca(false);
     }
-  }, [campaignId, ehNarrador]);
+  }, [campaignId]);
 
   /**
    * Tira um arquivo da biblioteca da campanha. A RPC recusa quando há
@@ -421,12 +421,17 @@ export function useImagensDaCena(params: {
       const r = await excluirImagemDaBibliotecaAction(campaignId, imagem.id);
       if (!r.ok) throw new Error(r.erro ?? "Não foi possível excluir a imagem.");
       setBiblioteca((atual) => (atual ?? []).filter((i) => i.id !== imagem.id));
+      // A exclusão é em CASCATA (0154): se o arquivo estava nesta cena,
+      // a colocação sumiu junto.
+      if (imagem.usosCena > 0) await recarregar();
+      return true;
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível excluir a imagem.");
+      return false;
     } finally {
       setOcupado(false);
     }
-  }, [campaignId]);
+  }, [campaignId, recarregar]);
 
   /** Coloca na cena um asset da biblioteca, no mesmo enquadramento do envio. */
   const colocarDaBiblioteca = useCallback(async (
