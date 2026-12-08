@@ -73,14 +73,26 @@ const CARTOES_POR_PAGINA = 100;
 
 const ACENTO_ROLAGEM_CHAT = "#35c7d8";
 
+/** Arquivo da campanha pedido pela aba Imagens. */
+export interface AnexoExistente { chave: number; id: string; nome: string; url: string; largura: number; altura: number }
+/** O anexo do composer: um arquivo novo, ou um que a campanha já tem. */
+type AnexoChat = { arquivo?: File; nome: string; previewUrl: string; existente?: { id: string; largura: number; altura: number } };
+
 function ChatTabImpl({
   visivel,
   personagemDoTokenSelecionado,
   onFocarToken,
   onAbrirFicha,
+  imagemParaAnexar,
   fixtureVisual,
 }: {
   visivel: boolean;
+  /**
+   * Arquivo que JÁ está na campanha, mandado pela aba Imagens ("Enviar
+   * no chat"): vira o anexo do composer sem upload. `chave` muda a cada
+   * pedido, para o mesmo arquivo poder ser anexado de novo.
+   */
+  imagemParaAnexar?: AnexoExistente | null;
   /** Personagem do token selecionado no mapa, só quando a conta pode controlá-lo. Nunca autoriza nada sozinho. */
   personagemDoTokenSelecionado: { id: string; nome: string } | null;
   /** Ação EXPLÍCITA de centralizar a câmera — a única exceção ao invariante de não mexer na cena. */
@@ -107,7 +119,7 @@ function ChatTabImpl({
   /* IMAGEM ANEXADA — escolhida pelo botão, colada ou arrastada. Fica no
      composer (com prévia) até o envio, para dar tempo de escrever a
      legenda; é no envio que ela sobe (migration 0153). */
-  const [anexo, setAnexo] = useState<{ arquivo: File; previewUrl: string } | null>(null);
+  const [anexo, setAnexo] = useState<AnexoChat | null>(null);
   /* Clipe, colar e soltar passam pelo modal de envio; a imagem só vira
      anexo quando confirmada nele. */
   const [envioAnexo, setEnvioAnexo] = useState<{ arquivo?: File } | null>(null);
@@ -123,17 +135,29 @@ function ChatTabImpl({
     setErroAnexo(null);
     setErroEnvio(null);
     setAnexo((atual) => {
-      if (atual) URL.revokeObjectURL(atual.previewUrl);
-      return { arquivo, previewUrl: URL.createObjectURL(arquivo) };
+      if (atual?.arquivo) URL.revokeObjectURL(atual.previewUrl);
+      return { arquivo, nome: arquivo.name, previewUrl: URL.createObjectURL(arquivo) };
     });
     return true;
   }, []);
   const removerAnexo = useCallback(() => {
     setAnexo((atual) => {
-      if (atual) URL.revokeObjectURL(atual.previewUrl);
+      if (atual?.arquivo) URL.revokeObjectURL(atual.previewUrl);
       return null;
     });
   }, []);
+  useEffect(() => {
+    if (!imagemParaAnexar) return;
+    setErroAnexo(null);
+    setAnexo((atual) => {
+      if (atual?.arquivo) URL.revokeObjectURL(atual.previewUrl);
+      return {
+        nome: imagemParaAnexar.nome,
+        previewUrl: imagemParaAnexar.url,
+        existente: { id: imagemParaAnexar.id, largura: imagemParaAnexar.largura, altura: imagemParaAnexar.altura },
+      };
+    });
+  }, [imagemParaAnexar]);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [pendentes, setPendentes] = useState<EnvioPendente[]>([]);
@@ -465,13 +489,37 @@ function ChatTabImpl({
   // hash), reserva, sobe direto para o Storage, finaliza no servidor —
   // e só então grava a mensagem que cita o arquivo. A bolha otimista
   // mostra a prévia local enquanto isso.
-  const enviarComImagem = useCallback(async (legenda: string, atual: { arquivo: File; previewUrl: string }) => {
+  const enviarComImagem = useCallback(async (legenda: string, atual: AnexoChat) => {
     const idLocal = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setEnviando(true);
     setErroEnvio(null);
     let reservaId: string | null = null;
     try {
-      const preparada = await prepararImagem(atual.arquivo);
+      // Arquivo que já está na campanha: sem preparo, sem upload.
+      if (atual.existente) {
+        const ex = atual.existente;
+        setPendentes((p) => [
+          ...p,
+          {
+            id: idLocal, texto: legenda, autorNome: identidade.nome, visibilidade, idServidor: null, erro: null,
+            criadoEm: new Date().toISOString(),
+            imagem: { previewUrl: atual.previewUrl, largura: ex.largura, altura: ex.altura },
+          },
+        ]);
+        noFimRef.current = true;
+        const r = await enviarMensagemChatAction({
+          campaignId, texto: legenda, characterId: identidade.characterId, visibilidade,
+          imagem: { id: ex.id, largura: ex.largura, altura: ex.altura },
+        });
+        if (!r.ok || !r.dados) throw new Error(r.erro ?? "Falha ao enviar.");
+        const criada = r.dados;
+        setPendentes((p) => p.map((x) => (x.id === idLocal ? { ...x, idServidor: criada.id } : x)));
+        setTexto("");
+        removerAnexo();
+        await reloadLogs();
+        return;
+      }
+      const preparada = await prepararImagem(atual.arquivo!);
       setPendentes((p) => [
         ...p,
         {
@@ -1173,7 +1221,7 @@ function ChatTabImpl({
 /** Os dados de um teste: o Normal e, se for magista, o de Sobrecarga (brasa laranja). */
 function pedidoDoTeste(prefixo: string, magista: boolean): PhysicsDieSpec[] {
   const pedido: PhysicsDieSpec[] = [{ id: `${prefixo}-0`, sides: FACES_DO_TESTE }];
-  if (magista) pedido.push({ id: `${prefixo}-sobrecarga`, sides: FACES_DO_TESTE, accent: "#ff8a1f", corpo: "brasa" });
+  if (magista) pedido.push({ id: `${prefixo}-sobrecarga`, sides: FACES_DO_TESTE, sobrecarga: true, accent: "#ff8a1f", corpo: "brasa" });
   return pedido;
 }
 function lerDadosDoTeste(caidos: { id: string; value: number }[]): { dados: number[]; dadoSobrecarga: number | null } {

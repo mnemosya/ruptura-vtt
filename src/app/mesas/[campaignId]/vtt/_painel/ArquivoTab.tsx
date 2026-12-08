@@ -11,7 +11,8 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, FileText, MapPin, Search, X } from "lucide-react";
+import { ChevronRight, FileText, MapPin, X } from "lucide-react";
+import { BuscaDiretorio } from "./Diretorio";
 import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArquivo, type TipoArquivo } from "../../../../../lib/campaign/arquivoActions";
 import { meusHandouts, type MeuHandout } from "../../../../../lib/campaign/handoutMesaActions";
 import { PELES } from "./janelas/organizador/handout/peles";
@@ -131,11 +132,8 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
 
   return (
     <div className="arq" data-testid="arquivo">
-      <div className="arq-busca">
-        <label>
-          <Search size={14} strokeWidth={2} aria-hidden="true" />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar no arquivo" aria-label="Buscar no arquivo" data-testid="arquivo-busca" />
-        </label>
+      <div className="arq-busca rv-pn-linha-busca">
+        <BuscaDiretorio valor={busca} onMudar={setBusca} rotulo="Buscar no arquivo" placeholder="Buscar no arquivo…" testId="arquivo-busca" />
       </div>
       <div className="arq-lista">
         {erro ? <p className="arq-aviso" role="alert">{erro}</p> : null}

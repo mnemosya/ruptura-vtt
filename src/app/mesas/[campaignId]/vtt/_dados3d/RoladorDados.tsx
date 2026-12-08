@@ -424,7 +424,7 @@ function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibili
     // Sobrecarga, outro d10, laranja (cap. 13). O resultado sai do
     // Normal; o de Sobrecarga fica registrado para a troca (cap. 18).
     const pedido: PhysicsDieSpec[] = [{ id: "teste-0", sides: FACES_DO_TESTE }];
-    if (magista) pedido.push({ id: "sobrecarga-0", sides: FACES_DO_TESTE, accent: COR_SOBRECARGA, corpo: "brasa" });
+    if (magista) pedido.push({ id: "sobrecarga-0", sides: FACES_DO_TESTE, sobrecarga: true, accent: COR_SOBRECARGA, corpo: "brasa" });
     const fisicos = await rolarNaMesa(pedido, "#00d4ff", forca);
     const dados = fisicos.filter((d) => d.id === "teste-0").map((d) => d.value);
     const dadoSobrecarga = fisicos.find((d) => d.id === "sobrecarga-0")?.value ?? null;

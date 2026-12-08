@@ -46,6 +46,7 @@ import {
   Folder,
   KeyRound,
   MapPin,
+  Minimize2,
   Pencil,
   Search,
   Trash2,
@@ -123,6 +124,7 @@ export function PersonagensTab({
   onArrastarPersonagem,
   onReceberItemDoBando,
   onAbrirConsole,
+  onAbrirNoCanto,
   onConfigurarAcesso,
   onPrecarregarConsole,
   onAbrirJanela,
@@ -135,6 +137,7 @@ export function PersonagensTab({
   ehNarrador: boolean;
   /** Abre o Console do Personagem numa janela interna — nunca navega. */
   onAbrirConsole: (characterId: string) => void;
+  onAbrirNoCanto?: (characterId: string) => void;
   /** Abre a janela interna de acesso (conceder/remover controle). */
   onConfigurarAcesso: (characterId: string) => void;
   /** Aquecimento no hover/foco. */
@@ -405,6 +408,9 @@ export function PersonagensTab({
     const itens: ItemMenuContextual[] = [
       { id: "abrir", rotulo: "Abrir ficha", icone: <UserRound size={14} />, onSelecionar: () => onAbrirConsole(entrada.characterId) },
     ];
+    if (onAbrirNoCanto) {
+      itens.push({ id: "abrir-no-canto", rotulo: "Abrir no canto", icone: <Minimize2 size={14} />, onSelecionar: () => onAbrirNoCanto(entrada.characterId) });
+    }
     if (podeAdministrar && !entrada.arquivado) {
       itens.push(
         {
@@ -1176,6 +1182,7 @@ export function PersonagensTab({
         posicao={menu ? { x: menu.x, y: menu.y } : null}
         itens={menu?.itens ?? []}
         onFechar={() => setMenu(null)}
+        semEspinha
       />
 
       <JanelaTrazerPersonagem

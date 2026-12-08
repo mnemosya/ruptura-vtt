@@ -82,6 +82,7 @@
    ser fixed: como item do grid ela criava outra linha e encolhia o palco
    até desaparecer, produzindo o redimensionamento visível do mapa. */
 .rv-mesa[data-enquadrando="true"] .rv-painel { transition: none !important; }
+.rv-mesa[data-enquadrando="true"] .rv-rodape-console { visibility: hidden; }
 .rv-mesa-enquadramento {
   position: fixed; inset: 0; z-index: 300;
   display: grid; place-items: center; background: var(--fj-fundo-1, #0a0e14);
@@ -540,9 +541,10 @@
 .rv-sub-num { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--txt-dim); }
 .rv-sub-num input { accent-color: var(--cy); }
 .rv-sub-info { font-size: 12px; color: var(--txt); padding: 2px 4px; }
-/* Dica do arraste de token: embaixo, centralizada — no canto de cima
+/* Dica do arraste de token: embaixo, centralizada, acima da barra
+   de ferramentas de baixo — no canto de cima
    ela caía por cima da barra lateral de ferramentas. */
-.rv-dica-arrasto { left: 50%; top: auto; bottom: 16px; transform: translateX(-50%); max-width: 70vw; flex-wrap: nowrap; white-space: nowrap; pointer-events: none; }
+.rv-dica-arrasto { left: 50%; top: auto; bottom: 96px; z-index: 21; transform: translateX(-50%); max-width: 70vw; flex-wrap: nowrap; white-space: nowrap; pointer-events: none; }
 
 /* ── TRILHA — FACÇÕES EM CONFRONTO ─────────────────────────
    Três superfícies estreitas encostadas nas bordas do palco, nunca uma
@@ -1194,12 +1196,14 @@
    nunca teve efeito. Uma só. */
 .rv-menu-contextual {
   --jf-acento: var(--rv-cy, var(--cy));
-  position: fixed; z-index: 70; min-width: 216px; padding: 6px 6px 6px 42px;
+  position: fixed; z-index: 70; min-width: 216px; max-width: calc(100vw - 16px); padding: 6px 6px 6px 42px;
   border: 1px solid var(--rv-line-2, var(--rv-line-2, #16233a)); border-radius: var(--rv-r);
   background: linear-gradient(180deg, var(--fj-fundo-3, #0b1322), var(--fj-fundo-2, #080e19));
   box-shadow: var(--sombra);
   display: flex; flex-direction: column; gap: 1px;
 }
+/* Quando há mais itens que espaço, o menu compacto pode rolar. */
+.rv-menu-contextual--compacto:not(:has(.rv-menu-item-dica)) { max-height: calc(100dvh - 16px); overflow-y: auto; }
 /* Sem espinha (poucas opções): some também o recuo de 42px dela. */
 .rv-menu-contextual--compacto { padding-left: 6px; min-width: 180px; }
 /* Cabeçalho: sobre O QUE o menu age. Mesma régua dos cards do chat —
@@ -1214,10 +1218,10 @@
 .rv-menu-sep { display: block; height: 1px; margin: 5px 2px; background: var(--rv-line-2, rgba(255,255,255,.08)); }
 .rv-menu-item {
   display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
-  padding: 7px 10px; border: 1px solid transparent; border-radius: var(--rv-r);
+  padding: 7px 9px; border: none; border-radius: var(--rv-r);
   background: transparent; color: var(--rv-ink-dim, var(--txt));
   font-family: var(--rv-display), sans-serif;
-  font-size: 10px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: none;
   cursor: pointer;
   transition: color .14s, border-color .14s, background .14s;
 }
@@ -1235,21 +1239,15 @@
 .rv-menu-item--perigoso:hover .rv-menu-item-icone,
 .rv-menu-item--perigoso:focus-visible .rv-menu-item-icone { color: inherit; }
 .rv-menu-item:disabled .rv-menu-item-icone { color: var(--txt-dim); }
-/* Item mirado: FIO em volta, a mesma promoção do botão primário — a
-   borda é consequência de estar ativo, não decoração permanente. Era
-   uma espinha curta na borda esquerda; virava um traço solto ao lado
-   do ícone, competindo com a espinha do próprio menu. */
-.rv-menu-item:hover, .rv-menu-item:focus-visible {
-  border-color: color-mix(in srgb, var(--jf-acento) 45%, transparent);
+.rv-menu-item:hover:not(:disabled), .rv-menu-item:focus-visible {
   background: color-mix(in srgb, var(--jf-acento) 12%, transparent);
-  color: var(--txt-forte);
+  color: var(--jf-acento);
 }
 .rv-menu-item:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: -2px; }
 .rv-menu-item:disabled { opacity: .4; cursor: not-allowed; background: transparent; border-color: transparent; }
 .rv-menu-item:disabled:hover { background: transparent; border-color: transparent; color: var(--rv-ink-dim, var(--txt)); }
 .rv-menu-item--perigoso { color: #ff8a97; }
 .rv-menu-item--perigoso:hover, .rv-menu-item--perigoso:focus-visible {
-  border-color: color-mix(in srgb, var(--dg) 45%, transparent);
   background: var(--rv-dg-soft); color: #ffb3bd;
 }
 .rv-menu-item--perigoso:focus-visible { outline-color: var(--dg); }
@@ -2110,7 +2108,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
      pela pessoa, então arrastá-la pra cima do HUD tem que colocá-la na
      frente — o contrário seria arrastar uma janela até ela sumir. */
   width: 320px; max-width: calc(100vw - 24px);
-  max-height: calc(100% - 16px); z-index: 17;
+  max-height: var(--rv-fp-max-h, calc(100% - 16px)); z-index: 21;
   display: flex; flex-direction: column;
   font-size: 12px; color: var(--txt); overflow: hidden;
 }
@@ -2425,12 +2423,12 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 }
 .rv-fp-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .rv-fp-switch-tr {
-  flex: 0 0 auto; width: 34px; height: 19px; border-radius: var(--rv-r-pill);
+  flex: 0 0 auto; width: 34px; height: 19px; border-radius: 0;
   background: rgba(255,255,255,.12); position: relative; transition: background .14s;
 }
 .rv-fp-switch-tr::after {
   content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px;
-  border-radius: 50%; background: var(--txt-dim); transition: transform .14s, background .14s;
+  border-radius: 0; background: var(--txt-dim); transition: transform .14s, background .14s;
 }
 .rv-fp-switch input:checked + .rv-fp-switch-tr { background: color-mix(in srgb, var(--cy) 22%, transparent); }
 .rv-fp-switch input:checked + .rv-fp-switch-tr::after { transform: translateX(15px); background: var(--cy); }
@@ -2491,12 +2489,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-ferr-btn[data-ativo="true"] { color: var(--am); border-color: color-mix(in srgb, var(--am) 55%, transparent); }
 .rv-ferr-btn[data-ativo="true"]:not([aria-pressed="true"]) {
   background: linear-gradient(var(--rv-am-soft), var(--rv-am-soft)), var(--rv-peca, #0c1526);
-}
-.rv-ferr-badge {
-  position: absolute; right: 1px; top: 1px; min-width: 14px; height: 14px; padding: 0 3px;
-  display: grid; place-items: center; border-radius: var(--rv-r-pill);
-  background: var(--am); color: #14100a; font: 700 10px var(--font-mono), monospace;
-  box-shadow: 0 0 0 2px var(--rv-sunken);
 }
 
 .rv-girando { animation: rv-girar 1s linear infinite; }
@@ -5344,13 +5336,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   padding: 7px 8px; border-radius: var(--rv-r);
   background: none; text-align: left;
   color: var(--txt-dim); text-decoration: none; cursor: pointer;
-  /* MESMO tratamento do item do menu contextual (`.rv-menu-item`):
-     são os dois menus da mesa, e a diferença de voz entre eles — um
-     em corpo de texto 13px, o outro em display caixa-alta — fazia
-     parecerem de produtos diferentes. Um passo acima dos 10px de lá,
-     porque este menu é o da moldura e sustenta rótulos mais longos. */
   font-family: var(--rv-display), sans-serif;
-  font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: none;
   transition: background .14s, color .14s;
 }
 /* O QUE AINDA NÃO TEM JANELA aparece, apagado, com o selo. Esconder
@@ -5367,15 +5354,9 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   opacity: .8;
 }
 .rv-menu-mesa-item svg { flex: none; color: var(--txt-dim); transition: color .14s; }
-/* HOVER NO VOCABULÁRIO DA MESA: borda, lavagem e TEXTO no ciano — o
-   mesmo par que ferramenta, aba e menu de cartão usam. O item ganhava
-   só a lavagem, com o texto indo pro branco: lia como "selecionado",
-   não como "é aqui que o cursor está". A borda transparente em repouso
-   é o que deixa a troca não mexer no layout. */
-.rv-menu-mesa-item { border: 1px solid transparent; }
-.rv-menu-mesa-item:hover {
-  border-color: color-mix(in srgb, var(--cy) 45%, transparent);
-  background: color-mix(in srgb, var(--cy) 10%, transparent);
+.rv-menu-mesa-item { border: 0; }
+.rv-menu-mesa-item:hover:not(:disabled):not([data-por-vir]) {
+  background: color-mix(in srgb, var(--cy) 12%, transparent);
   color: var(--cy);
 }
 .rv-menu-mesa-item:hover svg { color: var(--cy); }
@@ -5432,6 +5413,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-cena-menu {
   position: fixed; z-index: 80;
   display: flex; flex-direction: column; width: 176px; padding: 4px;
+  max-height: calc(100dvh - 16px); overflow-y: auto;
   border-radius: var(--rv-r);
   background: linear-gradient(180deg, var(--fj-fundo-3, #0b1322), var(--fj-fundo-2, #080e19));
   border: 1px solid var(--rv-line-2);
@@ -5787,6 +5769,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-gav-jogador[data-atribuido] { border-color: color-mix(in srgb, var(--jf-acento) 45%, transparent); }
 .rv-gav-jogador-sigla {
   flex: none; width: 26px; height: 26px; display: grid; place-items: center;
+  overflow: hidden;
   border-radius: var(--rv-r); background: var(--rv-ground);
   box-shadow: inset 0 0 0 1px var(--rv-line-2);
   color: var(--rv-ink-dim);
@@ -5926,7 +5909,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer;
 }
 .rv-gav-faixa:focus { outline: none; }
-.rv-gav-faixa:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: 2px; border-radius: var(--rv-r); }
+.rv-gav-faixa:focus-visible { outline: 2px solid var(--jf-acento, var(--rv-cy, #45b8c9)); outline-offset: 2px; border-radius: var(--rv-r); }
 
 /* O TRECHO PERCORRIDO, no WebKit, não tem pseudo-elemento próprio — o
    trilho é um só. Então é o próprio trilho que vira um gradiente de
@@ -5938,35 +5921,35 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    desconto, o preenchimento adianta o polegar no começo e atrasa no
    fim — visível justamente nos extremos, onde se confere. */
 .rv-gav-faixa::-webkit-slider-runnable-track {
-  height: 3px; border: none; border-radius: var(--rv-r-pill);
+  height: 2px; border: none; border-radius: 0;
   background: linear-gradient(
     to right,
-    var(--jf-acento) 0 calc(6px + var(--faixa-pct, 0%) * 0.01 * (100% - 12px)),
+    var(--jf-acento, var(--rv-cy, #45b8c9)) 0 calc(6px + var(--faixa-pct, 0%) * 0.01 * (100% - 12px)),
     var(--rv-line-strong) calc(6px + var(--faixa-pct, 0%) * 0.01 * (100% - 12px)) 100%
   );
 }
 .rv-gav-faixa::-moz-range-track {
-  height: 3px; border: none; border-radius: var(--rv-r-pill); background: var(--rv-line-strong);
+  height: 2px; border: none; border-radius: 0; background: var(--rv-line-strong);
 }
 /* O trecho PERCORRIDO só existe no Firefox como pseudo-elemento; no
    WebKit o trilho é um só, e a leitura fica por conta do polegar. */
 .rv-gav-faixa::-moz-range-progress {
-  height: 3px; border-radius: var(--rv-r-pill); background: var(--jf-acento);
+  height: 2px; border-radius: 0; background: var(--jf-acento, var(--rv-cy, #45b8c9));
 }
 .rv-gav-faixa::-webkit-slider-thumb {
   appearance: none; -webkit-appearance: none;
-  width: 12px; height: 12px; margin-top: -4.5px;
-  border: none; border-radius: var(--rv-r-pill); background: var(--jf-acento);
-  box-shadow: 0 1px 3px rgba(0,0,0,.5);
+  width: 11px; height: 11px; margin-top: -4.5px;
+  border: none; border-radius: 0; background: #eaf6ff;
+  transform: rotate(45deg); box-shadow: 0 0 0 2px var(--fj-fundo-1, #05101a);
   transition: transform .12s;
 }
 .rv-gav-faixa::-moz-range-thumb {
-  width: 12px; height: 12px;
-  border: none; border-radius: var(--rv-r-pill); background: var(--jf-acento);
-  box-shadow: 0 1px 3px rgba(0,0,0,.5);
+  width: 9px; height: 9px;
+  border: none; border-radius: 0; background: #eaf6ff;
+  transform: rotate(45deg);
 }
-.rv-gav-faixa:hover::-webkit-slider-thumb { transform: scale(1.15); }
-.rv-gav-faixa:hover::-moz-range-thumb { transform: scale(1.15); }
+.rv-gav-faixa:hover::-webkit-slider-thumb { transform: rotate(45deg) scale(1.15); }
+.rv-gav-faixa:hover::-moz-range-thumb { transform: rotate(45deg) scale(1.15); }
 
 /* A prévia do mapa: xadrez por baixo, porque PNG com transparência
    vira buraco no chão e isso só aparece depois de colocado. */
@@ -6578,7 +6561,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
    deixar apenas um border-radius grande. Este é o padrão consolidado
    do Console — polígono de 10px + reconstrução dos dois fios que o
    `clip-path` recorta. */
-:is(.rv-cena-busca-casca, .rv-dados-tabs, .rv-dados-modo, .rv-dados-stepper, .rv-fp-tamanhos .rv-fp-seg-btn, .rv-fp-preset) {
+:is(.rv-dados-tabs, .rv-dados-modo, .rv-dados-stepper, .rv-fp-tamanhos .rv-fp-seg-btn, .rv-fp-preset) {
   --rv-selecao-chanfro: var(--rv-notch, 10px);
   --rv-selecao-fio: var(--rv-line-2, #16233a);
   position: relative;
@@ -6593,7 +6576,7 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
   );
 }
 
-:is(.rv-cena-busca-casca, .rv-dados-tabs, .rv-dados-modo, .rv-dados-stepper, .rv-fp-tamanhos .rv-fp-seg-btn, .rv-fp-preset)::after {
+:is(.rv-dados-tabs, .rv-dados-modo, .rv-dados-stepper, .rv-fp-tamanhos .rv-fp-seg-btn, .rv-fp-preset)::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -6611,8 +6594,24 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
     ) bottom left / var(--rv-selecao-chanfro) var(--rv-selecao-chanfro) no-repeat;
 }
 
-.rv-cena-busca-casca:focus-within {
-  --rv-selecao-fio: var(--jf-acento, var(--rv-cy-texto, #35c7d8));
+:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-cab .rv-cena-busca-casca,
+:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-cab :is(.rv-btn--pri, .rv-btn[data-tipo="arquivo"]),
+:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-linha-nova .rv-cena-nova :is(.rv-cena-campo, .rv-btn),
+:is(#rv-gaveta-retangular, .rv-gaveta) .rv-gav-folha[data-testid="cena-nova-folha"] :is(.rv-cena-campo, .rv-gav-folha-pe .rv-btn) {
+  border-radius: 0 !important;
+  corner-shape: round;
+  clip-path: none;
+}
+
+.rv-gav-folha[data-testid="cena-nova-folha"] .rv-cena-campo:focus {
+  outline: 2px solid var(--jf-acento);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.rv-gav-folha[data-testid="cena-nova-folha"] .rv-fp-campo input.rv-cena-campo {
+  padding-top: 8px;
+  padding-bottom: 4px;
 }
 
 .rv-fp-tamanhos .rv-fp-seg-btn:hover,
@@ -7071,3 +7070,20 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mk) 45%, transparent));
 }
 .rv-marca-hex[data-privada] { stroke-dasharray: 4 3; }
+
+/* Os atalhos de contexto também ficam disponíveis por toque e teclado. */
+.rv-minicena { position: relative; }
+.rv-minicena:has(.rv-minicena-mais) .rv-minicena-btn { padding-right: 22px; }
+.rv-minicena-mais {
+  position: absolute; inset: 0 2px 0 auto; align-self: center;
+  display: grid; place-items: center; width: 20px; height: 20px; padding: 0;
+  border: 0; background: var(--rv-ground); color: var(--rv-ink-dim);
+  cursor: pointer;
+}
+.rv-minicena-mais:hover { color: var(--jf-acento); }
+.rv-minicena-mais:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: -2px; }
+.rv-gav-jogador .rv-gav-jogador-mais { width: 20px; margin-left: auto; }
+.rv-gav-jogador-destino { display: grid; gap: 8px; margin-top: 8px; }
+.rv-gav-jogador-destino label { display: grid; gap: 2px; }
+.rv-gav-jogador-destino select { width: 100%; }
+.rv-gav-jogador-destino > div { display: flex; justify-content: flex-end; gap: 4px; }

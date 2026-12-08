@@ -187,7 +187,7 @@ export function VitrineComposer() {
   const [texto, setTexto] = useState("");
   const [visibilidade, setVisibilidade] = useState<TableLogVisibility>("public");
   const [caso, setCaso] = useState<"normal" | "enviando" | "erro">("normal");
-  const [anexo, setAnexo] = useState<{ arquivo: File; previewUrl: string } | null>(null);
+  const [anexo, setAnexo] = useState<{ arquivo: File; nome: string; previewUrl: string } | null>(null);
   const [envio, setEnvio] = useState<{ arquivo?: File } | null>(null);
 
   return (
@@ -237,7 +237,7 @@ export function VitrineComposer() {
           arquivoInicial={envio.arquivo ?? null}
           aviso="A imagem sobe quando a mensagem for enviada."
           rotuloUsar="ANEXAR"
-          onUsar={(arquivo) => { setAnexo({ arquivo, previewUrl: URL.createObjectURL(arquivo) }); return true; }}
+          onUsar={(arquivo) => { setAnexo({ arquivo, nome: arquivo.name, previewUrl: URL.createObjectURL(arquivo) }); return true; }}
           fechar={() => setEnvio(null)}
         />
       )}

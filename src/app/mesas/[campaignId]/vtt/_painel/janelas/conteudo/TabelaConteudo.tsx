@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Archive, Copy, FileDiff, MoreVertical, Pencil, Undo2 } from "lucide-react";
+import { MenuContextual, type ItemMenuContextual } from "../../../_shell/MenuContextual";
 import type { DraftContentType } from "../../../../../../../lib/contentSchema";
 import type { CampaignContentDraftRow, ConteudoEfetivo } from "../../../../../../../lib/campaignContent";
 import {
@@ -63,6 +65,8 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
   const [novoTipo, setNovoTipo] = useState<DraftContentType>("spell");
   const [novoNome, setNovoNome] = useState("");
   const [mostrarNovo, setMostrarNovo] = useState(false);
+  const [menu, setMenu] = useState<{ chave: string; x: number; y: number } | null>(null);
+  const gatilhoMenu = useRef<HTMLElement | null>(null);
 
   const lista = filtroTipo === "todos" ? efetivos : efetivos.filter((e) => e.contentType === filtroTipo);
 
@@ -77,10 +81,64 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
       }
       if (resultado.draftId) onAbrirRascunho(resultado.draftId);
       else void onRecarregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Falha na operação.");
     } finally {
       setCarregando(null);
     }
   }
+
+  function acoesDaRegra(e: ConteudoEfetivo, chave: string): ItemMenuContextual[] {
+    const desabilitado = carregando !== null;
+    if (e.origem === "oficial") return [
+      { id: "override", rotulo: "Criar override", icone: <Pencil size={14} />, desabilitado,
+        onSelecionar: () => void rodar(chave, () => criarRascunhoOverride(campaignId, e.contentType as DraftContentType, e.slug)) },
+      { id: "copiar", rotulo: "Criar cópia homebrew", icone: <Copy size={14} />, desabilitado, onSelecionar: () => {
+        const slug = prompt("Slug local para a cópia homebrew:", `${e.slug}_mesa`);
+        if (!slug) return;
+        const nome = prompt("Nome da cópia:", e.nome ?? e.slug);
+        if (nome) void rodar(chave, () => criarRascunhoCopiaHomebrew(campaignId, e.contentType as DraftContentType, e.slug, slug, nome));
+      } },
+    ];
+    const id = e.campaignContentDocumentId;
+    if (!id) return [];
+    if (e.origem === "modificado_pela_mesa") {
+      const itens: ItemMenuContextual[] = [];
+      if (e.estadoAtualizacao && e.estadoAtualizacao !== "atualizado") {
+        itens.push({ id: "comparar", rotulo: "Comparar com oficial", icone: <FileDiff size={14} />, desabilitado,
+          onSelecionar: () => onComparar(id) });
+      }
+      itens.push({ id: "restaurar", rotulo: "Restaurar o oficial…", icone: <Undo2 size={14} />, desabilitado, perigoso: true, onSelecionar: () => {
+        const motivo = prompt("Motivo da remoção do override (restaura o oficial):", "");
+        if (motivo !== null) void rodar(chave, () => removerOverrideCampanha(id, e.localVersion ?? 1, motivo));
+      } });
+      return itens;
+    }
+    return [{ id: "arquivar", rotulo: "Arquivar…", icone: <Archive size={14} />, desabilitado, perigoso: true, onSelecionar: async () => {
+      setCarregando(chave);
+      let preview;
+      try {
+        preview = await previewImpactoRemocao(id);
+      } catch {
+        setErro("Não foi possível verificar o impacto do arquivamento.");
+        return;
+      } finally {
+        setCarregando(null);
+      }
+      const diagnostico = preview.diagnostico;
+      const rotulo = diagnostico ? (IMPACTO_LABEL[diagnostico.classificacao] ?? diagnostico.classificacao) : "diagnóstico indisponível";
+      const detalhes = diagnostico?.motivos.length ? `\n\n${diagnostico.motivos.join("\n")}` : "";
+      if (diagnostico?.classificacao === "remocao_bloqueada") {
+        alert(`${rotulo}${detalhes}\n\nArquivamento bloqueado — resolva as referências antes.`);
+        return;
+      }
+      if (!confirm(`Diagnóstico de impacto: ${rotulo}${detalhes}\n\nConfirmar arquivamento?`)) return;
+      const motivo = prompt("Motivo do arquivamento:", "");
+      if (motivo !== null) void rodar(chave, () => arquivarHomebrewCampanha(id, e.localVersion ?? 1, motivo));
+    } }];
+  }
+
+  const regraMenu = menu ? lista.find((e) => `${e.contentType}:${e.slug}` === menu.chave) : null;
 
   return (
     <div>
@@ -177,73 +235,28 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
             {lista.map((e) => {
               const chave = `${e.contentType}:${e.slug}`;
               return (
-                <tr key={chave}>
+                <tr key={chave} onContextMenu={(event) => {
+                  if (window.getSelection()?.toString() || acoesDaRegra(e, chave).length === 0) return;
+                  event.preventDefault();
+                  gatilhoMenu.current = event.currentTarget.querySelector("[aria-haspopup=menu]");
+                  setMenu({ chave, x: event.clientX, y: event.clientY });
+                }}>
                   <td>{e.contentType}</td>
                   <td>{e.nome ?? e.slug}</td>
                   <td className={ORIGEM_CLASSE[e.origem]}>{ORIGEM_LABEL[e.origem]}</td>
                   <td>{e.estadoAtualizacao ? ATUALIZACAO_LABEL[e.estadoAtualizacao] : "—"}</td>
                   <td>
                     <div className="rm-table-acoes">
-                  {e.origem === "oficial" && (
-                    <>
-                      <button disabled={carregando !== null} onClick={() => rodar(chave, () => criarRascunhoOverride(campaignId, e.contentType as DraftContentType, e.slug))} className="rm-btn rm-btn-ghost rm-btn-sm rv-focusable">
-                        Criar override
-                      </button>
-                      <button
-                        disabled={carregando !== null}
-                        onClick={() => {
-                          const novoSlug = prompt("Slug local para a cópia homebrew:", `${e.slug}_mesa`);
-                          const novoNomeCopia = prompt("Nome da cópia:", e.nome ?? e.slug);
-                          if (novoSlug && novoNomeCopia) rodar(chave, () => criarRascunhoCopiaHomebrew(campaignId, e.contentType as DraftContentType, e.slug, novoSlug, novoNomeCopia));
-                        }}
-                        className="rm-btn rm-btn-ghost rm-btn-sm rv-focusable"
-                      >
-                        Criar cópia homebrew
-                      </button>
-                    </>
-                  )}
-                  {e.origem === "modificado_pela_mesa" && e.campaignContentDocumentId && (
-                    <>
-                      {e.estadoAtualizacao && e.estadoAtualizacao !== "atualizado" && (
-                        <button type="button" className="rm-btn rm-btn-ghost rm-btn-sm rv-focusable" onClick={() => onComparar(e.campaignContentDocumentId!)}>
-                          Comparar com oficial
-                        </button>
+                      {acoesDaRegra(e, chave).length > 0 && (
+                        <button type="button" className="rm-btn rm-btn-ghost rm-btn-sm rv-focusable"
+                          aria-label={`Mais ações de ${e.nome ?? e.slug}`} aria-haspopup="menu"
+                          aria-expanded={menu?.chave === chave} onClick={(event) => {
+                            const gatilho = event.currentTarget;
+                            const rect = gatilho.getBoundingClientRect();
+                            gatilhoMenu.current = gatilho;
+                            setMenu((atual) => atual?.chave === chave ? null : { chave, x: rect.left, y: rect.bottom + 4 });
+                          }}><MoreVertical size={15} aria-hidden /></button>
                       )}
-                      <button
-                        disabled={carregando !== null}
-                        onClick={() => {
-                          const motivo = prompt("Motivo da remoção do override (restaura o oficial):", "") ?? "";
-                          rodar(chave, () => removerOverrideCampanha(e.campaignContentDocumentId!, e.localVersion ?? 1, motivo));
-                        }}
-                        className="rm-btn rm-btn-danger rm-btn-sm rv-focusable"
-                      >
-                        Remover override
-                      </button>
-                    </>
-                  )}
-                  {e.origem === "homebrew_da_mesa" && e.campaignContentDocumentId && (
-                    <button
-                      disabled={carregando !== null}
-                      onClick={async () => {
-                        setCarregando(chave);
-                        const preview = await previewImpactoRemocao(e.campaignContentDocumentId!);
-                        setCarregando(null);
-                        const diagnostico = preview.diagnostico;
-                        const rotulo = diagnostico ? (IMPACTO_LABEL[diagnostico.classificacao] ?? diagnostico.classificacao) : "diagnóstico indisponível";
-                        const detalhes = diagnostico && diagnostico.motivos.length > 0 ? `\n\n${diagnostico.motivos.join("\n")}` : "";
-                        if (diagnostico?.classificacao === "remocao_bloqueada") {
-                          alert(`${rotulo}${detalhes}\n\nArquivamento bloqueado — resolva as referências antes.`);
-                          return;
-                        }
-                        if (!confirm(`Diagnóstico de impacto: ${rotulo}${detalhes}\n\nConfirmar arquivamento?`)) return;
-                        const motivo = prompt("Motivo do arquivamento:", "") ?? "";
-                        rodar(chave, () => arquivarHomebrewCampanha(e.campaignContentDocumentId!, e.localVersion ?? 1, motivo));
-                      }}
-                      className="rm-btn rm-btn-danger rm-btn-sm rv-focusable"
-                    >
-                      Arquivar
-                    </button>
-                  )}
                     </div>
                   </td>
                 </tr>
@@ -252,6 +265,8 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
           </tbody>
         </table>
       </div>
+      <MenuContextual posicao={regraMenu ? menu : null} itens={regraMenu && menu ? acoesDaRegra(regraMenu, menu.chave) : []}
+        onFechar={() => setMenu(null)} gatilhoRef={gatilhoMenu} semEspinha />
     </div>
   );
 }

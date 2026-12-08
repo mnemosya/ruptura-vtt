@@ -23,12 +23,12 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, Pencil, Copy, RotateCcw, RotateCw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
+import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, RotateCw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "../../../_design/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./_mapa/MapaHex";
 import { useTargets } from "./_realtime/useTargets";
-import { ChartPie, Crosshair, FilePlus } from "lucide-react";
+import { ChartPie, Crosshair, FilePlus, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./_shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./_dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./_mapa/CamadaAreas";
@@ -57,7 +57,7 @@ import {
 import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota, regiaoContiguaDeTerreno } from "./_dominio/movimento";
 import { type ObjetoTatico, montarMapaTatico } from "./_dominio/mapaTatico";
 import { PRESETS_OBJETO, valoresIniciaisDoPreset } from "./_dominio/presetsObjeto";
-import { type PresetObjeto, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "../../../../lib/vtt/sceneStorage";
+import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "../../../../lib/vtt/sceneStorage";
 import {
   type MovimentoVisualToken,
   DURACAO_FALLBACK_SEM_BROADCAST, DURACAO_RECONCILIACAO, DISTANCIA_MAXIMA_FALLBACK_RETO,
@@ -78,8 +78,8 @@ import {
   duplicarTokenAction, removerTokenAction, definirFlagsTokenAction, criarFichaDoTokenAction, enviarPingAction, listarPersonagensAction,
   criarAreaAction, atualizarAreaAction, removerAreaAction, lerObjetosCenaAction,
   iniciarTrilhaAction, atualizarTrilhaAction, encerrarTrilhaAction, lerTrilhaAction,
-  criarObjetoAction, removerObjetoAction, atualizarObjetoAction, moverObjetoAction, danificarObjetoAction,
-  type AtualizarObjetoParams, definirCamadasCenaAction } from "./_acoes/sceneActions";
+  interagirAberturaAction, criarObjetoAction, removerObjetoAction, atualizarObjetoAction, moverObjetoAction, danificarObjetoAction,
+  type AtualizarObjetoParams, definirCamadasCenaAction, salvarConfigCenaAction } from "./_acoes/sceneActions";
 import { refreshAccessToken } from "../../../../lib/auth/actions";
 import { pegadaEfetiva, projetarPegada, pegadasSobrepoem, origemMecanica } from "./_dominio/pegada";
 import {
@@ -99,7 +99,8 @@ import { FaixaMarcadores } from "./_shell/FaixaMarcadores";
 import { PainelMarcadores } from "./_shell/PainelMarcadores";
 import { JanelaFerramenta } from "./_shell/JanelaFerramenta";
 import { TempoDaCampanha } from "./_shell/TempoDaCampanha";
-import type { ImagemCena } from "./_dominio/imagemCena";
+import { type ImagemBiblioteca, type ImagemCena, alturaEfetivaM, caixaDaGrade, gradeParaMapa } from "./_dominio/imagemCena";
+import type { AbaId } from "./_painel/tipos";
 import { camposDeParametros, corValida, parametrosDaAreaPersistida } from "./_dominio/areaPersistida";
 import {
   type ConfigAreas, type EstadoAreas,
@@ -114,9 +115,7 @@ import { PainelAreas } from "./_shell/PainelAreas";
 import { BarraAnotar, BarraMedir, BarraMarcar } from "./_shell/BarrasContextuais";
 import { useOrdemCamadas } from "./_ferramentas/camadasPreferencias";
 import { PainelTerreno } from "./_shell/PainelTerreno";
-import { PainelObjetos } from "./_shell/PainelObjetos";
-import { PainelImagens } from "./_shell/PainelImagens";
-import { BibliotecaImagens } from "./_shell/BibliotecaImagens";
+import { PainelObjetos, type AjustePdObjeto } from "./_shell/PainelObjetos";
 import { ColocarImagem } from "./_shell/ColocarImagem";
 import { useImagensDaCena } from "./_shell/useImagensDaCena";
 import { type ModoMedicao } from "./_shell/PainelMedir";
@@ -185,6 +184,7 @@ import "./_tema/janela-objetos-token.css";
 import "./_tema/janela-combate.css";
 import { useTemaVtt } from "./_tema/useTemaVtt";
 import { EnvioImagem } from "../../../ficha/_console/EnvioImagem";
+import { useFichaCompacta } from "../../../ficha/_console/useFichaCompacta";
 
 type EstadoCenaVtt = Awaited<ReturnType<typeof lerCenaAtiva>>["dados"];
 
@@ -340,6 +340,15 @@ export function VttClient({
 
   useTemaVtt();
   const [ferramenta, setFerramenta] = useState<FerramentaId>("interagir");
+  /* A aba do painel à vista. Com a aba IMAGENS aberta, o narrador edita
+     as imagens do mapa (selecionar, arrastar, escalar) — o que antes
+     pedia a ferramenta Imagens da barra. Vale só sob "Interagir": outra
+     ferramenta escolhida manda no mapa. */
+  const [abaPainel, setAbaPainel] = useState<AbaId | null>(null);
+  const editandoImagens = ehNarrador && abaPainel === "imagens" && (ferramenta === "interagir" || ferramenta === "imagens");
+  const ferramentaDoMapa: FerramentaId = editandoImagens ? "imagens" : ferramenta;
+  const editandoImagensRef = useRef(editandoImagens);
+  editandoImagensRef.current = editandoImagens;
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -497,11 +506,14 @@ export function VttClient({
   const [ultimoGestoTerrenoCelulas, setUltimoGestoTerrenoCelulas] = useState<Hex[] | null>(null);
   const gestoTerrenoRef = useRef<Map<string, { hex: Hex; tipoAntes: TipoTerreno | null }> | null>(null);
   const [presetObjeto, setPresetObjeto] = useState<PresetObjeto>("caixa");
+  const [encaixarObjetosNaGrade, setEncaixarObjetosNaGrade] = useState(true);
+  const [destinoObjeto, setDestinoObjeto] = useState<{ id: string; celulas: Hex[]; deslocamento: PontoAxial; rotacao: number } | null>(null);
+  const [ajusteDoGesto, setAjusteDoGesto] = useState<AjustePdObjeto>();
+  const ultimaGravacaoObjetos = useRef(0);
   const [celulasObjetoPendente, setCelulasObjetoPendente] = useState<Hex[]>([]);
   const [criandoObjeto, setCriandoObjeto] = useState(false);
   const [objetoSelecionadoId, setObjetoSelecionadoId] = useState<string | null>(null);
   const [excluindoObjeto, setExcluindoObjeto] = useState(false);
-  const [objetoMovendoId, setObjetoMovendoId] = useState<string | null>(null);
   const [movendoObjeto, setMovendoObjeto] = useState(false);
   const [rascunhoEdicaoObjeto, setRascunhoEdicaoObjeto] = useState<{
     nome: string;
@@ -1222,7 +1234,10 @@ export function VttClient({
       return {
         id: o.id,
         nome: o.nome,
-        celulas: o.celulas,
+        celulas: destinoObjeto?.id === o.id ? destinoObjeto.celulas : o.celulas,
+        rotacao: destinoObjeto?.id === o.id ? destinoObjeto.rotacao : o.rotacao,
+        travado: o.travado,
+        deslocamento: destinoObjeto?.id === o.id ? destinoObjeto.deslocamento : o.deslocamento,
         // Cobertura/categoria são informativas; sem valor definido, cai
         // no padrão do preset só pra ter o que desenhar e rotular.
         grau: (o.grauCobertura ?? preset.grauCobertura ?? "parcial") as ObjetoCena["grau"],
@@ -1230,9 +1245,12 @@ export function VttClient({
         pd: o.pd,
         pdMax: o.pdMax,
         tipo: preset.aparencia,
+        preset: o.preset,
+        aberta: !o.bloqueiaMovimento,
+        trancada: o.trancada,
       };
     });
-  }, [estadoCena?.objetos]);
+  }, [estadoCena?.objetos, destinoObjeto]);
 
   // `carregandoCena`/`erroCena`, quando `estadoCena` já é garantido
   // não-nulo — mas o hook roda incondicionalmente a cada render, então
@@ -1243,7 +1261,7 @@ export function VttClient({
     altura: estadoCena?.cena.altura ?? 0,
     objetos: objetosDesenhaveis,
     tokens: tokensApresentacao,
-  }), [tokensApresentacao, estadoCena?.cena.nome, estadoCena?.cena.largura, estadoCena?.cena.altura]);
+  }), [tokensApresentacao, objetosDesenhaveis, estadoCena?.cena.nome, estadoCena?.cena.largura, estadoCena?.cena.altura]);
 
   /** Terreno PINTADO pelo narrador, cru — uma das fontes do mapa tático. */
   const terrenoPintado: MapaTerreno = useMemo(
@@ -1385,7 +1403,11 @@ export function VttClient({
     const estado = estadoInicialTrilha({ tokens: escolhidos, modo: params.modo, ladoSurpresa: params.ladoSurpresa });
     void iniciarTrilhaAction({ campaignId, sceneId, estado: trilhaParaJson(estado) })
       .then((r) => {
-        if (r.ok) { adotarTrilha(r.dados ?? null); return; }
+        if (r.ok) {
+          adotarTrilha(r.dados ?? null);
+          setFerramenta((atual) => atual === "rodadas" ? "interagir" : atual);
+          return;
+        }
         setErroTrilha(r.erro ?? "Falha ao iniciar as rodadas.");
       })
       .finally(() => setTrilhaOcupada(false));
@@ -1675,6 +1697,36 @@ export function VttClient({
   useEffect(() => {
     if (!estadoCena) return;
     const sceneId = estadoCena.cena.id;
+    let ativo = true;
+    let lendoObjetos = false;
+    let objetosMudaram = false;
+    let timerObjetos: ReturnType<typeof setTimeout> | undefined;
+    function agendarLeituraObjetos() {
+      objetosMudaram = true;
+      if (!ativo || lendoObjetos || timerObjetos !== undefined) return;
+      // Uma peça longa dispara um evento por célula, todos da mesma transação.
+      timerObjetos = setTimeout(async () => {
+        timerObjetos = undefined;
+        lendoObjetos = true;
+        objetosMudaram = false;
+        const versao = ultimaGravacaoObjetos.current;
+        try {
+          const r = await lerObjetosCenaAction({ campaignId, sceneId });
+          if (ativo && r.ok && r.dados) {
+            const objetos = r.dados.objetos;
+            if (versao === ultimaGravacaoObjetos.current) {
+              setEstadoCena(c => c?.cena.id === sceneId ? { ...c, objetos } : c);
+            } else {
+              objetosMudaram = true;
+            }
+          }
+        } catch { /* Uma nova invalidação repete a leitura. */ }
+        finally {
+          lendoObjetos = false;
+          if (ativo && objetosMudaram) agendarLeituraObjetos();
+        }
+      }, 40);
+    }
     const unsubscribe = subscribeToVttScene({
       campaignId, sceneId,
       // Devolve a MESMA referência (`c`) quando o evento não muda nada
@@ -1863,16 +1915,11 @@ export function VttClient({
       // quanto pra camada que foi escondida: nos dois casos o que este
       // cliente pode VER mudou, e só o servidor sabe o novo recorte.
       onImagensInvalidadas: () => { void imagensRecarregarRef.current(); },
-      onObjetosInvalidados: () => {
-        void lerObjetosCenaAction({ campaignId, sceneId })
-          .then((r) => {
-            if (!r.ok || !r.dados) return;
-            setEstadoCena((c) => (c && c.cena.id === sceneId ? { ...c, objetos: r.dados!.objetos } : c));
-          })
-          .catch(() => { /* releitura best-effort: a próxima invalidação tenta de novo */ });
-      },
+      onObjetosInvalidados: agendarLeituraObjetos,
     });
     return () => {
+      ativo = false;
+      clearTimeout(timerObjetos);
       unsubscribe();
       // Nenhuma proteção de posição NEM identidade de movimento de UMA
       // cena faz sentido depois que este efeito troca de cena (`sceneId`
@@ -2345,13 +2392,14 @@ export function VttClient({
     });
   }, []);
 
-  const [menuContextual, setMenuContextual] = useState<{ clientX: number; clientY: number; tokenId: string | null; hex: Hex } | null>(null);
+  const [menuContextual, setMenuContextual] = useState<{ clientX: number; clientY: number; tokenId: string | null; objetoId?: string; hex: Hex } | null>(null);
   /**
    * O Console (ficha) aberto POR CIMA da mesa, sem navegar. `null` fora
    * da casca da campanha — aí "Abrir ficha" cai no link direto pra
    * `/ficha`, que continua existindo.
    */
   const consoleDaMesa = useConsoleDaMesa();
+  const fichaCompacta = useFichaCompacta();
   const definirAlvosNoMapa = consoleDaMesa?.definirAlvosNoMapa;
   const fecharAcaoToken = consoleDaMesa?.fecharAcaoToken;
   useEffect(() => () => { fecharAcaoToken?.(); definirAlvosNoMapa?.([]); }, [estadoCena?.cena.id, fecharAcaoToken, definirAlvosNoMapa]);
@@ -2668,7 +2716,6 @@ export function VttClient({
     if (nova !== "objetos") {
       setCelulasObjetoPendente([]);
       setObjetoSelecionadoId(null);
-      setObjetoMovendoId(null);
       setRascunhoEdicaoObjeto(null);
       setDeltaPdObjeto("");
     }
@@ -2679,7 +2726,7 @@ export function VttClient({
     // Seleção de imagem é ponteiro local, como a de objeto: sair da
     // ferramenta desmarca, senão as alças de escala continuariam
     // desenhadas sob uma ferramenta que não as opera.
-    if (nova !== "imagens") imgs.setSelecionadaId(null);
+    if (nova !== "imagens" && !(nova === "interagir" && editandoImagensRef.current)) imgs.setSelecionadaId(null);
     if (nova !== "terreno") setUltimoGestoTerrenoCelulas(null);
     // UMA JANELA POR VEZ: entre ferramentas isso já era automático (a
     // janela é a ferramenta ativa), mas Camadas e o Catálogo são
@@ -3400,6 +3447,14 @@ export function VttClient({
     const barra = ferramentasRef.current;
     const mesa = barra?.closest<HTMLElement>(".rv-mesa");
     if (!mesa || !barra) return;
+    const consoleMinimizado = mesa.querySelector<HTMLElement>(".rv-rodape-console");
+    const posicionarConsole = () => {
+      const dock = consoleMinimizado?.getBoundingClientRect();
+      const faixa = barra.getBoundingClientRect();
+      const cruzaBarra = dock && dock.width > 0 && dock.left < faixa.right + 8 && dock.right > faixa.left - 8;
+      const baseConsole = cruzaBarra ? Math.max(18, mesa.getBoundingClientRect().bottom - faixa.top + 8) : 18;
+      mesa.style.setProperty("--rv-console-base", `${baseConsole}px`);
+    };
     const relayout = () => {
       const base = mesa.getBoundingClientRect();
       const relogio = mesa.querySelector<HTMLElement>(".rv-palco > .rv-tempo-chip");
@@ -3423,15 +3478,18 @@ export function VttClient({
       const centroMaximo = direita - larguraVisivel / 2;
       const centro = Math.max(centroMinimo, Math.min(centroDisponivel, centroMaximo));
       mesa.style.setProperty("--rv-ferr-centro", `${centro}px`);
+      posicionarConsole();
     };
     const observador = new ResizeObserver(relayout);
     const elementos = [mesa, barra, mesa.querySelector(".rv-palco > .rv-tempo-chip"), mesa.querySelector(".rv-painel")];
     elementos.forEach((elemento) => { if (elemento) observador.observe(elemento); });
+    const observadorConsole = new ResizeObserver(posicionarConsole);
+    if (consoleMinimizado) observadorConsole.observe(consoleMinimizado);
     const painel = mesa.querySelector(".rv-painel");
     const mudancas = new MutationObserver(relayout);
     if (painel) mudancas.observe(painel, { attributes: true, attributeFilter: ["data-aberto", "style"] });
     relayout();
-    return () => { observador.disconnect(); mudancas.disconnect(); };
+    return () => { observador.disconnect(); observadorConsole.disconnect(); mudancas.disconnect(); };
   }, [carregandoCena, estadoCena?.cena.id]);
   const dicaFerramentaRef = useRef<HTMLDivElement | null>(null);
   /* A dica vive fora do contêiner rolável. O chanfro dos botões recorta
@@ -4040,6 +4098,107 @@ export function VttClient({
   }, [imgs, usuarioId, executarComando]);
 
   /**
+   * "Usar no retrato" da aba Imagens: o arquivo vira o retrato do token
+   * selecionado (só oferecido quando a conta controla esse token). Mesma
+   * RPC do editor de retrato, e a mesma aplicação imediata da resposta.
+   */
+  const usarNoRetrato = useCallback(async (img: ImagemBiblioteca) => {
+    const t = tokenSelecionado;
+    if (!t) return;
+    const r = await definirRetratoImagemAction(campaignId, t.id, img.id, t.revision);
+    const d = r.dados as Record<string, unknown> | undefined;
+    if (!r.ok || !d || typeof d.revision !== "number") {
+      if (!r.ok) setErroAcao(r.erro ?? "Não foi possível trocar o retrato.");
+      return;
+    }
+    const revision = d.revision;
+    setEstadoCena((c) => (c ? {
+      ...c,
+      tokens: c.tokens.map((tk) => (tk.id === t.id ? {
+        ...tk, revision, retratoImageId: img.id, retratoUrl: null, retratoEfetivoId: img.id,
+      } : tk)),
+    } : c));
+  }, [campaignId, tokenSelecionado]);
+
+  /**
+   * AJUSTAR MAPA À IMAGEM — a grade passa a ter o tamanho da imagem.
+   *
+   * A conta é a de `gradeParaMapa` (a mesma da criação de cena a partir
+   * de um mapa), com 1 m por coluna: a imagem já está em metros. Depois
+   * a imagem é centrada na caixa nova (`caixaDaGrade`), e todo token
+   * que ficaria fora é trazido pra borda mais próxima — encolher nunca
+   * deixa ninguém fora do mapa por causa deste botão.
+   *
+   * Um comando só no histórico: Desfazer volta o tamanho, a imagem e os
+   * tokens, nessa ordem (os tokens só cabem de volta na grade antiga).
+   */
+  const ajustarMapaAImagem = useCallback(async (img: ImagemCena): Promise<string | null> => {
+    const estado = estadoCenaRef.current;
+    if (!estado || !usuarioId) return null;
+    const cena = estado.cena;
+    const giro = ((Math.round(img.rotacaoGraus) % 180) + 180) % 180;
+    const deitada = giro > 45 && giro < 135;
+    const larguraM = deitada ? alturaEfetivaM(img) : img.larguraM;
+    const alturaM = deitada ? img.larguraM : alturaEfetivaM(img);
+    const { largura, altura } = gradeParaMapa(larguraM, alturaM, 1);
+    const caixa = caixaDaGrade(largura, altura);
+
+    const prender = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+    const dentro = (q: number, r: number) => {
+      if (r < 0 || r >= altura) return false;
+      const qMin = -Math.floor(r / 2);
+      return q >= qMin && q < qMin + largura;
+    };
+    const paraDentro = (q: number, r: number): Hex => {
+      const rr = prender(r, 0, altura - 1);
+      const qMin = -Math.floor(rr / 2);
+      return { q: prender(q, qMin, qMin + largura - 1), r: rr };
+    };
+    const trazidos = estado.tokens
+      .filter((t) => !dentro(t.q, t.r))
+      .map((t) => ({ tokenId: t.id, de: { q: t.q, r: t.r } as Hex, para: paraDentro(t.q, t.r) }));
+
+    const mesmoTamanho = largura === cena.largura && altura === cena.altura;
+    const mesmoCentro = Math.abs(img.centroQ - caixa.centroQ) < 1e-3 && Math.abs(img.centroR - caixa.centroR) < 1e-3;
+    if (mesmoTamanho && mesmoCentro && trazidos.length === 0) return "O mapa já tem o tamanho desta imagem";
+
+    const antes = { largura: cena.largura, altura: cena.altura, centroQ: img.centroQ, centroR: img.centroR };
+    const salvarTamanho = async (l: number, a: number) => {
+      const c = estadoCenaRef.current?.cena;
+      if (!c) return false;
+      if (c.largura === l && c.altura === a) return true;
+      const r = await salvarConfigCenaAction({
+        campaignId, sceneId: c.id, nome: c.nome, local: c.local, resumo: c.resumo,
+        largura: l, altura: a, revisionEsperada: c.revision,
+      });
+      if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Não foi possível mudar o tamanho do mapa."); return false; }
+      const nova = r.dados.cena;
+      setEstadoCena((e) => (e && e.cena.id === nova.id ? { ...e, cena: nova } : e));
+      return true;
+    };
+
+    const cmd: Comando = {
+      rotulo: "Ajustar mapa à imagem",
+      autorId: usuarioId,
+      executar: async () => {
+        if (!(await salvarTamanho(largura, altura))) return;
+        if (!mesmoCentro) await imgs.mover(img.id, caixa.centroQ, caixa.centroR);
+        if (trazidos.length) await moverGrupoEAnimar(trazidos.map((t) => ({ tokenId: t.tokenId, pontos: expandirRota([t.de, t.para]) })));
+      },
+      desfazer: async () => {
+        if (!(await salvarTamanho(antes.largura, antes.altura))) return;
+        if (!mesmoCentro) await imgs.mover(img.id, antes.centroQ, antes.centroR);
+        if (trazidos.length) await moverGrupoEAnimar(trazidos.map((t) => ({ tokenId: t.tokenId, pontos: expandirRota([t.para, t.de]) })));
+      },
+    };
+    await cmd.executar();
+    executarComando(cmd);
+    const n = trazidos.length;
+    return `Mapa ajustado à imagem · ${antes.largura}\u00a0×\u00a0${antes.altura}\u00a0→\u00a0${largura}\u00a0×\u00a0${altura}`
+      + (n ? ` · ${n} ${n === 1 ? "token trazido" : "tokens trazidos"} pra dentro` : "");
+  }, [campaignId, imgs, usuarioId, executarComando, moverGrupoEAnimar]);
+
+  /**
    * Imagem SELECIONADA + Delete/Backspace tira ela da cena.
    *
    * Sem confirmar, de propósito: é a mesma escrita do botão de lixeira
@@ -4051,7 +4210,7 @@ export function VttClient({
    * — é a mesma regra que o botão do painel já aplica (`disabled`).
    */
   useEffect(() => {
-    if (ferramenta !== "imagens" || !imgs.selecionadaId) return;
+    if (!editandoImagens || !imgs.selecionadaId) return;
     function aoTeclar(e: KeyboardEvent) {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (document.querySelector('[aria-modal="true"]')) return;
@@ -4066,7 +4225,7 @@ export function VttClient({
     }
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
-  }, [ferramenta, imgs, removerImagem]);
+  }, [editandoImagens, imgs, removerImagem]);
 
   /**
    * Token que deve receber o destaque de "origem da Aura" agora —
@@ -4781,7 +4940,7 @@ export function VttClient({
   // ninguém vê opção que não pode executar (a autorização de verdade é
   // sempre do servidor — isto é só não OFERECER o que vai ser recusado).
   const fecharMenuContextual = useCallback(() => setMenuContextual(null), []);
-  const onAbrirMenuContextual = useCallback((info: { clientX: number; clientY: number; tokenId: string | null; hex: Hex }) => {
+  const onAbrirMenuContextual = useCallback((info: { clientX: number; clientY: number; tokenId: string | null; objetoId?: string; hex: Hex }) => {
     // Nunca durante o posicionamento de um token novo — evita abrir
     // "Adicionar token" recursivamente ou editar outro token no meio
     // da escolha de posição (fora do escopo de "não deve iniciar
@@ -4797,7 +4956,31 @@ export function VttClient({
 
   function itensMenuContextual(): ItemMenuContextual[] {
     if (!menuContextual) return [];
-    const { tokenId, hex } = menuContextual;
+    const { tokenId, objetoId, hex } = menuContextual;
+    if (objetoId) {
+      const obj = estadoCena?.objetos.find((o) => o.id === objetoId);
+      if (!obj) return [];
+      const itens: ItemMenuContextual[] = [];
+      if (obj.preset === "porta" || obj.preset === "janela") {
+        const aberta = !obj.bloqueiaMovimento;
+        itens.push({ id: "abertura", rotulo: aberta ? "Fechar" : "Abrir", icone: <DoorOpen size={14} />,
+          desabilitado: !!obj.trancada && !aberta, onSelecionar: () => void interagirAbertura(obj.id, aberta ? "fechar" : "abrir") });
+        if (ehNarrador) {
+          itens.push({ id: "fechadura", rotulo: obj.trancada ? "Destrancar abertura" : "Trancar abertura",
+            icone: obj.trancada ? <Unlock size={14} /> : <Lock size={14} />,
+            onSelecionar: () => void interagirAbertura(obj.id, obj.trancada ? "destrancar" : "trancar") });
+        }
+      }
+      if (ehNarrador) {
+        itens.push(
+          { id: "editar-objeto", rotulo: "Editar objeto", icone: <Pencil size={14} />, desabilitado: salvandoEdicaoObjeto,
+            onSelecionar: () => { trocarFerramenta("objetos"); selecionarObjetoNoMapa(obj.id); iniciarEdicaoObjetoSelecionado(obj.id); } },
+          { id: "travar-objeto", rotulo: obj.travado ? "Destravar objeto" : "Travar objeto", icone: obj.travado ? <Unlock size={14} /> : <Lock size={14} />,
+            desabilitado: salvandoEdicaoObjeto, onSelecionar: () => alternarTravamentoObjetoSelecionado(obj.id) },
+        );
+      }
+      if (itens.length) return itens;
+    }
     if (!tokenId) {
       // Menu do MAPA VAZIO — estilo Roll20: pings, atalho pra Marcar,
       // Colar (placeholder pra uma ferramenta futura de recortar/
@@ -4944,13 +5127,21 @@ export function VttClient({
       : [];
 
     // Ficha é navegação; ações/targets formam sua própria seção.
+    const { characterId } = t;
+    const temAcoesRapidas = Boolean(characterId && t.podeControlar && consoleDaMesa);
+    if (characterId && t.podeControlar && consoleDaMesa && !fichaCompacta) {
+      itemFicha.push({
+        id: "abrir-no-canto", rotulo: "Abrir no canto", icone: <Minimize2 size={14} />,
+        onSelecionar: () => consoleDaMesa.abrir(characterId, undefined, true),
+      });
+    }
     const temFicha = itemFicha.length > 0;
-    if (t.characterId && t.podeControlar && consoleDaMesa) itemFicha.push({
+    if (temAcoesRapidas) itemFicha.push({
       id: "acoes-rapidas", rotulo: "Ações rápidas", atalho: ["Shift", "A"], icone: <Swords size={14} />, separadorAntes: temFicha,
       onSelecionar: () => abrirRadial(tokenId),
     });
     itemFicha.push({ id: "target", rotulo: targets.meus.includes(tokenId) ? "Desmarcar alvo" : "Marcar alvo",
-      icone: <Crosshair size={14} />, separadorAntes: temFicha && itemFicha.length === 1,
+      icone: <Crosshair size={14} />, separadorAntes: temFicha && !temAcoesRapidas,
       onSelecionar: () => { void targets.alternar(tokenId); } });
 
     // ALTERAR RETRATO — a única porta que o JOGADOR tem pra isso.
@@ -5517,7 +5708,6 @@ export function VttClient({
   /* Escolher, colar e soltar abrem o mesmo modal de envio; a âncora
      fica guardada desde o gesto (o ponto do drop, o ponteiro no colar). */
   const [envioCena, setEnvioCena] = useState<{ arquivo?: File; ancora: PontoAxial } | null>(null);
-  const [bibliotecaAberta, setBibliotecaAberta] = useState(false);
   const escolherArquivoDeImagem = useCallback(() => {
     setEnvioCena({ ancora: ancoraParaImagem() });
   }, [ancoraParaImagem]);
@@ -5588,58 +5778,12 @@ export function VttClient({
     };
   }, [ehNarrador, ancoraParaImagem, pontoAxialDoEvento]);
 
-  // ── Objetos: seleção de células PENDENTE, local — só vira objeto de
-  // verdade quando o narrador confirma (`criarObjetoPendente`). Clique
-  // (pressão sem arrastar) ALTERNA a célula — é como se tira uma
-  // célula errada da seleção; arrastar por cima só ADICIONA (nunca
-  // remove no meio do arrasto, mesma assimetria de terreno x pincel).
-  const alternarCelulaObjeto = useCallback((h: Hex) => {
-    // Começar/continuar um rascunho de posição (criação OU reposicionar
-    // um existente, `objetoMovendoId`) supera qualquer seleção-pra-excluir
-    // ou formulário de edição aberto — só um "modo" ativo por vez.
-    setObjetoSelecionadoId(null);
-    setRascunhoEdicaoObjeto(null);
-    setCelulasObjetoPendente((atual) => {
-      const k = hexKey(h);
-      if (atual.some((c) => hexKey(c) === k)) return atual.filter((c) => hexKey(c) !== k);
-      if (atual.length >= 64) return atual; // mesmo teto de `vtt_definir_celulas_objeto` — só bloqueia ADICIONAR, nunca remover
-      return [...atual, h];
-    });
-  }, []);
-  const adicionarCelulaObjeto = useCallback((h: Hex) => {
-    setObjetoSelecionadoId(null);
-    setRascunhoEdicaoObjeto(null);
-    setCelulasObjetoPendente((atual) => {
-      const k = hexKey(h);
-      if (atual.some((c) => hexKey(c) === k)) return atual;
-      if (atual.length >= 64) return atual; // mesmo teto de `vtt_definir_celulas_objeto`
-      return [...atual, h];
-    });
-  }, []);
   const cancelarObjetoPendente = useCallback(() => {
     setCelulasObjetoPendente([]);
-    setObjetoMovendoId(null);
   }, []);
 
-  // Se o objeto sendo movido sumir de `estadoCena.objetos` (outra
-  // sessão excluiu enquanto o rascunho de posição estava aberto),
-  // `objetoMovendoId` sozinho NUNCA seria limpo — o painel voltaria
-  // silenciosamente pra cópia de "criar" e confirmar criaria um objeto
-  // NOVO (fantasma) com as células que sobraram do rascunho. Cancela
-  // e avisa em vez de deixar isso acontecer calado.
-  useEffect(() => {
-    if (!objetoMovendoId) return;
-    if (estadoCena?.objetos.some((o) => o.id === objetoMovendoId)) return;
-    cancelarObjetoPendente();
-    setErroAcao("Objeto sendo movido foi removido — mova cancelada.");
-  }, [objetoMovendoId, estadoCena, cancelarObjetoPendente]);
-
-  // ── Objetos: selecionar um já persistido (clique nele, não na
-  // célula) pra excluir/mover/editar. Ponteiro puramente local — vira
-  // RPC só nos botões de ação abaixo.
   const selecionarObjetoNoMapa = useCallback((id: string) => {
     setCelulasObjetoPendente([]); // selecionar um existente supera qualquer rascunho de posição
-    setObjetoMovendoId(null);
     setRascunhoEdicaoObjeto(null);
     setDeltaPdObjeto("");
     setObjetoSelecionadoId(id);
@@ -5660,20 +5804,6 @@ export function VttClient({
       setErroAcao("Falha de rede: o objeto não foi removido.");
     });
   }, [campaignId, objetoSelecionadoId, excluindoObjeto]);
-
-  // ── Mover: reaproveita o MESMO rascunho de células da criação — só
-  // muda o destino da confirmação (`move_vtt_object` em vez de
-  // `create_vtt_object`). Semeia o rascunho com as células ATUAIS do
-  // objeto, pra editar a partir delas (não do zero).
-  const iniciarMoverObjetoSelecionado = useCallback(() => {
-    if (!objetoSelecionadoId || !estadoCena) return;
-    const obj = estadoCena.objetos.find((o) => o.id === objetoSelecionadoId);
-    if (!obj) return; // objeto sumiu (outra sessão excluiu, ou id inválido)
-    setCelulasObjetoPendente(obj.celulas.map((c) => ({ q: c.q, r: c.r })));
-    setObjetoMovendoId(obj.id);
-    setObjetoSelecionadoId(null);
-    setRascunhoEdicaoObjeto(null);
-  }, [objetoSelecionadoId, estadoCena]);
 
   // Payload completo de `atualizarObjetoAction` a partir do objeto
   // ATUAL, só trocando o(s) campo(s) que a ação realmente quer mudar —
@@ -5698,47 +5828,53 @@ export function VttClient({
   // `estadoCenaRef.current` a cada tentativa (inclusive dentro de
   // `executar`/`desfazer`), nunca uma revisão fixa capturada uma vez —
   // mesmo padrão de `onRotacionarToken`/`confirmarEdicaoToken`.
-  const confirmarMoverObjeto = useCallback(() => {
-    if (!objetoMovendoId || !estadoCena || celulasObjetoPendente.length === 0 || movendoObjeto) return;
-    const obj = estadoCena.objetos.find((o) => o.id === objetoMovendoId);
-    if (!obj) return;
+  const confirmarMoverObjeto = useCallback(async (id: string, celulasDepois: Hex[], deslocamentoDepois: PontoAxial, rotacao: number) => {
+    if (!estadoCena || movendoObjeto) return;
+    const obj = estadoCena.objetos.find((o) => o.id === id);
+    if (!obj || obj.travado) return;
     const objectId = obj.id;
     const nome = obj.nome;
-    const celulasAntes = obj.celulas.map((c) => ({ q: c.q, r: c.r }));
-    const celulasDepois = celulasObjetoPendente.map((c) => ({ q: c.q, r: c.r }));
+    const celulasAntes = obj.celulas.map(c => ({ ...c }));
 
-    async function aplicar(celulas: { q: number; r: number }[]): Promise<boolean> {
+    const deslocamentoAntes = obj.deslocamento ?? { q: 0, r: 0 };
+
+    async function aplicar(celulas: Hex[], deslocamento: PontoAxial, rotacao: number): Promise<boolean> {
       const atual = estadoCenaRef.current?.objetos.find((o) => o.id === objectId);
       if (!atual) return false;
-      const r = await moverObjetoAction({ campaignId, objectId, revisionEsperada: atual.revision, celulas });
+      const r = await moverObjetoAction({ campaignId, objectId, revisionEsperada: atual.revision, celulas, deslocamento, rotacao });
       if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Movimento de objeto recusado."); return false; }
+      ultimaGravacaoObjetos.current++;
       setErroAcao(null);
       setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === objectId ? r.dados!.objeto : o)) } : c));
       return true;
     }
 
     setMovendoObjeto(true);
-    aplicar(celulasDepois).then((sucesso) => {
-      setMovendoObjeto(false);
+    setDestinoObjeto({ id: objectId, celulas: celulasDepois, deslocamento: deslocamentoDepois, rotacao });
+    try {
+      const sucesso = await aplicar(celulasDepois, deslocamentoDepois, rotacao);
       if (!sucesso) return;
-      setCelulasObjetoPendente([]);
-      setObjetoMovendoId(null);
       executarComando({
-        rotulo: `mover ${nome}`,
+        rotulo: `${rotacao === (obj.rotacao ?? 0) ? "mover" : "girar"} ${nome}`,
         autorId: usuarioIdRef.current ?? "",
-        executar: () => aplicar(celulasDepois).then(() => {}),
-        desfazer: () => aplicar(celulasAntes).then(() => {}),
+        executar: () => aplicar(celulasDepois, deslocamentoDepois, rotacao).then(() => {}),
+        desfazer: () => aplicar(celulasAntes, deslocamentoAntes, obj.rotacao ?? 0).then(() => {}),
       });
-    });
-  }, [campaignId, estadoCena, objetoMovendoId, celulasObjetoPendente, movendoObjeto, executarComando]);
+    } catch {
+      setErroAcao("Falha ao mover o objeto.");
+    } finally {
+      setMovendoObjeto(false);
+      setDestinoObjeto(null);
+    }
+  }, [campaignId, estadoCena, movendoObjeto, executarComando]);
 
   // ── Editar: formulário inline no submenu — campos NÃO-geométricos
   // (nome, bloqueio, terreno projetado, cobertura, PD, visibilidade,
   // travado). `update_vtt_object` substitui TUDO de uma vez, então o
   // rascunho nasce com os valores ATUAIS (nunca em branco).
-  const iniciarEdicaoObjetoSelecionado = useCallback(() => {
-    if (!objetoSelecionadoId || !estadoCena) return;
-    const obj = estadoCena.objetos.find((o) => o.id === objetoSelecionadoId);
+  const iniciarEdicaoObjetoSelecionado = useCallback((id = objetoSelecionadoId) => {
+    if (!id || !estadoCena) return;
+    const obj = estadoCena.objetos.find((o) => o.id === id);
     if (!obj) return;
     setRascunhoEdicaoObjeto({
       nome: obj.nome, bloqueiaMovimento: obj.bloqueiaMovimento, terrenoProjetado: obj.terrenoProjetado,
@@ -5784,9 +5920,9 @@ export function VttClient({
 
   // Alterna só `travado` (cinto de segurança) sem abrir o formulário
   // inteiro — mesmos valores atuais do objeto, um campo só muda.
-  const alternarTravamentoObjetoSelecionado = useCallback(() => {
-    if (!objetoSelecionadoId || !estadoCena || salvandoEdicaoObjeto) return;
-    const obj = estadoCena.objetos.find((o) => o.id === objetoSelecionadoId);
+  const alternarTravamentoObjetoSelecionado = useCallback((id = objetoSelecionadoId) => {
+    if (!id || !estadoCena || salvandoEdicaoObjeto) return;
+    const obj = estadoCena.objetos.find((o) => o.id === id);
     if (!obj) return;
     const objectId = obj.id;
     const nome = obj.nome;
@@ -5897,27 +6033,51 @@ export function VttClient({
     });
   }, [campaignId, estadoCena, objetoSelecionadoId, salvandoEdicaoObjeto, executarComando]);
 
-  const criarObjetoPendente = useCallback((ajuste?: { categoria: CategoriaObjeto | null; pd: number | null }) => {
-    if (!estadoCena || celulasObjetoPendente.length === 0 || criandoObjeto) return;
+  const criarObjetoPendente = useCallback((ajuste?: AjustePdObjeto, celulas = celulasObjetoPendente, deslocamento?: PontoAxial) => {
+    if (!estadoCena || celulas.length === 0) return;
     const sceneId = estadoCena.cena.id;
     // O PD ajustado na janela sobrescreve o do preset (o objeto nasce inteiro: pd = pdMax).
     const base = valoresIniciaisDoPreset(presetObjeto);
     const v = ajuste ? { ...base, categoria: ajuste.categoria, pd: ajuste.pd, pdMax: ajuste.pd } : base;
-    setCriandoObjeto(true);
-    criarObjetoAction({
-      campaignId, sceneId, nome: v.nome, preset: presetObjeto,
-      celulas: celulasObjetoPendente.map((c) => ({ q: c.q, r: c.r })),
-      bloqueiaMovimento: v.bloqueiaMovimento, terrenoProjetado: v.terrenoProjetado,
+    const peloPainel = celulas === celulasObjetoPendente;
+    if (peloPainel) setCriandoObjeto(true);
+    return criarObjetoAction({
+      campaignId, sceneId, nome: v.nome, preset: presetObjeto, deslocamento,
+      celulas: celulas.map(c => ({ ...c })),
+      bloqueiaMovimento: ajuste?.aberta ? false : v.bloqueiaMovimento, terrenoProjetado: v.terrenoProjetado,
       grauCobertura: v.grauCobertura, categoria: v.categoria, pd: v.pd, pdMax: v.pdMax,
       visivel: true,
     }).then((r) => {
-      setCriandoObjeto(false);
+      if (estadoCenaRef.current?.cena.id !== sceneId) return;
       if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Criação de objeto recusada."); return; }
       setErroAcao(null);
-      setEstadoCena((c) => (c ? { ...c, objetos: [...c.objetos, r.dados!.objeto] } : c));
-      setCelulasObjetoPendente([]);
+      ultimaGravacaoObjetos.current++;
+      const objeto = r.dados.objeto;
+      setEstadoCena(c => c?.cena.id === sceneId && !c.objetos.some(o => o.id === objeto.id)
+        ? { ...c, objetos: [...c.objetos, objeto] } : c);
+      if (peloPainel) setCelulasObjetoPendente(atual => atual === celulas ? [] : atual);
+    }).catch(() => {
+      if (estadoCenaRef.current?.cena.id === sceneId) setErroAcao("Falha ao criar o objeto.");
+    }).finally(() => {
+      if (peloPainel) setCriandoObjeto(false);
     });
-  }, [campaignId, estadoCena, celulasObjetoPendente, presetObjeto, criandoObjeto]);
+  }, [campaignId, estadoCena, celulasObjetoPendente, presetObjeto]);
+
+  const interacoesEmCurso = useRef(new Set<string>());
+  const interagirAbertura = async (id: string, acao: AcaoAbertura) => {
+    const obj = estadoCenaRef.current?.objetos.find(o => o.id === id);
+    if (!obj || interacoesEmCurso.current.has(id)) return;
+    interacoesEmCurso.current.add(id);
+    try {
+      const r = await interagirAberturaAction(id, obj.revision, acao);
+      const patch = r.dados;
+      if (!r.ok || !patch) { setErroAcao(r.erro ?? "Interação recusada."); return; }
+      setErroAcao(null);
+      setEstadoCena(c => c && ({ ...c, objetos: c.objetos.map(o =>
+        o.id === id && o.revision <= patch.revision ? { ...o, ...patch } : o) }));
+    } catch { setErroAcao("Falha ao interagir com o objeto."); }
+    finally { interacoesEmCurso.current.delete(id); }
+  };
 
   // Atalho "Converter em objeto": pega as células do ÚLTIMO gesto de
   // pincel/balde de Terreno e semeia o rascunho de criação de objeto
@@ -5938,14 +6098,13 @@ export function VttClient({
     if (ferramenta === "terreno") {
       if (modoPincelTerreno === "balde") pintarComBalde(h, modoTerreno);
       else pintarComPincel(h, modoTerreno);
-    } else if (ferramenta === "objetos") alternarCelulaObjeto(h);
-  }, [ferramenta, ehNarrador, modoPincelTerreno, pintarComPincel, pintarComBalde, modoTerreno, alternarCelulaObjeto]);
+    }
+  }, [ferramenta, ehNarrador, modoPincelTerreno, pintarComPincel, pintarComBalde, modoTerreno]);
   const onEntrarCelulaPintando = useCallback((h: Hex) => {
     if (!ehNarrador) return;
     // Balde nunca reage a arrastar — só ao clique inicial (ver `pintarComBalde`).
     if (ferramenta === "terreno" && modoPincelTerreno === "pincel") pintarComPincel(h, modoTerreno);
-    else if (ferramenta === "objetos") adicionarCelulaObjeto(h);
-  }, [ferramenta, ehNarrador, modoPincelTerreno, pintarComPincel, modoTerreno, adicionarCelulaObjeto]);
+  }, [ferramenta, ehNarrador, modoPincelTerreno, pintarComPincel, modoTerreno]);
 
   const podeMoverToken = useCallback((tokenId: string) => {
     if (ehNarrador) return true;
@@ -6187,7 +6346,7 @@ export function VttClient({
 
   const ferramentasDeTodos = ferramentasDisponiveis.filter((id) =>
     !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas"].includes(id));
-  const ferramentasDoNarrador = (["terreno", "objetos", "imagens", "marcadores"] as FerramentaId[])
+  const ferramentasDoNarrador = (["terreno", "objetos", "marcadores"] as FerramentaId[])
     .filter((id) => ferramentasDisponiveis.includes(id));
   const iconeCompacto = (arquivo: string) => {
     const mascara = `url(/vtt/trilha-compacta/${arquivo}.svg)`;
@@ -6214,7 +6373,6 @@ export function VttClient({
           ? iconeCompacto(id)
           : <Icone size={17} strokeWidth={1.6} aria-hidden="true" />}
         <span className="rv-ferr-tecla" aria-hidden="true">{ATALHO_FERRAMENTA[id]}</span>
-        {id === "rodadas" && trilha && <span className="rv-ferr-badge" aria-hidden="true">{trilha.rodada}</span>}
         <span className="rv-dica">
           {rotulo}
           {id === "rodadas" && trilha ? ` · rodada ${trilha.rodada}` : ""}
@@ -6383,7 +6541,9 @@ export function VttClient({
             onAtivarCartaoToken={aoAtivarCartaoToken}
             onFecharCartaoToken={fecharCartaoToken}
             terrenoReal={terrenoReal}
-            ferramenta={ferramenta}
+            terrenoPintado={terrenoPintado}
+            objetoSelecionadoId={objetoSelecionadoId}
+            ferramenta={ferramentaDoMapa}
             podeMoverToken={podeMoverToken}
             onSoltarToken={onSoltarToken}
             onSoltarTokens={onSoltarTokens}
@@ -6392,7 +6552,16 @@ export function VttClient({
             onClicarCelula={onClicarCelula}
             onSelecionarCaixa={onSelecionarCaixa}
             onSelecionarObjeto={selecionarObjetoNoMapa}
-            objetoEmMovimentoId={objetoMovendoId}
+            onInteragirAbertura={(id, aberta) => void interagirAbertura(id, aberta ? "fechar" : "abrir")}
+            encaixarObjetosNaGrade={encaixarObjetosNaGrade}
+            onMoverObjeto={ehNarrador && !movendoObjeto ? confirmarMoverObjeto : undefined}
+            presetColocacao={ehNarrador ? presetObjeto : undefined}
+            onColocarObjeto={(celulas, deslocamento) => {
+              setObjetoSelecionadoId(null);
+              setRascunhoEdicaoObjeto(null);
+              return criarObjetoPendente(ajusteDoGesto, celulas, deslocamento);
+            }}
+            aberturaNaColocacao={ajusteDoGesto?.aberta}
             onMedicaoMudou={aoMedicaoMudou}
             modoMedicao={modoMedicao}
             onMedicaoConcluida={persistirMedicao}
@@ -6581,20 +6750,23 @@ export function VttClient({
             celulasPendentes={celulasObjetoPendente.length}
             criando={criandoObjeto}
             onCriar={criarObjetoPendente}
+            encaixarNaGrade={encaixarObjetosNaGrade}
+            onEncaixarNaGrade={setEncaixarObjetosNaGrade}
+            onAjusteDoGesto={setAjusteDoGesto}
+            onFechadura={() => {
+              const obj = estadoCena?.objetos.find(o => o.id === objetoSelecionadoId);
+              if (obj) void interagirAbertura(obj.id, obj.trancada ? "destrancar" : "trancar");
+            }}
             onCancelarSelecao={cancelarObjetoPendente}
             objetoSelecionado={estadoCena?.objetos.find((o) => o.id === objetoSelecionadoId) ?? null}
-            objetoMovendo={estadoCena?.objetos.find((o) => o.id === objetoMovendoId) ?? null}
-            movendo={movendoObjeto}
-            onConfirmarMover={confirmarMoverObjeto}
-            onIniciarMover={iniciarMoverObjetoSelecionado}
             onDesmarcar={() => setObjetoSelecionadoId(null)}
             rascunho={rascunhoEdicaoObjeto}
             onRascunho={(patch) => setRascunhoEdicaoObjeto((r) => (r ? patch(r) : r))}
             salvandoEdicao={salvandoEdicaoObjeto}
-            onIniciarEdicao={iniciarEdicaoObjetoSelecionado}
+            onIniciarEdicao={() => iniciarEdicaoObjetoSelecionado()}
             onSalvarEdicao={salvarEdicaoObjeto}
             onCancelarEdicao={cancelarEdicaoObjeto}
-            onAlternarTravamento={alternarTravamentoObjetoSelecionado}
+            onAlternarTravamento={() => alternarTravamentoObjetoSelecionado()}
             deltaPd={deltaPdObjeto}
             onDeltaPd={setDeltaPdObjeto}
             aplicandoDano={aplicandoDanoObjeto}
@@ -6603,49 +6775,6 @@ export function VttClient({
             excluindo={excluindoObjeto}
             onExcluir={excluirObjetoSelecionado}
             onFechar={() => trocarFerramenta("interagir")}
-          />
-        )}
-        {ferramenta === "imagens" && ehNarrador && (
-          <PainelImagens
-            imagens={imgs.imagens}
-            urlsAssinadas={imgs.urls}
-            selecionadaId={imgs.selecionadaId}
-            onSelecionar={imgs.setSelecionadaId}
-            onAlternarVisivel={(img) => { void imgs.ajustar(img, { visivel: !img.visivel }); }}
-            onAlternarTravado={(img) => { void imgs.ajustar(img, { travado: !img.travado }); }}
-            onMudarOrdem={(img, delta) => { void imgs.mudarOrdem(img, delta); }}
-            onRemover={removerImagem}
-            onAjustar={(img, ajuste) => { void imgs.ajustar(img, ajuste); }}
-            onEnviarArquivo={escolherArquivoDeImagem}
-            onAbrirBiblioteca={() => { setBibliotecaAberta(true); void imgs.carregarBiblioteca(); }}
-            onFechar={() => trocarFerramenta("interagir")}
-          />
-        )}
-        {/* BIBLIOTECA — recolocar um arquivo que a campanha já tem, sem
-            upload nenhum. Fica fora do painel (e não dentro dele)
-            porque é uma grade de miniaturas: na coluna de 400px ela
-            caberia com duas por linha e viraria uma lista. */}
-        {ferramenta === "imagens" && ehNarrador && bibliotecaAberta && (
-          <BibliotecaImagens
-            imagens={imgs.biblioteca}
-            carregando={imgs.carregandoBiblioteca}
-            urls={imgs.urls}
-            jaTemFundo={imgs.jaTemFundo}
-            ocupado={imgs.ocupado}
-            onColocar={(img, papel) => {
-              // Sem gesto no mapa, o tile nasce no CENTRO da cena — o
-              // mesmo lugar onde o fundo nasceria. Arrastar depois é um
-              // gesto; adivinhar um canto não é.
-              const centro = {
-                q: Math.round((estadoCena?.cena.largura ?? 1) / 2) - 1,
-                r: Math.round((estadoCena?.cena.altura ?? 1) / 2) - 1,
-              };
-              void imgs.colocarDaBiblioteca(img, papel, centro);
-              setBibliotecaAberta(false);
-            }}
-            onExcluir={(img) => { void imgs.excluirDaBiblioteca(img); }}
-            erro={imgs.erro}
-            onFechar={() => setBibliotecaAberta(false)}
           />
         )}
         {envioCena && (
@@ -7017,6 +7146,32 @@ export function VttClient({
           if (!p && fluxoTokenRef.current?.fase === "posicionando") setFluxoToken(null);
         }}
         onFocarToken={focarTokenPeloPainel}
+        onAbaVisivel={setAbaPainel}
+        imagens={{
+          biblioteca: imgs.biblioteca,
+          carregando: imgs.carregandoBiblioteca,
+          onCarregar: imgs.carregarBiblioteca,
+          imagensCena: ehNarrador ? imgs.imagens : [],
+          urls: imgs.urls,
+          selecionadaCenaId: imgs.selecionadaId,
+          onSelecionarCena: imgs.setSelecionadaId,
+          ocupado: imgs.ocupado,
+          erro: imgs.erro,
+          onEnviarArquivo: (arquivo) => setEnvioCena({ arquivo, ancora: ancoraParaImagem() }),
+          onAjustarMapa: ajustarMapaAImagem,
+          onDesfazer: desfazer,
+          onAjustar: (img, ajuste) => { void imgs.ajustar(img, ajuste); },
+          onRemoverDaCena: removerImagem,
+          onColocar: (img, papel) => {
+            const centro = {
+              q: Math.round((estadoCena?.cena.largura ?? 1) / 2) - 1,
+              r: Math.round((estadoCena?.cena.altura ?? 1) / 2) - 1,
+            };
+            void imgs.colocarDaBiblioteca(img, papel, centro);
+          },
+          onExcluir: imgs.excluirDaBiblioteca,
+          onUsarNoRetrato: tokenSelecionado?.podeControlar ? usarNoRetrato : null,
+        }}
       />
 
       {cenaVisivelId !== cenaIdCamera && (
@@ -7033,9 +7188,10 @@ export function VttClient({
         onFechar={fecharMenuContextual}
         /* A espinha diz sobre O QUE é o menu (mapa ou token) e o
            cabeçalho diz QUAL — o nome do token ou a coordenada do hex. */
-        codigo={menuContextual?.tokenId ? "Token" : "Célula"}
+        codigo={menuContextual?.tokenId ? "Token" : menuContextual?.objetoId ? "Objeto" : "Célula"}
         alvo={menuContextual
-          ? (menuContextual.tokenId ? tokenPorId.get(menuContextual.tokenId)?.nome : undefined)
+          ? (menuContextual.tokenId ? tokenPorId.get(menuContextual.tokenId)?.nome
+            : estadoCena?.objetos.find((o) => o.id === menuContextual.objetoId)?.nome)
             ?? `${menuContextual.hex.q}, ${menuContextual.hex.r}`
           : undefined}
       />

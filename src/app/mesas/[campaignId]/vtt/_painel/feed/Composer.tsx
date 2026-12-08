@@ -139,7 +139,7 @@ export function Composer({
   onLimparErro: () => void;
   ultimaEnviada: string | null;
   /** Imagem anexada, ainda local — sobe só no envio. */
-  anexo?: { arquivo: File; previewUrl: string } | null;
+  anexo?: { nome: string; previewUrl: string } | null;
   /** Abre o modal de envio; com arquivo (colado), já no enquadramento. */
   onAnexar?: (arquivo?: File) => void;
   onRemoverAnexo?: () => void;
@@ -455,7 +455,7 @@ export function Composer({
       {anexo && (
         <div className="pn-composer-anexo" data-testid="painel-composer-anexo">
           <img className="pn-composer-anexo-img" src={anexo.previewUrl} alt="" />
-          <span className="pn-composer-anexo-nome" title={anexo.arquivo.name}>{anexo.arquivo.name}</span>
+          <span className="pn-composer-anexo-nome" title={anexo.nome}>{anexo.nome}</span>
           <button
             type="button"
             className="pn-composer-anexo-remover"

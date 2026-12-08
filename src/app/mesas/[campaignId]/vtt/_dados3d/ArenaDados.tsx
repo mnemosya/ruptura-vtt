@@ -312,6 +312,7 @@ type FaceInfo = {
 export type PhysicsDieSpec = {
   id: string;
   sides: number;
+  sobrecarga?: boolean;
   /** Cor própria deste dado (ex.: o de Sobrecarga, laranja). */
   accent?: string;
   /** Corpo próprio, acima do estilo escolhido (o de Sobrecarga é brasa). */
@@ -513,7 +514,7 @@ export function PhysicsDiceArena({
   const containerRef = useRef<HTMLDivElement>(null);
   const onSettledRef = useRef(onSettled);
   onSettledRef.current = onSettled;
-  const diceSignature = dice.map((die) => `${die.id}:${die.sides}`).join("|");
+  const diceSignature = dice.map((die) => `${die.id}:${die.sides}:${!!die.sobrecarga}`).join("|");
 
   useEffect(() => {
     const el = containerRef.current;
@@ -721,7 +722,18 @@ export function PhysicsDiceArena({
         sleepSpeedLimit: 0.14,
         sleepTimeLimit: 0.55,
       });
-      body.addShape(model.shape);
+      // O Cannon gira em torno da origem do corpo. Deslocar o sólido
+      // para o lado de 8–10 deixa o centro de massa do lado oposto.
+      const centroDaForma = new CANNON.Vec3();
+      if (die.sobrecarga && die.sides === 10) {
+        const direcao = new THREE.Vector3();
+        for (const face of model.faces) {
+          if (face.value >= 8) direcao.add(face.normal);
+        }
+        direcao.normalize().multiplyScalar(0.02 * CIRCUNRAIO_ALVO * escala);
+        centroDaForma.set(direcao.x, direcao.y, direcao.z);
+      }
+      body.addShape(model.shape, centroDaForma);
       const column = index % columns;
       const row = Math.floor(index / columns);
       // O jitter de posição soma o textural de sempre com um pouco a
@@ -740,6 +752,9 @@ export function PhysicsDiceArena({
         randomBetween(0, Math.PI * 2),
         randomBetween(0, Math.PI * 2),
       );
+      // A posição de largada acima é a do sólido, já com a rotação inicial.
+      const deslocamento = body.quaternion.vmult(centroDaForma);
+      body.position.vsub(deslocamento, body.position);
       // Direção comum do punhado (sorteada) + um leque pequeno por dado,
       // pra eles se abrirem um pouco ao rolar. A FORÇA só entra como
       // MÓDULO (`lancamento.velocidadeHorizontal`/`velocidadeVertical`),
@@ -763,7 +778,13 @@ export function PhysicsDiceArena({
         randomBetween(-giro, giro),
       );
       world.addBody(body);
-      return { die, model, group, body, material, edgeGeo, edgeMaterial, estilizado, halo };
+      const sincronizarVisual = () => {
+        body.pointToWorldFrame(centroDaForma, deslocamento);
+        group.position.set(deslocamento.x, deslocamento.y, deslocamento.z);
+        group.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
+        halo?.seguir(deslocamento.x, deslocamento.y, deslocamento.z);
+      };
+      return { die, model, group, body, material, edgeGeo, edgeMaterial, estilizado, halo, sincronizarVisual };
     });
 
     const resize = () => {
@@ -785,12 +806,11 @@ export function PhysicsDiceArena({
       walls[3].position.z = arenaHalfZ - folga;
       walls.forEach((wall) => { wall.aabbNeedsUpdate = true; });
       world.broadphase.dirty = true;
-      physicalDice.forEach(({ body, group }) => {
+      physicalDice.forEach(({ body, sincronizarVisual }) => {
         body.position.x = dentro(body.position.x, arenaHalfX - folga);
         body.position.z = dentro(body.position.z, arenaHalfZ - folga);
         body.aabbNeedsUpdate = true;
-        group.position.set(body.position.x, body.position.y, body.position.z);
-        group.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
+        sincronizarVisual();
       });
       cenario?.ajustar(arenaHalfX, arenaHalfZ);
       floorMesh.scale.set(arenaHalfX / (floorMesh.geometry.parameters.width / 2), arenaHalfZ / (floorMesh.geometry.parameters.height / 2), 1);
@@ -811,11 +831,7 @@ export function PhysicsDiceArena({
       elapsed += dt;
       world.step(1 / 120, dt, 8);
 
-      physicalDice.forEach(({ body, group, halo }) => {
-        group.position.set(body.position.x, body.position.y, body.position.z);
-        group.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
-        halo?.seguir(body.position.x, body.position.y, body.position.z);
-      });
+      physicalDice.forEach(({ sincronizarVisual }) => sincronizarVisual());
 
       const stable = physicalDice.every(({ body }) =>
         body.velocity.lengthSquared() < 0.018 && body.angularVelocity.lengthSquared() < 0.025,

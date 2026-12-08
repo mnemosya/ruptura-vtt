@@ -710,10 +710,10 @@ export const VISIBILIDADES: { v: TableLogVisibility; label: string; dica: string
  * o escolhido marcado pela barra de acento. Fecha com clique fora, Esc
  * ou escolha; setas ↑/↓ andam pela lista.
  */
-export function Select({ label, value, onChange, options, disabled = false, labelOculto = false, className, testId }: {
+export function Select({ label, value, onChange, options, disabled = false, labelOculto = false, className, listaClassName, testId }: {
   label: string; value: string; onChange: (id: string) => void;
   options: { id: string; rotulo: string; valor?: string; icone?: ReactNode }[]; disabled?: boolean;
-  labelOculto?: boolean; className?: string; testId?: string;
+  labelOculto?: boolean; className?: string; listaClassName?: string; testId?: string;
 }) {
   const gatilho = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -760,6 +760,7 @@ export function Select({ label, value, onChange, options, disabled = false, labe
         className="rv-seletor-gatilho"
         aria-haspopup="listbox"
         aria-expanded={pos !== null}
+        aria-controls={pos ? `${idRotulo}-lista` : undefined}
         aria-labelledby={`${idRotulo} ${idRotulo}-valor`}
         data-testid={testId}
         disabled={disabled}
@@ -775,7 +776,8 @@ export function Select({ label, value, onChange, options, disabled = false, labe
       {pos && typeof document !== "undefined" && createPortal(
         <div
           ref={lista}
-          className="rv-seletor-lista"
+          id={`${idRotulo}-lista`}
+          className={`rv-seletor-lista${listaClassName ? ` ${listaClassName}` : ""}`}
           role="listbox"
           aria-label={label}
           style={{ left: pos.left, top: pos.top, minWidth: pos.width }}

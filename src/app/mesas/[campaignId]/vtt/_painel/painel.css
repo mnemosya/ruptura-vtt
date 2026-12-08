@@ -2852,8 +2852,49 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-chat .pn-chat-rolar:hover { filter: brightness(1.12); }
 .rv-pn-chat .pn-chat-pendencia-resolvida { color: #22d3aa; }
 
-/* Última entrada recebida: mesma posição relativa ao painel da trilha B. */
-.rv-chat-notificacao { position: absolute; right: calc(var(--rv-painel-aberto-ocupa, 0px) + 16px); bottom: 26px; z-index: 22; width: min(310px, calc(100vw - var(--rv-painel-aberto-ocupa, 0px) - 32px)); animation: rv-chat-notificacao-entrar .25s cubic-bezier(.2,.8,.2,1) both; }
+/* Avisos e console dividem a mesma âncora à direita do mapa. */
+.rv-rodape-direito {
+  position: absolute;
+  right: calc(var(--rv-painel-aberto-ocupa, 0px) + 16px);
+  bottom: 26px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: max(0px, calc(100% - var(--rv-painel-aberto-ocupa, 0px) - 32px));
+}
+.rv-rodape-direito:has(.rc-dock) {
+  bottom: var(--rv-console-base, 18px);
+  z-index: 46;
+}
+.rv-rodape-console { max-width: 100%; }
+.rv-rodape-console:empty { display: none; }
+.rv-rodape-console .rc-dock {
+  position: static;
+  width: 296px;
+  max-width: 100%;
+  transform: none;
+  animation: none;
+}
+.rv-rodape-console .rc-dock-info { flex: 1; min-width: 0; }
+.rv-rodape-console .rc-dock-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-rodape-console .rv-console-carregando {
+  pointer-events: none;
+}
+.rv-console-carregando .rc-dock-av { color: var(--rv-ink-dim); }
+.rv-console-carregando :is(.rc-dock-bar, .rc-dock-val) {
+  background: linear-gradient(110deg, #142b36 25%, #224351 50%, #142b36 75%) 0 0 / 220% 100%;
+  animation: rv-console-varredura 1.5s ease-in-out infinite;
+}
+@keyframes rv-console-varredura {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-console-carregando :is(.rc-dock-bar, .rc-dock-val) { animation: none; }
+}
+.rv-chat-notificacao { width: 310px; max-width: 100%; animation: rv-chat-notificacao-entrar .25s cubic-bezier(.2,.8,.2,1) both; }
 .rv-chat-notificacao > button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border: 0; border-left: 3px solid #00d4ff; background: rgba(6,18,28,.94); color: #cfeff4; text-align: left; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .rv-chat-notificacao > button:hover { background: rgba(12,31,43,.98); }
 .rv-chat-notificacao > button:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
