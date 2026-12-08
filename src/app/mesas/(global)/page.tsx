@@ -25,6 +25,7 @@ import { readOnlineSession } from "../../../lib/campaign/onlineSessionActions";
 import { readNetworkPresence } from "../../../lib/campaign/userProfileActions";
 import { heartbeatAccountPresence } from "../../../lib/campaign/accountPresenceActions";
 import { getCurrentUser } from "../../../lib/auth/session";
+import { getScopedTableClient } from "../../../lib/auth/scopedClient";
 import {
   getCampaignParticipantInfo,
   listCampaignMembers,
@@ -85,7 +86,7 @@ async function loadNarratorExtras(
   });
   return {
     memberCount: active.length,
-    characterCount: vivos.length,
+    characterCount: elencoCru.length,
     people: active.map((m) => ({
       userId: m.user_id,
       name: info.get(m.user_id)?.display_name ?? "Participante",
@@ -117,26 +118,33 @@ export default async function MesasPage() {
           brutos.set(campaign.id, elencoCru);
           return { campaign, role: "narrator", controlledCharacterCount: null, ...extras, ...sessionFields, elenco: [] };
         }
-        let controlledCharacterCount = 0;
-        try {
-          const meus = await listControlledCharacters(campaign.id);
-          controlledCharacterCount = meus.length;
-          brutos.set(campaign.id, meus.filter(ehPersonagemDeJogador).map((c) => ({
-            id: c.id, nome: c.name, classe: classeDe(c), jogador: null, eu: true, avatarId: c.avatar_image_id ?? null,
-          })));
-        } catch {
-          controlledCharacterCount = 0;
-        }
+        const client = await getScopedTableClient();
+        const [grupo, meus] = await Promise.all([
+          client.rpc("list_campaign_character_allies", { p_campaign_id: campaign.id })
+            .select("id, name, avatar_image_id").order("name").order("id"),
+          listControlledCharacters(campaign.id).catch(() => []),
+        ]);
+        const meusPorId = new Map(meus.map((c) => [c.id, c]));
+        const aliados = (grupo.data ?? []) as Pick<CharacterRecord, "id" | "name" | "avatar_image_id">[];
+        const elencoCru: ElencoCru = aliados.map((aliado) => {
+          const meu = meusPorId.get(aliado.id);
+          return {
+            id: aliado.id, nome: aliado.name, avatarId: aliado.avatar_image_id ?? null,
+            classe: meu ? classeDe(meu) : null, jogador: null, eu: !!meu,
+          };
+        });
+        elencoCru.sort((a, b) => Number(b.eu) - Number(a.eu));
+        brutos.set(campaign.id, elencoCru);
         return {
           campaign,
           ...sessionFields,
           role: "player",
-          controlledCharacterCount,
+          controlledCharacterCount: meus.length,
           // RLS: quem é só jogador enxerga apenas a própria linha em
           // `campaign_members` — não dá para contar a mesa inteira aqui,
           // e inventar um número seria pior do que não mostrar.
           memberCount: null,
-          characterCount: controlledCharacterCount,
+          characterCount: grupo.error ? null : elencoCru.length,
           people: [],
           elenco: [],
         };

@@ -1,0 +1,20 @@
+.v1-chegada { display: none; }
+.v1-chegada[data-aguardando],
+.v1-chegada[data-ativa] {
+  position: fixed; inset: 0; z-index: 9990; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: repeating-linear-gradient(0deg, rgba(0,212,255,0.05) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, rgba(7, 9, 15, 0.82) 0%, #07090f 75%);
+  font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.32em; color: rgba(143, 236, 255, 0.85);
+}
+.v1-chegada[data-ativa] {
+  animation: v1-chegada-abre 0.7s cubic-bezier(0.23, 1, 0.32, 1) 0.25s both;
+}
+.v1-chegada-ponto {
+  width: 6px; height: 6px; border-radius: 50%; background: #00d4ff; box-shadow: 0 0 8px #00d4ff;
+  animation: v1-chegada-pisca 0.9s ease-in-out infinite;
+}
+@keyframes v1-chegada-abre { from { opacity: 1; } to { opacity: 0; } }
+@keyframes v1-chegada-pisca { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .v1-chegada-ponto { animation: none; }
+}

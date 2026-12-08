@@ -69,8 +69,8 @@ export interface CampaignCardData {
   controlledCharacterCount: number | null;
   /** Participantes ativos. null quando a RLS não permite contar (conta só jogadora). */
   memberCount: number | null;
-  /** Personagens visíveis para esta conta nesta campanha. */
-  characterCount: number;
+  /** Total de PJs no elenco da campanha. null quando a consulta falha. */
+  characterCount: number | null;
   /** Participantes com nome de exibição — só chega preenchido para o narrador. */
   people: { userId: string; name: string }[];
   /** Os primeiros personagens de jogador, para os retratos do destaque. */
@@ -375,7 +375,7 @@ function Destaque({ data, arteAnterior, onEntrar }: { data: CampaignCardData; ar
   const aoVivo = !!latestSession && latestSession.ended_at === null;
   const regiao = nomeDaRegiao(campaign);
   const elenco = data.elenco ?? [];
-  const extra = data.characterCount - elenco.length;
+  const extra = (data.characterCount ?? 0) - elenco.length;
   const sobrancelha = aoVivo ? "Sessão em andamento"
     : latestSession ? `Última sessão · ${relativeTime(latestSession.started_at)}` : "Sem sessões registradas";
   const presenca = textoDeParticipantes(narratorOnline, playerCount);
@@ -399,7 +399,7 @@ function Destaque({ data, arteAnterior, onEntrar }: { data: CampaignCardData; ar
         </div>
         <div className="v1-destaque-base">
           <div className="v1-elenco">
-            <span className="v1-desliza-a v1-d2 v1-elenco-rotulo">Elenco · {data.characterCount}</span>
+            <span className="v1-desliza-a v1-d2 v1-elenco-rotulo">{data.characterCount === null ? "Elenco indisponível" : `Elenco · ${data.characterCount}`}</span>
             <div className="v1-elenco-retratos">
               {elenco.map((m, i) => <Retrato key={m.id} m={m} delay={0.2 + i * 0.05} />)}
               {extra > 0 && <div className="v1-pop-a v1-retrato-extra" style={{ animationDelay: `${(0.2 + elenco.length * 0.05).toFixed(2)}s` }}>+{extra}</div>}

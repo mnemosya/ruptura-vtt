@@ -6,7 +6,7 @@
  */
 
 import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
-import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem } from "../../../../join/[token]/JoinTelas";
+import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem, TelaJoinVerificando } from "../../../../join/[token]/JoinTelas";
 import "../../../../_design/auth.css";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   assertDevRouteAllowed();
   const { tela } = await searchParams;
   switch (tela) {
+    case "verificando":
+      return <TelaJoinVerificando />;
     case "login":
       return <TelaJoinLogin token="demo" campanha={CAMPANHA} />;
     case "login-email":

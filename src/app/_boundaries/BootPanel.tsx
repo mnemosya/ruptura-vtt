@@ -17,7 +17,7 @@ export function BootPanel({
   return (
     <div
       className="mo-boot-in"
-      style={continuacao ? { animationDelay: "0ms", animationDuration: "0.01ms" } : undefined}
+      style={continuacao ? { animation: "none" } : undefined}
     >
       <div className="mo-boot" role="status">
         <span className="mo-boot-label">
