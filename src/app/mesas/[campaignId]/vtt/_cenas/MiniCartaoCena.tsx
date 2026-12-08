@@ -16,6 +16,7 @@
  * servir pra decidir sem abrir nada: dois selos, cada um uma cor.
  */
 
+import { MoreVertical } from "lucide-react";
 import type { PosicaoJogador } from "../../../../../lib/vtt/sceneStorage";
 import { useDicaFlutuante } from "../_shell/DicaFlutuante";
 
@@ -25,19 +26,14 @@ export interface PropsMiniCartaoCena {
   miniaturaUrl: string | null;
   /** Esta é a cena que o narrador está olhando. */
   vista: boolean;
-  /**
-   * A MESA está aqui — é a cena apresentada no palco. Vem da cena, não
-   * da contagem de jogadores: é o mesmo dado que o cartão grande usa
-   * pro selo "Jogadores aqui", e é o que responde "pra onde a mesa está
-   * olhando" mesmo quando ninguém foi individualmente atribuído.
-   */
-  apresentada: boolean;
-  /** Jogadores MANDADOS especificamente pra esta cena (ver `PosicaoJogador`). */
+  /** Jogadores nesta cena, incluindo quem segue a cena apresentada. */
   jogadoresAqui: PosicaoJogador[];
   /** Quantos jogadores a campanha tem — é o que distingue "todos" de "alguns". */
   totalJogadores: number;
   ocupada: boolean;
   onAbrir: () => void;
+  menuAberto?: boolean;
+  onMenu?: (x: number, y: number, gatilho: HTMLElement, alternar: boolean) => void;
   /**
    * O ARRASTO. A miniatura era o único lugar onde uma cena aparecia sem
    * poder ser pega: dentro de uma pasta expandida no trilho, tirá-la
@@ -58,20 +54,16 @@ export interface PropsMiniCartaoCena {
  * uma cena vazia, e um selo só de "tem gente" esconderia justamente
  * isso.
  */
-function presenca(apresentada: boolean, aqui: number, total: number): "nenhum" | "alguns" | "todos" {
-  // A cena APRESENTADA é onde a mesa está, por definição — é o palco.
-  // Contar jogadores só distingue o caso em que alguns foram mandados
-  // pra OUTRA cena (0118, "dividir o grupo").
-  if (apresentada) return total > 0 && aqui > 0 && aqui < total ? "alguns" : "todos";
+function presenca(aqui: number, total: number): "nenhum" | "alguns" | "todos" {
   if (aqui <= 0) return "nenhum";
   return total > 0 && aqui >= total ? "todos" : "alguns";
 }
 
 export function MiniCartaoCena(p: PropsMiniCartaoCena) {
   const quantos = p.jogadoresAqui.length;
-  const estado = presenca(p.apresentada, quantos, p.totalJogadores);
+  const estado = presenca(quantos, p.totalJogadores);
   const textoMesa = estado === "todos"
-    ? "A mesa está aqui"
+    ? "Todos os jogadores estão aqui"
     : `${quantos} de ${p.totalJogadores} jogadores aqui`;
   // A dica sai na COR do selo que ela explica — ver `useDicaFlutuante`.
   const dicaVoce = useDicaFlutuante("Você está aqui", { acento: "var(--rv-am)" });
@@ -87,6 +79,12 @@ export function MiniCartaoCena(p: PropsMiniCartaoCena) {
       draggable={p.arrastavel || undefined}
       onDragStart={p.onArrastarInicio}
       onDragEnd={p.onArrastarFim}
+      onContextMenu={p.onMenu && !p.ocupada ? (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const gatilho = event.currentTarget.querySelector<HTMLButtonElement>(".rv-minicena-mais");
+        if (gatilho) p.onMenu?.(event.clientX, event.clientY, gatilho, false);
+      } : undefined}
     >
       <button
         type="button" className="rv-minicena-btn"
@@ -121,6 +119,14 @@ export function MiniCartaoCena(p: PropsMiniCartaoCena) {
           )}
         </span>
       </button>
+      {p.onMenu && (
+        <button type="button" className="rv-minicena-mais" aria-label={`Mais ações de ${p.nome}`}
+          aria-haspopup="menu" aria-expanded={p.menuAberto ?? false} disabled={p.ocupada}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            p.onMenu?.(rect.left, rect.bottom + 4, event.currentTarget, true);
+          }}><MoreVertical size={13} aria-hidden /></button>
+      )}
     </li>
   );
 }

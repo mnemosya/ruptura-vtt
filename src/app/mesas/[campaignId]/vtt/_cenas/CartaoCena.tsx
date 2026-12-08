@@ -10,7 +10,7 @@
  * Os dois selos do cartão são a separação da 0111 em forma visível:
  *
  *   · VOCÊ ESTÁ AQUI     — a cena que este narrador abriu;
- *   · JOGADORES AQUI     — `vtt_campaign_stage.presented_scene_id`.
+ *   · JOGADORES AQUI     — há jogadores nesta cena.
  *
  * Eles existem SEPARADOS porque podem apontar pra cenas diferentes, e é
  * exatamente essa distância que o narrador precisa enxergar pra confiar
@@ -30,19 +30,23 @@ import { MencoesDaCena } from "./MencoesDaCena";
 import { useEffect, useRef, useState } from "react";
 import {
   Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, Copy,
-  MonitorPlay, MoreVertical, Pencil, SlidersHorizontal, Trash2, Users, X,
+  Loader2, MonitorPlay, MoreVertical, Pencil, SlidersHorizontal, Trash2, Users, UsersRound, X,
 } from "lucide-react";
 import { ehEnter } from "../../../../_design/teclado";
+import { useDicaPortal } from "../_painel/ui/DicaPortal";
 import type {
   CartaoCena as DadosCartaoCena, ModoDuplicacao, PosicaoJogador,
 } from "../../../../../lib/vtt/sceneStorage";
 
-type Modo = "normal" | "renomeando" | "duplicando" | "excluindo" | "jogadores";
+export type EdicaoCartaoCena = "renomeando" | "duplicando" | "excluindo" | "jogadores";
+type Modo = "normal" | EdicaoCartaoCena;
 
 export interface PropsCartaoCena {
   cena: DadosCartaoCena;
   /** Esta é a cena que o narrador está olhando. */
   vista: boolean;
+  edicaoSolicitada?: { modo: EdicaoCartaoCena };
+  onConcluirEdicaoSolicitada?: () => void;
   /**
    * URL assinada da miniatura, quando existe e quando já foi emitida.
    * `null` é o caso NORMAL — cena sem fundo, assinatura ainda em voo,
@@ -77,6 +81,8 @@ export interface PropsCartaoCena {
   /** Todos os jogadores da campanha, para a lista de "trazer para cá". */
   todosJogadores: PosicaoJogador[];
   onMoverJogadores: (userIds: string[]) => void;
+  reagrupando?: boolean;
+  onReagruparAqui: () => void;
   /** Reordenar pelo teclado — o arrasto não é alcançável sem mouse. */
   onMover: (direcao: -1 | 1) => void;
   podeSubir: boolean;
@@ -94,7 +100,7 @@ export interface PropsCartaoCena {
 }
 
 /** Medidas do menu — só para escolher onde ele cabe; quem desenha é o CSS. */
-const ALTURA_MENU = 252;
+export const ALTURA_MENU_CENA = 310;
 const LARGURA_MENU = 176;
 
 /**
@@ -107,17 +113,27 @@ const LARGURA_MENU = 176;
 function posicaoDoMenu(botao: HTMLElement | null): { left: number; top: number } | null {
   if (!botao) return null;
   const b = botao.getBoundingClientRect();
-  const cabeEmbaixo = window.innerHeight - b.bottom > ALTURA_MENU + 8;
+  const cabeEmbaixo = window.innerHeight - b.bottom > ALTURA_MENU_CENA + 8;
   return {
-    left: Math.max(8, b.right - LARGURA_MENU),
-    top: cabeEmbaixo ? b.bottom + 4 : Math.max(8, b.top - ALTURA_MENU - 4),
+    left: Math.max(8, Math.min(b.right - LARGURA_MENU, window.innerWidth - LARGURA_MENU - 8)),
+    top: cabeEmbaixo ? b.bottom + 4 : Math.max(8, b.top - ALTURA_MENU_CENA - 4),
   };
 }
 /** Quantos nomes de jogador cabem antes de virar contagem. Ver `rv-cena-selos`. */
 const JOGADORES_VISIVEIS = 3;
 
 export function CartaoCena(p: PropsCartaoCena) {
-  const [modo, setModo] = useState<Modo>("normal");
+  const dicaApresentar = useDicaPortal("Apresentar aos jogadores");
+  const dicaConfigurar = useDicaPortal("Parâmetros da cena");
+  const dicaMenu = useDicaPortal("Mais ações");
+  const [modo, definirModo] = useState<Modo>("normal");
+  useEffect(() => {
+    if (p.edicaoSolicitada) definirModo(p.edicaoSolicitada.modo);
+  }, [p.edicaoSolicitada]);
+  function setModo(novo: Modo) {
+    definirModo(novo);
+    if (novo === "normal" && p.edicaoSolicitada) p.onConcluirEdicaoSolicitada?.();
+  }
   const [rascunho, setRascunho] = useState(p.cena.nome);
   const [menuAberto, setMenuAberto] = useState(false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -186,11 +202,6 @@ export function CartaoCena(p: PropsCartaoCena) {
     p.onRenomear(limpo);
   }
 
-  function doMenu(acao: () => void) {
-    setMenuAberto(false);
-    acao();
-  }
-
   return (
     <li
       className="rv-cena-ladrilho"
@@ -209,6 +220,16 @@ export function CartaoCena(p: PropsCartaoCena) {
       onDrop={p.arrasto.onDrop}
       onDragEnd={p.arrasto.onDragEnd}
       onDragLeave={p.arrasto.onDragLeave}
+      onContextMenu={(e) => {
+        e.stopPropagation();
+        if (modo !== "normal" || p.ocupada || (e.target instanceof Element && e.target.closest("input,textarea,select"))) return;
+        e.preventDefault();
+        setMenuCaixa({
+          left: Math.max(8, Math.min(e.clientX, window.innerWidth - LARGURA_MENU - 8)),
+          top: Math.max(8, Math.min(e.clientY, window.innerHeight - ALTURA_MENU_CENA - 8)),
+        });
+        setMenuAberto(true);
+      }}
     >
       {/* O MAPA é o cartão. Reconhecer uma cena é reconhecer o desenho
           dela — foi por isso que a miniatura saiu de 44px na lateral de
@@ -229,7 +250,7 @@ export function CartaoCena(p: PropsCartaoCena) {
 
         <span className="rv-cena-selos">
           {p.vista && <span className="rv-cena-selo" data-tipo="vista">Você está aqui</span>}
-          {p.cena.apresentada && (
+          {p.jogadoresAqui.length > 0 && (
             <span className="rv-cena-selo" data-tipo="mesa">
               <Users size={11} aria-hidden="true" /> Jogadores aqui
             </span>
@@ -382,6 +403,7 @@ export function CartaoCena(p: PropsCartaoCena) {
         )}
 
         {p.erro && <span className="rv-cena-erro" role="alert">{p.erro}</span>}
+        {p.reagrupando && <span className="rv-cena-estado" role="status"><Loader2 size={13} className="rv-girando" aria-hidden="true" /> Reagrupando…</span>}
       </span>
 
       <span className="rv-cena-acoes">
@@ -393,12 +415,12 @@ export function CartaoCena(p: PropsCartaoCena) {
           <button
             type="button" className="rv-cena-mini-btn" data-tipo="apresentar"
             aria-label={`Apresentar "${p.cena.nome}" aos jogadores`}
-            title="Apresentar aos jogadores"
             data-testid="cena-apresentar"
             disabled={p.ocupada} onClick={p.onApresentar}
+            {...dicaApresentar.alvo}
           >
             <MonitorPlay size={15} aria-hidden />
-            <span className="rv-dica rv-dica--acima">Apresentar aos jogadores</span>
+            {dicaApresentar.dica}
           </button>
         )}
         {/* Reordenar pelo teclado. O arrasto continua sendo o gesto
@@ -410,9 +432,10 @@ export function CartaoCena(p: PropsCartaoCena) {
             aria-label={`Parâmetros de "${p.cena.nome}"`}
             data-testid="cena-configurar"
             disabled={p.ocupada} onClick={p.onConfigurar}
+            {...dicaConfigurar.alvo}
           >
             <SlidersHorizontal size={15} aria-hidden />
-            <span className="rv-dica rv-dica--acima">Parâmetros da cena</span>
+            {dicaConfigurar.dica}
           </button>
         )}
 
@@ -424,6 +447,7 @@ export function CartaoCena(p: PropsCartaoCena) {
             aria-haspopup="menu"
             data-testid="cena-menu"
             disabled={p.ocupada}
+            {...dicaMenu.alvo}
             onClick={() => {
               // Medido AQUI, não num efeito: no efeito o menu já teria
               // renderizado uma vez sem posição — um quadro escondido
@@ -434,7 +458,7 @@ export function CartaoCena(p: PropsCartaoCena) {
             }}
           >
             <MoreVertical size={15} aria-hidden />
-            {!menuAberto && <span className="rv-dica rv-dica--acima">Mais ações</span>}
+            {!menuAberto && dicaMenu.dica}
           </button>
 
           {menuAberto && (
@@ -442,82 +466,116 @@ export function CartaoCena(p: PropsCartaoCena) {
               className="rv-cena-menu" role="menu" data-testid="cena-menu-lista"
               style={menuCaixa ? { left: menuCaixa.left, top: menuCaixa.top } : { visibility: "hidden" }}
             >
-              {/* Reordenar pelo teclado — o arrasto é o gesto natural mas
-                  não existe pra quem navega sem mouse. Saíram da fila de
-                  ações por espaço: quatro botões de 26px ao lado de um
-                  cartão de 420px comiam o NOME da cena, que é a razão de
-                  o cartão existir. Aqui continuam alcançáveis, rotulados
-                  e com o mesmo atalho de sempre. */}
-              <button
-                type="button" role="menuitem" className="rv-cena-menu-item"
-                data-testid="cena-subir"
-                disabled={!p.podeSubir}
-                onClick={() => doMenu(() => p.onMover(-1))}
-              ><ArrowUp size={12} aria-hidden="true" /> Subir na ordem</button>
-              <button
-                type="button" role="menuitem" className="rv-cena-menu-item"
-                data-testid="cena-descer"
-                disabled={!p.podeDescer}
-                onClick={() => doMenu(() => p.onMover(1))}
-              ><ArrowDown size={12} aria-hidden="true" /> Descer na ordem</button>
-              <span className="rv-cena-menu-fio" aria-hidden="true" />
-
-              {!arquivada && (
-                <button
-                  type="button" role="menuitem" className="rv-cena-menu-item"
-                  data-testid="cena-renomear"
-                  onClick={() => doMenu(() => setModo("renomeando"))}
-                ><Pencil size={12} aria-hidden="true" /> Renomear</button>
-              )}
-              {!arquivada && (
-                <button
-                  type="button" role="menuitem" className="rv-cena-menu-item"
-                  data-testid="cena-jogadores"
-                  onClick={() => doMenu(() => setModo("jogadores"))}
-                ><Users size={12} aria-hidden="true" /> Quem joga aqui…</button>
-              )}
-              <button
-                type="button" role="menuitem" className="rv-cena-menu-item"
-                data-testid="cena-duplicar"
-                onClick={() => doMenu(() => setModo("duplicando"))}
-              ><Copy size={12} aria-hidden="true" /> Duplicar…</button>
-
-              {arquivada ? (
-                <button
-                  type="button" role="menuitem" className="rv-cena-menu-item"
-                  data-testid="cena-restaurar"
-                  onClick={() => doMenu(p.onRestaurar)}
-                ><ArchiveRestore size={12} aria-hidden="true" /> Restaurar</button>
-              ) : (
-                <button
-                  type="button" role="menuitem" className="rv-cena-menu-item"
-                  data-testid="cena-arquivar"
-                  // A cena apresentada não arquiva (0116): a mesa ficaria
-                  // numa cena congelada. Desabilitado com o porquê no
-                  // título, em vez de ausente — some sem explicação seria
-                  // a pessoa procurando um item que ela viu ontem.
-                  disabled={p.cena.apresentada}
-                  title={p.cena.apresentada
-                    ? "Leve a mesa para outra cena antes de arquivar esta"
-                    : "Arquivar"}
-                  onClick={() => doMenu(p.onArquivar)}
-                ><Archive size={12} aria-hidden="true" /> Arquivar</button>
-              )}
-
-              <button
-                type="button" role="menuitem" className="rv-cena-menu-item" data-tipo="perigo"
-                data-testid="cena-excluir"
-                disabled={p.cena.apresentada}
-                title={p.cena.apresentada
-                  ? "Leve a mesa para outra cena antes de excluir esta"
-                  : "Excluir — arquivar é o caminho reversível"}
-                onClick={() => doMenu(() => setModo("excluindo"))}
-              ><Trash2 size={12} aria-hidden="true" /> Excluir…</button>
-              <MencoesDaCena sceneId={p.cena.id} />
+              <ItensMenuCena
+                {...p} quantidadeAqui={p.jogadoresAqui.length} totalJogadores={p.todosJogadores.length}
+                onEditar={setModo} onFechar={() => setMenuAberto(false)}
+              />
             </span>
           )}
         </span>
       </span>
     </li>
+  );
+}
+
+
+type PropsItensMenuCena = Pick<PropsCartaoCena,
+  "cena" | "podeSubir" | "podeDescer" | "onMover" | "onConfigurar" | "onReagruparAqui" |
+  "onRestaurar" | "onArquivar"
+> & {
+  quantidadeAqui: number;
+  totalJogadores: number;
+  onEditar: (modo: EdicaoCartaoCena) => void;
+  onFechar: () => void;
+};
+
+export function ItensMenuCena(p: PropsItensMenuCena) {
+  const arquivada = p.cena.arquivadaEm !== null;
+  function doMenu(acao: () => void) {
+    p.onFechar();
+    acao();
+  }
+  return (
+    <>
+      {!arquivada && (
+        <button type="button" role="menuitem" className="rv-cena-menu-item" onClick={() => doMenu(p.onConfigurar)}>
+          <SlidersHorizontal size={12} aria-hidden /> Parâmetros da cena
+        </button>
+      )}
+      <button
+        type="button" role="menuitem" className="rv-cena-menu-item"
+        data-testid="cena-subir"
+        disabled={!p.podeSubir}
+        onClick={() => doMenu(() => p.onMover(-1))}
+      ><ArrowUp size={12} aria-hidden="true" /> Subir na ordem</button>
+      <button
+        type="button" role="menuitem" className="rv-cena-menu-item"
+        data-testid="cena-descer"
+        disabled={!p.podeDescer}
+        onClick={() => doMenu(() => p.onMover(1))}
+      ><ArrowDown size={12} aria-hidden="true" /> Descer na ordem</button>
+      <span className="rv-cena-menu-fio" aria-hidden="true" />
+
+      {!arquivada && (
+        <button
+          type="button" role="menuitem" className="rv-cena-menu-item"
+          data-testid="cena-renomear"
+          onClick={() => doMenu(() => p.onEditar("renomeando"))}
+        ><Pencil size={12} aria-hidden="true" /> Renomear</button>
+      )}
+      {!arquivada && (
+        <button
+          type="button" role="menuitem" className="rv-cena-menu-item"
+          data-testid="cena-jogadores"
+          onClick={() => doMenu(() => p.onEditar("jogadores"))}
+        ><Users size={12} aria-hidden="true" /> Quem joga aqui…</button>
+      )}
+      {!arquivada && (
+        <button
+          type="button" role="menuitem" className="rv-cena-menu-item"
+          data-testid="cena-reagrupar-aqui"
+          disabled={p.totalJogadores === 0 || p.quantidadeAqui === p.totalJogadores}
+          onClick={() => doMenu(p.onReagruparAqui)}
+        ><UsersRound size={12} aria-hidden="true" /> Reagrupar aqui</button>
+      )}
+      <button
+        type="button" role="menuitem" className="rv-cena-menu-item"
+        data-testid="cena-duplicar"
+        onClick={() => doMenu(() => p.onEditar("duplicando"))}
+      ><Copy size={12} aria-hidden="true" /> Duplicar…</button>
+
+      {arquivada ? (
+        <button
+          type="button" role="menuitem" className="rv-cena-menu-item"
+          data-testid="cena-restaurar"
+          onClick={() => doMenu(p.onRestaurar)}
+        ><ArchiveRestore size={12} aria-hidden="true" /> Restaurar</button>
+      ) : (
+        <button
+          type="button" role="menuitem" className="rv-cena-menu-item"
+          data-testid="cena-arquivar"
+          // A cena apresentada não arquiva (0116): a mesa ficaria
+          // numa cena congelada. Desabilitado com o porquê no
+          // título, em vez de ausente — some sem explicação seria
+          // a pessoa procurando um item que ela viu ontem.
+          disabled={p.cena.apresentada}
+          title={p.cena.apresentada
+            ? "Leve a mesa para outra cena antes de arquivar esta"
+            : "Arquivar"}
+          onClick={() => doMenu(p.onArquivar)}
+        ><Archive size={12} aria-hidden="true" /> Arquivar</button>
+      )}
+
+      <button
+        type="button" role="menuitem" className="rv-cena-menu-item" data-tipo="perigo"
+        data-testid="cena-excluir"
+        disabled={p.cena.apresentada}
+        title={p.cena.apresentada
+          ? "Leve a mesa para outra cena antes de excluir esta"
+          : "Excluir — arquivar é o caminho reversível"}
+        onClick={() => doMenu(() => p.onEditar("excluindo"))}
+      ><Trash2 size={12} aria-hidden="true" /> Excluir…</button>
+      <MencoesDaCena sceneId={p.cena.id} />
+    </>
   );
 }
