@@ -1,0 +1,22 @@
+body:has(.estudo-objetos) {margin:0;background:#08141b;}
+.estudo-objetos {width:min(1060px,92vw); margin:clamp(24px,6vh,82px) auto;color:#e5eeeb;font-family:var(--font-body,system-ui),sans-serif}
+.estudo-objetos header {display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.estudo-objetos small,.estudo-objetos footer,.eo-modos button {font:12px ui-monospace,monospace}
+.estudo-objetos small {letter-spacing:.16em;color:#80a5ae}
+.estudo-objetos h1 {font-size:clamp(24px,4vw,38px);letter-spacing:-.035em;margin:5px 0 0}
+.eo-modos {display:flex;border:1px solid #32505b;padding:3px}
+.eo-modos button {color:#acc4c9;background:transparent;border:0;padding:8px 14px;cursor:pointer}
+.eo-modos button[aria-pressed=true] {background:#b7ebdf;color:#102726}
+.eo-mapa {width:100%;display:block;border:1px solid #34545e;box-sizing:border-box}
+.eo-peca {cursor:pointer;outline:none}
+.eo-arte {filter:drop-shadow(1px 2px 1.2px #041017aa)}
+.estudo-objetos footer {padding:14px 0;color:#9cb7be}
+.eo-tamanho {display:flex;align-items:center;gap:6px;margin-bottom:10px;color:#c8dbdb;font:12px ui-monospace,monospace}
+.eo-tamanho select,.eo-tamanho button {border:1px solid #32505b;background:#10252d;color:inherit;font:inherit;height:32px;cursor:pointer}
+.eo-tamanho select {padding:0 8px;margin-right:4px}
+.eo-tamanho button {width:32px;font-size:18px}
+.eo-tamanho button:disabled {opacity:.35;cursor:default}
+.eo-tamanho output {min-width:12ch;text-align:center}
+.eo-tamanho {flex-wrap:wrap}
+.eo-tamanho .eo-modos {margin-left:4px;padding:2px}
+.eo-tamanho .eo-modos button {width:auto;height:26px;padding:0 8px;font-size:12px;border:0}

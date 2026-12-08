@@ -89,6 +89,7 @@ import {
   type AreaVtt,
   type CorMarca,
   type ObjetoVtt,
+  type AcaoAbertura,
   type PresetObjeto,
   type GrauCoberturaObjeto,
   type CategoriaObjeto,
@@ -609,11 +610,19 @@ export async function lerObjetosCenaAction(params: { campaignId: string; sceneId
   }
 }
 
+export async function interagirAberturaAction(id: string, revisao: number, acao: AcaoAbertura):
+  Promise<ResultadoAcao<{ revision: number; trancada: boolean; bloqueiaMovimento: boolean }>> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client.rpc("vtt_interagir_abertura", { p_objeto: id, p_revisao: revisao, p_acao: acao });
+  return error || !data ? { ok: false, erro: error?.message ?? "Interação recusada." } : { ok: true, dados: data };
+}
+
 export interface CriarObjetoParams {
   campaignId: string;
   sceneId: string;
   nome: string;
   preset: PresetObjeto;
+  deslocamento?: { q: number; r: number };
   celulas: { q: number; r: number }[];
   bloqueiaMovimento: boolean;
   terrenoProjetado: "dificil" | null;
@@ -673,6 +682,8 @@ export async function moverObjetoAction(params: {
   campaignId: string;
   objectId: string;
   revisionEsperada: number;
+  rotacao?: number;
+  deslocamento?: { q: number; r: number };
   celulas: { q: number; r: number }[];
 }): Promise<ResultadoAcao<{ objeto: ObjetoVtt }>> {
   const v = await exigirAcesso(params.campaignId);

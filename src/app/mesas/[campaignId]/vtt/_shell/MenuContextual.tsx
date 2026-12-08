@@ -15,7 +15,8 @@
  * por teclado: setas move entre itens, Enter/Espaço ativa, Esc fecha.
  */
 
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useCamada } from "../../../../_design/camadas";
 
 export interface ItemMenuContextual {
   id: string;
@@ -38,7 +39,6 @@ export interface ItemMenuContextual {
   atalho?: string[];
 }
 
-const LARGURA_ESTIMADA = 216;
 const MARGEM = 8;
 
 export function MenuContextual({
@@ -58,9 +58,24 @@ export function MenuContextual({
   semEspinha?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const x = posicao?.x;
+  const y = posicao?.y;
+  const aberto = posicao !== null && itens.length > 0;
+  useCamada({ aberta: aberto, fechar: () => {
+    onFechar();
+    gatilhoRef?.current?.focus({ preventScroll: true });
+  } });
+
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    if (!aberto || !menu || x === undefined || y === undefined) return;
+    const { width, height } = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(MARGEM, Math.min(x, window.innerWidth - width - MARGEM))}px`;
+    menu.style.top = `${Math.max(MARGEM, Math.min(y, window.innerHeight - height - MARGEM))}px`;
+  }, [aberto, itens.length, x, y]);
 
   useEffect(() => {
-    if (!posicao) return;
+    if (!aberto) return;
     // Foco no MENU, não no primeiro item. Focar o item o fazia abrir já
     // "mirado" (fio e fundo de foco) mesmo quando o menu veio do mouse,
     // como se a escolha já estivesse feita. Com o foco no contêiner, as
@@ -68,12 +83,11 @@ export function MenuContextual({
     // e nada aparece selecionado antes de a pessoa escolher.
     const id = requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(id);
-  }, [posicao]);
+  }, [aberto, x, y]);
 
   useEffect(() => {
-    if (!posicao) return;
+    if (!aberto) return;
     function aoTeclar(e: KeyboardEvent) {
-      if (e.key === "Escape") { e.preventDefault(); onFechar(); gatilhoRef?.current?.focus(); return; }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const botoes = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
@@ -99,12 +113,9 @@ export function MenuContextual({
       window.removeEventListener("keydown", aoTeclar);
       window.removeEventListener("pointerdown", aoClicarFora);
     };
-  }, [posicao, onFechar, gatilhoRef]);
+  }, [aberto, onFechar, gatilhoRef]);
 
-  if (!posicao) return null;
-
-  const left = Math.min(posicao.x, window.innerWidth - LARGURA_ESTIMADA - MARGEM);
-  const top = Math.min(posicao.y, window.innerHeight - itens.length * 34 - 60);
+  if (!aberto) return null;
   /* Com uma ou duas opções a espinha era mais alta que o próprio
      conteúdo — o código ("TOKEN") e o ponto ciano viravam ruído em
      volta de um botão só. O menu compacto fica sem ela; o cabeçalho
@@ -117,7 +128,7 @@ export function MenuContextual({
       className={`rv-menu-contextual${compacto ? " rv-menu-contextual--compacto" : ""}`}
       role="menu"
       tabIndex={-1}
-      style={{ left: Math.max(MARGEM, left), top: Math.max(MARGEM, top), outline: "none" }}
+      style={{ outline: "none" }}
     >
       {/* A espinha usa literalmente a classe da janela de ferramenta:
           o menu passa a ser a mesma peça de móvel, não um primo parecido. */}
@@ -129,7 +140,7 @@ export function MenuContextual({
         </span>
       )}
       {alvo && <p className="rv-menu-cab">{alvo}</p>}
-      {itens.map((item, i) => (
+      {itens.map((item) => (
         <div key={item.id}>
           {item.separadorAntes && <span className="rv-menu-sep" role="separator" />}
           <button

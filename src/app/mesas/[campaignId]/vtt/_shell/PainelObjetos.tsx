@@ -11,7 +11,6 @@
  * QUATRO ESTADOS EXPLÍCITOS E MUTUAMENTE EXCLUSIVOS — a barra antiga
  * empilhava criação, seleção, movimento, edição, dano e exclusão numa
  * linha horizontal só, e nada dizia em que ponto do fluxo você estava:
- *   • "movendo"     — reposicionando um objeto que já existe;
  *   • "editando"    — formulário do objeto selecionado;
  *   • "selecionado" — identidade, PD, ações e zona destrutiva;
  *   • "criando"     — preset + seleção de células (estado inicial).
@@ -19,11 +18,12 @@
  * abertos, e enquanto um deles está em andamento nada mais aparece.
  */
 
+import { ArteObjeto } from "../_mapa/ArteObjeto";
 import { JanelaFerramenta } from "./JanelaFerramenta";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import {
-  Ban, Blocks, Box, BrickWall, Car, Check, Construction, Container, DoorClosed,
-  ChevronLeft, ChevronRight, Fence, Loader2, Lock, LockOpen, Minus, MousePointerClick, Move, Pencil,
+  Ban, Blocks, Box, BrickWall, Car, Check, Construction, Container, DoorClosed, PanelsTopLeft,
+  ChevronLeft, ChevronRight, Fence, Loader2, Lock, LockOpen, Minus,  Pencil,
   Plus, RectangleVertical, Shapes, Table, Trash2, TriangleAlert, } from "lucide-react";
 import { FAIXA_PD_POR_CATEGORIA, PRESETS_OBJETO } from "../_dominio/presetsObjeto";
 import {
@@ -45,6 +45,7 @@ export interface RascunhoEdicaoObjeto {
 
 /** PD ajustado na vitrine de criação — `pd: null` = nasce sem PD. */
 export interface AjustePdObjeto {
+  aberta?: boolean;
   categoria: CategoriaObjeto | null;
   pd: number | null;
 }
@@ -71,14 +72,14 @@ export interface PropsPainelObjetos {
    * Cria o objeto. `ajuste` leva o PD escolhido na vitrine ANTES de
    * criar (e a categoria que segue dele); ausente = valores do preset.
    */
+  encaixarNaGrade?: boolean;
+  onEncaixarNaGrade?: (valor: boolean) => void;
+  onAjusteDoGesto?: (ajuste: AjustePdObjeto) => void;
+  onFechadura?: () => void;
   onCriar: (ajuste?: AjustePdObjeto) => void;
   onCancelarSelecao: () => void;
 
   objetoSelecionado: ObjetoVtt | null;
-  objetoMovendo: ObjetoVtt | null;
-  movendo: boolean;
-  onConfirmarMover: () => void;
-  onIniciarMover: () => void;
   onDesmarcar: () => void;
 
   rascunho: RascunhoEdicaoObjeto | null;
@@ -121,8 +122,13 @@ const META_PRESET: Record<PresetObjeto, { Icone: typeof Box; curto: string }> = 
   barricada: { Icone: Construction, curto: "Barricada" },
   coluna: { Icone: RectangleVertical, curto: "Coluna" },
   grade: { Icone: Fence, curto: "Grade" },
+  janela: { Icone: PanelsTopLeft, curto: "Janela" },
   personalizado: { Icone: Shapes, curto: "Livre" },
 };
+
+const UMA_CELULA = [{ q: 0, r: 0 }];
+const DUAS_CELULAS = [{ q: 0, r: 0 }, { q: 1, r: 0 }];
+const temAbertura = (preset: PresetObjeto) => preset === "porta" || preset === "janela";
 
 const CHAVES_PRESET = Object.keys(PRESETS_OBJETO) as PresetObjeto[];
 const NIVEL_GRAU: Record<GrauCoberturaObjeto, number> = { parcial: 1, maior: 2, total: 3 };
@@ -173,12 +179,12 @@ function BarraPd({ pd, pdMax }: { pd: number; pdMax: number }) {
 }
 
 function Switch({
-  checked, onChange, disabled, rotulo, sub,
-}: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; rotulo: string; sub?: string }) {
+  checked, onChange, disabled, rotulo, sub, quadrado,
+}: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; rotulo: string; sub?: string; quadrado?: boolean }) {
   return (
-    <label className="rv-fp-switch">
+    <label className={quadrado ? "rv-fp-switch rv-obj-encaixe" : "rv-fp-switch"}>
       <input
-        type="checkbox" checked={checked} disabled={disabled}
+        type="checkbox" role={quadrado ? "switch" : undefined} checked={checked} disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
       <span className="rv-fp-switch-tr" aria-hidden="true" />
@@ -191,23 +197,23 @@ function Switch({
 }
 
 export function PainelObjetos(p: PropsPainelObjetos) {
-  const { objetoSelecionado: obj, objetoMovendo, rascunho } = p;
+  const { objetoSelecionado: obj, rascunho } = p;
   // Confirmação de exclusão vive AQUI (estado local de apresentação),
   // não em `VttClient`: é UI pura, some sozinha ao trocar de objeto, e
   // não precisa existir no fluxo de dados da cena.
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   useEffect(() => { setConfirmandoExclusao(false); }, [obj?.id]);
   // Prévia por hover na faixa de ícones: mostra a ficha SEM escolher.
+  const [aberturas, setAberturas] = useState<Partial<Record<PresetObjeto, boolean>>>({});
   const [espia, setEspia] = useState<PresetObjeto | null>(null);
   // PD ajustado POR PRESET antes de criar. Só guarda o que difere do
   // padrão — voltar ao número do preset apaga a entrada.
   const [pdAjustado, setPdAjustado] = useState<Partial<Record<PresetObjeto, number | null>>>({});
 
-  const estado: "movendo" | "editando" | "selecionado" | "criando" =
-    objetoMovendo ? "movendo" : obj && rascunho ? "editando" : obj ? "selecionado" : "criando";
+  const estado: "editando" | "selecionado" | "criando" =
+    obj && rascunho ? "editando" : obj ? "selecionado" : "criando";
 
   const modoTexto = {
-    movendo: "Movendo objeto",
     editando: "Editando objeto",
     selecionado: "Objeto selecionado",
     criando: "Criar objeto",
@@ -230,7 +236,9 @@ export function PainelObjetos(p: PropsPainelObjetos) {
   const espiando = espia !== null && espia !== p.presetObjeto;
   const presetMostrado = espiando ? espia! : p.presetObjeto;
   const defMostrado = PRESETS_OBJETO[presetMostrado];
-  const MetaMostrada = META_PRESET[presetMostrado];
+  const aberta = Boolean(aberturas[presetMostrado]);
+  const bloqueia = defMostrado.bloqueiaMovimento && !aberta;
+  const compacta = presetMostrado === "coluna" || (presetMostrado === "caixa" && p.celulasPendentes < 2);
   const pdDe = (k: PresetObjeto) => (k in pdAjustado ? pdAjustado[k]! : PRESETS_OBJETO[k].pd) ?? null;
   const pdMostrado = pdDe(presetMostrado);
   // Sem ajuste, a categoria é a do preset (fonte das regras); com
@@ -242,12 +250,19 @@ export function PainelObjetos(p: PropsPainelObjetos) {
     if (v === PRESETS_OBJETO[presetMostrado].pd) delete n[presetMostrado]; else n[presetMostrado] = v;
     return n;
   });
+  const pdEscolhido = pdDe(p.presetObjeto);
+  const categoriaEscolhida = catDe(p.presetObjeto);
+  const aberturaEscolhida = aberturas[p.presetObjeto];
+  const { onAjusteDoGesto } = p;
+  useLayoutEffect(() => {
+    onAjusteDoGesto?.({ pd: pdEscolhido, categoria: categoriaEscolhida, aberta: aberturaEscolhida });
+  }, [onAjusteDoGesto, pdEscolhido, categoriaEscolhida, aberturaEscolhida]);
   const criar = useCallback(() => {
     if (p.celulasPendentes === 0 || p.criando) return;
     const k = p.presetObjeto;
-    p.onCriar(k in pdAjustado ? { pd: pdDe(k), categoria: catDe(k) } : undefined);
+    p.onCriar(k in pdAjustado || aberturas[k] ? { pd: pdDe(k), categoria: catDe(k), aberta: aberturas[k] } : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.celulasPendentes, p.criando, p.presetObjeto, p.onCriar, pdAjustado]);
+  }, [p.celulasPendentes, p.criando, p.presetObjeto, p.onCriar, pdAjustado, aberturas]);
 
   // ↵ cria — só quando o foco não está num campo nem num botão (ali o
   // Enter já tem dono). É o fluxo de marcar células no mapa e confirmar.
@@ -276,31 +291,6 @@ export function PainelObjetos(p: PropsPainelObjetos) {
     >
 
       <div className="rv-fp-corpo jf-corpo rv-obj-corpo">
-        {/* ── MOVENDO ────────────────────────────────────────────── */}
-        {estado === "movendo" && objetoMovendo && (
-          <>
-            <div className="rv-fp-obj">
-              <span className="rv-fp-obj-nome">{objetoMovendo.nome}</span>
-              <div className="rv-fp-obj-props">
-                <span className="rv-fp-tag rv-fp-tag--cy">Reposicionando</span>
-                <span className="rv-fp-tag">{objetoMovendo.celulas.length} célula{objetoMovendo.celulas.length === 1 ? "" : "s"} originais</span>
-              </div>
-            </div>
-            <p className="rv-fp-instrucao">
-              <MousePointerClick size={13} />
-              <span>Clique ou arraste as células do novo local. O objeto fica esmaecido na posição antiga até você confirmar.</span>
-            </p>
-            <p
-              className={`rv-fp-status${p.celulasPendentes === 0 ? " rv-fp-status--neutro" : ""}`}
-              role="status" aria-live="polite"
-            >
-              {p.celulasPendentes > 0
-                ? <><strong>{p.celulasPendentes}</strong>&nbsp;célula{p.celulasPendentes === 1 ? "" : "s"} no novo local</>
-                : "Nenhuma célula escolhida ainda"}
-            </p>
-          </>
-        )}
-
         {/* ── EDITANDO ───────────────────────────────────────────── */}
         {estado === "editando" && obj && rascunho && (
           <>
@@ -316,9 +306,10 @@ export function PainelObjetos(p: PropsPainelObjetos) {
               <div className="rv-fp-grupo jf-grupo">
                 <span className="rv-fp-rotulo jf-rot">Movimento</span>
                 <Switch
-                  checked={rascunho.bloqueiaMovimento} disabled={p.salvandoEdicao}
-                  onChange={(v) => p.onRascunho((r) => ({ ...r, bloqueiaMovimento: v }))}
-                  rotulo="Bloqueia movimento" sub="Impede atravessar as células do objeto"
+                  checked={temAbertura(obj.preset) ? !rascunho.bloqueiaMovimento : rascunho.bloqueiaMovimento} disabled={p.salvandoEdicao || obj.trancada}
+                  onChange={(v) => p.onRascunho((r) => ({ ...r, bloqueiaMovimento: temAbertura(obj.preset) ? !v : v }))}
+                  rotulo={temAbertura(obj.preset) ? "Aberta" : "Bloqueia movimento"}
+                  sub={temAbertura(obj.preset) ? "Permite atravessar enquanto aberta" : "Impede atravessar as células do objeto"}
                 />
                 <Switch
                   checked={rascunho.terrenoProjetado === "dificil"} disabled={p.salvandoEdicao}
@@ -457,9 +448,11 @@ export function PainelObjetos(p: PropsPainelObjetos) {
             <div className="rv-fp-grupo jf-grupo">
               <span className="rv-fp-rotulo jf-rot" id="rv-fp-rot-acoes">Ações</span>
               <div className="rv-fp-grade-acoes" role="group" aria-labelledby="rv-fp-rot-acoes">
-                <button type="button" className="rv-btn" disabled={p.salvandoEdicao} onClick={p.onIniciarMover}>
-                  <Move size={14} /> Mover
-                </button>
+                {temAbertura(obj.preset) && p.onFechadura && <button type="button" className="rv-btn"
+                  disabled={p.salvandoEdicao} onClick={p.onFechadura}>
+                  {obj.trancada ? <LockOpen size={14}/> : <Lock size={14}/>}
+                  {obj.trancada ? "Destrancar" : "Trancar"}
+                </button>}
                 <button type="button" className="rv-btn" disabled={p.salvandoEdicao} onClick={p.onIniciarEdicao}>
                   <Pencil size={14} /> Editar
                 </button>
@@ -523,9 +516,15 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                   <ChevronLeft size={16} />
                 </button>
                 <span className="rv-obj-peca">
-                  <MetaMostrada.Icone size={56} strokeWidth={1.2} aria-hidden="true" />
+                  <svg width="120" height="56" viewBox={compacta ? "-32 -24 64 48" : "-23 -23 98 46"} aria-hidden="true">
+                    <ArteObjeto tipo={presetMostrado} celulas={compacta ? UMA_CELULA : DUAS_CELULAS} aberta={aberta}/>
+                  </svg>
                   <b>{defMostrado.rotulo}</b>
-                  <span className="jf-leg">{espiando ? "Prévia · clique pra escolher" : `${idxSel + 1} / ${CHAVES_PRESET.length}`}</span>
+                  {temAbertura(presetMostrado) && !espiando ? (
+                    <button type="button" className="rv-obj-abertura" aria-pressed={aberta} disabled={p.criando}
+                      aria-label={`Alternar abertura: ${defMostrado.rotulo}`}
+                      onClick={() => setAberturas(v => ({ ...v, [presetMostrado]: !aberta }))}>{aberta ? "Aberta" : "Fechada"}</button>
+                  ) : <span className="jf-leg">{espiando ? "Prévia · clique pra escolher" : `${idxSel + 1} / ${CHAVES_PRESET.length}`}</span>}
                 </span>
                 <button type="button" className="rv-obj-seta" aria-label="Próximo preset" disabled={p.criando}
                   onClick={() => p.onPresetObjeto(CHAVES_PRESET[(idxSel + 1) % CHAVES_PRESET.length])}>
@@ -533,10 +532,10 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                 </button>
               </div>
               <div className="rv-obj-medidores">
-                <div className="rv-obj-med" style={{ ["--jf-t" as string]: defMostrado.bloqueiaMovimento ? "#ff5f74" : "#f5a200" }}>
+                <div className="rv-obj-med" style={{ ["--jf-t" as string]: bloqueia ? "#ff5f74" : "#f5a200" }}>
                   <span className="jf-l">Movimento</span>
-                  <Segs n={defMostrado.bloqueiaMovimento ? 3 : defMostrado.terrenoProjetado === "dificil" ? 1 : 0} />
-                  <span className="rv-obj-v">{defMostrado.bloqueiaMovimento ? "Bloqueia" : defMostrado.terrenoProjetado === "dificil" ? "Custa ×2" : "Livre"}</span>
+                  <Segs n={bloqueia ? 3 : defMostrado.terrenoProjetado === "dificil" ? 1 : 0} />
+                  <span className="rv-obj-v">{bloqueia ? "Bloqueia" : defMostrado.terrenoProjetado === "dificil" ? "Custa ×2" : "Livre"}</span>
                 </div>
                 <div className="rv-obj-med" style={{ ["--jf-t" as string]: "#00d4ff" }}>
                   <span className="jf-l">Cobertura</span>
@@ -587,15 +586,10 @@ export function PainelObjetos(p: PropsPainelObjetos) {
               })}
             </div>
 
-            {/* A nota do preset — o porquê dos padrões — continua aqui. */}
-            <p className="jf-desc">{defMostrado.nota}</p>
-
-            <p className="rv-obj-status" role="status" aria-live="polite">
-              {p.celulasPendentes > 0
-                ? <><strong>{p.celulasPendentes}</strong>&nbsp;célula{p.celulasPendentes === 1 ? "" : "s"} selecionada{p.celulasPendentes === 1 ? "" : "s"}{p.celulasPendentes >= 64 ? " — limite atingido" : ""}</>
-                : "Nenhuma célula selecionada"}
-            </p>
           </>
+        )}
+        {(estado === "criando" || estado === "selecionado") && p.onEncaixarNaGrade && (
+          <Switch quadrado rotulo="Encaixar na grade" checked={p.encaixarNaGrade ?? true} onChange={p.onEncaixarNaGrade} />
         )}
       </div>
 
@@ -605,21 +599,6 @@ export function PainelObjetos(p: PropsPainelObjetos) {
           vivem no corpo por serem várias e de peso diferente). */}
       {estado !== "selecionado" && (
         <div className="rv-fp-rodape">
-          {estado === "movendo" && (
-            <>
-              <button
-                type="button" className="rv-btn rv-btn--pri rv-fp-primaria"
-                disabled={p.celulasPendentes === 0 || p.movendo}
-                onClick={p.onConfirmarMover}
-              >
-                {p.movendo ? <Loader2 size={14} className="rv-spin" /> : <Check size={14} />}
-                Confirmar novo local
-              </button>
-              <button type="button" className="rv-btn rv-btn--ghost rv-fp-primaria" disabled={p.movendo} onClick={p.onCancelarSelecao}>
-                <Ban size={14} /> Cancelar movimento
-              </button>
-            </>
-          )}
           {estado === "editando" && (
             <>
               <button
@@ -636,7 +615,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
           )}
           {estado === "criando" && (
             <>
-              <div className="jf-acao rv-obj-acao">
+              {p.celulasPendentes === 0 && p.onAjusteDoGesto ? <p className="jf-nota">Clique para colocar uma peça. Arraste para ocupar várias células.</p> : <div className="jf-acao rv-obj-acao">
                 <button
                   type="button" className="jf-prim"
                   disabled={p.celulasPendentes === 0 || p.criando}
@@ -647,9 +626,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                   {p.celulasPendentes > 0 && !p.criando && <kbd className="jf-kbd">↵</kbd>}
                 </button>
               </div>
-              <p className="jf-nota">
-                {p.celulasPendentes > 0 ? "Clicar de novo numa célula tira ela da seleção" : "Clicar num objeto do mapa seleciona ele"}
-              </p>
+              }
               {/* Secundária, não primária: descartar a seleção é o oposto
                   da ação da janela. */}
               {p.celulasPendentes > 0 && (

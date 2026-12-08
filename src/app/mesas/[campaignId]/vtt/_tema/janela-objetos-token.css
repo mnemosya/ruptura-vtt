@@ -9,7 +9,7 @@
 }
 .rv-obj-seta:hover:not(:disabled) { background: #112a39; color: #eaf6ff; }
 .rv-obj-peca { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
-.rv-obj-peca svg { color: var(--jf-acento); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--jf-acento) 45%, transparent)); }
+.rv-obj-peca svg { color: var(--jf-acento); filter: drop-shadow(1px 2px 1px #041017aa); }
 .rv-obj-peca b { font: 700 16px var(--rv-display), sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #eaf6ff; }
 .rv-obj-peca .jf-leg { margin-top: -4px; }
 .rv-obj-medidores { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #122a38; }
@@ -29,7 +29,7 @@
 }
 .rv-obj-pdctl button:hover:not(:disabled) { background: #112a39; color: #eaf6ff; }
 .rv-obj-pdctl button:disabled { opacity: .35; cursor: default; }
-.rv-obj-icones { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
+.rv-obj-icones { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
 .rv-obj-ic {
   height: 34px; padding: 0; border: 0; background: transparent; color: #4f7086;
   display: grid; place-items: center; cursor: pointer; transition: background 120ms ease-out, color 120ms ease-out;
@@ -37,8 +37,8 @@
 .rv-obj-ic:hover:not(:disabled) { background: #0f2735; color: #eaf6ff; }
 .rv-obj-ic[aria-pressed="true"] { color: var(--jf-acento); box-shadow: inset 0 -2px 0 var(--jf-acento); background: color-mix(in srgb, var(--jf-acento) 8%, transparent); }
 .rv-obj-ic:disabled { cursor: default; }
-.rv-obj-status { margin: -8px 0 0; font: 9.5px var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; color: #4f7086; }
-.rv-obj-status strong { color: #eaf6ff; }
+.rv-obj-peca .jf-leg, .rv-obj-abertura { height: 19px; box-sizing: border-box; line-height: 19px; }
+.rv-obj-abertura { margin-top: -4px; padding: 0 8px; border: 1px solid #34515e; background: #10252d; color: #c8dbdb; font-size: 11px; cursor: pointer; }
 .rv-fp--f .rv-fp-rodape:has(.rv-obj-acao) { display: flex; flex-direction: column; gap: 14px; padding: 0 20px 20px; border-top: 0; }
 .rv-obj-limpar { align-self: center; margin: -6px 0 0; }
 
