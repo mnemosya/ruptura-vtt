@@ -158,6 +158,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
       {fase === "anel" && recursoLido && <span className="ar-legenda"><i style={{ background: COR_RECURSO[recursoLido] }} />{recursoLido === "pv" ? "PV" : "PE"} POR FAIXA</span>}
     </header>
 
+    <div className="ar-miolo">
     {!allies.length ? <div className="ar-vazio"><strong>{api.classe?.carregandoAlvos ? "Carregando aliados…" : api.classe?.erroAlvos ? "Não foi possível carregar os aliados" : "Nenhum aliado disponível"}</strong><p>{api.classe?.erroAlvos ?? "Os outros personagens de jogador vinculados à campanha aparecem aqui. Personagens arquivados não entram na lista."}</p>{api.classe?.atualizarAlvos && <button type="button" className="ar-link" disabled={api.classe.carregandoAlvos} onClick={api.classe.atualizarAlvos}>Atualizar aliados</button>}</div> : <>
     <div className="ar-palco" style={{ "--ar-raio": `${R}px`, "--ar-tam": `${tam}px`, height: alturaPalco } as React.CSSProperties}>
       <div className="ar-esmaece" data-esmaecido={fase === "entra"}>
@@ -248,6 +249,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
       {trocaGratis && <span className="ar-rotulo">TROCA GRÁTIS: 1 POR CENA</span>}
     </div>}
     </>}
+    </div>
     </div>
 
     <footer className="ar-rodape">

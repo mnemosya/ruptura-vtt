@@ -157,13 +157,12 @@
 
 /* ── lista ── */
 .ih-lin {
-  position: relative; display: grid; width: 100%; align-items: center; gap: 16px;
+  display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 112px 112px 72px;
-  padding: 8px 12px; text-align: left;
-  border-bottom: 1px solid color-mix(in srgb, var(--ih-cy) 7%, transparent);
   transition: background .15s;
   animation: ih-boot .5s cubic-bezier(.2,.8,.2,1) both;
 }
+.ih-lin--cab, .ih-lin--livre { position: relative; width: 100%; align-items: center; gap: 16px; padding: 8px 12px; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--ih-cy) 7%, transparent); }
 .ih-lin--cab { animation: none; padding-bottom: 8px; border-bottom-color: color-mix(in srgb, var(--ih-cy) 20%, transparent); color: var(--ih-dim); }
 .ih-lin[draggable="true"] { cursor: grab; }
 .ih-lista { padding-left: 16px; }
@@ -186,20 +185,8 @@
 }
 @keyframes ih-item-transferir { 50% { opacity: .35; translate: 8px; } }
 @media (prefers-reduced-motion: reduce) { .ih-lin[data-saida] { animation: none; } }
-.ih-lin::before {
-  content: ""; position: absolute; left: 0; top: 0; height: 100%; width: 2px; background: var(--k);
-  opacity: 0; transition: opacity .15s;
-}
-.ih-lin[data-quente] { background: color-mix(in srgb, var(--k) 7%, transparent); }
-.ih-lin[data-sel] { background: color-mix(in srgb, var(--k) 14%, transparent); }
-.ih-lin[data-quente]::before, .ih-lin[data-sel]::before { opacity: 1; }
-.ih-lin-icone {
-  display: grid; place-items: center; width: 36px; height: 36px; color: var(--k);
-  border: 1px solid color-mix(in srgb, var(--k) 35%, transparent);
-}
 .ih-lin-icone--vazio { border: 1px dashed color-mix(in srgb, var(--ih-cy) 25%, transparent); }
 .ih-lin-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.ih-nome { font-family: var(--ih-display); font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 .ih-ocupa { display: flex; align-items: center; gap: 8px; }
 .ih-blocos { display: flex; gap: 2px; }
 .ih-bloco { width: 14px; height: 12px; background: var(--k, var(--ih-cy)); }

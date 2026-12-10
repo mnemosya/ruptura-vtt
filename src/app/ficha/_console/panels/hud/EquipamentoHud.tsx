@@ -895,27 +895,31 @@ function MenuDoItem({ p, x, y, encaixe, onFechar, onEquipar, onTrazer, onVer, on
  * mover, descartar…). `fixo`: posição fixa (cobre a janela do Console)
  * em vez de absoluta no palco de quem chama.
  */
-export function FichaItemModal({ p, onFechar, rodape, fixo = false }: { p: PecaHud; onFechar: () => void; rodape?: ReactNode; fixo?: boolean }) {
-  /* `fixo` sai por PORTAL no body: dentro do palco rolável do Inventário,
-     o modal ficava preso ao contexto de empilhamento dele e a régua de
-     espaços (irmã de fora) passava por cima. */
-  // Centro da janela do Console: o modal sai pelo body, mas centraliza NELE, não na tela.
+export function ModalFichaHud({ titulo, onFechar, children, fixo = false, saindo = false, controlarFoco = false }: { titulo: string; onFechar: () => void; children: ReactNode; fixo?: boolean; saindo?: boolean; controlarFoco?: boolean }) {
   const centro = useCentroDoConsole();
+  const ref = useRef<HTMLDivElement>(null);
+  useCamada({ aberta: controlarFoco, fechar: onFechar, raiz: ref, modal: true });
   const noCentro = fixo && centro ? { position: "absolute" as const, left: centro.x, top: centro.y, transform: "translate(-50%, -50%)" } : undefined;
   const modal = (
-    <div className={`hx ${oxanium.variable}`} onClick={(ev) => { if (ev.target === ev.currentTarget) onFechar(); }}
+    <div className={`hx ${oxanium.variable} hx-modal-ficha-veu`} data-saindo={saindo || undefined} onClick={(ev) => { if (ev.target === ev.currentTarget) onFechar(); }}
       style={{ position: fixo ? "fixed" : "absolute", inset: 0, zIndex: fixo ? 700 : 40, display: "grid", placeItems: "center", background: "rgba(6,18,28,.75)", backdropFilter: "blur(2px)" }}>
       <div style={noCentro ? { ...noCentro, width: 420, maxWidth: "calc(100% - 32px)" } : { display: "contents" }}>
-      <div className="hx-edge hx-ch hx-pop" role="dialog" aria-label={p.nome} style={{ width: 420, maxWidth: noCentro ? "100%" : "calc(100% - 32px)", boxShadow: "0 30px 80px -20px #000" }}>
-        <div className="hx-ch" style={{ position: "relative", display: "flex", flexDirection: "column", maxHeight: "min(660px, calc(100vh - 160px))", background: CASCO }}>
-          <FichaItemConteudo p={p} voltar={onFechar} />
-          {rodape && <div style={{ flexShrink: 0, borderTop: "1px solid rgba(0,212,255,.1)", padding: "10px 16px" }}>{rodape}</div>}
+        <div ref={ref} className="hx-edge hx-ch hx-pop hx-modal-ficha" data-saindo={saindo || undefined} role="dialog" aria-modal="true" aria-label={titulo} style={{ width: 420, maxWidth: noCentro ? "100%" : "calc(100% - 32px)", boxShadow: "0 30px 80px -20px #000" }}>
+          <div className="hx-ch" style={{ position: "relative", display: "flex", flexDirection: "column", maxHeight: controlarFoco ? "min(660px, calc(100dvh - 32px))" : "min(660px, calc(100vh - 160px))", background: CASCO }}>
+            {children}
+          </div>
         </div>
-      </div>
       </div>
     </div>
   );
   return fixo && typeof document !== "undefined" ? createPortal(<div className="rc-cursor-scope">{modal}</div>, document.body) : modal;
+}
+
+export function FichaItemModal({ p, onFechar, rodape, fixo = false }: { p: PecaHud; onFechar: () => void; rodape?: ReactNode; fixo?: boolean }) {
+  return <ModalFichaHud titulo={p.nome} onFechar={onFechar} fixo={fixo}>
+    <FichaItemConteudo p={p} voltar={onFechar} />
+    {rodape && <div style={{ flexShrink: 0, borderTop: "1px solid rgba(0,212,255,.1)", padding: "10px 16px" }}>{rodape}</div>}
+  </ModalFichaHud>;
 }
 
 export function FichaItemConteudo({ p, voltar }: { p: PecaHud; voltar?: () => void }) {

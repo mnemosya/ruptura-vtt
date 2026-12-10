@@ -4,6 +4,7 @@ import { estiloCategoria } from "../../../../_design/itemCategoryColors";
 import { AcaoPrincipalMenuItemHud, CabecalhoMenuItemHud } from "../hud/MenuContextoHud";
 import { FichaItemModal, type PecaHud } from "../hud/EquipamentoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
+import { IconeLinhaLista, LinhaLista } from "../LinhaLista";
 import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, Hand, ListChecks, Package, Search, Shirt, Trash2, Users, Warehouse, X, Zap } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -514,7 +515,7 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
       {linhas.map((it, ix) => {
         const s = inicio.get(it.id) ?? 0;
         return (
-          <button key={it.id} type="button" className="ih-lin" data-id={it.id} data-saida={saidas[it.id]?.tipo} data-vertente={it.vertente}
+          <LinhaLista key={it.id} type="button" className="ih-lin" data-id={it.id} data-saida={saidas[it.id]?.tipo} data-vertente={it.vertente}
             draggable={!!onReordenar}
             aria-keyshortcuts={onReordenar ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
             title={onReordenar ? "Arrastar para reordenar · Alt + ↑/↓" : undefined}
@@ -561,9 +562,9 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
             onClick={(e) => { if (saidas[it.id]) return; marcados ? onMarcar?.(it.id) : abrir(it.id, e.currentTarget); }}
             onContextMenu={onMenu ? (e) => { e.preventDefault(); if (!saidas[it.id]) onMenu(it.id, e.clientX, e.clientY); } : undefined}>
             {onReordenar && <span className="ih-drag-alca" aria-hidden="true" title="Arrastar para reordenar · Alt + ↑/↓"><GripVertical size={12} /></span>}
-            <span className="ih-lin-icone" data-selecao={marcados ? true : undefined}>{marcados ? <span className="ih-marca" data-marcado={marcados.has(it.id) || undefined}><Check size={18} strokeWidth={1.8} /></span> : <ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={20} strokeWidth={1.6} />}</span>
+            <IconeLinhaLista className="ih-lin-icone" data-selecao={marcados ? true : undefined}>{marcados ? <span className="ih-marca" data-marcado={marcados.has(it.id) || undefined}><Check size={18} strokeWidth={1.8} /></span> : <ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={20} strokeWidth={1.6} />}</IconeLinhaLista>
             <span className="ih-lin-nome">
-              <span className="ih-nome">{separarTipo(it.nome).titulo}</span>
+              <span className="ih-nome linha-lista-titulo">{separarTipo(it.nome).titulo}</span>
               {/* Arma de família ("SW-80 Parallax (Rifle de precisão)") não repete o tipo
                   aqui; célula de energia já diz o que é no rótulo das cargas. */}
               {it.categoria !== "arma" && it.tipo !== "Célula" && (it.tipo ?? separarTipo(it.nome).tipo) && <span className="ih-tag ih-fraco">{it.tipo ?? separarTipo(it.nome).tipo}</span>}
@@ -592,7 +593,7 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
             <span className="ih-valor ih-dir">
               {it.preco == null ? "—" : <><span className="ih-aretz">₳</span> {fmt(it.preco * it.quantidade)}</>}
             </span>
-          </button>
+          </LinhaLista>
         );
       })}
       {linhas.length === 0 && (
@@ -603,7 +604,7 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
       )}
       {livre > 0 && (
         <div className="ih-lin ih-lin--livre">
-          <span className="ih-lin-icone ih-lin-icone--vazio" />
+          <span className="linha-lista-icone ih-lin-icone ih-lin-icone--vazio" />
           <span className="ih-tag ih-fraco">espaço disponível</span>
           <span />
           <span className="ih-blocos">{Array.from({ length: livre }, (_, i) => <span key={i} className="ih-bloco" data-vazio />)}</span>

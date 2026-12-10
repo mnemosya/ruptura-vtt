@@ -311,6 +311,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
       <span className="cr-legenda" aria-hidden="true"><span><i data-forma="circulo" />POR CENA</span><span><i data-forma="losango" />POR RODADA</span></span>
     </header>
 
+    <div className="ar-miolo">
     <div className="cr-palco" style={{ height: alturaPalco }}>
       <svg className="cr-mira" data-cheia={cheia} viewBox="0 0 360 360" fill="none" aria-hidden="true">
         <path d={reticula.menores} stroke="#1f3a4b" strokeWidth="1.5" />
@@ -362,6 +363,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
         <span>GUARDAR {pendente} DE {cap} PA</span>
         <button type="button" aria-label="Guardar mais 1 PA" disabled={locked || cheia} onClick={() => send?.({ type: "reserveSet", value: pendente + 1 })}>+</button>
       </div>
+    </div>
     </div>
     </div>
 

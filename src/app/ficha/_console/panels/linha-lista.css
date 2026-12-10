@@ -1,0 +1,23 @@
+:is(button, div).linha-lista {
+  position: relative; width: 100%; align-items: center; gap: 16px;
+  padding: 8px 12px; text-align: left; background: transparent;
+  border: 0; border-bottom: 1px solid color-mix(in srgb, #00d4ff 7%, transparent);
+}
+.linha-lista-titulo {
+  font-family: var(--ih-display, var(--hx-display)); font-size: 16px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.linha-lista::before {
+  content: ""; position: absolute; left: 0; top: 0; height: 100%; width: 2px;
+  background: var(--k); opacity: 0; transition: opacity .15s;
+}
+.linha-lista[data-quente], .linha-lista[data-linha-hover]:is(:hover, :focus-visible), div.linha-lista[data-linha-hover]:focus-within {
+  background: color-mix(in srgb, var(--k) 7%, transparent);
+}
+.linha-lista[data-sel] { background: color-mix(in srgb, var(--k) 14%, transparent); }
+.linha-lista[data-quente]::before, .linha-lista[data-sel]::before,
+.linha-lista[data-linha-hover]:is(:hover, :focus-visible)::before, div.linha-lista[data-linha-hover]:focus-within::before { opacity: 1; }
+.linha-lista-icone {
+  display: grid; place-items: center; width: 36px; height: 36px; color: var(--k);
+  border: 1px solid color-mix(in srgb, var(--k) 35%, transparent);
+}

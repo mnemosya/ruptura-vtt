@@ -8,6 +8,8 @@
 .ar-rolagem{flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;padding-bottom:28px}
 .ar-rolagem::-webkit-scrollbar{display:none}
 .ar-rolagem>*{flex:none}
+/* Divide a sobra abaixo do cabeçalho. Sem sobra, as margens voltam a zero e a rolagem começa no topo. */
+.ar-miolo{display:flow-root;margin-block:auto}
 .ar-tela button{font:inherit;color:inherit;cursor:pointer}
 .ar-tela button:disabled{cursor:default}
 
@@ -17,7 +19,7 @@
 .ar-cab .ar-legenda{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:#8fa6b4}
 .ar-legenda i{width:18px;height:3px}
 
-/* Palco: centro do anel a 310 px do topo da tela, como no desenho. */
+/* O recuo do palco dá espaço aos avatares que ultrapassam o anel por cima. */
 .ar-palco{position:relative;margin-top:72px;margin-bottom:32px}
 .ar-esmaece{position:absolute;inset:0}
 .ar-esmaece[data-esmaecido=true] :is(.ar-anel,.ar-centro){opacity:.45}
@@ -97,7 +99,7 @@
 .ar-rodape>span{font:500 12px/1 var(--ar-mono);letter-spacing:.12em;color:#8fa6b4}
 .ar-acoes+.ar-rodape,.ar-alerta+.ar-acoes{margin-top:0}
 
-.ar-vazio{display:flex;flex-direction:column;align-items:center;gap:10px;padding:120px 24px;text-align:center}
+.ar-vazio{display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 24px 0;text-align:center}
 .ar-vazio strong{font:700 16px/1.2 var(--ar-oxa);color:#eaf6f2}
 .ar-vazio p{max-width:420px;margin:0;font-size:13px;line-height:1.5;color:#8fa6b4}
 

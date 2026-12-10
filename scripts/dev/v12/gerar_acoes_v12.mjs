@@ -24,6 +24,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const FONTES = "scripts/dev/v12/fontes";
 const SAIDA = "content/v12/db_acoes_v1_2.json";
+const TITULOS_DAS_MENCOES = {
+  "3dd0a136355280e58284df2de80021e0": "Inventário",
+  "6a30a136355283b49bb901ca6eaa097c": "Tecendo a Malha",
+};
 
 // ---------------------------------------------------------------------------
 // Leitura do Notion exportado (markdown com <details>, <callout>, <table>)
@@ -34,8 +38,14 @@ function limpar(md) {
   return md
     .replace(/\t/g, "")
     .replace(/<table[^>]*>([\s\S]*?)<\/table>/g, (_, corpo) => tabela(corpo))
+    .replace(/^ *<\/?quote> *$/gm, "")
     .replace(/<callout[^>]*>\s*([\s\S]*?)\s*<\/callout>/g, (_, c) => c.split("\n").filter((l) => l.trim() && l.trim() !== "---").map((l) => `> ${l.trim()}`).join("\n"))
     .replace(/<span[^>]*>([\s\S]*?)<\/span>/g, "$1")
+    .replace(/\(\*Veja mais em \*\*(<mention\b[^\n]+?<\/mention>)\*\*\)\*/g, "(Veja mais em $1)")
+    .replace(/\*(Veja mais detalhes no capítulo) \*\*(<mention\b[^\n]+?\/>)\*\*\.\*/g, "$1 $2.")
+    .replace(/<mention url="([^"]+)">([^<]+)<\/mention>/g, (_, url, titulo) => `[${titulo.trim()}](${url})`)
+    .replace(/<mention url="(https:\/\/app\.notion\.com\/p\/([a-f0-9]{32}))"\s*\/>/g,
+      (_, url, id) => `[${TITULOS_DAS_MENCOES[id] ?? "Abrir capítulo"}](${url})`)
     .replace(/<mention-page[^>]*\/>/g, "")
     .replace(/<mention-page[^>]*>([\s\S]*?)<\/mention-page>/g, "$1")
     .replace(/<\/?(colgroup|col)[^>]*>/g, "")
@@ -46,6 +56,16 @@ function limpar(md) {
     .replace(/[  ]+\n/g, "\n")
     .replace(/^-\s*\n\s*/gm, "- ")
     .replace(/\n{3,}/g, "\n\n")
+    .replace(/^\*\*EFEITOS POR MARGEM DE IMPACTO\*\*\n+\| Margem \| (?:Efeito \||Regiões \| Mod\. de dano \|)\n(?:\| --- ){2,3}\|\n((?:\|[^\n]+\|\n?)+)/gm, (_trecho, linhas) => {
+      // Cada faixa ocupa a largura do modal, inclusive quando tem região e dano.
+      const efeitos = linhas.trimEnd().split("\n").map((linha) => {
+        const [margem, efeito, dano] = linha.split("|").slice(1, -1).map((celula) => celula.trim());
+        const modificador = dano === "—" ? "Sem modificador de dano" : dano;
+        const descricao = modificador ? `${efeito}. ${modificador}.` : efeito;
+        return `- **${margem}:** ${descricao}`;
+      });
+      return `### Efeitos por margem de impacto\n\n${efeitos.join("\n")}\n`;
+    })
     .trim();
 }
 

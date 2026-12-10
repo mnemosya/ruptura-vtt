@@ -43,10 +43,6 @@
 .hs-ars-control { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; color: var(--hx-dim); font: 10px var(--hx-mono); text-transform: uppercase; }
 .hs-ars-control button { min-height: 30px; padding: 5px 9px; border: 1px solid var(--hs-cor); color: var(--hs-cor); font: 10px var(--hx-mono); text-transform: uppercase; }
 .hs-installed-column { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 20px 24px 0; }
-.hs-toolbar { display: flex; align-items: center; gap: 12px; flex: none; }
-.hs-toolbar .cm-busca { min-width: 0; flex: 1; }
-.hs-toolbar .cm-busca input { font-size: 14px; }
-.hs-toolbar .hx-catalogo { flex: none; }
 .hs-installed-list { flex: 1; overflow-y: auto; min-height: 0; padding: 8px 0 24px; }
 .hs-section-title { display: flex; gap: 9px; align-items: center; margin: 23px 0 12px; }
 .hs-section-title > span { flex: none; width: 8px; height: 8px; background: var(--hs-cor); clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%); }
@@ -54,10 +50,6 @@
 .hs-section-title i { height: 1px; flex: 1; background: linear-gradient(90deg,#c578d933,transparent); }
 .hs-section-title small { color: var(--hx-dim); font: 10px var(--hx-mono); }
 .hs-implant { margin-bottom: 8px; }
-.hs-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 13px; padding: 60px 8px 24px; }
-.hs-empty-icon { width: 82px; height: 76px; display: grid; place-items: center; color: var(--hs-cor); background: #c578d916; }
-.hs-empty h3 { margin: 7px 0 0; font: 900 14px var(--hx-display); text-transform: uppercase; letter-spacing: .16em; }
-.hs-empty p { max-width: 270px; margin: 0; font: 13px/1.6 var(--hx-corpo); color: var(--hx-dim); }
 .hs-text-button { display: flex; align-items: center; gap: 7px; padding: 8px !important; color: var(--hx-cy) !important; font-size: 12px !important; }
 .hs-alert { padding: 10px; color: var(--hx-amb); border-left: 2px solid var(--hx-amb); font-size: 12px; }
 /* Details reuse the item sheet, including its halo, chamfers, display font and sticky heading. */
@@ -128,9 +120,6 @@
 @container (max-width: 660px) {
   .hs-body-column { padding: 12px 10px 16px; }
   .hs-installed-column { padding: 16px 12px 0; }
-  .hs-toolbar { gap: 6px; }
-  .hs-toolbar .hx-catalogo { padding-inline: 10px !important; }
-  .hs-toolbar .hx-catalogo-rot { display: none; }
   .hs-body-caption h3 { font-size: 16px; letter-spacing: .08em; }
   .hs-bio-stats .hx-tag { letter-spacing: 0; font-size: 8px; }
   .hs-integrity { flex-wrap: wrap; }
@@ -151,9 +140,6 @@
   .hs-integrity { flex-wrap: nowrap; }
   .hs-integrity > .hx-tag { width: auto; }
   .hs-installed-column { flex: 1 0 300px; min-height: 300px; }
-  .hs-toolbar .hx-catalogo-rot { display: inline; font-size: 11px; }
-  .hs-toolbar .cm-busca { padding-inline: 8px; }
-  .hs-empty { padding-top: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .hs *, .hs-dialog * { transition: none !important; } }
 

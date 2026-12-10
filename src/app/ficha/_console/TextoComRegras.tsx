@@ -30,6 +30,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen } from "lucide-react";
 import dynamic from "next/dynamic";
+import { ancoraDe } from "../../../lib/compendio/converter";
 
 /* O livro só carrega quando um link é aberto: fica fora do pacote (e do SSR) da ficha. */
 const LivroCodex = dynamic(() => import("../../mesas/[campaignId]/vtt/_compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
@@ -44,7 +45,7 @@ import "./textoComRegras.css";
 const paginaDoNotion = (url: string) => /notion\.(?:com|so)\/(?:[^?#]*?[-/])?([0-9a-f]{32})(?:[?#]|$)/i.exec(url)?.[1] ?? null;
 
 /** Link para um capítulo do livro: abre o Compêndio ali mesmo, por cima da ficha. */
-function LinkDoLivro({ pageId, children }: { pageId: string; children: ReactNode }) {
+function LinkDoLivro({ pageId, ancora, children }: { pageId: string; ancora?: string; children: ReactNode }) {
   const [aberto, setAberto] = useState(false);
   // O livro (z 486) abre por cima de janelas do Console como o catálogo (z 600): sobe enquanto estiver aberto por aqui.
   useEffect(() => {
@@ -57,7 +58,7 @@ function LinkDoLivro({ pageId, children }: { pageId: string; children: ReactNode
     <a href="#" className="rc-link-livro" onClick={(e) => { e.preventDefault(); setAberto(true); }}>
       <BookOpen size={14} strokeWidth={1.8} aria-hidden="true" />{children}
     </a>
-    {aberto && <LivroCodex campaignId={null} inicial={{ pageId }} onClose={() => setAberto(false)} />}
+    {aberto && <LivroCodex campaignId={null} inicial={{ pageId, ancora }} onClose={() => setAberto(false)} />}
   </>;
 }
 
@@ -93,7 +94,12 @@ function emLinha(texto: string, glossario: TermoDeRegra[], chave: string): React
   for (const m of semLinks.matchAll(PADRAO)) {
     if (m.index! > resto) saida.push(...comTermos(semLinks.slice(resto, m.index), `${chave}t${n}`));
     const k = `${chave}m${n++}`;
-    if (m[1] != null) saida.push(<LinkDoLivro key={k} pageId={paginaDoNotion(m[2])!}>{m[1].replace(/\*/g, "")}</LinkDoLivro>);
+    if (m[1] != null) {
+      const rotulo = m[1].replace(/\*/g, "");
+      // O Compêndio usa o título da seção, em vez do ID do bloco no Notion.
+      const ancora = /#[0-9a-f]{32}$/i.test(m[2]) ? ancoraDe(rotulo) : undefined;
+      saida.push(<LinkDoLivro key={k} pageId={paginaDoNotion(m[2])!} ancora={ancora}>{rotulo}</LinkDoLivro>);
+    }
     else if (m[3] != null) saida.push(<strong key={k} className="rc-negrito">{emLinha(m[3], glossario, k)}</strong>);
     else if (m[4] != null) saida.push(<strong key={k} className="rc-negrito">{comTermos(m[4], k)}</strong>);
     else saida.push(<em key={k}>{comTermos(m[5], k)}</em>);

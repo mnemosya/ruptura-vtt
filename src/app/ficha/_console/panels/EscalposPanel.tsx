@@ -13,11 +13,14 @@ import { IconeModa } from "../../../_design/IconeModa";
 import { corCategoria } from "../../../_design/itemCategoryColors";
 import { oxanium } from "../../../_design/oxanium";
 import { BODY_PATHS } from "../bodySilhouette";
+import { useCentroDoConsole } from "../useCentroDoConsole";
 import type { ConsoleApi } from "../types";
 import { TextoComRegras } from "../TextoComRegras";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { gatilhoMenuHud, MenuContextoHud, type AncoraMenuHud } from "./hud/MenuContextoHud";
 import { CartaoListaHud } from "./hud/CartaoListaHud";
+import { BarraCatalogoHud } from "./hud/BarraCatalogoHud";
+import { EstadoVazioHud } from "./hud/EstadoVazioHud";
 import { JanelaMercado } from "./hud/JanelaMercado";
 import { FichaItemConteudo, type PecaHud } from "./hud/EquipamentoHud";
 import "./hud/hud-base.css";
@@ -181,7 +184,7 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
         {arsInstaladas.length > 0 && <div className="hs-ars-control"><span>ARS {arsAtiva ? "ativa" : "inativa"} · {arsInstaladas.length} {arsInstaladas.length === 1 ? "região" : "regiões"}</span>{!api.somenteLeitura && <button type="button" onClick={arsAtiva ? api.escalpos.desativarArs : api.escalpos.ativarArs}>{arsAtiva ? "Desativar" : "Ativar · 1 PA"}</button>}</div>}
       </div>
       <div className="hs-installed-column">
-        <div className="hs-toolbar"><label className="cm-busca"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Buscar escalpo" placeholder="Buscar escalpo…" value={busca} onChange={e => setBusca(e.target.value)} /></label><button type="button" className="hx-catalogo" onClick={() => setCatalogoRegiao("todos")}><BookOpen size={17} /><span className="hx-catalogo-rot">Catálogo</span></button></div>
+        <BarraCatalogoHud className="hs-toolbar" rotuloBusca="Buscar escalpo" busca={busca} onBuscar={setBusca} onAbrirCatalogo={() => setCatalogoRegiao("todos")} />
         {api.escalpos.erro && <p role="alert" className="hs-alert">Catálogo indisponível. Registros preservados.</p>}
         <div className="hs-installed-list hx-semsb">
           {REGIOES_ESCALPOS.map((r, i) => {
@@ -201,7 +204,16 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
             })}</section>;
           })}
           {arsComprada > 0 && (regiao === "todos" || regiao === "internos") && (!busca || normalizarEscalpo("armadura reativa subdérmica ars").includes(normalizarEscalpo(busca))) && <section className="hs-grupo"><div className="hs-section-title"><span /><h3>Internos · aguardando instalação</h3><i /><small>{arsComprada}</small></div><CartaoListaHud className="hs-implant" ariaLabel="Instalar ARS comprada" nome="Armadura Reativa Subdérmica (ARS)" subtitulo={`${arsComprada} ${arsComprada === 1 ? "unidade comprada" : "unidades compradas"} · ${modeloArs ? "escolher região" : "catálogo indisponível"}`} cor={COR} onClick={() => { if (modeloArs) setPendenteAberto(true); }} metricas={[{ valor: "−1", unidade: "INT/região", cor: "#00d4ff" }]} /></section>}
-          {!visiveis.length && !(arsComprada > 0 && (regiao === "todos" || regiao === "internos") && (!busca || normalizarEscalpo("armadura reativa subdérmica ars").includes(normalizarEscalpo(busca)))) && <div className="hs-empty"><span className="hx-ch-hex hs-empty-icon"><Cpu size={32} strokeWidth={1.2} /></span><h3>{busca ? "Nada encontrado" : regiao === "todos" ? "Sem escalpos" : `Sem escalpos ${ativa?.nome.toLowerCase() === "moda" ? "de moda" : "neste sistema"}`}</h3><p>{busca ? `Nenhum escalpo corresponde a “${busca}”.` : "Explore os escalpos no catálogo. Depois do procedimento com o biomecânico, registre a instalação."}</p>{(busca || regiao !== "todos") && <button type="button" onClick={() => { setBusca(""); setRegiao("todos"); }} className="hs-text-button">Ver todos os escalpos <ArrowRight size={13} /></button>}</div>}
+          {!visiveis.length && !(arsComprada > 0 && (regiao === "todos" || regiao === "internos") && (!busca || normalizarEscalpo("armadura reativa subdérmica ars").includes(normalizarEscalpo(busca)))) && (
+            <EstadoVazioHud icone={<Cpu strokeWidth={1.2} />} cor={COR}
+              titulo={busca ? "Nada encontrado" : regiao === "todos" ? "Sem escalpos" : `Sem escalpos ${ativa?.nome.toLowerCase() === "moda" ? "de moda" : "neste sistema"}`}
+              descricao={busca ? `Nenhum escalpo corresponde a “${busca}”.` : "Explore os escalpos no catálogo. Depois do procedimento com o biomecânico, registre a instalação."}
+            >
+              {(busca || regiao !== "todos") && (
+                <button type="button" onClick={() => { setBusca(""); setRegiao("todos"); }} className="hs-text-button">Ver todos os escalpos <ArrowRight size={13} /></button>
+              )}
+            </EstadoVazioHud>
+          )}
         </div>
       </div>
     </div>
@@ -309,6 +321,7 @@ function CatalogoEscalpos({ api, onFechar, regiaoInicial }: { api: EscalposApi; 
 
 /** Ficha chanfrada compartilhada com Equipamento e Inventário; Escape e foco ficam no dossiê. */
 function JanelaEscalpo({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: ReactNode }) {
+  const centro = useCentroDoConsole();
   const ref = useRef<HTMLDivElement>(null), fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
   useEffect(() => {
@@ -319,5 +332,13 @@ function JanelaEscalpo({ titulo, onFechar, children }: { titulo: string; onFecha
   // Esc e Tab pela pilha de camadas. O Códex aberto de um termo do dossiê
   // é a camada de cima e recebe o Esc antes.
   useCamada({ aberta: true, fechar: () => fecharRef.current(), raiz: ref, modal: true });
-  return createPortal(<div className={`hx hs-backdrop ${oxanium.variable}`} onMouseDown={e => { if (e.target === e.currentTarget) onFechar(); }}><div ref={ref} role="dialog" aria-modal="true" aria-label={titulo} className="hs-dialog hx-edge hx-ch hx-pop"><div className="hs-dialog-inner hx-ch">{children}</div></div></div>, document.body);
+  return createPortal(
+    <div className={`hx hs-backdrop ${oxanium.variable}`} onMouseDown={e => { if (e.target === e.currentTarget) onFechar(); }}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={titulo} className="hs-dialog hx-edge hx-ch hx-pop"
+        style={centro ? { position: "absolute", left: centro.x, top: centro.y, translate: "-50% -50%" } : undefined}>
+        <div className="hs-dialog-inner hx-ch">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
 }

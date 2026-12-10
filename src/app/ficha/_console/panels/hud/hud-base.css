@@ -24,6 +24,7 @@
   --hx-display: var(--fj-display, var(--font-oxanium), "Oxanium", var(--font-chakra), sans-serif);
   --hx-corpo: var(--fj-corpo, var(--font-corpo), system-ui, sans-serif);
   --hx-mono: var(--fj-mono, var(--font-mono), ui-monospace, monospace);
+  --hx-controle-altura: 38px;
 
   /* raridade */
   --hx-r-comum: var(--hx-dim);
@@ -48,13 +49,23 @@
 .hx-cy { color: var(--hx-cy); }
 .hx-semsb { scrollbar-width: none; } .hx-semsb::-webkit-scrollbar { display: none; }
 
+.hx-vazio { display: flex; flex-direction: column; align-items: center; padding: 56px 24px 24px; text-align: center; }
+.hx-vazio-icone {
+  display: grid; place-items: center; width: 94px; height: 84px;
+  color: var(--hx-vazio-cor); background: color-mix(in srgb, var(--hx-vazio-cor) 8.6%, transparent);
+}
+.hx-vazio-icone > svg { width: 32px; height: 32px; }
+.hx-vazio-titulo { margin: 20px 0 0; font: 700 20px var(--hx-display); letter-spacing: normal; text-transform: uppercase; }
+.hx-vazio-descricao { max-width: 270px; margin: 8px 0 0; font: 13px/1.6 var(--hx-corpo); color: var(--hx-dim); }
+.hx-vazio-extra { margin-top: 20px; }
+
 /* chanfros */
 .hx-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .hx-ch-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 .hx-ch-hex { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 .hx-edge {
   padding: 1px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--hx-cy) 70%, transparent), color-mix(in srgb, var(--hx-cy) 12%, transparent) 40%, color-mix(in srgb, var(--hx-cy) 12%, transparent) 70%, color-mix(in srgb, var(--hx-cy) 55%, transparent));
+  background: color-mix(in srgb, var(--hx-cy) 12%, transparent);
 }
 
 /* texturas */
@@ -455,19 +466,22 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx-seta-custo { color: var(--hx-cy) !important; background: transparent !important; font-size: 16px; }
 .hx-seta-custo:not(:disabled):hover { background: rgba(0, 212, 255, .14) !important; }
 
-/* Barra do grimório no desenho da do inventário (.ih-busca / .ih-mercado). */
+/* Barra de busca e catálogo do Grimório e de Escalpos. */
+.hx-barra-catalogo { display: flex; align-items: center; gap: 12px; flex: none; container: hx-barra-catalogo / inline-size; }
 .hx-busca {
-  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 38px; padding: 0 14px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: var(--hx-controle-altura); padding: 0 14px; box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--hx-cy) 25%, transparent); color: var(--hx-dim);
   transition: border-color .15s, background .15s, color .15s;
 }
+.hx-busca > label > svg { display: block; }
 .hx-busca:hover { border-color: color-mix(in srgb, var(--hx-cy) 50%, transparent); }
 .hx-busca:focus-within { border-color: var(--hx-cy); color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 6%, transparent); }
 .hx-busca input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--hx-ice); font-family: var(--hx-corpo); font-size: 15px; }
 .hx-busca input::placeholder { color: color-mix(in srgb, var(--hx-dim) 60%, transparent); }
 .hx-busca-tecla { font-family: var(--hx-mono); font-size: 10px; color: var(--hx-dim) !important; background: transparent !important; }
+.hx-busca-atalho { padding: 1px 5px; border: 1px solid #00d4ff30; font: 10px var(--hx-mono); }
 .hx-catalogo {
-  display: flex !important; align-items: center; gap: 10px; height: 38px; padding: 0 14px !important; flex: none;
+  display: flex !important; align-items: center; gap: 10px; height: var(--hx-controle-altura); padding: 0 14px !important; flex: none;
   border: 1px solid color-mix(in srgb, var(--hx-cy) 40%, transparent) !important; color: var(--hx-cy) !important;
   background: transparent !important; transition: all .15s;
 }
@@ -476,6 +490,10 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 /* Traço escuro sobre o ciano parece mais fino: engrossa no hover. */
 .hx-catalogo svg { transition: stroke-width .15s; }
 .hx-catalogo:hover svg { stroke-width: 2.2; }
+@container hx-barra-catalogo (max-width: 260px) {
+  .hx-catalogo { padding-inline: 10px !important; }
+  .hx-catalogo-rot { display: none; }
+}
 
 /* Janela de AÇÃO DO TOKEN (Atacar / Conjurar / Usar item) no visual do
    HUD de Equipamentos: casco chanfrado, aba de título, seções com

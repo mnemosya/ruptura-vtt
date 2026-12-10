@@ -19,10 +19,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { createPortal } from "react-dom";
-import { ArrowRight, Dices, Eye, HeartPulse, MessageSquare, Search, Trash2, Zap } from "lucide-react";
+import { ArrowRight, Dices, Eye, HeartPulse, MessageSquare, Trash2, Zap } from "lucide-react";
 import { oxanium } from "../../../../_design/oxanium";
 import { IconeVertente } from "../../../../_design/IconeVertente";
 import { CartaoListaHud } from "./CartaoListaHud";
+import { BarraCatalogoHud } from "./BarraCatalogoHud";
+import { EstadoVazioHud } from "./EstadoVazioHud";
 import "./hud-base.css";
 import { useFichaCompacta } from "../../useFichaCompacta";
 
@@ -382,19 +384,6 @@ export function Leitura({ m, mana, onRolarDano, onRolarCura, escolhido, onEscolh
   );
 }
 
-/** Busca no mesmo desenho da do inventário (`.ih-busca`): caixa com borda, ícone e "esc" para limpar. */
-function Busca({ q, setQ }: { q: string; setQ: (s: string) => void }) {
-  return (
-    <label className="hx-busca">
-      <Search size={15} strokeWidth={1.6} aria-hidden="true" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar magia…" aria-label="Buscar magia"
-        /* Esc limpa a busca (é o que a dica "esc" promete) sem fechar o Console */
-        onKeyDown={(e) => { if (e.key === "Escape" && q) { e.preventDefault(); e.stopPropagation(); setQ(""); } }} />
-      {q && <button type="button" className="hx-busca-tecla" onClick={() => setQ("")}>esc</button>}
-    </label>
-  );
-}
-
 /* Anel: hexágonos de pontas laterais (clip `hx-ch-hex`) e núcleo circular. */
 const HEX_ON = { w: 63, h: 56 }, HEX_OFF = { w: 54, h: 48 }, NUCLEO = 59, ROTULO_H = 12, ROTULO_GAP = 4;
 /** Distância do centro do hexágono até a borda na direção `ang`. */
@@ -677,16 +666,7 @@ export function MagiasHud(props: PropsMagiasHud) {
 
         {/* grimório */}
         <div style={{ display: "flex", minHeight: 0, flexDirection: "column", padding: compacta ? "20px 12px 0" : "20px 24px 0" }}>
-          {/* mesma barra do inventário: busca ocupando a largura + botão com contorno ao lado */}
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Busca q={q} setQ={setQ} />
-            {props.onAbrirCatalogo && (
-              <button type="button" className="hx-catalogo" onClick={props.onAbrirCatalogo}>
-                <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Zm0 14a2 2 0 0 1 2-2h13" /></svg>
-                <span className="hx-catalogo-rot">Catálogo</span>
-              </button>
-            )}
-          </div>
+          <BarraCatalogoHud rotuloBusca="Buscar magia" busca={q} onBuscar={setQ} onAbrirCatalogo={props.onAbrirCatalogo} />
           <div className="hx-semsb" style={{ marginTop: 8, minHeight: 0, flex: 1, overflowY: compacta ? "visible" : "auto", paddingBottom: 20 }}>
             {Array.from({ length: nivelMax }, (_, i) => i + 1).map((n) => {
               const linha = lista.filter((m) => m.nivel === n);
@@ -713,29 +693,20 @@ export function MagiasHud(props: PropsMagiasHud) {
               );
             })}
             {!lista.length && (
-              <div className="hx-rise" style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "56px 24px 24px", textAlign: "center" }}>
-                <span style={{ position: "relative", display: "grid", placeItems: "center", width: 94, height: 84 }}>
-                  <span className="hx-ch-hex" style={{ position: "absolute", inset: 0, background: c + "30" }} />
-                  <span className="hx-ch-hex" style={{ position: "absolute", inset: 2, background: CASCO }} />
-                  <span className="hx-ch-hex hx-hexgrid" style={{ position: "absolute", inset: 8, opacity: .6, backgroundColor: c + "0d" }} />
-                  <span className="hx-floaty" style={{ position: "relative", opacity: .7 }}><Glifo v={v} tam={32} traco={1.4} /></span>
-                </span>
-                <div className="hx-display" style={{ marginTop: 20, fontSize: 15, fontWeight: 900, textTransform: "uppercase", letterSpacing: ".2em" }}>
-                  {q ? "nada encontrado" : !magias.length ? "grimório vazio" : !nv ? "vertente adormecida" : "grimório vazio"}
-                </div>
-                <p style={{ marginTop: 8, maxWidth: 280, fontSize: 14, lineHeight: 1.35, color: "var(--hx-texto)", opacity: .7 }}>
-                  {q ? <>Nenhuma magia do grimório corresponde a “{q}”.</>
-                    : !magias.length ? (props.vazio ?? "Nenhuma magia aprendida.")
-                      : !nv ? <>Você ainda não tem nível em <span style={{ color: c }}>{v.nome}</span>. Ganhe o primeiro ponto para aprender magias de nível 1.</>
-                      : <>Nenhuma magia de <span style={{ color: c }}>{v.nome}</span> aprendida ainda.</>}
-                </p>
+              <EstadoVazioHud icone={<Glifo v={v} />} cor={c}
+                titulo={q ? "Nada encontrado" : magias.length && !nv ? "Vertente adormecida" : "Grimório vazio"}
+                descricao={q ? <>Nenhuma magia do grimório corresponde a “{q}”.</>
+                  : !magias.length ? (props.vazio ?? "Nenhuma magia aprendida.")
+                    : !nv ? <>Você ainda não tem nível em <span style={{ color: c }}>{v.nome}</span>. Ganhe o primeiro ponto para aprender magias de nível 1.</>
+                    : <>Nenhuma magia de <span style={{ color: c }}>{v.nome}</span> aprendida ainda.</>}
+              >
                 {!q && !!magias.length && !nv && (
-                  <div style={{ marginTop: 20, display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                     <Pips n={0} c={c} />
                     <Tag style={{ fontSize: 10, letterSpacing: ".16em", color: c }}>0 / 5</Tag>
                   </div>
                 )}
-              </div>
+              </EstadoVazioHud>
             )}
           </div>
         </div>
