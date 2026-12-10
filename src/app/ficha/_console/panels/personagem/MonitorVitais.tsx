@@ -65,7 +65,7 @@ export type CanalVital = {
 
 type Pulso = { de: number; d: number; txt: string; n: number };
 
-function Canal({ c, editavel, onDefinir }: { c: CanalVital; editavel: boolean; onDefinir: (v: number) => void }) {
+function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: boolean; compacta?: boolean; onDefinir: (v: number) => void }) {
   const [rascunho, setRascunho] = useState<string | null>(null);
   const [arrasto, setArrasto] = useState<{ de: number; valor: number } | null>(null);
   const [pulso, setPulso] = useState<Pulso | null>(null);
@@ -131,7 +131,9 @@ function Canal({ c, editavel, onDefinir }: { c: CanalVital; editavel: boolean; o
 
   return (
     <div className="pf-vrow" data-arrastando={arrasto ? "" : undefined} data-ro={editavel ? undefined : ""}
-      style={{ "--vc": c.cor, gridTemplateColumns: editavel ? "62px minmax(0, 1fr) 64px 22px" : "62px minmax(0, 1fr) 86px" } as CSSProperties}>
+      style={{ "--vc": c.cor, gridTemplateColumns: compacta
+        ? (editavel ? "50px minmax(0, 1fr) 64px 32px" : "50px minmax(0, 1fr) 80px")
+        : (editavel ? "62px minmax(0, 1fr) 64px 22px" : "62px minmax(0, 1fr) 86px") } as CSSProperties}>
       <div className="pf-vlab"><b>{c.sigla}</b><small data-alerta={baixo ? "" : undefined}>{(r * 100).toFixed(1)}%</small></div>
       <div className="pf-vgraf" role="progressbar" aria-label={c.sigla} aria-valuenow={atual} aria-valuemin={c.piso} aria-valuemax={c.max} style={{ "--i": intens.toFixed(2) } as CSSProperties}>
         <span className="pf-vcod">{c.cod}</span>
@@ -207,10 +209,10 @@ function Canal({ c, editavel, onDefinir }: { c: CanalVital; editavel: boolean; o
 }
 
 /** Os três canais (PV, PE, Mana). */
-export function MonitorVitais({ canais, editavel, onDefinir }: { canais: CanalVital[]; editavel: boolean; onDefinir: (id: CanalVital["id"], valor: number) => void }) {
+export function MonitorVitais({ canais, editavel, compacta, onDefinir }: { canais: CanalVital[]; editavel: boolean; compacta?: boolean; onDefinir: (id: CanalVital["id"], valor: number) => void }) {
   return (
     <div className="pf-vitais">
-      {canais.map((c) => <Canal key={c.id} c={c} editavel={editavel} onDefinir={(v) => onDefinir(c.id, v)} />)}
+      {canais.map((c) => <Canal key={c.id} c={c} editavel={editavel} compacta={compacta} onDefinir={(v) => onDefinir(c.id, v)} />)}
     </div>
   );
 }

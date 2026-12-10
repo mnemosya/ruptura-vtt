@@ -157,13 +157,18 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-cat:disabled { opacity: .4; cursor: not-allowed; }
 
 /* Colapso */
-.pf-coll { --k: var(--pf-pv); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; margin-top: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--k) 7%, var(--hx-casco)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 40%, transparent); animation: pf-pop 200ms var(--pf-ease); }
+.pf-coll { --k: var(--pf-pv); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id acoes" "seg seg"; align-items: center; gap: 10px 16px; margin-top: 8px; padding: 12px 14px; background: color-mix(in srgb, var(--k) 7%, var(--hx-casco)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 40%, transparent); animation: pf-pop 200ms var(--pf-ease); }
+.pf-coll[data-fim] { background: color-mix(in srgb, var(--k) 15%, var(--hx-casco)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 60%, transparent); }
+.pf-coll > div:nth-child(1) { grid-area: id; min-width: 0; }
+.pf-coll > div:nth-child(2) { grid-area: seg; min-width: 0; }
+.pf-coll > div:nth-child(3) { grid-area: acoes; }
+.pf-coll > div:nth-child(1) > span:first-child, .pf-coll-segtxt > span, .pf-coll .pf-cbtn { white-space: nowrap; }
 .pf-coll-nome { display: flex; align-items: center; gap: 7px; font: 700 11px var(--hx-display); letter-spacing: .14em; text-transform: uppercase; color: var(--k); }
 .pf-coll-nome > .pf-cbtn { margin-left: 8px; }
 .pf-coll-det { display: block; margin-top: 4px; font-size: 11px; color: var(--pf-texto-2); }
 .pf-coll-segtxt { display: flex; justify-content: space-between; margin-bottom: 5px; font: 9px var(--hx-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--hx-dim); }
 .pf-cseg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.pf-cseg button { height: 12px; transform: skewX(-20deg); background: color-mix(in srgb, var(--k) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 35%, transparent); }
+.pf-cseg button { height: 10px; transform: skewX(-20deg); background: color-mix(in srgb, var(--k) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 35%, transparent); }
 .pf-cseg button[data-cheio] { background: var(--k); box-shadow: 0 0 8px color-mix(in srgb, var(--k) 60%, transparent); }
 .pf-cseg button:not(:disabled):hover { background: color-mix(in srgb, var(--k) 45%, transparent); }
 .pf-aba .pf-cseg button:active:not(:disabled) { transform: skewX(-20deg) scale(.96); }
@@ -203,6 +208,45 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-dica-per > span + span { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .pf-dica-per i { height: 18px; padding: 0 7px; font: normal 700 9px/18px var(--hx-display); letter-spacing: .12em; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .pf-dica-per i[data-alt] { opacity: .62; }
+
+/* =====================================================================
+   Celular (prancheta F-R3m, abaixo de 900 px): uma coluna. Identidade
+   em cartão (retrato 98 px ao lado de rank, nome e atributos), depois
+   Vitais, Condições, Ações, Ruptura (com Deslocamento), Perícias em
+   lista e Fixados. Alvos de toque de 44 px.
+   ===================================================================== */
+.pf-aba[data-compacta] { display: flex; flex-direction: column; gap: 18px; height: auto; min-height: 0; overflow: visible; }
+.rc-foco-content:has(> .pf-aba[data-compacta]) { height: auto; }
+.pf-aba[data-compacta] > * { flex-shrink: 0; min-width: 0; }
+.pf-aba[data-compacta] .pf-id { display: grid; grid-template-columns: 98px minmax(0, 1fr); gap: 10px 14px; padding: 12px; clip-path: none; background: var(--pf-peca); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 12%, transparent); }
+.pf-m-ava { position: relative; grid-column: 1; grid-row: 1 / span 3; height: 132px; overflow: hidden; background: radial-gradient(ellipse 80% 60% at 50% 35%, color-mix(in srgb, var(--hx-cy) 16%, transparent), transparent 70%), var(--hx-casco); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 20%, transparent); }
+.pf-m-ava .pf-retrato { position: absolute; inset: 0; z-index: auto; height: auto; padding: 0; background: none; }
+.pf-m-ava .pf-retrato > img { object-position: center 25%; }
+.pf-m-ava .pf-retrato[data-vazio] > span { font-size: 8px; }
+.pf-m-ava .pf-av-ctl { top: auto; left: 6px; bottom: 6px; opacity: 1; }
+.pf-m-ava .pf-av-btn { width: 32px; height: 32px; }
+.pf-m-ava .pf-av-ctl > div, .pf-m-ava .pf-av-env { position: absolute; left: 0; bottom: 40px; white-space: nowrap; }
+.pf-aba[data-compacta] .pf-cod { grid-column: 2; grid-row: 1; align-self: start; min-width: 0; overflow: hidden; }
+.pf-aba[data-compacta] .pf-nome-h { grid-column: 2; grid-row: 2; align-self: center; min-width: 0; margin: 0; }
+.pf-aba[data-compacta] .pf-atrs { grid-column: 2; grid-row: 3; gap: 6px; margin-top: 0; }
+.pf-aba[data-compacta] .pf-atrb { min-height: 52px; padding: 8px 8px 8px 10px; }
+.pf-aba[data-compacta] .pf-rpi { grid-column: 1 / -1; grid-row: 4; }
+.pf-aba[data-compacta] .pf-av-erro { position: static; grid-column: 1 / -1; max-width: none; }
+.pf-m-cond .pf-conds { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 0; }
+.pf-aba[data-compacta] .pf-linha { height: 44px; }
+.pf-aba[data-compacta] .pf-linha .pf-mini { width: 32px; height: 32px; }
+.pf-aba[data-compacta] .pf-cat { height: 44px; }
+.pf-aba[data-compacta] .pf-dia { position: relative; }
+.pf-aba[data-compacta] .pf-dia::after { content: ""; position: absolute; inset: -11px; }
+.pf-m-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.pf-m-grade .pf-col > .pf-cat { margin-top: 10px; }
+.pf-aba[data-compacta] .pf-pers-grade { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 44px; grid-auto-flow: row; }
+.pf-aba[data-compacta] .pf-per { padding: 0 6px; }
+.pf-aba[data-compacta] .pf-fix-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pf-aba[data-compacta] .pf-fix-slot { width: 100%; height: 44px; }
+.pf-aba[data-compacta] .pf-coll { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "seg" "acoes"; }
+.pf-aba[data-compacta] .pf-coll-acoes { flex-wrap: wrap; gap: 8px; }
+.pf-aba[data-compacta] .pf-coll .pf-cbtn { flex: 1; justify-content: center; height: 40px; }
 
 @media (prefers-reduced-motion: reduce) {
   .pf-aba button, .pf-aba button:active { transform: none !important; }

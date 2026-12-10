@@ -7,7 +7,7 @@
  * Perícias). As ações abrem as janelas de `personagem/*`.
  */
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import {
   Activity, Camera, Dices, Footprints, Gauge, LoaderCircle, Plus, RotateCcw, Shield, ShieldCheck, ShieldPlus, Skull,
   Minus, Trash2, X, Zap, Sparkles, Package, Sword, FlaskConical, Star, type LucideIcon,
@@ -23,6 +23,7 @@ import type { ConsoleApi, ConsolePin, ConsolePinTipo } from "../../types";
 import { visualDaCondicao } from "../condicoesVisual";
 import { COR_COLAPSO } from "./RetornoJanela";
 import { MonitorVitais, type CanalVital } from "./MonitorVitais";
+import { useFichaCompacta } from "../../useFichaCompacta";
 import "./personagem.css";
 import "./aba.css";
 
@@ -42,14 +43,15 @@ function ComDica({ texto, lado, children }: { texto: ReactNode; lado?: "acima" |
   return <>{children(alvo)}{dica}</>;
 }
 
-/** Nome: encolhe até 32 px conforme o tamanho; abaixo disso quebra linha (largura útil de 208 px). */
-function CampoNome({ nome, editavel, onGravar }: { nome: string; editavel: boolean; onGravar: (n: string) => void }) {
+/** Nome: encolhe conforme o tamanho (50→32 px; no celular 40→24) e, no piso, quebra linha. */
+function CampoNome({ nome, editavel, onGravar, compacta }: { nome: string; editavel: boolean; onGravar: (n: string) => void; compacta?: boolean }) {
+  const [piso, teto, largura] = compacta ? [24, 40, 214] : [32, 50, 208];
   const [txt, setTxt] = useState(nome);
   useEffect(() => { setTxt(nome); }, [nome]);
-  const limpo = txt.trim(), len = Math.max(1, limpo.length), tam = Math.max(32, Math.min(50, Math.floor(208 / (len * 0.64))));
+  const limpo = txt.trim(), len = Math.max(1, limpo.length), tam = Math.max(piso, Math.min(teto, Math.floor(largura / (len * 0.64))));
   const linhas = limpo.split(/\s+/).reduce((acc, pal) => {
     const w = pal.length * 0.64 * tam, esp = 0.3 * tam;
-    if (acc.w && acc.w + esp + w <= 208) acc.w += esp + w; else { acc.n += acc.w ? 1 : 0; acc.w = Math.min(w, 208); }
+    if (acc.w && acc.w + esp + w <= largura) acc.w += esp + w; else { acc.n += acc.w ? 1 : 0; acc.w = Math.min(w, largura); }
     return acc;
   }, { n: 1, w: 0 }).n;
   return (
@@ -70,11 +72,13 @@ function SlotFixado({ pin, onAbrir }: { pin?: ConsolePin; onAbrir: (p: ConsolePi
   return <ComDica texto={pin.nome}>{(alvo) => <button type="button" className="pf-fix-slot" aria-label={pin.nome} onClick={() => onAbrir(pin)} {...alvo}><Icone size={14} strokeWidth={2} /></button>}</ComDica>;
 }
 
-function LinhaPericia({ api, p, evolucao, limite, onRolar }: {
+function LinhaPericia({ api, p, evolucao, limite, semDica, onRolar }: {
   api: ConsoleApi;
   p: { id: string; nome: string; atributo_primario: string; valor_maximo?: number; valor_minimo?: number; descricao_curta?: string; atributos_alternativos?: { atributo: string; contexto: string }[] };
   evolucao: boolean;
   limite?: number;
+  /** Celular: sem balão (o toque rola). */
+  semDica?: boolean;
   onRolar: (periciaId: string, atributoId?: keyof CharacterAttributes) => void;
 }) {
   const valor = api.character.pericias[p.id] ?? 0;
@@ -107,7 +111,7 @@ function LinhaPericia({ api, p, evolucao, limite, onRolar }: {
   return (
     <>
       <button type="button" className="pf-per" style={lh} aria-label={`Rolar ${p.nome}: d10 + ${v(atrs[0] ?? "corpo")} do atributo + ${valor}`}
-        onClick={() => onRolar(p.id)} {...alvo}>
+        onClick={() => onRolar(p.id)} {...(semDica ? {} : alvo)}>
         <span className="pf-per-nome">{p.nome}</span>
         <span className="pf-per-atrs">
           {atrs.map((a, k) => (
@@ -122,7 +126,7 @@ function LinhaPericia({ api, p, evolucao, limite, onRolar }: {
           {atrs.map((a, k) => <span key={a} className="pf-tot" data-k={k} style={{ "--c": corDe(a) } as CSSProperties}>{valor + v(a)}</span>)}
         </span>
       </button>
-      {dica}
+      {!semDica && dica}
     </>
   );
 }
@@ -153,6 +157,7 @@ export function AbaPersonagem({
   const leitura = !!api.somenteLeitura;
   const ed = !leitura;
   const evolucao = api.modo === "evolucao";
+  const compacta = useFichaCompacta();
   const [confirmaRem, setConfirmaRem] = useState(false);
   const [soltando, setSoltando] = useState(false);
   useEffect(() => { setConfirmaRem(false); }, [avatarUrl]);
@@ -201,235 +206,286 @@ export function AbaPersonagem({
       );
     });
 
-  const ref = useRef<HTMLElement>(null);
+  const soltar = ed ? {
+    onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setSoltando(true); } },
+    onDragLeave: () => setSoltando(false),
+    onDrop: (e: DragEvent) => { e.preventDefault(); setSoltando(false); const f = e.dataTransfer.files?.[0]; if (f) onAvatarAbrir(f); },
+  } : {};
+
+  const retrato = avatarUrl
+    ? <div className="pf-retrato"><img src={avatarUrl} alt="Retrato do personagem" /></div>
+    : <div className="pf-retrato" data-vazio=""><span className="pf-t">Sem avatar</span></div>;
+
+  const controlesAvatar = ed && (
+    <div className="pf-av-ctl" data-fixo={confirmaRem || avatarOcupado ? "" : undefined}>
+      <ComDica texto="Trocar avatar" lado="abaixo">{(alvo) => (
+        <button type="button" className="pf-av-btn" aria-label="Trocar avatar do personagem" disabled={avatarOcupado} onClick={() => onAvatarAbrir()} {...alvo}><Camera size={14} strokeWidth={2} /></button>
+      )}</ComDica>
+      {avatarUrl && onAvatarRemover && (
+        <ComDica texto="Remover avatar" lado="abaixo">{(alvo) => (
+          <button type="button" className="pf-av-btn pf-av-btn--perigo" aria-label="Remover avatar do personagem" disabled={avatarOcupado} onClick={() => setConfirmaRem(true)} {...alvo}><Trash2 size={14} strokeWidth={2} /></button>
+        )}</ComDica>
+      )}
+      {avatarOcupado && <span className="pf-av-env" role="status"><LoaderCircle size={12} strokeWidth={2} />Enviando…</span>}
+      {confirmaRem && !avatarOcupado && (
+        <div className="pf-av-conf">
+          <span>Remover avatar?</span>
+          <button type="button" className="pf-cbtn pf-cbtn--mini" style={{ "--k": "var(--hx-perigo)" } as CSSProperties} onClick={() => { setConfirmaRem(false); onAvatarRemover?.(); }}>Remover</button>
+          <button type="button" className="pf-cbtn pf-cbtn--sec pf-cbtn--mini" onClick={() => setConfirmaRem(false)}>Cancelar</button>
+        </div>
+      )}
+    </div>
+  );
+  const erroAvatar = ed && avatarErro && (
+    <p className="pf-av-erro" role="alert"><span>{avatarErro}</span><button type="button" aria-label="Dispensar aviso" onClick={onFecharAvatarErro}><X size={12} strokeWidth={2} /></button></p>
+  );
+
+  const condicoes = (
+    <>
+      {estados.map((e) => {
+        const vis = visualDaCondicao(e.conditionId);
+        const max = e.nivelMaximo ?? api.condicoesDisponiveis.find((x) => x.slug === e.conditionId)?.nivel_maximo ?? 1;
+        const nivel = e.nivel ?? 1;
+        return (
+          <span key={e.id} className="pf-cond" style={{ "--c": vis.cor } as CSSProperties}>
+            <span className="pf-cond-in">
+              <button type="button" className="pf-cond-abrir" aria-label={`Ver condição ${e.nome}`} onClick={() => onDetalhesCondicao(e.id)}>
+                <vis.Icone size={15} strokeWidth={2} aria-hidden="true" />
+                <b>{e.nome}</b>
+                {max > 1 && <span className="pf-cond-niv" aria-label={`nível ${nivel} de ${max}`}>{Array.from({ length: max }, (_, i) => <i key={i} data-cheio={i < nivel ? "" : undefined} />)}</span>}
+              </button>
+              {ed && (
+                <ComDica texto="Remover">{(alvo) => (
+                  <button type="button" className="pf-cond-x" aria-label={`Remover condição ${e.nome}`} onClick={() => api.removerCondicao(e.id)} {...alvo}><X size={11} strokeWidth={2} /></button>
+                )}</ComDica>
+              )}
+            </span>
+          </span>
+        );
+      })}
+      {estados.length === 0 && !ed && <p className="pf-sem-cond">Sem condições ativas</p>}
+      {estados.length === 0 && ed && (
+        <button type="button" className="pf-add-vazio" aria-label="Adicionar condição" onClick={onAdicionarCondicao}><Plus size={12} strokeWidth={2} /><span>Sem condições</span><small>Adicionar</small></button>
+      )}
+      {estados.length > 0 && ed && (
+        <ComDica texto="Adicionar condição" lado="direita">{(alvo) => (
+          <button type="button" className="pf-add-cond" aria-label="Adicionar condição" onClick={onAdicionarCondicao} {...alvo}><Plus size={11} strokeWidth={2} /></button>
+        )}</ComDica>
+      )}
+    </>
+  );
+
+  const codinome = (
+    <span className="pf-cod">
+      <ComDica texto={ranking ? "Rank do agente" : "Ranking não definido"}>{(alvo) => (
+        <span className="pf-rank" data-vazio={ranking ? undefined : ""} tabIndex={0} {...alvo}><span>Rank</span><b>{ranking ?? "—"}</b></span>
+      )}</ComDica>
+      {dossie.codinome && <span>{dossie.codinome}</span>}
+    </span>
+  );
+  const nome = <CampoNome nome={character.nome} editavel={ed} onGravar={api.editarNome} compacta={compacta} />;
+  const rpi = <span className="pf-t pf-rpi" style={{ color: rpiCor }}><i />RPI nível {nivelRpi}: {rpiTxt}</span>;
+  const atributos = (
+    <div className="pf-atrs">
+      {ATRIBUTOS.map((a) => {
+        const valor = character.atributos[a.id];
+        const k = { "--k": corDe(a.id) } as CSSProperties;
+        if (evolucao && ed) {
+          const def = api.regras?.atributos.find((x) => x.id === a.id);
+          const min = def?.valor_minimo ?? 1, max = def?.valor_maximo ?? 5;
+          return (
+            <div key={a.id} className="pf-atrb" style={k}>
+              <span className="pf-t">{a.nome}</span>
+              <span className="pf-passo-mini">
+                <button type="button" aria-label={`Reduzir ${a.nome}`} disabled={valor <= min} onClick={() => api.editarAtributo(a.id, valor - 1)}><Minus size={10} strokeWidth={2.5} /></button>
+                <span>{valor}</span>
+                <button type="button" aria-label={`Aumentar ${a.nome}`} disabled={valor >= max} onClick={() => api.editarAtributo(a.id, valor + 1)}><Plus size={10} strokeWidth={2.5} /></button>
+              </span>
+            </div>
+          );
+        }
+        return (
+          <button key={a.id} type="button" className="pf-atrb" style={k} aria-label={`Rolar ${a.nome}: d10 + ${valor}`} disabled={leitura} onClick={() => onRolarAtributo(a.id)}>
+            <span className="pf-t">{a.nome}</span><b>{valor}</b>
+          </button>
+        );
+      })}
+    </div>
+  );
+  const metros = (
+    <span>
+      <ComDica texto="Andar">{(alvo) => <b tabIndex={0} aria-label={`${derivados.andar_m} metros, andar`} {...alvo}>{derivados.andar_m}m</b>}</ComDica>{" "}
+      <ComDica texto="Correr">{(alvo) => <small tabIndex={0} aria-label={`${derivados.correr_m} metros, correr`} {...alvo}>· {derivados.correr_m}m</small>}</ComDica>
+    </span>
+  );
+  const fixados = (
+    <div className="pf-fix">
+      <span className="pf-t">Fixados <span>{pins.length}/{fixTotal}</span></span>
+      <div className="pf-fix-grade">
+        {Array.from({ length: fixTotal }, (_, i) => <SlotFixado key={pins[i]?.id ?? `v${i}`} pin={pins[i]} onAbrir={onAbrirPin} />)}
+      </div>
+    </div>
+  );
+
+  const vitais = (
+    <div>
+      <div className="pf-cab"><b /><h3>Vitais</h3><i /></div>
+      <MonitorVitais canais={canais} editavel={ed} compacta={compacta} onDefinir={onEditarRecurso} />
+      {coll && (
+        <section className="pf-coll" data-fim={coll.fim ? "" : undefined} style={{ "--k": coll.cor } as CSSProperties} aria-label={`Colapso ${coll.mental ? "mental" : "físico"}`}>
+          <div>
+            <span className="pf-coll-nome">
+              <Activity size={13} strokeWidth={2} aria-hidden="true" />Colapso {coll.mental ? "mental" : "físico"}
+              {ed && coll.estab && !coll.fim && (
+                <button type="button" className="pf-cbtn pf-cbtn--sec" title="Retomar o avanço do Colapso" onClick={api.retomarColapso}><RotateCcw size={13} strokeWidth={2} />Retomar</button>
+              )}
+            </span>
+            {!coll.estab && coll.cheio && !coll.fim && <span className="pf-coll-det" role="status">Teste decisivo a cada fim de rodada</span>}
+          </div>
+          <div>
+            <div className="pf-coll-segtxt"><span>Segmentos</span><span>{coll.seg} / 3</span></div>
+            <div className="pf-cseg">
+              {[0, 1, 2].map((i) => {
+                const rot = i < coll.seg ? `Segmento ${i + 1} atingido` : `Avançar Colapso para o segmento ${i + 1}`;
+                return <button key={i} type="button" data-cheio={i < coll.seg ? "" : undefined} disabled={leitura || i !== coll.seg || coll.estab || coll.fim}
+                  aria-label={rot} title={rot} onClick={api.avancarColapso} />;
+              })}
+            </div>
+          </div>
+          <div className="pf-coll-acoes">
+            {ed && coll.cheio && !coll.estab && !coll.fim && (
+              <button type="button" className="pf-cbtn" title="Fazer o teste decisivo do 3º segmento" onClick={onTesteDecisivo}><Dices size={13} strokeWidth={2} />Fazer teste</button>
+            )}
+            {ed && !coll.estab && !coll.fim && (
+              <button type="button" className={coll.cheio ? "pf-cbtn pf-cbtn--sec" : "pf-cbtn"} title="Estabilizar Colapso — interrompe o avanço, não cura" onClick={api.estabilizarColapso}><ShieldPlus size={13} strokeWidth={2} />Estabilizar</button>
+            )}
+            {coll.fim && <span className="pf-coll-fim" role="status"><Skull size={13} strokeWidth={2} />{c?.desfecho === "coma" ? "Em coma" : "Morto"}</span>}
+            {coll.estab && !coll.fim && <span className="pf-coll-estab"><ShieldCheck size={13} strokeWidth={2} />Estabilizado</span>}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+
+  const amb = { "--lh": "var(--hx-amb)" } as CSSProperties;
+  const acoes = (
+    <div className="pf-col">
+      <div className="pf-cab"><b /><h3>Ações</h3><i /></div>
+      <div className="pf-linha">
+        <Zap size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">PA</span>
+        <span className="pf-dias">{dias(paMax, pa, "PA", (delta) => api.ajustarPa(delta))}</span>
+        <span><b>{pa}</b><small>/{paMax}</small></span>
+      </div>
+      <div className="pf-linha">
+        <RotateCcw size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Reações</span>
+        <span className="pf-dias">{dias(reacMax, reac, "Reação", (delta) => api.ajustarReacoes(delta))}</span>
+        <span><b>{reac}</b><small>/{reacMax}</small></span>
+      </div>
+      <button type="button" className="pf-cat" disabled={leitura} onClick={onRolarDefesa}><Shield size={14} strokeWidth={2} />Rolar defesa</button>
+    </div>
+  );
+  const ruptura = (
+    <div className="pf-col" style={amb}>
+      <div className="pf-cab" style={{ "--k": "var(--hx-amb)" } as CSSProperties}><b /><h3>Ruptura</h3><i /></div>
+      <div>
+        {compacta && (
+          <div className="pf-linha" style={amb}>
+            <Footprints size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Deslocamento</span>{metros}
+          </div>
+        )}
+        <div className="pf-linha" style={amb}>
+          <Activity size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Integridade</span>
+          <span className="pf-pval">
+            {ed && <button type="button" className="pf-mini" aria-label="Reduzir Integridade" disabled={integridade <= 0} onClick={() => api.editarIntegridade(integridade - 1)}><Minus size={10} strokeWidth={2.5} /></button>}
+            <span><b style={{ color: corIntegridade(integridade) }}>{integridade}</b><small>/{derivados.integridade_max}</small></span>
+            {ed && <button type="button" className="pf-mini" aria-label="Aumentar Integridade" disabled={integridade >= derivados.integridade_max} onClick={() => api.editarIntegridade(integridade + 1)}><Plus size={10} strokeWidth={2.5} /></button>}
+          </span>
+        </div>
+        {Array.from({ length: distorcoes }, (_, i) => {
+          const id = character.distorcoes_identidade?.[i] ?? "";
+          const dist = DISTORCOES_IDENTIDADE.find((x) => x.id === id);
+          return (
+            <div key={i} className="pf-linha pf-linha--dist" style={amb}>
+              <span className="pf-rot">Distorção {i + 1}</span>
+              {leitura ? <b style={{ fontSize: 12 }}>{dist?.nome ?? (id || "Pendente")}</b> : (
+                <select className="pf-dist-sel" aria-label={`Distorção de identidade ${i + 1}`} value={id} onChange={(e) => api.editarDistorcaoIdentidade(i, e.target.value)}>
+                  <option value="">Escolher</option>
+                  {id && !dist && <option value={id}>{id}</option>}
+                  {DISTORCOES_IDENTIDADE.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+                </select>
+              )}
+            </div>
+          );
+        })}
+        <div className="pf-linha" style={amb}>
+          <Gauge size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Sobrecarga</span>
+          <span className="pf-pval">
+            {ed && <button type="button" className="pf-mini" aria-label="Reduzir Sobrecarga" disabled={sob <= 0} onClick={api.removerSobrecarga}><Minus size={10} strokeWidth={2.5} /></button>}
+            <span><b style={{ color: "var(--hx-amb)" }}>{sob}</b><small>/{sobLim}</small></span>
+            {ed && <button type="button" className="pf-mini" aria-label="Aumentar Sobrecarga" disabled={sob >= sobLim || !api.podeUsarSobrecarga} onClick={onEscolherSurto}><Plus size={10} strokeWidth={2.5} /></button>}
+          </span>
+        </div>
+      </div>
+      <button type="button" className="pf-cat pf-cat--surto" disabled={leitura} onClick={onEscolherSurto}><Zap size={14} strokeWidth={2} />Surto de sobrecarga</button>
+    </div>
+  );
+  const pericias = (
+    <div className="pf-pers">
+      <div className="pf-cab"><b /><h3>Perícias</h3><i />{evolucao && <small>Ajustando</small>}</div>
+      <div className="pf-pers-grade">
+        {[...(api.regras?.pericias ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((p) => (
+          <LinhaPericia key={p.id} api={api} p={p} evolucao={evolucao && ed} limite={limitePericia} semDica={compacta} onRolar={onRolarPericia} />
+        ))}
+      </div>
+    </div>
+  );
+  const erroFicha = api.erro && <p className="pf-erro-ficha" role="alert">{api.erro}</p>;
+
+  // Celular (prancheta F-R3m): uma coluna; identidade em cartão, Deslocamento entra em Ruptura.
+  if (compacta) {
+    return (
+      <div className={`hx ${oxanium.variable} pf pf-aba rc-fundo-modulo`} data-compacta="">
+        {erroFicha}
+        <section className="pf-id" data-soltando={soltando ? "" : undefined} {...soltar}>
+          <div className="pf-m-ava">{retrato}{controlesAvatar}</div>
+          {codinome}
+          {nome}
+          {atributos}
+          {rpi}
+          {erroAvatar}
+        </section>
+        {vitais}
+        <section className="pf-m-cond">
+          <div className="pf-cab"><b /><h3>Condições</h3><i /></div>
+          <div className="pf-conds">{condicoes}</div>
+        </section>
+        <div className="pf-m-grade">{acoes}{ruptura}</div>
+        {pericias}
+        {fixados}
+      </div>
+    );
+  }
 
   return (
     <div className={`hx ${oxanium.variable} pf pf-aba rc-fundo-modulo`}>
-      {/* ── identidade ── */}
-      <section ref={ref} className="pf-id" data-soltando={soltando ? "" : undefined}
-        onDragOver={ed ? (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setSoltando(true); } } : undefined}
-        onDragLeave={ed ? () => setSoltando(false) : undefined}
-        onDrop={ed ? (e) => { e.preventDefault(); setSoltando(false); const f = e.dataTransfer.files?.[0]; if (f) onAvatarAbrir(f); } : undefined}>
-        {avatarUrl ? (
-          <div className="pf-retrato"><img src={avatarUrl} alt="Retrato do personagem" /></div>
-        ) : (
-          <div className="pf-retrato" data-vazio=""><span className="pf-t">Sem avatar</span></div>
-        )}
-        {ed && (
-          <>
-            <div className="pf-av-ctl" data-fixo={confirmaRem || avatarOcupado ? "" : undefined}>
-              <ComDica texto="Trocar avatar" lado="abaixo">{(alvo) => (
-                <button type="button" className="pf-av-btn" aria-label="Trocar avatar do personagem" disabled={avatarOcupado} onClick={() => onAvatarAbrir()} {...alvo}><Camera size={14} strokeWidth={2} /></button>
-              )}</ComDica>
-              {avatarUrl && onAvatarRemover && (
-                <ComDica texto="Remover avatar" lado="abaixo">{(alvo) => (
-                  <button type="button" className="pf-av-btn pf-av-btn--perigo" aria-label="Remover avatar do personagem" disabled={avatarOcupado} onClick={() => setConfirmaRem(true)} {...alvo}><Trash2 size={14} strokeWidth={2} /></button>
-                )}</ComDica>
-              )}
-              {avatarOcupado && <span className="pf-av-env" role="status"><LoaderCircle size={12} strokeWidth={2} />Enviando…</span>}
-              {confirmaRem && !avatarOcupado && (
-                <div className="pf-av-conf">
-                  <span>Remover avatar?</span>
-                  <button type="button" className="pf-cbtn pf-cbtn--mini" style={{ "--k": "var(--hx-perigo)" } as CSSProperties} onClick={() => { setConfirmaRem(false); onAvatarRemover?.(); }}>Remover</button>
-                  <button type="button" className="pf-cbtn pf-cbtn--sec pf-cbtn--mini" onClick={() => setConfirmaRem(false)}>Cancelar</button>
-                </div>
-              )}
-            </div>
-            {avatarErro && <p className="pf-av-erro" role="alert"><span>{avatarErro}</span><button type="button" aria-label="Dispensar aviso" onClick={onFecharAvatarErro}><X size={12} strokeWidth={2} /></button></p>}
-          </>
-        )}
-
-        <div className="pf-conds">
-          {estados.map((e) => {
-            const vis = visualDaCondicao(e.conditionId);
-            const max = e.nivelMaximo ?? api.condicoesDisponiveis.find((x) => x.slug === e.conditionId)?.nivel_maximo ?? 1;
-            const nivel = e.nivel ?? 1;
-            return (
-              <span key={e.id} className="pf-cond" style={{ "--c": vis.cor } as CSSProperties}>
-                <span className="pf-cond-in">
-                  <button type="button" className="pf-cond-abrir" aria-label={`Ver condição ${e.nome}`} onClick={() => onDetalhesCondicao(e.id)}>
-                    <vis.Icone size={15} strokeWidth={2} aria-hidden="true" />
-                    <b>{e.nome}</b>
-                    {max > 1 && <span className="pf-cond-niv" aria-label={`nível ${nivel} de ${max}`}>{Array.from({ length: max }, (_, i) => <i key={i} data-cheio={i < nivel ? "" : undefined} />)}</span>}
-                  </button>
-                  {ed && (
-                    <ComDica texto="Remover">{(alvo) => (
-                      <button type="button" className="pf-cond-x" aria-label={`Remover condição ${e.nome}`} onClick={() => api.removerCondicao(e.id)} {...alvo}><X size={11} strokeWidth={2} /></button>
-                    )}</ComDica>
-                  )}
-                </span>
-              </span>
-            );
-          })}
-          {estados.length === 0 && !ed && <p className="pf-sem-cond">Sem condições ativas</p>}
-          {estados.length === 0 && ed && (
-            <button type="button" className="pf-add-vazio" aria-label="Adicionar condição" onClick={onAdicionarCondicao}><Plus size={12} strokeWidth={2} /><span>Sem condições</span><small>Adicionar</small></button>
-          )}
-          {estados.length > 0 && ed && (
-            <ComDica texto="Adicionar condição" lado="direita">{(alvo) => (
-              <button type="button" className="pf-add-cond" aria-label="Adicionar condição" onClick={onAdicionarCondicao} {...alvo}><Plus size={11} strokeWidth={2} /></button>
-            )}</ComDica>
-          )}
-        </div>
-
-        <div>
-          <span className="pf-cod">
-            <ComDica texto={ranking ? "Rank do agente" : "Ranking não definido"}>{(alvo) => (
-              <span className="pf-rank" data-vazio={ranking ? undefined : ""} tabIndex={0} {...alvo}><span>Rank</span><b>{ranking ?? "—"}</b></span>
-            )}</ComDica>
-            {dossie.codinome && <span>{dossie.codinome}</span>}
-          </span>
-          <CampoNome nome={character.nome} editavel={ed} onGravar={api.editarNome} />
-          <span className="pf-t pf-rpi" style={{ color: rpiCor }}><i />RPI nível {nivelRpi}: {rpiTxt}</span>
-          <div className="pf-atrs">
-            {ATRIBUTOS.map((a) => {
-              const valor = character.atributos[a.id];
-              const k = { "--k": corDe(a.id) } as CSSProperties;
-              if (evolucao && ed) {
-                const def = api.regras?.atributos.find((x) => x.id === a.id);
-                const min = def?.valor_minimo ?? 1, max = def?.valor_maximo ?? 5;
-                return (
-                  <div key={a.id} className="pf-atrb" style={k}>
-                    <span className="pf-t">{a.nome}</span>
-                    <span className="pf-passo-mini">
-                      <button type="button" aria-label={`Reduzir ${a.nome}`} disabled={valor <= min} onClick={() => api.editarAtributo(a.id, valor - 1)}><Minus size={10} strokeWidth={2.5} /></button>
-                      <span>{valor}</span>
-                      <button type="button" aria-label={`Aumentar ${a.nome}`} disabled={valor >= max} onClick={() => api.editarAtributo(a.id, valor + 1)}><Plus size={10} strokeWidth={2.5} /></button>
-                    </span>
-                  </div>
-                );
-              }
-              return (
-                <button key={a.id} type="button" className="pf-atrb" style={k} aria-label={`Rolar ${a.nome}: d10 + ${valor}`} disabled={leitura} onClick={() => onRolarAtributo(a.id)}>
-                  <span className="pf-t">{a.nome}</span><b>{valor}</b>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
+      <section className="pf-id" data-soltando={soltando ? "" : undefined} {...soltar}>
+        {retrato}
+        {controlesAvatar}
+        {erroAvatar}
+        <div className="pf-conds">{condicoes}</div>
+        <div>{codinome}{nome}{rpi}{atributos}</div>
         <div className="pf-desl">
           <Footprints size={14} strokeWidth={2} aria-hidden="true" />
           <span>Deslocamento</span>
-          <span>
-            <ComDica texto="Andar">{(alvo) => <b tabIndex={0} aria-label={`${derivados.andar_m} metros, andar`} {...alvo}>{derivados.andar_m}m</b>}</ComDica>{" "}
-            <ComDica texto="Correr">{(alvo) => <small tabIndex={0} aria-label={`${derivados.correr_m} metros, correr`} {...alvo}>· {derivados.correr_m}m</small>}</ComDica>
-          </span>
+          {metros}
         </div>
-
-        <div className="pf-fix">
-          <span className="pf-t">Fixados <span>{pins.length}/{fixTotal}</span></span>
-          <div className="pf-fix-grade">
-            {Array.from({ length: fixTotal }, (_, i) => <SlotFixado key={pins[i]?.id ?? `v${i}`} pin={pins[i]} onAbrir={onAbrirPin} />)}
-          </div>
-        </div>
+        {fixados}
       </section>
-
-      {/* ── leitura ── */}
       <section className="pf-leitura">
-        {api.erro && <p className="pf-erro-ficha" role="alert">{api.erro}</p>}
-
-        <div>
-          <div className="pf-cab"><b /><h3>Vitais</h3><i /></div>
-          <MonitorVitais canais={canais} editavel={ed} onDefinir={onEditarRecurso} />
-          {coll && (
-            <section className="pf-coll" style={{ "--k": coll.cor } as CSSProperties} aria-label={`Colapso ${coll.mental ? "mental" : "físico"}`}>
-              <div>
-                <span className="pf-coll-nome">
-                  <Activity size={13} strokeWidth={2} aria-hidden="true" />Colapso {coll.mental ? "mental" : "físico"}
-                  {ed && coll.estab && !coll.fim && (
-                    <button type="button" className="pf-cbtn pf-cbtn--sec" title="Retomar o avanço do Colapso" onClick={api.retomarColapso}><RotateCcw size={13} strokeWidth={2} />Retomar</button>
-                  )}
-                </span>
-                {!coll.estab && coll.cheio && !coll.fim && <span className="pf-coll-det" role="status">Teste decisivo a cada fim de rodada</span>}
-              </div>
-              <div>
-                <div className="pf-coll-segtxt"><span>Segmentos</span><span>{coll.seg} / 3</span></div>
-                <div className="pf-cseg">
-                  {[0, 1, 2].map((i) => {
-                    const rot = i < coll.seg ? `Segmento ${i + 1} atingido` : `Avançar Colapso para o segmento ${i + 1}`;
-                    return <button key={i} type="button" data-cheio={i < coll.seg ? "" : undefined} disabled={leitura || i !== coll.seg || coll.estab || coll.fim}
-                      aria-label={rot} title={rot} onClick={api.avancarColapso} />;
-                  })}
-                </div>
-              </div>
-              <div className="pf-coll-acoes">
-                {ed && coll.cheio && !coll.estab && !coll.fim && (
-                  <button type="button" className="pf-cbtn" title="Fazer o teste decisivo do 3º segmento" onClick={onTesteDecisivo}><Dices size={13} strokeWidth={2} />Fazer teste</button>
-                )}
-                {ed && !coll.estab && !coll.fim && (
-                  <button type="button" className={coll.cheio ? "pf-cbtn pf-cbtn--sec" : "pf-cbtn"} title="Estabilizar Colapso — interrompe o avanço, não cura" onClick={api.estabilizarColapso}><ShieldPlus size={13} strokeWidth={2} />Estabilizar</button>
-                )}
-                {coll.fim && <span className="pf-coll-fim" role="status"><Skull size={13} strokeWidth={2} />{c?.desfecho === "coma" ? "Em coma" : "Morto"}</span>}
-                {coll.estab && !coll.fim && <span className="pf-coll-estab"><ShieldCheck size={13} strokeWidth={2} />Estabilizado</span>}
-              </div>
-            </section>
-          )}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 32 }}>
-          <div className="pf-col">
-            <div className="pf-cab"><b /><h3>Ações</h3><i /></div>
-            <div className="pf-linha">
-              <Zap size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">PA</span>
-              <span className="pf-dias">{dias(paMax, pa, "PA", (delta) => api.ajustarPa(delta))}</span>
-              <span><b>{pa}</b><small>/{paMax}</small></span>
-            </div>
-            <div className="pf-linha">
-              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Reações</span>
-              <span className="pf-dias">{dias(reacMax, reac, "Reação", (delta) => api.ajustarReacoes(delta))}</span>
-              <span><b>{reac}</b><small>/{reacMax}</small></span>
-            </div>
-            <button type="button" className="pf-cat" disabled={leitura} onClick={onRolarDefesa}><Shield size={14} strokeWidth={2} />Rolar defesa</button>
-          </div>
-          <div className="pf-col" style={{ "--lh": "var(--hx-amb)" } as CSSProperties}>
-            <div className="pf-cab" style={{ "--k": "var(--hx-amb)" } as CSSProperties}><b /><h3>Ruptura</h3><i /></div>
-            <div>
-              <div className="pf-linha" style={{ "--lh": "var(--hx-amb)" } as CSSProperties}>
-                <Activity size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Integridade</span>
-                <span className="pf-pval">
-                  {ed && <button type="button" className="pf-mini" aria-label="Reduzir Integridade" disabled={integridade <= 0} onClick={() => api.editarIntegridade(integridade - 1)}><Minus size={10} strokeWidth={2.5} /></button>}
-                  <span><b style={{ color: corIntegridade(integridade) }}>{integridade}</b><small>/{derivados.integridade_max}</small></span>
-                  {ed && <button type="button" className="pf-mini" aria-label="Aumentar Integridade" disabled={integridade >= derivados.integridade_max} onClick={() => api.editarIntegridade(integridade + 1)}><Plus size={10} strokeWidth={2.5} /></button>}
-                </span>
-              </div>
-              {Array.from({ length: distorcoes }, (_, i) => {
-                const id = character.distorcoes_identidade?.[i] ?? "";
-                const dist = DISTORCOES_IDENTIDADE.find((x) => x.id === id);
-                return (
-                  <div key={i} className="pf-linha pf-linha--dist" style={{ "--lh": "var(--hx-amb)" } as CSSProperties}>
-                    <span className="pf-rot">Distorção {i + 1}</span>
-                    {leitura ? <b style={{ fontSize: 12 }}>{dist?.nome ?? (id || "Pendente")}</b> : (
-                      <select className="pf-dist-sel" aria-label={`Distorção de identidade ${i + 1}`} value={id} onChange={(e) => api.editarDistorcaoIdentidade(i, e.target.value)}>
-                        <option value="">Escolher</option>
-                        {id && !dist && <option value={id}>{id}</option>}
-                        {DISTORCOES_IDENTIDADE.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-                      </select>
-                    )}
-                  </div>
-                );
-              })}
-              <div className="pf-linha" style={{ "--lh": "var(--hx-amb)" } as CSSProperties}>
-                <Gauge size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Sobrecarga</span>
-                <span className="pf-pval">
-                  {ed && <button type="button" className="pf-mini" aria-label="Reduzir Sobrecarga" disabled={sob <= 0} onClick={api.removerSobrecarga}><Minus size={10} strokeWidth={2.5} /></button>}
-                  <span><b style={{ color: "var(--hx-amb)" }}>{sob}</b><small>/{sobLim}</small></span>
-                  {ed && <button type="button" className="pf-mini" aria-label="Aumentar Sobrecarga" disabled={sob >= sobLim || !api.podeUsarSobrecarga} onClick={onEscolherSurto}><Plus size={10} strokeWidth={2.5} /></button>}
-                </span>
-              </div>
-            </div>
-            <button type="button" className="pf-cat pf-cat--surto" disabled={leitura} onClick={onEscolherSurto}><Zap size={14} strokeWidth={2} />Surto de sobrecarga</button>
-          </div>
-        </div>
-
-        <div className="pf-pers">
-          <div className="pf-cab"><b /><h3>Perícias</h3><i />{evolucao && <small>Ajustando</small>}</div>
-          <div className="pf-pers-grade">
-            {[...(api.regras?.pericias ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((p) => (
-              <LinhaPericia key={p.id} api={api} p={p} evolucao={evolucao && ed} limite={limitePericia} onRolar={onRolarPericia} />
-            ))}
-          </div>
-        </div>
+        {erroFicha}
+        {vitais}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 32 }}>{acoes}{ruptura}</div>
+        {pericias}
       </section>
     </div>
   );
