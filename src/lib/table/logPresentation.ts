@@ -59,6 +59,7 @@ export const ENTRY_KIND_LABELS: Record<string, string> = {
   collapse_started: "Colapso Iniciado",
   collapse_advanced: "Colapso — Segmento Avançado",
   collapse_stabilized: "Colapso Estabilizado",
+  collapse_resumed: "Colapso Retomado",
   collapse_ended: "Colapso Encerrado",
   round_ended: "Rodada Encerrada",
   scene_ended: "Cena Encerrada",

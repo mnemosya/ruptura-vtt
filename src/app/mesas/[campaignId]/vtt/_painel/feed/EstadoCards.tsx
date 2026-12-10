@@ -32,6 +32,7 @@ const ROTULO_FASE: Record<FaseColapso, string> = {
   iniciado: "Colapso iniciado",
   avancado: "Colapso avançando",
   estabilizado: "Colapso estabilizado",
+  retomado: "Colapso retomado",
   encerrado: "Colapso encerrado",
   desfecho: "Desfecho do colapso",
 };
@@ -40,6 +41,7 @@ const ESTADO_FASE: Record<FaseColapso, string> = {
   iniciado: "Em queda",
   avancado: "Em queda",
   estabilizado: "Estabilizado",
+  retomado: "Em queda",
   encerrado: "Encerrado",
   desfecho: "Desfecho",
 };

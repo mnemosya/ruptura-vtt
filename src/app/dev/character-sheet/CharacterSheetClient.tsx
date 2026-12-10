@@ -54,6 +54,7 @@ import {
   pisoPeNegativo,
   advanceCollapseSegment,
   stabilizeCollapse,
+  resumeCollapse,
   confirmReturnAfterCollapseOutcome,
   resolveCollapseEndRound,
   resolveCollapseAdditionalDamage,
@@ -1502,7 +1503,7 @@ export default function CharacterSheetClient({
    * demais eventos.
    */
   async function persistCollapseEvent(
-    tipo: "collapse_started" | "collapse_advanced" | "collapse_stabilized" | "collapse_ended",
+    tipo: "collapse_started" | "collapse_advanced" | "collapse_stabilized" | "collapse_resumed" | "collapse_ended",
     extra: Record<string, unknown>,
   ) {
     if (!selectedCampaignId) return;
@@ -1685,6 +1686,14 @@ export default function CharacterSheetClient({
     setCharacter((prev) => stabilizeCollapse(prev, nowIso));
     addLogEntry("recurso", "Colapso estabilizado — avanço de segmento interrompido (não cura).");
     void persistCollapseEvent("collapse_stabilized", { tipo: character.colapso?.tipo ?? null });
+  }
+
+  /** Botão "Retomar" — desfaz o Estabilizar: o avanço de segmento volta a valer. */
+  function handleResumeCollapse() {
+    if (!character.colapso?.ativo || !character.colapso.estabilizado) return;
+    setCharacter((prev) => resumeCollapse(prev));
+    addLogEntry("recurso", "Colapso retomado — avanço de segmento volta a valer.");
+    void persistCollapseEvent("collapse_resumed", { tipo: character.colapso?.tipo ?? null, segmentos: character.colapso?.segmentos ?? null });
   }
 
   /** Botão "Avançar segmento manualmente" — sem fim de rodada automático ainda (checkpoint v0.38). */
@@ -4317,6 +4326,7 @@ export default function CharacterSheetClient({
     avancarColapso: handleAdvanceCollapseSegmentManual,
     aplicarTesteDecisivoColapso: (dados) => void handleResolveCollapseDecisiveTest(dados),
     estabilizarColapso: handleStabilizeCollapse,
+    retomarColapso: handleResumeCollapse,
 
     equiparNoSlot: (instanceId: string, slot: BodySlotId) => {
       const instancia = character.inventario?.find((i) => i.id === instanceId);

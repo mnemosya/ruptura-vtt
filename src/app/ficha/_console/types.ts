@@ -177,6 +177,8 @@ export interface ConsoleApi {
   avancarColapso: () => void;
   aplicarTesteDecisivoColapso: (dados: number[]) => void;
   estabilizarColapso: () => void;
+  /** Desfaz o Estabilizar (o dano da mesma dimensão também retoma sozinho). */
+  retomarColapso: () => void;
 
   /** Move um item entre mochila/equipado/empunhado/acesso rápido. */
   equiparNoSlot: (instanceId: string, slot: BodySlotId) => void;

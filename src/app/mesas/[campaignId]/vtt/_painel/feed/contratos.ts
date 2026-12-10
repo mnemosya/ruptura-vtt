@@ -359,7 +359,7 @@ export interface CartaoEfeito extends CartaoComum {
  * mostra em que segmento ela está. Antes todos caíam em `CartaoEfeito`
  * com `acao: "dano"` forçado, e os cinco saíam com a mesma cara.
  */
-export type FaseColapso = "iniciado" | "avancado" | "estabilizado" | "encerrado" | "desfecho";
+export type FaseColapso = "iniciado" | "avancado" | "estabilizado" | "retomado" | "encerrado" | "desfecho";
 
 export interface CartaoColapso extends CartaoComum {
   kind: "colapso";
@@ -1075,6 +1075,7 @@ const FASE_COLAPSO: Record<string, FaseColapso> = {
   collapse_started: "iniciado",
   collapse_advanced: "avancado",
   collapse_stabilized: "estabilizado",
+  collapse_resumed: "retomado",
   collapse_ended: "encerrado",
   collapse_outcome: "desfecho",
 };
@@ -1282,6 +1283,7 @@ export const PROJETORES: Record<string, Projetor> = {
   collapse_started: projetarColapso,
   collapse_advanced: projetarColapso,
   collapse_stabilized: projetarColapso,
+  collapse_resumed: projetarColapso,
   collapse_ended: projetarColapso,
   collapse_outcome: projetarColapso,
 
