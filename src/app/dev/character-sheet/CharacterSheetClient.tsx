@@ -3238,6 +3238,22 @@ export default function CharacterSheetClient({
     }
   }
 
+  /** − e + do nível de uma condição cumulativa ativa (1 até o máximo dela). */
+  function handleSetConditionLevel(id: string, nivel: number) {
+    const condicao = (characterRef.current.condicoes_ativas ?? []).find((c) => c.id === id && c.ativa);
+    if (!condicao) return;
+    const max = condicao.nivelMaximo ?? condicoesDisponiveis.find((c) => c.slug === condicao.conditionId)?.nivel_maximo ?? 1;
+    const novo = Math.max(1, Math.min(max, Math.trunc(nivel)));
+    if (novo === (condicao.nivel ?? 1)) return;
+    const next = {
+      ...characterRef.current,
+      condicoes_ativas: (characterRef.current.condicoes_ativas ?? []).map((c) => (c.id === id ? { ...c, nivel: novo, nivelMaximo: max } : c)),
+    };
+    characterRef.current = next;
+    setCharacter(next);
+    addLogEntry("condicao", `"${condicao.nome}" ajustada para o nível ${novo}/${max}.`);
+  }
+
   /**
    * Remover condição — marca `ativa: false` e carimba `removidaEm`
    * (NUNCA apaga a entrada do array, preservando histórico simples).
@@ -4445,10 +4461,15 @@ export default function CharacterSheetClient({
 
     adicionarCondicao: (input) => void handleAddCondition(input),
     removerCondicao: (id) => void handleRemoveCondition(id),
+    definirNivelCondicao: handleSetConditionLevel,
     condicoesDisponiveis: condicoesDisponiveis.map((c) => ({
       slug: c.slug,
       nome: c.nome,
       descricao_curta: c.descricao_curta,
+      descricao_longa: c.descricao_longa,
+      tags: c.tags,
+      acoes: c.acoes,
+      efeitos: c.efeitos,
       nivel_maximo: c.nivel_maximo,
     })),
 

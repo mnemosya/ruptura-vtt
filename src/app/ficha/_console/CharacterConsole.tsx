@@ -66,8 +66,6 @@ const JanelaEvolucao = dynamic(() => import("../../mesas/[campaignId]/vtt/_paine
 import {
   AttackModal,
   BackpackPickerModal,
-  ConditionDetailModal,
-  ConditionPickerModal,
   ConfirmModal,
   DefensePickerModal,
   ResistirAtributoModal,
@@ -80,6 +78,7 @@ import { RetornoJanela } from "./panels/personagem/RetornoJanela";
 import { DescansoJanela } from "./panels/personagem/DescansoJanela";
 import { RankingJanela } from "./panels/personagem/RankingJanela";
 import { SurtoJanela } from "./panels/personagem/SurtoJanela";
+import { AdicionarCondicaoJanela, CondicaoDetalheJanela } from "./panels/personagem/CondicaoJanelas";
 import { PainelRolagem, type PrefillRolagem } from "./panels/PainelRolagem";
 import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
 import { JanelaBancada } from "./panels/JanelaBancada";
@@ -805,7 +804,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       )}
 
       {aux?.tipo === "condicao" && (
-        <ConditionPickerModal
+        <AdicionarCondicaoJanela
           disponiveis={api.condicoesDisponiveis}
           ativas={new Map((api.character.condicoes_ativas ?? []).filter((c) => c.ativa && c.conditionId).map((c) => [c.conditionId as string, c.nivel ?? 1]))}
           onAplicar={(condicoes) => {
@@ -825,11 +824,17 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       {aux?.tipo === "condicao-detalhe" && (() => {
         const ativa = (api.character.condicoes_ativas ?? []).find((x) => x.id === aux.id);
         if (!ativa) return null;
+        const regra = ativa.conditionId ? api.condicoesDisponiveis.find((c) => c.slug === ativa.conditionId) : undefined;
         return (
-          <ConditionDetailModal
-            condicao={ativa}
-            regra={ativa.conditionId ? api.condicoesDisponiveis.find((c) => c.slug === ativa.conditionId) : undefined}
-            onRemover={api.somenteLeitura ? undefined : () => { api.removerCondicao(ativa.id); setAux(null); }}
+          <CondicaoDetalheJanela
+            slug={ativa.conditionId}
+            nome={ativa.nome}
+            regra={regra ? { ...regra, nivel_maximo: ativa.nivelMaximo ?? regra.nivel_maximo } : undefined}
+            nivel={ativa.nivel ?? 1}
+            ativa
+            editavel={!api.somenteLeitura}
+            onNivel={(n) => api.definirNivelCondicao(ativa.id, n)}
+            onRemover={() => { api.removerCondicao(ativa.id); setAux(null); }}
             onFechar={() => setAux(null)}
           />
         );

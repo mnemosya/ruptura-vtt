@@ -241,8 +241,10 @@ export interface ConsoleApi {
 
   adicionarCondicao: (input: { conditionId: string | null; nome: string; descricao: string; origem: string; duracao: string }) => void;
   removerCondicao: (id: string) => void;
+  /** Ajusta o nível de uma condição cumulativa ativa (1 até o máximo). */
+  definirNivelCondicao: (id: string, nivel: number) => void;
   /** Condições publicadas na Biblioteca, para o seletor. */
-  condicoesDisponiveis: { slug: string; nome: string; descricao_curta?: string; descricao_longa?: string; tags?: string[]; nivel_maximo?: number; acoes?: { acao: string; custo_pa?: number }[] }[];
+  condicoesDisponiveis: { slug: string; nome: string; descricao_curta?: string; descricao_longa?: string; tags?: string[]; nivel_maximo?: number; acoes?: { acao: string; custo_pa?: number }[]; efeitos?: Record<string, unknown>[] }[];
 
   /** Modo atual da ficha — o Console só LÊ e alterna; a regra de quem pode editar continua no client. */
   modo: ConsoleModo;

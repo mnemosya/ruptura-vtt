@@ -58,6 +58,9 @@ export interface ConditionOption {
   /** Tags da Biblioteca (checkpoint v0.35) — usado para detectar gatilho "fim_de_rodada" sem hardcode frágil (ver ActiveStateStrip). */
   tags?: string[];
   nivel_maximo?: number;
+  descricao_longa?: string;
+  acoes?: { acao: string; custo_pa?: number }[];
+  efeitos?: Record<string, unknown>[];
 }
 
 export function ConditionsTab({
