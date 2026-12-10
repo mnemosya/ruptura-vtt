@@ -190,7 +190,11 @@ function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: 
         {rascunho != null ? (
           <input className="pf-vin" aria-label={`${c.sigla} atual`} inputMode="numeric" autoFocus value={rascunho}
             onChange={(e) => setRascunho(e.target.value.replace(/[^0-9-]/g, ""))}
-            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRascunho(null); }}
+            onKeyDown={(e) => {
+              // A tecla fica com o campo: Enter grava, Esc cancela; nenhuma das duas chega à janela.
+              if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); }
+              if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setRascunho(null); }
+            }}
             onBlur={gravarRascunho} />
         ) : (
           <button type="button" aria-label={`Editar ${c.sigla}`} disabled={!editavel} onClick={() => setRascunho(String(c.atual))} style={{ cursor: editavel ? "text" : "default" }}>

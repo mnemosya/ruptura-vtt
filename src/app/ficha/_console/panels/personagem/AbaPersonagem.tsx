@@ -7,7 +7,7 @@
  * Perícias). As ações abrem as janelas de `personagem/*`.
  */
 
-import { useEffect, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import {
   Activity, Camera, Dices, Footprints, Gauge, LoaderCircle, Plus, RotateCcw, Shield, ShieldCheck, ShieldPlus, Skull,
   Minus, Trash2, X, Zap, Sparkles, Package, Sword, FlaskConical, Star, type LucideIcon,
@@ -47,6 +47,7 @@ function ComDica({ texto, lado, children }: { texto: ReactNode; lado?: "acima" |
 function CampoNome({ nome, editavel, onGravar, compacta }: { nome: string; editavel: boolean; onGravar: (n: string) => void; compacta?: boolean }) {
   const [piso, teto, largura] = compacta ? [24, 40, 214] : [32, 50, 208];
   const [txt, setTxt] = useState(nome);
+  const cancelou = useRef(false);
   useEffect(() => { setTxt(nome); }, [nome]);
   const limpo = txt.trim(), len = Math.max(1, limpo.length), tam = Math.max(piso, Math.min(teto, Math.floor(largura / (len * 0.64))));
   const linhas = limpo.split(/\s+/).reduce((acc, pal) => {
@@ -59,8 +60,8 @@ function CampoNome({ nome, editavel, onGravar, compacta }: { nome: string; edita
       {editavel ? (
         <textarea className="pf-nome" aria-label="Nome da personagem" maxLength={40} rows={linhas} style={{ fontSize: tam }} value={txt}
           onChange={(e) => setTxt(e.target.value.replace(/\n/g, ""))}
-          onBlur={() => { const n = txt.trim(); if (n && n !== nome) onGravar(n); else setTxt(nome); }}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { setTxt(nome); e.currentTarget.blur(); } }} />
+          onBlur={() => { const n = txt.trim(); if (!cancelou.current && n && n !== nome) onGravar(n); else setTxt(nome); cancelou.current = false; }}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelou.current = e.key === "Escape"; e.currentTarget.blur(); } }} />
       ) : <span className="pf-nome" style={{ fontSize: tam }}>{nome}</span>}
     </h1>
   );
