@@ -77,6 +77,8 @@ import {
 import { itensCompativeisComSlot, projectBodySlots, type BodySlotId } from "./slots";
 import { ABAS, type AbaId } from "./tabs";
 import { LARGURA_INICIAL_MAX, ALTURA_INICIAL_FALLBACK } from "./geometry";
+import { RetornoJanela } from "./panels/personagem/RetornoJanela";
+import { DescansoJanela } from "./panels/personagem/DescansoJanela";
 import { PainelRolagem, type PrefillRolagem } from "./panels/PainelRolagem";
 import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
 import { JanelaBancada } from "./panels/JanelaBancada";
@@ -100,6 +102,7 @@ type Aux =
   | { tipo: "defesa" }
   | { tipo: "resistir-atributo" }
   | { tipo: "retorno-colapso"; recurso: "pv" | "pe"; valor: number; desfecho: "morte" | "coma" }
+  | { tipo: "descanso" }
   | { tipo: "aviso"; titulo: string; mensagem: string }
   | { tipo: "avanco"; alvo: RankingV12 }
   | null;
@@ -648,7 +651,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
                 onAbrir={() => api.mesa && janelas.abrirCompletar({ characterId: api.mesa.characterId, nome: api.character.nome })}
               />
             )}
-            {!api.somenteLeitura && !criacaoPendente && <DescansoChip character={api.character} derivados={api.derivados} onDescansar={api.descansar} />}
+            {!api.somenteLeitura && !criacaoPendente && <DescansoChip character={api.character} derivados={api.derivados} onDescansar={api.descansar} onAbrir={() => setAux({ tipo: "descanso" })} />}
             {!api.somenteLeitura && !criacaoPendente && <ModoChip modo={api.modo} onAlternar={api.definirModo} v12={rankingV12 != null} />}
             {!api.somenteLeitura && !criacaoPendente && rankingV12 && api.mesa && (
               <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} />
@@ -777,12 +780,16 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       )}
       {avisoRecarga && <AvisoRecarga aviso={avisoRecarga} onFechar={fecharAvisoRecarga} />}
 
+      {aux?.tipo === "descanso" && (
+        <DescansoJanela character={api.character} derivados={api.derivados} onDescansar={api.descansar} onFechar={() => setAux(null)} />
+      )}
+
       {aux?.tipo === "retorno-colapso" && (
-        <ConfirmModal
-          titulo="Retornar à atividade?"
-          mensagem={aux.desfecho === "morte"
-            ? `${api.character.nome || "Este personagem"} está morto. Recuperar PV para ${aux.valor} fará o personagem voltar à atividade. Confirmar?`
-            : `${api.character.nome || "Este personagem"} está em coma. Recuperar PE para ${aux.valor} fará o personagem despertar e voltar à atividade. Confirmar?`}
+        <RetornoJanela
+          nome={api.character.nome}
+          recurso={aux.recurso}
+          valor={aux.valor}
+          desfecho={aux.desfecho}
           onConfirmar={() => {
             api.editarRecurso(aux.recurso, aux.valor, { confirmarRetorno: true });
             setAux(null);

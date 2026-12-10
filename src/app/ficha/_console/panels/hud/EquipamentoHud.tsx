@@ -895,7 +895,7 @@ function MenuDoItem({ p, x, y, encaixe, onFechar, onEquipar, onTrazer, onVer, on
  * mover, descartar…). `fixo`: posição fixa (cobre a janela do Console)
  * em vez de absoluta no palco de quem chama.
  */
-export function ModalFichaHud({ titulo, onFechar, children, fixo = false, saindo = false, controlarFoco = false }: { titulo: string; onFechar: () => void; children: ReactNode; fixo?: boolean; saindo?: boolean; controlarFoco?: boolean }) {
+export function ModalFichaHud({ titulo, onFechar, children, fixo = false, saindo = false, controlarFoco = false, largura = 420, borda }: { titulo: string; onFechar: () => void; children: ReactNode; fixo?: boolean; saindo?: boolean; controlarFoco?: boolean; /** Largura da janela (px). */ largura?: number; /** Cor do fio de 1px em volta (padrão: ciano 12%, de `.hx-edge`). */ borda?: string }) {
   const centro = useCentroDoConsole();
   const ref = useRef<HTMLDivElement>(null);
   useCamada({ aberta: controlarFoco, fechar: onFechar, raiz: ref, modal: true });
@@ -903,8 +903,8 @@ export function ModalFichaHud({ titulo, onFechar, children, fixo = false, saindo
   const modal = (
     <div className={`hx ${oxanium.variable} hx-modal-ficha-veu`} data-saindo={saindo || undefined} onClick={(ev) => { if (ev.target === ev.currentTarget) onFechar(); }}
       style={{ position: fixo ? "fixed" : "absolute", inset: 0, zIndex: fixo ? 700 : 40, display: "grid", placeItems: "center", background: "rgba(6,18,28,.75)", backdropFilter: "blur(2px)" }}>
-      <div style={noCentro ? { ...noCentro, width: 420, maxWidth: "calc(100% - 32px)" } : { display: "contents" }}>
-        <div ref={ref} className="hx-edge hx-ch hx-pop hx-modal-ficha" data-saindo={saindo || undefined} role="dialog" aria-modal="true" aria-label={titulo} style={{ width: 420, maxWidth: noCentro ? "100%" : "calc(100% - 32px)", boxShadow: "0 30px 80px -20px #000" }}>
+      <div style={noCentro ? { ...noCentro, width: largura, maxWidth: "calc(100% - 32px)" } : { display: "contents" }}>
+        <div ref={ref} className="hx-edge hx-ch hx-pop hx-modal-ficha" data-saindo={saindo || undefined} role="dialog" aria-modal="true" aria-label={titulo} style={{ ...(borda ? { background: borda } : null), width: largura, maxWidth: noCentro ? "100%" : "calc(100% - 32px)", boxShadow: "0 30px 80px -20px #000" }}>
           <div className="hx-ch" style={{ position: "relative", display: "flex", flexDirection: "column", maxHeight: controlarFoco ? "min(660px, calc(100dvh - 32px))" : "min(660px, calc(100vh - 160px))", background: CASCO }}>
             {children}
           </div>

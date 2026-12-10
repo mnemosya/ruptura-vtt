@@ -252,10 +252,13 @@ export function DescansoChip({
   character,
   derivados,
   onDescansar,
+  onAbrir,
 }: {
   character: Character;
   derivados: DerivedStats;
   onDescansar: (tipo: TipoDescanso) => void;
+  /** Abre a janela de Descanso da aba Personagem no lugar do painel suspenso. */
+  onAbrir?: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const [tipo, setTipo] = useState<TipoDescanso>("curto");
@@ -345,7 +348,7 @@ export function DescansoChip({
         aria-label="Descansar"
         aria-expanded={aberto}
         aria-haspopup="dialog"
-        onClick={() => setAberto((v) => !v)}
+        onClick={() => (onAbrir ? onAbrir() : setAberto((v) => !v))}
         data-testid="console-descanso-chip"
       >
         <span className="rc-modo-chip-ico" aria-hidden="true">
