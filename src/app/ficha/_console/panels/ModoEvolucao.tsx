@@ -183,7 +183,7 @@ export function PassoValor({
  * Evolução livre: em v1.2 a ficha só muda pelo pacote do próximo Ranking
  * (capítulo 25), validado no servidor.
  */
-export function AvancoChip({ ranking, onEscolher }: { ranking: string; onEscolher: (alvo: RankingV12) => void }) {
+export function AvancoChip({ ranking, onEscolher, onAbrir }: { ranking: string; onEscolher: (alvo: RankingV12) => void; /** Abre a janela Evoluir ranking da aba Personagem no lugar do menu. */ onAbrir?: () => void }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
@@ -202,7 +202,7 @@ export function AvancoChip({ ranking, onEscolher }: { ranking: string; onEscolhe
         {...alvo}
         type="button"
         className="rc-modo-chip"
-        onClick={() => setAberto((v) => !v)}
+        onClick={() => (onAbrir ? onAbrir() : setAberto((v) => !v))}
         aria-expanded={aberto}
         aria-haspopup="true"
         data-testid="console-avanco-chip"

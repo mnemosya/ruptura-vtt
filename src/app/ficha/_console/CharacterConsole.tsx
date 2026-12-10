@@ -71,7 +71,6 @@ import {
   ConfirmModal,
   DefensePickerModal,
   ResistirAtributoModal,
-  SurgePickerModal,
   type TipoDefesa,
 } from "./panels/AuxModals";
 import { itensCompativeisComSlot, projectBodySlots, type BodySlotId } from "./slots";
@@ -79,6 +78,8 @@ import { ABAS, type AbaId } from "./tabs";
 import { LARGURA_INICIAL_MAX, ALTURA_INICIAL_FALLBACK } from "./geometry";
 import { RetornoJanela } from "./panels/personagem/RetornoJanela";
 import { DescansoJanela } from "./panels/personagem/DescansoJanela";
+import { RankingJanela } from "./panels/personagem/RankingJanela";
+import { SurtoJanela } from "./panels/personagem/SurtoJanela";
 import { PainelRolagem, type PrefillRolagem } from "./panels/PainelRolagem";
 import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
 import { JanelaBancada } from "./panels/JanelaBancada";
@@ -103,6 +104,7 @@ type Aux =
   | { tipo: "resistir-atributo" }
   | { tipo: "retorno-colapso"; recurso: "pv" | "pe"; valor: number; desfecho: "morte" | "coma" }
   | { tipo: "descanso" }
+  | { tipo: "ranking" }
   | { tipo: "aviso"; titulo: string; mensagem: string }
   | { tipo: "avanco"; alvo: RankingV12 }
   | null;
@@ -654,7 +656,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             {!api.somenteLeitura && !criacaoPendente && <DescansoChip character={api.character} derivados={api.derivados} onDescansar={api.descansar} onAbrir={() => setAux({ tipo: "descanso" })} />}
             {!api.somenteLeitura && !criacaoPendente && <ModoChip modo={api.modo} onAlternar={api.definirModo} v12={rankingV12 != null} />}
             {!api.somenteLeitura && !criacaoPendente && rankingV12 && api.mesa && (
-              <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} />
+              <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} onAbrir={() => setAux({ tipo: "ranking" })} />
             )}
           </>
         }
@@ -712,7 +714,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       )}
 
       {aux?.tipo === "surto" && (
-        <SurgePickerModal
+        <SurtoJanela
           usada={api.character.sobrecarga_usada_dia ?? 0}
           limite={api.limiteSobrecarga}
           dado={api.dadoDoSurto}
@@ -779,6 +781,10 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         />
       )}
       {avisoRecarga && <AvisoRecarga aviso={avisoRecarga} onFechar={fecharAvisoRecarga} />}
+
+      {aux?.tipo === "ranking" && rankingV12 && (
+        <RankingJanela ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} onFechar={() => setAux(null)} />
+      )}
 
       {aux?.tipo === "descanso" && (
         <DescansoJanela character={api.character} derivados={api.derivados} onDescansar={api.descansar} onFechar={() => setAux(null)} />
