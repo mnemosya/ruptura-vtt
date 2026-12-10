@@ -904,8 +904,10 @@ export function CampoCD({ value, onChange }: { value: string; onChange: (v: stri
  * estudo) é o que deixa quem chama fazer o POOL de dados tremer junto
  * — ver `TestPool`/`FreePool`.
  */
-export function RollButton({ label, solid = true, disabled = false, onRoll, onChargeChange, variante = "classica" }: {
+export function RollButton({ label, solid = true, disabled = false, onRoll, onChargeChange, variante = "classica", detalhe }: {
   label: string; solid?: boolean; disabled?: boolean; onRoll: (forca: number) => void; onChargeChange?: (c: number) => void;
+  /** Texto menor depois do rótulo, enquanto não carrega (a fórmula, na janela da ficha). */
+  detalhe?: ReactNode;
   /**
    * "f" = pele da linha F (janela Rolar Dados do VTT): `jf-prim` em
    * largura inteira, chanfro no wrapper (`.rv-rolar-f`, em
@@ -914,7 +916,8 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
    * card de ataque continuam no visual clássico e uma segunda cópia
    * deste botão divergiria no primeiro ajuste de comportamento.
    */
-  variante?: "classica" | "f";
+  /** "ficha" = pele da janela de rolagem da aba Personagem (`.pf-rolar`). */
+  variante?: "classica" | "f" | "ficha";
 }) {
   const [carga, setCarga] = useState(0);
   const [carregando, setCarregando] = useState(false);
@@ -1066,7 +1069,7 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         ? { color: "#08111c", background: sobre ? "#cfeff4" : fundoOcioso, border: `1px solid ${sobre ? "#cfeff4" : ACCENTS.cyan.hex}` }
         : { color: ACCENTS.cyan.hex, background: fundoOcioso, border: `1px solid ${ACCENTS.cyan.hex}88` };
   const rotulo = carregando ? "Solte para lançar!" : label;
-  const ehF = variante === "f";
+  const ehF = variante === "f" || variante === "ficha";
   // Pele F: o idle/hover/desabilitado vêm da folha (`jf-prim`); inline
   // só o que é dinâmico — a cor e o brilho da carga.
   const estiloBotao: CSSProperties = ehF
@@ -1090,11 +1093,13 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         // Chanfro maior que o padrão dos controles (7px): é o botão principal.
         ["--rv-notch" as string]: "12px",
       };
-  const classeBotao = ehF
+  const classeBotao = variante === "ficha"
+    ? `pf-rolar${noMaximo ? " rup-charge-shake" : ""}`
+    : ehF
     ? `jf-prim${carregando ? " is-carga" : ""}${noMaximo ? " rup-charge-shake" : ""}`
     : noMaximo ? "rv-botao-rolar rup-charge-shake" : "rv-botao-rolar";
   return (
-    <div className={ehF ? "rv-rolar-f" : undefined} style={{ position: "relative" }}>
+    <div className={variante === "f" ? "rv-rolar-f" : undefined} style={{ position: "relative" }}>
       {/* flash ao soltar */}
       {estourando && (
         <div className="rup-burst-flash" aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: 0, background: corDaCarga(cargaRef.current), zIndex: 20, pointerEvents: "none" }} />
@@ -1140,6 +1145,7 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         <span className={noMaximo ? "rup-max-pulse" : undefined} style={{ position: "relative", display: "flex", alignItems: "center", gap: 8 }}>
           {!ehF && <Dice width={16} height={16} />}
           {rotulo}
+          {detalhe != null && !carregando && <small>{detalhe}</small>}
         </span>
       </button>
     </div>

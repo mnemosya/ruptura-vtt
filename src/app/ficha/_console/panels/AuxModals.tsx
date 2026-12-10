@@ -532,7 +532,7 @@ const LABEL_DEFESA: Record<TipoDefesa, string> = {
  * empunhado) avisam, nunca travam. Teclas 1–3 rolam direto; 4 escolhe
  * Resistir.
  */
-const DEFESAS: Record<TipoDefesa, { nome: string; pericias: string[]; contra: string; critico: string; Icone: typeof Zap }> = {
+export const DEFESAS: Record<TipoDefesa, { nome: string; pericias: string[]; contra: string; critico: string; Icone: typeof Zap }> = {
   esquivar: { nome: "Esquivar", pericias: ["reflexos"], contra: "Ataques, magias de área, armadilhas e perigos físicos que dá para evitar.", critico: "Reposicione-se 1 metro imediatamente.", Icone: Wind },
   bloquear: { nome: "Bloquear", pericias: ["reflexos"], contra: "Um ataque contra você ou um aliado adjacente. O dano vai para os PD da proteção.", critico: "Reduza em 1d4 o dano aplicado aos PD da proteção.", Icone: Shield },
   aparar: { nome: "Aparar", pericias: ["luta"], contra: "Um ataque corpo a corpo, desviado com a arma.", critico: "O atacante fica exposto por 1 turno (−1 nas defesas contra você) e seu próximo ataque causa +1d4.", Icone: Swords },
@@ -540,7 +540,7 @@ const DEFESAS: Record<TipoDefesa, { nome: string; pericias: string[]; contra: st
 };
 const NOME_PERICIA: Record<string, string> = { reflexos: "Reflexos", luta: "Luta", vigor: "Vigor", mobilidade: "Mobilidade" };
 
-function requisitoDaDefesa(tipo: TipoDefesa, api: ConsoleApi): string | null {
+export function requisitoDaDefesa(tipo: TipoDefesa, api: ConsoleApi): string | null {
   const prontos = (api.character.inventario ?? []).filter((i) => i.estado === "empunhado" || i.estado === "equipado");
   if (tipo === "bloquear") return prontos.some((i) => i.categoria === "escudo") ? null : "Você não empunha escudo ou proteção";
   if (tipo === "aparar") {

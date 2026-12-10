@@ -67,8 +67,6 @@ import {
   AttackModal,
   BackpackPickerModal,
   ConfirmModal,
-  DefensePickerModal,
-  ResistirAtributoModal,
   type TipoDefesa,
 } from "./panels/AuxModals";
 import { itensCompativeisComSlot, projectBodySlots, type BodySlotId } from "./slots";
@@ -99,8 +97,6 @@ type Aux =
   | { tipo: "recarga"; instancia: InventoryItemInstance; fontes: FonteRecarga[]; municao: { atual: number; max: number } }
   | { tipo: "condicao" }
   | { tipo: "condicao-detalhe"; id: string }
-  | { tipo: "defesa" }
-  | { tipo: "resistir-atributo" }
   | { tipo: "retorno-colapso"; recurso: "pv" | "pe"; valor: number; desfecho: "morte" | "coma" }
   | { tipo: "descanso" }
   | { tipo: "ranking" }
@@ -499,8 +495,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
   const NOME_DEFESA: Record<TipoDefesa, string> = { esquivar: "Esquivar", bloquear: "Bloquear", aparar: "Aparar", resistir: "Resistir" };
   function onEscolherDefesa(tipo: TipoDefesa, periciaResistir?: "vigor" | "mobilidade") {
     if (tipo === "resistir") {
-      if (periciaResistir) onEscolherResistir(periciaResistir);
-      else setAux({ tipo: "resistir-atributo" });
+      onEscolherResistir(periciaResistir ?? "vigor");
       return;
     }
     // Regra "Reação": rolar qualquer defesa gasta 1 Reação — sem
@@ -607,7 +602,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           avatarOcupado={avatarEnviando}
           onRolarAtributo={rolarAtributo}
           onEscolherSurto={() => setAux({ tipo: "surto" })}
-          onRolarDefesa={() => setAux({ tipo: "defesa" })}
+          onRolarDefesa={() => onEscolherDefesa("esquivar")}
         />
         <div className="rc-foco-personagem-col2">
           <VitalsRow api={api} onEditarRecurso={editarRecursoComConfirmacao} onEstabilizar={api.estabilizarColapso} onTesteDecisivo={rolarTesteDecisivoColapso} />
@@ -817,9 +812,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         />
       )}
 
-      {aux?.tipo === "defesa" && <DefensePickerModal api={api} onEscolher={onEscolherDefesa} onFechar={() => setAux(null)} />}
 
-      {aux?.tipo === "resistir-atributo" && <ResistirAtributoModal onEscolher={onEscolherResistir} onFechar={() => setAux(null)} />}
 
       {aux?.tipo === "condicao-detalhe" && (() => {
         const ativa = (api.character.condicoes_ativas ?? []).find((x) => x.id === aux.id);

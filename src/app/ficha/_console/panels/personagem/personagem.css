@@ -191,3 +191,30 @@
 .pf-badge { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 9px; font: 600 11px var(--hx-display); letter-spacing: .08em; text-transform: uppercase; color: var(--pf-forte); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 30%, transparent); }
 .pf-badge > b { font: 700 10px var(--hx-mono); color: var(--hx-cy); }
 .pf-rolar--sel[data-sel] { color: var(--hx-ice); background: color-mix(in srgb, var(--pf-forte) 6%, transparent); }
+
+/* ── Rolagem ───────────────────────────────────────────────────────── */
+.pf-formula { display: flex; align-items: center; background: var(--pf-peca); border-left: 2px solid var(--k); }
+.pf-formula > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 8px; }
+.pf-formula > div > .pf-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .12em; color: var(--hx-dim); }
+.pf-grande { font: 900 24px/1 var(--hx-display); font-variant-numeric: tabular-nums; color: var(--pf-forte); }
+.pf-mais { flex: none; font: 700 14px var(--hx-display); color: var(--pf-sombra); }
+.pf-formula > .pf-tot { flex: none; margin-left: auto; align-items: flex-end; border-left: 1px solid color-mix(in srgb, var(--hx-cy) 10%, transparent); }
+.pf-def .pf-opcao { min-width: 0; justify-content: center; padding: 0 4px; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-reac { font: 700 13px var(--hx-display); color: var(--pf-forte); }
+.pf-reac[data-sem] { color: var(--hx-perigo); }
+.pf-seg { display: inline-flex; }
+.pf-seg button { height: 26px; padding: 0 12px; font: 700 10px var(--hx-display); letter-spacing: .16em; text-transform: uppercase; color: var(--hx-dim); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 14%, transparent); }
+.pf-seg button + button { margin-left: -1px; }
+.pf-seg button:hover { color: var(--hx-ice); }
+.pf-seg button[aria-pressed="true"] { position: relative; color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 10%, transparent); box-shadow: inset 0 0 0 1px var(--hx-cy); }
+.pf-def-txt { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13px; line-height: 1.5; }
+.pf-def-txt dt { padding-top: 3px; font: 600 10px var(--hx-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--hx-dim); }
+.pf-def-txt dd { margin: 0; color: var(--hx-texto); }
+.pf-res { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--r) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--r) 45%, transparent); animation: pf-pop 200ms var(--pf-ease); }
+.pf-dados { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-dados i { display: grid; place-items: center; width: 28px; height: 28px; font: normal 700 14px var(--hx-display); font-variant-numeric: tabular-nums; color: var(--hx-dim); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-dim) 30%, transparent); }
+.pf-dados i[data-maior] { color: var(--r); background: color-mix(in srgb, var(--r) 14%, transparent); box-shadow: inset 0 0 0 1px var(--r); }
+.pf-res > b { margin-left: auto; text-align: right; font: 700 11px var(--hx-display); letter-spacing: .14em; text-transform: uppercase; color: var(--r); }
+.pf-erro { margin: 0; font-size: 12px; color: var(--pf-erro-texto); }
+@keyframes pf-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pf-res { animation: none; } }

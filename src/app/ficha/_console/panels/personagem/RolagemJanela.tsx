@@ -1,0 +1,147 @@
+"use client";
+
+import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Minus, Plus } from "lucide-react";
+import type { TableLogVisibility } from "../../../../../lib/table";
+import { RollButton, VISIBILIDADES } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { JanelaFicha } from "./JanelaFicha";
+
+/** Cor de cada atributo (tokens `.pf`). */
+export const corDoAtributo = (id: string) => `var(--pf-${id}, var(--hx-cy))`;
+
+const sinal = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
+export type ParteFormula = { rotulo: string; valor: string; cor?: string; menos?: boolean };
+
+/**
+ * Janela de rolagem da aba Personagem (prancheta R3): fórmula, escolha
+ * de atributo/defesa, modificador, CD, quem vê e o botão de carga do
+ * VTT. A regra e os dados 3D continuam no `PainelRolagem`.
+ */
+export function RolagemJanela(p: {
+  titulo: string;
+  cor: string;
+  sub: ReactNode[];
+  onFechar: () => void;
+  /** Teste decisivo de Colapso: pool de d8 contra o limiar. */
+  colapso?: { dados: string; cd: number; descricao: string; resultado?: { dados: number[]; maior: number; ok: boolean; texto: string } };
+  formula?: { partes: ParteFormula[]; total: string };
+  /** Botões de escolha logo acima da fórmula (tipos de defesa). */
+  defesas?: { id: string; nome: string; dica: string; sel: boolean; escolher: () => void }[];
+  /** Perícia do Resistir. */
+  resistir?: { id: string; nome: string; valor: number; sel: boolean; escolher: () => void }[];
+  atributos?: { id: string; nome: string; valor: number; sel: boolean; escolher: () => void }[];
+  reacao?: { texto: string; sem: boolean };
+  mods: number; setMods: (n: number) => void;
+  cd: number | null; setCd: (n: number | null) => void;
+  visibilidade?: { valor: TableLogVisibility; ehNarrador: boolean; mudar: (v: TableLogVisibility) => void };
+  avisos: ReactNode[];
+  contra?: { contra: string; critico: string };
+  descricao?: string;
+  extra?: ReactNode;
+  erro?: string | null;
+  rolar: { pode: boolean; detalhe: string; onRoll: (forca: number) => void; onCarga: (c: number) => void };
+}) {
+  const quemVe = p.visibilidade && (
+    <div><span className="pf-tag hx-dim">Quem vê</span>
+      <span className="pf-seg" role="group" aria-label="Quem vê o resultado">
+        {VISIBILIDADES.filter((o) => o.v !== "gm" || p.visibilidade!.ehNarrador).map((o) => (
+          <button key={o.v} type="button" aria-pressed={p.visibilidade!.valor === o.v} title={o.dica} onClick={() => p.visibilidade!.mudar(o.v)}>{o.label}</button>
+        ))}
+      </span>
+    </div>
+  );
+  const feito = !!p.colapso?.resultado;
+  return (
+    <JanelaFicha
+      titulo={p.titulo}
+      acento={p.cor}
+      sub={p.sub}
+      onFechar={p.onFechar}
+      rodape={feito
+        ? <button type="button" className="pf-rolar" onClick={p.onFechar}>Fechar</button>
+        : <RollButton label="Rolar" variante="ficha" detalhe={p.rolar.detalhe} disabled={!p.rolar.pode} onRoll={p.rolar.onRoll} onChargeChange={p.rolar.onCarga} />}
+    >
+      {p.defesas && (
+        <div className="pf-escolha pf-def" role="group" aria-label="Tipo de defesa">
+          {p.defesas.map((d) => (
+            <button key={d.id} type="button" className="pf-opcao" style={{ "--c": p.cor } as CSSProperties} aria-pressed={d.sel} title={d.dica} onClick={d.escolher}><span>{d.nome}</span></button>
+          ))}
+        </div>
+      )}
+      {p.resistir && (
+        <div className="pf-escolha" role="group" aria-label="Perícia de Resistir">
+          {p.resistir.map((o) => (
+            <button key={o.id} type="button" className="pf-opcao" style={{ "--c": p.cor } as CSSProperties} aria-pressed={o.sel} onClick={o.escolher}><span>{o.nome}</span><b>+{o.valor}</b></button>
+          ))}
+        </div>
+      )}
+
+      {p.colapso ? (
+        <>
+          <div className="pf-formula">
+            <div><span className="pf-tag">Dados · maior</span><span className="pf-grande" style={{ color: p.cor }}>{p.colapso.dados}</span></div>
+            <div className="pf-tot"><span className="pf-tag">CD</span><span className="pf-grande">{p.colapso.cd}</span></div>
+          </div>
+          {p.colapso.resultado && (() => {
+            const r = p.colapso!.resultado!, iMaior = r.dados.indexOf(r.maior);
+            return (
+              <div className="pf-res" role="status" style={{ "--r": r.ok ? "var(--hx-ok)" : "var(--hx-perigo)" } as CSSProperties}>
+                <span className="pf-dados">{r.dados.map((v, i) => <i key={i} data-maior={i === iMaior ? "" : undefined}>{v}</i>)}</span>
+                <b>{r.texto}</b>
+              </div>
+            );
+          })()}
+          {quemVe && <div className="pf-linhas">{quemVe}</div>}
+          <p className="pf-desc">{p.colapso.descricao}</p>
+        </>
+      ) : (
+        <>
+          {p.formula && (
+            <div className="pf-formula">
+              {p.formula.partes.map((x, i) => (
+                <Fragment key={i}>
+                  {i > 0 && <span className="pf-mais">{x.menos ? "−" : "+"}</span>}
+                  <div><span className="pf-tag">{x.rotulo}</span><span className="pf-grande" style={x.cor ? { color: x.cor } : undefined}>{x.valor}</span></div>
+                </Fragment>
+              ))}
+              <div className="pf-tot"><span className="pf-tag">Total</span><span className="pf-grande" style={{ color: p.cor }}>{p.formula.total}</span></div>
+            </div>
+          )}
+          {p.atributos && p.atributos.length > 1 && (
+            <div className="pf-escolha" role="group" aria-label="Atributo do teste">
+              {p.atributos.map((o) => (
+                <button key={o.id} type="button" className="pf-opcao" style={{ "--c": corDoAtributo(o.id) } as CSSProperties} aria-pressed={o.sel} onClick={o.escolher}><span>{o.nome}</span><b>+{o.valor}</b></button>
+              ))}
+            </div>
+          )}
+          <div className="pf-linhas">
+            {p.reacao && <div><span className="pf-tag hx-dim">Reação</span><span className="pf-reac" data-sem={p.reacao.sem ? "" : undefined}>{p.reacao.texto}</span></div>}
+            <div><span className="pf-tag hx-dim">Modificador</span>
+              <span className="pf-passo">
+                <button type="button" aria-label="Diminuir modificador" onClick={() => p.setMods(p.mods - 1)}><Minus size={10} strokeWidth={2.5} /></button>
+                <span>{p.mods > 0 ? `+${p.mods}` : p.mods}</span>
+                <button type="button" aria-label="Aumentar modificador" onClick={() => p.setMods(p.mods + 1)}><Plus size={10} strokeWidth={2.5} /></button>
+              </span>
+            </div>
+            <div><span className="pf-tag hx-dim">CD</span>
+              <span className="pf-passo">
+                <button type="button" aria-label="Diminuir CD" disabled={!p.cd} onClick={() => p.setCd(p.cd && p.cd > 1 ? p.cd - 1 : null)}><Minus size={10} strokeWidth={2.5} /></button>
+                <span data-vazio={p.cd ? undefined : ""}>{p.cd ?? "—"}</span>
+                <button type="button" aria-label="Aumentar CD" onClick={() => p.setCd(p.cd ? p.cd + 1 : 1)}><Plus size={10} strokeWidth={2.5} /></button>
+              </span>
+            </div>
+            {quemVe}
+          </div>
+          {p.extra}
+          {p.avisos.map((a, i) => <div key={i} className="pf-aviso">{a}</div>)}
+          {p.contra && <dl className="pf-def-txt"><dt>Contra</dt><dd>{p.contra.contra}</dd><dt>Crítico</dt><dd>{p.contra.critico}</dd></dl>}
+          {!p.contra && p.descricao && <p className="pf-desc">{p.descricao}</p>}
+        </>
+      )}
+      {p.erro && <p className="pf-erro" role="alert">{p.erro}</p>}
+    </JanelaFicha>
+  );
+}
+
+export { sinal };
