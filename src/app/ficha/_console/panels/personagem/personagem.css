@@ -22,6 +22,31 @@
   --pf-neutro: #9fb6c8;     /* botão secundário (Cancelar) */
   --pf-texto-2: #a9c6d4;    /* texto de lista e de apoio */
   --pf-ease: cubic-bezier(.23, 1, .32, 1);
+  /* aba: tintas de apoio da prancheta R3 */
+  --pf-icone: #4f8aa0;      /* ícone de linha (Deslocamento, PA…) */
+  --pf-rotulo: #8fb2c4;     /* rótulo "Fixados" */
+  --pf-vazio: #5f7a8c;      /* "Sem condições ativas" */
+  --pf-rank: #7fa9bd;       /* rótulo do selo de rank */
+  --pf-retrato: #0a2230;    /* fundo do retrato */
+  --pf-grafico: #06151f;    /* fundo do monitor de vitais */
+  --pf-num-max: #617d8f;    /* "/máx" dos vitais */
+  --pf-pm: #418492;         /* setas + − dos vitais */
+  --pf-regua: #4d7082;      /* "50" da régua */
+  --pf-pct: #557487;        /* percentual sem alerta */
+  --pf-alerta: #ffb020;     /* RPI sinalizado */
+  --pf-dano: #ff8095;       /* número do dano de PV subindo */
+  --pf-brilho: #fff;        /* traço que acende na reação dos vitais */
+  --pf-regua-off: rgba(120, 153, 170, .35); /* marca da régua além do valor */
+  --pf-apaga: rgba(3, 10, 16, .55);         /* véu sobre o trecho perdido */
+  --pf-grade-v: rgba(31, 82, 108, .075);    /* grade do monitor */
+  --pf-vnum-fundo: rgba(7, 22, 31, .55);    /* célula do número */
+  /* Integridade: 7+ · 5–6 · 3–4 · 2 · 1 · 0 */
+  --pf-int-7: var(--hx-ok);
+  --pf-int-5: #b9d35a;
+  --pf-int-3: #ffbf4a;
+  --pf-int-2: var(--hx-amb);
+  --pf-int-1: #ff6a4f;
+  --pf-int-0: var(--hx-perigo);
 }
 
 /* ── janela compartilhada (JanelaFicha) ───────────────────────────

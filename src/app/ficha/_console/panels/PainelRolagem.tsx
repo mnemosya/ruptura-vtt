@@ -62,7 +62,8 @@ const SEM_PERICIA = "";
 /** O que o clique no Console pediu — o estado inicial do painel. */
 export type PrefillRolagem =
   | { tipo: "atributo"; atributoId: keyof CharacterAttributes }
-  | { tipo: "pericia"; periciaId: string }
+  /** `atributoId`: atributo alternativo escolhido na linha da perícia. */
+  | { tipo: "pericia"; periciaId: string; atributoId?: keyof CharacterAttributes }
   | { tipo: "colapso"; atributoId: keyof CharacterAttributes; cd: number }
   /**
    * `acao` é o NOME da ação defensiva escolhida — "Aparar",
@@ -115,7 +116,8 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
 
   const testeColapso = prefill.tipo === "colapso";
   const atributoInicial: keyof CharacterAttributes =
-    prefill.tipo === "atributo" || prefill.tipo === "colapso" ? prefill.atributoId : api.atributoDaPericia(prefill.periciaId);
+    prefill.tipo === "atributo" || prefill.tipo === "colapso" ? prefill.atributoId
+      : prefill.tipo === "pericia" && prefill.atributoId ? prefill.atributoId : api.atributoDaPericia(prefill.periciaId);
   const periciaInicial = prefill.tipo === "atributo" || prefill.tipo === "colapso" ? SEM_PERICIA : prefill.periciaId;
 
   const [atributoId, setAtributoId] = useState<string>(atributoInicial);

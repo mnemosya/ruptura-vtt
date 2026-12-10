@@ -18,7 +18,7 @@
  * perícias vivem na aba especial "Personagem" (`renderPersonagem`).
  *
  * O estado do avatar (preview local — o projeto ainda não tem fluxo de
- * upload real, ver limitações) vive AQUI, não dentro de `IdentityAside`,
+ * upload real, ver limitações) vive AQUI, não dentro de `AbaPersonagem`,
  * porque o console minimizado precisa mostrar a MESMA imagem.
  */
 
@@ -42,8 +42,6 @@ import { EnvioImagem } from "./EnvioImagem";
 import { ConsoleWindow } from "./ConsoleWindow";
 import { Scrollbar } from "./scrollbar";
 import { DecoTop } from "./deco";
-import { IdentityAside } from "./panels/IdentityAside";
-import { VitalsRow } from "./panels/VitalsRow";
 import { EquipmentPanel } from "./panels/EquipmentPanel";
 import { InventarioPanel } from "./panels/InventarioPanel";
 import { MagiasPanel } from "./panels/MagiasPanel";
@@ -52,10 +50,8 @@ import { ClassPanel } from "./panels/ClassPanel";
 import { RupturaPanel } from "./panels/RupturaPanel";
 import { EscalposPanel } from "./panels/EscalposPanel";
 import { AcoesPanel } from "./panels/AcoesPanel";
-import { SkillsGrid } from "./panels/SkillsGrid";
 import { TabRail } from "./panels/TabRail";
 import { MinimizedDockContent } from "./panels/MinimizedDockContent";
-import { PinsRow, ConditionsPanel } from "./panels/PinsAndConditions";
 import { AvancoChip, CompletarCriacaoChip, DescansoChip, ModoChip, GravacaoChip } from "./panels/ModoEvolucao";
 import { useJanelasDaMesa } from "../../mesas/[campaignId]/vtt/_shell/JanelasDaMesa";
 import dynamic from "next/dynamic";
@@ -76,6 +72,7 @@ import { RetornoJanela } from "./panels/personagem/RetornoJanela";
 import { DescansoJanela } from "./panels/personagem/DescansoJanela";
 import { RankingJanela } from "./panels/personagem/RankingJanela";
 import { SurtoJanela } from "./panels/personagem/SurtoJanela";
+import { AbaPersonagem } from "./panels/personagem/AbaPersonagem";
 import { AdicionarCondicaoJanela, CondicaoDetalheJanela } from "./panels/personagem/CondicaoJanelas";
 import { PainelRolagem, type PrefillRolagem } from "./panels/PainelRolagem";
 import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
@@ -450,9 +447,9 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     if (api.somenteLeitura) return;
     setAux({ tipo: "rolagem", prefill: { tipo: "atributo", atributoId: id } });
   }
-  function rolarPericia(id: string) {
+  function rolarPericia(id: string, atributoId?: keyof CharacterAttributes) {
     if (api.somenteLeitura) return;
-    setAux({ tipo: "rolagem", prefill: { tipo: "pericia", periciaId: id } });
+    setAux({ tipo: "rolagem", prefill: { tipo: "pericia", periciaId: id, atributoId } });
   }
   function rolarTesteDecisivoColapso() {
     const tipo = api.character.colapso?.tipo;
@@ -592,37 +589,24 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       estados e perícias lado a lado (`.rc-foco-personagem`). */
   function renderPersonagem() {
     return (
-      <div className="rc-foco-personagem rc-fundo-modulo">
-        <IdentityAside
-          api={api}
-          avatarUrl={avatarUrl}
-          avatarErro={avatarErro}
-          onAvatarAbrir={abrirEnvioAvatar}
-          onAvatarRemover={() => { void removerAvatar(); }}
-          avatarOcupado={avatarEnviando}
-          onRolarAtributo={rolarAtributo}
-          onEscolherSurto={() => setAux({ tipo: "surto" })}
-          onRolarDefesa={() => onEscolherDefesa("esquivar")}
-        />
-        <div className="rc-foco-personagem-col2">
-          <VitalsRow api={api} onEditarRecurso={editarRecursoComConfirmacao} onEstabilizar={api.estabilizarColapso} onTesteDecisivo={rolarTesteDecisivoColapso} />
-          <div className="rc-center-lower">
-            {/* Estados ANTES de Perícias: a coluna do meio é a leitura
-                do corpo (vitais → estados) antes da leitura do que se
-                sabe fazer. Condição ativa muda como toda rolagem da
-                tabela abaixo se resolve; ler isso depois de escolher a
-                perícia é tarde. */}
-            <ConditionsPanel api={api} onAdicionar={onAdicionarCondicao} onDetalhes={onDetalhesCondicao} />
-            <SkillsGrid api={api} onRolar={rolarPericia} />
-            <PinsRow api={api} onAbrirPin={onAbrirPin} />
-            {api.erro && (
-              <p className="rc-vazio" role="alert" style={{ color: "#ffc4cf" }}>
-                {api.erro}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+      <AbaPersonagem
+        api={api}
+        avatarUrl={avatarUrl}
+        avatarErro={avatarErro}
+        onFecharAvatarErro={() => setAvatarErro(null)}
+        onAvatarAbrir={abrirEnvioAvatar}
+        onAvatarRemover={() => { void removerAvatar(); }}
+        avatarOcupado={avatarEnviando}
+        onRolarAtributo={rolarAtributo}
+        onRolarPericia={rolarPericia}
+        onEscolherSurto={() => setAux({ tipo: "surto" })}
+        onRolarDefesa={() => onEscolherDefesa("esquivar")}
+        onEditarRecurso={editarRecursoComConfirmacao}
+        onTesteDecisivo={rolarTesteDecisivoColapso}
+        onAdicionarCondicao={onAdicionarCondicao}
+        onDetalhesCondicao={onDetalhesCondicao}
+        onAbrirPin={onAbrirPin}
+      />
     );
   }
 

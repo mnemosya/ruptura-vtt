@@ -1,0 +1,113 @@
+/* =====================================================================
+   Monitor de vitais da aba Personagem (prancheta R3, "V5": leitura +
+   reação + arrastar). PV é um ECG; PE e Mana, ondas. O losango arrasta
+   o valor; dano, gasto e cura têm cada um a sua reação.
+   ===================================================================== */
+
+.pf-vitais { border: 1px solid color-mix(in srgb, var(--hx-cy) 14%, transparent); background: var(--hx-casco); }
+.pf-vrow { --vc: var(--hx-cy); position: relative; display: grid; height: 50px; border-bottom: 1px solid color-mix(in srgb, var(--hx-cy) 8%, transparent); transition: background .15s; }
+.pf-vrow:last-child { border-bottom: 0; }
+.pf-vrow:hover { background: color-mix(in srgb, var(--vc) 7%, transparent); }
+.pf-vrow::before { content: ""; position: absolute; left: 0; top: 0; z-index: 11; width: 2px; height: 100%; background: var(--vc); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.pf-vrow:hover::before { opacity: 1; }
+.pf-vlab { display: flex; flex-direction: column; justify-content: center; padding: 0 11px; border-right: 1px solid color-mix(in srgb, var(--hx-cy) 8%, transparent); }
+.pf-vlab b { font: 800 11px/1 var(--hx-mono); color: var(--vc); }
+.pf-vlab small { margin-top: 5px; font: 600 10px/1 var(--hx-mono); color: var(--pf-pct); }
+.pf-vlab small[data-alerta] { color: var(--vc); }
+.pf-vgraf { position: relative; overflow: hidden; container-type: inline-size; border-right: 1px solid color-mix(in srgb, var(--hx-cy) 8%, transparent);
+  background: linear-gradient(var(--pf-grade-v) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, var(--pf-grade-v) 1px, transparent 1px) 0 0 / 18px 18px, var(--pf-grafico); }
+.pf-vcod { position: absolute; left: 7px; top: 5px; z-index: 7; font: 700 10px var(--hx-mono); letter-spacing: .05em; color: var(--vc); pointer-events: none; }
+.pf-vest { position: absolute; right: 7px; bottom: 5px; z-index: 8; font: 700 10px var(--hx-mono); letter-spacing: .05em; color: var(--vc); pointer-events: none; }
+.pf-varea { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; border-right: 1px solid transparent; transition: width 380ms var(--pf-ease); }
+.pf-vperda { position: absolute; top: 0; bottom: 0; right: 0; z-index: 1; transition: left 380ms var(--pf-ease); }
+.pf-vfant { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; transition: filter .15s; }
+.pf-vapaga { position: absolute; top: 0; bottom: 0; right: 0; z-index: 3; pointer-events: none; background: var(--pf-apaga); transition: left 380ms var(--pf-ease); }
+.pf-vregua { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; height: 10px; pointer-events: none; transition: filter .15s; }
+.pf-vregua i { position: absolute; bottom: 0; width: 1px; transition: background 200ms; }
+.pf-vregua b { position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%); font: 600 9px var(--hx-mono); color: var(--pf-regua); }
+.pf-revela { position: absolute; left: 0; top: 0; bottom: 0; z-index: 4; overflow: hidden; transition: width 380ms var(--pf-ease); }
+.pf-revela > svg, .pf-segw > svg { display: block; width: 100cqw; height: 50px; }
+.pf-revela svg { transition: filter .15s; }
+.pf-vrow:hover .pf-revela svg { filter: brightness(1.35) saturate(1.1); }
+.pf-vrow:hover .pf-vfant { filter: brightness(1.6); }
+.pf-vrow:hover .pf-vregua { filter: brightness(1.5); }
+.pf-segw { position: absolute; top: 0; bottom: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+div.pf-vfx { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pf-faixa { position: absolute; top: 0; bottom: 0; opacity: 0; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--k) 32%, transparent) 50%, transparent); }
+.pf-seg { display: none; transform-box: fill-box; transform-origin: center; }
+.fx.dano .pf-seg, .fx.gasto .pf-seg, .fx.cura .pf-seg { display: inline; }
+
+/* losango de arrasto */
+.pf-cab-g { position: absolute; top: 0; z-index: 12; width: 20px; height: 50px; cursor: ew-resize; touch-action: none; outline: none; transition: left 380ms var(--pf-ease); }
+.pf-cab-g > svg { display: block; overflow: visible; }
+.pf-vrow[data-ro] .pf-cab-g { cursor: default; pointer-events: none; }
+.pf-los { transform-box: fill-box; transform-origin: center; transform: rotate(45deg); filter: drop-shadow(0 0 4px var(--vc)); transition: transform 140ms var(--pf-ease), filter 140ms, fill 140ms; }
+.pf-aro { transform-box: fill-box; transform-origin: center; transform: rotate(45deg) scale(.7); opacity: 0; transition: opacity 140ms var(--pf-ease), transform 140ms var(--pf-ease); }
+.pf-anel { transform-box: fill-box; transform-origin: center; opacity: 0; }
+.pf-cab-g:hover .pf-los, .pf-cab-g:focus-visible .pf-los, .pf-vrow[data-arrastando] .pf-los { transform: rotate(45deg) scale(1.2); fill: color-mix(in srgb, var(--vc) 40%, var(--pf-brilho)); filter: drop-shadow(0 0 8px var(--vc)); }
+.pf-cab-g:hover .pf-aro, .pf-cab-g:focus-visible .pf-aro, .pf-vrow[data-arrastando] .pf-aro { opacity: 1; transform: rotate(45deg) scale(1); }
+.pf-vrow[data-arrastando] .pf-los { transform: rotate(45deg) scale(1.1); }
+.pf-vrow[data-arrastando] :is(.pf-revela, .pf-cab-g, .pf-varea, .pf-vperda, .pf-vapaga) { transition: none; }
+.pf-vrow[data-arrastando] .pf-cab-g { cursor: grabbing; }
+
+/* número que sobe */
+.pf-sobe { position: absolute; top: 12px; z-index: 9; display: none; transform: translateX(-50%); font: 700 11px var(--hx-mono); pointer-events: none; }
+.pf-sobe.on { display: block; }
+.pf-sobe.sA { animation: pf-sobeA 1000ms var(--pf-ease) forwards; } .pf-sobe.sB { animation: pf-sobeB 1000ms var(--pf-ease) forwards; }
+
+/* reações: dano (quebra), gasto (desfaz), cura (cresce e brilha) */
+.fx.dano.pA .pf-seg { animation: pf-quebraA 650ms var(--pf-ease) forwards; } .fx.dano.pB .pf-seg { animation: pf-quebraB 650ms var(--pf-ease) forwards; }
+.fx.dano.pA .pf-faixa { animation: pf-faixaA 520ms ease-out; } .fx.dano.pB .pf-faixa { animation: pf-faixaB 520ms ease-out; }
+.fx.dano.pA .pf-los { animation: pf-recuaA 420ms var(--pf-ease); } .fx.dano.pB .pf-los { animation: pf-recuaB 420ms var(--pf-ease); }
+.fx.gasto.pA .pf-seg { animation: pf-desfazA 600ms ease-out forwards; } .fx.gasto.pB .pf-seg { animation: pf-desfazB 600ms ease-out forwards; }
+.fx.gasto.pA .pf-faixa { animation: pf-faixaA 600ms ease-out; } .fx.gasto.pB .pf-faixa { animation: pf-faixaB 600ms ease-out; }
+.fx.cura.pA.pf-segw { animation: pf-cresceA 420ms var(--pf-ease); } .fx.cura.pB.pf-segw { animation: pf-cresceB 420ms var(--pf-ease); }
+.fx.cura.pA .pf-seg { animation: pf-brilhaA 700ms ease-out forwards; } .fx.cura.pB .pf-seg { animation: pf-brilhaB 700ms ease-out forwards; }
+.fx.cura.pA .pf-faixa { animation: pf-faixaA 700ms ease-out; } .fx.cura.pB .pf-faixa { animation: pf-faixaB 700ms ease-out; }
+.fx.cura.pA .pf-anel { animation: pf-anelA 700ms var(--pf-ease); } .fx.cura.pB .pf-anel { animation: pf-anelB 700ms var(--pf-ease); }
+
+/* número e + − */
+.pf-vnum { display: grid; place-items: center; background: var(--pf-vnum-fundo); }
+.pf-vnum > button { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 100%; transition: background .15s; }
+.pf-vnum > button:hover:not(:disabled) { background: color-mix(in srgb, var(--hx-cy) 6%, transparent); }
+.pf-vnum > button:disabled { cursor: default; }
+.pf-aba .pf-vnum > button:active { transform: none; }
+.pf-vnum b { --k: var(--vc); display: inline-block; font: 600 19px/1 var(--hx-corpo); color: var(--pf-forte); }
+.pf-vnum small { position: relative; top: 2px; font: 600 10px/1 var(--hx-mono); color: var(--pf-num-max); }
+.pf-vin { width: 38px; height: 28px; padding: 0; text-align: center; font: 600 18px/1 var(--hx-corpo); color: var(--pf-forte); background: var(--pf-grafico); border: 0; box-shadow: inset 0 0 0 1px var(--hx-cy); outline: none; }
+.pf-vpm { display: grid; grid-template-rows: 1fr 1fr; border-left: 1px solid color-mix(in srgb, var(--hx-cy) 8%, transparent); }
+.pf-vpm button { display: grid; place-items: center; color: var(--pf-pm); transition: color .14s, background .14s; }
+.pf-vpm button:first-child { border-bottom: 1px solid color-mix(in srgb, var(--hx-cy) 8%, transparent); }
+.pf-vpm button:hover:not([aria-disabled="true"]) { color: var(--vc); background: color-mix(in srgb, var(--vc) 8%, transparent); }
+.pf-vpm button:active:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--vc) 16%, transparent); }
+.pf-vpm button[aria-disabled="true"] { opacity: .32; cursor: not-allowed; pointer-events: none; }
+.pf-mudou { animation: pf-mudou 600ms var(--pf-ease); }
+.tremeA { animation: pf-tremeA 380ms var(--pf-ease); } .tremeB { animation: pf-tremeB 380ms var(--pf-ease); }
+.entraA { animation: pf-entraA 900ms steps(1); } .entraB { animation: pf-entraB 900ms steps(1); }
+
+@keyframes pf-mudou { 0% { color: var(--k); text-shadow: 0 0 10px var(--k); } 100% { color: var(--pf-forte); text-shadow: none; } }
+@keyframes pf-quebraA { 0% { opacity: 1; stroke: var(--pf-brilho); } 18% { stroke: var(--k); transform: translate(calc(var(--i, .6) * 3px), 0); } 36% { transform: translate(calc(var(--i, .6) * -3px), 1px); } 100% { opacity: 0; stroke: var(--k); transform: translate(0, calc(4px + var(--i, .6) * 6px)); } }
+@keyframes pf-quebraB { 0% { opacity: 1; stroke: var(--pf-brilho); } 18% { stroke: var(--k); transform: translate(calc(var(--i, .6) * 3px), 0); } 36% { transform: translate(calc(var(--i, .6) * -3px), 1px); } 100% { opacity: 0; stroke: var(--k); transform: translate(0, calc(4px + var(--i, .6) * 6px)); } }
+@keyframes pf-desfazA { 0% { opacity: 1; stroke: var(--pf-brilho); } 25% { stroke: var(--k); } 100% { opacity: 0; stroke: var(--k); transform: translateY(-7px); filter: blur(2px); } }
+@keyframes pf-desfazB { 0% { opacity: 1; stroke: var(--pf-brilho); } 25% { stroke: var(--k); } 100% { opacity: 0; stroke: var(--k); transform: translateY(-7px); filter: blur(2px); } }
+@keyframes pf-faixaA { 0% { opacity: calc(.45 + var(--i, .6) * .55); } 100% { opacity: 0; } }
+@keyframes pf-faixaB { 0% { opacity: calc(.45 + var(--i, .6) * .55); } 100% { opacity: 0; } }
+@keyframes pf-recuaA { 0% { fill: var(--pf-brilho); transform: translateX(calc(var(--i, .6) * 5px)) rotate(45deg) scale(1.35); } 100% { transform: rotate(45deg); } }
+@keyframes pf-recuaB { 0% { fill: var(--pf-brilho); transform: translateX(calc(var(--i, .6) * 5px)) rotate(45deg) scale(1.35); } 100% { transform: rotate(45deg); } }
+@keyframes pf-cresceA { from { width: 0; } }
+@keyframes pf-cresceB { from { width: 0; } }
+@keyframes pf-brilhaA { 0% { opacity: 1; stroke-width: 3; } 100% { opacity: 0; stroke-width: 1.4; stroke: var(--k); } }
+@keyframes pf-brilhaB { 0% { opacity: 1; stroke-width: 3; } 100% { opacity: 0; stroke-width: 1.4; stroke: var(--k); } }
+@keyframes pf-anelA { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(3.4); } }
+@keyframes pf-anelB { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(3.4); } }
+@keyframes pf-tremeA { 0%, 100% { transform: none; } 20% { transform: translateX(calc(var(--i, .6) * -3px)); color: var(--pf-dano); } 45% { transform: translateX(calc(var(--i, .6) * 3px)); } 70% { transform: translateX(calc(var(--i, .6) * -1px)); } }
+@keyframes pf-tremeB { 0%, 100% { transform: none; } 20% { transform: translateX(calc(var(--i, .6) * -3px)); color: var(--pf-dano); } 45% { transform: translateX(calc(var(--i, .6) * 3px)); } 70% { transform: translateX(calc(var(--i, .6) * -1px)); } }
+@keyframes pf-sobeA { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; transform: translate(-50%, 0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -8px); } }
+@keyframes pf-sobeB { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; transform: translate(-50%, 0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -8px); } }
+@keyframes pf-entraA { 0%, 50% { opacity: 1; } 25%, 75% { opacity: .2; } }
+@keyframes pf-entraB { 0%, 50% { opacity: 1; } 25%, 75% { opacity: .2; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-varea, .pf-vperda, .pf-vapaga, .pf-revela, .pf-cab-g { transition: none; }
+  .pf-seg, .pf-faixa, .pf-los, .pf-anel, .pf-vnum b, .pf-sobe, .pf-vest { animation-duration: 1ms !important; }
+}
