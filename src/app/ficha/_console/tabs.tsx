@@ -45,7 +45,7 @@ function MagiasIcon({ size = 24, color = "currentColor", ...props }: LucideProps
   );
 }
 
-function EscalposIcon({ size = 24, color = "currentColor", ...props }: LucideProps) {
+export function EscalposIcon({ size = 24, color = "currentColor", ...props }: LucideProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true" focusable="false" {...props}>
       <path fillRule="evenodd" d="M8.1 1H17.4Q18.1 1 18.7 1.5L22 4.3 Q23 5.1 22 6.1L16.5 10.8 Q15.8 11.5 14.7 11.5H9.8 Q8.6 11.5 7.7 10.7L6.6 9.8 Q5.8 9.2 4.6 9.2H2.2 Q.4 9.2 1.5 7.5L6.3 1.9 Q7.1 1 8.1 1Z M17.4 6.9 A1.25 1.25 0 1 0 17.4 4.4 A1.25 1.25 0 1 0 17.4 6.9Z" />

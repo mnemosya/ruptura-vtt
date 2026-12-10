@@ -13,6 +13,7 @@ import { IconeModa } from "../../../_design/IconeModa";
 import { corCategoria } from "../../../_design/itemCategoryColors";
 import { oxanium } from "../../../_design/oxanium";
 import { BODY_PATHS } from "../bodySilhouette";
+import { EscalposIcon } from "../tabs";
 import { useCentroDoConsole } from "../useCentroDoConsole";
 import type { ConsoleApi } from "../types";
 import { TextoComRegras } from "../TextoComRegras";
@@ -205,7 +206,7 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
           })}
           {arsComprada > 0 && (regiao === "todos" || regiao === "internos") && (!busca || normalizarEscalpo("armadura reativa subdérmica ars").includes(normalizarEscalpo(busca))) && <section className="hs-grupo"><div className="hs-section-title"><span /><h3>Internos · aguardando instalação</h3><i /><small>{arsComprada}</small></div><CartaoListaHud className="hs-implant" ariaLabel="Instalar ARS comprada" nome="Armadura Reativa Subdérmica (ARS)" subtitulo={`${arsComprada} ${arsComprada === 1 ? "unidade comprada" : "unidades compradas"} · ${modeloArs ? "escolher região" : "catálogo indisponível"}`} cor={COR} onClick={() => { if (modeloArs) setPendenteAberto(true); }} metricas={[{ valor: "−1", unidade: "INT/região", cor: "#00d4ff" }]} /></section>}
           {!visiveis.length && !(arsComprada > 0 && (regiao === "todos" || regiao === "internos") && (!busca || normalizarEscalpo("armadura reativa subdérmica ars").includes(normalizarEscalpo(busca)))) && (
-            <EstadoVazioHud icone={<Cpu strokeWidth={1.2} />} cor={COR}
+            <EstadoVazioHud icone={<EscalposIcon />} cor={COR}
               titulo={busca ? "Nada encontrado" : regiao === "todos" ? "Sem escalpos" : `Sem escalpos ${ativa?.nome.toLowerCase() === "moda" ? "de moda" : "neste sistema"}`}
               descricao={busca ? `Nenhum escalpo corresponde a “${busca}”.` : "Explore os escalpos no catálogo. Depois do procedimento com o biomecânico, registre a instalação."}
             >
