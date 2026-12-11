@@ -15,8 +15,14 @@ export type Manobra = {
 const CATEGORIAS = [["F", "Básica"], ["D", "Tática"], ["B", "Avançada"]] as const;
 const regras: Record<string, string> = Object.fromEntries(CATEGORIAS.flatMap(([rank]) => {
   const texto = (combatente.classes[0].caracteristicas as Record<string, { descricao: string }[]>)[rank][0].descricao;
-  const titulos = [...texto.matchAll(/^([A-ZÁÀÂÃÉÊÍÓÔÕÚÇ -]+):\n/gm)];
-  return titulos.map((t, i) => [t[1], texto.slice((t.index ?? 0) + t[0].length, titulos[i + 1]?.index).trim().replace(/\n{2,}[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ ]+\n?$/, "")]);
+  // Os títulos exportados do livro vêm em negrito, incluindo os dois-pontos.
+  const titulos = [...texto.matchAll(/^(\*\*)?([A-ZÁÀÂÃÉÊÍÓÔÕÚÇ -]+):\1\r?\n/gm)];
+  return titulos.map((titulo, i) => {
+    const regra = texto.slice(titulo.index + titulo[0].length, titulos[i + 1]?.index)
+      .trim()
+      .replace(/(\*\*|==|`)([^\n]+?)\1/g, "$2");
+    return [titulo[2], regra];
+  });
 }));
 
 const m = (id: string, nome: string, categoria: Manobra["categoria"], lado: Lado, acao: string, gatilho: string, icone: string, efeito: (n: number) => string, extra: Partial<Manobra> = {}): Manobra =>

@@ -72,7 +72,7 @@ export function SurtoJanela({ usada, limite, dado, marcas, onEscolher, onFechar 
         </div>
         <section className="pf-sx-det" aria-live="polite">
           <div className="pf-sx-cab"><span className="pf-sx-ic"><Icone size={20} strokeWidth={2} aria-hidden="true" /></span><h3>{curto(surto.nome)}</h3></div>
-          <dl className="pf-dl"><dt>Efeito</dt><dd>{surto.efeito}</dd><dt>Uso</dt><dd className="pf-dim">{surto.quando}</dd></dl>
+          <dl className="pf-dl"><dt>Efeito</dt><dd>{surto.efeito}</dd><dt>Uso</dt><dd>{surto.quando}</dd></dl>
           <div className="pf-linhas">
             {surto.custo.max > surto.custo.min && (
               <div><span className="pf-tag hx-dim">Pontos (−PA na magia)</span>
