@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BatteryCharging, Bomb, Crosshair, Expand, EyeOff, Minus, Plus, Scale, ShieldPlus, Split, Timer, Zap, type LucideIcon } from "lucide-react";
 import { SURTOS_SOBRECARGA } from "../../../../../lib/rulesetV12/ruptura";
 import { useDicaPortal } from "../../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
-import { ArteJanela, JanelaFicha } from "./JanelaFicha";
+import { JanelaFicha } from "./JanelaFicha";
 
 const ICONE: Record<string, LucideIcon> = {
   "Surto de Energia": BatteryCharging,
@@ -52,13 +52,8 @@ export function SurtoJanela({ usada, limite, dado, marcas, onEscolher, onFechar 
       tom="var(--hx-amb)"
       largura={600}
       classe={cheio ? undefined : "pf-surto"}
-      sub={[<span key="l" className="pf-tag hx-amb">Ação livre</span>]}
+      sub={[<span key="l" className="pf-tag hx-amb">Ação livre</span>, <span key="s" className="pf-tag hx-dim">Sobrecarga <b className="hx-amb">{usada}</b>/{limite}</span>]}
       onFechar={onFechar}
-      arte={
-        <ArteJanela ident={[<span key="s" className="pf-tag hx-dim">Surto</span>, <><span className="pf-tag hx-dim">Sobrecarga</span><b className="hx-amb">{usada}</b></>]}>
-          <span className="pf-heroi-ic"><Icone size={34} strokeWidth={2} aria-hidden="true" /></span>
-        </ArteJanela>
-      }
       rodape={cheio ? undefined : (
         <button type="button" className="pf-rolar" disabled={!disponivel || enviando} data-testid="surto-liberar"
           onClick={() => { if (enviando || !disponivel) return; setEnviando(true); onEscolher(surto.nome, pontos); }}>
