@@ -6,10 +6,10 @@
    laranja, que também vira o `--rv-cy` da janela). */
 .ev-modal{position:fixed;inset:0;z-index:521;animation:ev-fade .16s ease both}
 .ev-modal[data-saindo=true]{animation:ev-fade-sai .16s ease both}
-.ev-jan{--ev:var(--rv-cy);--ev-claro:color-mix(in srgb,var(--ev) 62%,#fff);--ev-suave:color-mix(in srgb,var(--ev) 65%,#8fa6b4);
+.ev-jan,.ev-escopo{--ev:var(--rv-cy);--ev-claro:color-mix(in srgb,var(--ev) 62%,#fff);--ev-suave:color-mix(in srgb,var(--ev) 65%,#8fa6b4);
   --ev-borda:color-mix(in srgb,var(--ev) 45%,#06121c);--ev-halo:color-mix(in srgb,var(--ev) 35%,transparent);
-  --ev-oxa:var(--rv-display);--ev-mono:var(--rv-mono);--ev-plex:var(--rv-body);
-  width:min(600px,calc(100vw - 32px));font-family:var(--rv-body)}
+  --ev-oxa:var(--rv-display);--ev-mono:var(--rv-mono);--ev-plex:var(--rv-body)}
+.ev-jan{width:min(600px,calc(100vw - 32px));font-family:var(--rv-body)}
 .ev-jan[data-console=true]{left:var(--ev-x);top:var(--ev-y)}
 .ev-jan button:not(.pn-jan-btn):not(.ev-fj){font:inherit;color:inherit;cursor:pointer}
 .ev-jan button:disabled{cursor:default}
@@ -40,7 +40,7 @@
 .ev-canto[data-c="3"]{left:6px;bottom:6px;border-left-width:2px;border-bottom-width:2px}
 .ev-canto[data-c="4"]{right:6px;bottom:6px;border-right-width:2px;border-bottom-width:2px}
 /* Scanner */
-.ev-solta{position:relative;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px 28px;border:1px dashed var(--rv-line-max);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--ev) 8%,transparent),transparent 60%),var(--rv-sunken);color:var(--ev-suave);text-align:center;transition:border-color .16s,background .16s}
+.ev-solta{position:relative;width:100%;cursor:pointer;font:inherit;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px 28px;border:1px dashed var(--rv-line-max);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--ev) 8%,transparent),transparent 60%),var(--rv-sunken);color:var(--ev-suave);text-align:center;transition:border-color .16s,background .16s}
 .ev-solta strong{margin-top:14px;font:700 15px/1.2 var(--ev-oxa);letter-spacing:.06em;color:var(--pn-txt-forte,#eaf6ff);text-transform:uppercase}
 .ev-solta>span:not(.ev-solta-forma){font:400 13px/1.4 var(--ev-plex);color:var(--rv-ink-dim)}
 .ev-solta:hover,.ev-solta[data-sobre=true]{border-color:var(--ev);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--ev) 16%,transparent),transparent 60%),var(--rv-sunken)}
@@ -114,3 +114,8 @@
 @keyframes ev-transmite{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media (max-width:560px){.ev-enquadra,.ev-livre{flex-direction:column}.ev-livre-quadro{width:100%}}
 @media (prefers-reduced-motion:reduce){.ev-modal *,.ev-modal{animation-duration:1ms !important;animation-iteration-count:1 !important}}
+
+/* Fora da mesa (portal no body) os tokens do chassi não existem: o escopo traz os seus. */
+.ev-escopo{--rv-sunken:#070d17;--rv-panel:#0c1420;--rv-line-max:#2a3b58;--rv-cy:#45b8c9;--rv-ink-dim:#7f95b3;--rv-display:var(--font-chakra),var(--font-corpo),system-ui,sans-serif;--rv-body:var(--font-corpo),system-ui,sans-serif;--rv-mono:var(--font-mono),ui-monospace,monospace;--pn-txt-forte:#eaf6ff}
+.ev-escopo .ev-solta{border:1px dashed var(--rv-line-max);color:var(--ev-suave)}
+.ev-escopo .ev-solta:hover,.ev-escopo .ev-solta[data-sobre=true]{border-color:var(--ev)}

@@ -33,6 +33,8 @@
  * upload (que é dele), mas nenhuma regra de token.
  */
 
+import { JanelaRetratoToken } from "../../../../ficha/_console/JanelaRetratoToken";
+import type { EstiloToken } from "../../../../../lib/vtt/estiloToken";
 import { useEffect, useRef, useState } from "react";
 import { ImageUp, Link2, Loader2, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import {
@@ -75,6 +77,8 @@ export interface PropsEditorRetratoToken {
     salvo?: { revision: number; retratoImageId: string | null; retratoUrl: string | null };
   }) => void;
   onCancelar: () => void;
+  /** Moldura do token, só para a prévia. */
+  estilo?: EstiloToken | null;
 }
 
 type Aba = "arquivo" | "endereco";
@@ -97,7 +101,7 @@ function lerRetratoSalvo(dados: unknown) {
 
 export function EditorRetratoToken({
   campaignId, tokenId, revision, retratoUrlAtual, previewAtual,
-  origem, nomePersonagem, onConcluido, onCancelar,
+  origem, nomePersonagem, estilo, onConcluido, onCancelar,
 }: PropsEditorRetratoToken) {
   const [aba, setAba] = useState<Aba>(origem === "endereco" ? "endereco" : "arquivo");
   const [url, setUrl] = useState(retratoUrlAtual ?? "");
@@ -192,137 +196,19 @@ export function EditorRetratoToken({
    */
   const origemHerdavel = nomePersonagem !== null;
 
-  // O enquadramento roda ANTES de qualquer envio, sobre o arquivo
-  // escolhido. Enquanto ele está aberto, o resto do editor sai de cena:
-  // são dois passos de uma coisa só, não duas coisas ao mesmo tempo.
-  const modal = enviando && (
-    <EnvioImagem
-      titulo="RETRATO DO TOKEN"
-      contexto={nomePersonagem ? `TOKEN · ${nomePersonagem.toUpperCase()}` : undefined}
-      canal="UPLOAD://RETRATO"
-      forma="circulo"
-      previaToken="#45b8c9"
-      atual={origem === "arquivo" ? previewAtual : null}
+  // A mesma janela Retrato da ficha: escolher, enquadrar e usar. O estilo
+  // da moldura mora na ficha (`token_moldura`), então aqui ela só mostra.
+  return (
+    <JanelaRetratoToken
+      nome={nomePersonagem ?? undefined}
+      atual={previewAtual}
+      estiloInicial={estilo ?? null}
+      semEstilo
       erro={erro}
       enviando={ocupado}
       aviso={origem === "herdado" ? `A imagem atual vem da ficha${nomePersonagem ? ` de ${nomePersonagem}` : ""}. Enviar aqui vale só para este token.` : null}
-      onUsar={(arquivo, recorte) => recorte ? recortarEEnviar(arquivo, recorte) : false}
-      arquivoInicial={arquivoSolto}
-      onRemover={origem === "arquivo" ? remover : undefined}
-      fechar={() => { setEnviando(false); setArquivoSolto(null); setErro(null); }}
+      onUsar={({ arquivo, recorte }) => (arquivo && recorte ? recortarEEnviar(arquivo, recorte) : true)}
+      fechar={onCancelar}
     />
-  );
-
-  return (
-    <div className="rv-editor-retrato">
-      {modal}
-      <div className="rv-editor-retrato__abas" role="tablist" aria-label="Origem do retrato">
-        <button type="button" role="tab" aria-selected={aba === "arquivo"}
-          className={aba === "arquivo" ? "is-ativa" : undefined}
-          onClick={() => setAba("arquivo")}>
-          <ImageUp size={13} aria-hidden /> Arquivo
-        </button>
-        <button type="button" role="tab" aria-selected={aba === "endereco"}
-          className={aba === "endereco" ? "is-ativa" : undefined}
-          onClick={() => setAba("endereco")}>
-          <Link2 size={13} aria-hidden /> Endereço
-        </button>
-      </div>
-
-      {aba === "arquivo" ? (
-        <>
-          {/* O preview é REDONDO porque o token é redondo. Um quadrado
-              aqui esconderia o corte que o mapa vai fazer — o mesmo
-              erro que o enquadramento existe para resolver. Clicar nele
-              troca a imagem: é o alvo maior e o mais óbvio. */}
-          <button
-            type="button" className="rv-editor-retrato__disco"
-            onClick={() => { setErro(null); setEnviando(true); }} disabled={ocupado}
-            onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
-            onDrop={(e) => { const f = e.dataTransfer.files?.[0]; if (f) { e.preventDefault(); setErro(null); setArquivoSolto(f); setEnviando(true); } }}
-            aria-label={previewAtual ? "Trocar a imagem do retrato" : "Escolher uma imagem"}
-          >
-            {previewMostrado
-              ? <img src={previewMostrado} alt="" />
-              : <ImageUp size={20} aria-hidden />}
-            <span className="rv-editor-retrato__disco-acao">
-              {previewAtual ? "Trocar" : "Escolher"}
-            </span>
-          </button>
-          {/* Dizer de onde a cara vem é o que impede o mal-entendido:
-              sem isto, remover o retrato do token faz o avatar da ficha
-              aparecer e parece que uma imagem antiga voltou. */}
-          {origem === "herdado" ? (
-            <p className="rv-editor-retrato__origem">
-              <UserRound size={12} aria-hidden />
-              <span>
-                Vem da ficha{nomePersonagem ? <> de <strong>{nomePersonagem}</strong></> : null}.
-                Enviar um arquivo aqui vale só para este token.
-              </span>
-            </p>
-          ) : (
-            <p className="rv-editor-retrato__nota">PNG, JPEG ou WebP · até 2 MB</p>
-          )}
-          {/* Avisado ANTES do clique, não descoberto depois dele. */}
-          {temProprio && origemHerdavel && (
-            <p className="rv-editor-retrato__nota">
-              Ao remover, o token volta ao avatar da ficha, se houver.
-            </p>
-          )}
-        </>
-      ) : (
-        <>
-          <label className="rv-field">
-            <span>Endereço da imagem</span>
-            <input type="text" value={url} placeholder="https://…" disabled={ocupado}
-              onChange={(e) => setUrl(e.target.value)} />
-          </label>
-          {/* Dito só na aba em que a troca de origem acontece — na aba
-              de arquivo o enquadramento já ocupa a atenção. */}
-          <p className="rv-editor-retrato__nota">
-            Um retrato tem uma origem só: salvar aqui apaga o arquivo enviado.
-          </p>
-          <div className="rv-editor-retrato__acoes">
-            {temProprio && (
-              <button type="button" className="rv-btn rv-btn--ghost rv-editor-retrato__remover"
-                onClick={() => void remover()} disabled={ocupado}>
-                <Trash2 size={13} aria-hidden /> Remover
-              </button>
-            )}
-            <button type="button" className="rv-btn" onClick={onCancelar} disabled={ocupado}>
-              Cancelar
-            </button>
-            <button type="button" className="rv-btn rv-btn--pri"
-              onClick={() => void salvarUrl()} disabled={ocupado || !url.trim()}>
-              {ocupado ? <Loader2 size={13} className="rv-girando" aria-hidden /> : null}
-              {ocupado ? "Salvando" : "Salvar"}
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Na aba de arquivo as ações são só sair e remover: quem salva é
-          o passo de enquadramento, e um "Salvar" aqui que não salvasse
-          nada seria pior que nenhum. */}
-      {aba === "arquivo" && (
-        <div className="rv-editor-retrato__acoes">
-          {temProprio && (
-            <button type="button" className="rv-btn rv-btn--ghost rv-editor-retrato__remover"
-              onClick={() => void remover()} disabled={ocupado}>
-              <Trash2 size={13} aria-hidden /> Remover
-            </button>
-          )}
-          <button type="button" className="rv-btn" onClick={onCancelar} disabled={ocupado}>
-            Fechar
-          </button>
-        </div>
-      )}
-
-      {erro && (
-        <p className="rv-editor-retrato__erro" role="alert">
-          <TriangleAlert size={13} aria-hidden /> {erro}
-        </p>
-      )}
-    </div>
   );
 }

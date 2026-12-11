@@ -11,9 +11,11 @@
  * personagem e os tokens dele herdam.
  */
 
+import { ScannerImagem } from "./EnvioImagem";
+import "./envioImagem.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Minus, Plus, Upload, X } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 import { useCamada } from "../../_design/camadas";
 import { TokenMoldurado, molduraPorId } from "../../_design/MolduraToken";
 import { MOLDURAS_TOKEN, CORES_MOLDURA } from "../../../lib/vtt/moldurasToken";
@@ -44,8 +46,10 @@ const GRADE_MAPA = (() => {
 })();
 
 export function JanelaRetratoToken({
-  nome, atual, arquivoInicial, estiloInicial, erro, aviso, enviando = false, onUsar, fechar,
+  nome, atual, arquivoInicial, estiloInicial, erro, aviso, enviando = false, semEstilo = false, onUsar, fechar,
 }: {
+  /** Só a imagem: esconde moldura, cor e brilho (o token do mapa, cujo estilo mora na ficha). */
+  semEstilo?: boolean;
   nome?: string;
   /** URL do avatar já gravado. */
   atual?: string | null;
@@ -60,6 +64,7 @@ export function JanelaRetratoToken({
   fechar: () => void;
 }) {
   const [montado, setMontado] = useState(false);
+  const [sobre, setSobre] = useState(false);
   useEffect(() => { setMontado(true); }, []);
   const raizRef = useRef<HTMLDivElement>(null);
   useCamada({ aberta: montado, fechar: enviando ? null : fechar, raiz: raizRef, modal: true });
@@ -156,15 +161,7 @@ export function JanelaRetratoToken({
           <div className="rtm-corpo">
             <input ref={inputRef} type="file" accept={TIPOS} hidden onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = ""; }} />
             {etapa === "vazio" ? (
-              <button
-                type="button" className="rt-solta" style={{ height: 520 }} onClick={() => inputRef.current?.click()}
-                onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); escolher(e.dataTransfer.files?.[0]); }}
-              >
-                <svg className="rt-sil" viewBox="0 0 200 250" aria-hidden="true"><circle cx="100" cy="82" r="44" fill="currentColor" fillOpacity=".07" stroke="currentColor" strokeWidth="1.2" /><path d="M18 250c0-56 36-92 82-92s82 36 82 92" fill="currentColor" fillOpacity=".07" stroke="currentColor" strokeWidth="1.2" /></svg>
-                <b><Upload size={22} strokeWidth={1.8} />Enviar retrato</b>
-                <small>ou solte a imagem aqui</small>
-                <span className="rtm-tag rtm-dim rt-fmt">PNG, JPEG ou WebP · até 30 MB</span>
-              </button>
+              <div className="ev-escopo"><ScannerImagem altura={520} sobre={sobre} setSobre={setSobre} onEscolherClique={() => inputRef.current?.click()} onSoltar={escolher} /></div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "260px minmax(0, 1fr)", gap: 18 }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -202,6 +199,7 @@ export function JanelaRetratoToken({
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+                  {!semEstilo && <>
                   <div>
                     <div className="rt-rot"><span className="rtm-tag rtm-dim">Moldura</span><b>{m.nome}</b></div>
                     <div className="rt-galeria" role="group" aria-label="Moldura">
@@ -228,6 +226,7 @@ export function JanelaRetratoToken({
                     <div className="rt-rot"><span className="rtm-tag rtm-dim">Brilho</span></div>
                     <div className="rt-chips"><button type="button" className="rt-chip" aria-pressed={halo} onClick={() => setHalo(!halo)}>{halo ? "Ligado" : "Desligado"}</button></div>
                   </div>
+                  </>}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto" }}>
                     <span className="rt-dica">Arraste a imagem dentro da moldura</span>
                     <button type="button" className="rt-sec" onClick={() => inputRef.current?.click()} disabled={enviando}>Escolher outra</button>
