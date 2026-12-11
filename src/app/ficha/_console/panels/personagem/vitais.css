@@ -4,10 +4,10 @@
    o valor; dano, gasto e cura têm cada um a sua reação.
    ===================================================================== */
 
-.pf-vitais { border: 1px solid color-mix(in srgb, var(--hx-cy) 14%, transparent); background: var(--hx-casco); }
-.pf-vrow { --vc: var(--hx-cy); position: relative; display: grid; height: 50px; border-bottom: 1px solid color-mix(in srgb, var(--hx-cy) 8%, transparent); transition: background .15s; }
-.pf-vrow:last-child { border-bottom: 0; }
-.pf-vrow:hover { background: color-mix(in srgb, var(--vc) 7%, transparent); }
+/* Cada vital na sua caixa, 12px entre elas (prancheta "Vitais — cada um separado"). */
+.pf-vitais { display: flex; flex-direction: column; gap: 12px; }
+.pf-vrow { --vc: var(--hx-cy); position: relative; display: grid; height: 50px; border: 1px solid color-mix(in srgb, var(--hx-cy) 14%, transparent); background: var(--hx-casco); transition: background .15s; }
+.pf-vrow:hover { background: linear-gradient(color-mix(in srgb, var(--vc) 7%, transparent), color-mix(in srgb, var(--vc) 7%, transparent)), var(--hx-casco); }
 .pf-vrow::before { content: ""; position: absolute; left: 0; top: 0; z-index: 11; width: 2px; height: 100%; background: var(--vc); opacity: 0; transition: opacity .15s; pointer-events: none; }
 .pf-vrow:hover::before { opacity: 1; }
 .pf-vlab { display: flex; flex-direction: column; justify-content: center; padding: 0 11px; border-right: 1px solid color-mix(in srgb, var(--hx-cy) 8%, transparent); }

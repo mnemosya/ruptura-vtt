@@ -114,18 +114,30 @@
 .og-hd .sw{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);transition:box-shadow 120ms}
 .og-hd .sw:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 0 0 2px #08111c,0 0 0 3.5px rgba(255,138,31,.5)}
 .og-hd .sw.is-on{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 0 0 2px #08111c,0 0 0 3.5px #ff8a1f}
-.og-hd .liga{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 6px}
-.og-hd .trk{position:relative;width:28px;height:16px;border-radius:8px;background:#13283a;box-shadow:inset 0 0 0 1px rgba(0,212,255,.3);transition:background 120ms}
-.og-hd .trk i{position:absolute;left:3px;top:3px;width:10px;height:10px;border-radius:50%;background:#7f95b3;transition:transform 160ms cubic-bezier(.2,.8,.2,1),background 120ms}
-.og-hd .liga.is-on .trk{background:color-mix(in srgb,#ff8a1f 30%,#05101a);box-shadow:inset 0 0 0 1px #ff8a1f}
-.og-hd .liga.is-on .trk i{transform:translateX(12px);background:#ff8a1f}
+.og-hd .liga{--txt-dim:var(--rv-ink-dim,#7f95b3);--cy:var(--rv-cy,#00d4ff);display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 6px}
 .og-hd .mini{position:relative;display:block;width:100%;height:50px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,212,255,.14)}
 .og-hd .mini.sm{width:34px;height:24px;flex:none}
 .og-hd .jf-tile.th{height:auto;padding:6px 6px 8px;gap:7px}
 .og-hd .foto-ed{position:relative}
-.og-hd .foto-ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:8px;background:rgba(6,16,26,.8);opacity:0;pointer-events:none;transition:opacity 120ms}
+.og-hd .foto-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;background:rgba(6,16,26,.72);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity 120ms}
 .og-hd .modo-ed .foto-ed:hover .foto-ov,.og-hd.modo-ed .foto-ed:hover .foto-ov,.og-hd .modo-ed .foto-ed.is-foco .foto-ov,.og-hd.modo-ed .foto-ed.is-foco .foto-ov{opacity:1;pointer-events:auto}
-.og-hd .fb{display:flex;align-items:center;gap:6px;height:24px;padding:0 7px;background:#0b1a26;box-shadow:inset 0 0 0 1px rgba(0,212,255,.35);color:#eaf6ff;font:600 9px var(--font-mono),monospace;letter-spacing:.08em;text-transform:uppercase;transition:background 120ms}
-.og-hd .fb:hover{background:#12304a}
+.og-hd .fb{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;max-width:150px;height:28px;padding:0 12px;background:rgba(11,26,38,.9);box-shadow:inset 0 0 0 1px rgba(0,212,255,.28);color:#cfeff4;font:600 9.5px var(--font-mono),monospace;letter-spacing:.12em;text-transform:uppercase;transition:background 120ms,box-shadow 120ms,color 120ms}
+.og-hd .fb svg{flex:none;color:#00d4ff}
+.og-hd .fb:first-child{background:#00d4ff;box-shadow:none;color:#06121c}
+.og-hd .fb:first-child svg{color:#06121c}
+.og-hd .fb:hover{background:#12304a;box-shadow:inset 0 0 0 1px #00d4ff;color:#fff}
+.og-hd .fb:first-child:hover{background:#5ee4ff;color:#06121c}
 .og-hd .tot-chip{display:inline-flex;align-items:center;gap:6px;font:600 9.5px var(--font-mono),monospace;letter-spacing:.08em;text-transform:uppercase}
 .og-hd .rol{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#24404c transparent}
+
+/* Enquadrar: a foto fica livre (sem os botões por cima), com a mão de arrastar e o aviso no pé. */
+.og-hd .foto-ed.is-enq{outline:2px solid #00d4ff;outline-offset:3px;cursor:grab;user-select:none}
+.og-hd .foto-ed.is-enq:active{cursor:grabbing}
+.og-hd .foto-ed.is-enq img{pointer-events:auto}
+.og-hd .foto-ed.is-enq::after{content:"Arraste para enquadrar · Esc conclui";position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;padding:5px 10px;background:rgba(6,16,26,.85);box-shadow:inset 0 0 0 1px rgba(0,212,255,.4);color:#cfeff4;font:600 9px var(--font-mono),monospace;letter-spacing:.12em;text-transform:uppercase;pointer-events:none}
+.og-hd .foto-ed.is-enq .foto-ov,.og-hd.modo-ed .foto-ed.is-enq:hover .foto-ov,.og-hd .modo-ed .foto-ed.is-enq:hover .foto-ov{opacity:0;pointer-events:none}
+
+/* A página ocupa a altura da janela e só o documento (.rol) rola. */
+.og-hd[data-testid="organizador-handout"]{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
+.og-hd[data-testid="organizador-handout"]>article{flex:1;min-height:0}
+.og-hd .rol img{max-width:100%}

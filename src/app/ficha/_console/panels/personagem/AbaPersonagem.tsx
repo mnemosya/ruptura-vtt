@@ -14,7 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import { oxanium } from "../../../../_design/oxanium";
-import { readIdentityDossier } from "../../../../../lib/character/identity";
+import { readCharacterIdentity } from "../../../../../lib/character/identity";
 import { progression, readClassPlay } from "../../../../../lib/character/classManagement";
 import { MAX_OVERLOAD_SURGES_PER_DAY, pisoPeNegativo, type CharacterAttributes } from "../../../../../lib/character";
 import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "../../../../../lib/rulesetV12";
@@ -155,7 +155,7 @@ export function AbaPersonagem({
   useEffect(() => { setConfirmaRem(false); }, [avatarUrl]);
 
   // ── identidade
-  const dossie = readIdentityDossier(character.metadados?.identidade);
+  const dossie = readCharacterIdentity(character);
   const codinomeTxt = dossie.codinome || (character as { trajetoria?: { codinome?: string } }).trajetoria?.codinome || "";
   const ranking = (character as { progressao?: { ranking?: RankingV12 } }).progressao?.ranking ?? null;
   const [rpiTxt, rpiCor] = RPI[dossie.situacao_rpi ?? "integro"] ?? RPI.integro;
@@ -204,20 +204,13 @@ export function AbaPersonagem({
     onDrop: (e: DragEvent) => { e.preventDefault(); setSoltando(false); const f = e.dataTransfer.files?.[0]; if (f) onAvatarAbrir(f); },
   } : {};
 
-  const silhueta = (
-    <svg className="pf-silhueta" viewBox="0 0 200 250" aria-hidden="true">
-      <defs><linearGradient id="pf-sil-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".55" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
-      <circle cx="100" cy="82" r="44" fill="url(#pf-sil-g)" fillOpacity=".3" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M18 250c0-56 36-92 82-92s82 36 82 92" fill="url(#pf-sil-g)" fillOpacity=".3" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M56 82h88M100 38v88" stroke="currentColor" strokeWidth=".6" strokeDasharray="2 5" opacity=".6" />
-    </svg>
-  );
+  const silhueta = <span className="pf-sem-retrato">Sem retrato</span>;
   const retrato = avatarUrl
     ? <div className="pf-retrato"><img src={avatarUrl} alt="Retrato do personagem" /></div>
     : ed
       ? <button type="button" className="pf-retrato" data-vazio="" aria-label="Enviar retrato do personagem" disabled={avatarOcupado} onClick={() => onAvatarAbrir()}>
           {silhueta}
-          <span className="pf-ret-cta"><Upload size={18} strokeWidth={2} aria-hidden="true" /><b>Enviar retrato</b><small>ou solte a imagem aqui</small></span>
+          <span className="pf-ret-cta"><Upload size={16} strokeWidth={2} aria-hidden="true" /><b>Enviar retrato</b></span>
         </button>
       : <div className="pf-retrato" data-vazio="" data-leitura="">{silhueta}</div>;
 
@@ -413,7 +406,7 @@ export function AbaPersonagem({
           <span className="pf-pval">
             {ed && <button type="button" className="pf-mini" aria-label="Reduzir Sobrecarga" disabled={sob <= 0} onClick={api.removerSobrecarga}><Minus size={10} strokeWidth={2.5} /></button>}
             <span><b style={{ color: "var(--hx-amb)" }}>{sob}</b><small>/{sobLim}</small></span>
-            {ed && <button type="button" className="pf-mini" aria-label="Aumentar Sobrecarga" disabled={sob >= sobLim || !api.podeUsarSobrecarga} onClick={onEscolherSurto}><Plus size={10} strokeWidth={2.5} /></button>}
+            {ed && <button type="button" className="pf-mini" aria-label="Aumentar Sobrecarga" disabled={sob >= sobLim} onClick={api.adicionarSobrecarga}><Plus size={10} strokeWidth={2.5} /></button>}
           </span>
         </div>
       </div>

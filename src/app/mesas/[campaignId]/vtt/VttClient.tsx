@@ -3505,6 +3505,34 @@ export function VttClient({
     dica.hidden = false;
   };
 
+  /* Abas do painel: o mesmo balão da barra de ferramentas, embaixo da aba
+     (a faixa fica no topo da tela). O chanfro recorta a `.rv-dica` de dentro. */
+  useEffect(() => {
+    const mostrar = (alvo: EventTarget | null) => {
+      const dica = dicaFerramentaRef.current;
+      if (!dica) return;
+      const aba = (alvo as HTMLElement | null)?.closest?.(".rv-aba");
+      if (!aba) { if (dica.dataset.lado === "baixo") { dica.hidden = true; delete dica.dataset.lado; } return; }
+      const r = aba.getBoundingClientRect();
+      dica.textContent = aba.classList.contains("rv-aba--recolher") ? "Recolher"
+        : aba.classList.contains("rv-aba--expandir") ? "Expandir"
+        : aba.querySelector(".rv-dica")?.textContent ?? aba.getAttribute("aria-label") ?? "";
+      dica.dataset.lado = "baixo";
+      dica.hidden = false;
+      // Encostada na borda da tela, a dica não pode passar dela.
+      const meia = dica.offsetWidth / 2;
+      dica.style.left = `${Math.min(window.innerWidth - meia - 8, Math.max(meia + 8, r.left + r.width / 2))}px`;
+      dica.style.top = `${r.bottom + 8}px`;
+      dica.hidden = false;
+    };
+    const sobre = (e: Event) => mostrar(e.target);
+    const fora = () => mostrar(null);
+    document.addEventListener("pointerover", sobre);
+    document.addEventListener("focusin", sobre);
+    document.addEventListener("pointerdown", fora);
+    return () => { document.removeEventListener("pointerover", sobre); document.removeEventListener("focusin", sobre); document.removeEventListener("pointerdown", fora); };
+  }, []);
+
   const prefsAreasRef = useRef(prefsAreas);
   useEffect(() => { prefsAreasRef.current = prefsAreas; }, [prefsAreas]);
 
@@ -7008,6 +7036,7 @@ export function VttClient({
                 previewAtual={t.retrato}
                 origem={t.origemRetrato}
                 nomePersonagem={null}
+                estilo={t.estilo ?? null}
                 onConcluido={(o) => {
                   /* APLICA NA HORA o que a RPC devolveu. O canal de
                      Realtime (`tokens_changed`) também avisa, e continua

@@ -24,17 +24,15 @@
 .pf-retrato > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
 .pf-retrato[data-vazio] { height: 420px; padding: 0 40px 0 0; background: radial-gradient(ellipse 60% 50% at 40% 40%, color-mix(in srgb, var(--hx-cy) 12%, transparent), transparent 70%), var(--pf-retrato);
   -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent); mask-image: linear-gradient(180deg, #000 60%, transparent); }
-.pf-retrato[data-vazio] { height: 430px; padding: 0 52px 120px 0; border: 0; color: color-mix(in srgb, var(--hx-cy) 28%, transparent); cursor: pointer; transition: color 180ms var(--pf-ease); }
+.pf-retrato[data-vazio] { height: 520px; padding: 0; border: 0; display: block; color: color-mix(in srgb, var(--hx-cy) 32%, transparent); cursor: pointer; transition: color 180ms var(--pf-ease);
+  background: radial-gradient(ellipse 70% 60% at 40% 40%, color-mix(in srgb, var(--hx-cy) 12%, transparent), transparent 70%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, rgba(0,0,0,.5) 76%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 55%, rgba(0,0,0,.5) 76%, transparent 100%); }
 .pf-retrato[data-vazio][data-leitura] { cursor: default; }
-.pf-retrato[data-vazio]::after { content: ""; position: absolute; inset: 14px 66px 150px 14px; border: 1px dashed transparent; transition: border-color 180ms var(--pf-ease); pointer-events: none; }
 button.pf-retrato[data-vazio]:hover:not(:disabled), button.pf-retrato[data-vazio]:focus-visible, .pf-id[data-soltando] .pf-retrato[data-vazio] { color: color-mix(in srgb, var(--hx-cy) 55%, transparent); outline: none; }
-button.pf-retrato[data-vazio]:hover:not(:disabled)::after, button.pf-retrato[data-vazio]:focus-visible::after, .pf-id[data-soltando] .pf-retrato[data-vazio]::after { border-color: color-mix(in srgb, var(--hx-cy) 45%, transparent); }
-.pf-silhueta { width: 190px; height: auto; }
-.pf-ret-cta { position: absolute; left: 50%; top: 44%; transform: translate(calc(-50% - 26px), -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--hx-ice); opacity: 0; transition: opacity 180ms var(--pf-ease); pointer-events: none; }
+.pf-sem-retrato { position: absolute; left: 0; top: 210px; width: 305px; text-align: center; font: 700 13px var(--hx-display); letter-spacing: .32em; text-transform: uppercase; color: inherit; }
+.pf-ret-cta { position: absolute; left: 14px; top: 14px; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; font: 700 10px var(--hx-display); letter-spacing: .18em; text-transform: uppercase; color: var(--hx-ice); background: rgba(6,18,28,.7); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 35%, transparent); transition: box-shadow 140ms var(--pf-ease), color 140ms var(--pf-ease); pointer-events: none; }
 .pf-ret-cta svg { color: var(--hx-cy); }
-.pf-ret-cta b { font: 700 11px var(--hx-display); letter-spacing: .2em; text-transform: uppercase; }
-.pf-ret-cta small { font: 500 9px var(--hx-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--hx-dim); }
-button.pf-retrato[data-vazio]:hover:not(:disabled) .pf-ret-cta, button.pf-retrato[data-vazio]:focus-visible .pf-ret-cta, .pf-id[data-soltando] .pf-ret-cta { opacity: 1; }
+button.pf-retrato[data-vazio]:hover:not(:disabled) .pf-ret-cta, button.pf-retrato[data-vazio]:focus-visible .pf-ret-cta, .pf-id[data-soltando] .pf-ret-cta { box-shadow: inset 0 0 0 1px var(--hx-cy); color: #fff; }
 .pf-id[data-soltando] .pf-retrato:not([data-vazio]) { box-shadow: inset 0 0 0 2px var(--hx-cy); }
 
 .pf-av-ctl { position: absolute; top: 14px; left: 14px; z-index: 5; display: flex; gap: 6px; opacity: 0; transition: opacity 160ms var(--pf-ease); }
@@ -153,7 +151,7 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-pval > span { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 .pf-mini { display: grid; place-items: center; width: 18px; height: 18px; color: var(--pf-sombra); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 18%, transparent); }
 .pf-mini:hover:not(:disabled) { color: var(--lh); box-shadow: inset 0 0 0 1px var(--lh); }
-.pf-mini:disabled { opacity: 0; }
+.pf-mini:disabled { opacity: .3; cursor: default; }
 
 /* botão de categoria (Rolar defesa, Surto) */
 .pf-cat { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; font: 700 10px var(--hx-display); letter-spacing: .16em; text-transform: uppercase; color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 35%, transparent); }
@@ -225,8 +223,7 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-m-ava .pf-retrato { position: absolute; inset: 0; z-index: auto; height: auto; padding: 0; background: none; }
 .pf-m-ava .pf-retrato > img { object-position: center 25%; }
 .pf-m-ava .pf-retrato[data-vazio] { padding: 10px 0 0; -webkit-mask-image: none; mask-image: none; }
-.pf-m-ava .pf-retrato[data-vazio]::after { inset: 6px; }
-.pf-m-ava .pf-silhueta { width: 96px; }
+.pf-m-ava .pf-sem-retrato { top: 50%; width: auto; right: 0; transform: translateY(-50%); font-size: 10px; letter-spacing: .24em; }
 .pf-m-ava .pf-ret-cta { display: none; }
 .pf-m-ava .pf-av-ctl { top: auto; left: 6px; bottom: 6px; opacity: 1; }
 .pf-m-ava .pf-av-btn { width: 32px; height: 32px; }

@@ -2,7 +2,7 @@
    fornecido para o protótipo. Os controles usam o estado real da mesa. */
 :root[data-tema="forja"] .rv-mesa { background: #050d14; }
 :root[data-tema="forja"] .rv-mesa > .rv-palco {
-  background: radial-gradient(circle,rgba(0,212,255,.07) 1px,transparent 1.5px) 0 0 / 22px 22px,#050d14;
+  background: radial-gradient(circle,rgba(0,212,255,.07) 1px,transparent 1.5px) 0 0 / 22px 22px,#0a151e;
 }
 .rv-palco .rv-rodadas,
 :root[data-tema="forja"] .rv-palco .rv-rodadas {
@@ -328,3 +328,22 @@
 @media (max-width: 1500px) {
   :root[data-tema="forja"] .rv-mesa .rv-rodape-direito:not(:has(.rc-dock)) { bottom: 94px; }
 }
+
+/* ABAS DO PAINEL = PEÇAS DA BARRA DE FERRAMENTAS: mesmo tamanho (46px), chanfro no
+   canto, ícone de 24px, hover que sobe e ativo ciano chapado com brilho. */
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba {
+  width: 46px; min-width: 46px; height: 46px; padding: 0; flex: 0 0 46px;
+  clip-path: polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);
+  background: rgba(12,31,43,.85); color: #b8d8e8; box-shadow: none;
+  transition: color .15s ease,background .15s ease,transform .15s ease,scale 160ms var(--mo-ease-out, cubic-bezier(.16, 1, .3, 1));
+}
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba:hover { color: #cfeff4; background: rgba(0,212,255,.16); transform: translateY(-2px); }
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba[aria-selected="true"],
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba[aria-selected="true"]:hover { width: 46px; padding: 0; flex: 0 0 46px; color: #06121c; background: #00d4ff; box-shadow: 0 0 18px rgba(0,212,255,.5); }
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba:active { scale: .97; }
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba svg, .rv-painel .rv-aba .rv-aba-icone-design { width: 24px; height: 24px; }
+.rv-painel .rv-aba[aria-selected="true"] .rv-aba-rotulo { max-width: 0; opacity: 0; margin-left: 0; }
+:root[data-tema="forja"] .rv-mesa .rv-painel[data-aberto="true"] .rv-painel-abas { height: 62px; }
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba, :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba[aria-selected="true"] { border: 0 !important; border-radius: 0 !important; corner-shape: round !important; }
+.rv-ferr-tooltip[data-lado="baixo"] { transform: translate(-50%,0); }
+:root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba .rv-dica { display: none; }

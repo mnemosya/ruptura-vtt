@@ -1,0 +1,35 @@
+/* Switch — checkbox com aparência de interruptor, alvo confortável. */
+.rv-fp-switch {
+  display: flex; align-items: center; gap: 9px; cursor: pointer;
+  padding: 6px 2px; font-size: 12px; color: var(--txt);
+}
+.rv-fp-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.rv-fp-switch-tr {
+  flex: 0 0 auto; width: 34px; height: 19px; border-radius: 0;
+  background: rgba(255,255,255,.12); position: relative; transition: background .14s;
+}
+.rv-fp-switch-tr::after {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px;
+  border-radius: 0; background: var(--txt-dim, var(--rv-ink-dim, #7f95b3)); transition: transform .14s, background .14s;
+}
+.rv-fp-switch input:checked + .rv-fp-switch-tr { background: color-mix(in srgb, var(--cy, var(--rv-cy, #45b8c9)) 22%, transparent); }
+.rv-fp-switch input:checked + .rv-fp-switch-tr::after { transform: translateX(15px); background: var(--cy, var(--rv-cy, #45b8c9)); }
+.rv-fp-switch input:focus-visible + .rv-fp-switch-tr { outline: 2px solid var(--cy, var(--rv-cy, #45b8c9)); outline-offset: 2px; }
+.rv-fp-switch input:disabled + .rv-fp-switch-tr { opacity: .45; }
+.rv-fp-switch-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+/* VIS-01 — o rótulo do interruptor entra na mesma voz dos outros
+   rótulos do VTT: display, caixa alta, espaçado. É `text-transform`, e
+   não texto em maiúsculas no TSX, para que o nome acessível continue
+   sendo lido como palavra e não soletrado por leitor de tela.
+   A legenda (`--sub`) fica de fora: ela é frase, não rótulo.
+   Nomes próprios têm exceção já declarada em `.rv-condicao-item`. */
+.rv-fp-switch-txt > span:not(.rv-fp-switch-sub) {
+  font-family: var(--rv-display), sans-serif; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.rv-fp-switch-sub { font-size: 10px; color: var(--txt-dim, var(--rv-ink-dim, #7f95b3)); line-height: 1.2; text-transform: none; letter-spacing: 0; }
+
+.rv-fp-switch--sem-rotulo { position: relative; flex: none; }
+.rv-fp-switch--sem-rotulo input {
+  inset: 0; width: 100%; height: 100%; margin: 0; z-index: 1; cursor: inherit;
+}

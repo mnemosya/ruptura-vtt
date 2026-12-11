@@ -94,6 +94,13 @@ export function initialAretzV12(
   return total;
 }
 
+export function nivelRpiInicial(qualidades: CharacterTrajectoryV12["qualidades"]): CharacterTrajectoryV12["rpi_forjado"]["nivel"] {
+  const fachada = qualidades.find((qualidade) => qualidade.quality_id === "vida_de_fachada");
+  if (fachada?.pontos === 2) return 3;
+  if (fachada?.pontos === 1) return 2;
+  return 1;
+}
+
 function validateTrajectoryChoicesV12(trajetoria: CharacterTrajectoryV12, ctx: CreationContextV12): string[] {
   const errors: string[] = [];
   if (trajetoria.antecedente?.antecedente_id === ANTECEDENTE_PERSONALIZADO_ID) {
@@ -331,7 +338,13 @@ export function buildCharacterV2(choices: CreationChoicesV12, ctx: CreationConte
     magias_aprendidas: [],
     // Campo operacional lido hoje pela ficha (CD das magias); espelha `magia.niveis_vertente`.
     niveis_vertente: { ...niveisVertente },
-    trajetoria: choices.trajetoria,
+    trajetoria: {
+      ...choices.trajetoria,
+      rpi_forjado: {
+        ...choices.trajetoria.rpi_forjado,
+        nivel: nivelRpiInicial(choices.trajetoria.qualidades),
+      },
+    },
     progressao: {
       classe_id: classe.slug,
       ranking: "F",

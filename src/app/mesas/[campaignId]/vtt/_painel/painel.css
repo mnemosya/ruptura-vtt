@@ -2871,7 +2871,8 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-rodape-console { max-width: 100%; }
 .rv-rodape-console:empty { display: none; }
 .rv-rodape-console .rc-dock {
-  position: static;
+  position: relative;
+  inset: auto;
   width: 296px;
   max-width: 100%;
   transform: none;

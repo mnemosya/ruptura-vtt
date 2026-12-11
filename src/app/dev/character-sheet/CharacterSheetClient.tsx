@@ -1310,6 +1310,26 @@ export default function CharacterSheetClient({
    * sem mudar nada. Loga `overload_surge_used` (canônico) na mesa.
    */
   /** Desfaz o último surto do dia — correção manual do contador. */
+  /** O "+" da Sobrecarga: só o contador, sem escolher surto. No limite, a Ruptura fica pendente como no surto. */
+  async function handleAddOverload() {
+    if (somenteLeitura) return;
+    const current = characterRef.current;
+    const antes = current.sobrecarga_usada_dia ?? 0;
+    const limite = limiteSobrecarga(current, regras?.sobrecarga);
+    if (antes >= limite) return;
+    const depois = antes + 1;
+    const ruptura = depois >= limite;
+    const next: Character = {
+      ...current,
+      sobrecarga_usada_dia: depois,
+      ...(ruptura ? { ruptura_pendente: true, ruptura_nivel_pendente: current.ruptura_nivel_pendente ?? 1 } : {}),
+    };
+    characterRef.current = next;
+    setCharacter(next);
+    addLogEntry("recurso", `Sobrecarga: ${antes} → ${depois}${ruptura ? "; Ruptura pendente" : ""}.`);
+    await persistAutomatedActionExecution(next);
+  }
+
   async function handleRemoveOverloadSurge() {
     const current = characterRef.current;
     const antes = current.sobrecarga_usada_dia ?? 0;
@@ -4338,6 +4358,7 @@ export default function CharacterSheetClient({
     usarSobrecarga: (tipo, danosRolados, pontos) => void handleUseOverloadSurge(tipo, danosRolados, pontos),
     dadoDoSurto: getOverloadSurgeDamageDie(regras?.sobrecarga),
     removerSobrecarga: () => void handleRemoveOverloadSurge(),
+    adicionarSobrecarga: () => void handleAddOverload(),
     descansar: (tipo) => void (tipo === "curto" ? handleApplyShortRest() : handleApplyLongRest({ jaConfirmado: true })),
     tiposDeSurto: OVERLOAD_SURGE_TYPES,
     // O limite do dia é a única trava (RUPTURA 1.2): Ruptura pendente não bloqueia nada.

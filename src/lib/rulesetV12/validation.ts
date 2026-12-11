@@ -334,7 +334,7 @@ export function validateCharacterV2(value: unknown): ValidationResultV12<Charact
     if (trajectory[key] !== undefined) optionalString(trajectory[key], `trajetoria.${key}`, errors);
   }
   const rpi = requireRecord(trajectory.rpi_forjado, "trajetoria.rpi_forjado", errors);
-  if (rpi.nivel !== 1) errors.push("trajetoria.rpi_forjado.nivel: personagem novo começa com RPI Forjado de nível 1.");
+  if (rpi.nivel !== 1 && rpi.nivel !== 2 && rpi.nivel !== 3) errors.push("trajetoria.rpi_forjado.nivel: esperado 1, 2 ou 3.");
   for (const key of ["nome_registrado", "ocupacao_declarada", "origem"] as const) optionalString(rpi[key], `trajetoria.rpi_forjado.${key}`, errors);
 
   const qualities = Array.isArray(trajectory.qualidades) ? trajectory.qualidades : [];

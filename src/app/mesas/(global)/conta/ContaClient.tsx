@@ -18,9 +18,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUp } from "lucide-react";
+import { SwitchVtt } from "../../_global/SwitchVtt";
 import { signOut, updateDisplayName } from "../../../../lib/auth/actions";
-import { prepararRecorteQuadrado, TIPOS_ACEITOS } from "../../../../lib/vtt/imagePreparation";
-import { JanelaRecorte } from "../../../ficha/_console/RecorteImagem";
+import { prepararRecorteQuadrado } from "../../../../lib/vtt/imagePreparation";
+import { EnvioImagem } from "../../../ficha/_console/EnvioImagem";
 import { enviarAvatarConta, removerAvatarConta } from "./avatarActions";
 // A janela de recorte (`.rc-recorte-janela`) é estilizada no CSS do Console.
 import "../../../_design/console.css";
@@ -80,13 +81,12 @@ export default function ContaClient({
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedRef = useRef(displayNameInicial ?? "");
   const [avatarPath, setAvatarPath] = useState(avatarPathInicial);
-  const [arquivoAvatar, setArquivoAvatar] = useState<File | null>(null);
+  const [envioAvatar, setEnvioAvatar] = useState(false);
   const [avatarOcupado, setAvatarOcupado] = useState(false);
   const [avatarErro, setAvatarErro] = useState<string | null>(null);
-  const inputAvatar = useRef<HTMLInputElement>(null);
 
-  async function salvarAvatar(recorte: { x: number; y: number; tamanho: number }) {
-    if (!arquivoAvatar) return;
+  async function salvarAvatar(arquivoAvatar: File, recorte: { x: number; y: number; tamanho: number } | null): Promise<boolean> {
+    if (!recorte) return false;
     setAvatarOcupado(true);
     setAvatarErro(null);
     try {
@@ -97,10 +97,11 @@ export default function ContaClient({
       const res = await enviarAvatarConta(form);
       if (!res.ok) throw new Error(res.error);
       setAvatarPath(res.avatarPath);
-      setArquivoAvatar(null);
       router.refresh();
+      return true;
     } catch (e) {
       setAvatarErro(e instanceof Error ? e.message : "Falha ao enviar o avatar.");
+      return false;
     } finally {
       setAvatarOcupado(false);
     }
@@ -168,7 +169,7 @@ export default function ContaClient({
               aria-label={avatarPath ? "Trocar avatar" : "Enviar avatar"}
               title={avatarPath ? "Trocar avatar" : "Enviar avatar"}
               disabled={avatarOcupado}
-              onClick={() => inputAvatar.current?.click()}
+              onClick={() => { setAvatarErro(null); setEnvioAvatar(true); }}
               className="v1-u v1-avatar v1-hex"
             >
               {avatarOcupado ? (
@@ -189,27 +190,20 @@ export default function ContaClient({
                 Remover
               </button>
             )}
-            <input
-              ref={inputAvatar}
-              type="file"
-              accept={TIPOS_ACEITOS.join(",")}
-              hidden
-              onChange={(ev) => {
-                const f = ev.target.files?.[0];
-                ev.target.value = "";
-                if (f) { setAvatarErro(null); setArquivoAvatar(f); }
-              }}
-            />
-            {arquivoAvatar && (
-              <JanelaRecorte
-                arquivo={arquivoAvatar}
-                ocupado={avatarOcupado}
+            {envioAvatar && (
+              <EnvioImagem
+                titulo="AVATAR"
+                contexto="CONTA"
+                forma="hexagono"
+                atual={avatarPath ? `/api/conta/avatar?v=${encodeURIComponent(avatarPath)}` : null}
                 erro={avatarErro}
-                onConfirmar={(r) => void salvarAvatar(r)}
-                onCancelar={() => { setArquivoAvatar(null); setAvatarErro(null); }}
+                enviando={avatarOcupado}
+                rotuloUsar="SALVAR AVATAR"
+                onUsar={salvarAvatar}
+                fechar={() => { setEnvioAvatar(false); setAvatarErro(null); }}
               />
             )}
-            {avatarErro && !arquivoAvatar && (
+            {avatarErro && !envioAvatar && (
               <span className="v1-campo-erro" role="alert"><AlertTriangle size={11} /> {avatarErro}</span>
             )}
             <div className="v1-operador-nome-bloco">
@@ -265,18 +259,24 @@ export default function ContaClient({
                   <span className="v1-pref-titulo">Reduzir movimento</span>
                   <span className="v1-pref-desc">Desativa parallax, cursor HUD e animações ambientais.</span>
                 </div>
-                <button type="button" role="switch" aria-checked={prefs.reduceMotion} aria-label="Reduzir movimento"
-                  data-testid="conta-reduzir-movimento" className={`v1-u v1-switch${prefs.reduceMotion ? " on" : ""}`}
-                  onClick={() => togglePref("reduceMotion")}><span /></button>
+                <SwitchVtt
+                  checked={prefs.reduceMotion}
+                  nomeAcessivel="Reduzir movimento"
+                  testId="conta-reduzir-movimento"
+                  onChange={() => togglePref("reduceMotion")}
+                />
               </div>
               <div className="v1-pref">
                 <div className="v1-pref-texto">
                   <span className="v1-pref-titulo">Alto contraste</span>
                   <span className="v1-pref-desc">Reforça bordas e legibilidade dos painéis HUD.</span>
                 </div>
-                <button type="button" role="switch" aria-checked={prefs.highContrast} aria-label="Alto contraste"
-                  data-testid="conta-alto-contraste" className={`v1-u v1-switch${prefs.highContrast ? " on" : ""}`}
-                  onClick={() => togglePref("highContrast")}><span /></button>
+                <SwitchVtt
+                  checked={prefs.highContrast}
+                  nomeAcessivel="Alto contraste"
+                  testId="conta-alto-contraste"
+                  onChange={() => togglePref("highContrast")}
+                />
               </div>
             </section>
 

@@ -182,19 +182,7 @@ export function EnvioImagem({
       </div>
       <div className="pn-jan-corpo ev-corpo">
       <input ref={entrada} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { escolher(e.target.files?.[0]); e.target.value = ""; }} />
-      {!fonte ? <button type="button" className="ev-solta" data-sobre={sobre} onClick={() => entrada.current?.click()}
-        onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)}
-        onDrop={e => { e.preventDefault(); setSobre(false); escolher(e.dataTransfer.files?.[0]); }}>
-        <span className="ev-solta-forma" data-forma={forma}>
-          {atual ? <span><img src={atual} alt="" /></span>
-            : <Upload size={32} strokeWidth={1.6} aria-hidden="true" />}
-        </span>
-        {/* A capa não tem o scanner (nem a varredura): o texto não fala em escanear. */}
-        <strong>{forma === "capa"
-          ? (sobre ? "Solte para usar" : atual ? "Trocar a capa" : "Solte a imagem aqui")
-          : (sobre ? "Solte para escanear" : atual ? "Trocar a imagem" : "Solte a imagem no scanner")}</strong>
-        <span>ou clique para escolher · PNG, JPEG ou WebP · até 30 MB</span>
-      </button> : livre ? <div className="ev-livre">
+      {!fonte ? <ScannerImagem forma={forma} atual={atual} sobre={sobre} setSobre={setSobre} onEscolherClique={() => entrada.current?.click()} onSoltar={escolher} /> : livre ? <div className="ev-livre">
         <div className="ev-livre-quadro">{canto}<img src={fonte.url} alt="" draggable={false} /><span className="ev-varre" aria-hidden="true" /></div>
         <div className="ev-livre-lado">
           <span className="ev-rotulo">PRÉVIA</span>
@@ -243,4 +231,27 @@ export function EnvioImagem({
       </div>
     </div>
   </div>, document.body);
+}
+
+/**
+ * O scanner (área de soltar ou escolher a imagem) — o padrão de todo envio de
+ * imagem. Fora do `EnvioImagem`, envolva num `.ev-escopo` para herdar as cores.
+ */
+export function ScannerImagem({ forma = "quadrado", atual, sobre, setSobre, onEscolherClique, onSoltar, altura }: {
+  forma?: FormaEnvio; atual?: string | null; sobre: boolean; setSobre: (v: boolean) => void;
+  onEscolherClique: () => void; onSoltar: (f: File | undefined) => void; altura?: number;
+}) {
+  return <button type="button" className="ev-solta" data-sobre={sobre} style={altura ? { height: altura } : undefined} onClick={onEscolherClique}
+    onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)}
+    onDrop={e => { e.preventDefault(); setSobre(false); onSoltar(e.dataTransfer.files?.[0]); }}>
+    <span className="ev-solta-forma" data-forma={forma}>
+      {atual ? <span><img src={atual} alt="" /></span>
+        : <Upload size={32} strokeWidth={1.6} aria-hidden="true" />}
+    </span>
+    {/* A capa não tem o scanner (nem a varredura): o texto não fala em escanear. */}
+    <strong>{forma === "capa"
+      ? (sobre ? "Solte para usar" : atual ? "Trocar a capa" : "Solte a imagem aqui")
+      : (sobre ? "Solte para escanear" : atual ? "Trocar a imagem" : "Solte a imagem no scanner")}</strong>
+    <span>ou clique para escolher · PNG, JPEG ou WebP · até 30 MB</span>
+  </button>;
 }

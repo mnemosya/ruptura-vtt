@@ -24,7 +24,7 @@
  */
 
 import { Fragment, useEffect, useRef, useState, useId } from "react";
-import { readIdentityDossier } from "../../../../lib/character/identity";
+import { readCharacterIdentity } from "../../../../lib/character/identity";
 import { DISTORCOES_IDENTIDADE, quantidadeDistorcoesIdentidade } from "../../../../lib/character/identityDistortions";
 import { progression, readClassPlay } from "../../../../lib/character/classManagement";
 import { ImageUp, Trash2 } from "lucide-react";
@@ -586,7 +586,7 @@ export function IdentityAside({
   // Ranking da progressão v1.2 (F…S+).
   const ranking = (character as { progressao?: { ranking?: string } }).progressao?.ranking ?? null;
 
-  const registroIdentidade = readIdentityDossier(api.character.metadados?.identidade);
+  const registroIdentidade = readCharacterIdentity(api.character);
   if (["integro", "sinalizado", "comprometido"].includes(registroIdentidade.situacao_rpi ?? "")) situacaoRpi = registroIdentidade.situacao_rpi as SituacaoRpi;
   if (["1", "2", "3"].includes(registroIdentidade.nivel_rpi ?? "")) nivelRpi = Number(registroIdentidade.nivel_rpi) as NivelRpi;
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);

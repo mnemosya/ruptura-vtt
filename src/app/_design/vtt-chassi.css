@@ -213,6 +213,8 @@
   /* Marcadores (`vtt.css`): o anel é redondo, e os controles da
      criação têm a geometria própria do desenho — só "Criar" é
      chanfrado, com corte proporcional à altura dele. */
+  /* Abas do painel: peças da barra de ferramentas, chanfro só no canto (trilha-compacta.css). */
+  .rv-aba,
   .rv-mk-anel,
   .rv-mk-tipo,
   .rv-mk-chip,

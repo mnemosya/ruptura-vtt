@@ -137,7 +137,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
         <span style={{ color: "var(--ca-claro)", display: "flex" }}><Svg d={m.icone} /></span>
       </span>
       <span className="ca-no-texto"><span className="ca-no-nome">{m.nome}{m.limite && <i aria-label="1× por rodada" />}</span><span className="ca-no-status">{status}</span></span>
-      <Dica texto={m.regra} pos={m.lado === "ataque" ? "dir" : "esq"} />
+      {m.regra && <Dica texto={m.regra} pos={m.lado === "ataque" ? "dir" : "esq"} />}
     </button>;
   };
   const ataque = conhecidas.filter(m => m.lado === "ataque"), defesa = conhecidas.filter(m => m.lado === "defesa");

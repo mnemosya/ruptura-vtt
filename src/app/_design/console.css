@@ -29,25 +29,33 @@
 /* Roda tática na escala do mapa: anel de 34–112px de raio em volta do
    disco. Fatias levemente translúcidas pra não esconder quem está ao lado. */
 .rv-token-actions__roda { position: absolute; width: 280px; height: 280px; left: -140px; top: -140px; overflow: visible; pointer-events: none; }
-.rv-token-actions__orbita { fill: none; stroke: #1c3a4c; stroke-width: 1; stroke-dasharray: 2 6; }
-.rv-token-actions__roda [data-fatia] { fill: rgba(19,37,48,.9); stroke: var(--rc-btn-border); stroke-width: 1.2; transition: fill .15s, stroke .15s; }
-.rv-token-actions__roda [data-fatia="fechar"] { fill: rgba(16,29,37,.9); }
-.rv-token-actions__roda [data-fatia][data-on] { fill: rgba(10,52,68,.94); stroke: var(--rc-cy); }
-.rv-token-actions__roda [data-fatia="fechar"][data-on] { fill: rgba(42,26,32,.94); stroke: #ff6b7d; }
-.rv-token-actions__ponteiro { fill: var(--rc-cy); opacity: 0; transition: transform .22s cubic-bezier(.3,1.4,.5,1), opacity .12s; }
-.rv-token-actions__ponteiro[data-visivel] { opacity: 1; }
-.rv-token-actions__ponteiro[data-sair] { fill: #ff8f9c; }
+.rv-token-actions__tick { stroke: #1f4a5e; stroke-width: 1; }
+.rv-token-actions__giro { fill: none; stroke: rgba(0,212,255,.35); stroke-width: 1; stroke-dasharray: 1 5; transform-origin: 0 0; animation: rv-ta-giro 20s linear infinite reverse; }
+@keyframes rv-ta-giro { to { transform: rotate(360deg); } }
+.rv-token-actions__fatia { color: #8fb0c2; }
+.rv-token-actions__fatia[data-on] { color: var(--rc-cy); }
+.rv-token-actions__fatia[data-fatia="fechar"] { color: #7d93a3; }
+.rv-token-actions__fatia[data-fatia="fechar"][data-on] { color: #ff8f9c; }
+.rv-ta-aro { fill: currentColor; fill-opacity: .16; stroke: currentColor; stroke-opacity: .4; stroke-width: 1; }
+.rv-ta-on { opacity: 0; transition: opacity .15s ease-out; }
+.rv-token-actions__fatia[data-on] .rv-ta-on { opacity: 1; }
 .rv-token-actions button {
-  position: absolute; width: 72px; height: 64px; margin: -32px 0 0 -36px; padding: 0; border: 0; background: transparent;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  font: 600 9px/1.2 var(--font-mono), ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase;
-  color: #8fb0c2; cursor: pointer; transition: color .15s;
+  position: absolute; width: 56px; height: 52px; margin: -26px 0 0 -28px; padding: 0; border: 0; background: transparent;
+  display: grid; place-items: center; color: #8fb0c2; cursor: pointer; transition: color .15s;
 }
-.rv-token-actions kbd { font: 400 8px/1.4 var(--font-mono), ui-monospace, monospace; letter-spacing: .02em; padding: 0 4px; border: 1px solid #2a4a5e; border-radius: 3px; color: #7d9fb2; text-transform: none; }
+.rv-token-actions button svg { transition: transform .2s cubic-bezier(.23,1,.32,1); }
 .rv-token-actions button[data-on] { color: var(--rc-cy); }
-.rv-token-actions button[data-on] kbd { border-color: var(--rc-cy); color: var(--rc-cy); }
+.rv-token-actions button[data-on] svg { transform: scale(1.18); }
+.rv-token-actions button.rv-token-actions__fechar { color: #7d93a3; }
 .rv-token-actions button.rv-token-actions__fechar[data-on] { color: #ff8f9c; }
-.rv-token-actions button.rv-token-actions__fechar[data-on] kbd { border-color: #ff8f9c; color: #ff8f9c; }
+.rv-token-actions__cartao {
+  position: absolute; display: flex; align-items: center; gap: 10px; height: 22px; padding: 0 6px 0 8px; white-space: nowrap; pointer-events: none;
+  color: var(--rc-cy); background: color-mix(in srgb, currentColor 12%, rgba(6,18,26,.94)); box-shadow: inset 0 0 0 1px currentColor;
+  font: 700 10px/1 var(--font-oxanium), sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: 0; transition: opacity .15s ease-out;
+}
+.rv-token-actions__cartao[data-fatia="fechar"] { color: #ff8f9c; }
+.rv-token-actions__cartao[data-on] { opacity: 1; }
+.rv-token-actions__cartao kbd { font: 500 8px/1.4 var(--font-mono), ui-monospace, monospace; padding: 0 4px; border: 1px solid currentColor; border-radius: 2px; opacity: .8; letter-spacing: 0; text-transform: none; }
 .rv-token-actions button:focus-visible { outline: 2px solid var(--rc-cy); outline-offset: 2px; border-radius: 6px; }
 /* O centro de cada fatia (raio médio 73px) vem inline do componente. */
 .rv-token-flow button {
@@ -415,10 +423,7 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   .rc-window-wrap * { transition: none !important; }
 }
 
-/* A moldura externa recebe abaixo o mesmo chanfro dos cards. O SVG
-   decorativo fica POR CIMA do fundo sólido (2 camadas de `background`),
-   grande o bastante pra nunca faltar cobertura. No modo maximizado o
-   recorte é desligado, porque a janela encosta nas bordas da viewport. */
+/* O SVG decorativo fica por cima do fundo sólido da moldura. */
 .rc-window {
   position: relative;
   display: flex; flex-direction: column;
@@ -431,8 +436,6 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72), inset 0 0 60px rgba(17, 37, 49, 0.1);
 }
 .rc-window-wrap[data-mode="maximized"] .rc-window { border-radius: 0; }
-/* O corpo precisa do mesmo recorte, senão o fundo quadrado aparece por
-   baixo do canto arredondado da moldura. */
 .rc-window { overflow: hidden; }
 
 /* ── Topbar ────────────────────────────────────────────────────── */
@@ -929,8 +932,7 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   .rc-inv-btn,
   .rc-pin,
   .rc-aux,
-  .rc-picker,
-  .rc-window
+  .rc-picker
 ) {
   --rc-card-chanfro: 9px;
   --rc-card-fio: rgba(0, 212, 255, 0.14);
@@ -964,8 +966,7 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
   .rc-inv-btn,
   .rc-pin,
   .rc-aux,
-  .rc-picker,
-  .rc-window
+  .rc-picker
 )::after {
   content: "";
   position: absolute; inset: -1px;
@@ -982,10 +983,6 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
       transparent calc(50% + 1px)
     ) bottom left / var(--rc-card-chanfro) var(--rc-card-chanfro) no-repeat;
 }
-
-.rc-window { --rc-card-fio: var(--rc-line); }
-.rc-window-wrap[data-mode="maximized"] .rc-window { clip-path: none; }
-.rc-window-wrap[data-mode="maximized"] .rc-window::after { display: none; }
 
 /* ── Card Nome/Ranking/Atributos/Integridade v2 (spec Figma) ────── */
 .rc-nric-card {
@@ -2225,14 +2222,27 @@ span.rc-ncond-abrir { cursor: default; }
   z-index: 502;
   display: flex; align-items: center; gap: 14px;
   padding: 10px 12px 10px 12px;
-  border: 1px solid var(--rc-line);
-  background: rgba(12, 25, 32, 0.97);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  border: 1px solid transparent;
+  isolation: isolate;
   color: var(--rc-text);
   font-family: var(--font-corpo), sans-serif;
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
   animation: rc-dock-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
   font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco);
+}
+.rc-dock[tabindex] { cursor: grab; touch-action: none; user-select: none; }
+.rc-dock[data-arrastando] { cursor: grabbing; }
+.rc-dock[data-encaixe]::before { background: var(--rc-cy); }
+.rc-dock:focus-visible { outline: 2px solid var(--rc-cy); outline-offset: 2px; }
+.rc-dock::before, .rc-dock::after {
+  content: ""; position: absolute; pointer-events: none;
+}
+.rc-dock::before {
+  inset: -1px; z-index: -2; background: var(--rc-line);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+}
+.rc-dock::after {
+  inset: 0; z-index: -1; background: rgba(12, 25, 32, 0.97);
+  clip-path: polygon(14.4px 0, 100% 0, 100% 100%, 0 100%, 0 14.4px);
 }
 @keyframes rc-dock-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .rc-dock-av {

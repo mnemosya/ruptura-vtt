@@ -244,3 +244,14 @@
 @keyframes pf-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pf-res { animation: none; } }
 .pf-quem-ve .jf-tile { font-family: var(--hx-display), sans-serif; }
+
+/* A janela também abre fora da mesa (ação do token, portal no body): traz as fontes do chassi
+   que os blocos `.jf-*` usam — sem elas o `font:` inteiro é descartado e o texto herda tamanho errado. */
+.pf-j{--rv-display:var(--font-chakra),var(--font-corpo),system-ui,sans-serif;--rv-body:var(--font-corpo),system-ui,sans-serif;--rv-mono:var(--font-mono),ui-monospace,monospace}
+.pf-quem-ve .jf-rot { justify-content: flex-start; text-align: left; }
+/* Quem vê numa linha só, como Modificador e CD: rótulo à esquerda, escolhas compactas à direita. */
+.pf-j .pf-quem-ve { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(207,239,244,.06); }
+.pf-j .pf-quem-ve > .jf-rot { flex: none; }
+.pf-j .pf-quem-ve > .jf-tiles { display: flex; gap: 4px; }
+.pf-j .pf-quem-ve .jf-tile { height: 30px; padding: 0 10px; gap: 6px; font-size: 9.5px; letter-spacing: .12em; }
+.pf-j .pf-quem-ve .jf-tile svg { width: 13px; height: 13px; }

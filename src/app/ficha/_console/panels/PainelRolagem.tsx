@@ -247,7 +247,8 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   const compacta = useFichaCompacta();
   // Rolagens da aba Personagem usam a janela da prancheta R3 (com a
   // própria camada); ações do token e da aba Ações seguem na vitrine F.
-  const estiloFicha = !acaoToken && prefill.tipo !== "acao";
+  // Todas as rolagens do Console usam a janela da prancheta R3 — ações do token e da aba Ações também.
+  const estiloFicha = true;
   useCamada({ aberta: compacta && !estiloFicha, fechar: onFechar, raiz: janelaRef, modal: true });
   // Na janela da ficha, a rolagem resolvida volta para a mesa (cartão
   // no chat e dados 3D) e a janela se fecha — como na prancheta.
@@ -331,9 +332,9 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const maior = resultado ? resultado.dadoEscolhido : 0;
     return (
       <RolagemJanela
-        titulo={testeColapso ? "Teste decisivo" : defesaTipo ? nomeDefesa : pericia?.nome ?? nomeAtributo(atributoId)}
+        titulo={testeColapso ? "Teste decisivo" : acaoToken ? acaoToken.nome : prefill.tipo === "acao" && prefill.acao ? prefill.acao : defesaTipo ? nomeDefesa : pericia?.nome ?? nomeAtributo(atributoId)}
         cor={cor}
-        sub={[<span key="a" className="pf-tag" style={{ color: cor }}>{nomeAtributo(atributoId)}</span>, <span key="r" className="pf-tag hx-dim">{rotulo}</span>]}
+        sub={[<span key="a" className="pf-tag" style={{ color: cor }}>{nomeAtributo(atributoId)}</span>, <span key="r" className="pf-tag hx-dim">{acaoToken || prefill.tipo === "acao" ? (pericia?.nome ?? rotulo) : rotulo}</span>, ...(acaoToken?.penalidadeAlcance ? [<span key="al" className="pf-tag hx-dim">alcance {acaoToken.penalidadeAlcance}</span>] : [])]}
         onFechar={onFechar}
         colapso={testeColapso ? {
           dados: `${quantidadeDados}d${facesDoTeste}`,

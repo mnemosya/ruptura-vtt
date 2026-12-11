@@ -11,7 +11,10 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, CloudDownload, Loader2, RefreshCw } from "lucide-react";
+import Image from "next/image";
+import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, CloudDownload, Loader2 } from "lucide-react";
+import cidadeVosek from "../../../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
+import "./compendio-aba.css";
 import { BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes } from "./Diretorio";
 import { EsqueletoLista, EstadoErro, EstadoVazio } from "./Estados";
 import { listarCapitulosAction, podeSincronizarAction, regrasARevisarAction, sincronizarAgoraAction } from "../_compendio/acoes";
@@ -33,6 +36,8 @@ export function CompendioTab({
 }) {
   const [estado, setEstado] = useState<Estado>({ fase: "ocioso" });
   const [busca, setBusca] = useState("");
+  /** Parte do livro aberta na aba (null = início com capa e partes). */
+  const [parte, setParte] = useState<string | null>(null);
   const [podeSincronizar, setPodeSincronizar] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const [avisoSync, setAvisoSync] = useState<string | null>(null);
@@ -84,7 +89,9 @@ export function CompendioTab({
 
   return (
     <div className="rv-pn-aba" data-testid="painel-compendio">
-      <BuscaDiretorio valor={busca} onMudar={setBusca} rotulo="Buscar no livro" placeholder="Capítulo ou verbete…" testId="painel-compendio-busca" />
+      <div className="rv-pn-linha-busca">
+        <BuscaDiretorio valor={busca} onMudar={setBusca} rotulo="Buscar no livro" placeholder="Buscar no livro…" testId="painel-compendio-busca" />
+      </div>
       {aRevisar.length > 0 && (
         <details className="rv-pn-compendio-revisar" data-testid="painel-compendio-revisar">
           <summary>{aRevisar.length} arquivo{aRevisar.length === 1 ? "" : "s"} de regras a revisar</summary>
@@ -96,7 +103,7 @@ export function CompendioTab({
           <p>Depois de revisar: <code>npm run compendio:revisado -- {"<chave>"}</code></p>
         </details>
       )}
-      <div className="rv-pn-scroll">
+      <div className="rv-pn-scroll rv-pn-scroll--comp">
         {(estado.fase === "ocioso" || estado.fase === "carregando") && <EsqueletoLista forma="linha" rotulo="Carregando o livro" />}
         {estado.fase === "erro" && <EstadoErro mensagem={estado.mensagem} />}
         {estado.fase === "pronto" && linhas.length === 0 && <EstadoVazio>O livro ainda não foi sincronizado.</EstadoVazio>}
@@ -120,38 +127,95 @@ export function CompendioTab({
           )
         )}
 
-        {estado.fase === "pronto" && !buscando && grupos.map((g) => (
-          <div key={g.secao}>
-            <CabecalhoGrupo rotulo={g.secao} contagem={g.capitulos.length} />
-            <ul className="rv-pn-lista">
-              {g.capitulos.map((c) => (
-                <LinhaDiretorio
-                  key={c.pageId}
-                  face={<span className="rv-pn-compendio-num">{c.numero ?? "·"}</span>}
-                  nome={c.titulo}
-                  subtitulo={c.verbetes.length ? `${c.verbetes.length} verbete${c.verbetes.length === 1 ? "" : "s"}` : undefined}
-                  onAbrir={() => onAbrir({ pageId: c.pageId })}
-                  testId="painel-compendio-capitulo"
-                />
-              ))}
-            </ul>
-          </div>
-        ))}
+        {estado.fase === "pronto" && !buscando && linhas.length > 0 && (() => {
+          const aberta = parte ? grupos.findIndex((g) => g.secao === parte) : -1;
+          if (aberta < 0) {
+            const primeiro = grupos[0]?.capitulos[0];
+            return (
+              <div className="cp-inicio" data-testid="painel-compendio-inicio">
+                <div className="cp-capa">
+                  <Image src={cidadeVosek} alt="" fill sizes="360px" className="cp-capa-img" />
+                  <span className="cp-capa-lema">A ordem é uma fachada</span>
+                  <b className="cp-capa-titulo">Ruptura</b>
+                  <span className="cp-capa-pe"><span>Acima, o controle.</span><span>Abaixo, a fagulha.</span></span>
+                </div>
+                {primeiro && (
+                  <button type="button" className="cp-ler" onClick={() => onAbrir({ pageId: primeiro.pageId })} data-testid="painel-compendio-comecar">
+                    <span><b>Começar a ler</b><small>{numero(primeiro.numero)} · {titulo(primeiro.titulo)}</small></span>
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+                <ul className="cp-partes">
+                  {grupos.map((g, i) => {
+                    return (
+                      <li key={g.secao}>
+                        <button type="button" className="cp-parte" onClick={() => setParte(g.secao)} data-testid="painel-compendio-parte">
+                          <span className="cp-parte-t"><b>{g.secao}</b><small>{g.capitulos.length} {g.capitulos.length === 1 ? "capítulo" : "capítulos"}</small></span>
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          }
+          const g = grupos[aberta];
+          const seq = sequencia(grupos, aberta);
+          const indice = grupos.slice(0, aberta + 1).filter((_, i) => sequencia(grupos, i)).length;
+          return (
+            <div className="cp-parte-aberta" data-testid="painel-compendio-parte-aberta">
+              <div className="cp-topo">
+                {seq && <span className="cp-topo-n" aria-hidden="true">{numero(indice)}</span>}
+                <button type="button" className="cp-volta" onClick={() => setParte(null)}><ChevronLeft size={13} aria-hidden="true" />Livro</button>
+                <small>{seq ? `Parte ${romano(indice)} · ` : ""}{g.capitulos.length} {g.capitulos.length === 1 ? "capítulo" : "capítulos"}</small>
+                <b>{frase(g.secao)}</b>
+              </div>
+              <ul className="cp-caps">
+                {g.capitulos.map((c) => (
+                  <li key={c.pageId}>
+                    <button type="button" className="cp-cap" onClick={() => onAbrir({ pageId: c.pageId })} data-testid="painel-compendio-capitulo">
+                      {seq && <i>{numero(c.numero)}</i>}{titulo(c.titulo)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
       </div>
-      <RodapeAcoes>
-        <BotaoAba primario onClick={() => onAbrir(null)} testId="painel-compendio-abrir-livro">
-          <BookOpen size={13} /> Abrir o livro
-        </BotaoAba>
-        <BotaoAba onClick={carregar} desabilitado={estado.fase === "carregando"} titulo="Recarregar o índice" testId="painel-compendio-atualizar">
-          <RefreshCw size={13} />
-        </BotaoAba>
+      {(podeSincronizar || avisoSync) && <RodapeAcoes>
         {podeSincronizar && (
           <BotaoAba onClick={() => void sincronizar()} desabilitado={sincronizando} titulo="Buscar agora as mudanças do Notion" testId="painel-compendio-sincronizar">
             {sincronizando ? <Loader2 size={13} className="rv-spin" /> : <CloudDownload size={13} />}
           </BotaoAba>
         )}
         {avisoSync && <span className="rv-pn-aviso" role="status" data-testid="painel-compendio-aviso-sync">{avisoSync}</span>}
-      </RodapeAcoes>
+      </RodapeAcoes>}
     </div>
   );
+}
+
+const numero = (n: number | null | undefined) => (n == null ? "··" : String(n).padStart(2, "0"));
+const romano = (n: number) => ["", "I", "II", "III", "IV", "V", "VI"][n] ?? String(n);
+const MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "a", "o", "os", "as", "em", "no", "na", "à", "ao", "seu", "sua", "ou"]);
+/** "CRIANDO SEU REFRATÁRIO" → "Criando seu Refratário" (o livro guarda os títulos em caixa alta). */
+function titulo(t: string) {
+  return t.toLocaleLowerCase("pt-BR").split(/\s+/).map((p, i) => (i && MINUSCULAS.has(p) ? p : p.charAt(0).toLocaleUpperCase("pt-BR") + p.slice(1))).join(" ");
+}
+/** "O JOGO EM MOVIMENTO" → "O jogo em movimento". */
+function frase(t: string) {
+  const m = t.toLocaleLowerCase("pt-BR");
+  return m.charAt(0).toLocaleUpperCase("pt-BR") + m.slice(1);
+}
+/** Faixa de capítulos de uma parte, quando ela continua a numeração do livro (Patch notes recomeça: sem faixa). */
+function sequencia(grupos: { capitulos: LinhaCapitulo[] }[], i: number): [number, number] | null {
+  const ns = grupos[i].capitulos.map((c) => c.numero).filter((n): n is number => n != null);
+  if (!ns.length) return null;
+  const ini = Math.min(...ns), fim = Math.max(...ns);
+  for (let j = 0; j < i; j++) {
+    const ant = grupos[j].capitulos.map((c) => c.numero ?? 0);
+    if (ant.length && ini <= Math.max(...ant)) return null;
+  }
+  return [ini, fim];
 }

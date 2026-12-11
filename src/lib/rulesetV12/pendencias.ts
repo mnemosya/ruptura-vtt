@@ -12,7 +12,7 @@
  */
 
 import { ANTECEDENTE_PERSONALIZADO_ID, isCustomTraitIdV12, type AttributeIdV12, type ClassContentV12 } from "./contracts";
-import type { CreationChoicesV12 } from "./creation";
+import { nivelRpiInicial, type CreationChoicesV12 } from "./creation";
 import type { DraftEscolhaV12, DraftV12 } from "./draft";
 
 export type CampoCriacaoV12 =
@@ -135,6 +135,7 @@ export function escolhasCriacaoV12(d: DraftV12, regioes: Array<{ id: string; idi
   const porNivel = (n: 1 | 2 | 3) => Object.entries(d.pericias).filter(([, v]) => v === n).map(([id]) => id);
   const completos = ATRIBUTOS_V12.every((a) => d.atributos[a] !== null);
   const codinome = d.codinome.trim();
+  const qualidades = d.qualidades.map((q) => ({ quality_id: q.id, pontos: q.pontos, detalhes: detalhesTracoV12(q) }));
   const textos = {
     conceito: d.forja?.conceito.trim() ?? "",
     aparencia: d.forja?.aparencia.trim() ?? "",
@@ -162,12 +163,12 @@ export function escolhasCriacaoV12(d: DraftV12, regioes: Array<{ id: string; idi
         ...d.antecedente,
       },
       transformacao_refratario: d.refratario,
-      rpi_forjado: { nivel: 1, ...d.rpi },
+      rpi_forjado: { ...d.rpi, nivel: nivelRpiInicial(qualidades) },
       ...(codinome ? { codinome } : {}),
       ...(textos.conceito ? { conceito: textos.conceito } : {}),
       ...(textos.aparencia ? { aparencia: textos.aparencia } : {}),
       ...(textos.relato_refratario ? { relato_refratario: textos.relato_refratario } : {}),
-      qualidades: d.qualidades.map((q) => ({ quality_id: q.id, pontos: q.pontos, detalhes: detalhesTracoV12(q) })),
+      qualidades,
       complicacoes: d.complicacoes.map((c) => ({ complication_id: c.id, pontos: c.pontos, detalhes: detalhesTracoV12(c) })),
     },
     compras: Object.entries(d.compras).filter(([, q]) => q > 0).map(([itemSlug, quantidade]) => ({ itemSlug, quantidade })),

@@ -165,6 +165,8 @@ export interface ConsoleApi {
   dadoDoSurto: string;
   /** Desfaz o último surto do dia (só o contador; não mexe em Ruptura pendente). */
   removerSobrecarga: () => void;
+  /** Soma 1 de Sobrecarga sem surto (só o contador; no limite, a Ruptura fica pendente). */
+  adicionarSobrecarga: () => void;
   /** Descanso curto (Mana += metade) ou longo (PV/PE/Mana, temporários) — regras do cap. 16, em `rest.ts`. */
   descansar: (tipo: "curto" | "longo") => void;
   /** Rótulos de surto publicados nas regras. */
