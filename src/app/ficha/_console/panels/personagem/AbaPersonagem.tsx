@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type R
 import {
   Activity, Camera, Dices, Footprints, Gauge, LoaderCircle, Plus, RotateCcw, Shield, ShieldCheck, ShieldPlus, Skull,
   Minus, Trash2, X, Zap, Sparkles, Package, Sword, FlaskConical, Star, type LucideIcon,
+  Upload,
 } from "lucide-react";
 import { oxanium } from "../../../../_design/oxanium";
 import { readIdentityDossier } from "../../../../../lib/character/identity";
@@ -203,15 +204,30 @@ export function AbaPersonagem({
     onDrop: (e: DragEvent) => { e.preventDefault(); setSoltando(false); const f = e.dataTransfer.files?.[0]; if (f) onAvatarAbrir(f); },
   } : {};
 
+  const silhueta = (
+    <svg className="pf-silhueta" viewBox="0 0 200 250" aria-hidden="true">
+      <defs><linearGradient id="pf-sil-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".55" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+      <circle cx="100" cy="82" r="44" fill="url(#pf-sil-g)" fillOpacity=".3" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M18 250c0-56 36-92 82-92s82 36 82 92" fill="url(#pf-sil-g)" fillOpacity=".3" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M56 82h88M100 38v88" stroke="currentColor" strokeWidth=".6" strokeDasharray="2 5" opacity=".6" />
+    </svg>
+  );
   const retrato = avatarUrl
     ? <div className="pf-retrato"><img src={avatarUrl} alt="Retrato do personagem" /></div>
-    : <div className="pf-retrato" data-vazio=""><span className="pf-t">Sem avatar</span></div>;
+    : ed
+      ? <button type="button" className="pf-retrato" data-vazio="" aria-label="Enviar retrato do personagem" disabled={avatarOcupado} onClick={() => onAvatarAbrir()}>
+          {silhueta}
+          <span className="pf-ret-cta"><Upload size={18} strokeWidth={2} aria-hidden="true" /><b>Enviar retrato</b><small>ou solte a imagem aqui</small></span>
+        </button>
+      : <div className="pf-retrato" data-vazio="" data-leitura="">{silhueta}</div>;
 
   const controlesAvatar = ed && (
     <div className="pf-av-ctl" data-fixo={confirmaRem || avatarOcupado ? "" : undefined}>
-      <ComDica texto="Trocar avatar" lado="abaixo">{(alvo) => (
-        <button type="button" className="pf-av-btn" aria-label="Trocar avatar do personagem" disabled={avatarOcupado} onClick={() => onAvatarAbrir()} {...alvo}><Camera size={14} strokeWidth={2} /></button>
-      )}</ComDica>
+      {avatarUrl && (
+        <ComDica texto="Trocar avatar" lado="abaixo">{(alvo) => (
+          <button type="button" className="pf-av-btn" aria-label="Trocar avatar do personagem" disabled={avatarOcupado} onClick={() => onAvatarAbrir()} {...alvo}><Camera size={14} strokeWidth={2} /></button>
+        )}</ComDica>
+      )}
       {avatarUrl && onAvatarRemover && (
         <ComDica texto="Remover avatar" lado="abaixo">{(alvo) => (
           <button type="button" className="pf-av-btn pf-av-btn--perigo" aria-label="Remover avatar do personagem" disabled={avatarOcupado} onClick={() => setConfirmaRem(true)} {...alvo}><Trash2 size={14} strokeWidth={2} /></button>
