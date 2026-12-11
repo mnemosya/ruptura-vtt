@@ -9,6 +9,7 @@ import {
   type RulesetContentBundleV12,
 } from "../src/lib/rulesetV12";
 import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter } from "../src/lib/character";
+import { readCharacterIdentity } from "../src/lib/character/identity";
 
 const root = join(process.cwd(), "content");
 const bundle = JSON.parse(readFileSync(join(root, "v12", "db_classe_ancora_v1_2.json"), "utf8")) as RulesetContentBundleV12;
@@ -58,6 +59,22 @@ const base: CreationChoicesV12 = {
 // Caso válido: payload v2 montado inteiramente no servidor.
 const ok = buildCharacterV2(base, ctx);
 assert.equal(ok.ok, true, ok.ok ? "" : ok.errors.join("\n"));
+for (const pontos of [0, 1, 2] as const) {
+  const qualidades = structuredClone(base.trajetoria.qualidades);
+  if (pontos !== 0) {
+    qualidades[pontos === 2 ? 0 : 1] = { quality_id: "vida_de_fachada", pontos, detalhes: {} };
+  }
+  const criado = buildCharacterV2({ ...base, trajetoria: { ...base.trajetoria, qualidades } }, ctx);
+  assert.equal(criado.ok, true, criado.ok ? "" : criado.errors.join("\n"));
+  if (!criado.ok) continue;
+  const ficha = normalizeCharacter(criado.character);
+  const identidade = readCharacterIdentity(ficha);
+  assert.equal(identidade.nivel_rpi, String(pontos + 1));
+  assert.equal(identidade.situacao_rpi, "integro");
+  assert.equal(identidade.nome_registrado, "Ilse Varnek");
+  assert.equal(ficha.escalpos_instalados?.length ?? 0, 0);
+  assert.ok(ficha.inventario?.every((item) => !item.itemSlug.includes("rpi")));
+}
 if (ok.ok) {
   const c = ok.character;
   assert.equal(c.schema_version, 2);

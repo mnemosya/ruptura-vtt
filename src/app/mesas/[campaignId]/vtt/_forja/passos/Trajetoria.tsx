@@ -189,7 +189,7 @@ const AJUDA_CAMPOS = {
   "Estopim": "Que acontecimento o levou a usar magia sem autorização ou a romper com o controle imperial?",
   "Primeiros passos": "Como aprendeu a sobreviver e circular entre refratários? Quem o ajudou, ensinou, explorou ou perseguiu?",
   "Consequência": "O que perdeu, abandonou ou colocou em risco ao seguir esse caminho?",
-  "Nome registrado": "Qual nome civil consta no RPI Forjado de Nível 1?",
+  "Nome registrado": "Qual nome civil consta no RPI Forjado?",
   "Ocupação declarada": "Qual atividade ou profissão aparece nessa identidade forjada?",
   "Como o RPI chegou às suas mãos": "Você recebeu, comprou, herdou ou construiu o RPI? Como conseguiu essa identidade?",
 } as const;

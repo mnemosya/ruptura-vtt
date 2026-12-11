@@ -6,7 +6,7 @@ import { BookOpenText, ChevronRight, CirclePlus, Fingerprint, IdCard, Link2, Loc
 import { ICONES_CLASSE } from "../tabs";
 import { ANTECEDENTE_PERSONALIZADO_ID, REGIOES_V12, regiaoValida } from "../../../../lib/rulesetV12/contracts";
 import type { CharacterV2, ClassContentV12, SubclassContentV12, RankingV12 } from "../../../../lib/rulesetV12/contracts";
-import { readIdentityDossier, type IdentityDossier } from "../../../../lib/character/identity";
+import { readCharacterIdentity, type IdentityDossier } from "../../../../lib/character/identity";
 import { reached } from "../../../../lib/character/classManagement";
 import type { ConsoleApi } from "../types";
 import { AvancoChip } from "./ModoEvolucao";
@@ -96,13 +96,7 @@ function EmblemaDetalhe({ arte, cor, children }: { arte?: string; cor: string; c
 export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCompletar?: () => void; onEvoluir?: (ranking: RankingV12) => void; api: Pick<ConsoleApi, "character" | "editarIdentidade" | "somenteLeitura" | "gravacao"> & Partial<Pick<ConsoleApi, "classe" | "catalogo" | "derivados" | "rolarPericia" | "rolarDefesa" | "definirPd" | "mercadoriasEspeciais" | "rolarTeste" | "atributoDaPericia">>; avatarUrl?: string | null }) {
   const c = api.character as Partial<CharacterV2> & ConsoleApi["character"];
   const t = c.trajetoria, p = c.progressao;
-  const salvo = readIdentityDossier(c.metadados?.identidade);
-  const dados: IdentityDossier = {
-    local_origem: t?.local_origem, codinome: t?.codinome, conceito: t?.conceito, aparencia: t?.aparencia, historia: t?.relato_refratario,
-    nome_registrado: t?.rpi_forjado?.nome_registrado, ocupacao: t?.rpi_forjado?.ocupacao_declarada,
-    origem: t?.rpi_forjado?.origem, nivel_rpi: t?.rpi_forjado ? String(t.rpi_forjado.nivel) : "",
-    ...salvo,
-  };
+  const dados = readCharacterIdentity(c);
   const [editar, setEditar] = useState(false);
   const [rascunho, setRascunho] = useState<IdentityDossier>({});
   const [detalhe, setDetalhe] = useState<"classe" | "subclasse" | "trajetoria" | null>(null);

@@ -184,7 +184,7 @@ export interface CharacterTrajectoryV12 {
     consequencia: string;
   };
   rpi_forjado: {
-    nivel: 1;
+    nivel: 1 | 2 | 3;
     nome_registrado: string;
     ocupacao_declarada: string;
     origem: string;
