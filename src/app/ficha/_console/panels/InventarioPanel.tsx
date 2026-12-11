@@ -30,6 +30,7 @@ import { ehMochilaMk } from "../../../../lib/character/backpacks";
 import { useCallback, useState } from "react";
 import { espacosDaInstancia, espacosDoItem } from "../../../../lib/character/carga";
 import { ocupacao } from "../../../../lib/character/supportLoadout";
+import { ataqueCorpoACorpo, somarCorpoNoDano } from "../../../../lib/character/attackWeapon";
 import type { InventoryItemInstance, ItemContent, ItemLoadoutState } from "../../../../lib/character";
 import { TextoComRegras } from "../TextoComRegras";
 import { itemCabeNoSlot, type BodySlotId } from "../slots";
@@ -214,7 +215,7 @@ const LOCAL_DO_ESTADO: Record<ItemLoadoutState, LocalHud> = {
 function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): ItemHud {
   const modelo = api.catalogo.get(instancia.itemSlug);
   const categoria = modelo?.categoria ?? instancia.categoria;
-  const dano = descricaoDoDano(modelo);
+  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, instancia.modoAtaqueEscolhido);
   const alcance = descricaoDoAlcance(modelo);
   const ocultavel = descricaoDeOcultavel(modelo);
 
@@ -557,9 +558,10 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
  * "1d6 físico cortante" seria dizer duas vezes a mesma coisa, sendo a
  * primeira a menos informativa.
  */
-export function descricaoDoDano(modelo: ItemContent | undefined): { dado: string; tipo: string | null } | null {
+export function descricaoDoDano(modelo: ItemContent | undefined, corpo?: number, modoId?: string | null): { dado: string; tipo: string | null } | null {
   if (!modelo?.danoBase) return null;
-  const dado = modelo.danoBase;
+  // Na ficha (com o Corpo do personagem), corpo a corpo já mostra Corpo somado; no Mercado, o dado puro.
+  const dado = corpo != null && ataqueCorpoACorpo(modelo, modoId) ? somarCorpoNoDano(modelo.danoBase, corpo) : modelo.danoBase;
   if (modelo.subtipoDano) return { dado, tipo: modelo.subtipoDano };
   if (modelo.subtiposDanoPossiveis.length > 0) {
     return { dado, tipo: modelo.subtiposDanoPossiveis.join("/\n") };

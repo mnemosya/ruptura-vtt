@@ -26,6 +26,7 @@
  */
 
 import { distanciaTokens } from "./distanciaTokens";
+import { ataqueCorpoACorpo, somarCorpoNoDano } from "../../../../../../lib/character/attackWeapon";
 import { weaponRangeAt } from "../../../../../../lib/character/weaponRange";
 import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
 import { getCurrentUser } from "../../../../../../lib/auth/session";
@@ -170,6 +171,7 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
       const modelo = (await listItems()).map((d) => normalizeItemContent(d.payload as P)).find((m) => m.slug === inst.itemSlug);
       const mode = modelo?.modosAtaque?.find(m => m.id === inst.modoAtaqueEscolhido) ?? modelo?.modosAtaque?.[0];
       danoFormula = mode?.dado_dano ?? modelo?.danoBase ?? null;
+      if (danoFormula && ataqueCorpoACorpo(modelo, inst.modoAtaqueEscolhido)) danoFormula = somarCorpoNoDano(danoFormula, atacante.atributos.corpo ?? 0);
       tipoDano = mode?.tipo_dano ?? modelo?.tipoDano ?? null;
       subtipoDano = mode?.subtipo_dano ?? modelo?.subtipoDano ?? modelo?.subtiposDanoPossiveis?.[0] ?? null;
       armaNome = inst.itemNome;
