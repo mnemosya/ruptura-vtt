@@ -182,10 +182,6 @@ export function ConsoleWindow({
     function onKeyDown(e: KeyboardEvent) {
       // O dossiê de escalpos acima da ficha gerencia seu próprio foco e Escape.
       if (document.querySelector(".hs-dialog")) return;
-      // Ancorada, a janela divide o teclado com a tela de baixo: só
-      // responde quando o foco está DENTRO dela. Sem isto, o Escape de
-      // quem está mexendo no mapa fecharia a ficha pelas costas.
-      if (!modal && !el!.contains(document.activeElement)) return;
       if (e.key === "Escape") {
         if (!camada.ehTopo()) return;
         // Escape pertence primeiro a quem está aberto por cima: uma
