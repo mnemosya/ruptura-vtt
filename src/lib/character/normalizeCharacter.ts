@@ -1,4 +1,5 @@
 import { characterDerivedFormulas, computeDerivedStats } from "./derived";
+import { estiloTokenDe } from "../vtt/estiloToken";
 import { normalizeItemTechnicalState } from "./inventory";
 import type {
   ActiveCondition,
@@ -261,6 +262,7 @@ export function normalizeCharacter(character: unknown, derived?: DerivedStats): 
       ? raw.distorcoes_identidade.slice(0, 3).filter((id): id is string => typeof id === "string")
       : [],
     ultima_vontade_pendente,
+    ...(estiloTokenDe(raw.token_moldura) ? { token_moldura: estiloTokenDe(raw.token_moldura)! } : {}),
     historico_ruptura,
     talentos_adquiridos,
     carteira,

@@ -38,7 +38,8 @@ import {
   lerAvatarAssinadoAction,
   reservarUploadAction,
 } from "../../mesas/[campaignId]/vtt/_acoes/imageActions";
-import { EnvioImagem } from "./EnvioImagem";
+import { JanelaRetratoToken } from "./JanelaRetratoToken";
+import { estiloTokenDe } from "../../../lib/vtt/estiloToken";
 import { ConsoleWindow } from "./ConsoleWindow";
 import { Scrollbar } from "./scrollbar";
 import { DecoTop } from "./deco";
@@ -657,20 +658,19 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           espaço: a janela de recorte tem 240 px e a coluna da esquerda
           não tem isso. */}
       {envioAvatar && (
-        <EnvioImagem
-          centralizarNoConsole
-          titulo="AVATAR DA FICHA"
-          contexto={api.character.nome ? `FICHA · ${api.character.nome.toUpperCase()}` : undefined}
-          canal="UPLOAD://AVATAR"
-          forma="circulo"
-          previaToken="#45b8c9"
+        <JanelaRetratoToken
+          nome={api.character.nome || undefined}
           atual={avatarUrl}
           arquivoInicial={envioAvatar.arquivo}
+          estiloInicial={estiloTokenDe(api.character.token_moldura)}
           erro={avatarErro}
-          enviando={avatarEnviando}
           aviso={mesa || soltoId ? null : "Esta ficha não está numa mesa: a imagem vale só nesta sessão."}
-          onUsar={(arquivo, recorte) => recorte ? enviarAvatarRecortado(arquivo, recorte) : false}
-          onRemover={removerAvatar}
+          enviando={avatarEnviando}
+          onUsar={async ({ arquivo, recorte, estilo }) => {
+            api.definirEstiloToken(estilo);
+            if (!arquivo || !recorte) return true;
+            return enviarAvatarRecortado(arquivo, recorte);
+          }}
           fechar={() => { setEnvioAvatar(null); setAvatarErro(null); }}
         />
       )}

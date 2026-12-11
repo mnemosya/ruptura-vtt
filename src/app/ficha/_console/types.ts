@@ -151,6 +151,8 @@ export interface ConsoleApi {
   editarIntegridade: (valor: number) => void;
   /** Escolhe uma distorção de identidade do capítulo 19; vazio deixa a vaga por registrar. */
   editarDistorcaoIdentidade: (indice: number, id: string) => void;
+  /** Grava moldura, cor e brilho do token (payload `token_moldura`). */
+  definirEstiloToken: (estilo: { moldura: string; cor: string; brilho: boolean }) => void;
 
   /** Delta em PA gastos / Reações usadas (`adjustEstadoJogo`). `ajustarPa` devolve o quanto o contador mudou de fato: o gasto além do PA da rodada não acumula. */
   ajustarPa: (delta: number) => number;

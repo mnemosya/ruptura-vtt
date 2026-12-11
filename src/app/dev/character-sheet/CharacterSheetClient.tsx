@@ -4326,6 +4326,12 @@ export default function CharacterSheetClient({
       characterRef.current = next;
       setCharacter(next);
     },
+    definirEstiloToken: (estilo) => {
+      if (somenteLeitura) return;
+      const next = { ...characterRef.current, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho } };
+      characterRef.current = next;
+      setCharacter(next);
+    },
     ajustarPa: (delta) => ajustarPaConsole(delta),
     ajustarReacoes: (delta) => ajustarReacoesConsole(delta),
 

@@ -16,6 +16,8 @@
  * alvo de hover/clique e portadora de estado (terreno, área, alcance).
  */
 
+import { RetratoMoldurado } from "./RetratoMoldurado";
+import { corDoEstilo } from "../../../../../lib/vtt/estiloToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -3994,6 +3996,9 @@ function Token({
       {/* Já agiu: o anel "descansa" — tracejado e neutro, sem a cor do
           lado. O token em si não apaga nem é riscado: apagado + riscado
           lia como morto (ver o selo de visto mais abaixo). */}
+      {token.estilo ? (
+        <RetratoMoldurado token={token} raio={raio} cor={jaAgiuMarca ? COR_JA_AGIU : corDoEstilo(token.estilo.cor)} />
+      ) : (<>
       <circle data-token-disco="" r={raio} fill="#0d141b" stroke={jaAgiuMarca ? COR_JA_AGIU : cor} strokeWidth={estado.selecionado ? 3 : 2}
         strokeDasharray={jaAgiuMarca ? "4 3" : token.lado === "neutro" ? "5 4" : undefined} />
       {/* PN: anel serrilhado por FORMA (não só cor) */}
@@ -4047,6 +4052,7 @@ function Token({
           {token.sigla}
         </text>
       )}
+      </>)}
 
       {/* ── Orientação, setor traseiro e alça de rotação — DELIBERADAMENTE
           antes dos rótulos/indicadores abaixo (PV, condições, cadeado,

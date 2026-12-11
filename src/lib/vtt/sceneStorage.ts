@@ -18,6 +18,7 @@
  * JSON de cena inteiro a cada gesto.
  */
 
+import { estiloTokenDe, type EstiloToken } from "./estiloToken";
 import "server-only";
 import { getScopedTableClient } from "../auth/scopedClient";
 import { getCurrentUser } from "../auth/session";
@@ -119,6 +120,8 @@ export interface TokenVtt {
    * mostrar, o outro diz o que a pessoa pode remover daqui.
    */
   retratoEfetivoId: string | null;
+  /** Moldura/cor/brilho herdados da ficha (`estilo_token` da projeção). Ausente nas linhas de escrita. */
+  estiloToken?: EstiloToken | null;
   pvAtual: number | null;
   pvMax: number | null;
   /**
@@ -1316,6 +1319,7 @@ export function linhaParaTokenVtt(linha: Record<string, unknown>): TokenVtt {
     retratoUrl: (linha.retrato_url as string | null) ?? null,
     retratoImageId: (linha.retrato_image_id as string | null) ?? null,
     retratoEfetivoId: (linha.retrato_efetivo_id as string | null) ?? null,
+    ...("estilo_token" in linha ? { estiloToken: estiloTokenDe(linha.estilo_token) } : {}),
     offsetQ: Number(linha.offset_q ?? 0) || 0,
     offsetR: Number(linha.offset_r ?? 0) || 0,
     pvAtual: (linha.pv_atual as number | null) ?? null,
