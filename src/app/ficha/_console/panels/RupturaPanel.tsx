@@ -25,12 +25,13 @@ import {
   type IntegrityBandLabel,
   type OverloadRulesPayload,
 } from "../../../../lib/character";
+import { DISTORCOES_IDENTIDADE, quantidadeDistorcoesIdentidade } from "../../../../lib/character/identityDistortions";
 import { FAMILIAS_MARCA, MARCAS_RUPTURA, TIPOS_TRACO, marcaPorId, tracoPorDados } from "../../../../lib/rulesetV12/ruptura";
 import { useRolarNaMesa } from "../../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
 import { oxanium } from "../../../_design/oxanium";
 import type { ConsoleApi } from "../types";
 import { CabecalhoModulo } from "./CabecalhoModulo";
-import { COR_FAMILIA, COR_TIPO_TRACO, FUNDO_FAMILIA, FUNDO_TIPO_TRACO, ICONE_MARCA, ICONE_TIPO_TRACO, romano } from "./ruptura/iconesMarca";
+import { COR_FAMILIA, COR_TIPO_TRACO, FUNDO_FAMILIA, FUNDO_TIPO_TRACO, ICONE_MARCA, ICONE_TIPO_TRACO, ICONE_DISTORCAO, DISTORCAO_ESPACO, romano } from "./ruptura/iconesMarca";
 import { RodaTracos, type EscolhaTraco } from "./ruptura/RodaTracos";
 import { rotulo as rotuloVertente } from "./MagiasPanel";
 import { useCamada } from "../../../_design/camadas";
@@ -38,6 +39,14 @@ import "./hud/hud-base.css";
 import "./hud/ruptura.css";
 
 type Passo = "visao" | "marca" | "traco";
+
+function GlifoDistorcao({ id, cor, tamanho = 22 }: { id: string; cor: string; tamanho?: number }) {
+  return (
+    <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke={cor} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICONE_DISTORCAO[id] ?? "M12 5v14M5 12h14"} />
+    </svg>
+  );
+}
 
 function Glifo({ id, cor, tamanho = 22 }: { id: string; cor: string; tamanho?: number }) {
   return (
@@ -229,6 +238,8 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
   /** Card da coleção aberto em detalhe: a entrada do histórico (Marca ou Traço) ou a próxima Ruptura. */
   const [detalhe, setDetalhe] = useState<{ tipo: "marca" | "traco"; id: string } | { tipo: "bloqueado" } | null>(null);
 
+  /** Distorção de identidade aberta: escolher (com a opção marcada) ou ver a escolhida. */
+  const [dist, setDist] = useState<{ modo: "escolher" | "ver"; i: number; sel: string } | null>(null);
   const historico = c.historico_ruptura ?? [];
   const marcaJaEscolhida = historico.some((entrada) => entrada.marcaId === marcaId);
   const marcaIndisponivel = marcaJaEscolhida && !marcaPorId(marcaId)?.repetivel;
@@ -433,6 +444,10 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
   const limiteFuturo = previa.limiteAntes > api.limiteSobrecarga ? previa.limiteAntes : null;
   const comMarca = historico.filter((h) => h.marcaId);
   const comTraco = historico.filter((h) => h.traco);
+  const distN = quantidadeDistorcoesIdentidade(integAtual);
+  const distLista = Array.from({ length: 3 }, (_, i) => c.distorcoes_identidade?.[i] ?? "");
+  const distEscolhidas = distLista.slice(0, distN).filter(Boolean).length;
+  const distVazias = distN - distEscolhidas;
   const proximoBloqueado = previa.numero + (pendente ? 1 : 0);
   const bloqueado = (
     <SlotCard estado="bloqueado" numero={romano(proximoBloqueado)} nome="Bloqueado" sub={`−${proximoBloqueado} Integ.`} icone={<Cadeado />}
@@ -481,7 +496,24 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
         </div>
       </section>
 
-      <section className="rp-colecao" aria-label="Marcas e Traços">
+      <section className="rp-escada" aria-label="Faixas de Integridade">
+        <ol className="rp-escada-faixas">
+          {ESCADA.map((f) => {
+            const agora = f.label === faixaAgora;
+            const depois = pendente && f.label === faixaDepois && faixaDepois !== faixaAgora;
+            return (
+              <li key={f.label} className="rp-faixa" data-agora={agora || undefined} data-depois={depois || undefined} data-fim={f.label === "fim_da_ficha" || undefined}>
+                <span className="rp-faixa-barra" />
+                <span className="rp-faixa-nome">{f.nome}</span>
+                <span className="rp-faixa-num">{f.faixa}</span>
+                {agora && <span className="rp-faixa-tag">Agora</span>}
+                {depois && <span className="rp-faixa-tag rp-faixa-tag-depois">Depois</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      <section className="rp-colecao" aria-label="Marcas, Traços e Distorções">
         <div className="rp-trilho">
           <span className="rp-k rp-trilho-titulo">Marcas <b>{comMarca.length}</b></span>
           <div className="rp-slots">
@@ -521,29 +553,85 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
             {!comTraco.length && !pendente && <span className="rp-slots-vazio">E um Traço: como o personagem aparece, sente e afeta o lugar.</span>}
           </div>
         </div>
+        <div className="rp-trilho">
+          <span className="rp-k rp-trilho-titulo">Distorções <b>{distEscolhidas}</b>{distVazias > 0 && <span className="rp-dist-aviso">{distVazias === 1 ? "1 a escolher" : `${distVazias} a escolher`}</span>}</span>
+          <div className="rp-slots">
+            {DISTORCAO_ESPACO.slice(0, distN).map((e, i) => {
+              const d = DISTORCOES_IDENTIDADE.find((x) => x.id === distLista[i]);
+              return d ? (
+                <SlotCard key={i} estado="cheio" numero={romano(i + 1)} nome={d.nome} sub={`Integ. ${e.faixa}`} cor={e.cor} fundo={e.fundo}
+                  icone={<GlifoDistorcao id={d.id} cor={e.cor} />} titulo={`${d.nome} — ver detalhes`} onClick={() => setDist({ modo: "ver", i, sel: "" })} />
+              ) : (
+                <SlotCard key={i} estado="aberto" numero={romano(i + 1)} nome="Escolher" sub="Espaço aberto" cor={e.cor} fundo={e.fundo}
+                  icone={<span className="rp-card-mais">+</span>} titulo={`Escolher a distorção ${romano(i + 1)}`} onClick={() => setDist({ modo: "escolher", i, sel: "" })} desabilitado={leitura} />
+              );
+            })}
+            {distN < 3 && (
+              <SlotCard estado="bloqueado" numero={romano(distN + 1)} nome="Bloqueado" sub={`Integ. ${DISTORCAO_ESPACO[distN].abreEm}`} icone={<Cadeado />}
+                titulo={`Abre com Integridade ${DISTORCAO_ESPACO[distN].abreEm} ou menos`} />
+            )}
+            {distN === 0 && <span className="rp-slots-vazio">Com a Integridade em 6 ou menos, a identidade ganha a primeira distorção.</span>}
+          </div>
+        </div>
       </section>
 
-      <section className="rp-escada" aria-label="Faixas de Integridade">
-        <span className="rp-k rp-trilho-titulo">Faixas de Integridade</span>
-        <ol className="rp-escada-faixas">
-          {ESCADA.map((f) => {
-            const agora = f.label === faixaAgora;
-            const depois = pendente && f.label === faixaDepois && faixaDepois !== faixaAgora;
-            return (
-              <li key={f.label} className="rp-faixa" data-agora={agora || undefined} data-depois={depois || undefined} data-fim={f.label === "fim_da_ficha" || undefined}>
-                <span className="rp-faixa-barra" />
-                <span className="rp-faixa-nome">{f.nome}</span>
-                <span className="rp-faixa-num">{f.faixa}</span>
-                {agora && <span className="rp-faixa-tag">Agora</span>}
-                {depois && <span className="rp-faixa-tag rp-faixa-tag-depois">Depois</span>}
-              </li>
-            );
-          })}
-        </ol>
-      </section>
       {detalhe && renderDetalhe()}
+      {dist && renderDistorcao()}
     </div></Moldura>
   );
+
+  function renderDistorcao() {
+    if (!dist) return null;
+    const e = DISTORCAO_ESPACO[dist.i];
+    const atual = DISTORCOES_IDENTIDADE.find((x) => x.id === distLista[dist.i]);
+    const fechar = () => setDist(null);
+    if (dist.modo === "ver" && atual) {
+      return (
+        <DetalheCard cor={e.cor} fundo={e.fundo} icone={<GlifoDistorcao id={atual.id} cor={e.cor} tamanho={34} />} fita={romano(dist.i + 1)}
+          kicker="Distorção de identidade" nome={atual.nome} onFechar={fechar}>
+          <p className="rp-ficha-texto rp-ficha-texto-forte">{atual.efeito}</p>
+          <dl className="rp-ficha-dados">
+            <div><dt>Espaço</dt><dd>{romano(dist.i + 1)}</dd></div>
+            <div><dt>Faixa</dt><dd>{e.nome} · Integridade {e.faixa}</dd></div>
+            <div><dt>Integridade agora</dt><dd>{integAtual}/{integMax}</dd></div>
+          </dl>
+          {!leitura && (
+            <div className="rp-acoes">
+              <button type="button" className="rp-btn-sec" onClick={() => { api.editarDistorcaoIdentidade(dist.i, ""); fechar(); }}>Remover</button>
+              <button type="button" className="rp-btn" onClick={() => setDist({ modo: "escolher", i: dist.i, sel: "" })}>Trocar</button>
+            </div>
+          )}
+        </DetalheCard>
+      );
+    }
+    const prev = DISTORCOES_IDENTIDADE.find((x) => x.id === dist.sel);
+    const titulo = prev ? prev.nome : atual ? "Trocar distorção" : "Escolher distorção";
+    return (
+      <DetalheCard cor={e.cor} fundo={e.fundo} fita={romano(dist.i + 1)} kicker={`Distorção ${romano(dist.i + 1)} · Integ. ${e.faixa}`} nome={titulo} onFechar={fechar}
+        icone={<GlifoDistorcao id={prev?.id ?? ""} cor={e.cor} tamanho={30} />}>
+        <div className="rp-traco-lista" role="listbox" aria-label="Distorções de identidade">
+          {DISTORCOES_IDENTIDADE.map((d, n) => {
+            const usada = distLista.some((x, j) => j !== dist.i && j < distN && x === d.id);
+            return (
+              <button key={d.id} type="button" role="option" className="rp-traco-item" aria-selected={dist.sel === d.id} data-sel={dist.sel === d.id || undefined}
+                disabled={usada} title={usada ? "Já escolhida em outro espaço" : undefined} onClick={() => setDist({ ...dist, sel: d.id })}>
+                <span className="rp-traco-n">{n + 1}</span><span className="rp-traco-item-nome">{d.nome}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="rp-dist-efeito" data-vazio={prev ? undefined : ""}>
+          <span className="rp-k">Efeito</span>
+          <p className="rp-ficha-texto">{prev ? prev.efeito : "Marque uma distorção para ler o que ela muda no jeito de interpretar."}</p>
+        </div>
+        <div className="rp-acoes">
+          <button type="button" className="rp-btn-sec" onClick={fechar}>Cancelar</button>
+          <button type="button" className="rp-btn" disabled={!prev || prev.id === atual?.id}
+            onClick={() => { if (prev) api.editarDistorcaoIdentidade(dist.i, prev.id); fechar(); }}>{atual ? "Trocar" : "Escolher"}</button>
+        </div>
+      </DetalheCard>
+    );
+  }
 
   function renderDetalhe() {
     if (!detalhe) return null;

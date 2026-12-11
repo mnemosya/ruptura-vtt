@@ -1,10 +1,17 @@
 "use client";
 
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Eye, Lock, Minus, Plus, Users } from "lucide-react";
+import "../../../../mesas/[campaignId]/vtt/_tema/janelas-f.css";
 import type { TableLogVisibility } from "../../../../../lib/table";
 import { RollButton, VISIBILIDADES } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { JanelaFicha } from "./JanelaFicha";
+
+const ICONE_VISIB: Record<TableLogVisibility, ReactNode> = {
+  public: <Users size={15} strokeWidth={1.8} />,
+  private: <Lock size={15} strokeWidth={1.8} />,
+  gm: <Eye size={15} strokeWidth={1.8} />,
+};
 
 /** Cor de cada atributo (tokens `.pf`). */
 export const corDoAtributo = (id: string) => `var(--pf-${id}, var(--hx-cy))`;
@@ -42,13 +49,17 @@ export function RolagemJanela(p: {
   erro?: string | null;
   rolar: { pode: boolean; detalhe: string; onRoll: (forca: number) => void; onCarga: (c: number) => void };
 }) {
+  const opcoesVisib = p.visibilidade ? VISIBILIDADES.filter((o) => o.v !== "gm" || p.visibilidade!.ehNarrador) : [];
   const quemVe = p.visibilidade && (
-    <div><span className="pf-tag hx-dim">Quem vê</span>
-      <span className="pf-seg" role="group" aria-label="Quem vê o resultado">
-        {VISIBILIDADES.filter((o) => o.v !== "gm" || p.visibilidade!.ehNarrador).map((o) => (
-          <button key={o.v} type="button" aria-pressed={p.visibilidade!.valor === o.v} title={o.dica} onClick={() => p.visibilidade!.mudar(o.v)}>{o.label}</button>
+    <div className="jf-grupo pf-quem-ve" style={{ "--jf-acento": p.cor } as CSSProperties}>
+      <span className="jf-rot">Quem vê</span>
+      <div className="jf-tiles" role="group" aria-label="Quem vê o resultado" style={{ "--jf-n": opcoesVisib.length } as CSSProperties}>
+        {opcoesVisib.map((o) => (
+          <button key={o.v} type="button" className="jf-tile" aria-pressed={p.visibilidade!.valor === o.v} onClick={() => p.visibilidade!.mudar(o.v)}>
+            {ICONE_VISIB[o.v]}<span>{o.label}</span>
+          </button>
         ))}
-      </span>
+      </div>
     </div>
   );
   const feito = !!p.colapso?.resultado;

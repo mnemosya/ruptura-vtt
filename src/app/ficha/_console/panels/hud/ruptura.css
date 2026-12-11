@@ -191,7 +191,7 @@ div.rp-card { cursor: default; }
 .rp-slots-vazio { align-self: center; min-width: 120px; padding-left: 6px; font-size: 12px; line-height: 1.5; color: var(--rp-apagado); }
 
 /* ------------------------------------------------------------ detalhe do card */
-.rp { position: relative; }
+.rp { position: relative; scrollbar-width: thin; scrollbar-color: #24404c transparent; }
 @keyframes rp-ficha-entra { 0% { opacity: 0; transform: translateY(10px) scale(.97) } 100% { opacity: 1; transform: none } }
 @keyframes rp-ficha-fundo { 0% { opacity: 0 } 100% { opacity: 1 } }
 .rp-ficha-fundo {
@@ -426,3 +426,12 @@ div.rp-card { cursor: default; }
   .rp-roda-giro { transition-duration: .01s !important; }
   .rp-respira, .rp-ponteiro-tique, .rp-pisca, .rp-fatia-acesa, .rp-estouro, .rp-surge, .rp-card-anel-giro, .rp-card-brilho, .rp-ficha, .rp-ficha-fundo { animation: none !important; }
 }
+
+/* ---- Distorções de identidade (cap. 19) ---- */
+.rp-hero + .rp-escada { margin-top: 0; }
+.rp-trilho-titulo .rp-dist-aviso { margin-left: auto; font-family: var(--hx-mono); font-size: 9px; letter-spacing: .18em; color: #ffbf4a; }
+.rp-traco-item:disabled { opacity: .38; cursor: not-allowed; }
+.rp-dist-efeito { display: grid; gap: 6px; min-height: 84px; padding: 12px 14px; border: 1px solid var(--rp-linha); border-left: 2px solid var(--rp-cor); background: color-mix(in srgb, var(--rp-fundo) 70%, transparent); }
+.rp-dist-efeito .rp-k { color: var(--rp-cor); }
+.rp-dist-efeito[data-vazio] { border-left-color: var(--rp-linha-forte); }
+.rp-dist-efeito[data-vazio] .rp-k, .rp-dist-efeito[data-vazio] .rp-ficha-texto { color: var(--rp-apagado); }

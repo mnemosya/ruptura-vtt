@@ -63,8 +63,8 @@
 .pf-cond-niv i[data-cheio] { background: var(--c); }
 .pf-cond-x { display: grid; place-items: center; width: 20px; height: 100%; margin-right: 1px; color: var(--hx-dim); }
 .pf-cond-x:hover { color: var(--pf-forte); background: color-mix(in srgb, var(--pf-forte) 8%, transparent); }
-.pf-add-cond { display: grid; place-items: center; width: 34px; height: 34px; color: var(--hx-dim); border: 1px dashed color-mix(in srgb, var(--hx-cy) 28%, transparent); }
-.pf-add-cond:hover { color: var(--hx-cy); border-style: solid; border-color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 8%, transparent); }
+.pf-cond-mais { display: grid; place-items: center; width: 34px; height: 34px; color: var(--hx-dim); border: 1px dashed color-mix(in srgb, var(--hx-cy) 28%, transparent); }
+.pf-cond-mais:hover { color: var(--hx-cy); border-style: solid; border-color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 8%, transparent); }
 .pf-add-vazio { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 12px; text-align: left; font: 500 12px var(--hx-display); color: var(--hx-dim); border: 1px dashed color-mix(in srgb, var(--hx-cy) 24%, transparent); background: color-mix(in srgb, var(--hx-cy) 2%, transparent); }
 .pf-add-vazio > span { flex: 1; }
 .pf-add-vazio > small { font: 700 9px var(--hx-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--pf-icone); transition: color .14s; }
@@ -144,9 +144,6 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-mini { display: grid; place-items: center; width: 18px; height: 18px; color: var(--pf-sombra); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 18%, transparent); }
 .pf-mini:hover:not(:disabled) { color: var(--lh); box-shadow: inset 0 0 0 1px var(--lh); }
 .pf-mini:disabled { opacity: 0; }
-.pf-linha--dist > .pf-rot { color: var(--hx-dim); }
-.pf-dist-sel { max-width: 150px; height: 24px; padding: 0 6px; font: 600 11px var(--hx-display); letter-spacing: .06em; color: var(--pf-forte); background: var(--pf-grafico); border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 22%, transparent); outline: none; }
-.pf-dist-sel:focus-visible { box-shadow: inset 0 0 0 1px var(--hx-cy); }
 
 /* botão de categoria (Rolar defesa, Surto) */
 .pf-cat { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; font: 700 10px var(--hx-display); letter-spacing: .16em; text-transform: uppercase; color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 35%, transparent); }
@@ -203,11 +200,6 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-per:has(.pf-atr[data-k="0"]:hover) .pf-base, .pf-per:has(.pf-atr[data-k="1"]:hover) .pf-base, .pf-per:has(.pf-atr[data-k="2"]:hover) .pf-base { opacity: 0; transform: translateY(-6px); filter: blur(2px); }
 .pf-per:has(.pf-atr[data-k="0"]:hover) .pf-tot[data-k="0"], .pf-per:has(.pf-atr[data-k="1"]:hover) .pf-tot[data-k="1"], .pf-per:has(.pf-atr[data-k="2"]:hover) .pf-tot[data-k="2"] { opacity: 1; transform: none; filter: none; }
 .pf-per[data-evol] { cursor: default; }
-.pf-dica-per { width: 260px; padding: 10px 12px; text-align: left; white-space: normal; }
-.pf-dica-per > span:first-child { display: block; font-size: 12px; line-height: 1.45; color: var(--hx-ice); }
-.pf-dica-per > span + span { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-.pf-dica-per i { height: 18px; padding: 0 7px; font: normal 700 9px/18px var(--hx-display); letter-spacing: .12em; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
-.pf-dica-per i[data-alt] { opacity: .62; }
 
 /* =====================================================================
    Celular (prancheta F-R3m, abaixo de 900 px): uma coluna. Identidade

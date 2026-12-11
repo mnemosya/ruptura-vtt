@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { oxanium } from "../../../../_design/oxanium";
 import { readIdentityDossier } from "../../../../../lib/character/identity";
-import { DISTORCOES_IDENTIDADE, quantidadeDistorcoesIdentidade } from "../../../../../lib/character/identityDistortions";
 import { progression, readClassPlay } from "../../../../../lib/character/classManagement";
 import { MAX_OVERLOAD_SURGES_PER_DAY, pisoPeNegativo, type CharacterAttributes } from "../../../../../lib/character";
 import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "../../../../../lib/rulesetV12";
@@ -73,13 +72,11 @@ function SlotFixado({ pin, onAbrir }: { pin?: ConsolePin; onAbrir: (p: ConsolePi
   return <ComDica texto={pin.nome}>{(alvo) => <button type="button" className="pf-fix-slot" aria-label={pin.nome} onClick={() => onAbrir(pin)} {...alvo}><Icone size={14} strokeWidth={2} /></button>}</ComDica>;
 }
 
-function LinhaPericia({ api, p, evolucao, limite, semDica, onRolar }: {
+function LinhaPericia({ api, p, evolucao, limite, onRolar }: {
   api: ConsoleApi;
   p: { id: string; nome: string; atributo_primario: string; valor_maximo?: number; valor_minimo?: number; descricao_curta?: string; atributos_alternativos?: { atributo: string; contexto: string }[] };
   evolucao: boolean;
   limite?: number;
-  /** Celular: sem balão (o toque rola). */
-  semDica?: boolean;
   onRolar: (periciaId: string, atributoId?: keyof CharacterAttributes) => void;
 }) {
   const valor = api.character.pericias[p.id] ?? 0;
@@ -89,12 +86,6 @@ function LinhaPericia({ api, p, evolucao, limite, semDica, onRolar }: {
   const nomeAtr = (id: string) => ATRIBUTOS.find((a) => a.id === id)?.nome ?? id;
   const v = (id: keyof CharacterAttributes) => api.character.atributos[id] ?? 0;
   const lh = { "--lh": corDe(p.atributo_primario) } as CSSProperties;
-  const { alvo, dica } = useDicaPortal(
-    <span className="pf-dica-per">
-      {p.descricao_curta && <span>{p.descricao_curta}</span>}
-      <span>{atrs.map((a, k) => <i key={a} style={{ "--c": corDe(a) } as CSSProperties} data-alt={k ? "" : undefined}>{nomeAtr(a)} +{v(a)}</i>)}</span>
-    </span>,
-  );
 
   if (evolucao) {
     const max = Math.min(p.valor_maximo ?? 5, limite ?? 5), min = p.valor_minimo ?? 0;
@@ -112,7 +103,7 @@ function LinhaPericia({ api, p, evolucao, limite, semDica, onRolar }: {
   return (
     <>
       <button type="button" className="pf-per" style={lh} aria-label={`Rolar ${p.nome}: d10 + ${v(atrs[0] ?? "corpo")} do atributo + ${valor}`}
-        onClick={() => onRolar(p.id)} {...(semDica ? {} : alvo)}>
+        onClick={() => onRolar(p.id)}>
         <span className="pf-per-nome">{p.nome}</span>
         <span className="pf-per-atrs">
           {atrs.map((a, k) => (
@@ -127,7 +118,6 @@ function LinhaPericia({ api, p, evolucao, limite, semDica, onRolar }: {
           {atrs.map((a, k) => <span key={a} className="pf-tot" data-k={k} style={{ "--c": corDe(a) } as CSSProperties}>{valor + v(a)}</span>)}
         </span>
       </button>
-      {!semDica && dica}
     </>
   );
 }
@@ -165,6 +155,7 @@ export function AbaPersonagem({
 
   // ── identidade
   const dossie = readIdentityDossier(character.metadados?.identidade);
+  const codinomeTxt = dossie.codinome || (character as { trajetoria?: { codinome?: string } }).trajetoria?.codinome || "";
   const ranking = (character as { progressao?: { ranking?: RankingV12 } }).progressao?.ranking ?? null;
   const [rpiTxt, rpiCor] = RPI[dossie.situacao_rpi ?? "integro"] ?? RPI.integro;
   const nivelRpi = ["1", "2", "3"].includes(dossie.nivel_rpi ?? "") ? dossie.nivel_rpi : "1";
@@ -180,7 +171,6 @@ export function AbaPersonagem({
   const reac = Math.max(0, reacMax - (character.estado_jogo?.reacoes_usadas ?? 0));
   const sob = character.sobrecarga_usada_dia ?? 0;
   const sobLim = api.limiteSobrecarga ?? MAX_OVERLOAD_SURGES_PER_DAY;
-  const distorcoes = quantidadeDistorcoesIdentidade(integridade);
   const limitePericia = ranking ? LIMITE_PERICIA_POR_RANKING_V12[ranking] : undefined;
 
   const canais: CanalVital[] = [
@@ -270,7 +260,7 @@ export function AbaPersonagem({
       )}
       {estados.length > 0 && ed && (
         <ComDica texto="Adicionar condição" lado="direita">{(alvo) => (
-          <button type="button" className="pf-add-cond" aria-label="Adicionar condição" onClick={onAdicionarCondicao} {...alvo}><Plus size={11} strokeWidth={2} /></button>
+          <button type="button" className="pf-cond-mais" aria-label="Adicionar condição" onClick={onAdicionarCondicao} {...alvo}><Plus size={11} strokeWidth={2} /></button>
         )}</ComDica>
       )}
     </>
@@ -281,7 +271,7 @@ export function AbaPersonagem({
       <ComDica texto={ranking ? "Rank do agente" : "Ranking não definido"}>{(alvo) => (
         <span className="pf-rank" data-vazio={ranking ? undefined : ""} tabIndex={0} {...alvo}><span>Rank</span><b>{ranking ?? "—"}</b></span>
       )}</ComDica>
-      {dossie.codinome && <span>{dossie.codinome}</span>}
+      {codinomeTxt && <span>{codinomeTxt}</span>}
     </span>
   );
   const nome = <CampoNome nome={character.nome} editavel={ed} onGravar={api.editarNome} compacta={compacta} />;
@@ -402,22 +392,6 @@ export function AbaPersonagem({
             {ed && <button type="button" className="pf-mini" aria-label="Aumentar Integridade" disabled={integridade >= derivados.integridade_max} onClick={() => api.editarIntegridade(integridade + 1)}><Plus size={10} strokeWidth={2.5} /></button>}
           </span>
         </div>
-        {Array.from({ length: distorcoes }, (_, i) => {
-          const id = character.distorcoes_identidade?.[i] ?? "";
-          const dist = DISTORCOES_IDENTIDADE.find((x) => x.id === id);
-          return (
-            <div key={i} className="pf-linha pf-linha--dist" style={amb}>
-              <span className="pf-rot">Distorção {i + 1}</span>
-              {leitura ? <b style={{ fontSize: 12 }}>{dist?.nome ?? (id || "Pendente")}</b> : (
-                <select className="pf-dist-sel" aria-label={`Distorção de identidade ${i + 1}`} value={id} onChange={(e) => api.editarDistorcaoIdentidade(i, e.target.value)}>
-                  <option value="">Escolher</option>
-                  {id && !dist && <option value={id}>{id}</option>}
-                  {DISTORCOES_IDENTIDADE.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-                </select>
-              )}
-            </div>
-          );
-        })}
         <div className="pf-linha" style={amb}>
           <Gauge size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Sobrecarga</span>
           <span className="pf-pval">
@@ -435,7 +409,7 @@ export function AbaPersonagem({
       <div className="pf-cab"><b /><h3>Perícias</h3><i />{evolucao && <small>Ajustando</small>}</div>
       <div className="pf-pers-grade">
         {[...(api.regras?.pericias ?? [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((p) => (
-          <LinhaPericia key={p.id} api={api} p={p} evolucao={evolucao && ed} limite={limitePericia} semDica={compacta} onRolar={onRolarPericia} />
+          <LinhaPericia key={p.id} api={api} p={p} evolucao={evolucao && ed} limite={limitePericia} onRolar={onRolarPericia} />
         ))}
       </div>
     </div>
