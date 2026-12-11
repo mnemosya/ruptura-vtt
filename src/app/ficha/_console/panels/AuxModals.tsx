@@ -26,6 +26,7 @@ import { BODY_SLOT_LABELS, itensCompativeisComSlot, type BodySlotId } from "../s
 import { useCentroDoConsole } from "../useCentroDoConsole";
 import { useCamada } from "../../../_design/camadas";
 import type { ConsoleApi } from "../types";
+import { descricaoDoDano } from "./InventarioPanel";
 
 export function AuxJanela({
   titulo,
@@ -768,7 +769,7 @@ export function AttackModal({
 }) {
   const [trocando, setTrocando] = useState(false);
   const candidatos = itensCompativeisComSlot(api.character.inventario ?? [], api.catalogo, slot);
-  const dano = [modelo.danoBase, modelo.subtipoDano ?? modelo.tipoDano].filter(Boolean).join(" ");
+  const dano = [descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, instancia.modoAtaqueEscolhido)?.dado, modelo.subtipoDano ?? modelo.tipoDano].filter(Boolean).join(" ");
   const rotuloSlot = slot === "arma_primaria" ? "Arma primária" : "Arma secundária";
 
   return (

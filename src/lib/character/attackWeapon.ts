@@ -90,7 +90,9 @@ export function resolveAttackDetails(
   }
 
   const mode = weaponItem.modosAtaque?.find(m => m.id === modeId) ?? weaponItem.modosAtaque?.[0];
-  if (mode) return {skill: mode.pericia_teste, attribute:mode.soma_atributo, danoBase:mode.dado_dano,tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
+  // Patch 1.1.0: corpo a corpo soma Corpo no dano (mesma regra do painel de ataque da mesa).
+  const comCorpo = (f: string | null) => (f && ataqueCorpoACorpo(weaponItem, modeId) ? somarCorpoNoDano(f, character.atributos.corpo ?? 0) : f);
+  if (mode) return {skill: mode.pericia_teste, attribute:mode.soma_atributo, danoBase:comCorpo(mode.dado_dano),tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
 
   const skill =
     weaponItem.periciaAtaque ??
@@ -105,7 +107,7 @@ export function resolveAttackDetails(
   return {
     skill,
     attribute,
-    danoBase: weaponItem.danoBase,
+    danoBase: comCorpo(weaponItem.danoBase),
     tipoDano: weaponItem.tipoDano,
     subtipoDano: weaponItem.subtipoDano,
     danoEstruturado: weaponItem.danoBase != null && weaponItem.tipoDano != null,
