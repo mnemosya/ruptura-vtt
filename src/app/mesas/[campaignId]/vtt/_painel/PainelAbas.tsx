@@ -36,7 +36,7 @@ const ICONE: Record<AbaId, typeof MessageSquare> = {
   imagens: Images,
   arquivo: Archive,
 };
-const ICONES_TRILHA = new Set<AbaId>(["chat", "personagens", "bando", "compendio", "imagens"]);
+const ICONES_TRILHA = new Set<AbaId>(["chat", "personagens", "bando", "compendio", "imagens", "arquivo"]);
 
 export function PainelAbas({
   abaAtiva,
