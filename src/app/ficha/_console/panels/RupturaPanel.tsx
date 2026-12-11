@@ -506,7 +506,6 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
                 <span className="rp-faixa-barra" />
                 <span className="rp-faixa-nome">{f.nome}</span>
                 <span className="rp-faixa-num">{f.faixa}</span>
-                {agora && <span className="rp-faixa-tag">Agora</span>}
                 {depois && <span className="rp-faixa-tag rp-faixa-tag-depois">Depois</span>}
               </li>
             );
