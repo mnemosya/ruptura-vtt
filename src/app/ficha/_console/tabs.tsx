@@ -33,7 +33,7 @@ export interface ConsoleTabDef {
 export const PersonagemIcon = iconeMesa("aba-personagens");
 const EscudoIcon = iconeMercado("shield");
 
-function MagiasIcon({ size = 24, color = "currentColor", ...props }: LucideProps) {
+export function MagiasIcon({ size = 24, color = "currentColor", ...props }: LucideProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" fill={color} aria-hidden="true" focusable="false" {...props}>
       <path d="m54.688 95.312 6.25-4.6875 6.25 4.6875v-12.5h-12.5z" />
@@ -55,7 +55,7 @@ export function EscalposIcon({ size = 24, color = "currentColor", ...props }: Lu
   );
 }
 
-function AcoesIcon({ size = 24, color = "currentColor", ...props }: LucideProps) {
+export function AcoesIcon({ size = 24, color = "currentColor", ...props }: LucideProps) {
   return (
     <svg width={size} height={size} viewBox="0 -0.6 21.2 21.2" fill={color} aria-hidden="true" focusable="false" {...props}>
       <path d="M3 4.5C3 4.09 3.47 3.86 3.79 4.12L10.79 9.62C11.07 9.84 11.07 10.16 10.79 10.38L3.79 15.88C3.47 16.14 3 15.91 3 15.5V12.61L6.93 10L3 7.39V4.5Z" />
@@ -64,9 +64,11 @@ function AcoesIcon({ size = 24, color = "currentColor", ...props }: LucideProps)
   );
 }
 
+export const MochilaIcon = iconeMercado("backpack");
+
 export const ABAS: ConsoleTabDef[] = [
   { id: "equipamentos", label: "Equipamentos", Icon: iconeMercado("armor") },
-  { id: "mochila", label: "Inventário", Icon: iconeMercado("backpack") },
+  { id: "mochila", label: "Inventário", Icon: MochilaIcon },
   { id: "escalpos", label: "Escalpos", Icon: EscalposIcon },
   { id: "magias", label: "Magias", Icon: MagiasIcon },
   { id: "acoes", label: "Ações", Icon: AcoesIcon },

@@ -29,25 +29,33 @@
 /* Roda tática na escala do mapa: anel de 34–112px de raio em volta do
    disco. Fatias levemente translúcidas pra não esconder quem está ao lado. */
 .rv-token-actions__roda { position: absolute; width: 280px; height: 280px; left: -140px; top: -140px; overflow: visible; pointer-events: none; }
-.rv-token-actions__orbita { fill: none; stroke: #1c3a4c; stroke-width: 1; stroke-dasharray: 2 6; }
-.rv-token-actions__roda [data-fatia] { fill: rgba(19,37,48,.9); stroke: var(--rc-btn-border); stroke-width: 1.2; transition: fill .15s, stroke .15s; }
-.rv-token-actions__roda [data-fatia="fechar"] { fill: rgba(16,29,37,.9); }
-.rv-token-actions__roda [data-fatia][data-on] { fill: rgba(10,52,68,.94); stroke: var(--rc-cy); }
-.rv-token-actions__roda [data-fatia="fechar"][data-on] { fill: rgba(42,26,32,.94); stroke: #ff6b7d; }
-.rv-token-actions__ponteiro { fill: var(--rc-cy); opacity: 0; transition: transform .22s cubic-bezier(.3,1.4,.5,1), opacity .12s; }
-.rv-token-actions__ponteiro[data-visivel] { opacity: 1; }
-.rv-token-actions__ponteiro[data-sair] { fill: #ff8f9c; }
+.rv-token-actions__tick { stroke: #1f4a5e; stroke-width: 1; }
+.rv-token-actions__giro { fill: none; stroke: rgba(0,212,255,.35); stroke-width: 1; stroke-dasharray: 1 5; transform-origin: 0 0; animation: rv-ta-giro 20s linear infinite reverse; }
+@keyframes rv-ta-giro { to { transform: rotate(360deg); } }
+.rv-token-actions__fatia { color: #8fb0c2; }
+.rv-token-actions__fatia[data-on] { color: var(--rc-cy); }
+.rv-token-actions__fatia[data-fatia="fechar"] { color: #7d93a3; }
+.rv-token-actions__fatia[data-fatia="fechar"][data-on] { color: #ff8f9c; }
+.rv-ta-aro { fill: currentColor; fill-opacity: .16; stroke: currentColor; stroke-opacity: .4; stroke-width: 1; }
+.rv-ta-on { opacity: 0; transition: opacity .15s ease-out; }
+.rv-token-actions__fatia[data-on] .rv-ta-on { opacity: 1; }
 .rv-token-actions button {
-  position: absolute; width: 72px; height: 64px; margin: -32px 0 0 -36px; padding: 0; border: 0; background: transparent;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  font: 600 9px/1.2 var(--font-mono), ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase;
-  color: #8fb0c2; cursor: pointer; transition: color .15s;
+  position: absolute; width: 56px; height: 52px; margin: -26px 0 0 -28px; padding: 0; border: 0; background: transparent;
+  display: grid; place-items: center; color: #8fb0c2; cursor: pointer; transition: color .15s;
 }
-.rv-token-actions kbd { font: 400 8px/1.4 var(--font-mono), ui-monospace, monospace; letter-spacing: .02em; padding: 0 4px; border: 1px solid #2a4a5e; border-radius: 3px; color: #7d9fb2; text-transform: none; }
+.rv-token-actions button svg { transition: transform .2s cubic-bezier(.23,1,.32,1); }
 .rv-token-actions button[data-on] { color: var(--rc-cy); }
-.rv-token-actions button[data-on] kbd { border-color: var(--rc-cy); color: var(--rc-cy); }
+.rv-token-actions button[data-on] svg { transform: scale(1.18); }
+.rv-token-actions button.rv-token-actions__fechar { color: #7d93a3; }
 .rv-token-actions button.rv-token-actions__fechar[data-on] { color: #ff8f9c; }
-.rv-token-actions button.rv-token-actions__fechar[data-on] kbd { border-color: #ff8f9c; color: #ff8f9c; }
+.rv-token-actions__cartao {
+  position: absolute; display: flex; align-items: center; gap: 10px; height: 22px; padding: 0 6px 0 8px; white-space: nowrap; pointer-events: none;
+  color: var(--rc-cy); background: color-mix(in srgb, currentColor 12%, rgba(6,18,26,.94)); box-shadow: inset 0 0 0 1px currentColor;
+  font: 700 10px/1 var(--font-oxanium), sans-serif; letter-spacing: .14em; text-transform: uppercase; opacity: 0; transition: opacity .15s ease-out;
+}
+.rv-token-actions__cartao[data-fatia="fechar"] { color: #ff8f9c; }
+.rv-token-actions__cartao[data-on] { opacity: 1; }
+.rv-token-actions__cartao kbd { font: 500 8px/1.4 var(--font-mono), ui-monospace, monospace; padding: 0 4px; border: 1px solid currentColor; border-radius: 2px; opacity: .8; letter-spacing: 0; text-transform: none; }
 .rv-token-actions button:focus-visible { outline: 2px solid var(--rc-cy); outline-offset: 2px; border-radius: 6px; }
 /* O centro de cada fatia (raio médio 73px) vem inline do componente. */
 .rv-token-flow button {
