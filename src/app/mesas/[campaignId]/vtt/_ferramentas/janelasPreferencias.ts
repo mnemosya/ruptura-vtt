@@ -1,3 +1,4 @@
+import { areaUtilDoMapa } from "../_shell/AcoesAreaFlutuantes";
 /**
  * Onde cada janela de ferramenta ficou — preferência LOCAL, por
  * usuário e campanha.
@@ -100,7 +101,6 @@ export function ancoraPadraoJanela(id: JanelaId, janela: HTMLElement | null): { 
   const alvo = botao?.getBoundingClientRect() ?? barra;
   const largura = janela?.offsetWidth ?? 420;
   const altura = janela?.offsetHeight ?? 320;
-  if (id === "cenas") return { x: alvo.left - palco.left, y: alvo.bottom - palco.top + 8 };
   if (barra.width > barra.height * 2) {
     return {
       x: alvo.left + alvo.width / 2 - palco.left - largura / 2,
@@ -124,11 +124,23 @@ export function limitarPosicaoJanela(pos: PosicaoJanela, elemento: HTMLElement |
   const pai = elemento?.offsetParent as HTMLElement | null;
   const largura = pai?.clientWidth ?? (typeof window === "undefined" ? 1024 : window.innerWidth);
   const altura = pai?.clientHeight ?? (typeof window === "undefined" ? 768 : window.innerHeight);
+  // Área útil: o palco menos a barra de ferramentas e o painel lateral,
+  // que ficam por cima. Convertida para as coordenadas do pai.
+  let esq = MARGEM_BORDA, topo = MARGEM_BORDA, dir = largura - MARGEM_BORDA, base = altura - MARGEM_BORDA;
+  if (pai && typeof document !== "undefined") {
+    const r = pai.getBoundingClientRect();
+    const a = areaUtilDoMapa();
+    esq = Math.max(esq, a.esquerda - r.left + MARGEM_BORDA);
+    topo = Math.max(topo, a.topo - r.top + MARGEM_BORDA);
+    dir = Math.min(dir, a.direita - r.left - MARGEM_BORDA);
+    base = Math.min(base, a.base - r.top);
+  }
+  if (elemento) elemento.style.setProperty("--rv-fp-max-h", `${Math.max(160, base - topo)}px`);
   const larguraJanela = elemento?.offsetWidth ?? 300;
   const alturaJanela = elemento?.offsetHeight ?? 320;
   return {
-    x: Math.min(Math.max(pos.x, MARGEM_BORDA), Math.max(MARGEM_BORDA, largura - larguraJanela - MARGEM_BORDA)),
-    y: Math.min(Math.max(pos.y, MARGEM_BORDA), Math.max(MARGEM_BORDA, altura - alturaJanela - MARGEM_BORDA)),
+    x: Math.min(Math.max(pos.x, esq), Math.max(esq, dir - larguraJanela)),
+    y: Math.min(Math.max(pos.y, topo), Math.max(topo, base - alturaJanela)),
     manual: pos.manual,
   };
 }

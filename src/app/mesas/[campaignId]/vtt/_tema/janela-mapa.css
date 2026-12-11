@@ -2,7 +2,7 @@
    Janelas do MAPA: Camadas, Terreno e Imagens. */
 
 /* ── CAMADAS ───────────────────────────────────────────────────────── */
-.jf-cam-hero { display: flex; align-items: center; gap: 18px; padding: 14px 20px 14px 10px; }
+.jf-cam-hero { display: flex; align-items: center; gap: 18px; }
 .jf-placa {
   fill: transparent; stroke: #1a3a4b; stroke-width: 1; stroke-dasharray: 3 3;
   transition: fill 140ms ease-out, stroke 140ms ease-out;
@@ -60,7 +60,7 @@
 .jf-cam-pontas--fim { align-self: flex-end; margin-top: -4px; }
 
 /* ── TERRENO ───────────────────────────────────────────────────────── */
-.jf-ter-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 16px 14px; }
+.jf-ter-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .jf-cel { fill: rgba(17, 42, 57, .25); stroke: #16313f; stroke-width: 1; transition: fill 120ms ease-out, stroke 120ms ease-out; }
 .jf-cel.is-pinta { fill: color-mix(in srgb, var(--jf-t) 26%, transparent); stroke: var(--jf-t); }
 .jf-cel.is-pinta.is-apaga { fill: transparent; stroke: #7f95b3; stroke-dasharray: 2 2; }
@@ -74,7 +74,6 @@
 .jf-terreno .jf-prim { background: var(--jf-acento); }
 
 /* ── IMAGENS ───────────────────────────────────────────────────────── */
-.jf-img-hero { padding: 10px; }
 .jf-img-solta {
   display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 16px 16px;
   outline: 1px dashed #22526a; outline-offset: -1px;

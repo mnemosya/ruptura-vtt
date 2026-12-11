@@ -1,0 +1,129 @@
+/* =====================================================================
+   ROLAR DADOS — PROPOSTA E (porte de `/dev/rolagem-e/proposta-e.css`).
+   Escopo `.rv-re-janela` (a janela da mesa, `PainelDados`). Os valores
+   são os da prancheta aprovada; as variantes de linha do protótipo
+   (`?linha=1/2`) foram achatadas na linha única que ficou.
+   ===================================================================== */
+
+.rv-re-janela {
+  --re-linha: #1b3a4b;
+  --re-tinta: #b8d8e8;
+  --re-clara: #eaf6ff;
+  --re-apagada: #5d7a90;
+  --re-ciano: #00d4ff;
+  --jf-acento: var(--re-ciano);
+}
+
+/* Janela larga e baixa: a conta fica ao lado da frase. As listas dos
+   seletores saem da janela em vez de serem cortadas por ela. */
+.rv-fp.rv-fp--f.rv-re-janela { width: 800px; max-width: calc(100vw - 24px); overflow: visible; }
+.rv-fp--f.rv-re-janela .re-corpo { gap: 12px; overflow: visible; }
+.rv-fp--f.rv-re-janela .rv-fp-cab-txt { flex: none; }
+
+/* ── cabeçalho: quem rola, à esquerda do fechar ─────────────────────── */
+.rv-fp--f.rv-re-janela .re-cab-janela { display: inline-flex; align-items: center; gap: 8px; min-height: 0; margin-left: auto; }
+.rv-fp--f.rv-re-janela .re-cab-janela .rv-rf-sel { position: relative; }
+/* Os dados de cada personagem: na lista, numa coluna fixa à esquerda da
+   tag PJ/PN; no gatilho, colados no nome. */
+.rv-fp--f.rv-re-janela .re-opt-dados { display: inline-flex; gap: 2px; width: 40px; justify-content: flex-start; margin-left: auto; margin-right: 0; }
+.rv-fp--f.rv-re-janela .rv-rf-opt:has(.re-opt-dados) .rv-rf-opt-v { margin-left: 0; padding-left: 0; }
+.rv-fp--f.rv-re-janela .rv-rf-token .re-opt-dados { width: auto; margin: 0 0 0 -3px; }
+
+/* ── a linha do teste ───────────────────────────────────────────────── */
+.rv-fp--f.rv-re-janela .re-vitrine { display: flex; flex-direction: column; gap: 10px; margin-top: 0; }
+.rv-fp--f.rv-re-janela .re-linha-teste { display: flex; align-items: center; flex-wrap: nowrap; gap: 18px; }
+.rv-fp--f.rv-re-janela .re-frase { flex: 0 1 auto; min-width: 0; margin: 0; justify-content: flex-start; flex-wrap: nowrap; }
+
+/* Termo: rótulo colado no valor, com o − + junto, na altura dos seletores. */
+.rv-fp--f.rv-re-janela .re-termo { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.rv-fp--f.rv-re-janela :is(.re-termo-rot, .re-alvo-tipo) {
+  font: 600 10.5px var(--rv-display), sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #8fb0c2;
+}
+.rv-fp--f.rv-re-janela .re-alvo { margin-left: auto; }
+.rv-fp--f.rv-re-janela .re-alvo-tipo {
+  padding: 4px 6px; border: 0; border-radius: 0; background: rgba(0, 212, 255, .1); color: var(--re-clara);
+  box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .5); cursor: pointer; transition: background 120ms ease-out;
+}
+.rv-fp--f.rv-re-janela .re-alvo-tipo:hover:not(:disabled) { background: rgba(0, 212, 255, .2); }
+.rv-fp--f.rv-re-janela .re-alvo-tipo:disabled { cursor: default; }
+.rv-fp--f.rv-re-janela .re-alvo-tipo:focus-visible { outline: 1px solid var(--re-clara); outline-offset: 2px; }
+
+/* Passo: − valor + */
+.rv-fp--f.rv-re-janela .rp-passo { display: inline-flex; align-items: center; box-shadow: inset 0 -1px 0 #2c5a72; }
+.rv-fp--f.rv-re-janela .rp-passo-b {
+  width: 22px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 0; background: transparent; color: #7f95b3; cursor: pointer;
+  font: 600 15px/1 var(--font-mono), monospace;
+  transition: color 120ms ease-out, background 120ms ease-out;
+}
+.rv-fp--f.rv-re-janela .rp-passo-b:hover:not(:disabled) { color: var(--re-clara); background: rgba(127, 149, 179, .12); }
+.rv-fp--f.rv-re-janela .rp-passo-b:disabled { opacity: .3; cursor: default; }
+.rv-fp--f.rv-re-janela .rp-passo-b:focus-visible { outline: 1px solid var(--re-ciano); outline-offset: -1px; }
+.rv-fp--f.rv-re-janela .rp-passo-v {
+  width: 30px; height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none;
+  text-align: center; color: var(--re-clara); font: 700 16px var(--rv-display), sans-serif; font-variant-numeric: tabular-nums;
+}
+.rv-fp--f.rv-re-janela .rp-passo-v::placeholder { color: #4f7086; opacity: 1; }
+.rv-fp--f.rv-re-janela .rp-passo-v:focus { box-shadow: inset 0 -1px 0 var(--re-ciano); }
+
+/* A conta: = d10 + base, e a faixa — tudo na mesma linha de base. */
+.rv-fp--f.rv-re-janela .re-formula { display: flex; flex: none; align-items: baseline; gap: 6px; padding: 0; margin-left: 2px; }
+.rv-fp--f.rv-re-janela .re-formula > :not(.re-igual) { align-self: baseline; line-height: 1; }
+.rv-fp--f.rv-re-janela .re-formula .re-igual { align-self: center; margin-right: 14px; }
+.rv-fp--f.rv-re-janela .re-formula-d { font: 800 15px var(--rv-display), sans-serif; letter-spacing: .08em; color: var(--re-tinta); line-height: 1; }
+.rv-fp--f.rv-re-janela .re-formula-op { font: 600 26px/1 var(--font-teko), sans-serif; color: var(--re-apagada); }
+/* Teko deixa folga sob o algarismo grande; compensa no olho. */
+.rv-fp--f.rv-re-janela .re-formula-n {
+  position: relative; top: 3px;
+  font: 600 52px/.74 var(--font-teko), sans-serif; color: var(--re-clara); font-variant-numeric: tabular-nums;
+}
+.rv-fp--f.rv-re-janela .re-formula-faixa {
+  position: relative; top: -1px; margin-left: 6px;
+  font: 700 10px var(--font-mono), monospace; letter-spacing: .12em; color: var(--re-apagada);
+}
+
+/* ── Rolar + quem vê ────────────────────────────────────────────────── */
+.rv-fp--f.rv-re-janela .re-acoes { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.rv-fp--f.rv-re-janela .re-acoes .rv-rolar-f {
+  flex: 1; min-width: 0;
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+}
+.rv-fp--f.rv-re-janela .re-acoes .jf-prim { min-height: 46px; font-size: 12px; letter-spacing: .22em; }
+.rv-fp--f.rv-re-janela .re-acoes .jf-prim:focus-visible { outline: 1px solid var(--re-clara); outline-offset: -4px; }
+
+.rv-fp--f.rv-re-janela .re-visib {
+  flex: none; width: 46px; height: 46px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 0; background: transparent; color: var(--re-apagada); cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--re-linha);
+}
+.rv-fp--f.rv-re-janela .re-visib[data-visib="public"] { color: var(--re-ciano); box-shadow: inset 0 0 0 1px #2c5a72; }
+.rv-fp--f.rv-re-janela .re-visib:disabled { cursor: default; }
+.rv-fp--f.rv-re-janela .re-visib:focus-visible { outline: 1px solid var(--re-ciano); outline-offset: 2px; }
+.rv-fp--f.rv-re-janela .re-visib svg { display: block; }
+
+/* Hover âmbar do VTT nos dois botões. */
+.rv-fp--f.rv-re-janela .re-acoes .re-visib:not(:disabled):hover { color: var(--rv-am, #ff8a1f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rv-am, #ff8a1f) 60%, transparent); }
+.rv-fp--f.rv-re-janela .re-acoes .jf-prim:not(:disabled):hover { background: var(--rv-am, #ff8a1f); --jf-acento: var(--rv-am, #ff8a1f); }
+
+/* A cor entra rápida e suave; ao apertar, o botão cede. */
+.rv-fp--f.rv-re-janela .re-acoes .re-visib:not(#_) {
+  transition: background-color 180ms cubic-bezier(.23, 1, .32, 1), color 180ms cubic-bezier(.23, 1, .32, 1),
+    box-shadow 180ms cubic-bezier(.23, 1, .32, 1), transform 160ms cubic-bezier(.23, 1, .32, 1);
+}
+.rv-fp--f.rv-re-janela .re-acoes .re-visib:not(:disabled):active { transform: scale(.97); }
+/* O Rolar põe a transição inline; aqui só a troca de cor ganha a curva. */
+.rv-fp--f.rv-re-janela .re-acoes .jf-prim:not(#_) {
+  transition: transform 90ms ease-out, color 180ms cubic-bezier(.23, 1, .32, 1),
+    background-color 180ms cubic-bezier(.23, 1, .32, 1), filter 120ms !important;
+}
+/* A janela fica em meio pixel (y fracionário); sem camada fixa, o
+   navegador promove o botão só durante a transição e o ícone salta. */
+.rv-fp--f.rv-re-janela .re-acoes :is(.jf-prim, .re-visib) { will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-fp--f.rv-re-janela .re-acoes .re-visib:not(#_) { transition: background-color 120ms linear, color 120ms linear, box-shadow 120ms linear; }
+  .rv-fp--f.rv-re-janela .re-acoes .re-visib:not(:disabled):active { transform: none; }
+}
+
+/* Os + e o = da conta, um pouco maiores que o padrão das janelas (14px). */
+.rv-fp--f.rv-re-janela .rv-rf-mais { font-size: 16px; }

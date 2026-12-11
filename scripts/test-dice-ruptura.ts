@@ -1,16 +1,21 @@
 /**
- * Testes PUROS da rolagem base de Ruptura (`lib/dice/rollRuptura.ts`).
+ * Testes PUROS da rolagem base de Ruptura (`lib/dice/rollRuptura.ts`),
+ * na regra do cap. 13 (ROLANDO OS DADOS):
  *
- * Existem por causa da mesa: o VTT rola d8 FÍSICOS (corpos rígidos no
- * palco) e lê a face que ficou pra cima, então precisa aplicar a regra
- * a dados que já existem — `resolverPericia`. Este arquivo trava que
- * essa porta nova resolve EXATAMENTE como `rollPericia` sempre
- * resolveu, e que as seis faixas de margem seguem nos limites certos.
+ *   Resultado final = 1d10 + Atributo + Perícia + Modificadores
+ *
+ * contra uma CD ou contra o total de um oponente (contestado, empate
+ * a favor de quem iniciou), lido nas seis faixas da Margem de Impacto.
+ *
+ * A mesa rola o d10 como corpo rígido e lê a face de cima, então
+ * precisa aplicar a regra a um dado que já existe — `resolverPericia`.
+ * Este arquivo trava que essa porta resolve EXATAMENTE como
+ * `rollPericia`, e que as faixas seguem nos limites do capítulo.
  *
  * Uso: npx tsx scripts/test-dice-ruptura.ts
  */
 
-import { getRupturaPool, resolverPericia, rollPericia } from "../src/lib/dice";
+import { FACES_DO_TESTE, classificarMargem, lerClassificacaoMargem, resolverPericia, rollPericia } from "../src/lib/dice";
 
 let passou = 0;
 let falhou = 0;
@@ -21,21 +26,21 @@ function ok(criterio: string, cond: boolean, detalhe: string) {
 
 const base = { atributoId: "corpo", atributoNome: "Corpo", atributoValor: 3, modificador: 0 };
 
-// ── A regra: maior dado + perícia + modificador ────────────────────
+// ── A conta: d10 + atributo + perícia + modificador ────────────────
 {
-  const r = resolverPericia({ ...base, periciaId: "balistica", periciaNome: "Balística", periciaValor: 3, modificador: 2 }, [4, 7, 2]);
-  ok("1 (usa o MAIOR dado do pool, não a soma)", r.maiorDado === 7, `dados=[4,7,2] maior=${r.maiorDado}`);
-  ok("2 (total = maior + perícia + modificador)", r.total === 12, `7+3+2=${r.total}`);
+  const r = resolverPericia({ ...base, periciaId: "balistica", periciaNome: "Balística", periciaValor: 3, modificador: 2 }, [7]);
+  ok("1 (o d10 é o dado escolhido)", r.dadoEscolhido === 7 && r.dados.length === 1, `dados=${JSON.stringify(r.dados)}`);
+  ok("2 (total = d10 + atributo + perícia + modificador)", r.total === 15, `7+3+3+2=${r.total}`);
 }
 
 {
-  const r = resolverPericia({ ...base, modificador: -1 }, [5, 5, 5]);
-  ok("3 (sem perícia o bônus é 0, não `undefined`)", r.periciaValor === 0 && r.total === 4, `total=${r.total} periciaValor=${r.periciaValor}`);
+  const r = resolverPericia({ ...base, modificador: -1 }, [5]);
+  ok("3 (sem perícia o bônus é 0, não `undefined`)", r.periciaValor === 0 && r.total === 7, `total=${r.total} periciaValor=${r.periciaValor}`);
 }
 
-// ── Sem CD não existe sucesso nem margem ───────────────────────────
+// ── Sem alvo não existe sucesso nem margem ─────────────────────────
 {
-  const r = resolverPericia({ ...base }, [8, 1, 1]);
+  const r = resolverPericia({ ...base }, [8]);
   ok(
     "4 (teste aberto: sem CD, nada de sucesso/margem/faixa)",
     r.cd === undefined && r.sucesso === undefined && r.margem === undefined && r.classificacaoMargem === undefined,
@@ -43,97 +48,73 @@ const base = { atributoId: "corpo", atributoNome: "Corpo", atributoValor: 3, mod
   );
 }
 
-// ── As SEIS faixas, nos limites exatos documentados ────────────────
+// ── As SEIS faixas, nos limites do cap. 13 ─────────────────────────
 {
-  // total é sempre maiorDado (perícia 0, mod 0); a CD move a margem.
-  const faixaDe = (margem: number) => {
-    const maior = 8;
-    return resolverPericia({ ...base, cd: maior - margem }, [maior, 1, 1]).classificacaoMargem;
-  };
   const casos: [number, string][] = [
-    [-6, "falha_critica"],
-    [-5, "falha_critica"],
-    [-4, "falha"],
-    [-2, "falha"],
-    [-1, "falha_limitada"],
-    [0, "sucesso_limitado"],
-    [1, "sucesso_limitado"],
-    [2, "sucesso_padrao"],
-    [4, "sucesso_padrao"],
-    [5, "sucesso_critico"],
-    [9, "sucesso_critico"],
+    [-9, "falha_critica"], [-7, "falha_critica"],
+    [-6, "falha_padrao"], [-3, "falha_padrao"],
+    [-2, "falha_limitada"], [-1, "falha_limitada"],
+    [0, "sucesso_limitado"], [2, "sucesso_limitado"],
+    [3, "sucesso_padrao"], [6, "sucesso_padrao"],
+    [7, "sucesso_critico"], [12, "sucesso_critico"],
   ];
-  const erros = casos.filter(([margem, esperado]) => faixaDe(margem) !== esperado);
+  const erros = casos.filter(([margem, esperado]) => classificarMargem(margem) !== esperado);
   ok(
-    "5 (as seis faixas de margem batem nos limites: -5 / -4..-2 / -1 / 0..1 / 2..4 / >=5)",
+    "5 (faixas: ≤−7 / −6..−3 / −2..−1 / 0..2 / 3..6 / ≥7)",
     erros.length === 0,
     erros.length === 0 ? `${casos.length} pontos conferidos` : JSON.stringify(erros),
   );
+  // E pela porta de verdade, com a CD movendo a margem.
+  const viaCd = casos.filter(([margem, esperado]) => resolverPericia({ ...base, cd: 13 - margem }, [10]).classificacaoMargem !== esperado);
+  ok("5b (resolverPericia classifica pelas mesmas faixas)", viaCd.length === 0, viaCd.length ? JSON.stringify(viaCd) : "ok");
 }
 
 {
-  const r = resolverPericia({ ...base, cd: 7 }, [7, 3, 1]);
-  ok("6 (sucesso é total >= CD, e margem é total − CD)", r.sucesso === true && r.margem === 0, `total=${r.total} cd=7 margem=${r.margem} sucesso=${r.sucesso}`);
-  const f = resolverPericia({ ...base, cd: 8 }, [7, 3, 1]);
-  ok("6b (abaixo da CD é falha, com margem negativa)", f.sucesso === false && f.margem === -1, `total=${f.total} margem=${f.margem}`);
+  const r = resolverPericia({ ...base, cd: 10 }, [7]);
+  ok("6 (sucesso é total >= CD, e margem é total − CD)", r.sucesso === true && r.margem === 0, `total=${r.total} cd=10 margem=${r.margem}`);
+  const f = resolverPericia({ ...base, cd: 11 }, [7]);
+  ok("6b (abaixo da CD é falha, com margem negativa)", f.sucesso === false && f.margem === -1 && f.classificacaoMargem === "falha_limitada", `margem=${f.margem}`);
+}
+
+// ── Contestado: maior vence; empate vai para quem iniciou ──────────
+{
+  const vence = resolverPericia({ ...base, oponente: { resultado: 8, iniciou: "oponente" } }, [9]);
+  ok("7 (contestado: total acima do oponente vence pela margem)", vence.sucesso === true && vence.margem === 4 && vence.classificacaoMargem === "sucesso_padrao", `margem=${vence.margem}`);
+  const perde = resolverPericia({ ...base, oponente: { resultado: 14, iniciou: "eu" } }, [4]);
+  ok("7b (contestado: abaixo do oponente perde)", perde.sucesso === false && perde.margem === -7 && perde.classificacaoMargem === "falha_critica", `margem=${perde.margem}`);
+  const empateEu = resolverPericia({ ...base, oponente: { resultado: 9, iniciou: "eu" } }, [6]);
+  ok("8 (empate com quem rola tendo iniciado: sucesso limitado)", empateEu.sucesso === true && empateEu.empate === "eu" && empateEu.classificacaoMargem === "sucesso_limitado", JSON.stringify({ s: empateEu.sucesso, e: empateEu.empate }));
+  const empateOp = resolverPericia({ ...base, oponente: { resultado: 9, iniciou: "oponente" } }, [6]);
+  ok("8b (empate com o oponente tendo iniciado: falha, sem faixa)", empateOp.sucesso === false && empateOp.empate === "oponente" && empateOp.classificacaoMargem === undefined, JSON.stringify({ s: empateOp.sucesso, e: empateOp.empate }));
+  const comCd = resolverPericia({ ...base, cd: 99, oponente: { resultado: 2, iniciou: "eu" } }, [5]);
+  ok("8c (o oponente tem precedência sobre a CD)", comCd.sucesso === true && comCd.cd === undefined, `cd=${comCd.cd}`);
 }
 
 // ── `rollPericia` continua sendo "sortear + resolver" ──────────────
 {
-  const amostras = Array.from({ length: 200 }, () => rollPericia({ ...base, atributoValor: 4, cd: 10 }));
-  const quantidadeOk = amostras.every((r) => r.dados.length === 4);
-  const faixaOk = amostras.every((r) => r.dados.every((d) => Number.isInteger(d) && d >= 1 && d <= 8));
-  ok("7 (rollPericia rola exatamente `atributoValor` d8, todos entre 1 e 8)", quantidadeOk && faixaOk, `${amostras.length} amostras`);
+  const amostras = Array.from({ length: 300 }, () => rollPericia({ ...base, atributoValor: 4, cd: 10 }));
+  const umD10 = amostras.every((r) => r.dados.length === 1 && Number.isInteger(r.dados[0]) && r.dados[0] >= 1 && r.dados[0] <= FACES_DO_TESTE);
+  ok("9 (rollPericia rola exatamente um d10, entre 1 e 10)", umD10, `${amostras.length} amostras`);
+  const faces = new Set(amostras.map((r) => r.dados[0]));
+  ok("9b (todas as dez faces aparecem)", faces.size === 10, `faces vistas: ${[...faces].sort((a, b) => a - b).join(",")}`);
 
-  // A porta nova tem que concordar com a antiga sobre os MESMOS dados.
   const divergentes = amostras.filter((r) => {
     const eq = resolverPericia({ ...base, atributoValor: 4, cd: 10 }, r.dados);
-    return eq.total !== r.total || eq.maiorDado !== r.maiorDado || eq.classificacaoMargem !== r.classificacaoMargem || eq.sucesso !== r.sucesso;
+    return eq.total !== r.total || eq.classificacaoMargem !== r.classificacaoMargem || eq.sucesso !== r.sucesso;
   });
   ok(
-    "8 (resolverPericia e rollPericia resolvem IDÊNTICO sobre os mesmos dados)",
+    "10 (resolverPericia e rollPericia resolvem IDÊNTICO sobre o mesmo dado)",
     divergentes.length === 0,
-    divergentes.length === 0 ? "200/200 iguais" : `${divergentes.length} divergência(s)`,
+    divergentes.length === 0 ? `${amostras.length}/${amostras.length} iguais` : `${divergentes.length} divergência(s)`,
   );
 }
 
+// ── Logs antigos: a chave "falha" virou "falha_padrao" ─────────────
 {
-  const r = rollPericia({ ...base, atributoValor: 0 });
   ok(
-    "9 (atributo 0 rola 2d8 e usa o menor)",
-    r.dados.length === 2 && r.modoSelecao === "lowest" && r.dadoEscolhido === Math.min(...r.dados),
-    `dados=${JSON.stringify(r.dados)} escolhido=${r.dadoEscolhido}`,
-  );
-}
-
-// ── Pools zero e negativos da v1.2 ───────────────────────────────
-{
-  const casos = [
-    { atributo: 3, quantidade: 3, modo: "highest" },
-    { atributo: 1, quantidade: 1, modo: "highest" },
-    { atributo: 0, quantidade: 2, modo: "lowest" },
-    { atributo: -1, quantidade: 3, modo: "lowest" },
-    { atributo: -2, quantidade: 4, modo: "lowest" },
-  ] as const;
-  const divergentes = casos.filter(({ atributo, quantidade, modo }) => {
-    const pool = getRupturaPool(atributo);
-    return pool.quantidadeDados !== quantidade || pool.modoSelecao !== modo;
-  });
-  ok("10 (3/1/0/−1/−2 produzem quantidade e modo canônicos)", divergentes.length === 0, JSON.stringify(divergentes));
-}
-
-{
-  const zero = resolverPericia({ ...base, atributoValor: 0, periciaValor: 2, modificador: 1 }, [7, 3]);
-  ok(
-    "11 (resolverPericia usa o menor em Atributo 0)",
-    zero.dadoEscolhido === 3 && zero.maiorDado === 3 && zero.total === 6,
-    `escolhido=${zero.dadoEscolhido} total=${zero.total}`,
-  );
-  const negativo = resolverPericia({ ...base, atributoValor: -1 }, [6, 2, 5]);
-  ok(
-    "12 (resolverPericia usa o menor em Atributo −1)",
-    negativo.quantidadeDados === 3 && negativo.dadoEscolhido === 2 && negativo.total === 2,
-    `pool=${negativo.quantidadeDados} escolhido=${negativo.dadoEscolhido}`,
+    "11 (lerClassificacaoMargem lê o log antigo e recusa lixo)",
+    lerClassificacaoMargem("falha") === "falha_padrao" && lerClassificacaoMargem("sucesso_critico") === "sucesso_critico" && lerClassificacaoMargem("x") === null,
+    "falha→falha_padrao",
   );
 }
 

@@ -31,6 +31,7 @@ import { CartaoBase } from "../ui/CartaoBase";
 import { BotaoTecnico, Chip, Chips, FaixaResultado, Modulo, Modulos } from "../ui/primitivas";
 import { RollButton } from "../../_dados3d/ResultadoRolagem";
 import type { AcentoCartao, CartaoAtaque, EstadoAtaque } from "./contratos";
+import { ClassEffects } from "./ClassEffects";
 import { cabecalhoDe } from "./CabecalhoPersonagem";
 
 const ROTULO_ESTADO: Record<EstadoAtaque, string> = {
@@ -112,6 +113,7 @@ export function AttackWorkflowCard({
   podeEscolherRegiao = false,
   onDefender,
   onEscolherRegiao,
+  habilidade,
 }: {
   cartao: CartaoAtaque;
   hora: string;
@@ -136,6 +138,7 @@ export function AttackWorkflowCard({
   onEscolherRegiao?: (regiao: string, forca: number) => void;
   /** Narrador: o que "Aplicar dano" vai fazer, antes de aplicar. */
   onPreverDano?: () => Promise<PreviaDanoCartao | null>;
+  habilidade?: React.ReactNode;
 }) {
   const [totalDefesa, setTotalDefesa] = useState("");
   const [regiao, setRegiao] = useState<string | null>(null);
@@ -302,7 +305,7 @@ export function AttackWorkflowCard({
             <div className="pn-ataque-passo" data-testid="painel-feed-previa-dano">
               {previa ? (
                 <dl className="pn-ataque-previa">
-                  <div><dt>Dano</dt><dd>{previa.danoRolado != null && previa.ajusteMargem
+                  <div><dt>Dano</dt><dd>{previa.danoRolado != null && previa.ajusteMargem && previa.danoRolado + previa.ajusteMargem === previa.dano
                     ? `${previa.danoRolado} ${previa.ajusteMargem > 0 ? "+" : "−"} ${Math.abs(previa.ajusteMargem)} (${previa.ajusteMargem > 0 ? "crítico" : "margem curta"}) = ${previa.dano}`
                     : previa.dano}</dd></div>
                   <div><dt>{previa.bloqueou ? "Bloqueio" : `Região · ${ROTULO_REGIAO[previa.regiao ?? ""] ?? "—"}`}</dt>
@@ -365,6 +368,8 @@ export function AttackWorkflowCard({
       {cartao.dano != null && <span className="pn-chat-ataque-dano" data-testid="painel-feed-ataque-dano">{cartao.dano}</span>}
       {cartao.pvAntes != null && cartao.pvDepois != null && <div className="pn-chat-variacao" data-testid="painel-feed-ataque-alvo"><span className="pn-chat-variacao-rotulo">PV {cartao.alvo}</span><span className="pn-chat-variacao-valor"><span>{cartao.pvAntes} →</span> {cartao.pvDepois} <em data-acento="perigo">{cartao.pvDepois - cartao.pvAntes}</em></span></div>}
       {cartao.alvoTokenId && onFocarAlvo && <button type="button" className="pn-chat-focar" onClick={() => onFocarAlvo(cartao.alvoTokenId!)} data-testid="painel-feed-focar-alvo">Centralizar no alvo</button>}
+      <ClassEffects efeitos={cartao.efeitosClasse} />
+      {habilidade}
     </CartaoBase>
   );
 }

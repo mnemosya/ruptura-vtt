@@ -18,8 +18,9 @@
  *
  * ROLAGEM DE VERDADE (não mais maquete): os atributos e perícias vêm da
  * FICHA do personagem, lidos no servidor (`_painel/acoes/rolagemPainel`),
- * a regra é a do sistema (`lib/dice` — maior de Nd8 + perícia + mod, e
- * as seis faixas de margem), e o resultado é GRAVADO no `table_logs`
+ * a regra é a do sistema (`lib/dice` — 1d10 + atributo + perícia + mod,
+ * contra CD ou contestado, e as seis faixas de margem; cap. 13), e o
+ * resultado é GRAVADO no `table_logs`
  * como `rolagem_pericia`/`rolagem_expressao` — o mesmo tipo que a aba
  * Rolagens do Console grava e que o Chat da mesa já sabe desenhar.
  *
@@ -28,12 +29,12 @@
  * automação de condições continuam no Console — aqui é o teste puro.
  */
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, Lock, Minus, Plus, Users } from "lucide-react";
 import { createPortal } from "react-dom";
 import { PolyDie } from "./PolyDie";
 import {
-  ACCENTS, BODY, CampoCD, DISPLAY, aoPassarMouse, DadosLivres, DadosRolados, FaixaResultado, FaixaSoma, GroupLabel, INK, INK_DIM, INK_FAINT, MONO,
+  ACCENTS, BODY, CampoCD, DISPLAY, aoPassarMouse, DadosRolados, FaixaResultado, FaixaSoma, GroupLabel, INK, INK_DIM, INK_FAINT, MONO,
   RESULTS, RollButton, Select, SeletorVisibilidade, Stack, Stepper, VISIBILIDADES,
   type Accent, type ResultKey,
 } from "./ResultadoRolagem";
@@ -49,7 +50,9 @@ import {
   type FichaRolagem,
 } from "../_painel/acoes/rolagemPainel";
 import type { TableLogVisibility } from "../../../../../lib/table";
-import { getRupturaPool, type RupturaSelectionMode } from "../../../../../lib/dice";
+import { FACES_DO_TESTE } from "../../../../../lib/dice/types";
+import { useDicaPortal } from "../_painel/ui/DicaPortal";
+import "./rolador-e.css";
 import { ehEnter } from "../../../../_design/teclado";
 
 /* Tokens do design, faixas de margem e as peças de RESULTADO moram em
@@ -90,10 +93,9 @@ function ModeToggle({ value, onChange }: { value: CountMode; onChange: (m: Count
 /* ---- conjunto livre ---------------------------------------------- */
 
 /**
- * Estado + rolagem do conjunto livre, separado do desenho: a bandeja do
- * chat (`FreePool`) e a janela da linha F (`RoladorDadosF`) mostram o
- * mesmo conjunto de jeitos diferentes, e a regra (d100 = dois d10,
- * registro no log) não pode ter duas cópias.
+ * Estado + rolagem do conjunto livre, separado do desenho (`FreePool`,
+ * na bandeja do chat e no rolador clássico): a regra (d100 = dois d10,
+ * registro no log) mora num lugar só.
  */
 function useLivre({
   initial = {} as Record<number, number>, defaultMode = "sum" as CountMode,
@@ -333,16 +335,19 @@ function FreePool({
  */
 type Roll = {
   dados: number[];
+  /** O Dado Normal que entrou no total (o d10; nas rolagens de Colapso, o maior d8). */
   maiorDado: number;
-  quantidadeDados: number;
-  modoSelecao: RupturaSelectionMode;
-  atributo: string;
-  atributoValor: number;
+  /** Faces do dado do teste: 10; o teste decisivo de Colapso ainda rola d8. */
+  faces: number;
+  /** Atributo somado ao total; `null` quando ele não soma (Colapso). */
+  atributo: { nome: string; valor: number } | null;
   pericia: string | null;
   periciaValor: number;
   modificador: number;
   total: number;
   cd: number | null;
+  /** Teste contestado: o total do oponente (no lugar da CD). */
+  oponente: number | null;
   sucesso: boolean | null;
   classificacao: ResultKey | null;
 };
@@ -350,16 +355,35 @@ type Roll = {
 const SEM_PERICIA = "";
 
 /**
+ * Enquanto a primeira leitura não chega, a janela já abre com a linha
+ * de quem não tem personagem (tudo em 0); só o seletor de personagem e
+ * os valores chegam depois. Não rola — `podeRolar` espera a ficha real.
+ */
+const FICHA_PROVISORIA: FichaRolagem = {
+  characterId: "\u0000carregando",
+  nome: "",
+  atributos: [{ id: "corpo", nome: "Corpo", valor: 0 }, { id: "mente", nome: "Mente", valor: 0 }, { id: "animo", nome: "Ânimo", valor: 0 }],
+  pericias: [],
+} as unknown as FichaRolagem;
+
+/** Contra o quê o teste rola: uma CD, ou o total do oponente (contestado). */
+export type AlvoTipo = "cd" | "contestado";
+
+/**
  * Estado do teste de Ruptura, agora amarrado à FICHA de verdade.
  *
  * `ficha` chega do servidor (`lerContextoRolagemAction`); sem ela não
  * há teste — o rolador mostra o motivo em vez de inventar atributos.
  */
-function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibilidade: TableLogVisibility) {
+const COR_SOBRECARGA = "#ff8a1f";
+
+function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibilidade: TableLogVisibility, magista = false) {
   const [atributoId, setAtributoId] = useState("");
   const [periciaId, setPericiaId] = useState(SEM_PERICIA);
   const [mods, setMods] = useState(0);
   const [cdInput, setCdInput] = useState("");
+  const [alvoTipo, setAlvoTipo] = useState<AlvoTipo>("cd");
+  const [oponenteInput, setOponenteInput] = useState("10");
   const [roll, setRoll] = useState<Roll | null>(null);
   const [rolling, setRolling] = useState(false);
   const [landed, setLanded] = useState(false);
@@ -375,12 +399,17 @@ function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibili
     setPericiaId(SEM_PERICIA);
     setRoll(null);
     setErro(null);
-  }, [ficha?.characterId, ficha?.atributos]);
+    // Só a troca de personagem zera: a ficha conferida por trás (cache)
+    // chega como objeto novo e não pode desfazer o que a pessoa escolheu.
+  }, [ficha?.characterId]);
+  // A ficha mudou e o atributo escolhido sumiu dela: volta ao primeiro.
+  useEffect(() => {
+    if (ficha && !ficha.atributos.some((a) => a.id === atributoId)) setAtributoId(ficha.atributos[0]?.id ?? "");
+  }, [ficha, atributoId]);
 
   const atributo = ficha?.atributos.find((a) => a.id === atributoId) ?? null;
   const pericia = periciaId ? ficha?.pericias.find((p) => p.id === periciaId) ?? null : null;
-  const pool = getRupturaPool(atributo?.valor ?? 0);
-  const podeRolar = !!campaignId && !!ficha && !!atributo && !!rolarNaMesa;
+  const podeRolar = !!campaignId && !!ficha && ficha !== FICHA_PROVISORIA && !!atributo && !!rolarNaMesa;
 
   const doRoll = async (forca: number) => {
     if (rolling || !podeRolar || !ficha || !atributo || !rolarNaMesa || !campaignId) return;
@@ -391,19 +420,29 @@ function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibili
 
     // A física primeiro: as faces do teste são as que os corpos
     // mostrarem quando pararem — nunca sorteadas antes.
-    const pedido: PhysicsDieSpec[] = Array.from({ length: pool.quantidadeDados }, (_, i) => ({ id: `teste-${i}`, sides: 8 }));
+    // O Dado Normal, um d10; o magista rola junto o Dado de
+    // Sobrecarga, outro d10, laranja (cap. 13). O resultado sai do
+    // Normal; o de Sobrecarga fica registrado para a troca (cap. 18).
+    const pedido: PhysicsDieSpec[] = [{ id: "teste-0", sides: FACES_DO_TESTE }];
+    if (magista) pedido.push({ id: "sobrecarga-0", sides: FACES_DO_TESTE, sobrecarga: true, accent: COR_SOBRECARGA, corpo: "brasa" });
     const fisicos = await rolarNaMesa(pedido, "#00d4ff", forca);
-    const dados = fisicos.map((d) => d.value);
+    const dados = fisicos.filter((d) => d.id === "teste-0").map((d) => d.value);
+    const dadoSobrecarga = fisicos.find((d) => d.id === "sobrecarga-0")?.value ?? null;
 
+    const contestado = alvoTipo === "contestado";
     const cd = cdInput.trim() === "" ? null : Number.parseInt(cdInput, 10);
+    const oponente = Number.parseInt(oponenteInput, 10);
     const r = await registrarRolagemPericiaAction({
       campaignId,
       characterId: ficha.characterId,
       atributoId: atributo.id,
       periciaId: pericia?.id ?? null,
       modificador: mods,
-      cd: Number.isFinite(cd) ? cd : null,
+      cd: !contestado && Number.isFinite(cd) ? cd : null,
+      // O empate favorece quem iniciou; quem rola por aqui é quem age.
+      oponente: contestado && Number.isFinite(oponente) ? { resultado: oponente, iniciou: "eu" } : null,
       dados,
+      dadoSobrecarga,
       visibilidade,
     });
 
@@ -416,16 +455,15 @@ function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibili
     const num = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : null);
     setRoll({
       dados: Array.isArray(p.dados) ? (p.dados as number[]) : dados,
-      maiorDado: num("dadoEscolhido") ?? num("maiorDado") ?? (pool.modoSelecao === "lowest" ? Math.min(...dados) : Math.max(...dados)),
-      quantidadeDados: num("quantidadeDados") ?? pool.quantidadeDados,
-      modoSelecao: p.modoSelecao === "lowest" ? "lowest" : "highest",
-      atributo: typeof p.atributo === "string" ? p.atributo : atributo.nome,
-      atributoValor: num("atributoValor") ?? atributo.valor,
+      maiorDado: num("dadoEscolhido") ?? dados[0] ?? 0,
+      faces: num("faces") ?? FACES_DO_TESTE,
+      atributo: { nome: typeof p.atributo === "string" ? p.atributo : atributo.nome, valor: num("atributoValor") ?? atributo.valor },
       pericia: typeof p.pericia === "string" ? p.pericia : null,
       periciaValor: num("periciaValor") ?? 0,
       modificador: num("modificador") ?? mods,
       total: num("total") ?? 0,
       cd: num("cd"),
+      oponente: num("oponenteResultado"),
       sucesso: typeof p.sucesso === "boolean" ? p.sucesso : null,
       classificacao: typeof p.classificacaoMargem === "string" ? (p.classificacaoMargem as ResultKey) : null,
     });
@@ -435,8 +473,8 @@ function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibili
 
   return {
     ficha, atributoId, setAtributoId, periciaId, setPericiaId, atributo, pericia,
-    mods, setMods, cdInput, setCdInput, roll, doRoll, rolling, landed, carga, setCarga,
-    erro, podeRolar,
+    mods, setMods, cdInput, setCdInput, alvoTipo, setAlvoTipo, oponenteInput, setOponenteInput,
+    roll, doRoll, rolling, landed, carga, setCarga, erro, podeRolar,
   };
 }
 
@@ -449,10 +487,13 @@ function useTest(campaignId: string | null, ficha: FichaRolagem | null, visibili
  * de `charge dice/src/components/dice.tsx` (`TestPool`).
  */
 function TestPool({
-  r, count, size = 46, rolling = false, landed = false, carga = 0,
+  r, count, size = 46, rolling = false, landed = false, carga = 0, facesPadrao = FACES_DO_TESTE,
 }: {
   r: Roll | null; count: number; size?: number; rolling?: boolean; landed?: boolean; carga?: number;
+  /** Faces antes de rolar (o Colapso ainda mostra d8). */
+  facesPadrao?: number;
 }) {
+  const faces = r?.faces ?? facesPadrao;
   const tremendo = carga > 0 && !rolling;
   const n = rolling ? count : r ? r.dados.length : count;
   const maiorIdx = r ? r.dados.indexOf(r.maiorDado) : -1;
@@ -466,7 +507,7 @@ function TestPool({
         Array.from({ length: n }, (_, i) => (
           rolling ? (
             <span key={i} className="rv-dados-rolando" style={{ animationDelay: `${(i % 6) * 0.06}s` }}>
-              <PolyDie sides={8} dim size={size} />
+              <PolyDie sides={faces} dim size={size} />
             </span>
           ) : (
             <div key={i} className="rv-dados-treme" style={{
@@ -475,7 +516,7 @@ function TestPool({
               ["--shake-x" as string]: `${(0.5 + carga * 3.5).toFixed(1)}px`,
               ["--shake-r" as string]: `${(0.2 + carga * 1.4).toFixed(2)}deg`,
             }}>
-              <PolyDie sides={8} value={r ? r.dados[i] : undefined} active={!!r && i === maiorIdx} size={size} />
+              <PolyDie sides={faces} value={r ? r.dados[i] : undefined} active={!!r && i === maiorIdx} size={size} />
             </div>
           )
         ))
@@ -483,6 +524,7 @@ function TestPool({
         <DadosRolados
           dados={r ? r.dados : Array.from({ length: n }, () => 0)}
           maiorDado={r ? r.maiorDado : -1}
+          faces={faces}
           size={size}
           landed={landed}
           dim={!r}
@@ -516,21 +558,12 @@ function RupturaTest({ s }: { s: ReturnType<typeof useTest> }) {
     return <SemFicha motivo="Selecione no mapa um token ligado a um personagem que você controla — o teste usa os atributos e perícias da ficha dele." />;
   }
 
-  const opcoesAtributo = ficha.atributos.map((a) => {
-    const definicao = getRupturaPool(a.valor);
-    return {
-      id: a.id,
-      rotulo: a.nome,
-      valor: `${definicao.quantidadeDados}d8 ${definicao.modoSelecao === "lowest" ? "↓" : "↑"}`,
-    };
-  });
+  const opcoesAtributo = ficha.atributos.map((a) => ({ id: a.id, rotulo: a.nome, valor: `+${a.valor}` }));
   const opcoesPericia = [
     { id: SEM_PERICIA, rotulo: "Sem perícia" },
     ...ficha.pericias.map((p) => ({ id: p.id, rotulo: p.nome, valor: `+${p.valor}` })),
   ];
-  const pool = getRupturaPool(atributo?.valor ?? 0);
-  const nd8 = pool.quantidadeDados;
-  const rotuloSelecao = pool.modoSelecao === "lowest" ? "menor dado" : "maior dado";
+  const base = (atributo?.valor ?? 0) + (s.pericia?.valor ?? 0) + s.mods;
 
   return (
     <>
@@ -538,9 +571,7 @@ function RupturaTest({ s }: { s: ReturnType<typeof useTest> }) {
           "Teste de Ruptura" saiu: o título da janela já diz o que é, e
           o nome da ficha ali repetia o que o "Rolando como" acima
           mostra. A perícia leva mais espaço que o atributo porque os
-          nomes dela são mais longos (Balística, Engenharia…). O pool do
-          atributo vai em seta (`3d8 ↑` maior, `3d8 ↓` menor): por extenso
-          ele empurrava o nome do atributo pra fora do campo. */}
+          nomes dela são mais longos (Balística, Engenharia…). */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.35fr) auto", gap: 8, alignItems: "end" }}>
         <Select label="Atributo" value={s.atributoId} onChange={s.setAtributoId} options={opcoesAtributo} />
         <Select label="Perícia" value={s.periciaId} onChange={s.setPericiaId} options={opcoesPericia} />
@@ -553,19 +584,14 @@ function RupturaTest({ s }: { s: ReturnType<typeof useTest> }) {
       <div style={{ borderRadius: 0, padding: 14, background: "var(--fj-fundo-3, #0a1220)", border: "1px solid var(--fj-fundo-6, #16233a)" }}>
         <div style={{ marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontFamily: MONO, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: INK_FAINT }}>
-            Pool · <span style={{ color: "#00d4ff" }}>{nd8}d8</span> · {rotuloSelecao}
+            <span style={{ color: "#00d4ff" }}>1d10</span> {base >= 0 ? "+" : "−"} {Math.abs(base)} · {base + 1}–{base + 10}
           </span>
           <span style={{ fontFamily: MONO, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.1em", color: INK_FAINT }}>
             {s.cdInput.trim() === "" ? "sem CD definida" : `cd ${s.cdInput}`}
           </span>
         </div>
-        <TestPool r={s.roll} count={nd8} rolling={s.rolling} landed={s.landed} carga={s.carga} />
+        <TestPool r={s.roll} count={1} rolling={s.rolling} landed={s.landed} carga={s.carga} />
         {s.roll && !s.rolling && <div className="rup-reveal" style={{ marginTop: 14 }}><ResultBanner r={s.roll} /></div>}
-        {atributo?.valor === 0 && (
-          <p style={{ margin: "10px 0 0", fontFamily: BODY, fontSize: 11.5, color: INK_FAINT }}>
-            Atributo 0: role 2d8 e use o menor resultado.
-          </p>
-        )}
       </div>
 
       {s.erro && <ErroRolagem texto={s.erro} />}
@@ -573,7 +599,7 @@ function RupturaTest({ s }: { s: ReturnType<typeof useTest> }) {
       <CampoCD value={s.cdInput} onChange={s.setCdInput} />
 
       <RollButton
-        label={s.rolling ? "Rolando…" : s.roll ? "Rolar de novo" : `Rolar ${nd8}d8`}
+        label={s.rolling ? "Rolando…" : s.roll ? "Rolar de novo" : "Rolar 1d10"}
         disabled={s.rolling || !s.podeRolar}
         onRoll={s.doRoll}
         onChargeChange={s.setCarga}
@@ -601,7 +627,7 @@ function ErroRolagem({ texto }: { texto: string }) {
 
 function DiceTabs({ tab, onChange }: { tab: "test" | "free"; onChange: (t: "test" | "free") => void }) {
   const tabs: { k: "test" | "free"; label: string; hint: string }[] = [
-    { k: "test", label: "Atributo & Perícia", hint: "Nd8 · maior/menor" },
+    { k: "test", label: "Atributo & Perícia", hint: "1d10 + atributo" },
     { k: "free", label: "Livre", hint: "d4 a d100" },
   ];
   return (
@@ -642,8 +668,19 @@ export interface PersonagemSugerido {
  * pode ter mudado entre uma rolagem e outra, e o rolador não pode
  * trabalhar com um retrato velho de atributo.
  */
+/**
+ * Contextos já lidos, por campanha e personagem — vivem enquanto a
+ * página está aberta. Reabrir a janela mostra o último na hora e só
+ * confere com o servidor por trás, em vez de recarregar a lista toda.
+ */
+const cacheContexto = new Map<string, ContextoRolagem>();
+const chaveContexto = (campaignId: string, characterId: string | null) => `${campaignId}|${characterId ?? ""}`;
+/** O último personagem escolhido à mão em cada campanha. */
+const ultimoEscolhido = new Map<string, string>();
+
 function useContextoRolagem(campaignId: string | null, characterId: string | null) {
-  const [ctx, setCtx] = useState<ContextoRolagem | null>(null);
+  const emCache = campaignId ? cacheContexto.get(chaveContexto(campaignId, characterId)) ?? null : null;
+  const [ctx, setCtx] = useState<ContextoRolagem | null>(emCache);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [revisao, setRevisao] = useState(0);
@@ -652,12 +689,19 @@ function useContextoRolagem(campaignId: string | null, characterId: string | nul
   useEffect(() => {
     if (!campaignId) { setCtx(null); return; }
     let cancelado = false;
-    setCarregando(true);
+    const guardado = cacheContexto.get(chaveContexto(campaignId, characterId));
+    if (guardado) setCtx(guardado);
+    else setCarregando(true);
     lerContextoRolagemAction(campaignId, characterId)
       .then((r) => {
         if (cancelado) return;
-        if (r.ok && r.dados) { setCtx(r.dados); setErro(null); }
-        else setErro(r.erro ?? "Falha ao carregar o contexto da rolagem.");
+        if (r.ok && r.dados) {
+          cacheContexto.set(chaveContexto(campaignId, characterId), r.dados);
+          // A ficha que veio também responde pelo personagem dela.
+          if (r.dados.ficha) cacheContexto.set(chaveContexto(campaignId, r.dados.ficha.characterId), r.dados);
+          setCtx(r.dados);
+          setErro(null);
+        } else setErro(r.erro ?? "Falha ao carregar o contexto da rolagem.");
       })
       .catch(() => { if (!cancelado) setErro("Falha ao carregar o contexto da rolagem."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
@@ -667,7 +711,7 @@ function useContextoRolagem(campaignId: string | null, characterId: string | nul
   return { ctx, carregando, erro, recarregar };
 }
 
-export type Identidade = { id: string; nome: string; avatarUrl: string | null; tipo: "jogador" | "pn" };
+export type Identidade = { id: string; nome: string; avatarUrl: string | null; tipo: "jogador" | "pn"; magista?: boolean };
 
 /** O rosto + nome no formato do cartão de alvo — usado no gatilho e em cada linha da lista. */
 function CartaoIdentidade({ p, onFalhaAvatar }: { p: Identidade; onFalhaAvatar?: (p: Identidade) => void }) {
@@ -775,15 +819,28 @@ function SeletorIdentidade({ identidades, valor, onEscolher, desabilitado, onFal
  */
 function useRolador(campaignId: string | null, personagemSugerido: PersonagemSugerido | null) {
   const [visibilidade, setVisibilidade] = useState<TableLogVisibility>("public");
-  const [escolhido, setEscolhido] = useState<string | null>(null);
+  // Sem token selecionado, volta no último personagem escolhido nesta mesa.
+  const [escolhido, setEscolhidoBruto] = useState<string | null>(
+    () => (!personagemSugerido && campaignId ? ultimoEscolhido.get(campaignId) ?? null : null),
+  );
+  const setEscolhido = useCallback((id: string | null) => {
+    setEscolhidoBruto(id);
+    if (id && campaignId) ultimoEscolhido.set(campaignId, id);
+  }, [campaignId]);
   const characterId = escolhido ?? personagemSugerido?.id ?? null;
   const { ctx, carregando, erro, recarregar } = useContextoRolagem(campaignId, characterId);
   const avataresRenovados = useRef(new Set<string>());
-  const s = useTest(campaignId, ctx?.ficha ?? null, visibilidade);
+  const magista = !!ctx?.ficha && !!ctx.personagens.find((p) => p.id === (ctx.ficha!.characterId ?? ""))?.magista;
+  const s = useTest(campaignId, ctx?.ficha ?? (campaignId && !ctx && !erro ? FICHA_PROVISORIA : null), visibilidade, magista);
 
   // O token selecionado mudou: volta a seguir a sugestão da mesa, em
   // vez de ficar preso no personagem escolhido à mão da vez passada.
-  useEffect(() => { setEscolhido(null); }, [personagemSugerido?.id]);
+  const sugeridoAntes = useRef(personagemSugerido?.id);
+  useEffect(() => {
+    if (sugeridoAntes.current === personagemSugerido?.id) return;
+    sugeridoAntes.current = personagemSugerido?.id;
+    setEscolhidoBruto(null);
+  }, [personagemSugerido?.id]);
   useEffect(() => { avataresRenovados.current.clear(); }, [campaignId]);
 
   const renovarAvatarComFalha = useCallback((p: Identidade) => {
@@ -803,8 +860,8 @@ function useRolador(campaignId: string | null, personagemSugerido: PersonagemSug
   // pra qualquer quantidade de identidades. Selecionar um token no
   // mapa continua tendo prioridade (o efeito acima zera `escolhido`).
   useEffect(() => {
-    if (!characterId && identidades.length > 0) setEscolhido(identidades[0].id);
-  }, [characterId, identidades]);
+    if (!characterId && identidades.length > 0) setEscolhidoBruto(ctx?.ficha?.characterId ?? identidades[0].id);
+  }, [characterId, identidades, ctx?.ficha?.characterId]);
 
   return { visibilidade, setVisibilidade, setEscolhido, characterId, ctx, carregando, erro, s, identidades, renovarAvatarComFalha };
 }
@@ -816,18 +873,15 @@ function useRolador(campaignId: string | null, personagemSugerido: PersonagemSug
  * personagem do token selecionado, só uma SUGESTÃO — quem decide se a
  * conta pode rolar por ele é o servidor, que revalida a cada rolagem.
  *
- * `variante="f"` é a pele da linha F (janela do VTT, `janela-dados.css`).
- * A clássica fica como padrão porque o harness `/dev/dados` e a galeria
- * de estilos montam o rolador SOLTO, fora da `.rv-fp--f`, onde as
- * folhas da linha F não são carregadas.
+ * Esta é a pele clássica, que o harness `/dev/dados` e a galeria de
+ * estilos montam SOLTA. A janela da mesa (`PainelDados`) usa a da
+ * proposta E: `useRoladorF` + `CabecalhoRoladorF` + `CorpoRoladorF`.
  */
-export function RoladorDados({ size = 46, campaignId = null, personagemSugerido = null, variante = "classica" }: {
+export function RoladorDados({ size = 46, campaignId = null, personagemSugerido = null }: {
   size?: number;
   campaignId?: string | null;
   personagemSugerido?: PersonagemSugerido | null;
-  variante?: "classica" | "f";
 }) {
-  if (variante === "f") return <RoladorDadosF campaignId={campaignId} personagemSugerido={personagemSugerido} />;
   return <RoladorClassico size={size} campaignId={campaignId} personagemSugerido={personagemSugerido} />;
 }
 
@@ -910,35 +964,38 @@ export function BandejaDados({ campaignId = null, personagemSugerido = null, abr
 }
 
 /* ================================================================== */
-/*  LINHA F — a janela "Rolar Dados" do redesign                       */
+/*  LINHA F — peças da pele F (seletores, vitrine do Console)          */
 /*                                                                     */
-/*  Mesmas regras, mesmos hooks (`useTest`, `useLivre`, `useRolador`)  */
-/*  e mesmas peças de resultado (`DadosRolados`/`DadosLivres`,          */
-/*  `FaixaResultado`/`FaixaSoma`) da pele clássica — muda só o         */
-/*  desenho. Estilo em `_tema/janela-dados.css`, escopado em           */
+/*  Mesmas regras e hooks (`useTest`, `useRolador`) e mesmas peças de  */
+/*  resultado (`DadosRolados`, `FaixaResultado`) da pele clássica —    */
+/*  muda só o desenho. Estilo em `_tema/janela-dados.css`, escopado em */
 /*  `.rv-fp--f`, porque é ali que `janelas-f.css` dá as peças `jf-`.   */
 /* ================================================================== */
 
 /** Acento da janela Rolar Dados (`ESPINHA.dados`) — o PolyDie quer hex, não `var()`. */
 const ACENTO_F = "#00d4ff";
-const ACENTO_F_SOFT = "rgba(0,212,255,0.14)";
 
-type OpcaoLista = { id: string; rotulo: string; valor?: string; lado?: "pj" | "pn"; frente?: ReactNode };
+type OpcaoLista = {
+  id: string; rotulo: string; valor?: string; lado?: "pj" | "pn"; frente?: ReactNode;
+  /** Antes do valor, à direita do nome (os dados de cada personagem). */
+  extra?: ReactNode;
+};
 
 /**
  * Seletor em "token" (sublinhado tracejado) com LISTA PRÓPRIA — não o
  * `<select>` do navegador. A lista mora dentro da vitrine (posição
- * absoluta), e não por portal: o chanfro da `jf-hero` está num
- * `::before` justamente pra ela poder sair da caixa, e assim ela
- * acompanha a janela quando arrasta ou rola. Abre pra cima quando
+ * absoluta) e acompanha a janela quando ela arrasta ou rola.
+ * Abre pra cima quando
  * pedido e couber no corpo da janela; senão abre pra baixo.
  * Fecha com clique fora, Esc ou escolha; ↑/↓ andam pela lista.
  */
-function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado = false, preferirCima = false, direita = false, frente, tag, classe, testId }: {
+function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado = false, preferirCima = false, direita = false, frente, depois, tag, classe, testId }: {
   titulo: string; valor: string; opcoes: OpcaoLista[]; onEscolher: (id: string) => void;
   desabilitado?: boolean; preferirCima?: boolean; direita?: boolean;
   /** Avatar (ou outro adorno) antes do nome, no gatilho. */
   frente?: ReactNode;
+  /** Depois do nome, no gatilho. */
+  depois?: ReactNode;
   /** Etiqueta mono no gatilho (pool do atributo, bônus da perícia). */
   tag?: string;
   classe?: string;
@@ -997,6 +1054,7 @@ function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado = false,
         <span className="rv-sr-only">{titulo}: </span>
         {frente}
         <span className="rv-rf-token-nome">{atual.rotulo}</span>
+        {depois}
         {tag && <span className="rv-rf-tag">{tag}</span>}
         <Chevron width={14} height={14} strokeWidth={2} />
       </button>
@@ -1010,6 +1068,7 @@ function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado = false,
               onClick={() => { onEscolher(o.id); fechar(true); }}>
               {o.frente}
               <span className="rv-rf-opt-nome">{o.rotulo}</span>
+              {o.extra}
               {o.valor && <span className="rv-rf-opt-v">{o.valor}</span>}
             </button>
           ))}
@@ -1118,16 +1177,6 @@ function QuemVe({ valor, onChange, ehNarrador }: { valor: TableLogVisibility; on
   );
 }
 
-/** Tremor da carga — mesma curva do `TestPool`/`FreePool`. */
-function estiloTremor(carga: number, i: number): CSSProperties {
-  return {
-    animation: `rup-charge-shake ${(0.15 - carga * 0.08).toFixed(3)}s ${i * 0.022}s linear infinite`,
-    opacity: 0.55 + carga * 0.45,
-    ["--shake-x" as string]: `${(0.5 + carga * 3.5).toFixed(1)}px`,
-    ["--shake-r" as string]: `${(0.2 + carga * 1.4).toFixed(2)}deg`,
-  };
-}
-
 function HeroTeste({ s, travado = false }: { s: EstadoTesteF; travado?: boolean }) {
   const { ficha, atributo } = s;
   if (!ficha) {
@@ -1138,30 +1187,24 @@ function HeroTeste({ s, travado = false }: { s: EstadoTesteF; travado?: boolean 
       </div>
     );
   }
-  const opcoesAtributo = ficha.atributos.map((a) => {
-    const d = getRupturaPool(a.valor);
-    return { id: a.id, rotulo: a.nome, valor: `${d.quantidadeDados}d8 ${d.modoSelecao === "lowest" ? "↓" : "↑"}` };
-  });
+  const opcoesAtributo = ficha.atributos.map((a) => ({ id: a.id, rotulo: a.nome, valor: `+${a.valor}` }));
   const opcoesPericia: OpcaoLista[] = [
     { id: SEM_PERICIA, rotulo: "Sem perícia" },
     ...ficha.pericias.map((p) => ({ id: p.id, rotulo: p.nome, valor: `+${p.valor}` })),
   ];
-  const pool = getRupturaPool(atributo?.valor ?? 0);
-  const tagAtributo = `${pool.quantidadeDados}d8 ${pool.modoSelecao === "lowest" ? "↓" : "↑"}`;
   return (
     <>
       <div className="rv-rf-dados">
-        <TestPool r={s.roll} count={pool.quantidadeDados} rolling={s.rolling} landed={s.landed} carga={s.carga} />
+        <TestPool r={s.roll} count={s.quantidadeDados ?? 1} facesPadrao={s.faces} rolling={s.rolling} landed={s.landed} carga={s.carga} />
       </div>
       <div className="rv-rf-frase">
         <SeletorToken titulo="Atributo" valor={s.atributoId} opcoes={opcoesAtributo} onEscolher={s.setAtributoId}
-          desabilitado={s.rolling || travado} preferirCima tag={tagAtributo} />
+          desabilitado={s.rolling || travado} preferirCima tag={atributo ? `+${atributo.valor}` : undefined} />
         <span className="rv-rf-mais" aria-hidden="true">+</span>
         <SeletorToken titulo="Perícia" valor={s.periciaId} opcoes={opcoesPericia} onEscolher={s.setPericiaId}
           desabilitado={s.rolling || travado} preferirCima direita tag={s.pericia ? `+${s.pericia.valor}` : undefined} />
       </div>
-      {atributo?.valor === 0 && <p className="rv-rf-aviso">Atributo 0: role 2d8 e use o menor resultado.</p>}
-      {s.roll && !s.rolling && <div className="rup-reveal rv-rf-faixa"><FaixaResultado r={s.roll} /></div>}
+      {s.roll && !s.rolling && <div className="rup-reveal rv-rf-faixa"><FaixaResultado r={s.roll} testIdTotal="console-roll-total" /></div>}
     </>
   );
 }
@@ -1178,6 +1221,10 @@ export type EstadoTesteF = {
   roll: Roll | null; doRoll: (forca: number) => void | Promise<void>;
   rolling: boolean; landed: boolean; carga: number; setCarga: (n: number) => void;
   erro: string | null; podeRolar: boolean;
+  /** Quantos dados o retrato mostra antes de rolar: 1 (o d10); o Colapso ainda mostra o pool de d8. */
+  quantidadeDados?: number;
+  /** Faces desses dados antes de rolar: 10; o Colapso, 8. */
+  faces?: number;
 };
 export type RolagemF = Roll;
 
@@ -1225,145 +1272,203 @@ export function CorpoTesteF({ s, identidade, visibilidade, onVisibilidade, ehNar
   );
 }
 
-function HeroLivre({ l }: { l: ReturnType<typeof useLivre> }) {
-  const tremendo = l.liveCharge > 0 && !l.rolling;
-  const passou = l.cdNumero == null ? null : l.finalSum >= l.cdNumero;
+/* ================================================================== */
+/*  PROPOSTA E — a janela "Rolar Dados" da mesa                         */
+/*                                                                     */
+/*  Porte de `/dev/rolagem-e`: quem rola no cabeçalho da janela; numa   */
+/*  linha só, atributo + perícia + MOD = d10 + base e o alvo (CD ou VS); */
+/*  embaixo, Rolar e "quem vê". Rolar não muda a janela: o resultado    */
+/*  vai para o Chat. Estilo em `rolador-e.css`, escopado em            */
+/*  `.rv-re-janela`.                                                    */
+/* ================================================================== */
+
+/** − valor + — o número continua digitável; ↑/↓ andam um passo. */
+function Passo({ rotulo, valor, onChange, min, max, vazioPermitido = false, sinal = false, desabilitado = false, testId }: {
+  rotulo: string;
+  valor: string;
+  onChange: (v: string) => void;
+  min: number;
+  max: number;
+  /** CD vazia = sem CD. */
+  vazioPermitido?: boolean;
+  /** Mostra +N (modificador). */
+  sinal?: boolean;
+  desabilitado?: boolean;
+  testId?: string;
+}) {
+  const n = Number.parseInt(valor, 10);
+  const vazio = !Number.isFinite(n);
+  const [rascunho, setRascunho] = useState<string | null>(null);
+  const mostrado = rascunho ?? (vazio ? "" : sinal && n > 0 ? `+${n}` : sinal && n < 0 ? `−${Math.abs(n)}` : String(n));
+  const definir = (v: number) => onChange(String(Math.min(max, Math.max(min, v))));
+  return (
+    <span className="rp-passo">
+      <button type="button" className="rp-passo-b" aria-label={`Diminuir ${rotulo}`}
+        disabled={desabilitado || (vazio ? true : !vazioPermitido && n <= min)}
+        onClick={() => (vazioPermitido && n <= min ? onChange("") : definir(n - 1))}>−</button>
+      <input className="rp-passo-v" type="text" inputMode="numeric" aria-label={rotulo} value={mostrado} placeholder="—"
+        data-testid={testId} disabled={desabilitado}
+        onFocus={(e) => { setRascunho(mostrado); e.currentTarget.select(); }}
+        onChange={(e) => {
+          const t = e.target.value.replace(/[^0-9+−-]/g, "").replace("−", "-").slice(0, 3);
+          setRascunho(t);
+          if (t === "" && vazioPermitido) onChange("");
+          else if (/^[+-]?\d+$/.test(t)) definir(Number(t));
+        }}
+        onBlur={() => setRascunho(null)}
+        onKeyDown={(e) => {
+          if (ehEnter(e)) e.currentTarget.blur();
+          if (e.key === "ArrowUp") { e.preventDefault(); setRascunho(null); definir((vazio ? min - 1 : n) + 1); }
+          if (e.key === "ArrowDown" && !vazio) { e.preventDefault(); setRascunho(null); if (vazioPermitido && n <= min) onChange(""); else definir(n - 1); }
+        }} />
+      <button type="button" className="rp-passo-b" aria-label={`Aumentar ${rotulo}`} disabled={desabilitado || (!vazio && n >= max)}
+        onClick={() => definir((vazio ? min - 1 : n) + 1)}>+</button>
+    </span>
+  );
+}
+
+/** Os dados que o personagem rola: o Normal e, se for magista, o de Sobrecarga. */
+function DadosDoPersonagem({ magista }: { magista: boolean }) {
+  return (
+    <span className="re-opt-dados" aria-label={magista ? "Rola Dado Normal e Dado de Sobrecarga" : "Rola Dado Normal"}>
+      <PolyDie sides={FACES_DO_TESTE} semValor active accent={ACENTO_F} soft="rgba(0,212,255,.12)" size={18} />
+      {magista && <PolyDie sides={FACES_DO_TESTE} semValor active accent="#ff8a1f" soft="rgba(255,138,31,.14)" size={18} />}
+    </span>
+  );
+}
+
+const VISIB_E: { id: TableLogVisibility; rotulo: string; texto: string; Icone: typeof Users }[] = [
+  { id: "public", rotulo: "Mesa", texto: "A mesa toda vê", Icone: Users },
+  { id: "private", rotulo: "Privada", texto: "Só você vê", Icone: Lock },
+  { id: "gm", rotulo: "Narrador", texto: "Você e o narrador veem", Icone: Eye },
+];
+
+/** À direita do Rolar: quem vê a rolagem. O clique passa para a próxima; "Narrador" só para quem narra (o servidor revalida). */
+function QuemVeBotao({ valor, onChange, ehNarrador, desabilitado }: {
+  valor: TableLogVisibility; onChange: (v: TableLogVisibility) => void; ehNarrador: boolean; desabilitado: boolean;
+}) {
+  const opcoes = VISIB_E.filter((o) => o.id !== "gm" || ehNarrador);
+  const i = Math.max(0, opcoes.findIndex((o) => o.id === valor));
+  const atual = opcoes[i];
+  const prox = opcoes[(i + 1) % opcoes.length];
+  const dica = useDicaPortal(`${atual.rotulo} · ${atual.texto}`, { lado: "direita" });
+  const { Icone } = atual;
   return (
     <>
-      <div className="rv-rf-paleta">
-        {LOOSE.map((f) => {
-          const n = l.counts[f] || 0;
-          return (
-            <button key={f} type="button" className={`rv-rf-face${n > 0 ? " is-on" : ""}`}
-              onClick={() => l.add(f)} onContextMenu={(e) => { e.preventDefault(); l.dec(f); }}
-              title={`d${f} — clique adiciona · direito remove`} aria-label={`Adicionar d${f}`}>
-              <PolyDie sides={f} semValor active={n > 0} accent={ACENTO_F} soft={ACENTO_F_SOFT} size={38} />
-              <span className="rv-rf-face-nome">d{f}</span>
-              {n > 0 && <i>{n}</i>}
-            </button>
-          );
-        })}
-      </div>
-      <div className="rv-rf-pool">
-        {l.total === 0 ? (
-          <span className="rv-rf-vazio-pool">Clique nos dados pra montar a rolagem</span>
-        ) : (
-          <>
-            {l.results && !l.rolling ? (
-              /* Parado com resultado: a fileira compartilhada (a mesma do
-                 card do Chat), com o que valeu no acento da faixa. */
-              <DadosLivres
-                termos={l.results.map((d) => ({ faces: d.sides, valor: d.value }))}
-                maior={l.mode === "sum" ? null : l.diceBase}
-                size={34}
-                landed={l.landed}
-                acento={passou == null ? undefined : passou ? ACCENTS.cyan : ACCENTS.danger}
-              />
-            ) : (
-              <span className="rv-rf-pool-itens">
-                {l.pool.map((f, i) => (
-                  <button key={i} type="button" className="rv-rf-pool-dado" onClick={() => l.dec(f)} disabled={l.rolling}
-                    aria-label={`Tirar um d${f}`} title="clique para remover">
-                    {l.rolling ? (
-                      <span className="rv-dados-rolando" style={{ animationDelay: `${(i % 6) * 0.06}s` }}>
-                        <PolyDie sides={f} accent={ACENTO_F} soft={ACENTO_F_SOFT} size={30} semValor />
-                      </span>
-                    ) : (
-                      <span className={tremendo ? "rv-dados-treme" : undefined} style={{ display: "block", ...(tremendo ? estiloTremor(l.liveCharge, i) : null) }}>
-                        <PolyDie sides={f} active accent={ACENTO_F} soft={ACENTO_F_SOFT} size={30} semValor />
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </span>
-            )}
-            <button type="button" className="rv-rf-limpar" onClick={l.clear} disabled={l.rolling}>Limpar</button>
-          </>
-        )}
-      </div>
-      {l.rolling && <span className="rv-dados-status rv-rf-status">rolando na mesa…</span>}
-      {l.results && !l.rolling && (
-        <div className="rup-reveal rv-rf-faixa">
-          <FaixaSoma base={l.diceBase} modificador={l.mods} total={l.finalSum} cd={l.cdNumero} modo={l.mode} testId="resultado-dados" />
-        </div>
-      )}
+      <button type="button" className="re-visib re-visib-rolar" data-visib={atual.id} disabled={desabilitado} {...dica.alvo}
+        aria-label={`Quem vê: ${atual.rotulo}. Trocar para ${prox.rotulo}`} data-testid="rolador-visibilidade"
+        onClick={() => onChange(prox.id)}>
+        <Icone size={16} strokeWidth={1.9} />
+      </button>
+      {dica.dica}
     </>
   );
 }
 
-function RoladorDadosF({ campaignId, personagemSugerido }: { campaignId: string | null; personagemSugerido: PersonagemSugerido | null }) {
-  const [tab, setTab] = useState<"test" | "free">("test");
-  const { visibilidade, setVisibilidade, setEscolhido, characterId, ctx, carregando, erro, s, identidades, renovarAvatarComFalha } = useRolador(campaignId, personagemSugerido);
-  const l = useLivre({ campaignId, characterId, visibilidade });
-  const rolando = s.rolling || l.rolling;
-  const teste = tab === "test";
-
-  const nd8 = getRupturaPool(s.atributo?.valor ?? 0).quantidadeDados;
-  const partes = LOOSE.filter((f) => l.counts[f]).map((f) => `${l.counts[f]}d${f}`);
-  // Até três grupos a fórmula cabe no botão; acima disso ela empurraria
-  // o rótulo pra fora, e a contagem diz o mesmo sem quebrar.
-  const formula = partes.length <= 3 ? partes.join(" + ") : `${l.total} dados`;
-  const semDados = !teste && l.total === 0;
-  const rotulo = teste
-    ? (s.rolling ? "Rolando…" : s.roll ? "Rolar de novo" : `Rolar ${nd8}d8`)
-    : (semDados ? "Escolha dados" : l.rolling ? "Rolando…" : l.results ? "Rolar de novo" : `Rolar ${formula}`);
-  const desabilitado = teste ? s.rolling || !s.podeRolar : semDados || l.rolling || !l.podeRolar;
-  const carga = teste ? s.carga : l.liveCharge;
-  const nota = semDados
-    ? "Clique nos dados acima pra montar a rolagem"
-    : carga > 0
-      ? `Força ${Math.round(carga * 100)}%${carga >= 0.995 ? " · máxima" : ""}`
-      : "Segure pra carregar força";
-  const erroRolagem = teste ? s.erro : l.erro;
-
-  const opcoesIdent: OpcaoLista[] = identidades.map((p) => ({
-    id: p.id, rotulo: p.nome, lado: p.tipo === "pn" ? "pn" : "pj", valor: p.tipo === "pn" ? "PN" : "PJ",
-    frente: <AvatarIdentidade p={p} onFalha={renovarAvatarComFalha} />,
-  }));
-  const identAtual = identidades.find((p) => p.id === characterId) ?? identidades[0];
-
+/** Atributo + Perícia + MOD = d10 + base, e o alvo (CD ou VS) — a linha do teste. */
+function ComposicaoTeste({ s }: { s: ReturnType<typeof useTest> }) {
+  const { ficha, atributo, pericia, rolling } = s;
+  if (!ficha) {
+    return (
+      <div className="rv-rf-semficha">
+        <b>Sem personagem</b>
+        <p>Você não tem personagem nesta mesa.</p>
+      </div>
+    );
+  }
+  const contestado = s.alvoTipo === "contestado";
+  const base = (atributo?.valor ?? 0) + (pericia?.valor ?? 0) + s.mods;
+  const alternarAlvo = () => s.setAlvoTipo(contestado ? "cd" : "contestado");
   return (
-    <div className="rv-rf">
-      <div className="jf-abas rv-rf-abas" role="tablist" aria-label="Tipo de rolagem">
-        {([["test", "Atributo & Perícia"], ["free", "Livre"]] as const).map(([k, nome]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className="jf-aba" onClick={() => setTab(k)}>{nome}</button>
-        ))}
-      </div>
-
-      <div className="jf-hero rv-rf-hero">
-        {campaignId && identAtual && (
-          <SeletorToken titulo="Rolando como" valor={identAtual.id} opcoes={opcoesIdent} onEscolher={setEscolhido}
-            desabilitado={rolando} classe="rv-rf-ident" testId="rolador-identidade"
-            frente={<AvatarIdentidade p={identAtual} onFalha={renovarAvatarComFalha} />} />
-        )}
-        {carregando && !ctx && <span className="jf-leg rv-rf-carregando">carregando ficha…</span>}
-        {teste ? <HeroTeste s={s} /> : <HeroLivre l={l} />}
-      </div>
-
-      {erro && <ErroRolagem texto={erro} />}
-      {erroRolagem && <ErroRolagem texto={erroRolagem} />}
-
-      {!teste && (
-        <div className="jf-grupo">
-          <span className="jf-rot">Combinar</span>
-          <div className="jf-tiles rv-rf-comb" role="group" aria-label="Como combinar os dados" style={{ ["--jf-n" as string]: 3 }}>
-            {([["sum", "Somar"], ["high", "Maior"], ["low", "Menor"]] as const).map(([k, nome]) => (
-              <button key={k} type="button" className="jf-tile" aria-pressed={l.mode === k} onClick={() => l.setMode(k)}>{nome}</button>
-            ))}
-          </div>
+    <div className="re-vitrine">
+      <div className="re-linha-teste">
+        <div className="rv-rf-frase re-frase">
+          <SeletorToken titulo="Atributo" valor={s.atributoId} desabilitado={rolling} preferirCima
+            opcoes={ficha.atributos.map((a) => ({ id: a.id, rotulo: a.nome, valor: `+${a.valor}` }))}
+            onEscolher={s.setAtributoId} tag={atributo ? `+${atributo.valor}` : undefined} testId="rolador-atributo" />
+          <span className="rv-rf-mais" aria-hidden="true">+</span>
+          <SeletorToken titulo="Perícia" valor={s.periciaId} desabilitado={rolling} preferirCima direita
+            opcoes={[{ id: SEM_PERICIA, rotulo: "Sem perícia" }, ...ficha.pericias.map((p) => ({ id: p.id, rotulo: p.nome, valor: `+${p.valor}` }))]}
+            onEscolher={s.setPericiaId} tag={pericia ? `+${pericia.valor}` : undefined} testId="rolador-pericia" />
+          <span className="rv-rf-mais" aria-hidden="true">+</span>
+          <span className="re-termo">
+            <span className="re-termo-rot">Mod</span>
+            <Passo rotulo="Modificador" min={-9} max={9} sinal valor={String(s.mods)} desabilitado={rolling}
+              onChange={(v) => s.setMods(Number(v) || 0)} testId="rolador-mod" />
+          </span>
         </div>
-      )}
 
-      <div className="jf-ajustes rv-rf-ajustes">
-        <AjusteMod valor={teste ? s.mods : l.mods} onChange={teste ? s.setMods : l.setMods} />
-        <AjusteCD valor={teste ? s.cdInput : l.cdInput} onChange={teste ? s.setCdInput : l.setCdInput} />
+        <div className="re-formula" aria-label={`d10 mais ${base}: de ${base + 1} a ${base + 10}`} data-testid="rolador-formula">
+          <span className="rv-rf-mais re-igual" aria-hidden="true">=</span>
+          <span className="re-formula-d">d10</span>
+          <span className="re-formula-op">{base >= 0 ? "+" : "−"}</span>
+          <span className="re-formula-n">{Math.abs(base)}</span>
+          <span className="re-formula-faixa">{base + 1}–{base + 10}</span>
+        </div>
+
+        <span className="re-termo re-alvo">
+          <button type="button" className="re-alvo-tipo" onClick={alternarAlvo} disabled={rolling} data-testid="rolador-alvo-tipo"
+            title={contestado ? "Contra o total do oponente. Clique para usar CD" : "Contra uma CD. Clique para teste contestado"}
+            aria-label={contestado ? "Contra o oponente (VS). Trocar para CD" : "Contra CD. Trocar para teste contestado"}>
+            {contestado ? "VS" : "CD"}
+          </button>
+          {contestado
+            ? <Passo rotulo="Total do oponente" min={1} max={99} valor={s.oponenteInput} onChange={s.setOponenteInput}
+                desabilitado={rolling} testId="rolador-alvo" />
+            : <Passo rotulo="Classe de dificuldade" min={1} max={99} vazioPermitido valor={s.cdInput} onChange={s.setCdInput}
+                desabilitado={rolling} testId="rolador-alvo" />}
+        </span>
       </div>
+    </div>
+  );
+}
 
-      {campaignId && <QuemVe valor={visibilidade} onChange={setVisibilidade} ehNarrador={!!ctx?.ehNarrador} />}
+/**
+ * Estado da janela "Rolar Dados" da mesa. Mora no `PainelDados`, que
+ * passa a mesma instância para o cabeçalho (quem rola) e para o corpo.
+ * A rolagem livre não mora aqui: é a Bandeja de Dados do Chat.
+ */
+export function useRoladorF(campaignId: string | null, personagemSugerido: PersonagemSugerido | null) {
+  const r = useRolador(campaignId, personagemSugerido);
+  return { ...r, campaignId, rolando: r.s.rolling };
+}
+export type EstadoRoladorF = ReturnType<typeof useRoladorF>;
 
-      <RollButton variante="f" label={rotulo} disabled={desabilitado}
-        onRoll={teste ? s.doRoll : l.roll} onChargeChange={teste ? s.setCarga : l.setLiveCharge} />
-      <p className="jf-nota">{nota}</p>
+/** No cabeçalho da janela, à esquerda do fechar: quem rola. */
+export function CabecalhoRoladorF({ r }: { r: EstadoRoladorF }) {
+  const { identidades, characterId, setEscolhido, renovarAvatarComFalha, campaignId, rolando } = r;
+  const identAtual = identidades.find((p) => p.id === characterId) ?? identidades[0];
+  // Sem ninguém pra rolar, o espaço fica: é ele que empurra o fechar pra direita.
+  // A conta sem personagem (id vazio) não é uma identidade a escolher.
+  if (!campaignId || !identAtual || identAtual.id === "") return <span className="re-cab-janela" aria-hidden="true" />;
+  return (
+    <span className="re-cab-janela">
+      <SeletorToken titulo="Rolando como" valor={identAtual.id} desabilitado={rolando} classe="rv-rf-ident" direita preferirCima
+        testId="rolador-identidade" frente={<AvatarIdentidade p={identAtual} onFalha={renovarAvatarComFalha} />}
+        depois={<DadosDoPersonagem magista={identAtual.magista} />}
+        opcoes={identidades.map((p) => ({
+          id: p.id, rotulo: p.nome, lado: p.tipo === "pn" ? "pn" as const : "pj" as const, valor: p.tipo === "pn" ? "PN" : "PJ",
+          extra: <DadosDoPersonagem magista={p.magista} />,
+          frente: <AvatarIdentidade p={p} onFalha={renovarAvatarComFalha} />,
+        }))}
+        onEscolher={setEscolhido} />
+    </span>
+  );
+}
+
+/** Corpo da janela: a linha do teste e, embaixo, Rolar + quem vê. */
+export function CorpoRoladorF({ r }: { r: EstadoRoladorF }) {
+  const { s, ctx, erro, visibilidade, setVisibilidade, campaignId, rolando } = r;
+  return (
+    <div className="jf-corpo re-corpo">
+      <ComposicaoTeste s={s} />
+      {erro && <ErroRolagem texto={erro} />}
+      {s.erro && <ErroRolagem texto={s.erro} />}
+      <div className="re-acoes">
+        <RollButton variante="f" label={s.rolling ? "Rolando…" : "Rolar"} disabled={s.rolling || !s.podeRolar}
+          onRoll={s.doRoll} onChargeChange={s.setCarga} />
+        {campaignId && <QuemVeBotao valor={visibilidade} onChange={setVisibilidade} ehNarrador={!!ctx?.ehNarrador} desabilitado={rolando} />}
+      </div>
     </div>
   );
 }

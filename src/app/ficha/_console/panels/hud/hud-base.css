@@ -1,3 +1,5 @@
+@import "../../../../_design/console-fundo.css";
+
 /* =====================================================================
    Base das prévias HUD (Mercado, Equipamento, Magias) — tradução das
    utilidades Tailwind do protótipo `inventario equip magia/` para a
@@ -22,6 +24,7 @@
   --hx-display: var(--fj-display, var(--font-oxanium), "Oxanium", var(--font-chakra), sans-serif);
   --hx-corpo: var(--fj-corpo, var(--font-corpo), system-ui, sans-serif);
   --hx-mono: var(--fj-mono, var(--font-mono), ui-monospace, monospace);
+  --hx-controle-altura: 38px;
 
   /* raridade */
   --hx-r-comum: var(--hx-dim);
@@ -29,7 +32,7 @@
   --hx-r-raro: #8b5cf6;
 
   position: relative; color: var(--hx-ice); font-family: var(--hx-corpo);
-  background: var(--hx-abismo); box-sizing: border-box;
+  background-color: var(--hx-abismo); box-sizing: border-box;
 }
 .hx *, .hx *::before, .hx *::after { box-sizing: border-box; }
 :where(.hx) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -46,23 +49,28 @@
 .hx-cy { color: var(--hx-cy); }
 .hx-semsb { scrollbar-width: none; } .hx-semsb::-webkit-scrollbar { display: none; }
 
+.hx-vazio { display: flex; flex-direction: column; align-items: center; padding: 56px 24px 24px; text-align: center; }
+.hx-vazio-icone {
+  display: grid; place-items: center; width: 94px; height: 84px;
+  color: var(--hx-vazio-cor); background: color-mix(in srgb, var(--hx-vazio-cor) 8.6%, transparent);
+}
+.hx-vazio-icone > svg { width: 32px; height: 32px; }
+.hx-vazio-titulo { margin: 20px 0 0; font: 700 20px var(--hx-display); letter-spacing: normal; text-transform: uppercase; }
+.hx-vazio-descricao { max-width: 270px; margin: 8px 0 0; font: 13px/1.6 var(--hx-corpo); color: var(--hx-dim); }
+.hx-vazio-extra { margin-top: 20px; }
+
 /* chanfros */
 .hx-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .hx-ch-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 .hx-ch-hex { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 .hx-edge {
   padding: 1px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--hx-cy) 70%, transparent), color-mix(in srgb, var(--hx-cy) 12%, transparent) 40%, color-mix(in srgb, var(--hx-cy) 12%, transparent) 70%, color-mix(in srgb, var(--hx-cy) 55%, transparent));
+  background: color-mix(in srgb, var(--hx-cy) 12%, transparent);
 }
 
 /* texturas */
 .hx-scan { background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--hx-cy) 4%, transparent) 0 1px, transparent 1px 3px); }
 .hx-hexgrid { background-image: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--hx-cy) 8%, transparent) 1px, transparent 1.5px); background-size: 22px 22px; }
-.hx-grade::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
-  background-image: linear-gradient(color-mix(in srgb, var(--hx-cy) 6%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--hx-cy) 6%, transparent) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
 
 /* moldura no tamanho do Console (860 × 760), com o cabeçalho canônico */
 .hx-console { position: relative; display: flex; flex-direction: column; width: 860px; height: 760px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--hx-cy) 15%, transparent); background: var(--hx-casco); }
@@ -458,19 +466,22 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 .hx-seta-custo { color: var(--hx-cy) !important; background: transparent !important; font-size: 16px; }
 .hx-seta-custo:not(:disabled):hover { background: rgba(0, 212, 255, .14) !important; }
 
-/* Barra do grimório no desenho da do inventário (.ih-busca / .ih-mercado). */
+/* Barra de busca e catálogo do Grimório e de Escalpos. */
+.hx-barra-catalogo { display: flex; align-items: center; gap: 12px; flex: none; container: hx-barra-catalogo / inline-size; }
 .hx-busca {
-  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 38px; padding: 0 14px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: var(--hx-controle-altura); padding: 0 14px; box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--hx-cy) 25%, transparent); color: var(--hx-dim);
   transition: border-color .15s, background .15s, color .15s;
 }
+.hx-busca > label > svg { display: block; }
 .hx-busca:hover { border-color: color-mix(in srgb, var(--hx-cy) 50%, transparent); }
 .hx-busca:focus-within { border-color: var(--hx-cy); color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 6%, transparent); }
 .hx-busca input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--hx-ice); font-family: var(--hx-corpo); font-size: 15px; }
 .hx-busca input::placeholder { color: color-mix(in srgb, var(--hx-dim) 60%, transparent); }
 .hx-busca-tecla { font-family: var(--hx-mono); font-size: 10px; color: var(--hx-dim) !important; background: transparent !important; }
+.hx-busca-atalho { padding: 1px 5px; border: 1px solid #00d4ff30; font: 10px var(--hx-mono); }
 .hx-catalogo {
-  display: flex !important; align-items: center; gap: 10px; height: 38px; padding: 0 14px !important; flex: none;
+  display: flex !important; align-items: center; gap: 10px; height: var(--hx-controle-altura); padding: 0 14px !important; flex: none;
   border: 1px solid color-mix(in srgb, var(--hx-cy) 40%, transparent) !important; color: var(--hx-cy) !important;
   background: transparent !important; transition: all .15s;
 }
@@ -479,6 +490,10 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 /* Traço escuro sobre o ciano parece mais fino: engrossa no hover. */
 .hx-catalogo svg { transition: stroke-width .15s; }
 .hx-catalogo:hover svg { stroke-width: 2.2; }
+@container hx-barra-catalogo (max-width: 260px) {
+  .hx-catalogo { padding-inline: 10px !important; }
+  .hx-catalogo-rot { display: none; }
+}
 
 /* Janela de AÇÃO DO TOKEN (Atacar / Conjurar / Usar item) no visual do
    HUD de Equipamentos: casco chanfrado, aba de título, seções com
@@ -588,7 +603,7 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 /* ── Equipamentos na ficha compacta (celular) ──────────────────────
    Sem silhueta: os encaixes em grade de duas colunas, em três grupos.
    A gaveta do encaixe e a ficha do item sobem de baixo como folha. */
-.hx-eqc { display: flex; flex-direction: column; gap: 18px; padding: 14px 12px 20px; background: transparent; }
+.hx-eqc { display: flex; flex-direction: column; gap: 18px; padding: 14px 12px 20px; }
 .hx-eqc-titulo { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--hx-cy, #00d4ff); }
 .hx-eqc-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hx-eqc-celula {
@@ -619,3 +634,36 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 @keyframes hx-folha-sobe { from { transform: translateY(100%); } }
 @keyframes hx-folha-veu { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hx-folha, .hx-folha-veu { animation: none; } }
+
+.hx-menu.hx-menu-contexto { max-width: calc(100vw - 16px); outline: none; }
+
+.hx-menu-magia-escolhas { display: grid; gap: 8px; padding: 0 10px 10px; }
+/* 13px + 1px de borda alinham com os 14px do botão Conjurar. */
+.hx-menu-magia-escolhas .rv-seletor-gatilho { padding-inline: 13px; }
+.hx-menu-magia-escolhas .rv-seletor-seta { width: 16px; height: 16px; }
+.hx-menu-magia-grupo { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hx-menu-magia-grupo legend {
+  color: #9fb2c8;
+  font: 600 10px var(--font-corpo), sans-serif;
+  letter-spacing: .12em; text-transform: uppercase;
+}
+.hx-menu-magia-grupo legend { margin-bottom: 5px; padding: 0; }
+.hx-menu-magia-opcoes { display: flex; flex-wrap: wrap; gap: 4px; }
+.hx-menu-magia-opcao { position: relative; flex: 1 1 auto; min-width: 0; }
+.hx-menu-magia-opcao input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.hx-menu-magia-opcao span {
+  display: grid; place-items: center; min-height: 28px; padding: 3px 8px;
+  border: 1px solid #1a3646; background: #081925; color: #9fb2c8;
+  font: 600 11px var(--font-corpo), sans-serif;
+  text-align: center; overflow-wrap: anywhere;
+}
+.hx-menu-magia-opcao input:hover + span { color: #e6f6ff; border-color: var(--k); }
+.hx-menu-magia-opcao input:checked + span {
+  border-color: var(--k); color: var(--k);
+  background: color-mix(in srgb, var(--k) 13%, #081925);
+}
+.hx-menu-magia-opcao input:focus-visible + span { outline: 2px solid var(--k); outline-offset: -2px; }
+.rv-seletor-lista.hx-menu-magia-lista { z-index: 641; }
+.hx-menu-magia-motivo { margin: -4px 10px 10px; color: #9fb2c8; font-size: 11px; }
+.hx-menu-acao:disabled { opacity: .45; cursor: not-allowed; }
+.hx-menu-acao:disabled:hover { background: #00d4ff; letter-spacing: 2px; }

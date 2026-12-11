@@ -24,7 +24,6 @@ import { Check, Chevron, Cross, Dice, DoubleCheck, Half, Warn } from "./icones";
 import { X } from "lucide-react";
 import "./seletor.css";
 import type { TableLogVisibility } from "../../../../../lib/table";
-import type { RupturaSelectionMode } from "../../../../../lib/dice";
 import { ehEnter } from "../../../../_design/teclado";
 
 /* ---- tokens do design ------------------------------------------- */
@@ -61,7 +60,7 @@ export const ACCENTS: Record<string, Accent> = {
  */
 export type ResultKey =
   | "falha_critica"
-  | "falha"
+  | "falha_padrao"
   | "falha_limitada"
   | "sucesso_limitado"
   | "sucesso_padrao"
@@ -86,7 +85,7 @@ export const RESULTS: Record<ResultKey, { label: string; accent: Accent; Icon: t
      leitura de resultado. O que separa uma da outra é o ícone (meia
      marca no sucesso, aviso na falha) e a palavra. */
   falha_limitada: { label: "Falha Limitada", accent: ACCENTS.amber, Icon: Warn },
-  falha: { label: "Falha", accent: ACCENTS.danger, Icon: Cross },
+  falha_padrao: { label: "Falha Padrão", accent: ACCENTS.danger, Icon: Cross },
   falha_critica: { label: "Falha Crítica", accent: ACCENTS.danger, Icon: Cross },
 };
 
@@ -199,9 +198,11 @@ function FichaDado({ valor, keep, cor }: { valor?: number; keep: boolean; cor: s
   );
 }
 
-export function DadosRolados({ dados, maiorDado, dim = false, acento }: {
+export function DadosRolados({ dados, maiorDado, faces = 10, dim = false, acento }: {
   dados: number[];
   maiorDado: number;
+  /** Faces do dado do teste: d10 (cap. 13); logs antigos da regra em d8 passam 8. */
+  faces?: number;
   /** Mantidos por compatibilidade das chamadas; a ficha é estática. */
   size?: number;
   landed?: boolean;
@@ -214,7 +215,7 @@ export function DadosRolados({ dados, maiorDado, dim = false, acento }: {
   const maiorIdx = dados.indexOf(maiorDado);
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5, minHeight: 20 }}>
-      <span style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.06em", color: INK_DIM, marginRight: 2 }}>{dados.length}d8</span>
+      <span style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.06em", color: INK_DIM, marginRight: 2 }}>{dados.length}d{faces}</span>
       {!dim && dados.map((valor, i) => (
         <FichaDado key={i} valor={valor} keep={i === maiorIdx} cor={cor} />
       ))}
@@ -227,7 +228,7 @@ export function DadosRolados({ dados, maiorDado, dim = false, acento }: {
  * cada peça desenhada com o número de lados que ela realmente tem.
  *
  * Separada de `DadosRolados` porque aquela é a fileira do TESTE de
- * Ruptura, onde todo dado é d8 e UM deles (o maior) decide. Aqui os
+ * Ruptura, onde o teste é um d10 só. Aqui os
  * dados são somados e nenhum vale mais que o outro — por isso nenhum
  * acende, a menos que a rolagem diga que o modo foi "maior".
  */
@@ -280,7 +281,7 @@ export function DadosLivres({ termos, maior, acento }: {
  * Sem CD o título é "Sem CD definida", igualzinho ao teste sem CD:
  * uma rolagem livre também é um número sem veredito até alguém dizer
  * contra o que ele corre. Com CD, vira sucesso ou falha — e nada de
- * margem, que é regra do teste de d8, não de uma soma qualquer.
+ * margem, que é regra do teste de d10, não de uma soma qualquer.
  */
 export function FaixaSoma({ base, modificador, total, cd, modo = "sum", nota, testId }: {
   /** Soma (ou maior) dos dados, ANTES do modificador. */
@@ -331,9 +332,15 @@ export function FaixaSoma({ base, modificador, total, cd, modo = "sum", nota, te
 
 /** Uma rolagem já resolvida, no vocabulário que a faixa desenha. */
 export interface RolagemExibida {
+  /** O Dado Normal (d10) que entrou no resultado. */
   maiorDado: number;
-  /** Regra usada para escolher o d8 que entrou no total. */
-  modoSelecao?: RupturaSelectionMode;
+  /** Faces do dado: 10; logs antigos em d8 passam 8. */
+  faces?: number;
+  /**
+   * Atributo somado ao resultado (cap. 13). `null` nos logs antigos em
+   * d8, em que o atributo decidia a quantidade de dados e não somava.
+   */
+  atributo?: { nome: string; valor: number } | null;
   /** Nome da perícia, ou `null` quando o teste é de atributo puro. */
   pericia: string | null;
   periciaValor: number;
@@ -435,7 +442,8 @@ export function FaixaResultado({ r, nota, testIdTotal }: {
             ("maior", "+ mod", "· cd") ficam no cinza: é o contraste
             entre eles e os números que faz a linha ser lida como uma
             conta, e não como um bloco colorido. */}
-        <Parcela>{r.modoSelecao === "lowest" ? "menor" : "maior"} {seg(String(r.maiorDado), acento.hex)}</Parcela>
+        <Parcela>d{r.faces ?? 10} {seg(String(r.maiorDado), acento.hex)}</Parcela>
+        {r.atributo && <Parcela>+ {r.atributo.nome.toLowerCase()} {seg(`+${r.atributo.valor}`, acento.hex)}</Parcela>}
         {r.pericia
           ? <Parcela>+ {r.pericia.toLowerCase()} {seg(`+${r.periciaValor}`, acento.hex)}</Parcela>
           : <Parcela>· sem perícia</Parcela>}
@@ -674,8 +682,8 @@ export function reduzirMovimentoAtivo(): boolean {
 }
 
 /* ================================================================== */
-/*  Rolagem de Ruptura (teste): pool = Atributo (nº d8), pega o MAIOR,  */
-/*  soma bônus da Perícia + modificadores, compara com a CD.            */
+/*  Rolagem de Ruptura (teste): 1d10 + Atributo + Perícia +             */
+/*  modificadores, comparado com a CD ou com o oponente (cap. 13).      */
 /*  Bandeja livre: monta um conjunto qualquer de dados (d4…d20, vários  */
 /*  do mesmo tipo) e rola somando (ou pegando o maior).                 */
 /*                                                                     */
@@ -702,10 +710,10 @@ export const VISIBILIDADES: { v: TableLogVisibility; label: string; dica: string
  * o escolhido marcado pela barra de acento. Fecha com clique fora, Esc
  * ou escolha; setas ↑/↓ andam pela lista.
  */
-export function Select({ label, value, onChange, options, disabled = false, labelOculto = false, className, testId }: {
+export function Select({ label, value, onChange, options, disabled = false, labelOculto = false, className, listaClassName, testId }: {
   label: string; value: string; onChange: (id: string) => void;
   options: { id: string; rotulo: string; valor?: string; icone?: ReactNode }[]; disabled?: boolean;
-  labelOculto?: boolean; className?: string; testId?: string;
+  labelOculto?: boolean; className?: string; listaClassName?: string; testId?: string;
 }) {
   const gatilho = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -752,6 +760,7 @@ export function Select({ label, value, onChange, options, disabled = false, labe
         className="rv-seletor-gatilho"
         aria-haspopup="listbox"
         aria-expanded={pos !== null}
+        aria-controls={pos ? `${idRotulo}-lista` : undefined}
         aria-labelledby={`${idRotulo} ${idRotulo}-valor`}
         data-testid={testId}
         disabled={disabled}
@@ -767,7 +776,8 @@ export function Select({ label, value, onChange, options, disabled = false, labe
       {pos && typeof document !== "undefined" && createPortal(
         <div
           ref={lista}
-          className="rv-seletor-lista"
+          id={`${idRotulo}-lista`}
+          className={`rv-seletor-lista${listaClassName ? ` ${listaClassName}` : ""}`}
           role="listbox"
           aria-label={label}
           style={{ left: pos.left, top: pos.top, minWidth: pos.width }}
@@ -894,8 +904,10 @@ export function CampoCD({ value, onChange }: { value: string; onChange: (v: stri
  * estudo) é o que deixa quem chama fazer o POOL de dados tremer junto
  * — ver `TestPool`/`FreePool`.
  */
-export function RollButton({ label, solid = true, disabled = false, onRoll, onChargeChange, variante = "classica" }: {
+export function RollButton({ label, solid = true, disabled = false, onRoll, onChargeChange, variante = "classica", detalhe }: {
   label: string; solid?: boolean; disabled?: boolean; onRoll: (forca: number) => void; onChargeChange?: (c: number) => void;
+  /** Texto menor depois do rótulo, enquanto não carrega (a fórmula, na janela da ficha). */
+  detalhe?: ReactNode;
   /**
    * "f" = pele da linha F (janela Rolar Dados do VTT): `jf-prim` em
    * largura inteira, chanfro no wrapper (`.rv-rolar-f`, em
@@ -904,7 +916,8 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
    * card de ataque continuam no visual clássico e uma segunda cópia
    * deste botão divergiria no primeiro ajuste de comportamento.
    */
-  variante?: "classica" | "f";
+  /** "ficha" = pele da janela de rolagem da aba Personagem (`.pf-rolar`). */
+  variante?: "classica" | "f" | "ficha";
 }) {
   const [carga, setCarga] = useState(0);
   const [carregando, setCarregando] = useState(false);
@@ -1056,7 +1069,7 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         ? { color: "#08111c", background: sobre ? "#cfeff4" : fundoOcioso, border: `1px solid ${sobre ? "#cfeff4" : ACCENTS.cyan.hex}` }
         : { color: ACCENTS.cyan.hex, background: fundoOcioso, border: `1px solid ${ACCENTS.cyan.hex}88` };
   const rotulo = carregando ? "Solte para lançar!" : label;
-  const ehF = variante === "f";
+  const ehF = variante === "f" || variante === "ficha";
   // Pele F: o idle/hover/desabilitado vêm da folha (`jf-prim`); inline
   // só o que é dinâmico — a cor e o brilho da carga.
   const estiloBotao: CSSProperties = ehF
@@ -1080,11 +1093,13 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         // Chanfro maior que o padrão dos controles (7px): é o botão principal.
         ["--rv-notch" as string]: "12px",
       };
-  const classeBotao = ehF
+  const classeBotao = variante === "ficha"
+    ? `pf-rolar${noMaximo ? " rup-charge-shake" : ""}`
+    : ehF
     ? `jf-prim${carregando ? " is-carga" : ""}${noMaximo ? " rup-charge-shake" : ""}`
     : noMaximo ? "rv-botao-rolar rup-charge-shake" : "rv-botao-rolar";
   return (
-    <div className={ehF ? "rv-rolar-f" : undefined} style={{ position: "relative" }}>
+    <div className={variante === "f" ? "rv-rolar-f" : undefined} style={{ position: "relative" }}>
       {/* flash ao soltar */}
       {estourando && (
         <div className="rup-burst-flash" aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: 0, background: corDaCarga(cargaRef.current), zIndex: 20, pointerEvents: "none" }} />
@@ -1130,6 +1145,7 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         <span className={noMaximo ? "rup-max-pulse" : undefined} style={{ position: "relative", display: "flex", alignItems: "center", gap: 8 }}>
           {!ehF && <Dice width={16} height={16} />}
           {rotulo}
+          {detalhe != null && !carregando && <small>{detalhe}</small>}
         </span>
       </button>
     </div>

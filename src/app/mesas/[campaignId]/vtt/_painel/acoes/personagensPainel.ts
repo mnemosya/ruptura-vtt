@@ -23,6 +23,7 @@ import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
 import {
   acceptCharacterJoin,
   archiveCharacter,
+  bringCharacterCopy,
   listCharacterJoinRequests,
   rejectCharacterJoin,
   releaseCharacterFromCampaign,
@@ -32,6 +33,7 @@ import {
   listArchivedCharactersForNarratorCampaign,
   listCharacterControllers,
   listCharactersForNarratorCampaign,
+  listCharactersToBring,
   listControlledCharacters,
   renameCharacter,
   restoreCharacter,
@@ -536,6 +538,83 @@ export async function criarMeuPersonagemAction(campaignId: string, nome: string)
     return { ok: true, dados: { id: criado.id } };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao criar o personagem.") };
+  }
+}
+
+/* ── Trazer existente ─────────────────────────────────────────────────
+   Narrador e jogador: copia para esta campanha um personagem da própria
+   conta que está em outra campanha ou sem campanha. O original fica onde
+   está (migration 20261204150000). */
+
+export interface PersonagemParaTrazerPainel {
+  characterId: string;
+  nome: string;
+  /** Slug da classe (`progressao.classe_id`); `null` sem classe. */
+  classe: string | null;
+  ranking: string | null;
+  /** Vertente com mais nível investido — só pinta o card. */
+  vertente: string | null;
+  origemCampaignId: string | null;
+  origemNome: string | null;
+  /** Avatar já pronto para `<img>`; `null` cai na sigla. */
+  avatarUrl: string | null;
+}
+
+function vertenteDestaque(niveis: Record<string, number> | undefined): string | null {
+  let melhor: string | null = null;
+  for (const [slug, nivel] of Object.entries(niveis ?? {})) {
+    if (nivel > 0 && (melhor === null || nivel > (niveis![melhor] ?? 0))) melhor = slug;
+  }
+  return melhor;
+}
+
+export async function lerPersonagensParaTrazerAction(
+  campaignId: string,
+): Promise<ResultadoPainel<{ destino: string; personagens: PersonagemParaTrazerPainel[] }>> {
+  const v = await exigirAcessoPainel(campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  try {
+    const client = await getScopedTableClient();
+    const [lista, { data: campanha }] = await Promise.all([
+      listCharactersToBring(campaignId),
+      client.from("campaigns").select("name").eq("id", campaignId).maybeSingle(),
+    ]);
+    // Imagens da biblioteca assinadas numa ida só; avatar pessoal sai pela rota própria.
+    const ids = lista.map((p) => p.avatarImageId).filter((id): id is string => !!id);
+    const assinados = ids.length ? await assinarDownloadUrls(ids, v.acesso.user.id).catch(() => new Map<string, string>()) : new Map<string, string>();
+    const { urlAvatarPessoal } = await import("../../../../../../lib/character/avatarPessoal");
+    return {
+      ok: true,
+      dados: { destino: (campanha as { name: string } | null)?.name ?? "Esta campanha", personagens: lista.map((p) => {
+        const progressao = (p.payload as { progressao?: { ranking?: string; classe_id?: string } }).progressao;
+        return {
+          characterId: p.characterId,
+          nome: p.nome,
+          classe: progressao?.classe_id ?? null,
+          ranking: progressao?.ranking ?? null,
+          vertente: vertenteDestaque(p.payload?.niveis_vertente),
+          origemCampaignId: p.origemCampaignId,
+          origemNome: p.origemNome,
+          avatarUrl: (p.avatarImageId && assinados.get(p.avatarImageId)) || urlAvatarPessoal(p.characterId, p.avatarPath),
+        };
+      }) },
+    };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao carregar seus personagens.") };
+  }
+}
+
+export async function trazerPersonagemAction(campaignId: string, characterId: string): Promise<ResultadoPainel<{ id: string }>> {
+  const v = await exigirAcessoPainel(campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  try {
+    const copia = await bringCharacterCopy(characterId, campaignId);
+    // A cara vem junto; falhar aqui deixa a cópia só com a sigla.
+    const { copiarAvatarParaCopia } = await import("../../../../../../lib/character/avatarPessoal");
+    await copiarAvatarParaCopia(characterId, copia.id).catch(() => {});
+    return { ok: true, dados: { id: copia.id } };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao trazer o personagem.") };
   }
 }
 

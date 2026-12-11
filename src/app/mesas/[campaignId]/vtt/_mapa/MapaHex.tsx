@@ -16,12 +16,17 @@
  * alvo de hover/clique e portadora de estado (terreno, área, alcance).
  */
 
+import { RetratoMoldurado } from "./RetratoMoldurado";
+import { corDoEstilo } from "../../../../../lib/vtt/estiloToken";
+import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
+import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ORDEM_CENA_PADRAO, type CamadaCenaId } from "../_ferramentas/camadasPreferencias";
 import { GLIFO_DO_SINAL, SINAIS_MARCA } from "../_dominio/sinaisDeMarca";
 import {
   type Hex,
   TAMANHOS,
+  contornoDaPegada,
   hexIguais,
   hexKey,
   hexLinha,
@@ -110,6 +115,12 @@ import { ehEnter } from "../../../../_design/teclado";
 const COR_JA_AGIU = "#5f7492";
 
 export const TAM = 26; // raio do hexágono em px do mundo
+function translacaoObjeto(deslocamento?: PontoAxial) {
+  if (!deslocamento || (!deslocamento.q && !deslocamento.r)) return undefined;
+  const { x, y } = hexParaPixel(deslocamento, TAM);
+  return `translate(${x} ${y})`;
+}
+
 /** Hex da célula marcada, um pouco por dentro da grade (raio 23 de 26) pra não encostar na linha. */
 const HEX_MARCA = [0, 1, 2, 3, 4, 5].map((k) => { const a = (Math.PI / 3) * k - Math.PI / 2; return `${(23 * Math.cos(a)).toFixed(2)},${(23 * Math.sin(a)).toFixed(2)}`; }).join(" ");
 
@@ -192,17 +203,6 @@ export interface EstadoVisualToken {
    fonte da Forja de Refratário. */
 const COR_VERTENTE: Record<TokenApresentacao["vertente"], string> = CORES_VERTENTE;
 
-/** Aparência de cada tipo de objeto — cor de topo e de lateral (dá volume). */
-const APARENCIA_OBJETO: Record<string, { topo: string; lado: string; traco: string }> = {
-  conteiner: { topo: "#1d3a4a", lado: "#122530", traco: "#2f6b84" },
-  veiculo: { topo: "#31252e", lado: "#1d151c", traco: "#6b4a5c" },
-  entulho: { topo: "#2a2721", lado: "#1a1815", traco: "#5a5142" },
-  muro: { topo: "#24262b", lado: "#161719", traco: "#4a4d55" },
-  barril: { topo: "#2b3320", lado: "#1a2014", traco: "#5d6f42" },
-  grade: { topo: "#22303a", lado: "#151f26", traco: "#4d7a8c" },
-  banca: { topo: "#332a1f", lado: "#201a13", traco: "#6b573c" },
-};
-
 /** Ordem de força de grau de cobertura — usada pela sugestão da régua de medir. */
 const ORDEM_GRAU: Record<string, number> = { parcial: 1, maior: 2, total: 3 };
 
@@ -251,7 +251,10 @@ function hintParaObjeto(o: ObjetoCena): Omit<HintMapa, "x" | "y"> {
   return {
     titulo: o.nome,
     classificacao: `${grau.rotulo} · Categoria ${categoria.rotulo}`,
-    detalhes: temPd ? [`PD ${o.pd}/${o.pdMax}${danificado ? " · Danificado" : ""}`] : [],
+    detalhes: [
+      ...(o.preset === "porta" || o.preset === "janela" ? [o.trancada ? "Trancada" : o.aberta ? "Aberta" : "Fechada"] : []),
+      ...(temPd ? [`PD ${o.pd}/${o.pdMax}${danificado ? " · Danificado" : ""}`] : []),
+    ],
     efeito: grau.efeito,
   };
 }
@@ -321,6 +324,9 @@ export interface PropsMapaHex {
    * visível e clicável, nunca só decorativa.
    */
   terrenoReal?: MapaTerreno;
+  /** Pintura visível do chão. Os bloqueios de objetos já têm arte própria. */
+  terrenoPintado?: MapaTerreno;
+  objetoSelecionadoId?: string | null;
   /** Ferramenta ativa — controla se o mapa aceita arrastar token / pintar célula. */
   // Espelha `FerramentaId` (`_ferramentas/controlador.ts`) — repetido
   // como literal para o mapa não depender do módulo de ferramentas.
@@ -480,13 +486,12 @@ export interface PropsMapaHex {
   onApagarMedicao?: (id: string) => void;
   /** Ferramenta "Objetos" ativa + clique num objeto já persistido — seleciona pra excluir (não pra criar). */
   onSelecionarObjeto?: (id: string) => void;
-  /**
-   * Objeto sendo REPOSICIONADO agora (rascunho local, ainda não confirmado)
-   * — fica "fantasma" (sem captura de ponteiro, opacidade reduzida) pra o
-   * clique no mesmo lugar acertar a CÉLULA embaixo (alternar do rascunho),
-   * não reabrir a seleção do próprio objeto por cima dele.
-   */
-  objetoEmMovimentoId?: string | null;
+  onInteragirAbertura?: (id: string, aberta: boolean) => void;
+  presetColocacao?: TipoDesenho;
+  aberturaNaColocacao?: boolean;
+  encaixarObjetosNaGrade?: boolean;
+  onMoverObjeto?: (id: string, celulas: Hex[], deslocamento: PontoAxial, rotacao: number) => void;
+  onColocarObjeto?: (celulas: Hex[], deslocamento: PontoAxial) => void | Promise<void>;
 
   /**
    * Marcações PERSISTIDAS (ferramenta "Marcar") — camada mínima desta
@@ -520,7 +525,7 @@ export interface PropsMapaHex {
    * = célula vazia). Nunca compete com pan: só dispara quando o
    * movimento total do gesto ficou abaixo do limiar de arrasto.
    */
-  onMenuContextual?: (info: { clientX: number; clientY: number; tokenId: string | null; hex: Hex }) => void;
+  onMenuContextual?: (info: { clientX: number; clientY: number; tokenId: string | null; objetoId?: string; hex: Hex }) => void;
   /** Shift + botão direito: alterna target sem seleção, cartão ou pan. */
   onAlternarAlvo?: (tokenId: string) => void;
 
@@ -656,6 +661,8 @@ export function MapaHex({
   onFecharCartaoToken,
   onClicarCelula,
   terrenoReal,
+  terrenoPintado = terrenoReal,
+  objetoSelecionadoId,
   ferramenta = "interagir",
   podeMoverToken,
   onSoltarToken,
@@ -671,7 +678,7 @@ export function MapaHex({
   reguasAoVivo,
   onApagarMedicao,
   onSelecionarObjeto,
-  objetoEmMovimentoId,
+  onInteragirAbertura, encaixarObjetosNaGrade = true, onMoverObjeto, presetColocacao, aberturaNaColocacao, onColocarObjeto,
   marcas,
   onClicarMarca,
   anotacoes,
@@ -769,7 +776,6 @@ export function MapaHex({
   };
 
   const dHex = hexPath(TAM);
-  const dHexInner = hexPath(TAM - 1.5);
 
   // Limites do mundo, pra centralizar o viewBox.
   const { minX, minY, maxX, maxY } = useMemo(() => {
@@ -833,6 +839,133 @@ export function MapaHex({
     const { zoom: z, pan: pa } = zoomPanAtualRef.current;
     return { x: (p.x - pa.x) / z, y: (p.y - pa.y) / z };
   }, []);
+  const gestoObjeto = useRef<{ id: number; inicio: Hex; ultima: Hex; deslocamento: PontoAxial; marcadas: Map<string, CelulaObjeto> } | null>(null);
+  const proximoEnvio = useRef(0);
+  const [objetosEmEnvio, setObjetosEmEnvio] = useState<{
+    id: number; cenaId?: string | null; tipo: TipoDesenho; celulas: Hex[]; deslocamento: PontoAxial; aberta?: boolean;
+  }[]>([]);
+  const [deslocamentoPrevia, setDeslocamentoPrevia] = useState({ q: 0, r: 0 });
+  const [previaObjeto, setPreviaObjeto] = useState<Hex[]>([]);
+  const cancelarColocacao = useCallback(() => {
+    gestoObjeto.current = null;
+    setPreviaObjeto([]);
+  }, []);
+  useEffect(() => {
+    cancelarColocacao();
+    const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape" && gestoObjeto.current) cancelarColocacao(); };
+    window.addEventListener("keydown", aoTeclar);
+    window.addEventListener("blur", cancelarColocacao);
+    return () => {
+      window.removeEventListener("keydown", aoTeclar);
+      window.removeEventListener("blur", cancelarColocacao);
+    };
+  }, [ferramenta, presetColocacao, encaixarObjetosNaGrade, anotacoesSceneId, cancelarColocacao]);
+
+  const arrastoObjeto = useRef<{ pointerId: number; objetoId: string; girar: boolean; x: number; y: number } | null>(null);
+  const [giroArrasto, setGiroArrasto] = useState(0);
+  const suprimirClique = useRef(false);
+  const [translacaoArrasto, setTranslacaoArrasto] = useState<PontoAxial | null>(null);
+  const cancelarArrastoObjeto = useCallback(() => {
+    arrastoObjeto.current = null;
+    setGiroArrasto(0);
+    setTranslacaoArrasto(null);
+  }, []);
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape") cancelarArrastoObjeto(); };
+    window.addEventListener("keydown", aoTeclar);
+    window.addEventListener("blur", cancelarArrastoObjeto);
+    return () => {
+      window.removeEventListener("keydown", aoTeclar);
+      window.removeEventListener("blur", cancelarArrastoObjeto);
+      cancelarArrastoObjeto();
+    };
+  }, [ferramenta, anotacoesSceneId, encaixarObjetosNaGrade, cancelarArrastoObjeto]);
+
+  function aplicarGiro(objeto: ObjetoCena, passos: number, soltar: boolean) {
+    const destino = girarObjeto(objeto.celulas, objeto.deslocamento ?? { q: 0, r: 0 }, passos);
+    if (destino.celulas.some(c => {
+      const col = c.q + Math.floor(c.r/2);
+      return col < 0 || col >= cena.largura || c.r < 0 || c.r >= cena.altura;
+    })) return;
+    if (!soltar) setGiroArrasto(passos);
+    else if (passos % 6) onMoverObjeto?.(objeto.id, destino.celulas, destino.deslocamento, ((objeto.rotacao ?? 0) + passos + 6) % 6);
+  }
+
+  function iniciarManipulacao(e: React.PointerEvent<SVGElement>, objeto: ObjetoCena, girar: boolean) {
+    if (e.button !== 0 || !e.isPrimary || !onMoverObjeto || cBloqueada("objetos") || objeto.travado) return;
+    const ponto = pontoMundo(e.clientX, e.clientY);
+    if (!ponto) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    suprimirClique.current = girar;
+    arrastoObjeto.current = { pointerId: e.pointerId, objetoId: objeto.id, girar, ...ponto };
+    onSelecionarObjeto?.(objeto.id);
+    setHint(null);
+  }
+
+  function moverPeca(e: React.PointerEvent<SVGGElement>, objeto: ObjetoCena, soltar: boolean) {
+    const gesto = arrastoObjeto.current;
+    if (gesto?.pointerId !== e.pointerId || gesto.objetoId !== objeto.id) return;
+    const ponto = pontoMundo(e.clientX, e.clientY);
+    if (soltar) cancelarArrastoObjeto();
+    if (!ponto) return;
+    const dx = ponto.x - gesto.x, dy = ponto.y - gesto.y;
+    const origem = objeto.deslocamento ?? { q: 0, r: 0 };
+    if (gesto.girar) {
+      const centro = hexParaPixel(centroObjeto(objeto.celulas), TAM);
+      const offset = hexParaPixel(origem, TAM);
+      const x = centro.x + offset.x, y = centro.y + offset.y;
+      const delta = Math.atan2(ponto.y-y, ponto.x-x) - Math.atan2(gesto.y-y, gesto.x-x);
+      aplicarGiro(objeto, Math.round(delta/(Math.PI/3)), soltar);
+      return;
+    }
+    if (Math.hypot(dx, dy) < 2) {
+      setTranslacaoArrasto(null);
+      return;
+    }
+    suprimirClique.current = true;
+    const base = hexParaPixel(origem, TAM);
+    const inteira = pixelParaHex(base.x + dx, base.y + dy, TAM);
+    const total = encaixarObjetosNaGrade ? inteira : pixelParaHexExato(base.x + dx, base.y + dy, TAM);
+    const celulas = objeto.celulas.map(c => ({ ...c, q: c.q + inteira.q, r: c.r + inteira.r }));
+    if (celulas.some(c => {
+      const col = c.q + Math.floor(c.r / 2);
+      return col < 0 || col >= cena.largura || c.r < 0 || c.r >= cena.altura;
+    })) return;
+    if (!soltar) setTranslacaoArrasto(total);
+    else if (Math.abs(total.q - origem.q) + Math.abs(total.r - origem.r) > 0.000001) {
+      onMoverObjeto?.(objeto.id, celulas, { q: total.q - inteira.q, r: total.r - inteira.r }, objeto.rotacao ?? 0);
+    }
+  }
+
+  function avancarColocacao(e: React.PointerEvent) {
+    const gesto = gestoObjeto.current;
+    if (!gesto || gesto.id !== e.pointerId) return;
+    const pt = pontoMundo(e.clientX, e.clientY);
+    if (!pt) return;
+    const delta = hexParaPixel(gesto.deslocamento, TAM);
+    const h = pixelParaHex(pt.x - delta.x, pt.y - delta.y, TAM);
+    const coluna = h.q + Math.floor(h.r / 2);
+    if (h.r < 0 || h.r >= cena.altura || coluna < 0 || coluna >= cena.largura) return;
+    const rigido = presetColocacao !== "muro" && presetColocacao !== "entulho" && presetColocacao !== "barril";
+    if (rigido || (!encaixarObjetosNaGrade && presetColocacao !== "barril")) {
+      const ponta = encaixarObjetosNaGrade ? h : pixelParaHexExato(pt.x - delta.x, pt.y - delta.y, TAM);
+      const linha = linhaDoObjeto(gesto.inicio, h, ponta);
+      if (!linha.length || linha.some(c => c.q + Math.floor(c.r/2) < 0 || c.q + Math.floor(c.r/2) >= cena.largura)) return;
+      gesto.marcadas = new Map(linha.map(c => [hexKey(c), c]));
+      setPreviaObjeto(linha);
+      return;
+    }
+    if (hexIguais(h, gesto.ultima)) return;
+    for (const passo of hexLinha(gesto.ultima, h)) {
+      const col = passo.q + Math.floor(passo.r / 2);
+      if (gesto.marcadas.size >= 64) break;
+      if (col >= 0 && col < cena.largura) gesto.marcadas.set(hexKey(passo), passo);
+    }
+    gesto.ultima = h;
+    setPreviaObjeto([...gesto.marcadas.values()]);
+  }
+
   const [tracoPreview, setTracoPreview] = useState<PontoAxial[]>([]);
   const [movimentoAnotacao, setMovimentoAnotacao] = useState<{ id: string; dq: number; dr: number } | null>(null);
   const limparGestoAnotacaoRef = useRef<(() => void) | null>(null);
@@ -1892,11 +2025,12 @@ export function MapaHex({
       if (e.button===2 && panOrigemRef.current && panDistanciaRef.current < LIMIAR_ARRASTO_PX) {
         const alvo = document.elementFromPoint(e.clientX, e.clientY);
         const tokenId = alvo?.closest(".rv-token")?.getAttribute("data-token-id") ?? null;
+        const objetoId = !tokenId ? alvo?.closest("[data-objeto-id]")?.getAttribute("data-objeto-id") ?? undefined : undefined;
         const p = pontoMundoRef.current(e.clientX, e.clientY);
         const hex = p ? pixelParaHex(p.x, p.y, TAM) : { q: 0, r: 0 };
         if(panOrigemRef.current.shift && panOrigemRef.current.targetId && onAlternarAlvo) {
           if(tokenId===panOrigemRef.current.targetId)onAlternarAlvo(tokenId);
-        } else onMenuContextual?.({ clientX: e.clientX, clientY: e.clientY, tokenId, hex });
+        } else onMenuContextual?.({ clientX: e.clientX, clientY: e.clientY, tokenId, objetoId, hex });
       }
       panRef.current = null;
       panOrigemRef.current = null;
@@ -2442,6 +2576,7 @@ export function MapaHex({
     <svg
       ref={svgRef}
       className="rv-mapa"
+      style={ferramenta === "objetos" ? { touchAction: "none" } : undefined}
       viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
@@ -2565,6 +2700,18 @@ export function MapaHex({
           onPointerDown={(e) => {
             const celula = celulaDoAlvo(e.target);
             if (!celula) return;
+            if (ferramenta === "objetos" && presetColocacao && onColocarObjeto) {
+              if (e.button !== 0 || !e.isPrimary || cBloqueada("objetos") || gestoObjeto.current) return;
+              const pt = pontoMundo(e.clientX, e.clientY);
+              if (!pt) return;
+              const exato = pixelParaHexExato(pt.x, pt.y, TAM);
+              const deslocamento = encaixarObjetosNaGrade ? { q: 0, r: 0 } : { q: exato.q - celula.q, r: exato.r - celula.r };
+              setDeslocamentoPrevia(deslocamento);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              gestoObjeto.current = { id: e.pointerId, inicio: celula, ultima: celula, deslocamento, marcadas: new Map([[hexKey(celula), celula]]) };
+              setPreviaObjeto([celula]);
+              return;
+            }
             if ((ferramenta === "terreno" || ferramenta === "objetos") && onPressCelula && !cBloqueada("terrenoFuncional")) {
               if (e.button !== 0) return;
               setPintando(true);
@@ -2575,6 +2722,25 @@ export function MapaHex({
               iniciarCaixa(e);
             }
           }}
+          onPointerMove={avancarColocacao}
+          onPointerUp={e => {
+            const gesto = gestoObjeto.current;
+            if (!gesto || gesto.id !== e.pointerId) return;
+            avancarColocacao(e);
+            cancelarColocacao();
+            const celulas = [...gesto.marcadas.values()];
+            const envio = onColocarObjeto?.(celulas, gesto.deslocamento);
+            if (envio && presetColocacao) {
+              const id = ++proximoEnvio.current;
+              const objeto = { id, cenaId: anotacoesSceneId, tipo: presetColocacao, celulas,
+                deslocamento: gesto.deslocamento, aberta: aberturaNaColocacao };
+              setObjetosEmEnvio(anteriores => [...anteriores, objeto]);
+              const encerrar = () => setObjetosEmEnvio(anteriores => anteriores.filter(o => o.id !== id));
+              void envio.then(encerrar, encerrar);
+            }
+          }}
+          onLostPointerCapture={e => { if (gestoObjeto.current?.id === e.pointerId) cancelarColocacao(); }}
+          onPointerCancel={e => { if (gestoObjeto.current?.id === e.pointerId) cancelarColocacao(); }}
           onPointerOver={(e) => {
             if ((ferramenta !== "terreno" && ferramenta !== "objetos") || !pintando || !onEntrarCelulaPintando || cBloqueada("terrenoFuncional")) return;
             const celula = celulaDoAlvo(e.target);
@@ -2622,7 +2788,7 @@ export function MapaHex({
             distinto do terreno decorativo de `cena.terrenos` (acima,
             hoje sempre vazio), pra nunca prometer efeito que não
             existe. ── */}
-        {terrenoReal && terrenoReal.size > 0 && cVisivel("terrenoFuncional") && (
+        {terrenoPintado && terrenoPintado.size > 0 && cVisivel("terrenoFuncional") && (
           <g className="rv-camada-terreno-real" pointerEvents="none">
             {/* `pointerEvents="none"` — camada puramente decorativa
                 (hachura + rótulo ×2/X), desenhada POR CIMA da grade no
@@ -2630,7 +2796,7 @@ export function MapaHex({
                 célula por baixo, que é quem tem os handlers do tooltip
                 de terreno — achado real ao testar: passar o mouse
                 numa célula com terreno nunca disparava a hint. */}
-            {[...terrenoReal.entries()].map(([key, tipo]) => {
+            {[...terrenoPintado.entries()].map(([key, tipo]) => {
               const [q, r] = key.split(",").map(Number);
               const p = hexParaPixel({ q, r }, TAM);
               return (
@@ -2933,28 +3099,51 @@ export function MapaHex({
              nunca é montado. */
           onPointerDown={ferramenta === "interagir" && onSelecionarCaixa ? iniciarCaixa : undefined}
         >
+          {objetosEmEnvio.filter(o => o.cenaId === anotacoesSceneId).map(o =>
+            <g key={o.id} pointerEvents="none" transform={translacaoObjeto(o.deslocamento)}>
+              <ArteObjeto tipo={o.tipo} celulas={o.celulas} aberta={o.aberta} raio={TAM}/>
+            </g>
+          )}
+          {presetColocacao && previaObjeto.length > 0 && <g transform={translacaoObjeto(deslocamentoPrevia)} opacity=".8" pointerEvents="none">
+            <ArteObjeto tipo={presetColocacao} celulas={previaObjeto} aberta={aberturaNaColocacao} raio={TAM}/>
+            {contornoDaPegada(previaObjeto, TAM).map(d => <path key={d} d={d} fill="none" stroke="#61e2e5"/>)}
+          </g>}
           {cena.objetos.map((o) => {
-            const ap = APARENCIA_OBJETO[o.tipo] ?? APARENCIA_OBJETO.entulho;
+            const tipo = o.preset ?? (o.tipo === "banca" ? "mesa" : o.tipo);
+            const podeInteragir = ferramenta === "interagir" && !!onInteragirAbertura && (tipo === "porta" || tipo === "janela");
+            const ativar = () => onInteragirAbertura?.(o.id, !!o.aberta);
             const danificado = o.pd !== null && o.pdMax !== null && o.pd < o.pdMax;
-            const movendoEste = o.id === objetoEmMovimentoId;
+            const manipulavel = Boolean(onMoverObjeto) && !o.travado && !cBloqueada("objetos") && (ferramenta === "objetos" || ferramenta === "interagir");
+            const selecionado = objetoSelecionadoId === o.id;
+            const movendoEste = selecionado && manipulavel;
+            const centro = movendoEste && o.celulas.length ? hexParaPixel(centroObjeto(o.celulas), TAM) : null;
+            const angulo = (o.rotacao ?? 0) * Math.PI/3;
+            const nx = Math.sin(angulo), ny = -Math.cos(angulo);
+            const alcance = centro ? TAM + 13 + Math.max(...o.celulas.map(c => {
+              const p = hexParaPixel(c, TAM);
+              return (p.x-centro.x)*nx + (p.y-centro.y)*ny;
+            })) : 0;
+            const translacao = translacaoObjeto(movendoEste && translacaoArrasto ? translacaoArrasto : o.deslocamento);
             return (
               <g
                 key={o.id}
                 className="rv-objeto"
-                aria-label={o.nome}
-                // Nunca `pointer-events: none` por camada/ferramenta — o
-                // objeto continua um alvo de ponteiro de verdade; o
-                // comportamento muda conforme a ferramenta ativa, não por
-                // bloqueio de camada. Pra Medir, a origem/destino usa a
-                // posição do ponteiro convertida em hex (não uma célula
-                // fixa do objeto) porque a cobertura pode ocupar várias
-                // células com forma irregular. A ÚNICA exceção é ESTE
-                // objeto específico enquanto reposicionado (rascunho local
-                // ainda não confirmado): vira fantasma pra o clique no
-                // mesmo lugar acertar a célula embaixo, não reabrir a
-                // seleção dele mesmo por cima do próprio rascunho.
-                style={movendoEste ? { pointerEvents: "none", opacity: 0.35 } : undefined}
+                transform={centro && giroArrasto ? `${translacao ?? ""} rotate(${giroArrasto*60} ${centro.x} ${centro.y})` : translacao}
+                data-objeto-id={o.id}
+                aria-label={podeInteragir ? `${o.aberta ? "Fechar" : "Abrir"} ${o.nome}${o.trancada ? " (trancada)" : ""}` : o.nome}
+                role={podeInteragir ? "button" : undefined}
+                tabIndex={podeInteragir ? 0 : undefined}
+                onClick={podeInteragir ? e => { e.stopPropagation(); if (!suprimirClique.current || !manipulavel) ativar(); suprimirClique.current = false; } : undefined}
+                onKeyDown={podeInteragir ? e => {
+                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) ativar(); }
+                } : undefined}
+                style={manipulavel ? { cursor: translacaoArrasto ? "grabbing" : "grab", touchAction: "none" } : undefined}
+                onPointerMove={manipulavel ? e => moverPeca(e, o, false) : undefined}
+                onPointerUp={manipulavel ? e => moverPeca(e, o, true) : undefined}
+                onPointerCancel={manipulavel ? cancelarArrastoObjeto : undefined}
+                onLostPointerCapture={manipulavel ? cancelarArrastoObjeto : undefined}
                 onPointerDown={
+                  manipulavel ? e => iniciarManipulacao(e, o, false) :
                   ferramenta === "medir"
                     ? (e) => {
                         if (e.button !== 0) return;
@@ -2964,39 +3153,37 @@ export function MapaHex({
                       }
                     : ferramenta === "objetos" && onSelecionarObjeto
                       ? (e) => { if (e.button === 0) onSelecionarObjeto(o.id); }
-                      : undefined
+                      : podeInteragir ? e => { if (e.button === 0) e.stopPropagation(); } : undefined
                 }
-                onMouseEnter={(e) => setHint({ ...hintParaObjeto(o), x: e.clientX, y: e.clientY })}
+                onMouseEnter={movendoEste ? undefined : (e) => setHint({ ...hintParaObjeto(o), x: e.clientX, y: e.clientY })}
                 onMouseMove={(e) => setHint((h) => (h ? { ...h, x: e.clientX, y: e.clientY } : h))}
                 onMouseLeave={() => setHint((h) => (h ? null : h))}
               >
-                {/* Sombra projetada — dá profundidade sem imagem. */}
-                {o.celulas.map((c) => {
+                {o.celulas.map(c => {
                   const p = hexParaPixel(c, TAM);
-                  return <path key={`s-${hexKey(c)}`} d={dHexInner} transform={`translate(${p.x + 3} ${p.y + 5})`} fill="#05080c" opacity="0.55" />;
+                  return <path key={hexKey(c)} d={dHex} transform={`translate(${p.x} ${p.y})`} fill="transparent"/>;
                 })}
-                {o.celulas.map((c) => {
-                  const p = hexParaPixel(c, TAM);
-                  return (
-                    <g key={hexKey(c)} transform={`translate(${p.x} ${p.y})`}>
-                      <path d={dHexInner} fill={ap.lado} />
-                      <path d={hexPath(TAM - 4)} fill={ap.topo} stroke={ap.traco} strokeWidth="1" />
-                      {o.tipo === "grade" && (
-                        <g stroke={ap.traco} strokeWidth="1.1" opacity="0.75">
-                          <line x1={-10} y1={-10} x2={10} y2={10} /><line x1={10} y1={-10} x2={-10} y2={10} />
-                        </g>
-                      )}
-                      {o.tipo === "barril" && <circle r={8} fill="none" stroke={ap.traco} strokeWidth="1.4" opacity="0.8" />}
-                      {/* Rachadura só na PRIMEIRA célula do objeto: uma
-                          marca por cobertura danificada comunica o
-                          estado; repetir em cada célula virava ruído
-                          que competia com os tokens. */}
-                      {danificado && hexKey(c) === hexKey(o.celulas[0]) && (
-                        <path d="M-6,-8 L1,-1 L-3,2 L5,9" fill="none" stroke="#ff5f74" strokeWidth="1.6" opacity="0.9" />
-                      )}
-                    </g>
-                  );
-                })}
+                <ArteObjeto tipo={tipo} celulas={o.celulas} aberta={o.aberta} raio={TAM} rotacao={o.rotacao}/>
+                {objetoSelecionadoId === o.id && contornoDaPegada(o.celulas, TAM).map(d =>
+                  <path key={d} d={d} fill="none" stroke="#61e2e5" strokeWidth="1.5" pointerEvents="none"/>)}
+                {centro && <g className="rv-area-alca rv-area-alca--direcao" transform={`translate(${centro.x + nx*alcance} ${centro.y + ny*alcance}) rotate(${(o.rotacao ?? 0)*60})`}>
+                  <path d="M0 0v13" stroke="#00d4ff" pointerEvents="none"/>
+                  <circle r={5} fill="#00d4ff" stroke="#0b141c" strokeWidth={1.2} pointerEvents="none"/>
+                  <circle r={13} fill="transparent" role="slider" tabIndex={0} aria-label={`Girar ${o.nome}`}
+                    aria-valuemin={0} aria-valuemax={300} aria-valuenow={((o.rotacao ?? 0)+giroArrasto+6)%6*60}
+                    style={{cursor:"grab"}} onPointerDown={e => iniciarManipulacao(e, o, true)}
+                    onClick={e => e.stopPropagation()}
+                    onKeyDown={e => {
+                      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                        e.preventDefault(); e.stopPropagation();
+                        aplicarGiro(o, e.key === "ArrowRight" ? 1 : -1, true);
+                      }
+                    }}/>
+                </g>}
+                {danificado && o.celulas.length > 0 && (() => {
+                  const p = hexParaPixel(o.celulas[0], TAM);
+                  return <path transform={`translate(${p.x} ${p.y})`} d="M-6,-8 L1,-1 L-3,2 L5,9" fill="none" stroke="#ff5f74" strokeWidth="1.6" pointerEvents="none"/>;
+                })()}
               </g>
             );
           })}
@@ -3809,6 +3996,9 @@ function Token({
       {/* Já agiu: o anel "descansa" — tracejado e neutro, sem a cor do
           lado. O token em si não apaga nem é riscado: apagado + riscado
           lia como morto (ver o selo de visto mais abaixo). */}
+      {token.estilo ? (
+        <RetratoMoldurado token={token} raio={raio} cor={jaAgiuMarca ? COR_JA_AGIU : corDoEstilo(token.estilo.cor)} />
+      ) : (<>
       <circle data-token-disco="" r={raio} fill="#0d141b" stroke={jaAgiuMarca ? COR_JA_AGIU : cor} strokeWidth={estado.selecionado ? 3 : 2}
         strokeDasharray={jaAgiuMarca ? "4 3" : token.lado === "neutro" ? "5 4" : undefined} />
       {/* PN: anel serrilhado por FORMA (não só cor) */}
@@ -3862,6 +4052,7 @@ function Token({
           {token.sigla}
         </text>
       )}
+      </>)}
 
       {/* ── Orientação, setor traseiro e alça de rotação — DELIBERADAMENTE
           antes dos rótulos/indicadores abaixo (PV, condições, cadeado,

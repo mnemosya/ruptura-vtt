@@ -968,23 +968,10 @@ html:has(.v1.ra-root) { scrollbar-gutter: stable; background: #06121c; }
    cobre a área e se dissolve (0,7s após 0,25s), enquanto o fundo pousa do
    mergulho (escala 1,12 → 1) e a casca entra logo depois do véu começar a
    abrir. Só na chegada (ChegadaDoLogin acende `data-ativa` por 1,7s). */
-.v1-chegada { display: none; }
-.v1-chegada[data-ativa] {
-  position: fixed; inset: 0; z-index: 9990; pointer-events: none;
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: repeating-linear-gradient(0deg, rgba(0,212,255,0.05) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, rgba(7, 9, 15, 0.82) 0%, #07090f 75%);
-  font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.32em; color: rgba(143, 236, 255, 0.85);
-  animation: v1-chegada-abre 0.7s cubic-bezier(0.23, 1, 0.32, 1) 0.25s both;
-}
-.v1-chegada-ponto {
-  width: 6px; height: 6px; border-radius: 50%; background: #00d4ff; box-shadow: 0 0 8px #00d4ff;
-  animation: v1-pisca 0.9s ease-in-out infinite;
-}
 body:has(.v1-chegada[data-ativa]) .v1-fundo { animation: v1-chegada-pousa 1.4s cubic-bezier(0.23, 1, 0.32, 1) both; }
 body:has(.v1-chegada[data-ativa]) .v1-e1 { animation-delay: 0.4s; }
 body:has(.v1-chegada[data-ativa]) .v1-e2 { animation-delay: 0.46s; }
 body:has(.v1-chegada[data-ativa]) .v1-e3 { animation-delay: 0.54s; }
-@keyframes v1-chegada-abre { from { opacity: 1; } to { opacity: 0; } }
 @keyframes v1-chegada-pousa { from { transform: scale(1.12); } to { transform: none; } }
 
 /* ═════════════════════════ Encaixe: celular, tablet e toque ═════════════════════════

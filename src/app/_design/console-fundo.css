@@ -1,0 +1,25 @@
+/* Fundo de Equipamento, compartilhado pelos módulos do Console. */
+:is(.rc-tabsarea-main, .rc-fundo-modulo) {
+  --rc-fundo-base: var(--fj-abismo, #06121c);
+  --rc-fundo-vinheta: radial-gradient(ellipse 70% 60% at 50% 45%, #0c1f2b 8%, var(--rc-fundo-base) 75%);
+  --rc-fundo-grade: color-mix(in srgb, var(--fj-cy, #00d4ff) 2.1%, transparent);
+  --rc-fundo-scan: color-mix(in srgb, var(--fj-cy, #00d4ff) 2.4%, transparent);
+  --rc-fundo-textura:
+    repeating-linear-gradient(0deg, var(--rc-fundo-scan) 0 1px, transparent 1px 3px),
+    linear-gradient(var(--rc-fundo-grade) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--rc-fundo-grade) 1px, transparent 1px) 0 0 / 48px 48px;
+  background: var(--rc-fundo-textura), var(--rc-fundo-vinheta) var(--rc-fundo-base);
+}
+
+/* Equipamento e Escalpos revelam a textura na entrada da aba. */
+.rc-fundo-modulo--animado {
+  background-image: var(--rc-fundo-vinheta);
+}
+
+.rc-fundo-modulo--animado::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--rc-fundo-textura);
+}

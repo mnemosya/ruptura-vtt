@@ -90,7 +90,9 @@ export function resolveAttackDetails(
   }
 
   const mode = weaponItem.modosAtaque?.find(m => m.id === modeId) ?? weaponItem.modosAtaque?.[0];
-  if (mode) return {skill: mode.pericia_teste, attribute:mode.soma_atributo, danoBase:mode.dado_dano,tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
+  // Patch 1.1.0: corpo a corpo soma Corpo no dano (mesma regra do painel de ataque da mesa).
+  const comCorpo = (f: string | null) => (f && ataqueCorpoACorpo(weaponItem, modeId) ? somarCorpoNoDano(f, character.atributos.corpo ?? 0) : f);
+  if (mode) return {skill: mode.pericia_teste, attribute:mode.soma_atributo, danoBase:comCorpo(mode.dado_dano),tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
 
   const skill =
     weaponItem.periciaAtaque ??
@@ -105,9 +107,33 @@ export function resolveAttackDetails(
   return {
     skill,
     attribute,
-    danoBase: weaponItem.danoBase,
+    danoBase: comCorpo(weaponItem.danoBase),
     tipoDano: weaponItem.tipoDano,
     subtipoDano: weaponItem.subtipoDano,
     danoEstruturado: weaponItem.danoBase != null && weaponItem.tipoDano != null,
   };
+}
+
+/** Ataque corpo a corpo? (modo escolhido, ou o subtipo da arma sem modos). Patch 1.1.0: corpo a corpo soma Corpo no dano. */
+export function ataqueCorpoACorpo(
+  modelo: { subtipo?: string | null; modosAtaque?: { id: string }[] } | null | undefined,
+  modoId?: string | null,
+): boolean {
+  if (!modelo) return false;
+  const modo = modelo.modosAtaque?.find((m) => m.id === modoId) ?? modelo.modosAtaque?.[0];
+  if (modo) return modo.id === "corpo_a_corpo";
+  return modelo.subtipo === "corpo_a_corpo" || modelo.subtipo === "ARMAS BRANCAS";
+}
+
+/** "1d6" + Corpo 3 → "1d6+3"; junta com o modificador que a fórmula já tiver. */
+export function somarCorpoNoDano(formula: string, corpo: number): string {
+  const limpa = formula.trim().replace(/\s+/g, "");
+  const n = Math.trunc(corpo);
+  if (!n) return formula;
+  const fixo = /^-?\d+$/.test(limpa) ? Number(limpa) : null;
+  if (fixo != null) return String(fixo + n);
+  const m = /^(\d+d\d+)([+-]\d+)?$/.exec(limpa);
+  if (!m) return formula;
+  const mod = (m[2] ? Number(m[2]) : 0) + n;
+  return mod ? `${m[1]}${mod > 0 ? "+" : ""}${mod}` : m[1];
 }

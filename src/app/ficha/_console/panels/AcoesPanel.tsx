@@ -4,9 +4,8 @@
  * Aba AÇÕES do Console: tudo o que o personagem FAZ numa cena de combate,
  * investigação ou Trama. Partiu de `work/mockups/aba-acoes.html`; a
  * composição foi revista depois, pela ordem de USO na mesa:
- * - topo em duas faixas: cenas + busca/visão, e os recursos do turno;
- * - a Postura é estado, não item de lista: par de alternância ao lado
- *   de PA e Reação (abre a mesma gaveta de antes);
+ * - topo em duas faixas: cenas, e recursos do turno com busca/visão;
+ * - a Postura aparece como categoria e continua sendo estado do turno;
  * - "Na mão": um cartão por arma empunhada, que ataca com ela direto;
  * - grupos na ordem em que se usa (Ofensivas primeiro), não na do livro;
  * - fixar tem botão visível (estrela na margem do cartão; o botão
@@ -29,12 +28,13 @@
  * - a gaveta sai deslizando quando é dispensada (confirmar fecha na hora).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Crosshair, LayoutGrid, List, Lock, Search, Star, Sword, TriangleAlert, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown, Crosshair, LayoutGrid, List, Lock, Star, Sword, X } from "lucide-react";
 import catalogoJson from "../../../../../content/v12/db_acoes_v1_2.json";
 import {
   buscarAcoes, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type CustoAcaoV12, type OpcaoAcaoV12, type CatalogoAcoesV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
 } from "../../../../lib/character/abaAcoes";
+import { ehCuraHabilidade } from "../../../../lib/character/classAbilityLog";
 import { oxanium } from "../../../_design/oxanium";
 import { TextoComRegras } from "../TextoComRegras";
 import type { ConsoleApi } from "../types";
@@ -42,7 +42,11 @@ import { CabecalhoModulo } from "./CabecalhoModulo";
 import type { PrefillRolagem } from "./PainelRolagem";
 import "./hud/hud-base.css";
 import "./hud/acoes.css";
+import "./hud/acoes-previa.css";
 import { iconeDaAcao } from "./iconeAcao";
+import { IconeLinhaLista, LinhaLista } from "./LinhaLista";
+import { ModalFichaHud } from "./hud/EquipamentoHud";
+import { BuscaHud } from "./hud/BuscaHud";
 
 const CATALOGO = catalogoJson as unknown as CatalogoAcoesV12;
 const NOME_CENA: Record<CenaAcao, string> = { combate: "Combate", investigacao: "Investigação", trama: "Trama" };
@@ -54,7 +58,7 @@ const COR_GRUPO: Record<string, string> = {
 };
 const corDoGrupo = (slug: string, cena: CenaAcao) => COR_GRUPO[slug] ?? COR_CENA[cena];
 /** Ordem de uso em combate. Grupo fora do mapa (o da classe) fica depois, na posição relativa que já tinha. */
-const ORDEM_USO: Record<string, number> = { ofensiva: 0, movimento: 1, defensiva: 2, diversa: 3 };
+const ORDEM_USO: Record<string, number> = { ofensiva: 0, movimento: 1, defensiva: 2, postura: 3, diversa: 4 };
 /** A arma empunhada com o id da perícia, pra mostrar o bônus no cartão de "Na mão". */
 type AtaqueNaMao = AtaqueAtalho & { periciaId: string };
 const CHAVE_FIXADAS = "ruptura:acoes:fixadas";
@@ -100,9 +104,10 @@ function ataquesDaFicha(api: AcoesApi, nomePericia: (id: string) => string): Ata
   return out;
 }
 
-export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
+export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial }: {
   api: AcoesApi;
   acaoInicial?: string | null;
+  onAbrirClasse?: () => void;
   /** Abre o painel de rolagem com a ação como intenção. */
   onRolar: (prefill: PrefillRolagem) => void;
   /** Fluxo de ataque do Console (alvo no mapa na mesa, janela da arma fora dela). `null` = desarmado. */
@@ -115,7 +120,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
   /** Última cena usada (navegador): só vale quando nada indica a cena ao vivo. */
   const [ultimaCena, setUltimaCena] = useState<CenaAcao | undefined>(undefined);
   const [busca, setBusca] = useState("");
-  const [visao, setVisao] = useState<Visao>("cartao");
+  const [visao, setVisao] = useState<Visao>("lista");
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [aberta, setAberta] = useState<ItemAbaAcao | null>(null);
   const [toast, setToast] = useState<{ id: number; texto: string; desfazer?: () => void } | null>(null);
@@ -171,7 +176,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
     setFixadas(lerLocal<string[]>(CHAVE_FIXADAS, []));
     const salva = lerLocal<CenaAcao | null>(CHAVE_CENA, null);
     if (salva) setUltimaCena(salva);
-    setVisao(lerLocal<Visao>(CHAVE_VISAO, "cartao") === "lista" ? "lista" : "cartao");
+    setVisao(lerLocal<Visao>(CHAVE_VISAO, "lista") === "cartao" ? "cartao" : "lista");
   }, []);
   useEffect(() => {
     if (!toast) return;
@@ -221,7 +226,6 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
       const alvo = e.target as HTMLElement | null;
       const digitando = alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.isContentEditable);
       if (e.key === "/" && !digitando) { e.preventDefault(); buscaRef.current?.focus(); }
-      if (e.key === "Escape") fecharGaveta();
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
@@ -237,6 +241,11 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
     const { acao } = item;
     setAutoExecutarComando(null);
     fecharJa();
+    if (ehCuraHabilidade(acao.classe?.id)) {
+      if (onAbrirClasse) onAbrirClasse();
+      else avisar({ texto: "Use esta habilidade na aba Classe para escolher o aliado." });
+      return;
+    }
     if (acao.estado === "postura") {
       const ativa = item.ativa;
       const outra = acao.slug === "postura_ofensiva" ? "postura_defensiva" : "postura_ofensiva";
@@ -290,11 +299,10 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
 
   const resultados = busca.trim() ? buscarAcoes(aba, busca) : null;
   const daCena = aba.grupos.filter((g) => g.cena === cena);
-  // Postura e Livres saem da lista: a primeira vai pros recursos, as outras viram linha no fim.
-  const posturas = [...(daCena.find((g) => g.slug === "postura")?.itens ?? [])].sort((a) => (a.acao.slug === "postura_ofensiva" ? -1 : 1));
+  // Ações livres aparecem em uma linha própria ao fim das categorias.
   const livres = daCena.find((g) => g.slug === "livre")?.itens ?? [];
   const gruposDaCena = daCena
-    .filter((g) => g.slug !== "postura" && g.slug !== "livre")
+    .filter((g) => g.slug !== "livre")
     .map((g, n) => ({ g, peso: ORDEM_USO[g.slug] ?? 50 + n }))
     .sort((a, b) => a.peso - b.peso)
     .map((x) => x.g);
@@ -304,15 +312,14 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
   const r = aba.recursos;
   /** O custo mínimo passa do que resta? Só apaga o número no cartão — a ação segue disponível. */
   const falta = (i: ItemAbaAcao) => i.acao.custo.reacao ? i.acao.custo.reacao > r.reacoes.restantes : typeof i.acao.custo.pa === "number" && i.acao.custo.pa > r.pa.restantes;
-  const cartao = (i: ItemAbaAcao, semIcone?: boolean) => <Cartao key={i.chave} item={i} semIcone={semIcone} falta={falta(i)} onPrevia={previa} onAbrir={() => abrirGaveta(i)} onFixar={leitura ? undefined : () => alternarFixada(i.chave)} />;
+  const cartao = (i: ItemAbaAcao, semIcone?: boolean) => <Cartao key={i.chave} emLista={visao === "lista"} item={i} semIcone={semIcone} falta={falta(i)} onPrevia={previa} onAbrir={() => abrirGaveta(i)} onFixar={leitura ? undefined : () => alternarFixada(i.chave)} />;
 
   return (
     <section className="rc-eq-outer" aria-label="Ações">
       <div className="rc-eq-card-outer rc-inv-moldura">
         <CabecalhoModulo id="ID://AÇÕES" mod="MOD.ACTIONS // 11" />
-        <div className={`rc-inv hx hx-grade ha ${oxanium.variable}`} data-testid="console-acoes" data-vivo={vivo || undefined} style={{ ["--ha-k" as string]: COR_CENA[cena] }}>
+        <div className={`rc-inv hx rc-fundo-modulo ha ${oxanium.variable}`} data-testid="console-acoes" data-vivo={vivo || undefined} style={{ ["--ha-k" as string]: COR_CENA[cena] }}>
           {/* Mesmo fundo de Magias: abismo + grade + varredura. */}
-          <div className="hx-scan" style={{ position: "absolute", inset: 0, opacity: .6, pointerEvents: "none" }} aria-hidden="true" />
           <div className="ha-topo">
             <div className="ha-cenas" role="tablist" aria-label="Cena">
               {(["combate", "investigacao", "trama"] as CenaAcao[]).map((c) => (
@@ -321,18 +328,6 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
                   {c === aba.cenaSugerida && c !== "combate" && <span className="ha-ao-vivo">ao vivo</span>}
                 </button>
               ))}
-            </div>
-            <div className="ha-ferr">
-              <label className="ha-busca">
-                <Search size={14} aria-hidden="true" />
-                <input ref={buscaRef} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar ação nas três cenas…" aria-label="Buscar ação" />
-                {busca ? <button type="button" aria-label="Limpar busca" onClick={() => setBusca("")}><X size={13} /></button> : <span className="ha-tecla" aria-hidden="true">/</span>}
-              </label>
-              <div className="ha-visao" role="group" aria-label="Visualização">
-                {([["cartao", LayoutGrid, "Cartões"], ["lista", List, "Lista"]] as const).map(([v, Ic, rotulo]) => (
-                  <button key={v} type="button" aria-pressed={visao === v} aria-label={rotulo} title={rotulo} onClick={() => { setVisao(v); gravarLocal(CHAVE_VISAO, v); }}><Ic size={15} /></button>
-                ))}
-              </div>
             </div>
           </div>
 
@@ -350,7 +345,14 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
                 <span className="ha-rec-lado"><span className="ha-rec-rot">Sessão</span><b className="ha-estado">{avisoCena ? "sem acesso" : "desconectada"}</b></span>
               </div>
             )}
-            {posturas.length > 0 && <Posturas itens={posturas} onAbrir={abrirGaveta} onPrevia={previa} />}
+            <div className="ha-ferr">
+              <BuscaHud rotulo="Buscar ação" placeholder="Buscar ação nas três cenas…" busca={busca} onBuscar={setBusca} inputRef={buscaRef} atalho="/" />
+              <div className="ha-visao" role="group" aria-label="Visualização">
+                {([["cartao", LayoutGrid, "Cartões"], ["lista", List, "Lista"]] as const).map(([v, Ic, rotulo]) => (
+                  <button key={v} type="button" aria-pressed={visao === v} aria-label={rotulo} title={rotulo} onClick={() => { setVisao(v); gravarLocal(CHAVE_VISAO, v); }}><Ic size={15} /></button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="ha-lista hx-semsb" data-visao={visao} ref={listaRef}>
@@ -369,7 +371,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
               {atacar && ataques.length > 0 && (
                 <Secao titulo="Na mão" nota="armas empunhadas" cor={COR_CENA.combate} aberta={!fechados.has("na-mao")} onAlternar={() => alternar("na-mao")}>
                   <div className="ha-grade">
-                    {ataques.map((a) => <CartaoArma key={a.instanceId ?? a.nome} ataque={a} bonus={api.character.pericias?.[a.periciaId] ?? 0} acao={atacar} falta={falta(atacar)} leitura={leitura} onPrevia={previa} onAtacar={() => { previa(null); onAtacar(a.instanceId); }} />)}
+                    {ataques.map((a) => <CartaoArma key={a.instanceId ?? a.nome} emLista={visao === "lista"} ataque={a} bonus={api.character.pericias?.[a.periciaId] ?? 0} acao={atacar} falta={falta(atacar)} leitura={leitura} onPrevia={previa} onAtacar={() => { previa(null); onAtacar(a.instanceId); }} />)}
                   </div>
                 </Secao>
               )}
@@ -382,9 +384,9 @@ export function AcoesPanel({ api, onRolar, onAtacar, acaoInicial }: {
                 </Secao>
               )}
               {avisoCena && (
-                <div className="ha-aviso-cena">
-                  <TriangleAlert size={18} aria-hidden="true" />
-                  <p><b>Pela ficha, {avisoCena.charAt(0).toLowerCase() + avisoCena.slice(1)}.</b> Para entrar numa Sessão é preciso um Deck Sináptico ou a Vertente Sináptica. Se a ficha estiver desatualizada, as ações funcionam mesmo assim.</p>
+                <div className="ha-g-aviso">
+                  <IconeAvisoAcao />
+                  <span>{avisoCena}.</span>
                 </div>
               )}
               {gruposDaCena.map((g) => <Grupo key={`${g.cena}:${g.slug}`} grupo={g} aberto={!fechados.has(`${g.cena}:${g.slug}`)} onAlternar={() => alternar(`${g.cena}:${g.slug}`)} cartao={cartao} />)}
@@ -513,49 +515,62 @@ function Custo({ valor, unidade, ram, falta }: { valor: string; unidade: string;
   );
 }
 
-function Cartao({ item, onAbrir, onFixar, semIcone, falta, onPrevia }: { item: ItemAbaAcao; onAbrir: () => void; onFixar?: () => void; semIcone?: boolean; falta?: boolean; onPrevia?: (custo: CustoAcaoV12 | null) => void }) {
+function IconeAvisoAcao() {
+  return (
+    <svg viewBox="8 8 84 84" width="15" height="15" fill="currentColor" aria-hidden="true">
+        <path fillRule="evenodd" d="m91.254 51.477c0.8125-0.81641 0.8125-2.1328 0-2.9492l-39.582-39.582c-0.81641-0.8125-2.1328-0.8125-2.9492 0l-39.582 39.582c-0.8125 0.81641-0.8125 2.1328 0 2.9492l39.582 39.582c0.81641 0.8125 2.1328 0.8125 2.9492 0z M43.995 66.7a6.2 6.2 0 1 0 12.4 0a6.2 6.2 0 1 0-12.4 0z M57.004 29.375c0.28297 -2.6719 -0.30607 -5.375 -1.6112 -7.4141 -1.3051 -2.0391 -3.1993 -3.207 -5.1917 -3.207h-0.01155c-1.9924 0 -3.8866 1.1719 -5.1917 3.207 -1.3051 2.0391 -1.8942 4.7422 -1.6112 7.4141 0.91538 8.625 2.2176 20.926 2.2176 20.926 0.10973 1.0234 0.75938 1.7891 1.5246 1.7891h6.136c0.76522 0 1.4149 -0.76172 1.5246 -1.7891l2.2176 -20.926z" />
+      </svg>
+  );
+}
+
+function Cartao({ emLista, item, onAbrir, onFixar, semIcone, falta, onPrevia }: { emLista: boolean; item: ItemAbaAcao; onAbrir: () => void; onFixar?: () => void; semIcone?: boolean; falta?: boolean; onPrevia?: (custo: CustoAcaoV12 | null) => void }) {
+  const descricaoId = useId();
   const Ic = iconeDaAcao(item.acao.slug, !!item.acao.classe);
   const avisos = item.avisos.filter((a) => a.alcance === "acao");
   return (
     <div className="ha-card-wrap" style={{ ["--ha-k" as string]: corDoGrupo(item.acao.grupo, item.acao.cena) }}>
-      <button type="button" className="ha-card" data-ativa={item.ativa || undefined} data-com-icone={!semIcone || undefined} onClick={onAbrir}
+      <LinhaLista as="div" ativa={emLista} data-linha-hover={emLista || undefined} className="ha-card" data-ativa={item.ativa || undefined} data-com-icone={!semIcone || undefined}
         onMouseEnter={onPrevia ? () => onPrevia(item.acao.custo) : undefined} onMouseLeave={onPrevia ? () => onPrevia(null) : undefined}
-        onFocus={onPrevia ? () => onPrevia(item.acao.custo) : undefined} onBlur={onPrevia ? () => onPrevia(null) : undefined}
         onContextMenu={onFixar ? (e) => { e.preventDefault(); onFixar(); } : undefined}>
-        <span className="ha-ic" aria-hidden="true"><Ic size={17} strokeWidth={1.6} /></span>
+        <IconeLinhaLista ativa={emLista} className="ha-ic" aria-hidden="true"><Ic size={20} strokeWidth={1.6} /></IconeLinhaLista>
         <span className="ha-txt">
-          <span className="ha-nome">
-            {item.acao.nome}
+          <span className={`ha-nome${emLista ? " linha-lista-titulo" : ""}`}>
+            <button type="button" className="ha-abrir" aria-describedby={descricaoId} onClick={onAbrir}
+              onFocus={onPrevia ? () => onPrevia(item.acao.custo) : undefined} onBlur={onPrevia ? () => onPrevia(null) : undefined}>
+              {item.acao.nome}
+            </button>
+            {avisos.length > 0 && <span className="ha-aviso" data-dica={avisos.map((a) => a.texto).join(" · ")} aria-label={`Aviso: ${avisos.map((a) => a.texto).join(". ")}`}>
+              <IconeAvisoAcao />
+            </span>}
+            {onFixar && (
+              <button type="button" className="ha-fixar" aria-pressed={item.fixada} onClick={onFixar}
+                aria-label={item.fixada ? `Tirar ${item.acao.nome} dos atalhos` : `Fixar ${item.acao.nome} nos atalhos`} title={item.fixada ? "Tirar dos atalhos" : "Fixar nos atalhos"}>
+                <Star size={13} fill={item.fixada ? "currentColor" : "none"} aria-hidden="true" />
+              </button>
+            )}
             {item.ativa && <span className="ha-etq">Ativa</span>}
-            {avisos.length > 0 && <span className="ha-aviso" data-dica={avisos.map((a) => a.texto).join(" · ")} aria-label={`Aviso: ${avisos.map((a) => a.texto).join(". ")}`}>!</span>}
           </span>
-          <span className="ha-sub">{item.acao.funcao}</span>
+          <span id={descricaoId} className="ha-sub">{item.acao.funcao}</span>
         </span>
         <Custo valor={item.custoValor} unidade={item.custoUnidade} ram={item.ram} falta={falta} />
-      </button>
-      {onFixar && (
-        <button type="button" className="ha-fixar" aria-pressed={item.fixada} onClick={onFixar}
-          aria-label={item.fixada ? `Tirar ${item.acao.nome} dos atalhos` : `Fixar ${item.acao.nome} nos atalhos`} title={item.fixada ? "Tirar dos atalhos" : "Fixar nos atalhos"}>
-          <Star size={13} fill={item.fixada ? "currentColor" : "none"} aria-hidden="true" />
-        </button>
-      )}
+      </LinhaLista>
     </div>
   );
 }
 
 /** Arma empunhada: ataca com ela direto (o mesmo caminho que a gaveta de Atacar toma depois de escolher a forma). */
-function CartaoArma({ ataque, bonus, acao, falta, leitura, onPrevia, onAtacar }: {
-  ataque: AtaqueNaMao; bonus: number; acao: ItemAbaAcao; falta: boolean; leitura: boolean;
+function CartaoArma({ emLista, ataque, bonus, acao, falta, leitura, onPrevia, onAtacar }: {
+  emLista: boolean; ataque: AtaqueNaMao; bonus: number; acao: ItemAbaAcao; falta: boolean; leitura: boolean;
   onPrevia: (custo: CustoAcaoV12 | null) => void; onAtacar: () => void;
 }) {
   const Ic = ataque.forma === "À distância" ? Crosshair : Sword;
   return (
     <div className="ha-card-wrap" style={{ ["--ha-k" as string]: COR_CENA.combate }}>
-      <button type="button" className="ha-card ha-arma" data-com-icone disabled={leitura} onClick={onAtacar} aria-label={`Atacar com ${ataque.nome}`}
+      <LinhaLista ativa={emLista} data-linha-hover={emLista || undefined} type="button" className="ha-card ha-arma" data-com-icone disabled={leitura} onClick={onAtacar} aria-label={`Atacar com ${ataque.nome}`}
         onMouseEnter={() => onPrevia(acao.acao.custo)} onMouseLeave={() => onPrevia(null)} onFocus={() => onPrevia(acao.acao.custo)} onBlur={() => onPrevia(null)}>
-        <span className="ha-ic" aria-hidden="true"><Ic size={17} strokeWidth={1.6} /></span>
+        <IconeLinhaLista ativa={emLista} className="ha-ic" aria-hidden="true"><Ic size={20} strokeWidth={1.6} /></IconeLinhaLista>
         <span className="ha-txt">
-          <span className="ha-nome">{ataque.nome}</span>
+          <span className={`ha-nome${emLista ? " linha-lista-titulo" : ""}`}>{ataque.nome}</span>
           <span className="ha-linha">
             <span>{ataque.forma}</span>
             {ataque.pericia && <span>{ataque.pericia} <em>{bonus >= 0 ? "+" : ""}{bonus}</em></span>}
@@ -563,28 +578,7 @@ function CartaoArma({ ataque, bonus, acao, falta, leitura, onPrevia, onAtacar }:
           </span>
         </span>
         <Custo valor={acao.custoValor} unidade={acao.custoUnidade} falta={falta} />
-      </button>
-    </div>
-  );
-}
-
-/** Postura: estado do turno, ao lado de PA e Reação. O clique abre a gaveta da postura, como o cartão fazia. */
-function Posturas({ itens, onAbrir, onPrevia }: { itens: ItemAbaAcao[]; onAbrir: (i: ItemAbaAcao) => void; onPrevia: (custo: CustoAcaoV12 | null) => void }) {
-  return (
-    <div className="ha-postura" role="group" aria-label="Postura">
-      <span className="ha-rec-rot">Postura</span>
-      <span className="ha-postura-ops">
-        {itens.map((i) => {
-          const Ic = iconeDaAcao(i.acao.slug, false);
-          const nome = i.acao.nome.replace(/^Postura\s+/i, "");
-          return (
-            <button key={i.chave} type="button" className="ha-postura-op" aria-pressed={i.ativa} title={i.acao.funcao} onClick={() => onAbrir(i)}
-              onMouseEnter={() => onPrevia(i.acao.custo)} onMouseLeave={() => onPrevia(null)} onFocus={() => onPrevia(i.acao.custo)} onBlur={() => onPrevia(null)}>
-              <Ic size={14} strokeWidth={1.7} aria-hidden="true" />{nome.charAt(0).toUpperCase() + nome.slice(1)}
-            </button>
-          );
-        })}
-      </span>
+      </LinhaLista>
     </div>
   );
 }
@@ -624,7 +618,8 @@ function Gaveta({ item, api, leitura, nomePericia, paRestantes, paMax, extraPa, 
   const custoPa = preparar ? paPreparado : (opcao?.custo.pa ?? acao.custo.pa ?? 0) + extraPa;
   const avisos = item.avisos.map((a) => a.texto);
   const temTeste = pericias.length > 0;
-  const k = COR_CENA[acao.cena];
+  const k = corDoGrupo(acao.grupo, acao.cena);
+  const Icone = iconeDaAcao(acao.slug, !!acao.classe);
   const ehPostura = acao.estado === "postura";
   const verbo = ehPostura ? (item.ativa ? "Encerrar" : "Ativar") : temTeste ? "Rolar" : "Usar";
   const executadoRef = useRef(false);
@@ -635,11 +630,16 @@ function Gaveta({ item, api, leitura, nomePericia, paRestantes, paMax, extraPa, 
   }, [autoExecutar, leitura, custoPa, ehPostura, onConfirmar]);
 
   return (
-    <>
-      <div className="ha-veu" data-saindo={saindo || undefined} onClick={onFechar} aria-hidden="true" />
-      <aside className="ha-gaveta" data-saindo={saindo || undefined} style={{ ["--ha-k" as string]: k }} role="dialog" aria-label={`Executar ${acao.nome}`}>
+    <ModalFichaHud titulo={`Executar ${acao.nome}`} onFechar={onFechar} fixo saindo={saindo} controlarFoco>
+      <div className="ha-modal" style={{ ["--ha-k" as string]: k }}>
+        <div className="ha-modal-arte">
+          <span className="hx-hexgrid" aria-hidden="true" /><span className="hx-scan" aria-hidden="true" />
+          <span className="ha-modal-anel hx-spin" aria-hidden="true" /><span className="ha-modal-anel ha-modal-anel--interno hx-spinr" aria-hidden="true" />
+          <span className="ha-modal-ident">{NOME_CENA[acao.cena]} · executar</span>
+          <Icone size={52} strokeWidth={1.4} aria-hidden="true" />
+          <button type="button" className="hx-ch-hex hx-fechar ha-modal-fechar" onClick={onFechar} aria-label="Fechar"><X size={15} /></button>
+        </div>
         <header className="ha-g-cab">
-          <div className="ha-g-topo"><span>{NOME_CENA[acao.cena]} · executar</span><button type="button" onClick={onFechar} aria-label="Fechar"><X size={15} /></button></div>
           <h2>{acao.nome}</h2>
           <p>{acao.funcao}</p>
           <div className="ha-g-custos">
@@ -652,7 +652,7 @@ function Gaveta({ item, api, leitura, nomePericia, paRestantes, paMax, extraPa, 
         </header>
         <div className="ha-g-corpo hx-semsb">
           {avisos.length > 0 && (
-            <div className="ha-g-aviso"><b>Ficha:</b>{avisos.join(". ")}.</div>
+            <div className="ha-g-aviso"><IconeAvisoAcao /><span>{avisos.join(". ")}.</span></div>
           )}
           {acao.opcoes && (
             <Campo rotulo="Forma">
@@ -704,8 +704,8 @@ function Gaveta({ item, api, leitura, nomePericia, paRestantes, paMax, extraPa, 
             {verbo} {acao.nome}{opcao && acao.slug !== "sacar_guardar_trocar" && acao.slug !== "recarregar" ? ` · ${opcao.nome}` : ""}
           </button>
         </footer>
-      </aside>
-    </>
+      </div>
+    </ModalFichaHud>
   );
 }
 

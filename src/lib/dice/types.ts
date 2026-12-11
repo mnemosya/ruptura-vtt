@@ -1,5 +1,5 @@
 /**
- * Tipos da Dice Tray local. Sem persistência, sem chat — só os
+ * Tipos da rolagem do Ruptura e da Dice Tray local. Sem persistência, sem chat — só os
  * resultados de rolagem em memória (ver RollsTab).
  */
 
@@ -30,63 +30,49 @@ export interface DiceRollResult {
   total: number;
 }
 
+/** Faces do dado do teste (cap. 13 ROLANDO OS DADOS: 1d10, o Dado Normal). */
+export const FACES_DO_TESTE = 10;
+
 /**
- * Parâmetros de `rollPericia()` — rolagem base do Ruptura. Perícia é
- * opcional: omitir periciaId/periciaNome/periciaValor representa "sem
- * perícia" (bônus de perícia tratado como 0 — ver rollRuptura.ts).
+ * Parâmetros de `rollPericia()` — o teste do Ruptura (cap. 13):
+ * Resultado final = Dado escolhido + Atributo + Perícia + Modificadores.
+ * Perícia é opcional: omitir periciaId/periciaNome/periciaValor
+ * representa "sem perícia" (o nível da perícia entra como 0).
  */
 export interface RupturaRollParams {
   atributoId: string;
   atributoNome: string;
-  /**
-   * Valor do atributo. Pools positivos rolam esse número de d8 e usam
-   * o maior; 0 rola 2d8 e valores negativos acrescentam um d8 por
-   * ponto negativo, sempre usando o menor.
-   */
+  /** Valor do Atributo empregado (0 a 5) — soma direto no resultado. */
   atributoValor: number;
   periciaId?: string;
   periciaNome?: string;
   periciaValor?: number;
   modificador: number;
-  /** CD opcional — se ausente, não calcula sucesso/falha/margem. */
+  /** Bônus aplicado à margem de um sucesso, sem alterar o total do teste. */
+  bonusMargem?: number;
+  /** CD do teste simples. Sem CD nem oponente, não há sucesso/margem. */
   cd?: number;
-  /** Promoção de margem data-driven (Passo Fantasma, Olhar Penetrante) — `origem` só rotula o resultado, nunca decide a promoção. */
-  promocaoMargem?: { de: MargemClassificacao; para: MargemClassificacao; origem: string };
   /**
-   * Pistoleiro › Gatilho Quente — inclui um d8 EXTRA ("dado de gatilho", cor
-   * diferente) na MESMA rolagem, junto com os d8 do atributo, antes de
-   * escolher o maior. Sempre virtual/interno (mesmo gerador dos demais
-   * dados) — nunca pede ao jogador para rolar um d8 físico e digitar.
+   * Teste contestado: o resultado do oponente. O maior vence; no empate
+   * vence quem iniciou a ação — um empate favorável a quem rola é
+   * sucesso limitado com margem 0. Tem precedência sobre `cd`.
    */
-  incluirDadoGatilho?: boolean;
-  /**
-   * Pistoleiro › Showdown — inclui VÁRIOS d8 de gatilho (até 3) na MESMA
-   * rolagem, todos entrando no pool antes de escolher o maior (nunca dados
-   * separados/bônus depois). Quando presente, tem precedência sobre
-   * `incluirDadoGatilho` (que continua servindo Gatilho Quente/Bang Bang,
-   * sempre 1 dado).
-   */
-  quantidadeDadosGatilho?: number;
+  oponente?: { resultado: number; iniciou: "eu" | "oponente" };
 }
 
-/** Como o pool escolhe o único d8 que entra no total. */
-export type RupturaSelectionMode = "highest" | "lowest";
-
 /**
- * Classificação simples da margem quando há CD. Não é regra de jogo
- * nova (dano/região do corpo/combate) — só uma leitura mais rápida do
- * número de margem já calculado, cobrindo todo o eixo (negativo e
- * positivo):
- *   - falha_critica:    margem <= -5;
- *   - falha:             margem entre -4 e -2;
- *   - falha_limitada:    margem == -1;
- *   - sucesso_limitado:  margem entre 0 e 1;
- *   - sucesso_padrao:    margem entre 2 e 4;
- *   - sucesso_critico:   margem >= 5.
+ * As seis faixas da Margem de Impacto (cap. 13):
+ *   - falha_critica:    margem <= -7;
+ *   - falha_padrao:     margem entre -6 e -3;
+ *   - falha_limitada:   margem entre -2 e -1;
+ *   - sucesso_limitado: margem entre 0 e +2;
+ *   - sucesso_padrao:   margem entre +3 e +6;
+ *   - sucesso_critico:  margem >= +7.
+ * Os valores naturais do dado nunca decidem a faixa — só a margem.
  */
 export const MARGEM_CLASSIFICACOES = [
   "falha_critica",
-  "falha",
+  "falha_padrao",
   "falha_limitada",
   "sucesso_limitado",
   "sucesso_padrao",
@@ -94,50 +80,51 @@ export const MARGEM_CLASSIFICACOES = [
 ] as const;
 export type MargemClassificacao = (typeof MARGEM_CLASSIFICACOES)[number];
 
+/** Rótulo de cada faixa, como o capítulo escreve. */
+export const ROTULO_MARGEM: Record<MargemClassificacao, string> = {
+  falha_critica: "Falha Crítica",
+  falha_padrao: "Falha Padrão",
+  falha_limitada: "Falha Limitada",
+  sucesso_limitado: "Sucesso Limitado",
+  sucesso_padrao: "Sucesso Padrão",
+  sucesso_critico: "Sucesso Crítico",
+};
+
 /**
- * Resultado de `rollPericia()`: um d8 escolhido do pool + perícia +
- * modificador manual. Pools positivos usam o maior d8; pools de
- * Atributo 0 ou negativo usam o menor.
- *
- * periciaId/periciaNome ausentes = rolagem "sem perícia" — periciaValor
- * sempre vem preenchido (0 nesse caso), nunca fica `undefined`.
+ * Lê a faixa gravada num log. Logs da regra antiga (d8) usavam `falha`
+ * para a faixa do meio — ela vira `falha_padrao` na leitura.
  */
+export function lerClassificacaoMargem(v: unknown): MargemClassificacao | null {
+  if (v === "falha") return "falha_padrao";
+  return typeof v === "string" && (MARGEM_CLASSIFICACOES as readonly string[]).includes(v) ? (v as MargemClassificacao) : null;
+}
+
+/** Resultado de `rollPericia()`/`resolverPericia()`. */
 export interface RupturaRollResult {
   atributoId: string;
   atributoNome: string;
   atributoValor: number;
   periciaId?: string;
   periciaNome?: string;
+  /** Sempre preenchido (0 sem perícia), nunca `undefined`. */
   periciaValor: number;
   modificador: number;
-  /** Quantidade canônica de d8 pedida pelo valor do atributo. */
-  quantidadeDados: number;
-  /** `highest` para atributo positivo; `lowest` para zero/negativo. */
-  modoSelecao: RupturaSelectionMode;
-  /** Resultado de cada d8 rolado, na ordem em que saíram. */
+  /** Os d10 rolados — hoje só o Dado Normal. */
   dados: number[];
-  /** O d8 efetivamente usado no total. */
+  /** O d10 que entra no resultado (o Dado Normal). */
   dadoEscolhido: number;
-  /**
-   * Alias temporário para consumidores anteriores ao suporte a pools
-   * negativos. Contém o dado escolhido, inclusive quando ele é o menor.
-   */
-  maiorDado: number;
   total: number;
   cd?: number;
+  /** Resultado do oponente, no teste contestado. */
+  oponente?: { resultado: number; iniciou: "eu" | "oponente" };
+  /** Sem CD nem oponente fica ausente. No empate perdido, `false`. */
   sucesso?: boolean;
-  /** total - cd (positivo em sucesso, negativo em falha). Só presente se houver CD. */
+  /** total − CD (ou − oponente). */
   margem?: number;
-  /** Classificação simples da margem (ver MargemClassificacao). Só presente se houver CD. */
+  /** Ausente sem alvo — e no empate em que o oponente iniciou (o capítulo não dá faixa a quem perde no empate). */
   classificacaoMargem?: MargemClassificacao;
-  /** Rótulo do talento que promoveu a margem (ex.: "Passo Fantasma") — ausente = nenhuma promoção aplicada. */
-  promocaoAplicada?: string;
-  /** Resultado do d8 de gatilho, quando `incluirDadoGatilho` foi pedido — já incluído em `dados`/`dadoEscolhido`. */
-  dadoGatilhoResultado?: number;
-  /** `true` quando o d8 de gatilho foi o escolhido pela regra do pool. */
-  dadoGatilhoEscolhido?: boolean;
-  /** Pistoleiro › Showdown — resultado de CADA d8 de gatilho pedido via `quantidadeDadosGatilho`, na ordem em que saíram — já incluídos em `dados`/`dadoEscolhido`. */
-  dadosGatilhoResultados?: number[];
+  /** Só no contestado empatado: quem venceu por ter iniciado. */
+  empate?: "eu" | "oponente";
 }
 
 /**

@@ -147,7 +147,7 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
   const nivelRpi = Number(dados.nivel_rpi) || 0;
   /** O que a pessoa escreveu sobre o traço (quem é o contato, a quem deve) vira etiqueta no cartão. */
   const chipsTraco = (q: (typeof tracos)[number]): [string, string][] => Object.entries(q.detalhes ?? {}).filter(([k, v]) => k !== "titulo" && k !== "descricao" && v?.trim()).slice(0, 3).map(([k, v]) => [idioma(k), v]);
-  return <section className={`hx hi-painel ${oxanium.variable}`} aria-label="Identidade do personagem">
+  return <section className={`hx rc-fundo-modulo hi-painel ${oxanium.variable}`} aria-label="Identidade do personagem">
     <CabecalhoModulo id="ID://IDENTIDADE" mod="MOD.ID // 09" />
     <div className="hi-corpo">
       <header className="hi-resumo">

@@ -55,7 +55,7 @@ export function ClassPanel({ api }: { api: Api }) {
   if (current.slug === "infiltrador") return <InfiltradorBrechas key={sub?.slug ?? "base"} api={api} rank={p.ranking} subclassId={sub?.slug} />;
   if (current.slug === "tecnico") return <TecnicoUnidades key={sub?.slug ?? "base"} api={api} rank={p.ranking} subclassId={sub?.slug} />;
   if (current.slug === "vanguarda") return <VanguardaNucleo key={sub?.slug ?? "base"} api={api} rank={p.ranking} subclassId={sub?.slug} />;
-  return <section className="hc-panel" data-game={current.slug} style={{ "--hc-accent": color } as React.CSSProperties} aria-label={`Classe ${current.nome}`}>
+  return <section className="hc-panel rc-fundo-modulo" data-game={current.slug} style={{ "--hc-accent": color } as React.CSSProperties} aria-label={`Classe ${current.nome}`}>
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
     <div className="hc-body">
       <header className="hc-hero">

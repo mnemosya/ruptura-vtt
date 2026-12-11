@@ -16,6 +16,8 @@ import {
   parseTerceiroSegmentoThreshold,
   detectCollapseOnResourceChange,
   endCollapseByHealing,
+  stabilizeCollapse,
+  resumeCollapse,
   confirmReturnAfterCollapseOutcome,
   applyConditionEndRoundDamage,
   applyAttackDamage,
@@ -333,7 +335,7 @@ assert.equal(ate3ComSobrevivencia.character.colapso?.ativo, true);
 console.log("15. Avanço por dano adicional até o 3º segmento aplica o mesmo teste imediato (morte/sobrevive) — OK");
 
 // -------------------------------------------------------------
-// 16. Estabilizado: dano adicional NÃO avança o segmento.
+// 16. Estabilizado: dano da mesma dimensão retoma o Colapso e avança.
 // -------------------------------------------------------------
 const advEstabilizado = resolveCollapseAdditionalDamage({
   character: character(colapso("pv", 1, { estabilizado: true })),
@@ -342,9 +344,22 @@ const advEstabilizado = resolveCollapseAdditionalDamage({
   rules: collapseRules,
   round, scene, nowIso,
 });
-assert.equal(advEstabilizado.outcome, "stabilized");
-assert.equal(advEstabilizado.segmentosAfter, 1, "Estabilizado não avança mesmo com dano adicional grande.");
-console.log("16. Colapso estabilizado — dano adicional não avança o segmento — OK");
+assert.equal(advEstabilizado.outcome, "advanced");
+assert.equal(advEstabilizado.segmentosAfter, 2, "Dano depois de estabilizado retoma e avança 1 segmento.");
+assert.equal(advEstabilizado.character.colapso?.estabilizado, false, "A estabilização cai.");
+assert.ok(advEstabilizado.logs[0].includes("retomado"));
+// Dano de OUTRA dimensão não mexe na estabilização.
+const outraDim = resolveCollapseAdditionalDamage({
+  character: character(colapso("pv", 1, { estabilizado: true })),
+  resource: "pe", damageAmount: 4, rules: collapseRules, round, scene, nowIso,
+});
+assert.equal(outraDim.outcome, "not_collapsed");
+assert.equal(outraDim.character.colapso?.estabilizado, true);
+// Retomar manual desfaz o Estabilizar.
+const retomadoManual = resumeCollapse(stabilizeCollapse(character(colapso("pe", 2)), nowIso));
+assert.equal(retomadoManual.colapso?.estabilizado, false);
+assert.equal(retomadoManual.colapso?.segmentos, 2);
+console.log("16. Colapso estabilizado — dano da mesma dimensão retoma; Retomar manual desfaz — OK");
 
 // -------------------------------------------------------------
 // 17. Sem dano real (0) não avança; sem Colapso ativo não avança.

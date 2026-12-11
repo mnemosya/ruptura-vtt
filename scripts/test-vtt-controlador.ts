@@ -47,7 +47,8 @@ const base = { ctrlKey: false, metaKey: false, shiftKey: false, alvoEhEditavel: 
 ok("3 (V ativa Interagir)", interpretarAtalho({ ...base, key: "v" }, disponiveisJogador)?.tipo === "ferramenta", "ok");
 ok("4 (M ativa Medir)", (interpretarAtalho({ ...base, key: "m" }, disponiveisJogador) as { id: string })?.id === "medir", "ok");
 ok("4b (R ativa Rolar Dados)", (interpretarAtalho({ ...base, key: "r" }, disponiveisJogador) as { id: string })?.id === "dados", "ok");
-ok("4c (L ativa Rodadas)", (interpretarAtalho({ ...base, key: "l" }, disponiveisJogador) as { id: string })?.id === "rodadas", "ok");
+ok("4c (L ativa Rodadas pro narrador)", (interpretarAtalho({ ...base, key: "l" }, disponiveisNarrador) as { id: string })?.id === "rodadas", "ok");
+ok("4d (Rodadas não aparece e L não ativa pro jogador)", !disponiveisJogador.includes("rodadas") && interpretarAtalho({ ...base, key: "l" }, disponiveisJogador) === null, "ok");
 ok(
   "5 (T não ativa nada pro jogador — ferramenta indisponível)",
   interpretarAtalho({ ...base, key: "t" }, disponiveisJogador) === null,

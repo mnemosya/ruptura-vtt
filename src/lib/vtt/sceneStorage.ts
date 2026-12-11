@@ -18,6 +18,7 @@
  * JSON de cena inteiro a cada gesto.
  */
 
+import { estiloTokenDe, type EstiloToken } from "./estiloToken";
 import "server-only";
 import { getScopedTableClient } from "../auth/scopedClient";
 import { getCurrentUser } from "../auth/session";
@@ -119,6 +120,8 @@ export interface TokenVtt {
    * mostrar, o outro diz o que a pessoa pode remover daqui.
    */
   retratoEfetivoId: string | null;
+  /** Moldura/cor/brilho herdados da ficha (`estilo_token` da projeção). Ausente nas linhas de escrita. */
+  estiloToken?: EstiloToken | null;
   pvAtual: number | null;
   pvMax: number | null;
   /**
@@ -216,7 +219,7 @@ export interface AreaVtt {
 }
 
 export type PresetObjeto =
-  | "muro" | "porta" | "caixa" | "entulho" | "mesa"
+  | "muro" | "porta" | "janela" | "caixa" | "entulho" | "mesa"
   | "veiculo" | "barricada" | "coluna" | "grade" | "personalizado";
 export type GrauCoberturaObjeto = "parcial" | "maior" | "total";
 export type CategoriaObjeto = "fragil" | "media" | "resistente";
@@ -231,11 +234,16 @@ export type CategoriaObjeto = "fragil" | "media" | "resistente";
  * informação tática MOSTRADA; a regra de cobertura segue consultiva (o
  * narrador decide), nada aqui é aplicado sozinho.
  */
+export type AcaoAbertura = "abrir" | "fechar" | "trancar" | "destrancar";
+
 export interface ObjetoVtt {
+  trancada?: boolean;
   id: string;
   sceneId: string;
   nome: string;
   preset: PresetObjeto;
+  rotacao?: number;
+  deslocamento?: { q: number; r: number };
   celulas: { q: number; r: number }[];
   bloqueiaMovimento: boolean;
   /** `"dificil"` projeta custo dobrado nas células ocupadas; `null` não altera o custo. */
@@ -256,6 +264,9 @@ export function linhaParaObjeto(o: Record<string, unknown>): ObjetoVtt {
     sceneId: o.scene_id as string,
     nome: o.nome as string,
     preset: o.preset as PresetObjeto,
+    rotacao: Number(o.rotacao ?? 0),
+    deslocamento: o.deslocamento as ObjetoVtt["deslocamento"],
+    trancada: o.trancada === true,
     celulas: (o.celulas as { q: number; r: number }[]) ?? [],
     bloqueiaMovimento: o.bloqueia_movimento as boolean,
     terrenoProjetado: (o.terreno_projetado as "dificil" | null) ?? null,
@@ -325,6 +336,7 @@ export async function criarObjeto(params: {
   campaignId: string;
   nome: string;
   preset: PresetObjeto;
+  deslocamento?: { q: number; r: number };
   celulas: { q: number; r: number }[];
   bloqueiaMovimento: boolean;
   terrenoProjetado: "dificil" | null;
@@ -340,7 +352,7 @@ export async function criarObjeto(params: {
     p_campaign_id: params.campaignId,
     p_nome: params.nome,
     p_preset: params.preset,
-    p_celulas: params.celulas,
+    p_celulas: params.deslocamento ? { celulas: params.celulas, deslocamento: params.deslocamento } : params.celulas,
     p_bloqueia_movimento: params.bloqueiaMovimento,
     p_terreno_projetado: params.terrenoProjetado,
     p_grau_cobertura: params.grauCobertura,
@@ -412,13 +424,15 @@ export async function atualizarObjeto(params: {
 export async function moverObjeto(params: {
   objectId: string;
   revisionEsperada: number;
+  rotacao?: number;
+  deslocamento?: { q: number; r: number };
   celulas: { q: number; r: number }[];
 }): Promise<ResultadoEscrita & { objeto?: ObjetoVtt }> {
   const client = await getScopedTableClient();
   const { data, error } = await client.rpc("move_vtt_object", {
     p_object_id: params.objectId,
     p_expected_revision: params.revisionEsperada,
-    p_celulas: params.celulas,
+    p_celulas: params.deslocamento ? { celulas: params.celulas, deslocamento: params.deslocamento, rotacao: params.rotacao } : params.celulas,
   });
   if (error) return { ok: false, erro: error.message };
   if (!data) return { ok: false, erro: "Movimento recusado pelo servidor." };
@@ -1305,6 +1319,7 @@ export function linhaParaTokenVtt(linha: Record<string, unknown>): TokenVtt {
     retratoUrl: (linha.retrato_url as string | null) ?? null,
     retratoImageId: (linha.retrato_image_id as string | null) ?? null,
     retratoEfetivoId: (linha.retrato_efetivo_id as string | null) ?? null,
+    ...("estilo_token" in linha ? { estiloToken: estiloTokenDe(linha.estilo_token) } : {}),
     offsetQ: Number(linha.offset_q ?? 0) || 0,
     offsetR: Number(linha.offset_r ?? 0) || 0,
     pvAtual: (linha.pv_atual as number | null) ?? null,

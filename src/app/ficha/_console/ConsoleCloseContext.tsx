@@ -18,8 +18,13 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
+export type PedidoAberturaConsole = { minimizado: boolean };
+
 interface Hospedeiro {
   onClose: () => void;
+  pedidoAbertura?: PedidoAberturaConsole;
+  /** `null`: aguarda o rodapé do mapa. `undefined`: usa o dock flutuante. */
+  destinoDock?: HTMLElement | null;
   /**
    * O Console está ANCORADO dentro de outra tela viva (hoje: o VTT).
    *
@@ -35,9 +40,9 @@ interface Hospedeiro {
 const ConsoleCloseContext = createContext<Hospedeiro | null>(null);
 
 export function ConsoleCloseProvider({
-  onClose, ancorado = false, children,
-}: { onClose: () => void; ancorado?: boolean; children: ReactNode }) {
-  const valor = useMemo(() => ({ onClose, ancorado }), [onClose, ancorado]);
+  onClose, ancorado = false, pedidoAbertura, destinoDock, children,
+}: { onClose: () => void; ancorado?: boolean; pedidoAbertura?: PedidoAberturaConsole; destinoDock?: HTMLElement | null; children: ReactNode }) {
+  const valor = useMemo(() => ({ onClose, ancorado, pedidoAbertura, destinoDock }), [onClose, ancorado, pedidoAbertura, destinoDock]);
   return <ConsoleCloseContext.Provider value={valor}>{children}</ConsoleCloseContext.Provider>;
 }
 
@@ -49,4 +54,12 @@ export function useConsoleCloseOverride(): (() => void) | null {
 /** `false` na rota /ficha, onde o Console É a página e não há nada vivo embaixo. */
 export function useConsoleAncorado(): boolean {
   return useContext(ConsoleCloseContext)?.ancorado ?? false;
+}
+
+export function usePedidoAberturaConsole(): PedidoAberturaConsole | undefined {
+  return useContext(ConsoleCloseContext)?.pedidoAbertura;
+}
+
+export function useDestinoDockConsole(): HTMLElement | null | undefined {
+  return useContext(ConsoleCloseContext)?.destinoDock;
 }

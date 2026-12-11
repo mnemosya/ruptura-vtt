@@ -158,7 +158,7 @@ export function PainelMarcar(p: PropsPainelMarcar) {
     >
       <div className="jf-corpo jmar-corpo" style={{ ["--jmar-k" as string]: corAtiva.hex }}>
         {/* VITRINE — a célula como vai ficar no mapa, e a ficha que a lê. */}
-        <div className="jf-hero jmar-hero" style={{ ["--jf-hero" as string]: corAtiva.hex }}>
+        <div className="jf-hero jmar-hero">
           <svg width="132" height="104" viewBox="0 0 140 110" fill="none" aria-hidden="true" className="jmar-arte">
             {VIZINHOS.map(([x, y], i) => (
               <polygon key={i} points={HEX_PONTOS} transform={`translate(${x} ${y})`} className="jmar-hx" />

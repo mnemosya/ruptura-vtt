@@ -9,14 +9,16 @@
  *  1  o seletor de atributo mostra os atributos REAIS da ficha
  *     (Corpo/Mente/Ânimo com os valores do banco), não os inventados
  *  2  o seletor de perícia mostra as perícias da ficha
- *  3  o pool desenha exatamente `atributo` dados
+ *  3  a conta mostra d10 + (atributo + perícia + mod) e a faixa possível
  *  4  rolar GRAVA em `table_logs` como `rolagem_pericia`
  *  5  o payload gravado tem os números da ficha (não os do cliente) e
- *     a regra do sistema aplicada (maior dado + perícia + mod)
+ *     a regra do cap. 13 (1d10 + atributo + perícia + mod)
  *  6  com CD, o servidor classifica a margem nas SEIS faixas reais
- *  7  a rolagem aparece no Chat da mesa (o feed já sabia desenhar)
- *  8  a rolagem livre grava como `rolagem_expressao`
- *  9  sem token/personagem selecionado, o teste não finge: explica
+ *  7  a rolagem aparece no Chat da mesa, com a régua das dez faces
+ *  7c teste contestado (VS) grava o total do oponente no lugar da CD
+ *  8  a rolagem livre (Bandeja de Dados do Chat) grava como `rolagem_expressao`
+ *  9  sem token selecionado, a janela já abre no primeiro personagem
+ *  J  abrir não pula, reabrir não recarrega, a lista de identidade abre para cima
  * 10  console limpo
  *
  * Uso: npx tsx scripts/dev/check-vtt-rolagem-real.ts
@@ -42,6 +44,9 @@ const anonKey = requireEnv("SUPABASE_ANON_KEY");
 const admin = createClient(supabaseUrl, requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+/** Onde as capturas vão (`ARTEFATOS=...` para não tocar nas versionadas). */
+const ARTEFATOS = process.env.ARTEFATOS ?? "scripts/dev/.artefatos-visuais";
 
 let passou = 0;
 let falhou = 0;
@@ -98,8 +103,9 @@ async function configurarFixture() {
     status: "draft",
     campaign_id: campaignId,
     owner_id: narradorId,
-    payload: personagemV12("Mara Venn", { atributos: { corpo: CORPO, mente: MENTE, animo: ANIMO },
-      pericias: { [PERICIA_SLUG]: PERICIA_VALOR } }),
+    // Magista (nível numa vertente): rola também o Dado de Sobrecarga.
+    payload: { ...personagemV12("Mara Venn", { atributos: { corpo: CORPO, mente: MENTE, animo: ANIMO },
+      pericias: { [PERICIA_SLUG]: PERICIA_VALOR } }), niveis_vertente: { cinetica: 1 } },
   });
   if (e2) throw new Error(`criar personagem: ${e2.message}`);
 
@@ -161,9 +167,11 @@ async function logsDoTipo(tipo: string) {
   return data ?? [];
 }
 
-/** Abre a ferramenta de dados (atalho L) e espera a janela. */
+/** Abre a ferramenta de dados (atalho R) e espera a janela. */
 async function abrirRolador(page: Page) {
-  await page.keyboard.press("l");
+  // O atalho alterna: com a janela já aberta, apertar de novo fecharia.
+  if (await page.locator('[data-testid="painel-dados"]').isVisible()) return;
+  await page.keyboard.press("r");
   await page.locator('[data-testid="painel-dados"]').waitFor({ timeout: 8000 });
 }
 
@@ -177,11 +185,56 @@ async function main() {
     await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
     await page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 20000 });
 
-    // ── 9 — sem token selecionado, o teste não inventa ficha ────────
-    await abrirRolador(page);
+    // ── J — abrir não pula, reabrir não recarrega ──────────────────
     const janela = page.locator('[data-testid="painel-dados"]');
-    const semFicha = await janela.getByText("Sem personagem").count();
-    ok("9 (sem token selecionado o teste explica, não inventa atributo)", semFicha > 0, `aviso=${semFicha}`);
+    await page.keyboard.press("r");
+    await janela.waitFor({ timeout: 8000 });
+    // A linha já está lá na primeira abertura, zerada, sem texto de carregando.
+    const linhaNaHora = await janela.locator('[data-testid="rolador-formula"]').isVisible();
+    ok("J0 (a primeira abertura já mostra a linha, sem 'carregando')",
+      linhaNaHora && (await janela.getByText(/carregando/i).count()) === 0, `linha=${linhaNaHora}`);
+    const tops: number[] = [];
+    const fimAmostra = Date.now() + 2500;
+    while (Date.now() < fimAmostra) {
+      const b = await janela.boundingBox();
+      if (b && (await janela.evaluate((e) => getComputedStyle(e).visibility !== "hidden"))) tops.push(Math.round(b.y));
+      await page.waitForTimeout(40);
+    }
+    ok("J1 (a janela abre no lugar e não sobe quando a ficha chega)", tops.length > 0 && Math.max(...tops) - Math.min(...tops) <= 1,
+      `topo ${Math.min(...tops)}–${Math.max(...tops)} em ${tops.length} amostras`);
+    await janela.locator('[data-testid="rolador-atributo"]').waitFor({ timeout: 30000 });
+    await janela.locator('button[aria-label="Fechar ferramenta Rolar Dados"]').click();
+    await janela.waitFor({ state: "detached", timeout: 5000 });
+    const t0 = Date.now();
+    await page.keyboard.press("r");
+    await janela.locator('[data-testid="rolador-atributo"]').waitFor({ timeout: 10000 });
+    const reabriu = Date.now() - t0;
+    ok("J2 (reabrir mostra os personagens e a ficha na hora, sem recarregar)", reabriu < 400 && (await janela.getByText(/carregando/i).count()) === 0, `${reabriu}ms`);
+    await janela.locator('[data-testid="rolador-identidade"]').click();
+    const pop = page.locator(".re-cab-janela .rv-rf-pop");
+    const caixaPop = await pop.boundingBox();
+    const caixaGat = await janela.locator('[data-testid="rolador-identidade"]').boundingBox();
+    ok("J3 (a lista de Rolando como abre para cima)", !!caixaPop && !!caixaGat && caixaPop.y + caixaPop.height <= caixaGat.y,
+      `lista ${caixaPop?.y}+${caixaPop?.height} · gatilho ${caixaGat?.y}`);
+    await page.screenshot({ path: `${ARTEFATOS}/rolagem-real-identidade.png` });
+    await page.keyboard.press("Escape");
+
+    // J4 — mesmo respiro até a barra que as outras janelas (Medir).
+    const folgaAteBarra = async () => page.evaluate(() => {
+      const barra = document.querySelector(".rv-ferramentas")?.getBoundingClientRect();
+      const jan = [...document.querySelectorAll<HTMLElement>(".rv-fp--f")].find((e) => getComputedStyle(e).visibility !== "hidden");
+      const b = jan?.getBoundingClientRect();
+      return barra && b ? Math.round(barra.top - b.bottom) : null;
+    });
+    await page.waitForTimeout(600);
+    const folgaDados = await folgaAteBarra();
+    ok("J4 (Rolar Dados abre a 12px da barra, a âncora comum das janelas)", folgaDados === 12, `folga=${folgaDados}px`);
+
+    // ── 9 — sem token selecionado, rola pelo primeiro personagem ────
+    await abrirRolador(page);
+    const nomeIdent = (await janela.locator('[data-testid="rolador-identidade"]').textContent()) ?? "";
+    ok("9 (sem token selecionado, a janela já traz a ficha do primeiro personagem)",
+      /Mara Venn/.test(nomeIdent) && (await janela.getByText("Sem personagem").count()) === 0, nomeIdent.trim());
 
     // ── seleciona o token do personagem ────────────────────────────
     // O token pode nascer fora da viewport, e aí `locator.click()` fica
@@ -198,24 +251,25 @@ async function main() {
       pontoToken ? "" : "coberto pelo painel ou fora da viewport");
     await page.mouse.click(pontoToken!.x, pontoToken!.y);
     // Espera a FICHA chegar, não um relógio: `lerContextoRolagemAction`
-    // é uma ida ao servidor e, com a rota recém-compilada, passa muito
-    // dos 900ms fixos que estavam aqui — os seletores ainda nem
-    // existiam quando os critérios abaixo liam as opções.
-    // A linha "Pool · Nd8" só existe quando a ficha chegou — e, ao
-    // contrário de um `<option>`, é um alvo que o Playwright consegue
-    // esperar ficar visível.
-    await page.locator('[data-testid="painel-dados"]').getByText(/POOL/i).first().waitFor({ timeout: 30000 });
+    // é uma ida ao servidor, e o seletor de atributo só existe com ela.
+    await janela.locator('[data-testid="rolador-atributo"]').waitFor({ timeout: 30000 });
+
+    const opcoesDe = async (testId: string) => {
+      await janela.locator(`[data-testid="${testId}"]`).click();
+      const textos = await janela.locator(".rv-rf-pop .rv-rf-opt").allTextContents();
+      return textos;
+    };
 
     // ── 1/2 — os seletores mostram a FICHA, não a maquete ───────────
-    const selects = janela.locator("select");
-    const opcoesAtributo = await selects.nth(1).locator("option").allTextContents();
+    const opcoesAtributo = await opcoesDe("rolador-atributo");
+    await page.keyboard.press("Escape");
     const temReais = opcoesAtributo.some((o) => /corpo/i.test(o)) && opcoesAtributo.some((o) => /mente/i.test(o)) && opcoesAtributo.some((o) => /ânimo|animo/i.test(o));
     const temFalsos = opcoesAtributo.some((o) => /potência|reflexos|intelecto|presença/i.test(o));
     ok("1 (atributos são os REAIS da ficha, e os inventados sumiram)", temReais && !temFalsos, opcoesAtributo.join(" | "));
     const valorCorpo = opcoesAtributo.find((o) => /corpo/i.test(o)) ?? "";
-    ok("1b (o atributo traz o valor do banco)", valorCorpo.includes(`${CORPO}d8`), valorCorpo);
+    ok("1b (o atributo traz o valor do banco, como bônus)", valorCorpo.includes(`+${CORPO}`), valorCorpo);
 
-    const opcoesPericia = await selects.nth(2).locator("option").allTextContents();
+    const opcoesPericia = await opcoesDe("rolador-pericia");
     // O catálogo publicado nomeia as perícias; a FICHA dá o valor.
     const balistica = opcoesPericia.find((o) => /bal[íi]stica/i.test(o)) ?? "";
     ok(
@@ -223,20 +277,32 @@ async function main() {
       balistica.includes(`+${PERICIA_VALOR}`) && opcoesPericia.some((o) => /arcanismo/i.test(o)),
       `${balistica} · total=${opcoesPericia.length}`,
     );
+    await janela.locator(".rv-rf-pop .rv-rf-opt").filter({ hasText: /bal[íi]stica/i }).first().click();
 
-    // ── 3 — o pool desenha `atributo` dados ────────────────────────
-    await page.screenshot({ path: "scripts/dev/.artefatos-visuais/rolagem-real-ficha.png" });
-    const poolLabel = await janela.getByText(/POOL/i).first().textContent();
-    ok("3 (pool anuncia Nd8 do atributo real)", (poolLabel ?? "").includes(`${CORPO}d8`), poolLabel ?? "");
+    // ── 3 — a conta: d10 + (atributo + perícia + mod) ───────────────
+    const base = CORPO + PERICIA_VALOR;
+    const formula = (await janela.locator('[data-testid="rolador-formula"]').textContent()) ?? "";
+    ok("3 (a conta anuncia d10 + base e a faixa possível)", formula.includes("d10") && formula.includes(String(base)) && formula.includes(`${base + 1}–${base + 10}`), formula);
 
     // ── 4/5/6 — rola com CD e confere o que foi GRAVADO ────────────
-    await janela.getByRole("button", { name: /Definir CD/i }).click();
-    await janela.locator('input[type="number"]').fill("10");
-    // Perícia real COM valor na ficha, pra provar que o bônus vem do banco.
-    await selects.nth(2).selectOption({ label: balistica });
-    await page.waitForTimeout(200);
+    await janela.locator('[data-testid="rolador-alvo"]').fill("12");
+    await page.waitForTimeout(150);
+    await janela.screenshot({ path: `${ARTEFATOS}/rolagem-real-janela.png` });
 
-    const botaoRolar = janela.locator("button").filter({ hasText: /Rolar/ }).first();
+    // A dica do "quem vê" abre à direita, opaca, com o estado atual.
+    await janela.locator('[data-testid="rolador-visibilidade"]').hover();
+    const dica = page.locator(".rv-dica--portal");
+    await dica.waitFor({ timeout: 3000 });
+    const dicaTexto = (await dica.textContent()) ?? "";
+    const caixaDica = await dica.boundingBox();
+    const caixaBotao = await janela.locator('[data-testid="rolador-visibilidade"]').boundingBox();
+    ok("3b (a dica do quem-vê diz o estado e abre à direita do botão)",
+      /mesa/i.test(dicaTexto) && !!caixaDica && !!caixaBotao && caixaDica.x >= caixaBotao.x + caixaBotao.width,
+      `"${dicaTexto}" x=${caixaDica?.x} botão até ${caixaBotao ? caixaBotao.x + caixaBotao.width : "?"}`);
+    await page.screenshot({ path: `${ARTEFATOS}/rolagem-real-dica.png` });
+    await page.mouse.move(10, 10);
+
+    const botaoRolar = janela.locator("button").filter({ hasText: /^Rolar$/ }).first();
     await botaoRolar.click();
     const gravou = await esperarAte(async () => (await logsDoTipo("rolagem_pericia")).length > 0, 15000);
     ok("4 (rolar grava `rolagem_pericia` no table_logs)", gravou, gravou ? "1 linha" : "nenhuma linha em 15s");
@@ -244,44 +310,107 @@ async function main() {
     const linhas = await logsDoTipo("rolagem_pericia");
     const p = (linhas[0]?.payload ?? {}) as Record<string, unknown>;
     const dados = Array.isArray(p.dados) ? (p.dados as number[]) : [];
-    const maior = typeof p.maiorDado === "number" ? p.maiorDado : -1;
+    const d10 = typeof p.dadoEscolhido === "number" ? p.dadoEscolhido : -1;
     const total = typeof p.total === "number" ? p.total : -1;
     const periciaValor = typeof p.periciaValor === "number" ? p.periciaValor : -1;
     const regraOk =
-      dados.length === CORPO &&
-      dados.every((d) => Number.isInteger(d) && d >= 1 && d <= 8) &&
-      maior === Math.max(...dados) &&
+      p.regra === "1d10" && p.faces === 10 &&
+      dados.length === 1 && Number.isInteger(dados[0]) && dados[0] >= 1 && dados[0] <= 10 &&
+      d10 === dados[0] &&
+      p.atributoValor === CORPO &&
       periciaValor === PERICIA_VALOR &&
-      total === maior + PERICIA_VALOR + 0;
+      total === d10 + CORPO + PERICIA_VALOR + 0;
     ok(
-      "5 (payload usa os números da FICHA e a regra do sistema: maior + perícia + mod)",
+      "5 (payload usa os números da FICHA e a regra do cap. 13: d10 + atributo + perícia + mod)",
       regraOk,
-      `dados=${JSON.stringify(dados)} maior=${maior} pericia=${periciaValor} total=${total}`,
+      `regra=${p.regra} dados=${JSON.stringify(dados)} atributo=${p.atributoValor} pericia=${periciaValor} total=${total}`,
     );
+    const sob = p.dadoSobrecarga;
+    ok("5c (magista grava o Dado de Sobrecarga, sem mudar o total)", typeof sob === "number" && sob >= 1 && sob <= 10, `dadoSobrecarga=${sob}`);
     ok("5b (autoria é o personagem, resolvida no servidor)", p.characterNome === "Mara Venn" && p.characterId === personagemId, `${p.characterNome}`);
 
-    const faixas = ["falha_critica", "falha", "falha_limitada", "sucesso_limitado", "sucesso_padrao", "sucesso_critico"];
+    const faixas = ["falha_critica", "falha_padrao", "falha_limitada", "sucesso_limitado", "sucesso_padrao", "sucesso_critico"];
     const classificacao = typeof p.classificacaoMargem === "string" ? p.classificacaoMargem : "";
     const margem = typeof p.margem === "number" ? p.margem : NaN;
     ok(
       "6 (margem classificada nas SEIS faixas reais, e coerente com total − CD)",
-      faixas.includes(classificacao) && margem === total - 10,
+      faixas.includes(classificacao) && margem === total - 12 && p.cd === 12,
       `cd=${p.cd} margem=${margem} faixa=${classificacao}`,
     );
 
-    // ── 7 — a rolagem aparece no Chat ──────────────────────────────
+    // ── 7 — a rolagem aparece no Chat, com a régua ─────────────────
     await page.locator('[data-testid="painel-aba-chat"]').click();
     const apareceu = await esperarAte(async () => (await page.locator('[data-testid="painel-feed-rolagem"]').count()) > 0, 12000);
     ok("7 (a rolagem vira card no Chat da mesa)", apareceu, apareceu ? "card presente" : "nenhum card em 12s");
-    await page.screenshot({ path: "scripts/dev/.artefatos-visuais/rolagem-real-chat.png" });
+    const regua = await page.locator('[data-testid="painel-feed-regua"]').count();
+    ok("7b (o card traz a régua das dez faces)", regua > 0, `réguas=${regua}`);
+    const losango = await page.locator('[data-testid="painel-feed-regua-sobrecarga"]').count();
+    const par = await page.locator('[data-testid="painel-feed-par"]').innerText().catch(() => "");
+    ok("7d (o card mostra o losango da Sobrecarga e o par Normal/Sobrecarga)", losango > 0 && /Normal/i.test(par) && /Sobrecarga/i.test(par), `losango=${losango} par="${par.replace(/\s+/g, " ")}"`);
+    await page.screenshot({ path: `${ARTEFATOS}/rolagem-real-chat.png` });
+
+    // ── 7e/7f — usar o Dado de Sobrecarga e desfazer (cap. 18, proposta E) ──
+    const pontos = async () => {
+      const { data } = await admin.from("characters").select("payload").eq("id", personagemId).single();
+      return ((data?.payload ?? {}) as Record<string, unknown>).sobrecarga_usada_dia ?? 0;
+    };
+    const pontosAntes = await pontos();
+    const tTroca = Date.now();
+    await page.locator('[data-testid="painel-feed-usar-sobrecarga"]').first().click();
+    await page.locator('[data-testid="painel-feed-troca"]').first().waitFor({ timeout: 3000 }).catch(() => {});
+    const msTroca = Date.now() - tTroca;
+    ok("7h (o cartão troca na hora do clique, sem esperar o servidor)", msTroca < 400, `${msTroca}ms`);
+    const tConfirma = Date.now();
+    const confirmou = await esperarAte(async () => (await page.locator('[data-testid="painel-feed-consequencia"]').first().innerText().catch(() => "")).trim() !== "", 12000);
+    ok("7i (o servidor confirma a troca e o preço chega)", confirmou, `${Date.now() - tConfirma}ms depois`);
+    const trocou = await esperarAte(async () => (await page.locator('[data-testid="painel-feed-troca"]').count()) > 0, 12000);
+    const totalTroca = (await page.locator('[data-testid="painel-feed-resultado"]').first().innerText().catch(() => "")).trim();
+    const esperado = String((typeof p.dadoSobrecarga === "number" ? p.dadoSobrecarga : 0) + CORPO + PERICIA_VALOR);
+    const pontosDepois = await pontos();
+    const consequencia = await page.locator('[data-testid="painel-feed-consequencia"]').first().innerText().catch(() => "");
+    ok("7e (usar o Sobrecarga troca o total, cobra +1 na ficha e mostra o preço)",
+      trocou && totalTroca === esperado && pontosDepois === Number(pontosAntes) + 1 && (await logsDoTipo("sobrecarga_troca")).length === 1,
+      `total=${totalTroca} (esperado ${esperado}) sobrecarga ${pontosAntes}→${pontosDepois} preço="${consequencia}"`);
+    const chip = (await page.locator('[data-testid="painel-feed-dados"]').first().innerText().catch(() => "")).replace(/\s+/g, " ");
+    ok("7g (depois da troca, a ficha do dado embaixo mostra o de Sobrecarga)", chip.includes(` ${p.dadoSobrecarga} `) || chip.includes(`${p.dadoSobrecarga} +`), `"${chip}"`);
+    await page.screenshot({ path: `${ARTEFATOS}/rolagem-real-troca.png` });
+    // Clicar no Normal também desfaz.
+    await page.locator('[data-testid="painel-feed-voltar-normal"]').first().click();
+    const desfez = await esperarAte(async () => (await page.locator('[data-testid="painel-feed-troca"]').count()) === 0, 12000);
+    const tDesfaz = Date.now();
+    await esperarAte(async () => (await pontos()) === pontosAntes, 12000);
+    const msDesfaz = Date.now() - tDesfaz;
+    const pontosFinal = await pontos();
+    const totalFinal = (await page.locator('[data-testid="painel-feed-resultado"]').first().innerText().catch(() => "")).trim();
+    ok("7f (clicar no Normal desfaz: devolve o ponto e o total do Normal)", desfez && pontosFinal === pontosAntes && totalFinal === String(total),
+      `sobrecarga=${pontosFinal} total=${totalFinal} · servidor ${msDesfaz}ms`);
+
+    // ── 7c — contestado: o total do oponente no lugar da CD ────────
+    await abrirRolador(page);
+    await janela.locator('[data-testid="rolador-alvo-tipo"]').click();
+    await janela.locator('[data-testid="rolador-alvo"]').fill("9");
+    await page.waitForTimeout(150);
+    await janela.locator("button").filter({ hasText: /^Rolar$/ }).first().click();
+    const gravouVs = await esperarAte(async () => (await logsDoTipo("rolagem_pericia")).length > 1, 15000);
+    const vs = ((await logsDoTipo("rolagem_pericia")).find((l) => (l.payload as Record<string, unknown>)?.oponenteResultado != null)?.payload ?? {}) as Record<string, unknown>;
+    const vsTotal = typeof vs.total === "number" ? vs.total : NaN;
+    ok(
+      "7c (VS grava o oponente, sem CD, com margem = total − oponente)",
+      gravouVs && vs.oponenteResultado === 9 && vs.cd == null && vs.margem === vsTotal - 9,
+      `oponente=${vs.oponenteResultado} cd=${vs.cd} total=${vsTotal} margem=${vs.margem} empate=${vs.empate}`,
+    );
 
     // ── 8 — rolagem livre grava como expressão ─────────────────────
-    await abrirRolador(page);
-    await janela.getByRole("tab", { name: /Livre/i }).click();
-    await page.waitForTimeout(300);
-    await janela.screenshot({ path: "scripts/dev/.artefatos-visuais/rolagem-real-livre.png" });
-    await page.waitForTimeout(300);
-    const rolarLivre = janela.locator("button").filter({ hasText: /Rolar \d+ dado/ }).first();
+    // A janela Rolar Dados é só o teste; a livre mora na Bandeja do Chat.
+    ok("8a (a janela não tem mais abas: só o teste)", (await janela.getByRole("tab").count()) === 0, "sem abas");
+    await page.locator('[data-testid="painel-aba-chat"]').click();
+    const bandeja = page.locator(".rv-bandeja-casca");
+    const gatilhoBandeja = page.locator('[data-testid="painel-bandeja-dados"]');
+    if ((await gatilhoBandeja.getAttribute("aria-expanded")) !== "true") await gatilhoBandeja.click();
+    await bandeja.locator('button[aria-label="Adicionar d8"]').click();
+    await page.waitForTimeout(200);
+    await bandeja.screenshot({ path: `${ARTEFATOS}/rolagem-real-livre.png` });
+    const rolarLivre = bandeja.locator("button").filter({ hasText: /^Rolar \d/ }).first();
     await rolarLivre.click();
     const gravouLivre = await esperarAte(async () => (await logsDoTipo("rolagem_expressao")).length > 0, 15000);
     ok("8 (rolagem livre grava `rolagem_expressao`)", gravouLivre, gravouLivre ? "1 linha" : "nenhuma linha em 15s");
@@ -292,7 +421,7 @@ async function main() {
     await page.waitForTimeout(600);
     const cartaoLivre = page.locator('[data-testid="painel-feed-rolagem"]').first();
     const chipsDestacados = await cartaoLivre.locator('.pn-chip[data-acento="cy"]').count();
-    await page.screenshot({ path: "scripts/dev/.artefatos-visuais/rolagem-livre-somar-chat.png" });
+    await page.screenshot({ path: `${ARTEFATOS}/rolagem-livre-somar-chat.png` });
     ok("8c (modo Somar não destaca dado nenhum no card do Chat)", chipsDestacados === 0, `chips destacados=${chipsDestacados}`);
     if (gravouLivre) {
       const pl = ((await logsDoTipo("rolagem_expressao"))[0]?.payload ?? {}) as Record<string, unknown>;
@@ -311,16 +440,15 @@ async function main() {
     // registrava 0 e nunca alcançava 91–100 — um erro que passaria
     // despercebido por muitas rolagens antes de alguém desconfiar.
     {
-      await abrirRolador(page);
-      await janela.getByRole("tab", { name: /Livre/i }).click();
-      await page.waitForTimeout(300);
+      await page.locator('[data-testid="painel-aba-chat"]').click();
+      if ((await gatilhoBandeja.getAttribute("aria-expanded")) !== "true") await gatilhoBandeja.click();
       // Bandeja limpa: o conjunto da rolagem anterior ainda está lá, e
       // a expressão sairia "1d8+1d100".
-      const limpar = janela.locator("button").filter({ hasText: /^Limpar$/i });
+      const limpar = bandeja.locator("button").filter({ hasText: /^Limpar$/i });
       if (await limpar.count()) await limpar.first().click();
-      await janela.locator('button[aria-label="Adicionar d100"]').click();
+      await bandeja.locator('button[aria-label="Adicionar d100"]').click();
       await page.waitForTimeout(200);
-      await janela.locator("button").filter({ hasText: /Rolar \d+ dado/ }).first().click();
+      await bandeja.locator("button").filter({ hasText: /^Rolar \d/ }).first().click();
 
       const achar = async () => {
         const linhas = await logsDoTipo("rolagem_expressao");
@@ -335,6 +463,34 @@ async function main() {
         gravou && dados.length === 1 && Number.isInteger(valor) && valor >= 1 && valor <= 100,
         `expressao=${String(pl.expressao)} dados=${JSON.stringify(dados)} total=${String(pl.total)}`,
       );
+    }
+
+    // ── 11 — mesa sem personagem: rola como a conta, tudo em 0 ─────
+    {
+      const vazia = randomUUID();
+      const { error: eV } = await admin.from("campaigns").insert({ id: vazia, name: "Sem personagem", owner_id: narradorId });
+      if (eV) throw new Error(`criar campanha vazia: ${eV.message}`);
+      criados.campanhas.push(vazia);
+      await admin.from("vtt_scenes").insert({ id: randomUUID(), campaign_id: vazia, nome: "Cena vazia", largura: 20, altura: 16, ativa: true });
+      await page.goto(`${BASE_URL}/mesas/${vazia}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 30000 });
+      await abrirRolador(page);
+      await janela.locator('[data-testid="rolador-atributo"]').waitFor({ timeout: 30000 });
+      const formulaVazia = (await janela.locator('[data-testid="rolador-formula"]').textContent()) ?? "";
+      const seletor = await janela.locator('[data-testid="rolador-identidade"]').count();
+      await janela.screenshot({ path: `${ARTEFATOS}/rolagem-real-sem-personagem.png` });
+      ok("11 (sem personagem a janela abre com tudo em 0 e sem seletor de identidade)",
+        seletor === 0 && formulaVazia.includes("1–10"), `seletor=${seletor} · ${formulaVazia}`);
+      await janela.locator("button").filter({ hasText: /^Rolar$/ }).first().click();
+      const achar = async () => {
+        const { data } = await admin.from("table_logs").select().eq("campaign_id", vazia).eq("type", "rolagem_pericia");
+        return data?.[0] ?? null;
+      };
+      const gravouVazia = await esperarAte(async () => (await achar()) !== null, 15000);
+      const pv = ((await achar())?.payload ?? {}) as Record<string, unknown>;
+      ok("11b (a rolagem sem personagem grava no nome da conta, com d10 + 0)",
+        gravouVazia && pv.autorNome === "Narrador" && pv.characterId == null && pv.total === pv.dadoEscolhido,
+        `autor=${pv.autorNome} total=${pv.total} d10=${pv.dadoEscolhido}`);
     }
 
     ok("10 (console sem erro novo)", errosConsole.length === 0, errosConsole.slice(0, 2).join(" | ") || "limpo");

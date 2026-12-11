@@ -589,6 +589,50 @@ export async function listMyLooseCharacters(): Promise<CharacterRecord[]> {
   return (data as CharacterRecord[]) ?? [];
 }
 
+/** Personagem do dono fora da campanha de destino (de outra campanha ou sem campanha). */
+export interface PersonagemParaTrazer {
+  characterId: string;
+  nome: string;
+  payload: Character;
+  origemCampaignId: string | null;
+  origemNome: string | null;
+  /** Imagem da biblioteca da campanha de origem. */
+  avatarImageId: string | null;
+  /** Avatar pessoal (personagem sem campanha). */
+  avatarPath: string | null;
+}
+
+/** "Trazer existente": os personagens desta conta fora de `campaignId` (migrations 20261204150000 e 20261204170000). */
+export async function listCharactersToBring(campaignId: string): Promise<PersonagemParaTrazer[]> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client.rpc("listar_personagens_para_trazer", { p_campaign_id: campaignId });
+  if (error) {
+    throw new CharacterStorageError(`Falha ao listar seus personagens: ${error.message}`, error);
+  }
+  type Linha = { character_id: string; nome: string; payload: Character; origem_campaign_id: string | null; origem_nome: string | null; avatar_image_id: string | null; avatar_path: string | null };
+  return ((data as Linha[]) ?? []).map((r) => ({
+    characterId: r.character_id, nome: r.nome, payload: r.payload, origemCampaignId: r.origem_campaign_id, origemNome: r.origem_nome,
+    avatarImageId: r.avatar_image_id ?? null, avatarPath: r.avatar_path ?? null,
+  }));
+}
+
+/** Cria na campanha uma cópia de um personagem desta conta; o original fica onde está. Jogador recebe o controle da cópia. */
+export async function bringCharacterCopy(characterId: string, campaignId: string): Promise<CharacterRecord> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client.rpc("trazer_personagem_para_campanha", { p_character_id: characterId, p_campaign_id: campaignId });
+  if (error) {
+    throw new CharacterStorageError(`Falha ao trazer o personagem: ${error.message}`, error);
+  }
+  return data as CharacterRecord;
+}
+
+/** Personagem sem campanha entra direto na campanha (sem pedido ao narrador). */
+export async function enterCharacterIntoCampaign(characterId: string, campaignId: string): Promise<void> {
+  await chamarRpcPersonagem("entrar_personagem_na_campanha", { p_character_id: characterId, p_campaign_id: campaignId }, "Falha ao levar o personagem para a campanha");
+  const { promoverAvatarPessoal } = await import("./avatarPessoal");
+  await promoverAvatarPessoal(characterId).catch(() => {});
+}
+
 async function chamarRpcPersonagem(fn: string, args: Record<string, unknown>, erro: string): Promise<void> {
   const client = await getScopedTableClient();
   const { error } = await client.rpc(fn, args);

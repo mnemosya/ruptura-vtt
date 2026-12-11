@@ -99,7 +99,7 @@ function Ladrilho({
         alvoDeJogador={alvoDeJogador}
         onAbrir={SEM_EFEITO} onRenomear={SEM_EFEITO} onConfigurar={SEM_EFEITO}
         onApresentar={SEM_EFEITO} onDuplicar={SEM_EFEITO} onArquivar={SEM_EFEITO}
-        onRestaurar={SEM_EFEITO} onExcluir={SEM_EFEITO} onMoverJogadores={SEM_EFEITO}
+        onRestaurar={SEM_EFEITO} onExcluir={SEM_EFEITO} onMoverJogadores={SEM_EFEITO} onReagruparAqui={SEM_EFEITO}
         onMover={SEM_EFEITO} podeSubir podeDescer
         arrasto={{ ...ARRASTO_PARADO, arrastando, alvo }}
       />
@@ -215,17 +215,17 @@ export function VitrineGaveta() {
                     <ul className="rv-pasta-cenas">
                       <MiniCartaoCena
                         nome="Doca 7 — o mercado que se desfez" miniaturaUrl={null}
-                        vista apresentada jogadoresAqui={[]} totalJogadores={3} ocupada={false} onAbrir={SEM_EFEITO}
+                        vista jogadoresAqui={[]} totalJogadores={3} ocupada={false} onAbrir={SEM_EFEITO}
                       />
                       <MiniCartaoCena
                         nome="Galeria inundada" miniaturaUrl={null}
-                        vista={false} apresentada={false}
+                        vista={false}
                         jogadoresAqui={[{ userId: "u1", sceneId: "c2", nome: "Alba" }] as never}
                         totalJogadores={3} ocupada={false} onAbrir={SEM_EFEITO}
                       />
                       <MiniCartaoCena
                         nome="Salão dos ossos" miniaturaUrl={null}
-                        vista={false} apresentada={false}
+                        vista={false}
                         jogadoresAqui={[{ userId: "u1" }, { userId: "u2" }, { userId: "u3" }] as never}
                         totalJogadores={3} ocupada={false} onAbrir={SEM_EFEITO}
                       />
@@ -268,7 +268,7 @@ export function VitrineGaveta() {
                   caminhoPasta={pastaAtual === null && c.pastaId ? "Ato I" : null}
                   onAbrir={SEM_EFEITO} onRenomear={SEM_EFEITO} onConfigurar={SEM_EFEITO}
                   onApresentar={SEM_EFEITO} onDuplicar={SEM_EFEITO} onArquivar={SEM_EFEITO}
-                  onRestaurar={SEM_EFEITO} onExcluir={SEM_EFEITO} onMoverJogadores={SEM_EFEITO}
+                  onRestaurar={SEM_EFEITO} onExcluir={SEM_EFEITO} onMoverJogadores={SEM_EFEITO} onReagruparAqui={SEM_EFEITO}
                   onMover={SEM_EFEITO}
                   podeSubir={i > 0} podeDescer={i < lista.length - 1}
                   arrasto={ARRASTO_PARADO}

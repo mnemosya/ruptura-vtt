@@ -26,11 +26,11 @@ import { useProto, type Visibilidade } from "./estado";
 
 /* ── cópias de RoladorDados.tsx ─────────────────────────────────────── */
 
-type OpcaoLista = { id: string; rotulo: string; valor?: string; lado?: "pj" | "pn"; frente?: ReactNode };
+type OpcaoLista = { id: string; rotulo: string; valor?: string; lado?: "pj" | "pn"; frente?: ReactNode; /** Antes do valor, à direita do nome. */ extra?: ReactNode };
 
-export function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado = false, preferirCima = false, direita = false, frente, tag, classe, testId }: {
+export function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado = false, preferirCima = false, direita = false, frente, depois, tag, classe, testId }: {
   titulo: string; valor: string; opcoes: OpcaoLista[]; onEscolher: (id: string) => void;
-  desabilitado?: boolean; preferirCima?: boolean; direita?: boolean; frente?: ReactNode; tag?: string; classe?: string; testId?: string;
+  desabilitado?: boolean; preferirCima?: boolean; direita?: boolean; frente?: ReactNode; /** Depois do nome, no gatilho. */ depois?: ReactNode; tag?: string; classe?: string; testId?: string;
 }) {
   const gatilho = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -76,6 +76,7 @@ export function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado =
         <span className="rv-sr-only">{titulo}: </span>
         {frente}
         <span className="rv-rf-token-nome">{atual.rotulo}</span>
+        {depois}
         {tag && <span className="rv-rf-tag">{tag}</span>}
         <Chevron width={14} height={14} strokeWidth={2} />
       </button>
@@ -88,6 +89,7 @@ export function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado =
               className="rv-rf-opt" data-lado={o.lado} onClick={() => { onEscolher(o.id); fechar(true); }}>
               {o.frente}
               <span className="rv-rf-opt-nome">{o.rotulo}</span>
+              {o.extra}
               {o.valor && <span className="rv-rf-opt-v">{o.valor}</span>}
             </button>
           ))}
@@ -97,7 +99,7 @@ export function SeletorToken({ titulo, valor, opcoes, onEscolher, desabilitado =
   );
 }
 
-function AvatarSigla({ sigla, lado = "pj" }: { sigla: string; lado?: "pj" | "pn" }) {
+export function AvatarSigla({ sigla, lado = "pj" }: { sigla: string; lado?: "pj" | "pn" }) {
   return <span className="rv-rf-av" data-lado={lado} aria-hidden="true">{sigla}</span>;
 }
 

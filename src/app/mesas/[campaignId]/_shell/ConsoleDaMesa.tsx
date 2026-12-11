@@ -23,6 +23,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ConsoleNoVtt, precarregarConsole } from "../vtt/_painel/janelas/ConsoleNoVtt";
+import type { PedidoAberturaConsole } from "../../../ficha/_console/ConsoleCloseContext";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "../vtt/_dominio/targets";
 
 interface ApiConsoleDaMesa {
@@ -36,7 +37,7 @@ interface ApiConsoleDaMesa {
    * teria que procurar a loja — a página velha, que passava `?tab=`,
    * fazia melhor que a janela.
    */
-  abrir: (characterId: string, aba?: string) => void;
+  abrir: (characterId: string, aba?: string, minimizado?: boolean) => void;
   abrirComando: (characterId: string, comando: { familia: "a" | "m"; id: string }) => void;
   abrirAcaoToken: (characterId: string, pedido: PedidoAcaoToken) => void;
   definirAlvosNoMapa: (alvos: AlvoAcaoToken[]) => void;
@@ -49,6 +50,7 @@ interface ApiConsoleDaMesa {
   atacarCom: (characterId: string, armaId: string) => boolean;
   /** O VTT diz qual token é do personagem nesta cena (ou `null`). */
   registrarTokenDoPersonagem: (achar: ((characterId: string) => string | null) | null) => void;
+  registrarRodapeConsole: (rodape: HTMLDivElement | null) => void;
   /** Aquecimento (hover/foco) — baixa bundle e catálogos antes do clique. */
   aquecer: () => void;
   /** Há uma ficha aberta agora. */
@@ -81,6 +83,9 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [de, setDe] = useState<string | null>(null);
+  const [rodapeConsole, registrarRodapeConsole] = useState<HTMLDivElement | null>(null);
+  const noVtt = pathname === `/mesas/${campaignId}` || pathname === `/mesas/${campaignId}/`;
+  const [pedidoAbertura, setPedidoAbertura] = useState<PedidoAberturaConsole>();
   const [acaoToken, setAcaoToken] = useState<PedidoAcaoToken | null>(null);
   const [comandoAberto, setComandoAberto] = useState<{ familia: "a" | "m"; id: string; sequencia: number } | null>(null);
   const sequenciaComandoRef = useRef(0);
@@ -93,6 +98,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   }, []);
   const [alvosNoMapa, definirAlvosNoMapa] = useState<AlvoAcaoToken[]>([]);
   const abrirAcaoToken = useCallback((characterId: string, pedido: PedidoAcaoToken) => {
+    setPedidoAbertura({ minimizado: false });
     setAcaoToken(pedido);
     setDe(characterId);
   }, []);
@@ -107,13 +113,15 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   }, [abrirAcaoToken]);
 
   const [abaInicial, setAbaInicial] = useState<string | null>(null);
-  const abrir = useCallback((characterId: string, aba?: string) => {
+  const abrir = useCallback((characterId: string, aba?: string, minimizado = false) => {
+    setPedidoAbertura({ minimizado });
     setAcaoToken(null);
     setComandoAberto(null);
     setAbaInicial(aba ?? null);
     setDe(characterId);
   }, []);
   const abrirComando = useCallback((characterId: string, comando: { familia: "a" | "m"; id: string }) => {
+    setPedidoAbertura({ minimizado: false });
     setAcaoToken(null);
     setComandoAberto({ ...comando, sequencia: ++sequenciaComandoRef.current });
     setAbaInicial(comando.familia === "a" ? "acoes" : "magias");
@@ -140,7 +148,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   const aquecer = useCallback(() => precarregarConsole(campaignId), [campaignId]);
 
   const api = useMemo(
-    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, atacarCom, registrarTokenDoPersonagem, aquecer, aberto: de !== null, fechadaEm }),
+    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, atacarCom, registrarTokenDoPersonagem, registrarRodapeConsole, aquecer, aberto: de !== null, fechadaEm }),
     [abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, atacarCom, registrarTokenDoPersonagem, aquecer, de, fechadaEm],
   );
 
@@ -175,6 +183,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   useEffect(() => {
     const pedido = searchParams.get("ficha");
     if (!pedido) return;
+    setPedidoAbertura({ minimizado: false });
     setDe(pedido);
     const resto = new URLSearchParams(searchParams.toString());
     resto.delete("ficha");
@@ -194,7 +203,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   return (
     <Contexto.Provider value={api}>
       {children}
-      <ConsoleNoVtt campaignId={campaignId} characterId={de} abaInicial={abaInicial} comandoAberto={comandoAberto} onFechar={fechar} acaoToken={acaoToken} alvosNoMapa={alvosNoMapa} />
+      <ConsoleNoVtt campaignId={campaignId} characterId={de} abaInicial={abaInicial} pedidoAbertura={pedidoAbertura} destinoDock={noVtt ? rodapeConsole : undefined} comandoAberto={comandoAberto} onFechar={fechar} acaoToken={acaoToken} alvosNoMapa={alvosNoMapa} />
     </Contexto.Provider>
   );
 }

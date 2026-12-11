@@ -249,6 +249,7 @@
 }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn svg { width: 24px; height: 24px; }
 .rv-ferr-icone-design { display: block; width: 24px; height: 24px; flex: none; background: currentColor; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; }
+.rv-ferr-btn:is([data-janela-id="token"], [data-janela-id="areas"]) > .rv-ferr-icone-design { width: 22px; height: 22px; }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn:hover { color: #cfeff4; background: rgba(0,212,255,.16); transform: translateY(-2px); }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn[aria-pressed="true"] { color: #06121c; background: #00d4ff; box-shadow: 0 0 18px rgba(0,212,255,.5); }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn[data-ativo="true"]:not([aria-pressed="true"]) { color: #f5a200; background: rgba(245,162,0,.11); }
@@ -318,12 +319,12 @@
   background: #0c1f2b; clip-path: polygon(0 0, 100% 0, 100% 100%, 9px 100%, 0 calc(100% - 9px));
 }
 :root[data-tema="forja"] .rv-painel .pn-composer-input { color: #cfeff4; font: var(--corpo-peso) 13px/1.45 var(--font-corpo),"Exo 2",sans-serif; letter-spacing: var(--corpo-espaco); }
-:root[data-tema="forja"] .rv-painel .pn-composer-enviar { border: 0; border-radius: 0; background: rgba(0,212,255,.14); color: #00d4ff; }
+:root[data-tema="forja"] .rv-painel .pn-composer-enviar { top: calc(50% - 1px); border: 0; border-radius: 0; background: rgba(0,212,255,.14); color: #00d4ff; }
 :root[data-tema="forja"] .rv-painel .pn-composer-enviar:not(:disabled) { background: #00d4ff; color: #06121c; }
 
 /* Com a lateral aberta, os controles adicionais do VTT alargam a
    faixa. O aviso permanece no canto direito sem tapar esses botões. */
-:root[data-tema="forja"] .rv-mesa:has(.rv-painel[data-aberto="true"]) .rv-chat-notificacao { bottom: 94px; }
+:root[data-tema="forja"] .rv-mesa:has(.rv-painel[data-aberto="true"]) .rv-rodape-direito:not(:has(.rc-dock)) { bottom: 94px; }
 @media (max-width: 1500px) {
-  :root[data-tema="forja"] .rv-mesa .rv-chat-notificacao { bottom: 94px; }
+  :root[data-tema="forja"] .rv-mesa .rv-rodape-direito:not(:has(.rc-dock)) { bottom: 94px; }
 }

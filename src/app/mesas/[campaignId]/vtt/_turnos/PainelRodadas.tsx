@@ -386,6 +386,10 @@ function Administracao({
               <div className={`jf-item jfc-part${sumido || p.incapaz || p.encerrou ? " is-fora" : ""}`}
                 data-lado={p.lado} data-testid={`rodadas-linha-${p.id}`}
                 onClick={() => { if (podeLocalizar) onLocalizar!(p.id); }}
+                onContextMenu={ehNarrador ? (event) => {
+                  event.preventDefault();
+                  setAberto(p.id);
+                } : undefined}
                 {...ajuda(textoLinha)}>
                 <Disco token={token} lado={p.lado} />
                 <span className="jf-item-txt">

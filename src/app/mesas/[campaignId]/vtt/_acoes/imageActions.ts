@@ -520,7 +520,7 @@ export async function excluirImagemDaBibliotecaAction(
   return { ok: true };
 }
 
-/** Biblioteca da campanha — narrador. A RPC recusa quem não for. */
+/** Acervo da campanha — narrador vê tudo; participante, só o que enviou (RPC). */
 export async function lerBibliotecaImagensAction(
   campaignId: string,
 ): Promise<ResultadoAcao<unknown>> {

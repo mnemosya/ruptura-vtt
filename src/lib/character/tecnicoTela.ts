@@ -11,7 +11,7 @@
 import type { ClassEntity, ClassPlayState } from "./classManagement";
 
 export type ProtocoloUnidade = { gatilho: string; resposta: string };
-export type FuncaoDaRodada = { id: string; cena: number; rodada: number };
+export type FuncaoDaRodada = { id: string; cena: number; rodada: number; automatizada?: boolean };
 
 export type TecnicoEstado = {
   /** Função executada por Unidade nesta rodada (vale só na cena e rodada gravadas). */
@@ -206,6 +206,9 @@ export function aplicarTecnico(s: ClassPlayState, a: TecnicoAcao, maxUnidades: n
       u.value = PD_UNIDADE;
       return null;
     case "funcao":
+      if (t.fn?.[k]?.automatizada && t.fn[k].cena === s.scene && t.fn[k].rodada === s.round) {
+        return "Esta Unidade já resolveu uma Função nesta rodada.";
+      }
       if (a.funcao === null) { delete t.fn?.[k]; return null; }
       if (!u) return "Unidade não instalada";
       if ((u.value ?? 0) <= 0) return "Unidade inativa";

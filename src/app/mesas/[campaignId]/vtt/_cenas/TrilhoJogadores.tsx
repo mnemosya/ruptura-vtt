@@ -15,7 +15,8 @@
  * alcançável sem mouse, e essa é a razão de ele nunca ser o único.
  */
 
-import { Undo2, UsersRound } from "lucide-react";
+import { Loader2, MoreVertical, Undo2, UsersRound } from "lucide-react";
+import { AvatarUsuario } from "../../../../_design/AvatarUsuario";
 import type { PosicaoJogador } from "../../../../../lib/vtt/sceneStorage";
 
 /** MIME próprio: o ladrilho precisa saber se o que caiu é jogador ou cena. */
@@ -27,7 +28,17 @@ export interface PropsTrilhoJogadores {
   nomeDaCena: (sceneId: string | null) => string | null;
   /** Quantos estão fora da cena da mesa — some quando ninguém está. */
   separados: number;
+  reagrupando?: boolean;
   onReagrupar: () => void;
+  avisoMovimento?: { texto: string; erro?: boolean } | null;
+  jogadorComMenu?: string;
+  onMenuJogador?: (id: string, x: number, y: number, gatilho: HTMLElement, alternar: boolean) => void;
+  escolhaDeCena?: {
+    jogador: PosicaoJogador;
+    destinos: { id: string; nome: string }[];
+    onCancelar: () => void;
+    onEscolher: (sceneId: string) => void;
+  };
   arrastandoId: string | null;
   onArrastarInicio: (userId: string) => void;
   onArrastarFim: () => void;
@@ -55,6 +66,11 @@ export function TrilhoJogadores(p: PropsTrilhoJogadores) {
               data-testid="gaveta-jogador"
               data-user-id={j.userId}
               draggable
+              onContextMenu={p.onMenuJogador ? (event) => {
+                event.preventDefault();
+                const gatilho = event.currentTarget.querySelector<HTMLButtonElement>(".rv-gav-jogador-mais");
+                if (gatilho) p.onMenuJogador?.(j.userId, event.clientX, event.clientY, gatilho, false);
+              } : undefined}
               onDragStart={(e) => {
                 p.onArrastarInicio(j.userId);
                 e.dataTransfer.effectAllowed = "move";
@@ -65,7 +81,7 @@ export function TrilhoJogadores(p: PropsTrilhoJogadores) {
               onDragEnd={p.onArrastarFim}
             >
               <span className="rv-gav-jogador-sigla" aria-hidden="true">
-                {(j.nome.trim()[0] ?? "?").toUpperCase()}
+                <AvatarUsuario userId={j.userId} fallback={(j.nome.trim()[0] ?? "?").toUpperCase()} />
               </span>
               <span className="rv-gav-jogador-txt">
                 <span className="rv-gav-jogador-nome">{j.nome}</span>
@@ -73,10 +89,23 @@ export function TrilhoJogadores(p: PropsTrilhoJogadores) {
                   {p.nomeDaCena(j.sceneId) ?? "sem cena"}
                 </span>
               </span>
+              {p.onMenuJogador && (
+                <button type="button" className="rv-gav-jogador-mais rv-cena-mini-btn"
+                  aria-label={`Mais ações de ${j.nome}`} aria-haspopup="menu" aria-expanded={p.jogadorComMenu === j.userId}
+                  draggable={false} onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    p.onMenuJogador?.(j.userId, rect.left, rect.bottom + 4, event.currentTarget, true);
+                  }}><MoreVertical size={14} aria-hidden /></button>
+              )}
             </li>
           ))}
         </ul>
       )}
+
+      {p.avisoMovimento && (
+        <p className="rv-gav-nota-lateral" role={p.avisoMovimento.erro ? "alert" : "status"}>{p.avisoMovimento.texto}</p>
+      )}
+      {p.escolhaDeCena && <EscolherCena key={p.escolhaDeCena.jogador.userId} {...p.escolhaDeCena} />}
 
       {/* REAGRUPAR só existe quando há grupo dividido: um botão
           permanente de "juntar a mesa" numa mesa que nunca se separou é
@@ -85,9 +114,13 @@ export function TrilhoJogadores(p: PropsTrilhoJogadores) {
         <button
           type="button" className="rv-btn" data-tipo="reagrupar"
           data-testid="cenas-reagrupar"
+          disabled={p.reagrupando}
+          aria-busy={p.reagrupando || undefined}
           onClick={p.onReagrupar}
         >
-          <UsersRound size={14} aria-hidden="true" /> Reagrupar ({p.separados})
+          {p.reagrupando
+            ? <><Loader2 size={14} className="rv-girando" aria-hidden="true" /> Reagrupando…</>
+            : <><UsersRound size={14} aria-hidden="true" /> Reagrupar ({p.separados})</>}
           <span className="rv-dica rv-dica--acima">Todos voltam para a cena da mesa</span>
         </button>
       )}
@@ -97,5 +130,34 @@ export function TrilhoJogadores(p: PropsTrilhoJogadores) {
         </p>
       )}
     </aside>
+  );
+}
+
+
+function EscolherCena(p: NonNullable<PropsTrilhoJogadores["escolhaDeCena"]>) {
+  return (
+    <form className="rv-gav-jogador-destino" onKeyDown={(event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        p.onCancelar();
+      }
+    }} onSubmit={(event) => {
+      event.preventDefault();
+      const cena = new FormData(event.currentTarget).get("cena");
+      if (typeof cena === "string" && cena) p.onEscolher(cena);
+    }}>
+      <label>
+        <span className="rv-gav-rotulo">Mover {p.jogador.nome} para</span>
+        <select className="rv-cena-campo" name="cena" autoFocus required defaultValue="">
+          <option value="" disabled>Escolha uma cena</option>
+          {p.destinos.map((destino) => <option key={destino.id} value={destino.id}>{destino.nome}</option>)}
+        </select>
+      </label>
+      <div>
+        <button type="button" className="rv-btn rv-btn--ghost" onClick={p.onCancelar}>Cancelar</button>
+        <button type="submit" className="rv-btn rv-btn--pri">Mover</button>
+      </div>
+    </form>
   );
 }

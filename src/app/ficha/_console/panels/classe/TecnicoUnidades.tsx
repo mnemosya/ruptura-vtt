@@ -5,6 +5,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
 import { classResource, readClassPlay, reached, type ClassCommand } from "../../../../../lib/character/classManagement";
 import { funcaoDaRodada, unidade, PD_UNIDADE, type TecnicoAcao } from "../../../../../lib/character/tecnicoTela";
+import { getItemPdBase, workshopDefenseBonus } from "../../../../../lib/character/inventory";
 import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "../../../../_design/oxanium";
 import { ItemCategoryIcon } from "../../../../_design/itemIcons";
@@ -81,7 +82,10 @@ function sistemasDoPersonagem(api: Api): Sistema[] {
 type Chip = { chave: string; icone: string; rotulo: string; valor: string; usado: boolean; dica: string; clicar: () => void };
 
 export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: string; subclassId?: string }) {
-  const [painel, setPainel] = useState<null | "habilidades" | "acoplar" | "protocolo">(null);
+  const [painel, setPainel] = useState<null | "habilidades" | "acoplar" | "protocolo" | "manutencao">(null);
+  const [itemManutencao, setItemManutencao] = useState("");
+  const [manutencaoEmCurso, setManutencaoEmCurso] = useState(false);
+  const [retornoManutencao, setRetornoManutencao] = useState<{ mensagem: string; erro?: boolean } | null>(null);
   const [sel, setSel] = useState(0);
   const [rascAlvo, setRascAlvo] = useState("");
   const [instalando, setInstalando] = useState(false);
@@ -106,6 +110,12 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
   const fn = funcaoDaRodada(st, j), prot = st.tecnico?.prot?.[j], reg = !!st.tecnico?.reg?.[j];
   const funcoes = FUNCOES.filter(f => at(f.rank));
   const formaTexto = !instalada ? "PRONTA PARA INSTALAR" : acoplada ? `ACOPLADA · ${(u?.attachment ?? "").toUpperCase()}` : "POSICIONADA · 4 M DE RAIO";
+  const equipamentosComPd = (api.character.inventario ?? []).flatMap((item) => {
+    const modelo = api.catalogo?.get(item.itemSlug);
+    if (!modelo?.pdMax || uso(`scene:manutencao:${item.id}`)) return [];
+    const teto = modelo.pdMax + workshopDefenseBonus(item, "pd");
+    return getItemPdBase(item, { pdMax: teto }) < teto ? [{ id: item.id, nome: item.itemNome || modelo.nome }] : [];
+  });
 
   /* ── Chips: Protocolo (D), Registro (B) e Operação Sincronizada (S) ── */
   const chipProt: Chip | null = at("D") ? { chave: "protocolo", icone: ICONES.protocolo, rotulo: "PROTOCOLO", usado: !prot,
@@ -129,8 +139,21 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
   /* ── Ações ── */
   const executar = (id: string, nome: string) => {
     if (!ativa) return;
+    if (id === "manutencao" && api.classe?.manutencao) {
+      setItemManutencao("");
+      setRetornoManutencao(null);
+      setPainel("manutencao");
+      return;
+    }
     if (fn === id) acao({ op: "funcao", unidade: j, funcao: null }, `${passoU}${nome} desmarcada`, -1);
     else acao({ op: "funcao", unidade: j, funcao: id }, `${passoU}${nome}`, fn ? 0 : 1);
+  };
+  const confirmarManutencao = async () => {
+    if (manutencaoEmCurso || !itemManutencao || !api.classe?.manutencao) return;
+    setManutencaoEmCurso(true);
+    try {
+      setRetornoManutencao(await api.classe.manutencao(j, itemManutencao));
+    } finally { setManutencaoEmCurso(false); }
   };
   const definirPd = (k: number) => { if (!instalada) return; const n = k === pd ? k - 1 : k; acao({ op: "pd", unidade: j, valor: n }, `${passoU}PD ${pd} → ${n}`); };
   const abrirAcoplar = (novo: boolean) => { setInstalando(novo); setRascAlvo(novo ? "" : u?.attachment ?? ""); setPainel("acoplar"); };
@@ -159,7 +182,7 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
   return <section className={`rc-eq-outer ar-raiz ca-raiz te-raiz ${oxanium.variable} ${plex.variable}`} aria-label="Classe Técnico">
     <div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
-    <div className="ar-tela">
+    <div className="ar-tela rc-fundo-modulo">
     <div className="ar-rolagem">
       <header className="ar-cab">
         <h2>TÉCNICO</h2>
@@ -216,7 +239,8 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
           <span>FUNÇÕES · <b data-usada={!!fn || undefined}>{max > 1 ? `${rotuloU} · ` : ""}{fn ? `${nomeFuncao(fn).toUpperCase()} NESTA RODADA` : "1 POR RODADA · 1 PA"}</b></span>
           <div>{funcoes.map((f, k) => {
             const marcada = fn === f.id;
-            return <button key={f.id} type="button" className="te-funcao ca-tem-dica" aria-pressed={marcada} disabled={locked} data-off={!ativa || undefined} onClick={() => executar(f.id, f.nome)}>
+            const manutencaoIndisponivel = f.id === "manutencao" && api.classe?.manutencao && (!ativa || !!fn || !equipamentosComPd.length);
+            return <button key={f.id} type="button" className="te-funcao ca-tem-dica" aria-pressed={marcada} disabled={locked || !!manutencaoIndisponivel} data-off={!ativa || undefined} onClick={() => executar(f.id, f.nome)}>
               <span><svg width="38" height="42" viewBox="0 0 58 64" aria-hidden="true"><path d="M29 2 55 17v30L29 62 3 47V17Z" strokeWidth="2.4" /></svg><Svg d={f.d} tam={17} traco={2} /></span>
               <span><strong>{f.nome}</strong><small>{marcada ? "NESTA RODADA" : f.curta}</small></span>
               <Dica texto={f.regra} pos={pos3(k)} />
@@ -232,6 +256,19 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
     </footer>
 
     {subMod?.painel}
+    {painel === "manutencao" && <Painel baixo titulo={`MANUTENÇÃO · ${rotuloU}`} fechar={() => setPainel(null)}>
+      <div className="te-folha">
+        <label className="te-campo">EQUIPAMENTO NO ALCANCE DA UNIDADE
+          <select value={itemManutencao} disabled={manutencaoEmCurso} onChange={(e) => setItemManutencao(e.target.value)}>
+            <option value="">Escolha um equipamento com PD</option>
+            {equipamentosComPd.map((item) => <option value={item.id} key={item.id}>{item.nome}</option>)}
+          </select>
+        </label>
+        <button type="button" className="te-primario" disabled={locked || manutencaoEmCurso || !!fn || !itemManutencao}
+          onClick={() => void confirmarManutencao()}>{manutencaoEmCurso ? "REPARANDO…" : "ROLAR 1D6 · 1 PA"}</button>
+        {retornoManutencao ? <p role={retornoManutencao.erro ? "alert" : "status"}>{retornoManutencao.mensagem}</p> : null}
+      </div>
+    </Painel>}
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
       <ListaHabilidades classe={classe} sub={temSub ? sub : undefined} rank={rank} glossario={api.glossario} iconeClasse={<Svg d={ICONES.classe} tam={16} />} />
     </Painel>}

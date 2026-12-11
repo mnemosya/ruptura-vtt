@@ -244,7 +244,9 @@ export function JanelaFerramenta({
       }
       const atual = posicaoRef.current;
       if (!atual || arrastoRef.current) return; // no meio de um arrasto, quem manda é o ponteiro
-      const limitada = limitar(atual);
+      // Sem arrasto, a janela segue ancorada acima do botão: se o corpo
+      // cresce, ela sobe em vez de descer sobre a barra.
+      const limitada = limitar(atual.manual ? atual : { ...ancoraPadraoJanela(id, asideRef.current), manual: false });
       // Só escreve se MUDOU — escrever sempre realimentaria o observer.
       if (limitada.x !== atual.x || limitada.y !== atual.y) {
         setPosicao(limitada);

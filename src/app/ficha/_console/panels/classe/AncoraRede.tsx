@@ -4,6 +4,7 @@ import { Fragment, useRef, useState } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
 import { availableClassActions, classActionBlock, classResource, focusLimit, readClassPlay, reached } from "../../../../../lib/character/classManagement";
+import type { CuraHabilidadeId } from "../../../../../lib/character/classAbilityLog";
 import { COR_RECURSO } from "../../coresRecurso";
 import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "../../../../_design/oxanium";
@@ -37,6 +38,8 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
   const [entra, setEntra] = useState<string | null>(null);
   const [sai, setSai] = useState<string | null>(null);
   const [orientar, setOrientar] = useState<{ origem: string; destino: string | null } | null>(null);
+  const [curando, setCurando] = useState(false);
+  const [retornoCura, setRetornoCura] = useState<{ mensagem: string; erro?: boolean } | null>(null);
   const arrasto = useRef<{ x: number; left: number; moveu: boolean } | null>(null);
   const arrastou = useRef(false);
 
@@ -63,8 +66,6 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
   const resultado = (id: string, nome: string) => ({
     ajustar: `Ajustar em ${nome}: +1 no teste`,
     conter: `Conter em ${nome}: a falha cai uma categoria`,
-    aterramento: `Aterrar ${nome}: 2 PA gastos · recupera 1d6+2 PE`,
-    socorros: `Primeiros Socorros em ${nome}: 2 PA gastos · recupera 1d4 PV`,
     ritmo: `${nome} age agora · Imposição de Ritmo`,
     resposta: `Primeira Resposta: você vai até ${nome}`,
   } as Record<string, string>)[id];
@@ -74,6 +75,16 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
     if (!action || locked) return;
     send?.({ type: "use", id, target });
     if ((id === "ajustar" || id === "conter") && acao("orientar") && focos.length > 1 && target) setOrientar({ origem: target, destino: null });
+  };
+  const curar = async (id: CuraHabilidadeId, target: string) => {
+    if (curando || locked || !api.classe?.curar) return;
+    setCurando(true);
+    setRetornoCura(null);
+    try {
+      setRetornoCura(await api.classe.curar(id, target));
+    } finally {
+      setCurando(false);
+    }
   };
   const escolherEntrada = (id: string) => {
     if (arrastou.current || locked) return;
@@ -139,7 +150,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
   return <section className={`rc-eq-outer ar-raiz ${oxanium.variable} ${plex.variable}`} aria-label="Classe Âncora">
     <div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
-    <div className="ar-tela" data-fase={fase}>
+    <div className="ar-tela rc-fundo-modulo" data-fase={fase}>
     <div className="ar-rolagem">
     <header className="ar-cab">
       <h2>ÂNCORA</h2>
@@ -147,6 +158,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
       {fase === "anel" && recursoLido && <span className="ar-legenda"><i style={{ background: COR_RECURSO[recursoLido] }} />{recursoLido === "pv" ? "PV" : "PE"} POR FAIXA</span>}
     </header>
 
+    <div className="ar-miolo">
     {!allies.length ? <div className="ar-vazio"><strong>{api.classe?.carregandoAlvos ? "Carregando aliados…" : api.classe?.erroAlvos ? "Não foi possível carregar os aliados" : "Nenhum aliado disponível"}</strong><p>{api.classe?.erroAlvos ?? "Os outros personagens de jogador vinculados à campanha aparecem aqui. Personagens arquivados não entram na lista."}</p>{api.classe?.atualizarAlvos && <button type="button" className="ar-link" disabled={api.classe.carregandoAlvos} onClick={api.classe.atualizarAlvos}>Atualizar aliados</button>}</div> : <>
     <div className="ar-palco" style={{ "--ar-raio": `${R}px`, "--ar-tam": `${tam}px`, height: alturaPalco } as React.CSSProperties}>
       <div className="ar-esmaece" data-esmaecido={fase === "entra"}>
@@ -211,8 +223,10 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
           return <button key={id} type="button" data-primaria={index === 0} disabled={locked || !!block} title={block ?? action?.description} onClick={() => usar(id, alvo.id)}>{id === "ajustar" ? "AJUSTAR +1" : "CONTER"}</button>;
         })}
       </div>
-      {subclassId === "terapeuta" && acao("aterramento") && <button type="button" className="ar-extra" data-tom="pe" disabled={locked || !!classActionBlock(api.character, acao("aterramento")!, paMax, alvo.id)} onClick={() => usar("aterramento", alvo.id)}>ATERRAR {alvo.nome.toUpperCase()} <small>2 PA · +1d6+2 PE</small></button>}
-      {subclassId === "vitalista" && acao("socorros") && <button type="button" className="ar-extra" data-tom="pv" disabled={locked || !!classActionBlock(api.character, acao("socorros")!, paMax, alvo.id)} onClick={() => usar("socorros", alvo.id)}>PRIMEIROS SOCORROS <small>2 PA · 1d4 PV</small></button>}
+      {subclassId === "terapeuta" && acao("aterramento") && <button type="button" className="ar-extra" data-tom="pe" disabled={locked || curando || !api.classe?.curar || !!classActionBlock(api.character, acao("aterramento")!, paMax, alvo.id)} onClick={() => void curar("aterramento", alvo.id)}>ATERRAR {alvo.nome.toUpperCase()} <small>2 PA · 1d6 + 2 PE</small></button>}
+      {subclassId === "vitalista" && acao("socorros") && <button type="button" className="ar-extra" data-tom="pv" disabled={locked || curando || !api.classe?.curar || !!classActionBlock(api.character, acao("socorros")!, paMax, alvo.id)} onClick={() => void curar("socorros", alvo.id)}>PRIMEIROS SOCORROS <small>2 PA · 1d4 PV</small></button>}
+      {curando ? <span className="ar-rotulo" role="status">Resolvendo recuperação…</span> : null}
+      {retornoCura ? <span className="ar-resultado" role={retornoCura.erro ? "alert" : "status"} data-tom={retornoCura.erro ? undefined : "verde"}>{retornoCura.mensagem}</span> : null}
       {subclassId === "coordenador" && acao("ritmo") && <button type="button" className="ar-extra" disabled={locked || !!classActionBlock(api.character, acao("ritmo")!, paMax, alvo.id)} onClick={() => usar("ritmo", alvo.id)}>IMPOR RITMO <small>{alvo.nome.toUpperCase()} AGE AGORA</small></button>}
       {(!state.resource || ultimaId) && <div className="ar-linha-info">
         {!state.resource && <span className="ar-rotulo">SEM INTERVENÇÕES NESTA RODADA</span>}
@@ -235,6 +249,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
       {trocaGratis && <span className="ar-rotulo">TROCA GRÁTIS: 1 POR CENA</span>}
     </div>}
     </>}
+    </div>
     </div>
 
     <footer className="ar-rodape">

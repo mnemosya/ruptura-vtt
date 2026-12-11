@@ -779,7 +779,7 @@
 .pn-composer-campo {
   position: relative;
   flex: 1; min-width: 0; display: flex; align-items: flex-start;
-  padding: 8px 12px;
+  padding: 8px 54px 8px 12px;
   border: 1px solid var(--rv-line, var(--rv-line, #182338)); border-radius: var(--rv-r);
   background: var(--rv-panel, var(--rv-panel, #0c1420));
   transition: border-color .14s, background .14s;
@@ -822,10 +822,10 @@
    467:5996 (desabilitado): 36×36, raio 2px, fundo `#0b1924`, fio
    `#1c4a52`, seta de 14px preenchida em `#35c7d8`. Entre os dois
    estados MUDA SÓ a opacidade da seta (`fill-opacity: .4`) — chassi,
-   fundo e fio são os mesmos. Alinhado à base do campo, que aqui é
-   mais alto que no design. */
+   fundo e fio são os mesmos. Centralizado na altura do campo. */
 .pn-composer-enviar {
-  flex: none; width: 36px; height: 36px; align-self: flex-end;
+  position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
+  width: 36px; height: 36px;
   display: grid; place-items: center;
   border: 1px solid #1c4a52; border-radius: var(--rv-r);
   background: var(--fj-fundo-4, #0b1924); color: var(--rv-cy-texto, #35c7d8); cursor: pointer;
@@ -1402,7 +1402,7 @@
    linha e o `stretch` do select copiava os 41px em vez dos 29px do
    campo. Zerada, os dois esticam para a mesma altura — a do campo, que
    é o mais alto — e ela continua acompanhando se o campo mudar. */
-.rv-pn-linha-busca { flex: none; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 8px 8px 0; margin-bottom: 8px; }
+.rv-pn-linha-busca { flex: none; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-bottom: 8px; }
 /* QUEBRA EM VEZ DE ESPREMER. Na janela larga de Personagens a coluna da
    lista tem 200px — lá a busca e a ordenação lado a lado sobravam 98px
    pro campo, com o texto cortado no meio. A base de 150px é o ponto em
@@ -1751,6 +1751,48 @@
 .rv-pn-estado--vazio {
   border-color: transparent; background: transparent;
   color: var(--rv-ink-faint); font-style: italic;
+}
+
+.rv-pn-personagens-vazio {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  margin: 4px 0 12px;
+  padding: 20px 12px;
+  font-family: var(--rv-body);
+  text-align: center;
+}
+.rv-pn-personagens-vazio-texto {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.rv-pn-personagens-vazio-icone {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 6px;
+  border: 1px solid color-mix(in srgb, var(--pn-cy) 28%, transparent);
+  border-radius: var(--pn-radius);
+  background: var(--rv-cy-soft);
+  color: var(--pn-cy);
+}
+.rv-pn-personagens-vazio strong {
+  color: var(--pn-txt-forte);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.rv-pn-personagens-vazio p {
+  max-width: 38ch;
+  margin: 0;
+  color: var(--pn-dim);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
 /* ETIQUETA de item de lista ("×2", "arquivado", "controlado", origem no
@@ -2541,14 +2583,16 @@ textarea.rv-pn-input.rv-pn-input {
   border-radius: 0 10px 0 0 !important;
   corner-shape: round bevel round round !important;
 }
+/* Separa criar do zero ("Com assistente", "Em branco") de "Trazer existente". */
+.rv-pn-menu-novo .rv-pn-menu-divisor { flex: none; height: 1px; margin: 3px 8px; background: #16233a; }
 
 /* Busca de Personagens com o mesmo campo de "Buscar campanha" da área
    autenticada. A linha envolve só esta aba; BuscaDiretorio também serve
    Bando e Compêndio. */
 .rv-pn-linha-busca .rv-pn-busca {
   gap: 10px;
-  max-width: 360px;
-  padding: 10px 14px;
+  padding: 13px 14px;
+  cursor: text;
   border: 0;
   border-bottom: 1px solid rgba(0, 212, 255, .35);
   border-radius: 0 !important;
@@ -2576,9 +2620,8 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-linha-busca .rv-pn-busca-input { border: 0; padding: 0; color: #cfeff4; }
 .rv-pn-linha-busca .rv-pn-busca-input::placeholder { color: #7f95b3; }
 
-/* Respiro lateral da aba Personagens: lista e busca no mesmo recuo. */
+/* Respiro lateral da lista de personagens. */
 .rv-pn-scroll--pers.rv-pn-scroll--pers { padding-inline: 14px; }
-.rv-painel .rv-pn-linha-busca { padding-inline: 14px; }
 
 /* Esqueleto da lista de personagens (carregando). */
 .rv-pn-esqueleto { display: flex; flex-direction: column; gap: 8px; }
@@ -2809,8 +2852,49 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-chat .pn-chat-rolar:hover { filter: brightness(1.12); }
 .rv-pn-chat .pn-chat-pendencia-resolvida { color: #22d3aa; }
 
-/* Última entrada recebida: mesma posição relativa ao painel da trilha B. */
-.rv-chat-notificacao { position: absolute; right: calc(var(--rv-painel-aberto-ocupa, 0px) + 16px); bottom: 26px; z-index: 22; width: min(310px, calc(100vw - var(--rv-painel-aberto-ocupa, 0px) - 32px)); animation: rv-chat-notificacao-entrar .25s cubic-bezier(.2,.8,.2,1) both; }
+/* Avisos e console dividem a mesma âncora à direita do mapa. */
+.rv-rodape-direito {
+  position: absolute;
+  right: calc(var(--rv-painel-aberto-ocupa, 0px) + 16px);
+  bottom: 26px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: max(0px, calc(100% - var(--rv-painel-aberto-ocupa, 0px) - 32px));
+}
+.rv-rodape-direito:has(.rc-dock) {
+  bottom: var(--rv-console-base, 18px);
+  z-index: 46;
+}
+.rv-rodape-console { max-width: 100%; }
+.rv-rodape-console:empty { display: none; }
+.rv-rodape-console .rc-dock {
+  position: static;
+  width: 296px;
+  max-width: 100%;
+  transform: none;
+  animation: none;
+}
+.rv-rodape-console .rc-dock-info { flex: 1; min-width: 0; }
+.rv-rodape-console .rc-dock-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-rodape-console .rv-console-carregando {
+  pointer-events: none;
+}
+.rv-console-carregando .rc-dock-av { color: var(--rv-ink-dim); }
+.rv-console-carregando :is(.rc-dock-bar, .rc-dock-val) {
+  background: linear-gradient(110deg, #142b36 25%, #224351 50%, #142b36 75%) 0 0 / 220% 100%;
+  animation: rv-console-varredura 1.5s ease-in-out infinite;
+}
+@keyframes rv-console-varredura {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-console-carregando :is(.rc-dock-bar, .rc-dock-val) { animation: none; }
+}
+.rv-chat-notificacao { width: 310px; max-width: 100%; animation: rv-chat-notificacao-entrar .25s cubic-bezier(.2,.8,.2,1) both; }
 .rv-chat-notificacao > button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border: 0; border-left: 3px solid #00d4ff; background: rgba(6,18,28,.94); color: #cfeff4; text-align: left; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .rv-chat-notificacao > button:hover { background: rgba(12,31,43,.98); }
 .rv-chat-notificacao > button:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
@@ -2820,3 +2904,30 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-chat-notificacao-texto small { color: #7f95b3; font: 9px var(--font-mono), monospace; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes rv-chat-notificacao-entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .rv-chat-notificacao { animation: none; } }
+
+.rv-pn-chat .pn-classe-efeitos,
+.rv-pn-chat .pn-classe-comandos {
+  color: var(--rv-ink-dim);
+  font: 11px/1.45 var(--font-mono), monospace;
+}
+.rv-pn-chat .pn-classe-efeitos { border-left: 2px solid var(--pn-a); padding-inline-start: 8px; }
+.rv-pn-chat .pn-classe-efeitos strong,
+.rv-pn-chat .pn-classe-comandos summary { color: var(--rv-cy); }
+.rv-pn-chat .pn-classe-comandos summary { cursor: pointer; width: fit-content; }
+.rv-pn-chat .pn-classe-comandos form { display: grid; gap: 6px; margin-top: 8px; }
+.rv-pn-chat .pn-classe-comandos :is(select, button) {
+  min-width: 0;
+  padding: 5px 8px;
+  color: var(--rv-ink);
+  background: var(--rv-sunken);
+  border: 1px solid var(--rv-line-strong);
+  font: inherit;
+}
+.rv-pn-chat .pn-classe-comandos button { justify-self: start; }
+.rv-pn-chat .pn-classe-comandos button:disabled { opacity: .55; }
+.rv-pn-chat .pn-classe-comandos p { margin: 6px 0 0; }
+
+/* Avatar no lugar do ícone, ao lado do nome (cards e conversa): o card
+   ocupa a largura toda, e o avatar fica do tamanho do quadrado do ícone. */
+.rv-pn-chat .pn-cartao-cab .pn-av,
+.rv-pn-chat .pn-msg-cab .pn-msg-av { width: 34px; height: 34px; font-size: 11px; }

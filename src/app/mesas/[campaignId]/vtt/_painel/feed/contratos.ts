@@ -32,6 +32,7 @@ import type { TableLogEntry, TableLogVisibility } from "../../../../../../lib/ta
    em node nunca carrega o componente). É o que evita duplicar a união
    das seis faixas em dois lugares que precisariam mudar juntos. */
 import type { ResultKey } from "../../_dados3d/ResultadoRolagem";
+import { lerClassificacaoMargem } from "../../../../../../lib/dice/types";
 
 /** Versão do contrato de card. Sobe quando a FORMA de um card muda de um jeito que o render antigo não entenderia. */
 export const SCHEMA_VERSION_CARTAO = 1;
@@ -106,7 +107,7 @@ export interface CartaoRolagem extends CartaoComum {
   /**
    * Dados da rolagem LIVRE com as faces de cada um (`2d6 + 1d4`) — é o
    * que permite desenhar a peça certa pra cada dado, como a ferramenta
-   * faz. Vazio em teste de Ruptura (todo dado é d8) e em registros
+   * faz. Vazio em teste de Ruptura (um d10 só) e em registros
    * antigos, anteriores ao campo `termos` no payload.
    */
   termos: { faces: number; valor: number }[];
@@ -117,6 +118,8 @@ export interface CartaoRolagem extends CartaoComum {
   alvo: string | null;
   /** Modificadores automáticos aplicados, com nome da fonte. */
   modificadores: { nome: string; valor: number }[];
+  efeitosClasse?: EfeitoNoCard[];
+  rolagemRaizClasse?: string;
   /**
    * Leitura de TESTE — o que a faixa da ferramenta de rolar dados
    * desenha (`_dados3d/ResultadoRolagem`). `null` na bandeja livre, que
@@ -127,12 +130,35 @@ export interface CartaoRolagem extends CartaoComum {
    * Console mostram — e não uma terceira versão parecida.
    */
   teste: {
+    /** O Dado Normal que entrou no resultado. */
     maiorDado: number;
-    modoSelecao: "highest" | "lowest";
+    /** O Dado de Sobrecarga do magista (rolado junto); `null` sem ele. */
+    sobrecarga: number | null;
+    /** A troca pelo Dado de Sobrecarga (log `sobrecarga_troca`), se valer. */
+    troca: {
+      faixa: "abaixo" | "alcanca" | "ultrapassa";
+      titulo: string;
+      detalhe: string;
+      total: number;
+      margem: number | null;
+      empate: "eu" | "oponente" | null;
+      classificacao: ResultKey | null;
+    } | null;
+    /** 10 no teste atual (cap. 13); 8 nos logs da regra antiga. */
+    faces: number;
+    /** Atributo somado ao resultado — `null` nos logs antigos em d8, em que ele não somava. */
+    atributo: { nome: string; valor: number } | null;
     pericia: string | null;
     periciaValor: number;
     modificador: number;
+    bonusMargem?: number;
     cd: number | null;
+    /** Teste contestado: o resultado do oponente (no lugar da CD) e quem iniciou. */
+    oponente: { resultado: number; iniciou: "eu" | "oponente" } | null;
+    /** Margem numérica (total − CD ou − oponente); `null` sem alvo. */
+    margem: number | null;
+    /** Contestado empatado: quem venceu por ter iniciado a ação. */
+    empate: "eu" | "oponente" | null;
     classificacao: ResultKey | null;
   } | null;
 }
@@ -191,6 +217,18 @@ export interface CartaoUso extends CartaoComum {
   recarga: string | null;
 }
 
+export interface CartaoHabilidade extends CartaoComum {
+  kind: "habilidade";
+  nome: string;
+  alvo: string | null;
+  detalhe: string | null;
+  formula: string | null;
+  custoPa: number;
+  custoClasse: string | null;
+  dado: { valor: number; faces: 4 | 6; bonus: number } | null;
+  resultado: { valor: number; rotulo: string; antes: number | null; depois: number | null } | null;
+}
+
 export type EstadoAtaque =
   | "declarado"
   | "aguardando_alvo"
@@ -232,6 +270,8 @@ export interface CartaoAtaque extends CartaoComum {
   dadosAtaque: number[];
   dadosDefesa: number[];
   dadosDano: number[];
+  dadosDanoClasse?: { valor: number; faces: number; origem: string }[];
+  efeitosClasse?: EfeitoNoCard[];
   /** Fórmula do dano da arma ("1d6") — o atacante rola isto ao escolher a região. */
   danoFormula: string | null;
   acertou: boolean | null;
@@ -319,7 +359,7 @@ export interface CartaoEfeito extends CartaoComum {
  * mostra em que segmento ela está. Antes todos caíam em `CartaoEfeito`
  * com `acao: "dano"` forçado, e os cinco saíam com a mesma cara.
  */
-export type FaseColapso = "iniciado" | "avancado" | "estabilizado" | "encerrado" | "desfecho";
+export type FaseColapso = "iniciado" | "avancado" | "estabilizado" | "retomado" | "encerrado" | "desfecho";
 
 export interface CartaoColapso extends CartaoComum {
   kind: "colapso";
@@ -418,6 +458,7 @@ export type CartaoFeed =
   | CartaoRolagem
   | CartaoReferencia
   | CartaoUso
+  | CartaoHabilidade
   | CartaoAtaque
   | CartaoMagia
   | CartaoEfeito
@@ -531,6 +572,7 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   rupture_choice_resolved: "idem — atualiza o card de pendência da Ruptura",
   profile_event: "mecanismo de perfil removido do produto (migrations 0051-0058)",
   scene_rupture_pending: "aviso redundante com o card de pendência de Ruptura",
+  sobrecarga_troca: "troca pelo Dado de Sobrecarga — atualiza o card da rolagem",
 };
 
 // =====================================================================
@@ -624,8 +666,55 @@ function projetarRolagem(entry: TableLogEntry): CartaoFeed {
     modificadores: efeitos
       .map((e) => ({ nome: typeof e.sourceName === "string" ? e.sourceName : "—", valor: typeof e.modifier === "number" ? e.modifier : 0 }))
       .filter((m) => m.nome !== "—" || m.valor !== 0),
-    teste: montarLeituraDeTeste(p, atributo, pericia, periciaValor, modificador, dificuldade),
+    teste: montarLeituraDeTeste(p, atributo, atributoValor, pericia, periciaValor, modificador, dificuldade),
+    efeitosClasse: efeitosClasseDaRolagem(p),
+    rolagemRaizClasse: txt(p, "rolagemRaizClasse") ?? undefined,
   };
+}
+
+interface EfeitoNoCard { id: string; nome: string; autor: string; detalhe: string }
+
+function efeitosClasseDoPayload(p: P): EfeitoNoCard[] | undefined {
+  if (!Array.isArray(p.efeitosClasse)) return undefined;
+  return p.efeitosClasse.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const e = raw as P;
+    const id = txt(e, "id"), nome = txt(e, "nome"), autor = txt(e, "autor"), detalhe = txt(e, "detalhe");
+    return id && nome && autor && detalhe ? [{ id, nome, autor, detalhe }] : [];
+  });
+}
+
+function efeitosClasseDaRolagem(p: P): EfeitoNoCard[] | undefined {
+  const efeitos = efeitosClasseDoPayload(p);
+  if (!efeitos?.length || p.regra !== "1d10") return efeitos;
+
+  let total = num(p, "total");
+  let margem = num(p, "margem");
+  const bonusMargem = num(p, "bonusMargemClasse");
+  const classificacao = txt(p, "classificacaoMargem");
+
+  // O log traz o resultado final e os efeitos em ordem de aplicação.
+  // Retroceder na lista preserva a contribuição de cada habilidade.
+  return efeitos.reverse().map((efeito) => {
+    if ((efeito.id === "ajustar" || efeito.id === "brecha_vantagem") && total != null) {
+      const detalhe = `Total ${total - 1} → ${total} (+1)`;
+      total -= 1;
+      if (margem != null) margem -= 1;
+      return { ...efeito, detalhe };
+    }
+    if (efeito.id === "brecha_margem" && margem != null && bonusMargem != null) {
+      const detalhe = `Margem ${sinal(margem - bonusMargem)} → ${sinal(margem)} (${sinal(bonusMargem)})`;
+      margem -= bonusMargem;
+      return { ...efeito, detalhe };
+    }
+    if (efeito.id === "conter" && classificacao === "falha_padrao") {
+      return { ...efeito, detalhe: "Consequência de falha padrão → limitada" };
+    }
+    if (efeito.id === "conter" && classificacao === "falha_critica") {
+      return { ...efeito, detalhe: "Consequência de falha crítica → padrão" };
+    }
+    return efeito;
+  }).reverse();
 }
 
 /**
@@ -655,6 +744,7 @@ function termosDoPayload(p: P): { faces: number; valor: number }[] {
 function montarLeituraDeTeste(
   p: P,
   atributo: string | null,
+  atributoValor: number | null,
   pericia: string | null,
   periciaValor: number | null,
   modificador: number | null,
@@ -663,16 +753,27 @@ function montarLeituraDeTeste(
   if (!atributo && !pericia) return null;
   const maiorDado = num(p, "dadoEscolhido") ?? num(p, "maiorDado");
   if (maiorDado == null) return null;
-  const modoSelecao = txt(p, "modoSelecao") === "lowest" ? "lowest" : "highest";
-  const classificacao = txt(p, "classificacaoMargem");
+  // `regra: "1d10"` marca o teste do cap. 13; sem ela o log é da regra
+  // antiga em d8, em que o atributo decidia quantos dados e não somava.
+  const novo = txt(p, "regra") === "1d10";
+  const empate = txt(p, "empate");
   return {
     maiorDado,
-    modoSelecao,
+    sobrecarga: novo ? num(p, "dadoSobrecarga") : null,
+    troca: null,
+    faces: novo ? 10 : 8,
+    atributo: novo && atributo ? { nome: atributo, valor: atributoValor ?? 0 } : null,
     pericia,
     periciaValor: periciaValor ?? 0,
     modificador: modificador ?? 0,
+    ...(num(p, "bonusMargemClasse") != null ? { bonusMargem: num(p, "bonusMargemClasse")! } : {}),
     cd,
-    classificacao: (classificacao as ResultKey | null) ?? null,
+    oponente: num(p, "oponenteResultado") != null
+      ? { resultado: num(p, "oponenteResultado")!, iniciou: txt(p, "oponenteIniciou") === "oponente" ? "oponente" : "eu" }
+      : null,
+    margem: num(p, "margem"),
+    empate: empate === "eu" || empate === "oponente" ? empate : null,
+    classificacao: lerClassificacaoMargem(p.classificacaoMargem),
   };
 }
 
@@ -766,6 +867,30 @@ function projetarUso(entry: TableLogEntry): CartaoFeed {
   };
 }
 
+function projetarHabilidade(entry: TableLogEntry): CartaoHabilidade | null {
+  const p = entry.payload as P;
+  const nome = txt(p, "nome");
+  if (!nome) return null;
+  const r = p.resultado && typeof p.resultado === "object" ? p.resultado as P : {};
+  const valor = num(r, "valor");
+  const rotulo = txt(r, "rotulo");
+  const dado = num(p, "dado");
+  const faces = num(p, "faces");
+  return {
+    ...comum(entry),
+    kind: "habilidade",
+    nome,
+    alvo: txt(p, "alvo"),
+    detalhe: txt(p, "detalhe"),
+    formula: txt(p, "formula"),
+    custoPa: Math.max(0, num(p, "custoPa") ?? 0),
+    custoClasse: txt(p, "custoClasse"),
+    dado: (faces === 4 || faces === 6) && dado != null && Number.isInteger(dado) && dado >= 1 && dado <= faces
+      ? { valor: dado, faces, bonus: num(p, "bonus") ?? 0 } : null,
+    resultado: valor != null && rotulo ? { valor, rotulo, antes: num(r, "antes"), depois: num(r, "depois") } : null,
+  };
+}
+
 function projetarAtaque(entry: TableLogEntry): CartaoFeed {
   const p = entry.payload as P;
   const magica = entry.type.startsWith("spell_");
@@ -826,6 +951,13 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     dadosAtaque: numeros(p, "dadosAtaque", "atacanteDados"),
     dadosDefesa: numeros(p, "dadosDefesa", "defensorDados"),
     dadosDano: numeros(p, "dadosDano"),
+    dadosDanoClasse: Array.isArray(p.dadosDanoClasse) ? p.dadosDanoClasse.flatMap((raw) => {
+      if (!raw || typeof raw !== "object") return [];
+      const d = raw as P;
+      const valor = num(d, "valor"), faces = num(d, "faces"), origem = txt(d, "origem");
+      return valor != null && faces != null && valor >= 1 && valor <= faces && origem ? [{ valor, faces, origem }] : [];
+    }) : undefined,
+    efeitosClasse: efeitosClasseDoPayload(p),
     danoFormula: txt(p, "danoFormula"),
     acertou,
     margem: num(p, "margem"),
@@ -943,6 +1075,7 @@ const FASE_COLAPSO: Record<string, FaseColapso> = {
   collapse_started: "iniciado",
   collapse_advanced: "avancado",
   collapse_stabilized: "estabilizado",
+  collapse_resumed: "retomado",
   collapse_ended: "encerrado",
   collapse_outcome: "desfecho",
 };
@@ -1122,6 +1255,7 @@ export const PROJETORES: Record<string, Projetor> = {
 
   item_used: projetarUso,
   talent_used: projetarUso,
+  class_ability_used: projetarHabilidade,
 
   attack_resolved: projetarAtaque,
   spell_attack_resolved: projetarAtaque,
@@ -1149,6 +1283,7 @@ export const PROJETORES: Record<string, Projetor> = {
   collapse_started: projetarColapso,
   collapse_advanced: projetarColapso,
   collapse_stabilized: projetarColapso,
+  collapse_resumed: projetarColapso,
   collapse_ended: projetarColapso,
   collapse_outcome: projetarColapso,
 
@@ -1240,10 +1375,34 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
   const cartoes: CartaoFeed[] = [];
   /** workflowId → índice em `cartoes`. */
   const porWorkflow = new Map<string, number>();
+  const porTeste = new Map<string, number>();
   /** chave de pendência → índice em `cartoes`. */
   const porPendencia = new Map<string, number>();
 
+  /** id da rolagem → índice em `cartoes` (para a troca de Sobrecarga). */
+  const porRolagem = new Map<string, number>();
+
   for (const entry of logsCronologicos) {
+    /* A troca pelo Dado de Sobrecarga não vira card: muda o da rolagem. */
+    if (entry.type === "sobrecarga_troca") {
+      const t = entry.payload as P;
+      const alvo = porRolagem.get(txt(t, "rolagemId") ?? "");
+      const cartao = alvo != null ? cartoes[alvo] : null;
+      if (cartao?.kind === "rolagem" && cartao.teste) {
+        const faixa = txt(t, "faixa");
+        const empate = txt(t, "empate");
+        const troca = t.acao === "usar" && (faixa === "abaixo" || faixa === "alcanca" || faixa === "ultrapassa")
+          ? {
+              faixa: faixa as "abaixo" | "alcanca" | "ultrapassa", titulo: txt(t, "titulo") ?? "", detalhe: txt(t, "detalhe") ?? "",
+              total: num(t, "total") ?? 0, margem: num(t, "margem"),
+              empate: empate === "eu" || empate === "oponente" ? empate as "eu" | "oponente" : null,
+              classificacao: lerClassificacaoMargem(t.classificacaoMargem),
+            }
+          : null;
+        cartoes[alvo!] = { ...cartao, teste: { ...cartao.teste, troca } };
+      }
+      continue;
+    }
     /* A resolução vem ANTES do descarte dos excluídos: ela não vira
        card, mas fecha o card que já está no feed. */
     const tipoPendente = RESOLVE_PENDENCIA[entry.type];
@@ -1261,6 +1420,16 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
     const cartao = projetarEntrada(entry);
     if (!cartao) continue;
 
+    if (cartao.kind === "rolagem") {
+      const raiz = cartao.rolagemRaizClasse ?? cartao.id;
+      const anterior = porTeste.get(raiz);
+      if (anterior != null) {
+        cartoes[anterior] = cartao;
+        porRolagem.set(cartao.id, anterior);
+        continue;
+      }
+      porTeste.set(raiz, cartoes.length);
+    }
     if (cartao.kind === "ataque" || cartao.kind === "magia") {
       const anterior = porWorkflow.get(cartao.workflowId);
       if (anterior != null) {
@@ -1269,6 +1438,7 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
       }
       porWorkflow.set(cartao.workflowId, cartoes.length);
     }
+    if (cartao.kind === "rolagem") porRolagem.set(cartao.id, cartoes.length);
     if (cartao.kind === "pendencia") {
       porPendencia.set(chaveDaPendencia(entry.type, entry), cartoes.length);
     }
@@ -1318,17 +1488,28 @@ const ACENTO_DA_FAIXA: Record<ResultKey, AcentoCartao> = {
   sucesso_padrao: "cy",
   sucesso_limitado: "am",
   falha_limitada: "am",
-  falha: "perigo",
+  falha_padrao: "perigo",
   falha_critica: "perigo",
 };
 
-export function acentoDoCartao(cartao: CartaoFeed): AcentoCartao {
+export function classificacaoVisivelDaRolagem(
+  cartao: CartaoRolagem,
+  faixa = cartao.teste?.classificacao ?? null,
+): ResultKey | null {
+  if (cartao.efeitosClasse?.some((efeito) => efeito.id === "conter")) {
+    if (faixa === "falha_padrao") return "falha_limitada";
+    if (faixa === "falha_critica") return "falha_padrao";
+  }
+  return faixa;
+}
+
+export function acentoDoCartao(cartao: CartaoFeed, faixaVisivel?: ResultKey | null): AcentoCartao {
   switch (cartao.kind) {
     case "marcador":
       return cartao.tipoMarcador === "pressao" ? "am" : "cy";
     case "mensagem":
       return cartao.estilo === "narracao" ? "am" : "neutro";
-    case "rolagem":
+    case "rolagem": {
       /* Num TESTE a espinha segue a CLASSIFICAÇÃO, a mesma que a faixa
          usa — o card é uma unidade de leitura, e espinha verde com
          faixa ciana fazia o olho procurar uma diferença que não existe.
@@ -1341,13 +1522,17 @@ export function acentoDoCartao(cartao: CartaoFeed): AcentoCartao {
          contra CD não tem crítico. Verde aqui pintava de "crítico"
          qualquer acerto raspado, e ainda punha espinha verde ao lado de
          faixa ciana no mesmo card. */
-      if (cartao.teste?.classificacao) return ACENTO_DA_FAIXA[cartao.teste.classificacao];
+      const faixa = faixaVisivel === undefined ? classificacaoVisivelDaRolagem(cartao) : faixaVisivel;
+      if (faixa) return ACENTO_DA_FAIXA[faixa];
       if (cartao.teste) return "neutro";
       return cartao.sucesso === false ? "perigo" : "cy";
+    }
     case "referencia":
       return "cy";
     case "uso":
       return cartao.tipoUso === "talento" ? "mana" : "cy";
+    case "habilidade":
+      return cartao.resultado ? "ok" : cartao.formula ? "neutro" : "cy";
     case "ataque":
       return cartao.magica ? "mana" : cartao.acertou === false ? "perigo" : cartao.estado === "resolvido" ? "perigo" : "cy";
     case "magia":

@@ -202,7 +202,26 @@ type Receita = {
   aresta: boolean;
 };
 
-const RECEITAS: Record<Exclude<EstiloDado, "atual">, Receita> = {
+/** Corpo próprio de um dado, fora dos estilos escolhíveis: o Dado de Sobrecarga. */
+export type CorpoEspecial = "brasa";
+
+const RECEITAS: Record<Exclude<EstiloDado, "atual"> | CorpoEspecial, Receita> = {
+  // Porte do corpo "brasa" da proposta E (`dev/rolagem/_base/materiais.ts`),
+  // na luz de repouso dela (0,5): aço enfumaçado com a quina em brasa —
+  // a luz mora no bisel; a face fica escura para o algarismo seguir legível.
+  brasa: {
+    bisel: 0.14,
+    material: (accent) => new THREE.MeshStandardMaterial({
+      color: new THREE.Color("#17120f"), roughness: 0.6, metalness: 0.75,
+      emissive: new THREE.Color(accent), emissiveIntensity: 0.15, envMapIntensity: 0.7,
+    }),
+    materialBisel: (accent) => new THREE.MeshStandardMaterial({
+      color: mistura("#3b2a1f", accent, 0.2), roughness: 0.3, metalness: 0.9,
+      emissive: new THREE.Color(accent), emissiveIntensity: 1.02, envMapIntensity: 1.2,
+    }),
+    corNumero: () => new THREE.Color("#ffd9b8"),
+    aresta: false,
+  },
   resina: {
     bisel: 0.1,
     material: (accent) => new THREE.MeshPhysicalMaterial({
@@ -265,7 +284,7 @@ export function criarVisualEstilizado(
   sides: number,
   trisPorFace: number,
   accent: string,
-  estilo: Exclude<EstiloDado, "atual">,
+  estilo: Exclude<EstiloDado, "atual"> | CorpoEspecial,
 ): VisualDado {
   const receita = RECEITAS[estilo];
   const faces = facesDoSolido(geoOriginal, sides, trisPorFace);

@@ -33,19 +33,22 @@
  * substitui a ficha completa.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Archive,
   ArchiveRestore,
   ChevronDown,
   Copy,
+  CopyPlus,
   FolderPlus,
   FolderOpen,
   Folder,
   KeyRound,
   MapPin,
+  Minimize2,
   Pencil,
+  Search,
   Trash2,
   Undo2,
   UserPlus,
@@ -74,6 +77,7 @@ import {
   criarPastaAction,
   criarPersonagemPainelAction,
   criarMeuPersonagemAction,
+  trazerPersonagemAction,
   duplicarPersonagemPainelAction,
   lerDiretorioPersonagensAction,
   lerResumoPersonagemAction,
@@ -92,6 +96,7 @@ import { useRolagemVelada } from "../_shell/useRolagemVelada";
 import { useJanelasDaMesa } from "../_shell/JanelasDaMesa";
 import { comecarLeitura, dadosDoEstado, falharLeitura, type EstadoAba } from "./tipos";
 import { DialogoConfirmar, DialogoTexto } from "./ui/Dialogo";
+import { JanelaTrazerPersonagem } from "./JanelaTrazerPersonagem";
 import { MIME_ITEM_BANDO, desserializarItemBando, type ItemTransferivel } from "./bandoModelo";
 
 
@@ -119,6 +124,7 @@ export function PersonagensTab({
   onArrastarPersonagem,
   onReceberItemDoBando,
   onAbrirConsole,
+  onAbrirNoCanto,
   onConfigurarAcesso,
   onPrecarregarConsole,
   onAbrirJanela,
@@ -131,6 +137,7 @@ export function PersonagensTab({
   ehNarrador: boolean;
   /** Abre o Console do Personagem numa janela interna — nunca navega. */
   onAbrirConsole: (characterId: string) => void;
+  onAbrirNoCanto?: (characterId: string) => void;
   /** Abre a janela interna de acesso (conceder/remover controle). */
   onConfigurarAcesso: (characterId: string) => void;
   /** Aquecimento no hover/foco. */
@@ -247,6 +254,7 @@ export function PersonagensTab({
     onConfirmar: (valor: string, marcado: boolean) => void;
   } | null>(null);
   const [confirmacao, setConfirmacao] = useState<{ titulo: string; mensagem: string; rotulo: string; onConfirmar: () => void } | null>(null);
+  const [trazendo, setTrazendo] = useState(false);
   const jaCarregouRef = useRef(false);
 
   // ── Prévia do dossiê (só aparece na janela larga; ver `painel.css`) ──
@@ -340,6 +348,7 @@ export function PersonagensTab({
 
 
   const podeAdministrar = !!dados?.podeAdministrar && ehNarrador;
+  const podeCriarPersonagem = podeAdministrar || !ehNarrador;
   const janelas = useJanelasDaMesa();
 
 
@@ -364,12 +373,44 @@ export function PersonagensTab({
     }
   }
 
+  function abrirAssistente() {
+    janelas.abrir("novo-personagem");
+  }
+
+  function pedirPersonagemEmBranco() {
+    setPedido({
+      titulo: "Novo personagem",
+      rotulo: "Nome",
+      marcacao: podeAdministrar ? { rotulo: "É um PN (personagem do narrador)" } : undefined,
+      onConfirmar: async (nome, ehPn) => {
+        const criado = await executar(() =>
+          podeAdministrar
+            ? criarPersonagemPainelAction(campaignId, nome, ehPn ? "pn" : "jogador")
+            : criarMeuPersonagemAction(campaignId, nome),
+        );
+        if (criado?.id) setPreviaId(criado.id);
+      },
+    });
+  }
+
+  /** "Trazer existente": a janela devolve o erro para mostrar no próprio rodapé. */
+  async function trazerPersonagem(characterId: string): Promise<string | null> {
+    const r = await trazerPersonagemAction(campaignId, characterId);
+    if (!r.ok) return r.erro ?? "Falha ao trazer o personagem.";
+    await carregar(incluirArquivados);
+    if (r.dados?.id) setPreviaId(r.dados.id);
+    return null;
+  }
+
   function menuDaEntrada(e: React.MouseEvent, entrada: EntradaDiretorio) {
     e.preventDefault();
     e.stopPropagation();
     const itens: ItemMenuContextual[] = [
       { id: "abrir", rotulo: "Abrir ficha", icone: <UserRound size={14} />, onSelecionar: () => onAbrirConsole(entrada.characterId) },
     ];
+    if (onAbrirNoCanto) {
+      itens.push({ id: "abrir-no-canto", rotulo: "Abrir no canto", icone: <Minimize2 size={14} />, onSelecionar: () => onAbrirNoCanto(entrada.characterId) });
+    }
     if (podeAdministrar && !entrada.arquivado) {
       itens.push(
         {
@@ -906,6 +947,10 @@ export function PersonagensTab({
     );
   }
 
+  const buscando = consulta.trim().length > 0;
+  const IconeVazio = buscando ? Search : UserRound;
+  const temPersonagens = dados?.entradas.some((entrada) => incluirArquivados || !entrada.arquivado);
+
   return (
     <div className="rv-pn-aba">
       {/* A PRÉVIA, colada no cursor. `fixed` e sem eventos: ela não pode
@@ -970,81 +1015,62 @@ export function PersonagensTab({
               />
             )}
             {arvore && contarEntradas(arvore) === 0 && estado.fase !== "carregando" && (
-              <EstadoVazio testId="painel-personagens-vazio">
-                {consulta.trim()
-                  ? "Nenhum personagem com esse nome."
-                  : ehNarrador
-                    ? "Nenhum personagem nesta campanha ainda."
-                    : "Você ainda não controla um personagem nesta campanha."}
-              </EstadoVazio>
+              <div className="rv-pn-personagens-vazio" data-testid="painel-personagens-vazio">
+                <div className="rv-pn-personagens-vazio-texto" role="status">
+                  <span className="rv-pn-personagens-vazio-icone" aria-hidden="true">
+                    <IconeVazio size={22} strokeWidth={1.5} />
+                  </span>
+                  <strong>
+                    {buscando ? "Nenhum resultado" : ehNarrador ? "Nenhum personagem na campanha" : "Sem personagens"}
+                  </strong>
+                  {buscando && <p>Tente buscar por outro nome.</p>}
+                  {!buscando && !ehNarrador && <p>Quando você controlar um personagem nesta campanha, ele aparecerá aqui.</p>}
+                </div>
+                {!buscando && podeCriarPersonagem && (
+                  <BotaoNovoPersonagem
+                    abrirAbaixo
+                    desabilitado={ocupado}
+                    testId="painel-personagens-vazio-criar"
+                    onAssistente={abrirAssistente}
+                    onEmBranco={pedirPersonagemEmBranco}
+                    onTrazer={() => setTrazendo(true)}
+                  />
+                )}
+              </div>
             )}
             {arvore && renderizarNo(arvore, 0)}
           </div>
 
-          {/* RODAPÉ — criar personagem e pasta para quem organiza a mesa. */}
-          <RodapeAcoes>
-            <div className="rv-pn-filtros">
-              {podeAdministrar && (
+          {temPersonagens && podeCriarPersonagem && (
+            <RodapeAcoes>
+              <div className="rv-pn-filtros">
                 <span className="rv-pn-filtros-acoes">
                   <BotaoNovoPersonagem
                     desabilitado={ocupado}
-                    testId="painel-personagens-criar"
-                    onAssistente={() => janelas.abrir("novo-personagem")}
-                    onEmBranco={() =>
-                      setPedido({
-                        titulo: "Novo personagem",
-                        rotulo: "Nome",
-                        marcacao: { rotulo: "É um PN (personagem do narrador)" },
-                        // Criado, o personagem é SELECIONADO: quem acabou de
-                        // dar um nome a alguém quer ver esse alguém, não a
-                        // lista inteira de volta com um item a mais no meio.
-                        onConfirmar: (nome, ehPn) => {
-                          void executar(() =>
-                            criarPersonagemPainelAction(campaignId, nome, ehPn ? "pn" : "jogador"),
-                          ).then((dados) => { if (dados?.id) setPreviaId(dados.id); });
-                        },
-                      })
-                    }
+                    testId={ehNarrador ? "painel-personagens-criar" : "painel-personagens-criar-jogador"}
+                    onAssistente={abrirAssistente}
+                    onEmBranco={pedirPersonagemEmBranco}
+                    onTrazer={() => setTrazendo(true)}
                   />
-                  <BotaoAba
-                    desabilitado={ocupado}
-                    testId="painel-personagens-nova-pasta"
-                    onClick={() =>
-                      setPedido({
-                        titulo: "Nova pasta",
-                        rotulo: "Nome da pasta",
-                        onConfirmar: (nome) => executar(() => criarPastaAction(campaignId, nome, null)),
-                      })
-                    }
-                  >
-                    <FolderPlus size={13} /> Pasta
-                  </BotaoAba>
+                  {podeAdministrar && (
+                    <BotaoAba
+                      desabilitado={ocupado}
+                      testId="painel-personagens-nova-pasta"
+                      onClick={() =>
+                        setPedido({
+                          titulo: "Nova pasta",
+                          rotulo: "Nome da pasta",
+                          onConfirmar: (nome) => executar(() => criarPastaAction(campaignId, nome, null)),
+                        })
+                      }
+                    >
+                      <FolderPlus size={13} /> Pasta
+                    </BotaoAba>
+                  )}
                 </span>
-              )}
-              {/* O jogador cria do mesmo jeito que o narrador — só o nome —,
-                  e o personagem já nasce sob o controle dele. Sem pastas e
-                  sem a opção de PN: isso é organização da mesa. */}
-              {!ehNarrador && (
-                <span className="rv-pn-filtros-acoes">
-                  <BotaoNovoPersonagem
-                    desabilitado={ocupado}
-                    testId="painel-personagens-criar-jogador"
-                    onAssistente={() => janelas.abrir("novo-personagem")}
-                    onEmBranco={() =>
-                      setPedido({
-                        titulo: "Novo personagem",
-                        rotulo: "Nome",
-                        onConfirmar: (nome) => {
-                          void executar(() => criarMeuPersonagemAction(campaignId, nome))
-                            .then((dados) => { if (dados?.id) setPreviaId(dados.id); });
-                        },
-                      })
-                    }
-                  />
-                </span>
-              )}
-            </div>
-          </RodapeAcoes>
+              </div>
+            </RodapeAcoes>
+          )}
         </div>
 
         {/* Só aparece na janela larga (ver `painel.css`) — na coluna
@@ -1156,6 +1182,14 @@ export function PersonagensTab({
         posicao={menu ? { x: menu.x, y: menu.y } : null}
         itens={menu?.itens ?? []}
         onFechar={() => setMenu(null)}
+        semEspinha
+      />
+
+      <JanelaTrazerPersonagem
+        aberto={trazendo}
+        campaignId={campaignId}
+        onFechar={() => setTrazendo(false)}
+        onTrazer={trazerPersonagem}
       />
 
       <DialogoTexto
@@ -1185,29 +1219,35 @@ export function PersonagensTab({
 }
 
 /**
- * "Personagem ▾" — um botão só para os dois jeitos de criar (pelo
+ * "Adicionar personagem ▾" — um botão só para os dois jeitos de criar (pelo
  * assistente ou em branco). A lista é a do seletor do VTT (`Select`, o
  * mesmo do A–Z ao lado): mesmas classes, mesma posição, mesmo teclado.
  */
 function BotaoNovoPersonagem({
+  abrirAbaixo = false,
   desabilitado,
   testId,
   onEmBranco,
   onAssistente,
+  onTrazer,
 }: {
+  abrirAbaixo?: boolean;
   desabilitado?: boolean;
   testId?: string;
   onEmBranco: () => void;
   onAssistente: () => void;
+  /** "Trazer existente": copia um personagem da conta de outra campanha ou sem campanha. */
+  onTrazer: () => void;
 }) {
   const ancora = useRef<HTMLSpanElement>(null);
   const lista = useRef<HTMLDivElement>(null);
-  // `bottom`: o botão mora no RODAPÉ do painel, então o menu abre para cima.
-  const [pos, setPos] = useState<{ left: number; bottom: number; width: number } | null>(null);
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
   const fechar = useCallback(() => setPos(null), []);
   const opcoes = [
     { id: "assistente", rotulo: "Com assistente", descricao: "Passo a passo da criação.", icone: <Wand2 size={12} />, acao: onAssistente },
     { id: "em-branco", rotulo: "Em branco", descricao: "Só o nome; a ficha se preenche depois.", icone: <UserPlus size={12} />, acao: onEmBranco },
+    // O divisor antes deste separa criar do zero de trazer um que já existe.
+    { id: "trazer", rotulo: "Trazer existente", descricao: "Copia um personagem seu de outra campanha ou sem campanha.", icone: <CopyPlus size={12} />, acao: onTrazer, divisor: true },
   ];
   useEffect(() => {
     if (!pos) return;
@@ -1230,27 +1270,36 @@ function BotaoNovoPersonagem({
   }, [pos, fechar]);
   const abrir = () => {
     const r = ancora.current?.getBoundingClientRect();
-    if (r) setPos({ left: r.left, bottom: window.innerHeight - r.top + 6, width: r.width });
+    if (!r) return;
+    setPos({
+      left: r.left,
+      minWidth: r.width,
+      top: abrirAbaixo ? r.bottom + 6 : "auto",
+      bottom: abrirAbaixo ? "auto" : window.innerHeight - r.top + 6,
+    });
   };
   return (
     <>
       <span ref={ancora} style={{ display: "inline-flex" }}>
         <BotaoAba desabilitado={desabilitado} testId={testId} onClick={() => (pos ? fechar() : abrir())}>
-          <UserPlus size={13} /> Personagem <ChevronDown size={12} aria-hidden="true" />
+          <UserPlus size={13} /> Adicionar personagem <ChevronDown size={12} aria-hidden="true" />
         </BotaoAba>
       </span>
       {pos && typeof document !== "undefined" && createPortal(
         <div ref={lista} className="rv-seletor-lista rv-pn-menu-novo" role="menu" aria-label="Novo personagem"
-          style={{ left: pos.left, bottom: pos.bottom, top: "auto", minWidth: pos.width }} data-testid={testId ? `${testId}-menu` : undefined}>
+          style={pos} data-testid={testId ? `${testId}-menu` : undefined}>
           {opcoes.map((o) => (
-            <button key={o.id} type="button" role="menuitem" className="rv-seletor-opcao" data-com-descricao="true"
-              onClick={() => { fechar(); o.acao(); }}>
-              <span className="rv-seletor-icone" aria-hidden="true">{o.icone}</span>
-              <span className="rv-seletor-texto">
-                <span className="rv-seletor-nome">{o.rotulo}</span>
-                <span className="rv-seletor-desc">{o.descricao}</span>
-              </span>
-            </button>
+            <Fragment key={o.id}>
+              {"divisor" in o && o.divisor && <span className="rv-pn-menu-divisor" role="separator" />}
+              <button type="button" role="menuitem" className="rv-seletor-opcao" data-com-descricao="true"
+                onClick={() => { fechar(); o.acao(); }} data-testid={testId ? `${testId}-${o.id}` : undefined}>
+                <span className="rv-seletor-icone" aria-hidden="true">{o.icone}</span>
+                <span className="rv-seletor-texto">
+                  <span className="rv-seletor-nome">{o.rotulo}</span>
+                  <span className="rv-seletor-desc">{o.descricao}</span>
+                </span>
+              </button>
+            </Fragment>
           ))}
         </div>,
         document.body,

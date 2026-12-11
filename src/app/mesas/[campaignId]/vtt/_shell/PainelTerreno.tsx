@@ -146,7 +146,7 @@ export function PainelTerreno({
       rotuloFechar="Fechar ferramenta Terreno"
       aoFechar={onFechar}
     >
-      <div className="jf-corpo jf-terreno" style={{ ["--jf-t" as string]: tipoAtivo.cor, ["--jf-hero" as string]: tipoAtivo.cor }}>
+      <div className="jf-corpo jf-terreno" style={{ ["--jf-t" as string]: tipoAtivo.cor }}>
         <div className="jf-hero jf-ter-hero">
           <svg width="168" height="140" viewBox="-74 -62 148 124" aria-hidden="true">
             {CAMPO.map(([q, r]) => {

@@ -12,10 +12,11 @@ import type { TableLogVisibility } from "../../../../../../lib/table";
 import acoesV12 from "../../../../../../../content/v12/db_acoes_v1_2.json";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import { registrarRolagemPericiaAction } from "./rolagemPainel";
+import { ehCuraHabilidade } from "../../../../../../lib/character/classAbilityLog";
 import { normalizarComando } from "../feed/comandoPericia";
 
 type Pedido = { campaignId: string; characterId: string; id: string; visibilidade: TableLogVisibility; argumento?: string };
-type TesteAcao = { periciaId: string; atributoId: string; atributoValor: number };
+type TesteAcao = { periciaId: string; atributoId: string; atributoValor: number; magista: boolean };
 const visibilidadeSegura = (v: TableLogVisibility, narrador: boolean): TableLogVisibility =>
   v === "public" || v === "private" ? v : v === "gm" ? (narrador ? "gm" : "private") : "public";
 
@@ -85,6 +86,9 @@ async function dadosAcao(pedido: Pedido): Promise<ResultadoPainel<{ item: ItemAb
 
 function testeDaAcao(item: ItemAbaAcao, regras: CharacterRulesPayload | null, ficha: ReturnType<typeof normalizeCharacter>, argumento = ""): ResultadoPainel<{ teste: TesteAcao | null; custo: number }> {
   const acao = item.acao;
+  if (ehCuraHabilidade(acao.classe?.id)) {
+    return { ok: false, erro: `Use ${acao.nome} na aba Classe para escolher o aliado.` };
+  }
   if (acao.custo.pa_preparado || acao.custo.proprio || acao.custo.ram || acao.custo.reacao || acao.tipo === "reacao" || acao.slug === "atacar" || acao.estado || acao.alvo) {
     return { ok: false, erro: `${acao.nome} tem um fluxo próprio que ainda não cabe em um comando direto.` };
   }
@@ -114,10 +118,12 @@ function testeDaAcao(item: ItemAbaAcao, regras: CharacterRulesPayload | null, fi
   if (!periciaId) return { ok: false, erro: `Escolha a perícia para ${acao.nome}: ${candidatas.map((id) => regras?.pericias?.find((p) => p.id === id)?.nome ?? id).join(", ")}. Ex.: /a ${acao.nome} ${candidatas[0] ?? "Perícia"}` };
   const atributoId = regras?.pericias?.find((p) => p.id === periciaId)?.atributo_primario ?? "corpo";
   if (atributoId !== "corpo" && atributoId !== "mente" && atributoId !== "animo") return { ok: false, erro: "Atributo da ação indisponível." };
-  return { ok: true, dados: { teste: { periciaId, atributoId, atributoValor: ficha.atributos[atributoId] }, custo: opcao?.custo.pa ?? acao.custo.pa ?? 0 } };
+  // Magista = nível em alguma vertente ou magia aprendida: rola também o Dado de Sobrecarga.
+  const magista = Object.values(ficha.niveis_vertente ?? {}).some((n) => typeof n === "number" && n > 0) || (ficha.magias_aprendidas?.length ?? 0) > 0;
+  return { ok: true, dados: { teste: { periciaId, atributoId, atributoValor: ficha.atributos[atributoId], magista }, custo: opcao?.custo.pa ?? acao.custo.pa ?? 0 } };
 }
 
-/** Prévia enxuta para pedir ao palco exatamente os d8 da ação. Não abre janela. */
+/** Prévia enxuta para pedir ao palco o d10 da ação. Não abre janela. */
 export async function prepararAcaoChatAction(pedido: Pedido): Promise<ResultadoPainel<TesteAcao | null>> {
   try {
     const dados = await dadosAcao(pedido);
@@ -128,7 +134,7 @@ export async function prepararAcaoChatAction(pedido: Pedido): Promise<ResultadoP
 }
 
 /** Executa a ação pelo chat; o servidor relê ficha e catálogo antes de gastar PA ou publicar. */
-export async function executarAcaoChatAction(pedido: Pedido & { dados?: number[] }): Promise<ResultadoPainel> {
+export async function executarAcaoChatAction(pedido: Pedido & { dados?: number[]; dadoSobrecarga?: number | null }): Promise<ResultadoPainel> {
   try {
     const contexto = await dadosAcao(pedido);
     if (!contexto.ok || !contexto.dados) return { ok: false, erro: contexto.erro };
@@ -141,7 +147,7 @@ export async function executarAcaoChatAction(pedido: Pedido & { dados?: number[]
       const r = await registrarRolagemPericiaAction({
         campaignId: pedido.campaignId, characterId: pedido.characterId,
         atributoId: teste.dados.teste.atributoId, periciaId: teste.dados.teste.periciaId,
-        modificador: 0, cd: null, dados: pedido.dados, visibilidade,
+        modificador: 0, cd: null, dados: pedido.dados, dadoSobrecarga: pedido.dadoSobrecarga ?? null, visibilidade,
         intencao: { tipo: "AÇÃO", nome: item.acao.nome },
         origem: { rotulo: "Chat — Ação", source: "vtt_painel_chat_acao" },
       });

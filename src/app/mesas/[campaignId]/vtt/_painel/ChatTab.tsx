@@ -33,6 +33,8 @@ import {
 } from "./chatModelo";
 import { projetarFeed, type CartaoFeed } from "./feed/contratos";
 import { EntradaFeed, type AcoesFeed } from "./feed/EntradaFeed";
+import { ClassEffectPicker } from "./feed/ClassEffects";
+import { lerHabilidadesDosCardsAction, type OpcaoHabilidadeClasse } from "./acoes/habilidadesClasse";
 import { RetratosFeedProvider } from "./feed/retratos";
 import { Composer } from "./feed/Composer";
 import { BandejaDados } from "../_dados3d/RoladorDados";
@@ -52,9 +54,10 @@ import { useRolarNaMesa } from "../_dados3d/ContextoMesaDados";
 import type { PhysicsDieSpec } from "../_dados3d/ArenaDados";
 import { aplicarDanoDoAtaqueAction, preverDanoAction } from "./acoes/combatePainel";
 import { registrarDefesaAction, resolverDanoAction } from "./acoes/ataquePainel";
+import { desfazerSobrecargaRolagemAction, usarSobrecargaRolagemAction } from "./acoes/sobrecargaTroca";
 import { DEFESAS_CARTAO, type EscolhaDefesa } from "./feed/AttackWorkflowCard";
 import type { CartaoAtaque } from "./feed/contratos";
-import { getRupturaPool } from "../../../../../lib/dice";
+import { FACES_DO_TESTE } from "../../../../../lib/dice";
 import { prepararAcaoChatAction } from "./acoes/comandosChat";
 import { EstadoErro, EstadoVazio } from "./Estados";
 import { EnvioImagem } from "../../../../ficha/_console/EnvioImagem";
@@ -70,14 +73,26 @@ const CARTOES_POR_PAGINA = 100;
 
 const ACENTO_ROLAGEM_CHAT = "#35c7d8";
 
+/** Arquivo da campanha pedido pela aba Imagens. */
+export interface AnexoExistente { chave: number; id: string; nome: string; url: string; largura: number; altura: number }
+/** O anexo do composer: um arquivo novo, ou um que a campanha já tem. */
+type AnexoChat = { arquivo?: File; nome: string; previewUrl: string; existente?: { id: string; largura: number; altura: number } };
+
 function ChatTabImpl({
   visivel,
   personagemDoTokenSelecionado,
   onFocarToken,
   onAbrirFicha,
+  imagemParaAnexar,
   fixtureVisual,
 }: {
   visivel: boolean;
+  /**
+   * Arquivo que JÁ está na campanha, mandado pela aba Imagens ("Enviar
+   * no chat"): vira o anexo do composer sem upload. `chave` muda a cada
+   * pedido, para o mesmo arquivo poder ser anexado de novo.
+   */
+  imagemParaAnexar?: AnexoExistente | null;
   /** Personagem do token selecionado no mapa, só quando a conta pode controlá-lo. Nunca autoriza nada sozinho. */
   personagemDoTokenSelecionado: { id: string; nome: string } | null;
   /** Ação EXPLÍCITA de centralizar a câmera — a única exceção ao invariante de não mexer na cena. */
@@ -104,7 +119,7 @@ function ChatTabImpl({
   /* IMAGEM ANEXADA — escolhida pelo botão, colada ou arrastada. Fica no
      composer (com prévia) até o envio, para dar tempo de escrever a
      legenda; é no envio que ela sobe (migration 0153). */
-  const [anexo, setAnexo] = useState<{ arquivo: File; previewUrl: string } | null>(null);
+  const [anexo, setAnexo] = useState<AnexoChat | null>(null);
   /* Clipe, colar e soltar passam pelo modal de envio; a imagem só vira
      anexo quando confirmada nele. */
   const [envioAnexo, setEnvioAnexo] = useState<{ arquivo?: File } | null>(null);
@@ -120,17 +135,29 @@ function ChatTabImpl({
     setErroAnexo(null);
     setErroEnvio(null);
     setAnexo((atual) => {
-      if (atual) URL.revokeObjectURL(atual.previewUrl);
-      return { arquivo, previewUrl: URL.createObjectURL(arquivo) };
+      if (atual?.arquivo) URL.revokeObjectURL(atual.previewUrl);
+      return { arquivo, nome: arquivo.name, previewUrl: URL.createObjectURL(arquivo) };
     });
     return true;
   }, []);
   const removerAnexo = useCallback(() => {
     setAnexo((atual) => {
-      if (atual) URL.revokeObjectURL(atual.previewUrl);
+      if (atual?.arquivo) URL.revokeObjectURL(atual.previewUrl);
       return null;
     });
   }, []);
+  useEffect(() => {
+    if (!imagemParaAnexar) return;
+    setErroAnexo(null);
+    setAnexo((atual) => {
+      if (atual?.arquivo) URL.revokeObjectURL(atual.previewUrl);
+      return {
+        nome: imagemParaAnexar.nome,
+        previewUrl: imagemParaAnexar.url,
+        existente: { id: imagemParaAnexar.id, largura: imagemParaAnexar.largura, altura: imagemParaAnexar.altura },
+      };
+    });
+  }, [imagemParaAnexar]);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [pendentes, setPendentes] = useState<EnvioPendente[]>([]);
@@ -443,15 +470,11 @@ function ChatTabImpl({
     const pericia = ficha.pericias.find((p) => p.id === comando.periciaId);
     const atributo = ficha.atributos.find((a) => a.id === (comando.atributoId ?? pericia?.atributoPrimario));
     if (!pericia || !atributo) { setErroEnvio("Perícia ou atributo indisponível nesta ficha."); return; }
-    const pool = getRupturaPool(atributo.valor);
-    const dados = await rolarNaMesa(
-      Array.from({ length: pool.quantidadeDados }, (_, i): PhysicsDieSpec => ({ id: `chat-pericia-${i}`, sides: 8 })),
-      ACENTO_ROLAGEM_CHAT,
-    );
+    const caidos = await rolarNaMesa(pedidoDoTeste("chat-pericia", !!ficha.magista), ACENTO_ROLAGEM_CHAT);
     const r = await registrarRolagemPericiaAction({
       campaignId, characterId, periciaId: pericia.id, atributoId: atributo.id,
       modificador: comando.modificador, cd: comando.cd,
-      dados: dados.map((d) => d.value), visibilidade,
+      ...lerDadosDoTeste(caidos), visibilidade,
       origem: { rotulo: "Chat — Comando", source: "vtt_painel_chat_comando" },
     });
     if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao registrar a perícia."); return; }
@@ -466,13 +489,37 @@ function ChatTabImpl({
   // hash), reserva, sobe direto para o Storage, finaliza no servidor —
   // e só então grava a mensagem que cita o arquivo. A bolha otimista
   // mostra a prévia local enquanto isso.
-  const enviarComImagem = useCallback(async (legenda: string, atual: { arquivo: File; previewUrl: string }) => {
+  const enviarComImagem = useCallback(async (legenda: string, atual: AnexoChat) => {
     const idLocal = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setEnviando(true);
     setErroEnvio(null);
     let reservaId: string | null = null;
     try {
-      const preparada = await prepararImagem(atual.arquivo);
+      // Arquivo que já está na campanha: sem preparo, sem upload.
+      if (atual.existente) {
+        const ex = atual.existente;
+        setPendentes((p) => [
+          ...p,
+          {
+            id: idLocal, texto: legenda, autorNome: identidade.nome, visibilidade, idServidor: null, erro: null,
+            criadoEm: new Date().toISOString(),
+            imagem: { previewUrl: atual.previewUrl, largura: ex.largura, altura: ex.altura },
+          },
+        ]);
+        noFimRef.current = true;
+        const r = await enviarMensagemChatAction({
+          campaignId, texto: legenda, characterId: identidade.characterId, visibilidade,
+          imagem: { id: ex.id, largura: ex.largura, altura: ex.altura },
+        });
+        if (!r.ok || !r.dados) throw new Error(r.erro ?? "Falha ao enviar.");
+        const criada = r.dados;
+        setPendentes((p) => p.map((x) => (x.id === idLocal ? { ...x, idServidor: criada.id } : x)));
+        setTexto("");
+        removerAnexo();
+        await reloadLogs();
+        return;
+      }
+      const preparada = await prepararImagem(atual.arquivo!);
       setPendentes((p) => [
         ...p,
         {
@@ -611,16 +658,13 @@ function ChatTabImpl({
           const previa = await prepararAcaoChatAction(pedido);
           if (!previa.ok) { setErroEnvio(previa.erro ?? "Ação indisponível."); return; }
           let dados: number[] | undefined;
+          let dadoSobrecarga: number | null = null;
           if (previa.dados) {
             if (!rolarNaMesa) { setErroEnvio("A mesa de dados não está aberta nesta tela."); return; }
-            const pool = getRupturaPool(previa.dados.atributoValor);
-            const caidos = await rolarNaMesa(
-              Array.from({ length: pool.quantidadeDados }, (_, i): PhysicsDieSpec => ({ id: `chat-acao-${i}`, sides: 8 })),
-              ACENTO_ROLAGEM_CHAT,
-            );
-            dados = caidos.map((d) => d.value);
+            const caidos = await rolarNaMesa(pedidoDoTeste("chat-acao", previa.dados.magista), ACENTO_ROLAGEM_CHAT);
+            ({ dados, dadoSobrecarga } = lerDadosDoTeste(caidos));
           }
-          const r = await executarAcaoChatAction({ ...pedido, dados });
+          const r = await executarAcaoChatAction({ ...pedido, dados, dadoSobrecarga });
           if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao executar a ação."); return; }
         }
         ultimaEnviadaRef.current = conteudo;
@@ -730,8 +774,7 @@ function ChatTabImpl({
         const ctx = await lerContextoRolagemAction(campaignId, cartao.alvoCharacterId);
         const atributo = ctx.dados?.ficha?.atributos.find((a) => a.id === def.atributo);
         if (atributo) {
-          const n = getRupturaPool(atributo.valor).quantidadeDados;
-          const fisicos = await rolarNaMesa(Array.from({ length: n }, (_, i) => ({ id: `defesa-${i}`, sides: 8 })), "#9fb4c7", forca);
+          const fisicos = await rolarNaMesa([{ id: "defesa-0", sides: FACES_DO_TESTE }], "#9fb4c7", forca);
           dados = fisicos.map((d) => d.value);
         }
       }
@@ -759,6 +802,59 @@ function ChatTabImpl({
     return r.ok && r.dados ? r.dados : null;
   }, [campaignId]);
 
+  /* Troca de Sobrecarga: o cartão já mudou no clique (otimista). Os
+     pedidos de um mesmo cartão vão em FILA — usar e logo desfazer não
+     pode perder o segundo clique enquanto o primeiro está a caminho. */
+  const filaSobrecarga = useRef(new Map<string, Promise<void>>());
+  const enfileirarSobrecarga = useCallback((cartaoId: string, executar: () => Promise<{ ok: boolean; erro?: string }>) => {
+    setErrosPorCartao((e) => { const { [cartaoId]: _fora, ...resto } = e; return resto; });
+    const anterior = filaSobrecarga.current.get(cartaoId) ?? Promise.resolve();
+    const proximo = anterior.then(async () => {
+      try {
+        const r = await executar();
+        if (!r.ok) setErrosPorCartao((e) => ({ ...e, [cartaoId]: r.erro ?? "Falha na troca." }));
+      } catch (e) {
+        setErrosPorCartao((er) => ({ ...er, [cartaoId]: e instanceof Error ? e.message : "Falha de rede." }));
+      }
+    });
+    filaSobrecarga.current.set(cartaoId, proximo);
+    void proximo.then(async () => {
+      if (filaSobrecarga.current.get(cartaoId) !== proximo) return;
+      filaSobrecarga.current.delete(cartaoId);
+      await reloadLogs();
+    });
+  }, [reloadLogs]);
+  const usarSobrecarga = useCallback(
+    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => usarSobrecargaRolagemAction({ campaignId, logId: cartaoId })),
+    [enfileirarSobrecarga, campaignId],
+  );
+  const desfazerSobrecarga = useCallback(
+    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => desfazerSobrecargaRolagemAction({ campaignId, logId: cartaoId })),
+    [enfileirarSobrecarga, campaignId],
+  );
+
+  const personagemHabilidades = identidade.characterId;
+  const chaveCardsDeClasse = useMemo(() => {
+    if (!visivel || fixtureVisual || !personagemHabilidades) return "";
+    return cartoes.slice(-limiteVisivel).filter((cartao) => {
+      if (cartao.kind === "rolagem") return cartao.teste?.faces === 10 && cartao.autoria.characterId && !cartao.teste.troca;
+      return cartao.kind === "ataque" && cartao.contestado && cartao.estado === "aguardando_aplicacao" &&
+        (cartao.atacanteCharacterId === personagemHabilidades || cartao.alvoCharacterId === personagemHabilidades);
+    }).map((cartao) => cartao.id).join(",");
+  }, [visivel, fixtureVisual, personagemHabilidades, cartoes, limiteVisivel]);
+  const chaveHabilidades = `${campaignId}:${personagemHabilidades}:${chaveCardsDeClasse}`;
+  const [habilidades, setHabilidades] = useState<{ chave: string; porCard: Record<string, OpcaoHabilidadeClasse[]> }>();
+  useEffect(() => {
+    if (!personagemHabilidades || !chaveCardsDeClasse) return;
+    let vigente = true;
+    void lerHabilidadesDosCardsAction({ campaignId, characterId: personagemHabilidades, logIds: chaveCardsDeClasse.split(",") })
+      .then((resultado) => {
+        if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: resultado.ok ? resultado.dados ?? {} : {} });
+      })
+      .catch(() => { if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: {} }); });
+    return () => { vigente = false; };
+  }, [campaignId, personagemHabilidades, chaveCardsDeClasse, chaveHabilidades, logs]);
+
   const acoes: AcoesFeed = useMemo(
     () => ({
       onAplicarDano: aplicarDano,
@@ -772,8 +868,16 @@ function ChatTabImpl({
       onPreverDano: role === "narrator" ? preverDano : undefined,
       meusPersonagens: viewer.controlledCharacterIds,
       ehNarrador: role === "narrator",
+      montarHabilidades: (cartao) => {
+        const opcoes = habilidades?.chave === chaveHabilidades ? habilidades.porCard[cartao.id] : undefined;
+        return personagemHabilidades && opcoes?.length ? <ClassEffectPicker key={`${cartao.id}:${personagemHabilidades}`} campaignId={campaignId}
+          characterId={personagemHabilidades} logId={cartao.id} opcoes={opcoes} onAplicada={reloadLogs} /> : null;
+      },
+      onUsarSobrecarga: usarSobrecarga,
+      onDesfazerSobrecarga: desfazerSobrecarga,
     }),
-    [aplicarDano, aplicandoId, errosPorCartao, onFocarToken, role, defender, escolherRegiao, preverDano, viewer.controlledCharacterIds],
+    [aplicarDano, aplicandoId, errosPorCartao, onFocarToken, role, defender, escolherRegiao, preverDano, viewer.controlledCharacterIds, usarSobrecarga, desfazerSobrecarga,
+      campaignId, personagemHabilidades, chaveHabilidades, habilidades, reloadLogs],
   );
 
   /** Bolhas otimistas viram cartões de mensagem com o mesmo contrato — sem um caminho de render paralelo. */
@@ -1113,4 +1217,18 @@ function ChatTabImpl({
 
 // A câmera atualiza a mesa a cada gesto; o feed só precisa reagir a mudanças
 // das próprias props ou do contexto de sessão (novos logs, papel etc.).
+
+/** Os dados de um teste: o Normal e, se for magista, o de Sobrecarga (brasa laranja). */
+function pedidoDoTeste(prefixo: string, magista: boolean): PhysicsDieSpec[] {
+  const pedido: PhysicsDieSpec[] = [{ id: `${prefixo}-0`, sides: FACES_DO_TESTE }];
+  if (magista) pedido.push({ id: `${prefixo}-sobrecarga`, sides: FACES_DO_TESTE, sobrecarga: true, accent: "#ff8a1f", corpo: "brasa" });
+  return pedido;
+}
+function lerDadosDoTeste(caidos: { id: string; value: number }[]): { dados: number[]; dadoSobrecarga: number | null } {
+  return {
+    dados: caidos.filter((d) => !d.id.endsWith("-sobrecarga")).map((d) => d.value),
+    dadoSobrecarga: caidos.find((d) => d.id.endsWith("-sobrecarga"))?.value ?? null,
+  };
+}
+
 export const ChatTab = memo(ChatTabImpl);

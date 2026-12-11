@@ -43,9 +43,11 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { UserRound } from "lucide-react";
 import dynamic from "next/dynamic";
 import { JanelaInterna } from "../ui/JanelaInterna";
-import { ConsoleCloseProvider } from "../../../../../ficha/_console/ConsoleCloseContext";
+import { ConsoleCloseProvider, useDestinoDockConsole, usePedidoAberturaConsole, type PedidoAberturaConsole } from "../../../../../ficha/_console/ConsoleCloseContext";
 import { useConsoleDaMesa } from "../../../_shell/ConsoleDaMesa";
 import { EstadoErro } from "../Estados";
 import {
@@ -63,8 +65,41 @@ import type { AlvoAcaoToken, PedidoAcaoToken } from "../../_dominio/targets";
  */
 const CharacterSheetClient = dynamic(() => import("../../../../../dev/character-sheet/CharacterSheetClient"), {
   ssr: false,
-  loading: () => <EsqueletoConsole />,
+  loading: CarregandoFicha,
 });
+
+function CarregandoFicha() {
+  const pedido = usePedidoAberturaConsole();
+  const destino = useDestinoDockConsole();
+  return pedido?.minimizado ? <CarregandoNoCanto destino={destino} /> : <EsqueletoConsole />;
+}
+
+function CarregandoNoCanto({ destino }: { destino?: HTMLElement | null }) {
+  return destino ? createPortal(
+    <div className="rc-cursor-scope">
+      <div className="rc-dock rv-console-carregando" role="status">
+        <span className="rc-dock-av" aria-hidden="true"><UserRound size={18} /></span>
+        <div className="rc-dock-info">
+          <span className="rc-dock-nome">Carregando ficha…</span>
+          <div className="rc-dock-res" aria-hidden="true">
+            {["PV", "PE", "MANA"].map((tag) => (
+              <div className="rc-dock-row" key={tag}>
+                <span className="rc-dock-tag">{tag}</span>
+                <span className="rc-dock-bar" />
+                <span className="rc-dock-val" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="rc-dock-acoes" aria-hidden="true">
+          <span className="rc-winbtn" />
+          <span className="rc-winbtn" />
+        </div>
+      </div>
+    </div>,
+    destino,
+  ) : null;
+}
 
 /**
  * Cache de catálogos POR CAMPANHA, guardando a PROMESSA (não o
@@ -145,6 +180,8 @@ export function ConsoleNoVtt({
   campaignId,
   characterId,
   abaInicial,
+  pedidoAbertura,
+  destinoDock,
   comandoAberto,
   acaoToken,
   alvosNoMapa,
@@ -155,6 +192,8 @@ export function ConsoleNoVtt({
   characterId: string | null;
   /** Em qual aba a ficha abre — ver `ApiConsoleDaMesa.abrir`. */
   abaInicial?: string | null;
+  pedidoAbertura?: PedidoAberturaConsole;
+  destinoDock?: HTMLElement | null;
   comandoAberto?: { familia: "a" | "m"; id: string; sequencia: number } | null;
   acaoToken?: PedidoAcaoToken | null;
   alvosNoMapa?: AlvoAcaoToken[];
@@ -182,7 +221,12 @@ export function ConsoleNoVtt({
       carregadoRef.current = id;
       const cat = await buscarCatalogos(campaignId);
       if (pedidoAtualRef.current !== id) return;
-      if (cat) setCatalogos(cat);
+      if (!cat || cat.erroFatal) {
+        cacheCatalogos.delete(campaignId);
+        setErro(cat?.erroFatal ?? "Falha ao carregar os dados da ficha.");
+        return;
+      }
+      setCatalogos(cat);
     },
     [campaignId],
   );
@@ -203,7 +247,7 @@ export function ConsoleNoVtt({
   // significado de "fechar" é redefinido.
   if (pronto) {
     return (
-      <ConsoleCloseProvider onClose={onFechar} ancorado>
+      <ConsoleCloseProvider onClose={onFechar} ancorado pedidoAbertura={pedidoAbertura} destinoDock={destinoDock}>
         {/* `data-janela-turno` diz em que janela do combate da MESA a
             ficha acredita estar — "fora" quando não há combate. Mesmo
             papel do `data-character-id` ao lado: é estado real da
@@ -250,6 +294,8 @@ export function ConsoleNoVtt({
       </ConsoleCloseProvider>
     );
   }
+
+  if (pedidoAbertura?.minimizado && !erro) return <CarregandoNoCanto destino={destinoDock} />;
 
   // Shell imediato: a janela existe no mesmo quadro do clique, com
   // esqueleto de geometria próxima do conteúdo final.

@@ -45,14 +45,24 @@
  * `{children}}`, orientada por `useLinkStatus()`). Ver a explicação
  * completa em `_design/bootTiming.ts`.
  */
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { VeuDeEntrada } from "../_global/VeuDeEntrada";
 import { getCurrentUser } from "../../../lib/auth/session";
 import { readAppearOffline } from "../../../lib/campaign/presencePreferenceActions";
 import { GlobalShell } from "../_global/GlobalShell";
 import { contagensDoMenu } from "../_global/contagens";
 import { ChegadaDoLogin } from "../_global/ChegadaDoLogin";
 
-export default async function AreaGlobalLayout({ children }: { children: React.ReactNode }) {
+export default function AreaGlobalLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<VeuDeEntrada data-aguardando="" role="status" />}>
+      <AreaAutenticada>{children}</AreaAutenticada>
+    </Suspense>
+  );
+}
+
+async function AreaAutenticada({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const [presenca, contagens] = await Promise.all([readAppearOffline(), contagensDoMenu(user.id)]);

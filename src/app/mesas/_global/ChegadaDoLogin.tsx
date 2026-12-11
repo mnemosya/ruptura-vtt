@@ -2,6 +2,8 @@
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
+import { VeuDeEntrada } from "./VeuDeEntrada";
+
 const MARCA = "ruptura:chegada";
 
 /**
@@ -52,10 +54,7 @@ export function ChegadaDoLogin() {
   return (
     <>
       {/* `suppressHydrationWarning`: o `data-ativa` posto pelo script não está nas props. */}
-      <div ref={veuRef} id="v1-chegada" className="v1-chegada" aria-hidden="true" suppressHydrationWarning>
-        <span className="v1-chegada-ponto" />
-        ENTRANDO NA MALHA
-      </div>
+      <VeuDeEntrada ref={veuRef} id="v1-chegada" aria-hidden="true" suppressHydrationWarning />
       {doServidor && <script dangerouslySetInnerHTML={{ __html: ACENDE_NO_PARSE }} />}
     </>
   );

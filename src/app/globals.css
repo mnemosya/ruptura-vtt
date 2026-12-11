@@ -23,6 +23,7 @@
  * módulo uma vez só.
  */
 @import "./_design/motion.css";
+@import "./_design/veuDeEntrada.css";
 /* Reservas com a medida das fontes de verdade (sem salto quando elas chegam). */
 @import "./_design/fontes-reserva.css";
 

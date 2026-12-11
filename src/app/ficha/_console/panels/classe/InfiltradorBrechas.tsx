@@ -146,7 +146,7 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
   return <section className={`rc-eq-outer ar-raiz ca-raiz in-raiz ${oxanium.variable} ${plex.variable}`} aria-label="Classe Infiltrador">
     <div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://CLASSE" mod="MOD.CLASS // 10" />
-    <div className="ar-tela">
+    <div className="ar-tela rc-fundo-modulo">
     <div className="ar-rolagem">
       <header className="ar-cab">
         <h2>INFILTRADOR</h2>

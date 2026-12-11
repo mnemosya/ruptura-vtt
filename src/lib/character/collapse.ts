@@ -172,6 +172,15 @@ export function stabilizeCollapse(character: Character, nowIso: string): Charact
   return { ...character, colapso: { ...character.colapso, estabilizado: true, ultimoEvento: "estabilizado" } };
 }
 
+/**
+ * Retomar tira a estabilização: o avanço de segmento volta a valer (teste de
+ * fim de rodada e dano adicional). Desfaz o `stabilizeCollapse`.
+ */
+export function resumeCollapse(character: Character): Character {
+  if (!character.colapso?.ativo || !character.colapso.estabilizado) return character;
+  return { ...character, colapso: { ...character.colapso, estabilizado: false, ultimoEvento: "retomado" } };
+}
+
 /** Encerra o colapso por cura (1+ no recurso colapsado) — remove só o Inconsciente aplicado pelo colapso e marca cicatriz pendente. */
 export function endCollapseByHealing(character: Character, nowIso: string): Character {
   if (!character.colapso?.ativo) return character;
@@ -501,7 +510,7 @@ export function resolveCollapseEndRound(params: {
 export type CollapseAdditionalDamageOutcome =
   | "not_collapsed" // recurso não está em Colapso (ou dimensão diferente) — dano não avança nada.
   | "no_damage" // damageAmount <= 0 — nada a avançar.
-  | "stabilized" // estabilizado — intervencao.kit_estabilizacao interrompe o avanço.
+  | "stabilized" // reservado: dano num Colapso estabilizado agora retoma o avanço (ver `retomado`).
   | "no_rule" // regra canônica ausente/incompleta — fallback defensivo.
   | "advanced" // avançou 1 segmento (ainda antes do 3º).
   | "third_segment_survived" // avanço atingiu o 3º segmento; teste imediato ≥ limiar — sobrevive.
@@ -532,7 +541,10 @@ export interface CollapseAdditionalDamageResult {
  * se este é o MESMO evento que iniciou o Colapso (não conta, ver
  * `collapseJustStarted`) ou dano subsequente (conta).
  *
- * Sem Colapso ativo NESSA dimensão, sem dano real, estabilizado, ou sem
+ * Estabilizado não segura o dano: a estabilização cai (Colapso retomado) e
+ * o dano conta como adicional.
+ *
+ * Sem Colapso ativo NESSA dimensão, sem dano real, ou sem
  * regra/gatilho canônico → não avança nada (fallback defensivo, nunca
  * inventa avanço). Se o avanço atingir o último segmento, dispara o
  * MESMO teste imediato do 3º segmento que `resolveCollapseEndRound` já
@@ -571,9 +583,9 @@ export function resolveCollapseAdditionalDamage(params: {
   if (params.collapseJustStarted) return { ...base, outcome: "not_collapsed" }; // mesmo evento que iniciou — não conta como "adicional".
 
   const recursoLabel = resource === "pv" ? "PV" : "PE";
-  if (colapso.estabilizado) {
-    return { ...base, outcome: "stabilized", logs: [`Colapso (${recursoLabel}) estabilizado — dano adicional não avança o segmento.`] };
-  }
+  // Dano da mesma dimensão num Colapso estabilizado retoma o avanço: a
+  // estabilização cai e este dano já conta como adicional.
+  const retomado = colapso.estabilizado;
 
   const gatilho = (rules?.gatilhos ?? []).find((g) => g.recurso === resource);
   const teste = gatilho?.teste_fim_rodada;
@@ -587,10 +599,13 @@ export function resolveCollapseAdditionalDamage(params: {
   const dimensaoLabel = gatilho.tipo === "mental" ? "mental" : "físico";
 
   const segAfter = Math.min(maxSegments, segBefore + 1);
-  const advancedColapso = { ...colapso, segmentos: segAfter, ultimoEvento: "dano_adicional_mesma_dimensao" };
+  const advancedColapso = { ...colapso, estabilizado: false, segmentos: segAfter, ultimoEvento: "dano_adicional_mesma_dimensao" };
   const advancedCharacter: Character = { ...character, colapso: advancedColapso };
 
-  const logs = [`Colapso (${recursoLabel}): dano ${dimensaoLabel} adicional (${damageAmount}) avança o segmento (${segAfter}/${maxSegments}).`];
+  const logs = [
+    ...(retomado ? [`Colapso (${recursoLabel}) retomado — dano ${dimensaoLabel} depois de estabilizado.`] : []),
+    `Colapso (${recursoLabel}): dano ${dimensaoLabel} adicional (${damageAmount}) avança o segmento (${segAfter}/${maxSegments}).`,
+  ];
   const tableLogs: CollapseEndRoundTableLog[] = [
     { type: "collapse_additional_damage_advance", payload: { tipo: resource, dimensao: gatilho.tipo, damageAmount, segmentos: segAfter, round, scene } },
   ];

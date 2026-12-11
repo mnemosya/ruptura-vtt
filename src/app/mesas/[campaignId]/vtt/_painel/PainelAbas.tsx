@@ -24,7 +24,7 @@
  */
 
 import { useRef } from "react";
-import { ChevronLeft, ChevronRight, Tent, MessageSquare, UsersRound, Users, BookText } from "lucide-react";
+import { Archive, ChevronLeft, ChevronRight, Tent, MessageSquare, UsersRound, Users, BookText, Images } from "lucide-react";
 import { ABAS_ORDEM, ROTULO_ABA, proximaAbaPorSeta, type AbaId } from "./tipos";
 
 const ICONE: Record<AbaId, typeof MessageSquare> = {
@@ -33,8 +33,10 @@ const ICONE: Record<AbaId, typeof MessageSquare> = {
   participantes: UsersRound,
   bando: Tent,
   compendio: BookText,
+  imagens: Images,
+  arquivo: Archive,
 };
-const ICONES_TRILHA = new Set<AbaId>(["chat", "personagens", "bando", "compendio"]);
+const ICONES_TRILHA = new Set<AbaId>(["chat", "personagens", "bando", "compendio", "imagens", "arquivo"]);
 
 export function PainelAbas({
   abaAtiva,
@@ -43,6 +45,8 @@ export function PainelAbas({
   onRecolher,
   onExpandir,
   idPainelDe,
+  abas = ABAS_ORDEM,
+  contagem,
 }: {
   abaAtiva: AbaId;
   aberto: boolean;
@@ -52,11 +56,15 @@ export function PainelAbas({
   onExpandir: () => void;
   /** `id` do `tabpanel` de cada aba — o alvo do `aria-controls`. */
   idPainelDe: (aba: AbaId) => string;
+  /** Abas desta conta (o jogador tem também o Arquivo). */
+  abas?: readonly AbaId[];
+  /** Selo por aba: itens novos do Arquivo. */
+  contagem?: Partial<Record<AbaId, number>>;
 }) {
   const refs = useRef(new Map<AbaId, HTMLButtonElement | null>());
 
   function aoTeclar(e: React.KeyboardEvent<HTMLElement>) {
-    const proxima = proximaAbaPorSeta(abaAtiva, e.key, ABAS_ORDEM);
+    const proxima = proximaAbaPorSeta(abaAtiva, e.key, abas);
     if (!proxima) return;
     e.preventDefault();
     onSelecionar(proxima);
@@ -84,7 +92,7 @@ export function PainelAbas({
           aria-expanded={false}
           data-testid="painel-expandir"
         >
-          <ChevronRight size={17} strokeWidth={3} aria-hidden="true" />
+          <ChevronLeft size={17} strokeWidth={3} aria-hidden="true" />
           <span className="rv-dica">Expandir painel</span>
         </button>
       )}
@@ -95,7 +103,7 @@ export function PainelAbas({
           que escolhe a SEÇÃO — dois tipos de decisão. Só no recolhido:
           deitada, a fileira não tem esse primeiro grupo. */}
       {!aberto && <span className="rv-aba-sep" aria-hidden="true" />}
-      {ABAS_ORDEM.map((id) => {
+      {abas.map((id) => {
         const Icone = ICONE[id];
         const ativa = aberto && abaAtiva === id;
         return (
@@ -111,7 +119,7 @@ export function PainelAbas({
             aria-selected={ativa}
             aria-controls={idPainelDe(id)}
             tabIndex={abaAtiva === id ? 0 : -1}
-            aria-label={ROTULO_ABA[id]}
+            aria-label={contagem?.[id] ? `${ROTULO_ABA[id]}, ${contagem[id]} novos` : ROTULO_ABA[id]}
             onClick={() => onSelecionar(id)}
             data-testid={`painel-aba-${id}`}
           >
@@ -119,6 +127,7 @@ export function PainelAbas({
               ? <span className="rv-aba-icone-design" aria-hidden="true" style={{ maskImage: `url(/vtt/trilha-compacta/aba-${id}.svg)`, WebkitMaskImage: `url(/vtt/trilha-compacta/aba-${id}.svg)` }} />
               : <Icone size={17} strokeWidth={1.6} aria-hidden="true" />}
             <span className="rv-aba-rotulo" aria-hidden="true">{ROTULO_ABA[id]}</span>
+            {contagem?.[id] ? <span className="rv-aba-novos" aria-hidden="true" data-testid={`painel-aba-${id}-novos`}>{contagem[id]}</span> : null}
             <span className="rv-dica">{ROTULO_ABA[id]}</span>
           </button>
         );
@@ -132,7 +141,7 @@ export function PainelAbas({
           aria-label="Recolher painel"
           data-testid="painel-recolher"
         >
-          <ChevronLeft size={17} strokeWidth={3} aria-hidden="true" />
+          <ChevronRight size={17} strokeWidth={3} aria-hidden="true" />
           <span className="rv-dica">Recolher painel</span>
         </button>
       )}

@@ -113,6 +113,12 @@ export const PRESETS_OBJETO: Record<PresetObjeto, DefinicaoPreset> = {
     grauCobertura: null, categoria: null, pd: null,
     nota: "Bloqueia a passagem. Cobertura e durabilidade nascem vazias — você define depois de criar.",
   },
+  janela: {
+    rotulo: "Janela", aparencia: "grade",
+    bloqueiaMovimento: true, terrenoProjetado: null,
+    grauCobertura: "parcial", categoria: "fragil", pd: 3,
+    nota: "Janela de correr com cobertura parcial.",
+  },
 };
 
 /** Campos que a criação envia ao servidor para um preset (PD atual nasce cheio). */

@@ -886,7 +886,7 @@ export function IdentityAside({
                 onClick={leitura ? undefined : () => onRolarAtributo(id)}
                 data-leitura={leitura || undefined}
                 data-testid={`console-attr-${id}`}
-                aria-label={`Rolar ${nome}: ${valor}d8`}
+                aria-label={`Rolar ${nome}: d10 + ${valor}`}
               >
                 <span className="rc-nric-attr-nome">{nome}</span>
                 <span className="rc-nric-attr-val">{valor}</span>

@@ -32,7 +32,7 @@ const SEM_EFEITO = () => {};
 /** As seis faixas na ordem da régua, do melhor pro pior. */
 const FAIXAS: ResultKey[] = [
   "sucesso_critico", "sucesso_padrao", "sucesso_limitado",
-  "falha_limitada", "falha", "falha_critica",
+  "falha_limitada", "falha_padrao", "falha_critica",
 ];
 
 /**

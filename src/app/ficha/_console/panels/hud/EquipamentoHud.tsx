@@ -31,8 +31,9 @@ import { useCentroDoConsole } from "../../useCentroDoConsole";
 import { useFichaCompacta } from "../../useFichaCompacta";
 import { BODY_SLOT_LABELS } from "../../slots";
 import { useCamada } from "../../../../_design/camadas";
-import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, Plus, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
 import { useDicaPortal } from "../../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
+import { gatilhoMenuHud, MenuContextoHud, type AncoraMenuHud } from "./MenuContextoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import "./hud-base.css";
 import "./equipamento-motion.css";
@@ -51,6 +52,7 @@ export interface PecaHud {
   modosAtaque?: {id:string;dado_dano:string}[];
   modoAtaqueEscolhido?: string;
   temaCategoria?: string;
+  corTema?: string;
   /** Id da INSTÂNCIA no inventário. */
   id: string;
   nome: string;
@@ -115,7 +117,7 @@ const PROT: Record<string, { c: string; s: string; nome: string }> = {
 const prot = (p?: string | null) => (p ? PROT[p.toLowerCase()] ?? null : null);
 /** Cor da vertente por slug — mesma paleta canônica de `[data-vertente]`. */
 const COR_VERTENTE: Record<string, string> = { cinetica: "#e0455f", energetica: "#f07a1f", material: "#f5a200", biotica: "#3ccf6e", sinaptica: "#35c7d8", cognitiva: "#8b5cf6", nenhuma: "#7f95b3" };
-const corDe = (p: PecaHud) => corCategoria(p.temaCategoria ?? p.categoria) ?? COR_VERTENTE[p.vertente] ?? CY;
+const corDe = (p: PecaHud) => p.corTema ?? corCategoria(p.temaCategoria ?? p.categoria) ?? COR_VERTENTE[p.vertente] ?? CY;
 
 const ROTULO: Record<EncaixeHud, string> = {
   acessorio_1: "Acessório 1",
@@ -215,17 +217,43 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
   }, [gavetaAberta]);
   const folga = FOLGA_FECHADO + (FOLGA_ABERTO - FOLGA_FECHADO) * aberturaGaveta;
   const PALCO = FW + 2 * (S + folga), FX = (PALCO - FW) / 2;
+  const [menuDoEncaixe, setMenuDoEncaixe] = useState<{ encaixe: EncaixeHud; ancora: AncoraMenuHud } | null>(null);
+  const abrirMenuDoEncaixe = (encaixe: EncaixeHud, ancora: AncoraMenuHud) => {
+    setMenuDoEncaixe({ encaixe, ancora });
+  };
+  const pecaDoMenu = menuDoEncaixe ? encaixes[menuDoEncaixe.encaixe] : null;
+  const menuEncaixe = menuDoEncaixe && (pecaDoMenu || !props.somenteLeitura) ? (
+    <MenuContextoHud ancora={menuDoEncaixe.ancora}
+      titulo={pecaDoMenu ? separarTipo(pecaDoMenu.nome).titulo : ROTULO[menuDoEncaixe.encaixe]}
+      cor={pecaDoMenu ? corDe(pecaDoMenu) : CY}
+      icone={pecaDoMenu
+        ? <ItemCategoryIcon category={pecaDoMenu.categoria} itemType={pecaDoMenu.tipo}
+            weaponName={pecaDoMenu.weaponName ?? pecaDoMenu.nome} size={18} strokeWidth={1.6} />
+        : <Plus size={18} aria-hidden />}
+      detalhes={<span>{pecaDoMenu?.categoriaRotulo ?? "Encaixe vazio"}</span>}
+      principal={pecaDoMenu
+        ? { rotulo: "Ver item", agir: () => { abrir(null); setVer(pecaDoMenu); } }
+        : { rotulo: "Equipar…", agir: () => abrir(menuDoEncaixe.encaixe) }}
+      onFechar={() => setMenuDoEncaixe(null)}
+      itens={pecaDoMenu && !props.somenteLeitura ? [
+        { rotulo: "Trocar…", icone: <ArrowLeftRight aria-hidden />, agir: () => abrir(menuDoEncaixe.encaixe) },
+        { rotulo: "Desequipar", icone: <X aria-hidden />, agir: () => props.onTirar(pecaDoMenu.id) },
+      ] : []}
+    />
+  ) : null;
   const compacta = useFichaCompacta();
 
   /* FICHA COMPACTA (celular): sem silhueta. Os 15 encaixes em grade de
      duas colunas, em três grupos; tocar abre a mesma gaveta, aqui como
      folha que sobe de baixo. */
-  if (compacta) return <EquipamentoCompacto {...props} sel={sel} ver={ver} abrir={abrir} setVer={setVer} />;
+  if (compacta) return <>
+    <EquipamentoCompacto {...props} sel={sel} ver={ver} abrir={abrir} setVer={setVer} onMenuEncaixe={abrirMenuDoEncaixe} />
+    {menuEncaixe}
+  </>;
 
-  return (
-    <div className={`hx hx-grade hx-eq-motion ${oxanium.variable}`} data-eq-entrada-encerrada={entradaEncerrada || undefined} onFocusCapture={() => setEntradaEncerrada(true)} style={{ position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}
+  return (<>
+    <div className={`hx rc-fundo-modulo rc-fundo-modulo--animado hx-eq-motion ${oxanium.variable}`} data-eq-entrada-encerrada={entradaEncerrada || undefined} onFocusCapture={() => setEntradaEncerrada(true)} style={{ position: "relative", height: "100%", minHeight: 620, overflow: "hidden" }}
       onKeyDown={(ev) => { if (ev.key === "Escape") { if (ver) setVer(null); else setSel(null); } }}>
-      <div className="hx-scan" style={{ position: "absolute", inset: 0, opacity: .6, pointerEvents: "none" }} />
       <div style={{ position: "relative", display: "flex", height: "100%" }}>
         <div ref={palcoRef} style={{ position: "relative", minWidth: 0, flex: 1 }} onClick={(ev) => { if (!(ev.target as Element).closest("button,g[data-r]")) abrir(null); }}>
           <div style={{ position: "absolute", top: 0, height: "100%", width: PALCO, left: `calc(50% - ${PALCO / 2}px)` }}>
@@ -252,7 +280,8 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
               return (
                 <div key={w.e} className="hx-eq-slot" data-lado={w.lado} style={{ ["--eq-slot-delay" as string]: `${160 + (w.pt[1] / 613) * 1050}ms`, ["--eq-item-cor" as string]: p ? corDe(p) : CY, position: "absolute", top: topoSlot(w), [w.lado === "e" ? "left" : "right"]: 0, display: "flex", flexDirection: "column", alignItems: w.lado === "e" ? "flex-start" : "flex-end", gap: 4 }}
                   onMouseEnter={() => setHover(w.e)} onMouseLeave={() => setHover(null)}>
-                  <Encaixe peca={p} encaixe={w.e} lado={w.lado} ativo={sel === w.e} quente={mesmoAlvo(encaixes, hover, w.e)} onClick={() => abrir(sel === w.e ? null : w.e)} />
+                  <Encaixe peca={p} encaixe={w.e} lado={w.lado} ativo={sel === w.e} quente={mesmoAlvo(encaixes, hover, w.e)} onClick={() => abrir(sel === w.e ? null : w.e)}
+                    onMenu={p || !props.somenteLeitura ? (ancora) => abrirMenuDoEncaixe(w.e, ancora) : undefined} />
                   <Tag className="hx-dim" style={{ fontSize: 10, opacity: .7 }}>{ROTULO[w.e]}</Tag>
                 </div>
               );
@@ -261,7 +290,8 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
           <div style={{ position: "absolute", bottom: 38, left: `calc(50% - ${PALCO / 2}px)`, width: PALCO, display: "grid", gridTemplateColumns: `minmax(0, 1fr) ${S}px minmax(0, 1fr)`, alignItems: "end", gap: 12, pointerEvents: "none" }}>
             {([["acessorio_1", "acessorio_2"], ["mochila_equipada"], ["locomocao"]] as EncaixeHud[][]).map((grupo, index) => <div key={index} style={{ display: "flex", flexDirection: index === 0 ? "column" : "row", gap: 20, alignItems: index === 0 ? "flex-start" : "center", justifyContent: index === 2 ? "flex-end" : "center", pointerEvents: "none" }}>
               {grupo.map(e => <div key={e} style={{ width: S, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, pointerEvents: "auto" }} onMouseEnter={() => setHover(e)} onMouseLeave={() => setHover(null)}>
-                <Encaixe peca={encaixes[e]} encaixe={e} lado={index === 2 ? "d" : "e"} ativo={sel === e} quente={hover === e} onClick={() => abrir(sel === e ? null : e)} />
+                <Encaixe peca={encaixes[e]} encaixe={e} lado={index === 2 ? "d" : "e"} ativo={sel === e} quente={hover === e} onClick={() => abrir(sel === e ? null : e)}
+                    onMenu={encaixes[e] || !props.somenteLeitura ? (ancora) => abrirMenuDoEncaixe(e, ancora) : undefined} />
                 <Tag className="hx-dim" style={{ fontSize: 10, opacity: .7, whiteSpace: "nowrap" }}>{ROTULO[e]}</Tag>
               </div>)}
             </div>)}
@@ -295,7 +325,8 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
         </div>
       )}
     </div>
-  );
+    {menuEncaixe}
+  </>);
 }
 
 const GRUPOS_COMPACTOS: { titulo: string; encaixes: EncaixeHud[] }[] = [
@@ -304,10 +335,10 @@ const GRUPOS_COMPACTOS: { titulo: string; encaixes: EncaixeHud[] }[] = [
   { titulo: "Acessórios e suporte", encaixes: ["acessorio_1", "acessorio_2", "mochila_equipada", "suporte_municao", "locomocao"] },
 ];
 
-function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | null; ver: PecaHud | null; abrir: (e: EncaixeHud | null) => void; setVer: (p: PecaHud | null) => void }) {
+function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | null; ver: PecaHud | null; abrir: (e: EncaixeHud | null) => void; setVer: (p: PecaHud | null) => void; onMenuEncaixe: (e: EncaixeHud, ancora: AncoraMenuHud) => void }) {
   const { encaixes, sel, ver, abrir, setVer } = props;
   return (
-    <div className={`hx hx-grade hx-eqc ${oxanium.variable}`}>
+    <div className={`hx rc-fundo-modulo hx-eqc ${oxanium.variable}`}>
       {GRUPOS_COMPACTOS.map((g) => (
         <section key={g.titulo} className="hx-eqc-grupo" aria-label={g.titulo}>
           <h3 className="hx-mono hx-eqc-titulo">{g.titulo}</h3>
@@ -320,7 +351,8 @@ function EquipamentoCompacto(props: PropsEquipamentoHud & { sel: EncaixeHud | nu
                 // que cai no texto.
                 <div key={e} className="hx-eqc-celula" data-vazio={!p || undefined} data-ativo={sel === e || undefined} style={{ ["--eq-item-cor" as string]: p ? corDe(p) : CY }}
                   onClick={(ev) => { if (!(ev.target as Element).closest("button")) abrir(sel === e ? null : e); }}>
-                  <Encaixe peca={p} encaixe={e} ativo={sel === e} onClick={() => abrir(sel === e ? null : e)} />
+                  <Encaixe peca={p} encaixe={e} ativo={sel === e} onClick={() => abrir(sel === e ? null : e)}
+                    onMenu={p || !props.somenteLeitura ? (ancora) => props.onMenuEncaixe(e, ancora) : undefined} />
                   <span className="hx-eqc-txt">
                     <Tag className="hx-dim" style={{ fontSize: 10 }}>{BODY_SLOT_LABELS[e]}</Tag>
                     <span className="hx-display hx-eqc-nome">{p ? p.nome : "vazio"}</span>
@@ -406,7 +438,7 @@ function separarTipo(nome: string): { titulo: string; tipo: string | null } {
   return m ? { titulo: m[1], tipo: m[2] } : { titulo: nome, tipo: null };
 }
 
-function Encaixe({ peca, encaixe, ativo, quente, onClick, lado = "e" }: { peca: PecaHud | null; encaixe: EncaixeHud; ativo: boolean; quente?: boolean; onClick: () => void; lado?: "e" | "d" }) {
+function Encaixe({ peca, encaixe, ativo, quente, onClick, onMenu, lado = "e" }: { peca: PecaHud | null; encaixe: EncaixeHud; ativo: boolean; quente?: boolean; onClick: () => void; onMenu?: (ancora: AncoraMenuHud) => void; lado?: "e" | "d" }) {
   const previaId = useId();
   const cor = peca ? corDe(peca) : CY;
   const resumo = peca?.categoria === "arma" && peca.dano
@@ -417,7 +449,8 @@ function Encaixe({ peca, encaixe, ativo, quente, onClick, lado = "e" }: { peca: 
         ? `PD ${peca.pd[0]}/${peca.pd[1]}` : null;
   const selo = peca?.mit ? peca.mit[0] : peca?.pd ? peca.pd[0] : undefined;
   return (
-    <button type="button" onClick={onClick} className="hx-encaixe" data-vazio={!peca || undefined} data-ativo={ativo || undefined} data-quente={quente || undefined}
+    <button type="button" onClick={onClick} className="hx-encaixe" aria-haspopup={onMenu ? "menu" : undefined}
+      {...(onMenu ? gatilhoMenuHud<HTMLButtonElement>(onMenu) : {})} data-vazio={!peca || undefined} data-ativo={ativo || undefined} data-quente={quente || undefined}
       aria-label={`${ROTULO[encaixe]}: ${peca ? peca.nome : "vazio"}`} aria-pressed={ativo} aria-describedby={peca ? previaId : undefined} style={{ width: S, height: S, ["--k" as string]: cor }}>
       <span className="hx-encaixe-placa" />
       {peca && (
@@ -863,27 +896,31 @@ function MenuDoItem({ p, x, y, encaixe, onFechar, onEquipar, onTrazer, onVer, on
  * mover, descartar…). `fixo`: posição fixa (cobre a janela do Console)
  * em vez de absoluta no palco de quem chama.
  */
-export function FichaItemModal({ p, onFechar, rodape, fixo = false }: { p: PecaHud; onFechar: () => void; rodape?: ReactNode; fixo?: boolean }) {
-  /* `fixo` sai por PORTAL no body: dentro do palco rolável do Inventário,
-     o modal ficava preso ao contexto de empilhamento dele e a régua de
-     espaços (irmã de fora) passava por cima. */
-  // Centro da janela do Console: o modal sai pelo body, mas centraliza NELE, não na tela.
+export function ModalFichaHud({ titulo, onFechar, children, fixo = false, saindo = false, controlarFoco = false, largura = 420, borda }: { titulo: string; onFechar: () => void; children: ReactNode; fixo?: boolean; saindo?: boolean; controlarFoco?: boolean; /** Largura da janela (px). */ largura?: number; /** Cor do fio de 1px em volta (padrão: ciano 12%, de `.hx-edge`). */ borda?: string }) {
   const centro = useCentroDoConsole();
+  const ref = useRef<HTMLDivElement>(null);
+  useCamada({ aberta: controlarFoco, fechar: onFechar, raiz: ref, modal: true });
   const noCentro = fixo && centro ? { position: "absolute" as const, left: centro.x, top: centro.y, transform: "translate(-50%, -50%)" } : undefined;
   const modal = (
-    <div className={`hx ${oxanium.variable}`} onClick={(ev) => { if (ev.target === ev.currentTarget) onFechar(); }}
+    <div className={`hx ${oxanium.variable} hx-modal-ficha-veu`} data-saindo={saindo || undefined} onClick={(ev) => { if (ev.target === ev.currentTarget) onFechar(); }}
       style={{ position: fixo ? "fixed" : "absolute", inset: 0, zIndex: fixo ? 700 : 40, display: "grid", placeItems: "center", background: "rgba(6,18,28,.75)", backdropFilter: "blur(2px)" }}>
-      <div style={noCentro ? { ...noCentro, width: 420, maxWidth: "calc(100% - 32px)" } : { display: "contents" }}>
-      <div className="hx-edge hx-ch hx-pop" role="dialog" aria-label={p.nome} style={{ width: 420, maxWidth: noCentro ? "100%" : "calc(100% - 32px)", boxShadow: "0 30px 80px -20px #000" }}>
-        <div className="hx-ch" style={{ position: "relative", display: "flex", flexDirection: "column", maxHeight: "min(660px, calc(100vh - 160px))", background: CASCO }}>
-          <FichaItemConteudo p={p} voltar={onFechar} />
-          {rodape && <div style={{ flexShrink: 0, borderTop: "1px solid rgba(0,212,255,.1)", padding: "10px 16px" }}>{rodape}</div>}
+      <div style={noCentro ? { ...noCentro, width: largura, maxWidth: "calc(100% - 32px)" } : { display: "contents" }}>
+        <div ref={ref} className="hx-edge hx-ch hx-pop hx-modal-ficha" data-saindo={saindo || undefined} role="dialog" aria-modal="true" aria-label={titulo} style={{ ...(borda ? { background: borda } : null), width: largura, maxWidth: noCentro ? "100%" : "calc(100% - 32px)", boxShadow: "0 30px 80px -20px #000" }}>
+          <div className="hx-ch" style={{ position: "relative", display: "flex", flexDirection: "column", maxHeight: controlarFoco ? "min(660px, calc(100dvh - 32px))" : "min(660px, calc(100vh - 160px))", background: CASCO }}>
+            {children}
+          </div>
         </div>
-      </div>
       </div>
     </div>
   );
   return fixo && typeof document !== "undefined" ? createPortal(<div className="rc-cursor-scope">{modal}</div>, document.body) : modal;
+}
+
+export function FichaItemModal({ p, onFechar, rodape, fixo = false }: { p: PecaHud; onFechar: () => void; rodape?: ReactNode; fixo?: boolean }) {
+  return <ModalFichaHud titulo={p.nome} onFechar={onFechar} fixo={fixo}>
+    <FichaItemConteudo p={p} voltar={onFechar} />
+    {rodape && <div style={{ flexShrink: 0, borderTop: "1px solid rgba(0,212,255,.1)", padding: "10px 16px" }}>{rodape}</div>}
+  </ModalFichaHud>;
 }
 
 export function FichaItemConteudo({ p, voltar }: { p: PecaHud; voltar?: () => void }) {

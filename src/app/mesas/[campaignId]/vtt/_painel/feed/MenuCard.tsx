@@ -84,10 +84,10 @@ export function ItemFeedComMenu({
       className="pn-feed-menu-btn"
       aria-label="Ações do card"
       aria-haspopup="menu"
-      aria-expanded={posicao ? true : undefined}
+      aria-expanded={posicao !== null}
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        setPosicao({ x: r.right - 4, y: r.bottom + 4 });
+        setPosicao((atual) => atual ? null : { x: r.right - 4, y: r.bottom + 4 });
       }}
     >
       <Ellipsis size={15} aria-hidden="true" />
@@ -118,7 +118,7 @@ export function ItemFeedComMenu({
           posicao={posicao}
           itens={itens}
           onFechar={() => setPosicao(null)}
-          retornarFocoPara={botaoRef.current}
+          gatilhoRef={botaoRef}
           semEspinha
         />
       )}

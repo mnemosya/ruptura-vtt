@@ -17,8 +17,7 @@
  *   · o valor do ATRIBUTO e o da PERÍCIA — relidos de `characters`
  *     pela RLS a cada rolagem, então uma ficha adulterada no cliente
  *     não vira bônus;
- *   · a QUANTIDADE de dados (tem que bater com o atributo lido do
- *     banco — não adianta mandar vinte d8);
+ *   · a QUANTIDADE de dados (o teste rola UM d10, o Dado Normal);
  *   · a aritmética inteira e a faixa de margem (`resolverPericia`, a
  *     mesma função que o Console usa);
  *   · a visibilidade (`gm` só existe pro narrador).
@@ -28,12 +27,12 @@
  * que o valor saia da face que ficou pra cima quando o corpo dorme —
  * nunca sorteado antes e "encenado" depois. Então a face é, por
  * construção, informação do cliente. O que dá pra checar, é checado:
- * cada dado precisa ser inteiro de 1 a 8 e a contagem precisa bater
- * com o atributo real. Uma mesa que precise de dado inauditável tem
+ * é um só dado, inteiro de 1 a 10. Uma mesa que precise de dado inauditável tem
  * que rolar pelo Console (RNG no servidor), não por aqui.
  */
 
 import { getCurrentUser } from "../../../../../../lib/auth/session";
+import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
 import {
   getCharacterForCampaign,
   listCharactersForNarratorCampaign,
@@ -42,7 +41,7 @@ import {
 import { normalizeCharacter } from "../../../../../../lib/character";
 import type { AttributeDefinition, CharacterRulesPayload, SkillDefinition } from "../../../../../../lib/character";
 import { getCharacterRules } from "../../../../../../lib/content";
-import { getRupturaPool, resolverPericia } from "../../../../../../lib/dice";
+import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "../../../../../../lib/dice";
 import { addLog, listCampaignRoster } from "../../../../../../lib/table/storage";
 import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "../../../../../../lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
@@ -75,12 +74,14 @@ export interface FichaRolagem {
   nome: string;
   atributos: AtributoRolagem[];
   pericias: PericiaRolagem[];
+  /** Magista rola também o Dado de Sobrecarga. */
+  magista?: boolean;
 }
 
 export interface ContextoRolagem {
   /** Personagens que esta conta pode usar como identidade da rolagem. */
   /** Por quem a conta pode rolar — com o que o seletor precisa pra desenhar o cartão (rosto e cor do lado). */
-  personagens: { id: string; nome: string; avatarUrl: string | null; tipo: "jogador" | "pn" }[];
+  personagens: { id: string; nome: string; avatarUrl: string | null; tipo: "jogador" | "pn"; magista: boolean }[];
   /** Ficha do personagem pedido — `null` quando nenhum foi pedido ou o acesso não permite. */
   ficha: FichaRolagem | null;
   /** Narrador pode rolar escondido (`gm`); jogador, no máximo `private`. */
@@ -141,7 +142,7 @@ function montarFicha(
     valor: Math.max(0, Math.trunc(personagem.pericias[id] ?? 0)),
   }));
 
-  return { characterId, nome: nomeDoBanco, atributos, pericias };
+  return { characterId, nome: nomeDoBanco, atributos, pericias, magista: ehMagista(payload) };
 }
 
 /**
@@ -166,6 +167,23 @@ export async function lerContextoRolagemAction(
     ]);
     const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
     const ativos = personagens.filter((p) => !p.archived_at);
+    // Sem personagem pedido, a ficha é a do primeiro controlável — o
+    // mesmo que o seletor mostra —, numa ida só ao servidor.
+    const pedido = personagemPedido ?? (characterId ? null : ativos[0] ? await getCharacterForCampaign(campaignId, ativos[0].id).catch(() => null) : null);
+
+    // Ninguém pra rolar: a conta rola como ela mesma, com tudo em 0 e
+    // magista — a janela abre igual e o log sai no nome dela.
+    if (ativos.length === 0) {
+      const autoria = await autoriaDaConta(campaignId, ehNarrador);
+      return {
+        ok: true,
+        dados: {
+          personagens: [{ id: SEM_PERSONAGEM_ID, nome: autoria.nome, avatarUrl: null, tipo: "jogador", magista: true }],
+          ficha: fichaZerada(autoria.nome, regras),
+          ehNarrador,
+        },
+      };
+    }
     // Avatares assinados em lote — a mesma via da aba Personagens.
     // Falhar aqui só tira o rosto do cartão, nunca a rolagem.
     const idsAvatar = ativos.map((p) => p.avatar_image_id ?? null).filter((id): id is string => !!id);
@@ -180,10 +198,13 @@ export async function lerContextoRolagemAction(
           nome: p.name,
           avatarUrl: (p.avatar_image_id && avatares.get(p.avatar_image_id)) || null,
           tipo: p.payload?.metadados?.tipo_personagem === "pn" ? "pn" as const : "jogador" as const,
+          // Magista = tem nível em alguma vertente ou alguma magia
+          // aprendida; é quem rola também o Dado de Sobrecarga.
+          magista: ehMagista(p.payload),
         })),
         ficha:
-          personagemPedido && !personagemPedido.archived_at
-            ? montarFicha(personagemPedido.id, personagemPedido.name, personagemPedido.payload, regras)
+          pedido && !pedido.archived_at
+            ? montarFicha(pedido.id, pedido.name, pedido.payload, regras)
             : null,
         ehNarrador,
       },
@@ -207,8 +228,29 @@ function inteiroNaFaixa(v: unknown, min: number, max: number): number | null {
   return n >= min && n <= max ? n : null;
 }
 
+/**
+ * Identidade de quem rola sem personagem na mesa: uma ficha com tudo em
+ * 0, magista. A autoria do log é a conta (ou "Narrador").
+ */
+const SEM_PERSONAGEM_ID = "";
+
+/** Ficha de quem rola sem personagem: os nomes do catálogo, todo valor em 0. */
+function fichaZerada(nome: string, regras: CharacterRulesPayload | null): FichaRolagem {
+  const f = montarFicha(SEM_PERSONAGEM_ID, nome, {}, regras);
+  return { ...f, magista: true, atributos: f.atributos.map((a) => ({ ...a, valor: 0 })), pericias: f.pericias.map((p) => ({ ...p, valor: 0 })) };
+}
+
+/** Autoria de uma rolagem sem personagem: "Narrador" ou o nome da conta no elenco. */
+async function autoriaDaConta(campaignId: string, ehNarrador: boolean): Promise<{ nome: string; tipo: "narrador" | "jogador" }> {
+  if (ehNarrador) return { nome: "Narrador", tipo: "narrador" };
+  const usuario = await getCurrentUser();
+  const roster = await listCampaignRoster(campaignId);
+  return { nome: (usuario ? roster.find((r) => r.userId === usuario.id)?.displayName : null) ?? "Jogador", tipo: "jogador" };
+}
+
 export interface RegistrarRolagemPericiaParams {
   campaignId: string;
+  /** `SEM_PERSONAGEM_ID` = rola sem personagem (ficha zerada). */
   characterId: string;
   atributoId: string;
   /** `null` = rolagem sem perícia (o sistema trata o bônus como 0). */
@@ -216,8 +258,16 @@ export interface RegistrarRolagemPericiaParams {
   modificador: number;
   /** CD do teste. `null` = rolagem aberta, sem sucesso/falha. */
   cd: number | null;
+  /**
+   * Teste contestado: o resultado do oponente, informado pela mesa.
+   * Tem precedência sobre a CD. `iniciou` decide o empate (cap. 13).
+   */
+  oponente?: { resultado: number; iniciou: "eu" | "oponente" } | null;
   /** Faces lidas da física, na ordem em que os corpos pararam. */
   dados: number[];
+  /** A face do Dado de Sobrecarga (só magista). */
+  dadoSobrecarga?: number | null;
+  usarBrecha?: boolean;
   visibilidade: TableLogVisibility;
   /**
    * De onde veio a rolagem — o rótulo que o feed mostra e a etiqueta
@@ -245,25 +295,31 @@ const ORIGEM_PADRAO = { rotulo: "Mesa — Rolar Dados", source: "vtt_mesa_dados"
  * Grava a rolagem de perícia. Tudo que dá pra reconferir é reconferido
  * aqui — só as faces vêm do cliente (ver o cabeçalho do arquivo).
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ehMagista(payload: any): boolean {
+  return Object.values(payload?.niveis_vertente ?? {}).some((n) => typeof n === "number" && n > 0)
+    || (payload?.magias_aprendidas?.length ?? 0) > 0;
+}
+
 export async function registrarRolagemPericiaAction(
   params: RegistrarRolagemPericiaParams,
-): Promise<ResultadoPainel<TableLogEntry>> {
+): Promise<ResultadoPainel<TableLogEntry> & { fichaApos?: unknown }> {
   const v = await exigirAcessoPainel(params.campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   const ehNarrador = v.acesso.role === "narrator";
 
   try {
-    const personagem = await getCharacterForCampaign(params.campaignId, params.characterId);
-    if (!personagem) return { ok: false, erro: "Você não pode rolar por este personagem." };
-    if (personagem.archived_at) return { ok: false, erro: "Este personagem está arquivado." };
+    const semPersonagem = params.characterId === SEM_PERSONAGEM_ID;
+    const personagem = semPersonagem ? null : await getCharacterForCampaign(params.campaignId, params.characterId);
+    if (!semPersonagem && !personagem) return { ok: false, erro: "Você não pode rolar por este personagem." };
+    if (personagem?.archived_at) return { ok: false, erro: "Este personagem está arquivado." };
+    const autoria = personagem ? null : await autoriaDaConta(params.campaignId, ehNarrador);
 
     const regrasDoc = await getCharacterRules().catch(() => null);
-    const ficha = montarFicha(
-      personagem.id,
-      personagem.name,
-      personagem.payload,
-      (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null,
-    );
+    const regrasPersonagem = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
+    const ficha = personagem
+      ? montarFicha(personagem.id, personagem.name, personagem.payload, regrasPersonagem)
+      : fichaZerada(autoria!.nome, regrasPersonagem);
 
     const atributo = ficha.atributos.find((a) => a.id === params.atributoId);
     if (!atributo) return { ok: false, erro: "Atributo desconhecido para este personagem." };
@@ -275,18 +331,23 @@ export async function registrarRolagemPericiaAction(
     const cd = params.cd == null ? null : typeof params.cd === "number" && Number.isSafeInteger(params.cd) && params.cd >= 1 ? params.cd : null;
     if (params.cd != null && cd == null) return { ok: false, erro: "A CD deve ser um inteiro positivo." };
 
-    // Os dados: a contagem tem que ser a do POOL derivado do Atributo
-    // lido do banco, inclusive 2d8 no zero e dados adicionais no negativo, e
-    // cada face um d8 de verdade. É o teto do que dá pra validar de
-    // uma simulação que roda no cliente.
-    const dados = Array.isArray(params.dados) ? params.dados.map((d) => inteiroNaFaixa(d, 1, 8)) : [];
-    const pool = getRupturaPool(atributo.valor);
-    if (dados.length !== pool.quantidadeDados || dados.some((d) => d == null)) {
-      return {
-        ok: false,
-        erro: `Dados inconsistentes: ${atributo.nome} ${atributo.valor} pede ${pool.quantidadeDados}d8 e usa o ${pool.modoSelecao === "lowest" ? "menor" : "maior"} resultado.`,
-      };
+    // O dado: o teste rola UM d10 (o Dado Normal), e a face tem que
+    // ser de um d10 de verdade. É o teto do que dá pra validar de uma
+    // simulação que roda no cliente.
+    const dados = Array.isArray(params.dados) ? params.dados.map((d) => inteiroNaFaixa(d, 1, FACES_DO_TESTE)) : [];
+    if (dados.length !== 1 || dados[0] == null) {
+      return { ok: false, erro: "Dados inconsistentes: o teste rola 1d10." };
     }
+    // Magista rola também o Dado de Sobrecarga; sem personagem conta
+    // como magista. Não magista não grava esse dado.
+    const magista = personagem ? ehMagista(personagem.payload) : true;
+    const dadoSobrecarga = magista && params.dadoSobrecarga != null ? inteiroNaFaixa(params.dadoSobrecarga, 1, FACES_DO_TESTE) : null;
+    if (magista && params.dadoSobrecarga != null && dadoSobrecarga == null) return { ok: false, erro: "Dado de Sobrecarga inválido." };
+    const oponenteResultado = params.oponente ? inteiroNaFaixa(params.oponente.resultado, -CD_MAX, CD_MAX) : null;
+    if (params.oponente && oponenteResultado == null) return { ok: false, erro: "Resultado do oponente inválido." };
+    const oponente = params.oponente && oponenteResultado != null
+      ? { resultado: oponenteResultado, iniciou: params.oponente.iniciou === "oponente" ? "oponente" as const : "eu" as const }
+      : undefined;
 
     const resultado = resolverPericia(
       {
@@ -297,59 +358,63 @@ export async function registrarRolagemPericiaAction(
         periciaNome: pericia?.nome,
         periciaValor: pericia?.valor ?? 0,
         modificador,
-        cd: cd ?? undefined,
+        cd: oponente ? undefined : cd ?? undefined,
+        oponente,
       },
       dados as number[],
     );
 
+    const visibility = visibilidadeSegura(params.visibilidade, ehNarrador);
+    const payload = {
+      // Mesmos campos que a aba Rolagens do Console grava — um
+      // formato só de rolagem no `table_logs`, não dois.
+      characterId: personagem?.id ?? null,
+      characterNome: personagem?.name ?? null,
+      ...(autoria ? { autorNome: autoria.nome, autorTipo: autoria.tipo } : {}),
+      atributo: resultado.atributoNome,
+      atributoValor: resultado.atributoValor,
+      pericia: resultado.periciaNome ?? null,
+      periciaValor: resultado.periciaValor,
+      modificador: resultado.modificador,
+      // `regra` separa estes logs (1d10, cap. 13) dos antigos em d8.
+      regra: "1d10",
+      dados: resultado.dados,
+      faces: FACES_DO_TESTE,
+      dadoEscolhido: resultado.dadoEscolhido,
+      dadoSobrecarga,
+      total: resultado.total,
+      cd: resultado.cd ?? null,
+      oponenteResultado: resultado.oponente?.resultado ?? null,
+      oponenteIniciou: resultado.oponente?.iniciou ?? null,
+      empate: resultado.empate ?? null,
+      sucesso: resultado.sucesso ?? null,
+      margem: resultado.margem ?? null,
+      classificacaoMargem: resultado.classificacaoMargem ?? null,
+      // O feed lê a margem como RÓTULO (`projetarRolagem` usa `txt`);
+      // `margem` numérica sozinha não aparecia no card.
+      margemRotulo: resultado.classificacaoMargem ? ROTULO_MARGEM[resultado.classificacaoMargem] : null,
+      intencaoTipo: params.intencao?.tipo ?? null,
+      intencaoNome: params.intencao?.nome ?? null,
+      origem: (params.origem ?? ORIGEM_PADRAO).rotulo,
+      source: (params.origem ?? ORIGEM_PADRAO).source,
+    };
+    if (params.usarBrecha) {
+      if (!personagem) return { ok: false, erro: "Uma Brecha exige um personagem." };
+      const client = await getScopedTableClient();
+      const { data, error } = await client.rpc("vtt_publish_class_brecha", {
+        p_campaign: params.campaignId, p_actor: personagem.id, p_visibility: visibility, p_roll: payload,
+      });
+      if (error || !data) return { ok: false, erro: error?.message ?? "Não foi possível aplicar a Brecha." };
+      return { ok: true, dados: data.entry as TableLogEntry, fichaApos: data.source };
+    }
     const entrada = await addLog({
-      campaignId: params.campaignId,
-      characterId: personagem.id,
-      type: "rolagem_pericia",
-      visibility: visibilidadeSegura(params.visibilidade, ehNarrador),
-      payload: {
-        // Mesmos campos que a aba Rolagens do Console grava — um
-        // formato só de rolagem no `table_logs`, não dois.
-        characterId: personagem.id,
-        characterNome: personagem.name,
-        atributo: resultado.atributoNome,
-        atributoValor: resultado.atributoValor,
-        pericia: resultado.periciaNome ?? null,
-        periciaValor: resultado.periciaValor,
-        modificador: resultado.modificador,
-        dados: resultado.dados,
-        quantidadeDados: resultado.quantidadeDados,
-        modoSelecao: resultado.modoSelecao,
-        dadoEscolhido: resultado.dadoEscolhido,
-        maiorDado: resultado.maiorDado,
-        total: resultado.total,
-        cd: resultado.cd ?? null,
-        sucesso: resultado.sucesso ?? null,
-        margem: resultado.margem ?? null,
-        classificacaoMargem: resultado.classificacaoMargem ?? null,
-        // O feed lê a margem como RÓTULO (`projetarRolagem` usa `txt`);
-        // `margem` numérica sozinha não aparecia no card.
-        margemRotulo: resultado.classificacaoMargem ? ROTULO_MARGEM[resultado.classificacaoMargem] : null,
-        intencaoTipo: params.intencao?.tipo ?? null,
-        intencaoNome: params.intencao?.nome ?? null,
-        origem: (params.origem ?? ORIGEM_PADRAO).rotulo,
-        source: (params.origem ?? ORIGEM_PADRAO).source,
-      },
+      campaignId: params.campaignId, characterId: personagem?.id, type: "rolagem_pericia", visibility, payload,
     });
     return { ok: true, dados: entrada };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao registrar a rolagem.") };
   }
 }
-
-const ROTULO_MARGEM: Record<string, string> = {
-  falha_critica: "Falha Crítica",
-  falha: "Falha",
-  falha_limitada: "Falha Limitada",
-  sucesso_limitado: "Sucesso Limitado",
-  sucesso_padrao: "Sucesso Padrão",
-  sucesso_critico: "Sucesso Crítico",
-};
 
 export interface RegistrarRolagemLivreParams {
   campaignId: string;
@@ -364,7 +429,7 @@ export interface RegistrarRolagemLivreParams {
    * CD opcional, igual à do teste de Ruptura. `null` = sem CD definida.
    *
    * Aqui ela só decide SUCESSO (total ≥ CD) — nunca faixa de margem: as
-   * seis faixas são a regra do teste de d8, e uma soma de d4+d20 não é
+   * seis faixas são a regra do teste de d10, e uma soma de d4+d20 não é
    * aquele teste. Classificar margem aqui seria inventar regra.
    */
   cd: number | null;
@@ -411,15 +476,9 @@ export async function registrarRolagemLivreAction(
     let autorNome = characterNome;
     let autorTipo: "personagem" | "narrador" | "jogador" = "personagem";
     if (!autorNome) {
-      if (ehNarrador) {
-        autorNome = "Narrador";
-        autorTipo = "narrador";
-      } else {
-        const usuario = await getCurrentUser();
-        const roster = await listCampaignRoster(params.campaignId);
-        autorNome = (usuario ? roster.find((r) => r.userId === usuario.id)?.displayName : null) ?? "Jogador";
-        autorTipo = "jogador";
-      }
+      const autoria = await autoriaDaConta(params.campaignId, ehNarrador);
+      autorNome = autoria.nome;
+      autorTipo = autoria.tipo;
     }
 
     const valores = lancados.map((d) => Math.trunc(d.valor));

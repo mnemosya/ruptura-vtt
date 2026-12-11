@@ -31,7 +31,7 @@ import { grupoESubDoModelo, temaDoModelo, VERTENTE_DA_CATEGORIA, descricaoDeOcul
 export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
   const modelo = api.catalogo.get(inst.itemSlug);
   const categoria = modelo?.categoria ?? inst.categoria;
-  const dano = descricaoDoDano(modelo);
+  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, inst.modoAtaqueEscolhido);
   const alcance = descricaoDoAlcance(modelo);
   const ocultavel = descricaoDeOcultavel(modelo);
   const linhas: { rotulo: string; valor: string }[] = [];

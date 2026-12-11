@@ -41,18 +41,17 @@ assert.equal(item(abaKael, "combate", "postura_ofensiva").ativa, true, "postura 
 assert.equal(item(abaKael, "combate", "postura_defensiva").ativa, false);
 assert.deepEqual(abaKael.fixadas.map((i) => i.chave), ["combate:agarrar"]);
 
-// Trama sem acesso: aviso da CENA (banner), não repetido como aviso de ação.
-assert.equal(abaKael.avisoDaCena.trama, "Você não tem Deck Sináptico nem Sináptica");
+// Trama sem acesso: o aviso aparece no banner e nas ações que dependem de acesso.
+assert.match(abaKael.avisoDaCena.trama ?? "", /Deck Sináptico ou da Vertente Sináptica/);
 const sondarKael = item(abaKael, "trama", "sondar");
-assert.deepEqual(sondarKael.avisos.filter((a) => a.alcance === "acao"), [], "sem deck, nenhum aviso extra por cartão");
-assert.equal(sondarKael.avisos.filter((a) => a.alcance === "cena").length, 1);
+assert.deepEqual(sondarKael.avisos.filter((a) => a.alcance === "acao").map((a) => a.texto), [abaKael.avisoDaCena.trama]);
 // Acessar Trama no combate avisa na própria ação.
 assert.deepEqual(avisos(abaKael, "combate", "acessar_trama"), ["Você não tem Deck Sináptico nem Sináptica"]);
 
-// Ações de classe: grupo da subclasse, na cena certa, ranking avisa sem travar.
+// Ações de classe: só aparecem a partir do ranking em que são liberadas.
 const brutalista = abaKael.grupos.find((g) => g.slug === "classe");
 assert.ok(brutalista && brutalista.cena === "combate" && brutalista.nome === "Brutalista");
-assert.deepEqual(avisos(abaKael, "combate", "classe_demolidor"), ["Disponível no Ranking A"]);
+assert.ok(!brutalista.itens.some((i) => i.acao.slug === "classe_demolidor"));
 assert.deepEqual(avisos(abaKael, "combate", "classe_rerrolar"), []);
 
 // Sem PA suficiente: avisa, não trava.

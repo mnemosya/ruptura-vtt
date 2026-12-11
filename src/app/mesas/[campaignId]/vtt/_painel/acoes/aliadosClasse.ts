@@ -6,9 +6,45 @@ import { assinarDownloadUrls } from "../../../../../../lib/vtt/imageService";
 import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter, type CharacterRulesPayload } from "../../../../../../lib/character";
 import { getCharacterRules } from "../../../../../../lib/content";
 import { exigirAcessoPainel, type ResultadoPainel } from "./comum";
+import type { CuraHabilidadeId } from "../../../../../../lib/character/classAbilityLog";
 
 /** `avatarUrl` já assinado; `null` quando a ficha não tem avatar (a tela cai na sigla). PV/PE com o teto calculado pelas regras. */
 export interface AliadoClasse { id: string; nome: string; avatarUrl?: string | null; pv?: number; pvMax?: number; pe?: number; peMax?: number; condicoes?: string[] }
+
+interface CuraEmAliado {
+  source: unknown;
+  paGasto: number;
+  alvoId: string;
+  alvoNome: string;
+  nome: string;
+  recurso: "pv" | "pe";
+  antes: number;
+  depois: number;
+}
+
+/** O banco valida, rola, aplica nas fichas e publica o card na mesma transação. */
+export async function curarAliadoComClasseAction(
+  campaignId: string, characterId: string, alvoId: string, habilidade: CuraHabilidadeId,
+): Promise<ResultadoPainel<CuraEmAliado>> {
+  try {
+    const client = await getScopedTableClient();
+    const { data, error } = await client.rpc("vtt_use_class_healing", {
+      p_campaign_id: campaignId, p_actor_id: characterId, p_target_id: alvoId, p_ability: habilidade,
+    });
+    if (error?.code === "PGRST202") {
+      return { ok: false, erro: "A recuperação automática ainda não está disponível no banco da mesa." };
+    }
+    if (error || !data) {
+      const erro = error && ["42501", "23514", "22023"].includes(error.code)
+        ? error.message
+        : "Não foi possível resolver a recuperação na mesa.";
+      return { ok: false, erro };
+    }
+    return { ok: true, dados: data as CuraEmAliado };
+  } catch {
+    return { ok: false, erro: "Não foi possível resolver a recuperação na mesa." };
+  }
+}
 
 /** Projeção pública do grupo, sem payloads nem PN privados do narrador. */
 export async function lerAliadosClasseAction(campaignId: string): Promise<ResultadoPainel<AliadoClasse[]>> {

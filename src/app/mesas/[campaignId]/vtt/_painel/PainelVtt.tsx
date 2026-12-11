@@ -34,17 +34,20 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
+import { useFichaCompacta } from "../../../../ficha/_console/useFichaCompacta";
 import { useCampaignSession } from "../../_shell/CampaignRealtimeProvider";
 import { projetarEntrada, type CartaoFeed } from "./feed/contratos";
 import { resumoDoCartao } from "./feed/MenuCard";
 import { PainelAbas } from "./PainelAbas";
-import { ChatTab } from "./ChatTab";
+import { ChatTab, type AnexoExistente } from "./ChatTab";
+import { ImagensTab, type PropsImagensTab } from "./ImagensTab";
 import { PersonagensTab } from "./PersonagensTab";
 import { ParticipantesTab } from "./ParticipantesTab";
 import { BandoTab } from "./BandoTab";
 import { CompendioTab } from "./CompendioTab";
 import { LivroCodex } from "../_compendio/LivroCodex";
 import { EVENTO_ABRIR_COMPENDIO, type DestinoLivro } from "../_compendio/modelo";
+import { EVENTO_ABRIR_ORGANIZADOR } from "../_handouts/mime";
 import { LimiteErroAba } from "./LimiteErroAba";
 import { TransferenciaBando, type AlvoTransferencia } from "./TransferenciaBando";
 import { useConsoleDaMesa } from "../../_shell/ConsoleDaMesa";
@@ -76,7 +79,8 @@ import { JanelaAcessoPersonagem, JanelaJogadoresConvites } from "./janelas/Janel
 import { JanelaInterna } from "./ui/JanelaInterna";
 import type { ItemTransferivel } from "./bandoModelo";
 import type { PersonagemArrastado } from "./personagensModelo";
-import { ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
+import { ABAS_JOGADOR, ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
+import { ArquivoTab } from "./ArquivoTab";
 import {
   PREFERENCIAS_PAINEL_PADRAO,
   carregarPreferenciasPainel,
@@ -113,8 +117,11 @@ export function PainelVtt({
   ehNarrador,
   personagemDoTokenSelecionado,
   onAdicionarPersonagemACena,
+  onAbrirCena,
   onArrastarPersonagem,
   onFocarToken,
+  imagens,
+  onAbaVisivel,
   fixtureVisual,
 }: {
   campaignId: string;
@@ -124,6 +131,8 @@ export function PainelVtt({
   personagemDoTokenSelecionado: { id: string; nome: string } | null;
   /** Inicia o fluxo CANÔNICO de criação de token vinculado (posicionamento no mapa). */
   onAdicionarPersonagemACena: (p: PersonagemArrastado) => void;
+  /** Menção de cena no Organizador: abre a cena só para o narrador. */
+  onAbrirCena?: (sceneId: string) => void;
   /** Repassado ao diretório: quem está sendo arrastado pro mapa. */
   onArrastarPersonagem?: (p: PersonagemArrastado | null) => void;
   /**
@@ -133,6 +142,10 @@ export function PainelVtt({
    * invariante de não-navegação prevê.
    */
   onFocarToken?: (tokenId: string) => void;
+  /** Tudo o que a aba Imagens precisa — vem do `VttClient`, dono das imagens da cena. */
+  imagens?: Omit<PropsImagensTab, "visivel" | "ehNarrador" | "onEnviarNoChat">;
+  /** Avisa qual aba está à vista (`null` com o painel recolhido) — o mapa entra em edição de imagem com a aba Imagens. */
+  onAbaVisivel?: (aba: AbaId | null) => void;
   /**
    * Dados prontos de cada aba, só para a galeria visual em
    * `/dev/estilos` — nunca usado pela mesa real.
@@ -459,6 +472,12 @@ export function PainelVtt({
     window.addEventListener(EVENTO_ABRIR_COMPENDIO, abrir);
     return () => window.removeEventListener(EVENTO_ABRIR_COMPENDIO, abrir);
   }, [janelas]);
+  useEffect(() => {
+    if (!ehNarrador) return;
+    const abrir = () => janelas.abrir("organizador");
+    window.addEventListener(EVENTO_ABRIR_ORGANIZADOR, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_ORGANIZADOR, abrir);
+  }, [janelas, ehNarrador]);
   const setParticipantesAberto = (v: boolean) => (v ? janelas.abrir("participantes") : janelas.fechar("participantes"));
   const setPersonagensAberto = (v: boolean) => (v ? janelas.abrir("personagens") : janelas.fechar("personagens"));
 
@@ -469,11 +488,27 @@ export function PainelVtt({
    * Aqui só ficaram as duas intenções: abrir e aquecer.
    */
   const consoleDaMesa = useConsoleDaMesa();
+  const fichaCompacta = useFichaCompacta();
   const abrirConsole = useCallback((id: string, aba?: string) => consoleDaMesa?.abrir(id, aba), [consoleDaMesa]);
+  const abrirNoCanto = useCallback((id: string) => consoleDaMesa?.abrir(id, undefined, true), [consoleDaMesa]);
+  const onAbrirNoCanto = consoleDaMesa && !fichaCompacta ? abrirNoCanto : undefined;
   const aquecerConsole = useCallback(() => consoleDaMesa?.aquecer(), [consoleDaMesa]);
 
   const aberto = prefs.aberto;
-  const abaAtiva = prefs.aba;
+  // O narrador não tem o Arquivo (usa o Organizador): preferência salva nele cai no Chat.
+  const abas = ehNarrador ? ABAS_ORDEM : ABAS_JOGADOR;
+  const abaAtiva: AbaId = abas.includes(prefs.aba) ? prefs.aba : "chat";
+  const [novosArquivo, setNovosArquivo] = useState(0);
+  const abaVisivel = hidratado && aberto ? abaAtiva : null;
+  useEffect(() => { onAbaVisivel?.(abaVisivel); }, [abaVisivel, onAbaVisivel]);
+
+  /* "Enviar no chat" da aba Imagens: o arquivo vira anexo do composer e
+     o painel vai pro Chat, onde a pessoa escreve a legenda e envia. */
+  const [imagemParaAnexar, setImagemParaAnexar] = useState<AnexoExistente | null>(null);
+  const enviarImagemNoChat = useCallback<PropsImagensTab["onEnviarNoChat"]>((img, nome, url) => {
+    setImagemParaAnexar({ chave: Date.now(), id: img.id, nome, url, largura: img.widthPx, altura: img.heightPx });
+    atualizarPrefs({ aba: "chat", aberto: true });
+  }, [atualizarPrefs]);
 
   /* O painel FLUTUA por cima do mapa — aberto, com largura escolhida
      pela pessoa; recolhido, como a coluna de abas. Quanto ele ocupa da
@@ -495,8 +530,11 @@ export function PainelVtt({
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(aside);
+    const atributos = new MutationObserver(medir);
+    atributos.observe(aside, { attributes: true, attributeFilter: ["style"] });
     return () => {
       ro.disconnect();
+      atributos.disconnect();
       mesa.style.setProperty("--rv-painel-ocupa", "0px");
       mesa.style.setProperty("--rv-painel-aberto-ocupa", "0px");
     };
@@ -509,6 +547,7 @@ export function PainelVtt({
         personagemDoTokenSelecionado={personagemDoTokenSelecionado}
         onFocarToken={onFocarToken}
         onAbrirFicha={abrirConsole}
+        imagemParaAnexar={imagemParaAnexar}
         fixtureVisual={fixtureVisual?.chat}
       />
     ),
@@ -521,6 +560,7 @@ export function PainelVtt({
         onAdicionarACena={onAdicionarPersonagemACena}
         onArrastarPersonagem={onArrastarPersonagem}
         onAbrirConsole={abrirConsole}
+        onAbrirNoCanto={onAbrirNoCanto}
         onConfigurarAcesso={setAcessoDe}
         onPrecarregarConsole={aquecerConsole}
         onReceberItemDoBando={(item, personagem) => setTransferencia({ item, personagem })}
@@ -556,6 +596,17 @@ export function PainelVtt({
         onAbrir={(destino) => { setDestinoCompendio(destino); setCompendioAberto(true); }}
         fixtureVisual={fixtureVisual?.compendio}
       />
+    ),
+    imagens: imagens ? (
+      <ImagensTab
+        {...imagens}
+        visivel={aberto && abaAtiva === "imagens"}
+        ehNarrador={ehNarrador}
+        onEnviarNoChat={enviarImagemNoChat}
+      />
+    ) : null,
+    arquivo: ehNarrador ? null : (
+      <ArquivoTab campaignId={campaignId} visivel={aberto && abaAtiva === "arquivo"} onNovos={setNovosArquivo} />
     ),
   };
 
@@ -641,12 +692,14 @@ export function PainelVtt({
           onRecolher={recolher}
           onExpandir={expandir}
           idPainelDe={idPainelDe}
+          abas={abas}
+          contagem={novosArquivo ? { arquivo: novosArquivo } : undefined}
         />
 
         {/* Corpo: os cinco painéis existem sempre; só um fica visível.
             `hidden` (não desmontar) é o que preserva scroll e estado. */}
         <div className="rv-painel-corpo" hidden={!aberto}>
-          {ABAS_ORDEM.map((id) => (
+          {abas.map((id) => (
             <section
               key={id}
               id={idPainelDe(id)}
@@ -672,14 +725,17 @@ export function PainelVtt({
         </div>
       </aside>
 
-      {notificacaoChat && (
-        <div className="rv-chat-notificacao" role="status" aria-live="polite" data-testid="vtt-notificacao-chat">
-          <button type="button" onClick={() => { selecionar("chat"); setFilaNotificacoesChat((fila) => fila.slice(1)); }} aria-label="Abrir nova entrada no Chat Log">
-            <span className="rv-chat-notificacao-selo" aria-hidden="true">{notificacaoChat.kind === "rolagem" ? (notificacaoChat.total ?? notificacaoChat.maior ?? <MessageSquare size={20} />) : <MessageSquare size={20} />}</span>
-            <span className="rv-chat-notificacao-texto"><strong>{notificacaoChat.autoria.nome}</strong><small>{resumoDoCartao(notificacaoChat)} · ABRIR NO CHAT LOG</small></span>
-          </button>
-        </div>
-      )}
+      <div className="rv-rodape-direito">
+        {notificacaoChat && (
+          <div className="rv-chat-notificacao" role="status" aria-live="polite" data-testid="vtt-notificacao-chat">
+            <button type="button" onClick={() => { selecionar("chat"); setFilaNotificacoesChat((fila) => fila.slice(1)); }} aria-label="Abrir nova entrada no Chat Log">
+              <span className="rv-chat-notificacao-selo" aria-hidden="true">{notificacaoChat.kind === "rolagem" ? (notificacaoChat.total ?? notificacaoChat.maior ?? <MessageSquare size={20} />) : <MessageSquare size={20} />}</span>
+              <span className="rv-chat-notificacao-texto"><strong>{notificacaoChat.autoria.nome}</strong><small>{resumoDoCartao(notificacaoChat)} · ABRIR NO CHAT LOG</small></span>
+            </button>
+          </div>
+        )}
+        <div className="rv-rodape-console" ref={consoleDaMesa?.registrarRodapeConsole} />
+      </div>
 
       {/* Janelas internas — o que antes era navegação. */}
       <JanelaJogadoresConvites campaignId={campaignId} aberta={convitesAberto} onFechar={() => setConvitesAberto(false)} />
@@ -689,7 +745,6 @@ export function PainelVtt({
       {janelas.aberta("mercado") && (
         <JanelaMercado
           campaignId={campaignId}
-          ehNarrador={ehNarrador}
           onFechar={() => janelas.fechar("mercado")}
         />
       )}
@@ -722,7 +777,7 @@ export function PainelVtt({
         <JanelaConteudo campaignId={campaignId} onFechar={() => janelas.fechar("conteudo")} />
       )}
       {ehNarrador && janelas.aberta("organizador") && (
-        <JanelaOrganizador campaignId={campaignId} onFechar={() => janelas.fechar("organizador")} />
+        <JanelaOrganizador campaignId={campaignId} onFechar={() => janelas.fechar("organizador")} onAbrirCena={onAbrirCena} onAbrirFicha={abrirConsole} />
       )}
       {ehNarrador && janelas.aberta("configuracoes") && (
         <JanelaConfiguracoes campaignId={campaignId} onFechar={() => janelas.fechar("configuracoes")} />
@@ -771,6 +826,7 @@ export function PainelVtt({
               onAdicionarACena={onAdicionarPersonagemACena}
               onArrastarPersonagem={onArrastarPersonagem}
               onAbrirConsole={abrirConsole}
+              onAbrirNoCanto={onAbrirNoCanto}
               onConfigurarAcesso={setAcessoDe}
               onPrecarregarConsole={aquecerConsole}
               onReceberItemDoBando={(item, personagem) => setTransferencia({ item, personagem })}

@@ -108,7 +108,7 @@ const OBJETO = {
 };
 
 export function VitrineObjetos() {
-  const [fase, setFase] = useState<"criar" | "selecionado" | "editando" | "movendo">("selecionado");
+  const [fase, setFase] = useState<"criar" | "selecionado" | "editando">("selecionado");
   const [preset, setPreset] = useState<Parameters<typeof PainelObjetos>[0]["presetObjeto"]>("barricada");
   const objeto = fase === "criar" ? null : (OBJETO as unknown as Parameters<typeof PainelObjetos>[0]["objetoSelecionado"]);
 
@@ -122,7 +122,6 @@ export function VitrineObjetos() {
           { v: "criar", rotulo: "Criando" },
           { v: "selecionado", rotulo: "Selecionado" },
           { v: "editando", rotulo: "Editando" },
-          { v: "movendo", rotulo: "Movendo" },
         ]}
       />
       <PalcoJanela chave={`objetos-${fase}`}>
@@ -134,10 +133,6 @@ export function VitrineObjetos() {
           onCriar={SEM_EFEITO}
           onCancelarSelecao={SEM_EFEITO}
           objetoSelecionado={objeto}
-          objetoMovendo={fase === "movendo" ? objeto : null}
-          movendo={fase === "movendo"}
-          onConfirmarMover={SEM_EFEITO}
-          onIniciarMover={SEM_EFEITO}
           onDesmarcar={SEM_EFEITO}
           rascunho={fase === "editando" ? ({ nome: "Barricada de contêineres", cobertura: "maior", bloqueiaMovimento: true, bloqueiaLinhaDeVisao: true, pdMax: "20" } as unknown as Parameters<typeof PainelObjetos>[0]["rascunho"]) : null}
           onRascunho={SEM_EFEITO}

@@ -31,11 +31,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Archive, Check, ChevronDown, Clapperboard, FilePlus2, Folder, FolderOpen, FolderPlus, ImagePlus, Loader2, MoreVertical, Search, Undo2, X } from "lucide-react";
+import { AlertTriangle, Archive, Check, ChevronDown, Clapperboard, FilePlus2, Folder, FolderOpen, FolderPlus, ImagePlus, Loader2, MoreVertical, Search, Undo2, UserRound, X } from "lucide-react";
 import { Plus } from "../../../../_design/icons";
-import { CartaoCena } from "./CartaoCena";
+import { ALTURA_MENU_CENA, CartaoCena, ItensMenuCena, type EdicaoCartaoCena } from "./CartaoCena";
 import { ListaRolavel } from "./ListaRolavel";
 import { MenuPasta, posicaoAbaixoDe, posicaoNoCursor, type PosicaoMenu } from "./MenuPasta";
+import { MenuContextual, type ItemMenuContextual } from "../_shell/MenuContextual";
 import { MiniCartaoCena } from "./MiniCartaoCena";
 import { MIME_JOGADOR, TrilhoJogadores } from "./TrilhoJogadores";
 import { ParametrosCena, type ValoresParametros } from "./ParametrosCena";
@@ -165,6 +166,9 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
 
   /** Onde cada jogador está (0118). Vazio para quem não é narrador. */
   const [jogadores, setJogadores] = useState<PosicaoJogador[]>([]);
+  const [reagrupando, setReagrupando] = useState(false);
+  const [cenaReagrupandoId, setCenaReagrupandoId] = useState<string | null>(null);
+  const reagrupandoRef = useRef(false);
   /**
    * Quais pastas estão com a lista aberta no trilho. `"__todas__"` é a
    * linha do topo, que não é pasta nenhuma mas se comporta como uma.
@@ -197,6 +201,16 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
    * aparecem na própria trilha.
    */
   const [menuAberta, setMenuAberta] = useState<PosicaoMenu | null>(null);
+  const [menuMini, setMenuMini] = useState<{ id: string; x: number; y: number } | null>(null);
+  const gatilhoMini = useRef<HTMLElement | null>(null);
+  const menuMiniRef = useRef<HTMLDivElement>(null);
+  const [edicaoMini, setEdicaoMini] = useState<{ id: string; modo: EdicaoCartaoCena } | null>(null);
+  const [menuSubpasta, setMenuSubpasta] = useState<{ id: string; posicao: PosicaoMenu } | null>(null);
+  const [menuJogador, setMenuJogador] = useState<{ id: string; x: number; y: number } | null>(null);
+  const gatilhoJogador = useRef<HTMLElement | null>(null);
+  const [movendoJogador, setMovendoJogador] = useState<string | null>(null);
+  const movimentoJogadorRef = useRef(false);
+  const [avisoMovimentoJogador, setAvisoMovimentoJogador] = useState<{ texto: string; erro?: boolean } | null>(null);
   const botaoMenuPastaRef = useRef<HTMLButtonElement | null>(null);
   const [renomeandoAberta, setRenomeandoAberta] = useState<string | null>(null);
   const [excluindoAberta, setExcluindoAberta] = useState(false);
@@ -574,18 +588,29 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
    * isso — a diferença entre "está aqui porque mandei" e "está aqui
    * porque a mesa está" não pode ser inventada no cliente.
    */
-  async function mandarJogador(userId: string, cena: DadosCartaoCena) {
+  async function mandarJogador(userId: string, cena: DadosCartaoCena, peloMenu = false) {
     setArrastandoJogador(null);
+    if (movimentoJogadorRef.current || ocupadas[cena.id] || reagrupandoRef.current || cenaReagrupandoId) {
+      if (peloMenu) setAvisoMovimentoJogador({ texto: "Aguarde a movimentação em andamento.", erro: true });
+      return;
+    }
+    movimentoJogadorRef.current = true;
+    const nome = jogadores.find((j) => j.userId === userId)?.nome ?? "Jogador";
+    if (peloMenu) setAvisoMovimentoJogador({ texto: `Movendo ${nome}…` });
     marcarOcupada(cena.id, true);
     anotarErro(cena.id, null);
     try {
       const r = await moverJogadoresAction({ campaignId: p.campaignId, userIds: [userId], sceneId: cena.id });
-      if (!r.ok) { anotarErro(cena.id, r.erro ?? "Não foi possível mover o jogador."); return; }
+      if (!r.ok) throw new Error(r.erro ?? "Não foi possível mover o jogador.");
       await recarregar();
+      if (peloMenu) setAvisoMovimentoJogador({ texto: `${nome} foi para ${cena.nome}.` });
     } catch (e) {
-      anotarErro(cena.id, e instanceof Error ? e.message : "Falha ao mover o jogador.");
+      const texto = e instanceof Error ? e.message : "Falha ao mover o jogador.";
+      if (peloMenu) setAvisoMovimentoJogador({ texto, erro: true });
+      else anotarErro(cena.id, texto);
     } finally {
       marcarOcupada(cena.id, false);
+      movimentoJogadorRef.current = false;
     }
   }
 
@@ -836,6 +861,9 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
   }
 
   async function reagrupar() {
+    if (reagrupandoRef.current) return;
+    reagrupandoRef.current = true;
+    setReagrupando(true);
     try {
       const r = await reagruparJogadoresAction({ campaignId: p.campaignId });
       if (!r.ok) { setErro(r.erro ?? "Falha ao reagrupar a mesa."); return; }
@@ -843,6 +871,18 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
       await recarregar();
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Falha inesperada ao reagrupar.");
+    } finally {
+      reagrupandoRef.current = false;
+      setReagrupando(false);
+    }
+  }
+
+  async function reagruparNaCena(cena: DadosCartaoCena) {
+    setCenaReagrupandoId(cena.id);
+    try {
+      await moverJogadoresPara(cena, jogadores.map((j) => j.userId));
+    } finally {
+      setCenaReagrupandoId(null);
     }
   }
 
@@ -1089,7 +1129,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
       // Sob uma pasta arquivada, a cena aparece DENTRO dela (logo
       // abaixo) — não também solta na grade. Repetir a mesma cena nos
       // dois lugares faria a aba Arquivo mentir na contagem.
-      ? arquivadas.filter((c) => !(c.pastaId && idsPastasArquivadas.has(c.pastaId)))
+      ? arquivadas.filter((c) => c.id === edicaoMini?.id || !(c.pastaId && idsPastasArquivadas.has(c.pastaId)))
       // `null` deixou de significar "as da raiz" e passou a significar
       // TODAS: a pergunta que se faz ao abrir o catálogo é "que cenas
       // eu tenho?", e responder com um subconjunto que depende de onde
@@ -1105,6 +1145,26 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
     : pastas.filter((f) => f.parentId === pastaAtual).sort((a, b) => a.ordem - b.ordem);
 
   const pastaPorId = new Map(pastas.map((f) => [f.id, f]));
+  const subpastaMenu = menuSubpasta ? pastaPorId.get(menuSubpasta.id) : null;
+  const cenaMini = menuMini ? todas.find((c) => c.id === menuMini.id) : null;
+  const jogadorMenu = menuJogador ? jogadores.find((j) => j.userId === menuJogador.id) : null;
+  const destinoMesa = todas.find((c) => c.id === p.cenaApresentadaId && c.arquivadaEm === null);
+  const cenasParaMover = todas.filter((c) => c.arquivadaEm === null);
+  const jogadorMovendo = jogadores.find((j) => j.userId === movendoJogador);
+  const itensMenuJogador: ItemMenuContextual[] = jogadorMenu ? [
+    { id: "mover", rotulo: "Mover para…", icone: <FolderOpen size={14} />, desabilitado: !cenasParaMover.some((c) => c.id !== jogadorMenu.sceneId),
+      onSelecionar: () => setMovendoJogador(jogadorMenu.userId) },
+    { id: "voltar", rotulo: "Voltar para a cena da mesa", icone: <Undo2 size={14} />, desabilitado: !destinoMesa || jogadorMenu.sceneId === destinoMesa.id,
+      onSelecionar: () => { if (destinoMesa) void mandarJogador(jogadorMenu.userId, destinoMesa, true); } },
+    { id: "perfil", rotulo: "Abrir perfil", icone: <UserRound size={14} />, onSelecionar: () => window.open(`/perfil?userId=${encodeURIComponent(jogadorMenu.userId)}`, "_blank", "noopener,noreferrer") },
+  ] : [];
+
+  function editarCenaDaMiniatura(cena: DadosCartaoCena, modo: EdicaoCartaoCena) {
+    setBusca("");
+    setPastaAtual(cena.pastaId && !idsPastasArquivadas.has(cena.pastaId) ? cena.pastaId : null);
+    setVerArquivo(cena.arquivadaEm !== null);
+    setEdicaoMini({ id: cena.id, modo });
+  }
   const cenasPorPasta = new Map<string, number>();
   for (const c of todas) {
     if (c.arquivadaEm !== null || !c.pastaId) continue;
@@ -1212,11 +1272,15 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
             nome={c.nome}
             miniaturaUrl={c.miniaturaImageId ? miniaturas[c.miniaturaImageId] ?? null : null}
             vista={c.id === p.cenaVistaId}
-            apresentada={c.apresentada}
             jogadoresAqui={jogadores.filter((j) => j.sceneId === c.id)}
             totalJogadores={jogadores.length}
             ocupada={ocupadas[c.id] === true}
             onAbrir={() => p.onAbrir(c.id)}
+            menuAberto={menuMini?.id === c.id}
+            onMenu={(x, y, gatilho, alternar) => {
+              gatilhoMini.current = gatilho;
+              setMenuMini((atual) => alternar && atual?.id === c.id ? null : { id: c.id, x, y });
+            }}
             arrastavel={!verArquivo}
             arrastando={arrastandoId === c.id}
             onArrastarInicio={(e) => {
@@ -1231,6 +1295,26 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
       </ListaRolavel>
     );
   }
+
+  useEffect(() => {
+    if (!menuMini) return;
+    menuMiniRef.current?.focus({ preventScroll: true });
+    const fora = (event: PointerEvent) => {
+      const alvo = event.target as Node;
+      if (!menuMiniRef.current?.contains(alvo) && !gatilhoMini.current?.contains(alvo)) setMenuMini(null);
+    };
+    const escapar = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuMini(null);
+      gatilhoMini.current?.focus();
+    };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", escapar);
+    return () => {
+      document.removeEventListener("pointerdown", fora);
+      document.removeEventListener("keydown", escapar);
+    };
+  }, [menuMini]);
 
   /** As duas saídas que quem abre um menu espera: clicar fora e Escape. */
   useEffect(() => {
@@ -1522,7 +1606,8 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
            só a trilha: dentro de uma pasta, "esta pasta" é o lugar onde
            se está — inclusive o vazio entre os cartões. */
         onContextMenu={(e) => {
-          if (!pastaAberta || verArquivo) return;
+          if (!pastaAberta || verArquivo || e.defaultPrevented ||
+              (e.target instanceof Element && e.target.closest("input,textarea,select,button,[role=menu]"))) return;
           e.preventDefault();
           setMenuAberta(posicaoNoCursor(e));
         }}
@@ -1563,7 +1648,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
                     type="button" className="rv-pasta-degrau"
                     aria-current={i === trilha.length - 1 ? "page" : undefined}
                     data-alvo={pastaAlvo === f.id || undefined}
-                    onClick={() => setPastaAtual(f.id)}
+                    onClick={() => { setEdicaoMini(null); setPastaAtual(f.id); }}
                     onDragOver={(e) => {
                       if (!arrastandoId && !podeSoltarPastaEm(f.id)) return;
                       e.preventDefault(); setPastaAlvo(f.id);
@@ -1797,6 +1882,11 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
                   data-alvo={pastaAlvo === f.id && (arrastandoId !== null || pastaArrastada !== null) ? "" : undefined}
                   data-arrastando={pastaArrastada === f.id ? "" : undefined}
                   data-testid="subpasta-cartao"
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMenuSubpasta({ id: f.id, posicao: posicaoNoCursor(event) });
+                  }}
                   draggable
                   onDragStart={(e) => {
                     if (e.target !== e.currentTarget) return;
@@ -1854,6 +1944,8 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
                   key={c.id}
                   cena={c}
                   vista={c.id === p.cenaVistaId}
+                  edicaoSolicitada={edicaoMini?.id === c.id ? edicaoMini : undefined}
+                  onConcluirEdicaoSolicitada={() => setEdicaoMini(null)}
                   ocupada={ocupadas[c.id] === true}
                   erro={errosPorCena[c.id] ?? null}
                   onAbrir={() => p.onAbrir(c.id)}
@@ -1863,6 +1955,8 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
                   jogadoresAqui={jogadores.filter((j) => j.sceneId === c.id)}
                   todosJogadores={jogadores}
                   onMoverJogadores={(ids) => void moverJogadoresPara(c, ids)}
+                  reagrupando={cenaReagrupandoId === c.id}
+                  onReagruparAqui={() => void reagruparNaCena(c)}
                   onApresentar={() => void apresentar(c)}
                   onDuplicar={(modo) => void duplicar(c, modo)}
                   onArquivar={() => void arquivar(c)}
@@ -1945,12 +2039,71 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
           jogadores={jogadores}
           nomeDaCena={nomeDaCena}
           separados={separados.length}
+          reagrupando={reagrupando}
           onReagrupar={() => void reagrupar()}
+          avisoMovimento={avisoMovimentoJogador}
+          jogadorComMenu={menuJogador?.id}
+          onMenuJogador={(id, x, y, gatilho, alternar) => {
+            gatilhoJogador.current = gatilho;
+            setMenuJogador((atual) => alternar && atual?.id === id ? null : { id, x, y });
+          }}
+          escolhaDeCena={jogadorMovendo ? {
+            jogador: jogadorMovendo,
+            destinos: cenasParaMover.filter((c) => c.id !== jogadorMovendo.sceneId && !ocupadas[c.id]).map((c) => ({
+              id: c.id, nome: [c.pastaId ? pastaPorId.get(c.pastaId)?.caminho : null, c.nome].filter(Boolean).join(" / "),
+            })),
+            onCancelar: () => setMovendoJogador(null),
+            onEscolher: (id) => {
+              const cena = cenasParaMover.find((c) => c.id === id);
+              if (cena) void mandarJogador(jogadorMovendo.userId, cena, true);
+              setMovendoJogador(null);
+            },
+          } : undefined}
           arrastandoId={arrastandoJogador}
           onArrastarInicio={setArrastandoJogador}
           onArrastarFim={() => { setArrastandoJogador(null); setAlvoJogadorId(null); }}
         />}
       folha={<>
+        <MenuContextual posicao={jogadorMenu ? menuJogador : null} itens={itensMenuJogador}
+          onFechar={() => setMenuJogador(null)} gatilhoRef={gatilhoJogador} semEspinha />
+
+        {menuMini && cenaMini && (
+          <div ref={menuMiniRef} className="rv-cena-menu" role="menu" tabIndex={-1}
+            aria-label={`Ações de ${cenaMini.nome}`}
+            style={{
+              left: Math.max(8, Math.min(menuMini.x, window.innerWidth - 184)),
+              top: Math.max(8, Math.min(menuMini.y, window.innerHeight - ALTURA_MENU_CENA - 8)),
+            }}>
+            <ItensMenuCena cena={cenaMini}
+              quantidadeAqui={jogadores.filter((j) => j.sceneId === cenaMini.id).length} totalJogadores={jogadores.length}
+              podeSubir={lista.findIndex((c) => c.id === cenaMini.id) > 0 && !buscando}
+              podeDescer={!buscando && lista.some((c, i) => c.id === cenaMini.id && i < lista.length - 1)}
+              onMover={(direcao) => mover(cenaMini.id, direcao)} onConfigurar={() => setConfigurandoId(cenaMini.id)}
+              onReagruparAqui={() => void reagruparNaCena(cenaMini)}
+              onRestaurar={() => void restaurar(cenaMini)} onArquivar={() => void arquivar(cenaMini)}
+              onEditar={(modo) => editarCenaDaMiniatura(cenaMini, modo)} onFechar={() => setMenuMini(null)}
+            />
+          </div>
+        )}
+
+        {menuSubpasta && subpastaMenu && (
+          <MenuPasta posicao={menuSubpasta.posicao} ocupada={ocupadas[subpastaMenu.id] === true}
+            onFechar={() => setMenuSubpasta(null)}
+            onAbrir={() => setPastaAtual(subpastaMenu.id)}
+            onRenomear={() => {
+              setPastaAtual(subpastaMenu.id);
+              setExcluindoAberta(false);
+              setRenomeandoAberta(subpastaMenu.nome);
+            }}
+            onExcluir={() => {
+              setPastaAtual(subpastaMenu.id);
+              setRenomeandoAberta(null);
+              setConfirmaExclusaoAberta("");
+              setExcluindoAberta(true);
+            }}
+            onArquivar={() => void arquivarPastaPor(subpastaMenu)}
+          />
+        )}
         {criando && (
           <NovaCena
             mapa={mapaPendente}

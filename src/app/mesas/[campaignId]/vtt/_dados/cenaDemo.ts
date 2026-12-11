@@ -44,6 +44,8 @@ export type CategoriaCobertura = "fragil" | "media" | "resistente";
 export type GrauCobertura = "parcial" | "maior" | "total";
 
 export interface ObjetoCena {
+  travado?: boolean;
+  deslocamento?: { q: number; r: number };
   id: string;
   nome: string;
   /** Células ocupadas — objetos podem ter forma irregular (6×1, 2×5…). */
@@ -53,6 +55,9 @@ export interface ObjetoCena {
   /** `null` = objeto sem durabilidade definida (o narrador não atribuiu PD). */
   pd: number | null;
   pdMax: number | null;
+  preset?: import("../../../../../lib/vtt/sceneStorage").PresetObjeto;
+  aberta?: boolean;
+  trancada?: boolean;
   /** Aparência do objeto no mapa. */
   tipo: "conteiner" | "veiculo" | "entulho" | "muro" | "barril" | "grade" | "banca";
   rotacao?: number;

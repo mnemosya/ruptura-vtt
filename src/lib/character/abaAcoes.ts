@@ -5,13 +5,13 @@
  * `scripts/dev/v12/gerar_acoes_v12.mjs`) e o personagem, e devolve o que a
  * aba mostra: cena sugerida, recursos do turno, atalhos e grupos.
  *
- * NADA TRAVA. O VTT nem sempre está 100% registrado (a mesa pode estar
+ * Requisitos de execução geram avisos. O VTT nem sempre está 100% registrado (a mesa pode estar
  * jogando sem o tracker, a ficha pode estar desatualizada), então o que a
  * ficha contradiz vira AVISO e a ação continua usável. A UI prefixa os
  * textos com "Pela ficha:".
  *
  * Ações de classe vêm de `SUBCLASS_ACTIONS` (classManagement.ts) e entram
- * na cena em que se aplicam.
+ * na cena em que se aplicam, a partir do ranking em que são liberadas.
  */
 
 import type { Character } from "./types";
@@ -202,6 +202,8 @@ function recursos(character: Character, ctx: ContextoAbaAcoes): RecursosAbaAcoes
   };
 }
 
+const AVISO_ACESSO_TRAMA = "Para entrar em uma Sessão da Trama, você precisa de um Deck Sináptico ou da Vertente Sináptica";
+
 /** Requisitos da ação contra a ficha. Nunca bloqueiam: viram avisos. */
 function avisosDaAcao(acao: AcaoV12, character: Character, ctx: ContextoAbaAcoes, rec: RecursosAbaAcoes, acessoTrama: boolean): AvisoAcao[] {
   const avisos: AvisoAcao[] = [];
@@ -209,7 +211,6 @@ function avisosDaAcao(acao: AcaoV12, character: Character, ctx: ContextoAbaAcoes
 
   for (const r of acao.requisitos) {
     let atendido = true;
-    let alcance: AvisoAcao["alcance"] = "acao";
     switch (r.tipo) {
       case "condicao_em_si": {
         const lista = Array.isArray(r.condicao) ? r.condicao : r.condicao ? [r.condicao] : [];
@@ -218,10 +219,9 @@ function avisosDaAcao(acao: AcaoV12, character: Character, ctx: ContextoAbaAcoes
       }
       case "acesso_trama":
         atendido = acessoTrama;
-        if (acao.cena === "trama") alcance = "cena";
         break;
       case "sessao_ativa":
-        // Sem acesso, o aviso da cena já diz tudo; com acesso e sem Sessão, avisa na ação.
+        // Só avisa da Sessão quando o personagem já tem acesso à Trama.
         atendido = !acessoTrama || rec.trama !== null;
         break;
       case "comando_conhecido":
@@ -236,7 +236,7 @@ function avisosDaAcao(acao: AcaoV12, character: Character, ctx: ContextoAbaAcoes
         break;
       }
     }
-    if (!atendido) avisos.push({ alcance, texto: r.aviso });
+    if (!atendido) avisos.push({ alcance: "acao", texto: r.tipo === "acesso_trama" && acao.cena === "trama" ? AVISO_ACESSO_TRAMA : r.aviso });
   }
 
   const custo = acao.custo;
@@ -309,14 +309,12 @@ export function montarAbaAcoes(catalogo: CatalogoAcoesV12, character: Character,
 
   // Ações de classe: um grupo com o nome da subclasse, na cena em que se aplica.
   const prog = progression(character);
-  const daClasse = prog?.subclasse_id ? SUBCLASS_ACTIONS[prog.subclasse_id] ?? [] : [];
+  const daClasse = prog?.subclasse_id
+    ? (SUBCLASS_ACTIONS[prog.subclasse_id] ?? []).filter((a) => reached(prog.ranking, a.rank))
+    : [];
   if (prog?.subclasse_id && daClasse.length) {
     const cena = CENA_DA_SUBCLASSE[prog.subclasse_id] ?? "combate";
-    const itens = daClasse.map((a) => {
-      const i = item(acaoDeClasse(a, cena));
-      if (!reached(prog.ranking, a.rank)) i.avisos.unshift({ alcance: "acao", texto: `Disponível no Ranking ${a.rank}` });
-      return i;
-    });
+    const itens = daClasse.map((a) => item(acaoDeClasse(a, cena)));
     const nome = prog.subclasse_id.split("_").map((p) => p[0].toUpperCase() + p.slice(1)).join(" ");
     // Depois dos grupos de ação da cena e antes das Livres/Posturas não importa a ordem exata; fica ao fim da cena.
     const ultimo = grupos.map((g) => g.cena).lastIndexOf(cena);
@@ -325,7 +323,7 @@ export function montarAbaAcoes(catalogo: CatalogoAcoesV12, character: Character,
 
   const todos = grupos.flatMap((g) => g.itens);
   const avisoDaCena: AbaAcoes["avisoDaCena"] = {};
-  if (!acessoTrama) avisoDaCena.trama = "Você não tem Deck Sináptico nem Sináptica";
+  if (!acessoTrama) avisoDaCena.trama = AVISO_ACESSO_TRAMA;
 
   return {
     cenaSugerida: rec.trama ? "trama" : ctx.emCombate ? "combate" : ctx.ultimaCena ?? "combate",

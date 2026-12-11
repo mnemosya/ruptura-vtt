@@ -18,7 +18,7 @@
  * perícias vivem na aba especial "Personagem" (`renderPersonagem`).
  *
  * O estado do avatar (preview local — o projeto ainda não tem fluxo de
- * upload real, ver limitações) vive AQUI, não dentro de `IdentityAside`,
+ * upload real, ver limitações) vive AQUI, não dentro de `AbaPersonagem`,
  * porque o console minimizado precisa mostrar a MESMA imagem.
  */
 
@@ -38,12 +38,11 @@ import {
   lerAvatarAssinadoAction,
   reservarUploadAction,
 } from "../../mesas/[campaignId]/vtt/_acoes/imageActions";
-import { EnvioImagem } from "./EnvioImagem";
+import { JanelaRetratoToken } from "./JanelaRetratoToken";
+import { estiloTokenDe } from "../../../lib/vtt/estiloToken";
 import { ConsoleWindow } from "./ConsoleWindow";
 import { Scrollbar } from "./scrollbar";
 import { DecoTop } from "./deco";
-import { IdentityAside } from "./panels/IdentityAside";
-import { VitalsRow } from "./panels/VitalsRow";
 import { EquipmentPanel } from "./panels/EquipmentPanel";
 import { InventarioPanel } from "./panels/InventarioPanel";
 import { MagiasPanel } from "./panels/MagiasPanel";
@@ -52,10 +51,8 @@ import { ClassPanel } from "./panels/ClassPanel";
 import { RupturaPanel } from "./panels/RupturaPanel";
 import { EscalposPanel } from "./panels/EscalposPanel";
 import { AcoesPanel } from "./panels/AcoesPanel";
-import { SkillsGrid } from "./panels/SkillsGrid";
 import { TabRail } from "./panels/TabRail";
 import { MinimizedDockContent } from "./panels/MinimizedDockContent";
-import { PinsRow, ConditionsPanel } from "./panels/PinsAndConditions";
 import { AvancoChip, CompletarCriacaoChip, DescansoChip, ModoChip, GravacaoChip } from "./panels/ModoEvolucao";
 import { useJanelasDaMesa } from "../../mesas/[campaignId]/vtt/_shell/JanelasDaMesa";
 import dynamic from "next/dynamic";
@@ -66,17 +63,18 @@ const JanelaEvolucao = dynamic(() => import("../../mesas/[campaignId]/vtt/_paine
 import {
   AttackModal,
   BackpackPickerModal,
-  ConditionDetailModal,
-  ConditionPickerModal,
   ConfirmModal,
-  DefensePickerModal,
-  ResistirAtributoModal,
-  SurgePickerModal,
   type TipoDefesa,
 } from "./panels/AuxModals";
 import { itensCompativeisComSlot, projectBodySlots, type BodySlotId } from "./slots";
 import { ABAS, type AbaId } from "./tabs";
 import { LARGURA_INICIAL_MAX, ALTURA_INICIAL_FALLBACK } from "./geometry";
+import { RetornoJanela } from "./panels/personagem/RetornoJanela";
+import { DescansoJanela } from "./panels/personagem/DescansoJanela";
+import { RankingJanela } from "./panels/personagem/RankingJanela";
+import { SurtoJanela } from "./panels/personagem/SurtoJanela";
+import { AbaPersonagem } from "./panels/personagem/AbaPersonagem";
+import { AdicionarCondicaoJanela, CondicaoDetalheJanela } from "./panels/personagem/CondicaoJanelas";
 import { PainelRolagem, type PrefillRolagem } from "./panels/PainelRolagem";
 import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
 import { JanelaBancada } from "./panels/JanelaBancada";
@@ -97,9 +95,9 @@ type Aux =
   | { tipo: "recarga"; instancia: InventoryItemInstance; fontes: FonteRecarga[]; municao: { atual: number; max: number } }
   | { tipo: "condicao" }
   | { tipo: "condicao-detalhe"; id: string }
-  | { tipo: "defesa" }
-  | { tipo: "resistir-atributo" }
   | { tipo: "retorno-colapso"; recurso: "pv" | "pe"; valor: number; desfecho: "morte" | "coma" }
+  | { tipo: "descanso" }
+  | { tipo: "ranking" }
   | { tipo: "aviso"; titulo: string; mensagem: string }
   | { tipo: "avanco"; alvo: RankingV12 }
   | null;
@@ -133,7 +131,7 @@ const ATRASOS_DA_TROCA = [0, 25, 45, 60, 70, 80];
 const BLOCOS_DA_ABA: Partial<Record<AbaId, string>> = {
   personagem: ".rc-nric-card, .rc-npr-card, .rc-vitals, .rc-ncond-wrap, .rc-skills-wrap, .rc-pins",
   ruptura: ".rp-anel, .rp-hero-lado, .rp-trilho, .rp-escada",
-  magias: ".rc-inv > .hx-grade > div:not(.hx-scan) > div > *",
+  magias: ".rc-inv > .rc-fundo-modulo > div > div > *",
 };
 
 export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAberto }: { aberto: boolean; onClose: () => void; api: ConsoleApi; abaInicial?: AbaId; comandoAberto?: { familia: "a" | "m"; id: string } | null }) {
@@ -450,9 +448,9 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     if (api.somenteLeitura) return;
     setAux({ tipo: "rolagem", prefill: { tipo: "atributo", atributoId: id } });
   }
-  function rolarPericia(id: string) {
+  function rolarPericia(id: string, atributoId?: keyof CharacterAttributes) {
     if (api.somenteLeitura) return;
-    setAux({ tipo: "rolagem", prefill: { tipo: "pericia", periciaId: id } });
+    setAux({ tipo: "rolagem", prefill: { tipo: "pericia", periciaId: id, atributoId } });
   }
   function rolarTesteDecisivoColapso() {
     const tipo = api.character.colapso?.tipo;
@@ -495,8 +493,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
   const NOME_DEFESA: Record<TipoDefesa, string> = { esquivar: "Esquivar", bloquear: "Bloquear", aparar: "Aparar", resistir: "Resistir" };
   function onEscolherDefesa(tipo: TipoDefesa, periciaResistir?: "vigor" | "mobilidade") {
     if (tipo === "resistir") {
-      if (periciaResistir) onEscolherResistir(periciaResistir);
-      else setAux({ tipo: "resistir-atributo" });
+      onEscolherResistir(periciaResistir ?? "vigor");
       return;
     }
     // Regra "Reação": rolar qualquer defesa gasta 1 Reação — sem
@@ -536,6 +533,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             ) : aba === "acoes" ? (
               <AcoesPanel
                 api={api}
+                onAbrirClasse={() => escolherAba("classe")}
                 acaoInicial={comandoAberto?.familia === "a" ? comandoAberto.id : null}
                 onRolar={(prefill) => { if (!api.somenteLeitura) setAux({ tipo: "rolagem", prefill }); }}
                 onAtacar={(instanceId) => {
@@ -592,37 +590,24 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       estados e perícias lado a lado (`.rc-foco-personagem`). */
   function renderPersonagem() {
     return (
-      <div className="rc-foco-personagem">
-        <IdentityAside
-          api={api}
-          avatarUrl={avatarUrl}
-          avatarErro={avatarErro}
-          onAvatarAbrir={abrirEnvioAvatar}
-          onAvatarRemover={() => { void removerAvatar(); }}
-          avatarOcupado={avatarEnviando}
-          onRolarAtributo={rolarAtributo}
-          onEscolherSurto={() => setAux({ tipo: "surto" })}
-          onRolarDefesa={() => setAux({ tipo: "defesa" })}
-        />
-        <div className="rc-foco-personagem-col2">
-          <VitalsRow api={api} onEditarRecurso={editarRecursoComConfirmacao} onEstabilizar={api.estabilizarColapso} onTesteDecisivo={rolarTesteDecisivoColapso} />
-          <div className="rc-center-lower">
-            {/* Estados ANTES de Perícias: a coluna do meio é a leitura
-                do corpo (vitais → estados) antes da leitura do que se
-                sabe fazer. Condição ativa muda como toda rolagem da
-                tabela abaixo se resolve; ler isso depois de escolher a
-                perícia é tarde. */}
-            <ConditionsPanel api={api} onAdicionar={onAdicionarCondicao} onDetalhes={onDetalhesCondicao} />
-            <SkillsGrid api={api} onRolar={rolarPericia} />
-            <PinsRow api={api} onAbrirPin={onAbrirPin} />
-            {api.erro && (
-              <p className="rc-vazio" role="alert" style={{ color: "#ffc4cf" }}>
-                {api.erro}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+      <AbaPersonagem
+        api={api}
+        avatarUrl={avatarUrl}
+        avatarErro={avatarErro}
+        onFecharAvatarErro={() => setAvatarErro(null)}
+        onAvatarAbrir={abrirEnvioAvatar}
+        onAvatarRemover={() => { void removerAvatar(); }}
+        avatarOcupado={avatarEnviando}
+        onRolarAtributo={rolarAtributo}
+        onRolarPericia={rolarPericia}
+        onEscolherSurto={() => setAux({ tipo: "surto" })}
+        onRolarDefesa={() => onEscolherDefesa("esquivar")}
+        onEditarRecurso={editarRecursoComConfirmacao}
+        onTesteDecisivo={rolarTesteDecisivoColapso}
+        onAdicionarCondicao={onAdicionarCondicao}
+        onDetalhesCondicao={onDetalhesCondicao}
+        onAbrirPin={onAbrirPin}
+      />
     );
   }
 
@@ -647,10 +632,10 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
                 onAbrir={() => api.mesa && janelas.abrirCompletar({ characterId: api.mesa.characterId, nome: api.character.nome })}
               />
             )}
-            {!api.somenteLeitura && !criacaoPendente && <DescansoChip character={api.character} derivados={api.derivados} onDescansar={api.descansar} />}
+            {!api.somenteLeitura && !criacaoPendente && <DescansoChip character={api.character} derivados={api.derivados} onDescansar={api.descansar} onAbrir={() => setAux({ tipo: "descanso" })} />}
             {!api.somenteLeitura && !criacaoPendente && <ModoChip modo={api.modo} onAlternar={api.definirModo} v12={rankingV12 != null} />}
             {!api.somenteLeitura && !criacaoPendente && rankingV12 && api.mesa && (
-              <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} />
+              <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} onAbrir={() => setAux({ tipo: "ranking" })} />
             )}
           </>
         }
@@ -673,20 +658,19 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           espaço: a janela de recorte tem 240 px e a coluna da esquerda
           não tem isso. */}
       {envioAvatar && (
-        <EnvioImagem
-          centralizarNoConsole
-          titulo="AVATAR DA FICHA"
-          contexto={api.character.nome ? `FICHA · ${api.character.nome.toUpperCase()}` : undefined}
-          canal="UPLOAD://AVATAR"
-          forma="circulo"
-          previaToken="#45b8c9"
+        <JanelaRetratoToken
+          nome={api.character.nome || undefined}
           atual={avatarUrl}
           arquivoInicial={envioAvatar.arquivo}
+          estiloInicial={estiloTokenDe(api.character.token_moldura)}
           erro={avatarErro}
-          enviando={avatarEnviando}
           aviso={mesa || soltoId ? null : "Esta ficha não está numa mesa: a imagem vale só nesta sessão."}
-          onUsar={(arquivo, recorte) => recorte ? enviarAvatarRecortado(arquivo, recorte) : false}
-          onRemover={removerAvatar}
+          enviando={avatarEnviando}
+          onUsar={async ({ arquivo, recorte, estilo }) => {
+            api.definirEstiloToken(estilo);
+            if (!arquivo || !recorte) return true;
+            return enviarAvatarRecortado(arquivo, recorte);
+          }}
           fechar={() => { setEnvioAvatar(null); setAvatarErro(null); }}
         />
       )}
@@ -708,7 +692,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       )}
 
       {aux?.tipo === "surto" && (
-        <SurgePickerModal
+        <SurtoJanela
           usada={api.character.sobrecarga_usada_dia ?? 0}
           limite={api.limiteSobrecarga}
           dado={api.dadoDoSurto}
@@ -776,12 +760,20 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       )}
       {avisoRecarga && <AvisoRecarga aviso={avisoRecarga} onFechar={fecharAvisoRecarga} />}
 
+      {aux?.tipo === "ranking" && rankingV12 && (
+        <RankingJanela ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} onFechar={() => setAux(null)} />
+      )}
+
+      {aux?.tipo === "descanso" && (
+        <DescansoJanela character={api.character} derivados={api.derivados} onDescansar={api.descansar} onFechar={() => setAux(null)} />
+      )}
+
       {aux?.tipo === "retorno-colapso" && (
-        <ConfirmModal
-          titulo="Retornar à atividade?"
-          mensagem={aux.desfecho === "morte"
-            ? `${api.character.nome || "Este personagem"} está morto. Recuperar PV para ${aux.valor} fará o personagem voltar à atividade. Confirmar?`
-            : `${api.character.nome || "Este personagem"} está em coma. Recuperar PE para ${aux.valor} fará o personagem despertar e voltar à atividade. Confirmar?`}
+        <RetornoJanela
+          nome={api.character.nome}
+          recurso={aux.recurso}
+          valor={aux.valor}
+          desfecho={aux.desfecho}
           onConfirmar={() => {
             api.editarRecurso(aux.recurso, aux.valor, { confirmarRetorno: true });
             setAux(null);
@@ -791,7 +783,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       )}
 
       {aux?.tipo === "condicao" && (
-        <ConditionPickerModal
+        <AdicionarCondicaoJanela
           disponiveis={api.condicoesDisponiveis}
           ativas={new Map((api.character.condicoes_ativas ?? []).filter((c) => c.ativa && c.conditionId).map((c) => [c.conditionId as string, c.nivel ?? 1]))}
           onAplicar={(condicoes) => {
@@ -804,18 +796,22 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         />
       )}
 
-      {aux?.tipo === "defesa" && <DefensePickerModal api={api} onEscolher={onEscolherDefesa} onFechar={() => setAux(null)} />}
 
-      {aux?.tipo === "resistir-atributo" && <ResistirAtributoModal onEscolher={onEscolherResistir} onFechar={() => setAux(null)} />}
 
       {aux?.tipo === "condicao-detalhe" && (() => {
         const ativa = (api.character.condicoes_ativas ?? []).find((x) => x.id === aux.id);
         if (!ativa) return null;
+        const regra = ativa.conditionId ? api.condicoesDisponiveis.find((c) => c.slug === ativa.conditionId) : undefined;
         return (
-          <ConditionDetailModal
-            condicao={ativa}
-            regra={ativa.conditionId ? api.condicoesDisponiveis.find((c) => c.slug === ativa.conditionId) : undefined}
-            onRemover={api.somenteLeitura ? undefined : () => { api.removerCondicao(ativa.id); setAux(null); }}
+          <CondicaoDetalheJanela
+            slug={ativa.conditionId}
+            nome={ativa.nome}
+            regra={regra ? { ...regra, nivel_maximo: ativa.nivelMaximo ?? regra.nivel_maximo } : undefined}
+            nivel={ativa.nivel ?? 1}
+            ativa
+            editavel={!api.somenteLeitura}
+            onNivel={(n) => api.definirNivelCondicao(ativa.id, n)}
+            onRemover={() => { api.removerCondicao(ativa.id); setAux(null); }}
             onFechar={() => setAux(null)}
           />
         );

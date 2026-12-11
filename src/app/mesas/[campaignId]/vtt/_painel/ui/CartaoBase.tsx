@@ -113,9 +113,6 @@ export function CartaoBase({
   const temDetalhes = detalhes != null && onAlternarExpandido != null;
   return (
     <div className="pn-cartao-linha">
-      {/* Avatar do autor FORA do card, à esquerda (board "Chat Log") —
-          mesma leitura da conversa. Ausente nos cards sem autor. */}
-      {cabecalho}
       <article
         className="pn-cartao"
         data-acento={acento}
@@ -137,10 +134,11 @@ export function CartaoBase({
         </div>
 
         <div className="pn-cartao-conteudo">
-          {/* Linha de meta sempre presente: ícone do tipo (na cor do
-              acento), autor e hora. O avatar agora vive fora do card. */}
+          {/* Linha de meta sempre presente: autor e hora. Quando o autor
+              é personagem, o avatar dele ocupa o lugar do ícone do tipo;
+              sem personagem, fica o ícone (na cor do acento). */}
           <div className="pn-cartao-cab">
-            {icone && <span className="pn-cartao-ico pn-cartao-ico-meta">{icone}</span>}
+            {cabecalho ?? (icone && <span className="pn-cartao-ico pn-cartao-ico-meta">{icone}</span>)}
             <span className="pn-cartao-autor">{autoriaNaLinha(autor ?? tipo)}</span>
             <span className="pn-cartao-meta">
               {hora && <time className="pn-cartao-hora" dateTime={horaISO}>{hora}</time>}

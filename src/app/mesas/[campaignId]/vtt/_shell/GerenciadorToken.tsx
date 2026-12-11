@@ -697,7 +697,7 @@ export function GerenciadorToken({
       // da tela, de propósito (ver `usePosicaoJanelaFlutuante`), então
       // não usa `JanelaFerramenta` — só a aparência dela.
       className="rv-janela-token rv-gerenciador-token rv-fp rv-fp--f rv-fp--gestao rv-tok-janela"
-      style={{ left: pos.x, top: pos.y, ["--jf-acento" as string]: "#00d4ff", ["--jf-l" as string]: corLado, ["--jf-hero" as string]: corLado }}
+      style={{ left: pos.x, top: pos.y, ["--jf-acento" as string]: "#00d4ff", ["--jf-l" as string]: corLado }}
       aria-labelledby={tituloId} aria-describedby={descricaoId}
     >
       <header className="rv-fp-cab rv-janela-token-cab" onPointerDown={iniciarArrasto}>

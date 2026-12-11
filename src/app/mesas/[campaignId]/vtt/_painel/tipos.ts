@@ -7,7 +7,7 @@
  * (`preferencias.ts`) ou de dado (`*Tab.tsx`) mora ao lado, nunca aqui.
  */
 
-export type AbaId = "chat" | "personagens" | "participantes" | "bando" | "compendio";
+export type AbaId = "chat" | "personagens" | "participantes" | "bando" | "compendio" | "imagens" | "arquivo";
 
 /**
  * Ordem canônica das abas — a mesma na barra horizontal (aberto) e na faixa vertical (recolhido).
@@ -17,7 +17,10 @@ export type AbaId = "chat" | "personagens" | "participantes" | "bando" | "compen
  * tipo porque a janela usa; uma preferência salva nele cai no padrão
  * via `ehAbaId`.
  */
-export const ABAS_ORDEM: readonly AbaId[] = ["chat", "personagens", "bando", "compendio"];
+export const ABAS_ORDEM: readonly AbaId[] = ["chat", "personagens", "bando", "compendio", "imagens"];
+
+/** O jogador tem também o Arquivo (PRD do Organizador, Parte 7); o narrador usa o Organizador. */
+export const ABAS_JOGADOR: readonly AbaId[] = [...ABAS_ORDEM, "arquivo"];
 
 export const ROTULO_ABA: Record<AbaId, string> = {
   chat: "Chat Log",
@@ -25,6 +28,8 @@ export const ROTULO_ABA: Record<AbaId, string> = {
   participantes: "Participantes",
   bando: "Bando",
   compendio: "Compêndio",
+  imagens: "Imagens",
+  arquivo: "Arquivo",
 };
 
 /**
@@ -50,7 +55,7 @@ export function limitarLarguraPainel(largura: number): number {
 }
 
 export function ehAbaId(valor: unknown): valor is AbaId {
-  return typeof valor === "string" && (ABAS_ORDEM as readonly string[]).includes(valor);
+  return typeof valor === "string" && (ABAS_JOGADOR as readonly string[]).includes(valor);
 }
 
 /**

@@ -21,6 +21,7 @@
 
 import type { Hex, TamanhoCriatura } from "../_mapa/hex";
 import type { CondicaoSlug } from "../_dados/cenaDemo";
+import type { EstiloToken } from "../../../../../lib/vtt/estiloToken";
 
 export type LadoToken = "pj" | "pn" | "neutro";
 export type VertenteToken =
@@ -29,6 +30,8 @@ export type VertenteToken =
 export interface TokenApresentacao {
   /** `vtt_tokens.id` — identidade canônica. Nunca casado por sigla/nome. */
   id: string;
+  /** Moldura escolhida na ficha; null = anel padrão do mapa. */
+  estilo?: EstiloToken | null;
   nome: string;
   sigla: string;
   lado: LadoToken;
@@ -129,6 +132,7 @@ export function tokenApresentacaoDe(t: {
   retratoUrl: string | null;
   retratoImageId: string | null;
   retratoEfetivoId: string | null;
+  estiloToken?: EstiloToken | null;
   pvAtual: number | null;
   pvMax: number | null;
   peAtual: number | null;
@@ -172,6 +176,7 @@ export function tokenApresentacaoDe(t: {
       ? (urlsAssinadas?.[t.retratoEfetivoId] ?? null)
       : t.retratoUrl,
     retratoImageId: t.retratoImageId,
+    estilo: t.estiloToken ?? null,
     origemRetrato:
       t.retratoImageId !== null ? "arquivo"
       : t.retratoUrl !== null ? "endereco"

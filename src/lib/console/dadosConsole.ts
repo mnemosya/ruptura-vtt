@@ -63,6 +63,8 @@ export interface OpcaoCondicaoConsole {
   descricao_longa?: string;
   /** Ações que a condição habilita (ex.: Escapar, 2 PA). */
   acoes?: { acao: string; custo_pa?: number }[];
+  /** `payload_automacao.efeitos` da Biblioteca — o efeito de cada nível no detalhe. */
+  efeitos?: Record<string, unknown>[];
 }
 
 export interface DadosConsole {
@@ -142,7 +144,7 @@ export async function carregarDadosConsole(campaignId: string | null): Promise<D
     erroFatal: regrasR.erro,
 
     condicoesDisponiveis: docsCondicoes.map((doc) => {
-      const payload = doc.payload as { descricao_curta?: string; descricao_longa?: string; tags?: string[]; nivel_maximo?: number; acoes_habilitadas?: { acao: string; custo_pa?: number }[] } | null;
+      const payload = doc.payload as { descricao_curta?: string; descricao_longa?: string; tags?: string[]; nivel_maximo?: number; acoes_habilitadas?: { acao: string; custo_pa?: number }[]; payload_automacao?: { efeitos?: Record<string, unknown>[] } } | null;
       return {
         slug: doc.slug,
         nome: doc.nome ?? doc.slug,
@@ -151,6 +153,7 @@ export async function carregarDadosConsole(campaignId: string | null): Promise<D
         acoes: Array.isArray(payload?.acoes_habilitadas) ? payload.acoes_habilitadas : undefined,
         tags: Array.isArray(payload?.tags) ? payload.tags : undefined,
         nivel_maximo: typeof payload?.nivel_maximo === "number" ? payload.nivel_maximo : undefined,
+        efeitos: Array.isArray(payload?.payload_automacao?.efeitos) ? payload.payload_automacao.efeitos : undefined,
       };
     }),
     condicoesParaAcoes: docsCondicoes.map((doc) => {

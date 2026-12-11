@@ -1,6 +1,7 @@
 "use client";
 import { applyWorkshop } from "../../../lib/character/workshop";
 import { applyClassCommand, guardDefenseBonus, resetRoundPaWithClass } from "../../../lib/character/classManagement";
+import { ehCuraHabilidade, montarRegistroHabilidade, type CuraHabilidadeId } from "../../../lib/character/classAbilityLog";
 import { somarPaGastos } from "../../../lib/character/paGastos";
 import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "../../../lib/character/rupturaV12";
 import { marcaPorId, tracoPorDados } from "../../../lib/rulesetV12/ruptura";
@@ -31,7 +32,7 @@ import { aplicarBancada, montarBancada } from "../../../lib/character/supportLoa
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { lerAliadosClasseAction, type AliadoClasse } from "../../mesas/[campaignId]/vtt/_painel/acoes/aliadosClasse";
+import { curarAliadoComClasseAction, lerAliadosClasseAction, type AliadoClasse } from "../../mesas/[campaignId]/vtt/_painel/acoes/aliadosClasse";
 import {
   createInitialCharacter,
   characterDerivedFormulas,
@@ -53,6 +54,7 @@ import {
   pisoPeNegativo,
   advanceCollapseSegment,
   stabilizeCollapse,
+  resumeCollapse,
   confirmReturnAfterCollapseOutcome,
   resolveCollapseEndRound,
   resolveCollapseAdditionalDamage,
@@ -195,6 +197,7 @@ import type { AlvoAcaoToken, ContextoAcaoToken, PedidoAcaoToken } from "../../me
 import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "../../../lib/character/itemUse";
 import { useRolarNaMesa } from "../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
 import { registrarRolagemPericiaAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel";
+import { fazerManutencaoClasseAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/habilidadesClasse";
 import type { TurnWindow } from "../../../lib/table/turnTrack";
 import type { ConsoleApi, ConsolePin, TermoDeRegra } from "../../ficha/_console/types";
 import { resumoDeCarga } from "../../../lib/character/carga";
@@ -423,6 +426,7 @@ export default function CharacterSheetClient({
    */
   const gravacaoEmVooRef = useRef(false);
   const gravacaoPendenteRef = useRef<{ personagem: Character; oQueFalhou: string } | null>(null);
+  const curaClasseEmVooRef = useRef(false);
   // Versão do personagem vinda do servidor via Realtime enquanto havia
   // edição local pendente — não nulo só quando a ficha está esperando o
   // usuário decidir entre "Recarregar do servidor" e "Manter minha versão".
@@ -502,7 +506,7 @@ export default function CharacterSheetClient({
     if (mode !== "product" || !selectedCampaignId) return;
     let ativo = true;
     const campanha = selectedCampaignId;
-    setAliadosClasse({ campanha, dados: [], carregando: true });
+    setAliadosClasse((prev) => ({ campanha, dados: prev?.campanha === campanha ? prev.dados : [], carregando: true }));
     void lerAliadosClasseAction(campanha).then(result => {
       if (ativo) setAliadosClasse({ campanha, dados: result.dados ?? [], erro: result.ok ? undefined : result.erro, carregando: false });
     }).catch(() => {
@@ -871,10 +875,14 @@ export default function CharacterSheetClient({
    * aplicar direto.
    */
   async function refetchCharacterFromRealtime() {
-    if (!characterId) return;
+    if (!characterId || curaClasseEmVooRef.current) return;
     setCharacterDataSyncState("updating");
     try {
       const record = await getCharacter(characterId);
+      if (curaClasseEmVooRef.current) {
+        setCharacterDataSyncState("synced");
+        return;
+      }
       if (!record) {
         setCharacterDataSyncState("synced");
         return;
@@ -1495,7 +1503,7 @@ export default function CharacterSheetClient({
    * demais eventos.
    */
   async function persistCollapseEvent(
-    tipo: "collapse_started" | "collapse_advanced" | "collapse_stabilized" | "collapse_ended",
+    tipo: "collapse_started" | "collapse_advanced" | "collapse_stabilized" | "collapse_resumed" | "collapse_ended",
     extra: Record<string, unknown>,
   ) {
     if (!selectedCampaignId) return;
@@ -1678,6 +1686,14 @@ export default function CharacterSheetClient({
     setCharacter((prev) => stabilizeCollapse(prev, nowIso));
     addLogEntry("recurso", "Colapso estabilizado — avanço de segmento interrompido (não cura).");
     void persistCollapseEvent("collapse_stabilized", { tipo: character.colapso?.tipo ?? null });
+  }
+
+  /** Botão "Retomar" — desfaz o Estabilizar: o avanço de segmento volta a valer. */
+  function handleResumeCollapse() {
+    if (!character.colapso?.ativo || !character.colapso.estabilizado) return;
+    setCharacter((prev) => resumeCollapse(prev));
+    addLogEntry("recurso", "Colapso retomado — avanço de segmento volta a valer.");
+    void persistCollapseEvent("collapse_resumed", { tipo: character.colapso?.tipo ?? null, segmentos: character.colapso?.segmentos ?? null });
   }
 
   /** Botão "Avançar segmento manualmente" — sem fim de rodada automático ainda (checkpoint v0.38). */
@@ -3222,6 +3238,22 @@ export default function CharacterSheetClient({
     }
   }
 
+  /** − e + do nível de uma condição cumulativa ativa (1 até o máximo dela). */
+  function handleSetConditionLevel(id: string, nivel: number) {
+    const condicao = (characterRef.current.condicoes_ativas ?? []).find((c) => c.id === id && c.ativa);
+    if (!condicao) return;
+    const max = condicao.nivelMaximo ?? condicoesDisponiveis.find((c) => c.slug === condicao.conditionId)?.nivel_maximo ?? 1;
+    const novo = Math.max(1, Math.min(max, Math.trunc(nivel)));
+    if (novo === (condicao.nivel ?? 1)) return;
+    const next = {
+      ...characterRef.current,
+      condicoes_ativas: (characterRef.current.condicoes_ativas ?? []).map((c) => (c.id === id ? { ...c, nivel: novo, nivelMaximo: max } : c)),
+    };
+    characterRef.current = next;
+    setCharacter(next);
+    addLogEntry("condicao", `"${condicao.nome}" ajustada para o nível ${novo}/${max}.`);
+  }
+
   /**
    * Remover condição — marca `ativa: false` e carimba `removidaEm`
    * (NUNCA apaga a entrada do array, preservando histórico simples).
@@ -3320,7 +3352,7 @@ export default function CharacterSheetClient({
   async function persistCharacterAuto(nextCharacter: Character, oQueFalhou: string) {
     const isConnected = Boolean(characterId && selectedCampaignId);
     if (!isConnected) return; // Modo local (sem mesa/personagem salvo) — nada a persistir, sem erro.
-    if (somenteLeitura) return; // Quem só visualiza não grava — ver `permissaoFicha`.
+    if (somenteLeitura || curaClasseEmVooRef.current) return;
 
     // Já tem uma gravação no ar: esta vira a pendente e sai. Quem está
     // em voo grava este payload assim que voltar — nunca duas subindo
@@ -3368,6 +3400,126 @@ export default function CharacterSheetClient({
 
   async function persistAutomatedActionExecution(nextCharacter: Character) {
     await persistCharacterAuto(nextCharacter, "Ação executada");
+  }
+
+  async function curarComClasse(habilidade: CuraHabilidadeId, alvoId: string) {
+    if (somenteLeitura || !selectedCampaignId || !characterId) {
+      return { mensagem: "Abra uma ficha editável vinculada à mesa para usar esta habilidade.", erro: true };
+    }
+    if (curaClasseEmVooRef.current) return { mensagem: "Já há uma recuperação em andamento.", erro: true };
+    if (pendingRemoteCharacter) return { mensagem: "Sincronize a ficha antes de usar a habilidade.", erro: true };
+
+    curaClasseEmVooRef.current = true;
+    let fichaAntesDaCura = characterRef.current;
+    try {
+      // O autosave envia a ficha inteira. Termine o que já estava em voo
+      // antes da RPC para uma gravação antiga não apagar os PA do uso.
+      const prazo = Date.now() + 5000;
+      while (gravacaoEmVooRef.current) {
+        if (Date.now() > prazo) return { mensagem: "A ficha ainda está sendo salva. Tente novamente.", erro: true };
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      fichaAntesDaCura = characterRef.current;
+      if (JSON.stringify(fichaAntesDaCura) !== JSON.stringify(lastSyncedCharacterRef.current)) {
+        const atual = fichaAntesDaCura;
+        const maximos = computeDerivedStats(atual.atributos, regras, atual.mana_bonus_ruptura ?? 0, characterDerivedFormulas(atual));
+        const salvo = await updateCharacterSheetPayload(characterId, normalizeCharacter(atual, maximos));
+        lastSyncedCharacterRef.current = normalizeCharacter(salvo.payload);
+      }
+
+      const result = await curarAliadoComClasseAction(selectedCampaignId, characterId, alvoId, habilidade);
+      if (!result.ok || !result.dados) return { mensagem: result.erro ?? "Recuperação indisponível.", erro: true };
+      const cura = result.dados;
+      const salvo = normalizeCharacter(cura.source);
+      const atual = characterRef.current;
+      // A única alteração da RPC no autor é o PA. Se houve edição local
+      // durante a chamada, preserva essa edição e incorpora o gasto.
+      const depois = atual === fichaAntesDaCura ? salvo : {
+        ...atual,
+        estado_jogo: {
+          ...atual.estado_jogo,
+          pa_gastos: somarPaGastos(atual.estado_jogo?.pa_gastos ?? 0, cura.paGasto, derivados.pa_max),
+        },
+      };
+      lastSyncedCharacterRef.current = salvo;
+      characterRef.current = depois;
+      setCharacter(depois);
+      setAlliesAtivos((aliados) => aliados.map((aliado) => aliado.id === cura.alvoId ? {
+        ...aliado,
+        character: {
+          ...aliado.character,
+          recursos_atuais: { ...aliado.character.recursos_atuais, [cura.recurso]: cura.depois },
+        },
+      } : aliado));
+      setAliadosClasse((prev) => prev?.campanha === selectedCampaignId ? {
+        ...prev,
+        dados: prev.dados.map((aliado) => aliado.id === cura.alvoId ? { ...aliado, [cura.recurso]: cura.depois } : aliado),
+      } : prev);
+      setRevisaoAliadosClasse((value) => value + 1);
+      const mensagem = `${cura.nome} em ${cura.alvoNome}: +${cura.depois - cura.antes} ${cura.recurso.toUpperCase()} · ${cura.antes} → ${cura.depois}`;
+      addLogEntry("recurso", mensagem);
+      return { mensagem };
+    } catch {
+      return { mensagem: "Não foi possível salvar a ficha para resolver a recuperação.", erro: true };
+    } finally {
+      curaClasseEmVooRef.current = false;
+      if (characterRef.current !== fichaAntesDaCura &&
+          JSON.stringify(characterRef.current) !== JSON.stringify(lastSyncedCharacterRef.current)) {
+        void persistCharacterAuto(characterRef.current, "Mudança na ficha");
+      }
+    }
+  }
+
+  async function executarClasseNaPropriaFicha<T extends { source: unknown }>(
+    executar: (campaignId: string, characterId: string) => Promise<{ ok: boolean; dados?: T; erro?: string }>,
+    itemId?: string,
+  ): Promise<T> {
+    if (somenteLeitura || !selectedCampaignId || !characterId || pendingRemoteCharacter) {
+      throw new Error("Abra e sincronize uma ficha editável desta mesa.");
+    }
+    if (curaClasseEmVooRef.current) throw new Error("Já há uma habilidade em andamento.");
+    curaClasseEmVooRef.current = true;
+    let antes = characterRef.current;
+    try {
+      const prazo = Date.now() + 5000;
+      while (gravacaoEmVooRef.current) {
+        if (Date.now() > prazo) throw new Error("A ficha ainda está sendo salva. Tente novamente.");
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      antes = characterRef.current;
+      if (JSON.stringify(antes) !== JSON.stringify(lastSyncedCharacterRef.current)) {
+        const maximos = computeDerivedStats(antes.atributos, regras, antes.mana_bonus_ruptura ?? 0, characterDerivedFormulas(antes));
+        const salvo = await updateCharacterSheetPayload(characterId, normalizeCharacter(antes, maximos));
+        lastSyncedCharacterRef.current = normalizeCharacter(salvo.payload);
+      }
+      const resultado = await executar(selectedCampaignId, characterId);
+      if (!resultado.ok || !resultado.dados) throw new Error(resultado.erro ?? "Habilidade indisponível.");
+      const salvo = normalizeCharacter(resultado.dados.source);
+      const atual = characterRef.current;
+      const itemSalvo = itemId ? salvo.inventario?.find((item) => item.id === itemId) : undefined;
+      const proximo = atual === antes ? salvo : {
+        ...atual,
+        metadados: {
+          ...atual.metadados, schema_version: atual.metadados?.schema_version ?? 1,
+          classe_v12: salvo.metadados?.classe_v12,
+        },
+        inventario: itemSalvo ? atual.inventario?.map(item => item.id === itemId ? { ...item, pdAtual: itemSalvo.pdAtual } : item) : atual.inventario,
+        estado_jogo: {
+          ...atual.estado_jogo,
+          pa_gastos: somarPaGastos(atual.estado_jogo?.pa_gastos ?? 0,
+            (salvo.estado_jogo?.pa_gastos ?? 0) - (antes.estado_jogo?.pa_gastos ?? 0), derivados.pa_max),
+        },
+      };
+      lastSyncedCharacterRef.current = salvo;
+      characterRef.current = proximo;
+      setCharacter(proximo);
+      return resultado.dados;
+    } finally {
+      curaClasseEmVooRef.current = false;
+      if (characterRef.current !== antes && JSON.stringify(characterRef.current) !== JSON.stringify(lastSyncedCharacterRef.current)) {
+        void persistCharacterAuto(characterRef.current, "Mudança na ficha");
+      }
+    }
   }
 
   /**
@@ -3877,6 +4029,8 @@ export default function CharacterSheetClient({
     );
   }
 
+  const aliadosDaMesa = aliadosClasse?.campanha === selectedCampaignId ? aliadosClasse.dados : [];
+  const vitaisPorAliado = new Map(aliadosDaMesa.map((aliado) => [aliado.id, aliado]));
   const consoleApi: ConsoleApi = {
     somenteLeitura,
     escalpos: {
@@ -3933,14 +4087,65 @@ export default function CharacterSheetClient({
       carregandoAlvos: mode === "product" && !!selectedCampaignId && (aliadosClasse?.campanha !== selectedCampaignId || aliadosClasse.carregando),
       erroAlvos: aliadosClasse?.campanha === selectedCampaignId ? aliadosClasse.erro : undefined,
       atualizarAlvos: () => setRevisaoAliadosClasse(value => value + 1),
-      alvos: [...(aliadosClasse?.campanha === selectedCampaignId ? aliadosClasse.dados : []).filter(a => a.id !== characterId && !alliesAtivos.some(b => b.id === a.id)).map(a => ({ ...a, aliado: true })),...alliesAtivos.map(a => ({ id: a.id, nome: a.nome, aliado: true, avatarUrl: aliadosClasse?.campanha === selectedCampaignId ? aliadosClasse.dados.find(b => b.id === a.id)?.avatarUrl : undefined, pv: a.character.recursos_atuais?.pv, pe: a.character.recursos_atuais?.pe, ...maximosAliado(a.character), condicoes: (a.character.condicoes_ativas ?? []).filter(c => c.ativa).map(c => c.nome) })), ...alvosNoMapa.filter(a => a.characterId !== characterId && !alliesAtivos.some(b => b.id === a.characterId) && !(aliadosClasse?.campanha === selectedCampaignId && aliadosClasse.dados.some(b => b.id === a.characterId))).map(a => ({ id: a.characterId ?? a.tokenId, nome: a.nome, aliado: a.lado === "aliado" }))],
+      curar: curarComClasse,
+      manutencao: async (unidade, itemId) => {
+        try {
+          const r = await executarClasseNaPropriaFicha((campanha, ficha) => fazerManutencaoClasseAction(campanha, ficha, unidade, itemId), itemId);
+          const mensagem = `Manutenção em ${r.alvo}: +${r.depois - r.antes} PD · ${r.antes} → ${r.depois}`;
+          addLogEntry("recurso", mensagem);
+          return { mensagem };
+        } catch (e) {
+          return { mensagem: e instanceof Error ? e.message : "Manutenção indisponível.", erro: true };
+        }
+      },
+      testeComBrecha: async (pedido) => {
+        try {
+          await executarClasseNaPropriaFicha(async (campanha, ficha) => {
+            const r = await registrarRolagemPericiaAction({ ...pedido, campaignId: campanha, characterId: ficha, usarBrecha: true });
+            return { ok: r.ok, erro: r.erro, dados: r.fichaApos ? { source: r.fichaApos } : undefined };
+          });
+          return {};
+        } catch (e) {
+          return { erro: e instanceof Error ? e.message : "Não foi possível gastar a Brecha." };
+        }
+      },
+      alvos: [
+        ...aliadosDaMesa.filter(a => a.id !== characterId && !alliesAtivos.some(b => b.id === a.id))
+          .map(a => ({ ...a, aliado: true })),
+        ...alliesAtivos.map(a => ({
+          id: a.id, nome: a.nome, aliado: true,
+          pv: a.character.recursos_atuais?.pv, pe: a.character.recursos_atuais?.pe,
+          ...maximosAliado(a.character),
+          condicoes: (a.character.condicoes_ativas ?? []).filter(c => c.ativa).map(c => c.nome),
+          ...vitaisPorAliado.get(a.id),
+        })),
+        ...alvosNoMapa.filter(a => a.characterId !== characterId && !alliesAtivos.some(b => b.id === a.characterId) &&
+          !(a.characterId && vitaisPorAliado.has(a.characterId)))
+          .map(a => ({ id: a.characterId ?? a.tokenId, nome: a.nome, aliado: a.lado === "aliado" })),
+      ],
       executar: (comando) => {
-        if (somenteLeitura) return;
-        const result = applyClassCommand(characterRef.current, comando, derivados.pa_max, derivados.pv_max);
+        if (somenteLeitura || curaClasseEmVooRef.current) return;
+        if (comando.type === "use" && ehCuraHabilidade(comando.id)) {
+          if (comando.target) void curarComClasse(comando.id, comando.target);
+          return;
+        }
+        const antes = characterRef.current;
+        const result = applyClassCommand(antes, comando, derivados.pa_max, derivados.pv_max);
         if (result.error) { addLogEntry("recurso", result.error); return; }
         characterRef.current = result.character;
         setCharacter(result.character);
         if (comando.type === "use") addLogEntry("recurso", `Classe — uso de ${comando.id}: custos e disponibilidade atualizados.`);
+        if (!selectedCampaignId || !characterId) return;
+        const uso = montarRegistroHabilidade(comando, antes, result.character, (id) =>
+          consoleApi.classe?.alvos.find((alvo) => alvo.id === id)?.nome
+        );
+        if (uso) void addLog({
+          campaignId: selectedCampaignId,
+          characterId,
+          type: "class_ability_used",
+          visibility: "public",
+          payload: uso,
+        }).catch(avisarFalhaLogMesa);
       },
     },
     editarIdentidade: (dados) => {
@@ -3956,7 +4161,7 @@ export default function CharacterSheetClient({
         atributoValor: character.atributos[id],
         modificador: 0,
       });
-      addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? id}: ${r.dados.join(", ")} → ${r.modoSelecao === "lowest" ? "menor" : "maior"} ${r.dadoEscolhido}, total ${r.total}.`);
+      addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? id}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}.`);
       void publicarRolagemNaMesa(id, null, r.dados, 0);
       return r;
     },
@@ -3975,7 +4180,7 @@ export default function CharacterSheetClient({
         periciaValor: character.pericias[periciaId] ?? 0,
         modificador: 0,
       });
-      addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? periciaId}: ${r.dados.join(", ")} → ${r.modoSelecao === "lowest" ? "menor" : "maior"} ${r.dadoEscolhido}, total ${r.total}.`);
+      addLogEntry("rolagem_pericia", `Console — ${def?.nome ?? periciaId}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}.`);
       void publicarRolagemNaMesa(atributoId, periciaId, r.dados, 0);
       return r;
     },
@@ -4052,7 +4257,7 @@ export default function CharacterSheetClient({
       const alvo = periciaDef?.nome ?? atributoDef?.nome ?? atributoId;
       addLogEntry(
         "rolagem_pericia",
-        `Console — ${alvo}: ${r.dados.join(", ")} → ${r.modoSelecao === "lowest" ? "menor" : "maior"} ${r.dadoEscolhido}, total ${r.total}${cd != null ? ` (CD ${cd})` : ""}.`,
+        `Console — ${alvo}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}${cd != null ? ` (CD ${cd})` : ""}.`,
       );
       if (publicar !== false) void publicarRolagemNaMesa(atributoId, periciaId, r.dados, modificador, cd, visibilidade, intencao ?? null);
       return r;
@@ -4096,7 +4301,7 @@ export default function CharacterSheetClient({
           : (mutation.meta.warnings?.[0] ?? "");
       addLogEntry(
         "rolagem_pericia",
-        `Console — ${def?.nome ?? periciaId} (defesa): ${r.dados.join(", ")} → ${r.modoSelecao === "lowest" ? "menor" : "maior"} ${r.dadoEscolhido}, total ${r.total}. ${reacaoLog}`,
+        `Console — ${def?.nome ?? periciaId} (defesa): ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}. ${reacaoLog}`,
       );
       // A penalidade de Reação entra como modificador da rolagem, então
       // vai junto pra mesa — senão o total publicado não bateria com o
@@ -4121,6 +4326,12 @@ export default function CharacterSheetClient({
       characterRef.current = next;
       setCharacter(next);
     },
+    definirEstiloToken: (estilo) => {
+      if (somenteLeitura) return;
+      const next = { ...characterRef.current, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho } };
+      characterRef.current = next;
+      setCharacter(next);
+    },
     ajustarPa: (delta) => ajustarPaConsole(delta),
     ajustarReacoes: (delta) => ajustarReacoesConsole(delta),
 
@@ -4137,6 +4348,7 @@ export default function CharacterSheetClient({
     avancarColapso: handleAdvanceCollapseSegmentManual,
     aplicarTesteDecisivoColapso: (dados) => void handleResolveCollapseDecisiveTest(dados),
     estabilizarColapso: handleStabilizeCollapse,
+    retomarColapso: handleResumeCollapse,
 
     equiparNoSlot: (instanceId: string, slot: BodySlotId) => {
       const instancia = character.inventario?.find((i) => i.id === instanceId);
@@ -4255,10 +4467,15 @@ export default function CharacterSheetClient({
 
     adicionarCondicao: (input) => void handleAddCondition(input),
     removerCondicao: (id) => void handleRemoveCondition(id),
+    definirNivelCondicao: handleSetConditionLevel,
     condicoesDisponiveis: condicoesDisponiveis.map((c) => ({
       slug: c.slug,
       nome: c.nome,
       descricao_curta: c.descricao_curta,
+      descricao_longa: c.descricao_longa,
+      tags: c.tags,
+      acoes: c.acoes,
+      efeitos: c.efeitos,
       nivel_maximo: c.nivel_maximo,
     })),
 

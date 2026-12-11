@@ -607,7 +607,7 @@
   text-shadow: 0 0 30px rgba(0, 212, 255, 0.12);
 }
 .rv-join-sub { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: 0.16em; color: rgba(84, 172, 190, 0.8); margin: 0; }
-.rv-join-faixa { display: flex; flex-direction: column; gap: 12px; width: 100%; position: relative; z-index: 3; }
+.rv-join-faixa { display: flex; flex-direction: column; gap: inherit; width: 100%; position: relative; z-index: 3; }
 .rv-join-campanha {
   display: flex; flex-direction: column; gap: 6px; padding: 14px 16px;
   background: rgba(0, 212, 255, 0.04); border: 1px solid rgba(0, 212, 255, 0.2);
@@ -619,6 +619,8 @@
 }
 .rv-join-papel { font-family: var(--font-mono), monospace; font-size: 9.5px; letter-spacing: 0.16em; color: rgba(84, 172, 190, 0.8); }
 .rv-join-texto { font-family: var(--font-corpo), sans-serif; font-size: 14px; line-height: 1.5; color: rgba(184, 216, 232, 0.8); margin: 0; font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco); }
+.rv-join-faixa .rv-join-texto { text-align: center; }
+.rv-join-verificando { display: flex; flex-direction: column; align-items: center; gap: 14px; color: #00d4ff; }
 .rv-join-texto strong { color: #d3ecf7; }
 .rv-join-acoes { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 /* Credencial (confirmar convite): cartão e botão formam uma peça só. O
