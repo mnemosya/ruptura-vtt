@@ -223,12 +223,12 @@ export function AbaPersonagem({
 
   const controlesAvatar = ed && (
     <div className="pf-av-ctl" data-fixo={confirmaRem || avatarOcupado ? "" : undefined}>
-      {avatarUrl && (
+      {avatarUrl && !confirmaRem && (
         <ComDica texto="Trocar avatar" lado="abaixo">{(alvo) => (
           <button type="button" className="pf-av-btn" aria-label="Trocar avatar do personagem" disabled={avatarOcupado} onClick={() => onAvatarAbrir()} {...alvo}><Camera size={14} strokeWidth={2} /></button>
         )}</ComDica>
       )}
-      {avatarUrl && onAvatarRemover && (
+      {avatarUrl && onAvatarRemover && !confirmaRem && (
         <ComDica texto="Remover avatar" lado="abaixo">{(alvo) => (
           <button type="button" className="pf-av-btn pf-av-btn--perigo" aria-label="Remover avatar do personagem" disabled={avatarOcupado} onClick={() => setConfirmaRem(true)} {...alvo}><Trash2 size={14} strokeWidth={2} /></button>
         )}</ComDica>
@@ -236,7 +236,7 @@ export function AbaPersonagem({
       {avatarOcupado && <span className="pf-av-env" role="status"><LoaderCircle size={12} strokeWidth={2} />Enviando…</span>}
       {confirmaRem && !avatarOcupado && (
         <div className="pf-av-conf">
-          <span>Remover avatar?</span>
+          <span>Remover retrato?</span>
           <button type="button" className="pf-cbtn pf-cbtn--mini" style={{ "--k": "var(--hx-perigo)" } as CSSProperties} onClick={() => { setConfirmaRem(false); onAvatarRemover?.(); }}>Remover</button>
           <button type="button" className="pf-cbtn pf-cbtn--sec pf-cbtn--mini" onClick={() => setConfirmaRem(false)}>Cancelar</button>
         </div>

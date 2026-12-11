@@ -46,8 +46,8 @@ button.pf-retrato[data-vazio]:hover:not(:disabled) .pf-ret-cta, button.pf-retrat
 .pf-av-env { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font: 600 10px var(--hx-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--hx-cy); background: color-mix(in srgb, var(--hx-abismo) 85%, transparent); }
 .pf-av-env svg { animation: pf-gira 900ms linear infinite; }
 @keyframes pf-gira { to { transform: rotate(360deg); } }
-.pf-av-conf { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; background: color-mix(in srgb, var(--hx-abismo) 90%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-perigo) 50%, transparent); }
-.pf-av-conf > span { font-size: 11px; color: var(--pf-forte); }
+.pf-av-conf { display: flex; flex: none; align-items: center; gap: 8px; height: 28px; padding: 0 3px 0 10px; white-space: nowrap; background: var(--hx-abismo); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-perigo) 50%, transparent); }
+.pf-av-conf > span { margin-right: 2px; font: 600 10px var(--hx-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--pf-forte); }
 .pf-av-erro { position: absolute; top: 50px; left: 14px; right: 60px; z-index: 5; display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; font-size: 12px; line-height: 1.4; color: var(--pf-erro-texto); background: color-mix(in srgb, var(--hx-perigo) 14%, var(--hx-abismo)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-perigo) 50%, transparent); }
 .pf-av-erro > span { flex: 1; }
 .pf-av-erro > button { display: grid; place-items: center; width: 18px; height: 18px; color: var(--pf-erro-texto); }
