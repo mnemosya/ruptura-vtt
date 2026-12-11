@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
 import { lerHandout, marcarHandoutsVistos, meusHandouts, type MeuHandout } from "../../../../../lib/campaign/handoutMesaActions";
 import type { DocHandout } from "../../../../../lib/campaign/narrativeActions";
@@ -135,11 +135,6 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
               </button>
             </div>
             <div className="leitura-doc"><LeitorHandout campaignId={campaignId} titulo={leitura.titulo} handout={leitura.handout} /></div>
-            {leitura.com.length ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2, fontSize: 13, color: "#b8d8e8" }}>
-                <span style={{ color: "#22d3aa", display: "grid" }}><Check size={15} strokeWidth={2} aria-hidden="true" /></span>Fica com {lista(leitura.com)}.
-              </div>
-            ) : null}
           </div>
         </>
       ) : null}
