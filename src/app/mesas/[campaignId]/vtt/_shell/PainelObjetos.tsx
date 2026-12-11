@@ -18,6 +18,7 @@
  * abertos, e enquanto um deles está em andamento nada mais aparece.
  */
 
+import { SwitchVtt as Switch } from "../../../_global/SwitchVtt";
 import { ArteObjeto } from "../_mapa/ArteObjeto";
 import { JanelaFerramenta } from "./JanelaFerramenta";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
@@ -175,24 +176,6 @@ function BarraPd({ pd, pdMax }: { pd: number; pdMax: number }) {
       </div>
       {pd === 0 && <span className="rv-fp-pd-destruido">Destruído — 0 PD</span>}
     </div>
-  );
-}
-
-function Switch({
-  checked, onChange, disabled, rotulo, sub, quadrado,
-}: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; rotulo: string; sub?: string; quadrado?: boolean }) {
-  return (
-    <label className={quadrado ? "rv-fp-switch rv-obj-encaixe" : "rv-fp-switch"}>
-      <input
-        type="checkbox" role={quadrado ? "switch" : undefined} checked={checked} disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span className="rv-fp-switch-tr" aria-hidden="true" />
-      <span className="rv-fp-switch-txt">
-        <span>{rotulo}</span>
-        {sub && <span className="rv-fp-switch-sub">{sub}</span>}
-      </span>
-    </label>
   );
 }
 
