@@ -423,10 +423,7 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   .rc-window-wrap * { transition: none !important; }
 }
 
-/* A moldura externa recebe abaixo o mesmo chanfro dos cards. O SVG
-   decorativo fica POR CIMA do fundo sólido (2 camadas de `background`),
-   grande o bastante pra nunca faltar cobertura. No modo maximizado o
-   recorte é desligado, porque a janela encosta nas bordas da viewport. */
+/* O SVG decorativo fica por cima do fundo sólido da moldura. */
 .rc-window {
   position: relative;
   display: flex; flex-direction: column;
@@ -439,8 +436,6 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72), inset 0 0 60px rgba(17, 37, 49, 0.1);
 }
 .rc-window-wrap[data-mode="maximized"] .rc-window { border-radius: 0; }
-/* O corpo precisa do mesmo recorte, senão o fundo quadrado aparece por
-   baixo do canto arredondado da moldura. */
 .rc-window { overflow: hidden; }
 
 /* ── Topbar ────────────────────────────────────────────────────── */
@@ -937,8 +932,7 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   .rc-inv-btn,
   .rc-pin,
   .rc-aux,
-  .rc-picker,
-  .rc-window
+  .rc-picker
 ) {
   --rc-card-chanfro: 9px;
   --rc-card-fio: rgba(0, 212, 255, 0.14);
@@ -972,8 +966,7 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
   .rc-inv-btn,
   .rc-pin,
   .rc-aux,
-  .rc-picker,
-  .rc-window
+  .rc-picker
 )::after {
   content: "";
   position: absolute; inset: -1px;
@@ -990,10 +983,6 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
       transparent calc(50% + 1px)
     ) bottom left / var(--rc-card-chanfro) var(--rc-card-chanfro) no-repeat;
 }
-
-.rc-window { --rc-card-fio: var(--rc-line); }
-.rc-window-wrap[data-mode="maximized"] .rc-window { clip-path: none; }
-.rc-window-wrap[data-mode="maximized"] .rc-window::after { display: none; }
 
 /* ── Card Nome/Ranking/Atributos/Integridade v2 (spec Figma) ────── */
 .rc-nric-card {
@@ -2233,14 +2222,27 @@ span.rc-ncond-abrir { cursor: default; }
   z-index: 502;
   display: flex; align-items: center; gap: 14px;
   padding: 10px 12px 10px 12px;
-  border: 1px solid var(--rc-line);
-  background: rgba(12, 25, 32, 0.97);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  border: 1px solid transparent;
+  isolation: isolate;
   color: var(--rc-text);
   font-family: var(--font-corpo), sans-serif;
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
   animation: rc-dock-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
   font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco);
+}
+.rc-dock[tabindex] { cursor: grab; touch-action: none; user-select: none; }
+.rc-dock[data-arrastando] { cursor: grabbing; }
+.rc-dock[data-encaixe]::before { background: var(--rc-cy); }
+.rc-dock:focus-visible { outline: 2px solid var(--rc-cy); outline-offset: 2px; }
+.rc-dock::before, .rc-dock::after {
+  content: ""; position: absolute; pointer-events: none;
+}
+.rc-dock::before {
+  inset: -1px; z-index: -2; background: var(--rc-line);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+}
+.rc-dock::after {
+  inset: 0; z-index: -1; background: rgba(12, 25, 32, 0.97);
+  clip-path: polygon(14.4px 0, 100% 0, 100% 100%, 0 100%, 0 14.4px);
 }
 @keyframes rc-dock-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .rc-dock-av {

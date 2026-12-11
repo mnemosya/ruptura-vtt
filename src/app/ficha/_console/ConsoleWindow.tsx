@@ -18,6 +18,7 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { DockArrastavel } from "./DockArrastavel";
 import { createPortal } from "react-dom";
 import { Minus, Square, Minimize2, Maximize2, X } from "lucide-react";
 import { oxanium } from "../../_design/oxanium";
@@ -244,18 +245,18 @@ export function ConsoleWindow({
   if (!aberto || !win.geo) return null;
 
   const dock = minimizada && (
-    <div className="rc-dock" data-testid="console-dock">
+    <DockArrastavel>
       {dockContent}
       <div className="rc-dock-acoes">
         <button
           type="button"
           className="rc-winbtn"
           onClick={win.restaurar}
-          aria-label="Restaurar console"
+          aria-label="Abrir ficha"
           data-testid="console-restaurar"
         >
           <Maximize2 size={14} />
-          <span className="rc-winbtn-dica rc-winbtn-dica--acima" role="tooltip">Restaurar</span>
+          <span className="rc-winbtn-dica rc-winbtn-dica--acima" role="tooltip">Abrir ficha</span>
         </button>
         <button
           type="button"
@@ -267,7 +268,7 @@ export function ConsoleWindow({
           <span className="rc-winbtn-dica rc-winbtn-dica--acima" role="tooltip">Fechar</span>
         </button>
       </div>
-    </div>
+    </DockArrastavel>
   );
 
   const conteudo = (
