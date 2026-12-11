@@ -42,6 +42,7 @@ import { CabecalhoModulo } from "./CabecalhoModulo";
 import type { PrefillRolagem } from "./PainelRolagem";
 import "./hud/hud-base.css";
 import "./hud/acoes.css";
+import "./hud/acoes-previa.css";
 import { iconeDaAcao } from "./iconeAcao";
 import { IconeLinhaLista, LinhaLista } from "./LinhaLista";
 import { ModalFichaHud } from "./hud/EquipamentoHud";
