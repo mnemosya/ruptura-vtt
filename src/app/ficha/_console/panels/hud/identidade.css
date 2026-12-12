@@ -178,6 +178,17 @@
 .hi-editor label .hx-tag {font-size:9px;color:var(--hx-dim);}
 .hi-campo-longo {grid-column:1/-1;}
 .hi-editor :is(input,textarea,select) {width:100%;border:1px solid #00d4ff30;background:#030f18;color:var(--hx-ice);padding:10px;font:13px var(--hx-corpo);border-radius:0;}
+.hi-editor select.hi-situacao-rpi {
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5' fill='none' stroke='%23b8d8e8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 12px;
+  background-position: right 10px center;
+}
+@media (forced-colors: active) {
+  .hi-editor select.hi-situacao-rpi { appearance: auto; background-image: none; }
+}
 .hi-editor textarea {resize:vertical;min-height:76px;}
 .hi-janela footer {display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:16px;border-top:1px solid #00d4ff30;flex:none;}
 .hi-janela footer span {font-size:10px;color:var(--hx-dim);margin-right:auto;}
@@ -214,3 +225,8 @@
 @media (prefers-reduced-motion:reduce) {
  .hi-painel *,.hi-painel *::before,.hi-painel *::after,.hi-emblema * {animation:none!important;transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important;}
 }
+
+.hi-rpi-seletor { width: min(100%, 280px); margin-bottom: 12px; }
+.hi-rpi-arquivo { margin-top: 12px; font-size: 12px; color: var(--hx-dim); }
+.hi-rpi-arquivo summary { cursor: pointer; }
+.hi-rpi-arquivo > details { margin: 8px 0 0 12px; }

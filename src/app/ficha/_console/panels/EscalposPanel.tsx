@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Cpu, Layers, Search, Trash2, Wrench, X, type LucideProps } from "lucide-react";
@@ -9,7 +10,7 @@ import { ARS_CONTENT_ID, ARS_REGIOES, arsMitMax, type ArsRegiao } from "../../..
 import { dadosEscalpo, normalizarEscalpo, REGIOES_ESCALPOS, regiaoEscalpo } from "../../../../lib/character/escalpoPresentation";
 import { marketEscalpoParents } from "../../../../lib/character/marketEscalpos";
 import { itemDescription } from "../../../../lib/character/itemDescription";
-import { readCharacterIdentity, readIdentityDossier } from "../../../../lib/character/identity";
+import { lerCarteiraRpi, modeloDoRpi, nivelDoModeloRpi, SITUACOES_RPI, type RegistroRpi } from "../../../../lib/character/identity";
 import { IconeModa } from "../../../_design/IconeModa";
 import { oxanium } from "../../../_design/oxanium";
 import { BODY_PATHS } from "../bodySilhouette";
@@ -30,13 +31,6 @@ import "./hud/catalogo-magias.css";
 import "./hud/escalpos.css";
 
 const COR = "#00d4ff";
-const RPI_REGISTRO_ID = "rpi-forjado";
-const RPI_NOME = "RPI Forjado";
-const SITUACOES_RPI = [
-  { valor: "integro", rotulo: "Íntegro" },
-  { valor: "sinalizado", rotulo: "Sinalizado" },
-  { valor: "comprometido", rotulo: "Comprometido" },
-] as const;
 const moeda = (n: number) => `Ⱥ ${n.toLocaleString("pt-BR")}`;
 const custo = (n: number | null) => n == null ? "—" : n ? `−${n}` : "0";
 const ars = (item?: TechnicalContentItem) => item?.slug === ARS_CONTENT_ID;
@@ -116,20 +110,10 @@ const TITULOS_VAZIOS: Record<keyof typeof ICONES, string> = {
   de_braco: "Sem escalpos de braço", internos: "Sem escalpos internos", de_perna: "Sem escalpos de perna",
   de_moda: "Sem escalpos de moda", identidade: "Sem escalpos de identidade", proteses: "Sem escalpos de próteses", outros: "Sem outros escalpos",
 };
-type Registro = { id: string; nome: string; modelo?: TechnicalContentItem; instancia?: InstalledEscalpo };
-const nivelDoRpi = (slug?: string) => /^escalpos_rpi_forjado_nivel_([123])$/.exec(slug ?? "")?.[1];
-const regiaoRegistro = (r: Registro) => r.id === RPI_REGISTRO_ID || nivelDoRpi(r.instancia?.contentId)
-  ? "identidade" : regiaoEscalpo(r.modelo).id;
-
-function estadoRpi(registro: Registro, api: EscalposApi) {
-  if (registro.id === RPI_REGISTRO_ID) {
-    const situacao = readCharacterIdentity(api.character).situacao_rpi;
-    return SITUACOES_RPI.find(opcao => opcao.valor === situacao);
-  }
-  return SITUACOES_RPI[registro.instancia?.desgaste ?? 0];
-}
-
-type EscalposApi = Pick<ConsoleApi, "character" | "derivados" | "catalogo" | "escalpos" | "glossario" | "somenteLeitura" | "editarIdentidade">;
+type Registro = { id: string; nome: string; modelo?: TechnicalContentItem; instancia?: InstalledEscalpo; rpi?: RegistroRpi };
+const regiaoRegistro = (r: Registro) => r.rpi ? "identidade" : regiaoEscalpo(r.modelo).id;
+const estadoRpi = (rpi: RegistroRpi) => SITUACOES_RPI.find(opcao => opcao.valor === rpi.dados.situacao_rpi);
+type EscalposApi = Pick<ConsoleApi, "character" | "derivados" | "catalogo" | "escalpos" | "glossario" | "somenteLeitura" | "alterarRpi">;
 const NOS = [
   { id: "neurais", x: 38, y: 48, px: 160, py: 46 },
   { id: "opticos", x: 322, y: 48, px: 164, py: 56 },
@@ -161,16 +145,18 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
   const arsInstaladas = (api.character.escalpos_instalados ?? []).filter(i => i.contentId === ARS_CONTENT_ID && i.regiaoArs);
   const arsAtiva = arsInstaladas.some(i => i.arsAtiva);
   const modeloArs = porSlug.get(ARS_CONTENT_ID);
-  const registros: Registro[] = (api.character.escalpos_instalados ?? []).map(i => ({ id: i.id, nome: nomeInstalacao(i, porSlug.get(i.contentId)), modelo: porSlug.get(i.contentId), instancia: i }));
-  const identidade = readCharacterIdentity(api.character);
-  const nivel = identidade.nivel_rpi;
-  const modeloRpi = porSlug.get(`escalpos_rpi_forjado_nivel_${nivel}`);
-  const rpiInicial: Registro | undefined = nivel === "1" || nivel === "2" || nivel === "3"
-    ? { id: RPI_REGISTRO_ID, nome: modeloRpi?.nome ?? `${RPI_NOME} (Nível ${nivel})`, modelo: modeloRpi }
-    : undefined;
-  const registrosDaRegiao = regiao === "identidade" && rpiInicial ? [rpiInicial, ...registros] : registros;
+  const registros: Registro[] = (api.character.escalpos_instalados ?? [])
+    .filter(i => !nivelDoModeloRpi(i.contentId))
+    .map(i => ({ id: i.id, nome: nomeInstalacao(i, porSlug.get(i.contentId)), modelo: porSlug.get(i.contentId), instancia: i }));
+  const carteiraRpi = lerCarteiraRpi(api.character);
+  const rpis = carteiraRpi.registros.filter(r => !r.arquivado);
+  const registrosRpi: Registro[] = rpis.map(rpi => {
+    const modelo = porSlug.get(modeloDoRpi(rpi.nivel));
+    return { id: rpi.id, nome: modelo?.nome ?? `RPI Forjado (Nível ${rpi.nivel})`, modelo, rpi };
+  });
+  const registrosDaRegiao = regiao === "identidade" ? [...registrosRpi, ...registros] : registros;
   const visiveis = registrosDaRegiao.filter(e => (regiao === "todos" || regiaoRegistro(e) === regiao)
-    && normalizarEscalpo(`${e.nome} ${e.modelo?.descricaoCurta ?? ""}`).includes(normalizarEscalpo(busca.trim())));
+    && normalizarEscalpo(`${e.nome} ${e.modelo?.descricaoCurta ?? ""} ${e.rpi?.dados.nome_registrado ?? ""}`).includes(normalizarEscalpo(busca.trim())));
   const custos = registros.map(i => integridadeEscalpo(i.modelo));
   const total = custos.every(n => n != null) ? custos.reduce<number>((s, n) => s + (n ?? 0), 0) : null;
   const atual = api.character.recursos_atuais?.integridade, max = api.derivados.integridade_max;
@@ -184,7 +170,7 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
   const IconeMenu = regiaoDoMenu ? ICONES[regiaoDoMenu.id] : Cpu;
   const abrirMenuDaRegiao = (id: string, nome: string, ancora: AncoraMenuHud) =>
     setMenu({ tipo: "regiao", id, nome, ancora });
-  const contar = (id: string) => registros.filter(e => regiaoRegistro(e) === id).length;
+  const contar = (id: string) => registros.filter(e => regiaoRegistro(e) === id).length + (id === "identidade" ? rpis.length : 0);
   return <section className="rc-eq-outer" aria-label="Escalpos"><div className="rc-eq-card-outer rc-inv-moldura">
     <CabecalhoModulo id="ID://ESCALPOS" mod="MOD.SCALPS // 08" />
     <div className={`rc-inv hx rc-fundo-modulo rc-fundo-modulo--animado hs hs-motion ${oxanium.variable}`} data-testid="console-escalpos" data-entrada-encerrada={entradaEncerrada || undefined} onPointerDownCapture={() => setEntradaEncerrada(true)} onFocusCapture={() => setEntradaEncerrada(true)} style={{ ["--hs-cor" as string]: COR }}>
@@ -235,10 +221,11 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
               <div className="hs-section-title"><span /> <h3>{r.nome}</h3><i /><small>{grupo.length}</small></div>
               {grupo.map(e => {
               const d = dadosEscalpo(e.modelo);
-              const nivelRpi = e.id === RPI_REGISTRO_ID ? nivel : nivelDoRpi(e.instancia?.contentId);
-              const estado = nivelRpi ? estadoRpi(e, api)?.rotulo ?? "Situação não registrada" : nomeDesgaste(e.instancia?.desgaste ?? 0);
+              const nivelRpi = e.rpi?.nivel;
+              const estado = e.rpi ? estadoRpi(e.rpi)?.rotulo ?? "Situação não registrada" : nomeDesgaste(e.instancia?.desgaste ?? 0);
               return <CartaoListaHud key={e.id} className="hs-implant" ariaLabel={`Ver ${e.nome}`}
-                nome={e.nome} subtitulo={`${e.modelo?.raridadeLabel ?? e.modelo?.raridade ?? "Modelo indisponível"} · ${estado}`} cor={COR}
+                nome={<>{e.rpi?.dados.nome_registrado || e.nome}{e.rpi && carteiraRpi.ativoId === e.id && <span className="hs-rpi-ativo">Ativo</span>}</>}
+                subtitulo={`${e.modelo?.raridadeLabel ?? e.modelo?.raridade ?? "Modelo indisponível"} · ${estado}`} cor={COR}
                 onClick={() => setAberto({ id: e.id })}
                 {...(!api.somenteLeitura ? gatilhoMenuHud<HTMLButtonElement>(ancora =>
                   setMenu({ tipo: "instalacao", id: e.id, nome: e.nome, ancora })) : {})}
@@ -272,7 +259,7 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
           : { rotulo: "Ver item", agir: () => setAberto({ id: menu.id }) }}
         onFechar={() => setMenu(null)}
         itens={menu.tipo === "instalacao"
-          ? [{ rotulo: "Remover instalação…", icone: <Trash2 aria-hidden />, perigo: true, agir: () => setAberto({ id: menu.id, remover: true }) }]
+          ? [{ rotulo: registroDoMenu?.rpi ? "Remover RPI…" : "Remover instalação…", icone: <Trash2 aria-hidden />, perigo: true, agir: () => setAberto({ id: menu.id, remover: true }) }]
           : []}
       />
     )}
@@ -285,20 +272,26 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
 
 function pecaEscalpo(registro: Registro, api: EscalposApi): PecaHud {
   const { modelo, instancia } = registro, dados = dadosEscalpo(modelo);
-  const inicial = registro.id === RPI_REGISTRO_ID;
-  const rpi = inicial || !!nivelDoRpi(instancia?.contentId ?? modelo?.slug);
+  const rpi = registro.rpi;
   const r = rpi ? REGIOES_ESCALPOS.find(r => r.id === "identidade")! : regiaoEscalpo(modelo);
   const Icon = ICONES[r.id];
   const requisitos = formatTechnicalContentField(modelo?.requisitos);
   const modulos = modelo ? [...api.catalogo.values()].filter(m => m.categoria === "modulo_escalpo" && marketEscalpoParents(m, api.catalogo).includes(modelo.slug)) : [];
   return {
     id: registro.id, nome: registro.nome, categoria: "escalpo", categoriaRotulo: r.nome, corTema: COR, vertente: "nenhuma", raridade: modelo?.raridadeLabel ?? modelo?.raridade, onde: "equipado", espacos: dados.espacos ?? 0,
-    identificacao: <span className="hs-ficha-badge"><span>{instancia || inicial ? "Instalado" : "Catálogo"}</span><b>{custo(integridadeEscalpo(modelo))} <small>INT</small></b></span>,
+    identificacao: <span className="hs-ficha-badge"><span>{rpi ? "Registrado" : instancia ? "Instalado" : "Catálogo"}</span><b>{custo(integridadeEscalpo(modelo))} <small>INT</small></b></span>,
     icone: <Icon size={52} strokeWidth={1.2} color={COR} style={{ filter: `drop-shadow(0 0 12px ${COR})` }} />,
     linhas: [
       { rotulo: "Integridade", valor: integridadeEscalpo(modelo) == null ? "Não informada" : integridadeEscalpo(modelo) === 0 ? "Sem redução" : `${custo(integridadeEscalpo(modelo))} ao instalar` },
       ...(instancia?.regiaoArs ? [{ rotulo: "Região", valor: ARS_REGIOES.find(r => r.id === instancia.regiaoArs)?.nome ?? instancia.regiaoArs }, { rotulo: "MIT", valor: `${instancia.arsMitAtual ?? arsMitMax(instancia.regiaoArs)}/${arsMitMax(instancia.regiaoArs)}` }, { rotulo: "Estado", valor: instancia.arsAtiva ? "Ativa" : "Inativa" }] : []),
-      ...(rpi && (instancia || inicial) ? [{ rotulo: "Situação", valor: estadoRpi(registro, api)?.rotulo ?? "Não registrada" }] : []),
+      ...(rpi ? [
+        { rotulo: "Situação", valor: estadoRpi(rpi)?.rotulo ?? "Não registrada" },
+        ...([
+          ["Nome registrado", rpi.dados.nome_registrado], ["Ocupação", rpi.dados.ocupacao],
+          ["Origem", rpi.dados.origem], ["Sinalizado por", rpi.dados.sinalizado_por],
+          ["Alcance do registro", rpi.dados.alcance_registro], ["Credenciais", rpi.dados.credenciais],
+        ] as const).flatMap(([rotulo, valor]) => valor?.trim() ? [{ rotulo, valor }] : []),
+      ] : []),
       ...(instancia && !rpi ? [{ rotulo: "Desgaste", valor: `${instancia.desgaste ?? 0}/2 · ${nomeDesgaste(instancia.desgaste ?? 0)}` }] : []),
       ...(dados.modulos == null ? [] : [{ rotulo: "Módulos", valor: `${dados.modulos} ${dados.modulos === 1 ? "espaço" : "espaços"}` }]),
       ...(modelo?.preco == null ? [] : [{ rotulo: "Preço base", valor: moeda(modelo.preco) }]),
@@ -306,6 +299,11 @@ function pecaEscalpo(registro: Registro, api: EscalposApi): PecaHud {
       ...(requisitos ? [{ rotulo: "Requisitos", valor: requisitos }] : []),
     ],
     descricao: <><TextoComRegras texto={dados.descricao || modelo?.descricaoCurta || "Modelo indisponível. O registro de instalação está preservado."} glossario={api.glossario} />
+      {rpi && rpi.historico.length > 0 && <details className="hs-rpi-historico"><summary>Histórico do RPI</summary>
+        <ul>{[...rpi.historico].reverse().map(({ quando, evento }, i) => <li key={i}>
+          {quando && <time dateTime={quando}>{quando.slice(0, 10).split("-").reverse().join("/")}</time>} {evento}
+        </li>)}</ul>
+      </details>}
       {modulos.length > 0 && <section className="hs-modules"><h3>Módulos compatíveis <small>{modulos.length}</small></h3>{modulos.map(m => {
         const quantidade = (api.character.inventario ?? []).filter(i => i.itemSlug === m.slug).reduce((s,i) => s + i.quantidade, 0);
         return <details key={m.slug}><summary><Layers size={14} /><span>{m.nome}{quantidade > 0 && <small>{quantidade} no inventário</small>}</span><ChevronDown size={13} /></summary><div><TextoComRegras texto={itemDescription(m)} glossario={api.glossario} /><p className="hs-module-price">{m.preco == null ? "Preço não informado" : moeda(m.preco)}</p></div></details>;
@@ -337,45 +335,70 @@ function SeletorEstado<T extends string | number>({ titulo, opcoes, atual, onCha
   </fieldset>;
 }
 
+function AcoesRpi({ rpi, api, onConcluir, confirmarAoAbrir }: {
+  rpi: RegistroRpi; api: EscalposApi; onConcluir: () => void; confirmarAoAbrir: boolean;
+}) {
+  const [confirmando, setConfirmando] = useState(confirmarAoAbrir);
+  const [substitutoId, setSubstitutoId] = useState("");
+  const carteira = lerCarteiraRpi(api.character);
+  const ativo = carteira.ativoId === rpi.id;
+  const alternativas = carteira.registros.filter(r => !r.arquivado && r.id !== rpi.id);
+  const alterar = api.alterarRpi;
+  if (!alterar) return null;
+  return <footer className="hs-actions" data-instalado>
+    <SeletorEstado titulo="Situação do RPI" opcoes={SITUACOES_RPI} atual={rpi.dados.situacao_rpi}
+      onChange={situacao_rpi => alterar({ tipo: "editar", id: rpi.id, dados: { situacao_rpi } })} />
+    {confirmando ? <>
+      <p>Arquivar este RPI? O histórico continua no Dossiê.</p>
+      {ativo && <Select label="RPI que ficará ativo" value={substitutoId}
+        options={[
+          { id: "", rotulo: "Sem RPI ativo" },
+          ...alternativas.map((r, i) => ({ id: r.id, rotulo: `${r.dados.nome_registrado || `RPI ${i + 1}`} · Nível ${r.nivel}` })),
+        ]}
+        listaClassName="hs-rpi-lista"
+        onChange={setSubstitutoId} />}
+      <div>
+        <button type="button" className="hs-back" onClick={() => setConfirmando(false)}><ArrowLeft size={14} /> Voltar</button>
+        <button type="button" className="hs-remove hs-remove-confirm" onClick={() => {
+          alterar({ tipo: "arquivar", id: rpi.id, substitutoId: ativo ? substitutoId || undefined : undefined });
+          onConcluir();
+        }}>Confirmar remoção</button>
+      </div>
+    </> : <div className="hs-rpi-acoes">
+      {ativo ? <span className="hs-rpi-ativo">RPI ativo</span> : <button type="button" className="cm-aprender" onClick={() => alterar({ tipo: "ativar", id: rpi.id })}>Ativar RPI</button>}
+      <button type="button" className="hs-remove" onClick={() => setConfirmando(true)}><Trash2 size={14} /> Remover RPI</button>
+    </div>}
+  </footer>;
+}
+
 function AcoesEscalpo({ registro, api, onConcluir, confirmarAoAbrir = false }: {
   registro: Registro; api: EscalposApi; onConcluir: () => void; confirmarAoAbrir?: boolean;
 }) {
   const [confirmando, setConfirmando] = useState(confirmarAoAbrir);
   const [regiaoArs, setRegiaoArs] = useState<ArsRegiao | "">("");
-  const inicial = registro.id === RPI_REGISTRO_ID;
-  if (api.somenteLeitura || (inicial ? !api.editarIdentidade : !registro.instancia && !registro.modelo)) return null;
-  const remover = inicial || !!registro.instancia;
+  if (api.somenteLeitura) return null;
+  if (registro.rpi) return <AcoesRpi rpi={registro.rpi} api={api} onConcluir={onConcluir} confirmarAoAbrir={confirmarAoAbrir} />;
+  if (!registro.instancia && !registro.modelo) return null;
+  const remover = !!registro.instancia;
   const escolherArs = !remover && ars(registro.modelo);
+  const registrarRpi = !remover && !!nivelDoModeloRpi(registro.modelo?.slug);
   const ocupadas = new Set((api.character.escalpos_instalados ?? []).filter(i => i.contentId === ARS_CONTENT_ID).map(i => i.regiaoArs));
   const selecionada = ARS_REGIOES.find(r => r.id === regiaoArs);
   const arsNaMochila = escolherArs && (api.character.inventario ?? []).some(i => i.itemSlug === ARS_CONTENT_ID && i.quantidade > 0);
   const instancia = registro.instancia;
-  const rpi = inicial || !!nivelDoRpi(instancia?.contentId);
-  const editarRpiInicial = (campos: { situacao_rpi?: string; nivel_rpi?: string }) =>
-    api.editarIdentidade?.({ ...readIdentityDossier(api.character.metadados?.identidade), ...campos });
   return <footer className="hs-actions" data-instalado={remover || undefined}>
-    {rpi && remover && (
-      <SeletorEstado titulo="Situação do RPI" opcoes={SITUACOES_RPI} atual={estadoRpi(registro, api)?.valor}
-        onChange={situacao => {
-          if (inicial) editarRpiInicial({ situacao_rpi: situacao });
-          else if (instancia) {
-            const nivel = SITUACOES_RPI.findIndex(opcao => opcao.valor === situacao);
-            if (nivel === 0 || nivel === 1 || nivel === 2) api.escalpos.definirDesgaste(instancia.id, nivel);
-          }
-        }} />
-    )}
-    {instancia && !rpi && (
+    {instancia && (
       <SeletorEstado titulo="Desgaste" atual={instancia.desgaste ?? 0}
         opcoes={([0, 1, 2] as const).map(valor => ({ valor, rotulo: nomeDesgaste(valor) }))}
         onChange={nivel => api.escalpos.definirDesgaste(instancia.id, nivel)} />
     )}
     {confirmando ? <>
-      <p>{remover ? "Remover o registro e seus modificadores automáticos?" : `O procedimento já foi realizado? ${selecionada ? `${selecionada.nome}: ${selecionada.mit} MIT, 1 espaço e −1 Integridade. ` : ""}${arsNaMochila ? "Uma ARS já comprada será retirada da mochila. " : "O registro não compra o escalpo nem retira itens do inventário. "}A Integridade atual não é ajustada automaticamente.`}</p>
+      <p>{remover ? "Remover o registro e seus modificadores automáticos?" : registrarRpi ? "Adicionar à carteira um RPI já obtido durante o jogo?" : `O procedimento já foi realizado? ${selecionada ? `${selecionada.nome}: ${selecionada.mit} MIT, 1 espaço e −1 Integridade. ` : ""}${arsNaMochila ? "Uma ARS já comprada será retirada da mochila. " : "O registro não compra o escalpo nem retira itens do inventário. "}A Integridade atual não é ajustada automaticamente.`}</p>
       {escolherArs && <label className="hs-region-label">Região da ARS<select aria-label="Região da ARS" value={regiaoArs} onChange={e => setRegiaoArs(e.target.value as ArsRegiao | "")}><option value="">Selecione uma região</option>{ARS_REGIOES.map(r => <option key={r.id} value={r.id} disabled={ocupadas.has(r.id)}>{r.nome} · {r.mit} MIT · Ⱥ 1.500{ocupadas.has(r.id) ? " · instalada" : ""}</option>)}</select></label>}
       {escolherArs && ocupadas.size >= ARS_REGIOES.length && <p>Todas as regiões já estão registradas.</p>}
-      <div><button type="button" className="hs-back" onClick={() => setConfirmando(false)}><ArrowLeft size={14} /> Voltar</button><button type="button" className={remover ? "hs-remove hs-remove-confirm" : "cm-aprender"} disabled={escolherArs && (!regiaoArs || ocupadas.has(regiaoArs))} onClick={() => { if (inicial) editarRpiInicial({ nivel_rpi: "" }); else if (instancia) api.escalpos.remover(instancia.id); else api.escalpos.instalar(registro.modelo!.slug, escolherArs ? regiaoArs as ArsRegiao : undefined); onConcluir(); setConfirmando(false); }}>{remover ? "Confirmar remoção" : "Confirmar instalação"}</button></div>
+      <div><button type="button" className="hs-back" onClick={() => setConfirmando(false)}><ArrowLeft size={14} /> Voltar</button><button type="button" className={remover ? "hs-remove hs-remove-confirm" : "cm-aprender"} disabled={escolherArs && (!regiaoArs || ocupadas.has(regiaoArs))} onClick={() => { if (instancia) api.escalpos.remover(instancia.id); else api.escalpos.instalar(registro.modelo!.slug, escolherArs ? regiaoArs as ArsRegiao : undefined); onConcluir(); setConfirmando(false); }}>{remover ? "Confirmar remoção" : registrarRpi ? "Confirmar registro" : "Confirmar instalação"}</button></div>
     </>
-    : <button type="button" className={remover ? "hs-remove" : "cm-aprender"} onClick={() => setConfirmando(true)}>{remover ? <Trash2 size={14} /> : <Wrench size={14} />}{remover ? "Remover instalação" : "Registrar instalação"}</button>}
+    : <button type="button" className={remover ? "hs-remove" : "cm-aprender"} onClick={() => setConfirmando(true)}>{remover ? <Trash2 size={14} /> : <Wrench size={14} />}{remover ? "Remover instalação" : registrarRpi ? "Registrar RPI" : "Registrar instalação"}</button>}
   </footer>;
 }
 

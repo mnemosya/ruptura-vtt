@@ -9,7 +9,7 @@ import {
   type RulesetContentBundleV12,
 } from "../src/lib/rulesetV12";
 import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter } from "../src/lib/character";
-import { readCharacterIdentity } from "../src/lib/character/identity";
+import { lerCarteiraRpi, readCharacterIdentity, RPI_INICIAL_ID } from "../src/lib/character/identity";
 
 const root = join(process.cwd(), "content");
 const bundle = JSON.parse(readFileSync(join(root, "v12", "db_classe_ancora_v1_2.json"), "utf8")) as RulesetContentBundleV12;
@@ -70,6 +70,8 @@ for (const pontos of [0, 1, 2] as const) {
   const ficha = normalizeCharacter(criado.character);
   const identidade = readCharacterIdentity(ficha);
   assert.equal(identidade.nivel_rpi, String(pontos + 1));
+  assert.equal(lerCarteiraRpi(ficha).ativoId, RPI_INICIAL_ID);
+  assert.ok(ficha.metadados?.carteira_rpi);
   assert.equal(identidade.situacao_rpi, "integro");
   assert.equal(identidade.nome_registrado, "Ilse Varnek");
   assert.equal(ficha.escalpos_instalados?.length ?? 0, 0);

@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { TextoComRegras } from "../TextoComRegras";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -6,7 +7,7 @@ import { BookOpenText, ChevronRight, CirclePlus, Fingerprint, IdCard, Link2, Loc
 import { ICONES_CLASSE } from "../tabs";
 import { ANTECEDENTE_PERSONALIZADO_ID, REGIOES_V12, regiaoValida } from "../../../../lib/rulesetV12/contracts";
 import type { CharacterV2, ClassContentV12, SubclassContentV12, RankingV12 } from "../../../../lib/rulesetV12/contracts";
-import { readCharacterIdentity, type IdentityDossier } from "../../../../lib/character/identity";
+import { lerCarteiraRpi, readCharacterIdentity, SITUACOES_RPI, type IdentityDossier } from "../../../../lib/character/identity";
 import { reached } from "../../../../lib/character/classManagement";
 import type { ConsoleApi } from "../types";
 import { AvancoChip } from "./ModoEvolucao";
@@ -32,8 +33,8 @@ const nome = (id?: string) => id ? id.replaceAll("_", " ") : "Não definido";
 type Campo = [keyof IdentityDossier, string, string?];
 const grupos: { titulo: string; campos: Campo[] }[] = [
   { titulo: "Apresentação", campos: [["codinome", "Codinome"], ["pronomes", "Pronomes"], ["local_origem", "Localidade de origem"], ["conceito", "Conceito", "Quem é você, em uma frase?"], ["aparencia", "Aparência", "Marcas, gestos, voz e detalhes reconhecíveis"], ["historia", "Como se tornou refratário"]] },
-  { titulo: "Registro imperial ativo", campos: [["nome_registrado", "Nome registrado"], ["ocupacao", "Ocupação declarada"], ["origem", "Origem declarada"], ["id_sinaptico", "ID sináptico"], ["nivel_rpi", "Nível do RPI"], ["situacao_rpi", "Situação do RPI"], ["sinalizado_por", "Sinalizado por"], ["alcance_registro", "Alcance do registro", "Quem conhece o alerta? Em quais locais?"], ["credenciais", "Credenciais", "Permissão · emissor · validade · identidade vinculada"], ["registros_alternativos", "Identidades alternativas", "Nome · nível · situação · credenciais de cada RPI"]] },
-  { titulo: "Motivações e vínculos", campos: [["objetivo", "Objetivo atual"], ["conviccao", "Convicção"], ["temor", "Temor"], ["vinculos", "Contatos e facções", "Nome · relação · onde encontrar · o que pode oferecer"], ["pendencias", "Dívidas e promessas", "Com quem · o que está em jogo · próximo passo"]] },
+  { titulo: "Registro imperial ativo", campos: [["nome_registrado", "Nome registrado"], ["ocupacao", "Ocupação declarada"], ["origem", "Origem declarada"], ["id_sinaptico", "ID sináptico"], ["nivel_rpi", "Nível do RPI"], ["situacao_rpi", "Situação do RPI"], ["sinalizado_por", "Sinalizado por"], ["alcance_registro", "Alcance do registro", "Quem conhece o alerta? Em quais locais?"], ["credenciais", "Credenciais", "Permissão · emissor · validade · identidade vinculada"]] },
+  { titulo: "Motivações e vínculos", campos: [["objetivo", "Objetivo atual"], ["conviccao", "Convicção"], ["temor", "Temor"], ["vinculos", "Contatos e facções", "Nome · relação · onde encontrar · o que pode oferecer"], ["pendencias", "Dívidas e promessas", "Com quem · o que está em jogo · próximo passo"], ["registros_alternativos", "Anotações sobre outras identidades", "Observações do dossiê"]] },
 ];
 const longos = new Set(["aparencia", "historia", "credenciais", "registros_alternativos", "vinculos", "pendencias", "alcance_registro"]);
 
@@ -93,10 +94,18 @@ function EmblemaDetalhe({ arte, cor, children }: { arte?: string; cor: string; c
   </div>;
 }
 
-export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCompletar?: () => void; onEvoluir?: (ranking: RankingV12) => void; api: Pick<ConsoleApi, "character" | "editarIdentidade" | "somenteLeitura" | "gravacao"> & Partial<Pick<ConsoleApi, "classe" | "catalogo" | "derivados" | "rolarPericia" | "rolarDefesa" | "definirPd" | "mercadoriasEspeciais" | "rolarTeste" | "atributoDaPericia">>; avatarUrl?: string | null }) {
+export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCompletar?: () => void; onEvoluir?: (ranking: RankingV12) => void; api: Pick<ConsoleApi, "character" | "editarIdentidade" | "alterarRpi" | "somenteLeitura" | "gravacao"> & Partial<Pick<ConsoleApi, "classe" | "catalogo" | "derivados" | "rolarPericia" | "rolarDefesa" | "definirPd" | "mercadoriasEspeciais" | "rolarTeste" | "atributoDaPericia">>; avatarUrl?: string | null }) {
   const c = api.character as Partial<CharacterV2> & ConsoleApi["character"];
   const t = c.trajetoria, p = c.progressao;
   const dados = readCharacterIdentity(c);
+  const carteira = lerCarteiraRpi(c);
+  const rpisDisponiveis = carteira.registros.filter(r => !r.arquivado);
+  const ativo = rpisDisponiveis.find(r => r.id === carteira.ativoId);
+  const arquivados = carteira.registros.filter(r => r.arquivado);
+  const rotuloRpi = (r: (typeof rpisDisponiveis)[number], i: number) =>
+    `${r.dados.nome_registrado?.trim() || `RPI ${i + 1}`} · Nível ${r.nivel}`;
+  const [alvoEdicao, setAlvoEdicao] = useState<typeof ativo>();
+  const dadosAoAbrir = useRef<IdentityDossier>({});
   const [editar, setEditar] = useState(false);
   const [rascunho, setRascunho] = useState<IdentityDossier>({});
   const [detalhe, setDetalhe] = useState<"classe" | "subclasse" | "trajetoria" | null>(null);
@@ -123,13 +132,19 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
   const tracoAtivo = traco === null ? null : tracos[traco];
   const nomeTraco = (q: (typeof tracos)[number]) => q.modelo?.nome ?? q.detalhes?.titulo ?? nome(q.id);
   const descricaoTraco = (q: (typeof tracos)[number]) => q.modelo?.descricao ?? q.detalhes?.descricao;
-  const editarDossie = () => { retorno.current = document.activeElement as HTMLElement; setRascunho(dados); setEditar(true); };
+  const editarDossie = () => {
+    retorno.current = document.activeElement as HTMLElement;
+    dadosAoAbrir.current = dados;
+    setRascunho(dados);
+    setAlvoEdicao(ativo);
+    setEditar(true);
+  };
   const podeEditar = !api.somenteLeitura && !!api.editarIdentidade;
   const anotacoes: { titulo: string; campos: [string, string | undefined][] }[] = [
     { titulo: "História e aparência", campos: [["Aparência", dados.aparencia], ["Como se tornou refratário", dados.historia], ["Localidade de origem", dados.local_origem]] },
     { titulo: "Motivações", campos: [["Objetivo atual", dados.objetivo], ["Convicção", dados.conviccao], ["Temor", dados.temor]] },
     { titulo: "Vínculos e pendências", campos: [["Contatos e facções", dados.vinculos], ["Dívidas e promessas", dados.pendencias]] },
-    { titulo: "Credenciais e identidades", campos: [["Credenciais", dados.credenciais], ["Identidades alternativas", dados.registros_alternativos]] },
+    { titulo: "Credenciais e identidades", campos: [["Credenciais", dados.credenciais], ["Anotações sobre outras identidades", dados.registros_alternativos]] },
   ];
   const fatosRpi: [string, string | undefined][] = [["Nome registrado", dados.nome_registrado], ["Ocupação declarada", dados.ocupacao], ["Origem declarada", dados.origem], ["ID sináptico", dados.id_sinaptico], ["Sinalizado por", dados.sinalizado_por], ["Alcance do registro", dados.alcance_registro]];
   const rpiPreenchido = fatosRpi.filter((f): f is [string, string] => !!f[1]?.trim());
@@ -187,15 +202,30 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
       </div>
 
       <section className="hi-secao hi-rpi" data-situacao={dados.situacao_rpi}>
-        <CabSecao titulo="Registro imperial" />
+        <CabSecao titulo="Registro imperial">{podeEditar && ativo && <button className="hi-link" onClick={editarDossie}><Pencil size={12} /> Editar registro</button>}</CabSecao>
+        {rpisDisponiveis.length > 0 && !api.somenteLeitura && api.alterarRpi && (
+          <div className="hi-rpi-seletor">
+            <Select label="RPI ativo" value={carteira.ativoId ?? ""}
+              options={[
+                { id: "", rotulo: "Sem RPI ativo" },
+                ...rpisDisponiveis.map((r, i) => ({ id: r.id, rotulo: rotuloRpi(r, i) })),
+              ]}
+              onChange={id => api.alterarRpi?.({ tipo: "ativar", id: id || null })} />
+          </div>
+        )}
         <div className="hi-doc">
           <div className="hi-doc-topo">
             <span className="hi-doc-ic" aria-hidden="true"><Fingerprint size={19} strokeWidth={1.6} /></span>
-            {nivelRpi > 0 ? <span className="hi-doc-nivel"><span className="hi-doc-pips" aria-hidden="true">{[1, 2, 3].map(n => <i key={n} data-on={n <= nivelRpi || undefined} />)}</span>Nível {nivelRpi}{NIVEIS_RPI[String(nivelRpi)] ? ` · ${NIVEIS_RPI[String(nivelRpi)]}` : ""}</span> : <span className="hi-doc-nivel" data-vazio="true">Nível não registrado</span>}
-            <span className="hi-status"><i aria-hidden="true" /><span>{dados.situacao_rpi ? situacao : "Situação não registrada"}</span></span>
+            {nivelRpi > 0 ? <span className="hi-doc-nivel"><span className="hi-doc-pips" aria-hidden="true">{[1, 2, 3].map(n => <i key={n} data-on={n <= nivelRpi || undefined} />)}</span>Nível {nivelRpi}{NIVEIS_RPI[String(nivelRpi)] ? ` · ${NIVEIS_RPI[String(nivelRpi)]}` : ""}</span> : <span className="hi-doc-nivel" data-vazio="true">Sem RPI ativo</span>}
+            <span className="hi-status"><i aria-hidden="true" /><span>{ativo ? situacao : "Inativo"}</span></span>
           </div>
           {rpiPreenchido.length ? <div className="hi-doc-fatos">{rpiPreenchido.map(([rotulo, valor]) => <Nota key={rotulo} rotulo={rotulo} valor={valor} />)}</div> : <p className="hi-vazio">Registro não preenchido.</p>}
         </div>
+        {arquivados.length > 0 && <details className="hi-rpi-arquivo"><summary>RPIs arquivados ({arquivados.length})</summary>
+          {arquivados.map((r, i) => <details key={r.id}><summary>{rotuloRpi(r, i)}</summary>
+            <ul>{r.historico.map(({ quando, evento }, j) => <li key={j}>{quando.slice(0, 10)} · {evento}</li>)}</ul>
+          </details>)}
+        </details>}
       </section>
 
       <section className="hi-secao hi-arquivo">
@@ -209,11 +239,26 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
     </div>
     {(detalhe || editar || tracoAtivo) && <JanelaMercado titulo={editar ? "Editar dossiê" : tracoAtivo ? nomeTraco(tracoAtivo) : (detalhe === "trajetoria" ? nomeAntecedente : selecionado?.nome) ?? "Formação"} onFechar={() => { setDetalhe(null); setEditar(false); setTraco(null); }}>{fechar => <div className={`hx hi-janela ${oxanium.variable}`}>
       <header><span className="hx-tag">{editar ? "DOSSIÊ // EDIÇÃO" : `DOSSIÊ // ${tracoAtivo?.tipo ?? detalhe}`}</span><button onClick={fechar} aria-label="Fechar"><X size={18} /></button></header>
-      {editar ? <form onSubmit={e => { e.preventDefault(); if (!api.somenteLeitura) api.editarIdentidade?.(rascunho); fechar(); }}>
+      {editar ? <form onSubmit={e => { e.preventDefault(); if (!api.somenteLeitura) {
+        const mudancas = Object.fromEntries(Object.entries(rascunho).filter(([chave, valor]) => dadosAoAbrir.current[chave as keyof IdentityDossier] !== valor));
+        api.editarIdentidade?.(mudancas, alvoEdicao?.id ?? null);
+      }
+      fechar(); }}>
         <div className="hi-editor"><h2>Editar dossiê</h2><p>Os campos em branco não aparecem como anotações na ficha.</p>
-          {grupos.map(g => <fieldset key={g.titulo}><legend>{g.titulo}</legend>{g.campos.map(([chave, rotulo, placeholder]) => <label key={chave} className={longos.has(chave) ? "hi-campo-longo" : ""}><span className="hx-tag">{rotulo}</span>
-            {chave === "situacao_rpi" || chave === "nivel_rpi" ? <select aria-label={rotulo} value={rascunho[chave] ?? ""} onChange={e => setRascunho(d => ({ ...d, [chave]: e.target.value }))}><option value="">Não registrado</option>{(chave === "nivel_rpi" ? [["1", "1 · Básico"], ["2", "2 · Cruzado"], ["3", "3 · Profundo"]] : [["integro", "Íntegro"], ["sinalizado", "Sinalizado"], ["comprometido", "Comprometido"]]).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select> : longos.has(chave) ? <textarea aria-label={rotulo} rows={3} maxLength={5000} value={rascunho[chave] ?? ""} placeholder={placeholder} onChange={e => setRascunho(d => ({ ...d, [chave]: e.target.value }))} /> : <input aria-label={rotulo} maxLength={500} value={rascunho[chave] ?? ""} placeholder={placeholder} onChange={e => setRascunho(d => ({ ...d, [chave]: e.target.value }))} />}
-          </label>)}</fieldset>)}
+          {grupos.filter(g => alvoEdicao || g.titulo !== "Registro imperial ativo").map(g => <fieldset key={g.titulo}><legend>{g.titulo === "Registro imperial ativo" && alvoEdicao ? `Registro imperial · ${alvoEdicao.dados.nome_registrado || `Nível ${alvoEdicao.nivel}`}` : g.titulo}</legend>{g.campos.map(([chave, rotulo, placeholder]) => {
+            const valor = rascunho[chave] ?? "";
+            const atualizar = (novo: string) => setRascunho(d => ({ ...d, [chave]: novo }));
+            return <label key={chave} className={longos.has(chave) ? "hi-campo-longo" : ""}>
+              <span className="hx-tag">{rotulo}</span>
+              {chave === "nivel_rpi" ? <input aria-label={rotulo} value={`${valor} · ${NIVEIS_RPI[valor]}`} readOnly />
+                : chave === "situacao_rpi" ? <select className="hi-situacao-rpi" value={valor} onChange={e => atualizar(e.target.value)}>
+                  <option value="" disabled>Não registrada</option>
+                  {SITUACOES_RPI.map(s => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
+                </select>
+                : longos.has(chave) ? <textarea aria-label={rotulo} rows={3} maxLength={5000} value={valor} placeholder={placeholder} onChange={e => atualizar(e.target.value)} />
+                : <input aria-label={rotulo} maxLength={500} value={valor} placeholder={placeholder} onChange={e => atualizar(e.target.value)} />}
+            </label>;
+          })}</fieldset>)}
         </div><footer><span>Alterações aplicadas ao salvar</span><button type="button" onClick={fechar}>Cancelar</button><button type="submit" className="hi-salvar"><Save size={15} /> Salvar dossiê</button></footer>
       </form> : <div className="hi-detalhe"><EmblemaDetalhe cor={tracoAtivo?.cor ?? (detalhe === "subclasse" ? "#c578d9" : detalhe === "trajetoria" ? "#ff951c" : "#00d4ff")} arte={tracoAtivo ? undefined : detalhe === "classe" && classe ? `/forja/classes/${classe.slug}.webp` : detalhe === "subclasse" && sub ? `/forja/subclasses/${sub.slug}.webp` : undefined}>
         {tracoAtivo ? (tracoAtivo.tipo === "Qualidade" ? <CirclePlus size={58} strokeWidth={1} /> : <TriangleAlert size={58} strokeWidth={1} />) : detalhe === "trajetoria" ? <Route size={58} strokeWidth={1} /> : detalhe === "subclasse" ? <Split size={58} strokeWidth={1} /> : <ShieldCheck size={58} strokeWidth={1} />}

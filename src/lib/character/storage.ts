@@ -807,13 +807,17 @@ export async function advanceCharacterRankingV2(characterId: string, character: 
   return data as CharacterRecord;
 }
 
-export async function updateCharacterSheetPayload(characterId: string, character: Character): Promise<CharacterRecord> {
+export async function updateCharacterSheetPayload(
+  characterId: string,
+  character: Character,
+  esperado?: { carteiraRpi: unknown },
+): Promise<CharacterRecord> {
   const payload = buildPayloadForSave(character);
   const client = await getScopedTableClient();
-  const { data, error } = await client.rpc("update_character_sheet_payload", {
-    p_character_id: characterId,
-    p_payload: payload,
-  });
+  const args = { p_character_id: characterId, p_payload: payload };
+  const { data, error } = esperado
+    ? await client.rpc("update_character_sheet_payload_rpi", { ...args, p_carteira_esperada: esperado.carteiraRpi })
+    : await client.rpc("update_character_sheet_payload", args);
   if (error) {
     throw new CharacterStorageError(`Falha ao salvar ficha do personagem "${characterId}": ${error.message}`, error);
   }

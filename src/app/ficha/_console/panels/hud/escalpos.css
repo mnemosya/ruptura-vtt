@@ -160,3 +160,14 @@
 @media (prefers-reduced-motion: reduce) {
   .hs-motion :is(.hs-corpo, .hs-wire, .hs-wire-dot, .hs-node, .hs-body-caption, .hs-bio-stats, .hs-integrity, .hs-toolbar, .hs-grupo) { animation: hs-fade 100ms ease-out backwards; }
 }
+
+.hs-rpi-ativo {
+  display: inline-flex; align-items: center; padding: 3px 6px;
+  color: var(--hx-ok); border: 1px solid color-mix(in srgb, var(--hx-ok) 55%, transparent);
+  font: 600 10px var(--hx-mono); text-transform: uppercase; white-space: nowrap;
+}
+.rv-seletor-lista.hs-rpi-lista { z-index: 611; }
+.hs-rpi-acoes { align-items: center; margin-top: 10px; }
+.hs-rpi-historico { color: var(--hx-texto); font-size: 12px; }
+.hs-rpi-historico summary { cursor: pointer; color: var(--hx-cy); }
+.hs-rpi-historico time { color: var(--hx-dim); }

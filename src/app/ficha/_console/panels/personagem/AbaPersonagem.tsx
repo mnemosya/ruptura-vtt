@@ -159,7 +159,7 @@ export function AbaPersonagem({
   const codinomeTxt = dossie.codinome || (character as { trajetoria?: { codinome?: string } }).trajetoria?.codinome || "";
   const ranking = (character as { progressao?: { ranking?: RankingV12 } }).progressao?.ranking ?? null;
   const [rpiTxt, rpiCor] = RPI[dossie.situacao_rpi ?? "integro"] ?? RPI.integro;
-  const nivelRpi = ["1", "2", "3"].includes(dossie.nivel_rpi ?? "") ? dossie.nivel_rpi : "1";
+  const nivelRpi = ["1", "2", "3"].includes(dossie.nivel_rpi ?? "") ? dossie.nivel_rpi : null;
   const estados = (character.condicoes_ativas ?? []).filter((c) => c.ativa);
   const pins = api.pins;
   const fixTotal = pins.length <= 4 ? 4 : Math.ceil(pins.length / 4) * 4;
@@ -284,7 +284,7 @@ export function AbaPersonagem({
     </span>
   );
   const nome = <CampoNome nome={character.nome} editavel={ed} onGravar={api.editarNome} compacta={compacta} />;
-  const rpi = <span className="pf-t pf-rpi" style={{ color: rpiCor }}><i />RPI nível {nivelRpi}: {rpiTxt}</span>;
+  const rpi = <span className="pf-t pf-rpi" style={{ color: rpiCor }}><i />{nivelRpi ? `RPI nível ${nivelRpi}: ${rpiTxt}` : "Sem RPI ativo"}</span>;
   const atributos = (
     <div className="pf-atrs">
       {ATRIBUTOS.map((a) => {

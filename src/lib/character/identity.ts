@@ -67,7 +67,7 @@ const nivelValido = (v: unknown): NivelRpi | undefined => {
   return n === 1 || n === 2 || n === 3 ? n : undefined;
 };
 export const modeloDoRpi = (nivel: NivelRpi) => `escalpos_rpi_forjado_nivel_${nivel}`;
-export const nivelDoModeloRpi = (slug?: string) => nivelValido(/^escalpos_rpi_forjado_nivel_([123])$/.exec(slug ?? "")?.[1]);
+export const nivelDoModeloRpi = (slug?: string) => nivelValido(/^(?:escalpos_rpi_forjado_nivel_|rpi_forjado_)([123])$/.exec(slug ?? "")?.[1]);
 
 function camposRpi(dados: IdentityDossier): CamposRpi {
   return Object.fromEntries(CAMPOS_RPI.flatMap(campo => {
@@ -87,7 +87,8 @@ export function lerCarteiraRpi(character: Character): CarteiraRpi {
     const origem = (character as Partial<CharacterV2>).trajetoria?.rpi_forjado;
     const nivel = antigo.nivel_rpi === "" ? undefined : nivelValido(antigo.nivel_rpi ?? origem?.nivel);
     if (nivel) registros.push({
-      id: RPI_INICIAL_ID, nivel, origemRegistro: "inicial", historico: [],
+      id: RPI_INICIAL_ID, nivel, origemRegistro: "inicial",
+      historico: origem && character.metadados?.criado_em ? [{ quando: character.metadados.criado_em, evento: "RPI inicial da Forja" }] : [],
       dados: camposRpi({
         nome_registrado: origem?.nome_registrado, ocupacao: origem?.ocupacao_declarada,
         origem: origem?.origem, situacao_rpi: "integro", ...antigo,
@@ -159,6 +160,37 @@ export function aplicarComandoRpi(character: Character, comando: ComandoRpi, qua
     }
   }
   return gravarCarteiraRpi(character, carteira);
+}
+
+/** Reaplica só as mudanças locais de RPI sobre a carteira remota confirmada. */
+export function reconciliarCarteiraRpi(base: Character, local: Character, servidor: Character): Character {
+  if (JSON.stringify(base.metadados?.carteira_rpi) === JSON.stringify(servidor.metadados?.carteira_rpi)) return local;
+  const anterior = lerCarteiraRpi(base);
+  const minha = lerCarteiraRpi(local);
+  const remota = lerCarteiraRpi(servidor);
+  const porId = new Map(remota.registros.map(r => [r.id, r]));
+  const basePorId = new Map(anterior.registros.map(r => [r.id, r]));
+  for (const r of minha.registros) {
+    const antes = basePorId.get(r.id);
+    const outro = porId.get(r.id);
+    if (!outro && !antes) {
+      porId.set(r.id, r);
+      continue;
+    }
+    if (!outro || JSON.stringify(r) === JSON.stringify(antes)) continue;
+    const dados = { ...outro.dados };
+    for (const campo of CAMPOS_RPI) {
+      if (antes?.dados[campo] !== r.dados[campo] && r.dados[campo] !== undefined) dados[campo] = r.dados[campo];
+    }
+    const eventos = new Map([...outro.historico, ...r.historico].map(h => [JSON.stringify(h), h]));
+    porId.set(r.id, {
+      ...outro, dados, arquivado: outro.arquivado || r.arquivado,
+      historico: [...eventos.values()].sort((a, b) => a.quando.localeCompare(b.quando)),
+    });
+  }
+  const candidato = minha.ativoId !== anterior.ativoId ? minha.ativoId : remota.ativoId;
+  const ativoId = candidato && porId.has(candidato) && !porId.get(candidato)?.arquivado ? candidato : null;
+  return gravarCarteiraRpi(local, { ativoId, registros: [...porId.values()] });
 }
 
 export function editarDossiePersonagem(character: Character, dados: IdentityDossier, rpiId: string | null, quando: string): Character {

@@ -587,6 +587,7 @@ export function IdentityAside({
   const ranking = (character as { progressao?: { ranking?: string } }).progressao?.ranking ?? null;
 
   const registroIdentidade = readCharacterIdentity(api.character);
+  const temRpiAtivo = !!registroIdentidade.nivel_rpi;
   if (["integro", "sinalizado", "comprometido"].includes(registroIdentidade.situacao_rpi ?? "")) situacaoRpi = registroIdentidade.situacao_rpi as SituacaoRpi;
   if (["1", "2", "3"].includes(registroIdentidade.nivel_rpi ?? "")) nivelRpi = Number(registroIdentidade.nivel_rpi) as NivelRpi;
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
@@ -707,9 +708,9 @@ export function IdentityAside({
           Cabeçalho e leitura são irmãos do quadro, em fluxo, não
           camadas por cima dele: sobrepostos, o retrato vazava por
           baixo do texto em qualquer altura que não fosse a prevista. */}
-      <div className="rc-nric-card" data-rpi={situacaoRpi}>
+      <div className="rc-nric-card" data-rpi={temRpiAtivo ? situacaoRpi : undefined}>
       <CabecalhoModulo id="ID://BIOMÉTRICO">
-        <span className="rc-bio-selo">{SELO_RPI[situacaoRpi]}</span>
+        <span className="rc-bio-selo">{temRpiAtivo ? SELO_RPI[situacaoRpi] : "Sem RPI ativo"}</span>
       </CabecalhoModulo>
       <div className="rc-avatar-wrap">
       {leitura ? (
@@ -812,7 +813,7 @@ export function IdentityAside({
         {/* A leitura vem DEPOIS do nome: primeiro quem a pessoa diz
             ser, depois o que o registro responde sobre isso. */}
         <dl className="rc-bio-leitura">
-          {leituraRpi(situacaoRpi, nivelRpi).map(([campo, valor]) => (
+          {temRpiAtivo && leituraRpi(situacaoRpi, nivelRpi).map(([campo, valor]) => (
             <Fragment key={campo}>
               <dt>{campo}</dt>
               <dd>{valor}</dd>

@@ -1,4 +1,5 @@
 import { mochilaInicial } from "../character/backpacks";
+import { lerCarteiraRpi } from "../character/identity";
 /**
  * Criação de personagem RUPTURA v1.2 no Ranking F.
  *
@@ -363,6 +364,8 @@ export function buildCharacterV2(choices: CreationChoicesV12, ctx: CreationConte
     },
     metadados: { schema_version: RUPTURA_V12_CHARACTER_SCHEMA_VERSION, criado_em: agora },
   };
+
+  if (character.metadados) character.metadados.carteira_rpi = lerCarteiraRpi(character);
 
   const final = validateCharacterV2(character);
   if (!final.ok) return { ok: false, errors: final.errors };

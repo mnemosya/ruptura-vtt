@@ -145,10 +145,15 @@ export async function comprarNoMercadoAction(campaignId: string, characterId: st
       if (!consumido.ok) return { ok: false, erro: "Não foi possível instalar a ARS." };
       proximo = consumido.character;
     }
-    const salvo = await updateCharacterSheetPayload(characterId, proximo);
+    const carteiraRpi = personagem.metadados?.carteira_rpi ?? null;
+    const protegerRpi = carteiraRpi !== null || proximo.metadados?.carteira_rpi != null;
+    const salvo = await updateCharacterSheetPayload(characterId, proximo, protegerRpi ? { carteiraRpi } : undefined);
     await addLog({ campaignId, characterId, type: "market_purchase", visibility: "public", payload: { comprador_id: characterId, comprador: record.name, destinatario_id: characterId, destinatario: record.name, carteira: "aretz_informal", item_slug: slug, item_nome: item.nome, quantidade, preco_unitario: precoUnitario, total: compra.totalCost, regiao_ars: regiaoArs ?? null } }).catch(() => undefined);
     return { ok: true, dados: salvo };
   } catch (e) {
+    if (e instanceof Error && e.message.includes("rpi_conflito")) {
+      return { ok: false, erro: "A carteira de RPI mudou em outra aba. Tente a compra novamente." };
+    }
     return { ok: false, erro: mensagemDeErro(e, "Falha ao concluir a compra.") };
   }
 }

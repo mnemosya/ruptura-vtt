@@ -295,7 +295,8 @@ export interface ConsoleApi {
     testeComBrecha?: (pedido: Omit<import("../../mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel").RegistrarRolagemPericiaParams,
       "campaignId" | "characterId" | "usarBrecha">) => Promise<{ erro?: string }>;
   };
-  editarIdentidade?: (dados: import("../../../lib/character/identity").IdentityDossier) => void;
+  editarIdentidade?: (dados: import("../../../lib/character/identity").IdentityDossier, rpiId?: string | null) => void;
+  alterarRpi?: (comando: import("../../../lib/character/identity").ComandoRpi) => void;
 
   /** Pins (referência tipada, nunca cópia da entidade). */
   pins: ConsolePin[];

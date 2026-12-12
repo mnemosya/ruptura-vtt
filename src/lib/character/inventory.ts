@@ -1,3 +1,4 @@
+import { aplicarComandoRpi, nivelDoModeloRpi } from "./identity";
 import { ehMochilaMk } from "./backpacks";
 import { resumoDeCarga } from "./carga";
 import { equipmentPositions, occupiedEquipmentPositions } from "./equipmentPositions";
@@ -1133,6 +1134,15 @@ export function purchaseItem(params: {
   const walletAfter = params.permitirSaldoInsuficiente ? Math.max(0, saldoAtual - totalCost) : saldoAtual - totalCost;
   const valorPago = params.permitirSaldoInsuficiente ? Math.min(saldoAtual, totalCost) : totalCost;
   const saldoDevido = params.permitirSaldoInsuficiente ? Math.max(0, totalCost - saldoAtual) : 0;
+
+  const nivelRpi = nivelDoModeloRpi(item.slug);
+  if (nivelRpi) {
+    let proximo: Character = { ...character, carteira: { ...carteira, [walletId]: walletAfter } };
+    for (let i = 0; i < quantidadeKits; i++) {
+      proximo = aplicarComandoRpi(proximo, { tipo: "registrar", id: crypto.randomUUID(), nivel: nivelRpi }, nowIso);
+    }
+    return { character: proximo, ok: true, totalCost, walletBefore: saldoAtual, walletAfter, valorPago, saldoDevido };
+  }
 
   // Aljava: item solo, não empilhável por quantidade (cada unidade
   // comprada é uma Aljava PRÓPRIA e independente — nunca uma instância

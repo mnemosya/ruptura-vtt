@@ -180,6 +180,7 @@ import { lerPermissaoNaFicha } from "../../../lib/campaign/sessionActions";
 import { resolverPericia, rollPericia, type PreparedRoll } from "../../../lib/dice";
 import { addLog } from "../../../lib/table/storage";
 import type { Campaign, TableLogVisibility } from "../../../lib/table";
+import { aplicarComandoRpi, editarDossiePersonagem, lerCarteiraRpi, nivelDoModeloRpi, reconciliarCarteiraRpi } from "../../../lib/character/identity";
 import { useCharacterRealtime } from "../../../lib/realtime/useCharacterRealtime";
 import { describeRealtimeStatus } from "../../../lib/realtime/tableRealtime";
 import { CharacterSheetTabs, type TabId } from "./components/CharacterSheetTabs";
@@ -790,6 +791,12 @@ export default function CharacterSheetClient({
     }
   }
 
+  function salvarFichaNaMesa(id: string, personagem: Character) {
+    const carteiraRpi = lastSyncedCharacterRef.current.metadados?.carteira_rpi ?? null;
+    const protegerRpi = carteiraRpi !== null || personagem.metadados?.carteira_rpi != null;
+    return updateCharacterSheetPayload(id, personagem, protegerRpi ? { carteiraRpi } : undefined);
+  }
+
   async function handleSave() {
     if (somenteLeitura) return;
     // Defesa em profundidade: a ficha real (/ficha) só edita o
@@ -813,7 +820,7 @@ export default function CharacterSheetClient({
       const toSave = normalizeCharacter(character, derivados);
       const record =
         mode === "product" && selectedCampaignId
-          ? await updateCharacterSheetPayload(characterId as string, toSave)
+          ? await salvarFichaNaMesa(characterId as string, toSave)
           : await updateCharacter(characterId as string, toSave);
       lastSyncedCharacterRef.current = record.payload;
       setCharacter(record.payload);
@@ -919,6 +926,12 @@ export default function CharacterSheetClient({
    * servidor com a versão local, de forma explícita e intencional).
    */
   function handleKeepLocalCharacter() {
+    if (pendingRemoteCharacter) {
+      const reconciliado = reconciliarCarteiraRpi(lastSyncedCharacterRef.current, characterRef.current, pendingRemoteCharacter);
+      lastSyncedCharacterRef.current = pendingRemoteCharacter;
+      characterRef.current = reconciliado;
+      setCharacter(reconciliado);
+    }
     setPendingRemoteCharacter(null);
     setCharacterDataSyncState("synced");
   }
@@ -2877,7 +2890,21 @@ export default function CharacterSheetClient({
    */
   function handleInstallEscalpo(contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao) {
     const current = characterRef.current;
-    let next = installEscalpo(current, { contentId, regiaoArs, nowIso: new Date().toISOString() });
+    if (somenteLeitura) return;
+    const agora = new Date().toISOString();
+    const nivelRpi = nivelDoModeloRpi(contentId);
+    if (nivelRpi) {
+      const pendente = current.inventario?.find(i => i.itemSlug === contentId && i.quantidade > 0);
+      const consumido = pendente ? removeQuantityFromInventory(current, pendente.id, 1, agora) : null;
+      if (consumido && !consumido.ok) return;
+      const registrado = aplicarComandoRpi(consumido?.character ?? current,
+        { tipo: "registrar", id: crypto.randomUUID(), nivel: nivelRpi }, agora);
+      characterRef.current = registrado;
+      setCharacter(registrado);
+      addLogEntry("condicao", `RPI Forjado nível ${nivelRpi} registrado.`);
+      return;
+    }
+    let next = installEscalpo(current, { contentId, regiaoArs, nowIso: agora });
     if (next === current) return;
     if (contentId === "escalpos_armadura_reativa_subdermica_ars") {
       const comprado = (current.inventario ?? []).find(i => i.itemSlug === contentId && i.quantidade > 0);
@@ -3324,7 +3351,7 @@ export default function CharacterSheetClient({
   async function persistCharacterAuto(nextCharacter: Character, oQueFalhou: string) {
     const isConnected = Boolean(characterId && selectedCampaignId);
     if (!isConnected) return; // Modo local (sem mesa/personagem salvo) — nada a persistir, sem erro.
-    if (somenteLeitura || curaClasseEmVooRef.current) return;
+    if (somenteLeitura || curaClasseEmVooRef.current || pendingRemoteCharacter) return;
 
     // Já tem uma gravação no ar: esta vira a pendente e sai. Quem está
     // em voo grava este payload assim que voltar — nunca duas subindo
@@ -3346,7 +3373,7 @@ export default function CharacterSheetClient({
           );
           const record =
             mode === "product" && selectedCampaignId
-              ? await updateCharacterSheetPayload(characterId as string, toSave)
+              ? await salvarFichaNaMesa(characterId as string, toSave)
               : await updateCharacter(characterId as string, toSave);
           // Outra gravação começou enquanto esta ia e voltava: o payload
           // desta já é passado. Ela FOI gravada (a de agora vai por cima no
@@ -3357,6 +3384,13 @@ export default function CharacterSheetClient({
           setCharacter(record.payload);
           setSaveState("saved");
         } catch (err) {
+          if (err instanceof Error && err.message.includes("rpi_conflito")) {
+            gravacaoPendenteRef.current = null;
+            await refetchCharacterFromRealtime();
+            setSaveState("error");
+            setErrorMessage("O RPI foi alterado em outra aba. Confira a versão do servidor antes de salvar.");
+            break;
+          }
           setSaveState("error");
           setErrorMessage(
             err instanceof Error
@@ -3541,14 +3575,14 @@ export default function CharacterSheetClient({
    * pedindo confirmação — sair do modo pelo ✓ é o commit.
    */
   useEffect(() => {
-    if (sheetMode === "evolucao") return;
+    if (sheetMode === "evolucao" || pendingRemoteCharacter) return;
     if (JSON.stringify(character) === JSON.stringify(lastSyncedCharacterRef.current)) return;
     const id = setTimeout(() => { void persistCharacterAuto(characterRef.current, "Mudança na ficha"); }, 400);
     return () => clearTimeout(id);
     // `character` é a única dependência de verdade: o resto é lido de
     // refs, que não disparam efeito e sempre trazem o valor atual.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [character, sheetMode]);
+  }, [character, sheetMode, pendingRemoteCharacter]);
 
   async function persistEvolucao(nextCharacter: Character) {
     await persistCharacterAuto(nextCharacter, "Evolução aplicada");
@@ -4120,9 +4154,21 @@ export default function CharacterSheetClient({
         }).catch(avisarFalhaLogMesa);
       },
     },
-    editarIdentidade: (dados) => {
+    editarIdentidade: (dados, rpiId) => {
       if (somenteLeitura) return;
-      setCharacter(prev => ({ ...prev, metadados: { ...prev.metadados, schema_version: prev.metadados?.schema_version ?? 1, identidade: dados } }));
+      const atual = characterRef.current;
+      const alvo = rpiId === undefined ? lerCarteiraRpi(atual).ativoId : rpiId;
+      const prox = editarDossiePersonagem(atual, dados, alvo, new Date().toISOString());
+      characterRef.current = prox;
+      setCharacter(prox);
+    },
+    alterarRpi: (comando) => {
+      if (somenteLeitura || comando.tipo === "registrar") return;
+      const atual = characterRef.current;
+      const prox = aplicarComandoRpi(atual, comando, new Date().toISOString());
+      if (prox === atual) return;
+      characterRef.current = prox;
+      setCharacter(prox);
     },
 
     rolarAtributo: (id) => {
