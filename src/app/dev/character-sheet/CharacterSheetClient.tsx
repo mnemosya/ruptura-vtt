@@ -140,6 +140,9 @@ import {
   getVertenteCd,
   checkSpellVertenteLevel,
   installEscalpo,
+  instalarDoInventario,
+  instalarModulo,
+  removerModulo,
   removeInstalledEscalpo,
   definirDesgasteEscalpo,
   ativarArs,
@@ -179,6 +182,7 @@ import { catalogWithMarketEscalpos } from "../../../lib/character/marketEscalpos
 import { lerPermissaoNaFicha } from "../../../lib/campaign/sessionActions";
 import { resolverPericia, rollPericia, type PreparedRoll } from "../../../lib/dice";
 import { addLog } from "../../../lib/table/storage";
+import { mandarParaBandoAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/bandoPainel";
 import type { Campaign, TableLogVisibility } from "../../../lib/table";
 import { aplicarComandoRpi, editarDossiePersonagem, lerCarteiraRpi, nivelDoModeloRpi, reconciliarCarteiraRpi } from "../../../lib/character/identity";
 import { useCharacterRealtime } from "../../../lib/realtime/useCharacterRealtime";
@@ -2582,6 +2586,41 @@ export default function CharacterSheetClient({
     }
   }
 
+  /** Manda a instância inteira para o inventário do bando (transação do servidor). */
+  async function handleSendItemToCrew(instanceId: string) {
+    if (!selectedCampaignId || !characterId) return;
+    try {
+      // Esvazia o autosave pendente e grava a ficha atual antes de a RPC
+      // comparar o snapshot. Falha de gravação interrompe tudo.
+      const prazo = Date.now() + 5000;
+      while (gravacaoEmVooRef.current || gravacaoPendenteRef.current) {
+        if (Date.now() > prazo) throw new Error("A gravação da ficha ainda está em andamento. Tente novamente.");
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const atual = characterRef.current;
+      const paraSalvar = normalizeCharacter(
+        atual,
+        computeDerivedStats(atual.atributos, regras, atual.mana_bonus_ruptura ?? 0, characterDerivedFormulas(atual)),
+      );
+      const fichaSalva = mode === "product"
+        ? await updateCharacterSheetPayload(characterId, paraSalvar)
+        : await updateCharacter(characterId, paraSalvar);
+      lastSyncedCharacterRef.current = fichaSalva.payload;
+      const nome = atual.inventario?.find((i) => i.id === instanceId)?.itemNome ?? "Item";
+      const r = await mandarParaBandoAction(selectedCampaignId, characterId, instanceId);
+      if (!r.ok || !r.dados) {
+        addLogEntry("recurso", `Não foi para o bando: ${r.erro ?? "transferência recusada"}`);
+        return;
+      }
+      characterRef.current = r.dados.character;
+      lastSyncedCharacterRef.current = r.dados.character;
+      setCharacter(r.dados.character);
+      addLogEntry("recurso", `${nome} foi para o inventário do bando.`);
+    } catch (err) {
+      addLogEntry("recurso", err instanceof Error ? `Não foi para o bando: ${err.message}` : "Não foi para o bando.");
+    }
+  }
+
   /**
    * Instalar runa em item (aba Inventário, checkpoint v0.56) — cria só
    * uma referência passiva na instância do item (`installRuneOnItem`,
@@ -2888,13 +2927,13 @@ export default function CharacterSheetClient({
    * referência passiva ao modelo (`installEscalpo`, `lib/character/
    * escalpos.ts`); nenhum efeito mecânico é aplicado nesta fase.
    */
-  function handleInstallEscalpo(contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao) {
+  function handleInstallEscalpo(contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao, instanceId?: string) {
     const current = characterRef.current;
     if (somenteLeitura) return;
     const agora = new Date().toISOString();
     const nivelRpi = nivelDoModeloRpi(contentId);
     if (nivelRpi) {
-      const pendente = current.inventario?.find(i => i.itemSlug === contentId && i.quantidade > 0);
+      const pendente = current.inventario?.find(i => (instanceId ? i.id === instanceId : i.itemSlug === contentId) && i.quantidade > 0);
       const consumido = pendente ? removeQuantityFromInventory(current, pendente.id, 1, agora) : null;
       if (consumido && !consumido.ok) return;
       const registrado = aplicarComandoRpi(consumido?.character ?? current,
@@ -2904,20 +2943,24 @@ export default function CharacterSheetClient({
       addLogEntry("condicao", `RPI Forjado nível ${nivelRpi} registrado.`);
       return;
     }
-    let next = installEscalpo(current, { contentId, regiaoArs, nowIso: agora });
+    // A ARS comprada e ainda na mochila também sai quando registrada pelo catálogo.
+    const doInventario = instanceId ?? (contentId === "escalpos_armadura_reativa_subdermica_ars"
+      ? current.inventario?.find(i => i.itemSlug === contentId && i.quantidade > 0)?.id : undefined);
+    const next = doInventario
+      ? instalarDoInventario(current, { instanceId: doInventario, regiaoArs, nowIso: agora })
+      : installEscalpo(current, { contentId, regiaoArs, nowIso: agora });
     if (next === current) return;
-    if (contentId === "escalpos_armadura_reativa_subdermica_ars") {
-      const comprado = (current.inventario ?? []).find(i => i.itemSlug === contentId && i.quantidade > 0);
-      if (comprado) {
-        const consumido = removeQuantityFromInventory(next, comprado.id, 1, new Date().toISOString());
-        if (!consumido.ok) return;
-        next = consumido.character;
-      }
-    }
     characterRef.current = next;
     setCharacter(next);
     const escalpo = escalposIniciais.find((e) => e.slug === contentId);
     addLogEntry("condicao", `Escalpo instalado: ${escalpo?.nome ?? contentId}${regiaoArs ? ` (${({ bracos: "Braços", cabeca: "Cabeça", pernas: "Pernas", tronco: "Tronco" } as const)[regiaoArs]})` : ""}.`);
+  }
+
+  function handleModuloEscalpo(next: Character, texto: string) {
+    if (somenteLeitura || next === characterRef.current) return;
+    characterRef.current = next;
+    setCharacter(next);
+    addLogEntry("condicao", texto);
   }
 
   function handleRemoveEscalpo(instanceId: string) {
@@ -4044,6 +4087,8 @@ export default function CharacterSheetClient({
       erro: escalposError,
       instalar: handleInstallEscalpo,
       remover: handleRemoveEscalpo,
+      instalarModulo: (instanceId, escalpoId) => handleModuloEscalpo(instalarModulo(characterRef.current, { instanceId, escalpoId, nowIso: new Date().toISOString() }), "Módulo de escalpo instalado."),
+      removerModulo: (escalpoId, moduloId) => handleModuloEscalpo(removerModulo(characterRef.current, escalpoId, moduloId), "Módulo de escalpo removido."),
       definirDesgaste: handleDefinirDesgasteEscalpo,
       ativarArs: handleAtivarArs,
       desativarArs: handleDesativarArs,
@@ -4083,6 +4128,7 @@ export default function CharacterSheetClient({
     editarAtributo: updateAtributo,
     editarPericia: updatePericia,
     editarNome: (nome) => setCharacter((prev) => ({ ...prev, nome })),
+    mandarParaBando: mode === "product" && selectedCampaignId && characterId && !somenteLeitura ? handleSendItemToCrew : undefined,
     oficina: { authorId: characterId ?? "local", aplicar: command => {
       if (somenteLeitura) return "Ficha em modo de leitura.";
       const current=characterRef.current; const instance=current.inventario?.find(i=>i.id===command.itemId);

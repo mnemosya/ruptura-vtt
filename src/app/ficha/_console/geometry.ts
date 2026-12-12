@@ -85,13 +85,13 @@ export const INSET_MAXIMIZADO = 12;
 
 /**
  * Largura do trilho de abas (spec "JANELA CONSOLE" — `.rc-tabrail`,
- * 53px). Desde que o trilho virou IRMÃO de `.rc-window` (fora do
+ * 61px: abas quadradas de 44px + 8px de cada lado + 1px de borda). Desde que o trilho virou IRMÃO de `.rc-window` (fora do
  * conteúdo interno, sempre visível), a largura total visível da janela
  * é `w + TABLIST_W`, não só `w` — sem descontar isso aqui, maximizar
  * ou arrastar o resize até o fim empurrava o trilho pra fora da
  * viewport (cortado do lado direito).
  */
-export const TABLIST_W = 53;
+export const TABLIST_W = 61;
 
 /**
  * Soma de tudo que fica ACIMA/ABAIXO da coluna 1 na vertical, dentro

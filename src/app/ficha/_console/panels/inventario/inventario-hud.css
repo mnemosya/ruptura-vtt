@@ -53,7 +53,7 @@
    mesmo recuo por dentro, para o conteúdo não sair do lugar. */
 .ih-topo-linha {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  margin: 0 -24px; padding: 0 24px;
+  margin: 0 -24px; padding: 4px 24px 0; /* texto das abas a 24px do topo, igual à lateral */
   border-bottom: 1px solid color-mix(in srgb, var(--ih-cy) 14%, transparent);
 }
 .ih-abas { display: flex; align-items: flex-end; gap: 20px; }

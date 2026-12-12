@@ -6,7 +6,7 @@ import { FichaItemModal, type PecaHud } from "../hud/EquipamentoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import { IconeLinhaLista, LinhaLista } from "../LinhaLista";
 import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, Hand, ListChecks, Package, Search, Shirt, Trash2, Warehouse, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, Hand, ListChecks, Package, Search, Shirt, Trash2, Users, Warehouse, X, Zap } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ItemCategoryIcon } from "../../../../_design/itemIcons";
 
@@ -75,9 +75,17 @@ export interface ItemHud {
   linhas?: { rotulo: string; valor: string }[];
   propriedades?: string[];
   usavel: boolean;
+  /** Objeto de handout: o botão principal vira "Examinar" e abre o documento. */
+  examinar?: boolean;
 }
 
-export interface DestinoHud { id: string; rotulo: string; motivo: string | null }
+export interface DestinoHud {
+  id: string; rotulo: string; motivo: string | null;
+  /** Texto e ícone prontos, para quem usa o rodapé fora do Console (o Bando). */
+  acao?: string; icone?: ReactNode;
+  /** Vira o botão grande do menu e do rodapé, no lugar de "Usar"/"Ver item". */
+  principal?: boolean;
+}
 
 export interface PropsInventarioHud {
   itens: ItemHud[];
@@ -168,7 +176,11 @@ export function InventarioHud(props: PropsInventarioHud) {
     // A alteração é imediata; só a linha visual permanece durante a saída.
     acao();
   };
-  const moverItem = (id: string, destino: string) => animarAcao(id, "mover", () => props.onMover(id, destino));
+  const moverItem = (id: string, destino: string) => {
+    // Instalar leva uma unidade só: com pilha, a linha fica.
+    if (destino.startsWith("instalar") && (itens.find(i => i.id === id)?.quantidade ?? 1) > 1) return props.onMover(id, destino);
+    animarAcao(id, "mover", () => props.onMover(id, destino));
+  };
   const descartarItem = (id: string) => animarAcao(id, "descartar", () => props.onDescartar(id));
   const itensAnimados = itens.filter(item => !saidas[item.id]);
   Object.values(saidas).sort((a, b) => a.indice - b.indice).forEach(saida => itensAnimados.splice(Math.min(saida.indice, itensAnimados.length), 0, saida.item));
@@ -331,7 +343,7 @@ export function InventarioHud(props: PropsInventarioHud) {
             onGerenciarSuporte={props.onGerenciarSuporte ? () => { props.onGerenciarSuporte?.(selecionado.id); setAncora(null); } : undefined}
             destinos={props.destinosDe(selecionado)}
             onFechar={() => setAncora(null)}
-            onUsar={() => props.onUsar(selecionado.id)}
+            onUsar={() => { props.onUsar(selecionado.id); if (selecionado.examinar) setAncora(null); }}
             onAjustar={(d) => props.onAjustar(selecionado.id, d)}
             onMover={(d) => { moverItem(selecionado.id, d); setAncora(null); }}
             onDescartar={() => { descartarItem(selecionado.id); setAncora(null); }} />
@@ -666,7 +678,7 @@ function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, dest
                 </div>
                 <button type="button" className="ih-usar" disabled={!it.usavel} onClick={onUsar}
                   title={it.usavel ? undefined : "Este item não declara uso automatizável."}>
-                  {it.usavel ? "Usar" : "Passivo"}
+                  {it.examinar ? "Examinar" : it.usavel ? "Usar" : "Passivo"}
                 </button>
                 <button type="button" className="ih-quad" data-ativo={movendo || undefined} aria-expanded={movendo}
                   onClick={() => setMovendo((m) => !m)} title="Mover"><Glifo d={IC.mover} tam={16} /></button>
@@ -762,8 +774,12 @@ function Descartar({ onFeito }: { onFeito: () => void }) {
  * e "⋯" com o resto — cada destino com nome e, isolado, Descartar com
  * confirmação.
  */
-function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMover, onDescartar, onGerenciarSuporte }: {
+export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMover, onDescartar, onGerenciarSuporte, acao, travarQuantidade }: {
   onGerenciarSuporte?: () => void;
+  /** Botão principal no lugar de "Usar" (o Bando põe Pegar/Devolver). */
+  acao?: { rotulo: string; agir: () => void };
+  /** Quantidade só para ler (item com outra pessoa). */
+  travarQuantidade?: boolean;
   item: ItemHud; podeCrescer: boolean; destinos: DestinoHud[];
   onUsar: () => void; onAjustar: (d: number) => void; onMover: (destino: string) => void; onDescartar: () => void;
 }) {
@@ -778,19 +794,23 @@ function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMove
     window.addEventListener("keydown", tecla, true);
     return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
   }, [menu]);
+  const principal = destinos.find((d) => d.principal && d.motivo == null);
+  const outros = destinos.filter((d) => d.motivo == null && d !== principal);
   return (
     <div className="ih-modal-acoes" ref={ref}>
       <span className="ih-modal-acoes-qtd">
-        <button type="button" disabled={it.quantidade <= 1} onClick={() => onAjustar(-1)} aria-label="Diminuir quantidade">−</button>
-        <ResourceValueCard atual={it.quantidade} max={podeCrescer ? 9999 : it.quantidade} min={1} rotulo="Quantidade" mostrarMax={false}
+        <button type="button" disabled={travarQuantidade || it.quantidade <= 1} onClick={() => onAjustar(-1)} aria-label="Diminuir quantidade">−</button>
+        <ResourceValueCard atual={it.quantidade} max={podeCrescer && !travarQuantidade ? 9999 : it.quantidade} min={travarQuantidade ? it.quantidade : 1} rotulo="Quantidade" mostrarMax={false}
           className="ih-modal-acoes-valor" inputClassName="ih-modal-acoes-input" testIdPrefix="console-inv"
           onGravar={(v) => { if (v !== it.quantidade) onAjustar(v - it.quantidade); }} />
-        <button type="button" disabled={!podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
+        <button type="button" disabled={travarQuantidade || !podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
         <small>unid.</small>
       </span>
       <span style={{ flex: 1 }} />
       {onGerenciarSuporte && <button type="button" className="ih-modal-acoes-usar" onClick={onGerenciarSuporte}>Munição</button>}
-      {it.usavel && <button type="button" className="ih-modal-acoes-usar" onClick={onUsar}>Usar</button>}
+      {acao ? <button type="button" className="ih-modal-acoes-usar" onClick={acao.agir}>{acao.rotulo}</button>
+        : principal ? <button type="button" className="ih-modal-acoes-usar" onClick={() => onMover(principal.id)}>{rotuloDestino(principal)}</button>
+        : it.usavel && <button type="button" className="ih-modal-acoes-usar" onClick={onUsar}>{it.examinar ? "Examinar" : "Usar"}</button>}
       <button type="button" className="ih-modal-acoes-mais" data-on={menu || undefined} aria-expanded={menu} aria-haspopup="menu"
         aria-label="Mais ações" onClick={() => setMenu((m) => !m)}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
@@ -798,12 +818,12 @@ function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMove
       {menu && (
         <div className="ih-modal-acoes-menu" role="menu">
           {/* Só os destinos possíveis — os indisponíveis só poluíam a lista. */}
-          {destinos.filter((d) => d.motivo == null).map((d) => (
+          {outros.map((d) => (
             <button key={d.id} type="button" role="menuitem" className="ih-modal-acoes-item" onClick={() => { setMenu(false); onMover(d.id); }}>
               {iconeDestino(d)}{rotuloDestino(d)}
             </button>
           ))}
-          {destinos.some((d) => d.motivo == null) && <span className="ih-modal-acoes-sep" />}
+          {outros.length > 0 && <span className="ih-modal-acoes-sep" />}
           <button type="button" role="menuitem" className="ih-modal-acoes-item" data-perigo data-confirmando={confirmando || undefined}
             onClick={() => { if (confirmando) { setMenu(false); onDescartar(); } else setConfirmando(true); }}>
             <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para descartar" : "Descartar"}
@@ -816,7 +836,9 @@ function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMove
 
 /** Texto da ação de cada destino: guardar, mover ou equipar — com o lugar por extenso. */
 function rotuloDestino(d: DestinoHud): string {
+  if (d.acao) return d.acao;
   const lugar = d.rotulo.toLowerCase();
+  if (d.id === "bando") return "Mandar para o bando";
   if (d.id === "abrigo") return "Guardar no abrigo";
   if (d.id === "mochila") return "Guardar na mochila";
   if (d.id.startsWith("suporte:")) return `Colocar em ${d.rotulo}`;
@@ -829,6 +851,8 @@ function rotuloDestino(d: DestinoHud): string {
 
 /** Ícone de cada destino no menu "⋯". */
 function iconeDestino(d: DestinoHud) {
+  if (d.icone) return d.icone;
+  if (d.id === "bando") return <Users aria-hidden="true" />;
   if (d.id === "abrigo") return <Warehouse aria-hidden="true" />;
   if (d.id === "mochila") return <Package aria-hidden="true" />;
   if (d.id.startsWith("suporte:")) return <ArrowRightLeft aria-hidden="true" />;
@@ -840,8 +864,9 @@ function iconeDestino(d: DestinoHud) {
 /**
  * Menu do botão direito numa linha do inventário — o mesmo desenho do
  * menu da aba Equipamentos (`.hx-menu`): cabeçalho com o item, a ação
- * principal em barra (Usar, quando o item tem uso; senão Ver item), o
- * resto em lista com ícones e Descartar isolado, com confirmação.
+ * principal em barra (a do item, como Instalar; senão Usar, quando há
+ * uso; senão Ver item), o resto em lista e Descartar isolado, com
+ * confirmação.
  */
 function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsar, onMover, onDescartar }: {
   item: ItemHud; x: number; y: number; destinos: DestinoHud[];
@@ -862,7 +887,8 @@ function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsa
   }, [x, y, onFechar]);
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const verItem = () => { const linha = document.querySelector<HTMLElement>(`.ih-lin[data-id="${it.id}"]`); if (linha) onVer(linha); };
-  const possiveis = destinos.filter((d) => d.motivo == null);
+  const principal = destinos.find((d) => d.principal && d.motivo == null);
+  const possiveis = destinos.filter((d) => d.motivo == null && d !== principal);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${it.nome}`}
@@ -872,9 +898,10 @@ function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsa
         icone={<ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={18} strokeWidth={1.6} />}
         detalhes={<><span>{it.categoriaRotulo}</span>{it.quantidade > 1 && <span>×{it.quantidade}</span>}</>}
       />
-      <AcaoPrincipalMenuItemHud rotulo={it.usavel ? "Usar" : "Ver item"} agir={fazer(it.usavel ? onUsar : verItem)} />
+      <AcaoPrincipalMenuItemHud rotulo={principal ? rotuloDestino(principal) : it.examinar ? "Examinar" : it.usavel ? "Usar" : "Ver item"}
+        agir={fazer(principal ? () => onMover(principal.id) : it.usavel ? onUsar : verItem)} />
       <div className="hx-menu-secao">
-        {it.usavel && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(verItem)}><Eye aria-hidden="true" />Ver item</button>}
+        {(principal || it.usavel) && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(verItem)}><Eye aria-hidden="true" />Ver item</button>}
         {possiveis.map((d) => (
           <button key={d.id} type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onMover(d.id))}>{iconeDestino(d)}{rotuloDestino(d)}</button>
         ))}

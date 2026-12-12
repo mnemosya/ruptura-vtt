@@ -854,6 +854,8 @@ export interface Character {
     /** subtipo do modelo no momento da compra (ex.: "corpo_a_corpo") — checkpoint v0.56, usado só para checar compatibilidade de runa. */
     subtipo?: string;
     quantidade: number;
+    /** Handout de item que virou este item (id da página). Ver `lib/campaign/handoutItem.ts`. */
+    origemHandout?: string;
     /** Mesmo vocabulário de `ItemLoadoutState` (inventory.ts), repetido
         aqui porque `Character` não importa daquele módulo. "abrigo" =
         guardado fora do corpo (não pesa) — ver carga.ts. */
@@ -999,6 +1001,9 @@ export interface Character {
     arsMitAtual?: number;
     desgaste?: 0 | 1 | 2;
     instaladoEm: string;
+    /** Item que saiu do inventário na instalação — volta para a mochila se ela for removida. */
+    itemOrigem?: import("./inventory").InventoryItemInstance;
+    modulos?: import("./inventory").InventoryItemInstance[];
   }[];
   /**
    * Efeitos temporários/buffs ativos e histórico (checkpoint pós-v0.71)

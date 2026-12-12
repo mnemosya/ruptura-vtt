@@ -26,6 +26,7 @@
 @import "./_design/veuDeEntrada.css";
 /* Reservas com a medida das fontes de verdade (sem salto quando elas chegam). */
 @import "./_design/fontes-reserva.css";
+@import "./_design/dica.css";
 
 :root {
   color-scheme: dark;

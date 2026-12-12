@@ -14,6 +14,7 @@
  */
 
 import type { Character } from "./types";
+import { juntarPilhasNaMochila, removeQuantityFromInventory, type InventoryItemInstance } from "./inventory";
 
 export const ARS_CONTENT_ID = "escalpos_armadura_reativa_subdermica_ars";
 export const ARS_REGIOES = [
@@ -37,6 +38,10 @@ export interface InstalledEscalpo {
   /** 0 íntegro, 1 danificado, 2 inativo (capítulo Escalpos v1.2). */
   desgaste?: 0 | 1 | 2;
   instaladoEm: string;
+  /** Item que saiu do inventário na instalação — volta para a mochila se ela for removida. */
+  itemOrigem?: InventoryItemInstance;
+  /** Módulos instalados, cada um com o item que saiu do inventário. */
+  modulos?: InventoryItemInstance[];
 }
 
 /** Instala um escalpo (referência ao modelo por slug) — sempre cria uma nova instância, mesmo repetindo o mesmo slug (ex.: dois implantes iguais em membros diferentes). */
@@ -105,10 +110,55 @@ export function definirDesgasteEscalpo(character: Character, instanceId: string,
   ) };
 }
 
-/** Remove só a instância do personagem — nunca toca no modelo da Biblioteca. */
+/** Instala um escalpo que está no inventário: uma unidade sai de lá e acompanha a instalação. */
+export function instalarDoInventario(
+  character: Character,
+  params: { instanceId: string; regiaoArs?: ArsRegiao; nowIso: string },
+): Character {
+  const saida = removeQuantityFromInventory(character, params.instanceId, 1, params.nowIso);
+  if (!saida.ok) return character;
+  const next = installEscalpo(saida.character, { contentId: saida.removedInstance.itemSlug, regiaoArs: params.regiaoArs, nowIso: params.nowIso });
+  if (next === saida.character) return character;
+  const instalados = next.escalpos_instalados!;
+  return { ...next, escalpos_instalados: instalados.map((e, i) => i === instalados.length - 1 ? { ...e, itemOrigem: saida.removedInstance } : e) };
+}
+
+/** Devolve à mochila o que saiu do inventário numa instalação. */
+function devolverAMochila(next: Character, antes: Character, itens: InventoryItemInstance[]): Character {
+  if (!itens.length) return next;
+  return juntarPilhasNaMochila(
+    { ...next, inventario: [...(next.inventario ?? []), ...itens.map((i) => ({ ...i, estado: "mochila" as const }))] },
+    antes,
+  );
+}
+
+/** Uma unidade do módulo sai do inventário e entra num escalpo instalado. */
+export function instalarModulo(
+  character: Character,
+  params: { instanceId: string; escalpoId: string; nowIso: string },
+): Character {
+  if (!(character.escalpos_instalados ?? []).some((e) => e.id === params.escalpoId)) return character;
+  const saida = removeQuantityFromInventory(character, params.instanceId, 1, params.nowIso);
+  if (!saida.ok) return character;
+  return { ...saida.character, escalpos_instalados: saida.character.escalpos_instalados!.map((e) =>
+    e.id === params.escalpoId ? { ...e, modulos: [...(e.modulos ?? []), saida.removedInstance] } : e) };
+}
+
+export function removerModulo(character: Character, escalpoId: string, moduloId: string): Character {
+  const modulo = (character.escalpos_instalados ?? []).find((e) => e.id === escalpoId)?.modulos?.find((m) => m.id === moduloId);
+  if (!modulo) return character;
+  return devolverAMochila({ ...character, escalpos_instalados: character.escalpos_instalados!.map((e) =>
+    e.id === escalpoId ? { ...e, modulos: e.modulos!.filter((m) => m.id !== moduloId) } : e) }, character, [modulo]);
+}
+
+/** Remove só a instância do personagem — nunca toca no modelo da Biblioteca. O que saiu do inventário volta para a mochila. */
 export function removeInstalledEscalpo(character: Character, instanceId: string): Character {
   const atuais = character.escalpos_instalados ?? [];
-  const next = atuais.filter((e) => e.id !== instanceId);
-  if (next.length === atuais.length) return character;
-  return { ...character, escalpos_instalados: next };
+  const removida = atuais.find((e) => e.id === instanceId);
+  if (!removida) return character;
+  return devolverAMochila(
+    { ...character, escalpos_instalados: atuais.filter((e) => e.id !== instanceId) },
+    character,
+    [...(removida.itemOrigem ? [removida.itemOrigem] : []), ...(removida.modulos ?? [])],
+  );
 }

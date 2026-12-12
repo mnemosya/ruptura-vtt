@@ -23,7 +23,7 @@
   container-type:inline-size;
 }
 .hi-painel>.rc-modcab {--rc-cab-pad:0px;margin:0;width:100%;padding:0 10px;background:rgba(17,37,49,.7);}
-.hi-corpo {display:flex;flex-direction:column;gap:28px;padding:var(--hi-pad);}
+.hi-corpo {display:flex;flex-direction:column;gap:28px;padding:var(--hi-pad);padding-top:calc(var(--hi-pad) + 2px);}
 
 /* ---------- Entrada em cascata ---------- */
 @keyframes hi-entra { from {opacity:0;transform:translateY(8px);} }

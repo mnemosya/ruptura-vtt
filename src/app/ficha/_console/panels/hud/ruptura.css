@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 16px 22px 20px;
+  padding: 24px 22px 20px;
   color: var(--rp-texto);
 }
 .rp-k { font-family: var(--hx-mono); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--rp-apagado); }

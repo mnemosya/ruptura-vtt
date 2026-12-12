@@ -147,6 +147,10 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-dia[data-gasto]:hover:not(:disabled) { background: color-mix(in srgb, var(--hx-cy) 35%, transparent); }
 .pf-aba .pf-dia:active:not(:disabled) { transform: rotate(45deg) scale(1.1); }
 .pf-dia:disabled { cursor: default; }
+/* Área de toque e de hover bem maior que o losango de 9px: uma camada
+   invisível de 8px em volta (losango de ~25px, vizinhos se encostam). */
+.pf-dia { position: relative; }
+.pf-dia::after { content: ""; position: absolute; inset: -8px; }
 .pf-pval { display: inline-flex; align-items: center; gap: 4px; }
 .pf-pval > span { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 .pf-mini { display: grid; place-items: center; width: 18px; height: 18px; color: var(--pf-sombra); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 18%, transparent); }
