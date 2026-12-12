@@ -29,7 +29,6 @@ import { normalizeReactionRules } from "../../../lib/character";
 import { PainelVtt } from "../../mesas/[campaignId]/vtt/_painel/PainelVtt";
 import { PainelAbas } from "../../mesas/[campaignId]/vtt/_painel/PainelAbas";
 import { ChatTab } from "../../mesas/[campaignId]/vtt/_painel/ChatTab";
-import { BandoTab } from "../../mesas/[campaignId]/vtt/_painel/BandoTab";
 import { CompendioTab } from "../../mesas/[campaignId]/vtt/_painel/CompendioTab";
 import { PersonagensTab } from "../../mesas/[campaignId]/vtt/_painel/PersonagensTab";
 import { ParticipantesTab } from "../../mesas/[campaignId]/vtt/_painel/ParticipantesTab";
@@ -290,7 +289,6 @@ export function fixturesDoPainel(papel: "narrator" | "player") {
         ? [{ id: "p1", nome: "Mara Venn" }, { id: "p2", nome: "Corvo" }, { id: "p4", nome: "Sentinela da Doca" }]
         : [{ id: "p1", nome: "Mara Venn" }],
     },
-    bando: { podeAdministrar: narrador, itens: BANDO.itens },
     compendio: COMPENDIO,
     personagens: {
       ...DIRETORIO,
@@ -307,42 +305,6 @@ export function fixturesDoPainel(papel: "narrator" | "player") {
         : { u2: [{ id: "p1", nome: "Mara Venn" }] }) as Record<string, { id: string; nome: string }[]>,
     },
   };
-}
-
-/* ── bando ───────────────────────────────────────────────────────── */
-
-const BANDO = {
-  podeAdministrar: true,
-  itens: [
-    { id: "i1", nome: "Estimulante de Combate", slug: "estimulante", categoria: "consumivel", subtipo: "quimico", quantidade: 3, payload: {} },
-    { id: "i2", nome: "Cordame de Aço", slug: "cordame", categoria: "equipamento", subtipo: null, quantidade: 1, payload: {} },
-    { id: "i3", nome: "Munição pesada", slug: "municao-pesada", categoria: "municao", subtipo: null, quantidade: 24, payload: {} },
-  ],
-};
-
-/** Estável por módulo: objeto novo a cada render reabriria o laço. */
-const BANDO_VAZIO = { podeAdministrar: true, itens: [] };
-
-export function VitrineBando() {
-  const [vazio, setVazio] = useState(false);
-  return (
-    <>
-      <div className="gal-abas" role="group" aria-label="Conteúdo do bando">
-        <button type="button" className="gal-aba" aria-selected={!vazio} onClick={() => setVazio(false)}>Com itens</button>
-        <button type="button" className="gal-aba" aria-selected={vazio} onClick={() => setVazio(true)}>Vazio</button>
-      </div>
-      <ColunaDoPainel>
-        <BandoTab
-          key={String(vazio)}
-          campaignId="galeria"
-          visivel
-          onEnviarParaPersonagem={SEM_EFEITO}
-          recarregarSinal={0}
-          fixtureVisual={(vazio ? BANDO_VAZIO : BANDO) as Parameters<typeof BandoTab>[0]["fixtureVisual"]}
-        />
-      </ColunaDoPainel>
-    </>
-  );
 }
 
 /* ── compêndio ───────────────────────────────────────────────────── */
@@ -400,7 +362,6 @@ export function VitrinePersonagens() {
           onConfigurarAcesso={SEM_EFEITO}
           onPrecarregarConsole={SEM_EFEITO}
           onAdicionarACena={SEM_EFEITO}
-          onReceberItemDoBando={SEM_EFEITO}
           fixtureVisual={f.personagens as unknown as Parameters<typeof PersonagensTab>[0]["fixtureVisual"]}
         />
       </ColunaDoPainel>

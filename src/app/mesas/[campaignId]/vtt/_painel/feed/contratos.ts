@@ -559,7 +559,7 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   character_state_change: "mutação crua de recurso — aparece dentro do card que a causou",
   character_evolution: "progressão de ficha, não é evento de mesa",
   character_created: "criação de ficha, não é evento de mesa — mesmo motivo de character_evolution",
-  inventory_transfer: "logística de inventário; o Bando já mostra o resultado",
+  inventory_transfer: "logística de inventário",
   ammunition: "consumo de munição — aparece no card do ataque",
   action_used: "consumo de PA — aparece no card da ação",
   round_pa_reduced_by_condition: "ajuste automático de PA; aparece na resolução de fim de rodada",

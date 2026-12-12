@@ -43,7 +43,7 @@ import {
   VitrineAreas, VitrineGerenciadorToken, VitrineMenuContextual, VitrineObjetos, VitrineTerreno,
 } from "./GaleriaMapa";
 import {
-  VitrineAbas, VitrineBando, VitrineChat, VitrineCompendio, VitrineComposer,
+  VitrineAbas, VitrineChat, VitrineCompendio, VitrineComposer,
   VitrineCascaPainel, VitrineLimiteErro, VitrineMesaInteira, VitrineParticipantes, VitrinePersonagens,
 } from "./GaleriaPainel";
 import { VitrineAcoesArea, VitrineJanelasAdmin, VitrineMapa } from "./GaleriaPalco";
@@ -523,11 +523,6 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "pn-composer", grupo: "Painel lateral", rotulo: "Composer", render: () => (
     <Secao titulo="Composer" sub={<>Normal, enviando e com erro — mais a escolha de identidade, visibilidade e narração. Componente: <code>_painel/feed/Composer.tsx</code>.</>}>
       <VitrineComposer />
-    </Secao>
-  ) },
-  { chave: "pn-bando", grupo: "Painel lateral", rotulo: "Bando", render: () => (
-    <Secao titulo="Bando" sub={<>Inventário compartilhado, com itens e vazio. Componente: <code>_painel/BandoTab.tsx</code>.</>}>
-      <VitrineBando />
     </Secao>
   ) },
   { chave: "pn-compendio", grupo: "Painel lateral", rotulo: "Compêndio", render: () => (

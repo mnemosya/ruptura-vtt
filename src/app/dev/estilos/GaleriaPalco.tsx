@@ -24,7 +24,6 @@ import type { AreaDesenhavel } from "../../mesas/[campaignId]/vtt/_mapa/CamadaAr
 import { AcoesAreaFlutuantes } from "../../mesas/[campaignId]/vtt/_shell/AcoesAreaFlutuantes";
 import { JanelaJogadoresConvites, JanelaAcessoPersonagem } from "../../mesas/[campaignId]/vtt/_painel/janelas/JanelasAdmin";
 import { ConsoleNoVtt } from "../../mesas/[campaignId]/vtt/_painel/janelas/ConsoleNoVtt";
-import { TransferenciaBando } from "../../mesas/[campaignId]/vtt/_painel/TransferenciaBando";
 import type { TokenApresentacao } from "../../mesas/[campaignId]/vtt/_dominio/tokenApresentacao";
 import { SemCampanha } from "./SemCampanha";
 
@@ -235,7 +234,7 @@ export function VitrineMapa() {
  * próprio, está isolada na aba Sobreposições (`JanelaInterna`).
  */
 export function VitrineJanelasAdmin({ campaignId }: { campaignId: string | null }) {
-  const [qual, setQual] = useState<"convites" | "acesso" | "console" | "transferencia">("convites");
+  const [qual, setQual] = useState<"convites" | "acesso" | "console">("convites");
   if (!campaignId) {
     return (
       <SemCampanha
@@ -252,7 +251,6 @@ export function VitrineJanelasAdmin({ campaignId }: { campaignId: string | null 
           ["convites", "Jogadores e convites"],
           ["acesso", "Acesso ao personagem"],
           ["console", "Console no VTT"],
-          ["transferencia", "Transferência do bando"],
         ] as const).map(([v, rotulo]) => (
           <button key={v} type="button" className="gal-aba" aria-selected={qual === v} onClick={() => setQual(v)}>
             {rotulo}
@@ -266,14 +264,6 @@ export function VitrineJanelasAdmin({ campaignId }: { campaignId: string | null 
         {qual === "convites" && <JanelaJogadoresConvites campaignId={campaignId} aberta onFechar={SEM_EFEITO} />}
         {qual === "acesso" && <JanelaAcessoPersonagem campaignId={campaignId} characterId="p1" onFechar={SEM_EFEITO} />}
         {qual === "console" && <ConsoleNoVtt campaignId={campaignId} characterId="p1" onFechar={SEM_EFEITO} />}
-        {qual === "transferencia" && (
-          <TransferenciaBando
-            campaignId={campaignId}
-            alvo={{ item: { id: "i1", nome: "Estimulante de Combate", quantidade: 3 }, personagem: { id: "p1", nome: "Mara Venn" } } as Parameters<typeof TransferenciaBando>[0]["alvo"]}
-            onFechar={SEM_EFEITO}
-            onConcluido={SEM_EFEITO}
-          />
-        )}
       </div>
     </>
   );

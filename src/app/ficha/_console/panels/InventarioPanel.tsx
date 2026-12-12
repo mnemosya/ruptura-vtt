@@ -115,13 +115,6 @@ const DESTINOS: {
   { id: "acesso_rapido_2", label: "Acesso rápido 2", slot: "acesso_rapido_2" },
   { id: "mochila", label: "Mochila", estado: "mochila" },
   { id: "abrigo", label: "Abrigo", estado: "abrigo" },
-  /* O BANDO ainda não recebe item do personagem. O servidor tem só o
-     caminho inverso (`transferirItemBandoAction`, bando → personagem, e
-     só para o narrador); mandar item PARA o bando não existe em ação
-     nenhuma. Fica visível e travado com o motivo — esconder daria a
-     entender que o destino não existe no jogo, quando o que falta é a
-     ação. */
-  { id: "bando", label: "Bando", indisponivel: "O bando ainda não recebe item do personagem." },
 ];
 
 const OCULTAVEL_ROTULO: Record<string, string> = {

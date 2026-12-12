@@ -14,7 +14,6 @@ import "../../../../mesas/[campaignId]/vtt/_tema/janelas-f.css";
 import "../../../../mesas/[campaignId]/vtt/_tema/tema-forja.css";
 import "../../../../mesas/[campaignId]/vtt/_turnos/trilha-compacta.css";
 import "../../../../mesas/[campaignId]/vtt/_painel/painel.css";
-import "../../../../mesas/[campaignId]/vtt/_painel/bando.css";
 import "../../../../mesas/[campaignId]/vtt/_painel/imagens.css";
 import "../../../../mesas/[campaignId]/vtt/_painel/arquivo.css";
 import "../../../../mesas/[campaignId]/vtt/_painel/trazer-personagem.css";

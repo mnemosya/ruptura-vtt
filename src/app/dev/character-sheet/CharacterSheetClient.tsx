@@ -179,7 +179,6 @@ import { catalogWithMarketEscalpos } from "../../../lib/character/marketEscalpos
 import { lerPermissaoNaFicha } from "../../../lib/campaign/sessionActions";
 import { resolverPericia, rollPericia, type PreparedRoll } from "../../../lib/dice";
 import { addLog } from "../../../lib/table/storage";
-import { transferCharacterItemToCrew } from "../../../lib/table/crewTransfer";
 import type { Campaign, TableLogVisibility } from "../../../lib/table";
 import { useCharacterRealtime } from "../../../lib/realtime/useCharacterRealtime";
 import { describeRealtimeStatus } from "../../../lib/realtime/tableRealtime";
@@ -2570,53 +2569,6 @@ export default function CharacterSheetClient({
     }
   }
 
-  /** Envia o item pela mesma transação usada no Bando do VTT. */
-  async function handleSendItemToCrew(instanceId: string, quantidade: number) {
-    if (!selectedCampaignId || !characterId) {
-      addLogEntry("recurso", "Enviar ao bando exige mesa conectada.");
-      return;
-    }
-    try {
-      // Esvazia o autosave pendente e confirma que a ficha atual foi gravada
-      // antes de a RPC comparar o snapshot. Falha de gravação interrompe tudo.
-      const prazo = Date.now() + 5000;
-      while (gravacaoEmVooRef.current || gravacaoPendenteRef.current) {
-        if (Date.now() > prazo) throw new Error("A gravação da ficha ainda está em andamento. Tente novamente.");
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      const atual = characterRef.current;
-      const paraSalvar = normalizeCharacter(
-        atual,
-        computeDerivedStats(atual.atributos, regras, atual.mana_bonus_ruptura ?? 0, characterDerivedFormulas(atual)),
-      );
-      const fichaSalva = mode === "product"
-        ? await updateCharacterSheetPayload(characterId, paraSalvar)
-        : await updateCharacter(characterId, paraSalvar);
-      lastSyncedCharacterRef.current = fichaSalva.payload;
-      const result = await transferCharacterItemToCrew({
-        campaignId: selectedCampaignId,
-        characterId,
-        instanceId,
-        quantidade,
-      });
-      if (!result.ok || !result.character) {
-        addLogEntry("recurso", `Falha ao enviar ao bando: ${result.erro ?? "transferência recusada"}`);
-        return;
-      }
-      characterRef.current = result.character;
-      lastSyncedCharacterRef.current = result.character;
-      setCharacter(result.character);
-      addLogEntry("recurso", `Enviado ao bando: ${result.itemNome} x${result.quantidadeMovida}.`);
-    } catch (err) {
-      addLogEntry(
-        "recurso",
-        err instanceof Error
-          ? `Falha ao enviar ao bando: ${err.message}`
-          : "Falha ao enviar ao bando.",
-      );
-    }
-  }
-
   /**
    * Instalar runa em item (aba Inventário, checkpoint v0.56) — cria só
    * uma referência passiva na instância do item (`installRuneOnItem`,
@@ -4102,7 +4054,7 @@ export default function CharacterSheetClient({
       const current=characterRef.current; const instance=current.inventario?.find(i=>i.id===command.itemId);
       const result=applyWorkshop(current,command,characterId??"local",instance?catalogoItens.get(instance.itemSlug):undefined);
       if(result.error)return result.error; characterRef.current=result.character;setCharacter(result.character);
-    }, transferir: selectedCampaignId && !somenteLeitura ? id=>handleSendItemToCrew(id,1) : undefined },
+    } },
     classe: {
       carregandoAlvos: mode === "product" && !!selectedCampaignId && (aliadosClasse?.campanha !== selectedCampaignId || aliadosClasse.carregando),
       erroAlvos: aliadosClasse?.campanha === selectedCampaignId ? aliadosClasse.erro : undefined,
@@ -4921,7 +4873,6 @@ export default function CharacterSheetClient({
           onSelectAljava={handleSelectAljava}
           onSelectFlechaAtiva={handleSelectFlechaAtiva}
           isConnectedToCampaign={Boolean(characterId && selectedCampaignId)}
-          onSendToCrew={handleSendItemToCrew}
           allies={alliesAtivos}
           onUseItemOnAlly={handleUseItemOnAlly}
           onRefreshAllies={() => selectedCampaignId && refreshAlliesAtivos(selectedCampaignId)}

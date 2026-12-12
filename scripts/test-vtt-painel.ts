@@ -1,6 +1,6 @@
 /**
  * Testes PUROS do painel lateral da Mesa — moldura, Chat, diretório de
- * Personagens, Participantes, Bando e Compêndio.
+ * Personagens, Participantes e Compêndio.
  *
  * Sem DOM, sem rede, sem banco: exercita a lógica que os componentes
  * apenas ligam à tela. É o par determinístico do browser check
@@ -58,15 +58,6 @@ import {
   siglaDoNome,
 } from "../src/app/mesas/[campaignId]/vtt/_painel/personagensModelo";
 import {
-  agruparPorCategoria,
-  desserializarItemBando,
-  detalhesDaInstancia,
-  itemCasaBusca,
-  rotuloDaCategoriaItem,
-  serializarItemBando,
-  totalDeUnidades,
-} from "../src/app/mesas/[campaignId]/vtt/_painel/bandoModelo";
-import {
   agruparPorSecao,
   buscarNoLivro,
   caminhoParaAncora,
@@ -82,7 +73,6 @@ import {
 import { formatTableLogEntry } from "../src/lib/table/logPresentation";
 import type { TableLogEntry } from "../src/lib/table";
 import type { EntradaDiretorio, PastaDiretorio } from "../src/app/mesas/[campaignId]/vtt/_painel/acoes/personagensPainel";
-import type { ItemBandoPainel } from "../src/app/mesas/[campaignId]/vtt/_painel/acoes/bandoPainel";
 import type { BlocoCompendio } from "../src/lib/compendio/tipos";
 
 let passou = 0;
@@ -111,7 +101,7 @@ function log(parcial: Partial<TableLogEntry> & { id: string; created_at: string 
 
 // ═════════════════════════ MOLDURA ═════════════════════════
 
-ok("M1 (as cinco abas, na ordem canônica)", ABAS_ORDEM.join(",") === "chat,personagens,bando,compendio,imagens", ABAS_ORDEM.join(","));
+ok("M1 (as quatro abas, na ordem canônica)", ABAS_ORDEM.join(",") === "chat,personagens,compendio,imagens", ABAS_ORDEM.join(","));
 ok("M2 (ehAbaId recusa qualquer coisa fora do catálogo)", ehAbaId("chat") && !ehAbaId("mapa") && !ehAbaId(null) && !ehAbaId(3), "ok");
 
 {
@@ -122,7 +112,7 @@ ok("M2 (ehAbaId recusa qualquer coisa fora do catálogo)", ehAbaId("chat") && !e
 }
 ok(
   "M4 (Home/End vão às pontas; tecla desconhecida devolve null)",
-  proximaAbaPorSeta("bando", "Home") === "chat" &&
+  proximaAbaPorSeta("compendio", "Home") === "chat" &&
     proximaAbaPorSeta("chat", "End") === "imagens" &&
     proximaAbaPorSeta("chat", "Enter") === null &&
     proximaAbaPorSeta("chat", "Tab") === null,
@@ -150,12 +140,12 @@ ok(
   );
 }
 {
-  const salvo = normalizarPreferenciasPainel({ aba: "bando", aberto: false, largura: 999 });
+  const salvo = normalizarPreferenciasPainel({ aba: "compendio", aberto: false, largura: 999 });
   const corrompido = normalizarPreferenciasPainel({ aba: "inexistente", aberto: "sim", largura: "grande" });
   const nada = normalizarPreferenciasPainel(null);
   ok(
     "M7 (leitura de preferência é tolerante campo a campo, nunca descarta o conjunto)",
-    salvo.aba === "bando" && salvo.aberto === false && salvo.largura === LARGURA_MAX &&
+    salvo.aba === "compendio" && salvo.aberto === false && salvo.largura === LARGURA_MAX &&
       corrompido.aba === PREFERENCIAS_PAINEL_PADRAO.aba &&
       corrompido.aberto === PREFERENCIAS_PAINEL_PADRAO.aberto &&
       corrompido.largura === PREFERENCIAS_PAINEL_PADRAO.largura &&
@@ -542,72 +532,6 @@ ok(
       desserializarPersonagemArrastado('{"v":2,"characterId":"x","nome":"y"}') === null &&
       desserializarPersonagemArrastado('{"v":1,"nome":"sem id"}') === null,
     "três recusas",
-  );
-}
-
-// ═════════════════════════ BANDO ═════════════════════════
-
-function item(p: Partial<ItemBandoPainel> & { id: string; nome: string }): ItemBandoPainel {
-  return { slug: null, categoria: null, subtipo: null, quantidade: 1, payload: {} as ItemBandoPainel["payload"], ...p };
-}
-
-{
-  const itens = [
-    item({ id: "i1", nome: "Pistola Rasgo", categoria: "arma", quantidade: 1 }),
-    item({ id: "i2", nome: "Balas 9mm", categoria: "municao", quantidade: 24 }),
-    item({ id: "i3", nome: "Colete", categoria: "armadura" }),
-    item({ id: "i4", nome: "Bugiganga", categoria: null }),
-  ];
-  const grupos = agruparPorCategoria(itens, "");
-  ok(
-    "B1 (agrupa por categoria real; 'Sem categoria' sempre por último)",
-    grupos.length === 4 && grupos[grupos.length - 1].rotulo === "Sem categoria",
-    grupos.map((g) => g.rotulo).join(" | "),
-  );
-  ok("B2 (rótulo de categoria desconhecida não é inventado, só capitalizado)", rotuloDaCategoriaItem("quimera") === "Quimera" && rotuloDaCategoriaItem(null) === "Sem categoria", "ok");
-  ok(
-    "B3 (busca por nome e por slug, sem acento)",
-    itemCasaBusca(item({ id: "x", nome: "Munição Pesada" }), "municao") && !itemCasaBusca(item({ id: "x", nome: "Colete" }), "pistola"),
-    "ok",
-  );
-  ok("B4 (contador soma UNIDADES, não linhas)", totalDeUnidades(itens) === 27, `${totalDeUnidades(itens)}`);
-  ok("B5 (busca filtra os grupos)", agruparPorCategoria(itens, "colete").length === 1, JSON.stringify(agruparPorCategoria(itens, "colete").map((g) => g.rotulo)));
-}
-{
-  const completo = item({
-    id: "i9",
-    nome: "Fuzil Runado",
-    categoria: "arma",
-    payload: {
-      subtipo: "longa",
-      estado: "equipado",
-      cargasAtual: 2,
-      municaoCarregada: { itemNome: "Balas 9mm", quantidade: 12 },
-      runasInstaladas: [{ runaNome: "Sobregravação" }],
-      propriedadesTecnicas: [{ id: "p1" }, { id: "p2" }],
-      precoPago: 480,
-    } as unknown as ItemBandoPainel["payload"],
-  });
-  const linhas = detalhesDaInstancia(completo);
-  const rotulos = linhas.map((l) => l.rotulo).join(",");
-  ok(
-    "B6 (o detalhe expõe o estado técnico da INSTÂNCIA: cargas, munição carregada, runas, propriedades)",
-    rotulos.includes("Cargas") && rotulos.includes("Carregada") && rotulos.includes("Runas") && rotulos.includes("Propriedades"),
-    rotulos,
-  );
-  ok(
-    "B7 (item sem estado técnico não ganha linha inventada — nada de '0/0')",
-    detalhesDaInstancia(item({ id: "i0", nome: "Corda" })).length === 0,
-    `${detalhesDaInstancia(item({ id: "i0", nome: "Corda" })).length}`,
-  );
-}
-{
-  const carga = { id: "row-1", nome: "Balas 9mm", quantidade: 24 };
-  const voltou = desserializarItemBando(serializarItemBando(carga));
-  ok(
-    "B8 (arrasto de item do bando faz round-trip; formato inválido é ignorado)",
-    JSON.stringify(voltou) === JSON.stringify(carga) && desserializarItemBando("{}") === null && desserializarItemBando("xx") === null,
-    JSON.stringify(voltou),
   );
 }
 

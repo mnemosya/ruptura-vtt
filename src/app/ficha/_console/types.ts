@@ -282,7 +282,7 @@ export interface ConsoleApi {
    * destravar a ficha.
    */
   editarNome: (nome: string) => void;
-  oficina?: { authorId:string; aplicar:(command:import("../../../lib/character/workshop").WorkshopCommand)=>string | undefined; transferir?:(itemId:string)=>Promise<void> };
+  oficina?: { authorId:string; aplicar:(command:import("../../../lib/character/workshop").WorkshopCommand)=>string | undefined };
   classe?: {
     carregandoAlvos?: boolean;
     erroAlvos?: string;

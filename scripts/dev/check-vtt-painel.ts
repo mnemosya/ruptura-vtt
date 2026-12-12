@@ -1,6 +1,6 @@
 /**
  * Browser check do PAINEL LATERAL da Mesa (`vtt/_painel/`) — moldura,
- * Chat, Personagens, Participantes, Bando e Compêndio contra a rota
+ * Chat, Personagens, Participantes e Compêndio contra a rota
  * real `/mesas/[campaignId]`, com duas sessões autenticadas
  * (narrador e jogador) e dados reais no banco.
  *
@@ -45,11 +45,6 @@
  *   4b  estados de presença distintos, nunca "todos offline" por falha
  *   4c  personagens controlados sob o participante
  *
- *  Bando
- *   5a  itens e quantidades reais
- *   5b  estado vazio real
- *   5c  detalhe preserva o payload técnico da instância
- *   5d  jogador não recebe as ações destrutivas
  *
  *  Compêndio
  *   6a  carregamento SOB DEMANDA (nada antes de abrir a aba)
@@ -208,31 +203,6 @@ async function configurarFixture(): Promise<void> {
     .insert({ character_id: personagemDoJogador, campaign_id: campaignId, user_id: jogadorId });
   if (e4) throw new Error(`Falha ao conceder controle: ${e4.message}`);
 
-  // Inventário do bando com estado técnico de verdade — o detalhe tem
-  // que mostrar cargas/munição, não um resumo achatado.
-  const instanciaId = randomUUID();
-  const { error: e5 } = await admin.from("campaign_inventory_items").insert({
-    campaign_id: campaignId,
-    item_instance_id: instanciaId,
-    item_name: "Fuzil Runado",
-    item_slug: "fuzil-runado",
-    quantity: 1,
-    payload: {
-      id: instanciaId,
-      itemSlug: "fuzil-runado",
-      itemNome: "Fuzil Runado",
-      categoria: "arma",
-      subtipo: "longa",
-      quantidade: 1,
-      estado: "mochila",
-      cargasAtual: 2,
-      municaoCarregada: { itemNome: "Balas 9mm", quantidade: 12 },
-      runasInstaladas: [{ runaNome: "Sobregravação" }],
-      adquiridoEm: new Date().toISOString(),
-    },
-  });
-  if (e5) throw new Error(`Falha ao semear o bando: ${e5.message}`);
-
   // Uma entrada de log ANTERIOR à sessão — o Chat tem que carregar o
   // log real, não começar vazio nem com mensagens de exemplo.
   const { error: e6 } = await admin.from("table_logs").insert({
@@ -270,7 +240,6 @@ async function contextoDe(email: string, senha: string, viewport = { width: 1440
 async function limpar() {
   for (const cid of criados.campanhas) {
     await admin.from("table_logs").delete().eq("campaign_id", cid);
-    await admin.from("campaign_inventory_items").delete().eq("campaign_id", cid);
     await admin.from("campaign_character_placements").delete().eq("campaign_id", cid);
     await admin.from("campaign_character_folders").delete().eq("campaign_id", cid);
     await admin.from("vtt_marks").delete().eq("campaign_id", cid);
@@ -363,7 +332,7 @@ async function arrastarPara(page: Page, origem: Locator, destino: Locator) {
 
 async function main() {
   await configurarFixture();
-  registrar("0 (fixture: campanha + narrador + jogador + 2 personagens + bando + log)", true, `campanha=${campaignId}`);
+  registrar("0 (fixture: campanha + narrador + jogador + 2 personagens + log)", true, `campanha=${campaignId}`);
 
   const { page: narrador, close: fecharNarrador } = await contextoDe(narradorEmail, narradorSenha);
   const errosNarrador: string[] = [];
@@ -463,8 +432,8 @@ async function main() {
   {
     // Reabre pela própria aba (a faixa recolhida é o que reabre) e
     // redimensiona pelo teclado, que é determinístico.
-    await narrador.locator('[data-testid="painel-aba-bando"]').click();
-    await narrador.waitForSelector('[data-testid="painel-tabpanel-bando"]:not([hidden])');
+    await narrador.locator('[data-testid="painel-aba-compendio"]').click();
+    await narrador.waitForSelector('[data-testid="painel-tabpanel-compendio"]:not([hidden])');
     const alca = narrador.locator('[data-testid="painel-alca"]');
     await alca.focus();
     for (let i = 0; i < 5; i++) await narrador.keyboard.press("ArrowLeft");
@@ -473,7 +442,7 @@ async function main() {
 
     await abrirMesa(narrador);
     await narrador.waitForTimeout(400);
-    const abaDepois = await narrador.locator('[data-testid="painel-aba-bando"]').getAttribute("aria-selected");
+    const abaDepois = await narrador.locator('[data-testid="painel-aba-compendio"]').getAttribute("aria-selected");
     const larguraDepois = await narrador.locator('[data-testid="painel-vtt"]').evaluate((el) => Math.round(el.getBoundingClientRect().width));
     registrar(
       "1e (última aba e largura escolhida sobrevivem à recarga)",
@@ -624,9 +593,9 @@ async function main() {
       `nome=${String(pp.characterNome)}, tipo=${String(pp.autorTipo)}`,
     );
 
-    // Realtime + não lidos: o narrador está com a aba Bando aberta; a
-    // mensagem do jogador tem que virar badge no Chat.
-    await irParaAba(narrador, "bando");
+    // Realtime + não lidos: o narrador está com outra aba aberta; a
+    // mensagem do jogador tem que chegar no Chat.
+    await irParaAba(narrador, "compendio");
     const novaDoJogador = `Ping de nao lidos ${Date.now()}`;
     await enviarNoChat(jogador, novaDoJogador);
     const gravouDoJogador = await esperarAte(async () => {
@@ -669,7 +638,7 @@ async function main() {
       `chegou=${chegou}, ocorrencias=${dupes}`,
     );
 
-    // ═══════════════ 3c/5d — visão do JOGADOR ═══════════════
+    // ═══════════════ 3c — visão do JOGADOR ═══════════════
     await irParaAba(jogador, "personagens");
     await jogador.waitForSelector('[data-testid="painel-personagens-linha"], [data-testid="painel-personagens-vazio"]', { timeout: 10000 });
     const nomesJogador = await jogador.locator('[data-testid="painel-personagens-linha"] .rv-pn-linha-nome').allTextContents();
@@ -680,12 +649,6 @@ async function main() {
     );
     const podeCriar = await jogador.locator('[data-testid="painel-personagens-criar"]').count();
     registrar("3c2 (jogador não recebe as ações administrativas do diretório)", podeCriar === 0, `botõesCriar=${podeCriar}`);
-
-    await irParaAba(jogador, "bando");
-    await jogador.waitForSelector('[data-testid="painel-bando-linha"], [data-testid="painel-bando-vazio"]', { timeout: 10000 });
-    await jogador.locator('[data-testid="painel-bando-linha"]').first().click();
-    const removerVisivel = await jogador.locator('[data-testid="painel-bando-remover"]').count();
-    registrar("5d (jogador lê o bando mas não recebe a retirada — permissão da RLS refletida na interface)", removerVisivel === 0, `remover=${removerVisivel}`);
 
     // Drawer: viewport estreita.
     await jogador.setViewportSize({ width: 900, height: 800 });
@@ -947,48 +910,6 @@ async function main() {
     registrar("4c (personagens controlados aparecem sob o participante, de fonte segura)", controlados.includes("Mara Venn"), controlados || "(nenhum)");
   }
 
-  // ═══════════════ 5. BANDO ═══════════════
-  {
-    await irParaAba(narrador, "bando");
-    await narrador.waitForSelector('[data-testid="painel-bando-linha"]', { timeout: 10000 });
-    const texto = (await narrador.locator('[data-testid="painel-bando-scroll"]').textContent()) ?? "";
-    registrar(
-      "5a (itens REAIS do inventário da campanha — e nenhum dos mocks antigos)",
-      texto.includes("Fuzil Runado") && !texto.includes("Aretz do bando") && !texto.includes("Créditos de favor") && !texto.includes("Van de transporte"),
-      texto.slice(0, 90).replace(/\s+/g, " "),
-    );
-
-    await narrador.locator('[data-testid="painel-bando-linha"]').first().click();
-    const detalhe = (await narrador.locator('[data-testid="painel-bando-detalhe"]').textContent()) ?? "";
-    registrar(
-      "5c (o detalhe preserva o payload técnico da instância: cargas, munição carregada, runas)",
-      detalhe.includes("Cargas") && detalhe.includes("Balas 9mm") && detalhe.includes("Sobregravação"),
-      detalhe.replace(/\s+/g, " ").slice(0, 140),
-    );
-    await narrador.locator('[data-testid="painel-bando-voltar"]').click();
-
-    const urlAntes = narrador.url();
-    await narrador.locator('[data-testid="painel-bando-abrir"]').click();
-    const abriuJanela = await narrador.waitForSelector('[data-testid="painel-janela-bando"]', { timeout: 10000 }).then(() => true).catch(() => false);
-    registrar(
-      "5a2 ('Abrir Bando' abre JANELA INTERNA e não navega)",
-      abriuJanela && narrador.url() === urlAntes,
-      `janela=${abriuJanela}, urlIgual=${narrador.url() === urlAntes}`,
-    );
-    if (abriuJanela) await narrador.locator('[data-testid="painel-janela-bando"] [data-testid="painel-janela-fechar"]').click();
-  }
-  {
-    // Estado VAZIO real (campanha sem inventário) — e não um erro
-    // disfarçado de lista vazia.
-    const { page: outra, close: fecharOutra } = await contextoDe(narradorEmail, narradorSenha);
-    await abrirMesa(outra, campanhaVaziaId);
-    await irParaAba(outra, "bando");
-    const vazio = await outra.waitForSelector('[data-testid="painel-bando-vazio"]', { timeout: 10000 }).then(() => true).catch(() => false);
-    const semErro = (await outra.locator('[data-testid="painel-bando-erro"]').count()) === 0;
-    registrar("5b (estado vazio REAL, distinto de erro de leitura)", vazio && semErro, `vazio=${vazio}, semErro=${semErro}`);
-    await fecharOutra();
-  }
-
   // ═══════════════ 6. COMPÊNDIO (livro do Notion) ═══════════════
   // O fluxo completo do livro (verbetes, termos, busca, Esc) fica em
   // check-compendio.ts; aqui só o contrato da aba dentro do painel.
@@ -1058,7 +979,7 @@ async function main() {
   }
   {
     // Trocar de aba e voltar preserva o rascunho do Chat.
-    await irParaAba(narrador, "bando");
+    await irParaAba(narrador, "compendio");
     await irParaAba(narrador, "chat");
     const aindaLa = (await narrador.locator('[data-testid="painel-chat-input"]').inputValue()).startsWith("Rascunho preservado");
     registrar("8d (trocar de aba e voltar preserva o rascunho do composer)", aindaLa, `preservado=${aindaLa}`);

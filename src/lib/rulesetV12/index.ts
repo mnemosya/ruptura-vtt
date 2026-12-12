@@ -6,4 +6,3 @@ export * from "./pendencias";
 export * from "./progression";
 export * from "./progressaoInicial";
 export * from "./accessChallenge";
-export * from "./crew";

@@ -6,7 +6,7 @@ import { FichaItemModal, type PecaHud } from "../hud/EquipamentoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import { IconeLinhaLista, LinhaLista } from "../LinhaLista";
 import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, Hand, ListChecks, Package, Search, Shirt, Trash2, Users, Warehouse, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, Hand, ListChecks, Package, Search, Shirt, Trash2, Warehouse, X, Zap } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ItemCategoryIcon } from "../../../../_design/itemIcons";
 
@@ -838,7 +838,6 @@ function rotuloDestino(d: DestinoHud): string {
   const lugar = d.rotulo.toLowerCase();
   if (d.id === "abrigo") return "Guardar no abrigo";
   if (d.id === "mochila") return "Guardar na mochila";
-  if (d.id === "bando") return "Mandar para o bando";
   if (d.id.startsWith("suporte:")) return `Colocar em ${d.rotulo}`;
   if (d.id.startsWith("acesso_rapido")) return `Mover para ${lugar}`;
   if (d.id.startsWith("arma_") || d.id === "escudo") return `Equipar: ${lugar}`;
@@ -851,7 +850,6 @@ function rotuloDestino(d: DestinoHud): string {
 function iconeDestino(d: DestinoHud) {
   if (d.id === "abrigo") return <Warehouse aria-hidden="true" />;
   if (d.id === "mochila") return <Package aria-hidden="true" />;
-  if (d.id === "bando") return <Users aria-hidden="true" />;
   if (d.id.startsWith("suporte:")) return <ArrowRightLeft aria-hidden="true" />;
   if (d.id.startsWith("acesso_rapido")) return <Zap aria-hidden="true" />;
   if (d.id.startsWith("arma_") || d.id === "escudo") return <Hand aria-hidden="true" />;

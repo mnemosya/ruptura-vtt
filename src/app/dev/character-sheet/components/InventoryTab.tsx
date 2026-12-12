@@ -89,7 +89,6 @@ export function InventoryTab({
   onSelectAljava,
   onSelectFlechaAtiva,
   isConnectedToCampaign,
-  onSendToCrew,
   allies,
   onUseItemOnAlly,
   onRefreshAllies,
@@ -140,8 +139,6 @@ export function InventoryTab({
   onSelectFlechaAtiva: (bowInstanceId: string, flechaSlug: string | null) => void;
   /** `true` só com personagem salvo + mesa conectada (checkpoint pós-v0.68) — "Enviar ao bando" exige as duas coisas. */
   isConnectedToCampaign: boolean;
-  /** Envia `quantidade` unidades da instância ao inventário do bando da mesa (checkpoint pós-v0.68, CP7). */
-  onSendToCrew: (instanceId: string, quantidade: number) => void;
   /** Outros personagens ATIVOS na mesa (checkpoint pós-v0.71 — uso de item em aliado) — vazio se não conectado ou sem outros ativos. */
   allies: { id: string; nome: string; character: Character }[];
   /** Usa 1 unidade do item do personagem atual aplicando o efeito no personagem `targetCharacterId`. */
@@ -170,8 +167,6 @@ export function InventoryTab({
   const [retirarQtd, setRetirarQtd] = useState<Record<string, number>>({});
   // condicaoRemocao[instanceId] = id da ActiveCondition escolhida no seletor de remover_condicao (checkpoint pós-v0.61)
   const [condicaoRemocao, setCondicaoRemocao] = useState<Record<string, string>>({});
-  // enviarBandoQtd[instanceId] = quantidade a enviar ao bando (checkpoint pós-v0.68)
-  const [enviarBandoQtd, setEnviarBandoQtd] = useState<Record<string, number>>({});
   // usarEmAliadoAberto[instanceId] = painel "Usar em aliado" expandido (checkpoint pós-v0.71)
   const [usarEmAliadoAberto, setUsarEmAliadoAberto] = useState<Record<string, boolean>>({});
   // aliadoAlvo[instanceId] = id do personagem alvo escolhido
@@ -417,35 +412,6 @@ export function InventoryTab({
                       Aplicar dano ao escudo (temporário primeiro)
                     </button>
                   </div>
-                )}
-
-                {/* Enviar ao bando (checkpoint pós-v0.68, CP7) — só com mesa conectada + personagem salvo. */}
-                {isConnectedToCampaign ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    {canSplitInstanceQuantity(instance) && (
-                      <input
-                        data-testid={`inventario-bando-enviar-qtd-${instance.id}`}
-                        type="number"
-                        min={1}
-                        max={instance.quantidade}
-                        value={enviarBandoQtd[instance.id] ?? instance.quantidade}
-                        onChange={(e) =>
-                          setEnviarBandoQtd((prev) => ({ ...prev, [instance.id]: Math.max(1, Math.min(instance.quantidade, Number(e.target.value))) }))
-                        }
-                        style={{ ...input, width: 60, fontSize: 11 }}
-                      />
-                    )}
-                    <button
-                      data-testid={`inventario-bando-enviar-${instance.id}`}
-                      onClick={() => onSendToCrew(instance.id, enviarBandoQtd[instance.id] ?? instance.quantidade)}
-                      style={{ ...buttonStyle, fontSize: 10, padding: "2px 8px", opacity: 0.85 }}
-                      title="Move para o inventário do bando da mesa (campaign_inventory_items)"
-                    >
-                      Enviar ao bando
-                    </button>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: 10, opacity: 0.4, margin: 0 }}>Enviar ao bando: disponível apenas em mesa conectada.</p>
                 )}
 
                 {useKind && itemModelo && (

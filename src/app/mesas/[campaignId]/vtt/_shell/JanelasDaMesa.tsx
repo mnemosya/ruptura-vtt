@@ -21,7 +21,6 @@ import type { RankingV12 } from "../../../../../lib/rulesetV12";
 /** Cada janela que a mesa sabe abrir sem navegar. */
 export type JanelaDaMesa =
   | "personagens"
-  | "bando"
   | "compendio"
   | "participantes"
   | "convites"

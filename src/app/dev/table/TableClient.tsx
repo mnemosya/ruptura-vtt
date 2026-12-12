@@ -31,11 +31,6 @@ import { buildCampaignEndRoundSummary } from "../../../lib/table/endRoundSummary
 import { endCampaignScene } from "../../../lib/table/endScene";
 import { buildCampaignEndSceneSummary } from "../../../lib/table/endSceneSummary";
 import {
-  listCrewInventory,
-  type CrewInventoryItem,
-} from "../../../lib/table/crewInventory";
-import { transferCrewItemToCharacter } from "../../../lib/table/crewTransfer";
-import {
   characterDerivedFormulas,
   computeDerivedStats,
   normalizeCharacter,
@@ -63,7 +58,6 @@ import {
   resolvePendingRupture,
   BODY_REGIONS,
   BODY_REGION_LABELS,
-  canSplitInstanceQuantity,
   type GmResource,
   type CharacterRecord,
   type Character,
@@ -1145,21 +1139,7 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
   const [personagensAtivos, setPersonagensAtivos] = useState<Record<string, CharacterRecord>>({});
   const [gmErro, setGmErro] = useState<string | null>(null);
 
-  // ---------------------------------------------------------------
-  // Inventário do bando/mesa (checkpoint pós-v0.68, CP7). RLS estrita
-  // (migration 0019, só `authenticated` dono da mesa) — sem narrador
-  // logado, `listCrewInventory` lança e a seção mostra o erro em vez de
-  // fingir uma lista vazia. `campaignCharactersAtivos` é a MESMA fonte
-  // de `fetchActiveCampaignCharacters` (listCharactersForNarratorCampaign,
-  // só não-arquivados) para o seletor de personagem de destino incluir
-  // qualquer personagem ativo da mesa.
-  // ---------------------------------------------------------------
-  const [crewInventory, setCrewInventory] = useState<CrewInventoryItem[]>([]);
-  const [crewInventoryError, setCrewInventoryError] = useState<string | null>(null);
-  const [crewInventoryLoading, setCrewInventoryLoading] = useState(false);
   const [campaignCharactersAtivos, setCampaignCharactersAtivos] = useState<CharacterRecord[]>([]);
-  const [crewTransferForm, setCrewTransferForm] = useState<Record<string, { targetCharacterId: string; quantidade: number }>>({});
-  const [crewTransferBusyId, setCrewTransferBusyId] = useState<string | null>(null);
   const [gmDanoForm, setGmDanoForm] = useState<Record<string, { recurso: "pv" | "pe"; valor: number; nota: string }>>({});
   const [gmCuraForm, setGmCuraForm] = useState<Record<string, { recurso: "pv" | "pe" | "mana"; valor: number; nota: string }>>({});
   const [gmSetForm, setGmSetForm] = useState<Record<string, { recurso: GmResource; valor: number; nota: string }>>({});
@@ -1991,52 +1971,6 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
     });
   }
 
-  function updateCrewTransferForm(rowId: string, patch: Partial<{ targetCharacterId: string; quantidade: number }>) {
-    setCrewTransferForm((prev) => ({
-      ...prev,
-      [rowId]: { targetCharacterId: prev[rowId]?.targetCharacterId ?? "", quantidade: prev[rowId]?.quantidade ?? 1, ...patch },
-    }));
-  }
-
-  /** Usa a mesma transferência atômica da aba Bando do VTT. */
-  async function handleTransferCrewToCharacter(rowId: string) {
-    if (!selectedCampaignId) return;
-    setCrewInventoryError(null);
-    const row = crewInventory.find((r) => r.id === rowId);
-    if (!row) return;
-    const form = crewTransferForm[rowId];
-    if (!form?.targetCharacterId) {
-      setCrewInventoryError("Escolha um personagem de destino antes de transferir.");
-      return;
-    }
-    const quantidade = form.quantidade ?? row.payload.quantidade;
-    setCrewTransferBusyId(rowId);
-    try {
-      const result = await transferCrewItemToCharacter({
-        campaignId: selectedCampaignId,
-        rowId,
-        characterId: form.targetCharacterId,
-        quantidade,
-      });
-      if (!result.ok) {
-        setCrewInventoryError(result.erro ?? "Transferência não permitida.");
-        return;
-      }
-      if (result.character) setPersonagensAtivos((prev) => {
-        const atual = prev[form.targetCharacterId];
-        return atual ? { ...prev, [form.targetCharacterId]: { ...atual, payload: result.character! } } : prev;
-      });
-      try { await refreshCrewInventory(selectedCampaignId); }
-      catch { setCrewInventoryError("Transferência concluída, mas a lista do bando não atualizou. Recarregue a página."); }
-      try { setLogs(await listLogs(selectedCampaignId)); }
-      catch { /* O log já foi tentado pela operação canônica. */ }
-      setCrewTransferForm((prev) => ({ ...prev, [rowId]: { targetCharacterId: "", quantidade: 1 } }));
-    } catch (err) {
-      setCrewInventoryError(err instanceof Error ? err.message : "Erro desconhecido ao transferir do bando para o personagem.");
-    } finally {
-      setCrewTransferBusyId(null);
-    }
-  }
 
   async function handleGmDamage(characterId: string) {
     const record = personagensAtivos[characterId];
@@ -2187,34 +2121,6 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
     return all.filter((record) => !record.archived_at);
   }
 
-  /**
-   * Inventário do bando (checkpoint pós-v0.68) — RLS estrita (migration
-   * 0019) exige narrador dono da mesa autenticado; sem sessão real, a
-   * chamada lança e a seção mostra o erro claro (nunca uma lista vazia
-   * fingida). `campaignCharactersAtivos` reusa a MESMA fonte de
-   * `fetchActiveCampaignCharacters` para o seletor de destino.
-   */
-  async function refreshCrewInventory(campaignId: string) {
-    setCrewInventoryLoading(true);
-    setCrewInventoryError(null);
-    try {
-      const [inventario, personagens] = await Promise.all([
-        listCrewInventory(campaignId),
-        fetchActiveCampaignCharacters(campaignId),
-      ]);
-      setCrewInventory(inventario);
-      setCampaignCharactersAtivos(personagens);
-    } catch (err) {
-      setCrewInventory([]);
-      setCrewInventoryError(
-        err instanceof Error
-          ? `Inventário do bando indisponível: ${err.message} (exige narrador dono da mesa autenticado — ver /dev/login).`
-          : "Inventário do bando indisponível — exige narrador dono da mesa autenticado (ver /dev/login).",
-      );
-    } finally {
-      setCrewInventoryLoading(false);
-    }
-  }
 
   async function handleOpenEndRoundPreview() {
     if (!selectedCampaignId || !mesaAtual) return;
@@ -2321,7 +2227,8 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
       setLoadingLogs(false);
     }
     await handleRefreshConvites(id);
-    await refreshCrewInventory(id);
+    try { setCampaignCharactersAtivos(await fetchActiveCampaignCharacters(id)); }
+    catch { setCampaignCharactersAtivos([]); }
     setConviteLinkNovo(null);
   }
 
@@ -2858,91 +2765,6 @@ export default function TableClient({ mesasIniciais, personagensIniciais, curren
             </div>
           </section>
 
-          <section style={{ marginBottom: 32 }} data-testid="inventario-bando-secao">
-            <h2 style={{ fontSize: 14, textTransform: "uppercase", letterSpacing: 1, opacity: 0.6, marginBottom: 12 }}>
-              Inventário do bando ({crewInventory.length}) — {mesaAtual?.name ?? selectedCampaignId}
-            </h2>
-            <p style={{ fontSize: 11, opacity: 0.5, marginBottom: 12 }}>
-              Itens guardados na mesa (tabela <code>campaign_inventory_items</code>), fora do inventário de
-              qualquer personagem. RLS estrita: exige narrador dono da mesa autenticado (
-              <a href="/dev/login" style={{ color: "#5ec8ff" }}>/dev/login</a>) — sem sessão, esta seção mostra o
-              erro abaixo em vez de fingir uma lista vazia.
-            </p>
-            {crewInventoryError && (
-              <p data-testid="inventario-bando-erro" style={{ color: "#ff6b6b", fontSize: 12, marginBottom: 12 }}>
-                ⚠ {crewInventoryError}
-              </p>
-            )}
-            {crewInventoryLoading && <p style={{ fontSize: 12, opacity: 0.6 }}>Carregando…</p>}
-            {!crewInventoryLoading && !crewInventoryError && crewInventory.length === 0 && (
-              <p style={{ fontSize: 12, opacity: 0.6 }}>Nenhum item no bando ainda.</p>
-            )}
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {crewInventory.map((row) => {
-                const instance = row.payload;
-                const form = crewTransferForm[row.id] ?? { targetCharacterId: "", quantidade: instance.quantidade };
-                const splittable = canSplitInstanceQuantity(instance);
-                const busy = crewTransferBusyId === row.id;
-                return (
-                  <div
-                    key={row.id}
-                    data-testid={`inventario-bando-item-${row.id}`}
-                    style={{ background: "#1d1e24", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <strong>{instance.itemNome}</strong>
-                      <span style={{ opacity: 0.6 }}>x{instance.quantidade}</span>
-                      {instance.cargasAtual != null && <span style={{ opacity: 0.6 }}>cargas: {instance.cargasAtual}</span>}
-                      {instance.municaoAtual != null && <span style={{ opacity: 0.6 }}>munição carregada: {instance.municaoAtual}</span>}
-                      {instance.aljava && (
-                        <span style={{ opacity: 0.6 }}>
-                          Aljava: {instance.aljava.stacks.reduce((s, x) => s + x.quantidade, 0)}/{instance.aljava.capacidade} flechas
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <select
-                        data-testid={`inventario-bando-destino-${row.id}`}
-                        value={form.targetCharacterId}
-                        onChange={(e) => updateCrewTransferForm(row.id, { targetCharacterId: e.target.value })}
-                        style={inputStyle}
-                      >
-                        <option value="">— personagem de destino —</option>
-                        {campaignCharactersAtivos.map((p) => (
-                          <option key={p.id} value={p.id}>{p.name}</option>
-                        ))}
-                      </select>
-                      {splittable && (
-                        <input
-                          data-testid={`inventario-bando-quantidade-${row.id}`}
-                          type="number"
-                          min={1}
-                          max={instance.quantidade}
-                          value={form.quantidade}
-                          onChange={(e) => updateCrewTransferForm(row.id, { quantidade: Math.max(1, Math.min(instance.quantidade, Number(e.target.value))) })}
-                          style={{ ...inputStyle, width: 70 }}
-                        />
-                      )}
-                      <button
-                        data-testid={`inventario-bando-transferir-${row.id}`}
-                        onClick={() => handleTransferCrewToCharacter(row.id)}
-                        disabled={busy || !form.targetCharacterId}
-                        style={{ ...buttonStyle, opacity: busy || !form.targetCharacterId ? 0.5 : 1 }}
-                      >
-                        {busy ? "Transferindo…" : "Transferir para personagem"}
-                      </button>
-                    </div>
-                    {!splittable && instance.quantidade > 1 && (
-                      <span style={{ fontSize: 10, opacity: 0.45 }}>
-                        Cargas/munição/Aljava/propriedades pertencem a uma unidade específica — transferência sempre move a
-                        instância inteira ({instance.quantidade}).
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
 
           <section style={{ marginBottom: 32 }}>
             <h2 style={{ fontSize: 14, textTransform: "uppercase", letterSpacing: 1, opacity: 0.6, marginBottom: 12 }}>

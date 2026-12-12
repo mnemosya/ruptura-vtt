@@ -18,14 +18,6 @@
       "hashRevisado": "492d5dfdb38395fa5f3e9632cd957fa017cdc900ac86178b85124197b0353925"
     },
     {
-      "chave": "bando",
-      "rotulo": "Bando",
-      "arquivo": "content/v12/db_bando_v1_2.json",
-      "pageId": "3600a136355280a698d2d265cb64ae8e",
-      "revisadoEm": "2026-10-24T19:47:36.920Z",
-      "hashRevisado": "5924b9473415e6e19e8e5edbd1798983f6de6c5e60fc42f6b7ce8eb34b743fb5"
-    },
-    {
       "chave": "conflitos-sociais",
       "rotulo": "Conflitos Sociais",
       "arquivo": "content/v12/db_conflitos_sociais_v1_2.json",

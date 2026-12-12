@@ -97,7 +97,6 @@ import { useJanelasDaMesa } from "../_shell/JanelasDaMesa";
 import { comecarLeitura, dadosDoEstado, falharLeitura, type EstadoAba } from "./tipos";
 import { DialogoConfirmar, DialogoTexto } from "./ui/Dialogo";
 import { JanelaTrazerPersonagem } from "./JanelaTrazerPersonagem";
-import { MIME_ITEM_BANDO, desserializarItemBando, type ItemTransferivel } from "./bandoModelo";
 
 
 /**
@@ -122,7 +121,6 @@ export function PersonagensTab({
   ehNarrador,
   onAdicionarACena,
   onArrastarPersonagem,
-  onReceberItemDoBando,
   onAbrirConsole,
   onAbrirNoCanto,
   onConfigurarAcesso,
@@ -151,8 +149,6 @@ export function PersonagensTab({
    * chegar por este caminho.
    */
   onArrastarPersonagem?: (p: PersonagemArrastado | null) => void;
-  /** Um item do Bando foi solto sobre este personagem — abre a confirmação de transferência. */
-  onReceberItemDoBando: (item: ItemTransferivel, personagem: { id: string; nome: string }) => void;
   /** Abre Personagens completo em JANELA INTERNA. `undefined` quando ESTA instância já é a janela. */
   onAbrirJanela?: () => void;
   /**
@@ -791,10 +787,7 @@ export function PersonagensTab({
                   }}
                   onArrastarSaiu={() => { setContainerSobre(null); setLinhaAlvo(null); }}
                   onArrastarSobre={(e) => {
-                    // DOIS arrastos chegam nesta linha: um item do
-                    // Bando (vira posse do personagem) e outro
-                    // personagem (reordena). O tipo do dado decide —
-                    // e é ele que é lido, não a aparência do cursor.
+                    // Um personagem arrastado reordena a fila.
                     // A PASTA TAMBÉM ATRAVESSA. Sem isto ela ficava
                     // presa no fim da lista: os cartões recusavam o
                     // arrasto, e não havia posição acima deles pra ela
@@ -808,9 +801,6 @@ export function PersonagensTab({
                       setLinhaAlvo(entrada.characterId);
                       return;
                     }
-                    if (!e.dataTransfer.types.includes(MIME_ITEM_BANDO)) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
                   }}
                   onSoltar={(e) => {
                     setContainerSobre(null);
@@ -829,13 +819,7 @@ export function PersonagensTab({
                         const carga = JSON.parse(arrastado) as { characterId?: string };
                         if (carga.characterId) moverNaFila(no, carga.characterId, entrada.characterId);
                       } catch { /* arrasto de outro tipo — ignorado */ }
-                      return;
                     }
-                    const bruto = e.dataTransfer.getData(MIME_ITEM_BANDO);
-                    const item = bruto ? desserializarItemBando(bruto) : null;
-                    if (!item) return;
-                    e.preventDefault();
-                    onReceberItemDoBando(item, { id: entrada.characterId, nome: entrada.nome });
                   }}
                   testId="painel-personagens-linha"
                   atributos={{

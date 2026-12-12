@@ -43,13 +43,11 @@ import { ChatTab, type AnexoExistente } from "./ChatTab";
 import { ImagensTab, type PropsImagensTab } from "./ImagensTab";
 import { PersonagensTab } from "./PersonagensTab";
 import { ParticipantesTab } from "./ParticipantesTab";
-import { BandoTab } from "./BandoTab";
 import { CompendioTab } from "./CompendioTab";
 import { LivroCodex } from "../_compendio/LivroCodex";
 import { EVENTO_ABRIR_COMPENDIO, type DestinoLivro } from "../_compendio/modelo";
 import { EVENTO_ABRIR_ORGANIZADOR } from "../_handouts/mime";
 import { LimiteErroAba } from "./LimiteErroAba";
-import { TransferenciaBando, type AlvoTransferencia } from "./TransferenciaBando";
 import { useConsoleDaMesa } from "../../_shell/ConsoleDaMesa";
 import dynamic from "next/dynamic";
 import { useJanelasDaMesa } from "../_shell/JanelasDaMesa";
@@ -77,7 +75,6 @@ const JanelaEvolucao = dynamic(() => import("./janelas/JanelaEvolucao").then((m)
 const JanelaNovoPersonagem = dynamic(() => import("./janelas/JanelaNovoPersonagem").then((m) => m.JanelaNovoPersonagem), { ssr: false });
 import { JanelaAcessoPersonagem, JanelaJogadoresConvites } from "./janelas/JanelasAdmin";
 import { JanelaInterna } from "./ui/JanelaInterna";
-import type { ItemTransferivel } from "./bandoModelo";
 import type { PersonagemArrastado } from "./personagensModelo";
 import { ABAS_JOGADOR, ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
 import { ArquivoTab } from "./ArquivoTab";
@@ -164,7 +161,6 @@ export function PainelVtt({
     chat?: React.ComponentProps<typeof ChatTab>["fixtureVisual"];
     personagens?: React.ComponentProps<typeof PersonagensTab>["fixtureVisual"];
     participantes?: React.ComponentProps<typeof ParticipantesTab>["fixtureVisual"];
-    bando?: React.ComponentProps<typeof BandoTab>["fixtureVisual"];
     compendio?: React.ComponentProps<typeof CompendioTab>["fixtureVisual"];
   };
 }) {
@@ -277,12 +273,10 @@ export function PainelVtt({
   // está num campo editável (digitar Esc no Chat não pode fechar o
   // painel) nem quando um diálogo do painel está aberto (ele tem o
   // próprio Esc).
-  const [transferencia, setTransferencia] = useState<AlvoTransferencia | null>(null);
   useEffect(() => {
     if (!prefs.aberto) return;
     function aoTeclar(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      if (transferencia) return;
       // Um modal por cima (o livro do Compêndio, o Códex da Forja) tem o próprio Esc.
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const alvo = document.activeElement as HTMLElement | null;
@@ -294,7 +288,7 @@ export function PainelVtt({
     }
     window.addEventListener("keydown", aoTeclar, true);
     return () => window.removeEventListener("keydown", aoTeclar, true);
-  }, [prefs.aberto, recolher, transferencia]);
+  }, [prefs.aberto, recolher]);
 
   // ── Redimensionamento por arrasto ──────────────────────────────
   const arrastandoRef = useRef(false);
@@ -440,7 +434,6 @@ export function PainelVtt({
     [prefs.largura, atualizarPrefs],
   );
 
-  const [sinalRecarregarBando, setSinalRecarregarBando] = useState(0);
   const [sinalRecarregarPersonagens, setSinalRecarregarPersonagens] = useState(0);
 
   // ── Janelas internas ────────────────────────────────────────────
@@ -452,12 +445,10 @@ export function PainelVtt({
      painel continua sendo quem as DESENHA. */
   const janelas = useJanelasDaMesa();
   const convitesAberto = janelas.aberta("convites");
-  const bandoAberto = janelas.aberta("bando");
   const compendioAberto = janelas.aberta("compendio");
   const participantesAberto = janelas.aberta("participantes");
   const personagensAberto = janelas.aberta("personagens");
   const setConvitesAberto = (v: boolean) => (v ? janelas.abrir("convites") : janelas.fechar("convites"));
-  const setBandoAberto = (v: boolean) => (v ? janelas.abrir("bando") : janelas.fechar("bando"));
   const setCompendioAberto = (v: boolean) => (v ? janelas.abrir("compendio") : janelas.fechar("compendio"));
   /** Onde o livro abre: capítulo/verbete escolhido na aba, ou o começo. */
   const [destinoCompendio, setDestinoCompendio] = useState<DestinoLivro | null>(null);
@@ -563,7 +554,6 @@ export function PainelVtt({
         onAbrirNoCanto={onAbrirNoCanto}
         onConfigurarAcesso={setAcessoDe}
         onPrecarregarConsole={aquecerConsole}
-        onReceberItemDoBando={(item, personagem) => setTransferencia({ item, personagem })}
         onAbrirJanela={() => setPersonagensAberto(true)}
         fixtureVisual={fixtureVisual?.personagens}
       />
@@ -577,16 +567,6 @@ export function PainelVtt({
         onAbrirConsole={abrirConsole}
         onAbrirJanela={() => setParticipantesAberto(true)}
         fixtureVisual={fixtureVisual?.participantes}
-      />
-    ),
-    bando: (
-      <BandoTab
-        campaignId={campaignId}
-        visivel={aberto && abaAtiva === "bando"}
-        onEnviarParaPersonagem={(item: ItemTransferivel) => setTransferencia({ item, personagem: null })}
-        recarregarSinal={sinalRecarregarBando}
-        onAbrirJanela={() => setBandoAberto(true)}
-        fixtureVisual={fixtureVisual?.bando}
       />
     ),
     compendio: (
@@ -783,20 +763,6 @@ export function PainelVtt({
         <JanelaConfiguracoes campaignId={campaignId} onFechar={() => janelas.fechar("configuracoes")} />
       )}
       <JanelaAcessoPersonagem campaignId={campaignId} characterId={acessoDe} onFechar={() => setAcessoDe(null)} />
-      {bandoAberto && (
-        <JanelaInterna aberta titulo="Bando" largura={620} altura={620} onFechar={() => setBandoAberto(false)} testId="painel-janela-bando">
-          {/* Mesma aba, com mais espaço — nada de uma segunda
-              implementação do Bando para manter em sincronia. */}
-          <div className="rv-pn-aba" style={{ height: "100%" }}>
-            <BandoTab
-              campaignId={campaignId}
-              visivel
-              onEnviarParaPersonagem={(item: ItemTransferivel) => setTransferencia({ item, personagem: null })}
-              recarregarSinal={sinalRecarregarBando}
-            />
-          </div>
-        </JanelaInterna>
-      )}
       {compendioAberto && (
         <LivroCodex campaignId={campaignId} inicial={destinoCompendio} onClose={() => { setCompendioAberto(false); setDestinoCompendio(null); }} />
       )}
@@ -829,23 +795,11 @@ export function PainelVtt({
               onAbrirNoCanto={onAbrirNoCanto}
               onConfigurarAcesso={setAcessoDe}
               onPrecarregarConsole={aquecerConsole}
-              onReceberItemDoBando={(item, personagem) => setTransferencia({ item, personagem })}
-                  />
+                        />
           </div>
         </JanelaInterna>
       )}
 
-      {transferencia && (
-        <TransferenciaBando
-          campaignId={campaignId}
-          alvo={transferencia}
-          onFechar={() => setTransferencia(null)}
-          onConcluido={() => {
-            setTransferencia(null);
-            setSinalRecarregarBando((n) => n + 1);
-          }}
-        />
-      )}
     </>
   );
 }

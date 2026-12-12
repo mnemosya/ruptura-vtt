@@ -2241,26 +2241,6 @@
   box-shadow: 0 0 4px color-mix(in srgb, var(--fg-a, #ff8a1f) 66%, transparent);
 }
 
-/* Emblema hexagonal do Bando. */
-.rv-fg-emblema {
-  display: flex; height: 64px; width: 64px; flex: none; align-items: center; justify-content: center;
-  font-family: var(--rv-display); font-size: 22px; font-weight: 700; color: var(--rv-am);
-  background: color-mix(in srgb, var(--rv-am) 9%, transparent);
-  border: 1px solid color-mix(in srgb, var(--rv-am) 40%, transparent);
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-}
-
-/* Barra de abas do Bando — sublinhado, não pílula. */
-.rv-fg-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 12px 16px 0; border-bottom: 1px solid var(--rv-line-2, #16233a); }
-.rv-fg-tab {
-  padding: 8px 16px 10px; border: none; border-bottom: 2px solid transparent; background: none; cursor: pointer;
-  font-family: var(--rv-display);
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--rv-ink-faint, #4f6285);
-  transition: color .14s, border-color .14s;
-}
-.rv-fg-tab[data-ativo="true"] { color: var(--rv-am); border-bottom-color: var(--rv-am); }
-.rv-fg-tab:focus-visible { outline: 2px solid var(--rv-cy); outline-offset: 2px; }
-
 .rv-fg-linha-longa {
   display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--rv-r); border: 1px solid var(--rv-line-2, #16233a);
 }
