@@ -57,6 +57,8 @@ export function filledCategoryIcon(category: string, name?: string, itemType?: s
     const icon = regions[normalizeIconKey(armorRegions[0])];
     if (icon) return icon;
   }
+  // Objeto de handout (só história): a caixa, sempre a mesma.
+  if (categoryKey === "objeto") return "noun_Box_7752722";
   if (categoryKey === "flechas_e_virotes") return "arrows";
   if (categoryKey === "celulas_de_energia") return "energy cell";
   if (categoryKey === "municao" && normalizeIconKey(itemType ?? "") === "celula") return "energy cell";
