@@ -23,7 +23,7 @@ import { ItemCategoryIcon } from "../../../../_design/itemIcons";
  *
  * Do protótipo ficou: a régua de espaços da mochila em segmentos
  * inclinados (a cor do item só acende no hover), a lista em colunas,
- * as abas numeradas, a busca com `/`, a carteira hexagonal e o cartão
+ * as abas numeradas, a busca com `/`, a carteira e o cartão
  * flutuante preso à linha. Ficaram de fora o boneco de papel e as
  * prateleiras do abrigo: Equipado e Abrigo usam a mesma lista, e o
  * corpo continua sendo da aba de Equipamentos.
@@ -33,8 +33,8 @@ import { ItemCategoryIcon } from "../../../../_design/itemIcons";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { oxanium } from "../../../../_design/oxanium";
+import { useEdicaoSaldo } from "./useEdicaoSaldo";
 import "./inventario-hud.css";
-import { ehEnter } from "../../../../_design/teclado";
 
 export type LocalHud = "mochila" | "equipado" | "abrigo";
 type VistaHud = LocalHud | "todos";
@@ -392,37 +392,18 @@ export function InventarioHud(props: PropsInventarioHud) {
 }
 
 function Carteira({ valor, onDefinir }: { valor: number | null; onDefinir?: (texto: string) => string | null }) {
-  const [texto, setTexto] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const confirmar = () => {
-    if (texto == null || !onDefinir) return;
-    const erro = onDefinir(texto);
-    setAviso(erro);
-    if (!erro) setTexto(null);
-  };
-  const editavel = !!onDefinir && valor != null;
-  const abrir = () => { if (editavel && texto == null) setTexto(String(valor)); };
+  const { editavel, abrir, campo, aviso } = useEdicaoSaldo(valor, onDefinir);
   return (
     /* O bloco INTEIRO abre o editor — o hexágono e o rótulo também, não
        só o número. O botão do valor continua lá para teclado e leitor
        de tela; o clique dele sobe até aqui e abre o mesmo editor. */
     <div className="ih-carteira" data-testid="console-carteira" data-editavel={editavel || undefined}
-      onClick={abrir} title={editavel && texto == null ? "Editar saldo — aceita contas: +250, -150, 3000-555" : undefined}>
-      <span className="ih-carteira-hex" aria-hidden="true">Ⱥ</span>
+      onClick={abrir} title={editavel && !campo ? "Editar saldo — aceita contas: +250, -150, 3000-555" : undefined}>
       <span className="ih-carteira-txt">
+        <span className="ih-carteira-simbolo" aria-hidden="true">Ⱥ</span>
         <span className="ih-tag">Aretz</span>
-        {texto != null ? (
-          <input className="ih-carteira-val ih-carteira-campo" autoFocus value={texto}
-            style={{ width: `${Math.max(texto.length, 5) + 1}ch` }}
-            aria-label="Saldo em aretz — um número, ou uma conta como +250, -150 ou 3000-555"
-            onFocus={(e) => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n); }}
-            onChange={(e) => { setTexto(e.target.value); setAviso(null); }}
-            onBlur={confirmar}
-            onKeyDown={(e) => {
-              e.stopPropagation();
-              if (ehEnter(e)) { e.preventDefault(); confirmar(); }
-              if (e.key === "Escape") { e.preventDefault(); setTexto(null); setAviso(null); }
-            }} />
+        {campo ? (
+          <input className="ih-carteira-val ih-carteira-campo" {...campo} />
         ) : onDefinir && valor != null ? (
           <button type="button" className="ih-carteira-val" data-testid="console-carteira-aretz">{fmt(valor)}</button>
         ) : (
