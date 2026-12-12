@@ -180,7 +180,7 @@ export function descricaoDeOcultavel(modelo: ItemContent | undefined): string | 
  * de três carteiras vazias, quando na verdade a pessoa só nunca
  * encostou nas outras duas.
  */
-function saldoDoTexto(texto: string, saldo: number): number | null {
+export function saldoDoTexto(texto: string, saldo: number): number | null {
   // Separador de milhar do que já estava na tela sai fora; espaços
   // também, para `3000 - 555` valer o mesmo que `3000-555`.
   const bruto = texto.trim().replace(/\./g, "").replace(/\s+/g, "");
@@ -426,6 +426,13 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
   const itens = inventario.map((i) => itemDoHud(api, i));
   const porId = new Map(inventario.map((i) => [i.id, i]));
   const aretz = api.character.carteira?.aretz_informal ?? null;
+  const definirAretz = (texto: string) => {
+    if (aretz == null) return null;
+    const alvo = saldoDoTexto(texto, aretz);
+    if (alvo == null) return "Use um número, ou some e subtraia: +250, -150, 3000-555.";
+    api.definirCarteira("aretz_informal", alvo);
+    return null;
+  };
 
   const destinosDe = (item: ItemHud): DestinoHud[] => {
     const instancia = porId.get(item.id);
@@ -492,13 +499,7 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
             capacidade={api.carga.capacidade}
             aretz={aretz}
             somenteLeitura={api.somenteLeitura}
-            onDefinirAretz={(texto) => {
-              if (aretz == null) return null;
-              const alvo = saldoDoTexto(texto, aretz);
-              if (alvo == null) return "Use um número, ou some e subtraia: +250, -150, 3000-555.";
-              api.definirCarteira("aretz_informal", alvo);
-              return null;
-            }}
+            onDefinirAretz={definirAretz}
             destinosDe={destinosDe}
             onUsar={(id) => api.usarItem(id)}
             onAjustar={(id, d) => api.ajustarQuantidade(id, d)}
@@ -524,6 +525,7 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
             wishlist={api.character.wishlist ?? []}
             onAlternarWishlist={api.alternarWishlist}
             saldo={aretz ?? 0}
+            onDefinirSaldo={aretz == null ? undefined : definirAretz}
             usados={api.carga.ocupados}
             capacidade={api.carga.capacidade}
             arsRegioesInstaladas={(api.character.escalpos_instalados ?? []).filter(i => i.contentId === "escalpos_armadura_reativa_subdermica_ars" && i.regiaoArs).map(i => i.regiaoArs!)}

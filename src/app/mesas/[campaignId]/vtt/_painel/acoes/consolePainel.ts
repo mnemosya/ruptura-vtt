@@ -115,6 +115,25 @@ export async function carregarCatalogosConsoleAction(campaignId: string): Promis
   }
 }
 
+/** Saldo editado no Mercado da mesa, onde a ficha do comprador não está aberta no Console. */
+export async function definirSaldoAction(campaignId: string, characterId: string, valor: number): Promise<ResultadoPainel<CharacterRecord>> {
+  const v = await exigirAcessoPainel(campaignId);
+  if (!v.ok) return { ok: false, erro: v.erro };
+  if (!Number.isSafeInteger(valor)) return { ok: false, erro: "Saldo inválido." };
+  try {
+    const record = await getCharacterForCampaign(campaignId, characterId);
+    if (!record || record.campaign_id !== campaignId) return { ok: false, erro: "Comprador não encontrado nesta campanha." };
+    const personagem = normalizeCharacter(record.payload);
+    const atual = personagem.carteira ?? { aretz_informal: 0, cdi: 0, cdi_craqueada: 0 };
+    const proximo = { ...personagem, carteira: { ...atual, aretz_informal: Math.max(0, valor) } };
+    const carteiraRpi = personagem.metadados?.carteira_rpi ?? null;
+    const salvo = await updateCharacterSheetPayload(characterId, proximo, carteiraRpi !== null ? { carteiraRpi } : undefined);
+    return { ok: true, dados: salvo };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao salvar o saldo.") };
+  }
+}
+
 /** Compra pela janela do Mercado da campanha. A RPC da ficha confere a permissão de escrita. */
 export async function comprarNoMercadoAction(campaignId: string, characterId: string, slug: string, quantidade: number, precoUnitario: number, regiaoArs?: ArsRegiao): Promise<ResultadoPainel<CharacterRecord>> {
   const v = await exigirAcessoPainel(campaignId);

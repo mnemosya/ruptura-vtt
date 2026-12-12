@@ -6,6 +6,13 @@
 .hm-mercado .hm-titulo { display: block; margin: 0; font-family: var(--hx-display); font-size: 28px; font-weight: 900; text-transform: uppercase; line-height: 1.1; letter-spacing: 0; color: var(--hx-ice); }
 .hm-mercado .hm-titulo::after { display: none; }
 .hm-carteira { margin-left: auto; display: flex; align-items: center; gap: 24px; flex: none; }
+/* Saldo editável, como a carteira do inventário. */
+.hm-saldo { position: relative; text-align: right; }
+.hm-saldo[data-editavel] { cursor: pointer; }
+.hm-saldo-valor { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; transition: color .15s; }
+.hm-saldo[data-editavel]:hover .hm-saldo-valor { color: #ff8a1f; }
+.hm-saldo-campo { font: inherit; color: inherit; max-width: 100%; background: transparent; border: 0; border-bottom: 1px solid #ff8a1f; outline: none; padding: 0; text-align: right; }
+.hm-saldo-aviso { position: absolute; right: 0; top: calc(100% + 6px); width: 240px; z-index: 40; padding: 6px 8px; background: #050f17; border: 1px solid #ff8a1f; color: #ff8a1f; font-size: 12px; text-align: left; }
 .hm-comprador { box-sizing: border-box; width: 100%; margin-bottom: 18px; padding: 10px; border: 1px solid rgba(255,138,31,.2); background: rgba(255,138,31,.04); }
 .hm-seletor { position: relative; display: grid; gap: 7px; min-width: 0; }
 .hm-seletor-rotulo { color: var(--hx-dim); font: 700 10px var(--hx-corpo); letter-spacing: .08em; text-transform: uppercase; }
@@ -178,7 +185,7 @@
 .hm-ajustar-preco { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--hx-cy); background: var(--hx-casco); border: 1px solid rgba(0,212,255,.3); }
 .hm-negociacao { position: absolute; bottom: 100%; left: 8px; right: 8px; z-index: 10; padding: 16px; max-height: min(420px, 60vh); overflow-y: auto; background: var(--hx-casco); border: 1px solid rgba(255,138,31,.5); box-shadow: 0 8px 30px #0008; }
 .hm-negociacao-cab, .hm-negociacao-acoes, .hm-preco-aplicado { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.hm-negociacao button:not(.hx-btn-ambar), .hm-preco-aplicado button { color: var(--hx-texto); background: transparent; border: 1px solid rgba(0,212,255,.2); padding: 8px; }
+.hm-negociacao button:not(.hm-botao), .hm-preco-aplicado button { color: var(--hx-texto); background: transparent; border: 1px solid rgba(0,212,255,.2); padding: 8px; }
 .hm-negociacao-cab button { display: grid; place-items: center; }
 .hm-negociacao-modos { display: flex; gap: 6px; margin: 14px 0; }
 .hm-negociacao-modos button { flex: 1; }
@@ -187,7 +194,7 @@
 .hm-negociacao-campo input { width: 100%; min-width: 0; box-sizing: border-box; padding: 10px; font: inherit; color: var(--hx-ice); background: var(--hx-abismo); border: 1px solid rgba(0,212,255,.3); }
 .hm-negociacao-erro { display: block; color: #ff5f74; margin-top: 8px; font-size: 12px; }
 .hm-negociacao-resumo { margin: 8px 0 14px; }
-.hm-negociacao-acoes .hx-btn-ambar { flex: 1; padding-inline: 8px; letter-spacing: .08em; }
+.hm-negociacao-acoes .hm-botao { flex: 1; padding-inline: 8px; letter-spacing: .08em; }
 .hm-preco-aplicado { margin-top: 8px; flex-wrap: wrap; }
 .hm-preco-aplicado button { padding: 3px 6px; font-size: 11px; }
 
@@ -206,11 +213,28 @@
 .hm-negociacao-modos button { padding: 10px 4px !important; border: 0 !important; border-bottom: 2px solid transparent !important; background: transparent !important; font-family: var(--hx-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--hx-dim) !important; transition: color .15s, background .15s; }
 .hm-negociacao-modos button[aria-pressed="true"] { color: var(--hx-cy) !important; border-bottom-color: var(--hx-cy) !important; background: rgba(0,212,255,.05) !important; }
 .hm-negociacao-modos button:hover { color: var(--hx-ice) !important; background: rgba(0,212,255,.1) !important; }
-.hm-negociacao-campo input { font-family: var(--hx-display); font-weight: 700; font-size: 24px; padding: 8px 12px; height: 46px; }
-.hm-negociacao-acoes > button:not(.hx-btn-ambar), .hm-preco-aplicado button { font-family: var(--hx-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--hx-dim); }
-.hm-negociacao-acoes > button:not(.hx-btn-ambar) { height: 40px; border-color: transparent; padding: 0 8px; }
-.hm-negociacao-acoes > button:not(.hx-btn-ambar):hover, .hm-preco-aplicado button:hover { color: var(--hx-cy); background: rgba(0,212,255,.1); }
-.hm-negociacao-acoes .hx-btn-ambar { height: 40px; font-size: 11px; }
+.hm-negociacao-campo input { font-family: var(--hx-display); font-weight: 700; font-size: 24px; padding: 8px 12px; height: 46px; transition: border-color .15s, background .15s; }
+/* Sem as setinhas do navegador no campo numérico; as teclas ↑/↓ continuam valendo. */
+.hm-negociacao-campo input[type="number"] { appearance: textfield; }
+.hm-negociacao-campo input::-webkit-inner-spin-button,
+.hm-negociacao-campo input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+/* Foco do VTT (o mesmo da busca do inventário), no lugar do anel do navegador. */
+.hm-mercado .hm-negociacao-campo input:focus { outline: none; border-color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 6%, var(--hx-abismo)); }
+.hm-negociacao-acoes > button:not(.hm-botao), .hm-preco-aplicado button { font-family: var(--hx-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--hx-dim); }
+.hm-negociacao-acoes > button:not(.hm-botao) { height: 40px; border-color: transparent; padding: 0 8px; }
+.hm-negociacao-acoes > button:not(.hm-botao):hover, .hm-preco-aplicado button:hover { color: var(--hx-cy); background: rgba(0,212,255,.1); }
+
+/* Botão principal do Mercado: a mesma receita do "Mercado" do inventário
+   (`.ih-mercado`): contorno âmbar, preenche no hover. */
+.hm-mercado .hm-botao {
+  height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--hx-amb) 40%, transparent);
+  border-radius: 0; corner-shape: round; background: transparent; color: var(--hx-amb);
+  font-family: var(--hx-display); font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .2em;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.hm-mercado .hm-botao:hover:not(:disabled) { border-color: var(--hx-amb); background: var(--hx-amb); color: var(--hx-abismo); }
+.hm-mercado .hm-botao:disabled { border-color: rgba(255,255,255,.1); color: var(--hx-dim); }
+.hm-mercado .hm-negociacao-acoes .hm-botao { height: 40px; padding-inline: 8px; font-size: 11px; letter-spacing: .08em; }
 
 .hm-cab-acoes { display: flex; gap: 8px; flex: none; }
 .hm-cartao { position: relative; min-width: 0; }
