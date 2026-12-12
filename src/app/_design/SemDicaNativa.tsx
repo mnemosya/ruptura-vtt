@@ -16,6 +16,7 @@
  */
 
 import { useEffect } from "react";
+import { vigiarDicasCss } from "./dicaQuente";
 
 const MARCA = "data-titulo";
 
@@ -42,6 +43,9 @@ function silenciar(el: Element) {
 }
 
 export function SemDicaNativa() {
+  // Dica aquecida: depois da primeira, as vizinhas abrem sem espera.
+  useEffect(() => vigiarDicasCss(), []);
+
   useEffect(() => {
     let caminho: Element[] = [];
     // O React devolve o `title` quando o texto muda com o ponteiro parado
