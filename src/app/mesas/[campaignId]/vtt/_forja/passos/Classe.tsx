@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { CLASSES_ACERVO, type RankDossie } from "../acervo/classes";
+import { CLASSES_ACERVO, dossieClasse, type DossieClasse, type RankDossie } from "../acervo/classes";
+import { useClassePublicada } from "../../../../../ficha/_console/useClassePublicada";
 import { vertentePorNome } from "../acervo/vertentes";
 import { BotaoCodex, BotaoEscolha, CabecalhoCodex, IndiceCodex, RuleText, SecHead, Shell, useAtalhoCodex, useIndiceAtivo, type ItemIndice } from "../Codex";
 import { Mono } from "../ui";
@@ -96,7 +97,9 @@ export function ClasseLateral({ d, escolher, id, pericias }: { d: DraftV12; esco
 }
 
 function CodexClasse({ id, d: rascunho, escolher, pericias, onClose }: { id: string; d: DraftV12; escolher: (slug: string) => void; pericias: { id: string; nome: string }[]; onClose: () => void }) {
-  const c = meta(id), d = c.dossie;
+  const c = meta(id);
+  const publicado = useClassePublicada(id);
+  const d = publicado ? dossieClasse(publicado.classe, publicado.subclasses) : c.dossie;
   const nomePericia = (slug: string) => pericias.find((pericia) => pericia.id === slug)?.nome ?? slug;
   const { scroller, active, go } = useIndiceAtivo(id);
   const toc: ItemIndice[] = [

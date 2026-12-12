@@ -1,5 +1,7 @@
 "use client";
 
+import { useClassePublicada } from "../../useClassePublicada";
+
 import { useId, useState } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
@@ -103,7 +105,9 @@ export function VanguardaNucleo({ api, rank, subclassId }: { api: Api; rank: str
   const send = api.classe?.executar;
   const locked = !!api.somenteLeitura || !send;
   const at = (r: string) => reached(rank, r);
-  const sub = subclasses.find(item => item.slug === subclassId);
+  const publicado = useClassePublicada("vanguarda");
+  const livroClasse = publicado?.classe ?? classe;
+  const sub = (publicado?.subclasses ?? subclasses).find(item => item.slug === subclassId);
   const temSub = !!sub && at("E");
   const ss = temSub ? subclassId : undefined;
   const enviar = (cmd: ClassCommand) => { if (!locked) send?.(cmd); };
@@ -318,7 +322,7 @@ export function VanguardaNucleo({ api, rank, subclassId }: { api: Api; rank: str
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
-      <ListaHabilidades classe={classe} sub={temSub ? sub : undefined} rank={rank} glossario={api.glossario} iconeClasse={<Svg d={ICONES.classe} tam={16} />} />
+      <ListaHabilidades classe={livroClasse} sub={temSub ? sub : undefined} rank={rank} glossario={api.glossario} iconeClasse={<Svg d={ICONES.classe} tam={16} />} />
     </Painel>}
 
     {painel === "cena" && <Painel baixo titulo="ÍMPETO DA CENA" fechar={() => setPainel(null)}>

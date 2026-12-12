@@ -1,5 +1,7 @@
 "use client";
 
+import { useClassePublicada } from "../../useClassePublicada";
+
 import { Fragment, useRef, useState } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
@@ -48,7 +50,8 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
   const send = api.classe?.executar;
   const locked = !!api.somenteLeitura || !send;
   const paMax = api.derivados?.pa_max ?? 0;
-  const sub = subclasses.find(item => item.slug === subclassId);
+  const publicado = useClassePublicada("ancora");
+  const sub = (publicado?.subclasses ?? subclasses).find(item => item.slug === subclassId);
   const allies = (api.classe?.alvos ?? []).filter(target => target.aliado);
   const todos = reached(rank, "S");
   const limite = todos ? allies.length : focusLimit({ ranking: rank, subclasse_id: subclassId });
@@ -265,7 +268,7 @@ export function AncoraRede({ api, rank, subclassId }: { api: Api; rank: string; 
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={fecharPainel}>
-      <ListaHabilidades classe={classe as { nome: string; caracteristicas: Record<string, Caracteristica[]> }} sub={sub} rank={rank} glossario={api.glossario}
+      <ListaHabilidades classe={(publicado?.classe ?? classe) as { nome: string; caracteristicas: Record<string, Caracteristica[]> }} sub={sub} rank={rank} glossario={api.glossario}
         iconeClasse={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z" /></svg>}
         nota={nome => nome === "Atenção Dividida" ? { texto: state.uses["scene:atencao"] ? "Troca grátis usada" : "Troca grátis pronta", tom: "ouro" } : null} />
     </Painel>}

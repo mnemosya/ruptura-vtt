@@ -1,5 +1,7 @@
 "use client";
 
+import { useClassePublicada } from "../../useClassePublicada";
+
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
@@ -158,7 +160,9 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
   const paMax = api.derivados?.pa_max ?? 0;
   const paGastos = api.character.estado_jogo?.pa_gastos ?? 0;
   const paLivres = Math.max(0, paMax - paGastos);
-  const sub = subclasses.find(item => item.slug === subclassId);
+  const publicado = useClassePublicada("cacador");
+  const livroClasse = publicado?.classe ?? classe;
+  const sub = (publicado?.subclasses ?? subclasses).find(item => item.slug === subclassId);
   const acoes = availableClassActions(api.character).filter(action => reached(rank, action.rank));
   const acao = (id: string) => acoes.find(action => action.id === id);
   const usos = (id: string, cadencia = "scene") => state.uses[`${cadencia}:${id}`] ?? 0;
@@ -373,7 +377,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={fecharPainel}>
-      <ListaHabilidades classe={classe} sub={sub} rank={rank} glossario={api.glossario} iconeClasse={<Icone d={ICONE.mira} tamanho={16} />}
+      <ListaHabilidades classe={livroClasse} sub={sub} rank={rank} glossario={api.glossario} iconeClasse={<Icone d={ICONE.mira} tamanho={16} />}
         nota={nome => nome === "Reação Planejada" ? { texto: usos("reacaoPlanejada", "round") ? "Usada nesta rodada" : "Pronta", tom: "laranja" } : null} />
     </Painel>}
     {painel === "preparos" && <Painel titulo={modoPreparo === "fora" ? "PREPARO FORA DA LISTA" : "TROCAR PREPAROS"} fechar={fecharPainel}>{sair =>

@@ -1,5 +1,6 @@
 "use client";
 import { Select } from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { useClassePublicada } from "../useClassePublicada";
 import { TextoComRegras } from "../TextoComRegras";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -112,8 +113,9 @@ export function IdentityPanel({ api, avatarUrl, onCompletar, onEvoluir }: { onCo
   const [traco, setTraco] = useState<number | null>(null);
   const retorno = useRef<HTMLElement | null>(null);
   useEffect(() => { if (!editar && !detalhe && traco === null) retorno.current?.focus(); }, [editar, detalhe, traco]);
-  const classe = classes.find(i => i.slug === p?.classe_id);
-  const sub = p?.ranking && reached(p.ranking, "E") ? subclasses.find(i => i.slug === p?.subclasse_id) : undefined;
+  const publicado = useClassePublicada(p?.classe_id);
+  const classe = publicado?.classe ?? classes.find(i => i.slug === p?.classe_id);
+  const sub = p?.ranking && reached(p.ranking, "E") ? (publicado?.subclasses ?? subclasses).find(i => i.slug === p?.subclasse_id) : undefined;
   const antecedente = trajetorias.backgrounds.find(i => i.slug === t?.antecedente?.antecedente_id);
   const antecedenteAutoral = t?.antecedente?.antecedente_id === ANTECEDENTE_PERSONALIZADO_ID ? t.antecedente : null;
   const nomeAntecedente = antecedenteAutoral?.titulo || antecedente?.nome || nome(t?.antecedente?.antecedente_id);

@@ -1,5 +1,7 @@
 "use client";
 
+import { useClassePublicada } from "../../useClassePublicada";
+
 import { useState } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
@@ -96,7 +98,9 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
   const send = api.classe?.executar;
   const locked = !!api.somenteLeitura || !send;
   const at = (r: string) => reached(rank, r);
-  const sub = subclasses.find(item => item.slug === subclassId);
+  const publicado = useClassePublicada("infiltrador");
+  const livroClasse = publicado?.classe ?? classe;
+  const sub = (publicado?.subclasses ?? subclasses).find(item => item.slug === subclassId);
   const temSub = !!sub && at("E");
   const enviar = (cmd: ClassCommand) => { if (!locked) send?.(cmd); };
   const topoPilha = st.pilha?.[st.pilha.length - 1]?.nome;
@@ -211,7 +215,7 @@ export function InfiltradorBrechas({ api, rank, subclassId }: { api: Api; rank: 
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
-      <ListaHabilidades classe={classe} sub={temSub ? sub : undefined} rank={rank} glossario={api.glossario} iconeClasse={<Svg d={ICONES.classe} tam={16} />} />
+      <ListaHabilidades classe={livroClasse} sub={temSub ? sub : undefined} rank={rank} glossario={api.glossario} iconeClasse={<Svg d={ICONES.classe} tam={16} />} />
     </Painel>}
 
     {painel === "cena" && <Painel baixo titulo="BRECHAS DA CENA" fechar={() => setPainel(null)}>

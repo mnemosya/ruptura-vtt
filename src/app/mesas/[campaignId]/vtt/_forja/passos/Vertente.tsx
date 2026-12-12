@@ -76,18 +76,24 @@ export function VertenteLateral({ d, set, id }: { d: DraftV12; set: SetDraft; id
 
 function CodexVertente({ id, d: rascunho, set, onClose }: { id: VertenteId; d: DraftV12; set: SetDraft; onClose: () => void }) {
   const v = vmeta(id);
-  const [magias, definirMagias] = useState<{ id: VertenteId; niveis: Record<number, MagiaGrimorio[]> } | null>(null);
+  const [magias, definirMagias] = useState<{ id: VertenteId; conteudo: NonNullable<Awaited<ReturnType<typeof lerMagiasPublicadas>>> } | null>(null);
   useEffect(() => {
     let vigente = true;
-    void lerMagiasPublicadas(id).then(niveis => {
-      if (vigente && niveis) definirMagias({ id, niveis });
+    void lerMagiasPublicadas(id).then(conteudo => {
+      if (vigente && conteudo) definirMagias({ id, conteudo });
     }).catch(() => {});
     return () => { vigente = false; };
   }, [id]);
   const grimorio = v.grimorio;
-  const d = magias?.id === id ? { ...grimorio, levels: grimorio.levels.map(nivel => ({
-    ...nivel, spells: magias.niveis[nivel.lv] ?? [],
-  })) } : grimorio;
+  const publicado = magias?.id === id ? magias.conteudo : null;
+  const textos = publicado?.textos;
+  const d = publicado ? {
+    ...grimorio,
+    cast: textos?.cast ?? grimorio.cast,
+    manif: textos?.manif ?? grimorio.manif,
+    primaria: textos?.primaria?.nivel3.descricao ? { ...textos.primaria, intro: textos.primaria.intro || grimorio.primaria.intro } : grimorio.primaria,
+    levels: grimorio.levels.map(nivel => ({ ...nivel, spells: publicado.niveis[nivel.lv] ?? [] })),
+  } : grimorio;
   const tuned = rascunho.vertente === id, need = magiasIniciais(id);
   const { scroller, active, go } = useIndiceAtivo(id);
   const toc: ItemIndice[] = [
