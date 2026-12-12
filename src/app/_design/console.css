@@ -1148,7 +1148,7 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
 .rc-nsob-card[data-clicavel] { cursor: pointer; transition: background .14s; }
 .rc-nsob-card[data-clicavel]:hover { background: color-mix(in srgb, var(--rc-am) 3%, transparent); }
 .rc-nsob-card[data-clicavel]:focus-visible { outline: 2px solid var(--rc-am); outline-offset: 2px; }
-.rc-nsob-card[data-clicavel] .rc-nsob-pip:not(:disabled):not([title]):not([data-proximo]):hover svg path:first-child { fill: color-mix(in srgb, var(--rc-am) 6%, #0b1016); }
+.rc-nsob-card[data-clicavel] .rc-nsob-pip:not(:disabled):not([title]):not([data-titulo]):not([data-proximo]):hover svg path:first-child { fill: color-mix(in srgb, var(--rc-am) 6%, #0b1016); }
 .rc-nsob-card[data-clicavel]:is(:hover, :focus-visible) .rc-nsob-pip[data-proximo] svg path:first-child { fill: color-mix(in srgb, var(--rc-am) 20%, #0b1016); }
 .rc-nsob-card[data-clicavel]:is(:hover, :focus-visible) .rc-nsob-pip[data-proximo] svg path:last-of-type { stroke-opacity: 1; }
 .rc-nsob-card[data-clicavel]:is(:hover, :focus-visible) .rc-nsob-pip[data-proximo] svg .rc-nsob-listra { opacity: .75; }

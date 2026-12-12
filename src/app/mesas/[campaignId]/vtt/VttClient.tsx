@@ -6735,9 +6735,7 @@ export function VttClient({
                 <span className="rv-tempo-chip-separador" aria-hidden="true" />
                 <strong className="rv-contexto-cena__nome">{estadoCena.cena.nome}</strong>
                 {!estadoCena.cena.mostrarNome && (
-                  <EyeOff size={13} className="rv-contexto-cena__oculto" aria-hidden="true">
-                    <title>Nome oculto para os jogadores</title>
-                  </EyeOff>
+                  <EyeOff size={13} className="rv-contexto-cena__oculto" aria-hidden="true" />
                 )}
                 <ChevronDown size={14} className="rv-tempo-chip-seta" aria-hidden="true" />
               </button>

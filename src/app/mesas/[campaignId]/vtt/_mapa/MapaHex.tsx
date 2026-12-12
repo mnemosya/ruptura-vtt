@@ -3501,9 +3501,8 @@ export function MapaHex({
                         e.stopPropagation();
                         onApagarMedicao(m.id);
                       }}
-                    >
-                      <title>Clique pra apagar esta medição ({texto}{m.privada ? " · só você vê" : ""})</title>
-                    </polyline>
+                      aria-label={`Apagar esta medição (${texto}${m.privada ? " · só você vê" : ""})`}
+                    />
                   )}
                   <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")}
                     fill="none" stroke="#7fb2ff" strokeWidth="2" strokeLinejoin="round" opacity="0.75"
