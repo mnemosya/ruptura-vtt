@@ -48,7 +48,7 @@ export function JanelaMercado({ onFechar: fecharDeVez, children, titulo = "Merca
       if (!camada.ehTopo()) return;
       if (e.key === "Escape") {
         // O seletor interno fecha primeiro; o próximo Esc fecha o Mercado.
-        if (janela.current?.querySelector("[data-mercado-menu-aberto]")) return;
+        if (janela.current?.querySelector('[data-mercado-menu-aberto], .rv-seletor-gatilho[aria-expanded="true"]')) return;
         e.stopPropagation();
         onFechar();
         return;
