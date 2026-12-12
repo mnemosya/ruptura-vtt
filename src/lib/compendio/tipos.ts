@@ -16,24 +16,56 @@ export interface TrechoCompendio {
   termo?: boolean;
   /** Link para outro capítulo do livro (ID da página no Notion, sem hífens). */
   paginaNotionId?: string;
+  fragmento?: string;
   /** Link externo. */
   url?: string;
 }
 
-export type BlocoCompendio =
-  | { tipo: "titulo"; nivel: 1 | 2 | 3 | 4; texto: TrechoCompendio[]; ancora: string }
-  | { tipo: "paragrafo"; texto: TrechoCompendio[] }
-  | { tipo: "lista"; ordenada: boolean; itens: { texto: TrechoCompendio[]; filhos: BlocoCompendio[] }[] }
+export type PapelEditorial = "secao" | "subsecao" | "grupo" | "verbete" | "ficha" | "exemplo" | "rotulo-local";
+export type CategoriaReferencia = "condicao" | "acao" | "propriedade" | "classe" | "vertente" | "regra";
+
+export interface SemanticaCompendio {
+  papel: PapelEditorial;
+  nivel?: 1 | 2 | 3 | 4;
+  recolhivel: boolean;
+  nome: string;
+  custos: string[];
+  categoria?: CategoriaReferencia;
+  aliases?: string[];
+}
+
+export interface ReferenciaCompendio extends SemanticaCompendio {
+  titulo: string;
+  ancora: string;
+  /** Sequência de âncoras editoriais que contextualizam o destino. */
+  caminho: string[];
+}
+
+export interface DestinoCompendio {
+  pageId: string;
+  ancora?: string;
+}
+
+export interface CorrespondenciaCompendio {
+  anterior: DestinoCompendio;
+  atual: DestinoCompendio;
+  evidencia: string;
+}
+
+export type BlocoCompendio = { origem?: string; editorial?: SemanticaCompendio } & (
+  | { tipo: "titulo"; nivel: 1 | 2 | 3 | 4; texto: TrechoCompendio[]; ancora: string; corpo?: BlocoCompendio[] }
+  | { tipo: "paragrafo"; texto: TrechoCompendio[]; corpo?: BlocoCompendio[] }
+  | { tipo: "lista"; ordenada: boolean; itens: { origem?: string; texto: TrechoCompendio[]; filhos: BlocoCompendio[] }[] }
   | { tipo: "citacao"; texto: TrechoCompendio[]; filhos: BlocoCompendio[] }
   | { tipo: "verbete"; titulo: TrechoCompendio[]; ancora: string; filhos: BlocoCompendio[] }
   | { tipo: "destaque"; icone: string | null; texto: TrechoCompendio[]; filhos: BlocoCompendio[] }
-  | { tipo: "tabela"; cabecalhoLinha: boolean; cabecalhoColuna: boolean; linhas: TrechoCompendio[][][] }
+  | { tipo: "tabela"; cabecalhoLinha: boolean; cabecalhoColuna: boolean; origensLinhas?: string[]; linhas: TrechoCompendio[][][] }
   | { tipo: "imagem"; url: string; legenda: TrechoCompendio[]; largura?: number; altura?: number }
   | { tipo: "link_pagina"; paginaNotionId: string; titulo?: string }
   /** Banco de dados do Notion em galeria (Classes, Vertentes): cada card abre a página da linha. */
   | { tipo: "galeria"; titulo: string; itens: CardGaleria[] }
   | { tipo: "divisor" }
-  | { tipo: "nao_suportado"; tipoNotion: string };
+  | { tipo: "nao_suportado"; tipoNotion: string });
 
 export interface CardGaleria {
   /** ID da página da linha no Notion, sem hífens — também é a subpágina no livro. */
@@ -54,6 +86,12 @@ export interface CardGaleria {
 export interface CapituloCompendio {
   notionPageId: string;
   notionEditadoEm: string;
+  /** Invalida reaproveitamento incremental quando origem ou conversor mudam. */
+  versaoProcessamento?: string;
+  versaoLivro?: "1.2" | "1.5";
+  categoriaReferencia?: CategoriaReferencia;
+  referencias?: ReferenciaCompendio[];
+  correspondencias?: CorrespondenciaCompendio[];
   numero: number | null;
   titulo: string;
   secao: string;

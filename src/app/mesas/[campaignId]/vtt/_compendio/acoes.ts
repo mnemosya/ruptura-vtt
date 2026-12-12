@@ -17,6 +17,7 @@ import { after } from "next/server";
 import { getContentAdminStatus } from "../../../../../lib/auth/contentAdmin";
 import { getContentClient } from "../../../../../lib/content/client";
 import { sincronizarAgora, talvezSincronizar } from "../../../../../lib/compendio/sincronizacaoAutomatica";
+import { sincronizacaoCompendioPermitida } from "../../../../../lib/compendio/configuracao";
 import { descreverPendencia } from "../../../../../lib/compendio/revisao";
 import { PACK_COMPENDIO, pendenciasDeRevisao } from "../../../../../lib/compendio/sincronizar";
 import type { CapituloCompendio } from "../../../../../lib/compendio/tipos";
@@ -60,7 +61,7 @@ export async function listarCapitulosAction(campaignId: string | null): Promise<
     // Usar o Compêndio é o que mantém o livro em dia: checa o Notion em segundo
     // plano, no máximo a cada 12 horas (Fase 3, sincronizacaoAutomatica.ts).
     // Só quem tem conta dispara a checagem; a leitura da tela de acesso, não.
-    if (campaignId || (await getCurrentUser())) after(() => talvezSincronizar());
+    if (sincronizacaoCompendioPermitida() && (campaignId || (await getCurrentUser()))) after(() => talvezSincronizar());
     return { ok: true, dados: linhas.sort((a, b) => a.ordem - b.ordem) };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar o Compêndio.") };
@@ -108,10 +109,11 @@ export interface ResumoSincronizacao {
 
 /** Só administradoras de conteúdo veem o botão "Sincronizar agora". */
 export async function podeSincronizarAction(): Promise<boolean> {
-  return (await getContentAdminStatus()).isAdmin;
+  return sincronizacaoCompendioPermitida() && (await getContentAdminStatus()).isAdmin;
 }
 
 export async function sincronizarAgoraAction(): Promise<ResultadoPainel<ResumoSincronizacao>> {
+  if (!sincronizacaoCompendioPermitida()) return { ok: false, erro: "Sincronização indisponível neste ambiente." };
   if (!(await getContentAdminStatus()).isAdmin) return { ok: false, erro: "Só administradoras de conteúdo podem sincronizar o livro." };
   try {
     const rel = await sincronizarAgora();

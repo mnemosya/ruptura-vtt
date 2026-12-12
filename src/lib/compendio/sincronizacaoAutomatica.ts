@@ -16,6 +16,7 @@ import "server-only";
  */
 
 import { getAdminSupabaseClient } from "../supabase/adminClient";
+import { sincronizacaoCompendioPermitida } from "./configuracao";
 import { criarClienteNotion } from "./notion";
 import { PACK_COMPENDIO, sincronizarCompendio, type RelatorioSincronizacao } from "./sincronizar";
 
@@ -52,6 +53,7 @@ async function registrarVerificacao(rel: RelatorioSincronizacao | null, erro?: s
 
 /** Roda uma sincronização agora (ou devolve a que já está rodando). */
 export function sincronizarAgora(): Promise<RelatorioSincronizacao | null> {
+  if (!sincronizacaoCompendioPermitida()) return Promise.resolve(null);
   if (rodando) return rodando;
   rodando = (async () => {
     const supabase = getAdminSupabaseClient();
@@ -72,6 +74,7 @@ export function sincronizarAgora(): Promise<RelatorioSincronizacao | null> {
 
 /** Sincroniza só se a última checagem tem mais de 12 horas. Nunca lança. */
 export async function talvezSincronizar(): Promise<void> {
+  if (!sincronizacaoCompendioPermitida()) return;
   try {
     if (rodando) return;
     if (Date.now() - (await ultimaVerificacao()) < INTERVALO_SINCRONIZACAO_MS) return;

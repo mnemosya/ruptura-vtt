@@ -54,6 +54,7 @@ export function criarTransporteNotion(token: string, versao: string): Transporte
 
   async function listar<T>(caminho: string, corpo?: Record<string, unknown>): Promise<T[]> {
     const todos: T[] = [];
+    const cursores = new Set<string>();
     let cursor: string | undefined;
     do {
       const resposta: { results: T[]; has_more: boolean; next_cursor: string | null } = corpo
@@ -62,6 +63,10 @@ export function criarTransporteNotion(token: string, versao: string): Transporte
       todos.push(...resposta.results);
       if (resposta.has_more && !resposta.next_cursor) throw new Error(`Notion retornou has_more sem next_cursor em ${caminho}.`);
       cursor = resposta.has_more && resposta.next_cursor ? resposta.next_cursor : undefined;
+      if (cursor) {
+        if (cursores.has(cursor)) throw new Error(`Notion retornou cursor repetido em ${caminho}.`);
+        cursores.add(cursor);
+      }
     } while (cursor);
     return todos;
   }

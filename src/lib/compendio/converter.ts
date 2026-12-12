@@ -6,7 +6,8 @@
  * Ver docs/prd/PLANO_COMPENDIO_NOTION.md §4.
  */
 
-import type { BlocoCompendio, TrechoCompendio } from "./tipos";
+import type { BlocoCompendio, DestinoCompendio, TrechoCompendio } from "./tipos";
+import { classificarBloco, ehRank, type FamiliaEditorial } from "./semantica";
 
 /** Bloco como vem da API do Notion, mais os filhos já carregados. */
 /** Linha de um banco de dados do Notion (página), como o leitor entrega. */
@@ -28,6 +29,8 @@ export interface BlocoNotion {
   filhos?: BlocoNotion[];
   /** Só em `child_database`: as linhas do banco, já carregadas. */
   linhas?: LinhaBancoNotion[];
+  /** Data source efetivamente consultado pelo leitor v1.5. */
+  fonteLinhas?: string;
   [chave: string]: unknown;
 }
 
@@ -52,6 +55,15 @@ export function semHifens(id: string): string {
   return id.replace(/-/g, "");
 }
 
+export function* blocosEmOrdem(blocos: BlocoCompendio[]): Generator<BlocoCompendio> {
+  for (const bloco of blocos) {
+    yield bloco;
+    if ("filhos" in bloco && bloco.filhos) yield* blocosEmOrdem(bloco.filhos);
+    if ((bloco.tipo === "titulo" || bloco.tipo === "paragrafo") && bloco.corpo) yield* blocosEmOrdem(bloco.corpo);
+    if (bloco.tipo === "lista") for (const item of bloco.itens) yield* blocosEmOrdem(item.filhos);
+  }
+}
+
 /** Âncora estável a partir do texto: "SANGRANDO" → "sangrando". */
 export function ancoraDe(texto: string): string {
   return texto
@@ -62,6 +74,21 @@ export function ancoraDe(texto: string): string {
     .replace(/^-|-$/g, "");
 }
 
+/** Preserva o destino do link, inclusive fragmentos que não são IDs de bloco. */
+export function destinoDoLinkNotion(href: string): DestinoCompendio | null {
+  let url: URL;
+  try {
+    url = new URL(href, "https://app.notion.com");
+  } catch {
+    return null;
+  }
+  if (!["http:", "https:"].includes(url.protocol) || !/(?:^|\.)notion\.(?:so|com|site)$/i.test(url.hostname)) return null;
+  const id = url.pathname.match(/([0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12})\/?$/i)?.[1];
+  if (!id) return null;
+  const fragmento = url.hash.slice(1);
+  return { pageId: semHifens(id).toLowerCase(), ...(fragmento ? { ancora: fragmento } : {}) };
+}
+
 export function converterTexto(rich: RichTextNotion[] | undefined): TrechoCompendio[] {
   const saida: TrechoCompendio[] = [];
   for (const r of rich ?? []) {
@@ -70,12 +97,16 @@ export function converterTexto(rich: RichTextNotion[] | undefined): TrechoCompen
     if (r.annotations?.bold) t.negrito = true;
     if (r.annotations?.italic) t.italico = true;
     if (r.annotations?.code) t.termo = true;
-    if (r.type === "mention" && r.mention?.type === "page" && r.mention.page) t.paginaNotionId = semHifens(r.mention.page.id);
-    else if (r.href) {
-      const ehNotion = /^\/|notion\.(?:so|com|site)\//i.test(r.href);
-      const interno = ehNotion ? r.href.split(/[?#]/)[0].match(/([0-9a-f]{32})(?!.*[0-9a-f]{32})/i) : null;
-      if (interno) t.paginaNotionId = interno[1];
-      else t.url = r.href;
+    if (r.type === "mention" && r.mention?.type === "page" && r.mention.page) {
+      t.paginaNotionId = semHifens(r.mention.page.id).toLowerCase();
+      const link = r.href ? destinoDoLinkNotion(r.href) : null;
+      if (link?.pageId === t.paginaNotionId && link.ancora) t.fragmento = link.ancora;
+    } else if (r.href) {
+      const destino = destinoDoLinkNotion(r.href);
+      if (destino) {
+        t.paginaNotionId = destino.pageId;
+        if (destino.ancora) t.fragmento = destino.ancora;
+      } else if (!/^(?:javascript|data|vbscript):/i.test(r.href.trim())) t.url = r.href;
     }
     // Trechos vizinhos com as mesmas marcas viram um só (o Notion quebra muito).
     const ant = saida[saida.length - 1];
@@ -98,7 +129,7 @@ function ehNavegacao(bloco: BlocoNotion): boolean {
   return /^(anterior|próximo|proximo)\s*:/i.test(texto);
 }
 
-export function converterBlocos(blocos: BlocoNotion[]): ResultadoConversao {
+export function converterBlocos(blocos: BlocoNotion[], familia?: FamiliaEditorial): ResultadoConversao {
   const verbetes: ResultadoConversao["verbetes"] = [];
   const naoSuportados: string[] = [];
   const paginasFilhas: ResultadoConversao["paginasFilhas"] = [];
@@ -110,18 +141,24 @@ export function converterBlocos(blocos: BlocoNotion[]): ResultadoConversao {
     return n === 1 ? base : `${base}-${n}`;
   };
 
-  function converter(lista: BlocoNotion[]): BlocoCompendio[] {
+  function converter(lista: BlocoNotion[], contexto = { rank: false, rotulos: false, exemplo: false, ficha: false }): BlocoCompendio[] {
     const saida: BlocoCompendio[] = [];
     for (const b of lista) {
       const dados = (b[b.type] ?? {}) as Record<string, unknown>;
       const rich = dados.rich_text as RichTextNotion[] | undefined;
-      const filhos = () => converter(b.filhos ?? []);
+      const origem = familia ? semHifens(b.id).toLowerCase() : undefined;
+      const comOrigem = origem ? { origem } : {};
+      const filhos = () => converter(b.filhos ?? [], contexto);
+      const alvo = (titulo: string) => origem || ancoraUnica(titulo);
       switch (b.type) {
         case "paragraph": {
           const texto = converterTexto(rich);
-          if (texto.length) saida.push({ tipo: "paragrafo", texto });
-          // Parágrafo com filhos (indentação) — os filhos seguem logo abaixo.
-          if (b.filhos?.length) saida.push(...filhos());
+          if (familia) {
+            saida.push({ tipo: "paragrafo", texto, ...comOrigem, ...(b.filhos?.length ? { corpo: filhos() } : {}) });
+          } else {
+            if (texto.length) saida.push({ tipo: "paragrafo", texto });
+            if (b.filhos?.length) saida.push(...filhos());
+          }
           break;
         }
         case "heading_1":
@@ -130,49 +167,65 @@ export function converterBlocos(blocos: BlocoNotion[]): ResultadoConversao {
         case "heading_4": {
           const texto = converterTexto(rich);
           const nivel = Number(b.type.slice(-1)) as 1 | 2 | 3 | 4;
-          // Título recolhível do Notion é um verbete (ex.: cada condição no capítulo 22).
+          const titulo = textoPlano(texto);
+          const editorial = familia ? classificarBloco(titulo, familia, { recolhivel: !!dados.is_toggleable, nivel, contextoRank: contexto.rank, emExemplo: contexto.exemplo }) : undefined;
+          const ancora = alvo(titulo);
+          const filhosDoTitulo = () => converter(b.filhos ?? [], {
+            rank: contexto.rank || ehRank(titulo),
+            rotulos: contexto.rotulos || (familia === "classe" && nivel === 4 && ehRank(titulo)),
+            exemplo: contexto.exemplo || editorial?.papel === "exemplo",
+            ficha: contexto.ficha,
+          });
           if (dados.is_toggleable) {
-            const ancora = ancoraUnica(textoPlano(texto));
-            verbetes.push({ titulo: textoPlano(texto), ancora });
-            saida.push({ tipo: "verbete", titulo: texto, ancora, filhos: filhos() });
+            if (!editorial || editorial.categoria) verbetes.push({ titulo, ancora });
+            saida.push({ tipo: "verbete", titulo: texto, ancora, filhos: filhosDoTitulo(), ...comOrigem, ...(editorial && { editorial }) });
           } else {
-            saida.push({ tipo: "titulo", nivel, texto, ancora: ancoraUnica(textoPlano(texto)) });
+            saida.push({ tipo: "titulo", nivel, texto, ancora, ...comOrigem,
+              ...(editorial && { editorial, corpo: filhosDoTitulo() }) });
           }
           break;
         }
         case "toggle": {
           const titulo = converterTexto(rich);
-          const ancora = ancoraUnica(textoPlano(titulo));
-          verbetes.push({ titulo: textoPlano(titulo), ancora });
-          saida.push({ tipo: "verbete", titulo, ancora, filhos: filhos() });
+          const nome = textoPlano(titulo);
+          const ancora = alvo(nome);
+          const temCampos = b.filhos?.some((f) => {
+            const dadosFilho = f[f.type] as { rich_text?: RichTextNotion[] } | undefined;
+            return /^(?:nível|tipo|alcance|duração|gatilho|efeito|requisito|pré-requisito):/i.test(textoPlano(converterTexto(dadosFilho?.rich_text)));
+          });
+          const editorial = familia ? classificarBloco(nome, familia, { recolhivel: true, contextoRank: contexto.rank, temCampos, emExemplo: contexto.exemplo || contexto.ficha }) : undefined;
+          if (!editorial || editorial.categoria) verbetes.push({ titulo: nome, ancora });
+          saida.push({ tipo: "verbete", titulo, ancora, ...comOrigem, ...(editorial && { editorial }),
+            filhos: converter(b.filhos ?? [], { ...contexto, exemplo: contexto.exemplo || editorial?.papel === "exemplo", ficha: contexto.ficha || editorial?.papel === "ficha" }) });
           break;
         }
         case "bulleted_list_item":
         case "numbered_list_item": {
           const ordenada = b.type === "numbered_list_item";
-          const item = { texto: converterTexto(rich), filhos: filhos() };
+          const item = { texto: converterTexto(rich), filhos: filhos(), ...comOrigem };
           const ant = saida[saida.length - 1];
           if (ant?.tipo === "lista" && ant.ordenada === ordenada) ant.itens.push(item);
           else saida.push({ tipo: "lista", ordenada, itens: [item] });
           break;
         }
         case "quote":
-          saida.push({ tipo: "citacao", texto: converterTexto(rich), filhos: filhos() });
+          saida.push({ ...comOrigem, tipo: "citacao", texto: converterTexto(rich), filhos: filhos() });
           break;
         case "callout": {
-          if (ehNavegacao(b)) break;
+          if (!familia && ehNavegacao(b)) break;
           const icone = (dados.icon as { emoji?: string } | null)?.emoji ?? null;
-          saida.push({ tipo: "destaque", icone, texto: converterTexto(rich), filhos: filhos() });
+          saida.push({ ...comOrigem, tipo: "destaque", icone, texto: converterTexto(rich), filhos: filhos() });
           break;
         }
         case "table": {
-          const linhas = (b.filhos ?? [])
-            .filter((l) => l.type === "table_row")
-            .map((l) => ((l.table_row as { cells?: RichTextNotion[][] }).cells ?? []).map(converterTexto));
+          const linhasNotion = (b.filhos ?? []).filter((l) => l.type === "table_row");
+          const linhas = linhasNotion.map((l) => ((l.table_row as { cells?: RichTextNotion[][] }).cells ?? []).map(converterTexto));
           saida.push({
+            ...comOrigem,
             tipo: "tabela",
             cabecalhoLinha: !!dados.has_column_header,
             cabecalhoColuna: !!dados.has_row_header,
+            ...(familia ? { origensLinhas: linhasNotion.map((l) => semHifens(l.id).toLowerCase()) } : {}),
             linhas,
           });
           break;
@@ -180,16 +233,16 @@ export function converterBlocos(blocos: BlocoNotion[]): ResultadoConversao {
         case "image": {
           const arquivo = dados as { type?: string; file?: { url: string }; external?: { url: string }; caption?: RichTextNotion[] };
           const url = arquivo.type === "external" ? arquivo.external?.url : arquivo.file?.url;
-          if (url) saida.push({ tipo: "imagem", url, legenda: converterTexto(arquivo.caption) });
+          if (url) saida.push({ ...comOrigem, tipo: "imagem", url, legenda: converterTexto(arquivo.caption) });
           break;
         }
         case "link_to_page": {
           const alvo = dados as { type?: string; page_id?: string };
-          if (alvo.type === "page_id" && alvo.page_id) saida.push({ tipo: "link_pagina", paginaNotionId: semHifens(alvo.page_id) });
+          if (alvo.type === "page_id" && alvo.page_id) saida.push({ ...comOrigem, tipo: "link_pagina", paginaNotionId: semHifens(alvo.page_id) });
           break;
         }
         case "divider":
-          saida.push({ tipo: "divisor" });
+          saida.push({ ...comOrigem, tipo: "divisor" });
           break;
         // Contêineres sem significado visual próprio: o conteúdo segue no fluxo.
         case "column_list":
@@ -201,6 +254,7 @@ export function converterBlocos(blocos: BlocoNotion[]): ResultadoConversao {
           const linhas = b.linhas ?? [];
           if (!linhas.length) break;
           saida.push({
+            ...comOrigem,
             tipo: "galeria",
             titulo: (dados as { title?: string }).title ?? "",
             itens: linhas.map((l) => ({
@@ -219,7 +273,7 @@ export function converterBlocos(blocos: BlocoNotion[]): ResultadoConversao {
           const titulo = ((dados as { title?: string }).title ?? "").trim();
           const pageId = semHifens(b.id);
           paginasFilhas.push({ pageId, titulo });
-          saida.push({ tipo: "link_pagina", paginaNotionId: pageId, titulo });
+          saida.push({ ...comOrigem, tipo: "link_pagina", paginaNotionId: pageId, titulo });
           break;
         }
         // Índices não fazem parte do texto do capítulo.
@@ -228,8 +282,46 @@ export function converterBlocos(blocos: BlocoNotion[]): ResultadoConversao {
           break;
         default:
           naoSuportados.push(b.type);
-          saida.push({ tipo: "nao_suportado", tipoNotion: b.type });
+          saida.push({ ...comOrigem, tipo: "nao_suportado", tipoNotion: b.type });
       }
+    }
+    return familia ? agruparAbertos(saida, contexto) : saida;
+  }
+
+  // Headings abertos do Notion delimitam seções de irmãos no mesmo contêiner.
+  function agruparAbertos(lista: BlocoCompendio[], contexto: { rank: boolean; rotulos: boolean; exemplo: boolean }): BlocoCompendio[] {
+    const saida: BlocoCompendio[] = [];
+    const pilha: Extract<BlocoCompendio, { tipo: "titulo" }>[] = [];
+    let rotulo: Extract<BlocoCompendio, { tipo: "paragrafo" }> | undefined;
+    for (const bloco of lista) {
+      const nivel = bloco.editorial?.nivel;
+      if (nivel) {
+        rotulo = undefined;
+        while (pilha.length && pilha.at(-1)!.nivel >= nivel) pilha.pop();
+      }
+      const pai = pilha.at(-1);
+      const rank = contexto.rank || pilha.some((titulo) => ehRank(textoPlano(titulo.texto)));
+      const rankH4 = contexto.rotulos || pilha.some((titulo) => titulo.nivel === 4 && ehRank(textoPlano(titulo.texto)));
+      const emExemplo = contexto.exemplo || pilha.some((titulo) => titulo.editorial?.papel === "exemplo");
+      if (emExemplo && bloco.tipo === "verbete" && bloco.editorial?.categoria) {
+        bloco.editorial = { ...bloco.editorial, papel: "subsecao", categoria: undefined };
+      }
+      if (bloco.tipo === "titulo" && bloco.editorial) {
+        bloco.editorial = classificarBloco(textoPlano(bloco.texto), familia!, { recolhivel: false, nivel: bloco.nivel, contextoRank: rank, emExemplo });
+      }
+      const ehRotulo = familia === "classe" && rankH4 && !emExemplo && bloco.tipo === "paragrafo"
+        && bloco.texto.every((t) => t.negrito || !t.texto.trim())
+        && /^[\p{Lu}\d][^.!?:]{1,79}$/u.test(textoPlano(bloco.texto))
+        && textoPlano(bloco.texto) === textoPlano(bloco.texto).toLocaleUpperCase("pt-BR");
+      if (ehRotulo && bloco.tipo === "paragrafo") {
+        rotulo = bloco;
+        bloco.editorial = classificarBloco(textoPlano(bloco.texto), "classe", { recolhivel: false, rotuloLocal: true });
+        bloco.corpo ??= [];
+        (pai?.corpo ?? saida).push(bloco);
+      } else {
+        (rotulo?.corpo ?? pai?.corpo ?? saida).push(bloco);
+      }
+      if (bloco.tipo === "titulo") pilha.push(bloco);
     }
     return saida;
   }

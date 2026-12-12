@@ -19,13 +19,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { converterBlocos, separarNumero, type BlocoNotion } from "./converter";
+import { blocosEmOrdem, converterBlocos, separarNumero, type BlocoNotion } from "./converter";
 import { lerIndice } from "./indice";
-import { PAGINA_RAIZ_RUPTURA_V12, type ClienteNotion } from "./notion";
+import type { ClienteNotion } from "./notion";
+import { COMPENDIO_V12, sincronizacaoCompendioPermitida, versaoProcessamento } from "./configuracao";
 import type { BlocoCompendio, CapituloCompendio } from "./tipos";
 import { avaliarRevisoes, lerFontesRevisao, type EstadoPaginaLivro, type PendenciaRevisao } from "./revisao";
 
-export const BUCKET_COMPENDIO = "compendio";
+export const BUCKET_COMPENDIO = COMPENDIO_V12.destino.bucket;
 /** Até onde o livro desce em páginas dentro de páginas (capítulo → subpágina → … ). */
 export const PROFUNDIDADE_MAXIMA_SUBPAGINAS = 3;
 const ARQUIVO_AJUSTES = join("content", "v12", "compendio_ajustes.json");
@@ -99,7 +100,8 @@ function tirarImagem(blocos: BlocoCompendio[], n: number): Extract<BlocoCompendi
   };
   return andar(blocos);
 }
-export const PACK_COMPENDIO = "notion-ruptura-v1-2";
+export const PACK_COMPENDIO = COMPENDIO_V12.destino.pack;
+const VERSAO_PROCESSAMENTO = versaoProcessamento(COMPENDIO_V12);
 
 export interface RelatorioSincronizacao {
   criados: string[];
@@ -200,7 +202,11 @@ async function trocarImagens(blocos: BlocoCompendio[], trocar: (url: string) => 
 }
 
 export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<RelatorioSincronizacao> {
+  if (!sincronizacaoCompendioPermitida()) throw new Error("Sincronização indisponível neste ambiente.");
   const { notion, supabase, seco = false, forcar = false, forcarCapitulos = [], somenteCapitulos = [] } = op;
+  if (versaoProcessamento(notion.configuracao) !== VERSAO_PROCESSAMENTO) {
+    throw new Error("A gravação do Compêndio legado exige a configuração v1.2.");
+  }
   const parcial = somenteCapitulos.length > 0;
   const log = op.log ?? (() => {});
   const rel: RelatorioSincronizacao = {
@@ -208,7 +214,8 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
   };
 
   const ajustes = (JSON.parse(readFileSync(join(process.cwd(), ARQUIVO_AJUSTES), "utf8")) as { paginas: Record<string, AjustePagina> }).paginas;
-  const indice = lerIndice(await notion.blocos(PAGINA_RAIZ_RUPTURA_V12));
+  const indice = lerIndice(await notion.blocos(COMPENDIO_V12.raiz));
+  if (!indice.length) throw new Error("O índice do Compêndio está vazio.");
   log(`Índice: ${indice.length} capítulos.`);
 
   const { data: existentes, error: erroLeitura } = await supabase
@@ -219,14 +226,17 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
   if (erroLeitura) throw new Error(`Falha ao ler capítulos: ${erroLeitura.message}`);
   const porId = new Map((existentes ?? []).map((d) => [d.id as string, d]));
 
+  const { data: pacoteVigente, error: erroPack } = await supabase.from("content_packs").select("manifest").eq("id", PACK_COMPENDIO).maybeSingle();
+  if (erroPack) throw new Error(`Falha ao ler manifesto: ${erroPack.message}`);
+  const manifestoVigente = (pacoteVigente?.manifest ?? {}) as Record<string, unknown>;
+  const incompleta = manifestoVigente.sincronizacaoIncompleta === true;
   if (!seco) {
     // Preserva o resto do manifesto (ultimaVerificacao, ultimoResultado): reescrevê-lo
     // inteiro apagava a data da última checagem, e o servidor passava a sincronizar a
     // cada abertura do Compêndio — às vezes ao mesmo tempo que esta rodada.
-    const { data: pacote } = await supabase.from("content_packs").select("manifest").eq("id", PACK_COMPENDIO).maybeSingle();
-    const manifest = { ...((pacote?.manifest as Record<string, unknown> | null) ?? {}), origem: "notion", raiz: PAGINA_RAIZ_RUPTURA_V12 };
+    const manifest = { ...manifestoVigente, origem: "notion", raiz: COMPENDIO_V12.raiz, sincronizacaoIncompleta: true };
     const { error } = await supabase.from("content_packs").upsert(
-      { id: PACK_COMPENDIO, name: "RUPTURA v1.2 — livro (Notion)", version: "1.2", status: "published", manifest },
+      { id: PACK_COMPENDIO, name: "RUPTURA v1.2 — livro (Notion)", version: COMPENDIO_V12.versao, status: "published", manifest },
       { onConflict: "id" },
     );
     if (error) throw new Error(`Falha ao registrar o pacote: ${error.message}`);
@@ -328,24 +338,27 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
   async function gravar(payload: CapituloCompendio, nome: string): Promise<"criado" | "atualizado" | "inalterado"> {
     const id = `capitulo:${payload.notionPageId}`;
     const anterior = porId.get(id);
-    // O hash ignora as datas de edição: tocar a página sem mudar o texto não republica.
-    const { notionEditadoEm: _data, subpaginas: _subs, ...semData } = payload;
-    const payloadHash = hash(semData);
+    // Datas e versão de processamento controlam a releitura, independentemente do hash do conteúdo.
+    const { notionEditadoEm: _data, subpaginas: _subs, versaoProcessamento: _processamento, ...conteudo } = payload;
+    const payloadHash = hash(conteudo);
     if (anterior && anterior.payload_hash === payloadHash && anterior.status === "published") {
       // Só as datas mudaram: guarda em silêncio para a próxima rodada pular a leitura.
-      if (!seco) await supabase.from("content_documents").update({ payload }).eq("id", id);
+      if (!seco) {
+        const { error } = await supabase.from("content_documents").update({ payload }).eq("id", id);
+        if (error) throw new Error(`gravação: ${error.message}`);
+      }
       return "inalterado";
     }
     if (!seco) {
       const { error } = await supabase.from("content_documents").upsert({
         id, content_type: "capitulo", slug: payload.notionPageId, nome,
-        categoria: payload.secao, subtipo: payload.paiPageId ? "subpagina" : null, status: "published", version: "1.2",
-        source_pack_id: PACK_COMPENDIO, source_pack_version: "1.2", payload, payload_hash: payloadHash,
+        categoria: payload.secao, subtipo: payload.paiPageId ? "subpagina" : null, status: "published", version: COMPENDIO_V12.versao,
+        source_pack_id: PACK_COMPENDIO, source_pack_version: COMPENDIO_V12.versao, payload, payload_hash: payloadHash,
       }, { onConflict: "id" });
       if (error) throw new Error(`gravação: ${error.message}`);
       const { error: erroLog } = await supabase.from("content_changelog").insert({
         document_id: id, content_type: "capitulo", change_type: anterior ? "updated" : "created",
-        pack_id: PACK_COMPENDIO, pack_version: "1.2", payload_before: anterior?.payload ?? null, payload_after: payload,
+        pack_id: PACK_COMPENDIO, pack_version: COMPENDIO_V12.versao, payload_before: anterior?.payload ?? null, payload_after: payload,
       });
       if (erroLog) throw new Error(`changelog: ${erroLog.message}`);
     }
@@ -382,7 +395,7 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
       const payloadAnterior = anterior?.payload as CapituloCompendio | undefined;
       const mesmaOrdem = payloadAnterior && payloadAnterior.secao === entrada.secao && payloadAnterior.ordem === entrada.ordem && payloadAnterior.titulo === separarNumero(pagina.titulo).titulo;
       const forcarEste = forcar || forcarCapitulos.includes(separarNumero(entrada.tituloPagina).numero ?? -1);
-      if (!forcarEste && anterior?.status === "published" && payloadAnterior?.notionEditadoEm === pagina.editadoEm && mesmaOrdem
+      if (!forcarEste && !incompleta && payloadAnterior?.versaoProcessamento === VERSAO_PROCESSAMENTO && anterior?.status === "published" && payloadAnterior?.notionEditadoEm === pagina.editadoEm && mesmaOrdem
         && !(await subpaginasMudaram(payloadAnterior?.subpaginas))) {
         for (const sub of Object.keys(payloadAnterior?.subpaginas ?? {})) vistos.add(`capitulo:${sub}`);
         rel.inalterados.push(rotulo);
@@ -412,7 +425,7 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
         rotuloPai: string,
         profundidade: number,
       ): Promise<void> => {
-        const cards = conv.blocos.flatMap((b) => (b.tipo === "galeria" ? b.itens : []));
+        const cards = [...blocosEmOrdem(conv.blocos)].flatMap((b) => (b.tipo === "galeria" ? b.itens : []));
         const alvos = [
           ...cards.map((card) => ({ pageId: card.pageId, titulo: card.titulo, card })),
           ...conv.paginasFilhas.map((f) => ({ ...f, card: null })),
@@ -435,12 +448,17 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
             }
             const tituloSub = alvo.titulo || sub.titulo;
             // Primeiro as netas (a página precisa da capa dos próprios cards antes de ser gravada).
-            if (profundidade < PROFUNDIDADE_MAXIMA_SUBPAGINAS) await processarSubpaginas(convSub, alvo.pageId, tituloSub, rotuloSub, profundidade + 1);
+            if (profundidade < PROFUNDIDADE_MAXIMA_SUBPAGINAS) {
+              const falhasAntes = rel.falhas.length;
+              await processarSubpaginas(convSub, alvo.pageId, tituloSub, rotuloSub, profundidade + 1);
+              if (rel.falhas.length !== falhasAntes) continue;
+            }
             aplicarDesdobrar(alvo.pageId, convSub);
             const capaSub = await definirCapa(alvo.pageId, convSub.blocos);
             registrar(await gravar({
               notionPageId: alvo.pageId,
               notionEditadoEm: sub.editadoEm,
+              versaoProcessamento: VERSAO_PROCESSAMENTO,
               numero: null,
               titulo: tituloSub,
               secao: secaoSub,
@@ -455,11 +473,14 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
           }
         }
       };
+      const falhasAntes = rel.falhas.length;
       await processarSubpaginas(conversao, entrada.notionPageId, titulo, rotulo, 1);
+      if (rel.falhas.length !== falhasAntes) continue;
 
       registrar(await gravar({
         notionPageId: entrada.notionPageId,
         notionEditadoEm: pagina.editadoEm,
+        versaoProcessamento: VERSAO_PROCESSAMENTO,
         numero,
         titulo,
         secao: entrada.secao,
@@ -477,7 +498,7 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
   }
 
   // Capítulo que saiu do índice: arquivado, nunca apagado.
-  for (const d of parcial ? [] : existentes ?? []) {
+  for (const d of parcial || rel.falhas.length ? [] : existentes ?? []) {
     if (vistos.has(d.id as string) || d.status === "archived") continue;
     if (!seco) {
       const { error } = await supabase.from("content_documents").update({ status: "archived" }).eq("id", d.id);
@@ -486,48 +507,22 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
     rel.arquivados.push(((d.payload as CapituloCompendio | null)?.titulo) ?? String(d.slug));
   }
 
-  // Imagens que nenhum documento publicado usa mais: removidas do bucket.
-  // Só numa rodada limpa — com falha, um capítulo pode ter ficado com a versão antiga.
-  if (!seco && !parcial && rel.falhas.length === 0) rel.imagensOrfasRemovidas = await removerImagensOrfas(supabase);
-
-  // Toda rodada real conta como a checagem do período (linha de comando ou servidor):
-  // evita que o servidor dispare outra logo em seguida, ao mesmo tempo.
-  if (!seco && !parcial) {
-    const { data: pacote } = await supabase.from("content_packs").select("manifest").eq("id", PACK_COMPENDIO).maybeSingle();
-    await supabase.from("content_packs").update({ manifest: { ...((pacote?.manifest as Record<string, unknown> | null) ?? {}), ultimaVerificacao: new Date().toISOString() } }).eq("id", PACK_COMPENDIO);
+  // A limpeza de mídia exige inventário de todos os consumidores e conjuntos retidos.
+  if (!seco) {
+    const { data: pacote, error: erroManifesto } = await supabase.from("content_packs").select("manifest").eq("id", PACK_COMPENDIO).maybeSingle();
+    if (erroManifesto) throw new Error(`Falha ao reler manifesto: ${erroManifesto.message}`);
+    const { error } = await supabase.from("content_packs").update({
+      manifest: {
+        ...((pacote?.manifest as Record<string, unknown> | null) ?? {}),
+        ...(!parcial ? { ultimaVerificacao: new Date().toISOString() } : {}),
+        sincronizacaoIncompleta: rel.falhas.length > 0 || (parcial && incompleta),
+      },
+    }).eq("id", PACK_COMPENDIO);
+    if (error) throw new Error(`Falha ao atualizar manifesto: ${error.message}`);
   }
 
   rel.requisicoesNotion = notion.requisicoes();
   return rel;
-}
-
-async function removerImagensOrfas(supabase: SupabaseClient): Promise<number> {
-  const { data: docs, error } = await supabase
-    .from("content_documents")
-    .select("payload")
-    .eq("content_type", "capitulo")
-    .eq("source_pack_id", PACK_COMPENDIO)
-    .eq("status", "published");
-  if (error) throw new Error(`Falha ao ler capítulos para limpar imagens: ${error.message}`);
-  const usadas = new Set<string>();
-  for (const { payload } of docs ?? []) {
-    for (const m of JSON.stringify(payload).matchAll(/\/object\/public\/compendio\/([^"?]+)/g)) usadas.add(m[1]);
-  }
-  const arquivos: string[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    const { data, error: erroLista } = await supabase.storage.from(BUCKET_COMPENDIO).list("", { limit: 1000, offset });
-    if (erroLista) throw new Error(`Falha ao listar o bucket: ${erroLista.message}`);
-    arquivos.push(...(data ?? []).map((f) => f.name));
-    if (!data || data.length < 1000) break;
-  }
-  // Trava de segurança: sem nenhuma imagem referenciada, algo deu errado na leitura — não apaga nada.
-  if (usadas.size === 0) return 0;
-  const orfas = arquivos.filter((n) => !usadas.has(n));
-  for (let i = 0; i < orfas.length; i += 100) {
-    const { error: erroRemover } = await supabase.storage.from(BUCKET_COMPENDIO).remove(orfas.slice(i, i + 100));
-    if (erroRemover) throw new Error(`Falha ao remover imagens órfãs: ${erroRemover.message}`);
-  }
-  return orfas.length;
 }
 
 /** Estado de cada página publicada do livro (título, data no Notion, hash do texto). */
