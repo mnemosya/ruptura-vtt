@@ -13,13 +13,14 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Extension, Node, mergeAttributes, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type Range, type ReactNodeViewProps } from "@tiptap/react";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
-import { Calendar, FileText, Map as MapIcon, MapPin, NotebookPen, Users, type LucideIcon } from "lucide-react";
+import { Calendar, FileText, Map as MapIcon, MapPin, NotebookPen, NotebookText, Package, User, Users, type LucideIcon } from "lucide-react";
 import type { MenuOrganizador } from "../../../../../../../../lib/campaign/narrativeActions";
 
-export type TipoAlvo = MenuOrganizador | "cena";
+/** `entrada`, `integrante` e `item` são do Bando (caderno do bando usa o mesmo editor). */
+export type TipoAlvo = MenuOrganizador | "cena" | "entrada" | "integrante" | "item";
 
 export interface AlvoMencao {
-  alvo: "pagina" | "cena";
+  alvo: "pagina" | "cena" | "entrada" | "integrante" | "item";
   id: string;
   nome: string;
   tipo: TipoAlvo;
@@ -40,17 +41,23 @@ export interface ContextoMencoesValor {
   /** Nome de quem está na lixeira: a menção apagada mostra o último nome. */
   apagados: Map<string, string>;
   abrir: (a: { alvo: string; id: string }) => void;
-  criar: (nome: string, tipo: MenuOrganizador) => Promise<AlvoMencao | null>;
+  criar: (nome: string, tipo: TipoAlvo) => Promise<AlvoMencao | null>;
   previa: (id: string) => Promise<string>;
+  /** Onde o `@` oferece criar quando não acha (padrão: os menus do Organizador). */
+  menusCriar?: TipoAlvo[];
+  /** Segunda linha do cabeçalho da busca. */
+  rotuloBusca?: string;
 }
 
 export const ContextoMencoes = createContext<ContextoMencoesValor | null>(null);
 
 export const ICONE_TIPO: Record<TipoAlvo, LucideIcon> = {
   sessao: Calendar, npc: Users, handout: FileText, lugar: MapPin, anotacao: NotebookPen, cena: MapIcon,
+  entrada: NotebookText, integrante: User, item: Package,
 };
 export const NOME_TIPO: Record<TipoAlvo, string> = {
   sessao: "Sessões", npc: "PN/PJs", handout: "Handouts", lugar: "Lugares", anotacao: "Anotações", cena: "Cena",
+  entrada: "Caderno", integrante: "Integrante", item: "Inventário do bando",
 };
 
 export const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -75,7 +82,7 @@ function EtiquetaMencao({ node }: ReactNodeViewProps) {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setAberta(true);
-      if (vivo?.alvo === "pagina" && previa === null) void ctx?.previa(id).then(setPrevia);
+      if ((vivo?.alvo === "pagina" || vivo?.alvo === "entrada") && previa === null) void ctx?.previa(id).then(setPrevia);
     }, 250);
   };
   const sair = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setAberta(false), 120); };
@@ -93,14 +100,16 @@ function EtiquetaMencao({ node }: ReactNodeViewProps) {
             <Icone size={14} strokeWidth={1.9} aria-hidden="true" />
             <span className="og-tag">{NOME_TIPO[tipo]}</span>
             <i />
-            {vivo && vivo.alvo === "pagina" && <span className="og-tag" data-publica={vivo.publica || undefined}>{vivo.publica ? "Pública" : "Privada"}</span>}
+            {vivo && vivo.alvo === "pagina" && vivo.publica !== undefined && <span className="og-tag" data-publica={vivo.publica || undefined}>{vivo.publica ? "Pública" : "Privada"}</span>}
           </span>
           {vivo?.alvo === "cena" && <span className="og-men-mini" style={vivo.miniatura ? { backgroundImage: `url(${vivo.miniatura})` } : undefined} />}
           <span className="og-men-previa-nome">{nome}</span>
           {!vivo ? (
-            <span className="og-men-previa-x">{tipo === "cena" ? "Esta cena foi excluída." : "Esta página foi excluída."}</span>
-          ) : vivo.alvo === "pagina" ? (
+            <span className="og-men-previa-x">{tipo === "cena" ? "Esta cena foi excluída." : tipo === "item" ? "Este item saiu do bando." : tipo === "integrante" ? "Este personagem saiu da mesa." : tipo === "entrada" ? "Esta entrada foi excluída." : "Esta página foi excluída."}</span>
+          ) : vivo.alvo === "pagina" || vivo.alvo === "entrada" ? (
             previa ? <span className="og-men-previa-x">{previa}</span> : null
+          ) : vivo.alvo === "item" || vivo.alvo === "integrante" ? (
+            <span className="og-men-previa-x">{vivo.meta}</span>
           ) : (
             <span className="og-men-previa-x">
               {vivo.apresentada ? "Os jogadores estão vendo esta cena agora." : vivo.arquivada ? "Cena arquivada." : "Os jogadores não estão nesta cena."}
@@ -135,9 +144,9 @@ export const Mencao = Node.create({
 
 // ── Busca do `@` ────────────────────────────────────────────────────
 
-export type ItemArroba = { tipo: "alvo"; a: AlvoMencao } | { tipo: "criar"; menu: MenuOrganizador; nome: string };
+export type ItemArroba = { tipo: "alvo"; a: AlvoMencao } | { tipo: "criar"; menu: TipoAlvo; nome: string };
 
-export const MENUS_CRIAR: MenuOrganizador[] = ["npc", "lugar", "anotacao", "handout"];
+export const MENUS_CRIAR: TipoAlvo[] = ["npc", "lugar", "anotacao", "handout"];
 
 /** Resultados para `consulta`: páginas antes de cenas, começo do nome antes do meio, arquivadas no fim. */
 export function buscarAlvos(ctx: ContextoMencoesValor, consulta: string): ItemArroba[] {
@@ -146,7 +155,7 @@ export function buscarAlvos(ctx: ContextoMencoesValor, consulta: string): ItemAr
   if (!q) {
     const porId = new Map(ctx.alvos.map((a) => [a.id, a]));
     const rec = ctx.recentes.map((id) => porId.get(id)).filter((a): a is AlvoMencao => !!a);
-    lista = [...rec, ...ctx.alvos.filter((a) => a.alvo === "pagina" && !rec.includes(a))].slice(0, 6);
+    lista = [...rec, ...ctx.alvos.filter((a) => a.alvo !== "cena" && !rec.includes(a))].slice(0, 6);
   } else {
     const peso = (a: AlvoMencao) => (a.arquivada ? 4 : 0) + (a.alvo === "cena" ? 2 : 0) + (normalizar(a.nome).startsWith(q) ? 0 : 1);
     lista = ctx.alvos.filter((a) => normalizar(a.nome).includes(q)).sort((a, b) => peso(a) - peso(b)).slice(0, 8);
@@ -154,7 +163,7 @@ export function buscarAlvos(ctx: ContextoMencoesValor, consulta: string): ItemAr
   const itens: ItemArroba[] = lista.map((a) => ({ tipo: "alvo", a }));
   const nome = consulta.trim();
   if (nome && !ctx.alvos.some((a) => normalizar(a.nome) === q)) {
-    for (const menu of MENUS_CRIAR) itens.push({ tipo: "criar", menu, nome });
+    for (const menu of ctx.menusCriar ?? MENUS_CRIAR) itens.push({ tipo: "criar", menu, nome });
   }
   return itens;
 }

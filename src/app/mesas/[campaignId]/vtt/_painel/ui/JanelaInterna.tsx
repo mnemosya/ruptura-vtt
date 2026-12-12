@@ -12,7 +12,8 @@
  *
  * A moldura é a do Console (`console.css`): topbar em gradiente com
  * título mono em caixa alta, controles quadrados com borda visível
- * (minimizar / maximizar / fechar), corpo rolável.
+ * (minimizar / fechar), corpo rolável. Sem maximizar: a janela tem o
+ * tamanho que a tela pede.
  *
  * MINIMIZAR NÃO DESMONTA — a janela fica no DOM com
  * `visibility:hidden` + `inert`, exatamente como o Console faz. É o que
@@ -24,11 +25,11 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Maximize2, Minimize2, Minus, X } from "lucide-react";
+import { Minus, X } from "lucide-react";
 import { useCamada } from "../../../../../_design/camadas";
 import "../painel.css";
 
-type Modo = "normal" | "maximizada" | "minimizada";
+type Modo = "normal" | "minimizada";
 
 /** Não inicia arraste quando o gesto nasce num controle. */
 function ehInterativo(alvo: EventTarget | null): boolean {
@@ -133,15 +134,12 @@ export function JanelaInterna({
   if (!aberta || !montado) return null;
 
   const minimizada = modo === "minimizada";
-  const maximizada = modo === "maximizada";
-  const estilo: React.CSSProperties = maximizada
-    ? { inset: 12, width: "auto", height: "auto" }
-    : {
-        left: pos?.x ?? 12,
-        top: pos?.y ?? 12,
-        width: Math.min(largura, typeof window !== "undefined" ? window.innerWidth - 24 : largura),
-        height: Math.min(altura, typeof window !== "undefined" ? window.innerHeight - 24 : altura),
-      };
+  const estilo: React.CSSProperties = {
+    left: pos?.x ?? 12,
+    top: pos?.y ?? 12,
+    width: Math.min(largura, typeof window !== "undefined" ? window.innerWidth - 24 : largura),
+    height: Math.min(altura, typeof window !== "undefined" ? window.innerHeight - 24 : altura),
+  };
 
   return createPortal(
     <>
@@ -175,15 +173,6 @@ export function JanelaInterna({
           <div className="pn-jan-btns">
             <button type="button" className="pn-jan-btn" onClick={() => setModo("minimizada")} aria-label="Minimizar" data-testid="painel-janela-minimizar">
               <Minus size={13} />
-            </button>
-            <button
-              type="button"
-              className="pn-jan-btn"
-              onClick={() => setModo((m) => (m === "maximizada" ? "normal" : "maximizada"))}
-              aria-label={maximizada ? "Restaurar" : "Maximizar"}
-              data-testid="painel-janela-maximizar"
-            >
-              {maximizada ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>
             <button type="button" className="pn-jan-btn pn-jan-btn--fechar" onClick={fechar} aria-label="Fechar" data-testid="painel-janela-fechar">
               <X size={13} />

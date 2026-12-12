@@ -164,7 +164,7 @@ export function JanelaConfiguracoes({ campaignId, onFechar }: { campaignId: stri
           data-testid="config-regiao-campanha"
           onChange={(e) => void trocarRegiao(regiaoValida(e.target.value))}
         >
-          <option value="">Não definida (a Forja pergunta)</option>
+          <option value="">Não definida</option>
           {(Object.keys(REGIOES_V12) as RegiaoIdV12[]).map((id) => <option key={id} value={id}>{REGIOES_V12[id].nome}</option>)}
         </select>
         <p className="rv-config-estado" aria-live="polite">

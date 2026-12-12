@@ -120,13 +120,11 @@ export function ListaOrganizador({
       if (pjs.length) gs.push({ nome: "PJs", cor: CY, itens: pjs.map((p) => ({ p, nivel: 0 })) });
       if (pns.length) gs.push({ nome: "PNs", cor: AM, itens: pns.map((p) => ({ p, nivel: 0 })) });
     } else if (menu.id === "handout") {
-      // Por quem tem (prancheta E5-1): o grupo inteiro, alguns, ninguém.
       const resto = ordenar(lista.filter((p) => !p.fixada_em));
-      const n = (p: PaginaResumo) => (handouts[p.id]?.quem ?? []).filter((x) => pjIds.includes(x)).length;
-      const grupo = resto.filter((p) => pjIds.length > 0 && n(p) === pjIds.length), alguns = resto.filter((p) => n(p) > 0 && n(p) < pjIds.length), nada = resto.filter((p) => n(p) === 0);
-      if (grupo.length) gs.push({ nome: "Com o grupo", cor: OK, itens: grupo.map((p) => ({ p, nivel: 0 })) });
-      if (alguns.length) gs.push({ nome: "Com alguns", cor: CY, itens: alguns.map((p) => ({ p, nivel: 0 })) });
-      if (nada.length) gs.push({ nome: "Ninguém ainda", cor: AP, itens: nada.map((p) => ({ p, nivel: 0 })) });
+      const entregues = resto.filter((p) => quemTem(p).length > 0);
+      const naoEntregues = resto.filter((p) => quemTem(p).length === 0);
+      if (entregues.length) gs.push({ nome: "Entregue", cor: CY, itens: entregues.map((p) => ({ p, nivel: 0 })) });
+      if (naoEntregues.length) gs.push({ nome: "Não entregue", cor: AP, itens: naoEntregues.map((p) => ({ p, nivel: 0 })) });
     } else {
       const resto = ordenar(lista.filter((p) => !p.fixada_em));
       if (resto.length) gs.push({ nome: menu.nome, cor: CY, itens: resto.map((p) => ({ p, nivel: 0 })) });
@@ -150,11 +148,8 @@ export function ListaOrganizador({
       if (f) return `PN · ${f.classe ?? (p.publica ? "Pública" : "Privada")}`;
       return p.character_id ? "PN · Privada" : "PN · sem ficha";
     }
-    if (p.tipo === "handout") {
-      const q = quemTem(p);
-      const quem = q.length === 0 ? "Ninguém ainda" : pjIds.length > 0 && q.length === pjIds.length ? "Grupo inteiro" : q.map((x) => fichas[x]?.nome).filter(Boolean).join(", ");
-      return `${nomeDaPele(handouts[p.id]?.pele ?? "papel")} · ${quem}`;
-    }
+    // Só o tipo: quem recebeu já se vê pelo grupo da lista e pela cor.
+    if (p.tipo === "handout") return nomeDaPele(handouts[p.id]?.pele ?? "papel");
     const n = filhos.get(p.id)?.length ?? 0;
     if (n) return `${n} dentro`;
     return `${masculino ? "Editado" : "Editada"} ${quando(p.atualizado_em)}`;
@@ -228,7 +223,7 @@ export function ListaOrganizador({
             </button>
           )}
           {menu.criar && (
-            <button type="button" className="og-quad" data-acento aria-label={menu.novo} onClick={onCriar} data-testid="organizador-novo">
+            <button type="button" className="og-quad" data-acento aria-label={menu.novo} onClick={onCriar} data-abre-novo data-testid="organizador-novo">
               <Plus size={17} strokeWidth={2} aria-hidden="true" />
               <span className="og-dica" aria-hidden="true">{menu.novo}</span>
             </button>
@@ -281,12 +276,12 @@ export function ListaOrganizador({
                     ? <button type="button" className="og-sec" onClick={onCriar}>+ {menu.novo}</button>
                     : menu.id === "sessao"
                       ? <button type="button" className="og-sec" onClick={onCriar}>{menu.novo}</button>
-                      : <button type="button" className="og-pri" onClick={onCriar}>+ {menu.novo}</button>}
+                      : <button type="button" className="og-pri" onClick={onCriar} data-abre-novo>+ {menu.novo}</button>}
                   {onImportar && <button type="button" className="og-sec" onClick={onImportar} data-testid="organizador-importar-vazio">Importar .md</button>}
                 </div>
               </div>
             ) : grupos.map((g) => (
-              <div key={g.nome}>
+              <div key={g.nome} className="og-grupo-lista">
                 <div className="og-grupo"><b style={{ background: g.cor }} /><span>{g.nome}</span><i /></div>
                 {g.itens.map((it) => linha(it, `${g.nome}-${it.p.id}`))}
               </div>

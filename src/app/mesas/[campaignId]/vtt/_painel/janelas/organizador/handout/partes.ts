@@ -11,7 +11,7 @@ import { PELES } from "./peles";
 type Parte = DocHandout["doc"][number];
 
 export const LIVRE = ["papel", "terminal", "dossie", "email", "jornal", "edito", "cartaz"];
-export const ESTR = ["mensagem", "transcricao", "recibo", "credencial", "imagem"];
+export const ESTR = ["mensagem", "transcricao", "recibo", "credencial", "imagem", "item"];
 export const nomeDaPele = (pid: string) => PELES.find((p) => p.id === pid)?.nome ?? pid;
 
 export const ICS: Record<string, string> = {"grip-vertical": "M8.0 12.0a1.0 1.0 0 1 0 2.0 0a1.0 1.0 0 1 0 -2.0 0M8.0 5.0a1.0 1.0 0 1 0 2.0 0a1.0 1.0 0 1 0 -2.0 0M8.0 19.0a1.0 1.0 0 1 0 2.0 0a1.0 1.0 0 1 0 -2.0 0M14.0 12.0a1.0 1.0 0 1 0 2.0 0a1.0 1.0 0 1 0 -2.0 0M14.0 5.0a1.0 1.0 0 1 0 2.0 0a1.0 1.0 0 1 0 -2.0 0M14.0 19.0a1.0 1.0 0 1 0 2.0 0a1.0 1.0 0 1 0 -2.0 0", "arrow-left-right": "M8 3 4 7l4 4M4 7h16m16 21 4-4-4-4M20 17H4", "ban": "M2.0 12.0a10.0 10.0 0 1 0 20.0 0a10.0 10.0 0 1 0 -20.0 0M4.929 4.929 19.07 19.071", "trash-2": "M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", "plus": "M5 12h14M12 5v14", "upload": "M12 3v12m17 8-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "images": "m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2M12.0 7.0a1.0 1.0 0 1 0 2.0 0a1.0 1.0 0 1 0 -2.0 0M10.0 2.0h10.0a2.0 2.0 0 0 1 2.0 2.0v10.0a2.0 2.0 0 0 1 -2.0 2.0h-10.0a2.0 2.0 0 0 1 -2.0 -2.0v-10.0a2.0 2.0 0 0 1 2.0 -2.0z", "crop": "M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2", "sigma": "M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2", "rotate-ccw": "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5", "check": "M20 6 9 17l-5-5", "mic-off": "M12 19v3M15 9.34V5a3 3 0 0 0-5.68-1.33M16.95 16.95A7 7 0 0 1 5 12v-2M18.89 13.23A7 7 0 0 0 19 12v-2m2 2 20 20M9 9v3a3 3 0 0 0 5.12 2.12"};
@@ -37,7 +37,9 @@ export const BAR: Record<string, any[]> = {
         { id: 'foto', nome: 'Foto', tipo: 'liga', on: 'sim', off: 'nao' }, { id: 'estado', nome: 'Desbotado', tipo: 'liga', on: 'desbotado', off: 'novo' }],
       credencial: [{ id: 'faixa', nome: 'Faixa', tipo: 'cor', ops: [['ciano', 'Ciano', '#00d4ff'], ['ambar', 'Âmbar', '#ff8a1f'], ['vermelho', 'Vermelho', '#ff5f74'], ['verde', 'Verde', '#22d3aa']] }, { id: 'foto', nome: 'Foto', tipo: 'liga', on: 'sim', off: 'nao' }],
       transcricao: [{ id: 'tempos', nome: 'Tempos', tipo: 'liga', on: 'sim', off: 'nao' }],
-      imagem: [{ id: 'filtro', nome: 'Filtro', tipo: 'seg', ops: [['foto', 'Foto'], ['camera', 'Câmera'], ['polaroide', 'Polaroide']] }] };
+      imagem: [{ id: 'filtro', nome: 'Filtro', tipo: 'seg', ops: [['foto', 'Foto'], ['camera', 'Câmera'], ['polaroide', 'Polaroide']] }],
+      // Item: escolher de qual item do Mercado é (ou objeto da história). Desenhado à parte em PeleItem.
+      item: [{ id: 'mercado', nome: 'Item', tipo: 'mercado' }] };
 
 export const ADDS: Record<string, [string, Parte][]> = {
       papel: [['Parágrafo', { k: 'p', x: 'Novo parágrafo.' }], ['Rasura', { k: 'tarja', w: '55%' }], ['Assinatura', { k: 'sig', x: '— V.' }]],
@@ -50,7 +52,8 @@ export const ADDS: Record<string, [string, Parte][]> = {
       edito: [['Parágrafo', { k: 'p', x: 'Novo parágrafo.' }], ['Título', { k: 'h', x: 'Novo título' }]],
       cartaz: [['Nome', { k: 'h', x: 'Nome' }], ['Linha', { k: 'p', x: 'Nova linha.' }]],
       credencial: [['Linha do verso', { k: 'p', x: 'Nova linha.' }]],
-      transcricao: [['Fala', { k: 'fala', r: 'Voz', t: '00:00', x: 'Nova fala.' }], ['Ação', { k: 'p', x: 'ação' }]] };
+      transcricao: [['Fala', { k: 'fala', r: 'Voz', t: '00:00', x: 'Nova fala.' }], ['Ação', { k: 'p', x: 'ação' }]],
+      item: [['Parágrafo', { k: 'p', x: 'Novo parágrafo.' }]] };
 
 const agora = () => {
   const d = new Date();
@@ -78,6 +81,7 @@ export function fNeutro(pele: string): Record<string, string> {
     edito: { emissor: "Por ordem do Governo", assinatura: `Selado em ${t.dia}` },
     transcricao: { titulo: "Gravação", duracao: "00:00" },
     imagem: { legenda: "Legenda", carimboHora: `${t.diaAno} ${t.seg}` },
+    item: { tag: "Objeto", nome: "Objeto", cat: "objeto" },
   };
   return F[pele] ?? {};
 }
@@ -97,6 +101,7 @@ export function docInicial(pele: string): Parte[] {
     recibo: [{ k: "item", x: "Item", v: "0" }],
     credencial: [{ k: "p", x: "Acesso aos setores A e B." }],
     imagem: [],
+    item: [{ k: "p", x: "Descreva o objeto." }],
   };
   return D[pele] ?? [{ k: "p", x: "Escreva aqui." }];
 }

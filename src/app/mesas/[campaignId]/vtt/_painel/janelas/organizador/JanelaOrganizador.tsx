@@ -219,7 +219,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
       if (de && de !== id) setVoltar(de);
     },
     criar: async (nome, tipo) => {
-      const r = await criarPagina(campaignId, tipo, { titulo: nome });
+      const r = await criarPagina(campaignId, tipo as MenuOrganizador, { titulo: nome });
       if (!r.ok) { avisar(r.error, true); return null; }
       setDados((d) => (d ? { ...d, paginas: [...d.paginas, r.data] } : d));
       avisar(`${nome} criada em ${NOME_TIPO[tipo]}.`);
@@ -247,7 +247,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
     // Sessão nova é só o registro de uma que já aconteceu (PRD 2.3).
     if (tipo === "sessao" && !opcoes.titulo) { setMenu("sessao"); setLixeira(false); setVerRelatorio(false); setRegistrando(true); return; }
     // Handout escolhe a pele ao nascer (PRD 6.2).
-    if (tipo === "handout" && !opcoes.titulo) { setMenu("handout"); setLixeira(false); setVerRelatorio(false); setNovoHandout(true); return; }
+    if (tipo === "handout" && !opcoes.titulo) { setMenu("handout"); setLixeira(false); setVerRelatorio(false); setNovoHandout((v) => !v); return; }
     const r = await criarPagina(campaignId, tipo, opcoes);
     if (!r.ok) { avisar(r.error, true); return; }
     mexer((ps) => [...ps, r.data]);
@@ -530,11 +530,6 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
               )}
             </div>
             <div style={{ flex: 1 }} />
-            <button type="button" className="og-quad" aria-label="Lixeira" data-on={lixeira || undefined}
-              aria-pressed={lixeira} onClick={() => setLixeira((l) => !l)} data-testid="organizador-abrir-lixeira">
-              <Trash2 size={17} strokeWidth={1.8} aria-hidden="true" />
-              <span className="og-dica" aria-hidden="true">{lixeira ? "Sair da lixeira" : "Lixeira"}</span>
-            </button>
             <button type="button" className="og-quad" aria-label="Fechar" onClick={onFechar}>
               <X size={18} strokeWidth={2} aria-hidden="true" />
               <span className="og-dica" aria-hidden="true">Fechar · Esc</span>
@@ -548,7 +543,7 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
               {MENUS.map((m) => {
                 const I = ICONES[m.id];
                 return (
-                  <button key={m.id} type="button" className="og-cat og-ch" aria-current={!lixeira && m.id === menu}
+                  <button key={m.id} type="button" className="og-cat" aria-current={!lixeira && m.id === menu}
                     onClick={() => { setMenu(m.id); setLixeira(false); setVerRelatorio(false); setVoltar(null); }} data-testid={`organizador-menu-${m.id}`}
                     onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, titulo: m.nome, itens: itensDoMenu(m.id) }); }}>
                     <I size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -556,6 +551,12 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                   </button>
                 );
               })}
+              <div className="og-trilha-divisor" role="separator" />
+              <button type="button" className="og-cat" aria-current={lixeira}
+                onClick={() => { setLixeira(true); setVerRelatorio(false); setVoltar(null); }} data-testid="organizador-abrir-lixeira">
+                <Trash2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>Lixeira</span>
+              </button>
             </nav>
 
             {!dados ? (
@@ -613,7 +614,6 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
                     onExcluir={(id) => void excluir(id)}
                     onFecharJanela={onFechar}
                     pedido={pedido?.id === selId && pedido.acao !== "mover" ? pedido.acao : null} onPedidoLido={() => setPedido(null)}
-                    onNovoAPartir={(t, h) => void criarHandout(t, h, false)}
                     onErro={(m) => avisar(m, true)}
                   />
                 ) : selId ? (

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Archive, Copy, FileDiff, MoreVertical, Pencil, Undo2 } from "lucide-react";
+import { BuscaDiretorio } from "../../Diretorio";
 import { MenuContextual, type ItemMenuContextual } from "../../../_shell/MenuContextual";
 import type { DraftContentType } from "../../../../../../../lib/contentSchema";
 import type { CampaignContentDraftRow, ConteudoEfetivo } from "../../../../../../../lib/campaignContent";
@@ -68,7 +69,11 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
   const [menu, setMenu] = useState<{ chave: string; x: number; y: number } | null>(null);
   const gatilhoMenu = useRef<HTMLElement | null>(null);
 
-  const lista = filtroTipo === "todos" ? efetivos : efetivos.filter((e) => e.contentType === filtroTipo);
+  const [busca, setBusca] = useState("");
+  const sem = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+  const termo = sem(busca.trim());
+  const lista = efetivos.filter((e) => (filtroTipo === "todos" || e.contentType === filtroTipo)
+    && (!termo || sem(`${e.nome ?? ""} ${e.slug}`).includes(termo)));
 
   async function rodar(chave: string, acao: () => Promise<{ ok: boolean; erro?: string; draftId?: string }>) {
     setErro(null);
@@ -142,12 +147,14 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 10, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
+      {/* Mesma linha de busca + seletor das abas do painel (Compêndio, Personagens). */}
+      <div className="rv-pn-linha-busca rv-conteudo-filtros">
+        <BuscaDiretorio valor={busca} onMudar={setBusca} rotulo="Buscar conteúdo" placeholder="Buscar por nome…" testId="conteudo-busca" />
         <select
           aria-label="Filtrar por tipo de conteúdo"
           value={filtroTipo}
           onChange={(e) => setFiltroTipo(e.target.value as DraftContentType | "todos")}
-          className="rm-select rv-focusable"
+          className="rv-pn-select rv-focusable"
         >
           <option value="todos">Todos os tipos</option>
           {tipos.map((t) => (

@@ -108,7 +108,7 @@ function CarregandoNoCanto({ destino }: { destino?: HTMLElement | null }) {
  */
 const cacheCatalogos = new Map<string, Promise<DadosConsole | null>>();
 
-function buscarCatalogos(campaignId: string): Promise<DadosConsole | null> {
+export function buscarCatalogos(campaignId: string): Promise<DadosConsole | null> {
   const emCache = cacheCatalogos.get(campaignId);
   if (emCache) return emCache;
   const p = carregarCatalogosConsoleAction(campaignId)

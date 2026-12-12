@@ -185,3 +185,6 @@
 .og-ed-arroba-criar button { padding: 4px 8px; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .3); color: var(--og-texto); font: 600 11.5px var(--og-corpo); transition: box-shadow 120ms, color 120ms; }
 .og-ed-arroba-criar button:hover, .og-ed-arroba-criar button[data-on] { box-shadow: inset 0 0 0 1px var(--og-am); color: var(--og-am); }
 .og-ed-arroba { width: 380px; max-height: 420px; }
+
+/* Troca de imagem em andamento (ou o erro dela), abaixo do quadro. */
+.og-ed-imagem-aviso { display: block; margin-top: 6px; font: 400 12px var(--og-corpo); color: var(--og-apagado); }

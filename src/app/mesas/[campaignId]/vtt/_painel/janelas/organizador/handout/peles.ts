@@ -57,7 +57,9 @@ export const PELES: Pele[] = [
     f: { titulo: 'Gravação', duracao: '03:42' } },
   { id: 'imagem', nome: 'Imagem', ic: 'M5.0 3.0h14.0a2.0 2.0 0 0 1 2.0 2.0v14.0a2.0 2.0 0 0 1 -2.0 2.0h-14.0a2.0 2.0 0 0 1 -2.0 -2.0v-14.0a2.0 2.0 0 0 1 2.0 -2.0zM7.0 9.0a2.0 2.0 0 1 0 4.0 0a2.0 2.0 0 1 0 -4.0 0m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21', desc: 'Foto, planta, mapa, com legenda.', aj: [
     { id: 'filtro', nome: 'Filtro', ops: [['foto', 'Foto'], ['camera', 'Câmera'], ['polaroide', 'Polaroide']] }],
-    f: { legenda: 'Legenda', carimboHora: '27/11/2026 23:02:17' } }];
+    f: { legenda: 'Legenda', carimboHora: '27/11/2026 23:02:17' } },
+  { id: 'item', nome: 'Item', ic: 'M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73zM12 22V12M3.29 7 12 12l8.71-5M7.5 4.27l9 5.15', desc: 'Objeto que o personagem leva. Pode ser um item do Mercado.', aj: [],
+    f: { tag: 'Objeto', nome: 'Objeto', cat: 'objeto' } }];
 const IC_EXTRA = { crown: 'M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294zM5 21h14', anchor: 'M12 6v16m19 13 2-1a9 9 0 0 1-18 0l2 1M9 11h6M10.0 4.0a2.0 2.0 0 1 0 4.0 0a2.0 2.0 0 1 0 -4.0 0' };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function resolvePele(pid: string, ajSel: Record<string, string> | undefined, fSel: Record<string, any> | undefined, H: any): any {

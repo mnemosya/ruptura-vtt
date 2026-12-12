@@ -238,12 +238,19 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
     return () => { document.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", esc, true); };
   }, [blocoMenu]);
 
-  // Esc com o menu `/` ou o `@` aberto não pode fechar a janela.
+  // Esc com o menu `/` ou o `@` aberto não pode fechar a janela; clique
+  // fora do menu e do texto fecha o menu.
   useEffect(() => {
     if (!barra && !arroba) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") e.preventDefault(); };
+    const fora = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest(".og-ed-barra") || casco.current?.querySelector(".ProseMirror")?.contains(t)) return;
+      setBarra(null); setArroba(null);
+    };
     window.addEventListener("keydown", esc, true);
-    return () => window.removeEventListener("keydown", esc, true);
+    document.addEventListener("pointerdown", fora);
+    return () => { window.removeEventListener("keydown", esc, true); document.removeEventListener("pointerdown", fora); };
   }, [barra, arroba]);
 
   if (!editor) return <div className="og-ed og-ed-carregando" />;
@@ -251,7 +258,9 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
   const posMenu = (r: DOMRect | null, larg = 340) => {
     const c = casco.current?.getBoundingClientRect();
     if (!r || !c) return { left: 0, top: 0 };
-    return { left: Math.min(r.left - c.left, c.width - larg), top: r.bottom - c.top + 8 };
+    // Numa coluna estreita (o caderno do bando, no painel) o menu ocupa a largura dela.
+    const w = Math.min(larg, c.width);
+    return { left: Math.max(0, Math.min(r.left - c.left, c.width - w)), top: r.bottom - c.top + 8, width: w };
   };
 
   const transformar = (id: string) => {
@@ -349,7 +358,7 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
           const criar = arroba.itens.filter((i): i is Extract<ItemArroba, { tipo: "criar" }> => i.tipo === "criar");
           return (
             <div className="og-ed-barra og-ed-arroba og-rol" role="listbox" aria-label="Mencionar" style={posMenu(arroba.rect, 380)} data-testid="organizador-arroba">
-              <div className="og-ed-barra-cab"><span>Mencionar</span><span>5 menus e cenas</span></div>
+              <div className="og-ed-barra-cab"><span>Mencionar</span><span>{ctxMencoes?.rotuloBusca ?? "5 menus e cenas"}</span></div>
               {alvos.map((it, i) => (
                 <button key={it.a.id} type="button" role="option" aria-selected={i === ativoA} className="og-mi" data-on={i === ativoA || undefined}
                   onMouseEnter={() => setAtivoA(i)} onMouseDown={(e) => { e.preventDefault(); arroba.escolher(it); }}>

@@ -113,7 +113,7 @@ export function LixeiraOrganizador({
             <h3>Lixeira <span>{itens?.length ?? ""}</span></h3>
             <button type="button" className="og-quad" onClick={onSair} aria-label="Sair da lixeira"><X size={18} strokeWidth={2} aria-hidden="true" /><span className="og-dica" aria-hidden="true">Sair da lixeira · Esc</span></button>
           </div>
-          <p>Os cinco menus. Cada página some de vez 30 dias depois de excluída.</p>
+          <p>Cada página some de vez 30 dias depois de excluída.</p>
         </div>
         <div className="og-itens og-rol">
           {itens?.map((p) => {

@@ -9,7 +9,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
-import { ImageIcon, ImageUp, X } from "lucide-react";
+import { ImageIcon, ImageUp, Trash2, X } from "lucide-react";
+import { MenuContexto, type MenuContextoEstado } from "../MenuContexto";
 import {
   assinarImagensAction, cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction,
 } from "../../../../_acoes/imageActions";
@@ -57,7 +58,7 @@ const TAMANHOS: { id: TamanhoImagem; nome: string }[] = [
   { id: "p", nome: "Pequeno" }, { id: "m", nome: "Médio" }, { id: "g", nome: "Largura toda" },
 ];
 
-export function ImagemBloco({ node, updateAttributes, selected }: ReactNodeViewProps) {
+export function ImagemBloco({ node, updateAttributes, selected, editor, getPos }: ReactNodeViewProps) {
   const { campaignId, editavel } = useContext(ContextoImagem);
   const assetId = node.attrs.assetId as string | null;
   const tamanho = (node.attrs.tamanho as TamanhoImagem) ?? "g";
@@ -66,6 +67,8 @@ export function ImagemBloco({ node, updateAttributes, selected }: ReactNodeViewP
   const [grande, setGrande] = useState(false);
   const [subindo, setSubindo] = useState<string | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
+  // Botão direito: trocar a imagem ou excluir o bloco (Ctrl+Z desfaz).
+  const [ctx, setCtx] = useState<MenuContextoEstado | null>(null);
 
   async function subir(f: File) {
     setSubindo("Enviando…");
@@ -96,7 +99,20 @@ export function ImagemBloco({ node, updateAttributes, selected }: ReactNodeViewP
   const ratio = node.attrs.largura && node.attrs.altura ? `${node.attrs.largura} / ${node.attrs.altura}` : "16 / 9";
 
   return (
-    <NodeViewWrapper className="og-ed-imagem" data-tamanho={tamanho} data-selecionada={selected || undefined}>
+    <NodeViewWrapper className="og-ed-imagem" data-tamanho={tamanho} data-selecionada={selected || undefined}
+      onContextMenu={editavel ? (e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest(".og-ed-legenda, .og-ctx")) return;
+        e.preventDefault();
+        setCtx({ x: e.clientX, y: e.clientY, titulo: "Imagem", itens: [
+          { rotulo: assetId ? "Trocar imagem" : "Subir imagem", icone: <ImageUp size={14} aria-hidden="true" />, testid: "organizador-imagem-trocar", acao: () => arquivo.current?.click() },
+          { tipo: "sep" },
+          { rotulo: "Excluir", icone: <Trash2 size={14} aria-hidden="true" />, perigo: true, testid: "organizador-imagem-excluir", acao: () => {
+            // Pelo editor, com o foco de volta no texto: Ctrl+Z traz a imagem.
+            const pos = getPos();
+            if (typeof pos === "number") editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
+          } },
+        ] });
+      } : undefined}>
       <div className="og-ed-imagem-quadro" style={{ aspectRatio: url ? undefined : ratio }} data-drag-handle>
         {url ? (
           <button type="button" className="og-ed-imagem-abrir" onClick={() => setGrande(true)} aria-label="Abrir a imagem grande">
@@ -113,8 +129,6 @@ export function ImagemBloco({ node, updateAttributes, selected }: ReactNodeViewP
                   <ImageUp size={14} aria-hidden="true" />Subir imagem
                 </button>
                 {subindo && <span>{subindo}</span>}
-                <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp" hidden
-                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void subir(f); }} />
               </span>
             )}
           </span>
@@ -127,6 +141,18 @@ export function ImagemBloco({ node, updateAttributes, selected }: ReactNodeViewP
           </span>
         )}
       </div>
+      {editavel && (
+        <span contentEditable={false} style={{ display: "contents" }}>
+          <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp" hidden
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void subir(f); }} />
+          {assetId && subindo && <span className="og-ed-imagem-aviso">{subindo}</span>}
+        </span>
+      )}
+      {ctx && (
+        <span contentEditable={false} style={{ display: "contents" }} onMouseDown={(e) => e.stopPropagation()}>
+          <MenuContexto estado={ctx} onFechar={() => setCtx(null)} />
+        </span>
+      )}
       <input className="og-ed-legenda" value={(node.attrs.legenda as string) ?? ""} placeholder={editavel ? "Legenda (opcional)" : ""}
         readOnly={!editavel} aria-label="Legenda da imagem"
         onChange={(e) => updateAttributes({ legenda: e.target.value })}
