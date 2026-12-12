@@ -86,6 +86,61 @@ test("linha de módulo de escalpo associa a origem e sinaliza contrato legado", 
   assert.deepEqual(modulosComContratoLegado, [doc.id]);
   assert.equal(documentos[0].id, doc.id);
   assert.equal(documentos[0].payload.preco, 200);
-  assert.equal(documentos[0].payload.descricao_longa, payload.descricao_longa);
+  assert.equal(documentos[0].payload.descricao_longa, "Facilita o teste");
   assert.deepEqual(documentos[0].payload.estatisticas, payload.estatisticas);
+});
+
+test("característica de Terapeuta muda de Rank sem trocar slug ou apagar efeitos", () => {
+  let contador = 0;
+  const mk = (type: string, titulo: string, filhos?: BlocoNotion[]): BlocoNotion => ({
+    id: (++contador).toString(16).padStart(32, "0"), type, filhos,
+    [type]: { rich_text: [{ plain_text: titulo }], is_toggleable: type.startsWith("heading_") },
+  });
+  const rankE = mk("heading_4", "RANK E", [mk("paragraph", "Aquisição de outras características.")]);
+  const rankC = mk("heading_4", "RANK C", [
+    mk("heading_4", "EXPERTISE COGNITIVA", [mk("paragraph", "O texto do Rank C.")]),
+  ]);
+  const subclasse = mk("heading_3", "TERAPEUTA", [rankE, rankC]);
+  const blocos = [mk("heading_2", "SUBCLASSES DE ÂNCORA", [subclasse])];
+  const pagina = { notionPageId: PAGINAS_CLASSES.get("ancora")!, blocos: converterBlocos(blocos, "classe").blocos } as CapituloCompendio;
+  const feature = { slug: "expertise_cognitiva", nome: "Expertise Cognitiva", descricao: "Anterior",
+    efeitos: [{ tipo: "narrativo" }] };
+  const sub: CatalogoVigente = { id: "subclass:terapeuta", slug: "terapeuta", status: "published",
+    content_type: "subclass", payload_hash: "antes", payload: {
+      nome: "Terapeuta", slug: "terapeuta", classe_slug: "ancora", caracteristicas: { E: [feature], C: [], A: [] },
+    } };
+  const { documentos, pendentes } = prepararCatalogosEditoriais([pagina], [sub]);
+  assert.deepEqual(pendentes, []);
+  assert.deepEqual(documentos[0].payload.caracteristicas, {
+    E: [], C: [{ ...feature, descricao: "O texto do Rank C." }], A: [],
+  });
+});
+
+test("Condições atualizam dados suportados pelo resolvedor de fim de rodada", () => {
+  const celula = (texto: string) => [{ texto }];
+  const rolavel = (rotulo: string, dados: string[]) => ({
+    tipo: "tabela" as const, cabecalhoLinha: true, cabecalhoColuna: false,
+    linhas: [["Nível", rotulo], ...dados.map((dado, i) => [String(i + 1), dado])].map(l => l.map(celula)),
+  });
+  const descricao = (texto: string) => ({ tipo: "paragrafo" as const, texto: celula(texto) });
+  const origemSangrando = "a".repeat(32), origemEnvenenado = "b".repeat(32);
+  const pagina = { notionPageId: COMPENDIO_V15.capitulos[14],
+    referencias: [{ categoria: "condicao", nome: "Sangrando", ancora: origemSangrando },
+      { categoria: "condicao", nome: "Envenenado", ancora: origemEnvenenado }],
+    blocos: [{ tipo: "paragrafo", origem: origemSangrando, texto: celula("Sangrando"),
+      corpo: [rolavel("Dano físico", ["1d6", "1d8", "1d10"])] },
+    { tipo: "paragrafo", origem: origemEnvenenado, texto: celula("Envenenado"),
+      corpo: [descricao("Teste de Corpo + Vigor contra CD 9."), rolavel("Dano tóxico", ["1d4", "1d6", "1d8"])] }],
+  } as CapituloCompendio;
+  const sangrando = { tipo: "dano_fim_de_rodada", ignora_mit: true, dano_por_nivel: { 1: "1d6", 2: "1d8", 3: "1d12" } };
+  const envenenado = { tipo: "teste_fim_de_rodada", resistencia: { cd: 7, pericia: "vigor" },
+    falha: { tipo_dano: "toxico", ignora_mit: true, dano_por_nivel: { 1: "1d4", 2: "1d6", 3: "1d8" } },
+  };
+  const vigentes: CatalogoVigente[] = [["Sangrando", sangrando], ["Envenenado", envenenado]].map(([nome, efeito]) => ({
+    id: "condition:" + String(nome).toLowerCase(), slug: String(nome).toLowerCase(), status: "published", payload_hash: "antes",
+    content_type: "condition", payload: { nome, payload_automacao: { efeitos: [efeito] } },
+  }));
+  const { documentos } = prepararCatalogosEditoriais([pagina], vigentes);
+  assert.deepEqual(documentos[0].payload.payload_automacao, { efeitos: [{ ...sangrando, dano_por_nivel: { 1: "1d6", 2: "1d8", 3: "1d10" } }] });
+  assert.deepEqual(documentos[1].payload.payload_automacao, { efeitos: [{ ...envenenado, resistencia: { ...envenenado.resistencia, cd: 9 } }] });
 });

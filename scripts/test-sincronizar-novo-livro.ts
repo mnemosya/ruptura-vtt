@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COMPENDIO_V15 } from "../src/lib/compendio/configuracao";
 import type { ClienteNotion } from "../src/lib/compendio/notion";
-import { prepararRodadaNovoLivro, retomarLeitura, type CheckpointLivro } from "../src/lib/compendio/sincronizarNovoLivro";
+import { PACK_NOVO_LIVRO, prepararRodadaNovoLivro, retomarLeitura, type CheckpointLivro } from "../src/lib/compendio/sincronizarNovoLivro";
 import { normalizarReferencia } from "../src/lib/compendio/semantica";
 import { normalizeSpellContent, isSpellLearned } from "../src/lib/character/spells";
 import { prepararMagiasPublicadas, type MagiaPublicada } from "../src/lib/compendio/magiasPublicadas";
@@ -44,7 +44,7 @@ test("a mesma preparação de servidor recebe uma edição e novas fichas sem ex
   const vigente = {
     revisao: "publicada",
     existentes: inicial.documentos.map(d => ({ ...d, status: "published" })),
-    magias: magias.map(d => ({ ...d, status: "published" })) as MagiaPublicada[],
+    magias: magias.map(d => ({ ...d, status: "published", source_pack_id: PACK_NOVO_LIVRO })) as MagiaPublicada[],
   };
 
   const pagina = COMPENDIO_V15.galerias[1].paginas[0];
@@ -62,7 +62,11 @@ test("a mesma preparação de servidor recebe uma edição e novas fichas sem ex
   }
 
   const atual = await prepararRodadaNovoLivro(leitor(captura), vigente, semMidia);
-  assert.equal(atual.documentos.filter(d => d.content_type === "spell").length, 230);
+  const atualizadas = atual.documentos.filter(d => d.content_type === "spell");
+  assert.equal(atualizadas.filter(d => (d.payload as { disponivel_catalogo: boolean }).disponivel_catalogo).length, 230);
+  const arquivada = atualizadas.find(d => (d.payload as { disponivel_catalogo: boolean }).disponivel_catalogo === false)!;
+  assert.equal(arquivada.id, magias.find(d => (d.payload as MagiaPublicada["payload"]).fonte_notion?.blocoNotionId === retirada.id)?.id);
+  assert.equal(normalizeSpellContent(arquivada.payload as Record<string, unknown>).disponivelCatalogo, false);
   assert.ok(atual.manifesto.ausentes.some(id => id === magias.find(d => (d.payload as MagiaPublicada["payload"]).fonte_notion?.blocoNotionId === retirada.id)?.id));
   const atualizado = atual.documentos.find(d => d.content_type === "spell" &&
     (d.payload as { descricao_longa?: string }).descricao_longa?.includes("Texto editado") &&
