@@ -13,7 +13,7 @@
 
 import { ScannerImagem } from "./EnvioImagem";
 import "./envioImagem.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, X } from "lucide-react";
 import { useCamada } from "../../_design/camadas";
@@ -21,6 +21,7 @@ import { TokenMoldurado, molduraPorId } from "../../_design/MolduraToken";
 import { MOLDURAS_TOKEN, CORES_MOLDURA } from "../../../lib/vtt/moldurasToken";
 import { ESTILO_TOKEN_PADRAO, corDoEstilo, type EstiloToken } from "../../../lib/vtt/estiloToken";
 import "./retratoToken.css";
+import { SeletorCor } from "../../_design/SeletorCor";
 
 /** Os limites do zoom do mapa (`ZOOM_MIN`/`ZOOM_MAX` do VttClient). */
 const MAPA_ZOOM_MIN = 0.5;
@@ -75,6 +76,9 @@ export function JanelaRetratoToken({
   const [corId, setCorId] = useState(corEhHex ? "pers" : inicial.cor);
   const [pers, setPers] = useState(corEhHex ? inicial.cor : "#c8a2ff");
   const [halo, setHalo] = useState(inicial.brilho);
+  const [seletorAberto, setSeletorAberto] = useState(false);
+  const [amostraPers, setAmostraPers] = useState<HTMLButtonElement | null>(null);
+  const fecharSeletor = useCallback(() => setSeletorAberto(false), []);
   const [mz, setMz] = useState(1);
 
   // A imagem: arquivo novo ou o avatar atual.
@@ -174,7 +178,6 @@ export function JanelaRetratoToken({
                     onWheel={(e) => zs(z - Math.sign(e.deltaY) * 0.05)}
                   >
                     <TokenMoldurado moldura={mold} cor={cor} brilho={halo} arte={arte} style={{ ["--fundo" as string]: "#05101a" }} />
-                    <i className="rt-canto" data-c="1" /><i className="rt-canto" data-c="2" /><i className="rt-canto" data-c="3" /><i className="rt-canto" data-c="4" />
                     <span className="rt-leit"><span>Zoom ×{z.toFixed(2)}</span><span>{m.nome}</span></span>
                   </div>
                   <div className="rtm-linhas"><div><span className="rtm-tag rtm-dim">Zoom</span><span className="rtm-passo">
@@ -199,6 +202,10 @@ export function JanelaRetratoToken({
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span className="rt-dica">Arraste a imagem dentro da moldura</span>
+                    <button type="button" className="rt-sec" onClick={() => inputRef.current?.click()} disabled={enviando}>Escolher outra</button>
+                  </div>
                   {!semEstilo && <>
                   <div>
                     <div className="rt-rot"><span className="rtm-tag rtm-dim">Moldura</span><b>{m.nome}</b></div>
@@ -216,10 +223,12 @@ export function JanelaRetratoToken({
                       {CORES_MOLDURA.map((c) => (
                         <button type="button" key={c.id} className="rt-cor2" role="radio" aria-checked={c.id === corId} aria-label={c.nome} title={c.nome} style={{ ["--c" as string]: c.cor }} onClick={() => setCorId(c.id)} />
                       ))}
-                      <label className="rt-cor2" data-pers="" role="radio" aria-checked={pc} title="Personalizada" style={{ ["--pc" as string]: pers }}>
-                        <input type="color" value={pc ? pers : cor} aria-label="Escolher cor personalizada" onInput={(e) => { setCorId("pers"); setPers((e.target as HTMLInputElement).value); }} onChange={() => {}} />
-                      </label>
-                      {pc && <span className="rt-pers"><span>{pers.toUpperCase()}</span></span>}
+                      {/* Personalizada: abre o seletor do VTT preso à amostra; um segundo clique fecha. */}
+                      <button type="button" ref={setAmostraPers} className="rt-cor2" data-pers="" role="radio" aria-checked={pc} aria-expanded={seletorAberto} aria-label="Personalizada" title="Personalizada" style={{ ["--pc" as string]: pers }}
+                        onClick={() => { if (!pc) { setCorId("pers"); setSeletorAberto(true); } else setSeletorAberto((x) => !x); }} />
+                      {seletorAberto && pc && (
+                        <SeletorCor valor={pers} onMudar={setPers} ancora={amostraPers} raiz={raizRef.current} fechar={fecharSeletor} />
+                      )}
                     </div>
                   </div>
                   <div>
@@ -227,10 +236,6 @@ export function JanelaRetratoToken({
                     <div className="rt-chips"><button type="button" className="rt-chip" aria-pressed={halo} onClick={() => setHalo(!halo)}>{halo ? "Ligado" : "Desligado"}</button></div>
                   </div>
                   </>}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto" }}>
-                    <span className="rt-dica">Arraste a imagem dentro da moldura</span>
-                    <button type="button" className="rt-sec" onClick={() => inputRef.current?.click()} disabled={enviando}>Escolher outra</button>
-                  </div>
                 </div>
               </div>
             )}

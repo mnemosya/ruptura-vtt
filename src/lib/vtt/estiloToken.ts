@@ -17,7 +17,7 @@ export interface EstiloToken {
   brilho: boolean;
 }
 
-export const ESTILO_TOKEN_PADRAO: EstiloToken = { moldura: "nucleo", cor: "cinetica", brilho: true };
+export const ESTILO_TOKEN_PADRAO: EstiloToken = { moldura: MOLDURAS_TOKEN[0].id, cor: "neutra", brilho: true };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -34,5 +34,5 @@ export function estiloTokenDe(raw: unknown): EstiloToken | null {
 /** A cor de desenho (hex) de um estilo. */
 export function corDoEstilo(cor: string): string {
   if (HEX.test(cor)) return cor.toLowerCase();
-  return CORES_MOLDURA.find((c) => c.id === cor)?.cor ?? CORES_MOLDURA[1].cor;
+  return CORES_MOLDURA.find((c) => c.id === cor)?.cor ?? CORES_MOLDURA[0].cor;
 }

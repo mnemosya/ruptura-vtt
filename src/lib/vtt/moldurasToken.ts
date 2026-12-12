@@ -92,4 +92,4 @@ export const MOLDURAS_TOKEN: readonly MolduraToken[] = [
   {"id": "nada", "nome": "Sem moldura", "clip": "circle(50%)", "svg": ""},
 ];
 
-export const CORES_MOLDURA: readonly { id: string; nome: string; cor: string }[] = [{"id": "biotica", "nome": "Biótica", "cor": "#3ccf6e"}, {"id": "cinetica", "nome": "Cinética", "cor": "#e0455f"}, {"id": "cognitiva", "nome": "Cognitiva", "cor": "#8b5cf6"}, {"id": "energetica", "nome": "Energética", "cor": "#f07a1f"}, {"id": "material", "nome": "Material", "cor": "#f5a200"}, {"id": "sinaptica", "nome": "Sináptica", "cor": "#35c7d8"}];
+export const CORES_MOLDURA: readonly { id: string; nome: string; cor: string }[] = [{"id": "neutra", "nome": "Sem vertente", "cor": "#6b7f8c"}, {"id": "biotica", "nome": "Biótica", "cor": "#3ccf6e"}, {"id": "cinetica", "nome": "Cinética", "cor": "#e0455f"}, {"id": "cognitiva", "nome": "Cognitiva", "cor": "#8b5cf6"}, {"id": "energetica", "nome": "Energética", "cor": "#f07a1f"}, {"id": "material", "nome": "Material", "cor": "#f5a200"}, {"id": "sinaptica", "nome": "Sináptica", "cor": "#35c7d8"}];

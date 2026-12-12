@@ -1,0 +1,25 @@
+/* Seletor de cor — prancheta "A4 · Anel + disco". */
+.sc-pop{position:fixed;z-index:5;width:260px;padding:16px;background:#0b1822;box-shadow:inset 0 0 0 1px rgba(0,212,255,.26);filter:drop-shadow(0 14px 30px rgba(0,0,0,.65));color:#cfeff4;animation:sc-entra 160ms cubic-bezier(.23,1,.32,1)}
+@keyframes sc-entra{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.sc-seta{position:absolute;bottom:-6px;width:12px;height:12px;transform:rotate(45deg);background:#0b1822;box-shadow:1px 1px 0 0 rgba(0,212,255,.26)}
+.sc-seta[data-baixo]{bottom:auto;top:-6px;box-shadow:-1px -1px 0 0 rgba(0,212,255,.26)}
+
+.sc-disco{position:relative;width:228px;height:228px;margin:0 auto;touch-action:none;user-select:none}
+.sc-anel{position:absolute;inset:0;border-radius:50%;cursor:pointer;
+  background:conic-gradient(hsl(0 78% 56%),hsl(60 78% 56%),hsl(120 62% 50%),hsl(180 70% 50%),hsl(240 78% 62%),hsl(300 70% 60%),hsl(360 78% 56%));
+  -webkit-mask:radial-gradient(circle,transparent 99.5px,#000 100px 113.5px,transparent 114px);mask:radial-gradient(circle,transparent 99.5px,#000 100px 113.5px,transparent 114px)}
+.sc-miolo{position:absolute;left:50%;top:50%;width:168px;height:168px;margin:-84px 0 0 -84px;border-radius:50%;cursor:crosshair;box-shadow:0 0 0 1px rgba(5,9,14,.9),0 0 0 3px rgba(0,212,255,.08)}
+.sc-mira{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;transform:rotate(45deg);border:2px solid #eaf6ff;box-shadow:0 0 0 1px #05101a,inset 0 0 0 1px #05101a;pointer-events:none;outline:none}
+.sc-cur{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;transform:rotate(45deg);border:2px solid #eaf6ff;box-shadow:0 0 0 1.5px #05101a,0 0 10px rgba(0,0,0,.5);pointer-events:none;outline:none}
+.sc-mira:focus-visible,.sc-cur:focus-visible{box-shadow:0 0 0 1.5px #05101a,0 0 0 3.5px #00d4ff}
+
+.sc-lin{display:flex;align-items:center;gap:8px;margin-top:16px}
+.sc-bq{flex:none;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;color:#8fb0c2;background:rgba(0,212,255,.05);box-shadow:inset 0 0 0 1px rgba(0,212,255,.18);cursor:pointer;transition:color .14s,background .14s,box-shadow .14s}
+.sc-bq:hover{color:#00d4ff;background:rgba(0,212,255,.14);box-shadow:inset 0 0 0 1px #00d4ff}
+.sc-dupla{flex:none;display:flex;width:30px;height:30px;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+.sc-dupla i,.sc-dupla button{flex:1;padding:0;border:0}
+.sc-dupla button{cursor:pointer}
+.sc-f{flex:1;min-width:0;display:flex;align-items:center;height:30px;padding:0 10px;background:#05101a;box-shadow:inset 0 0 0 1px rgba(0,212,255,.2);font:600 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#eaf6ff;cursor:text}
+.sc-f:focus-within{box-shadow:inset 0 0 0 1px #00d4ff}
+.sc-f span{color:#4f7086;margin-right:2px}
+.sc-f input{all:unset;width:100%;font:inherit;color:inherit;text-transform:uppercase}

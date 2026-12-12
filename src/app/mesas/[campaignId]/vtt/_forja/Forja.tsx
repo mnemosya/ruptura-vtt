@@ -11,13 +11,15 @@
  * da v1.2 e rascunho. O Selar e a troca do assistente da mesa são a Fase 4.
  */
 
+import { gravarEstiloTokenAction } from "../_acoes/estiloTokenActions";
+import type { EstiloToken } from "../../../../../lib/vtt/estiloToken";
+import { JanelaRetratoToken } from "../../../../ficha/_console/JanelaRetratoToken";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { CatalogosCriacaoV12 } from "../_acoes/criacaoV12Actions";
 import { ANTECEDENTE_PERSONALIZADO_ID, RANKINGS_V12, REGIOES_V12, escolhasDoAvancoV12, perfisAtributosV12, resolveClassResourceV12, type AttributeIdV12, type ClassContentV12, type DraftV12, type RankingV12, type RegiaoIdV12 } from "../../../../../lib/rulesetV12";
 import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado, type ImagemPreparada } from "../../../../../lib/vtt/imagePreparation";
 import { cancelarUploadAction, definirAvatarPersonagemAction, finalizarUploadAvatarAction, reservarUploadAction } from "../_acoes/imageActions";
 import { enviarAvatarPessoalAction } from "../_acoes/avatarPessoalActions";
-import { EnvioImagem } from "../../../../ficha/_console/EnvioImagem";
 import { REGIOES } from "./acervo/regioes";
 import { CLASSES_ACERVO } from "./acervo/classes";
 import { VERTENTES_ACERVO } from "./acervo/vertentes";
@@ -98,6 +100,8 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
   const [pn, setPn] = useState(false);
   const [progressao, setProgressao] = useState<{ characterId: string; alvo: RankingV12 } | null>(null);
   const [aplicando, setAplicando] = useState(false);
+  /** Moldura do token escolhida na janela Retrato; vai para a ficha ao selar. */
+  const [estiloToken, setEstiloToken] = useState<EstiloToken | null>(null);
   // O passo Progressão só existe com rank acima de F.
   const ocultoPasso = (i: number) => PASSOS[i]?.key === "progressao" && !c.temProgressao;
   const selar = async () => {
@@ -106,6 +110,7 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
     if (!campaignId && !semCampanha) return;
     // Com campanha a imagem vai para a biblioteca dela; sem, para a conta do dono.
     if (avatar.preparada) await (campaignId ? avatar.enviar(campaignId, id) : avatar.enviarPessoal(id));
+    if (estiloToken) await gravarEstiloTokenAction(id, estiloToken);
     const alvo = d.rankingInicial ?? rankingInicial;
     if (alvo === "F") { onConcluir?.(id); return; }
     // Aplica Ranking a Ranking as escolhas feitas no passo Progressão. Se
@@ -219,21 +224,14 @@ export function Forja({ catalogos, regiaoCampanha: regiaoFixa, nomeMesa = "Mesa 
       </GavetaForja>
 
       {avatar.abrindo && (
-        <EnvioImagem
-          titulo="AVATAR DO REFRATÁRIO"
-          contexto="FORJA"
-          canal="UPLOAD://AVATAR"
-          forma="circulo"
-          cor="#00d4ff"
-          previaToken="#45b8c9"
+        <JanelaRetratoToken
+          nome={d.nome || undefined}
           atual={avatar.preparada?.previewUrl ?? null}
           arquivoInicial={avatar.abrindo.arquivo}
-          rotuloUsar="USAR NO REFRATÁRIO"
+          estiloInicial={estiloToken}
           enviando={avatar.ocupado}
           erro={avatar.erro}
-          aviso="A imagem sobe quando o personagem for criado."
-          onUsar={(arquivo, recorte) => recorte ? avatar.confirmarRecorte(arquivo, recorte) : false}
-          onRemover={() => { avatar.remover(); return true; }}
+          onUsar={({ arquivo, recorte, estilo }) => { setEstiloToken(estilo); return arquivo && recorte ? avatar.confirmarRecorte(arquivo, recorte) : true; }}
           fechar={avatar.fecharEnvio}
         />
       )}
