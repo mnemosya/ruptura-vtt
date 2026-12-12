@@ -17,6 +17,7 @@ export async function lerMagiasPublicadas(id: VertenteId): Promise<{ niveis: Rec
   for (const doc of docs) {
     if (doc.source_pack_id !== COMPENDIO_V15.destino.pack) continue;
     const m = normalizeSpellContent(doc.payload as Record<string, unknown>);
+    if (m.disponivelCatalogo === false) continue;
     const mana = m.estatisticas.custoManaTexto?.toUpperCase();
     const conjuracao = m.estatisticas.conjuracaoTexto?.toUpperCase();
     const tags = [mana && (mana.includes("MANA") ? mana : mana + " MANA"), conjuracao]

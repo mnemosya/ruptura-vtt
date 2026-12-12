@@ -1,15 +1,15 @@
 "use server";
 
 import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "../../../../../../lib/character/storage";
-import { getCharacterRules } from "../../../../../../lib/content";
+import { listCombatActions, getCharacterRules } from "../../../../../../lib/content";
 import { listSpellsEffective } from "../../../../../../lib/campaignContent";
 import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "../../../../../../lib/character";
 import { SURTOS_SOBRECARGA } from "../../../../../../lib/rulesetV12/ruptura";
-import { montarAbaAcoes, type CatalogoAcoesV12, type ItemAbaAcao } from "../../../../../../lib/character/abaAcoes";
+import { catalogoAcoesPublicadas, montarAbaAcoes, type ItemAbaAcao } from "../../../../../../lib/character/abaAcoes";
 import { somarPaGastos } from "../../../../../../lib/character/paGastos";
 import { addLog } from "../../../../../../lib/table/storage";
 import type { TableLogVisibility } from "../../../../../../lib/table";
-import acoesV12 from "../../../../../../../content/v12/db_acoes_v1_2.json";
+import { normalizeCombatActionContent } from "../../../../../../lib/character/actionConsole";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import { registrarRolagemPericiaAction } from "./rolagemPainel";
 import { ehCuraHabilidade } from "../../../../../../lib/character/classAbilityLog";
@@ -78,7 +78,9 @@ async function dadosAcao(pedido: Pedido): Promise<ResultadoPainel<{ item: ItemAb
   const regrasDoc = await getCharacterRules().catch(() => null);
   const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
   const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
-  const aba = montarAbaAcoes(acoesV12 as unknown as CatalogoAcoesV12, ficha, { paMax: derivados.pa_max, reacoesPorRodada: derivados.reacoes_por_rodada });
+  const docsAcoes = await listCombatActions();
+  const catalogo = catalogoAcoesPublicadas(docsAcoes.map(doc => normalizeCombatActionContent(doc.payload as Record<string, unknown>)));
+  const aba = montarAbaAcoes(catalogo, ficha, { paMax: derivados.pa_max, reacoesPorRodada: derivados.reacoes_por_rodada });
   const item = aba.grupos.flatMap((g) => g.itens).find((i) => i.chave === pedido.id);
   if (!item) return { ok: false, erro: "Ação indisponível para este personagem." };
   return { ok: true, dados: { item, ficha, nome: acesso.record.name, regras, paMax: derivados.pa_max, narrador: acesso.narrador } };

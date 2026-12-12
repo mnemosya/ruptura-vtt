@@ -177,7 +177,7 @@ export function TecnicoUnidades({ api, rank, subclassId }: { api: Api; rank: str
   const rob = useRoboticista({ api, st, rank: at, max, acao, locked });
   const tec = useTecelao({ st, rank: at, j, rotuloU, passoU, acao, marcar, locked });
   const bio = useBiomecanico({ api, st, rank: at, j, acao, locked });
-  const art = useArtifice({ api, st, rank: at, acao, marcar, locked });
+  const art = useArtifice({ api, st, rank: at, acao, marcar, locked, subclasse: publicado?.subclasses.find(s => s.slug === "artifice") });
   const subMod: ModSub | null = !temSub ? null : subclassId === "roboticista" ? rob : subclassId === "tecelao" ? tec : subclassId === "biomecanico" ? bio : subclassId === "artifice" ? art : null;
   const forma = subMod?.forma;
   const sistemas = painel === "acoplar" ? sistemasDoPersonagem(api) : [];

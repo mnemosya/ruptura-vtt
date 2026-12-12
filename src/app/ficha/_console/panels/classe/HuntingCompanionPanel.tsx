@@ -9,7 +9,7 @@ import conditions from '../../../../../../content/db_condicoes_normalizado_v1_5.
 import './huntingCompanion.css';
 import { TextoComRegras } from '../../TextoComRegras';
 
-type Api = Pick<ConsoleApi, 'character' | 'somenteLeitura'> & Partial<Pick<ConsoleApi, 'classe' | 'derivados'>>;
+type Api = Pick<ConsoleApi, 'character' | 'somenteLeitura' | 'companheirosPublicados'> & Partial<Pick<ConsoleApi, 'classe' | 'derivados'>>;
 const conditionOptions = conditions.condicoes.flatMap(v => 'nivel_maximo' in v && typeof v.nivel_maximo === 'number' ? Array.from({length:v.nivel_maximo},(_,i)=>`${v.nome} ${i+1}`) : [v.nome]);
 const icons = { canideo: Dog, felino: Cat, ave: Bird, constritor: Worm, peconhento: Worm };
 function Portrait({ model }: { model: HuntingModel }) {
@@ -25,13 +25,13 @@ function ProfileDetails({ model, actions = false }: { model: HuntingModel; actio
   </div>;
 }
 export function HuntingCompanionCard({ api, rank, open }: { api: Api; rank: string; open: (event: MouseEvent<HTMLButtonElement>) => void }) {
-  const c = readClassPlay(api.character).companion;
-  const model = huntingModels(rank).find(m => m.id === c?.model);
+  const c = readClassPlay(api.character, api.companheirosPublicados).companion;
+  const model = huntingModels(rank, api.companheirosPublicados).find(m => m.id === c?.model);
   return <button className="hunt-summary" onClick={open} type="button"><span className="hunt-summary-icon"><PawPrint size={26}/></span><span><small>COMPANHEIRO DE CAÇA</small><strong>{c?.name ?? 'Seu próximo companheiro'}</strong><em>{model ? `${model.name} · Ficha do companheiro` : 'Escolha um perfil e estabeleça o vínculo'}</em></span>{c && model && <span className="hunt-summary-health"><b>{c.hp}<small> / {model.hp} PV</small></b><meter min="0" max={model.hp} value={c.hp}/></span>}<ChevronRight size={20}/></button>;
 }
 export function HuntingCompanionPanel({ api, rank }: { api: Api; rank: string }) {
-  const state = readClassPlay(api.character), c = state.companion;
-  const models = huntingModels(rank);
+  const state = readClassPlay(api.character, api.companheirosPublicados), c = state.companion;
+  const models = huntingModels(rank, api.companheirosPublicados);
   const [selected, setSelected] = useState(models[0].id);
   const [name, setName] = useState('');
   const [tab, setTab] = useState('actions');

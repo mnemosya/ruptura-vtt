@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { ConsoleApi } from "../../types";
+import type { SubclassContentV12 } from "../../../../../lib/rulesetV12/contracts";
 import type { ClassPlayState } from "../../../../../lib/character/classManagement";
 import type { ItemContent } from "../../../../../lib/character";
 import type { ModInstalada, Projeto, TecnicoAcao } from "../../../../../lib/character/tecnicoTela";
@@ -67,9 +68,9 @@ function Cartao({ cor, ativa, titulo, sub, curta, icone, tag, off, clicar }: { c
 }
 
 /** Artífice (AR1): Oficina no rodapé com Modificações e Projetos; Troca Rápida e Gatilho Rúnico no C. */
-export function useArtifice({ api, st, rank, acao, marcar, locked }: {
+export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: {
   api: Pick<ConsoleApi, "character"> & Partial<Pick<ConsoleApi, "catalogo" | "escalpos">>; st: ClassPlayState; rank: (r: string) => boolean;
-  acao: (a: TecnicoAcao, passo: string, pa?: number) => void; marcar: (chave: string, passo: string, pa?: number) => void; locked: boolean;
+  acao: (a: TecnicoAcao, passo: string, pa?: number) => void; marcar: (chave: string, passo: string, pa?: number) => void; locked: boolean; subclasse?: SubclassContentV12;
 }): ModSub {
   const [painel, setPainel] = useState<null | "oficina" | "instalar" | "desmontar" | "trabalho">(null);
   const [mercado, setMercado] = useState(false);
@@ -86,13 +87,15 @@ export function useArtifice({ api, st, rank, acao, marcar, locked }: {
   const nIniciais = projetos.filter(p => p.inicial).length;
   const modeloDe = (slug: string) => api.catalogo?.get(slug);
 
+  const gatilho = subclasse?.caracteristicas.C.find(f => f.slug === "gatilho_runico");
+  const nomeGatilho = gatilho?.nome ?? "Gatilho Rúnico";
   const chips: ChipSub[] = rank("C") ? [
     { chave: "troca", icone: ICONES.troca, rotulo: "TROCA RÁPIDA", valor: uso("scene:troca") ? "USADA NA CENA" : "1× POR CENA · 1 PA", usado: uso("scene:troca"),
       dica: "Oficina Aprimorada: uma vez por cena, por 1 PA, instale, remova ou substitua uma Modificação ou runa num equipamento ao seu alcance ou na área de uma Unidade. Toque para marcar; toque de novo para desmarcar.",
       clicar: () => marcar("scene:troca", uso("scene:troca") ? "Troca rápida desmarcada" : "Troca rápida", uso("scene:troca") ? -1 : 1) },
-    { chave: "gatilho", icone: ICONES.runa, rotulo: "GATILHO RÚNICO", valor: uso("round:gatilho") ? "USADO NA RODADA" : "1× POR RODADA", usado: uso("round:gatilho"),
-      dica: "Uma vez por rodada, ative ou desative sem PA uma runa num equipamento Integrado adjacente a você ou a até 20 m de uma Unidade. Ativar, desativar ou consumir essa runa pode ser Gatilho de Protocolo; Ativar e Desativar Runa também podem ser Respostas. Toque para marcar; toque de novo para desmarcar.",
-      clicar: () => marcar("round:gatilho", uso("round:gatilho") ? "Gatilho Rúnico desmarcado" : "Gatilho Rúnico") },
+    { chave: "gatilho", icone: ICONES.runa, rotulo: nomeGatilho.toUpperCase(), valor: uso("round:gatilho") ? "USADO NA RODADA" : "1× POR RODADA", usado: uso("round:gatilho"),
+      dica: gatilho?.descricao ?? "Uma vez por rodada, ative ou desative sem PA uma runa num equipamento Integrado adjacente a você ou a até 20 m de uma Unidade. Ativar, desativar ou consumir essa runa pode ser Gatilho de Protocolo; Ativar e Desativar Runa também podem ser Respostas. Toque para marcar; toque de novo para desmarcar.",
+      clicar: () => marcar("round:gatilho", uso("round:gatilho") ? nomeGatilho + " desmarcado" : nomeGatilho) },
   ] : [];
 
   /* ── Modificações ── */
@@ -114,7 +117,7 @@ export function useArtifice({ api, st, rank, acao, marcar, locked }: {
   };
   const salvarProjetos = (lista: Projeto[], passo: string) => acao({ op: "projetos", lista }, passo);
   const ehProjeto = (slug: string) => projetos.some(p => p.slug === slug);
-  const elegivelMercado = (m: ItemContent) => CATS_PROJETO.includes(m.categoria) && ["muito_comum", "comum", "incomum"].includes(chaveRar(m.raridade)) && (m.preco ?? 0) > 0;
+  const elegivelMercado = (m: ItemContent) => m.disponivelCatalogo !== false && CATS_PROJETO.includes(m.categoria) && ["muito_comum", "comum", "incomum"].includes(chaveRar(m.raridade)) && (m.preco ?? 0) > 0;
   const desmontaveis = (api.character.inventario ?? []).filter(i => i.estado !== "abrigo" && CATS_PROJETO.includes(i.categoria)).map(i => ({ i, m: modeloDe(i.itemSlug) }))
     .filter((x): x is { i: typeof x.i; m: ItemContent } => !!x.m && !!TABELA[chaveRar(x.m.raridade)]).filter((x, k, l) => l.findIndex(y => y.m.slug === x.m.slug) === k);
 

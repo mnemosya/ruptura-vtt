@@ -102,7 +102,7 @@ function MagiasEmJogo({ api, magiaInicial }: { api: ConsoleApi; magiaInicial?: s
     };
   };
   const magias = aprendidas.map(paraHud);
-  const catalogo = m.spells.filter(s => s.status === "published").map(paraHud);
+  const catalogo = m.spells.filter(s => s.status === "published" && s.disponivelCatalogo !== false).map(paraHud);
   const niveis = Object.fromEntries(VERTENTES.map(([id]) => [id, nivelDe(id)]));
   /* Mana temporária (Surto de Energia) também paga a conjuração — `castSpell` drena ela primeiro. */
   const recursos = api.character.recursos_atuais;
@@ -147,7 +147,7 @@ function MagiasLista({ api }: { api: ConsoleApi }) {
   const [nivel, setNivel] = useState(0);
   const [busca, setBusca] = useState("");
   const [selecionado, setSelecionado] = useState<string | null>(null);
-  const publicadas = m.spells.filter(s => s.status === "published");
+  const publicadas = m.spells.filter(s => s.status === "published" && (s.disponivelCatalogo !== false || m.magiasAprendidas.some(a => a.spellSlug === s.slug)));
   const repertorio = publicadas.filter(s => evolucao || m.magiasAprendidas.some(a => a.spellSlug === s.slug));
   const visiveis = repertorio.filter(s => (!vertente || canonicalVertenteId(s.vertente) === vertente) && (!nivel || s.estatisticas.nivel === nivel) && normalizar(s.nome).includes(normalizar(busca)))
     .sort((a, b) => a.estatisticas.nivel - b.estatisticas.nivel || a.nome.localeCompare(b.nome, "pt-BR"));

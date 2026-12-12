@@ -55,7 +55,8 @@ export function normalizeCompanionModel(raw: Record<string, unknown>): Companion
     raridade: typeof raw.raridade === "string" ? raw.raridade : undefined,
     descricaoCurta: typeof raw.descricao_curta === "string" ? raw.descricao_curta : undefined,
     descricaoLonga: typeof raw.descricao_longa === "string" ? raw.descricao_longa : undefined,
-    espacosTexto: typeof camposNotion?.["Espaços"] === "string" ? camposNotion["Espaços"] : undefined,
+    espacosTexto: typeof raw.espacos_texto === "string" ? raw.espacos_texto
+      : typeof camposNotion?.["Espaços"] === "string" ? camposNotion["Espaços"] : undefined,
     paMaximo: typeof raw.pa_maximo === "number" ? raw.pa_maximo : undefined,
     acoes,
   };

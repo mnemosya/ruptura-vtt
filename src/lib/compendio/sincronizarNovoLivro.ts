@@ -52,11 +52,21 @@ export async function prepararRodadaNovoLivro(
       payload_hash: hashCanonico(payload), esperado: existentes.get(id)?.payload_hash ?? null });
   }
   documentos.push(...magias.documentos.map(d => ({ ...d, payload_hash: hashCanonico(d.payload) })));
+  // Ausência confirmada em uma nova captura já vinculada ao Novo Livro.
+  // Preserva a leitura e a conjuração dos slugs aprendidos anteriormente.
+  if (!primeira) {
+    for (const doc of vigente.magias) {
+      if (doc.source_pack_id !== PACK_NOVO_LIVRO || !magias.ausentes.includes(doc.id)) continue;
+      const payload = { ...doc.payload, disponivel_catalogo: false };
+      documentos.push({ id: doc.id, content_type: "spell", slug: doc.slug, nome: doc.payload.nome ?? doc.slug,
+        payload, payload_hash: hashCanonico(payload), esperado: doc.payload_hash });
+    }
+  }
   for (const doc of editoriais.documentos) {
-    existentes.set(doc.id, doc);
+    if (doc.payload_hash) existentes.set(doc.id, doc);
     documentos.push({
       id: doc.id, slug: doc.slug, content_type: doc.content_type, nome: String(doc.payload.nome ?? doc.slug),
-      payload: doc.payload, payload_hash: hashCanonico(doc.payload), esperado: doc.payload_hash,
+      payload: doc.payload, payload_hash: hashCanonico(doc.payload), esperado: doc.payload_hash || null,
     });
   }
   for (const magia of vigente.magias) existentes.set(magia.id, magia);
@@ -201,20 +211,22 @@ export async function sincronizarNovoLivro(notion: ClienteNotion, supabase: Supa
   const { data, error } = await supabase.from("content_documents").select("id,slug,payload_hash,status")
     .eq("source_pack_id", PACK_NOVO_LIVRO).eq("content_type", "capitulo");
   if (error) throw new Error(error.message);
-  const { data: magias, error: erroMagias } = await supabase.from("content_documents").select("id,slug,payload_hash,status,payload")
-    .eq("content_type", "spell");
-  if (erroMagias) throw new Error(erroMagias.message);
-  const catalogos: CatalogoVigente[] = [];
-  const tamanho = 500;
-  for (let inicio = 0; ; inicio += tamanho) {
-    const { data: lote, error: erroCatalogos } = await supabase.from("content_documents")
-      .select("id,slug,payload_hash,status,payload,content_type")
-      .in("content_type", ["class", "subclass", "condition", "combat_action", "item", "rune", "escalpo", "companion_model"])
-      .eq("status", "published").order("id").range(inicio, inicio + tamanho - 1);
-    if (erroCatalogos) throw new Error(erroCatalogos.message);
-    catalogos.push(...(lote as CatalogoVigente[] ?? []));
-    if ((lote?.length ?? 0) < tamanho) break;
+  async function lerCatalogos<T>(tipos: string[]): Promise<T[]> {
+    const resultado: T[] = [];
+    const tamanho = 500;
+    for (let inicio = 0; ; inicio += tamanho) {
+      const { data: lote, error } = await supabase.from("content_documents")
+        .select("id,slug,payload_hash,status,payload,content_type,source_pack_id")
+        .in("content_type", tipos).in("status", ["published", "archived"]).order("id").range(inicio, inicio + tamanho - 1);
+      if (error) throw new Error(error.message);
+      resultado.push(...(lote as T[] ?? []));
+      if ((lote?.length ?? 0) < tamanho) return resultado;
+    }
   }
+  const [magias, catalogos] = await Promise.all([
+    lerCatalogos<MagiaPublicada>(["spell"]),
+    lerCatalogos<CatalogoVigente>(["class", "subclass", "condition", "combat_action", "item", "rune", "escalpo", "companion_model"]),
+  ]);
   const revisao = pack?.content_hash ?? null;
   const leitor = retomarLeitura(notion, {
     async ler(id) {
@@ -230,7 +242,7 @@ export async function sincronizarNovoLivro(notion: ClienteNotion, supabase: Supa
       if (error) throw new Error(error.message);
     },
   });
-  const { documentos, manifesto, rel } = await prepararRodadaNovoLivro(leitor, { revisao, existentes: data ?? [], magias: (magias ?? []) as MagiaPublicada[], catalogos },
+  const { documentos, manifesto, rel } = await prepararRodadaNovoLivro(leitor, { revisao, existentes: data ?? [], magias, catalogos },
     docs => materializarImagens(supabase, docs, notion));
   const { error: falha } = await supabase.rpc("ativar_livro_ruptura", {
     esperada: revisao, revisao: randomUUID(), manifesto, documentos,

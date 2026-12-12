@@ -20,7 +20,7 @@ import "./cacadorReticula.css";
 
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex", display: "swap" });
 
-type Api = Pick<ConsoleApi, "character" | "somenteLeitura"> & Partial<Pick<ConsoleApi, "classe" | "derivados" | "mesa" | "glossario">>;
+type Api = Pick<ConsoleApi, "character" | "somenteLeitura" | "companheirosPublicados"> & Partial<Pick<ConsoleApi, "classe" | "derivados" | "mesa" | "glossario">>;
 type Livro = { nome: string; caracteristicas: Record<string, Caracteristica[]> };
 type Estado = "pronto" | "agora" | "usado" | "indisponivel" | "travado";
 type Pos = "esq" | "dir" | "base3" | "topo" | "base" | "te" | "td";
@@ -153,7 +153,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
   const [modalImagem, setModalImagem] = useState(false);
   const imagem = useImagemCompanheiro(api.mesa, subclassId === "domador");
 
-  const state = readClassPlay(api.character);
+  const state = readClassPlay(api.character, api.companheirosPublicados);
   const resource = classResource(api.character);
   const send = api.classe?.executar;
   const locked = !!api.somenteLeitura || !send;
@@ -184,7 +184,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
   const equipados = (state.selections.preparos ?? "").split("|").filter(nome => PREPARO[nome]).slice(0, maxPreparos);
   const bonus = S && state.selections.dezPassosRodada === String(state.round) && state.resource > 0;
   const companheiro = state.companion;
-  const modelos = huntingModels(rank);
+  const modelos = huntingModels(rank, api.companheirosPublicados);
   const modelo = companheiro ? modelos.find(m => m.id === companheiro.model) : undefined;
   const dossie = lerDossie(state.selections);
   const deducoes = dossie.deducoes.filter(d => d.categoria || d.texto.trim()).length;

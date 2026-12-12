@@ -984,7 +984,7 @@ export function InventoryTab({
                         style={{ ...input, fontSize: 11 }}
                       >
                         <option value="">— escolher runa —</option>
-                        {runasPublicadas.map((r) => (
+                        {runasPublicadas.filter(r => r.raw.disponivel_catalogo !== false).map((r) => (
                           <option key={r.slug} value={r.slug}>{r.nome}</option>
                         ))}
                       </select>

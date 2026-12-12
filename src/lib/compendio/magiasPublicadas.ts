@@ -1,5 +1,6 @@
 import { normalizarReferencia } from "./semantica";
 import type { BlocoNotion } from "./converter";
+import { escolhasMagiasRevisadas, type GrupoEscolhaRevisada } from "./escolhasMagiasRevisadas";
 import type { MagiaV15 } from "./catalogos";
 
 type DadosMagia = Record<string, unknown> & {
@@ -15,6 +16,7 @@ export type MagiaPublicada = {
   slug: string;
   payload_hash: string;
   status: string;
+  source_pack_id?: string;
   payload: DadosMagia;
 };
 
@@ -193,7 +195,9 @@ export function prepararMagiasPublicadas(magias: MagiaV15[], anteriores: MagiaPu
       Object.keys(automacao).length === 1 && Array.isArray(automacao.efeitos) &&
       automacao.efeitos.every(e => e?.tipo === "narrativo"));
     const manual = s?.resolucao === "manual" && narrativo;
-    const escolhas = s?.escolhas_conjuracao ? escolhasNarrativas(magia, s) : undefined;
+    const grupos = s?.escolhas_conjuracao as GrupoEscolhaRevisada[] | undefined;
+    const escolhas = grupos && anterior && s ? escolhasMagiasRevisadas(magia, anterior.slug, grupos, () => tabelasDe(magia.original))
+      ?? escolhasNarrativas(magia, s) : undefined;
     const semEscolhasDeCusto = !s?.escolha_mana && !s?.escolha_tempo && (!s?.escolhas_conjuracao || !!escolhas);
     const escolhaValidada = !!s && escolhaConfere(magia, s) && (!s.escolhas_conjuracao || !!escolhas);
     if (anterior && ((!tituloIgual && !(custoSuportado && manual && semEscolhasDeCusto)) ||
@@ -229,6 +233,7 @@ export function prepararMagiasPublicadas(magias: MagiaV15[], anteriores: MagiaPu
       fonte_notion: origem,
       aquisicao: campo("Aquisição"),
       status: "published",
+      disponivel_catalogo: true,
       estatisticas,
     };
     return { id, content_type: "spell", slug, nome: magia.nome, payload, esperado: anterior?.payload_hash ?? null };
