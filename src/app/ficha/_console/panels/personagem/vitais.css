@@ -111,3 +111,4 @@ div.pf-vfx { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
   .pf-varea, .pf-vperda, .pf-vapaga, .pf-revela, .pf-cab-g { transition: none; }
   .pf-seg, .pf-faixa, .pf-los, .pf-anel, .pf-vnum b, .pf-sobe, .pf-vest { animation-duration: 1ms !important; }
 }
+.pf-vrow:not([data-ro]) .pf-vgraf { cursor: ew-resize; touch-action: none; }

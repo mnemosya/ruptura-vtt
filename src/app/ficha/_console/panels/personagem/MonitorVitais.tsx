@@ -113,7 +113,7 @@ function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: 
 
   const definir = (v: number) => onDefinir(Math.max(c.piso, Math.min(c.max, Math.round(v))));
   const valorEm = (e: PointerEvent<HTMLDivElement>) => {
-    const g = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const g = ((e.currentTarget as HTMLElement).closest(".pf-vgraf") as HTMLElement).getBoundingClientRect();
     const x = ((e.clientX - g.left) / g.width) * W;
     return Math.max(0, Math.min(c.max, Math.round(((x - 4) / (W - 8)) * c.max)));
   };
@@ -135,7 +135,24 @@ function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: 
         ? (editavel ? "50px minmax(0, 1fr) 64px 32px" : "50px minmax(0, 1fr) 80px")
         : (editavel ? "62px minmax(0, 1fr) 64px 22px" : "62px minmax(0, 1fr) 86px") } as CSSProperties}>
       <div className="pf-vlab"><b>{c.sigla}</b><small data-alerta={baixo ? "" : undefined}>{(r * 100).toFixed(1)}%</small></div>
-      <div className="pf-vgraf" role="progressbar" aria-label={c.sigla} aria-valuenow={atual} aria-valuemin={c.piso} aria-valuemax={c.max} style={{ "--i": intens.toFixed(2) } as CSSProperties}>
+      <div className="pf-vgraf" role="progressbar" aria-label={c.sigla} aria-valuenow={atual} aria-valuemin={c.piso} aria-valuemax={c.max} style={{ "--i": intens.toFixed(2) } as CSSProperties}
+        onPointerDown={(e) => {
+            if (!editavel || (e.button !== undefined && e.button !== 0)) return;
+            e.preventDefault();
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sem captura, segue */ }
+            setPulso(null);
+            setRascunho(null);
+            // Clicar em qualquer ponto do gráfico leva a alça até ali e já começa a arrastar.
+            setArrasto({ de: c.atual, valor: valorEm(e) });
+          }}
+          onPointerMove={(e) => { if (!arrasto) return; const n = valorEm(e); if (n !== arrasto.valor) setArrasto({ ...arrasto, valor: n }); }}
+          onPointerUp={() => {
+            if (!arrasto) return;
+            const { de: inicio, valor } = arrasto;
+            setArrasto(null);
+            if (valor !== inicio) { silencioso.current = true; definir(valor); }
+          }}
+          onPointerCancel={() => setArrasto(null)}>
         <span className="pf-vcod">{c.cod}</span>
         {baixo && <span key={pulso?.n} className={`pf-vest${pulso && estado !== estadoDe ? ` entra${par}` : ""}`}>{estado}</span>}
         <div className="pf-varea" style={{ width: `${fimP}%`, background: `linear-gradient(90deg, transparent, ${halo(c.cor, baixo ? 22 : 14)})`, borderRightColor: atual > 0 ? halo(c.cor, 70) : "transparent" }} />
@@ -159,22 +176,6 @@ function Canal({ c, editavel, compacta, onDefinir }: { c: CanalVital; editavel: 
         </div>
         <div className="pf-cab-g" role="slider" tabIndex={editavel ? 0 : -1} aria-label={`Arrastar para mudar ${c.sigla}`} aria-valuenow={atual} aria-valuemin={0} aria-valuemax={c.max}
           style={{ left: `calc(${fimP}% - 10px)` }}
-          onPointerDown={(e) => {
-            if (!editavel || (e.button !== undefined && e.button !== 0)) return;
-            e.preventDefault();
-            try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sem captura, segue */ }
-            setPulso(null);
-            setRascunho(null);
-            setArrasto({ de: c.atual, valor: Math.max(0, c.atual) });
-          }}
-          onPointerMove={(e) => { if (!arrasto) return; const n = valorEm(e); if (n !== arrasto.valor) setArrasto({ ...arrasto, valor: n }); }}
-          onPointerUp={() => {
-            if (!arrasto) return;
-            const { de: inicio, valor } = arrasto;
-            setArrasto(null);
-            if (valor !== inicio) { silencioso.current = true; definir(valor); }
-          }}
-          onPointerCancel={() => setArrasto(null)}
           onKeyDown={aoTeclar}>
           <svg width="20" height="50" viewBox="-10 0 20 50" aria-hidden="true">
             <g key={`g${pulso?.n ?? 0}`} className={pcls} style={{ "--k": fxCor } as CSSProperties}>

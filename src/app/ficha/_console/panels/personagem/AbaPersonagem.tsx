@@ -149,7 +149,19 @@ export function AbaPersonagem({
   const leitura = !!api.somenteLeitura;
   const ed = !leitura;
   const evolucao = api.modo === "evolucao";
-  const compacta = useFichaCompacta();
+  const telaCompacta = useFichaCompacta();
+  /* A janela do Console é redimensionável: abaixo da largura em que as
+     duas colunas cabem, a aba usa a mesma coluna única do celular. */
+  const [estreita, setEstreita] = useState(false);
+  const [raiz, setRaiz] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const pai = raiz?.parentElement;
+    if (!pai) return;
+    const ro = new ResizeObserver(([e]) => setEstreita(e.contentRect.width < 780));
+    ro.observe(pai);
+    return () => ro.disconnect();
+  }, [raiz]);
+  const compacta = telaCompacta || estreita;
   const [confirmaRem, setConfirmaRem] = useState(false);
   const [soltando, setSoltando] = useState(false);
   useEffect(() => { setConfirmaRem(false); }, [avatarUrl]);
@@ -428,7 +440,7 @@ export function AbaPersonagem({
   // Celular (prancheta F-R3m): uma coluna; identidade em cartão, Deslocamento entra em Ruptura.
   if (compacta) {
     return (
-      <div className={`hx ${oxanium.variable} pf pf-aba rc-fundo-modulo`} data-compacta="">
+      <div ref={setRaiz} className={`hx ${oxanium.variable} pf pf-aba rc-fundo-modulo`} data-compacta="" data-janela={estreita && !telaCompacta ? "" : undefined}>
         {erroFicha}
         <section className="pf-id" data-soltando={soltando ? "" : undefined} {...soltar}>
           <div className="pf-m-ava">{retrato}{controlesAvatar}</div>
@@ -451,7 +463,7 @@ export function AbaPersonagem({
   }
 
   return (
-    <div className={`hx ${oxanium.variable} pf pf-aba rc-fundo-modulo`}>
+    <div ref={setRaiz} className={`hx ${oxanium.variable} pf pf-aba rc-fundo-modulo`}>
       <section className="pf-id" data-soltando={soltando ? "" : undefined} {...soltar}>
         {retrato}
         {controlesAvatar}

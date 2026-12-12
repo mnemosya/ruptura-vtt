@@ -217,6 +217,7 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
    ===================================================================== */
 .pf-aba[data-compacta] { display: flex; flex-direction: column; gap: 18px; height: auto; min-height: 0; overflow: visible; }
 .rc-foco-content:has(> .pf-aba[data-compacta]) { height: auto; }
+.pf-aba[data-compacta][data-janela] { padding: 18px 20px 24px; }
 .pf-aba[data-compacta] > * { flex-shrink: 0; min-width: 0; }
 .pf-aba[data-compacta] .pf-id { display: grid; grid-template-columns: 98px minmax(0, 1fr); gap: 10px 14px; padding: 12px; clip-path: none; background: var(--pf-peca); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 12%, transparent); }
 .pf-m-ava { position: relative; grid-column: 1; grid-row: 1 / span 3; height: 132px; overflow: hidden; background: radial-gradient(ellipse 80% 60% at 50% 35%, color-mix(in srgb, var(--hx-cy) 16%, transparent), transparent 70%), var(--hx-casco); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 20%, transparent); }
