@@ -7,6 +7,7 @@
  * `scripts/test-inventario-console.ts`.
  */
 
+import { condicaoComNivel, flexoesDeCondicao, nomeDaCondicaoPorAlias, normalizarReferencia } from "../../../lib/compendio/semantica";
 import type { TermoDeRegra } from "./types";
 
 export interface PedacoDeTexto {
@@ -32,9 +33,14 @@ function escaparRegex(texto: string): string {
 export function montarRegexDeTermos(termos: TermoDeRegra[]): RegExp | null {
   const uteis = termos.filter((t) => t.nome.trim().length > 1);
   if (uteis.length === 0) return null;
-  const alternativas = [...uteis]
+  const alternativas = uteis
+    .flatMap((t) => [t.nome, ...(t.tipo === "condicao" ? flexoesDeCondicao(t.nome) : [])]
+      .map((nome) => ({
+        nome,
+        regex: escaparRegex(nome) + (t.tipo === "condicao" && condicaoComNivel(nome) ? String.raw`(?:\s+[1-9]\d*)?` : ""),
+      })))
     .sort((a, b) => b.nome.length - a.nome.length)
-    .map((t) => escaparRegex(t.nome))
+    .map((t) => t.regex)
     .join("|");
   /* `(?:es|s)?` — o texto de regra flexiona o termo ("ficam
      Atordoados"), o glossário guarda o singular ("Atordoado"). Sem
@@ -60,9 +66,13 @@ export function separarTermos(texto: string, glossario: TermoDeRegra[]): PedacoD
   const regex = montarRegexDeTermos(glossario);
   if (!regex) return [{ texto }];
 
-  const porNome = new Map(
-    glossario.filter((t) => t.nome.trim().length > 1).map((t) => [t.nome.toLocaleLowerCase("pt-BR"), t]),
-  );
+  const porNome = new Map<string, TermoDeRegra | null>();
+  for (const termo of glossario) {
+    const nome = normalizarReferencia(termo.nome);
+    const anterior = porNome.get(nome);
+    if (anterior === null) continue;
+    porNome.set(nome, anterior && (anterior.slug !== termo.slug || anterior.tipo !== termo.tipo) ? null : termo);
+  }
 
   const saida: PedacoDeTexto[] = [];
   let ultimo = 0;
@@ -73,7 +83,11 @@ export function separarTermos(texto: string, glossario: TermoDeRegra[]): PedacoD
        por ele que se procura no glossário, enquanto `m[0]` (com o
        sufixo) é o que fica na tela — grifar "Atordoado" e sumir com o
        "s" mudaria o texto do conteúdo. */
-    const termo = porNome.get((m[1] ?? achado).toLocaleLowerCase("pt-BR"));
+    const nome = normalizarReferencia(m[1] ?? achado);
+    const direto = porNome.get(nome);
+    const alias = direto === undefined ? nomeDaCondicaoPorAlias(nome) : undefined;
+    const condicao = alias ? porNome.get(alias) : undefined;
+    const termo = direto ?? (condicao?.tipo === "condicao" ? condicao : undefined);
     if (!termo) continue;
     if (achado[0] !== achado[0].toLocaleUpperCase("pt-BR")) continue;
     if (inicio > ultimo) saida.push({ texto: texto.slice(ultimo, inicio) });

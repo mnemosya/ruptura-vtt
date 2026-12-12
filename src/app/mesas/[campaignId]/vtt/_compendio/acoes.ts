@@ -22,7 +22,6 @@ import { descreverPendencia } from "../../../../../lib/compendio/revisao";
 import { PACK_COMPENDIO, pendenciasDeRevisao } from "../../../../../lib/compendio/sincronizar";
 import type { CapituloCompendio } from "../../../../../lib/compendio/tipos";
 import { addLog } from "../../../../../lib/table/storage";
-import type { BlocoCompendio } from "../../../../../lib/compendio/tipos";
 import { getCurrentUser } from "../../../../../lib/auth/session";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "../_painel/acoes/comum";
 
@@ -37,7 +36,7 @@ async function exigirLeitor(campaignId: string | null): Promise<{ ok: true } | {
   if (campaignId) return exigirAcessoPainel(campaignId);
   return { ok: true };
 }
-import { rotuloCapitulo, textoDe, textoPlanoDosBlocos, type LinhaCapitulo } from "./modelo";
+import { conteudoDoTrecho, rotuloCapitulo, textoPlanoDosBlocos, type LinhaCapitulo } from "./modelo";
 
 function consultaBase() {
   return getContentClient()
@@ -56,7 +55,7 @@ export async function listarCapitulosAction(campaignId: string | null): Promise<
     if (error) throw new Error(error.message);
     const linhas = (data ?? []).map(({ payload }) => {
       const p = payload as CapituloCompendio;
-      return { pageId: p.notionPageId, numero: p.numero, titulo: p.titulo, secao: p.secao, ordem: p.ordem, verbetes: p.verbetes, editadoEm: p.notionEditadoEm, paiPageId: p.paiPageId ?? null };
+      return { pageId: p.notionPageId, numero: p.numero, titulo: p.titulo, secao: p.secao, ordem: p.ordem, verbetes: p.verbetes, editadoEm: p.notionEditadoEm, paiPageId: p.paiPageId ?? null, versaoLivro: p.versaoLivro, categoriaReferencia: p.categoriaReferencia, referencias: p.referencias, correspondencias: p.correspondencias };
     });
     // Usar o Compêndio é o que mantém o livro em dia: checa o Notion em segundo
     // plano, no máximo a cada 12 horas (Fase 3, sincronizacaoAutomatica.ts).
@@ -91,7 +90,7 @@ export async function textosDoLivroAction(campaignId: string | null): Promise<Re
       ok: true,
       dados: (data ?? []).map(({ payload }) => {
         const p = payload as CapituloCompendio;
-        return [p.notionPageId, textoPlanoDosBlocos(p.blocos)];
+        return [p.notionPageId, textoPlanoDosBlocos([...p.abertura ?? [], ...p.blocos])];
       }),
     };
   } catch (e) {
@@ -135,16 +134,6 @@ export async function sincronizarAgoraAction(): Promise<ResultadoPainel<ResumoSi
 /** Teto do texto gravado no cartão do chat — o cartão é uma referência, não o capítulo inteiro. */
 const MAX_TEXTO_CARTAO = 1500;
 
-function acharVerbete(blocos: BlocoCompendio[], ancora: string): Extract<BlocoCompendio, { tipo: "verbete" }> | null {
-  for (const b of blocos) {
-    if (b.tipo === "verbete" && b.ancora === ancora) return b;
-    const filhos = "filhos" in b ? b.filhos : b.tipo === "lista" ? b.itens.flatMap((i) => i.filhos) : [];
-    const achado = acharVerbete(filhos, ancora);
-    if (achado) return achado;
-  }
-  return null;
-}
-
 /**
  * "Enviar ao chat" de um verbete (ou de uma página inteira, sem âncora).
  * Grava o mesmo evento `compendio_compartilhado` de antes, com o texto relido
@@ -159,10 +148,10 @@ export async function enviarTrechoAoChatAction(campaignId: string, pageId: strin
     if (error) throw new Error(error.message);
     if (!data) return { ok: false, erro: "Página não encontrada no livro." };
     const p = data.payload as CapituloCompendio;
-    const verbete = ancora ? acharVerbete(p.blocos, ancora) : null;
-    if (ancora && !verbete) return { ok: false, erro: "Verbete não encontrado." };
-    const nome = verbete ? textoDe(verbete.titulo).trim() : p.titulo;
-    let texto = textoPlanoDosBlocos(verbete ? verbete.filhos : p.blocos).trim();
+    const trecho = conteudoDoTrecho(p, ancora);
+    if (!trecho) return { ok: false, erro: "Referência não encontrada." };
+    const { nome } = trecho;
+    let { texto } = trecho;
     if (texto.length > MAX_TEXTO_CARTAO) texto = `${texto.slice(0, MAX_TEXTO_CARTAO).trimEnd()}…`;
     await addLog({
       campaignId,
@@ -171,14 +160,15 @@ export async function enviarTrechoAoChatAction(campaignId: string, pageId: strin
       payload: {
         categoria: "livro",
         categoriaRotulo: `Compêndio · ${p.paiPageId ? p.secao : rotuloCapitulo(p)}`,
-        slug: ancora ? `${pageId}#${ancora}` : pageId,
+        slug: trecho.ancora ? `${pageId}#${trecho.ancora}` : pageId,
         nome,
         origem: "oficial",
-        origemRotulo: "Livro RUPTURA v1.2",
+        origemRotulo: `Livro RUPTURA v${p.versaoLivro ?? "1.2"}`,
+        versaoLivro: p.versaoLivro ?? "1.2",
         resumo: texto.split("\n")[0] ?? "",
         descricao: texto || null,
         pageId,
-        ancora,
+        ancora: trecho.ancora,
         source: "vtt_compendio_livro",
       },
     });
@@ -232,11 +222,12 @@ export async function enviarSelecaoAoChatAction(
     if (error) throw new Error(error.message);
     if (!data) return { ok: false, erro: "Página não encontrada no livro." };
     const p = data.payload as CapituloCompendio;
-    const verbete = ancora ? acharVerbete(p.blocos, ancora) : null;
-    if (!normalizarTrecho(textoPlanoDosBlocos(p.blocos)).includes(selecionado)) {
+    const alvo = ancora ? conteudoDoTrecho(p, ancora) : null;
+    const referencia = alvo && normalizarTrecho(`${alvo.nome} ${alvo.texto}`).includes(selecionado) ? alvo : null;
+    if (!normalizarTrecho(textoPlanoDosBlocos([...p.abertura ?? [], ...p.blocos])).includes(selecionado)) {
       return { ok: false, erro: "O trecho selecionado não confere com o texto do livro." };
     }
-    const origem = verbete ? textoDe(verbete.titulo).trim() : p.titulo;
+    const origem = referencia?.nome ?? p.titulo;
     await addLog({
       campaignId,
       type: "compendio_compartilhado",
@@ -244,15 +235,16 @@ export async function enviarSelecaoAoChatAction(
       payload: {
         categoria: "livro",
         categoriaRotulo: `Trecho · Compêndio · ${p.paiPageId ? p.secao : rotuloCapitulo(p)}`,
-        slug: ancora ? `${pageId}#${ancora}` : pageId,
+        slug: referencia?.ancora ? `${pageId}#${referencia.ancora}` : pageId,
         nome: origem,
         origem: "oficial",
-        origemRotulo: "Livro RUPTURA v1.2",
+        origemRotulo: `Livro RUPTURA v${p.versaoLivro ?? "1.2"}`,
+        versaoLivro: p.versaoLivro ?? "1.2",
         resumo: selecionado,
         descricao: null,
         trecho: true,
         pageId,
-        ancora: verbete ? ancora : null,
+        ancora: referencia?.ancora ?? null,
         source: "vtt_compendio_trecho",
       },
     });

@@ -7,17 +7,19 @@
  */
 
 import { ChevronRight, ChevronsRight, Maximize } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { cloneElement, Fragment, type ReactNode } from "react";
 import type { BlocoCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
-import { resolverTermo, type DestinoLivro } from "./modelo";
+import { candidatosDeReferencia, type DestinoLivro, type IndiceReferencias } from "./modelo";
 import { CORES_VERTENTE } from "../../../../_design/coresVertente";
 import { estiloDoCard } from "./enquadramento";
 
 
 export interface ContextoLeitura {
-  termos: Map<string, DestinoLivro>;
-  /** Títulos dos capítulos por ID, para links de página. */
-  titulos: Map<string, string>;
+  termos: IndiceReferencias;
+  pageId?: string;
+  caminho?: string[];
+  emExemplo?: boolean;
+  versaoLivro?: "1.2" | "1.5";
   /** Número, título e página-mãe de cada página, para o botão de link de página. */
   paginas: Map<string, { numero: number | null; titulo: string; pai: string | null }>;
   ir: (destino: DestinoLivro) => void;
@@ -30,37 +32,26 @@ export interface ContextoLeitura {
   enviar?: (ancora: string) => void;
 }
 
-export function Texto({ trechos, ctx }: { trechos: TrechoCompendio[]; ctx: ContextoLeitura }) {
+export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoCompendio[]; ctx: ContextoLeitura; interativo?: boolean }) {
   return (
     <>
       {trechos.map((t, i) => {
         let no: ReactNode = t.texto;
-        if (t.termo) {
-          const destino = resolverTermo(t.texto, ctx.termos);
-          no = destino ? (
-            <button type="button" className="fj-livro-termo fj-livro-termo--link" onClick={() => ctx.ir(destino)} title="Abrir verbete">
-              {t.texto}
-            </button>
-          ) : (
-            <span className="fj-livro-termo">{t.texto}</span>
-          );
-        } else if (t.negrito) {
-          no = <strong className="fj-destaque">{t.texto}</strong>;
-        }
-        if (t.italico && !t.termo) no = <em>{no}</em>;
-        if (t.paginaNotionId) {
-          const id = t.paginaNotionId;
-          no = (
-            <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: id })}>
-              {ctx.titulos.get(id) ?? t.texto}
-            </button>
-          );
-        } else if (t.url) {
-          no = (
-            <a className="fj-livro-link" href={t.url} target="_blank" rel="noreferrer noopener">
-              {no}
-            </a>
-          );
+        if (t.negrito && (!t.termo || ctx.versaoLivro === "1.5")) no = <strong className={t.termo ? undefined : "fj-destaque"}>{no}</strong>;
+        if (t.italico) no = <em>{no}</em>;
+
+        const etiqueta = t.termo ? <span className="fj-livro-termo">{no}</span> : no;
+        if (interativo && t.paginaNotionId) {
+          no = <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: t.paginaNotionId!, ancora: t.fragmento })}>{etiqueta}</button>;
+        } else if (interativo && t.url) {
+          no = <a className="fj-livro-link" href={t.url} target="_blank" rel="noreferrer noopener">{etiqueta}</a>;
+        } else if (interativo && t.termo) {
+          const destinos = candidatosDeReferencia(t.texto, ctx.termos, { pageId: ctx.pageId, caminho: ctx.caminho });
+          if (destinos.length === 1) no = <button type="button" className="fj-livro-termo fj-livro-termo--link" onClick={() => ctx.ir(destinos[0])} title="Abrir verbete">{no}</button>;
+          else if (destinos.length > 1) no = <span title="Há mais de uma referência com este nome">{etiqueta}</span>;
+          else no = etiqueta;
+        } else {
+          no = etiqueta;
         }
         return <Fragment key={i}>{no}</Fragment>;
       })}
@@ -83,14 +74,14 @@ function nivelDeDificuldade(etiquetas: string[]): number | null {
 }
 
 /** Link para outra página do livro, no visual do botão de Códex da Forja (opção B, 04/10/2026). */
-function BotaoPagina({ pageId, tituloReserva, ctx }: { pageId: string; tituloReserva?: string; ctx: ContextoLeitura }) {
+function BotaoPagina({ pageId, tituloReserva, ctx, id }: { pageId: string; tituloReserva?: string; ctx: ContextoLeitura; id?: string }) {
   const pagina = ctx.paginas.get(pageId);
   const titulo = pagina?.titulo ?? tituloReserva ?? "Página";
   const selo = pagina?.numero != null ? String(pagina.numero).padStart(2, "0") : titulo.replace(/[^A-Za-zÀ-ÿ ]/g, "").split(/\s+/).filter((p) => p.length > 2).slice(0, 2).map((p) => p[0]).join("");
   // Capítulo: "Capítulo 8". Subpágina: só o nome da página-mãe ("Mercado Noturno").
   const kicker = pagina?.numero != null ? `Capítulo ${pagina.numero}` : pagina?.pai ?? "Página";
   return (
-    <button type="button" className="fj-livro-pagina-botao" onClick={() => ctx.ir({ pageId })} data-testid="compendio-link-pagina">
+    <button id={id} type="button" className="fj-livro-pagina-botao" onClick={() => ctx.ir({ pageId })} data-testid="compendio-link-pagina">
       <span className="fj-borda fj-ch fj-livro-pagina-botao__borda">
         <span className="fj-ch fj-livro-pagina-botao__corpo">
           <span className="fj-codex-botao__varredura" />
@@ -140,34 +131,54 @@ export function Blocos({ blocos, ctx }: { blocos: BlocoCompendio[]; ctx: Context
   return (
     <>
       {blocos.map((b, i) => (
-        <Bloco key={i} b={b} ctx={ctx} />
+        <Bloco key={b.origem ?? i} b={b} ctx={ctx} />
       ))}
     </>
   );
 }
 
 function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
+  const ancora = "ancora" in b ? b.ancora : b.origem;
+  const contexto = b.editorial && ancora ? { ...ctx, caminho: [...ctx.caminho ?? [], ancora], emExemplo: ctx.emExemplo || b.editorial.papel === "exemplo" } : ctx;
+  const elemento = desenharBloco(b, contexto);
+  return b.origem && !("ancora" in b) ? cloneElement(elemento, { id: b.origem }) : elemento;
+}
+
+function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElement<{ id?: string }> {
   switch (b.tipo) {
     case "titulo": {
-      const Tag = (["h2", "h3", "h4", "h5"] as const)[b.nivel - 1];
-      return (
+      const Tag = (b.editorial ? (["h1", "h2", "h3", "h4"] as const) : (["h2", "h3", "h4", "h5"] as const))[b.nivel - 1];
+      const titulo = (
         <Tag id={b.ancora} data-sec className={`fj-livro-titulo fj-livro-titulo--${b.nivel}`}>
           <Texto trechos={b.texto} ctx={ctx} />
         </Tag>
       );
-    }
-    case "paragrafo":
+      if (!b.editorial) return titulo;
       return (
-        <p className="fj-livro-par">
-          <Texto trechos={b.texto} ctx={ctx} />
-        </p>
+        <section data-compendio-referencia={!ctx.emExemplo && b.editorial.categoria ? b.ancora : undefined}>
+          {titulo}
+          {!ctx.emExemplo && b.editorial.categoria && ctx.enviar && <BotaoEnviar ancora={b.ancora} enviar={ctx.enviar} />}
+          <Blocos blocos={b.corpo ?? []} ctx={ctx} />
+        </section>
       );
+    }
+    case "paragrafo": {
+      const texto = <p className="fj-livro-par"><Texto trechos={b.texto} ctx={ctx} /></p>;
+      if (!b.editorial && !b.corpo?.length) return texto;
+      return (
+        <div data-compendio-referencia={!ctx.emExemplo && b.editorial?.categoria ? b.origem : undefined}>
+          {texto}
+          {!ctx.emExemplo && b.editorial?.categoria && b.origem && ctx.enviar && <BotaoEnviar ancora={b.origem} enviar={ctx.enviar} />}
+          <Blocos blocos={b.corpo ?? []} ctx={ctx} />
+        </div>
+      );
+    }
     case "lista": {
       const Tag = b.ordenada ? "ol" : "ul";
       return (
         <Tag className={`fj-livro-lista ${b.ordenada ? "fj-livro-lista--num" : ""}`}>
           {b.itens.map((item, i) => (
-            <li key={i} className="fj-livro-lista__item">
+            <li id={item.origem} key={item.origem ?? i} className="fj-livro-lista__item">
               {!b.ordenada && <span className="fj-regra__marca" aria-hidden="true" />}
               <Texto trechos={item.texto} ctx={ctx} />
               {item.filhos.length > 0 && (
@@ -190,8 +201,8 @@ function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
     case "destaque": {
       // Opção A (04/10/2026): rótulo técnico — losango âmbar, nome espaçado e um fio —
       // em vez da caixa. O rótulo é o título do destaque, ou o negrito que abre o texto.
-      const { rotulo, texto } = rotuloDoDestaque(b.texto);
-      const filhos = b.filhos[0]?.tipo === "divisor" ? b.filhos.slice(1) : b.filhos;
+      const { rotulo, texto } = ctx.versaoLivro === "1.5" ? { rotulo: null, texto: b.texto } : rotuloDoDestaque(b.texto);
+      const filhos = ctx.versaoLivro !== "1.5" && b.filhos[0]?.tipo === "divisor" ? b.filhos.slice(1) : b.filhos;
       // Destaque que só embrulha links de página: o botão já é o destaque.
       if (!rotulo && texto.length === 0 && filhos.length > 0 && filhos.every((f) => f.tipo === "link_pagina")) {
         return <div className="fj-livro-paginas"><Blocos blocos={filhos} ctx={ctx} /></div>;
@@ -212,17 +223,19 @@ function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
     }
     case "verbete": {
       const aberto = ctx.abertos.has(b.ancora);
+      const nivel = b.editorial?.nivel;
+      const Tag = nivel ? (["h1", "h2", "h3", "h4"] as const)[nivel - 1] : null;
+      const botao = (
+        <button type="button" className="fj-livro-verbete__titulo" aria-expanded={aberto} onClick={() => ctx.alternar(b.ancora)}>
+          <ChevronRight className="fj-livro-ico fj-livro-verbete__seta" aria-hidden="true" />
+          <span><Texto trechos={b.titulo} ctx={ctx} interativo={false} /></span>
+        </button>
+      );
       return (
-        <section id={b.ancora} className={`fj-livro-verbete ${aberto ? "fj-livro-verbete--aberto" : ""}`}>
-          <button type="button" className="fj-livro-verbete__titulo" aria-expanded={aberto} onClick={() => ctx.alternar(b.ancora)}>
-            <ChevronRight className="fj-livro-ico fj-livro-verbete__seta" aria-hidden="true" />
-            <span><Texto trechos={b.titulo} ctx={{ ...ctx, termos: new Map() }} /></span>
-          </button>
-          {aberto && ctx.enviar && (
-            <button type="button" className="fj-livro-enviar" onClick={() => ctx.enviar!(b.ancora)} data-testid="compendio-enviar-verbete">
-              Enviar ao chat
-            </button>
-          )}
+        <section data-sec={b.editorial ? true : undefined} data-compendio-referencia={!ctx.emExemplo && (!b.editorial || b.editorial.categoria) ? b.ancora : undefined} id={b.ancora} className={`fj-livro-verbete ${aberto ? "fj-livro-verbete--aberto" : ""}`}>
+          {Tag ? <Tag>{botao}</Tag> : botao}
+          {aberto && <Texto trechos={b.titulo.filter((t) => t.paginaNotionId || t.url)} ctx={ctx} />}
+          {aberto && !ctx.emExemplo && ctx.enviar && (!b.editorial || b.editorial.categoria) && <BotaoEnviar ancora={b.ancora} enviar={ctx.enviar} />}
           {aberto && (
             <div className="fj-livro-verbete__corpo">
               <Blocos blocos={b.filhos} ctx={ctx} />
@@ -237,7 +250,7 @@ function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
           <table className="fj-livro-tabela">
             <tbody>
               {b.linhas.map((linha, i) => (
-                <tr key={i}>
+                <tr id={b.origensLinhas?.[i]} key={b.origensLinhas?.[i] ?? i}>
                   {linha.map((celula, j) => {
                     const cabecalho = (b.cabecalhoLinha && i === 0) || (b.cabecalhoColuna && j === 0);
                     const Tag = cabecalho ? "th" : "td";
@@ -284,7 +297,7 @@ function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
                 <span className="fj-livro-card__arte">
                   {card.imagem && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={card.imagem} alt="" loading="lazy" style={estiloDoCard(card.pageId)} />
+                    <img src={card.imagem} alt="" loading="lazy" style={estiloDoCard(card.pageId, ctx.versaoLivro)} />
                   )}
                   <span className="fj-livro-card__tinta" aria-hidden="true" />
                   <span className="fj-livro-card__varredura" aria-hidden="true" />
@@ -327,4 +340,8 @@ function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
     case "nao_suportado":
       return <p className="fj-livro-aviso fj-mono fj-mono--pequeno">Conteúdo do Notion ainda não suportado ({b.tipoNotion}).</p>;
   }
+}
+
+function BotaoEnviar({ ancora, enviar }: { ancora: string; enviar: (ancora: string) => void }) {
+  return <button type="button" className="fj-livro-enviar" onClick={() => enviar(ancora)} data-testid="compendio-enviar-verbete">Enviar ao chat</button>;
 }

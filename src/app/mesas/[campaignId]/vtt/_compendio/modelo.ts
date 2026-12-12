@@ -4,8 +4,10 @@
  * Ver docs/prd/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
+import { filhosDoBloco, localizarAncora, trechosDoBloco } from "../../../../../lib/compendio/referencias";
+import { nomeDaCondicaoPorAlias, separarCustos } from "../../../../../lib/compendio/semantica";
 import { ancoraDe } from "../../../../../lib/compendio/converter";
-import type { BlocoCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
+import type { BlocoCompendio, CapituloCompendio, CategoriaReferencia, CorrespondenciaCompendio, ReferenciaCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
 
 /** Até quantos parágrafos de abertura sobem para o herói quando a página tem capa. */
 export const MAX_PARAGRAFOS_ABERTURA = 3;
@@ -65,6 +67,10 @@ export interface LinhaCapitulo {
   secao: string;
   ordem: number;
   verbetes: { titulo: string; ancora: string }[];
+  versaoLivro?: CapituloCompendio["versaoLivro"];
+  categoriaReferencia?: CategoriaReferencia;
+  referencias?: ReferenciaCompendio[];
+  correspondencias?: CorrespondenciaCompendio[];
   /** Última edição no Notion. */
   editadoEm?: string;
   /** Subpágina de galeria (uma Vertente, uma Classe): o capítulo onde ela está. */
@@ -75,7 +81,9 @@ export interface LinhaCapitulo {
 export function capituloRaiz(linhas: LinhaCapitulo[], pageId: string): string {
   const porId = new Map(linhas.map((c) => [c.pageId, c]));
   let atual = pageId;
-  for (let i = 0; i < 10; i++) {
+  const vistos = new Set<string>();
+  while (!vistos.has(atual)) {
+    vistos.add(atual);
     const pai = porId.get(atual)?.paiPageId;
     if (!pai) return atual;
     atual = pai;
@@ -148,7 +156,7 @@ export function textoPlanoDosBlocos(blocos: BlocoCompendio[]): string {
           partes.push(textoDe(b.legenda));
           break;
       }
-      if ("filhos" in b) andar(b.filhos);
+      if (b.tipo !== "lista") andar(filhosDoBloco(b));
     }
   };
   andar(blocos);
@@ -157,7 +165,7 @@ export function textoPlanoDosBlocos(blocos: BlocoCompendio[]): string {
 
 export type ResultadoBusca =
   | { tipo: "capitulo"; capitulo: LinhaCapitulo }
-  | { tipo: "verbete"; capitulo: LinhaCapitulo; titulo: string; ancora: string }
+  | { tipo: "verbete"; capitulo: LinhaCapitulo; titulo: string; ancora: string; contexto?: string }
   | { tipo: "texto"; capitulo: LinhaCapitulo; trecho: string };
 
 const MAX_TEXTO_POR_CAPITULO = 3;
@@ -174,9 +182,18 @@ export function buscarNoLivro(linhas: LinhaCapitulo[], consulta: string, textos?
   const capitulos: ResultadoBusca[] = ordenadas
     .filter((c) => normalizar(rotuloCapitulo(c)).includes(q))
     .map((capitulo) => ({ tipo: "capitulo", capitulo }));
-  const verbetes: ResultadoBusca[] = ordenadas.flatMap((capitulo) =>
-    capitulo.verbetes.filter((v) => normalizar(v.titulo).includes(q)).map((v) => ({ tipo: "verbete" as const, capitulo, titulo: v.titulo, ancora: v.ancora })),
-  );
+  const destinosExatos = candidatosDeReferencia(consulta, indiceDeReferencias(linhas));
+  const verbetes: ResultadoBusca[] = ordenadas.flatMap((capitulo) => {
+    const referencias = capitulo.referencias?.filter((ref) => ref.categoria) ?? capitulo.verbetes;
+    const titulos = new Map(capitulo.referencias?.map((ref) => [ref.ancora, ref.titulo]));
+    return referencias.filter((ref) => normalizar(ref.titulo).includes(q)
+      || destinosExatos.some((alvo) => alvo.pageId === capitulo.pageId && alvo.ancora === ref.ancora))
+      .map((ref) => {
+        const caminho = capitulo.referencias?.find((r) => r.ancora === ref.ancora)?.caminho;
+        const contexto = caminho?.map((id) => titulos.get(id)).filter(Boolean).join(" › ");
+        return { tipo: "verbete" as const, capitulo, titulo: ref.titulo, ancora: ref.ancora, contexto };
+      });
+  });
   const trechos: ResultadoBusca[] = [];
   if (textos) {
     for (const capitulo of ordenadas) {
@@ -237,23 +254,94 @@ export function resolverTermo(termo: string, indice: Map<string, DestinoLivro>):
   return indice.get(chave) ?? indice.get(chave.replace(/\s+\d+$/, "")) ?? null;
 }
 
-/** Verbetes pais que precisam estar abertos para uma âncora existir no DOM. */
-export function caminhoParaAncora(blocos: BlocoCompendio[], ancora: string): string[] | null {
-  const procurar = (lista: BlocoCompendio[], pais: string[]): string[] | null => {
-    for (const bloco of lista) {
-      if ((bloco.tipo === "verbete" || bloco.tipo === "titulo") && bloco.ancora === ancora) {
-        return bloco.tipo === "verbete" ? [...pais, ancora] : pais;
-      }
-      const proximosPais = bloco.tipo === "verbete" ? [...pais, bloco.ancora] : pais;
-      const filhos = bloco.tipo === "lista"
-        ? bloco.itens.flatMap((item) => item.filhos)
-        : "filhos" in bloco ? bloco.filhos : [];
-      const encontrado = procurar(filhos, proximosPais);
-      if (encontrado) return encontrado;
+interface CandidatoReferencia extends DestinoLivro {
+  categoria?: CategoriaReferencia;
+  caminho: string[];
+}
+
+export type IndiceReferencias = Map<string, CandidatoReferencia[]>;
+
+export function indiceDeReferencias(linhas: LinhaCapitulo[]): IndiceReferencias {
+  const indice: IndiceReferencias = new Map();
+  function adicionar(nome: string, alvo: CandidatoReferencia) {
+    const chave = normalizar(nome);
+    if (!chave) return;
+    const candidatos = indice.get(chave) ?? [];
+    if (!candidatos.some((c) => c.pageId === alvo.pageId && c.ancora === alvo.ancora)) {
+      indice.set(chave, [...candidatos, alvo]);
     }
-    return null;
-  };
-  return procurar(blocos, []);
+  }
+
+  for (const pagina of linhas) {
+    const pageId = pagina.pageId;
+    if (pagina.categoriaReferencia || (pagina.paiPageId && pagina.versaoLivro !== "1.5")) {
+      adicionar(pagina.titulo, { pageId, categoria: pagina.categoriaReferencia, caminho: [] });
+    }
+    if (pagina.referencias) {
+      for (const item of pagina.referencias) {
+        if (!item.categoria) continue;
+        const alvo = { pageId, ancora: item.ancora, categoria: item.categoria, caminho: item.caminho };
+        for (const nome of [item.nome, item.titulo, ...item.aliases ?? []]) adicionar(nome, alvo);
+      }
+    } else {
+      for (const item of pagina.verbetes) {
+        const categoria = normalizar(pagina.titulo) === "condicoes" ? "condicao"
+          : /(^| )combate$/.test(normalizar(pagina.titulo)) ? "acao" : undefined;
+        const alvo: CandidatoReferencia = { pageId, ancora: item.ancora, categoria, caminho: [] };
+        adicionar(item.titulo, alvo);
+        adicionar(separarCustos(item.titulo).nome, alvo);
+      }
+    }
+  }
+  return indice;
+}
+
+export function candidatosDeReferencia(
+  termo: string, indice: IndiceReferencias,
+  contexto: { pageId?: string; caminho?: string[]; categoria?: CategoriaReferencia } = {},
+): CandidatoReferencia[] {
+  const chave = normalizar(termo);
+  let candidatos = indice.get(chave) ?? [];
+  if (!candidatos.length && (!contexto.categoria || contexto.categoria === "condicao")) {
+    const alias = nomeDaCondicaoPorAlias(chave);
+    if (alias) candidatos = (indice.get(alias) ?? []).filter((c) => c.categoria === "condicao");
+  }
+  if (contexto.categoria) {
+    const daCategoria = candidatos.filter((c) => c.categoria === contexto.categoria);
+    candidatos = daCategoria.length ? daCategoria : candidatos.filter((c) => !c.categoria);
+  }
+  const locais = candidatos.filter((c) => c.pageId === contexto.pageId);
+  if (!locais.length) return candidatos;
+  const caminho = contexto.caminho ?? [];
+  const comAfinidade = locais.map((c) => {
+    let comum = 0;
+    while (comum < c.caminho.length && c.caminho[comum] === caminho[comum]) comum++;
+    return { c, comum };
+  });
+  const melhor = Math.max(...comAfinidade.map((item) => item.comum));
+  return comAfinidade.filter((item) => item.comum === melhor).map(({ c }) => c);
+}
+
+export function resolverReferencia(...args: Parameters<typeof candidatosDeReferencia>): DestinoLivro | null {
+  const candidatos = candidatosDeReferencia(...args);
+  return candidatos.length === 1 ? { pageId: candidatos[0].pageId, ancora: candidatos[0].ancora } : null;
+}
+
+export function caminhoParaAncora(blocos: BlocoCompendio[], ancora: string): string[] | null {
+  return localizarAncora(blocos, ancora)?.abertos ?? null;
+}
+
+export function conteudoDoTrecho(pagina: CapituloCompendio, ancora: string | null) {
+  const blocos = [...pagina.abertura ?? [], ...pagina.blocos];
+  if (!ancora) return { ancora: null, nome: pagina.titulo, texto: textoPlanoDosBlocos(blocos).trim() };
+  const alvo = localizarAncora(blocos, ancora);
+  if (!alvo) return null;
+  const { bloco } = alvo;
+  const indexado = pagina.referencias?.find((ref) => ref.ancora === alvo.ancora);
+  if (bloco.editorial ? !(indexado ? indexado.categoria : bloco.editorial.categoria) : bloco.tipo !== "verbete") return null;
+  const nome = textoDe(trechosDoBloco(alvo.bloco)).trim();
+  const filhos = filhosDoBloco(alvo.bloco);
+  return { ancora: alvo.ancora, nome, texto: textoPlanoDosBlocos(filhos).trim() };
 }
 
 /** Âncora usada nos títulos do capítulo (mesma regra do conversor). */
@@ -273,6 +361,7 @@ export interface EntradaIndiceCapitulo {
   ancora: string | null;
   texto: string;
   recolhivel?: boolean;
+  profundidade?: number;
   subpaginas: { pageId: string; titulo: string }[];
 }
 
@@ -283,7 +372,37 @@ export interface EntradaIndiceCapitulo {
  * associados ao subcapítulo onde aparecem. Subpáginas antes do primeiro
  * subcapítulo ficam numa entrada sem âncora.
  */
-export function indiceDoCapitulo(blocos: BlocoCompendio[]): EntradaIndiceCapitulo[] {
+export function indiceDoCapitulo(blocos: BlocoCompendio[], semantico = false): EntradaIndiceCapitulo[] {
+  if (semantico) {
+    const entradas: EntradaIndiceCapitulo[] = [];
+    const paginasVistas = new Set<string>();
+    function percorrer(lista: BlocoCompendio[], profundidade: number, pai?: EntradaIndiceCapitulo) {
+      for (const b of lista) {
+        if ((b.tipo === "titulo" || b.tipo === "verbete") && b.editorial) {
+          const entrada = {
+            ancora: b.ancora, texto: textoDe(trechosDoBloco(b)), recolhivel: b.editorial.recolhivel, profundidade, subpaginas: [],
+          };
+          entradas.push(entrada);
+          percorrer(filhosDoBloco(b), profundidade + 1, entrada);
+        } else if (b.tipo === "galeria" || b.tipo === "link_pagina") {
+          const novas = b.tipo === "galeria" ? b.itens : [{ pageId: b.paginaNotionId, titulo: b.titulo ?? "" }];
+          const subpaginas = novas.flatMap(({ pageId, titulo }) => {
+            if (paginasVistas.has(pageId)) return [];
+            paginasVistas.add(pageId);
+            return [{ pageId, titulo }];
+          });
+          if (pai) pai.subpaginas.push(...subpaginas);
+          else if (subpaginas.length) entradas.push({ ancora: null, texto: "", subpaginas });
+        } else if (b.tipo === "lista") {
+          for (const item of b.itens) percorrer(item.filhos, profundidade, pai);
+        } else {
+          percorrer(filhosDoBloco(b), profundidade, pai);
+        }
+      }
+    }
+    percorrer(blocos, 0);
+    return entradas;
+  }
   const entradas: EntradaIndiceCapitulo[] = [];
   const atual = () => {
     if (!entradas.length) entradas.push({ ancora: null, texto: "", subpaginas: [] });
@@ -293,7 +412,7 @@ export function indiceDoCapitulo(blocos: BlocoCompendio[]): EntradaIndiceCapitul
     for (const b of lista) {
       if (b.tipo === "galeria") entrada.subpaginas.push(...b.itens.map((c) => ({ pageId: c.pageId, titulo: c.titulo })));
       else if (b.tipo === "link_pagina") entrada.subpaginas.push({ pageId: b.paginaNotionId, titulo: b.titulo ?? "" });
-      else if ("filhos" in b) subpaginasDe(b.filhos, entrada);
+      else if ("filhos" in b && b.filhos) subpaginasDe(b.filhos, entrada);
     }
   };
   const andar = (lista: BlocoCompendio[]) => {
@@ -306,7 +425,7 @@ export function indiceDoCapitulo(blocos: BlocoCompendio[]): EntradaIndiceCapitul
       }
       else if (b.tipo === "galeria") atual().subpaginas.push(...b.itens.map((c) => ({ pageId: c.pageId, titulo: c.titulo })));
       else if (b.tipo === "link_pagina") atual().subpaginas.push({ pageId: b.paginaNotionId, titulo: b.titulo ?? "" });
-      else if ("filhos" in b) andar(b.filhos);
+      else if ("filhos" in b && b.filhos) andar(b.filhos);
     }
   };
   andar(blocos);

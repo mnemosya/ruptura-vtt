@@ -105,6 +105,7 @@
     "gc:vtt-imagens": "tsx scripts/dev/gc-vtt-imagens.ts",
     "gc:campaign-covers": "tsx scripts/dev/gc-campaign-covers.ts",
     "test:compendio-converter": "tsx scripts/test-compendio-converter.ts",
+    "test:compendio-conversao": "node --import tsx scripts/test-compendio-conversao.ts",
     "test:compendio-preparacao": "node --conditions=react-server --import tsx --import ./scripts/dev/stub-next-headers/register.mjs scripts/test-compendio-preparacao.ts",
     "compendio:preparar-v15": "node --import tsx scripts/notion/preparar-v15.ts",
     "notion:sincronizar": "tsx scripts/notion/sincronizar.ts",

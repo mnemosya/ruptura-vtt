@@ -15,19 +15,19 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { listarCapitulosAction } from "../../mesas/[campaignId]/vtt/_compendio/acoes";
-import { indiceDeTermos, resolverTermo, type DestinoLivro } from "../../mesas/[campaignId]/vtt/_compendio/modelo";
+import { indiceDeReferencias, resolverReferencia, type DestinoLivro, type IndiceReferencias } from "../../mesas/[campaignId]/vtt/_compendio/modelo";
 import type { TermoDeRegra } from "./types";
 import { useCamada } from "../../_design/camadas";
 
 const LivroCodex = dynamic(() => import("../../mesas/[campaignId]/vtt/_compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
 
-let indiceDoCodex: Promise<Map<string, DestinoLivro>> | null = null;
+let indiceDoCodex: Promise<IndiceReferencias> | null = null;
 
 function carregarIndiceDoCodex() {
   if (!indiceDoCodex) {
     indiceDoCodex = listarCapitulosAction(null).then((r) => {
       if (!r.ok || !r.dados) throw new Error(r.erro ?? "Não foi possível carregar o Códex.");
-      return indiceDeTermos(r.dados);
+      return indiceDeReferencias(r.dados);
     }).catch((erro) => {
       indiceDoCodex = null;
       throw erro;
@@ -83,7 +83,7 @@ export function TermoComDica({
     setErro(null);
     try {
       const indice = await carregarIndiceDoCodex();
-      const encontrado = resolverTermo(termo.nome, indice);
+      const encontrado = resolverReferencia(termo.nome, indice, { categoria: termo.tipo });
       setDestino(encontrado);
       // Nem todo termo publicado é um verbete individual. Nesses casos,
       // abre a busca do livro já preenchida, incluindo o texto dos capítulos.
