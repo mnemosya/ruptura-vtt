@@ -36,10 +36,10 @@ export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoComp
     <>
       {trechos.map((t, i) => {
         let no: ReactNode = t.texto;
-        if (t.negrito && (!t.termo || ctx.versaoLivro === "1.5")) no = <strong className={t.termo || ctx.versaoLivro === "1.5" ? undefined : "fj-destaque"}>{no}</strong>;
+        if (t.negrito && (!t.termo || ctx.versaoLivro === "1.5")) no = <strong className={t.termo ? undefined : "fj-destaque"}>{no}</strong>;
         if (t.italico) no = <em>{no}</em>;
 
-        const etiqueta = t.termo ? <span className={ctx.versaoLivro === "1.5" ? "fj-livro-marca" : "fj-livro-termo"}>{no}</span> : no;
+        const etiqueta = t.termo ? <span className={ctx.versaoLivro === "1.5" ? "fj-livro-termo fj-livro-marca" : "fj-livro-termo"}>{no}</span> : no;
         if (interativo && t.paginaNotionId) {
           no = <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: t.paginaNotionId!, ancora: t.fragmento })}>{etiqueta}</button>;
         } else if (interativo && t.url) {
@@ -147,7 +147,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
       );
       if (!b.editorial) return titulo;
       return (
-        <section className="fj-livro-secao" data-compendio-referencia={!ctx.emExemplo && b.editorial.categoria ? b.ancora : undefined}>
+        <section data-compendio-referencia={!ctx.emExemplo && b.editorial.categoria ? b.ancora : undefined}>
           {titulo}
           {!ctx.emExemplo && b.editorial.categoria && ctx.enviar && <BotaoEnviar ancora={b.ancora} enviar={ctx.enviar} />}
           <Blocos blocos={b.corpo ?? []} ctx={ctx} />
@@ -224,7 +224,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
         </button>
       );
       return (
-        <section data-papel={b.editorial?.papel} data-nivel={nivel} data-sec={b.editorial ? true : undefined} data-compendio-referencia={!ctx.emExemplo && (!b.editorial || b.editorial.categoria) ? b.ancora : undefined} id={b.ancora} className={`fj-livro-verbete ${aberto ? "fj-livro-verbete--aberto" : ""}`}>
+        <section data-sec={b.editorial ? true : undefined} data-compendio-referencia={!ctx.emExemplo && (!b.editorial || b.editorial.categoria) ? b.ancora : undefined} id={b.ancora} className={`fj-livro-verbete ${aberto ? "fj-livro-verbete--aberto" : ""}`}>
           {Tag ? <Tag>{botao}</Tag> : botao}
           {aberto && b.titulo.filter(t => t.paginaNotionId || t.url).map((t, i) => (
             <span className="fj-livro-destino" key={i}>

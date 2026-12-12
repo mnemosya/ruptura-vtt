@@ -496,29 +496,22 @@
   .fj-capa .fj-capa__leitura { animation: none; }
 }
 
-/* Escala editorial do Novo Livro. A profundidade não consome largura a cada ramo. */
-.fj-livro-verbete[data-papel] { border: 0; background: transparent; }
-.fj-livro-verbete[data-papel] > .fj-livro-verbete__corpo { padding: 0 0 var(--hud-space-3); }
-.fj-livro-verbete[data-papel] .fj-livro-verbete__titulo { text-align: start; padding-inline: 0; }
-.fj-livro-verbete[data-nivel="2"] > h2 > button { font-size: clamp(21px, 3vw, 26px); }
-.fj-livro-verbete[data-nivel="3"] > h3 > button { font-size: clamp(17px, 2vw, 20px); }
-.fj-livro-verbete[data-nivel="4"] > h4 > button { font-size: 15px; color: var(--fj-cy); }
-.fj-livro-verbete[data-papel="ficha"] { border-block-start: 1px solid color-mix(in srgb, var(--fj-cy) 24%, transparent); }
-.fj-livro-verbete[data-papel="ficha"] > button { letter-spacing: .055em; }
-.fj-livro-verbete[data-papel] > .fj-livro-enviar { position: static; margin-block-end: var(--hud-space-2); }
 .fj-livro-exemplo { font-style: normal; border-inline-start: 2px solid var(--fj-cy); padding-inline-start: var(--hud-space-4); }
-.fj-livro-marca { font: 600 .9em var(--fj-mono); color: var(--fj-gelo); }
 .fj-livro-termo--link { text-decoration: underline; text-underline-offset: .18em; }
 .fj-livro-tabela-rolagem { max-width: 100%; margin-inline: 0; padding-inline: 0; overscroll-behavior-x: contain; }
 .fj-livro-tabela-rolagem:focus-visible, .fj-livro-link:focus-visible { outline: 2px solid var(--fj-cy); outline-offset: 2px; }
 
-.fj-livro-secao > * + * { margin-top: var(--hud-space-3); }
 .fj-livro-texto :is(.fj-livro-verbete__titulo, .fj-livro-par, .fj-livro-termo) { overflow-wrap: anywhere; }
 .fj-livro-verbete__titulo > span { min-width: 0; }
-.fj-livro-verbete[data-papel="exemplo"] > button { font-style: italic; text-transform: none; }
 .fj-livro-texto .fj-livro-link { text-decoration: underline; }
-.fj-livro-texto .fj-livro-link .fj-livro-marca { color: inherit; }
 .fj-livro-texto .fj-livro-tabela th { min-width: 6rem; }
 
 .fj-livro-marca { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .fj-livro-destino { display: inline-flex; align-items: center; gap: var(--hud-space-2); font-size: .9em; }
+
+
+/* Mantém o tratamento dos verbetes do Códex. Depois do primeiro recuo,
+   as fichas aninhadas no celular reservam largura para a leitura. */
+@media (max-width: 767px) {
+  .fj-livro-verbete__corpo .fj-livro-verbete__corpo { padding-inline: var(--hud-space-2); }
+}

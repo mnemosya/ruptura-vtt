@@ -184,5 +184,5 @@ test("exemplos e callouts mecânicos permanecem no corpo com autoria e texto lit
     ctx: { termos: indice, versaoLivro: "1.5", abertos: new Set<string>(), alternar() {}, ir() {}, paginas: new Map() },
   }));
   assert.match(html, /fj-livro-nota__nome">CANALIZAÇÃO/);
-  assert.match(html, /<strong>Uma frase<\/strong> continua\./);
+  assert.match(html, /<strong class="fj-destaque">Uma frase<\/strong> continua\./);
 });
