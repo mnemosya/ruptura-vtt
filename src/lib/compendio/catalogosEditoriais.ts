@@ -394,6 +394,24 @@ function mecanicaCondicao(slug: string, payload: Record<string, unknown>, corpo:
   return { ...anterior, efeitos };
 }
 
+function tabelaDeProjetos(blocos: BlocoCompendio[]) {
+  const tabela = localizar([...blocosEmOrdem(blocos)], b => b.tipo === "tabela" &&
+    b.linhas[0]?.map(c => normalizar(literal(c))).join("/") === "raridade/cd/progresso necessario");
+  if (!tabela || tabela.tipo !== "tabela") throw new Error("Tabela de Projetos do Artífice ausente.");
+  const valores: Record<string, [number, number]> = {};
+  for (const [rar, cd, progresso] of tabela.linhas.slice(1).map(linha => linha.map(literal))) {
+    for (const categoria of rar.split("/")) {
+      const chave = normalizar(categoria).replaceAll(" ", "_");
+      if (!chave || valores[chave] || !/^\d+$/.test(cd) || !/^\d+$/.test(progresso)) {
+        throw new Error("Linha inválida nos Projetos do Artífice: " + rar);
+      }
+      valores[chave] = [Number(cd), Number(progresso)];
+    }
+  }
+  if (!Object.keys(valores).length) throw new Error("Projetos do Artífice sem raridade suportada.");
+  return valores;
+}
+
 export function prepararCatalogosEditoriais(paginas: CapituloCompendio[], vigentes: CatalogoVigente[]) {
   const porPagina = new Map(paginas.map(p => [p.notionPageId, p]));
   const pendentes: string[] = [];
@@ -466,6 +484,7 @@ export function prepararCatalogosEditoriais(paginas: CapituloCompendio[], vigent
         const sub = localizar(lista ? filhosDoBloco(lista) : [], b => b.editorial?.nivel === 3 && nome(b) === normalizar(atual.nome));
         if (!sub) { pendentes.push(doc.id); return []; }
         const revisada = atualizarClasse(atual, filhosDoBloco(sub), sub, pendentes);
+        if (doc.slug === "artifice") revisada.projetos_notion = tabelaDeProjetos(filhosDoBloco(sub));
         if (doc.slug === "domador") {
           const fichasE = revisada.caracteristicas.E.find(f => f.slug === "companheiros_de_caca");
           const fichasC = revisada.caracteristicas.C.find(f => f.slug === "cacada_coordenada");

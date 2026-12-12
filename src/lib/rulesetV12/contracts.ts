@@ -115,6 +115,7 @@ export interface ClassContentV12 {
 }
 
 export interface SubclassContentV12 {
+  projetos_notion?: Record<string, [cd: number, progresso: number]>;
   companheiros_notion?: import("../character/huntingCompanion").CatalogoCompanheiros;
   schema_version: typeof RUPTURA_V12_CONTENT_SCHEMA_VERSION;
   ruleset_version: typeof RUPTURA_V12_RULESET_VERSION;

@@ -81,7 +81,11 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
 
   const maxMods = rank("A") ? 4 : rank("C") ? 3 : 2;
   const mods: (ModInstalada | null)[] = Array.from({ length: maxMods }, (_, k) => st.tecnico?.mods?.[k] ?? null);
-  const projetos = st.tecnico?.projetos ?? [];
+  const tabela = subclasse?.projetos_notion ?? TABELA;
+  const projetos = (st.tecnico?.projetos ?? []).map(p => {
+    const regra = tabela[chaveRar(p.raridade)];
+    return regra ? { ...p, cd: regra[0], alvo: regra[1] } : p;
+  });
   const equips = equipamentos(api);
   const uso = (k: string) => !!st.uses[k];
   const nIniciais = projetos.filter(p => p.inicial).length;
@@ -112,14 +116,14 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
 
   /* ── Projetos ── */
   const novoProjeto = (m: ItemContent, extra: Partial<Projeto>): Projeto | null => {
-    const t = TABELA[chaveRar(m.raridade)]; if (!t) return null;
+    const t = tabela[chaveRar(m.raridade)]; if (!t) return null;
     return { slug: m.slug, nome: m.nome, raridade: (m.raridade ?? "").replace(/_/g, " "), preco: m.preco ?? 0, cd: t[0], alvo: t[1], inicial: false, coberto: false, iniciado: false, prog: 0, ...extra };
   };
   const salvarProjetos = (lista: Projeto[], passo: string) => acao({ op: "projetos", lista }, passo);
   const ehProjeto = (slug: string) => projetos.some(p => p.slug === slug);
   const elegivelMercado = (m: ItemContent) => m.disponivelCatalogo !== false && CATS_PROJETO.includes(m.categoria) && ["muito_comum", "comum", "incomum"].includes(chaveRar(m.raridade)) && (m.preco ?? 0) > 0;
   const desmontaveis = (api.character.inventario ?? []).filter(i => i.estado !== "abrigo" && CATS_PROJETO.includes(i.categoria)).map(i => ({ i, m: modeloDe(i.itemSlug) }))
-    .filter((x): x is { i: typeof x.i; m: ItemContent } => !!x.m && !!TABELA[chaveRar(x.m.raridade)]).filter((x, k, l) => l.findIndex(y => y.m.slug === x.m.slug) === k);
+    .filter((x): x is { i: typeof x.i; m: ItemContent } => !!x.m && !!tabela[chaveRar(x.m.raridade)]).filter((x, k, l) => l.findIndex(y => y.m.slug === x.m.slug) === k);
 
   const t = trab, prj = painel === "trabalho" ? projetos[t.p] : undefined;
   const ordF = ["flimitada", "fpadrao", "fcritica"];
@@ -223,7 +227,7 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
           tag: nIniciais < 2 ? `projeto inicial · ${nIniciais + 1} de 2` : "lista de mercadorias",
           contagem: { rotulo: "projetos iniciais", valor: `${nIniciais}/2` },
           ja: ehProjeto,
-          linhas: p => { const t2 = TABELA[chaveRar(p.raridade)]; return t2 ? [{ rotulo: "CD de fabricação", valor: String(t2[0]) }, { rotulo: "Progresso necessário", valor: String(t2[1]) }] : []; },
+          linhas: p => { const t2 = tabela[chaveRar(p.raridade)]; return t2 ? [{ rotulo: "CD de fabricação", valor: String(t2[0]) }, { rotulo: "Progresso necessário", valor: String(t2[1]) }] : []; },
           materiais: p => Math.round(p.preco / 2),
           apos: p => `${Math.min(2, nIniciais + (ehProjeto(p.slug) ? 0 : 1))}/2`,
           onAdicionar: slug => { const m = modeloDe(slug); const p = m && novoProjeto(m, { inicial: true }); if (!p || ehProjeto(slug)) return; salvarProjetos([...projetos, p], `Projeto: ${p.nome}`); fechar(); },
