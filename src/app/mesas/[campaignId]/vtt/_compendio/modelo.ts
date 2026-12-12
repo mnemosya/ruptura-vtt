@@ -39,13 +39,15 @@ export function separarAbertura(blocos: BlocoCompendio[], limiteParagrafos = MAX
   }
   // Destaque de apresentação (as Vertentes abrem com "A Biótica é a vertente que…"):
   // no herói vira texto corrido, sem a caixa — como o Códex de Vertente da Forja.
+  const exemplo = (bloco: BlocoCompendio) => bloco.editorial?.papel === "exemplo"
+    || /^exemplos?\b/i.test(textoPlanoDosBlocos([bloco]).trim());
   const d = blocos[i];
-  if (d?.tipo === "destaque" && textoPlanoDosBlocos([d]).length <= MAX_CARACTERES_EPIGRAFE) {
+  if (d?.tipo === "destaque" && !exemplo(d) && !/^(CANALIZAÇÃO|MANIFESTAÇÃO)(?:\s|:|$)/i.test(textoPlanoDosBlocos([d]).trim()) && textoPlanoDosBlocos([d]).length <= MAX_CARACTERES_EPIGRAFE) {
     abertura.push({ tipo: "paragrafo", texto: d.texto }, ...d.filhos);
     i = pularDivisores(i + 1);
   }
   const b = blocos[i];
-  if (b?.tipo === "citacao" && textoPlanoDosBlocos([b]).length <= MAX_CARACTERES_EPIGRAFE) {
+  if (b?.tipo === "citacao" && !exemplo(b) && textoPlanoDosBlocos([b]).length <= MAX_CARACTERES_EPIGRAFE) {
     abertura.push(b);
     i = pularDivisores(i + 1);
   }

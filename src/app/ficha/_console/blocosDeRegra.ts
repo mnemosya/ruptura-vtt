@@ -2,12 +2,12 @@ export type Bloco =
   | { tipo: "titulo"; nivel: number; texto: string; custo?: string }
   | { tipo: "divisor" }
   | { tipo: "p"; linhas: string[] }
-  | { tipo: "lista"; ordenada: boolean; itens: { nivel: number; texto: string }[] }
+  | { tipo: "lista"; ordenada: boolean; itens: { nivel: number; texto: string; ordenada: boolean }[] }
   | { tipo: "tabela"; linhas: string[][] }
   | { tipo: "citacao"; linhas: string[] };
 
 export const ITEM = /^(\s*)([-*•]|\d+[.)])\s+(.*)$/;
-const CELULAS = (l: string) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+const CELULAS = (l: string) => l.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replaceAll("\\|", "|"));
 const SEPARADOR_TABELA = /^\s*\|?\s*:?-{2,}/;
 
 export function emBlocos(texto: string): Bloco[] {
@@ -22,7 +22,8 @@ export function emBlocos(texto: string): Bloco[] {
     const titulo = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(linha);
     // Título com custo no fim ("COMANDAR COMPANHEIRO 1 PA"): o custo vira etiqueta.
     const custo = /\s+(\d+\s*PA)$/.exec(linha.trim());
-    const textoTitulo = custo ? linha.trim().slice(0, custo.index) : linha.trim();
+    const candidato = custo ? linha.trim().slice(0, custo.index) : linha.trim();
+    const textoTitulo = candidato.replace(/^\*\*([^*]+)\*\*$/, "$1");
     // Os livros legados usam títulos isolados em caixa alta, sem Markdown.
     const tituloLegado = textoTitulo.length <= 90 && /^[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ][A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ\s/–—:()-]+$/.test(textoTitulo);
     if (titulo || tituloLegado) {
@@ -37,8 +38,8 @@ export function emBlocos(texto: string): Bloco[] {
     if (item) {
       const ordenada = /\d/.test(item[2]);
       const nivel = Math.floor(item[1].replace(/\t/g, "  ").length / 2);
-      if (ultimo?.tipo === "lista" && (ultimo.ordenada === ordenada || nivel > 0)) ultimo.itens.push({ nivel, texto: item[3] });
-      else blocos.push({ tipo: "lista", ordenada, itens: [{ nivel, texto: item[3] }] });
+      if (ultimo?.tipo === "lista" && (ultimo.ordenada === ordenada || nivel > 0)) ultimo.itens.push({ nivel, texto: item[3], ordenada });
+      else blocos.push({ tipo: "lista", ordenada, itens: [{ nivel, texto: item[3], ordenada }] });
       continue;
     }
     if (linha.trim().startsWith("|")) {

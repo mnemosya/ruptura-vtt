@@ -83,12 +83,13 @@ function tirarSecao(blocos: BlocoCompendio[], titulo: string): BlocoCompendio[] 
 }
 
 /** Tira do corpo a N-ésima imagem (contando em toda a página) e a devolve. */
-function tirarImagem(blocos: BlocoCompendio[], n: number): Extract<BlocoCompendio, { tipo: "imagem" }> | null {
+export function tirarImagem(blocos: BlocoCompendio[], n: number): Extract<BlocoCompendio, { tipo: "imagem" }> | null {
   let contador = 0;
   const andar = (lista: BlocoCompendio[]): Extract<BlocoCompendio, { tipo: "imagem" }> | null => {
     for (let i = 0; i < lista.length; i++) {
       const b = lista[i];
       if (b.tipo === "imagem" && ++contador === n) {
+        if (!b.largura || !b.altura || b.legenda.length) return null;
         lista.splice(i, 1);
         return b;
       }
@@ -292,7 +293,7 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
       if (error) throw new Error(`upload da capa: ${error.message}`);
     }
     const m = await sharp(corpo).metadata();
-    return { url: publica, largura: m.width ?? 0, altura: m.height ?? 0 };
+    return m.width && m.height ? { url: publica, largura: m.width, altura: m.height } : null;
   }
 
   function aplicarDesdobrar(pageId: string, conv: ReturnType<typeof converterBlocos>): void {
@@ -316,7 +317,7 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
       // Troca de capa: a imagem que abria a página sai (em vez de descer para o corpo).
       if (ajustes[pageId]?.capa?.substituirPrimeiraImagem) {
         const i = blocos.findIndex((b) => b.tipo !== "divisor");
-        if (blocos[i]?.tipo === "imagem") blocos.splice(i, 1);
+        if (blocos[i]?.tipo === "imagem" && !blocos[i].legenda.length) blocos.splice(i, 1);
       }
       return manual;
     }
@@ -327,7 +328,7 @@ export async function sincronizarCompendio(op: OpcoesSincronizacao): Promise<Rel
     }
     const i = blocos.findIndex((b) => b.tipo !== "divisor");
     const primeiro = blocos[i];
-    if (!primeiro || primeiro.tipo !== "imagem" || !primeiro.largura || !primeiro.altura) return null;
+    if (!primeiro || primeiro.tipo !== "imagem" || !primeiro.largura || !primeiro.altura || primeiro.legenda.length) return null;
     blocos.splice(i, 1);
     return { url: primeiro.url, largura: primeiro.largura, altura: primeiro.altura };
   }

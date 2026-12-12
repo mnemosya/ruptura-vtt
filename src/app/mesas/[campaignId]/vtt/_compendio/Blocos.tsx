@@ -2,11 +2,10 @@
 
 /**
  * Desenha os blocos de um capítulo no idioma visual do Códex da Forja.
- * Negrito vira destaque âmbar, código inline vira etiqueta de termo (com
- * link quando o termo é um verbete do livro), verbetes abrem e fecham.
+ * A semântica do conversor orienta a hierarquia e as referências.
  */
 
-import { ChevronRight, ChevronsRight, Maximize } from "lucide-react";
+import { ChevronRight, ChevronsRight, Maximize, Link2 } from "lucide-react";
 import { cloneElement, Fragment, type ReactNode } from "react";
 import type { BlocoCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
 import { candidatosDeReferencia, type DestinoLivro, type IndiceReferencias } from "./modelo";
@@ -37,10 +36,10 @@ export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoComp
     <>
       {trechos.map((t, i) => {
         let no: ReactNode = t.texto;
-        if (t.negrito && (!t.termo || ctx.versaoLivro === "1.5")) no = <strong className={t.termo ? undefined : "fj-destaque"}>{no}</strong>;
+        if (t.negrito && (!t.termo || ctx.versaoLivro === "1.5")) no = <strong className={t.termo || ctx.versaoLivro === "1.5" ? undefined : "fj-destaque"}>{no}</strong>;
         if (t.italico) no = <em>{no}</em>;
 
-        const etiqueta = t.termo ? <span className="fj-livro-termo">{no}</span> : no;
+        const etiqueta = t.termo ? <span className={ctx.versaoLivro === "1.5" ? "fj-livro-marca" : "fj-livro-termo"}>{no}</span> : no;
         if (interativo && t.paginaNotionId) {
           no = <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: t.paginaNotionId!, ancora: t.fragmento })}>{etiqueta}</button>;
         } else if (interativo && t.url) {
@@ -48,7 +47,6 @@ export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoComp
         } else if (interativo && t.termo) {
           const destinos = candidatosDeReferencia(t.texto, ctx.termos, { pageId: ctx.pageId, caminho: ctx.caminho });
           if (destinos.length === 1) no = <button type="button" className="fj-livro-termo fj-livro-termo--link" onClick={() => ctx.ir(destinos[0])} title="Abrir verbete">{no}</button>;
-          else if (destinos.length > 1) no = <span title="Há mais de uma referência com este nome">{etiqueta}</span>;
           else no = etiqueta;
         } else {
           no = etiqueta;
@@ -112,17 +110,11 @@ export function BotaoExpandir({ onClick }: { onClick: () => void }) {
  */
 function rotuloDoDestaque(trechos: TrechoCompendio[]): { rotulo: string | null; texto: TrechoCompendio[] } {
   const plano = trechos.map((t) => t.texto).join("").trim();
-  if (!plano) return { rotulo: null, texto: [] };
-  if (trechos.every((t) => t.negrito || !t.texto.trim()) && plano.length <= 80) return { rotulo: plano.replace(/:$/, ""), texto: [] };
-  const [primeiro, ...resto] = trechos;
-  if (primeiro?.negrito && !primeiro.termo && primeiro.texto.trim().length <= 60) {
-    const restante = [...resto];
-    // O texto continuava a frase do negrito ("Gás arcano: para funcionar…"); sem o rótulo na frente, abre em maiúscula.
-    if (restante[0]) {
-      const t = restante[0].texto.replace(/^\s+/, "");
-      restante[0] = { ...restante[0], texto: t.charAt(0).toLocaleUpperCase("pt-BR") + t.slice(1) };
-    }
-    return { rotulo: primeiro.texto.trim().replace(/:$/, ""), texto: restante };
+  const primeiro = trechos[0];
+  const simples = primeiro?.negrito && !primeiro.termo && !primeiro.paginaNotionId && !primeiro.url;
+  if (simples && (primeiro.texto.trimEnd().endsWith(":") ||
+    (trechos.length === 1 && /^(?:CANALIZAÇÃO|MANIFESTAÇÃO)$/iu.test(plano)))) {
+    return { rotulo: primeiro.texto, texto: trechos.slice(1) };
   }
   return { rotulo: null, texto: trechos };
 }
@@ -155,7 +147,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
       );
       if (!b.editorial) return titulo;
       return (
-        <section data-compendio-referencia={!ctx.emExemplo && b.editorial.categoria ? b.ancora : undefined}>
+        <section className="fj-livro-secao" data-compendio-referencia={!ctx.emExemplo && b.editorial.categoria ? b.ancora : undefined}>
           {titulo}
           {!ctx.emExemplo && b.editorial.categoria && ctx.enviar && <BotaoEnviar ancora={b.ancora} enviar={ctx.enviar} />}
           <Blocos blocos={b.corpo ?? []} ctx={ctx} />
@@ -193,7 +185,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
     }
     case "citacao":
       return (
-        <blockquote className="fj-livro-citacao">
+        <blockquote className={ctx.emExemplo || /^exemplos?\b/i.test(b.texto.map(t => t.texto).join("").trim()) ? "fj-livro-exemplo" : "fj-livro-citacao"}>
           <Texto trechos={b.texto} ctx={ctx} />
           {b.filhos.length > 0 && <Blocos blocos={b.filhos} ctx={ctx} />}
         </blockquote>
@@ -201,7 +193,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
     case "destaque": {
       // Opção A (04/10/2026): rótulo técnico — losango âmbar, nome espaçado e um fio —
       // em vez da caixa. O rótulo é o título do destaque, ou o negrito que abre o texto.
-      const { rotulo, texto } = ctx.versaoLivro === "1.5" ? { rotulo: null, texto: b.texto } : rotuloDoDestaque(b.texto);
+      const { rotulo, texto } = rotuloDoDestaque(b.texto);
       const filhos = ctx.versaoLivro !== "1.5" && b.filhos[0]?.tipo === "divisor" ? b.filhos.slice(1) : b.filhos;
       // Destaque que só embrulha links de página: o botão já é o destaque.
       if (!rotulo && texto.length === 0 && filhos.length > 0 && filhos.every((f) => f.tipo === "link_pagina")) {
@@ -232,9 +224,14 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
         </button>
       );
       return (
-        <section data-sec={b.editorial ? true : undefined} data-compendio-referencia={!ctx.emExemplo && (!b.editorial || b.editorial.categoria) ? b.ancora : undefined} id={b.ancora} className={`fj-livro-verbete ${aberto ? "fj-livro-verbete--aberto" : ""}`}>
+        <section data-papel={b.editorial?.papel} data-nivel={nivel} data-sec={b.editorial ? true : undefined} data-compendio-referencia={!ctx.emExemplo && (!b.editorial || b.editorial.categoria) ? b.ancora : undefined} id={b.ancora} className={`fj-livro-verbete ${aberto ? "fj-livro-verbete--aberto" : ""}`}>
           {Tag ? <Tag>{botao}</Tag> : botao}
-          {aberto && <Texto trechos={b.titulo.filter((t) => t.paginaNotionId || t.url)} ctx={ctx} />}
+          {aberto && b.titulo.filter(t => t.paginaNotionId || t.url).map((t, i) => (
+            <span className="fj-livro-destino" key={i}>
+              <Link2 size={15} aria-hidden="true" />
+              <Texto trechos={[t]} ctx={ctx} />
+            </span>
+          ))}
           {aberto && !ctx.emExemplo && ctx.enviar && (!b.editorial || b.editorial.categoria) && <BotaoEnviar ancora={b.ancora} enviar={ctx.enviar} />}
           {aberto && (
             <div className="fj-livro-verbete__corpo">
@@ -246,7 +243,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
     }
     case "tabela":
       return (
-        <div className="fj-livro-tabela-rolagem">
+        <div className="fj-livro-tabela-rolagem" role="region" aria-label="Tabela" tabIndex={0}>
           <table className="fj-livro-tabela">
             <tbody>
               {b.linhas.map((linha, i) => (
@@ -255,7 +252,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
                     const cabecalho = (b.cabecalhoLinha && i === 0) || (b.cabecalhoColuna && j === 0);
                     const Tag = cabecalho ? "th" : "td";
                     return (
-                      <Tag key={j}>
+                      <Tag key={j} scope={cabecalho ? (b.cabecalhoLinha && i === 0 ? "col" : "row") : undefined}>
                         <Texto trechos={celula} ctx={ctx} />
                       </Tag>
                     );

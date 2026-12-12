@@ -10,7 +10,7 @@ import { blocosEmOrdem, type BlocoNotion } from "../src/lib/compendio/converter"
 import { criarClienteNotion, type ClienteNotion } from "../src/lib/compendio/notion";
 import { criarTransporteNotion } from "../src/lib/compendio/notionTransport";
 import { coletarCompendioV15, prepararCompendioV15 } from "../src/lib/compendio/preparar";
-import { sincronizarCompendio } from "../src/lib/compendio/sincronizar";
+import { sincronizarCompendio, tirarImagem } from "../src/lib/compendio/sincronizar";
 import { talvezSincronizar, sincronizarAgora } from "../src/lib/compendio/sincronizacaoAutomatica";
 import { podeSincronizarAction, sincronizarAgoraAction } from "../src/app/mesas/[campaignId]/vtt/_compendio/acoes";
 import { criarCacheBlocos } from "./notion/cacheBlocos";
@@ -385,4 +385,16 @@ test("falha de filha na v1.2 marca rodada incompleta sem gravar o pai, arquivar 
   assert.deepEqual(relatorio.arquivados, []);
   assert.deepEqual(operacoes, ["content_packs:upsert", "content_packs:update:true"]);
   assert.equal(chamadasIndevidas, 0);
+});
+
+test("promoção de capa só retira uma imagem válida e sem legenda", () => {
+  const imagem = { tipo: "imagem" as const, url: "/arte.webp", largura: 800, altura: 400, legenda: [] };
+  for (const incompleta of [{ ...imagem, largura: 0 }, { ...imagem, legenda: [{ texto: "Autoria" }] }]) {
+    const corpo = [incompleta, imagem];
+    assert.equal(tirarImagem(corpo, 1), null);
+    assert.deepEqual(corpo, [incompleta, imagem]);
+  }
+  const corpo = [imagem];
+  assert.equal(tirarImagem(corpo, 1), imagem);
+  assert.equal(corpo.length, 0);
 });

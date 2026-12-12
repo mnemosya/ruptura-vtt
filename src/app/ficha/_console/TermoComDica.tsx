@@ -11,7 +11,7 @@
  * daria dois tooltips que divergem no primeiro ajuste.
  */
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { listarCapitulosAction } from "../../mesas/[campaignId]/vtt/_compendio/acoes";
@@ -48,6 +48,7 @@ export function TermoComDica({
   const [em, setEm] = useState<{
     x: number;
     y: number;
+    base: number;
     vertenteCor: string;
   } | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -56,6 +57,21 @@ export function TermoComDica({
   const [codexAberto, setCodexAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const descricaoId = useId();
+  const dica = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = dica.current;
+    if (!el || !em) return;
+    const ajustar = () => {
+      const centro = el.offsetWidth / 2 + 8;
+      el.style.left = Math.max(centro, Math.min(em.x, window.innerWidth - centro)) + "px";
+      const abaixo = em.y < el.offsetHeight + 16;
+      el.style.top = (abaixo ? em.base : em.y) + "px";
+      el.dataset.abaixo = String(abaixo);
+    };
+    ajustar();
+    window.addEventListener("resize", ajustar);
+    return () => window.removeEventListener("resize", ajustar);
+  }, [em]);
 
   const fecharDica = () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
@@ -101,6 +117,7 @@ export function TermoComDica({
     setEm({
       x: r.left + r.width / 2,
       y: r.top,
+      base: r.bottom,
       /* Esta variável nasce no item selecionado. Ao portar a dica para
          o body, ela precisa viajar junto para preservar a vertente. */
       vertenteCor: estilo.getPropertyValue("--rv-vertente-cor").trim(),
@@ -139,6 +156,7 @@ export function TermoComDica({
       {erro && <span role="alert" className="rc-termo-erro">{erro}</span>}
       {em && typeof document !== "undefined" && createPortal(
         <span
+          ref={dica}
           role="tooltip"
           aria-hidden="true"
           className="rc-termo-dica rc-cursor-scope"

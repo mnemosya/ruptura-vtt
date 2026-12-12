@@ -10,7 +10,7 @@ import { separarTermos } from "../src/app/ficha/_console/termosDeRegra";
 import { Blocos } from "../src/app/mesas/[campaignId]/vtt/_compendio/Blocos";
 import { imagensDoCapitulo, PAGINA_BRAXUS_V12, posicaoDaCapa } from "../src/app/mesas/[campaignId]/vtt/_compendio/enquadramento";
 import {
-  buscarNoLivro, candidatosDeReferencia, caminhoParaAncora, conteudoDoTrecho,
+  separarAbertura, buscarNoLivro, candidatosDeReferencia, caminhoParaAncora, conteudoDoTrecho,
   indiceDeReferencias, indiceDoCapitulo, resolverReferencia, textoPlanoDosBlocos, type LinhaCapitulo,
 } from "../src/app/mesas/[campaignId]/vtt/_compendio/modelo";
 import { projetarEntrada } from "../src/app/mesas/[campaignId]/vtt/_painel/feed/contratos";
@@ -172,4 +172,17 @@ test("a ficha aplica aliases de condição ao rótulo inteiro e evita escolher g
   const pedacos = separarTermos("Queimando 2, Caídas e Clarão.", termos);
   assert.deepEqual(pedacos.filter((p) => p.termo).map((p) => [p.texto, p.termo?.slug]), [["Queimando 2", "queimando"], ["Caídas", "caido"]]);
   assert.equal(pedacos.map((p) => p.texto).join(""), "Queimando 2, Caídas e Clarão.");
+});
+
+test("exemplos e callouts mecânicos permanecem no corpo com autoria e texto literal", () => {
+  const exemplo = { tipo: "citacao" as const, texto: [{ texto: "Exemplo: 2 PA" }], filhos: [] };
+  assert.deepEqual(separarAbertura([exemplo]).corpo, [exemplo]);
+  const nota = { tipo: "destaque" as const, icone: null, filhos: [], texto: [{ texto: "CANALIZAÇÃO", negrito: true }] };
+  assert.deepEqual(separarAbertura([nota]).corpo, [nota]);
+  const html = renderToStaticMarkup(createElement(Blocos, {
+    blocos: [nota, { ...nota, texto: [{ texto: "Uma frase", negrito: true }, { texto: " continua." }] }],
+    ctx: { termos: indice, versaoLivro: "1.5", abertos: new Set<string>(), alternar() {}, ir() {}, paginas: new Map() },
+  }));
+  assert.match(html, /fj-livro-nota__nome">CANALIZAÇÃO/);
+  assert.match(html, /<strong>Uma frase<\/strong> continua\./);
 });
