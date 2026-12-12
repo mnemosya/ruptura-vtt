@@ -115,6 +115,7 @@ function conferirPagina(id: string, pagina: PaginaCapturada | undefined): assert
 /** Lê cada página uma vez. Uma falha descarta a coleta inteira, sem cache incremental. */
 export async function coletarCompendioV15(notion: ClienteNotion, primeira = true): Promise<CapturaCompendioV15> {
   if (versaoProcessamento(notion.configuracao) !== processamento) throw new Error("Leitor fora da configuração v1.5.");
+  const raizInicial = await notion.pagina(fonte.raiz);
   const indice = await notion.blocos(fonte.raiz);
   const entradas = lerCapitulos(indice, primeira);
   const paginas: CapturaCompendioV15["paginas"] = {};
@@ -143,6 +144,7 @@ export async function coletarCompendioV15(notion: ClienteNotion, primeira = true
       throw new Error(`A página ${id} mudou durante a coleta.`);
     }
   }
+  if ((await notion.pagina(fonte.raiz)).editadoEm !== raizInicial.editadoEm) throw new Error("O índice mudou durante a coleta.");
   return captura;
 }
 
@@ -221,8 +223,8 @@ export function prepararCompendioV15(captura: CapturaCompendioV15, commit: strin
     const pagina = captura.paginas[id];
     const familia: FamiliaEditorial = galeriaDaPagina.get(id) === 0 ? "classe"
       : galeriaDaPagina.get(id) === 1 ? "vertente"
-      : numero === 15 ? "condicoes" : numero === 21 ? "combate"
-      : (numero !== null && numero >= 31 && numero <= 39) || (pai && familias.get(pai) === "lore") ? "lore" : "regras";
+      : id === fonte.capitulos[14] ? "condicoes" : id === fonte.capitulos[20] ? "combate"
+      : (fonte.capitulos.slice(30, 39) as readonly string[]).includes(id) || (pai && familias.get(pai) === "lore") ? "lore" : "regras";
     familias.set(id, familia);
     const convertida = converterBlocos(pagina.blocos, familia);
     const referencias = referenciasDosBlocos(convertida.blocos);

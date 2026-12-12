@@ -36,7 +36,7 @@ export function separarCustos(titulo: string): { nome: string; custos: string[] 
     const inicio = encontrados.length ? grupo!.index : sufixoSimples?.index;
     if (inicio === undefined) break;
     const base = nome.slice(0, inicio).replace(/(?:\s+[+·/]\s*|\s*[:,]\s*)$/, "").trimEnd();
-    if (!base || /\b(?:de|da|do|das|dos|em|a)\s*$/iu.test(base)) break;
+    if (!base || /(?:^|\s)(?:de|da|do|das|dos|em|a)\s*$/iu.test(base)) break;
     custos.unshift(...(encontrados.length ? encontrados : [sufixoSimples![1]]));
     nome = base;
   }

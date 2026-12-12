@@ -60,7 +60,7 @@ function ficha(b: BlocoCompendio, original: BlocoNotion, pagina: string, vertent
   for (const chave of new Set([...exigidos, ...campos.map(c => c.rotulo)])) {
     if (!exigidos.includes(chave) || campos.filter(c => c.rotulo === chave).length !== 1) problemas.push("campo ausente, inesperado ou repetido: " + chave);
   }
-  if (mergulho && !/\bautom[aá]tic[ao]\b/iu.test(campos.find(c => c.rotulo === "Aquisição")?.valor ?? "")) {
+  if (mergulho && !/\bautom[aá]tic[ao](?:mente)?\b/iu.test(campos.find(c => c.rotulo === "Aquisição")?.valor ?? "")) {
     problemas.push("Aquisição de Mergulho exige conferência com a auditoria");
   }
   if (campos.filter(c => c.rotulo !== "Aquisição").some((c,i) => c.rotulo !== camposBase[i])) problemas.push("ordem dos campos divergente");

@@ -63,8 +63,7 @@ export const COMPENDIO_V15 = {
   galerias: [
     {
       capitulo: capitulos[4],
-      bloco: "42d0a136355281aa8adaf127272af9a8",
-      view: "42e0a136-3552-8193-bc2b-000c94756582",
+      bloco: "ee80a136355282bcaf5d01903df3ce9a",
       fonte: "ec60a136-3552-820d-981e-8795f7520951",
       paginas: [
         "b990a136355282e2b4bf01f8b5b609d9",
@@ -78,8 +77,7 @@ export const COMPENDIO_V15 = {
     },
     {
       capitulo: capitulos[5],
-      bloco: "42d0a13635528106b43edffce8a5861d",
-      view: "42d0a136-3552-81dc-b333-000c404c094f",
+      bloco: "7ed0a136355282678aa48103f68ecfda",
       fonte: "2870a136-3552-8375-bca2-87d4214f97b9",
       paginas: [
         "92e0a136355283da844a81d582c30de6",
@@ -96,7 +94,7 @@ export const COMPENDIO_V15 = {
 export type ConfiguracaoCompendio = typeof COMPENDIO_V12 | typeof COMPENDIO_V15;
 
 // Incremente ao mudar a estrutura produzida ou os critérios de preparação.
-export const VERSAO_CONVERSOR = 2;
+export const VERSAO_CONVERSOR = 3;
 
 export function versaoProcessamento(configuracao: ConfiguracaoCompendio, conversor = VERSAO_CONVERSOR): string {
   return createHash("sha256").update(JSON.stringify([configuracao, conversor])).digest("hex");

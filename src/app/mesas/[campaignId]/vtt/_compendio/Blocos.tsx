@@ -159,6 +159,9 @@ function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
       );
     }
     case "paragrafo":
+      if (b.preservarColunas) return (
+        <pre className="fj-livro-par fj-mono" style={{ whiteSpace: "pre-wrap" }}><Texto trechos={b.texto} ctx={ctx} /></pre>
+      );
       return (
         <p className="fj-livro-par">
           <Texto trechos={b.texto} ctx={ctx} />
