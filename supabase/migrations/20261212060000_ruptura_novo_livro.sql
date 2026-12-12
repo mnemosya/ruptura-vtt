@@ -1,3 +1,16 @@
+-- Checkpoint privado de leitura. Nenhuma página do checkpoint é visível
+-- nos consumidores até a ativação transacional da rodada validada.
+create table public.ruptura_livro_paginas_lidas (
+  pagina text primary key,
+  processamento text not null,
+  editado_em text not null,
+  blocos jsonb not null,
+  registrado_em timestamptz not null default now()
+);
+alter table public.ruptura_livro_paginas_lidas enable row level security;
+revoke all on public.ruptura_livro_paginas_lidas from public, anon, authenticated;
+grant select, insert, update on public.ruptura_livro_paginas_lidas to service_role;
+
 -- Atualiza a biblioteca atual em uma transação, sob o mesmo bloqueio usado na reversão.
 create table public.ruptura_livro_revisoes (
   revisao text primary key,

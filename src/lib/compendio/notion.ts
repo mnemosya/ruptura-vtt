@@ -20,6 +20,8 @@ export interface ClienteNotion {
   blocos(id: string): Promise<BlocoNotion[]>;
   /** Quantas requisições foram feitas (para o relatório). */
   requisicoes(): number;
+  /** Recupera uma URL de arquivo renovada para um bloco conhecido. */
+  imagem?(id: string): Promise<string | undefined>;
 }
 
 interface PaginaNotion {
@@ -107,6 +109,11 @@ export function criarClienteNotion(token?: string, opcoes: OpcoesClienteNotion =
       return { id: p.id, titulo: (prop?.title ?? []).map((t) => t.plain_text).join(""), editadoEm: p.last_edited_time };
     },
     blocos: filhosDe,
+    async imagem(id) {
+      const b = await chamar<BlocoNotion>(`/blocks/${id}`);
+      const imagem = b.type === "image" ? b.image as { file?: { url?: string } } : undefined;
+      return imagem?.file?.url;
+    },
     requisicoes,
   };
 }

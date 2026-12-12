@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COMPENDIO_V15 } from "../src/lib/compendio/configuracao";
 import type { ClienteNotion } from "../src/lib/compendio/notion";
-import { prepararRodadaNovoLivro } from "../src/lib/compendio/sincronizarNovoLivro";
+import { prepararRodadaNovoLivro, retomarLeitura, type CheckpointLivro } from "../src/lib/compendio/sincronizarNovoLivro";
 import { normalizarReferencia } from "../src/lib/compendio/semantica";
 import { normalizeSpellContent, isSpellLearned } from "../src/lib/character/spells";
 import type { MagiaPublicada } from "../src/lib/compendio/magiasPublicadas";
@@ -13,7 +13,7 @@ import type { CapituloCompendio } from "../src/lib/compendio/tipos";
 function leitor(captura: ReturnType<typeof fixtureCatalogos>): ClienteNotion {
   return {
     configuracao: COMPENDIO_V15,
-    pagina: async id => captura.paginas[id],
+    pagina: async id => id === captura.raiz ? { id, titulo: "Novo Livro", editadoEm: captura.capturadaEm } : captura.paginas[id],
     blocos: async id => id === captura.raiz ? captura.indice : captura.paginas[id].blocos,
     requisicoes: () => 0,
   };
@@ -89,4 +89,34 @@ test("uma falha parcial ou edição concorrente impede materialização de image
     return pagina === id && lecturas++ > 0 ? { ...reg, editadoEm: "2026-12-15T00:00:00Z" } : reg;
   } }, vazia, imagem), /mudou durante a coleta/);
   assert.equal(chamadas, 0);
+});
+
+
+test("checkpoint privado retoma a rodada e invalida páginas que mudaram", async () => {
+  const cap = fonteFixture();
+  const mock = leitor(cap);
+  const [a, b] = COMPENDIO_V15.capitulos;
+  const cache = new Map<string, NonNullable<Awaited<ReturnType<CheckpointLivro["ler"]>>>>();
+  const checkpoint: CheckpointLivro = {
+    ler: async id => cache.get(id) ?? null,
+    guardar: async (id, dados) => { cache.set(id, dados); },
+  };
+  let requisicoes = 0;
+  let agora = 0;
+  const medido = { ...mock, blocos: async (id: string) => {
+    requisicoes++;
+    agora += 50;
+    return mock.blocos(id);
+  } };
+  const rodada = retomarLeitura(medido, checkpoint, () => agora, 10);
+  await rodada.blocos(a);
+  await assert.rejects(rodada.blocos(b), /próxima sincronização/);
+  const proxima = retomarLeitura(medido, checkpoint, () => agora, 10);
+  await proxima.blocos(a);
+  await proxima.blocos(b);
+  assert.equal(requisicoes, 2);
+  cap.paginas[a].editadoEm = "2026-12-13T00:00:00.000Z";
+  const revisada = retomarLeitura(medido, checkpoint, () => agora, 10);
+  await revisada.blocos(a);
+  assert.equal(requisicoes, 3);
 });
