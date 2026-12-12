@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { COMPENDIO_V15, versaoProcessamento } from "./configuracao";
 import { blocosEmOrdem, type BlocoNotion } from "./converter";
 import type { ClienteNotion } from "./notion";
-import { coletarCompendioV15 } from "./preparar";
+import { coletarCompendioV15, conferirRevisaoCapturada } from "./preparar";
 import { blocosParaCodex } from "./compatibilidade";
 import { chaveImagem, otimizarImagem, type RelatorioSincronizacao } from "./sincronizar";
 import { prepararCatalogosEditoriais, textosDaVertente, type CatalogoVigente } from "./catalogosEditoriais";
@@ -60,11 +60,13 @@ export async function prepararRodadaNovoLivro(
     });
   }
   for (const magia of vigente.magias) existentes.set(magia.id, magia);
+  await conferirRevisaoCapturada(notion, captura);
   const manifesto = {
     ...candidato.manifesto,
     ultimaVerificacao: new Date().toISOString(),
     inventarioMagias: candidato.inventario,
     catalogosSemCorrespondencia: editoriais.pendentes,
+    modulosComContratoLegado: editoriais.modulosComContratoLegado,
     ausentes: [...removidos.map(d => d.id), ...magias.ausentes],
   };
   const rel: RelatorioSincronizacao = {

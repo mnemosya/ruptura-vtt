@@ -80,14 +80,33 @@ type GrupoEscolha = { id: string; opcoes: { id: string; nome: string; resumo: st
 
 function escolhasNarrativas(magia: MagiaV15, stats: Record<string, unknown>): GrupoEscolha[] | undefined {
   const grupos = stats.escolhas_conjuracao as GrupoEscolha[] | undefined;
-  if (!Array.isArray(grupos) || grupos.length !== 1 || grupos[0].id !== "efeito") return;
-  // Os IDs das escolhas persistem. A descrição vem da lista da mesma ficha.
-  const itens = [...magia.descricaoMarkdown.matchAll(/^- \*\*([^*]+):\*\* (.+)$/gmu)];
-  const grupo = grupos[0];
-  if (itens.length !== grupo.opcoes.length || grupo.opcoes.some(o => !Array.isArray(o.efeitos) || o.efeitos.length)) return;
-  const porNome = new Map(itens.map(m => [normalizarReferencia(m[1]), m[2]]));
-  if (porNome.size !== itens.length || grupo.opcoes.some(o => !porNome.has(normalizarReferencia(o.nome)))) return;
-  return [{ ...grupo, opcoes: grupo.opcoes.map(o => ({ ...o, resumo: porNome.get(normalizarReferencia(o.nome))! })) }];
+  if (!Array.isArray(grupos) || !grupos.length) return;
+  // Somente listas rotuladas no corpo. Opções com efeitos estruturados
+  // exigem cotejo mecânico e permanecem protegidas pela guarda de publicação.
+  const itens = [...magia.descricaoMarkdown.matchAll(/^- \*\*([^*]+?)(?::\*\*|\*\*:) (.+(?:\n[ \t]{2,}[^\n]+)*)$/gmu)];
+  const porNome = new Map<string, string[]>();
+  for (const item of itens) {
+    const rotulo = normalizarReferencia(item[1]);
+    porNome.set(rotulo, [...(porNome.get(rotulo) ?? []), item[2]]);
+  }
+  const atualizados: GrupoEscolha[] = [];
+  const usados = new Set<string>();
+  for (const grupo of grupos) {
+    const opcoes: GrupoEscolha["opcoes"] = [];
+    for (const opcao of grupo.opcoes) {
+      if ((opcao.efeitos !== undefined && (!Array.isArray(opcao.efeitos) || opcao.efeitos.length))) return;
+      const nome = normalizarReferencia(opcao.nome);
+      const rotulo = normalizarReferencia(grupo.id);
+      const chaves = [nome, rotulo + " " + nome].filter(chave => porNome.has(chave));
+      if (chaves.length !== 1 || usados.has(chaves[0])) return;
+      const descricoes = porNome.get(chaves[0])!;
+      if (descricoes.length !== 1) return;
+      usados.add(chaves[0]);
+      opcoes.push({ ...opcao, resumo: descricoes[0] });
+    }
+    atualizados.push({ ...grupo, opcoes });
+  }
+  return usados.size === itens.length ? atualizados : undefined;
 }
 
 function escolhaConfere(magia: MagiaV15, stats: Record<string, unknown>) {

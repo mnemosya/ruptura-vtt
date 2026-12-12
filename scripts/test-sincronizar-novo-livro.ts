@@ -5,7 +5,8 @@ import type { ClienteNotion } from "../src/lib/compendio/notion";
 import { prepararRodadaNovoLivro, retomarLeitura, type CheckpointLivro } from "../src/lib/compendio/sincronizarNovoLivro";
 import { normalizarReferencia } from "../src/lib/compendio/semantica";
 import { normalizeSpellContent, isSpellLearned } from "../src/lib/character/spells";
-import type { MagiaPublicada } from "../src/lib/compendio/magiasPublicadas";
+import { prepararMagiasPublicadas, type MagiaPublicada } from "../src/lib/compendio/magiasPublicadas";
+import { extrairCatalogos } from "../src/lib/compendio/catalogos";
 import { fixtureCatalogos } from "./fixtures/catalogos-v15";
 import { textoPlanoDosBlocos } from "../src/app/mesas/[campaignId]/vtt/_compendio/modelo";
 import type { CapituloCompendio } from "../src/lib/compendio/tipos";
@@ -91,6 +92,51 @@ test("uma falha parcial ou edição concorrente impede materialização de image
   assert.equal(chamadas, 0);
 });
 
+
+test("alteração da fonte durante o preparo da mídia invalida a rodada", async () => {
+  const captura = fonteFixture();
+  const id = COMPENDIO_V15.capitulos[0];
+  await assert.rejects(prepararRodadaNovoLivro(leitor(captura), vazia, async () => {
+    captura.paginas[id].editadoEm = "2026-12-15T00:00:00Z";
+  }), /mudou durante a coleta ou preparação/);
+});
+
+test("alteração na composição da galeria invalida a rodada mesmo com timestamps iguais", async () => {
+  const captura = fonteFixture();
+  let mudou = false;
+  const mock = {
+    ...leitor(captura),
+    async registrosGaleria(id: string) {
+      const original = COMPENDIO_V15.galerias.find(g => g.bloco === id)!.paginas;
+      return mudou ? [...original].reverse() : [...original];
+    },
+  };
+  await assert.rejects(prepararRodadaNovoLivro(mock, vazia, async () => { mudou = true; }),
+    /galeria .* mudou durante a coleta ou preparação/);
+});
+
+test("escolhas narrativas conservam seus IDs e exigem rótulos correspondentes sem efeitos estruturados", () => {
+  const magia = extrairCatalogos(fonteFixture(), null).magias[0];
+  const inicial = prepararMagiasPublicadas([magia], []).documentos[0];
+  const escolhas = [
+    { id: "modo", opcoes: [{ id: "historico-alfa", nome: "Alfa", resumo: "Anterior", efeitos: [] }] },
+    { id: "alcance", opcoes: [{ id: "historico-beta", nome: "Beta", resumo: "Anterior", efeitos: [] }] },
+  ];
+  const vigente = { ...inicial, status: "published", payload_hash: "antes" };
+  vigente.payload.estatisticas = { ...vigente.payload.estatisticas, escolhas_conjuracao: escolhas };
+  const editada = { ...magia, descricaoMarkdown: "- **Modo Alfa:** Texto A.\n  - Detalhe da opção.\n- **Beta**: Texto B." };
+  const { documentos } = prepararMagiasPublicadas([editada], [vigente]);
+  assert.deepEqual(documentos[0].payload.estatisticas.escolhas_conjuracao, [
+    { ...escolhas[0], opcoes: [{ ...escolhas[0].opcoes[0], resumo: "Texto A.\n  - Detalhe da opção." }] },
+    { ...escolhas[1], opcoes: [{ ...escolhas[1].opcoes[0], resumo: "Texto B." }] },
+  ]);
+  const duplicada = { ...editada, descricaoMarkdown: editada.descricaoMarkdown + "\n- **Beta:** Outro texto." };
+  assert.throws(() => prepararMagiasPublicadas([duplicada], [vigente]), /Contrato de magia alterado/);
+  vigente.payload.estatisticas.escolhas_conjuracao = [
+    escolhas[0], { ...escolhas[1], opcoes: [{ ...escolhas[1].opcoes[0], efeitos: [{ tipo: "conhecido" }] }] },
+  ];
+  assert.throws(() => prepararMagiasPublicadas([editada], [vigente]), /Contrato de magia alterado/);
+});
 
 test("checkpoint privado retoma a rodada e invalida páginas que mudaram", async () => {
   const cap = fonteFixture();

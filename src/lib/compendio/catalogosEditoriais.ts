@@ -85,10 +85,22 @@ export type { CatalogoVigente };
 function textosDoRank(ramo: BlocoCompendio | undefined, r: string, features: FeatureV12[], pendentes: string[], slug: string) {
   const rank = localizar(ramo ? filhosDoBloco(ramo) : [], b => nome(b) === "rank " + r.toLowerCase());
   const filhos = rank ? filhosDoBloco(rank) : [];
-  const segmentos = features.map(f => localizar(filhos, b => b.editorial?.papel !== "exemplo" && nome(b) === normalizar(f.nome)));
+  const segmentos = features.map(f => localizar(filhos, b => b.editorial?.papel !== "exemplo" &&
+    (nome(b) === normalizar(f.nome) || (
+      slug === "tecnico" && f.slug === "funcoes_do_ranking_" + r.toLowerCase() && nome(b) === "funcoes"
+    ))));
+  const textoConfirmado = (f: FeatureV12) => {
+    if (slug === "coordenador" && f.slug === "limite_de_focos_coordenador_" + r.toLowerCase()) {
+      const frase = "Seu limite de Focos aumenta em " + (r === "E" ? "" : "mais ") + "1";
+      return filhos.some(b => b.tipo === "paragrafo" && literal(b.texto).startsWith(frase + ",")) ? frase + "." : null;
+    }
+    return null;
+  };
   return features.map((f, i) => {
     const segmento = segmentos[i];
     if (!segmento || !filhosDoBloco(segmento).length) {
+      const descricao = textoConfirmado(f);
+      if (descricao) return { ...f, descricao };
       pendentes.push(slug + "#" + f.slug);
       return f;
     }
@@ -136,7 +148,11 @@ function inventarioComercial(paginas: CapituloCompendio[]) {
       corpo.forEach((linha, i) => {
         const bloco = b.origensLinhas?.[i + 1];
         if (!bloco || linha.length !== rotulos.length) return;
-        linhas.push({ pagina: pagina.notionPageId, bloco, nome: literal(linha[0]), tipo,
+        const rotulo = literal(linha[0]);
+        const modulo = tipo === "escalpo" && /^↳/.test(rotulo);
+        const rpi = pagina.notionPageId === COMPENDIO_V15.capitulos[25] && rotulos[0] === "rpi forjado";
+        const nome = modulo ? rotulo.replace(/^↳\s*/, "") : rpi ? "RPI Forjado (" + rotulo + ")" : rotulo;
+        linhas.push({ pagina: pagina.notionPageId, bloco, nome, tipo: modulo ? "modulo_escalpo" : rpi ? "escalpo" : tipo,
           preco: literal(linha[preco]), raridade: literal(linha[raridade]) });
       });
     }
@@ -146,32 +162,36 @@ function inventarioComercial(paginas: CapituloCompendio[]) {
 
 function atualizarComercial(doc: CatalogoVigente, linhas: LinhaComercial[], vigentes: CatalogoVigente[]) {
   const p = doc.payload;
-  if (typeof p.nome !== "string" || typeof p.preco !== "number" || typeof p.raridade !== "string") return;
+  const modulo = doc.content_type === "item" && p.categoria === "modulo_escalpo";
+  if (typeof p.nome !== "string" || typeof p.preco !== "number" || (!modulo && typeof p.raridade !== "string")) return;
   const nomePublicado = normalizar(p.nome);
   if (vigentes.filter(v => v.status === "published" && tiposComerciais.has(v.content_type) &&
     typeof v.payload.nome === "string" && normalizar(v.payload.nome) === nomePublicado).length > 1) return;
-  const candidatas = linhas.filter(l => normalizar(l.nome) === nomePublicado && doc.content_type === l.tipo);
+  const candidatas = linhas.filter(l => normalizar(l.nome) === nomePublicado && (modulo ? "modulo_escalpo" : doc.content_type) === l.tipo);
   if (candidatas.length !== 1) return;
   const linha = candidatas[0];
   const label = raridades.get(normalizar(linha.raridade));
   const preco = /^(?:[Ⱥ₳]\s*)?(\d+(?:\.\d{3})*)(?:\s*[Ⱥ₳])?(?:\s+(por unidade|pelo conjunto|por região))?$/iu.exec(linha.preco);
-  if (!label || !preco || normalizar(preco[2] ?? "") !== normalizar(String(p.preco_qualificador ?? ""))) return;
+  if ((!modulo && !label) || (modulo && normalizar(linha.raridade) !== "modulo") || !preco ||
+    normalizar(preco[2] ?? "") !== normalizar(String(p.preco_qualificador ?? ""))) return;
   const valor = Number(preco[1].replaceAll(".", ""));
   if (!Number.isSafeInteger(valor)) return;
-  return { ...doc, payload: { ...p, preco: valor, preco_texto: linha.preco, raridade_label: label,
-    raridade: normalizar(label).replaceAll(" ", "_"),
+  return { ...doc, payload: { ...p, preco: valor, preco_texto: linha.preco,
+    ...(label ? { raridade: normalizar(label).replaceAll(" ", "_"), raridade_label: label } : {}),
     fonte_notion: { paginaNotionId: linha.pagina, linhaBlocoId: linha.bloco } } };
 }
 
 export function prepararCatalogosEditoriais(paginas: CapituloCompendio[], vigentes: CatalogoVigente[]) {
   const porPagina = new Map(paginas.map(p => [p.notionPageId, p]));
   const pendentes: string[] = [];
+  const modulosComContratoLegado: string[] = [];
   const comerciais = inventarioComercial(paginas);
   const documentos = vigentes.flatMap<CatalogoVigente>(doc => {
     if (doc.status !== "published") return [];
     if (tiposComerciais.has(doc.content_type)) {
       const atualizado = atualizarComercial(doc, comerciais, vigentes);
       if (!atualizado) pendentes.push(doc.id);
+      else if (doc.payload.categoria === "modulo_escalpo") modulosComContratoLegado.push(doc.id);
       return atualizado ? [atualizado] : [];
     }
     if (doc.content_type === "class" || doc.content_type === "subclass") {
@@ -205,7 +225,7 @@ export function prepararCatalogosEditoriais(paginas: CapituloCompendio[], vigent
       fonte_notion: { paginaNotionId: capitulo.notionPageId, blocoNotionId: identidades[0].ancora } } }];
   });
 
-  return { documentos, pendentes };
+  return { documentos, pendentes, modulosComContratoLegado };
 }
 
 export function textosDaVertente(blocos: BlocoCompendio[]): TextosVertente {

@@ -66,3 +66,26 @@ test("a linha do Arsenal atualiza preço e raridade sem mudar atributos do item"
   assert.equal(ambiguidade.documentos.length, 0);
   assert.equal(ambiguidade.pendentes.length, 2);
 });
+
+test("linha de módulo de escalpo associa a origem e sinaliza contrato legado", () => {
+  const payload = { nome: "Módulo Exemplo", preco: 100, raridade: null, categoria: "modulo_escalpo",
+    descricao_longa: "+2 em um teste", estatisticas: { modificador: 2 } };
+  const doc: CatalogoVigente = { id: "item:modulo_exemplo", slug: "modulo_exemplo", payload,
+    content_type: "item", status: "published", payload_hash: "antes" };
+  const pagina = {
+    notionPageId: COMPENDIO_V15.capitulos[25],
+    blocos: [{
+      tipo: "tabela", cabecalhoLinha: true, cabecalhoColuna: false,
+      linhas: [["Nome", "Resumo", "Raridade", "Integridade", "Preço"], ["↳ Módulo Exemplo", "Facilita o teste", "Módulo", "—", "Ⱥ 200"]]
+        .map(linha => linha.map(texto => [{ texto }])),
+      origensLinhas: ["cab", "linha"],
+    }],
+  } as CapituloCompendio;
+  const { documentos, pendentes, modulosComContratoLegado } = prepararCatalogosEditoriais([pagina], [doc]);
+  assert.deepEqual(pendentes, []);
+  assert.deepEqual(modulosComContratoLegado, [doc.id]);
+  assert.equal(documentos[0].id, doc.id);
+  assert.equal(documentos[0].payload.preco, 200);
+  assert.equal(documentos[0].payload.descricao_longa, payload.descricao_longa);
+  assert.deepEqual(documentos[0].payload.estatisticas, payload.estatisticas);
+});

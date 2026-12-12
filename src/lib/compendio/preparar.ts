@@ -14,6 +14,7 @@ export interface CapturaCompendioV15 {
   raiz: string;
   processamento: string;
   capturadaEm: string;
+  raizEditadoEm?: string;
   indice: BlocoNotion[];
   paginas: Record<string, PaginaCapturada>;
   correspondencias?: CorrespondenciaCompendio[];
@@ -112,7 +113,7 @@ function conferirPagina(id: string, pagina: PaginaCapturada | undefined): assert
   }
 }
 
-/** Lê cada página uma vez. Uma falha descarta a coleta inteira, sem cache incremental. */
+/** Coleta e valida o livro completo. O leitor pode reutilizar checkpoints privados. */
 export async function coletarCompendioV15(notion: ClienteNotion, primeira = true): Promise<CapturaCompendioV15> {
   if (versaoProcessamento(notion.configuracao) !== processamento) throw new Error("Leitor fora da configuração v1.5.");
   const raizInicial = await notion.pagina(fonte.raiz);
@@ -137,15 +138,38 @@ export async function coletarCompendioV15(notion: ClienteNotion, primeira = true
       throw new Error(`Falha ao coletar a página ${id}.`, { cause: causa });
     }
   }
-  const captura = { raiz: fonte.raiz, processamento, capturadaEm: new Date().toISOString(), indice, paginas };
+  const captura = { raiz: fonte.raiz, processamento, capturadaEm: new Date().toISOString(),
+    raizEditadoEm: raizInicial.editadoEm, indice, paginas };
   validarCaptura(captura, primeira);
-  for (const [id, pagina] of Object.entries(paginas)) {
+  await conferirRevisaoCapturada(notion, captura);
+  return captura;
+}
+
+export async function conferirRevisaoCapturada(notion: ClienteNotion, captura: CapturaCompendioV15) {
+  for (const [id, pagina] of Object.entries(captura.paginas)) {
     if ((await notion.pagina(id)).editadoEm !== pagina.editadoEm) {
-      throw new Error(`A página ${id} mudou durante a coleta.`);
+      throw new Error(`A página ${id} mudou durante a coleta ou preparação.`);
     }
   }
-  if ((await notion.pagina(fonte.raiz)).editadoEm !== raizInicial.editadoEm) throw new Error("O índice mudou durante a coleta.");
-  return captura;
+  if (notion.registrosGaleria) {
+    for (const galeria of fonte.galerias) {
+      const blocos = [...captura.paginas[galeria.capitulo].blocos];
+      let bloco: BlocoNotion | undefined;
+      while (blocos.length && !bloco) {
+        const candidato = blocos.pop()!;
+        if (semHifens(candidato.id) === galeria.bloco) bloco = candidato;
+        else blocos.push(...candidato.filhos ?? []);
+      }
+      const capturados = bloco?.linhas?.map(linha => semHifens(linha.id));
+      const vigentes = await notion.registrosGaleria(galeria.bloco);
+      if (!capturados || vigentes.length !== capturados.length || vigentes.some((id, i) => id !== capturados[i])) {
+        throw new Error(`A galeria ${galeria.bloco} mudou durante a coleta ou preparação.`);
+      }
+    }
+  }
+  if ((await notion.pagina(captura.raiz)).editadoEm !== captura.raizEditadoEm) {
+    throw new Error("O índice mudou durante a coleta ou preparação.");
+  }
 }
 
 type PaginaPlanejada = { id: string; pai: string | null; secao: string; numero: number | null };
