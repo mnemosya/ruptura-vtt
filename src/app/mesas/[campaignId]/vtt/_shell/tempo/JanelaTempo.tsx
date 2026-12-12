@@ -161,8 +161,8 @@ export function JanelaTempo(p: PropsJanelaTempo) {
     if (pt) { setMenuEv(null); setMenu({ dia, ...pt }); }
   };
   const abrirMenuEvento = (e: ReactMouseEvent, m: MarcacaoCalendario) => {
-    e.preventDefault();
     if (!m.podeAlterar) return;
+    e.preventDefault();
     const pt = pontoDoMenu(e);
     if (pt) { setMenu(null); setMenuEv({ m, ...pt, confirmar: false }); }
   };

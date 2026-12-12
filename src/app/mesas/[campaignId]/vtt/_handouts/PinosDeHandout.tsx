@@ -158,8 +158,7 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
             title={ehNarrador ? p.titulo : undefined}
             style={{ left: t.x, top: t.y }}
             onPointerDown={(e) => { e.stopPropagation(); comecarArrasto(e, p); }}
-            // Botão direito: o narrador abre o menu do pino; ninguém vê o menu do mapa por cima.
-            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (ehNarrador) setSel(p.id); }}
+            onContextMenu={ehNarrador ? (e) => { e.preventDefault(); e.stopPropagation(); setSel(p.id); } : undefined}
             onMouseEnter={() => setSobre(p.id)} onMouseLeave={() => setSobre((s) => (s === p.id ? null : s))}
             onClick={() => (engolirClique.current ? undefined : ehNarrador ? setSel((s) => (s === p.id ? null : p.id)) : void abrir(p))}>
             <span className={`k${p.visivel ? "" : " esc"}`}>{p.visivel ? <i /> : null}</span>
@@ -179,6 +178,7 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
       {ehNarrador && selecionado && posSel ? (
         <div ref={caixa} className="hm ovl" role="dialog" aria-label={selecionado.titulo} data-testid="handout-pino-menu"
           onPointerDown={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
           style={{ position: "fixed", zIndex: 20, left: Math.min(posSel.x + 20, window.innerWidth - 310), top: Math.max(8, posSel.y - 18), width: 290, padding: 12 }}>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <MiniPele pele={selecionado.pele} />

@@ -128,6 +128,9 @@ export function MenuContextual({
       className={`rv-menu-contextual${compacto ? " rv-menu-contextual--compacto" : ""}`}
       role="menu"
       tabIndex={-1}
+      // O clique direito do mapa abre no pointerup. Se o navegador
+      // disparar contextmenu sobre o menu recém-montado, cancele aqui também.
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
       style={{ outline: "none" }}
     >
       {/* A espinha usa literalmente a classe da janela de ferramenta:

@@ -2583,7 +2583,10 @@ export function MapaHex({
       aria-label={`Mapa da cena ${cena.nome}, grade hexagonal de ${cena.largura} por ${cena.altura} metros`}
       onPointerDownCapture={pressionarParaAnotacao}
       onPointerDown={onPointerDownSvg}
-      onContextMenu={(e) => { if (onPan || onMenuContextual) e.preventDefault(); }}
+      onContextMenuCapture={(e) => {
+        if (e.target instanceof Element && e.target.closest("textarea")) return;
+        if (onPan || onMenuContextual || onAlternarAlvo) e.preventDefault();
+      }}
       onKeyDown={(e) => {
         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
         const elemento = (e.target as Element).closest('.rv-token');
