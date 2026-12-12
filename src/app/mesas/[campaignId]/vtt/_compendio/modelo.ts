@@ -5,7 +5,7 @@
  */
 
 import { ancoraDe } from "../../../../../lib/compendio/converter";
-import type { BlocoCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
+import type { BlocoCompendio, CapituloCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
 
 /** Até quantos parágrafos de abertura sobem para o herói quando a página tem capa. */
 export const MAX_PARAGRAFOS_ABERTURA = 3;
@@ -60,6 +60,7 @@ export function separarAbertura(blocos: BlocoCompendio[], limiteParagrafos = MAX
 /** Linha leve de um capítulo: o que a aba e o índice precisam, sem os blocos. */
 export interface LinhaCapitulo {
   pageId: string;
+  versaoLivro?: CapituloCompendio["versaoLivro"];
   numero: number | null;
   titulo: string;
   secao: string;

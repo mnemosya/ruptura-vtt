@@ -50,8 +50,10 @@ export function Texto({ trechos, ctx }: { trechos: TrechoCompendio[]; ctx: Conte
         if (t.italico && !t.termo) no = <em>{no}</em>;
         if (t.paginaNotionId) {
           const id = t.paginaNotionId;
+          const semHifens = t.fragmento?.replace(/-/g, "");
+          const ancora = semHifens && /^[0-9a-f]{32}$/i.test(semHifens) ? semHifens.toLowerCase() : t.fragmento;
           no = (
-            <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: id })}>
+            <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: id, ancora })}>
               {ctx.titulos.get(id) ?? t.texto}
             </button>
           );

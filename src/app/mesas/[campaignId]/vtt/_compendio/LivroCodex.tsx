@@ -346,7 +346,7 @@ function Livro({ campaignId, inicial, buscaInicial, onClose }: { campaignId: str
       <div className="fj-ch fj-vidro fj-codex__corpo">
         <CabecalhoCodex
           icone={<span className="fj-ch-hex fj-codex-cab__sigla">{linhaAtual?.numero ?? "RP"}</span>}
-          kicker={linhaAtual ? `Compêndio · ${linhaAtual.paiPageId ? titulos.get(linhaAtual.paiPageId) ?? linhaAtual.secao : linhaAtual.secao}` : "Compêndio · RUPTURA v1.2"}
+          kicker={linhaAtual ? `Compêndio · ${linhaAtual.paiPageId ? titulos.get(linhaAtual.paiPageId) ?? linhaAtual.secao : linhaAtual.secao}` : `Compêndio · RUPTURA v${linhas?.[0]?.versaoLivro ?? "1.2"}`}
           titulo={linhaAtual?.titulo ?? "Introdução"}
         >
           {avisoEnvio && <span className="fj-mono fj-mono--pequeno fj-mono--am fj-livro-aviso-envio" role="status" data-testid="compendio-aviso-envio">{avisoEnvio}</span>}

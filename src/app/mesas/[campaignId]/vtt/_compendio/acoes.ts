@@ -18,6 +18,7 @@ import { getContentAdminStatus } from "../../../../../lib/auth/contentAdmin";
 import { getContentClient } from "../../../../../lib/content/client";
 import { sincronizarAgora, talvezSincronizar } from "../../../../../lib/compendio/sincronizacaoAutomatica";
 import { descreverPendencia } from "../../../../../lib/compendio/revisao";
+import { COMPENDIO_V15 } from "../../../../../lib/compendio/configuracao";
 import { PACK_COMPENDIO, pendenciasDeRevisao } from "../../../../../lib/compendio/sincronizar";
 import type { CapituloCompendio } from "../../../../../lib/compendio/tipos";
 import { addLog } from "../../../../../lib/table/storage";
@@ -38,12 +39,20 @@ async function exigirLeitor(campaignId: string | null): Promise<{ ok: true } | {
 }
 import { rotuloCapitulo, textoDe, textoPlanoDosBlocos, type LinhaCapitulo } from "./modelo";
 
-function consultaBase() {
+async function pacoteAtual() {
+  if (process.env.COMPENDIO_FONTE !== "novo-livro") return PACK_COMPENDIO;
+  const id = COMPENDIO_V15.destino.pack;
+  const { data, error } = await getContentClient().from("content_packs").select("status").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.status === "published" ? id : PACK_COMPENDIO;
+}
+
+function consultaBase(pacote: string = PACK_COMPENDIO) {
   return getContentClient()
     .from("content_documents")
     .select("payload")
     .eq("content_type", "capitulo")
-    .eq("source_pack_id", PACK_COMPENDIO)
+    .eq("source_pack_id", pacote)
     .eq("status", "published");
 }
 
@@ -51,11 +60,11 @@ export async function listarCapitulosAction(campaignId: string | null): Promise<
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const { data, error } = await consultaBase();
+    const { data, error } = await consultaBase(await pacoteAtual());
     if (error) throw new Error(error.message);
     const linhas = (data ?? []).map(({ payload }) => {
       const p = payload as CapituloCompendio;
-      return { pageId: p.notionPageId, numero: p.numero, titulo: p.titulo, secao: p.secao, ordem: p.ordem, verbetes: p.verbetes, editadoEm: p.notionEditadoEm, paiPageId: p.paiPageId ?? null };
+      return { pageId: p.notionPageId, versaoLivro: p.versaoLivro, numero: p.numero, titulo: p.titulo, secao: p.secao, ordem: p.ordem, verbetes: p.verbetes, editadoEm: p.notionEditadoEm, paiPageId: p.paiPageId ?? null };
     });
     // Usar o Compêndio é o que mantém o livro em dia: checa o Notion em segundo
     // plano, no máximo a cada 12 horas (Fase 3, sincronizacaoAutomatica.ts).
@@ -71,7 +80,11 @@ export async function abrirCapituloAction(campaignId: string | null, pageId: str
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const { data, error } = await consultaBase().eq("slug", pageId).maybeSingle();
+    const pacote = await pacoteAtual();
+    let { data, error } = await consultaBase(pacote).eq("slug", pageId).maybeSingle();
+    if (!data && !error && pacote !== PACK_COMPENDIO) {
+      ({ data, error } = await consultaBase().eq("slug", pageId).maybeSingle());
+    }
     if (error) throw new Error(error.message);
     if (!data) return { ok: false, erro: "Capítulo não encontrado." };
     return { ok: true, dados: data.payload as CapituloCompendio };
@@ -84,7 +97,7 @@ export async function textosDoLivroAction(campaignId: string | null): Promise<Re
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const { data, error } = await consultaBase();
+    const { data, error } = await consultaBase(await pacoteAtual());
     if (error) throw new Error(error.message);
     return {
       ok: true,
@@ -153,7 +166,11 @@ export async function enviarTrechoAoChatAction(campaignId: string, pageId: strin
   const v = await exigirAcessoPainel(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const { data, error } = await consultaBase().eq("slug", pageId).maybeSingle();
+    const pacote = await pacoteAtual();
+    let { data, error } = await consultaBase(pacote).eq("slug", pageId).maybeSingle();
+    if (!data && !error && pacote !== PACK_COMPENDIO) {
+      ({ data, error } = await consultaBase().eq("slug", pageId).maybeSingle());
+    }
     if (error) throw new Error(error.message);
     if (!data) return { ok: false, erro: "Página não encontrada no livro." };
     const p = data.payload as CapituloCompendio;
@@ -226,7 +243,11 @@ export async function enviarSelecaoAoChatAction(
   if (!selecionado) return { ok: false, erro: "Nada selecionado." };
   if (selecionado.length > MAX_TEXTO_CARTAO) return { ok: false, erro: `Trecho longo demais (máximo de ${MAX_TEXTO_CARTAO} caracteres).` };
   try {
-    const { data, error } = await consultaBase().eq("slug", pageId).maybeSingle();
+    const pacote = await pacoteAtual();
+    let { data, error } = await consultaBase(pacote).eq("slug", pageId).maybeSingle();
+    if (!data && !error && pacote !== PACK_COMPENDIO) {
+      ({ data, error } = await consultaBase().eq("slug", pageId).maybeSingle());
+    }
     if (error) throw new Error(error.message);
     if (!data) return { ok: false, erro: "Página não encontrada no livro." };
     const p = data.payload as CapituloCompendio;
