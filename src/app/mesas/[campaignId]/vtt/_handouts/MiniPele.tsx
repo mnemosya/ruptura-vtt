@@ -1,5 +1,7 @@
 /** Miniatura do handout (56×40) nos avisos e no pino, como nas pranchetas E6. */
 
+import { MiniItem } from "../_painel/janelas/organizador/handout/PeleItem";
+
 const i = (s: React.CSSProperties) => <i style={{ position: "absolute", ...s }} />;
 
 export function MiniPele({ pele }: { pele: string }) {
@@ -13,6 +15,9 @@ export function MiniPele({ pele }: { pele: string }) {
         {i({ left: "8%", top: "80%", width: "8%", height: 4, background: "#7dffb0" })}
       </span></span>
     );
+  }
+  if (pele === "item") {
+    return <span className="mini"><MiniItem /></span>;
   }
   if (pele === "imagem" || pele === "credencial" || pele === "cartaz") {
     return (
