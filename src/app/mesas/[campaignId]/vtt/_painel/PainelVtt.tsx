@@ -43,6 +43,7 @@ import { ChatTab, type AnexoExistente } from "./ChatTab";
 import { ImagensTab, type PropsImagensTab } from "./ImagensTab";
 import { PersonagensTab } from "./PersonagensTab";
 import { ParticipantesTab } from "./ParticipantesTab";
+import { BandoTab } from "./BandoTab";
 import { CompendioTab } from "./CompendioTab";
 import { LivroCodex } from "../_compendio/LivroCodex";
 import { EVENTO_ABRIR_COMPENDIO, type DestinoLivro } from "../_compendio/modelo";
@@ -569,6 +570,7 @@ export function PainelVtt({
         fixtureVisual={fixtureVisual?.participantes}
       />
     ),
+    bando: <BandoTab campaignId={campaignId} visivel={aberto && abaAtiva === "bando"} />,
     compendio: (
       <CompendioTab
         campaignId={campaignId}
