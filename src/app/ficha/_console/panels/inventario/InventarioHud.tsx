@@ -408,7 +408,7 @@ function Carteira({ valor, onDefinir }: { valor: number | null; onDefinir?: (tex
        de tela; o clique dele sobe até aqui e abre o mesmo editor. */
     <div className="ih-carteira" data-testid="console-carteira" data-editavel={editavel || undefined}
       onClick={abrir} title={editavel && texto == null ? "Editar saldo — aceita contas: +250, -150, 3000-555" : undefined}>
-      <span className="ih-carteira-hex" aria-hidden="true">₳</span>
+      <span className="ih-carteira-hex" aria-hidden="true">Ⱥ</span>
       <span className="ih-carteira-txt">
         <span className="ih-tag">Aretz</span>
         {texto != null ? (
@@ -591,7 +591,7 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
               </span>
             )}
             <span className="ih-valor ih-dir">
-              {it.preco == null ? "—" : <><span className="ih-aretz">₳</span> {fmt(it.preco * it.quantidade)}</>}
+              {it.preco == null ? "—" : <><span className="ih-aretz">Ⱥ</span> {fmt(it.preco * it.quantidade)}</>}
             </span>
           </LinhaLista>
         );
@@ -614,7 +614,7 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
       {vista === "todos" && itens.length > 0 && (
         <div className="ih-lista-pe">
           <span className="ih-tag ih-fraco">{linhas.length} de {itens.length}</span>
-          <span className="ih-tag ih-fraco">patrimônio em itens · <span className="ih-aretz">₳ {fmt(total)}</span></span>
+          <span className="ih-tag ih-fraco">patrimônio em itens · <span className="ih-aretz">Ⱥ {fmt(total)}</span></span>
         </div>
       )}
     </div>
@@ -660,7 +660,7 @@ function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, dest
 
   const stats: { rotulo: string; valor: ReactNode }[] = useMemo(() => [
     { rotulo: "Espaços / item", valor: it.espacosPorItem },
-    ...(it.preco != null ? [{ rotulo: "Preço base", valor: <><span className="ih-aretz">₳</span> {fmt(it.preco)}</> }] : []),
+    ...(it.preco != null ? [{ rotulo: "Preço base", valor: <><span className="ih-aretz">Ⱥ</span> {fmt(it.preco)}</> }] : []),
     ...(it.linhas ?? []).map((l) => ({ rotulo: l.rotulo, valor: l.valor })),
   ], [it]);
 
