@@ -78,14 +78,15 @@ export function AcoesRapidasToken({tokenId,nome,onEscolher,onAbrirAcoes,onFechar
     <svg className="rv-token-actions__roda" viewBox="-140 -140 280 280" aria-hidden="true">
       <defs>
         <radialGradient id="rv-ta-disco" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="122"><stop offset=".2" stopColor="#04121b" stopOpacity=".55"/><stop offset=".8" stopColor="#06161f" stopOpacity=".92"/><stop offset="1" stopColor="#0a2230" stopOpacity=".95"/></radialGradient>
-        <radialGradient id="rv-ta-luz" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="120"><stop offset=".25" stopColor="currentColor" stopOpacity="0"/><stop offset="1" stopColor="currentColor" stopOpacity=".3"/></radialGradient>
+        <radialGradient id="rv-ta-luz" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="120"><stop offset=".25" stopColor="#00d4ff" stopOpacity="0"/><stop offset="1" stopColor="#00d4ff" stopOpacity=".3"/></radialGradient>
+        <radialGradient id="rv-ta-luzR" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="120"><stop offset=".25" stopColor="#ff6b7d" stopOpacity="0"/><stop offset="1" stopColor="#ff6b7d" stopOpacity=".26"/></radialGradient>
         <filter id="rv-ta-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
       <path d="M0 -120A120 120 0 1 1 0 120A120 120 0 1 1 0 -120ZM0 -34A34 34 0 1 0 0 34A34 34 0 1 0 0 -34Z" fillRule="evenodd" fill="url(#rv-ta-disco)"/>
       {TICKS.map(g=>{const [x1,y1]=xy(123,g),[x2,y2]=xy(g%30===0?130:126,g);return <line key={g} x1={x1} y1={y1} x2={x2} y2={y2} className="rv-token-actions__tick"/>;})}
       <circle r="36" className="rv-token-actions__giro"/>
       {FATIAS.map(f=><g key={f.id} className="rv-token-actions__fatia" data-fatia={f.id} data-on={ativa?.id===f.id||undefined}>
-        <path className="rv-ta-on" d={f.area} fill="url(#rv-ta-luz)"/>
+        <path className="rv-ta-on" d={f.area} fill={f.id==="fechar"?"url(#rv-ta-luzR)":"url(#rv-ta-luz)"}/>
         <path className="rv-ta-aro" d={f.aro}/>
         <path className="rv-ta-on" d={f.aro} fill="currentColor" filter="url(#rv-ta-glow)"/>
         <path className="rv-ta-on" d={arco(116,f.a-6,f.a+6)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>

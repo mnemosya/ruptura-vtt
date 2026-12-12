@@ -342,6 +342,7 @@
 :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba[aria-selected="true"]:hover { width: 46px; padding: 0; flex: 0 0 46px; color: #06121c; background: #00d4ff; box-shadow: 0 0 18px rgba(0,212,255,.5); }
 :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba:active { scale: .97; }
 :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba svg, .rv-painel .rv-aba .rv-aba-icone-design { width: 24px; height: 24px; }
+:root[data-tema="forja"] .rv-mesa .rv-painel :is(.rv-aba--recolher, .rv-aba--expandir) > svg { width: 20px; height: 20px; }
 .rv-painel .rv-aba[aria-selected="true"] .rv-aba-rotulo { max-width: 0; opacity: 0; margin-left: 0; }
 :root[data-tema="forja"] .rv-mesa .rv-painel[data-aberto="true"] .rv-painel-abas { height: 62px; }
 :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba, :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba[aria-selected="true"] { border: 0 !important; border-radius: 0 !important; corner-shape: round !important; }
