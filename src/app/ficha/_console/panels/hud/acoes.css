@@ -304,7 +304,7 @@
 /* ---------- topo ---------- */
 .ha-topo { position: relative; display: flex; flex: none; align-items: flex-end; padding: 16px 24px 0; border-bottom: 1px solid #00d4ff24; animation: ha-sobe .22s var(--ha-ease) backwards; }
 .ha-topo .ha-cenas { padding: 0; border-bottom: 0; animation: none; }
-.ha-recursos .ha-ferr { flex: 1 1 260px; max-width: 420px; min-width: 0; margin-left: auto; padding: 0; }
+.ha-recursos .ha-ferr { flex: 1 1 260px; max-width: 420px; min-width: 0; padding: 0; }
 
 /* ---------- fixar ---------- */
 .ha-fixar { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--hx-dim); opacity: 0; transition: opacity .15s ease, color .15s ease, scale .12s ease; }

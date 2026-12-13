@@ -31,10 +31,10 @@ import { PainelAbas } from "../../mesas/[campaignId]/vtt/_painel/PainelAbas";
 import { ChatTab } from "../../mesas/[campaignId]/vtt/_painel/ChatTab";
 import { CompendioTab } from "../../mesas/[campaignId]/vtt/_painel/CompendioTab";
 import { PersonagensTab } from "../../mesas/[campaignId]/vtt/_painel/PersonagensTab";
-import { ParticipantesTab } from "../../mesas/[campaignId]/vtt/_painel/ParticipantesTab";
 import { Composer } from "../../mesas/[campaignId]/vtt/_painel/feed/Composer";
 import { EnvioImagem } from "../../ficha/_console/EnvioImagem";
 import { LimiteErroAba } from "../../mesas/[campaignId]/vtt/_painel/LimiteErroAba";
+import { JanelaParticipantes } from "../../mesas/[campaignId]/vtt/_painel/janelas/participantes/JanelaParticipantes";
 import { SemCampanha } from "./SemCampanha";
 import type { TableLogEntry, TableLogVisibility } from "../../../lib/table";
 
@@ -298,12 +298,6 @@ export function fixturesDoPainel(papel: "narrator" | "player") {
          SOME; não vira zero, que seria afirmar algo falso. */
       entradas: DIRETORIO.entradas.map((e) => ({ ...e, controladores: narrador ? e.controladores : null })),
     },
-    participantes: {
-      completo: narrador,
-      porUsuario: (narrador
-        ? { u1: [{ id: "p4", nome: "Sentinela da Doca" }], u2: [{ id: "p1", nome: "Mara Venn" }], u3: [{ id: "p2", nome: "Corvo" }] }
-        : { u2: [{ id: "p1", nome: "Mara Venn" }] }) as Record<string, { id: string; nome: string }[]>,
-    },
   };
 }
 
@@ -369,29 +363,38 @@ export function VitrinePersonagens() {
   );
 }
 
-/* ── participantes ───────────────────────────────────────────────── */
+/* ── participantes (janela) ─────────────────────────────────────── */
+
+const PERSONAGENS_DA_MESA = [
+  { id: "p1", nome: "Mara Venn", classe: "Vanguarda", avatarUrl: null, controladores: [{ userId: "u2", permissao: "editar" as const }] },
+  { id: "p2", nome: "Corvo", classe: "Infiltrador", avatarUrl: null, controladores: [{ userId: "u3", permissao: "editar" as const }] },
+  { id: "p3", nome: "Rook", classe: "Combatente", avatarUrl: null, controladores: [{ userId: "u2", permissao: "editar" as const }] },
+];
+const CONVITES_DA_MESA = [
+  { id: "c1", label: "Grupo da terça", kind: "clean" as const, email: null, ativo: true, criadoEm: "2026-12-10T12:00:00Z", expiraEm: null, ativadoEm: null },
+];
 
 export function VitrineParticipantes() {
   const [papel, setPapel] = useState<"narrator" | "player">("narrator");
-  const f = useMemo(() => fixturesDoPainel(papel), [papel]);
+  const [presenca, setPresenca] = useState<"subscribed" | "connecting" | "error">("subscribed");
+  const [aberta, setAberta] = useState(false);
+  const sessao = useMemo(() => ({ ...sessaoFalsa(papel), presenceSyncStatus: presenca }) as CampaignSessionValue, [papel, presenca]);
   return (
     <>
       <Papeis papel={papel} onMudar={setPapel} />
-      <span className="gal-nota">
-        Roster e presença vêm do contexto de sessão (Gabi e Vitor online, Lia ausente). Como
-        JOGADOR, a leitura de controles não cobre a campanha inteira (`completo: false`) — e a aba
-        então não afirma nada sobre as outras linhas, em vez de mostrar zero.
-      </span>
-      <ColunaDoPainel papel={papel}>
-        <ParticipantesTab
-          key={papel}
-          campaignId="galeria"
-          visivel
-          ehNarrador={papel === "narrator"}
-          onAbrirConvites={SEM_EFEITO}
-          fixtureVisual={f.participantes}
-        />
-      </ColunaDoPainel>
+      <div className="gal-abas" role="group" aria-label="Presença">
+        {([["subscribed", "Sincronizada"], ["connecting", "Conectando"], ["error", "Indisponível"]] as const).map(([v, r]) => (
+          <button key={v} type="button" className="gal-aba" aria-selected={presenca === v} onClick={() => setPresenca(v)}>{r}</button>
+        ))}
+      </div>
+      <span className="gal-nota">Janela do Menu da mesa, com dados fixos. As ações vão ao servidor e falham aqui.</span>
+      <button type="button" className="gal-aba" onClick={() => setAberta(true)} data-testid="galeria-abrir-participantes">Abrir janela</button>
+      {aberta && (
+        <CampaignSessionContext.Provider value={sessao}>
+          <JanelaParticipantes key={papel + presenca} campaignId="galeria" onFechar={() => setAberta(false)} onAbrirFicha={SEM_EFEITO}
+            fixture={{ personagens: PERSONAGENS_DA_MESA, convites: CONVITES_DA_MESA }} />
+        </CampaignSessionContext.Provider>
+      )}
     </>
   );
 }

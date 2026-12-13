@@ -137,6 +137,8 @@ export interface ConsoleApi {
     modificador: number;
     cd: number | null;
     dados?: number[];
+    /** A face do Dado de Sobrecarga, que o magista rola junto (cap. 13). */
+    dadoSobrecarga?: number | null;
     visibilidade: TableLogVisibility;
     /**
      * O que a pessoa QUIS rolar, quando isso não é a própria perícia:

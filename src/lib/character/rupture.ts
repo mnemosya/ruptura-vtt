@@ -10,13 +10,14 @@
  *
  * Regra seguida (PRD 10.6, "No fim de uma cena em que o personagem
  * chegou a 3 sobrecargas"):
- *   1. Reduz Integridade em valor igual ao número da Ruptura
+ *   1. Reduz Integridade em valor igual ao número da Ruptura, se ela ainda
+ *      não foi cobrada quando o limite foi alcançado (`ruptura_integridade`).
  *      (`ruptura_nivel_pendente` — hoje sempre 1, ver overload.ts:
  *      "sem modelo real de nível de Ruptura ainda"; fallback seguro 1
  *      com warning se o campo estiver ausente, como pedido).
- *   2. Aumenta Mana MÁXIMA em Ânimo + 2 (acumulado em
+ *   2. Aumenta Mana MÁXIMA em 1d4 (acumulado em
  *      `mana_bonus_ruptura`, somado pelo `computeDerivedStats` —
- *      nunca um número solto, nunca altera o atributo Ânimo).
+ *      nunca um número solto).
  *   3/4. Marca/Traço ficam como pendência narrativa em texto livre
  *      (`pending_rupture_choices`) — nunca exigidos na hora.
  *   Integridade a 0 libera Última Vontade (`ultima_vontade_pendente`).
@@ -62,9 +63,9 @@ export function getIntegrityBand(value: number): IntegrityBand {
   return { label: "fim_da_ficha", texto: "Fim da ficha" };
 }
 
-/** Ânimo + 2 (PRD 10.6) — nunca lê/altera outro campo do personagem. */
-export function getRuptureManaBonus(character: Pick<Character, "atributos">): number {
-  return character.atributos.animo + 2;
+/** Mana máxima que a consolidação concede: 1d4 (cap. 18). */
+export function getRuptureManaBonus(rng: () => number = Math.random): number {
+  return 1 + Math.floor(rng() * 4);
 }
 
 export function createPendingRuptureChoice(params: { ruptureLevel: number; scene: number; nowIso: string }): PendingRuptureChoice {
@@ -115,9 +116,11 @@ export function resolvePendingRupture(character: Character, params: { scene: num
     };
   }
 
-  const integridadeAntes = character.recursos_atuais?.integridade ?? 0;
-  const integridadeDepois = Math.max(0, integridadeAntes - info.level);
-  const manaBonusAplicado = getRuptureManaBonus(character);
+  const atual = character.recursos_atuais?.integridade ?? 0;
+  const cobrada = character.ruptura_integridade;
+  const integridadeAntes = cobrada?.antes ?? atual;
+  const integridadeDepois = cobrada ? atual : Math.max(0, atual - info.level);
+  const manaBonusAplicado = integridadeDepois === 0 ? 0 : getRuptureManaBonus();
   const manaMaxBonusDepois = manaMaxBonusAntes + manaBonusAplicado;
   const ultimaVontadePendente = character.ultima_vontade_pendente === true || integridadeDepois === 0;
 
@@ -143,6 +146,7 @@ export function resolvePendingRupture(character: Character, params: { scene: num
     mana_bonus_ruptura: manaMaxBonusDepois,
     ruptura_pendente: false,
     ruptura_nivel_pendente: 0,
+    ruptura_integridade: null,
     ultima_vontade_pendente: ultimaVontadePendente,
     pending_rupture_choices: [...(character.pending_rupture_choices ?? []), pendingChoice],
     historico_ruptura: [...(character.historico_ruptura ?? []), historicoEntry],

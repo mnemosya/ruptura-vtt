@@ -1648,17 +1648,26 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
      duas selecionadas enquanto o painel novo montava. */
   transition: none;
 }
-/* Compensa a área vazia do SVG e as silhuetas finas no botão de 36px. */
-.rc-tabrail-btn[data-aba="classe"] { --rc-icone-aba: 19px; }
-.rc-tabrail-btn[data-aba="personagem"],
-.rc-tabrail-btn[data-aba="mochila"],
-.rc-tabrail-btn[data-aba="caracteristicas"],
-.rc-tabrail-btn[data-aba="ruptura"] { --rc-icone-aba: 21px; }
-.rc-tabrail-btn[data-aba="magias"],
-.rc-tabrail-btn[data-aba="acoes"] { --rc-icone-aba: 21px; }
+/* Mesmo tamanho visual: cada valor desconta a folga do SVG e compensa a forma
+   do desenho (alvo de ~16px de lado, no máximo 18,5px). Ícone novo entra aqui. */
+.rc-tabrail-btn[data-aba="personagem"] { --rc-icone-aba: 22px; }
+.rc-tabrail-btn[data-aba="equipamentos"] { --rc-icone-aba: 19px; }
+.rc-tabrail-btn[data-aba="mochila"] { --rc-icone-aba: 20.5px; }
+.rc-tabrail-btn[data-aba="escalpos"] { --rc-icone-aba: 17px; }
+.rc-tabrail-btn[data-aba="magias"] { --rc-icone-aba: 20.5px; }
+.rc-tabrail-btn[data-aba="acoes"] { --rc-icone-aba: 23px; }
+.rc-tabrail-btn[data-aba="ruptura"] { --rc-icone-aba: 22.5px; }
+.rc-tabrail-btn[data-aba="caracteristicas"] { --rc-icone-aba: 22.5px; }
+.rc-tabrail-btn[data-classe="ancora"] { --rc-icone-aba: 25px; }
+.rc-tabrail-btn[data-classe="cacador"] { --rc-icone-aba: 21px; }
+.rc-tabrail-btn[data-classe="combatente"] { --rc-icone-aba: 23.5px; }
+.rc-tabrail-btn[data-classe="face"] { --rc-icone-aba: 21.5px; }
+.rc-tabrail-btn[data-classe="infiltrador"] { --rc-icone-aba: 22.5px; }
+.rc-tabrail-btn[data-classe="tecnico"] { --rc-icone-aba: 23.5px; }
+.rc-tabrail-btn[data-classe="vanguarda"] { --rc-icone-aba: 21px; }
 .rc-tabrail-btn > svg {
-  width: var(--rc-icone-aba, 18px);
-  height: var(--rc-icone-aba, 18px);
+  width: var(--rc-icone-aba, 21px);
+  height: var(--rc-icone-aba, 21px);
   flex: none;
 }
 .rc-tabrail .rc-tabrail-btn:hover { color: #cfeff4; border-color: transparent; background: rgba(0, 212, 255, .07); border-radius: 0 10px 0 0 !important; corner-shape: bevel !important; }

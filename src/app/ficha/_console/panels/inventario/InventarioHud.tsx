@@ -2,11 +2,11 @@
 
 import { estiloCategoria } from "../../../../_design/itemCategoryColors";
 import { AcaoPrincipalMenuItemHud, CabecalhoMenuItemHud } from "../hud/MenuContextoHud";
-import { FichaItemModal, type PecaHud } from "../hud/EquipamentoHud";
+import { FichaItemModal, IconeDoEncaixe, type EncaixeHud, type PecaHud } from "../hud/EquipamentoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import { IconeLinhaLista, LinhaLista } from "../LinhaLista";
 import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, Hand, ListChecks, Package, Search, Shirt, Trash2, Users, Warehouse, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, ListChecks, Search, Shirt, Trash2, Warehouse, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ItemCategoryIcon } from "../../../../_design/itemIcons";
 
@@ -849,15 +849,28 @@ function rotuloDestino(d: DestinoHud): string {
   return `Equipar: ${lugar}`;
 }
 
-/** Ícone de cada destino no menu "⋯". */
+/** Ícone da aba Bando (`public/vtt/trilha-compacta/aba-bando.svg`), inline para herdar cor e hover do menu. */
+function IconeBando() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <g transform="translate(1.826 1.826) scale(0.39130)">
+        <path d="M48,47h-2V18H8H6v29H4c-0.5,0-1,0.5-1,1c0,0.6,0.5,1,1,1h44c0.5,0,1-0.4,1-1C49,47.5,48.5,47,48,47z M32,47H20V33c0-3.3,2.7-6,6-6s6,2.7,6,6V47z" />
+        <polygon points="44.2,3 7.8,3 7,6 45,6" /><polygon points="45.6,8 6.4,8 5.6,11 46.4,11" /><polygon points="46.9,13 5.1,13 4.3,16 47.7,16" />
+      </g>
+    </svg>
+  );
+}
+
+/** Ícone de cada destino no menu "⋯" — o mesmo do lugar: o encaixe da aba Equipamentos, a aba Bando. */
+const ENCAIXES_ICONE = new Set(["arma_primaria", "arma_secundaria", "acesso_rapido_1", "acesso_rapido_2", "traje", "suporte_municao", "acessorio_1", "acessorio_2", "estrutura_dorsal", "locomocao", "mochila_equipada", "cabeca", "tronco", "membro_superior", "membro_inferior"]);
 function iconeDestino(d: DestinoHud) {
   if (d.icone) return d.icone;
-  if (d.id === "bando") return <Users aria-hidden="true" />;
+  if (d.id === "bando") return <IconeBando />;
   if (d.id === "abrigo") return <Warehouse aria-hidden="true" />;
-  if (d.id === "mochila") return <Package aria-hidden="true" />;
-  if (d.id.startsWith("suporte:")) return <ArrowRightLeft aria-hidden="true" />;
-  if (d.id.startsWith("acesso_rapido")) return <Zap aria-hidden="true" />;
-  if (d.id.startsWith("arma_") || d.id === "escudo") return <Hand aria-hidden="true" />;
+  if (d.id === "mochila") return <IconeDoEncaixe encaixe="mochila_equipada" size={16} />;
+  if (d.id.startsWith("suporte:")) return <IconeDoEncaixe encaixe="suporte_municao" size={16} />;
+  if (d.id === "escudo") return <IconeDoEncaixe encaixe="arma_secundaria" size={16} />;
+  if (ENCAIXES_ICONE.has(d.id)) return <IconeDoEncaixe encaixe={d.id as EncaixeHud} size={16} />;
   return <Shirt aria-hidden="true" />;
 }
 

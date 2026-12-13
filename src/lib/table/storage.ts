@@ -359,7 +359,7 @@ export async function listLogsForViewer(campaignId: string, viewer: LogViewer = 
   return all.filter((entry) => {
     if (entry.visibility === "public") return true;
     if (entry.visibility === "gm") return isOwner; // jogador nunca vê gm
-    return viewerUserId != null && entry.created_by_user_id === viewerUserId;
+    return viewerUserId != null && (entry.created_by_user_id === viewerUserId || entry.recipient_user_id === viewerUserId);
   });
 }
 

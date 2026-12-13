@@ -33,7 +33,11 @@ export interface Campaign {
   cover_path?: string | null;
 }
 
-/** Visibilidade de uma entrada de log — hoje é só um campo de dados, sem filtro de RLS (ver migration). */
+/**
+ * Visibilidade de uma entrada de log, filtrada pela RLS de `table_logs`
+ * (20261007120000, 20261018120000). `private` com `recipient_user_id` é
+ * sussurro: lido só por quem escreveu e pelo destinatário (20261213010000).
+ */
 export const TABLE_LOG_VISIBILITIES = ["public", "private", "gm"] as const;
 export type TableLogVisibility = (typeof TABLE_LOG_VISIBILITIES)[number];
 
@@ -57,6 +61,8 @@ export interface TableLogEntry {
   created_at: string;
   /** Conta autenticada que gerou o evento. Null em logs antigos anteriores ao login obrigatório. */
   created_by_user_id: string | null;
+  /** Destinatário de um sussurro (migration 20261213010000). Só em linha `private`. */
+  recipient_user_id?: string | null;
   /** Fixado no topo do chat (migration 0152). Ausente em logs lidos antes da coluna existir. */
   pinned_at?: string | null;
   pinned_by?: string | null;

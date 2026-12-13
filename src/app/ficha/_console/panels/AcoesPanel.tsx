@@ -29,10 +29,10 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown, Crosshair, LayoutGrid, List, Lock, Star, Sword, X } from "lucide-react";
+import { ChevronDown, Crosshair, LayoutGrid, List, Star, Sword, X } from "lucide-react";
 import catalogoJson from "../../../../../content/v12/db_acoes_v1_2.json";
 import {
-  buscarAcoes, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type CustoAcaoV12, type OpcaoAcaoV12, type CatalogoAcoesV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
+  buscarAcoes, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type OpcaoAcaoV12, type CatalogoAcoesV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
 } from "../../../../lib/character/abaAcoes";
 import { ehCuraHabilidade } from "../../../../lib/character/classAbilityLog";
 import { oxanium } from "../../../_design/oxanium";
@@ -148,24 +148,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
     saidaRef.current = setTimeout(() => { saidaRef.current = null; setFechando(false); setAberta(null); }, 200);
   }, []);
 
-  // Prévia do custo nos recursos do topo: marca os losangos que a ação gastaria.
-  const recPa = useRef<HTMLDivElement | null>(null);
-  const recReacao = useRef<HTMLDivElement | null>(null);
-  const previa = useCallback((custo: CustoAcaoV12 | null) => {
-    const marcar = (el: HTMLDivElement | null, n: number) => {
-      if (!el) return;
-      const pips = [...el.querySelectorAll<HTMLElement>(".ha-pip")];
-      pips.forEach((pip) => pip.removeAttribute("data-previa"));
-      el.removeAttribute("data-falta");
-      if (!n) return;
-      const cheios = pips.filter((pip) => !pip.hasAttribute("data-gasto"));
-      cheios.slice(Math.max(0, cheios.length - n)).forEach((pip) => pip.setAttribute("data-previa", ""));
-      if (n > cheios.length) el.setAttribute("data-falta", "");
-    };
-    marcar(recPa.current, custo?.reacao ? 0 : custo?.pa ?? 0);
-    marcar(recReacao.current, custo?.reacao ?? 0);
-  }, []);
-  const abrirGaveta = useCallback((i: ItemAbaAcao) => { cancelarSaida(); setFechando(false); previa(null); setAberta(i); }, [previa]);
+  const abrirGaveta = useCallback((i: ItemAbaAcao) => { cancelarSaida(); setFechando(false); setAberta(i); }, []);
   /** Repetições no turno (Deslocar: +1 PA a cada uma). Zera quando o PA volta ao início. */
   const [repeticoes, setRepeticoes] = useState<Record<string, number>>({});
   const paGastos = api.character.estado_jogo?.pa_gastos ?? 0;
@@ -312,7 +295,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
   const r = aba.recursos;
   /** O custo mínimo passa do que resta? Só apaga o número no cartão — a ação segue disponível. */
   const falta = (i: ItemAbaAcao) => i.acao.custo.reacao ? i.acao.custo.reacao > r.reacoes.restantes : typeof i.acao.custo.pa === "number" && i.acao.custo.pa > r.pa.restantes;
-  const cartao = (i: ItemAbaAcao, semIcone?: boolean) => <Cartao key={i.chave} emLista={visao === "lista"} item={i} semIcone={semIcone} falta={falta(i)} onPrevia={previa} onAbrir={() => abrirGaveta(i)} onFixar={leitura ? undefined : () => alternarFixada(i.chave)} />;
+  const cartao = (i: ItemAbaAcao, semIcone?: boolean) => <Cartao key={i.chave} emLista={visao === "lista"} item={i} semIcone={semIcone} falta={falta(i)} onAbrir={() => abrirGaveta(i)} onFixar={leitura ? undefined : () => alternarFixada(i.chave)} />;
 
   return (
     <section className="rc-eq-outer" aria-label="Ações">
@@ -332,19 +315,11 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
           </div>
 
           <div className="ha-recursos">
-            <Recurso rotulo="PA" atual={r.pa.restantes} max={r.pa.max} forma="losango" refEl={recPa} />
-            {cena === "combate" && <Recurso rotulo="Reação" atual={r.reacoes.restantes} max={r.reacoes.total} forma="losango" refEl={recReacao} />}
             {cena === "trama" && r.trama && <>
               <Barra rotulo="RAM" atual={r.trama.ram} max={r.trama.ramMax} cor="#00d4ff" />
               <Barra rotulo="Detecção" atual={r.trama.deteccao} max={r.trama.limite ?? 10} cor={r.trama.limite && r.trama.deteccao >= r.trama.limite - 2 ? "#ff5f74" : "#ff8a1f"} />
               <div className="ha-rec" aria-label={`Rastro: ${r.trama.rastro}`}><b className="ha-rec-num ha-rec-num--cena">{r.trama.rastro}</b><span className="ha-rec-lado"><span className="ha-rec-rot">Rastro</span></span></div>
             </>}
-            {cena === "trama" && !r.trama && (
-              <div className="ha-rec ha-rec--off">
-                <Lock size={18} aria-hidden="true" />
-                <span className="ha-rec-lado"><span className="ha-rec-rot">Sessão</span><b className="ha-estado">{avisoCena ? "sem acesso" : "desconectada"}</b></span>
-              </div>
-            )}
             <div className="ha-ferr">
               <BuscaHud rotulo="Buscar ação" placeholder="Buscar ação nas três cenas…" busca={busca} onBuscar={setBusca} inputRef={buscaRef} atalho="/" />
               <div className="ha-visao" role="group" aria-label="Visualização">
@@ -371,7 +346,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
               {atacar && ataques.length > 0 && (
                 <Secao titulo="Na mão" nota="armas empunhadas" cor={COR_CENA.combate} aberta={!fechados.has("na-mao")} onAlternar={() => alternar("na-mao")}>
                   <div className="ha-grade">
-                    {ataques.map((a) => <CartaoArma key={a.instanceId ?? a.nome} emLista={visao === "lista"} ataque={a} bonus={api.character.pericias?.[a.periciaId] ?? 0} acao={atacar} falta={falta(atacar)} leitura={leitura} onPrevia={previa} onAtacar={() => { previa(null); onAtacar(a.instanceId); }} />)}
+                    {ataques.map((a) => <CartaoArma key={a.instanceId ?? a.nome} emLista={visao === "lista"} ataque={a} bonus={api.character.pericias?.[a.periciaId] ?? 0} acao={atacar} falta={falta(atacar)} leitura={leitura} onAtacar={() => { onAtacar(a.instanceId); }} />)}
                   </div>
                 </Secao>
               )}
@@ -426,38 +401,6 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
 
 // ---------------------------------------------------------------------------
 
-const SUAVE = "cubic-bezier(.16,1,.3,1)";
-
-function Recurso({ rotulo, atual, max, forma, refEl }: { rotulo: string; atual: number; max: number; forma: "losango"; refEl?: React.MutableRefObject<HTMLDivElement | null> }) {
-  const raiz = useRef<HTMLDivElement | null>(null);
-  const anterior = useRef(atual);
-  // Gastar/recuperar: o número troca com um passo e o losango que mudou estala.
-  // Web Animations, pra não depender de re-render nem remontar nada.
-  useEffect(() => {
-    const de = anterior.current;
-    anterior.current = atual;
-    const el = raiz.current;
-    if (de === atual || !el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const gastou = atual < de;
-    el.querySelector(".ha-rec-num")?.animate([{ opacity: .2, transform: `translateY(${gastou ? -8 : 8}px)` }, { opacity: 1, transform: "none" }], { duration: 340, easing: SUAVE });
-    const pips = el.querySelectorAll(".ha-pip");
-    for (let i = Math.min(de, atual); i < Math.max(de, atual); i++) {
-      pips[i]?.animate(gastou
-        ? [{ transform: "rotate(45deg) scale(2)", opacity: .9 }, { transform: "rotate(45deg) scale(1)", opacity: 1 }]
-        : [{ transform: "rotate(45deg) scale(.2)", opacity: 0 }, { transform: "rotate(45deg) scale(1)", opacity: 1 }], { duration: 420, easing: SUAVE });
-    }
-  }, [atual]);
-  return (
-    <div className="ha-rec" ref={(n) => { raiz.current = n; if (refEl) refEl.current = n; }} aria-label={`${rotulo}: ${atual} de ${max}`}>
-      <Contagem atual={atual} max={max} />
-      <span className="ha-rec-lado">
-        <span className="ha-rec-rot">{rotulo}</span>
-        <span className="ha-pips">{Array.from({ length: max }, (_, i) => <i key={i} className={`ha-pip ha-pip--${forma}`} data-gasto={i >= atual || undefined} />)}</span>
-      </span>
-    </div>
-  );
-}
-
 function Barra({ rotulo, atual, max, cor }: { rotulo: string; atual: number; max: number; cor: string }) {
   return (
     <div className="ha-rec" style={{ ["--ha-k" as string]: cor }} aria-label={`${rotulo}: ${atual} de ${max}`}>
@@ -508,7 +451,8 @@ function Custo({ valor, unidade, ram, falta }: { valor: string; unidade: string;
       <span>
         {/* Custo em losangos: aparece na visão em lista, no lugar do número. "1–2" = um cheio e um vazado. */}
         {unidade === "PA" && /^\d/.test(valor) && (() => { const [min, max] = valor.split("–").map(Number); return <span className="ha-custo-pips" aria-hidden="true">{Array.from({ length: max || min }, (_, n) => <i key={n} data-vazio={n >= min || undefined} />)}</span>; })()}
-        <b>{valor}</b><small>{unidade}</small>
+        {/* Reação é sempre uma: basta o nome. */}
+        {!(unidade === "Reação" && valor === "1") && <b>{valor}</b>}<small>{unidade}</small>
       </span>
       {ram != null && <span><b className="ha-ram">{ram}</b><small>RAM</small></span>}
     </span>
@@ -523,20 +467,20 @@ function IconeAvisoAcao() {
   );
 }
 
-function Cartao({ emLista, item, onAbrir, onFixar, semIcone, falta, onPrevia }: { emLista: boolean; item: ItemAbaAcao; onAbrir: () => void; onFixar?: () => void; semIcone?: boolean; falta?: boolean; onPrevia?: (custo: CustoAcaoV12 | null) => void }) {
+function Cartao({ emLista, item, onAbrir, onFixar, semIcone, falta }: { emLista: boolean; item: ItemAbaAcao; onAbrir: () => void; onFixar?: () => void; semIcone?: boolean; falta?: boolean }) {
   const descricaoId = useId();
   const Ic = iconeDaAcao(item.acao.slug, !!item.acao.classe);
   const avisos = item.avisos.filter((a) => a.alcance === "acao");
   return (
     <div className="ha-card-wrap" style={{ ["--ha-k" as string]: corDoGrupo(item.acao.grupo, item.acao.cena) }}>
       <LinhaLista as="div" ativa={emLista} data-linha-hover={emLista || undefined} className="ha-card" data-ativa={item.ativa || undefined} data-com-icone={!semIcone || undefined}
-        onMouseEnter={onPrevia ? () => onPrevia(item.acao.custo) : undefined} onMouseLeave={onPrevia ? () => onPrevia(null) : undefined}
+       
         onContextMenu={onFixar ? (e) => { e.preventDefault(); onFixar(); } : undefined}>
         <IconeLinhaLista ativa={emLista} className="ha-ic" aria-hidden="true"><Ic size={20} strokeWidth={1.6} /></IconeLinhaLista>
         <span className="ha-txt">
           <span className={`ha-nome${emLista ? " linha-lista-titulo" : ""}`}>
             <button type="button" className="ha-abrir" aria-describedby={descricaoId} onClick={onAbrir}
-              onFocus={onPrevia ? () => onPrevia(item.acao.custo) : undefined} onBlur={onPrevia ? () => onPrevia(null) : undefined}>
+             >
               {item.acao.nome}
             </button>
             {avisos.length > 0 && <span className="ha-aviso" data-dica={avisos.map((a) => a.texto).join(" · ")} aria-label={`Aviso: ${avisos.map((a) => a.texto).join(". ")}`}>
@@ -559,15 +503,15 @@ function Cartao({ emLista, item, onAbrir, onFixar, semIcone, falta, onPrevia }: 
 }
 
 /** Arma empunhada: ataca com ela direto (o mesmo caminho que a gaveta de Atacar toma depois de escolher a forma). */
-function CartaoArma({ emLista, ataque, bonus, acao, falta, leitura, onPrevia, onAtacar }: {
+function CartaoArma({ emLista, ataque, bonus, acao, falta, leitura, onAtacar }: {
   emLista: boolean; ataque: AtaqueNaMao; bonus: number; acao: ItemAbaAcao; falta: boolean; leitura: boolean;
-  onPrevia: (custo: CustoAcaoV12 | null) => void; onAtacar: () => void;
+  onAtacar: () => void;
 }) {
   const Ic = ataque.forma === "À distância" ? Crosshair : Sword;
   return (
     <div className="ha-card-wrap" style={{ ["--ha-k" as string]: COR_CENA.combate }}>
       <LinhaLista ativa={emLista} data-linha-hover={emLista || undefined} type="button" className="ha-card ha-arma" data-com-icone disabled={leitura} onClick={onAtacar} aria-label={`Atacar com ${ataque.nome}`}
-        onMouseEnter={() => onPrevia(acao.acao.custo)} onMouseLeave={() => onPrevia(null)} onFocus={() => onPrevia(acao.acao.custo)} onBlur={() => onPrevia(null)}>
+       >
         <IconeLinhaLista ativa={emLista} className="ha-ic" aria-hidden="true"><Ic size={20} strokeWidth={1.6} /></IconeLinhaLista>
         <span className="ha-txt">
           <span className={`ha-nome${emLista ? " linha-lista-titulo" : ""}`}>{ataque.nome}</span>

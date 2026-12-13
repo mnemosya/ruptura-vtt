@@ -31,39 +31,36 @@ export function SurtoJanela({ usada, limite, dado, marcas, onEscolher, onFechar 
   onEscolher: (tipo: string, pontos: number) => void;
   onFechar: () => void;
 }) {
-  const restante = Math.max(0, limite - usada);
-  const ok = (s: (typeof SURTOS_SOBRECARGA)[number]) => s.custo.min <= restante && (!s.exigeMarcaId || marcas.includes(s.exigeMarcaId));
+  const ok = (s: (typeof SURTOS_SOBRECARGA)[number]) => !s.exigeMarcaId || marcas.includes(s.exigeMarcaId);
   const [nome, setNome] = useState((SURTOS_SOBRECARGA.find(ok) ?? SURTOS_SOBRECARGA[0]).nome);
   const [pts, setPts] = useState(1);
   const [enviando, setEnviando] = useState(false);
   const surto = SURTOS_SOBRECARGA.find((s) => s.nome === nome) ?? SURTOS_SOBRECARGA[0];
   const disponivel = ok(surto);
-  const maxPts = Math.min(surto.custo.max, restante);
-  const pontos = surto.custo.min === surto.custo.max ? surto.custo.min : Math.min(Math.max(pts, surto.custo.min), Math.max(surto.custo.min, maxPts));
+  const maxPts = surto.custo.max;
+  const pontos = surto.custo.min === surto.custo.max ? surto.custo.min : Math.min(Math.max(pts, surto.custo.min), maxPts);
   const depois = usada + pontos;
   const Icone = ICONE[surto.nome] ?? Zap;
   const motivo = (s: (typeof SURTOS_SOBRECARGA)[number]) =>
-    ok(s) ? "" : s.exigeMarcaId && !marcas.includes(s.exigeMarcaId) ? `Exige a Marca ${NOME_MARCA[s.exigeMarcaId] ?? s.exigeMarcaId}` : "Passaria do limite de Sobrecarga";
-  const cheio = restante === 0;
+    ok(s) || !s.exigeMarcaId ? "" : `Exige a Marca ${NOME_MARCA[s.exigeMarcaId] ?? s.exigeMarcaId}`;
+  const excedentes = Array.from({ length: Math.max(0, depois - Math.max(limite, usada)) }, (_, i) => `${Math.max(usada, limite) - limite + i + 1}d4`);
 
   return (
     <JanelaFicha
       titulo="Surto de Sobrecarga"
       tom="var(--hx-amb)"
       largura={600}
-      classe={cheio ? undefined : "pf-surto"}
+      classe="pf-surto"
       sub={[<span key="l" className="pf-tag hx-amb">Ação livre</span>, <span key="s" className="pf-tag hx-dim">Sobrecarga <b className="hx-amb">{usada}</b>/{limite}</span>]}
       onFechar={onFechar}
-      rodape={cheio ? undefined : (
+      rodape={(
         <button type="button" className="pf-rolar" disabled={!disponivel || enviando} data-testid="surto-liberar"
           onClick={() => { if (enviando || !disponivel) return; setEnviando(true); onEscolher(surto.nome, pontos); }}>
           Liberar <small>{curto(surto.nome)}</small>
         </button>
       )}
     >
-      {cheio ? (
-        <p className="pf-desc">Sobrecarga no limite ({usada}/{limite}). Novos surtos só depois de um descanso longo.</p>
-      ) : <>
+      <>
         <div className="pf-sx-lista" role="listbox" aria-label="Surtos">
           {SURTOS_SOBRECARGA.map((s) => (
             <ItemSurto key={s.nome} nome={curto(s.nome)} Icone={ICONE[s.nome] ?? Zap} custo={s.custo.min === s.custo.max ? String(s.custo.min) : `${s.custo.min}–${s.custo.max}`}
@@ -91,11 +88,14 @@ export function SurtoJanela({ usada, limite, dado, marcas, onEscolher, onFechar 
             </div>
             <div><span className="pf-tag hx-dim">Dano psíquico</span><span className="pf-sx-val">{pontos > 1 ? `${pontos} × ${dado}` : dado} <small>em PE</small></span></div>
           </div>
-          {disponivel && depois >= limite && (
-            <div className="pf-aviso" role="note">Alcança o limite: teste de Vontade CD 7 (falha: Atordoado por 1 rodada) e uma Ruptura, resolvida na aba Ruptura.</div>
+          {disponivel && excedentes.length > 0 && (
+            <div className="pf-aviso" role="note">Acima do limite: perde {excedentes.join(" + ")} de Integridade.</div>
+          )}
+          {disponivel && usada < limite && depois >= limite && (
+            <div className="pf-aviso" role="note">Alcança o limite: Ruptura, com perda de Integridade na hora.</div>
           )}
         </section>
-      </>}
+      </>
     </JanelaFicha>
   );
 }

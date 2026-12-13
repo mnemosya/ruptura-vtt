@@ -278,9 +278,16 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
     setTipoVisto(t.tipo);
   }
 
-  function concluir() {
-    if (!traco || !api.ruptura) return;
-    const falha = api.ruptura.resolver({ marcaId, marcaMagia: marca.pedeMagia ? marcaMagia : undefined, traco });
+  const concluindo = useRef(false);
+  async function concluir() {
+    if (!traco || !api.ruptura || concluindo.current) return;
+    concluindo.current = true;
+    // O 1d4 de Mana máxima cai nos dados da mesa, para todos verem.
+    const manaRolado = rolarNaMesa
+      ? await rolarNaMesa([{ id: "ruptura-mana", sides: 4 }], "#2ad4ff").then((d) => d[0]?.value).catch(() => undefined)
+      : undefined;
+    concluindo.current = false;
+    const falha = api.ruptura.resolver({ marcaId, marcaMagia: marca.pedeMagia ? marcaMagia : undefined, traco, manaRolado });
     if (falha) { setErro(falha); return; }
     setConcluida(`Ruptura ${romano(previa.numero)} gravada: ${marca.nome} · ${tracoAtual?.nome ?? ""}`);
     setPasso("visao");
@@ -459,11 +466,11 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
 
       <section className="rp-hero" data-pendente={pendente || undefined}>
         <div className="rp-anel">
-          <AnelIntegridade atual={integAtual} max={integMax} perda={pendente ? previa.perda : 0} />
+          <AnelIntegridade atual={integAtual} max={integMax} perda={pendente && !previa.cobrada ? previa.perda : 0} />
           <div className="rp-anel-centro">
             <span className="rp-k">Integridade</span>
             <span className="rp-integ"><b>{integAtual}</b><small>/{integMax}</small></span>
-            {pendente ? (
+            {pendente && !previa.cobrada ? (
               <span className="rp-integ-depois"><span><i aria-hidden="true">▸</i> {previa.integridadeDepois}</span><span className="rp-k rp-k-am">após a Ruptura {romano(previa.numero)}</span></span>
             ) : (
               <span className="rp-k rp-integ-faixa" data-faixa={faixaAgora}>{getIntegrityBand(integAtual).texto}</span>
@@ -474,21 +481,20 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
         <div className="rp-hero-lado">
           <div className="rp-stats">
             <Stat rotulo="Rupturas" valor={sofridas} sub={sofridas === 1 ? "sofrida" : "sofridas"} />
-            <Stat rotulo="Próxima custa" valor={`−${previa.perda}`} tom="am" sub="de Integridade" />
+            <Stat rotulo="Próxima custa" valor={`−${previa.perda + (pendente && previa.cobrada ? 1 : 0)}`} tom="am" sub="de Integridade" />
             <Stat rotulo="Sobrecarga" valor={<>{usada}<small>/{api.limiteSobrecarga}</small></>} sub={limiteFuturo ? `limite ${limiteFuturo} após descanso longo` : "limite do dia"} />
-            <Stat rotulo="Mana máx." valor={`+${c.mana_bonus_ruptura ?? 0}`} tom="cy" sub={`+${previa.manaBonus} por Ruptura`} />
+            <Stat rotulo="Mana máx." valor={`+${c.mana_bonus_ruptura ?? 0}`} tom="cy" sub="+1d4 por Ruptura" />
           </div>
           {pendente ? (
             <div className="rp-cta">
-              <button type="button" className="rp-btn rp-btn-grande" onClick={abrirResolucao} disabled={leitura} data-testid="ruptura-resolver">
-                Resolver Ruptura {romano(previa.numero)}
-              </button>
-              {previa.ultimaVontade && (
-                <p className="rp-nota" data-alerta>Esta Ruptura leva a Integridade a 0: resolva já. Em seguida vem a Última Vontade.</p>
-              )}
-              {!previa.ultimaVontade && (
+              {previa.cobrada && previa.ultimaVontade ? (
+                <p className="rp-nota" data-alerta>Integridade 0: Última Vontade.</p>
+              ) : <>
+                <button type="button" className="rp-btn rp-btn-grande" onClick={abrirResolucao} disabled={leitura} data-testid="ruptura-resolver">
+                  Resolver Ruptura {romano(previa.numero)}
+                </button>
                 <p className="rp-nota">Resolva esta Ruptura ao final da cena.</p>
-              )}
+              </>}
             </div>
           ) : concluida ? (
             <p className="rp-status">{concluida}</p>
@@ -644,7 +650,7 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
           <dl className="rp-ficha-dados">
             <div><dt>Integridade</dt><dd>{base} ▸ <b className="rp-am">{depois}</b></dd></div>
             <div><dt>Faixa depois</dt><dd>{getIntegrityBand(depois).texto}</dd></div>
-            <div><dt>Mana máx.</dt><dd className="rp-cy">+{previa.manaBonus}</dd></div>
+            <div><dt>Mana máx.</dt><dd className="rp-cy">+1d4</dd></div>
             <div><dt>Ganha</dt><dd>1 Marca · 1 Traço</dd></div>
           </dl>
           {depois === 0 && <p className="rp-ficha-texto rp-perigo">Ela leva a Integridade a 0: viria a Última Vontade.</p>}
