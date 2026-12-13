@@ -4,8 +4,7 @@
  * AS JANELAS DA MESA — quem está aberto, num lugar só.
  *
  * Elas nasceram dentro do `PainelVtt` porque as portas eram todas de
- * lá (a aba Participantes abre "Jogadores e convites", a aba
- * Personagens abre a lista inteira…). Agora o MENU DA MESA abre as
+ * lá (a aba Personagens abre a lista inteira…). Agora o MENU DA MESA abre as
  * mesmas janelas, e ele vive no trilho de ferramentas, do outro lado
  * da tela — duas portas para o mesmo cômodo, com o estado numa delas.
  *
@@ -23,7 +22,6 @@ export type JanelaDaMesa =
   | "personagens"
   | "compendio"
   | "participantes"
-  | "convites"
   | "mercado"
   | "livro"
   | "conteudo"

@@ -4936,6 +4936,12 @@ export function VttClient({
     centralizarCameraEmHex(token.pos);
   }, [tokenPorId, centralizarCameraEmHex]);
 
+  /** Token de um personagem na cena aberta — o "Localizar" da janela Participantes. */
+  const tokenDoPersonagem = useCallback(
+    (characterId: string) => tokensApresentacao.find((t) => t.characterId === characterId)?.id ?? null,
+    [tokensApresentacao],
+  );
+
 
   useEffect(() => {
     const sceneId = estadoCena?.cena.id;
@@ -7191,6 +7197,7 @@ export function VttClient({
           if (!p && fluxoTokenRef.current?.fase === "posicionando") setFluxoToken(null);
         }}
         onFocarToken={focarTokenPeloPainel}
+        tokenDoPersonagem={tokenDoPersonagem}
         onAbaVisivel={setAbaPainel}
         imagens={{
           biblioteca: imgs.biblioteca,

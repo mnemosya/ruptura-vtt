@@ -24,13 +24,12 @@
  */
 
 import { useRef } from "react";
-import { Archive, ChevronLeft, ChevronRight, Tent, MessageSquare, UsersRound, Users, BookText, Images } from "lucide-react";
+import { Archive, ChevronLeft, ChevronRight, Tent, MessageSquare, Users, BookText, Images } from "lucide-react";
 import { ABAS_ORDEM, ROTULO_ABA, proximaAbaPorSeta, type AbaId } from "./tipos";
 
 const ICONE: Record<AbaId, typeof MessageSquare> = {
   chat: MessageSquare,
   personagens: Users,
-  participantes: UsersRound,
   bando: Tent,
   compendio: BookText,
   imagens: Images,

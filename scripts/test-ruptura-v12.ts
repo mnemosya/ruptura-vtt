@@ -5,6 +5,7 @@ import {
   limiteSobrecarga,
   previaRuptura,
   removerUltimoSurto,
+  receberSobrecarga,
   resetOverloadForLongRest,
   resolverRupturaV12,
   rupturasSofridas,
@@ -45,12 +46,12 @@ assert.equal(protecao.character.recursos_atuais?.pv_temporario, 3);
 const comReserva = { ...semSobrecarga, historico_ruptura: [{ marcaId: "reserva_excedente" }] } as Character;
 assert.equal(useOverloadSurge(comReserva, "Surto de Energia", nowIso, () => 0).character.recursos_atuais?.mana_temporaria, 7);
 
-// 1ª Ruptura: −1 Integridade, Mana + Ânimo + 2, limite 3 → 4 só depois do descanso longo.
+// 1ª Ruptura: −1 Integridade, Mana + 1d4, limite 3 → 4 só depois do descanso longo.
 const p1 = previaRuptura(base);
-assert.deepEqual([p1.numero, p1.integridadeAntes, p1.integridadeDepois, p1.manaBonus, p1.limiteAntes, p1.limiteDepois], [1, 14, 13, 4, 3, 4]);
-const r1 = ok(resolverRupturaV12(base, { marcaId: "carapaca_arcana", traco: { tipo: 1, numero: 2 } }, { nowIso }));
+assert.deepEqual([p1.numero, p1.integridadeAntes, p1.integridadeDepois, p1.limiteAntes, p1.limiteDepois], [1, 14, 13, 3, 4]);
+const r1 = ok(resolverRupturaV12(base, { marcaId: "carapaca_arcana", traco: { tipo: 1, numero: 2 }, manaRolado: 3 }, { nowIso }));
 assert.equal(r1.character.recursos_atuais?.integridade, 13);
-assert.equal(r1.character.mana_bonus_ruptura, 4);
+assert.equal(r1.character.mana_bonus_ruptura, 3);
 assert.equal(r1.character.ruptura_pendente, false);
 assert.equal(rupturasSofridas(r1.character), 1);
 assert.equal(limiteSobrecarga(r1.character), 3, "limite novo ainda não vale");
@@ -95,5 +96,32 @@ assert.equal(desfeito.sobrecarga_usada_dia, 2);
 assert.equal(desfeito.ruptura_pendente, false);
 const doisSurtos = removerUltimoSurto({ ...base, sobrecarga_usada_dia: 2, ruptura_pendente: false }, 3);
 assert.equal(doisSurtos.sobrecarga_usada_dia, 1);
+
+// Sem teto: o 4º ponto com limite 3 custa 1d4, o 5º 2d4; desfazer devolve a Integridade.
+const noLimite = { ...base, sobrecarga_usada_dia: 3, ruptura_pendente: false, recursos_atuais: { ...base.recursos_atuais!, integridade: 10 } } as Character;
+const quarto = receberSobrecarga(noLimite, 3, () => 0.99);
+const quinto = receberSobrecarga(quarto.character, 3, () => 0);
+assert.deepEqual([quarto.dados, quinto.dados], [[4], [1, 1]]);
+assert.equal(quinto.character.recursos_atuais?.integridade, 4);
+assert.equal(quinto.character.ruptura_pendente, false, "passar do limite não provoca nova Ruptura");
+assert.equal(removerUltimoSurto(quinto.character, 3).recursos_atuais?.integridade, 6);
+assert.ok(useOverloadSurge(noLimite, "Surto de Energia", nowIso, () => 0).surge, "Surto acima do limite é permitido");
+
+// A Ruptura cobra na hora; consolidar não cobra de novo, e o ponto desfeito devolve.
+const antesDoLimite = { ...base, sobrecarga_usada_dia: 2, ruptura_pendente: false, recursos_atuais: { ...base.recursos_atuais!, integridade: 10 } } as Character;
+const rompeu = receberSobrecarga(antesDoLimite, 3).character;
+assert.equal(rompeu.recursos_atuais?.integridade, 9);
+assert.equal(removerUltimoSurto(rompeu, 3).recursos_atuais?.integridade, 10);
+assert.equal(removerUltimoSurto(rompeu, 3).ruptura_pendente, false);
+const consolidada = ok(resolverRupturaV12(rompeu, { marcaId: "sussurro_arcano", traco: { tipo: 1, numero: 1 }, manaRolado: 2 }, { nowIso }));
+assert.equal(consolidada.character.recursos_atuais?.integridade, 9);
+assert.equal(removerUltimoSurto(consolidada.character, 3).recursos_atuais?.integridade, 9, "Ruptura consolidada não se desfaz");
+assert.equal(receberSobrecarga(removerUltimoSurto(consolidada.character, 3), 3).character.ruptura_pendente, false, "uma Ruptura por descanso longo");
+// Integridade 0 pela própria Ruptura: Última Vontade, sem consolidar.
+const fatal = receberSobrecarga({ ...antesDoLimite, recursos_atuais: { ...base.recursos_atuais!, integridade: 1 } } as Character, 3).character;
+assert.equal(fatal.ultima_vontade_pendente, true);
+const semGanhos = ok(resolverRupturaV12(fatal, { marcaId: "", traco: { tipo: 0, numero: 0 } }, { nowIso }));
+assert.equal(semGanhos.character.mana_bonus_ruptura ?? 0, fatal.mana_bonus_ruptura ?? 0);
+assert.equal(semGanhos.character.historico_ruptura?.length ?? 0, 0);
 
 console.log("ruptura-v12: preço, limite, Marcas na ficha, Última Vontade e desfazer — OK");

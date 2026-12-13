@@ -103,7 +103,8 @@ async function main(): Promise<void> {
     const reloadedB = await getCharacter(charB.id);
     assert.equal(reloadedA?.payload.recursos_atuais?.integridade, 9);
     assert.equal(reloadedA?.payload.ruptura_pendente, false, "ruptura_pendente deve ser limpa.");
-    assert.equal(reloadedA?.payload.mana_bonus_ruptura, 4, "Mana máxima deve aumentar em Ânimo(2)+2=4.");
+    const manaDeA = reloadedA?.payload.mana_bonus_ruptura ?? 0;
+    assert.ok(manaDeA >= 1 && manaDeA <= 4, "Mana máxima deve aumentar em 1d4.");
     assert.ok((reloadedA?.payload.pending_rupture_choices ?? []).length >= 1, "A deve receber pendência de Marca/Traço.");
     assert.equal(reloadedB?.payload.recursos_atuais?.integridade, 10, "B não é tocado.");
     console.log("1. Campanha com 2 personagens (A com Ruptura, B sem) — OK");
@@ -128,7 +129,8 @@ async function main(): Promise<void> {
     const summaryC = result2.processedCharacters.find((p) => p.characterId === charC.id);
     assert.equal(summaryC?.integridadeDepois, 8, "Integridade deve reduzir 2 (nível 2).");
     const reloadedC = await getCharacter(charC.id);
-    assert.equal(reloadedC?.payload.mana_bonus_ruptura, 3, "Mana máxima aumenta em Ânimo(1)+2=3, independente do nível.");
+    const manaDeC = reloadedC?.payload.mana_bonus_ruptura ?? 0;
+    assert.ok(manaDeC >= 1 && manaDeC <= 4, "Mana máxima aumenta em 1d4, independente do nível.");
     const logsAfter2 = await listLogs(campaign.id);
     assert.ok(
       logsAfter2.some((l) => l.type === "rupture_resolved" && l.payload.ruptureLevel === 2),
@@ -205,7 +207,7 @@ async function main(): Promise<void> {
     // -------------------------------------------------------------
     const reloadedAFinal = await getCharacter(charA.id);
     assert.equal(reloadedAFinal?.payload.atributos.animo, 2, "Ânimo não deve mudar.");
-    assert.equal(reloadedAFinal?.payload.mana_bonus_ruptura, 4, "Bônus acumulado permanece.");
+    assert.equal(reloadedAFinal?.payload.mana_bonus_ruptura, manaDeA, "Bônus acumulado permanece.");
     assert.equal(
       reloadedAFinal?.payload.recursos_atuais?.mana,
       charA.payload.recursos_atuais?.mana,

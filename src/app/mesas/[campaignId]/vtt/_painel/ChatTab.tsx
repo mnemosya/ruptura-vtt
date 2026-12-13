@@ -412,6 +412,16 @@ function ChatTabImpl({
    * comando então avisa em vez de inventar números em silêncio.
    */
   const rolarNaMesa = useRolarNaMesa();
+  /* Acima do limite, os d4 de Integridade rolam na tela: a ação diz quantos,
+     os dados caem e ela é chamada de novo com as faces. */
+  const comD4DeIntegridade = useCallback(async <R extends { ok: boolean; precisaD4?: number }>(chamar: (d4?: number[]) => Promise<R>): Promise<R> => {
+    const r = await chamar();
+    if (r.ok || !r.precisaD4) return r;
+    const corpos = Array.from({ length: r.precisaD4 }, (_, i) => ({ id: `integridade-${i}`, sides: 4, corpo: "brasa" as const }));
+    const caidos = rolarNaMesa ? await rolarNaMesa(corpos, "#ff8a1f") : [];
+    return chamar(corpos.flatMap((c) => caidos.find((d) => d.id === c.id)?.value ?? []));
+  }, [rolarNaMesa]);
+
   const executarRolagem = useCallback(async (comando: ComandoRolagem) => {
     if (!rolarNaMesa) {
       setErroEnvio("A mesa de dados não está aberta nesta tela.");
@@ -617,7 +627,8 @@ function ChatTabImpl({
       setEnviando(true);
       setErroEnvio(null);
       try {
-        const r = await usarSobrecargaChatAction({ campaignId, characterId: identidade.characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade });
+        const characterId = identidade.characterId;
+        const r = await comD4DeIntegridade((d4Integridade) => usarSobrecargaChatAction({ campaignId, characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade, d4Integridade }));
         if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao usar Sobrecarga."); return; }
         ultimaEnviadaRef.current = conteudo;
         setTexto("");
@@ -708,7 +719,7 @@ function ChatTabImpl({
     } finally {
       setEnviando(false);
     }
-  }, [texto, anexo, enviando, identidade, visibilidade, campaignId, role, reloadLogs, executarRolagem, executarPericia, enviarComImagem, contexto, catalogoPericias, opcoesComando, carregandoOpcoesComando, rolarNaMesa, onAbrirFicha]);
+  }, [texto, anexo, enviando, identidade, visibilidade, campaignId, role, reloadLogs, executarRolagem, executarPericia, enviarComImagem, contexto, catalogoPericias, opcoesComando, carregandoOpcoesComando, rolarNaMesa, onAbrirFicha, comD4DeIntegridade]);
 
   // ── Aplicar dano (workflow de ataque) ──────────────────────────
   const aplicarDano = useCallback(
@@ -825,8 +836,8 @@ function ChatTabImpl({
     });
   }, [reloadLogs]);
   const usarSobrecarga = useCallback(
-    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => usarSobrecargaRolagemAction({ campaignId, logId: cartaoId })),
-    [enfileirarSobrecarga, campaignId],
+    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => comD4DeIntegridade((d4Integridade) => usarSobrecargaRolagemAction({ campaignId, logId: cartaoId, d4Integridade }))),
+    [enfileirarSobrecarga, comD4DeIntegridade, campaignId],
   );
   const desfazerSobrecarga = useCallback(
     (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => desfazerSobrecargaRolagemAction({ campaignId, logId: cartaoId })),
@@ -897,6 +908,7 @@ function ChatTabImpl({
           ? { id: "", largura: p.imagem.largura, altura: p.imagem.altura, previewUrl: p.imagem.previewUrl }
           : null,
         imagemRemovida: false,
+        sussurro: null,
       })),
     [pendentesVisiveis],
   );

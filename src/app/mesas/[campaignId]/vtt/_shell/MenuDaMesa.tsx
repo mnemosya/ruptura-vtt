@@ -26,7 +26,6 @@ import {
   ScrollText,
   Settings,
   Store,
-  Ticket,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -76,7 +75,6 @@ const ITENS: readonly ItemMenu[] = [
   // carteira. A janela é esse seletor, e ela abre o Console na aba
   // certa — não é uma tela nova, é a porta que a página era.
   { janela: "mercado", rotulo: "Mercado", Icone: Store },
-  { janela: "convites", rotulo: "Jogadores e convites", Icone: Ticket, soNarrador: true },
   { janela: "organizador", rotulo: "Organizador", Icone: FolderTree, soNarrador: true },
   // "Conteúdo da campanha" era o editor TÉCNICO de regras e o nome
   // não dizia isso — com o organizador ao lado, a ambiguidade viraria
@@ -156,7 +154,7 @@ export function MenuDaMesa({
       <div className="rv-menu-mesa-grupo">
         {visiveis.map(({ janela, rotulo, Icone, porVir }) => (
           <Fragment key={rotulo}>
-          {(janela === "participantes" || janela === "convites") && <div className="rv-menu-mesa-section">{janela === "participantes" ? "Jogo" : "Campanha"}</div>}
+          {(janela === "participantes" || janela === "organizador") && <div className="rv-menu-mesa-section">{janela === "participantes" ? "Jogo" : "Campanha"}</div>}
           <button
             key={rotulo}
             type="button"

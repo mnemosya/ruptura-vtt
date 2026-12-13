@@ -8,8 +8,7 @@
  * trocar pelo de Sobrecarga — uma vez por rolagem. O preço:
  *
  *   · abaixo do limite  — +1 Sobrecarga;
- *   · alcança o limite  — +1 e a Ruptura fica pendente (a Integridade
- *                         cai quando ela é resolvida, pela ficha);
+ *   · alcança o limite  — +1, Ruptura pendente e a Integridade dela na hora;
  *   · passa do limite   — +1 e o Nº excedente custa Nd4 de Integridade;
  *                         Integridade 0 abre a Última Vontade.
  *
@@ -20,7 +19,8 @@
 
 import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "../../../../../../lib/character/storage";
 import { normalizeCharacter, type CharacterRulesPayload } from "../../../../../../lib/character";
-import { limiteSobrecarga, rupturasSofridas } from "../../../../../../lib/character/rupturaV12";
+import { d4DeExcesso, receberSobrecarga } from "../../../../../../lib/character/overload";
+import { limiteSobrecarga } from "../../../../../../lib/character/rupturaV12";
 import { getCharacterRules } from "../../../../../../lib/content";
 import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "../../../../../../lib/dice";
 import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
@@ -55,9 +55,7 @@ async function podeAgirPor(campaignId: string, characterId: string, narrador: bo
   return controlados.some((p) => p.id === characterId);
 }
 
-const d4 = () => 1 + Math.floor(Math.random() * 4);
-
-export async function usarSobrecargaRolagemAction(pedido: { campaignId: string; logId: string }): Promise<ResultadoPainel> {
+export async function usarSobrecargaRolagemAction(pedido: { campaignId: string; logId: string; d4Integridade?: number[] }): Promise<ResultadoPainel & { precisaD4?: number }> {
   const v = await exigirAcessoPainel(pedido.campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
@@ -89,38 +87,32 @@ export async function usarSobrecargaRolagemAction(pedido: { campaignId: string; 
       rupturaPendente: ficha.ruptura_pendente === true,
       rupturaNivelPendente: ficha.ruptura_nivel_pendente ?? 0,
       ultimaVontadePendente: ficha.ultima_vontade_pendente === true,
+      rupturaDesdeDescanso: ficha.ruptura_desde_descanso === true,
+      rupturaIntegridade: ficha.ruptura_integridade ?? null,
     };
-    const depoisPontos = antes.sobrecarga + 1;
+    const precisaD4 = d4DeExcesso(antes.sobrecarga, limite);
+    if (precisaD4 && !pedido.d4Integridade) return { ok: false, erro: "Role os dados de Integridade.", precisaD4 };
+    const ponto = receberSobrecarga(ficha, limite, Math.random, pedido.d4Integridade);
+    const depoisPontos = ponto.ponto;
+    const dadosD4 = ponto.dados;
+    const integridade = ficha.recursos_atuais ? ponto.integridadeDepois : antes.integridade;
     let faixa: "abaixo" | "alcanca" | "ultrapassa" = "abaixo";
     let titulo = "+1 Sobrecarga";
     let detalhe = `${depoisPontos} de ${limite}`;
-    let integridade = antes.integridade;
-    let dadosD4: number[] = [];
     let ruptura = 0;
-    if (depoisPontos === limite) {
+    if (ponto.numeroRuptura) {
       faixa = "alcanca";
-      ruptura = rupturasSofridas(ficha) + 1;
+      ruptura = ponto.numeroRuptura;
       titulo = `${ruptura}ª Ruptura`;
-      detalhe = `Integridade −${ruptura}`;
+      detalhe = `Integridade ${antes.integridade} → ${integridade}`;
     } else if (depoisPontos > limite) {
       faixa = "ultrapassa";
-      const excedente = depoisPontos - limite;
-      dadosD4 = Array.from({ length: excedente }, d4);
-      const perda = dadosD4.reduce((s, x) => s + x, 0);
-      integridade = Math.max(0, antes.integridade - perda);
-      titulo = `${excedente}d4 (${dadosD4.join(" + ")})`;
+      titulo = `${dadosD4.length}d4 (${dadosD4.join(" + ")})`;
       detalhe = `Integridade ${antes.integridade} → ${integridade}`;
     }
-    const ultimaVontade = faixa === "ultrapassa" && integridade === 0 && antes.integridade > 0;
-    if (ultimaVontade) detalhe += " · Última Vontade";
+    if (ponto.ultimaVontade) detalhe += " · Última Vontade";
 
-    const salvarFicha = updateCharacterSheetPayload(characterId, {
-      ...ficha,
-      sobrecarga_usada_dia: depoisPontos,
-      recursos_atuais: ficha.recursos_atuais ? { ...ficha.recursos_atuais, integridade } : ficha.recursos_atuais,
-      ...(faixa === "alcanca" ? { ruptura_pendente: true, ruptura_nivel_pendente: Math.max(1, antes.rupturaNivelPendente) } : {}),
-      ...(ultimaVontade ? { ultima_vontade_pendente: true } : {}),
-    });
+    const salvarFicha = updateCharacterSheetPayload(characterId, ponto.character);
 
     // O teste refeito com o Dado de Sobrecarga, sobre os números gravados.
     const oponenteResultado = num(p, "oponenteResultado");
@@ -166,6 +158,7 @@ export async function desfazerSobrecargaRolagemAction(pedido: { campaignId: stri
     if (!pode) return { ok: false, erro: "Você não pode agir por este personagem." };
     if (!record || record.archived_at) return { ok: false, erro: "Personagem indisponível." };
     const ficha = normalizeCharacter(record.payload);
+    if (t.faixa === "alcanca" && ficha.ruptura_pendente !== true) return { ok: false, erro: "A Ruptura já se consolidou." };
     const antes = (t.antes ?? {}) as P;
     const depois = (t.depois ?? {}) as P;
     // Devolve só o que ESTA troca cobrou, sobre a ficha de agora.
@@ -174,8 +167,14 @@ export async function desfazerSobrecargaRolagemAction(pedido: { campaignId: stri
     const salvarFicha = updateCharacterSheetPayload(characterId, {
       ...ficha,
       sobrecarga_usada_dia: Math.max(0, (ficha.sobrecarga_usada_dia ?? 0) - 1),
+      perdas_sobrecarga: (ficha.perdas_sobrecarga ?? []).filter((p) => p.ponto !== num(depois, "sobrecarga")),
       recursos_atuais: ficha.recursos_atuais ? { ...ficha.recursos_atuais, integridade: integridadeAgora + perdaIntegridade } : ficha.recursos_atuais,
-      ...(t.faixa === "alcanca" ? { ruptura_pendente: antes.rupturaPendente === true, ruptura_nivel_pendente: num(antes, "rupturaNivelPendente") ?? 0 } : {}),
+      ...(t.faixa === "alcanca" ? {
+        ruptura_pendente: antes.rupturaPendente === true,
+        ruptura_nivel_pendente: num(antes, "rupturaNivelPendente") ?? 0,
+        ruptura_desde_descanso: antes.rupturaDesdeDescanso === true,
+        ruptura_integridade: (antes.rupturaIntegridade as { antes: number; depois: number } | null | undefined) ?? null,
+      } : {}),
       ...(perdaIntegridade > 0 ? { ultima_vontade_pendente: antes.ultimaVontadePendente === true } : {}),
     });
     const gravarLog = addLog({
