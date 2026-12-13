@@ -369,6 +369,12 @@ export interface InventoryItemInstance {
   /** subtipo do modelo no momento da compra — ausente em instâncias antigas (checkpoint anterior ao v0.56). */
   subtipo?: string;
   quantidade: number;
+  /**
+   * Handout de item (pele "item") que o jogador guardou na mochila: o id
+   * da página do handout. Liga o item ao documento ("Examinar") e impede
+   * guardar o mesmo handout duas vezes. Ver `lib/campaign/handoutItem.ts`.
+   */
+  origemHandout?: string;
   modoAtaqueEscolhido?: string;
   municaoCarregadaSlug?: string;
   /** Fonte de recarga marcada como padrão nesta arma (tipo + lugar) — ver `reloadSources.ts`. */
@@ -959,7 +965,7 @@ export function setItemEmEncaixe(character: Character, instanceId: string, encai
  * pilha igual que já esteja lá, em vez de virar uma linha a mais. Só
  * junta instâncias simples: sem cargas parciais nem conteúdo de suporte.
  */
-function juntarPilhasNaMochila(next: Character, antes: Character): Character {
+export function juntarPilhasNaMochila(next: Character, antes: Character): Character {
   const estavaNaMochila = new Set((antes.inventario ?? []).filter(i => i.estado === "mochila").map(i => i.id));
   const simples = (i: InventoryItemInstance) => i.estado === "mochila" && !i.aljava && i.cargasAtual == null;
   let lista = next.inventario ?? [];

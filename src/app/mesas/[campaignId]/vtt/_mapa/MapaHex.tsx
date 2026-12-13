@@ -70,11 +70,11 @@ export interface CenaMapa {
   tokens: TokenApresentacao[];
   objetos: ObjetoCena[];
 }
-import { type MapaTerreno, type Rota, medir, pegadaBloqueada } from "../_dominio/movimento";
+import { type MapaTerreno, type Rota, medirEntreCriaturas, pegadaBloqueada, terrenoComCriaturas } from "../_dominio/movimento";
 import { type MovimentoVisualToken } from "../_dominio/animacaoToken";
 import {
   type EstadoArrasto,
-  adicionarWaypoint, arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual, removerUltimoWaypoint, rotaDoEstadoArrasto, rotaExibida, semMovimento,
+  adicionarWaypoint, arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual, recuarAtePosicaoLivre, removerUltimoWaypoint, rotaDoEstadoArrasto, rotaExibida, semMovimento,
 } from "../_dominio/arrastoToken";
 import {
   type Pegada,
@@ -818,6 +818,18 @@ export function MapaHex({
      "Maximum update depth exceeded". */
   const terrenoParaRota: MapaTerreno = useMemo(() => terrenoReal ?? new Map(), [terrenoReal]);
 
+  /* Criatura no caminho encarece a régua como terreno difícil. */
+  const celulasDasCriaturas = useMemo(
+    () => cena.tokens.map((t) => projetarPegada(
+      t.pos, pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada }),
+    ).map(hexKey)),
+    [cena.tokens],
+  );
+  const medirNoMapa = useCallback(
+    (pontos: Hex[]) => medirEntreCriaturas(pontos, terrenoParaRota, celulasDasCriaturas),
+    [terrenoParaRota, celulasDasCriaturas],
+  );
+
   /* Espelho de zoom/pan lido DENTRO de `pontoMundo`. Antes a função
      tinha zoom/pan nas dependências, ou seja: identidade nova a cada
      passo de zoom, e todo efeito que a usa (roda, arrasto de pan,
@@ -1115,6 +1127,9 @@ export function MapaHex({
     }
     return s;
   }, [cena.tokens, arrasto?.tokenId, acompanhantes]);
+
+  /* No arrasto, `ocupados` já exclui quem está sendo movido. */
+  const terrenoDoArrasto = useMemo(() => terrenoComCriaturas(terrenoParaRota, ocupados), [terrenoParaRota, ocupados]);
 
   // Pegada do token EM ARRASTO, na orientação atual — constante durante
   // todo o deslocamento (a orientação não muda arrastando, ver
@@ -1616,13 +1631,15 @@ export function MapaHex({
       });
     }
     function soltar() {
-      const a = arrastoRef.current;
+      const gesto = arrastoRef.current;
       // Gesto que não andou = CLIQUE. É aqui que o clique num token já
       // selecionado dentro de uma seleção múltipla finalmente colapsa
       // a seleção nele — o `pointerdown` adiou essa decisão de
       // propósito, pra não desfazer o grupo antes de saber se era
       // clique ou arrasto.
-      if (a && semMovimento(a) && acompanhantesRef.current.length > 0) onSelecionarToken(a.tokenId, false);
+      if (gesto && semMovimento(gesto) && acompanhantesRef.current.length > 0) onSelecionarToken(gesto.tokenId, false);
+      // Soltou em cima de uma criatura: para na última célula livre.
+      const a = gesto && recuarAtePosicaoLivre(gesto, { terreno: terrenoParaRota, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota });
       if (a && !semMovimento(a)) {
         // `rotaDoEstadoArrasto` só lê `a.rota` — dado puro do ESTADO,
         // sem recalcular nada e sem depender de nenhum valor derivado
@@ -1630,7 +1647,7 @@ export function MapaHex({
         // desatualizado" que existia quando o envio dependia de um
         // `useMemo` só atualizado no próximo commit. UMA persistência
         // por gesto: nada é gravado durante o arraste.
-        const rota = rotaDoEstadoArrasto(a, terrenoParaRota, pegadaEmArrasto);
+        const rota = rotaDoEstadoArrasto(a, terrenoDoArrasto, pegadaEmArrasto);
         // Deslocamento sub-célula: a diferença entre onde o ponteiro
         // largou e o centro da célula onde o token efetivamente parou.
         // Só quando a GRADE está escondida — com ela à vista, encaixar
@@ -1638,7 +1655,7 @@ export function MapaHex({
         const destino = rota.pontos[rota.pontos.length - 1];
         const exato = pontoExatoRef.current;
         const semGrade = (camadas?.grade?.visivel ?? true) === false;
-        const offset = semGrade && exato && destino
+        const offset = semGrade && a === gesto && exato && destino
           ? { q: exato.q - destino.q, r: exato.r - destino.r }
           : undefined;
         const seguidores = acompanhantesRef.current;
@@ -1653,7 +1670,7 @@ export function MapaHex({
             { tokenId: a.tokenId, rota },
             ...seguidores.map((seg) => ({
               tokenId: seg.tokenId,
-              rota: rotaDoEstadoArrasto(arrastoDoAcompanhante(a, seg.tokenId, seg.deslocamento), terrenoParaRota, seg.pegada),
+              rota: rotaDoEstadoArrasto(arrastoDoAcompanhante(a, seg.tokenId, seg.deslocamento), terrenoDoArrasto, seg.pegada),
             })),
           ]);
         } else {
@@ -1714,7 +1731,7 @@ export function MapaHex({
   // exatamente os mesmos campos do MESMO `arrasto`, garantindo que
   // nunca divergem sem precisar cachear nada entre os dois.
   const hexesPreview = arrasto ? rotaExibida(arrasto) : null;
-  const rotaPreview = arrasto ? rotaDoEstadoArrasto(arrasto, terrenoParaRota) : null;
+  const rotaPreview = arrasto ? rotaDoEstadoArrasto(arrasto, terrenoDoArrasto) : null;
   // Realce por célula: a pegada INTEIRA (não só a âncora) projetada em
   // CADA passo da rota — o "varrido" de área que o token multicelular
   // realmente ocupa ao longo do caminho, não uma linha fina de 1 célula.
@@ -2151,13 +2168,13 @@ export function MapaHex({
   const medicaoConcluidaRef = useRef<string | null>(null);
   const tentarPersistirPontos = useCallback((pontos: Hex[]) => {
     if (pontos.length < 2) return;
-    const calc = medir(pontos, terrenoParaRota);
+    const calc = medirNoMapa(pontos);
     if (calc.metros === 0) return;
     const chave = pontos.map((p) => `${p.q},${p.r}`).join("|");
     if (medicaoConcluidaRef.current === chave) return;
     medicaoConcluidaRef.current = chave;
     onMedicaoConcluida?.(pontos);
-  }, [terrenoParaRota, onMedicaoConcluida]);
+  }, [medirNoMapa, onMedicaoConcluida]);
 
   const iniciarMedicao = useCallback((h: Hex, clientX: number, clientY: number, botao: number) => {
     if (ferramenta !== "medir" || botao !== 0) return;
@@ -2281,8 +2298,8 @@ export function MapaHex({
     [medicaoAtiva],
   );
   const medicaoCalc = useMemo(
-    () => (pontosMedicao ? medir(pontosMedicao, terrenoParaRota) : null),
-    [pontosMedicao, terrenoParaRota],
+    () => (pontosMedicao ? medirNoMapa(pontosMedicao) : null),
+    [pontosMedicao, medirNoMapa],
   );
   // Sugestão de cobertura: qual objeto cruzado pela régua dá o MAIOR
   // grau de cobertura — só sugestão, o narrador confirma ou substitui
@@ -2998,12 +3015,9 @@ export function MapaHex({
             Toda a trilha tem o MESMO peso visual: não existe mais
             "trecho provisório" porque nada nela é provisório — é o que
             a mão fez, e só um gesto de voltar por cima muda.
-            Quando o cursor entra numa posição ILEGAL (fora do mapa ou
-            sobre outro token — `destinoAlcancavel === false`), a
-            trilha continua desenhada normalmente até onde deu, e uma
-            linha pontilhada vermelha liga a ponta ao cursor: nunca
-            inventa um desvio pelo obstáculo, nunca move o token pra
-            dentro dele.
+            A trilha passa por cima de criaturas (custa o dobro). Com a
+            ponta sobre uma delas (`destinoAlcancavel === false`), o
+            token fica vermelho e soltar para antes.
             Regra CONSULTIVA: um segmento cuja PEGADA INTEIRA projetada
             naquele passo toca alguma célula bloqueada — `arrasto.
             passosBloqueados[i]`, já calculado no domínio
@@ -3036,12 +3050,6 @@ export function MapaHex({
                   fill="#ff9d4d26" stroke="#ff9d4d" strokeWidth="1.5" strokeDasharray="2 2" opacity="0.9" />
               );
             })}
-            {!arrasto.destinoAlcancavel && (() => {
-              const ponta = arrasto.rota[arrasto.rota.length - 1];
-              const a = hexParaPixel(ponta, TAM);
-              const b = hexParaPixel(arrasto.destinoAtual, TAM);
-              return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#ff5f74" strokeWidth="2.5" strokeDasharray="3 3" opacity="0.85" />;
-            })()}
             {/* Marcador de waypoint — losango, distinto por FORMA dos
                 marcadores redondos de origem/destino de Medir e do
                 próprio token, nunca só cor. */}
@@ -3052,17 +3060,13 @@ export function MapaHex({
                   fill="#22d3aa" stroke="#0b141c" strokeWidth="1.5" opacity="0.95" />
               );
             })}
-            {/* Rótulo de distância/custo ancorado na PONTA DA TRILHA,
-                não no cursor: quando o cursor entra num obstáculo os
-                dois divergem, e o número tem que ficar junto de onde o
-                token de fato está — senão o valor parece se referir à
-                célula proibida sob o ponteiro. */}
+            {/* Rótulo de distância/custo ancorado na PONTA DA TRILHA. */}
             {(() => {
               const ponta = arrasto.rota[arrasto.rota.length - 1];
               const pPonta = hexParaPixel(ponta, TAM);
               const avisoBloqueio = arrasto.celulasBloqueadas.length > 0;
               const texto = !arrasto.destinoAlcancavel
-                ? "sem passagem — o token para aqui"
+                ? "espaço ocupado — o token para antes"
                 : avisoBloqueio
                   ? "atravessa área normalmente bloqueada"
                   : `${rotaPreview.distanciaTotal}m · ${rotaPreview.custoTotal} custo`;
@@ -3436,7 +3440,7 @@ export function MapaHex({
             {reguasAoVivo.map((r) => {
               if (r.pontos.length < 2) return null;
               const pts = r.pontos.map((h) => hexParaPixel(h, TAM));
-              const calc = medir(r.pontos, terrenoParaRota);
+              const calc = medirNoMapa(r.pontos);
               const pFim = pts[pts.length - 1];
               const texto = `${r.autorNome ? `${r.autorNome} · ` : ""}${calc.metros} m`;
               const larg = Math.max(52, texto.length * 6.4 + 16);
@@ -3469,7 +3473,7 @@ export function MapaHex({
             {medicoesPermanentes.map((m) => {
               if (m.pontos.length < 2) return null;
               const pts = m.pontos.map((h) => hexParaPixel(h, TAM));
-              const calc = medir(m.pontos, terrenoParaRota);
+              const calc = medirNoMapa(m.pontos);
               const pFim = pts[pts.length - 1];
               const texto = calc.metros === calc.custo ? `${calc.metros} m` : `${calc.metros} m · custo ${calc.custo}`;
               // Régua PRIVADA (0128) desenha com o mesmo traço, em
@@ -3484,15 +3488,14 @@ export function MapaHex({
               const clicavel = m.podeApagar && !!onApagarMedicao;
               return (
                 <g key={m.id} className="rv-medicao-fixa" data-privada={m.privada || undefined}>
-                  {/* Faixa larga e invisível por baixo: alvo de clique
-                      generoso pra apagar. Sem ela, acertar uma linha de
-                      2px é um teste de pontaria. Só existe pra quem
-                      pode apagar aquela régua. */}
+                  {/* Alvo invisível por baixo, pra apagar: a faixa da
+                      linha, a ponta e o rótulo. Com a régua na mão os
+                      três são folgados; nas outras ferramentas fica só a
+                      faixa fina, pra não roubar o clique de um token
+                      debaixo da medição. */}
                   {clicavel && (
-                    <polyline
-                      points={pts.map((p) => `${p.x},${p.y}`).join(" ")}
-                      fill="none" stroke="transparent" strokeWidth="16" strokeLinejoin="round"
-                      style={{ pointerEvents: "stroke", cursor: "pointer" }}
+                    <g
+                      style={{ cursor: "pointer" }}
                       onPointerDown={(e) => {
                         if (e.button !== 0) return;
                         // Impede que o mesmo gesto comece uma régua
@@ -3502,8 +3505,20 @@ export function MapaHex({
                         onApagarMedicao(m.id);
                       }}
                     >
-                      <title>Clique pra apagar esta medição ({texto}{m.privada ? " · só você vê" : ""})</title>
-                    </polyline>
+                      <polyline
+                        points={pts.map((p) => `${p.x},${p.y}`).join(" ")}
+                        fill="none" stroke="transparent" strokeWidth={ferramenta === "medir" ? 28 : 16}
+                        strokeLinejoin="round" strokeLinecap="round" pointerEvents="stroke"
+                        aria-label={`Apagar esta medição (${texto}${m.privada ? " · só você vê" : ""})`}
+                      />
+                      {ferramenta === "medir" && (
+                        <>
+                          <circle cx={pFim.x} cy={pFim.y} r={20} fill="transparent" pointerEvents="all" />
+                          <rect x={pFim.x - larg / 2 - 8} y={pFim.y - 34} width={larg + 16} height={34}
+                            fill="transparent" pointerEvents="all" />
+                        </>
+                      )}
+                    </g>
                   )}
                   <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")}
                     fill="none" stroke="#7fb2ff" strokeWidth="2" strokeLinejoin="round" opacity="0.75"

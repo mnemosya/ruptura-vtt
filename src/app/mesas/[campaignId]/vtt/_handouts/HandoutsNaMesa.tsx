@@ -13,12 +13,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ExternalLink, X } from "lucide-react";
 import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
 import { lerHandout, marcarHandoutsVistos, meusHandouts, type MeuHandout } from "../../../../../lib/campaign/handoutMesaActions";
 import type { DocHandout } from "../../../../../lib/campaign/narrativeActions";
 import { LeitorHandout } from "../_painel/janelas/organizador/handout/PaginaHandout";
 import { MiniPele } from "./MiniPele";
+import { GuardarItem } from "./GuardarItem";
 import { EVENTO_LER_HANDOUT, lerNaMesa, type ComoChegou } from "./mime";
 import "./handouts-mesa.css";
 
@@ -119,7 +121,9 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
 
   return (
     <>
-      {leitura ? (
+      {/* No body, como o Console: dentro do contêiner da mesa, a camada da
+          leitura ficava presa abaixo dele e "Examinar" abria escondido. */}
+      {leitura && typeof document !== "undefined" ? createPortal(
         <>
           <div className="hm leitura-fundo" style={{ width: area.largura, height: area.altura }} onClick={() => setLeitura(null)} />
           <div className="hm leitura" role="dialog" aria-label={leitura.titulo} data-testid="handout-na-tela" data-como={leitura.como}
@@ -135,8 +139,10 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
               </button>
             </div>
             <div className="leitura-doc"><LeitorHandout campaignId={campaignId} titulo={leitura.titulo} handout={leitura.handout} /></div>
+            {leitura.handout.pele === "item" ? <GuardarItem campaignId={campaignId} entryId={leitura.entryId} /> : null}
           </div>
-        </>
+        </>,
+        document.body,
       ) : null}
 
       {aviso && !leitura ? (

@@ -2,11 +2,11 @@
 
 import { estiloCategoria } from "../../../../_design/itemCategoryColors";
 import { AcaoPrincipalMenuItemHud, CabecalhoMenuItemHud } from "../hud/MenuContextoHud";
-import { FichaItemModal, type PecaHud } from "../hud/EquipamentoHud";
+import { FichaItemModal, IconeDoEncaixe, type EncaixeHud, type PecaHud } from "../hud/EquipamentoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import { IconeLinhaLista, LinhaLista } from "../LinhaLista";
 import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, Hand, ListChecks, Package, Search, Shirt, Trash2, Warehouse, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, ListChecks, Search, Shirt, Trash2, Warehouse, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ItemCategoryIcon } from "../../../../_design/itemIcons";
 
@@ -23,7 +23,7 @@ import { ItemCategoryIcon } from "../../../../_design/itemIcons";
  *
  * Do protótipo ficou: a régua de espaços da mochila em segmentos
  * inclinados (a cor do item só acende no hover), a lista em colunas,
- * as abas numeradas, a busca com `/`, a carteira hexagonal e o cartão
+ * as abas numeradas, a busca com `/`, a carteira e o cartão
  * flutuante preso à linha. Ficaram de fora o boneco de papel e as
  * prateleiras do abrigo: Equipado e Abrigo usam a mesma lista, e o
  * corpo continua sendo da aba de Equipamentos.
@@ -33,8 +33,8 @@ import { ItemCategoryIcon } from "../../../../_design/itemIcons";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { oxanium } from "../../../../_design/oxanium";
+import { useEdicaoSaldo } from "./useEdicaoSaldo";
 import "./inventario-hud.css";
-import { ehEnter } from "../../../../_design/teclado";
 
 export type LocalHud = "mochila" | "equipado" | "abrigo";
 type VistaHud = LocalHud | "todos";
@@ -75,9 +75,17 @@ export interface ItemHud {
   linhas?: { rotulo: string; valor: string }[];
   propriedades?: string[];
   usavel: boolean;
+  /** Objeto de handout: o botão principal vira "Examinar" e abre o documento. */
+  examinar?: boolean;
 }
 
-export interface DestinoHud { id: string; rotulo: string; motivo: string | null }
+export interface DestinoHud {
+  id: string; rotulo: string; motivo: string | null;
+  /** Texto e ícone prontos, para quem usa o rodapé fora do Console (o Bando). */
+  acao?: string; icone?: ReactNode;
+  /** Vira o botão grande do menu e do rodapé, no lugar de "Usar"/"Ver item". */
+  principal?: boolean;
+}
 
 export interface PropsInventarioHud {
   itens: ItemHud[];
@@ -168,7 +176,11 @@ export function InventarioHud(props: PropsInventarioHud) {
     // A alteração é imediata; só a linha visual permanece durante a saída.
     acao();
   };
-  const moverItem = (id: string, destino: string) => animarAcao(id, "mover", () => props.onMover(id, destino));
+  const moverItem = (id: string, destino: string) => {
+    // Instalar leva uma unidade só: com pilha, a linha fica.
+    if (destino.startsWith("instalar") && (itens.find(i => i.id === id)?.quantidade ?? 1) > 1) return props.onMover(id, destino);
+    animarAcao(id, "mover", () => props.onMover(id, destino));
+  };
   const descartarItem = (id: string) => animarAcao(id, "descartar", () => props.onDescartar(id));
   const itensAnimados = itens.filter(item => !saidas[item.id]);
   Object.values(saidas).sort((a, b) => a.indice - b.indice).forEach(saida => itensAnimados.splice(Math.min(saida.indice, itensAnimados.length), 0, saida.item));
@@ -331,7 +343,7 @@ export function InventarioHud(props: PropsInventarioHud) {
             onGerenciarSuporte={props.onGerenciarSuporte ? () => { props.onGerenciarSuporte?.(selecionado.id); setAncora(null); } : undefined}
             destinos={props.destinosDe(selecionado)}
             onFechar={() => setAncora(null)}
-            onUsar={() => props.onUsar(selecionado.id)}
+            onUsar={() => { props.onUsar(selecionado.id); if (selecionado.examinar) setAncora(null); }}
             onAjustar={(d) => props.onAjustar(selecionado.id, d)}
             onMover={(d) => { moverItem(selecionado.id, d); setAncora(null); }}
             onDescartar={() => { descartarItem(selecionado.id); setAncora(null); }} />
@@ -392,37 +404,18 @@ export function InventarioHud(props: PropsInventarioHud) {
 }
 
 function Carteira({ valor, onDefinir }: { valor: number | null; onDefinir?: (texto: string) => string | null }) {
-  const [texto, setTexto] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const confirmar = () => {
-    if (texto == null || !onDefinir) return;
-    const erro = onDefinir(texto);
-    setAviso(erro);
-    if (!erro) setTexto(null);
-  };
-  const editavel = !!onDefinir && valor != null;
-  const abrir = () => { if (editavel && texto == null) setTexto(String(valor)); };
+  const { editavel, abrir, campo, aviso } = useEdicaoSaldo(valor, onDefinir);
   return (
     /* O bloco INTEIRO abre o editor — o hexágono e o rótulo também, não
        só o número. O botão do valor continua lá para teclado e leitor
        de tela; o clique dele sobe até aqui e abre o mesmo editor. */
     <div className="ih-carteira" data-testid="console-carteira" data-editavel={editavel || undefined}
-      onClick={abrir} title={editavel && texto == null ? "Editar saldo — aceita contas: +250, -150, 3000-555" : undefined}>
-      <span className="ih-carteira-hex" aria-hidden="true">₳</span>
+      onClick={abrir} title={editavel && !campo ? "Editar saldo — aceita contas: +250, -150, 3000-555" : undefined}>
       <span className="ih-carteira-txt">
+        <span className="ih-carteira-simbolo" aria-hidden="true">Ⱥ</span>
         <span className="ih-tag">Aretz</span>
-        {texto != null ? (
-          <input className="ih-carteira-val ih-carteira-campo" autoFocus value={texto}
-            style={{ width: `${Math.max(texto.length, 5) + 1}ch` }}
-            aria-label="Saldo em aretz — um número, ou uma conta como +250, -150 ou 3000-555"
-            onFocus={(e) => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n); }}
-            onChange={(e) => { setTexto(e.target.value); setAviso(null); }}
-            onBlur={confirmar}
-            onKeyDown={(e) => {
-              e.stopPropagation();
-              if (ehEnter(e)) { e.preventDefault(); confirmar(); }
-              if (e.key === "Escape") { e.preventDefault(); setTexto(null); setAviso(null); }
-            }} />
+        {campo ? (
+          <input className="ih-carteira-val ih-carteira-campo" {...campo} />
         ) : onDefinir && valor != null ? (
           <button type="button" className="ih-carteira-val" data-testid="console-carteira-aretz">{fmt(valor)}</button>
         ) : (
@@ -591,7 +584,7 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
               </span>
             )}
             <span className="ih-valor ih-dir">
-              {it.preco == null ? "—" : <><span className="ih-aretz">₳</span> {fmt(it.preco * it.quantidade)}</>}
+              {it.preco == null ? "—" : <><span className="ih-aretz">Ⱥ</span> {fmt(it.preco * it.quantidade)}</>}
             </span>
           </LinhaLista>
         );
@@ -614,7 +607,7 @@ function Lista({ itens, vista, capacidade, casa, termo, livre, inicio, quente, s
       {vista === "todos" && itens.length > 0 && (
         <div className="ih-lista-pe">
           <span className="ih-tag ih-fraco">{linhas.length} de {itens.length}</span>
-          <span className="ih-tag ih-fraco">patrimônio em itens · <span className="ih-aretz">₳ {fmt(total)}</span></span>
+          <span className="ih-tag ih-fraco">patrimônio em itens · <span className="ih-aretz">Ⱥ {fmt(total)}</span></span>
         </div>
       )}
     </div>
@@ -660,7 +653,7 @@ function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, dest
 
   const stats: { rotulo: string; valor: ReactNode }[] = useMemo(() => [
     { rotulo: "Espaços / item", valor: it.espacosPorItem },
-    ...(it.preco != null ? [{ rotulo: "Preço base", valor: <><span className="ih-aretz">₳</span> {fmt(it.preco)}</> }] : []),
+    ...(it.preco != null ? [{ rotulo: "Preço base", valor: <><span className="ih-aretz">Ⱥ</span> {fmt(it.preco)}</> }] : []),
     ...(it.linhas ?? []).map((l) => ({ rotulo: l.rotulo, valor: l.valor })),
   ], [it]);
 
@@ -685,7 +678,7 @@ function CartaoItem({ item: it, ancora, palco, podeCrescer, somenteLeitura, dest
                 </div>
                 <button type="button" className="ih-usar" disabled={!it.usavel} onClick={onUsar}
                   title={it.usavel ? undefined : "Este item não declara uso automatizável."}>
-                  {it.usavel ? "Usar" : "Passivo"}
+                  {it.examinar ? "Examinar" : it.usavel ? "Usar" : "Passivo"}
                 </button>
                 <button type="button" className="ih-quad" data-ativo={movendo || undefined} aria-expanded={movendo}
                   onClick={() => setMovendo((m) => !m)} title="Mover"><Glifo d={IC.mover} tam={16} /></button>
@@ -781,8 +774,12 @@ function Descartar({ onFeito }: { onFeito: () => void }) {
  * e "⋯" com o resto — cada destino com nome e, isolado, Descartar com
  * confirmação.
  */
-function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMover, onDescartar, onGerenciarSuporte }: {
+export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMover, onDescartar, onGerenciarSuporte, acao, travarQuantidade }: {
   onGerenciarSuporte?: () => void;
+  /** Botão principal no lugar de "Usar" (o Bando põe Pegar/Devolver). */
+  acao?: { rotulo: string; agir: () => void };
+  /** Quantidade só para ler (item com outra pessoa). */
+  travarQuantidade?: boolean;
   item: ItemHud; podeCrescer: boolean; destinos: DestinoHud[];
   onUsar: () => void; onAjustar: (d: number) => void; onMover: (destino: string) => void; onDescartar: () => void;
 }) {
@@ -797,19 +794,23 @@ function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMove
     window.addEventListener("keydown", tecla, true);
     return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
   }, [menu]);
+  const principal = destinos.find((d) => d.principal && d.motivo == null);
+  const outros = destinos.filter((d) => d.motivo == null && d !== principal);
   return (
     <div className="ih-modal-acoes" ref={ref}>
       <span className="ih-modal-acoes-qtd">
-        <button type="button" disabled={it.quantidade <= 1} onClick={() => onAjustar(-1)} aria-label="Diminuir quantidade">−</button>
-        <ResourceValueCard atual={it.quantidade} max={podeCrescer ? 9999 : it.quantidade} min={1} rotulo="Quantidade" mostrarMax={false}
+        <button type="button" disabled={travarQuantidade || it.quantidade <= 1} onClick={() => onAjustar(-1)} aria-label="Diminuir quantidade">−</button>
+        <ResourceValueCard atual={it.quantidade} max={podeCrescer && !travarQuantidade ? 9999 : it.quantidade} min={travarQuantidade ? it.quantidade : 1} rotulo="Quantidade" mostrarMax={false}
           className="ih-modal-acoes-valor" inputClassName="ih-modal-acoes-input" testIdPrefix="console-inv"
           onGravar={(v) => { if (v !== it.quantidade) onAjustar(v - it.quantidade); }} />
-        <button type="button" disabled={!podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
+        <button type="button" disabled={travarQuantidade || !podeCrescer} onClick={() => onAjustar(+1)} aria-label="Aumentar quantidade">+</button>
         <small>unid.</small>
       </span>
       <span style={{ flex: 1 }} />
       {onGerenciarSuporte && <button type="button" className="ih-modal-acoes-usar" onClick={onGerenciarSuporte}>Munição</button>}
-      {it.usavel && <button type="button" className="ih-modal-acoes-usar" onClick={onUsar}>Usar</button>}
+      {acao ? <button type="button" className="ih-modal-acoes-usar" onClick={acao.agir}>{acao.rotulo}</button>
+        : principal ? <button type="button" className="ih-modal-acoes-usar" onClick={() => onMover(principal.id)}>{rotuloDestino(principal)}</button>
+        : it.usavel && <button type="button" className="ih-modal-acoes-usar" onClick={onUsar}>{it.examinar ? "Examinar" : "Usar"}</button>}
       <button type="button" className="ih-modal-acoes-mais" data-on={menu || undefined} aria-expanded={menu} aria-haspopup="menu"
         aria-label="Mais ações" onClick={() => setMenu((m) => !m)}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
@@ -817,12 +818,12 @@ function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMove
       {menu && (
         <div className="ih-modal-acoes-menu" role="menu">
           {/* Só os destinos possíveis — os indisponíveis só poluíam a lista. */}
-          {destinos.filter((d) => d.motivo == null).map((d) => (
+          {outros.map((d) => (
             <button key={d.id} type="button" role="menuitem" className="ih-modal-acoes-item" onClick={() => { setMenu(false); onMover(d.id); }}>
               {iconeDestino(d)}{rotuloDestino(d)}
             </button>
           ))}
-          {destinos.some((d) => d.motivo == null) && <span className="ih-modal-acoes-sep" />}
+          {outros.length > 0 && <span className="ih-modal-acoes-sep" />}
           <button type="button" role="menuitem" className="ih-modal-acoes-item" data-perigo data-confirmando={confirmando || undefined}
             onClick={() => { if (confirmando) { setMenu(false); onDescartar(); } else setConfirmando(true); }}>
             <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para descartar" : "Descartar"}
@@ -835,7 +836,9 @@ function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar, onMove
 
 /** Texto da ação de cada destino: guardar, mover ou equipar — com o lugar por extenso. */
 function rotuloDestino(d: DestinoHud): string {
+  if (d.acao) return d.acao;
   const lugar = d.rotulo.toLowerCase();
+  if (d.id === "bando") return "Mandar para o bando";
   if (d.id === "abrigo") return "Guardar no abrigo";
   if (d.id === "mochila") return "Guardar na mochila";
   if (d.id.startsWith("suporte:")) return `Colocar em ${d.rotulo}`;
@@ -846,21 +849,37 @@ function rotuloDestino(d: DestinoHud): string {
   return `Equipar: ${lugar}`;
 }
 
-/** Ícone de cada destino no menu "⋯". */
+/** Ícone da aba Bando (`public/vtt/trilha-compacta/aba-bando.svg`), inline para herdar cor e hover do menu. */
+function IconeBando() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <g transform="translate(1.826 1.826) scale(0.39130)">
+        <path d="M48,47h-2V18H8H6v29H4c-0.5,0-1,0.5-1,1c0,0.6,0.5,1,1,1h44c0.5,0,1-0.4,1-1C49,47.5,48.5,47,48,47z M32,47H20V33c0-3.3,2.7-6,6-6s6,2.7,6,6V47z" />
+        <polygon points="44.2,3 7.8,3 7,6 45,6" /><polygon points="45.6,8 6.4,8 5.6,11 46.4,11" /><polygon points="46.9,13 5.1,13 4.3,16 47.7,16" />
+      </g>
+    </svg>
+  );
+}
+
+/** Ícone de cada destino no menu "⋯" — o mesmo do lugar: o encaixe da aba Equipamentos, a aba Bando. */
+const ENCAIXES_ICONE = new Set(["arma_primaria", "arma_secundaria", "acesso_rapido_1", "acesso_rapido_2", "traje", "suporte_municao", "acessorio_1", "acessorio_2", "estrutura_dorsal", "locomocao", "mochila_equipada", "cabeca", "tronco", "membro_superior", "membro_inferior"]);
 function iconeDestino(d: DestinoHud) {
+  if (d.icone) return d.icone;
+  if (d.id === "bando") return <IconeBando />;
   if (d.id === "abrigo") return <Warehouse aria-hidden="true" />;
-  if (d.id === "mochila") return <Package aria-hidden="true" />;
-  if (d.id.startsWith("suporte:")) return <ArrowRightLeft aria-hidden="true" />;
-  if (d.id.startsWith("acesso_rapido")) return <Zap aria-hidden="true" />;
-  if (d.id.startsWith("arma_") || d.id === "escudo") return <Hand aria-hidden="true" />;
+  if (d.id === "mochila") return <IconeDoEncaixe encaixe="mochila_equipada" size={16} />;
+  if (d.id.startsWith("suporte:")) return <IconeDoEncaixe encaixe="suporte_municao" size={16} />;
+  if (d.id === "escudo") return <IconeDoEncaixe encaixe="arma_secundaria" size={16} />;
+  if (ENCAIXES_ICONE.has(d.id)) return <IconeDoEncaixe encaixe={d.id as EncaixeHud} size={16} />;
   return <Shirt aria-hidden="true" />;
 }
 
 /**
  * Menu do botão direito numa linha do inventário — o mesmo desenho do
  * menu da aba Equipamentos (`.hx-menu`): cabeçalho com o item, a ação
- * principal em barra (Usar, quando o item tem uso; senão Ver item), o
- * resto em lista com ícones e Descartar isolado, com confirmação.
+ * principal em barra (a do item, como Instalar; senão Usar, quando há
+ * uso; senão Ver item), o resto em lista e Descartar isolado, com
+ * confirmação.
  */
 function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsar, onMover, onDescartar }: {
   item: ItemHud; x: number; y: number; destinos: DestinoHud[];
@@ -881,7 +900,8 @@ function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsa
   }, [x, y, onFechar]);
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const verItem = () => { const linha = document.querySelector<HTMLElement>(`.ih-lin[data-id="${it.id}"]`); if (linha) onVer(linha); };
-  const possiveis = destinos.filter((d) => d.motivo == null);
+  const principal = destinos.find((d) => d.principal && d.motivo == null);
+  const possiveis = destinos.filter((d) => d.motivo == null && d !== principal);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${it.nome}`}
@@ -891,9 +911,10 @@ function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsa
         icone={<ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={18} strokeWidth={1.6} />}
         detalhes={<><span>{it.categoriaRotulo}</span>{it.quantidade > 1 && <span>×{it.quantidade}</span>}</>}
       />
-      <AcaoPrincipalMenuItemHud rotulo={it.usavel ? "Usar" : "Ver item"} agir={fazer(it.usavel ? onUsar : verItem)} />
+      <AcaoPrincipalMenuItemHud rotulo={principal ? rotuloDestino(principal) : it.examinar ? "Examinar" : it.usavel ? "Usar" : "Ver item"}
+        agir={fazer(principal ? () => onMover(principal.id) : it.usavel ? onUsar : verItem)} />
       <div className="hx-menu-secao">
-        {it.usavel && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(verItem)}><Eye aria-hidden="true" />Ver item</button>}
+        {(principal || it.usavel) && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(verItem)}><Eye aria-hidden="true" />Ver item</button>}
         {possiveis.map((d) => (
           <button key={d.id} type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onMover(d.id))}>{iconeDestino(d)}{rotuloDestino(d)}</button>
         ))}

@@ -55,8 +55,11 @@ export interface ConsoleApi {
   escalpos: {
     catalogo: TechnicalContentItem[];
     erro: string | null;
-    instalar: (contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao) => void;
+    /** `instanceId`: item do inventário que está sendo instalado — sai de lá. */
+    instalar: (contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao, instanceId?: string) => void;
     remover: (instanceId: string) => void;
+    instalarModulo?: (itemInstanceId: string, escalpoId: string) => void;
+    removerModulo?: (escalpoId: string, moduloId: string) => void;
     definirDesgaste: (instanceId: string, desgaste: 0 | 1 | 2) => void;
     ativarArs: () => void;
     desativarArs: () => void;
@@ -134,6 +137,8 @@ export interface ConsoleApi {
     modificador: number;
     cd: number | null;
     dados?: number[];
+    /** A face do Dado de Sobrecarga, que o magista rola junto (cap. 13). */
+    dadoSobrecarga?: number | null;
     visibilidade: TableLogVisibility;
     /**
      * O que a pessoa QUIS rolar, quando isso não é a própria perícia:
@@ -282,6 +287,8 @@ export interface ConsoleApi {
    * destravar a ficha.
    */
   editarNome: (nome: string) => void;
+  /** Manda a instância inteira para o inventário do bando (ausente fora de uma mesa). */
+  mandarParaBando?: (instanceId: string) => Promise<void>;
   oficina?: { authorId:string; aplicar:(command:import("../../../lib/character/workshop").WorkshopCommand)=>string | undefined };
   classe?: {
     carregandoAlvos?: boolean;

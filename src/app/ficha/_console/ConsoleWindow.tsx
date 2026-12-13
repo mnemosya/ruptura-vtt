@@ -48,6 +48,9 @@ function useCursorHabilitado(): boolean {
   return habilitado;
 }
 
+/** EXPERIMENTO: abas do Console no topbar, no lugar do título. `false` volta ao trilho lateral. */
+const TRILHO_NO_TOPO = true;
+
 export function ConsoleWindow({
   aberto,
   onClose,
@@ -96,6 +99,7 @@ export function ConsoleWindow({
   // Compacta (celular): tela cheia, sem arrastar, redimensionar,
   // minimizar nem maximizar — a geometria da janela fica sem uso.
   const compacta = useFichaCompacta();
+  const trilhoNoTopo = TRILHO_NO_TOPO && !compacta;
   // Só a maximização pedida pela pessoa torna a ficha ancorada modal.
   const modal = compacta || !ancorado || win.mode === "maximized";
   const cursorHabilitado = useCursorHabilitado();
@@ -281,7 +285,7 @@ export function ConsoleWindow({
         ref={windowRef}
         className="rc-window-wrap"
         data-mode={compacta ? "normal" : win.mode}
-        data-trilho={compacta ? "embaixo" : ladoTrilho}
+        data-trilho={compacta ? "embaixo" : TRILHO_NO_TOPO ? "topo" : ladoTrilho}
         data-compacta={compacta || undefined}
         role="dialog"
         aria-modal={!minimizada && modal}
@@ -302,9 +306,11 @@ export function ConsoleWindow({
               if (!compacta && !ehInterativo(e.target)) win.iniciarArraste(e);
             }}
           >
-            <span className="rc-topbar-title" id={tituloId}>
+            {/* EXPERIMENTO: abas no lugar do título; o título fica só para leitor de tela. */}
+            <span className={trilhoNoTopo ? "rc-sr-only" : "rc-topbar-title"} id={tituloId}>
               {compacta && subtitulo ? subtitulo : titulo}
             </span>
+            {trilhoNoTopo ? tablist : null}
             <div className="rc-topbar-right">
               {titlebarExtra}
               <div className="rc-winbtns">
@@ -373,7 +379,7 @@ export function ConsoleWindow({
           )}
         </div>
 
-        {tablist}
+        {trilhoNoTopo ? null : tablist}
       </div>
 
       {dock && (destinoDock ? createPortal(

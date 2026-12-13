@@ -134,6 +134,7 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-linha { --lh: var(--hx-cy); position: relative; display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--hx-cy) 7%, transparent); transition: background .15s; }
 .pf-linha > svg { flex: none; color: var(--pf-icone); }
 .pf-linha > .pf-rot { flex: 1; font-size: 13px; color: var(--hx-texto); }
+.pf-linha > button.pf-rot { padding: 0; border: 0; background: none; font-family: inherit; text-align: left; }
 .pf-linha b { font: 700 15px var(--hx-display); font-variant-numeric: tabular-nums; color: var(--pf-forte); }
 .pf-linha small { font-size: 11px; color: var(--hx-dim); }
 .pf-linha:hover, .pf-per:hover { background: color-mix(in srgb, var(--lh) 7%, transparent); }
@@ -144,9 +145,17 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-aba .pf-dia { transition: transform 140ms var(--pf-ease), box-shadow 140ms var(--pf-ease), background 140ms; }
 .pf-dia[data-gasto] { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 45%, transparent); }
 .pf-dia:hover:not(:disabled) { transform: rotate(45deg) scale(1.12); box-shadow: 0 0 0 1.5px var(--hx-casco), 0 0 0 2.5px var(--hx-cy), 0 0 10px color-mix(in srgb, var(--hx-cy) 55%, transparent); }
-.pf-dia[data-gasto]:hover:not(:disabled) { background: color-mix(in srgb, var(--hx-cy) 35%, transparent); }
+.pf-dia[data-gasto]:hover:not(:disabled) { background: var(--hx-cy); }
 .pf-aba .pf-dia:active:not(:disabled) { transform: rotate(45deg) scale(1.1); }
+/* Prévia do clique: gastar leva junto os cheios à direita; recuperar, os
+   vazios à esquerda. Todos os que vão mudar ganham o mesmo aceso do hover. */
+.pf-dia:not([data-gasto]):hover:not(:disabled) ~ .pf-dia:not([data-gasto]),
+.pf-dia[data-gasto]:has(~ .pf-dia[data-gasto]:hover:not(:disabled)) { transform: rotate(45deg) scale(1.12); background: var(--hx-cy); box-shadow: 0 0 0 1.5px var(--hx-casco), 0 0 0 2.5px var(--hx-cy), 0 0 10px color-mix(in srgb, var(--hx-cy) 55%, transparent); }
 .pf-dia:disabled { cursor: default; }
+/* Área de toque e de hover bem maior que o losango de 9px: uma camada
+   invisível de 8px em volta (losango de ~25px, vizinhos se encostam). */
+.pf-dia { position: relative; }
+.pf-dia::after { content: ""; position: absolute; inset: -8px; }
 .pf-pval { display: inline-flex; align-items: center; gap: 4px; }
 .pf-pval > span { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 .pf-mini { display: grid; place-items: center; width: 18px; height: 18px; color: var(--pf-sombra); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 18%, transparent); }

@@ -26,7 +26,10 @@
 
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
   color: var(--ih-ice); font-family: var(--ih-corpo);
-  padding: 18px 24px;
+  /* Sem recuo em cima: a faixa das abas vai do cabeçalho à linha e
+     centraliza o conteúdo nela. Os 2px no topo das abas e do saldo
+     compensam a Oxanium, que desenha 1px acima do meio da linha. */
+  padding: 0 24px 18px;
   box-sizing: border-box; overflow: hidden;
 }
 .ih > * { position: relative; z-index: 1; }
@@ -50,12 +53,12 @@
    mesmo recuo por dentro, para o conteúdo não sair do lugar. */
 .ih-topo-linha {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  margin: 0 -24px; padding: 0 24px;
+  margin: 0 -24px; padding: 4px 24px 0; /* texto das abas a 24px do topo, igual à lateral */
   border-bottom: 1px solid color-mix(in srgb, var(--ih-cy) 14%, transparent);
 }
 .ih-abas { display: flex; align-items: flex-end; gap: 20px; }
 .ih-aba {
-  position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 12px 8px;
+  position: relative; display: flex; align-items: center; gap: 8px; height: 49px; padding: 2px 12px 0; box-sizing: border-box;
   color: var(--ih-dim); transition: color .15s;
 }
 .ih-aba:hover, .ih-aba[data-ativo] { color: var(--ih-ice); }
@@ -94,16 +97,14 @@
 .ih-busca-tecla { font-family: var(--ih-mono); font-size: 10px; color: var(--ih-dim); }
 
 .ih-carteira {
-  position: relative; display: flex; align-items: center; gap: 8px; padding: 0 2px 8px; box-sizing: border-box;
+  position: relative; display: flex; align-items: center; gap: 6px; height: 49px; padding: 2px 2px 0; box-sizing: border-box;
 }
-.ih-carteira-hex {
-  display: grid; place-items: center; width: 22px; height: 22px;
-  background: var(--ih-amb); color: var(--ih-fundo);
-  font-family: var(--ih-display); font-size: 13px; font-weight: 900;
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-}
-.ih-carteira-txt { display: flex; align-items: baseline; line-height: 1; }
-/* O rótulo "Aretz" sai da vista (o hexágono ₳ já diz o que é), mas fica para leitor de tela. */
+/* Fonte, peso, tamanho e vão iguais aos do Caixa do Bando (`.bd-cxv`). */
+.ih-carteira-simbolo { color: var(--ih-amb); font: 800 20px var(--font-oxanium), sans-serif; }
+/* Ⱥ e número no mesmo grupo, pela linha de base: o número é um botão e,
+   centralizado à parte, descia 2,5px. */
+.ih-carteira-txt { display: flex; align-items: baseline; gap: 6px; }
+/* O rótulo "Aretz" sai da vista (o Ⱥ já diz o que é), mas fica para leitor de tela. */
 .ih-carteira-txt .ih-tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ih-carteira[data-editavel] { cursor: pointer; }
 .ih-carteira[data-editavel]:hover .ih-carteira-val { color: var(--ih-amb); }
@@ -112,7 +113,7 @@
   position: absolute; right: 0; top: calc(100% + 6px); width: 240px; z-index: 40; padding: 6px 8px;
   background: var(--ih-casco); border: 1px solid var(--ih-amb); color: var(--ih-amb); font-size: 12px;
 }
-.ih-carteira-val { font-family: var(--ih-display); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ih-ice); transition: color .15s; }
+.ih-carteira-val { font: 800 20px var(--font-oxanium), sans-serif; font-variant-numeric: tabular-nums; color: var(--ih-ice); transition: color .15s; }
 
 /* ── palco ── */
 .ih-palco { position: relative; flex: 1; min-height: 0; margin-top: 22px; overflow-y: auto; scrollbar-width: none; }

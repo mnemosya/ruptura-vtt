@@ -179,7 +179,7 @@
 .fj-livro-verbete__titulo .fj-destaque { color: inherit; }
 .fj-livro-verbete__titulo:hover { color: var(--fj-cy); }
 .fj-livro-verbete__seta { color: var(--fj-cy); transition: var(--fj-trans); }
-.fj-livro-verbete--aberto .fj-livro-verbete__seta { transform: rotate(90deg); color: var(--fj-am); }
+.fj-livro-verbete__titulo[aria-expanded="true"] > .fj-livro-verbete__seta { transform: rotate(90deg); color: var(--fj-am); }
 .fj-livro-verbete__corpo { padding: 0 var(--hud-space-5) var(--hud-space-5) 40px; }
 .fj-livro-verbete__corpo > * + * { margin-top: var(--hud-space-3); }
 
@@ -494,4 +494,24 @@
   .fj-livro-heroi .fj-livro-enviar--heroi, .fj-codex__leitura .fj-livro-texto,
   .fj-capa .fj-capa__imagem, .fj-capa .fj-capa__marca, .fj-capa .fj-capa__cidade-nome,
   .fj-capa .fj-capa__leitura { animation: none; }
+}
+
+.fj-livro-exemplo { font-style: normal; border-inline-start: 2px solid var(--fj-cy); padding-inline-start: var(--hud-space-4); }
+.fj-livro-termo--link { text-decoration: underline; text-underline-offset: .18em; }
+.fj-livro-tabela-rolagem { max-width: 100%; margin-inline: 0; padding-inline: 0; overscroll-behavior-x: contain; }
+.fj-livro-tabela-rolagem:focus-visible, .fj-livro-link:focus-visible { outline: 2px solid var(--fj-cy); outline-offset: 2px; }
+
+.fj-livro-texto :is(.fj-livro-verbete__titulo, .fj-livro-par, .fj-livro-termo) { overflow-wrap: anywhere; }
+.fj-livro-verbete__titulo > span { min-width: 0; }
+.fj-livro-texto .fj-livro-link { text-decoration: underline; }
+.fj-livro-texto .fj-livro-tabela th { min-width: 6rem; }
+
+.fj-livro-marca { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.fj-livro-destino { display: inline-flex; align-items: center; gap: var(--hud-space-2); font-size: .9em; }
+
+
+/* Mantém o tratamento dos verbetes do Códex. Depois do primeiro recuo,
+   as fichas aninhadas no celular reservam largura para a leitura. */
+@media (max-width: 767px) {
+  .fj-livro-verbete__corpo .fj-livro-verbete__corpo { padding-inline: var(--hud-space-2); }
 }

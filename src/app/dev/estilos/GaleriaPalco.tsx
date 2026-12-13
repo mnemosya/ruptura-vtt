@@ -22,7 +22,7 @@ import { Plus } from "../../_design/icons";
 import { MapaHex, type CenaMapa, type EstadoVisualToken } from "../../mesas/[campaignId]/vtt/_mapa/MapaHex";
 import type { AreaDesenhavel } from "../../mesas/[campaignId]/vtt/_mapa/CamadaAreas";
 import { AcoesAreaFlutuantes } from "../../mesas/[campaignId]/vtt/_shell/AcoesAreaFlutuantes";
-import { JanelaJogadoresConvites, JanelaAcessoPersonagem } from "../../mesas/[campaignId]/vtt/_painel/janelas/JanelasAdmin";
+import { JanelaAcessoPersonagem } from "../../mesas/[campaignId]/vtt/_painel/janelas/JanelasAdmin";
 import { ConsoleNoVtt } from "../../mesas/[campaignId]/vtt/_painel/janelas/ConsoleNoVtt";
 import type { TokenApresentacao } from "../../mesas/[campaignId]/vtt/_dominio/tokenApresentacao";
 import { SemCampanha } from "./SemCampanha";
@@ -234,7 +234,7 @@ export function VitrineMapa() {
  * próprio, está isolada na aba Sobreposições (`JanelaInterna`).
  */
 export function VitrineJanelasAdmin({ campaignId }: { campaignId: string | null }) {
-  const [qual, setQual] = useState<"convites" | "acesso" | "console">("convites");
+  const [qual, setQual] = useState<"acesso" | "console">("acesso");
   if (!campaignId) {
     return (
       <SemCampanha
@@ -248,7 +248,6 @@ export function VitrineJanelasAdmin({ campaignId }: { campaignId: string | null 
     <>
       <div className="gal-abas" role="group" aria-label="Qual janela interna">
         {([
-          ["convites", "Jogadores e convites"],
           ["acesso", "Acesso ao personagem"],
           ["console", "Console no VTT"],
         ] as const).map(([v, rotulo]) => (
@@ -261,7 +260,6 @@ export function VitrineJanelasAdmin({ campaignId }: { campaignId: string | null 
         Dados reais da campanha <code>{campaignId}</code>.
       </span>
       <div className="gal-palco gal-palco--alto">
-        {qual === "convites" && <JanelaJogadoresConvites campaignId={campaignId} aberta onFechar={SEM_EFEITO} />}
         {qual === "acesso" && <JanelaAcessoPersonagem campaignId={campaignId} characterId="p1" onFechar={SEM_EFEITO} />}
         {qual === "console" && <ConsoleNoVtt campaignId={campaignId} characterId="p1" onFechar={SEM_EFEITO} />}
       </div>

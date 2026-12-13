@@ -231,7 +231,17 @@
 .rv-mesa > .rv-ferramentas .rv-menu-cena { width: 38px; height: 38px; }
 .rv-mesa > .rv-ferramentas .rv-ferr-sep { flex: none; width: 1px; height: 28px; margin: 0 3px; background: rgba(0,212,255,.25); }
 .rv-mesa > .rv-ferramentas .rv-dica { display: none; }
-.rv-ferr-tooltip { position: fixed; z-index: 95; transform: translate(-50%,-100%); padding: 5px 9px; border: 1px solid rgba(0,212,255,.45); background: #06121c; color: #cfeff4; font: 700 10px var(--font-mono),monospace; letter-spacing: .14em; white-space: nowrap; pointer-events: none; }
+/* Dica de ferramenta = a MESMA peça do tooltip de condição/ação do
+   Console (`.rc-termo-dica`): fundo `#0c1c26`, fio de 1px, espinha de
+   acento à esquerda e título em mono caixa alta. O acento padrão é o
+   âmbar; título sem descrição é só o título, em caixa alta. */
+.rv-ferr-tooltip {
+  position: fixed; z-index: 95; transform: translate(-50%,-100%);
+  padding: 9px 12px; border: 0; border-radius: 0; background: #0c1c26;
+  box-shadow: inset 0 0 0 1px #1c3645, inset 2px 0 0 var(--rv-am, #ff8a1f), 0 14px 30px rgba(0,0,0,.55);
+  color: var(--rv-am, #ff8a1f); font: 700 10px/1.45 var(--font-mono),monospace;
+  letter-spacing: 1.6px; text-transform: uppercase; white-space: nowrap; pointer-events: none;
+}
 .rv-ferr-tooltip[hidden] { display: none; }
 .rv-menu-mesa { max-height: calc(100dvh - 16px); overflow-y: auto; }
 @media (max-width: 800px) {

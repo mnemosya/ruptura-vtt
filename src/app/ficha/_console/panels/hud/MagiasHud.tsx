@@ -665,7 +665,7 @@ export function MagiasHud(props: PropsMagiasHud) {
         </div>
 
         {/* grimório */}
-        <div style={{ display: "flex", minHeight: 0, flexDirection: "column", padding: compacta ? "20px 12px 0" : "20px 24px 0" }}>
+        <div style={{ display: "flex", minHeight: 0, flexDirection: "column", padding: compacta ? "20px 12px 0" : "24px 24px 0" }}>
           <BarraCatalogoHud rotuloBusca="Buscar magia" busca={q} onBuscar={setQ} onAbrirCatalogo={props.onAbrirCatalogo} />
           <div className="hx-semsb" style={{ marginTop: 8, minHeight: 0, flex: 1, overflowY: compacta ? "visible" : "auto", paddingBottom: 20 }}>
             {Array.from({ length: nivelMax }, (_, i) => i + 1).map((n) => {

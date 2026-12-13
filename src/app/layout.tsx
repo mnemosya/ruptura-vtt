@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Chakra_Petch, Exo_2, Orbitron, JetBrains_Mono, Teko, Oxanium } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SemDicaNativa } from "./_design/SemDicaNativa";
 import "./globals.css";
 
 /**
@@ -111,6 +112,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           falso positivo de mismatch, não um bug do app. Ver https://react.dev/link/hydration-mismatch */}
       <body suppressHydrationWarning>
         {children}
+        <SemDicaNativa />
         <Analytics />
         <SpeedInsights />
       </body>

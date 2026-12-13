@@ -78,10 +78,12 @@ export function capacidadeDeEspacos(character: Character, catalogo: Map<string, 
 
 /** Espaços ocupados por uma instância (quantidade × porte). */
 export function espacosDaInstancia(
-  instancia: Pick<InventoryItemInstance, "quantidade" | "estado">,
+  instancia: Pick<InventoryItemInstance, "quantidade" | "estado"> & { itemSlug?: string },
   modelo: ItemContent | undefined,
 ): number {
   if (!ocupaEspaco(instancia.estado)) return 0;
+  // Objeto de handout (`handout:<id>`, ver lib/campaign/handoutItem.ts): só história, não pesa.
+  if (instancia.itemSlug?.startsWith("handout:")) return 0;
   const unidadesPorKit = modelo?.ammoKitQuantidade ?? 1;
   return Math.ceil(Math.max(1, instancia.quantidade) / unidadesPorKit) * espacosDoItem(modelo);
 }

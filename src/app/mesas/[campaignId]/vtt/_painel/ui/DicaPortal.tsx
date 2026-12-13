@@ -12,8 +12,9 @@
  * direita, centrada na altura — `lado`).
  */
 
-import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { aquecer, dicaQuente, esfriar, ESPERA_DICA_MS } from "../../../../../_design/dicaQuente";
 import { useCamada } from "../../../../../_design/camadas";
 
 /**
@@ -23,6 +24,8 @@ import { useCamada } from "../../../../../_design/camadas";
  * controle por conta própria.
  * Devolve quem desfaz a ligação.
  */
+export { ESPERA_DICA_MS } from "../../../../../_design/dicaQuente";
+
 export function descreverAlvo(el: HTMLElement, texto: ReactNode, id: string): (() => void) | null {
   if (el.hasAttribute("aria-describedby")) return null;
   if (typeof texto === "string") {
@@ -40,18 +43,32 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
   alvo: {
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => void;
     onMouseLeave: () => void;
-    onFocus: (e: React.FocusEvent<HTMLElement>) => void;
-    onBlur: () => void;
+    onPointerDown: () => void;
   };
   dica: ReactNode;
 } {
   const lado = opcoes.lado ?? "acima";
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  // Desvio para a dica não sair da tela (o painel encosta na borda direita).
+  const [desvio, setDesvio] = useState(0);
+  const balao = useRef<HTMLSpanElement>(null);
   const id = useId();
+  useLayoutEffect(() => {
+    const el = balao.current;
+    if (!pos || !el) { setDesvio(0); return; }
+    const r = el.getBoundingClientRect();
+    const margem = 8;
+    const sobra = r.left - desvio;
+    const direita = r.right - desvio;
+    setDesvio(direita > window.innerWidth - margem ? window.innerWidth - margem - direita : sobra < margem ? margem - sobra : 0);
+  }, [pos]); // eslint-disable-line react-hooks/exhaustive-deps
   const soltar = useRef<(() => void) | null>(null);
+  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(espera.current), []);
   const abrir = useCallback((el: HTMLElement) => {
     soltar.current?.();
     soltar.current = descreverAlvo(el, texto, id);
+    aquecer();
     const r = el.getBoundingClientRect();
     setPos(lado === "direita"
       ? { x: r.right, y: r.top + r.height / 2 }
@@ -60,17 +77,17 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
   const fechar = useCallback(() => {
     soltar.current?.();
     soltar.current = null;
-    setPos(null);
+    setPos((p) => { if (p) esfriar(); return null; });
   }, []);
   // Esc dispensa a dica sem tirar o mouse nem o foco do controle.
   useCamada({ aberta: pos !== null, fechar });
 
   return {
     alvo: {
-      onMouseEnter: (e) => abrir(e.currentTarget),
-      onMouseLeave: fechar,
-      onFocus: (e) => abrir(e.currentTarget),
-      onBlur: fechar,
+      // Só o mouse, e só depois de parar em cima (ESPERA_DICA_MS); foco não abre.
+      onMouseEnter: (e) => { const el = e.currentTarget; clearTimeout(espera.current); if (dicaQuente()) abrir(el); else espera.current = setTimeout(() => abrir(el), ESPERA_DICA_MS); },
+      onMouseLeave: () => { clearTimeout(espera.current); fechar(); },
+      onPointerDown: () => { clearTimeout(espera.current); fechar(); },
     },
     dica: pos && typeof document !== "undefined"
       ? createPortal(
@@ -80,7 +97,8 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
               data-lado={lado}
               role="tooltip"
               id={id}
-              style={{ left: pos.x, top: pos.y }}
+              ref={balao}
+              style={{ left: pos.x + desvio, top: pos.y }}
             >
               {texto}
             </span>

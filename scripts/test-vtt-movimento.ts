@@ -22,6 +22,7 @@ import {
   custoDeEntrada,
   dentroDoMapa,
   medir,
+  medirEntreCriaturas,
   montarRota,
   validarMovimento,
 } from "../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
@@ -185,6 +186,17 @@ ok("17b (dentroDoMapa respeita o deslocamento das fileiras)", dentroDoMapa(h(-1,
   for (let q = 0; q < 20; q++) for (let r = 0; r < 20; r++) dificilTudo.set(hexKey(h(q - Math.floor(r / 2), r)), "dificil");
   const dificil = alcancaveis(h(5, 5), 2, dificilTudo, 20, 20).length;
   ok("23 (terreno difícil encolhe o alcance)", dificil < limpo && dificil === 6, `limpo=${limpo}, difícil=${dificil}`);
+}
+
+{
+  // Criatura no caminho é terreno difícil; nas pontas, não.
+  const caminhoLivre = medirEntreCriaturas([h(0, 0), h(4, 0)], VAZIO, []);
+  const noMeio = medirEntreCriaturas([h(0, 0), h(4, 0)], VAZIO, [[hexKey(h(2, 0))]]);
+  ok("24 (criatura no caminho dobra o custo daquela célula)",
+    caminhoLivre.custo === 4 && noMeio.metros === 4 && noMeio.custo === 5, `custo=${noMeio.custo}`);
+  const nasPontas = medirEntreCriaturas([h(0, 0), h(4, 0)], VAZIO,
+    [[hexKey(h(0, 0)), hexKey(h(1, 0))], [hexKey(h(4, 0)), hexKey(h(3, 0))]]);
+  ok("25 (quem está nas pontas não encarece, mesmo sendo grande)", nasPontas.custo === 4, `custo=${nasPontas.custo}`);
 }
 
 console.log(`\n${passou} ok, ${falhou} falha(s).`);

@@ -339,3 +339,30 @@ export function subscribeToTableLogsRealtime(params: {
     client.removeChannel(channel);
   };
 }
+
+/**
+ * Bando do painel (migration 20261212040000): faixa, inventário e
+ * caderno numa assinatura só. Quem ouve só relê; nada aqui interpreta
+ * a linha.
+ */
+export function subscribeToBandoRealtime(params: {
+  campaignId: string;
+  onChange: (tabela: "campaign_bandos" | "campaign_bando_itens" | "campaign_bando_entradas") => void;
+  onStatusChange?: (status: RealtimeStatus) => void;
+}): () => void {
+  const client = getBrowserSupabaseClient();
+  if (!client) {
+    params.onStatusChange?.("disabled");
+    return () => {};
+  }
+  const filtro = `campaign_id=eq.${params.campaignId}`;
+  const tabelas = ["campaign_bandos", "campaign_bando_itens", "campaign_bando_entradas"] as const;
+  let channel: RealtimeChannel = client.channel(`campaign-bando:${params.campaignId}`);
+  for (const tabela of tabelas) {
+    channel = channel.on("postgres_changes", { event: "*", schema: "public", table: tabela, filter: filtro }, () => params.onChange(tabela));
+  }
+  channel.subscribe((status) => params.onStatusChange?.(mapSupabaseChannelStatus(status)));
+  return () => {
+    client.removeChannel(channel);
+  };
+}

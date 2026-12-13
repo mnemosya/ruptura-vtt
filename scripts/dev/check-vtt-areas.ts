@@ -1005,14 +1005,14 @@ async function main() {
     await P.waitForTimeout(120);
 
     // Desligar o snap → direção livre (não múltiplo de 15 em geral).
-    await P.locator('[data-testid="area-campo-snap"]').uncheck();
+    await P.locator('label:has([data-testid="area-campo-snap"])').uncheck();
     await P.waitForTimeout(100);
     await arrastar(P, await celula(P, 12, 6), await celula(P, 17, 7));
     await P.waitForTimeout(120);
     const dirLivre = Number(await P.locator('[data-testid="area-campo-direcao"]').inputValue());
     registrar("21d (com snap desligado, a direção é livre)", dirLivre % 15 !== 0, `direção=${dirLivre}°`);
     await P.locator('[data-testid="area-descartar"]').click();
-    await P.locator('[data-testid="area-campo-snap"]').check();
+    await P.locator('label:has([data-testid="area-campo-snap"])').check();
     await P.waitForTimeout(120);
   }
 
@@ -1072,7 +1072,7 @@ async function main() {
     // célula. A caixa do `<g>` do token não serve: ela inclui halo,
     // pegada e rótulos, então seu centro não é a origem mecânica — e é
     // exatamente a origem mecânica que o snap usa.
-    await P.locator('[data-testid="area-campo-snap-token"]').check();
+    await P.locator('label:has([data-testid="area-campo-snap-token"])').check();
     await P.waitForTimeout(100);
     // Coloca um token de UMA célula numa posição conhecida e livre do
     // painel — determinístico, em vez de depender de onde a cena de
@@ -1129,7 +1129,7 @@ async function main() {
     await P.mouse.up();
     await P.waitForTimeout(120);
     await P.locator('[data-testid="area-descartar"]').click();
-    await P.locator('[data-testid="area-campo-snap-token"]').uncheck();
+    await P.locator('label:has([data-testid="area-campo-snap-token"])').uncheck();
     await P.waitForTimeout(120);
   }
 

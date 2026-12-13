@@ -57,6 +57,9 @@ import { DEFESAS, requisitoDaDefesa, TIPOS_DEFESA, type TipoDefesa } from "./Aux
 import { COR_COLAPSO } from "./personagem/RetornoJanela";
 import { corDoAtributo, RolagemJanela, sinal, type ParteFormula } from "./personagem/RolagemJanela";
 
+/** A cor do Dado de Sobrecarga, a mesma do rolador da mesa. */
+const COR_SOBRECARGA = "#ff8a1f";
+
 const SEM_PERICIA = "";
 
 /** O que o clique no Console pediu — o estado inicial do painel. */
@@ -152,6 +155,12 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   const facesDoTeste = testeColapso ? 8 : FACES_DO_TESTE;
   const nomeAtributo = (id: string) => atributos.find((a) => a.id === id)?.nome ?? id;
   const quantidadeDados = testeColapso ? Math.max(1, valorAtributo) : 1;
+  /* Magista (Vertente com nível ou magia aprendida) rola junto o Dado de
+     Sobrecarga, outro d10 laranja (cap. 13) — como no rolador da mesa.
+     O resultado sai do Normal; o de Sobrecarga vai para o log (cap. 18). */
+  const magista = Object.values(api.character.niveis_vertente ?? {}).some((n) => typeof n === "number" && n > 0)
+    || (api.character.magias_aprendidas?.length ?? 0) > 0;
+  const rolaSobrecarga = magista && !testeColapso;
   const podeRolar = !rolando && !!rolarNaMesa && !((testeColapso || acaoToken) && resultado);
   const podeBrecha = !!api.classe?.testeComBrecha && !!mesa && !testeColapso && !acaoToken &&
     prefill.tipo !== "defesa" && progression(api.character)?.classe_id === "infiltrador" &&
@@ -167,8 +176,10 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     // A física primeiro: as faces do teste são as que os corpos
     // mostrarem quando pararem — nunca sorteadas antes.
     const pedido: PhysicsDieSpec[] = Array.from({ length: quantidadeDados }, (_, i) => ({ id: `teste-${i}`, sides: facesDoTeste }));
+    if (rolaSobrecarga) pedido.push({ id: "sobrecarga-0", sides: FACES_DO_TESTE, sobrecarga: true, accent: COR_SOBRECARGA, corpo: "brasa" });
     const fisicos = await rolarNaMesa(pedido, "#00d4ff", forca);
-    const dados = fisicos.map((d) => d.value);
+    const dados = fisicos.filter((d) => d.id.startsWith("teste-")).map((d) => d.value);
+    const dadoSobrecarga = fisicos.find((d) => d.id === "sobrecarga-0")?.value ?? null;
 
     if (testeColapso) {
       // Colapso: o maior d8 contra o limiar. Não vira `rolagem_pericia`
@@ -204,6 +215,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
       modificador: mods + (info?.penalidade ?? 0) + (acaoToken?.penalidadeAlcance ?? 0),
       cd: cdNum != null && Number.isFinite(cdNum) ? cdNum : null,
       dados,
+      dadoSobrecarga,
       visibilidade,
       intencao: acaoToken ? { tipo: "ATAQUE", nome: acaoToken.nome } : prefill.tipo === "defesa"
         ? { tipo: "DEFESA", nome: nomeDefesa }
@@ -236,7 +248,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     setRolando(false);
     setLanded(true);
     setTimeout(() => setLanded(false), 500);
-  }, [api, atributoId, brecha, cdInput, facesDoTeste, mods, periciaId, podeBrecha, prefill, quantidadeDados, rolando, rolarNaMesa, testeColapso, visibilidade, acaoToken, resultado, nomeDefesa]);
+  }, [api, atributoId, brecha, cdInput, facesDoTeste, mods, periciaId, podeBrecha, prefill, quantidadeDados, rolando, rolarNaMesa, testeColapso, visibilidade, acaoToken, resultado, nomeDefesa, rolaSobrecarga]);
 
   /* Rolagem de uma AÇÃO DO TOKEN (depois de confirmar o ataque) fecha
      só pelo X: fechar no clique fora derrubava a rolagem quando a pessoa

@@ -21,15 +21,15 @@
  * `aria-label`/`aria-describedby` de quem chama.
  */
 
-import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { aquecer, dicaQuente, esfriar } from "../../../../_design/dicaQuente";
 import { useCamada } from "../../../../_design/camadas";
-import { descreverAlvo } from "../_painel/ui/DicaPortal";
+import { descreverAlvo, ESPERA_DICA_MS } from "../_painel/ui/DicaPortal";
 
 export interface AlvoDaDica {
   onMouseEnter: (e: React.MouseEvent<HTMLElement>) => void;
   onMouseLeave: () => void;
-  onFocus: (e: React.FocusEvent<HTMLElement>) => void;
-  onBlur: () => void;
+  onPointerDown: () => void;
 }
 
 /**
@@ -66,10 +66,13 @@ export function useDicaFlutuante(
   const [pos, setPos] = useState<{ x: number; y: number; lado: "esquerda" | "direita" } | null>(null);
   const id = useId();
   const soltar = useRef<(() => void) | null>(null);
+  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(espera.current), []);
 
   const abrir = useCallback((el: HTMLElement) => {
     soltar.current?.();
     soltar.current = descreverAlvo(el, texto, id);
+    aquecer();
     const r = el.getBoundingClientRect();
     // Largura típica de uma dica curta. Não dá pra medir antes de
     // existir, e medir depois faria o balão pular de lado na cara de
@@ -89,17 +92,17 @@ export function useDicaFlutuante(
   const fechar = useCallback(() => {
     soltar.current?.();
     soltar.current = null;
-    setPos(null);
+    setPos((p) => { if (p) esfriar(); return null; });
   }, []);
   // Esc dispensa a dica sem tirar o mouse nem o foco do controle.
   useCamada({ aberta: pos !== null, fechar });
 
   return {
     alvo: {
-      onMouseEnter: (e) => abrir(e.currentTarget),
-      onMouseLeave: fechar,
-      onFocus: (e) => abrir(e.currentTarget),
-      onBlur: fechar,
+      // Só o mouse, e só depois de parar em cima (ESPERA_DICA_MS); foco não abre.
+      onMouseEnter: (e) => { const el = e.currentTarget; clearTimeout(espera.current); if (dicaQuente()) abrir(el); else espera.current = setTimeout(() => abrir(el), ESPERA_DICA_MS); },
+      onMouseLeave: () => { clearTimeout(espera.current); fechar(); },
+      onPointerDown: () => { clearTimeout(espera.current); fechar(); },
     },
     dica: pos ? (
       <span
@@ -110,7 +113,7 @@ export function useDicaFlutuante(
         data-lado={pos.lado === "esquerda" ? "pn" : undefined}
         role="tooltip"
         id={id}
-        style={{ left: pos.x, top: pos.y, ...(acento ? { "--jf-acento": acento, color: acento } as React.CSSProperties : {}) }}
+        style={{ left: pos.x, top: pos.y, ...(acento ? { "--jf-acento": acento, "--dica-cor": acento, color: acento } as React.CSSProperties : {}) }}
       >
         {texto}
       </span>

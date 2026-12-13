@@ -69,9 +69,13 @@ export function MenuContextual({
   useLayoutEffect(() => {
     const menu = ref.current;
     if (!aberto || !menu || x === undefined || y === undefined) return;
-    const { width, height } = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(MARGEM, Math.min(x, window.innerWidth - width - MARGEM))}px`;
-    menu.style.top = `${Math.max(MARGEM, Math.min(y, window.innerHeight - height - MARGEM))}px`;
+    // `fixed` mede a partir da tela, exceto dentro de algo que vira
+    // referência (ex.: `container-type` no corpo das janelas). Mede essa
+    // origem e desconta, para o menu abrir onde o clique aconteceu.
+    menu.style.left = "0px"; menu.style.top = "0px";
+    const { left: ox, top: oy, width, height } = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(MARGEM, Math.min(x, window.innerWidth - width - MARGEM)) - ox}px`;
+    menu.style.top = `${Math.max(MARGEM, Math.min(y, window.innerHeight - height - MARGEM)) - oy}px`;
   }, [aberto, itens.length, x, y]);
 
   useEffect(() => {

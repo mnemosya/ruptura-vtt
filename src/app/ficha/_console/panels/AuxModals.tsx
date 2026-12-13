@@ -380,7 +380,7 @@ const CAMADA_ROLAGEM: React.CSSProperties = {
  * Surto de Sobrecarga (RUPTURA 1.2, cap. 18). Lista os seis surtos do
  * livro com custo, efeito e quando anunciar, e mostra antes de liberar
  * o que acontece: os pontos entram na trilha, cada um causa o dado de
- * dano psíquico, e alcançar o limite pede Vontade CD 7 e provoca uma
+ * dano psíquico, e alcançar o limite provoca uma
  * Ruptura. Surtos que passariam do limite ficam indisponíveis.
  */
 const ICONE_SURTO: Record<string, typeof Zap> = {
@@ -408,17 +408,17 @@ export function SurgePickerModal({
   onEscolher: (tipo: string, pontos: number) => void;
   onFechar: () => void;
 }) {
-  const restante = Math.max(0, limite - usada);
-  const primeiroDisponivel = SURTOS_SOBRECARGA.find((s) => s.custo.min <= restante && (!s.exigeMarcaId || marcas.includes(s.exigeMarcaId))) ?? SURTOS_SOBRECARGA[0];
+  const primeiroDisponivel = SURTOS_SOBRECARGA.find((s) => !s.exigeMarcaId || marcas.includes(s.exigeMarcaId)) ?? SURTOS_SOBRECARGA[0];
   const [nome, setNome] = useState(primeiroDisponivel.nome);
   const [pontosUrgencia, setPontosUrgencia] = useState(1);
   const [enviando, setEnviando] = useState(false);
   const surto = SURTOS_SOBRECARGA.find((s) => s.nome === nome) ?? primeiroDisponivel;
-  const maxPontos = Math.min(surto.custo.max, restante);
-  const pontos = surto.custo.min === surto.custo.max ? surto.custo.min : Math.min(Math.max(pontosUrgencia, surto.custo.min), Math.max(surto.custo.min, maxPontos));
-  const disponivel = surto.custo.min <= restante && (!surto.exigeMarcaId || marcas.includes(surto.exigeMarcaId));
-  const depois = Math.min(limite, usada + pontos);
+  const maxPontos = surto.custo.max;
+  const pontos = surto.custo.min === surto.custo.max ? surto.custo.min : Math.min(Math.max(pontosUrgencia, surto.custo.min), maxPontos);
+  const disponivel = !surto.exigeMarcaId || marcas.includes(surto.exigeMarcaId);
+  const depois = usada + pontos;
   const chegaAoLimite = disponivel && depois >= limite;
+  const excedentes = Array.from({ length: Math.max(0, depois - Math.max(limite, usada)) }, (_, i) => `${Math.max(usada, limite) - limite + i + 1}d4`);
   const Icone = ICONE_SURTO[surto.nome] ?? Zap;
   const nomeCurto = (n: string) => n.replace(/^Surto de /, "");
 
@@ -441,18 +441,15 @@ export function SurgePickerModal({
           <button type="button" className="sx-fechar" aria-label="Cancelar" onClick={onFechar}><X size={16} aria-hidden="true" /></button>
         </header>
 
-        {restante === 0 ? (
-          <p className="sx-cheio">Sobrecarga no limite ({usada}/{limite}). Novos surtos só depois de um descanso longo.</p>
-        ) : (
           <div className="sx-corpo">
             <div className="sx-lista" role="listbox" aria-label="Surtos">
               {SURTOS_SOBRECARGA.map((s) => {
                 const Ic = ICONE_SURTO[s.nome] ?? Zap;
-                const ok = s.custo.min <= restante && (!s.exigeMarcaId || marcas.includes(s.exigeMarcaId));
+                const ok = !s.exigeMarcaId || marcas.includes(s.exigeMarcaId);
                 return (
                   <button key={s.nome} type="button" role="option" aria-selected={s.nome === nome} className="sx-item"
                     data-sel={s.nome === nome || undefined} disabled={!ok || enviando} onClick={() => setNome(s.nome)}
-                    title={ok ? undefined : s.exigeMarcaId && !marcas.includes(s.exigeMarcaId) ? "Exige a Marca de Ruptura correspondente" : "Passaria do limite de Sobrecarga"}>
+                    title={ok ? undefined : "Exige a Marca de Ruptura correspondente"}>
                     <Ic size={16} aria-hidden="true" />
                     <span className="sx-item-nome">{nomeCurto(s.nome)}</span>
                     <span className="sx-custo">{s.custo.min === s.custo.max ? s.custo.min : `${s.custo.min}–${s.custo.max}`}</span>
@@ -487,28 +484,28 @@ export function SurgePickerModal({
                 <div><dt>Sobrecarga</dt><dd>+{pontos}</dd></div>
                 <div><dt>Dano psíquico</dt><dd>{pontos > 1 ? `${pontos} × ${dado}` : dado} <small>em PE</small></dd></div>
               </dl>
-              {chegaAoLimite && (
+              {disponivel && excedentes.length > 0 && (
+                <p className="sx-quando" role="note">Acima do limite: perde {excedentes.join(" + ")} de Integridade.</p>
+              )}
+              {chegaAoLimite && usada < limite && (
                 <div className="sx-aviso" role="note">
                   <TriangleAlert size={16} aria-hidden="true" />
-                  <span>Alcança o limite: teste de Vontade CD 7 (falha: Atordoado por 1 rodada) e uma <b>Ruptura</b>, resolvida na aba Ruptura.</span>
+                  <span>Alcança o limite: <b>Ruptura</b>, com perda de Integridade na hora.</span>
                 </div>
               )}
             </section>
           </div>
-        )}
 
         <footer className="sx-rodape">
           <button type="button" className="sx-btn sx-btn--sec" onClick={onFechar} disabled={enviando}>Cancelar</button>
-          {restante > 0 && (
-            <button type="button" className="sx-btn sx-btn--pri" disabled={!disponivel || enviando} data-testid="surto-liberar"
-              onClick={() => {
-                if (enviando || !disponivel) return;
-                setEnviando(true);
-                onEscolher(surto.nome, pontos);
-              }}>
-              Liberar {nomeCurto(surto.nome)}
-            </button>
-          )}
+          <button type="button" className="sx-btn sx-btn--pri" disabled={!disponivel || enviando} data-testid="surto-liberar"
+            onClick={() => {
+              if (enviando || !disponivel) return;
+              setEnviando(true);
+              onEscolher(surto.nome, pontos);
+            }}>
+            Liberar {nomeCurto(surto.nome)}
+          </button>
         </footer>
       </div>
     </AuxJanela>

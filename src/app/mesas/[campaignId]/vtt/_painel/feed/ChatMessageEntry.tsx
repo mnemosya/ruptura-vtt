@@ -16,7 +16,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ImageOff, Lock, ShieldAlert, X } from "lucide-react";
+import { ImageOff, Lock, MessageSquareLock, ShieldAlert, X } from "lucide-react";
 import type { CartaoMensagem } from "./contratos";
 import { rotuloVisibilidade } from "./contratos";
 import { BotaoMenuCard } from "./MenuCard";
@@ -90,7 +90,9 @@ export function ChatMessageEntry({
   pendente?: boolean;
 }) {
   const narracao = cartao.estilo === "narracao";
-  const selo = rotuloVisibilidade(cartao.visibilidade, papel);
+  const selo = cartao.sussurro
+    ? (propria ? `Sussurro para ${cartao.sussurro.paraNome}` : "Sussurro para você")
+    : rotuloVisibilidade(cartao.visibilidade, papel);
   const privada = cartao.visibilidade !== "public";
   const personagem = cartao.autoria.tipo === "personagem";
   /* Balão de conversa (board "Chat Log"): avatar REDONDO fora do card, à
@@ -106,6 +108,7 @@ export function ChatMessageEntry({
       className="pn-msg"
       data-narracao={narracao ? "true" : undefined}
       data-privada={privada ? "true" : undefined}
+      data-sussurro={cartao.sussurro ? "true" : undefined}
       data-continuacao={continuacao ? "true" : undefined}
       data-propria={propria ? "true" : undefined}
       data-acento={narracao || cartao.autoria.tipo === "narrador" ? "am" : privada ? "neutro" : propria ? "cy" : "neutro"}
@@ -143,7 +146,7 @@ export function ChatMessageEntry({
             {/* O selo de privacidade acompanha o TEXTO — sobrevive à continuação. */}
             {selo && (
               <span className="pn-msg-selo" data-acento={cartao.visibilidade === "gm" ? "am" : "neutro"} data-testid="painel-feed-selo-visibilidade">
-                {cartao.visibilidade === "gm" ? <ShieldAlert size={9} aria-hidden="true" /> : <Lock size={9} aria-hidden="true" />}
+                {cartao.sussurro ? <MessageSquareLock size={9} aria-hidden="true" /> : cartao.visibilidade === "gm" ? <ShieldAlert size={9} aria-hidden="true" /> : <Lock size={9} aria-hidden="true" />}
                 {selo}{" "}
               </span>
             )}

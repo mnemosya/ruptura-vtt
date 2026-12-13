@@ -531,7 +531,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
     </Secao>
   ) },
   { chave: "pn-participantes", grupo: "Painel lateral", rotulo: "Participantes", render: () => (
-    <Secao titulo="Participantes" sub={<>Contas da mesa e presença, como narrador e como jogador. Componente: <code>_painel/ParticipantesTab.tsx</code>.</>}>
+    <Secao titulo="Participantes" sub={<>Janela do Menu da mesa (não é aba). Componente: <code>_painel/janelas/participantes/JanelaParticipantes.tsx</code>.</>}>
       <VitrineParticipantes />
     </Secao>
   ) },

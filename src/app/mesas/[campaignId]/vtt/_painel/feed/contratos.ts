@@ -91,6 +91,11 @@ export interface CartaoMensagem extends CartaoComum {
   } | null;
   /** A imagem foi excluída da biblioteca depois do envio (migration 0154). */
   imagemRemovida: boolean;
+  /**
+   * Sussurro (migration 20261213010000): mensagem para UMA pessoa da mesa.
+   * Só quem escreveu e o destinatário recebem a linha (RLS).
+   */
+  sussurro: { paraNome: string } | null;
 }
 
 export interface CartaoRolagem extends CartaoComum {
@@ -386,6 +391,13 @@ export interface CartaoSobrecarga extends CartaoComum {
   /** PE antes e depois do dano do surto (aplicado na hora). `null` em logs antigos. */
   peAntes: number | null;
   peDepois: number | null;
+  /** Integridade cobrada pelos pontos acima do limite. */
+  integridadeAntes: number | null;
+  integridadeDepois: number | null;
+  /** Faces dos d4 de Integridade rolados na mesa. */
+  d4: number[];
+  /** Ponto somado no contador, sem Surto. */
+  manual: boolean;
   rupturaPendente: boolean;
 }
 
@@ -592,6 +604,7 @@ function projetarMensagem(entry: TableLogEntry): CartaoFeed {
       ? { id: txt(p, "imagemId")!, largura: num(p, "imagemLargura"), altura: num(p, "imagemAltura") }
       : null,
     imagemRemovida: p.imagemRemovida === true,
+    sussurro: entry.recipient_user_id ? { paraNome: txt(p, "destinatarioNome") ?? "alguém" } : null,
   };
 }
 
@@ -1112,6 +1125,10 @@ function projetarSobrecarga(entry: TableLogEntry): CartaoFeed {
     danoDado: txt(p, "danoDado"),
     peAntes: num(p, "peAntes"),
     peDepois: num(p, "peDepois"),
+    integridadeAntes: num(p, "integridadeAntes"),
+    integridadeDepois: num(p, "integridadeDepois"),
+    d4: Array.isArray(p.d4) ? p.d4.filter((x): x is number => typeof x === "number") : [],
+    manual: bool(p, "manual") ?? false,
     rupturaPendente: bool(p, "rupturaPendente") ?? false,
   };
 }

@@ -22,6 +22,7 @@
  * declaração muda — nunca é duplicado.
  */
 
+import { esperaDeDica } from "../../../_design/dicaQuente";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, RotateCw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
@@ -325,6 +326,9 @@ function validarPosicaoToken(params: {
   }
   return { valida: true, motivo: null, celulas };
 }
+
+/** Balão único da barra de ferramentas e das abas do painel: espera + aquecimento. */
+const ESPERA_DICA_FERR = esperaDeDica();
 
 export function VttClient({
   campaignId,
@@ -3494,15 +3498,29 @@ export function VttClient({
   const dicaFerramentaRef = useRef<HTMLDivElement | null>(null);
   /* A dica vive fora do contêiner rolável. O chanfro dos botões recorta
      filhos posicionados e fazia a largura de scroll crescer sem fim. */
+  /* O botão SOBE 2px no hover (`translateY(-2px)`). Medir com ele já
+     levantado fazia o balão pular: o `pointerover` dispara de novo a
+     cada filho (o SVG do ícone) e a segunda medida vinha 2px acima da
+     primeira, que pegou o botão ainda parado. Desconta-se a elevação
+     atual do transform, então a âncora é sempre a posição de repouso. */
+  const retanguloEmRepouso = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const subida = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+    return { left: r.left, width: r.width, top: r.top - subida, bottom: r.bottom - subida };
+  };
   const posicionarDicaFerramenta = (alvo: HTMLElement | null) => {
     const botao = alvo?.closest(".rv-ferr-btn"), dica = dicaFerramentaRef.current;
     if (!dica) return;
-    if (!botao) { dica.hidden = true; return; }
-    const r = botao.getBoundingClientRect();
-    dica.textContent = botao.getAttribute("aria-label") ?? "";
-    dica.style.left = `${r.left + r.width / 2}px`;
-    dica.style.top = `${r.top - 8}px`;
-    dica.hidden = false;
+    if (!botao) { if (!dica.dataset.lado) ESPERA_DICA_FERR.fechar(() => { dica.hidden = true; }); return; }
+    // Espera na primeira dica; aquecida, a do vizinho abre na hora (`_design/dicaQuente`).
+    ESPERA_DICA_FERR.abrir(botao, () => {
+      const r = retanguloEmRepouso(botao);
+      delete dica.dataset.lado;
+      dica.textContent = botao.getAttribute("aria-label") ?? "";
+      dica.style.left = `${r.left + r.width / 2}px`;
+      dica.style.top = `${r.top - 8}px`;
+      dica.hidden = false;
+    });
   };
 
   /* Abas do painel: o mesmo balão da barra de ferramentas, embaixo da aba
@@ -3512,8 +3530,9 @@ export function VttClient({
       const dica = dicaFerramentaRef.current;
       if (!dica) return;
       const aba = (alvo as HTMLElement | null)?.closest?.(".rv-aba");
-      if (!aba) { if (dica.dataset.lado === "baixo") { dica.hidden = true; delete dica.dataset.lado; } return; }
-      const r = aba.getBoundingClientRect();
+      if (!aba) { if (dica.dataset.lado === "baixo") ESPERA_DICA_FERR.fechar(() => { dica.hidden = true; delete dica.dataset.lado; }); return; }
+      ESPERA_DICA_FERR.abrir(aba, () => {
+      const r = retanguloEmRepouso(aba);
       dica.textContent = aba.classList.contains("rv-aba--recolher") ? "Recolher"
         : aba.classList.contains("rv-aba--expandir") ? "Expandir"
         : aba.querySelector(".rv-dica")?.textContent ?? aba.getAttribute("aria-label") ?? "";
@@ -3524,13 +3543,14 @@ export function VttClient({
       dica.style.left = `${Math.min(window.innerWidth - meia - 8, Math.max(meia + 8, r.left + r.width / 2))}px`;
       dica.style.top = `${r.bottom + 8}px`;
       dica.hidden = false;
+      });
     };
+    // Só o mouse abre (foco não); clicar esconde.
     const sobre = (e: Event) => mostrar(e.target);
-    const fora = () => mostrar(null);
+    const fora = () => { const d = dicaFerramentaRef.current; if (d) ESPERA_DICA_FERR.fechar(() => { d.hidden = true; delete d.dataset.lado; }); };
     document.addEventListener("pointerover", sobre);
-    document.addEventListener("focusin", sobre);
     document.addEventListener("pointerdown", fora);
-    return () => { document.removeEventListener("pointerover", sobre); document.removeEventListener("focusin", sobre); document.removeEventListener("pointerdown", fora); };
+    return () => { document.removeEventListener("pointerover", sobre); document.removeEventListener("pointerdown", fora); };
   }, []);
 
   const prefsAreasRef = useRef(prefsAreas);
@@ -4915,6 +4935,12 @@ export function VttClient({
     if (!token) return;
     centralizarCameraEmHex(token.pos);
   }, [tokenPorId, centralizarCameraEmHex]);
+
+  /** Token de um personagem na cena aberta — o "Localizar" da janela Participantes. */
+  const tokenDoPersonagem = useCallback(
+    (characterId: string) => tokensApresentacao.find((t) => t.characterId === characterId)?.id ?? null,
+    [tokensApresentacao],
+  );
 
 
   useEffect(() => {
@@ -6442,8 +6468,6 @@ export function VttClient({
         }}
         onPointerOver={(e) => posicionarDicaFerramenta(e.target as HTMLElement)}
         onPointerLeave={() => posicionarDicaFerramenta(null)}
-        onFocus={(e) => posicionarDicaFerramenta(e.target as HTMLElement)}
-        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) posicionarDicaFerramenta(null); }}
         onScroll={() => posicionarDicaFerramenta(ferramentasRef.current?.querySelector(".rv-ferr-btn:hover, .rv-ferr-btn:focus-visible") ?? null)}>
         {/* 1. A MESA. Ainda sem função definida — o lugar dela é este,
                longe das ferramentas, porque o que ela vai fazer (sair
@@ -6735,9 +6759,7 @@ export function VttClient({
                 <span className="rv-tempo-chip-separador" aria-hidden="true" />
                 <strong className="rv-contexto-cena__nome">{estadoCena.cena.nome}</strong>
                 {!estadoCena.cena.mostrarNome && (
-                  <EyeOff size={13} className="rv-contexto-cena__oculto" aria-hidden="true">
-                    <title>Nome oculto para os jogadores</title>
-                  </EyeOff>
+                  <EyeOff size={13} className="rv-contexto-cena__oculto" aria-hidden="true" />
                 )}
                 <ChevronDown size={14} className="rv-tempo-chip-seta" aria-hidden="true" />
               </button>
@@ -7175,6 +7197,7 @@ export function VttClient({
           if (!p && fluxoTokenRef.current?.fase === "posicionando") setFluxoToken(null);
         }}
         onFocarToken={focarTokenPeloPainel}
+        tokenDoPersonagem={tokenDoPersonagem}
         onAbaVisivel={setAbaPainel}
         imagens={{
           biblioteca: imgs.biblioteca,

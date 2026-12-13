@@ -654,5 +654,18 @@ ok(
     total.tipo === "ok" ? String(total.comando.total) : JSON.stringify(total));
 }
 
+// ── Sussurro (migration 20261213010000) ─────────────────────────
+{
+  const base: TableLogEntry = {
+    id: "s1", campaign_id: "c", character_id: null, type: "chat", visibility: "private",
+    payload: { text: "Cuidado com a porta.", autorNome: "Narrador", autorTipo: "narrador", destinatarioNome: "Bruno" },
+    created_at: "2026-12-12T10:00:00Z", created_by_user_id: "u1", recipient_user_id: "u2",
+  };
+  const c = projetarEntrada(base);
+  ok("SU1 (sussurro vira mensagem com destinatário)", c?.kind === "mensagem" && c.sussurro?.paraNome === "Bruno", JSON.stringify(c));
+  const privada = projetarEntrada({ ...base, recipient_user_id: null });
+  ok("SU2 (privada sem destinatário não é sussurro)", privada?.kind === "mensagem" && privada.sussurro === null, JSON.stringify(privada));
+}
+
 console.log(`\n${passou} ok, ${falhou} falha(s).`);
 if (falhou > 0) process.exit(1);

@@ -403,6 +403,21 @@ function FolhaItem({ p, onFechar }: { p: PecaHud; onFechar: () => void }) {
  * nome na cor do item e a regra inteira em texto corrido, numa caixa com
  * espinha na cor do item — a regra é frase, não rótulo.
  */
+/**
+ * Ícone do encaixe vazio da aba Equipamentos — o mesmo que aparece no
+ * slot. Exportado para os menus de mover/equipar usarem o ícone do lugar.
+ */
+export function IconeDoEncaixe({ encaixe, size, color = "currentColor", strokeWidth = 1.5 }: { encaixe: EncaixeHud; size: number; color?: string; strokeWidth?: number }) {
+  if (encaixe.startsWith("acesso_rapido")) return (
+    <svg viewBox="0 0 50 50" width={size} height={size} fill={color} aria-hidden="true" data-icon="noun_Cross_34348">
+      <polygon points="18.64,1.843 31.43,1.843 31.43,18.638 48.156,18.638 48.156,31.358 31.43,31.358 31.43,48.157 18.64,48.157 18.64,31.358 1.843,31.358 1.843,18.638 18.64,18.638" />
+    </svg>
+  );
+  if (encaixe === "suporte_municao") return <FilledIcon icon="cartucheira" size={size} color={color} />;
+  const categoria = ehArmadura(encaixe) || encaixe === "mochila_equipada" ? encaixe : encaixe === "arma_secundaria" ? "escudo" : ehArma(encaixe) ? "arma" : encaixe;
+  return <ItemCategoryIcon category={categoria} size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
 export function PropriedadeDoItem({ nome, descricao, cor }: { nome: string; descricao: string | null; cor: string }) {
   const [pos, setPos] = useState<{ x: number; y: number; acima: boolean; cor: string } | null>(null);
   const abrir = (el: HTMLElement) => {
@@ -461,12 +476,8 @@ function Encaixe({ peca, encaixe, ativo, quente, onClick, onMenu, lado = "e" }: 
       )}
       {peca && <span style={{ position: "absolute", right: 0, top: 0, width: 0, height: 0, borderLeft: "8px solid transparent", borderTop: `8px solid ${corRar(peca.raridade)}` }} />}
       <span style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", display: "grid" }}>
-        {!peca && encaixe.startsWith("acesso_rapido")
-          ? <svg viewBox="0 0 50 50" width={S * .42} height={S * .42} fill={CY} opacity={.22} aria-hidden="true" data-icon="noun_Cross_34348">
-              <polygon points="18.64,1.843 31.43,1.843 31.43,18.638 48.156,18.638 48.156,31.358 31.43,31.358 31.43,48.157 18.64,48.157 18.64,31.358 1.843,31.358 1.843,18.638 18.64,18.638" />
-            </svg>
-          : !peca && encaixe === "suporte_municao"
-            ? <FilledIcon icon="cartucheira" size={S * .50} color={CY} style={{ opacity: .22 }} />
+        {!peca && (encaixe.startsWith("acesso_rapido") || encaixe === "suporte_municao")
+          ? <span style={{ display: "grid", opacity: .22 }}><IconeDoEncaixe encaixe={encaixe} size={S * (encaixe === "suporte_municao" ? .50 : .42)} color={CY} /></span>
           : <ItemCategoryIcon category={ehArmadura(encaixe) ? encaixe : encaixe === "mochila_equipada" ? "mochila_equipada" : peca?.categoria ?? (encaixe === "arma_secundaria" ? "escudo" : ehArma(encaixe) ? "arma" : encaixe)} weaponName={peca?.weaponName ?? peca?.nome} itemType={peca?.tipo} size={S * (!peca && ["cabeca", "membro_superior", "arma_primaria", "estrutura_dorsal", "locomocao"].includes(encaixe) ? .56 : .46)} color={peca ? cor : CY} strokeWidth={1.5} style={{ opacity: peca ? 1 : .22 }} />}
       </span>
       {selo != null && (

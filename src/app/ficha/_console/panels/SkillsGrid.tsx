@@ -36,6 +36,7 @@ import type { CharacterAttributes, SkillDefinition } from "../../../../lib/chara
 import type { ConsoleApi } from "../types";
 import { PassoValor } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
+import { aquecer, dicaQuente, esfriar } from "../../../_design/dicaQuente";
 
 const ABREV: Record<string, string> = { corpo: "C", mente: "M", animo: "A" };
 const NOME_ATRIBUTO: Record<string, string> = { corpo: "Corpo", mente: "Mente", animo: "Ânimo" };
@@ -44,9 +45,9 @@ const NOME_ATRIBUTO: Record<string, string> = { corpo: "Corpo", mente: "Mente", 
 const DICA_AFASTAMENTO = 6;
 const DICA_MARGEM_TELA = 8;
 /** Espera do hover antes de mostrar — passar o mouse pela tabela não
-    pode ir acendendo balão. Vale também ao trocar de linha com um já
-    aberto. Foco de teclado não espera. */
-const DICA_ATRASO_MS = 500;
+    pode ir acendendo balão. Com um balão aberto (ou recém-fechado), a
+    linha do lado abre na hora (`_design/dicaQuente`). Foco não abre balão (só o mouse). */
+const DICA_ATRASO_MS = 600;
 
 interface DicaPericia {
   skill: SkillDefinition;
@@ -142,13 +143,14 @@ export function SkillsGrid({ api, onRolar }: { api: ConsoleApi; onRolar: (perici
     const mostrar = () => {
       const r = alvo.getBoundingClientRect();
       setDica({ skill, ancora: { left: r.left, top: r.top, bottom: r.bottom, width: r.width } });
+      aquecer();
     };
-    if (imediato) mostrar();
+    if (imediato || dicaQuente()) mostrar();
     else atrasoRef.current = setTimeout(mostrar, DICA_ATRASO_MS);
   };
   const fecharDica = () => {
     cancelarAtraso();
-    setDica(null);
+    setDica((d) => { if (d) esfriar(); return null; });
   };
   useEffect(() => cancelarAtraso, []);
   // Rolar a lista ou a janela deixaria o balão preso na posição antiga.
@@ -257,8 +259,6 @@ export function SkillsGrid({ api, onRolar }: { api: ConsoleApi; onRolar: (perici
                     onMouseLeave={fecharDica}
                     // Só foco de TECLADO: o clique também foca o botão, e aí
                     // o balão pularia na hora, sem a espera do hover.
-                    onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) abrirDica(skill, e.currentTarget, true); }}
-                    onBlur={fecharDica}
                     aria-describedby={dica?.skill.id === skill.id ? `rc-pericia-dica-${skill.id}` : undefined}
                     data-testid={`console-pericia-${skill.id}`}
                     aria-label={`Rolar ${skill.nome}: d10 + ${dados} do atributo + ${valor}`}

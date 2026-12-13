@@ -42,7 +42,8 @@ import { PainelAbas } from "./PainelAbas";
 import { ChatTab, type AnexoExistente } from "./ChatTab";
 import { ImagensTab, type PropsImagensTab } from "./ImagensTab";
 import { PersonagensTab } from "./PersonagensTab";
-import { ParticipantesTab } from "./ParticipantesTab";
+import { JanelaParticipantes } from "./janelas/participantes/JanelaParticipantes";
+import { BandoTab } from "./BandoTab";
 import { CompendioTab } from "./CompendioTab";
 import { LivroCodex } from "../_compendio/LivroCodex";
 import { EVENTO_ABRIR_COMPENDIO, type DestinoLivro } from "../_compendio/modelo";
@@ -73,7 +74,7 @@ const JanelaConteudo = dynamic(() => import("./janelas/JanelaConteudo").then((m)
 const JanelaOrganizador = dynamic(() => import("./janelas/organizador/JanelaOrganizador").then((m) => m.JanelaOrganizador), { ssr: false });
 const JanelaEvolucao = dynamic(() => import("./janelas/JanelaEvolucao").then((m) => m.JanelaEvolucao), { ssr: false });
 const JanelaNovoPersonagem = dynamic(() => import("./janelas/JanelaNovoPersonagem").then((m) => m.JanelaNovoPersonagem), { ssr: false });
-import { JanelaAcessoPersonagem, JanelaJogadoresConvites } from "./janelas/JanelasAdmin";
+import { JanelaAcessoPersonagem } from "./janelas/JanelasAdmin";
 import { JanelaInterna } from "./ui/JanelaInterna";
 import type { PersonagemArrastado } from "./personagensModelo";
 import { ABAS_JOGADOR, ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
@@ -117,6 +118,7 @@ export function PainelVtt({
   onAbrirCena,
   onArrastarPersonagem,
   onFocarToken,
+  tokenDoPersonagem,
   imagens,
   onAbaVisivel,
   fixtureVisual,
@@ -139,6 +141,8 @@ export function PainelVtt({
    * invariante de não-navegação prevê.
    */
   onFocarToken?: (tokenId: string) => void;
+  /** Token do personagem na cena aberta (o "Localizar" da janela Participantes). */
+  tokenDoPersonagem?: (characterId: string) => string | null;
   /** Tudo o que a aba Imagens precisa — vem do `VttClient`, dono das imagens da cena. */
   imagens?: Omit<PropsImagensTab, "visivel" | "ehNarrador" | "onEnviarNoChat">;
   /** Avisa qual aba está à vista (`null` com o painel recolhido) — o mapa entra em edição de imagem com a aba Imagens. */
@@ -160,7 +164,6 @@ export function PainelVtt({
   fixtureVisual?: {
     chat?: React.ComponentProps<typeof ChatTab>["fixtureVisual"];
     personagens?: React.ComponentProps<typeof PersonagensTab>["fixtureVisual"];
-    participantes?: React.ComponentProps<typeof ParticipantesTab>["fixtureVisual"];
     compendio?: React.ComponentProps<typeof CompendioTab>["fixtureVisual"];
   };
 }) {
@@ -444,11 +447,9 @@ export function PainelVtt({
      as mesmas janelas do outro lado da tela (ver `JanelasDaMesa`). O
      painel continua sendo quem as DESENHA. */
   const janelas = useJanelasDaMesa();
-  const convitesAberto = janelas.aberta("convites");
   const compendioAberto = janelas.aberta("compendio");
   const participantesAberto = janelas.aberta("participantes");
   const personagensAberto = janelas.aberta("personagens");
-  const setConvitesAberto = (v: boolean) => (v ? janelas.abrir("convites") : janelas.fechar("convites"));
   const setCompendioAberto = (v: boolean) => (v ? janelas.abrir("compendio") : janelas.fechar("compendio"));
   /** Onde o livro abre: capítulo/verbete escolhido na aba, ou o começo. */
   const [destinoCompendio, setDestinoCompendio] = useState<DestinoLivro | null>(null);
@@ -558,17 +559,7 @@ export function PainelVtt({
         fixtureVisual={fixtureVisual?.personagens}
       />
     ),
-    participantes: (
-      <ParticipantesTab
-        campaignId={campaignId}
-        visivel={aberto && abaAtiva === "participantes"}
-        ehNarrador={ehNarrador}
-        onAbrirConvites={() => setConvitesAberto(true)}
-        onAbrirConsole={abrirConsole}
-        onAbrirJanela={() => setParticipantesAberto(true)}
-        fixtureVisual={fixtureVisual?.participantes}
-      />
-    ),
+    bando: <BandoTab campaignId={campaignId} visivel={aberto && abaAtiva === "bando"} />,
     compendio: (
       <CompendioTab
         campaignId={campaignId}
@@ -718,7 +709,6 @@ export function PainelVtt({
       </div>
 
       {/* Janelas internas — o que antes era navegação. */}
-      <JanelaJogadoresConvites campaignId={campaignId} aberta={convitesAberto} onFechar={() => setConvitesAberto(false)} />
 
       {/* AS QUE ERAM PÁGINA. Mesmo lugar das outras: montadas aqui,
           abertas de qualquer porta (painel ou menu da mesa). */}
@@ -767,18 +757,13 @@ export function PainelVtt({
         <LivroCodex campaignId={campaignId} inicial={destinoCompendio} onClose={() => { setCompendioAberto(false); setDestinoCompendio(null); }} />
       )}
       {participantesAberto && (
-        <JanelaInterna aberta titulo="Participantes" largura={620} altura={620} onFechar={() => setParticipantesAberto(false)} testId="painel-janela-participantes">
-          {/* Mesma aba, com mais espaço — nada de uma segunda implementação de Participantes. */}
-          <div className="rv-pn-aba" style={{ height: "100%" }}>
-            <ParticipantesTab
-              campaignId={campaignId}
-              visivel
-              ehNarrador={ehNarrador}
-              onAbrirConvites={() => setConvitesAberto(true)}
-              onAbrirConsole={abrirConsole}
-            />
-          </div>
-        </JanelaInterna>
+        <JanelaParticipantes
+          campaignId={campaignId}
+          onFechar={() => setParticipantesAberto(false)}
+          onAbrirFicha={abrirConsole}
+          tokenDoPersonagem={tokenDoPersonagem}
+          onFocarToken={onFocarToken}
+        />
       )}
       {personagensAberto && (
         <JanelaInterna aberta titulo="Personagens" largura={680} altura={620} onFechar={() => setPersonagensAberto(false)} testId="painel-janela-personagens">

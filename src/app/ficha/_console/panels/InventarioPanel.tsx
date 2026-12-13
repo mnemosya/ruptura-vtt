@@ -27,7 +27,7 @@ import { ehMochilaMk } from "../../../../lib/character/backpacks";
  *     esse acervo ainda não existe.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { espacosDaInstancia, espacosDoItem } from "../../../../lib/character/carga";
 import { ocupacao } from "../../../../lib/character/supportLoadout";
 import { ataqueCorpoACorpo, somarCorpoNoDano } from "../../../../lib/character/attackWeapon";
@@ -41,6 +41,11 @@ import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "./i
 import { MercadoHud, type ProdutoHud } from "./hud/MercadoHud";
 import { JanelaMercado } from "./hud/JanelaMercado";
 import { marketEscalpoParents } from "../../../../lib/character/marketEscalpos";
+import { ARS_CONTENT_ID, ARS_REGIOES, type ArsRegiao } from "../../../../lib/character/escalpos";
+import { Wrench } from "lucide-react";
+import { ehObjetoDeHandout } from "../../../../lib/campaign/handoutItem";
+import { lerNaMesa } from "../../../mesas/[campaignId]/vtt/_handouts/mime";
+import { dadosEscalpo } from "../../../../lib/character/escalpoPresentation";
 
 /**
  * Categoria → VERTENTE. A cor de um item é a vertente dele, e essa
@@ -180,7 +185,7 @@ export function descricaoDeOcultavel(modelo: ItemContent | undefined): string | 
  * de três carteiras vazias, quando na verdade a pessoa só nunca
  * encostou nas outras duas.
  */
-function saldoDoTexto(texto: string, saldo: number): number | null {
+export function saldoDoTexto(texto: string, saldo: number): number | null {
   // Separador de milhar do que já estava na tela sai fora; espaços
   // também, para `3000 - 555` valer o mesmo que `3000-555`.
   const bruto = texto.trim().replace(/\./g, "").replace(/\s+/g, "");
@@ -205,8 +210,9 @@ const LOCAL_DO_ESTADO: Record<ItemLoadoutState, LocalHud> = {
  * Instância + modelo → o que o HUD desenha. Toda a leitura de conteúdo
  * mora aqui; o `InventarioHud` não conhece `ItemContent`.
  */
-function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): ItemHud {
+export function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): ItemHud {
   const modelo = api.catalogo.get(instancia.itemSlug);
+  const objeto = !!instancia.origemHandout && ehObjetoDeHandout(instancia.itemSlug);
   const categoria = modelo?.categoria ?? instancia.categoria;
   const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, instancia.modoAtaqueEscolhido);
   const alcance = descricaoDoAlcance(modelo);
@@ -235,7 +241,7 @@ function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): ItemHud {
     weaponName: modelo?.nome,
     temaCategoria: modelo ? temaDoModelo(modelo) : undefined,
     categoria,
-    categoriaRotulo: modelo?.categoria_label ?? categoria,
+    categoriaRotulo: modelo?.categoria_label ?? (objeto ? "Objeto" : categoria),
     regioes: modelo?.regioes,
     vertente: VERTENTE_DA_CATEGORIA[categoria] ?? "nenhuma",
     raridade: modelo?.raridade ?? null,
@@ -243,7 +249,7 @@ function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): ItemHud {
     local,
     localRotulo: local === "equipado" && instancia.estado !== "equipado" ? ROTULO_DO_ESTADO[instancia.estado] : undefined,
     tipo: modelo ? grupoESubDoModelo(modelo).tipo ?? null : null,
-    espacosPorItem: espacosDoItem(modelo),
+    espacosPorItem: objeto ? 0 : espacosDoItem(modelo),
     ocupa: espacosDaInstancia(instancia, modelo),
     preco: modelo?.preco ?? null,
     descricao: descricao ? <TextoComRegras texto={descricao} glossario={api.glossario} /> : null,
@@ -253,7 +259,8 @@ function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): ItemHud {
     municao: modelo?.municaoMax != null ? [instancia.municaoAtual ?? modelo.municaoMax, modelo.municaoMax] : null,
     linhas,
     propriedades,
-    usavel: modelo != null && (modelo.custoPaUso != null || modelo.cargasMax != null),
+    usavel: objeto || (modelo != null && (modelo.custoPaUso != null || modelo.cargasMax != null)),
+    examinar: objeto,
   };
 }
 
@@ -426,6 +433,13 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
   const itens = inventario.map((i) => itemDoHud(api, i));
   const porId = new Map(inventario.map((i) => [i.id, i]));
   const aretz = api.character.carteira?.aretz_informal ?? null;
+  const definirAretz = (texto: string) => {
+    if (aretz == null) return null;
+    const alvo = saldoDoTexto(texto, aretz);
+    if (alvo == null) return "Use um número, ou some e subtraia: +250, -150, 3000-555.";
+    api.definirCarteira("aretz_informal", alvo);
+    return null;
+  };
 
   const destinosDe = (item: ItemHud): DestinoHud[] => {
     const instancia = porId.get(item.id);
@@ -445,7 +459,40 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
           ? `${item.categoriaRotulo} não vai para ${d.label.toLocaleLowerCase("pt-BR")}.`
           : jaEsta ? "O item já está aqui." : null),
       };
-    }).concat(instancia ? destinosDeSuporte(instancia) : []);
+    }).concat(instancia ? destinosDeSuporte(instancia) : [])
+      .concat(destinosDeInstalacao(modelo))
+      // O bando recebe a instância inteira, pela transação do servidor.
+      .concat(api.mandarParaBando ? [{ id: "bando", rotulo: "Bando", motivo: null }] : []);
+  };
+
+  /* Módulo entra num escalpo compatível já instalado, com espaço livre. */
+  const destinosDeModulo = (modelo: ItemContent, icone: ReactNode): DestinoHud[] => {
+    if (!api.escalpos.instalarModulo) return [];
+    const pais = marketEscalpoParents(modelo, api.catalogo);
+    const alvos = (api.character.escalpos_instalados ?? []).filter((e) => {
+      if (!pais.includes(e.contentId)) return false;
+      const espacos = dadosEscalpo(api.escalpos.catalogo.find((m) => m.slug === e.contentId)).modulos;
+      return espacos == null || (e.modulos?.length ?? 0) < espacos;
+    });
+    const nomes = alvos.map((e) => e.nomeCustomizado || api.catalogo.get(e.contentId)?.nome || e.contentId);
+    return alvos.map((e, i) => {
+      const repetido = nomes.filter((n) => n === nomes[i]).length > 1;
+      const nome = repetido ? `${nomes[i]} · ${nomes.slice(0, i + 1).filter((n) => n === nomes[i]).length}` : nomes[i];
+      return { id: `instalar-modulo:${e.id}`, rotulo: nome, acao: alvos.length === 1 ? "Instalar" : `Instalar em ${nome}`, icone, principal: alvos.length === 1, motivo: null };
+    });
+  };
+
+  /* Escalpo sai do inventário para a aba Escalpos. A ARS pede a região,
+     então vira uma ação por região livre. */
+  const destinosDeInstalacao = (modelo: ItemContent | undefined): DestinoHud[] => {
+    const icone = <Wrench aria-hidden="true" />;
+    if (modelo?.categoria === "modulo_escalpo") return destinosDeModulo(modelo, icone);
+    if (modelo?.categoria !== "escalpo") return [];
+    if (modelo.slug !== ARS_CONTENT_ID) return [{ id: "instalar", rotulo: "Instalar", acao: "Instalar", icone, principal: true, motivo: null }];
+    const ocupadas = new Set((api.character.escalpos_instalados ?? []).filter((e) => e.contentId === ARS_CONTENT_ID).map((e) => e.regiaoArs));
+    return ARS_REGIOES.filter((r) => !ocupadas.has(r.id)).map((r) => ({
+      id: `instalar:${r.id}`, rotulo: r.nome, acao: `Instalar: ${r.nome.toLocaleLowerCase("pt-BR")}`, icone, motivo: null,
+    }));
   };
 
   /* Munição solta pode ir direto para um suporte (cartucheira/aljava)
@@ -492,18 +539,24 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
             capacidade={api.carga.capacidade}
             aretz={aretz}
             somenteLeitura={api.somenteLeitura}
-            onDefinirAretz={(texto) => {
-              if (aretz == null) return null;
-              const alvo = saldoDoTexto(texto, aretz);
-              if (alvo == null) return "Use um número, ou some e subtraia: +250, -150, 3000-555.";
-              api.definirCarteira("aretz_informal", alvo);
-              return null;
-            }}
+            onDefinirAretz={definirAretz}
             destinosDe={destinosDe}
-            onUsar={(id) => api.usarItem(id)}
+            onUsar={(id) => {
+              // Objeto de handout: abre o documento na mesa (Examinar).
+              const inst = api.character.inventario?.find((i) => i.id === id);
+              if (inst?.origemHandout && ehObjetoDeHandout(inst.itemSlug)) return lerNaMesa(inst.origemHandout, "entregue");
+              api.usarItem(id);
+            }}
             onAjustar={(id, d) => api.ajustarQuantidade(id, d)}
             onMover={(id, destinoId) => {
               if (destinoId.startsWith("suporte:")) return moverParaSuporte(id, destinoId.slice(8));
+              if (destinoId === "bando") return void api.mandarParaBando?.(id);
+              if (destinoId.startsWith("instalar-modulo:")) return api.escalpos.instalarModulo?.(id, destinoId.slice(16));
+              if (destinoId === "instalar" || destinoId.startsWith("instalar:")) {
+                const slug = porId.get(id)?.itemSlug;
+                if (slug) api.escalpos.instalar(slug, destinoId.split(":")[1] as ArsRegiao | undefined, id);
+                return;
+              }
               const d = DESTINOS.find((x) => x.id === destinoId);
               if (d?.slot) api.equiparNoSlot(id, d.slot);
               else if (d?.estado) api.moverItemPara(id, d.estado);
@@ -524,6 +577,7 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
             wishlist={api.character.wishlist ?? []}
             onAlternarWishlist={api.alternarWishlist}
             saldo={aretz ?? 0}
+            onDefinirSaldo={aretz == null ? undefined : definirAretz}
             usados={api.carga.ocupados}
             capacidade={api.carga.capacidade}
             arsRegioesInstaladas={(api.character.escalpos_instalados ?? []).filter(i => i.contentId === "escalpos_armadura_reativa_subdermica_ars" && i.regiaoArs).map(i => i.regiaoArs!)}

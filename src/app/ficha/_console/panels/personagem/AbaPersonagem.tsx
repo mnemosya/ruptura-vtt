@@ -7,9 +7,9 @@
  * Perícias). As ações abrem as janelas de `personagem/*`.
  */
 
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type MouseEvent } from "react";
 import {
-  Activity, Camera, Dices, Footprints, Gauge, LoaderCircle, Plus, RotateCcw, Shield, ShieldCheck, ShieldPlus, Skull,
+  Activity, Camera, Dices, Footprints, Gauge, LoaderCircle, Plus, RotateCcw, ShieldCheck, ShieldPlus, Skull,
   Minus, Trash2, X, Zap, Sparkles, Package, Sword, FlaskConical, Star, type LucideIcon,
   Upload,
 } from "lucide-react";
@@ -210,6 +210,11 @@ export function AbaPersonagem({
       );
     });
 
+  // Clicar na linha (fora dos losangos) recupera tudo.
+  const recuperarTudo = (falta: number, ajustar: (delta: number) => void) => (e: MouseEvent) => {
+    if (!leitura && falta > 0 && !(e.target as Element).closest(".pf-dia")) ajustar(-falta);
+  };
+
   const soltar = ed ? {
     onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setSoltando(true); } },
     onDragLeave: () => setSoltando(false),
@@ -383,17 +388,17 @@ export function AbaPersonagem({
   const acoes = (
     <div className="pf-col">
       <div className="pf-cab"><b /><h3>Ações</h3><i /></div>
-      <div className="pf-linha">
-        <Zap size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">PA</span>
+      <div className="pf-linha pf-linha--recupera" onClick={recuperarTudo(paMax - pa, api.ajustarPa)}>
+        <Zap size={14} strokeWidth={2} aria-hidden="true" /><button type="button" className="pf-rot" aria-label="Recuperar todos os PA" disabled={leitura}>PA</button>
         <span className="pf-dias">{dias(paMax, pa, "PA", (delta) => api.ajustarPa(delta))}</span>
         <span><b>{pa}</b><small>/{paMax}</small></span>
       </div>
-      <div className="pf-linha">
-        <RotateCcw size={14} strokeWidth={2} aria-hidden="true" /><span className="pf-rot">Reações</span>
+      <div className="pf-linha pf-linha--recupera" onClick={recuperarTudo(reacMax - reac, api.ajustarReacoes)}>
+        <RotateCcw size={14} strokeWidth={2} aria-hidden="true" /><button type="button" className="pf-rot" aria-label="Recuperar todas as Reações" disabled={leitura}>Reações</button>
         <span className="pf-dias">{dias(reacMax, reac, "Reação", (delta) => api.ajustarReacoes(delta))}</span>
         <span><b>{reac}</b><small>/{reacMax}</small></span>
       </div>
-      <button type="button" className="pf-cat" disabled={leitura} onClick={onRolarDefesa}><Shield size={14} strokeWidth={2} />Rolar defesa</button>
+      <button type="button" className="pf-cat" disabled={leitura} onClick={onRolarDefesa}>Rolar defesa</button>
     </div>
   );
   const ruptura = (
@@ -418,11 +423,11 @@ export function AbaPersonagem({
           <span className="pf-pval">
             {ed && <button type="button" className="pf-mini" aria-label="Reduzir Sobrecarga" disabled={sob <= 0} onClick={api.removerSobrecarga}><Minus size={10} strokeWidth={2.5} /></button>}
             <span><b style={{ color: "var(--hx-amb)" }}>{sob}</b><small>/{sobLim}</small></span>
-            {ed && <button type="button" className="pf-mini" aria-label="Aumentar Sobrecarga" disabled={sob >= sobLim} onClick={api.adicionarSobrecarga}><Plus size={10} strokeWidth={2.5} /></button>}
+            {ed && <button type="button" className="pf-mini" aria-label="Aumentar Sobrecarga" onClick={api.adicionarSobrecarga}><Plus size={10} strokeWidth={2.5} /></button>}
           </span>
         </div>
       </div>
-      <button type="button" className="pf-cat pf-cat--surto" disabled={leitura} onClick={onEscolherSurto}><Zap size={14} strokeWidth={2} />Surto de sobrecarga</button>
+      <button type="button" className="pf-cat pf-cat--surto" disabled={leitura} onClick={onEscolherSurto}>Surto de sobrecarga</button>
     </div>
   );
   const pericias = (

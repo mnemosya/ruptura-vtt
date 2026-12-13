@@ -23,14 +23,14 @@
  * O conteúdo vem do Notion em markdown. Entende o subconjunto que o
  * catálogo usa: parágrafos (linha em branco), listas `- ` / `* ` e
  * `1. ` (com recuo), tabelas `| a | b |`, citação `> `, e no texto
- * `**negrito**`, `*itálico*`, `` `termo` `` e `[rótulo](url)` (só o
- * rótulo — os links apontam para páginas internas do Notion).
+ * `**negrito**`, `*itálico*`, `` `termo` `` e `[rótulo](url)` (o
+ * rótulo dos links internos abre o livro).
  */
 
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen } from "lucide-react";
 import dynamic from "next/dynamic";
-import { ancoraDe } from "../../../lib/compendio/converter";
+import { destinoDoLinkNotion } from "../../../lib/compendio/converter";
 
 /* O livro só carrega quando um link é aberto: fica fora do pacote (e do SSR) da ficha. */
 const LivroCodex = dynamic(() => import("../../mesas/[campaignId]/vtt/_compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
@@ -40,9 +40,6 @@ import type { TermoDeRegra } from "./types";
 
 import { emBlocos, ITEM } from "./blocosDeRegra";
 import "./textoComRegras.css";
-
-/** ID da página do Notion num link (`app.notion.com/p/<id>`, `notion.so/...-<id>`) — é o mesmo ID dos capítulos do Compêndio. */
-const paginaDoNotion = (url: string) => /notion\.(?:com|so)\/(?:[^?#]*?[-/])?([0-9a-f]{32})(?:[?#]|$)/i.exec(url)?.[1] ?? null;
 
 /** Link para um capítulo do livro: abre o Compêndio ali mesmo, por cima da ficha. */
 function LinkDoLivro({ pageId, ancora, children }: { pageId: string; ancora?: string; children: ReactNode }) {
@@ -81,8 +78,6 @@ const ROTULO = /^(Exemplos?|Nota|Observação|Especial):\s+(.+)$/;
 
 /** Texto corrido: negrito, itálico, `termo`, [link](url) — e os termos do glossário grifados em tudo. */
 function emLinha(texto: string, glossario: TermoDeRegra[], chave: string): ReactNode[] {
-  // Link para página do Notion vira atalho do livro; outros links ficam só com o rótulo.
-  const semLinks = texto.replace(/\[([^\]]+)\]\(([^)]*)\)/g, (todo, rotulo: string, url: string) => (paginaDoNotion(url) ? todo : rotulo));
   const comTermos = (t: string, k: string) =>
     separarTermos(t, glossario).map((p, i) =>
       p.termo ? <TermoComDica key={`${k}-${i}-${p.termo.slug}`} termo={p.termo}>{p.texto}</TermoComDica> : <Fragment key={`${k}-${i}`}>{p.texto}</Fragment>,
@@ -91,21 +86,24 @@ function emLinha(texto: string, glossario: TermoDeRegra[], chave: string): React
   const PADRAO = /\[([^\]]+)\]\(([^)]*)\)|\*\*(.+?)\*\*|`([^`]+)`|\*([^*\s][^*]*?)\*/g;
   const saida: ReactNode[] = [];
   let resto = 0, n = 0;
-  for (const m of semLinks.matchAll(PADRAO)) {
-    if (m.index! > resto) saida.push(...comTermos(semLinks.slice(resto, m.index), `${chave}t${n}`));
+  for (const m of texto.matchAll(PADRAO)) {
+    if (m.index! > resto) saida.push(...comTermos(texto.slice(resto, m.index), `${chave}t${n}`));
     const k = `${chave}m${n++}`;
     if (m[1] != null) {
       const rotulo = m[1].replace(/\*/g, "");
-      // O Compêndio usa o título da seção, em vez do ID do bloco no Notion.
-      const ancora = /#[0-9a-f]{32}$/i.test(m[2]) ? ancoraDe(rotulo) : undefined;
-      saida.push(<LinkDoLivro key={k} pageId={paginaDoNotion(m[2])!} ancora={ancora}>{rotulo}</LinkDoLivro>);
+      const destino = destinoDoLinkNotion(m[2]);
+      saida.push(destino ? <LinkDoLivro key={k} pageId={destino.pageId} ancora={destino.ancora}>{rotulo}</LinkDoLivro> : /^https?:\/\//i.test(m[2]) ? <a key={k} className="rc-link-livro" href={m[2]} target="_blank" rel="noopener noreferrer">{rotulo}</a> : <Fragment key={k}>{rotulo}</Fragment>);
     }
     else if (m[3] != null) saida.push(<strong key={k} className="rc-negrito">{emLinha(m[3], glossario, k)}</strong>);
-    else if (m[4] != null) saida.push(<strong key={k} className="rc-negrito">{comTermos(m[4], k)}</strong>);
+    else if (m[4] != null) {
+      const partes = separarTermos(m[4], glossario);
+      const termo = partes.length === 1 ? partes[0].termo : undefined;
+      saida.push(termo ? <TermoComDica key={k} termo={termo}>{m[4]}</TermoComDica> : <code key={k} className="rc-marca-mecanica">{m[4]}</code>);
+    }
     else saida.push(<em key={k}>{comTermos(m[5], k)}</em>);
     resto = m.index! + m[0].length;
   }
-  if (resto < semLinks.length) saida.push(...comTermos(semLinks.slice(resto), `${chave}t${n}`));
+  if (resto < texto.length) saida.push(...comTermos(texto.slice(resto), `${chave}t${n}`));
   return saida;
 }
 
@@ -159,21 +157,11 @@ export function TextoComRegras({
             .replace(/\u0000(\d+)\u0000/g, (_t, i: string) => links[Number(i)]);
           return <blockquote key={k} style={{ margin: `${topo} 0 0`, paddingLeft: "0.8em", borderLeft: "2px solid currentColor", opacity: 0.75, fontStyle: "italic" }}>{emLinha(texto, termos, k)}</blockquote>;
         }
-        if (b.tipo === "tabela" && b.linhas.length === 1 && b.linhas[0].length === 2) {
-          // Tabela só com cabeçalho de duas células ("RAM:" | "5 + (Mana × 2)") é uma fórmula: vira destaque.
-          const [rotulo, valor] = b.linhas[0];
-          return (
-            <div key={k} className="rc-formula" style={{ margin: `${topo} 0 0`, display: "flex", alignItems: "baseline", gap: "0.8em", flexWrap: "wrap", padding: "0.6em 0.9em", borderLeft: "2px solid var(--rv-vertente-cor, currentColor)", background: "color-mix(in srgb, currentColor 6%, transparent)" }}>
-              <span style={{ fontSize: "0.8em", fontWeight: 800, letterSpacing: ".16em", textTransform: "uppercase", color: "var(--rv-vertente-cor, currentColor)" }}>{emLinha(rotulo.replace(/\*\*/g, ""), termos, `${k}r`)}</span>
-              <span style={{ fontSize: "1.15em", fontWeight: 700 }}>{emLinha(valor.replace(/\*\*/g, ""), termos, `${k}v`)}</span>
-            </div>
-          );
-        }
         if (b.tipo === "tabela") {
           const [cab, ...corpo] = b.linhas;
           return (
-            <div key={k} className="rc-regra-tabela"><table style={{ margin: `${topo} 0 0`, borderCollapse: "collapse", width: "100%", fontSize: "0.92em" }}>
-              <thead><tr>{cab.map((c, j) => <th key={j} style={{ textAlign: "left", padding: "4px 8px 4px 0", borderBottom: "1px solid color-mix(in srgb, currentColor 25%, transparent)" }}>{emLinha(c.replace(/\*\*/g, ""), termos, `${k}h${j}`)}</th>)}</tr></thead>
+            <div key={k} className="rc-regra-tabela" tabIndex={0} role="region" aria-label="Tabela"><table style={{ margin: `${topo} 0 0`, borderCollapse: "collapse", width: "100%", fontSize: "0.92em" }}>
+              <thead><tr>{cab.map((c, j) => <th key={j} scope="col" style={{ textAlign: "left", padding: "4px 8px 4px 0", borderBottom: "1px solid color-mix(in srgb, currentColor 25%, transparent)" }}>{emLinha(c, termos, `${k}h${j}`)}</th>)}</tr></thead>
               <tbody>{corpo.map((l, r) => <tr key={r}>{l.map((c, j) => <td key={j} style={{ padding: "4px 8px 4px 0", borderBottom: "1px solid color-mix(in srgb, currentColor 10%, transparent)" }}>{emLinha(c, termos, `${k}r${r}c${j}`)}</td>)}</tr>)}</tbody>
             </table></div>
           );
@@ -185,12 +173,32 @@ export function TextoComRegras({
             {pares.map((par, j) => <div key={j}><dt>{emLinha(par![1], termos, `${k}c${j}`)}</dt><dd>{emLinha(par![2], termos, `${k}v${j}`)}</dd></div>)}
           </dl>
         );
-        const Lista = b.ordenada ? "ol" : "ul";
-        return (
-          <Lista key={k} className="rc-lista-texto" data-marca={b.ordenada ? undefined : "losango"} style={{ margin: `${topo} 0 0`, paddingLeft: "1.2em", listStyle: b.ordenada ? "decimal" : "none" }}>
-            {b.itens.map((it, j) => <li key={j} style={{ marginTop: j ? "0.35em" : 0, marginLeft: `${it.nivel * 1.2}em` }}>{emLinha(it.texto.replace(/^([^:*\n]{2,65}):(?=\s)/, "**$1:**"), termos, `${k}i${j}`)}</li>)}
-          </Lista>
-        );
+        const itens = b.itens;
+        let posicao = 0;
+        function listas(nivel: number): ReactNode[] {
+          const grupos: ReactNode[] = [];
+          while (posicao < itens.length && itens[posicao].nivel === nivel) {
+            const inicio = posicao;
+            const ordenada = itens[inicio].ordenada;
+            const Lista = ordenada ? "ol" : "ul";
+            const linhas: ReactNode[] = [];
+            while (posicao < itens.length && itens[posicao].nivel === nivel && itens[posicao].ordenada === ordenada) {
+              const indice = posicao++;
+              const textoItem = itens[indice].texto.replace(/^([^:*\n]{2,65}):(?=\s)/, "**$1:**");
+              const filhos: ReactNode[] = [];
+              while (posicao < itens.length && itens[posicao].nivel > nivel) filhos.push(...listas(itens[posicao].nivel));
+              linhas.push(<li key={indice}>{emLinha(textoItem, termos, k + "i" + indice)}{filhos}</li>);
+            }
+            grupos.push(<Lista key={inicio} className="rc-lista-texto" data-marca={ordenada ? undefined : "losango"}
+              style={{ margin: (nivel ? ".35em" : topo) + " 0 0", paddingLeft: "1.2em", listStyle: ordenada ? "decimal" : "none" }}>
+              {linhas}
+            </Lista>);
+          }
+          return grupos;
+        }
+        const grupos: ReactNode[] = [];
+        while (posicao < itens.length) grupos.push(...listas(itens[posicao].nivel));
+        return <Fragment key={k}>{grupos}</Fragment>;
       });
     },
     [texto, termos],

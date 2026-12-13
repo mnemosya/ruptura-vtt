@@ -68,6 +68,8 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
   const casco = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Editor | null>(null);
   barraRef.current = barra; ativoRef.current = ativo;
+  /** Só a seta rola a lista: rolar junto com o mouse brigaria com a roda. */
+  const porTecla = useRef(false);
   const ctxMencoes = useContext(ContextoMencoes);
   const ctxRef = useRef(ctxMencoes); ctxRef.current = ctxMencoes;
   const [arroba, setArroba] = useState<EstadoArroba | null>(null);
@@ -160,8 +162,8 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
       onTecla: (ev) => {
         const a = arrobaRef.current;
         if (!a || !a.itens.length) return false;
-        if (ev.key === "ArrowDown") { setAtivoA((i) => (i + 1) % a.itens.length); return true; }
-        if (ev.key === "ArrowUp") { setAtivoA((i) => (i - 1 + a.itens.length) % a.itens.length); return true; }
+        if (ev.key === "ArrowDown") { porTecla.current = true; setAtivoA((i) => (i + 1) % a.itens.length); return true; }
+        if (ev.key === "ArrowUp") { porTecla.current = true; setAtivoA((i) => (i - 1 + a.itens.length) % a.itens.length); return true; }
         if (ev.key === "Enter" || ev.key === "Tab") { a.escolher(a.itens[Math.min(ativoARef.current, a.itens.length - 1)]); return true; }
         return false;
       },
@@ -172,8 +174,8 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
       onTecla: (ev) => {
         const b = barraRef.current;
         if (!b || !b.itens.length) return false;
-        if (ev.key === "ArrowDown") { setAtivo((a) => (a + 1) % b.itens.length); return true; }
-        if (ev.key === "ArrowUp") { setAtivo((a) => (a - 1 + b.itens.length) % b.itens.length); return true; }
+        if (ev.key === "ArrowDown") { porTecla.current = true; setAtivo((a) => (a + 1) % b.itens.length); return true; }
+        if (ev.key === "ArrowUp") { porTecla.current = true; setAtivo((a) => (a - 1 + b.itens.length) % b.itens.length); return true; }
         if (ev.key === "Enter" || ev.key === "Tab") { b.escolher(b.itens[Math.min(ativoRef.current, b.itens.length - 1)]); return true; }
         return false;
       },
@@ -238,20 +240,47 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
     return () => { document.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", esc, true); };
   }, [blocoMenu]);
 
-  // Esc com o menu `/` ou o `@` aberto não pode fechar a janela.
+  // Esc com o menu `/` ou o `@` aberto não pode fechar a janela; clique
+  // fora do menu e do texto fecha o menu.
   useEffect(() => {
     if (!barra && !arroba) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") e.preventDefault(); };
+    const fora = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest(".og-ed-barra") || casco.current?.querySelector(".ProseMirror")?.contains(t)) return;
+      setBarra(null); setArroba(null);
+    };
     window.addEventListener("keydown", esc, true);
-    return () => window.removeEventListener("keydown", esc, true);
+    document.addEventListener("pointerdown", fora);
+    return () => { window.removeEventListener("keydown", esc, true); document.removeEventListener("pointerdown", fora); };
   }, [barra, arroba]);
+
+  // Mantém à vista a opção escolhida pelas setas. Nas pontas vai até o fim,
+  // para o cabeçalho e o rodapé aparecerem junto. Mexe só na lista, sem
+  // rolar a página por trás.
+  useEffect(() => {
+    if (!porTecla.current) return;
+    porTecla.current = false;
+    casco.current?.querySelectorAll<HTMLElement>(".og-ed-barra").forEach((lista) => {
+      const opcoes = [...lista.querySelectorAll<HTMLElement>(".og-mi, .og-ed-arroba-criar button")];
+      const i = opcoes.findIndex((o) => o.hasAttribute("data-on"));
+      if (i < 0) return;
+      if (i === 0) { lista.scrollTop = 0; return; }
+      if (i === opcoes.length - 1) { lista.scrollTop = lista.scrollHeight; return; }
+      const l = lista.getBoundingClientRect(), o = opcoes[i].getBoundingClientRect();
+      if (o.top < l.top) lista.scrollTop -= l.top - o.top;
+      else if (o.bottom > l.bottom) lista.scrollTop += o.bottom - l.bottom;
+    });
+  }, [ativo, ativoA]);
 
   if (!editor) return <div className="og-ed og-ed-carregando" />;
 
   const posMenu = (r: DOMRect | null, larg = 340) => {
     const c = casco.current?.getBoundingClientRect();
     if (!r || !c) return { left: 0, top: 0 };
-    return { left: Math.min(r.left - c.left, c.width - larg), top: r.bottom - c.top + 8 };
+    // Numa coluna estreita (o caderno do bando, no painel) o menu ocupa a largura dela.
+    const w = Math.min(larg, c.width);
+    return { left: Math.max(0, Math.min(r.left - c.left, c.width - w)), top: r.bottom - c.top + 8, width: w };
   };
 
   const transformar = (id: string) => {
@@ -334,7 +363,7 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
             </div>
             {barra.itens.length ? barra.itens.map((b, i) => (
               <button key={b.id} type="button" role="option" aria-selected={i === ativo} className="og-mi" data-on={i === ativo || undefined}
-                onMouseEnter={() => setAtivo(i)} onMouseDown={(e) => { e.preventDefault(); barra.escolher(b); }}>
+                onMouseMove={() => setAtivo(i)} onMouseDown={(e) => { e.preventDefault(); barra.escolher(b); }}>
                 <span className="og-ico"><b.Icone size={15} aria-hidden="true" /></span>
                 <span className="og-mi-dois"><span>{b.nome}</span><span>{b.desc}</span></span>
                 {b.atalho && <span className="og-ed-kbd">{b.atalho}</span>}
@@ -349,10 +378,10 @@ export const EditorBlocos = forwardRef<EditorBlocosApi, {
           const criar = arroba.itens.filter((i): i is Extract<ItemArroba, { tipo: "criar" }> => i.tipo === "criar");
           return (
             <div className="og-ed-barra og-ed-arroba og-rol" role="listbox" aria-label="Mencionar" style={posMenu(arroba.rect, 380)} data-testid="organizador-arroba">
-              <div className="og-ed-barra-cab"><span>Mencionar</span><span>5 menus e cenas</span></div>
+              <div className="og-ed-barra-cab"><span>Mencionar</span><span>{ctxMencoes?.rotuloBusca ?? "5 menus e cenas"}</span></div>
               {alvos.map((it, i) => (
                 <button key={it.a.id} type="button" role="option" aria-selected={i === ativoA} className="og-mi" data-on={i === ativoA || undefined}
-                  onMouseEnter={() => setAtivoA(i)} onMouseDown={(e) => { e.preventDefault(); arroba.escolher(it); }}>
+                  onMouseMove={() => setAtivoA(i)} onMouseDown={(e) => { e.preventDefault(); arroba.escolher(it); }}>
                   <LinhaAlvo a={it.a} />
                 </button>
               ))}

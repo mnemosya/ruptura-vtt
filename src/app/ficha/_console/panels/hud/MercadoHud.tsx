@@ -1,5 +1,6 @@
 "use client";
 
+import { useEdicaoSaldo } from "../inventario/useEdicaoSaldo";
 import { estiloCategoria as estiloGrupo } from "../../../../_design/itemCategoryColors";
 import { ItemCategoryIcon } from "../../../../_design/itemIcons";
 import { PropriedadeDoItem } from "./EquipamentoHud";
@@ -77,6 +78,8 @@ export interface ProdutoHud {
 export interface PropsMercadoHud {
   produtos: ProdutoHud[];
   saldo: number | null;
+  /** Edita o saldo no cabeçalho, como na carteira do inventário. Ausente = só leitura. */
+  onDefinirSaldo?: (texto: string) => string | null;
   /** Espaços ocupados agora e capacidade — avisa antes de estourar a mochila. */
   usados: number;
   capacidade: number;
@@ -106,7 +109,23 @@ export interface ModoProjeto {
 
 const Tag = ({ children, style, className = "" }: { children: ReactNode; style?: React.CSSProperties; className?: string }) =>
   <span className={`hx-tag ${className}`} style={style}>{children}</span>;
-const Aretz = () => <span className="hx-amb">₳</span>;
+const Aretz = () => <span className="hx-amb">Ⱥ</span>;
+
+function SaldoDoMercado({ valor, onDefinir }: { valor: number | null; onDefinir?: (texto: string) => string | null }) {
+  const { editavel, abrir, campo, aviso } = useEdicaoSaldo(valor, onDefinir);
+  return (
+    <div className="hm-saldo" data-editavel={editavel || undefined} onClick={abrir}>
+      <Tag style={{ color: AMB, opacity: .7 }}>aretz</Tag>
+      <div className="hx-display" style={{ fontSize: 22, fontWeight: 900 }}>
+        <Aretz />{" "}
+        {campo ? <input className="hm-saldo-campo" {...campo} />
+          : editavel ? <button type="button" className="hm-saldo-valor" aria-label={`Saldo: ${fmt(valor!)} aretz. Editar`}>{fmt(valor!)}</button>
+          : valor === null ? "—" : fmt(valor)}
+      </div>
+      {aviso && <span className="hm-saldo-aviso" role="alert">{aviso}</span>}
+    </div>
+  );
+}
 const Espacos = ({ n, carga = false }: { n: number; carga?: boolean }) => {
   const rotulo = carga ? "Carga: levada à mão ou à parte" : `Ocupa ${n} espaço${n === 1 ? "" : "s"} no inventário`;
   const { alvo, dica } = useDicaPortal(rotulo, { lado: "abaixo" });
@@ -184,7 +203,7 @@ function SeletorMercado({ rotulo, valor, opcoes, onChange, selecionados, onAlter
 }
 
 
-export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, comprador, erroCompra, arsRegioesInstaladas = [], onFechar, wishlist = [], onAlternarWishlist, projeto }: PropsMercadoHud) {
+export function MercadoHud({ produtos, saldo, onDefinirSaldo, usados, capacidade, onComprar, comprador, erroCompra, arsRegioesInstaladas = [], onFechar, wishlist = [], onAlternarWishlist, projeto }: PropsMercadoHud) {
   const [wishlistAberta, setWishlistAberta] = useState(false);
   const [wishlistLocal, setWishlistLocal] = useState<string[]>([]);
   const desejos = onAlternarWishlist ? wishlist : wishlistLocal;
@@ -335,7 +354,7 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
         </div>
         <div className="hm-carteira">{projeto ? <div style={{ textAlign: "right" }}><Tag className="hx-dim">{projeto.contagem.rotulo}</Tag><div className="hx-display" style={{ fontSize: 18, fontWeight: 700 }}>{projeto.contagem.valor}</div></div> : <>
           <div style={{ textAlign: "right" }}><Tag className="hx-dim">mochila</Tag><div className="hx-display" style={{ fontSize: 18, fontWeight: 700 }}>{saldo === null ? "—" : usados}<span className="hx-dim">/{saldo === null ? "—" : capacidade}</span></div></div>
-          <div style={{ textAlign: "right" }}><Tag style={{ color: AMB, opacity: .7 }}>aretz</Tag><div className="hx-display" style={{ fontSize: 22, fontWeight: 900 }}><Aretz /> {saldo === null ? "—" : fmt(saldo)}</div></div>
+          <SaldoDoMercado valor={saldo} onDefinir={onDefinirSaldo} />
         </>}</div>
         <div className="hm-cab-acoes">{!projeto && <button type="button" className="hx-fechar-quad hm-wishlist-acesso" aria-label={wishlistAberta ? "Voltar ao mercado" : `Abrir wishlist (${desejos.length})`} data-tooltip={wishlistAberta ? "Voltar ao mercado" : "Wishlist"} aria-pressed={wishlistAberta} onClick={() => { setWishlistAberta(!wishlistAberta); abrirGrupo(null); setDetalheAberto(false); }}><Heart size={18} fill={wishlistAberta ? "currentColor" : "none"} aria-hidden="true" /></button>}
         {onFechar && <button type="button" aria-label="Fechar mercado" className="hx-fechar-quad hm-fechar" onClick={onFechar}><X size={16} aria-hidden="true" /></button>}
@@ -422,7 +441,7 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
                         <span className="hx-produto-fio" />
                         <span className="hm-card-info">
                           <span className="hx-display hm-card-nome">{separarTipo(p.nome).titulo}</span>
-                          {ja ? <span className="hm-card-preco"><Tag className="hx-dim">já é projeto</Tag></span> : <span className="hm-card-preco hx-display" style={{ color: pobre ? "var(--hx-dim)" : undefined, textDecoration: pobre ? "line-through" : undefined }}><Aretz /> {fmt(p.preco)}</span>}
+                          {ja ? <span className="hm-card-preco"><Tag className="hx-dim">já é projeto</Tag></span> : <span className="hm-card-preco hx-display" style={{ color: pobre ? "var(--hx-dim)" : undefined, }}><Aretz /> <span style={{ textDecoration: pobre ? "line-through" : undefined }}>{fmt(p.preco)}</span></span>}
                           {filhos.length > 0 && <span className="hm-card-espacos"><span className="hm-card-complementos">{filhos.length} {rotulo}{filhos.length !== 1 ? "s" : ""}</span></span>}
                         </span>
                       </button>{coracao(p.slug, "hm-coracao-card")}</div>
@@ -488,14 +507,14 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
                 )}
                 {familiaEscalpo && complementos.length > 0 && <button type="button" className="hm-escalpo-base" aria-pressed={alvo === sel} onClick={() => escolherComplemento(null)}>
                   <span className="hm-base-identidade"><strong>{sel.sub === "Identidade" ? "Item de identidade" : "Escalpo base"}</strong><span>{alvo === sel ? "Selecionado para compra" : "Selecionar para compra"}</span></span>
-                  <strong className="hm-base-preco">₳ {fmt(sel.preco)}</strong>
+                  <strong className="hm-base-preco">Ⱥ {fmt(sel.preco)}</strong>
                 </button>}
               </div>
               {complementos.length > 0 && <section className="hm-complementos" aria-label="Complementos do escalpo">
                 <div className="hm-complementos-cab"><Tag className="hx-dim">{complementos.every(p => p.categoria === "veneno") ? "Venenos compatíveis" : "Módulos compatíveis"}</Tag><Tag>{complementos.length}</Tag></div>
                 <div className="hm-complementos-lista">{complementos.map(p => <button key={p.slug} type="button" className="hm-complemento" aria-pressed={alvo?.slug === p.slug} onClick={() => escolherComplemento(p.slug)}>
                   <ItemCategoryIcon category={p.categoria} group={p.grupo?.nome} weaponName={p.nome} itemType={p.tipo} armorRegions={p.regioes} size={16} />
-                  <span className="hm-complemento-texto"><strong>{p.nome}</strong>{alvo?.slug === p.slug && <span className="hm-complemento-descricao">{p.descricao}<span>{p.espacos} espaço{p.espacos !== 1 ? "s" : ""} / item</span></span>}</span><span className="hm-complemento-preco">₳ {fmt(p.preco)}</span>
+                  <span className="hm-complemento-texto"><strong>{p.nome}</strong>{alvo?.slug === p.slug && <span className="hm-complemento-descricao">{p.descricao}<span>{p.espacos} espaço{p.espacos !== 1 ? "s" : ""} / item</span></span>}</span><span className="hm-complemento-preco">Ⱥ {fmt(p.preco)}</span>
                 </button>)}</div>
               </section>}
             </div>
@@ -504,16 +523,16 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
                 <Tag className="hx-dim">materiais ao iniciar</Tag>
                 <div style={{ textAlign: "right" }}><Tag className="hx-dim">50% do preço</Tag><div className="hx-display" style={{ fontSize: 22, fontWeight: 900 }}><Aretz /> {fmt(projeto.materiais(sel))}</div></div>
               </div>
-              <button type="button" disabled={projeto.ja(sel.slug)} onClick={() => projeto.onAdicionar(sel.slug)} className="hx-btn-ambar" style={{ width: "100%" }}>{projeto.ja(sel.slug) ? "Já é projeto" : "Adicionar projeto"}</button>
+              <button type="button" disabled={projeto.ja(sel.slug)} onClick={() => projeto.onAdicionar(sel.slug)} className="hm-botao" style={{ width: "100%" }}>{projeto.ja(sel.slug) ? "Já é projeto" : "Adicionar projeto"}</button>
               <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between" }}><Tag className="hx-dim" style={{ opacity: .7 }}>{projeto.contagem.rotulo} após</Tag><Tag className="hx-dim">{projeto.apos(sel)}</Tag></div>
             </div> : <div className="hm-compra">
               {negociacao && alvo && <section className="hm-negociacao" aria-label="Negociar preço" onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); fecharNegociacao(); } }}>
                 <div className="hm-negociacao-cab"><span className="hx-display">Ajustar preço</span><button type="button" aria-label="Fechar ajuste de preço" onClick={fecharNegociacao}><X size={16} /></button></div>
                 <div className="hm-negociacao-modos">{(["preco", "desconto"] as const).map(modo => <button key={modo} type="button" aria-pressed={modoPreco === modo} onClick={() => { setModoPreco(modo); setRascunhoPreco(modo === "preco" ? String(precoUnitario) : String(Math.max(0, Math.round((1 - precoUnitario / alvo.preco) * 10000) / 100))); }}>{modo === "preco" ? "Definir preço" : "Desconto em %"}</button>)}</div>
-                <label className="hm-negociacao-campo"><Tag className="hx-dim">{modoPreco === "preco" ? "Preço por unidade (₳)" : "Desconto (%)"}</Tag><input ref={campoPrecoRef} type="number" min="0" max={modoPreco === "desconto" ? 100 : undefined} step="any" value={rascunhoPreco} onChange={e => setRascunhoPreco(e.target.value)} /></label>
+                <label className="hm-negociacao-campo"><Tag className="hx-dim">{modoPreco === "preco" ? "Preço por unidade (Ⱥ)" : "Desconto (%)"}</Tag><input ref={campoPrecoRef} type="number" min="0" max={modoPreco === "desconto" ? 100 : undefined} step="any" value={rascunhoPreco} onChange={e => setRascunhoPreco(e.target.value)} /></label>
                 {!rascunhoValido && <span role="alert" className="hm-negociacao-erro">{modoPreco === "desconto" ? "Informe um desconto de 0 a 100%." : "Informe um preço igual ou maior que zero."}</span>}
-                <div className="hm-negociacao-resumo" aria-live="polite"><Stat k="Preço original" v={`₳ ${fmt(alvo.preco)}`} /><Stat k="Preço combinado" v={precoPrevisto === null ? "—" : `₳ ${fmt(precoPrevisto)}`} /><Stat k={`Total · ${n} unidade${n === 1 ? "" : "s"}`} v={precoPrevisto === null ? "—" : `₳ ${fmt(precoPrevisto * n)}`} /></div>
-                <div className="hm-negociacao-acoes"><button type="button" onClick={fecharNegociacao}>Cancelar</button><button className="hx-btn-ambar" type="button" disabled={precoPrevisto === null} onClick={() => { if (precoPrevisto !== null) setPrecoCombinado({ slug: alvo.slug, valor: precoPrevisto }); fecharNegociacao(); }}>Aplicar à compra</button></div>
+                <div className="hm-negociacao-resumo" aria-live="polite"><Stat k="Preço original" v={`Ⱥ ${fmt(alvo.preco)}`} /><Stat k="Preço combinado" v={precoPrevisto === null ? "—" : `Ⱥ ${fmt(precoPrevisto)}`} /><Stat k={`Total · ${n} unidade${n === 1 ? "" : "s"}`} v={precoPrevisto === null ? "—" : `Ⱥ ${fmt(precoPrevisto * n)}`} /></div>
+                <div className="hm-negociacao-acoes"><button type="button" onClick={fecharNegociacao}>Cancelar</button><button className="hm-botao" type="button" disabled={precoPrevisto === null} onClick={() => { if (precoPrevisto !== null) setPrecoCombinado({ slug: alvo.slug, valor: precoPrevisto }); fecharNegociacao(); }}>Aplicar à compra</button></div>
               </section>}
               {familiaEscalpo && complementos.length > 0 && alvo && <div className="hm-compra-alvo"><Tag className="hx-dim">{alvo === sel ? (sel.sub === "Identidade" ? "Identidade" : "Escalpo base") : alvo.categoria === "veneno" ? "Dose de veneno" : "Módulo"}</Tag><strong>{alvo.nome}</strong></div>}
               {compraArs && <label className="hm-ars-region">Região da ARS<select aria-label="Região da ARS" value={regiaoArs} onChange={e => setRegiaoArs(e.target.value as ArsRegiao | "")}><option value="">Selecione uma região</option>{ARS_REGIOES.map(r => <option key={r.id} value={r.id} disabled={arsRegioesInstaladas.includes(r.id)}>{r.nome} · {r.mit} MIT{arsRegioesInstaladas.includes(r.id) ? " · instalada" : ""}</option>)}</select></label>}
@@ -531,7 +550,7 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
               <div className="hm-compra-botoes">{feito ? (
                 <div className="hx-display" role="status" style={{ display: "grid", placeItems: "center", height: 44, border: `1px solid ${OK}80`, background: `${OK}1a`, color: OK, fontSize: 13, fontWeight: 900, textTransform: "uppercase", letterSpacing: ".2em" }}>✓ Comprado</div>
               ) : (
-                <button type="button" disabled={saldo === null || comprando || custo > saldo || (compraArs && (!regiaoArs || arsRegioesInstaladas.includes(regiaoArs)))} onClick={comprar} className="hx-btn-ambar" style={{ width: "100%" }}>
+                <button type="button" disabled={saldo === null || comprando || custo > saldo || (compraArs && (!regiaoArs || arsRegioesInstaladas.includes(regiaoArs)))} onClick={comprar} className="hm-botao" style={{ width: "100%" }}>
                   {comprando ? "Comprando…" : saldo === null ? "Escolha o comprador" : custo > saldo ? "Saldo insuficiente" : compraArs ? "Comprar e registrar ARS" : familiaEscalpo ? `Comprar ${alvo === sel ? (sel.sub === "Identidade" ? "item" : "escalpo") : alvo?.categoria === "veneno" ? "veneno" : "módulo"}` : "Comprar"}
                 </button>
               )}<button ref={ajusteRef} type="button" className="hm-ajustar-preco" aria-label="Ajustar preço" data-tooltip="Ajustar preço" aria-expanded={negociacao} disabled={feito} onClick={() => { if (negociacao) fecharNegociacao(); else { setModoPreco("preco"); setRascunhoPreco(String(precoUnitario)); setNegociacao(true); } }}><SlidersHorizontal size={18} aria-hidden="true" /></button></div>
@@ -542,7 +561,7 @@ export function MercadoHud({ produtos, saldo, usados, capacidade, onComprar, com
                 <div role="note" style={{ marginTop: 8, display: "flex", justifyContent: "space-between" }}><Tag style={{ color: AMB }}>vai exceder a mochila</Tag><Tag style={{ color: AMB }}>{usados + (alvo?.espacos ?? 0) * n}/{capacidade}</Tag></div>
               )}
               {erroCompra && <div role="alert" style={{ marginTop: 8, color: PERIGO, fontSize: 12 }}>{erroCompra}</div>}
-              <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between" }}><Tag className="hx-dim" style={{ opacity: .7 }}>saldo após</Tag><Tag className="hx-dim">{saldo === null ? "—" : `₳ ${fmt(Math.max(0, saldo - custo))}`}</Tag></div>
+              <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between" }}><Tag className="hx-dim" style={{ opacity: .7 }}>saldo após</Tag><Tag className="hx-dim">{saldo === null ? "—" : `Ⱥ ${fmt(Math.max(0, saldo - custo))}`}</Tag></div>
             </div>}
           </aside>
         ) : <aside className="hm-detalhe" />}

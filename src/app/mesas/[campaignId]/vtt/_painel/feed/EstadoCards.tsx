@@ -114,11 +114,11 @@ export function OverloadCard({
   const acento = "am";
   return (
     <CartaoBase
-      tipo="Surto de sobrecarga"
+      tipo={cartao.manual ? "Sobrecarga" : "Surto de sobrecarga"}
       nome={cartao.efeito ?? "Surto"}
       icone={<Zap />}
       acento={acento}
-      autor={`${cartao.alvo ?? cartao.autoria.nome}${cartao.indice != null ? ` · surto ${cartao.indice} de ${cartao.maximo}` : " · surto"}`}
+      autor={`${cartao.alvo ?? cartao.autoria.nome}${cartao.indice != null ? ` · ${cartao.manual ? "sobrecarga" : "surto"} ${cartao.indice} de ${cartao.maximo}` : " · surto"}`}
       hora={hora}
       cabecalho={cabecalhoDe(cartao.autoria, hora, cartao.criadoEm)}
       horaISO={cartao.criadoEm}
@@ -138,6 +138,10 @@ export function OverloadCard({
           card de ataque. Logs antigos (sem PE) não têm a faixa. */}
       {cartao.peAntes != null && cartao.peDepois != null && (
         <div className="pn-chat-variacao" data-testid="painel-feed-sobrecarga-pe"><span className="pn-chat-variacao-rotulo">PE</span><span className="pn-chat-variacao-valor"><span>{cartao.peAntes} →</span> {cartao.peDepois} <em data-acento="perigo">{cartao.peDepois - cartao.peAntes}</em></span></div>
+      )}
+      {cartao.d4.length > 0 && <p className="pn-texto" data-testid="painel-feed-sobrecarga-d4">{cartao.d4.length}d4 ({cartao.d4.join(" + ")}) de Integridade</p>}
+      {cartao.integridadeAntes != null && cartao.integridadeDepois != null && cartao.integridadeDepois < cartao.integridadeAntes && (
+        <div className="pn-chat-variacao" data-testid="painel-feed-sobrecarga-integridade"><span className="pn-chat-variacao-rotulo">Integridade</span><span className="pn-chat-variacao-valor"><span>{cartao.integridadeAntes} →</span> {cartao.integridadeDepois} <em data-acento="perigo">{cartao.integridadeDepois - cartao.integridadeAntes}</em></span></div>
       )}
     </CartaoBase>
   );

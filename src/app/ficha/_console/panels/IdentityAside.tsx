@@ -582,7 +582,7 @@ export function IdentityAside({
   const reacoesDisponiveis = Math.max(0, derivados.reacoes_por_rodada - (character.estado_jogo?.reacoes_usadas ?? 0));
   const sobrecarga = character.sobrecarga_usada_dia ?? 0;
   const limiteSurtos = api.limiteSobrecarga ?? MAX_OVERLOAD_SURGES_PER_DAY;
-  const podeLiberarSurto = !leitura && api.podeUsarSobrecarga && sobrecarga < limiteSurtos;
+  const podeLiberarSurto = !leitura && api.podeUsarSobrecarga;
   // Ranking da progressão v1.2 (F…S+).
   const ranking = (character as { progressao?: { ranking?: string } }).progressao?.ranking ?? null;
 

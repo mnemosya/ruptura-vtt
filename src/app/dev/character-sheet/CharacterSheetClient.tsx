@@ -3,6 +3,7 @@ import { applyWorkshop } from "../../../lib/character/workshop";
 import { applyClassCommand, guardDefenseBonus, resetRoundPaWithClass } from "../../../lib/character/classManagement";
 import { ehCuraHabilidade, montarRegistroHabilidade, type CuraHabilidadeId } from "../../../lib/character/classAbilityLog";
 import { somarPaGastos } from "../../../lib/character/paGastos";
+import { d4DeExcesso, receberSobrecarga } from "../../../lib/character/overload";
 import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "../../../lib/character/rupturaV12";
 import { marcaPorId, tracoPorDados } from "../../../lib/rulesetV12/ruptura";
 import { reorderInventoryItem } from "../../../lib/character/inventoryOrder";
@@ -48,8 +49,6 @@ import {
   getOverloadMaxPerDay,
   OVERLOAD_SURGE_TYPES,
   getOverloadSurgeDamageDie,
-  getOverloadWillTestRule,
-  applyStunFromFailedWillTest,
   detectCollapseOnResourceChange,
   pisoPeNegativo,
   advanceCollapseSegment,
@@ -140,6 +139,9 @@ import {
   getVertenteCd,
   checkSpellVertenteLevel,
   installEscalpo,
+  instalarDoInventario,
+  instalarModulo,
+  removerModulo,
   removeInstalledEscalpo,
   definirDesgasteEscalpo,
   ativarArs,
@@ -179,6 +181,7 @@ import { catalogWithMarketEscalpos } from "../../../lib/character/marketEscalpos
 import { lerPermissaoNaFicha } from "../../../lib/campaign/sessionActions";
 import { resolverPericia, rollPericia, type PreparedRoll } from "../../../lib/dice";
 import { addLog } from "../../../lib/table/storage";
+import { mandarParaBandoAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/bandoPainel";
 import type { Campaign, TableLogVisibility } from "../../../lib/table";
 import { aplicarComandoRpi, editarDossiePersonagem, lerCarteiraRpi, nivelDoModeloRpi, reconciliarCarteiraRpi } from "../../../lib/character/identity";
 import { useCharacterRealtime } from "../../../lib/realtime/useCharacterRealtime";
@@ -384,8 +387,8 @@ export default function CharacterSheetClient({
    * resultado. Fora da mesa (/dev), `null` e o sorteio de sempre.
    */
   const rolarNaMesa = useRolarNaMesa();
-  async function facesNaMesa(formulas: string[], cor: string): Promise<{ value: number; sides: number }[] | null> {
-    const pedido = formulas.flatMap((f, i) => dadosDaFormula(f).map((sides, j) => ({ id: `efeito-${i}-${j}`, sides })));
+  async function facesNaMesa(formulas: string[], cor: string, corpo?: "brasa"): Promise<{ value: number; sides: number }[] | null> {
+    const pedido = formulas.flatMap((f, i) => dadosDaFormula(f).map((sides, j) => ({ id: `efeito-${i}-${j}`, sides, corpo })));
     if (!rolarNaMesa || !pedido.length) return null;
     const fisicos = await rolarNaMesa(pedido, cor);
     // A física devolve na ordem em que os corpos pararam: volta à ordem do pedido.
@@ -537,9 +540,6 @@ export default function CharacterSheetClient({
   const [autoHealBanner, setAutoHealBanner] = useState<{ ids: string[]; nomes: string[]; pvAnterior: number; pvNovo: number } | null>(
     null,
   );
-  // 3º surto de Sobrecarga do dia exige teste de Vontade CD 7 (checkpoint
-  // v0.37) — true entre "usar o 3º surto" e "rolar o teste".
-  const [overloadWillRollPending, setOverloadWillRollPending] = useState(false);
   // Resumo textual da última "Encerrar Rodada" (checkpoint v0.44) — só
   // estado de UI, não persiste no payload; some ao trocar de aba/reload
   // (o histórico real fica em table_logs + Log local).
@@ -896,6 +896,18 @@ export default function CharacterSheetClient({
       const next = normalizeCharacter(record.payload);
       const temEdicaoLocalPendente = JSON.stringify(characterRef.current) !== JSON.stringify(lastSyncedCharacterRef.current);
       if (temEdicaoLocalPendente) {
+        // No produto (VTT/ficha real) não há escolha manual: o autosave
+        // já está gravando a edição local, então reconcilia sozinho
+        // (mesmo caminho de "Manter minha versão"). O aviso com os dois
+        // botões fica só na página de dev.
+        if (mode === "product") {
+          const reconciliado = reconciliarCarteiraRpi(lastSyncedCharacterRef.current, characterRef.current, next);
+          lastSyncedCharacterRef.current = next;
+          characterRef.current = reconciliado;
+          setCharacter(reconciliado);
+          setCharacterDataSyncState("synced");
+          return;
+        }
         setPendingRemoteCharacter(next);
         setCharacterDataSyncState("pending_remote");
         return;
@@ -1061,6 +1073,7 @@ export default function CharacterSheetClient({
     visibilidade: TableLogVisibility = "public",
     /** Ver `rolarTeste` em `_console/types.ts`. */
     intencao: { tipo: string; nome: string } | null = null,
+    dadoSobrecarga: number | null = null,
   ) {
     if (!selectedCampaignId || !characterId) return; // ficha solta, sem mesa — nada a publicar
     try {
@@ -1072,6 +1085,7 @@ export default function CharacterSheetClient({
         modificador,
         cd,
         dados,
+        dadoSobrecarga,
         visibilidade,
         intencao,
         origem: { rotulo: "Console do Personagem", source: "console_personagem" },
@@ -1323,23 +1337,56 @@ export default function CharacterSheetClient({
    */
   /** Desfaz o último surto do dia — correção manual do contador. */
   /** O "+" da Sobrecarga: só o contador, sem escolher surto. No limite, a Ruptura fica pendente como no surto. */
+  /** Os d4 de Integridade dos pontos acima do limite caem nos dados da mesa. */
+  async function rolarD4DeIntegridade(pontos: number): Promise<number[]> {
+    const atual = characterRef.current;
+    const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, limiteSobrecarga(atual, regras?.sobrecarga), pontos);
+    const faces = n ? await facesNaMesa(Array<string>(n).fill("1d4"), "#ff8a1f", "brasa").catch(() => null) : null;
+    return faces?.map((d) => d.value) ?? [];
+  }
+
+  const somandoSobrecarga = useRef(false);
   async function handleAddOverload() {
-    if (somenteLeitura) return;
+    if (somenteLeitura || somandoSobrecarga.current) return;
+    somandoSobrecarga.current = true;
+    const d4 = await rolarD4DeIntegridade(1);
+    somandoSobrecarga.current = false;
     const current = characterRef.current;
-    const antes = current.sobrecarga_usada_dia ?? 0;
     const limite = limiteSobrecarga(current, regras?.sobrecarga);
-    if (antes >= limite) return;
-    const depois = antes + 1;
-    const ruptura = depois >= limite;
-    const next: Character = {
-      ...current,
-      sobrecarga_usada_dia: depois,
-      ...(ruptura ? { ruptura_pendente: true, ruptura_nivel_pendente: current.ruptura_nivel_pendente ?? 1 } : {}),
-    };
+    const r = receberSobrecarga(current, limite, undefined, d4);
+    const next = r.character;
     characterRef.current = next;
     setCharacter(next);
-    addLogEntry("recurso", `Sobrecarga: ${antes} → ${depois}${ruptura ? "; Ruptura pendente" : ""}.`);
+    const custo = r.integridadeDepois < r.integridadeAntes ? `; ${r.numeroRuptura ? `${r.numeroRuptura}ª Ruptura` : `${r.dados.length}d4`} — Integridade ${r.integridadeAntes} → ${r.integridadeDepois}${r.ultimaVontade ? " · Última Vontade" : ""}` : "";
+    addLogEntry("recurso", `Sobrecarga: ${r.ponto - 1} → ${r.ponto}${custo}.`);
     await persistAutomatedActionExecution(next);
+
+    // Só vira card no chat quando custou Integridade (Ruptura ou d4).
+    if (selectedCampaignId && r.integridadeDepois < r.integridadeAntes) {
+      try {
+        await addLog({
+          campaignId: selectedCampaignId,
+          characterId: characterId ?? undefined,
+          type: "overload_surge_used",
+          visibility: "public",
+          payload: {
+            characterId,
+            characterNome: current.nome,
+            tipo: r.numeroRuptura ? `${r.numeroRuptura}ª Ruptura` : "+1 Sobrecarga",
+            manual: true,
+            indice: r.ponto,
+            maxSurtos: limite,
+            d4: r.dados,
+            integridadeAntes: r.integridadeAntes,
+            integridadeDepois: r.integridadeDepois,
+            rupturaPendente: r.numeroRuptura > 0,
+            source: "character_sheet",
+          },
+        });
+      } catch {
+        avisarFalhaLogMesa();
+      }
+    }
   }
 
   async function handleRemoveOverloadSurge() {
@@ -1368,7 +1415,7 @@ export default function CharacterSheetClient({
     const traco = tracoPorDados(escolha.traco.tipo, escolha.traco.numero)?.nome ?? "";
     addLogEntry(
       "recurso",
-      `Ruptura ${previa.numero} resolvida — Integridade ${previa.integridadeAntes} → ${previa.integridadeDepois}, Mana máx. +${previa.manaBonus}, Marca ${marca}, Traço ${traco}.`,
+      `Ruptura ${previa.numero} resolvida — Integridade ${previa.integridadeAntes} → ${previa.integridadeDepois}, ${previa.ultimaVontade ? "Última Vontade" : `Mana máx. +${resultado.manaBonus}, Marca ${marca}, Traço ${traco}`}.`,
     );
     void persistAutomatedActionExecution(next);
     return null;
@@ -1384,19 +1431,21 @@ export default function CharacterSheetClient({
     const sobrecargaAntes = character.sobrecarga_usada_dia ?? 0;
     const overloadRules = regras?.sobrecarga;
     const maxSurtos = limiteSobrecarga(characterRef.current, overloadRules);
+    const d4 = await rolarD4DeIntegridade(pontos);
+    let usadosD4 = 0;
     let atual = characterRef.current;
     let ultimo: ReturnType<typeof useOverloadSurge> | null = null;
     let danoTotal = 0;
-    let requiresWillRoll = false;
     let rupturePending = false;
     const warnings: string[] = [];
     for (let i = 0; i < pontos; i++) {
-      const r = useOverloadSurge(atual, tipo, nowIso, undefined, overloadRules, maxSurtos, danosRolados?.[i]);
+      const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, maxSurtos);
+      const r = useOverloadSurge(atual, tipo, nowIso, undefined, overloadRules, maxSurtos, danosRolados?.[i], d4.slice(usadosD4, usadosD4 + n));
+      usadosD4 += n;
       if (!r.surge) { if (!ultimo) warnings.push(...r.warnings); break; }
       ultimo = r;
       atual = r.character;
       danoTotal += r.surge.danoPsiquico;
-      requiresWillRoll ||= r.requiresWillRoll;
       rupturePending ||= r.rupturePending;
       warnings.push(...r.warnings);
     }
@@ -1406,7 +1455,7 @@ export default function CharacterSheetClient({
       return;
     }
     const usados = ultimo.surge.indice - sobrecargaAntes;
-    const result = { character: atual, surge: { indice: ultimo.surge.indice, danoPsiquico: danoTotal }, requiresWillRoll, rupturePending, warnings };
+    const result = { character: atual, surge: { indice: ultimo.surge.indice, danoPsiquico: danoTotal }, rupturePending, warnings };
 
     // Dano psíquico do surto vai direto em PE (cap. 16 da 1.2: "dano
     // psíquico … causado por Sobrecargas … reduz os PE"), pelo mesmo
@@ -1432,12 +1481,11 @@ export default function CharacterSheetClient({
       "recurso",
       `Surto de Sobrecarga (${tipo}) — ${result.surge.indice}/${maxSurtos}, dano psíquico ${result.surge.danoPsiquico} (${dado}) — PE ${peAntes} → ${peDepois}.`,
     );
-    if (result.requiresWillRoll) {
-      const willRule = getOverloadWillTestRule(overloadRules);
-      addLogEntry("condicao", `Ruptura pendente (${result.surge.indice}º surto) — role ${willRule.pericia} CD ${willRule.cd}.`);
-      setOverloadWillRollPending(true);
+    const integridadeAntes = character.recursos_atuais?.integridade ?? null;
+    const integridadeDepois = result.character.recursos_atuais?.integridade ?? null;
+    if (integridadeAntes != null && integridadeDepois != null && integridadeDepois < integridadeAntes) {
+      addLogEntry("recurso", `Sobrecarga: Integridade ${integridadeAntes} → ${integridadeDepois}.`);
     }
-
     await persistAutomatedActionExecution(comDano.character);
 
     if (selectedCampaignId) {
@@ -1457,68 +1505,13 @@ export default function CharacterSheetClient({
             danoDado: dado,
             peAntes,
             peDepois,
+            integridadeAntes,
+            integridadeDepois,
+            d4,
             sobrecargaAntes,
             sobrecargaDepois: result.surge.indice,
             rupturaPendente: result.rupturePending,
-            requiresWillRoll: result.requiresWillRoll,
             reminders: result.warnings,
-            source: "character_sheet",
-          },
-        });
-      } catch {
-        avisarFalhaLogMesa();
-        // Best-effort — mesma justificativa de handleAddCondition.
-      }
-    }
-  }
-
-  /** Rolagem do teste do 3º surto (perícia/CD da regra canônica; fallback Vontade CD 7) — falha aplica Atordoado via sistema de condições. */
-  async function handleRollOverloadWillTest() {
-    const willRule = getOverloadWillTestRule(regras?.sobrecarga);
-    const periciaDef = regras?.pericias.find((p) => p.id === willRule.pericia);
-    const atributoId = (periciaDef?.atributo_primario as "corpo" | "mente" | "animo" | undefined) ?? "animo";
-    const atributoDef = regras?.atributos.find((a) => a.id === atributoId);
-
-    const resultado = rollPericia({
-      atributoId,
-      atributoNome: atributoDef?.nome ?? atributoId,
-      atributoValor: character.atributos[atributoId],
-      periciaId: willRule.pericia,
-      periciaNome: periciaDef?.nome ?? willRule.pericia,
-      periciaValor: character.pericias[willRule.pericia] ?? 0,
-      modificador: 0,
-      cd: willRule.cd,
-    });
-    const sucesso = resultado.sucesso ?? false;
-
-    addLogEntry(
-      "recurso",
-      `Teste de ${periciaDef?.nome ?? willRule.pericia} CD ${willRule.cd} (Sobrecarga): total ${resultado.total} — ${sucesso ? "Sucesso" : "Falha"}.`,
-    );
-    setOverloadWillRollPending(false);
-
-    if (!sucesso) {
-      const nowIso = new Date().toISOString();
-      setCharacter((prev) => ({
-        ...prev,
-        condicoes_ativas: applyStunFromFailedWillTest(prev.condicoes_ativas ?? [], nowIso),
-      }));
-      addLogEntry("condicao", "Atordoado aplicado (falha no teste de Vontade CD 7 da Sobrecarga).");
-    }
-
-    if (selectedCampaignId) {
-      try {
-        await addLog({
-          campaignId: selectedCampaignId,
-          characterId: characterId ?? undefined,
-          type: "overload_will_roll",
-          visibility: "public",
-          payload: {
-            characterId,
-            characterNome: character.nome,
-            total: resultado.total,
-            cd: getOverloadWillTestRule(regras?.sobrecarga).cd,
-            sucesso,
             source: "character_sheet",
           },
         });
@@ -2582,6 +2575,41 @@ export default function CharacterSheetClient({
     }
   }
 
+  /** Manda a instância inteira para o inventário do bando (transação do servidor). */
+  async function handleSendItemToCrew(instanceId: string) {
+    if (!selectedCampaignId || !characterId) return;
+    try {
+      // Esvazia o autosave pendente e grava a ficha atual antes de a RPC
+      // comparar o snapshot. Falha de gravação interrompe tudo.
+      const prazo = Date.now() + 5000;
+      while (gravacaoEmVooRef.current || gravacaoPendenteRef.current) {
+        if (Date.now() > prazo) throw new Error("A gravação da ficha ainda está em andamento. Tente novamente.");
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const atual = characterRef.current;
+      const paraSalvar = normalizeCharacter(
+        atual,
+        computeDerivedStats(atual.atributos, regras, atual.mana_bonus_ruptura ?? 0, characterDerivedFormulas(atual)),
+      );
+      const fichaSalva = mode === "product"
+        ? await updateCharacterSheetPayload(characterId, paraSalvar)
+        : await updateCharacter(characterId, paraSalvar);
+      lastSyncedCharacterRef.current = fichaSalva.payload;
+      const nome = atual.inventario?.find((i) => i.id === instanceId)?.itemNome ?? "Item";
+      const r = await mandarParaBandoAction(selectedCampaignId, characterId, instanceId);
+      if (!r.ok || !r.dados) {
+        addLogEntry("recurso", `Não foi para o bando: ${r.erro ?? "transferência recusada"}`);
+        return;
+      }
+      characterRef.current = r.dados.character;
+      lastSyncedCharacterRef.current = r.dados.character;
+      setCharacter(r.dados.character);
+      addLogEntry("recurso", `${nome} foi para o inventário do bando.`);
+    } catch (err) {
+      addLogEntry("recurso", err instanceof Error ? `Não foi para o bando: ${err.message}` : "Não foi para o bando.");
+    }
+  }
+
   /**
    * Instalar runa em item (aba Inventário, checkpoint v0.56) — cria só
    * uma referência passiva na instância do item (`installRuneOnItem`,
@@ -2888,13 +2916,13 @@ export default function CharacterSheetClient({
    * referência passiva ao modelo (`installEscalpo`, `lib/character/
    * escalpos.ts`); nenhum efeito mecânico é aplicado nesta fase.
    */
-  function handleInstallEscalpo(contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao) {
+  function handleInstallEscalpo(contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao, instanceId?: string) {
     const current = characterRef.current;
     if (somenteLeitura) return;
     const agora = new Date().toISOString();
     const nivelRpi = nivelDoModeloRpi(contentId);
     if (nivelRpi) {
-      const pendente = current.inventario?.find(i => i.itemSlug === contentId && i.quantidade > 0);
+      const pendente = current.inventario?.find(i => (instanceId ? i.id === instanceId : i.itemSlug === contentId) && i.quantidade > 0);
       const consumido = pendente ? removeQuantityFromInventory(current, pendente.id, 1, agora) : null;
       if (consumido && !consumido.ok) return;
       const registrado = aplicarComandoRpi(consumido?.character ?? current,
@@ -2904,20 +2932,24 @@ export default function CharacterSheetClient({
       addLogEntry("condicao", `RPI Forjado nível ${nivelRpi} registrado.`);
       return;
     }
-    let next = installEscalpo(current, { contentId, regiaoArs, nowIso: agora });
+    // A ARS comprada e ainda na mochila também sai quando registrada pelo catálogo.
+    const doInventario = instanceId ?? (contentId === "escalpos_armadura_reativa_subdermica_ars"
+      ? current.inventario?.find(i => i.itemSlug === contentId && i.quantidade > 0)?.id : undefined);
+    const next = doInventario
+      ? instalarDoInventario(current, { instanceId: doInventario, regiaoArs, nowIso: agora })
+      : installEscalpo(current, { contentId, regiaoArs, nowIso: agora });
     if (next === current) return;
-    if (contentId === "escalpos_armadura_reativa_subdermica_ars") {
-      const comprado = (current.inventario ?? []).find(i => i.itemSlug === contentId && i.quantidade > 0);
-      if (comprado) {
-        const consumido = removeQuantityFromInventory(next, comprado.id, 1, new Date().toISOString());
-        if (!consumido.ok) return;
-        next = consumido.character;
-      }
-    }
     characterRef.current = next;
     setCharacter(next);
     const escalpo = escalposIniciais.find((e) => e.slug === contentId);
     addLogEntry("condicao", `Escalpo instalado: ${escalpo?.nome ?? contentId}${regiaoArs ? ` (${({ bracos: "Braços", cabeca: "Cabeça", pernas: "Pernas", tronco: "Tronco" } as const)[regiaoArs]})` : ""}.`);
+  }
+
+  function handleModuloEscalpo(next: Character, texto: string) {
+    if (somenteLeitura || next === characterRef.current) return;
+    characterRef.current = next;
+    setCharacter(next);
+    addLogEntry("condicao", texto);
   }
 
   function handleRemoveEscalpo(instanceId: string) {
@@ -4044,6 +4076,8 @@ export default function CharacterSheetClient({
       erro: escalposError,
       instalar: handleInstallEscalpo,
       remover: handleRemoveEscalpo,
+      instalarModulo: (instanceId, escalpoId) => handleModuloEscalpo(instalarModulo(characterRef.current, { instanceId, escalpoId, nowIso: new Date().toISOString() }), "Módulo de escalpo instalado."),
+      removerModulo: (escalpoId, moduloId) => handleModuloEscalpo(removerModulo(characterRef.current, escalpoId, moduloId), "Módulo de escalpo removido."),
       definirDesgaste: handleDefinirDesgasteEscalpo,
       ativarArs: handleAtivarArs,
       desativarArs: handleDesativarArs,
@@ -4083,6 +4117,7 @@ export default function CharacterSheetClient({
     editarAtributo: updateAtributo,
     editarPericia: updatePericia,
     editarNome: (nome) => setCharacter((prev) => ({ ...prev, nome })),
+    mandarParaBando: mode === "product" && selectedCampaignId && characterId && !somenteLeitura ? handleSendItemToCrew : undefined,
     oficina: { authorId: characterId ?? "local", aplicar: command => {
       if (somenteLeitura) return "Ficha em modo de leitura.";
       const current=characterRef.current; const instance=current.inventario?.find(i=>i.id===command.itemId);
@@ -4258,7 +4293,7 @@ export default function CharacterSheetClient({
      * partir de dados que já existem: é o que deixa os d8 de verdade da
      * mesa e o sorteio interno terminarem no MESMO resultado.
      */
-    rolarTeste: ({ atributoId, periciaId, modificador, cd, dados, visibilidade, intencao, publicar }) => {
+    rolarTeste: ({ atributoId, periciaId, modificador, cd, dados, dadoSobrecarga, visibilidade, intencao, publicar }) => {
       const atributoDef = regras?.atributos.find((a) => a.id === atributoId);
       const periciaDef = periciaId ? regras?.pericias.find((p) => p.id === periciaId) : null;
       const params = {
@@ -4277,7 +4312,7 @@ export default function CharacterSheetClient({
         "rolagem_pericia",
         `Console — ${alvo}: ${r.dados.join(", ")} → d10 ${r.dadoEscolhido}, total ${r.total}${cd != null ? ` (CD ${cd})` : ""}.`,
       );
-      if (publicar !== false) void publicarRolagemNaMesa(atributoId, periciaId, r.dados, modificador, cd, visibilidade, intencao ?? null);
+      if (publicar !== false) void publicarRolagemNaMesa(atributoId, periciaId, r.dados, modificador, cd, visibilidade, intencao ?? null, dadoSobrecarga ?? null);
       return r;
     },
 
@@ -4691,7 +4726,7 @@ export default function CharacterSheetClient({
           ⚠ {errorMessage}
         </p>
       )}
-      {pendingRemoteCharacter && (
+      {mode === "dev" && pendingRemoteCharacter && (
         <div
           data-testid="ficha-remoto-pendente-banner"
           style={{
@@ -4857,9 +4892,7 @@ export default function CharacterSheetClient({
           sobrecargaUsadaDia={character.sobrecarga_usada_dia ?? 0}
           rupturaEspecialAscensao={character.ruptura_especial_ascensao ?? null}
           rupturaPendente={character.ruptura_pendente ?? false}
-          overloadWillRollPending={overloadWillRollPending}
           onUseOverloadSurge={handleUseOverloadSurge}
-          onRollOverloadWillTest={handleRollOverloadWillTest}
           colapso={character.colapso}
           onStabilizeCollapse={handleStabilizeCollapse}
           onAdvanceCollapseSegment={handleAdvanceCollapseSegmentManual}

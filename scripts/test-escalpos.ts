@@ -21,6 +21,9 @@ import {
   restaurarArsDescansoLongo,
   definirDesgasteEscalpo,
   deriveInstalledTechnicalEffects,
+  instalarDoInventario,
+  instalarModulo,
+  removerModulo,
 } from "../src/lib/character";
 import { normalizeTechnicalContentItem, type TechnicalContentItem } from "../src/lib/content";
 
@@ -116,6 +119,27 @@ const modeloEncontrado = escalpos.find((e) => e.slug === comModeloInexistente.es
 assert.equal(modeloEncontrado, undefined, "Slug inexistente não deve casar com nenhum modelo real — a UI trata isso defensivamente (ver BibliotecaTab).");
 assert.equal(comModeloInexistente.escalpos_instalados?.length, 1, "A instância continua registrada mesmo sem o modelo correspondente.");
 console.log("6. Modelo ausente da Biblioteca não quebra a instância (UI trata defensivamente) — OK");
+
+// Instalar pelo inventário tira uma unidade; remover devolve à mochila.
+const comItem = { ...personagem, inventario: [{ id: "item-1", itemSlug: rpi!.slug, itemNome: rpi!.nome, categoria: "escalpo", quantidade: 2, estado: "mochila" as const, adquiridoEm: nowIso }] };
+const pelaMochila = instalarDoInventario(comItem, { instanceId: "item-1", nowIso });
+assert.equal(pelaMochila.inventario![0].quantidade, 1);
+assert.equal(pelaMochila.escalpos_instalados!.at(-1)!.contentId, rpi!.slug);
+const devolvido = removeInstalledEscalpo(pelaMochila, pelaMochila.escalpos_instalados!.at(-1)!.id);
+assert.equal(devolvido.inventario!.length, 1, "A unidade devolvida volta para a pilha.");
+assert.equal(devolvido.inventario![0].quantidade, 2);
+assert.equal(devolvido.escalpos_instalados!.length, comItem.escalpos_instalados?.length ?? 0);
+assert.equal(instalarDoInventario(comItem, { instanceId: "nao-existe", nowIso }), comItem);
+console.log("Instalar pelo inventário e devolver ao remover — OK");
+
+const comModulo = { ...pelaMochila, inventario: [...pelaMochila.inventario!, { id: "mod-1", itemSlug: "modulo", itemNome: "Módulo", categoria: "modulo_escalpo", quantidade: 1, estado: "mochila" as const, adquiridoEm: nowIso }] };
+const alvo = comModulo.escalpos_instalados!.at(-1)!.id;
+const encaixado = instalarModulo(comModulo, { instanceId: "mod-1", escalpoId: alvo, nowIso });
+assert.equal(encaixado.escalpos_instalados!.at(-1)!.modulos!.length, 1);
+assert.ok(!encaixado.inventario!.some((i) => i.id === "mod-1"));
+assert.ok(removerModulo(encaixado, alvo, "mod-1").inventario!.some((i) => i.id === "mod-1"));
+assert.ok(removeInstalledEscalpo(encaixado, alvo).inventario!.some((i) => i.id === "mod-1"), "Remover o escalpo devolve o módulo.");
+console.log("Módulo: instalar, remover e voltar junto com o escalpo — OK");
 
 // A ARS ocupa uma região por instalação; não admite região vazia ou repetida.
 let comArs = personagem;

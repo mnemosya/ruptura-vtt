@@ -28,3 +28,11 @@
 .rc-prosa .rc-acao-nome{font-weight:700;color:color-mix(in srgb,currentColor 30%,#ffffff)}
 .rc-prosa .rc-marca{margin-left:.6em;padding:.15em .45em;background:color-mix(in srgb,var(--hc-accent,#83c7d7) 16%,transparent);font:600 9px/1.3 var(--font-mono,ui-monospace),monospace;letter-spacing:.1em;vertical-align:.2em;color:var(--hc-accent,var(--rv-vertente-cor,#83c7d7))}
 .rc-prosa .rc-introduz+:is(.rc-lista-texto,.rc-ficha){margin-top:.45em!important}
+
+.rc-prosa .rc-marca-mecanica { display: inline-block; max-width: 100%; font-family: var(--font-mono, monospace); font-size: .92em; color: inherit; }
+.rc-prosa .rc-link-livro { text-decoration: underline; text-underline-offset: .18em; }
+.rc-regra-tabela:focus-visible { outline: 2px solid currentColor; }
+
+.rc-termo-dica[data-abaixo="true"] { transform: translate(-50%, 8px); }
+.rc-termo-dica[data-abaixo="true"]::after { top: auto; bottom: 100%; }
+.rc-prosa .rc-termo:focus-visible, .rc-prosa .rc-link-livro:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

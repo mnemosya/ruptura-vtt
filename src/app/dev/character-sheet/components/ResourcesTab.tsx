@@ -9,7 +9,6 @@ import {
   OVERLOAD_SURGE_TYPES,
   getOverloadMaxPerDay,
   getOverloadSurgeDamageDie,
-  getOverloadWillTestRule,
   MAX_COLLAPSE_SEGMENTS,
   getIntegrityBand,
   type CharacterAttributes,
@@ -57,9 +56,7 @@ export function ResourcesTab({
   sobrecargaUsadaDia,
   rupturaEspecialAscensao = null,
   rupturaPendente,
-  overloadWillRollPending,
   onUseOverloadSurge,
-  onRollOverloadWillTest,
   colapso,
   onStabilizeCollapse,
   onAdvanceCollapseSegment,
@@ -95,9 +92,7 @@ export function ResourcesTab({
   /** Ruptura especial de Ascensão (Mago N3) — exibida à parte, não reduz Integridade. null = nenhuma. */
   rupturaEspecialAscensao?: Character["ruptura_especial_ascensao"] | null;
   rupturaPendente: boolean;
-  overloadWillRollPending: boolean;
   onUseOverloadSurge: (tipo: string) => void;
-  onRollOverloadWillTest: () => void;
   /** Checkpoint v0.38 — Colapso por PV/PE 0. */
   colapso: Character["colapso"];
   onStabilizeCollapse: () => void;
@@ -222,12 +217,8 @@ export function ResourcesTab({
           </p>
         )}
         <p style={{ fontSize: 12, opacity: 0.5, marginBottom: 8 }}>
-          Até {overloadMax} surtos por dia — só descanso longo recupera.
-          Cada surto causa {getOverloadSurgeDamageDie(regras?.sobrecarga)} de dano psíquico (ajuste PE
-          manualmente — o conteúdo não estrutura o recurso-alvo). O último surto do dia marca Ruptura
-          pendente e exige teste de {getOverloadWillTestRule(regras?.sobrecarga).pericia} CD{" "}
-          {getOverloadWillTestRule(regras?.sobrecarga).cd}. Valores vêm da regra canônica{" "}
-          <code>regras_personagem.sobrecarga</code>.
+          Limite de {overloadMax} — só descanso longo zera. Cada surto causa {getOverloadSurgeDamageDie(regras?.sobrecarga)} de dano psíquico
+          (ajuste PE manualmente). Alcançar o limite provoca Ruptura; cada ponto acima custa Integridade.
         </p>
         <div data-testid="sobrecarga-cargas" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
           {Array.from({ length: overloadMax }, (_, i) => i < sobrecargaUsadaDia).map((usada, i) => (
@@ -254,13 +245,6 @@ export function ResourcesTab({
             ⚠ Ruptura pendente — resolvida quando o narrador encerrar a cena pela mesa (checkpoint
             v0.45): reduz Integridade, aumenta Mana máxima e cria pendência de Marca/Traço abaixo.
           </p>
-        )}
-        {overloadWillRollPending && (
-          <div style={{ marginBottom: 10 }}>
-            <button data-testid="overload-vontade-button" onClick={onRollOverloadWillTest} style={buttonStyle}>
-              Rolar {getOverloadWillTestRule(regras?.sobrecarga).pericia} CD {getOverloadWillTestRule(regras?.sobrecarga).cd} (último surto)
-            </button>
-          </div>
         )}
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <select
@@ -408,7 +392,7 @@ export function ResourcesTab({
       <Section title="Ruptura">
         <p style={{ fontSize: 12, opacity: 0.5, marginBottom: 8 }}>
           Resolvida pelo narrador ao encerrar a cena pela mesa (checkpoint v0.45, PRD 10.6) — reduz
-          Integridade, aumenta Mana máxima em Ânimo + 2 (já refletido acima) e cria a pendência de
+          Integridade, aumenta Mana máxima em 1d4 (já refletido acima) e cria a pendência de
           Marca/Traço abaixo.
         </p>
         <p data-testid="integridade-banda" style={{ fontSize: 13, marginBottom: 10 }}>

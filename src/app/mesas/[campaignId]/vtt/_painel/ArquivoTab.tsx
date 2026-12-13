@@ -178,7 +178,7 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
 
 // ── Leitura por cima do mapa ─────────────────────────────────────────
 
-function LeituraArquivo({ pagina, paginas, porId, campaignId, onAbrir, onFechar }: {
+export function LeituraArquivo({ pagina, paginas, porId, campaignId, onAbrir, onFechar }: {
   pagina: LeituraPagina;
   paginas: PaginaArquivo[];
   porId: Map<string, PaginaArquivo>;

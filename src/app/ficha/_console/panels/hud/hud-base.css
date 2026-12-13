@@ -430,12 +430,12 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 
 /* Dica da propriedade: nome na cor do item + a regra em texto corrido. */
 .hx-prop-dica { position: fixed; z-index: 760; width: 260px; box-sizing: border-box; padding: 9px 12px; pointer-events: none;
-  background: #0c1c26; box-shadow: inset 0 0 0 1px #1c3645, inset 2px 0 0 var(--k, #00d4ff), 0 14px 30px rgba(0, 0, 0, .55);
+  background: #0c1c26; box-shadow: inset 0 0 0 1px #1c3645, inset 2px 0 0 var(--k, #ff8a1f), 0 14px 30px rgba(0, 0, 0, .55);
   font: var(--corpo-peso) 13px/1.45 var(--font-corpo), sans-serif; color: #b9c9dc; animation: hx-prop-dica .18s cubic-bezier(.05, .7, .1, 1) both;
   letter-spacing: var(--corpo-espaco);
 }
 .hx-prop-dica[data-acima] { transform: translateY(-100%); }
-.hx-prop-dica b { display: block; margin-bottom: 3px; font: 700 10px var(--font-mono), monospace; letter-spacing: 1.6px; text-transform: uppercase; color: var(--k, #00d4ff); }
+.hx-prop-dica b { display: block; margin-bottom: 3px; font: 700 10px var(--font-mono), monospace; letter-spacing: 1.6px; text-transform: uppercase; color: var(--k, #ff8a1f); }
 @keyframes hx-prop-dica { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .hx-prop-dica { animation: none; } }
 

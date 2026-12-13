@@ -48,6 +48,21 @@ export function estaBloqueada(terreno: MapaTerreno, h: Hex): boolean {
 }
 
 /**
+ * Passar pelo espaço de uma criatura conta como terreno difícil (cap.
+ * 22, "Movimentando-se por espaços ocupados"). Parar em cima não vale —
+ * isso é colisão, tratada no arrasto. Se um inimigo ativo barra a
+ * passagem, quem decide é a mesa: o mapa não tem como saber.
+ *
+ * `celulas` são chaves `hexKey`. Célula bloqueada continua bloqueada,
+ * para o aviso não sumir.
+ */
+export function terrenoComCriaturas(terreno: MapaTerreno, celulas: Iterable<string>): MapaTerreno {
+  const out = new Map(terreno);
+  for (const k of celulas) if (out.get(k) !== "bloqueado") out.set(k, "dificil");
+  return out;
+}
+
+/**
  * Custo de ENTRAR numa célula. A célula de origem não custa nada —
  * quem já está nela não "entra" nela.
  *
@@ -382,4 +397,16 @@ export function regiaoContiguaDeTerreno(
     }
   }
   return resultado;
+}
+
+/**
+ * Régua com criaturas no caminho. Quem ocupa uma das PONTAS é de onde
+ * ou até onde se mede, não caminho: não encarece a medição.
+ * `criaturas` traz, por token, as chaves das células que ele ocupa.
+ */
+export function medirEntreCriaturas(pontos: Hex[], terreno: MapaTerreno, criaturas: readonly (readonly string[])[]): Medicao {
+  if (pontos.length < 2) return medir(pontos, terreno);
+  const pontas = [hexKey(pontos[0]), hexKey(pontos[pontos.length - 1])];
+  const noCaminho = criaturas.filter((celulas) => !pontas.some((p) => celulas.includes(p))).flat();
+  return medir(pontos, terrenoComCriaturas(terreno, noCaminho));
 }

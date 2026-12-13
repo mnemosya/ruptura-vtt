@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HexColorInput, HexColorPicker } from "react-colorful";
-import { ChevronDown, Eraser, Eye, EyeOff, Settings2, Trash2, X } from "lucide-react";
+import { ChevronDown, Eraser, Eye, EyeOff, Pencil, Settings2, Trash2, Type, X } from "lucide-react";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, type CorPredefinida } from "../_dominio/anotacoes";
 import { SINAIS_MARCA } from "../_dominio/sinaisDeMarca";
 import { CORES_MARCA, DURACOES_MARCA, type PropsPainelMarcar } from "./PainelMarcar";
@@ -128,8 +128,8 @@ export function BarraAnotar(p: PropsPainelAnotacoes & { onModo: (modo: "desenhar
     {p.erro && <p role="alert" className="rv-barra-contextual__erro">{p.erro}</p>}
   </>}>
     <div className="rv-barra-contextual__opcoes" role="group" aria-label="Modo de anotação">
-      <button type="button" className="rv-barra-contextual__opcao" aria-pressed={desenho} title="Desenho · F" onClick={() => p.onModo("desenhar")}><span>✎</span> Desenho</button>
-      <button type="button" className="rv-barra-contextual__opcao" aria-pressed={!desenho} title="Texto · X" onClick={() => p.onModo("texto")}><span>T</span> Texto</button>
+      <button type="button" className="rv-barra-contextual__opcao rv-barra-contextual__opcao--icone" aria-pressed={desenho} aria-label="Desenho" title="Desenho · F" onClick={() => p.onModo("desenhar")}><Pencil size={19} aria-hidden="true" /></button>
+      <button type="button" className="rv-barra-contextual__opcao rv-barra-contextual__opcao--icone" aria-pressed={!desenho} aria-label="Texto" title="Texto · X" onClick={() => p.onModo("texto")}><Type size={19} aria-hidden="true" /></button>
     </div>
     <span className="rv-barra-contextual__sep" aria-hidden="true" />
     <div className="jf-cores rv-barra-contextual__cores" role="group" aria-label="Cor da anotação">
@@ -142,6 +142,10 @@ export function BarraAnotar(p: PropsPainelAnotacoes & { onModo: (modo: "desenhar
 
 export function BarraMedir(p: PropsPainelMedir) {
   return <CascaBarra nome="Medir" acento="#00d4ff" config={<>
+    <div className="jf-grupo"><span className="jf-rot">Duração</span><div className="jf-tiles" role="group" aria-label="Duração da medição">
+      <button type="button" className="jf-tile" aria-pressed={p.modo.duracao === "instantanea"} onClick={() => p.onModo({ ...p.modo, duracao: "instantanea" })}>Instantânea</button>
+      <button type="button" className="jf-tile" aria-pressed={p.modo.duracao === "permanente"} onClick={() => p.onModo({ ...p.modo, duracao: "permanente" })}>Permanente</button>
+    </div></div>
     <div className="jf-grupo"><span className="jf-rot">Quem vê</span><div className="jf-tiles" role="group" aria-label="Quem vê">
       <button type="button" className="jf-tile" aria-pressed={p.modo.visibilidade === "privada"} onClick={() => p.onModo({ ...p.modo, visibilidade: "privada" })}><EyeOff size={15} /> Só você</button>
       <button type="button" className="jf-tile" aria-pressed={p.modo.visibilidade === "mesa"} onClick={() => p.onModo({ ...p.modo, visibilidade: "mesa" })}><Eye size={15} /> Pra mesa</button>
@@ -150,10 +154,6 @@ export function BarraMedir(p: PropsPainelMedir) {
     {p.resumo && <div className="rv-barra-contextual__trechos"><span className="jf-rot">Trechos</span>{p.resumo.trechos.map((metros, i) => <span key={i}>{i + 1}. {metros} m</span>)}{p.resumo.custo > p.resumo.metros && <strong>Terreno difícil · +{p.resumo.custo - p.resumo.metros} de custo</strong>}{p.resumo.atravessaBloqueio && <strong>O percurso atravessa terreno bloqueado</strong>}</div>}
     <p className="jf-desc">Arraste para medir · Q dobra · Backspace desfaz · Enter conclui</p>
   </>}>
-    <div className="rv-barra-contextual__opcoes" role="group" aria-label="Duração da medição">
-      <button type="button" className="rv-barra-contextual__opcao" aria-pressed={p.modo.duracao === "instantanea"} onClick={() => p.onModo({ ...p.modo, duracao: "instantanea" })}>Instantânea</button>
-      <button type="button" className="rv-barra-contextual__opcao" aria-pressed={p.modo.duracao === "permanente"} onClick={() => p.onModo({ ...p.modo, duracao: "permanente" })}>Permanente</button>
-    </div>
     <div className="rv-barra-contextual__resultado" role="status" aria-live="polite">{p.resumo ? <><strong>{p.resumo.metros}<small> m</small></strong><span>Custo {p.resumo.custo} · {p.resumo.trechos.length} trecho(s){p.dobras > 0 ? ` · ${p.dobras} dobra(s)` : ""}{p.resumo.atravessaBloqueio ? " · bloqueado" : ""}</span></> : <span>Arraste no mapa para medir</span>}</div>
   </CascaBarra>;
 }
@@ -166,7 +166,7 @@ export function BarraMarcar(p: PropsPainelMarcar) {
     {p.naCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.naCena} {p.naCena === 1 ? "marcação" : "marcações"} na cena</span><button type="button" className="jf-quieto is-perigo" disabled={p.limpando || p.quePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.quePodeLimpar === p.naCena ? "marcações" : `as minhas (${p.quePodeLimpar})`}</button></div>}
     <p className="jf-desc">Clique na célula para marcar; clique de novo para apagar.</p>
   </>}>
-    <div className="rv-barra-contextual__opcoes" role="group" aria-label="Sinal da marcação">{SINAIS_MARCA.map(s => <button key={s.valor} type="button" className="rv-barra-contextual__opcao" aria-pressed={p.sinal === s.valor} onClick={() => p.onSinal(s.valor)}><s.Icone size={17} />{s.rotulo}</button>)}</div>
+    <div className="rv-barra-contextual__opcoes" role="group" aria-label="Sinal da marcação">{SINAIS_MARCA.map(s => <button key={s.valor} type="button" className="rv-barra-contextual__opcao rv-barra-contextual__opcao--icone" aria-pressed={p.sinal === s.valor} aria-label={s.rotulo} title={s.rotulo} onClick={() => p.onSinal(s.valor)}><s.Icone size={19} aria-hidden="true" /></button>)}</div>
     <span className="rv-barra-contextual__sep" aria-hidden="true" />
     <div className="jf-cores rv-barra-contextual__cores" role="group" aria-label="Cor da marcação">{CORES_MARCA.map(c => <button key={c.valor} type="button" className="jf-cor" style={{ ["--jf-k" as string]: c.hex }} aria-pressed={p.cor === c.valor} aria-label={c.rotulo} title={c.rotulo} onClick={() => p.onCor(c.valor)}><span /></button>)}</div>
     {p.texto.trim() && <span className="rv-barra-contextual__rotulo">“{p.texto.trim()}”</span>}

@@ -57,10 +57,12 @@
 .og-hd .ch6{clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px))}
 .og-hd .chip{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;font:600 10px var(--font-mono),monospace;letter-spacing:.12em;text-transform:uppercase;transition:background .15s}
 .og-hd .chip:hover{background:rgba(0,212,255,.06)}
-.og-hd .prim{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 16px;background:linear-gradient(180deg,#0f4a5e,#0b3445);color:#eaf6ff;font:700 11px var(--font-oxanium),sans-serif;letter-spacing:.16em;text-transform:uppercase;box-shadow:inset 0 -2px 0 #ff8a1f;transition:filter .15s;position:relative}
+/* Botão principal: a receita do "Mercado" do inventário (contorno âmbar, preenche
+   no hover), reto como ele. */
+.og-hd .prim{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 16px;color:#ff8a1f;font:900 13px var(--font-oxanium),sans-serif;letter-spacing:.2em;text-transform:uppercase;transition:background .15s,color .15s;position:relative;border:1px solid rgba(255,138,31,.4)}
 /* Contorno que acompanha o chanfro (o box-shadow era cortado no canto). */
-.og-hd .prim.ch6::after{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(0,212,255,.35);clip-path:polygon(evenodd,0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px),0 0,1px 1px,1px calc(100% - 7.41px),7.41px calc(100% - 1px),calc(100% - 1px) calc(100% - 1px),calc(100% - 1px) 7.41px,calc(100% - 7.41px) 1px,1px 1px)}
-.og-hd .prim:hover{filter:brightness(1.18)}
+.og-hd .prim.ch6{clip-path:none}
+.og-hd .prim:hover:not(.off){border-color:#ff8a1f;background:#ff8a1f;color:#06121c}
 .og-hd .prim.off{filter:saturate(.2) brightness(.7);cursor:default}
 .og-hd .sec{display:inline-flex;align-items:center;height:32px;padding:0 14px;box-shadow:inset 0 0 0 1px rgba(0,212,255,.3);color:#b8d8e8;font:700 11px var(--font-oxanium),sans-serif;letter-spacing:.16em;text-transform:uppercase;transition:background .15s}
 .og-hd .sec:hover{background:rgba(0,212,255,.06)}
@@ -141,3 +143,12 @@
 .og-hd[data-testid="organizador-handout"]{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
 .og-hd[data-testid="organizador-handout"]>article{flex:1;min-height:0}
 .og-hd .rol img{max-width:100%}
+
+/* Pele Item: busca do Mercado na barra (mesmo campo da busca do Organizador). */
+.og-hd .hd-busca{all:unset;box-sizing:border-box;display:block;width:100%;height:36px;padding:0 12px;border:1px solid rgba(0,212,255,.3);background:#081925;font:400 13px var(--font-corpo),sans-serif;color:#eaf6ff}
+.og-hd .hd-busca::placeholder{color:#7f95b3}
+.og-hd .hd-busca:focus{border-color:rgba(255,138,31,.55)}
+
+/* Pele sem troca: rótulo fixo, sem hover. */
+.og-hd .bb.fixo{cursor:default}
+.og-hd .bb.fixo:hover{background:none}

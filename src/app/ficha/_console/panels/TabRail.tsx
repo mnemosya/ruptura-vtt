@@ -35,6 +35,7 @@ function TabBotao({
   className = "",
   Icon,
   alerta = false,
+  classe,
 }: {
   selecionada: boolean;
   label: string;
@@ -44,6 +45,8 @@ function TabBotao({
   Icon: ConsoleTabDef["Icon"];
   /** Ponto laranja: algo espera o jogador nesta aba (ex.: Ruptura pronta). */
   alerta?: boolean;
+  /** Só na aba Classe: o tamanho do emblema muda de um para outro. */
+  classe?: string;
 }) {
   return (
     <button
@@ -54,6 +57,7 @@ function TabBotao({
       className={`rc-tabrail-btn ${className}`.trim()}
       onClick={onClick}
       data-aba={id}
+      data-classe={classe}
       data-testid={`console-tab-${id}`}
     >
       <Icon size={18} aria-hidden="true" />
@@ -102,6 +106,7 @@ export function TabRail({
           alerta={!!alertas?.[classe.id]}
           onClick={() => onChangeAba(classe.id)}
           id={classe.id}
+          classe={classeId}
           Icon={IconeClasse}
         />}
         {acoes && <TabBotao
