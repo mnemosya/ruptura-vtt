@@ -90,7 +90,30 @@ const caracteristicasReorganizadas: Readonly<Record<string, Readonly<Record<stri
   artifice: { gatilho_runico: "gatilho modular", oficina_aprimorada: "3e90a136355282e4ab8b81c8ac0acb7c" },
   brutalista: { dados_originais_de_dano: "0c80a1363552829c81f6013ca1297da7" },
   face: { testes_de_interacao: "0a60a136355282048341018eaa73d827" },
+  infiltrador: { procurar_brecha: "01a0a1363552836d97888191b2e2fecd" },
+  tecnico: { reprogramar: "ec60a136355282bbb06c811fd989dbe8", restaurar: "bb80a13635528234b63f81253cde73b8",
+    operacao_sincronizada: "b940a1363552829ba86a81a3d419779d" },
 };
+
+function rotuloEmParagrafo(b: BlocoCompendio) {
+  if (b.tipo !== "paragrafo") return false;
+  const texto = literal(b.texto);
+  return b.texto.every(t => t.negrito || !t.texto.trim()) && /^[\p{Lu}][^.!?:]{1,79}$/u.test(texto)
+    && texto === texto.toLocaleUpperCase("pt-BR");
+}
+
+function corpoDepoisDoRotulo(blocos: BlocoCompendio[], rotulo: BlocoCompendio): BlocoCompendio[] {
+  const i = blocos.indexOf(rotulo);
+  if (i < 0) {
+    for (const bloco of blocos) {
+      const achado = corpoDepoisDoRotulo(filhosDoBloco(bloco), rotulo);
+      if (achado.length) return achado;
+    }
+    return [];
+  }
+  const fim = blocos.findIndex((b, n) => n > i && (b.tipo === "titulo" || b.tipo === "verbete" || rotuloEmParagrafo(b)));
+  return blocos.slice(i + 1, fim === -1 ? undefined : fim);
+}
 
 function redistribuirCaracteristicas(atual: ClassContentV12 | SubclassContentV12, ramo: BlocoCompendio | undefined) {
   const caracteristicas: Record<string, FeatureV12[]> = {};
@@ -109,7 +132,12 @@ function redistribuirCaracteristicas(atual: ClassContentV12 | SubclassContentV12
         [...blocosEmOrdem(filhosDoBloco(rank))].filter(b => mesmaAncora(b.origem, rotulo) || nome(b) === rotulo ||
           (b.tipo === "paragrafo" && nome(b).startsWith(rotulo + " "))).map(bloco => ({ rank, bloco })));
       const origem = encontradas.length === 1 ? encontradas[0] : undefined;
-      const descricao = origem && (["paragrafo", "destaque"].includes(origem.bloco.tipo) ? markdown([origem.bloco]) : markdown(filhosDoBloco(origem.bloco)));
+      const descricao = origem && (
+        origem.bloco.tipo === "paragrafo" && !filhosDoBloco(origem.bloco).length && rotuloEmParagrafo(origem.bloco)
+          ? markdown(corpoDepoisDoRotulo(filhosDoBloco(origem.rank), origem.bloco))
+          : ["paragrafo", "destaque"].includes(origem.bloco.tipo)
+            ? markdown([origem.bloco]) : markdown(filhosDoBloco(origem.bloco))
+      );
       const destino = descricao && origem ? nome(origem.rank).slice(-1).toUpperCase() : anterior;
       caracteristicas[destino] ??= [];
       if (descricao) revisadas.add(f.slug);

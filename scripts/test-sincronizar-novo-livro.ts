@@ -142,6 +142,17 @@ test("escolhas narrativas conservam seus IDs e exigem rótulos correspondentes s
   assert.throws(() => prepararMagiasPublicadas([editada], [vigente]), /Contrato de magia alterado/);
 });
 
+test("um botão opaco do Notion impede ativação antes da materialização", async () => {
+  const captura = fonteFixture();
+  captura.paginas[COMPENDIO_V15.capitulos[2]].blocos.push({
+    id: "d".repeat(32), type: "unsupported", unsupported: { block_type: "button" },
+  });
+  let midia = false;
+  await assert.rejects(prepararRodadaNovoLivro(leitor(captura), vazia, async () => { midia = true; }),
+    /Conversão incompleta .*unsupported/);
+  assert.equal(midia, false);
+});
+
 test("checkpoint privado retoma a rodada e invalida páginas que mudaram", async () => {
   const cap = fonteFixture();
   const mock = leitor(cap);

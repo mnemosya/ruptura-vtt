@@ -37,6 +37,7 @@ const blocosCopiados: Readonly<Record<string, string>> = {
   "9d30a136-3552-8287-8c1a-01b421224a73": "biotica_casulo",
   "82d0a136-3552-826d-ab4f-019b2e52943e": "biotica_simbionte",
   "23e0a136-3552-8313-b5b5-81d12aac1de1": "cinetica_esferas_de_impacto",
+  "b100a136-3552-82d9-acbc-816566a55cc3": "cinetica_ricochete",
   "4340a136-3552-8162-8750-f5d5747fa899": "cinetica_redoma_inercial",
   "dbc0a136-3552-83be-9d5f-81f3a792a45d": "cognitiva_comando",
   "b5d0a136-3552-8245-a283-01e0b2d43b61": "energetica_modulacao",
