@@ -8,6 +8,7 @@ import {
 } from "../_dominio/areaEfeito";
 import { type ConfigAreas, type EstadoAreas } from "../_ferramentas/areasEstado";
 import { tipoTemDirecao } from "../_ferramentas/areasSnap";
+import { SwitchVtt } from "../../../_global/SwitchVtt";
 
 interface PropsPainelAreas {
   config: ConfigAreas;
@@ -43,21 +44,6 @@ function IconeTipo({ tipo }: { tipo: TipoArea }) {
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={ICONE_TIPO[tipo]} />
     </svg>
-  );
-}
-
-function OpcaoAvancada({ rotulo, detalhe, ligada, onClick, testId }: {
-  rotulo: string; detalhe: string; ligada: boolean; onClick: () => void; testId: string;
-}) {
-  return (
-    <button type="button" className="jf-tile jf-tile--chave rv-area-compacta__chave" role="checkbox"
-      aria-checked={ligada} data-testid={testId} onClick={onClick}>
-      <span className="rv-area-compacta__chave-texto">
-        <strong>{rotulo}</strong>
-        <small>{detalhe}</small>
-      </span>
-      <span className="jf-ponto" aria-hidden="true" />
-    </button>
   );
 }
 
@@ -183,18 +169,18 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
               <p className="rv-area-compacta__nota">A Aura fica presa ao token escolhido no mapa.</p>
             ) : (
               <>
-                <OpcaoAvancada rotulo="Centro da célula" detalhe="Fixa a origem no hexágono"
-                  ligada={config.snapOrigemCelula} testId="area-campo-snap-celula"
-                  onClick={() => onConfig({ snapOrigemCelula: !config.snapOrigemCelula })} />
-                <OpcaoAvancada rotulo="Token mais próximo" detalhe="Prioridade sobre a célula"
-                  ligada={config.snapOrigemToken} testId="area-campo-snap-token"
-                  onClick={() => onConfig({ snapOrigemToken: !config.snapOrigemToken })} />
+                <SwitchVtt quadrado rotulo="Centro da célula" sub="Fixa a origem no hexágono"
+                  checked={config.snapOrigemCelula} testId="area-campo-snap-celula"
+                  onChange={(snapOrigemCelula) => onConfig({ snapOrigemCelula })} />
+                <SwitchVtt quadrado rotulo="Token mais próximo" sub="Prioridade sobre a célula"
+                  checked={config.snapOrigemToken} testId="area-campo-snap-token"
+                  onChange={(snapOrigemToken) => onConfig({ snapOrigemToken })} />
               </>
             )}
             {tipoTemDirecao(config.tipo) && (
-              <OpcaoAvancada rotulo="Travar direção" detalhe="Passos de 15°"
-                ligada={config.snapDirecao} testId="area-campo-snap"
-                onClick={() => onConfig({ snapDirecao: !config.snapDirecao })} />
+              <SwitchVtt quadrado rotulo="Travar direção" sub="Passos de 15°"
+                checked={config.snapDirecao} testId="area-campo-snap"
+                onChange={(snapDirecao) => onConfig({ snapDirecao })} />
             )}
           </div>
         </div>

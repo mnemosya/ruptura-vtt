@@ -178,7 +178,7 @@ html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 .og-doc { flex: 1; min-height: 0; padding: 32px 24px 40px; }
 .og-pg { max-width: 680px; margin: 0 auto; position: relative; }
 .og-pg > .og-tag { color: var(--og-cy); }
-.og-titulo { display: block; width: 100%; margin: 8px 0 22px; padding: 0; border: 0; background: none; resize: none; overflow: hidden; font: 900 32px/1.1 var(--og-display); text-transform: uppercase; color: var(--og-gelo); outline: none; }
+.og-titulo { display: block; width: 100%; margin: 8px 0 22px; padding: 0; border: 0; background: none; resize: none; overflow: hidden; font: 900 32px/1.1 var(--og-display); color: var(--og-gelo); outline: none; }
 .og-titulo::placeholder { color: var(--og-faint); }
 .og-texto { display: block; width: 100%; min-height: 52px; padding: 0; border: 0; background: none; resize: none; overflow: hidden; font: 400 15px/1.65 var(--og-corpo); color: var(--og-texto); outline: none; }
 .og-texto::placeholder { color: var(--og-faint); }
@@ -250,7 +250,7 @@ html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 .og-btn-cy { height: 34px; padding: 0 16px; box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .5); color: var(--og-cy); font: 700 11px var(--og-display); letter-spacing: .16em; text-transform: uppercase; display: inline-flex; align-items: center; }
 .og-btn-perigo { height: 34px; padding: 0 16px; box-shadow: inset 0 0 0 1px rgba(255, 95, 116, .5); color: var(--og-perigo); font: 700 11px var(--og-display); letter-spacing: .16em; text-transform: uppercase; display: inline-flex; align-items: center; }
 .og-lix-doc { flex: 1; min-height: 0; padding: 32px 24px; opacity: .78; }
-.og-lix-doc h1 { margin: 8px 0 18px; font: 900 32px/1.1 var(--og-display); text-transform: uppercase; color: var(--og-texto); }
+.og-lix-doc h1 { margin: 8px 0 18px; font: 900 32px/1.1 var(--og-display); color: var(--og-texto); }
 .og-lix-doc p { margin: 0 0 12px; font: 400 15px/1.65 var(--og-corpo); color: var(--og-texto); white-space: pre-wrap; }
 .og-lix-doc .og-tag { color: var(--og-apagado); }
 .og-ul { margin: 0 0 12px; padding: 0; list-style: none; }
