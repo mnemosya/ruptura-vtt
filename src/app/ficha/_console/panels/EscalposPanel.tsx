@@ -3,7 +3,7 @@
 import { Select } from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, Cpu, Layers, Trash2, Wrench, X, type LucideProps } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Cpu, Layers, Trash2, Wrench, type LucideProps } from "lucide-react";
 import { formatTechnicalContentField, type TechnicalContentItem } from "../../../../lib/content";
 import type { InstalledEscalpo } from "../../../../lib/character";
 import { ARS_CONTENT_ID, ARS_REGIOES, arsMitMax, type ArsRegiao } from "../../../../lib/character/escalpos";
@@ -135,7 +135,6 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
   const [menu, setMenu] = useState<{ id: string; nome: string; ancora: AncoraMenuHud } | null>(null);
   /* A primeira interação encerra a entrada até a aba ser remontada. */
   const [entradaEncerrada, setEntradaEncerrada] = useState(false);
-  const [guia, setGuia] = useState(false);
   const publicados = api.escalpos.catalogo.filter(e => e.status === "published");
   const porSlug = new Map(publicados.map(e => [e.slug, e]));
   const arsInstaladas = (api.character.escalpos_instalados ?? []).filter(i => i.contentId === ARS_CONTENT_ID && i.regiaoArs);
@@ -169,7 +168,7 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
     <CabecalhoModulo id="ID://ESCALPOS" mod="MOD.SCALPS // 08" />
     <div className={`rc-inv hx rc-fundo-modulo rc-fundo-modulo--animado hs hs-motion ${oxanium.variable}`} data-testid="console-escalpos" data-entrada-encerrada={entradaEncerrada || undefined} onPointerDownCapture={() => setEntradaEncerrada(true)} onFocusCapture={() => setEntradaEncerrada(true)} style={{ ["--hs-cor" as string]: COR }}>
       <div className="hs-body-column">
-        <div className="hs-body-tools">{regiao !== "todos" && <button type="button" onClick={() => setRegiao("todos")}>Ver todos os escalpos</button>}<button type="button" onClick={() => setGuia(true)} aria-label="Guia de escalpos"><BookOpen size={15} /></button></div>
+        {regiao !== "todos" && <div className="hs-body-tools"><button type="button" onClick={() => setRegiao("todos")}>Ver todos os escalpos</button></div>}
         <nav className="hs-mobile-systems" aria-label="Sistemas de escalpos">{REGIOES_ESCALPOS.filter(r => NOS.some(n => n.id === r.id) || contar(r.id) > 0).map(r => { const Icon = ICONES[r.id]; return <button type="button" key={r.id} aria-pressed={regiao === r.id} onClick={() => setRegiao(regiao === r.id ? "todos" : r.id)}><Icon size={16} /><span>{nomeNoSeletor(r)}</span></button>; })}</nav>
         <div className="hs-body-stage">
           <svg viewBox="0 0 360 535" role="group" aria-label="Filtrar escalpos por sistema corporal">
@@ -256,7 +255,6 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
         itens={[{ rotulo: registroDoMenu.rpi ? "Remover RPI…" : "Remover instalação…", icone: <Trash2 aria-hidden />, perigo: true, agir: () => setAberto({ id: menu.id, remover: true }) }]}
       />
     )}
-    {guia && <JanelaEscalpo titulo="Guia de escalpos" onFechar={() => setGuia(false)}><div className="hs-guide"><button type="button" className="hx-ch-hex hx-fechar" aria-label="Fechar" onClick={() => setGuia(false)}><X size={15} /></button><h2>Escalpos</h2><p>Corpo, máquina e runas. A Integridade, definida pelo Ânimo, mede a capacidade de suportar os escalpos.</p><h3>Instalação</h3><p>Exige um biomecânico e normalmente leva 1 hora. O serviço já está incluído quando oferecido pela clínica. Caso contrário, a referência é 20% do preço.</p><h3>Módulos</h3><p>Ocupam espaços próprios no escalpo e normalmente não reduzem a Integridade. Possuir um módulo não significa que esteja instalado.</p><h3>Desgaste</h3><p><b>1 · Danificado:</b> funções especiais e módulos ficam inativos; funções naturais permanecem.</p><p><b>2 · Inativo:</b> deixa de funcionar completamente, inclusive como substituto de uma parte natural.</p><h3>Reparo</h3><p>Cada ponto exige um biomecânico: normalmente 1 hora e cerca de 10% do preço. Descansos não removem Desgaste. Gás arcano e manutenção cotidiana fazem parte da rotina.</p></div></JanelaEscalpo>}
   </div></section>;
 }
 

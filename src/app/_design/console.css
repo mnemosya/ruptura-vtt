@@ -5501,7 +5501,8 @@ body.rc-livro-por-cima .fj-shell { z-index: 700; }
   /* +1px pra cima: cobre o respiro de 1px (padding da .rc-window) e encosta na moldura. */
   height: 45px; padding-top: 2px !important; /* 1px da subida + 1px da borda de cima que sai: ícone no mesmo lugar das outras */
   border-color: var(--rc-line); border-bottom: 0; border-top: 0;
-  background: #0a121c; box-shadow: none;
+  /* Tom do fundo dos painéis já com o véu ciano por cima: a aba continua o console embaixo. */
+  background: #071620; box-shadow: none;
   border-radius: 0 !important; corner-shape: round !important;
 }
 /* Alerta no canto do ÍCONE, não da aba: no canto da aba (que encosta no

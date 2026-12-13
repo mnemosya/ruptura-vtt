@@ -177,6 +177,9 @@
 .pf-passo button:disabled { opacity: .3; cursor: default; }
 .pf-passo > span { min-width: 34px; text-align: center; font: 800 15px var(--hx-display); font-variant-numeric: tabular-nums; }
 .pf-passo > span[data-vazio] { color: var(--pf-sombra); }
+.pf-passo > input { width: 34px; padding: 0; border: 0; background: none; text-align: center; font: 800 15px var(--hx-display); font-variant-numeric: tabular-nums; color: inherit; caret-color: var(--pf-tom); outline: none; cursor: text; }
+.pf-passo > input::placeholder { color: var(--pf-sombra); opacity: 1; }
+.pf-passo > input:hover, .pf-passo > input:focus-visible { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--pf-tom) 60%, transparent); }
 @media (prefers-reduced-motion: reduce) { .pf-trilha-sx > span:first-child > i[data-estado="novo"] { animation: none; } }
 
 /* ── Condições: adicionar (medalhas por família) ───────────────────── */

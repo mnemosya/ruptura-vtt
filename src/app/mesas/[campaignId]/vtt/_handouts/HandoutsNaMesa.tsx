@@ -21,7 +21,7 @@ import type { DocHandout } from "../../../../../lib/campaign/narrativeActions";
 import { LeitorHandout } from "../_painel/janelas/organizador/handout/PaginaHandout";
 import { MiniPele } from "./MiniPele";
 import { GuardarItem } from "./GuardarItem";
-import { EVENTO_LER_HANDOUT, lerNaMesa, type ComoChegou } from "./mime";
+import { EVENTO_FECHAR_HANDOUT, EVENTO_LER_HANDOUT, lerNaMesa, type ComoChegou } from "./mime";
 import "./handouts-mesa.css";
 
 const lista = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "");
@@ -106,6 +106,13 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
     return () => window.removeEventListener(EVENTO_LER_HANDOUT, ler);
   }, [abrir]);
 
+  // Uma página do Arquivo abriu: ela toma o lugar do handout.
+  useEffect(() => {
+    const fechar = () => setLeitura(null);
+    window.addEventListener(EVENTO_FECHAR_HANDOUT, fechar);
+    return () => window.removeEventListener(EVENTO_FECHAR_HANDOUT, fechar);
+  }, []);
+
   useEffect(() => {
     if (!leitura) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setLeitura(null); };
@@ -122,11 +129,12 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
   return (
     <>
       {/* No body, como o Console: dentro do contêiner da mesa, a camada da
-          leitura ficava presa abaixo dele e "Examinar" abria escondido. */}
+          leitura ficava presa abaixo dele e "Examinar" abria escondido.
+          `key` por handout: abrir outro fecha o anterior e o novo surge. */}
       {leitura && typeof document !== "undefined" ? createPortal(
         <>
           <div className="hm leitura-fundo" style={{ width: area.largura, height: area.altura }} onClick={() => setLeitura(null)} />
-          <div className="hm leitura" role="dialog" aria-label={leitura.titulo} data-testid="handout-na-tela" data-como={leitura.como}
+          <div key={leitura.entryId} className="hm leitura" role="dialog" aria-label={leitura.titulo} data-testid="handout-na-tela" data-como={leitura.como}
             style={{ left: area.largura / 2, top: "50%", width: Math.min(640, area.largura - 48) }}>
             <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginBottom: 16 }}>
               <div style={{ flex: 1, minWidth: 0 }}>

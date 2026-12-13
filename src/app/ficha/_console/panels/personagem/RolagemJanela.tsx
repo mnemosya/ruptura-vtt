@@ -138,8 +138,11 @@ export function RolagemJanela(p: {
             <div><span className="pf-tag hx-dim">CD</span>
               <span className="pf-passo">
                 <button type="button" aria-label="Diminuir CD" disabled={!p.cd} onClick={() => p.setCd(p.cd && p.cd > 1 ? p.cd - 1 : null)}><Minus size={10} strokeWidth={2.5} /></button>
-                <span data-vazio={p.cd ? undefined : ""}>{p.cd ?? "—"}</span>
-                <button type="button" aria-label="Aumentar CD" onClick={() => p.setCd(p.cd ? p.cd + 1 : 1)}><Plus size={10} strokeWidth={2.5} /></button>
+                <input type="text" inputMode="numeric" pattern="[0-9]*" placeholder="—" aria-label="Classe de dificuldade"
+                  data-vazio={p.cd ? undefined : ""} value={p.cd ?? ""}
+                  onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 2); p.setCd(d === "" ? null : Math.min(99, Math.max(1, Number(d)))); }}
+                  onFocus={(e) => e.target.select()} />
+                <button type="button" aria-label="Aumentar CD" onClick={() => p.setCd(p.cd ? Math.min(99, p.cd + 1) : 1)}><Plus size={10} strokeWidth={2.5} /></button>
               </span>
             </div>
             {quemVe}
