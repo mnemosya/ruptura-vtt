@@ -17,7 +17,7 @@ import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArqu
 import { meusHandouts, type MeuHandout } from "../../../../../lib/campaign/handoutMesaActions";
 import { PELES } from "./janelas/organizador/handout/peles";
 import { urlDaImagem } from "./janelas/organizador/editor/ImagemBloco";
-import { EVENTO_LER_HANDOUT, lerNaMesa } from "../_handouts/mime";
+import { EVENTO_LER_HANDOUT, fecharHandoutNaMesa, lerNaMesa } from "../_handouts/mime";
 import "../_handouts/handouts-mesa.css";
 import "./arquivo.css";
 
@@ -89,6 +89,8 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
     setSel(id);
     const r = await lerPaginaArquivo(campaignId, id);
     if (!r.ok) { setErro(r.error); return; }
+    // Uma leitura por vez: a página nova toma o lugar do handout aberto.
+    fecharHandoutNaMesa();
     setAberta(r.data);
     setPaginas((ps) => ps.map((p) => (p.id === id ? { ...p, novo: false, mudou: false } : p)));
   }, [campaignId]);
@@ -151,6 +153,7 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
                 style={{ paddingLeft: 12 + it.nivel * 16 }} data-testid="arquivo-item" data-id={it.id}
                 onClick={() => {
                   if (it.handout) {
+                    fechar();
                     setHandouts((hs) => hs.map((h) => (h.entryId === it.id ? { ...h, visto: true } : h)));
                     lerNaMesa(it.handout.entryId, it.handout.modo);
                   } else void abrirPagina(it.id);
@@ -170,7 +173,7 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
         ))}
       </div>
       {aberta ? (
-        <LeituraArquivo pagina={aberta} paginas={paginas} porId={porId} campaignId={campaignId} onAbrir={(id) => void abrirPagina(id)} onFechar={fechar} />
+        <LeituraArquivo key={aberta.id} pagina={aberta} paginas={paginas} porId={porId} campaignId={campaignId} onAbrir={(id) => void abrirPagina(id)} onFechar={fechar} />
       ) : null}
     </div>
   );

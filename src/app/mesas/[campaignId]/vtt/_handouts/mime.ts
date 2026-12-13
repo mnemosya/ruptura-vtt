@@ -21,6 +21,12 @@ export function lerNaMesa(entryId: string, como: ComoChegou) {
   window.dispatchEvent(new CustomEvent(EVENTO_LER_HANDOUT, { detail: { entryId, como } }));
 }
 
+/** Fechar o handout aberto na tela (outra leitura do Arquivo vai abrir no lugar). */
+export const EVENTO_FECHAR_HANDOUT = "rv:fechar-handout";
+export function fecharHandoutNaMesa() {
+  window.dispatchEvent(new CustomEvent(EVENTO_FECHAR_HANDOUT));
+}
+
 /** "Colocar no mapa" no Organizador: a mesa entra no modo de escolher o hex. */
 export const EVENTO_POR_NO_MAPA = "rv:handout-no-mapa";
 export function porNoMapa(entryId: string, titulo: string) {
