@@ -124,33 +124,49 @@ test("característica de Terapeuta muda de Rank sem trocar slug ou apagar efeito
   });
 });
 
-test("Condições atualizam dados suportados pelo resolvedor de fim de rodada", () => {
+test("Condições preservam efeitos suportados e deixam dano regional e intoxicação por origem para resolução manual", () => {
   const celula = (texto: string) => [{ texto }];
   const rolavel = (rotulo: string, dados: string[]) => ({
     tipo: "tabela" as const, cabecalhoLinha: true, cabecalhoColuna: false,
     linhas: [["Nível", rotulo], ...dados.map((dado, i) => [String(i + 1), dado])].map(l => l.map(celula)),
   });
   const descricao = (texto: string) => ({ tipo: "paragrafo" as const, texto: celula(texto) });
-  const origemSangrando = "a".repeat(32), origemEnvenenado = "b".repeat(32);
+  const origemSangrando = "a".repeat(32), origemEnvenenado = "b".repeat(32), origemQueimando = "c".repeat(32);
   const pagina = { notionPageId: COMPENDIO_V15.capitulos[14],
     referencias: [{ categoria: "condicao", nome: "Sangrando", ancora: origemSangrando },
-      { categoria: "condicao", nome: "Envenenado", ancora: origemEnvenenado }],
+      { categoria: "condicao", nome: "Envenenado", ancora: origemEnvenenado },
+      { categoria: "condicao", nome: "Queimando", ancora: origemQueimando }],
     blocos: [{ tipo: "paragrafo", origem: origemSangrando, texto: celula("Sangrando"),
       corpo: [rolavel("Dano físico", ["1d6", "1d8", "1d10"])] },
     { tipo: "paragrafo", origem: origemEnvenenado, texto: celula("Envenenado"),
-      corpo: [descricao("Teste de Corpo + Vigor contra CD 9."), rolavel("Dano tóxico", ["1d4", "1d6", "1d8"])] }],
+      corpo: [descricao("Teste de Corpo + Vigor contra CD 9. Intoxicação arcana tem procedimento próprio."),
+        rolavel("Dano tóxico", ["1d4", "1d6", "1d8"])] },
+    { tipo: "paragrafo", origem: origemQueimando, texto: celula("Queimando"),
+      corpo: [descricao("Aplique a MIT da Região do corpo atingida."), rolavel("Dano ígneo", ["1d4", "1d6", "1d8"])] }],
   } as CapituloCompendio;
   const sangrando = { tipo: "dano_fim_de_rodada", ignora_mit: true, dano_por_nivel: { 1: "1d6", 2: "1d8", 3: "1d12" } };
   const envenenado = { tipo: "teste_fim_de_rodada", resistencia: { cd: 7, pericia: "vigor" },
     falha: { tipo_dano: "toxico", ignora_mit: true, dano_por_nivel: { 1: "1d4", 2: "1d6", 3: "1d8" } },
   };
-  const vigentes: CatalogoVigente[] = [["Sangrando", sangrando], ["Envenenado", envenenado]].map(([nome, efeito]) => ({
-    id: "condition:" + String(nome).toLowerCase(), slug: String(nome).toLowerCase(), status: "published", payload_hash: "antes",
-    content_type: "condition", payload: { nome, payload_automacao: { efeitos: [efeito] } },
+  const reduzirPa = { tipo: "reduzir_pa", valor: 1 };
+  const apagarFogo = { tipo: "habilitar_acao", acao: "interagir", opcao: "apagar_fogo", custo_pa: 1 };
+  const queimando = { tipo: "dano_fim_de_rodada", aplica_mit: true, regiao_fallback: "tronco" };
+  const condicoes = {
+    Sangrando: [sangrando],
+    Envenenado: [reduzirPa, envenenado],
+    Queimando: [queimando, apagarFogo],
+  };
+  const vigentes: CatalogoVigente[] = Object.entries(condicoes).map(([nome, efeitos]) => ({
+    id: "condition:" + nome.toLowerCase(), slug: nome.toLowerCase(), status: "published", payload_hash: "antes",
+    content_type: "condition", payload: { nome, payload_automacao: { efeitos } },
   }));
   const { documentos } = prepararCatalogosEditoriais([pagina], vigentes);
-  assert.deepEqual(documentos[0].payload.payload_automacao, { efeitos: [{ ...sangrando, dano_por_nivel: { 1: "1d6", 2: "1d8", 3: "1d10" } }] });
-  assert.deepEqual(documentos[1].payload.payload_automacao, { efeitos: [{ ...envenenado, resistencia: { ...envenenado.resistencia, cd: 9 } }] });
+  const efeitos = (slug: string) => documentos.find(doc => doc.slug === slug)?.payload.payload_automacao;
+  assert.deepEqual(efeitos("sangrando"), { efeitos: [{ ...sangrando, dano_por_nivel: { 1: "1d6", 2: "1d8", 3: "1d10" } }] });
+  assert.deepEqual(efeitos("envenenado"), { efeitos: [reduzirPa] });
+  assert.deepEqual(efeitos("queimando"), { efeitos: [apagarFogo] });
+  assert.match(String(documentos.find(doc => doc.slug === "envenenado")?.payload.descricao_longa), /Vigor contra CD 9/);
+  assert.match(String(documentos.find(doc => doc.slug === "queimando")?.payload.descricao_longa), /MIT da Região/);
 });
 
 test("modelos de Máquinas Autônomas importam atributos e custos lidos na ficha", () => {

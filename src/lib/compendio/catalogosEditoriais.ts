@@ -413,10 +413,10 @@ function mecanicaCondicao(slug: string, payload: Record<string, unknown>, corpo:
     if (slug === "sangrando" && ef.tipo === "dano_fim_de_rodada") {
       return [{ ...ef, dano_por_nivel: dados("dano fisico") }];
     }
-    if (slug === "envenenado" && ef.tipo === "teste_fim_de_rodada") {
-      return [{ ...ef, resistencia: { ...(ef.resistencia as object), cd: cdDe(/Vigor contra CD (\d+)/i) },
-        falha: { ...(ef.falha as object), dano_por_nivel: dados("dano toxico") } }];
-    }
+    // O resolvedor aplica dano direto e agrupa por slug. A resolução
+    // periódica requer MIT regional ou identificação da origem do veneno.
+    if (slug === "queimando" && ef.tipo === "dano_fim_de_rodada") return [];
+    if (slug === "envenenado" && ef.tipo === "teste_fim_de_rodada") return [];
     if (slug === "insaturado" && ef.tipo === "teste_apos_exposicao") {
       return [{ ...ef, resistencia: { ...(ef.resistencia as object), cd: cdDe(/CD recomendada é (\d+)/i) } }];
     }
