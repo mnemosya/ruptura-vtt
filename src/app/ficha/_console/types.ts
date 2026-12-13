@@ -72,6 +72,8 @@ export interface ConsoleApi {
   /** Derivados já calculados por `computeDerivedStats`. */
   derivados: DerivedStats;
   regras: CharacterRulesPayload | null;
+  companheirosPublicados?: import("../../../lib/character/huntingCompanion").CatalogoCompanheiros;
+  acoesPublicadas?: readonly import("../../../lib/character/actionConsole").CombatActionContent[];
   /** Catálogo publicado, indexado por slug — para ler dados do modelo do item. */
   catalogo: Map<string, ItemContent>;
   /** Mercadorias publicadas com registro próprio fora do inventário. */

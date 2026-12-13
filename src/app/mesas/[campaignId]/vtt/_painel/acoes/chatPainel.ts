@@ -28,13 +28,13 @@ import { addLog, listCampaignRoster } from "../../../../../../lib/table/storage"
 import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "../../../../../../lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { getCharacterRules } from "../../../../../../lib/content";
+import { listCombatActions, getCharacterRules } from "../../../../../../lib/content";
 import type { CharacterRulesPayload } from "../../../../../../lib/character";
 import { getSpellCostChoice, getVertenteLevel, normalizeCharacter, normalizeSpellContent } from "../../../../../../lib/character";
 import { listSpellsEffective } from "../../../../../../lib/campaignContent";
-import { montarAbaAcoes, type CatalogoAcoesV12 } from "../../../../../../lib/character/abaAcoes";
+import { catalogoAcoesPublicadas, montarAbaAcoes, type CatalogoAcoesV12 } from "../../../../../../lib/character/abaAcoes";
 import type { EtapaComando, OpcaoComando } from "../feed/comandoConteudo";
-import acoesV12 from "../../../../../../../content/v12/db_acoes_v1_2.json";
+import { normalizeCombatActionContent } from "../../../../../../lib/character/actionConsole";
 
 /** Teto de tamanho de uma mensagem — protege o payload jsonb e a renderização; o excedente é recusado, nunca truncado em silêncio. */
 const MAX_CARACTERES_MENSAGEM = 2000;
@@ -90,7 +90,9 @@ export async function lerOpcoesComandoChatV2Action(campaignId: string, character
     const personagem = await getCharacterForCampaign(campaignId, characterId);
     if (!personagem || personagem.archived_at) return { ok: false, erro: "Personagem indisponível." };
     const ficha = normalizeCharacter(personagem.payload);
-    const aba = montarAbaAcoes(acoesV12 as unknown as CatalogoAcoesV12, ficha, { paMax: 0, reacoesPorRodada: 0 });
+    const docsAcoes = await listCombatActions();
+    const catalogo = catalogoAcoesPublicadas(docsAcoes.map(doc => normalizeCombatActionContent(doc.payload as Record<string, unknown>)));
+    const aba = montarAbaAcoes(catalogo, ficha, { paMax: 0, reacoesPorRodada: 0 });
     const aprendidas = new Set((ficha.magias_aprendidas ?? []).map((m) => m.spellSlug));
     const docs = await listSpellsEffective(campaignId).catch(() => []);
     return { ok: true, dados: {

@@ -1,6 +1,8 @@
 "use client";
+
+import { useClassePublicada } from "../../ficha/_console/useClassePublicada";
 import { applyWorkshop } from "../../../lib/character/workshop";
-import { applyClassCommand, guardDefenseBonus, resetRoundPaWithClass } from "../../../lib/character/classManagement";
+import { applyClassCommand, guardDefenseBonus, progression, resetRoundPaWithClass } from "../../../lib/character/classManagement";
 import { ehCuraHabilidade, montarRegistroHabilidade, type CuraHabilidadeId } from "../../../lib/character/classAbilityLog";
 import { somarPaGastos } from "../../../lib/character/paGastos";
 import { d4DeExcesso, receberSobrecarga } from "../../../lib/character/overload";
@@ -2868,6 +2870,7 @@ export default function CharacterSheetClient({
    * Talentos, v0.48).
    */
   function handleLearnSpell(slug: string) {
+    if (spellsIniciais.find(s => s.slug === slug)?.disponivelCatalogo === false) return;
     const current = characterRef.current;
     const next = learnSpell(current, slug, new Date().toISOString());
     if (next === current) return;
@@ -4003,6 +4006,8 @@ export default function CharacterSheetClient({
   // exatamente o crash que derrubava /ficha inteira ao abrir um
   // personagem real (nunca aparecia em /dev/character-sheet, que nunca
   // passa por esse bloqueio: lá `mode` é sempre "dev").
+  const livroCacador = useClassePublicada(progression(character)?.subclasse_id === "domador" ? "cacador" : null);
+  const companheirosPublicados = livroCacador?.subclasses.find(s => s.slug === "domador")?.companheiros_notion;
   const catalogoItens = useMemo(() => catalogWithMarketEscalpos(itemsIniciais, escalposIniciais), [itemsIniciais, escalposIniciais]);
 
   /* Espaços ocupados/capacidade. A regra inteira (porte → espaços,
@@ -4101,6 +4106,8 @@ export default function CharacterSheetClient({
     derivados,
     regras,
     catalogo: catalogoItens,
+    acoesPublicadas: combatActionsIniciais,
+    companheirosPublicados,
     mercadoriasEspeciais: {
       runas: runesIniciais,
       escalpos: escalposIniciais,
@@ -4171,7 +4178,7 @@ export default function CharacterSheetClient({
           return;
         }
         const antes = characterRef.current;
-        const result = applyClassCommand(antes, comando, derivados.pa_max, derivados.pv_max);
+        const result = applyClassCommand(antes, comando, derivados.pa_max, derivados.pv_max, companheirosPublicados);
         if (result.error) { addLogEntry("recurso", result.error); return; }
         characterRef.current = result.character;
         setCharacter(result.character);

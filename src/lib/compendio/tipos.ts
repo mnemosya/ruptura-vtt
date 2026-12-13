@@ -54,7 +54,7 @@ export interface CorrespondenciaCompendio {
 
 export type BlocoCompendio = { origem?: string; editorial?: SemanticaCompendio } & (
   | { tipo: "titulo"; nivel: 1 | 2 | 3 | 4; texto: TrechoCompendio[]; ancora: string; corpo?: BlocoCompendio[] }
-  | { tipo: "paragrafo"; texto: TrechoCompendio[]; corpo?: BlocoCompendio[] }
+  | { tipo: "paragrafo"; texto: TrechoCompendio[]; preservarColunas?: boolean; corpo?: BlocoCompendio[] }
   | { tipo: "lista"; ordenada: boolean; itens: { origem?: string; texto: TrechoCompendio[]; filhos: BlocoCompendio[] }[] }
   | { tipo: "citacao"; texto: TrechoCompendio[]; filhos: BlocoCompendio[] }
   | { tipo: "verbete"; titulo: TrechoCompendio[]; ancora: string; filhos: BlocoCompendio[] }
@@ -83,8 +83,15 @@ export interface CardGaleria {
 }
 
 /** Payload de um documento `capitulo`. */
+export interface TextosVertente {
+  cast?: string;
+  manif?: string;
+  primaria?: { intro: string; nivel3: { titulo: string; descricao: string } };
+}
+
 export interface CapituloCompendio {
   notionPageId: string;
+  textosVertente?: TextosVertente;
   notionEditadoEm: string;
   /** Invalida reaproveitamento incremental quando origem ou conversor mudam. */
   versaoProcessamento?: string;

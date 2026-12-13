@@ -17,6 +17,9 @@ import { VttClient } from "./vtt/VttClient";
 import "./vtt/vtt.css";
 
 export const dynamic = "force-dynamic";
+// O Compêndio retoma a coleta por página e precisa completar revisões e mídia
+// dentro do limite da função que hospeda suas Server Actions.
+export const maxDuration = 300;
 
 interface PageProps {
   params: Promise<{ campaignId: string }>;

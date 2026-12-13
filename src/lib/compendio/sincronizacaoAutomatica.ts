@@ -16,8 +16,9 @@ import "server-only";
  */
 
 import { getAdminSupabaseClient } from "../supabase/adminClient";
-import { sincronizacaoCompendioPermitida } from "./configuracao";
+import { COMPENDIO_V15, sincronizacaoCompendioPermitida } from "./configuracao";
 import { criarClienteNotion } from "./notion";
+import { PACK_NOVO_LIVRO, sincronizarNovoLivro } from "./sincronizarNovoLivro";
 import { PACK_COMPENDIO, sincronizarCompendio, type RelatorioSincronizacao } from "./sincronizar";
 
 export const INTERVALO_SINCRONIZACAO_MS = 12 * 60 * 60 * 1000;
@@ -27,7 +28,9 @@ let rodando: Promise<RelatorioSincronizacao | null> | null = null;
 async function ultimaVerificacao(): Promise<number> {
   const admin = getAdminSupabaseClient();
   if (!admin) return Date.now();
-  const { data } = await admin.from("content_packs").select("manifest").eq("id", PACK_COMPENDIO).maybeSingle();
+  const pack = process.env.COMPENDIO_FONTE === "novo-livro" ? PACK_NOVO_LIVRO : PACK_COMPENDIO;
+  const { data, error } = await admin.from("content_packs").select("manifest").eq("id", pack).maybeSingle();
+  if (error) throw new Error(error.message);
   const iso = (data?.manifest as { ultimaVerificacao?: string } | null)?.ultimaVerificacao;
   return iso ? Date.parse(iso) : 0;
 }
@@ -58,6 +61,9 @@ export function sincronizarAgora(): Promise<RelatorioSincronizacao | null> {
   rodando = (async () => {
     const supabase = getAdminSupabaseClient();
     if (!supabase || !process.env.NOTION_TOKEN) return null;
+    if (process.env.COMPENDIO_FONTE === "novo-livro") {
+      return sincronizarNovoLivro(criarClienteNotion(process.env.NOTION_TOKEN, { configuracao: COMPENDIO_V15 }), supabase);
+    }
     try {
       const rel = await sincronizarCompendio({ notion: criarClienteNotion(), supabase });
       await registrarVerificacao(rel);

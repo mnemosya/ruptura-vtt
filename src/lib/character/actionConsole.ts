@@ -51,6 +51,10 @@ export interface CombatActionContent {
   tags: string[];
   descricao_curta?: string;
   descricao_longa?: string;
+  disponivelCatalogo?: boolean;
+  fonteRevisada?: boolean;
+  apenasPainel?: boolean;
+  custoPainel?: { pa?: number; ram?: number; livre?: boolean; proprio?: boolean };
   payload_automacao?: unknown;
   status: string;
   versao?: string;
@@ -141,6 +145,14 @@ export function normalizeCombatActionContent(raw: Record<string, unknown>): Comb
     tags: asStringArray(raw.tags),
     descricao_curta: typeof raw.descricao_curta === "string" ? raw.descricao_curta : undefined,
     descricao_longa: typeof raw.descricao_longa === "string" ? raw.descricao_longa : undefined,
+    disponivelCatalogo: raw.disponivel_catalogo !== false,
+    fonteRevisada: raw.catalogo_notion === "1.5",
+    apenasPainel: raw.apenas_painel === true,
+    custoPainel: raw.custo_painel && typeof raw.custo_painel === "object" ? {
+      ...Object.fromEntries(Object.entries(raw.custo_painel).filter(([k, v]) =>
+        (k === "pa" || k === "ram") && typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ||
+        (k === "livre" || k === "proprio") && v === true)),
+    } : undefined,
     payload_automacao: raw.payload_automacao,
     status: String(raw.status ?? "published"),
     versao: typeof raw.versao === "string" ? raw.versao : undefined,
@@ -704,7 +716,7 @@ export function buildActionConsoleItems(
   const enabledByConditionsMap = actionsEnabledByConditions(activeConditions, conditions);
 
   return combatActions
-    .filter((action) => action.status === "published")
+    .filter((action) => action.status === "published" && !action.apenasPainel && action.disponivelCatalogo !== false)
     .filter((action) => {
       const visibility = parseActionVisibility(action);
       if (!visibility.valid) return true; // Exibe diagnóstico, mas nunca habilita.

@@ -11,6 +11,9 @@ import { getCurrentUser } from "../../../../lib/auth/session";
 import { CompendioModal } from "./CompendioModal";
 
 export const dynamic = "force-dynamic";
+// O Compêndio retoma a coleta por página e precisa completar revisões e mídia
+// dentro do limite da função que hospeda suas Server Actions.
+export const maxDuration = 300;
 
 export default async function CompendioPage() {
   if (!(await getCurrentUser())) redirect("/login");

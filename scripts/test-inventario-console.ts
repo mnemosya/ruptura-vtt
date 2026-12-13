@@ -37,6 +37,11 @@ console.log("=== test-inventario-console ===\n");
 const db = readJson<{ itens: Record<string, unknown>[] }>("content/db_equipamentos_normalizado_v1_2.json");
 const items: ItemContent[] = db.itens.map(normalizeItemContent);
 const porSlug = new Map(items.map((i) => [i.slug, i]));
+// O catálogo antigo deste teste antecede as mochilas MK. A capacidade
+// depende de um modelo real, como a linha de 10 espaços do Novo Livro.
+const mochila = normalizeItemContent({ slug: "ferramentas_mochila_mk_i", nome: "Mochila MK-I", categoria: "ferramenta",
+  estatisticas: { capacidade_mochila: 10, espacos_texto: "2 (vazia)" } });
+porSlug.set(mochila.slug, mochila);
 
 // ── 1-2. espaços por item: hoje, 1 pra todo mundo ─────────────────
 /* `classe_porte` continua sendo lido do payload (é dado real e
@@ -57,11 +62,8 @@ assert.equal(espacosDoItem(undefined), 1, "Item sem modelo também conta 1.");
 console.log(`✓ espaços por item: 1 pra todos (classe_porte lido em ${comPorte.length} itens, mas não é a fonte)`);
 
 // ── 3. capacidade: é da MOCHILA, não do personagem ────────────────
-/* A básica tem 10. Nenhum item de mochila existe publicado ainda, e o
-   único item de armazenamento (Aljava) guarda flecha, não carga geral
-   — então hoje todo personagem carrega o básico, independente de
-   atributo. Este teste trava isso: se alguém voltar a derivar
-   capacidade de Corpo, ele cai. */
+/* A MK-I de partida vem equipada. Sem mochila equipada a capacidade
+   é zero; carregar a mochila no inventário não equivale a equipá-la. */
 {
   const forte = createInitialCharacter(null, "Forte");
   const fraco = createInitialCharacter(null, "Fraco");
@@ -69,6 +71,8 @@ console.log(`✓ espaços por item: 1 pra todos (classe_porte lido em ${comPorte
   assert.equal(capacidadeDeEspacos(comCorpo(forte, 8), porSlug), ESPACOS_MOCHILA_BASICA);
   assert.equal(capacidadeDeEspacos(comCorpo(fraco, 1), porSlug), ESPACOS_MOCHILA_BASICA);
   assert.equal(ESPACOS_MOCHILA_BASICA, 10, "A mochila básica tem 10 espaços.");
+  assert.equal(capacidadeDeEspacos({ ...forte, inventario: [] }, porSlug), 0);
+  assert.equal(capacidadeDeEspacos({ ...forte, inventario: forte.inventario?.map(i => ({ ...i, estado: "mochila" })) }, porSlug), 0);
 }
 console.log("✓ capacidade: 10 da mochila básica, e não muda com atributo");
 

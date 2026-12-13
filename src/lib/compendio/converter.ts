@@ -208,6 +208,18 @@ export function converterBlocos(blocos: BlocoNotion[], familia?: FamiliaEditoria
           else saida.push({ tipo: "lista", ordenada, itens: [item] });
           break;
         }
+        case "code": {
+          if (!familia) {
+            naoSuportados.push(b.type);
+            saida.push({ tipo: "nao_suportado", tipoNotion: b.type });
+            break;
+          }
+          const diagrama = converterTexto(rich);
+          const legenda = converterTexto(dados.caption as RichTextNotion[] | undefined);
+          saida.push({ ...comOrigem, tipo: "paragrafo", texto: diagrama, preservarColunas: true });
+          if (legenda.length) saida.push({ tipo: "paragrafo", texto: legenda });
+          break;
+        }
         case "quote":
           saida.push({ ...comOrigem, tipo: "citacao", texto: converterTexto(rich), filhos: filhos() });
           break;

@@ -1,5 +1,7 @@
 "use client";
 
+import { useClassePublicada } from "../../useClassePublicada";
+
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
@@ -18,7 +20,7 @@ import "./cacadorReticula.css";
 
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex", display: "swap" });
 
-type Api = Pick<ConsoleApi, "character" | "somenteLeitura"> & Partial<Pick<ConsoleApi, "classe" | "derivados" | "mesa" | "glossario">>;
+type Api = Pick<ConsoleApi, "character" | "somenteLeitura" | "companheirosPublicados"> & Partial<Pick<ConsoleApi, "classe" | "derivados" | "mesa" | "glossario">>;
 type Livro = { nome: string; caracteristicas: Record<string, Caracteristica[]> };
 type Estado = "pronto" | "agora" | "usado" | "indisponivel" | "travado";
 type Pos = "esq" | "dir" | "base3" | "topo" | "base" | "te" | "td";
@@ -151,14 +153,16 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
   const [modalImagem, setModalImagem] = useState(false);
   const imagem = useImagemCompanheiro(api.mesa, subclassId === "domador");
 
-  const state = readClassPlay(api.character);
+  const state = readClassPlay(api.character, api.companheirosPublicados);
   const resource = classResource(api.character);
   const send = api.classe?.executar;
   const locked = !!api.somenteLeitura || !send;
   const paMax = api.derivados?.pa_max ?? 0;
   const paGastos = api.character.estado_jogo?.pa_gastos ?? 0;
   const paLivres = Math.max(0, paMax - paGastos);
-  const sub = subclasses.find(item => item.slug === subclassId);
+  const publicado = useClassePublicada("cacador");
+  const livroClasse = publicado?.classe ?? classe;
+  const sub = (publicado?.subclasses ?? subclasses).find(item => item.slug === subclassId);
   const acoes = availableClassActions(api.character).filter(action => reached(rank, action.rank));
   const acao = (id: string) => acoes.find(action => action.id === id);
   const usos = (id: string, cadencia = "scene") => state.uses[`${cadencia}:${id}`] ?? 0;
@@ -180,7 +184,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
   const equipados = (state.selections.preparos ?? "").split("|").filter(nome => PREPARO[nome]).slice(0, maxPreparos);
   const bonus = S && state.selections.dezPassosRodada === String(state.round) && state.resource > 0;
   const companheiro = state.companion;
-  const modelos = huntingModels(rank);
+  const modelos = huntingModels(rank, api.companheirosPublicados);
   const modelo = companheiro ? modelos.find(m => m.id === companheiro.model) : undefined;
   const dossie = lerDossie(state.selections);
   const deducoes = dossie.deducoes.filter(d => d.categoria || d.texto.trim()).length;
@@ -373,7 +377,7 @@ export function CacadorReticula({ api, rank, subclassId }: { api: Api; rank: str
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={fecharPainel}>
-      <ListaHabilidades classe={classe} sub={sub} rank={rank} glossario={api.glossario} iconeClasse={<Icone d={ICONE.mira} tamanho={16} />}
+      <ListaHabilidades classe={livroClasse} sub={sub} rank={rank} glossario={api.glossario} iconeClasse={<Icone d={ICONE.mira} tamanho={16} />}
         nota={nome => nome === "Reação Planejada" ? { texto: usos("reacaoPlanejada", "round") ? "Usada nesta rodada" : "Pronta", tom: "laranja" } : null} />
     </Painel>}
     {painel === "preparos" && <Painel titulo={modoPreparo === "fora" ? "PREPARO FORA DA LISTA" : "TROCAR PREPAROS"} fechar={fecharPainel}>{sair =>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useClassePublicada } from "../../useClassePublicada";
+
 import { useState, type ReactNode } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "../../types";
@@ -82,7 +84,9 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
   const send = api.classe?.executar;
   const locked = !!api.somenteLeitura || !send;
   const at = (r: string) => reached(rank, r);
-  const sub = subclasses.find(item => item.slug === subclassId);
+  const publicado = useClassePublicada("combatente");
+  const livroClasse = publicado?.classe ?? classe;
+  const sub = (publicado?.subclasses ?? subclasses).find(item => item.slug === subclassId);
   const temSub = !!sub && at("E");
   const gasto = st.spentDice ?? [];
   const valores = st.valoresDados ?? [null, null, null, null];
@@ -442,7 +446,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
     </footer>
 
     {painel === "habilidades" && <Painel titulo="HABILIDADES" fechar={() => setPainel(null)}>
-      <ListaHabilidades classe={classe} sub={temSub ? sub : undefined} rank={rank} glossario={api.glossario} iconeClasse={<Svg d="M24 2 46 24 24 46 2 24Z" tam={16} />} />
+      <ListaHabilidades classe={livroClasse} sub={temSub ? sub : undefined} rank={rank} glossario={api.glossario} iconeClasse={<Svg d="M24 2 46 24 24 46 2 24Z" tam={16} />} />
     </Painel>}
 
     {painel === "gastos" && <Painel baixo titulo="DADOS GASTOS" intro="Do mais recente ao mais antigo. Os dados voltam ao concluir um descanso longo." fechar={() => setPainel(null)}>

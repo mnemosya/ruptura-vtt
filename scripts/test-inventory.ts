@@ -56,10 +56,13 @@ assert.equal(faca!.preco, 15);
 const personagem = createInitialCharacter(null, "Comprador de Teste");
 
 // -------------------------------------------------------------
-// 1. Personagem novo nasce com carteira zerada e inventário vazio.
+// 1. Personagem novo tem a mochila inicial equipada e carteira definida só na normalização.
 // -------------------------------------------------------------
 assert.equal(personagem.carteira, undefined, "createInitialCharacter não define carteira (normalizeCharacter faz isso no load/save).");
-console.log("1. Personagem novo sem carteira definida ainda (normalizada só no load/save) — OK");
+const mochilaInicial = personagem.inventario?.[0];
+assert.ok(mochilaInicial, "O personagem deve receber a Mochila MK-I na criação.");
+assert.deepEqual(personagem.inventario?.map(i => [i.itemSlug, i.estado]), [["ferramentas_mochila_mk_i", "equipado"]]);
+console.log("1. Mochila MK-I equipada e carteira normalizada só no load/save — OK");
 
 const comCarteira = { ...personagem, carteira: { aretz_informal: 100, cdi: 0, cdi_craqueada: 0 } };
 
@@ -70,9 +73,13 @@ const compra = purchaseItem({ character: comCarteira, item: faca!, quantidade: 1
 assert.equal(compra.ok, true);
 assert.equal(compra.totalCost, 15);
 assert.equal(compra.character.carteira?.aretz_informal, 85);
-assert.equal(compra.character.inventario?.length, 1);
+assert.deepEqual(compra.character.inventario, [mochilaInicial, compra.instance]);
 assert.equal(compra.instance?.itemSlug, "faca");
 assert.equal(compra.instance?.estado, "mochila", "Item novo entra na mochila por padrão.");
+const retirada = purchaseItem({ character: compra.character, item: { ...faca, disponivelCatalogo: false },
+  quantidade: 1, walletId: "aretz_informal", nowIso: "2026-07-03T10:00:00.000Z" });
+assert.equal(retirada.ok, false);
+assert.equal(retirada.character, compra.character, "Retirar do catálogo preserva a instância em posse.");
 console.log("2. Compra com fundos suficientes — desconta carteira, cria instância na mochila — OK");
 
 // -------------------------------------------------------------
@@ -105,7 +112,7 @@ const maisUnidades = adjustItemQuantity(equipado, instanceId, 2);
 assert.equal(maisUnidades.inventario?.find((i) => i.id === instanceId)?.quantidade, 3);
 
 const semItem = removeItemFromInventory(maisUnidades, instanceId);
-assert.equal(semItem.inventario?.length, 0);
+assert.deepEqual(semItem.inventario, [mochilaInicial]);
 console.log("5. Loadout (mudar estado/ajustar quantidade/remover) — OK");
 
 // ===============================================================
@@ -322,6 +329,13 @@ assert.equal(comRuna.compatibility, "compatible");
 const facaComRuna = comRuna.character.inventario!.find((i) => i.id === facaInstanceId)!;
 assert.equal(facaComRuna.runasInstaladas?.length, 1);
 assert.equal(facaComRuna.runasInstaladas![0].runeContentId, runaRetratil!.slug, "Deve referenciar o slug do modelo, nunca copiar o payload.");
+const runaHistorica = { ...runaRetratil, raw: { ...runaRetratil.raw, disponivel_catalogo: false } };
+const instalacaoRetirada = installRuneOnItem({
+  character: comRuna.character, instanceId: facaInstanceId, itemContent: faca,
+  rune: runaHistorica, nowIso: "2026-07-03T10:06:00.000Z",
+});
+assert.equal(instalacaoRetirada.ok, false);
+assert.equal(instalacaoRetirada.character, comRuna.character, "A retirada da oferta preserva a runa já instalada.");
 const propriedadesComRuna = deriveItemProperties({
   instance: facaComRuna,
   item: faca,
@@ -361,7 +375,7 @@ const runeInstallId = facaComRuna.runasInstaladas![0].id;
 const semRuna = removeRuneFromItem(comRuna.character, facaInstanceId, runeInstallId);
 const facaSemRuna = semRuna.inventario!.find((i) => i.id === facaInstanceId)!;
 assert.equal(facaSemRuna.runasInstaladas?.length, 0);
-assert.equal(semRuna.inventario!.length, 1, "O item continua no inventário — só a runa é removida.");
+assert.deepEqual(semRuna.inventario!.map(i => i.id), comRuna.character.inventario!.map(i => i.id), "Tanto a mochila quanto o item continuam no inventário.");
 const removerInexistente = removeRuneFromItem(comRuna.character, facaInstanceId, "id-que-nao-existe");
 assert.equal(removerInexistente, comRuna.character, "Remover um runeInstallationId inexistente não muda o personagem.");
 console.log("11. Remover runa remove só a instalação (item e demais runas preservados) — OK");
@@ -579,46 +593,34 @@ assert.equal(instanciasFlechaToxica[0].quantidade, (flechaToxica!.ammoKitQuantid
 console.log("26. Comprar a mesma munição duas vezes unifica em uma única instância — OK");
 
 // -------------------------------------------------------------
-// 27. Comprar primeiro arco cria a Aljava com o kit inicial; segundo
-//     arco não duplica a Aljava mas adiciona seu próprio kit.
+// 27. Armas de disparo não concedem Aljava. Um pacote declarado no
+//     registro comercial entra no estoque e conserva o suporte já adquirido.
 // -------------------------------------------------------------
 const arcoCurto = items.find((i) => i.slug === "arco_curto");
 const arcoLongo = items.find((i) => i.slug === "arco_longo");
 assert.ok(arcoCurto && arcoLongo, "arco_curto e arco_longo devem existir no DB real.");
 const semArco = { ...createInitialCharacter(null, "Arqueiro 2"), carteira: carteiraRicaMunicao };
-const compraArco1 = purchaseItem({ character: semArco, item: arcoCurto!, quantidade: 1, walletId: "aretz_informal", nowIso: "2026-07-04T10:00:00.000Z" });
+const compraArco1 = purchaseItem({ character: semArco, item: { ...arcoCurto, inclui_na_compra: undefined },
+  quantidade: 1, walletId: "aretz_informal", nowIso: "2026-07-04T10:00:00.000Z", catalog: items });
 assert.equal(compraArco1.ok, true);
-const aljavasApos1 = compraArco1.character.inventario!.filter((i) => i.itemSlug === "aljava");
-assert.equal(aljavasApos1.length, 1, "Primeira compra de arco cria exatamente 1 Aljava.");
-const aljavaApos1 = aljavasApos1[0] as unknown as { aljava: { stacks: { quantidade: number }[] } };
-const totalApos1 = aljavaApos1.aljava.stacks.reduce((s, x) => s + x.quantidade, 0);
-assert.equal(totalApos1, 10, "Kit inicial do arco_curto (10 flechas) vai inteiro para a Aljava vazia.");
-
-const compraArco2 = purchaseItem({ character: compraArco1.character, item: arcoLongo!, quantidade: 1, walletId: "aretz_informal", nowIso: "2026-07-04T10:01:00.000Z" });
-assert.equal(compraArco2.ok, true);
-const aljavasApos2 = compraArco2.character.inventario!.filter((i) => i.itemSlug === "aljava");
-assert.equal(aljavasApos2.length, 1, "Segundo arco NÃO cria uma segunda Aljava.");
-const aljavaApos2 = aljavasApos2[0] as unknown as { aljava: { capacidade: number; stacks: { quantidade: number }[] } };
-const totalApos2 = aljavaApos2.aljava.stacks.reduce((s, x) => s + x.quantidade, 0);
-assert.equal(totalApos2, aljavaApos2.aljava.capacidade, "Aljava fica cheia (10 + 10 = 20 > capacidade 15).");
-const estoqueFlechaSimplesApos2 = compraArco2.character.inventario!.find((i) => i.itemSlug === "flecha_simples");
-assert.ok(estoqueFlechaSimplesApos2, "Excedente do segundo kit vira estoque no inventário.");
-assert.equal(estoqueFlechaSimplesApos2!.quantidade, 10 + 10 - aljavaApos2.aljava.capacidade, "Excedente exato (20 - 15 = 5).");
-console.log("27. Segundo arco não duplica Aljava; kit inicial respeita capacidade e excedente vira estoque — OK");
+assert.deepEqual(compraArco1.character.inventario?.map(i => i.itemSlug),
+  [...(semArco.inventario ?? []).map(i => i.itemSlug), arcoCurto.slug]);
+console.log("27. Arco sem pacote declarado preserva inventário e não concede Aljava — OK");
 
 // -------------------------------------------------------------
-// 28. Aljava PODE ser comprada manualmente — um personagem pode ter
-//     várias Aljavas independentes (não empilha por quantidade).
+// 28. Compra explícita de Aljavas preserva instâncias individuais.
 // -------------------------------------------------------------
 const aljavaCatalogo = items.find((i) => i.slug === "aljava");
 assert.ok(aljavaCatalogo, "Item 'aljava' deve existir no catálogo (data-driven, não hardcoded).");
-// compraArco1.character já tem 1 Aljava (criada na compra do arco_curto acima).
-const compraAljavaExtra = purchaseItem({ character: compraArco1.character, item: aljavaCatalogo!, quantidade: 1, walletId: "aretz_informal", nowIso: "2026-07-04T10:02:00.000Z" });
-assert.equal(compraAljavaExtra.ok, true, "Compra manual de Aljava é permitida.");
+const compraAljavaExtra = purchaseItem({ character: compraArco1.character, item: aljavaCatalogo, quantidade: 1, walletId: "aretz_informal", nowIso: "2026-07-04T10:02:00.000Z" });
+assert.equal(compraAljavaExtra.ok, true);
 const aljavasAposCompraExtra = compraAljavaExtra.character.inventario!.filter((i) => i.itemSlug === "aljava");
-assert.equal(aljavasAposCompraExtra.length, 2, "Personagem agora tem 2 Aljavas independentes.");
-const novaAljavaComprada = aljavasAposCompraExtra.find((a) => a.id !== aljavasApos1[0].id) as unknown as { aljava: { stacks: unknown[] } };
-assert.equal(novaAljavaComprada.aljava.stacks.length, 0, "Aljava recém-comprada nasce vazia (não herda o kit da primeira).");
+assert.equal(aljavasAposCompraExtra.length, 1);
+assert.deepEqual(aljavasAposCompraExtra[0].aljava?.stacks, []);
+const compraArco2 = purchaseItem({ character: compraAljavaExtra.character, item: { ...arcoLongo, inclui_na_compra: undefined },
+  quantidade: 1, walletId: "aretz_informal", nowIso: "2026-07-04T10:02:30.000Z", catalog: items });
+assert.equal(compraArco2.ok, true);
+assert.deepEqual(compraArco2.character.inventario?.filter(i => i.itemSlug === "aljava"), aljavasAposCompraExtra);
 // Comprar 2 de uma vez cria 2 instâncias distintas, não uma com quantidade 2.
 const compraDuasAljavas = purchaseItem({ character: semArco, item: aljavaCatalogo!, quantidade: 2, walletId: "aretz_informal", nowIso: "2026-07-04T10:03:00.000Z" });
 assert.equal(compraDuasAljavas.ok, true);

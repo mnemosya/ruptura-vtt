@@ -77,6 +77,7 @@ export interface SpellEffect {
 }
 
 export interface SpellContent {
+  disponivelCatalogo?: boolean;
   id: string;
   slug: string;
   nome: string;
@@ -111,6 +112,7 @@ export function normalizeSpellContent(raw: Record<string, unknown>): SpellConten
   const estatisticasRaw = asRecord(raw.estatisticas) ?? {};
   return {
     id: String(raw.id ?? raw.slug ?? ""),
+    disponivelCatalogo: raw.disponivel_catalogo !== false,
     slug: String(raw.slug ?? raw.id ?? ""),
     nome: String(raw.nome ?? raw.slug ?? "Magia"),
     vertente: String(raw.vertente ?? ""),

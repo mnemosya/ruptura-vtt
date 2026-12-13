@@ -1,6 +1,6 @@
 /** Operação de classe v1.2. Custos e cadências ficam fora dos componentes do Console. */
 import type { Character } from './types';
-import { companionChange, normalizeCompanion, type HuntingCompanion, type CompanionCommand } from './huntingCompanion';
+import { companionChange, normalizeCompanion, type CatalogoCompanheiros, type HuntingCompanion, type CompanionCommand } from './huntingCompanion';
 import { somarPaGastos } from './paGastos';
 import { aplicarTecnico, type TecnicoAcao, type TecnicoEstado } from './tecnicoTela';
 import { aplicarVanguarda, type VanguardaAcao, type VanguardaEstado } from './vanguardaTela';
@@ -71,7 +71,7 @@ export type MarcaPontoFraco = { regiao:string; comp:boolean; compRodada?:number;
 export function focusLimit(p:{ranking:string;subclasse_id?:string}){return reached(p.ranking,'S')?999:(reached(p.ranking,'B')?3:reached(p.ranking,'D')?2:1)+(p.subclasse_id==='coordenador'?(reached(p.ranking,'A')?3:reached(p.ranking,'C')?2:1):0);}
 export function progression(c:Character){return (c as Character & {progressao?:{classe_id:string;subclasse_id?:string;ranking:string}}).progressao;}
 export function classResource(c:Character){const p=progression(c); const r=p?.ranking??'F';switch(p?.classe_id){case 'ancora':return {name:'Intervenções',max:reached(r,'S')?3:reached(r,'B')?2:1,initial:reached(r,'S')?3:reached(r,'B')?2:1,reset:'rodada'};case 'cacador':return {name:'Reserva tática',max:reached(r,'B')?2:1,initial:0,reset:'rodada'};case 'combatente':return {name:'Dados de manobra',max:4,initial:4,reset:'descanso longo',die:reached(r,'S')?10:reached(r,'B')?8:reached(r,'D')?6:4};case 'face':return {name:'Dados guardados',max:reached(r,'D')?3:2,initial:0,reset:reached(r,'B')?'operação':'cena',die:8};case 'infiltrador':return {name:'Brechas',max:reached(r,'S')?5:reached(r,'B')?4:reached(r,'D')?3:2,initial:reached(r,'S')?2:0,reset:'cena'};case 'tecnico':return {name:'Unidades',max:reached(r,'S')?3:reached(r,'B')?2:1,initial:0,reset:'instalação'};default:return {name:'Ímpeto',max:reached(r,'S')?4:reached(r,'D')?3:2,initial:0,reset:'cena'};}}
-export function readClassPlay(c:Character):ClassPlayState {
+export function readClassPlay(c:Character, companheiros?: CatalogoCompanheiros):ClassPlayState {
  const p=progression(c), key=p?.classe_id??'';
  const all=c.metadados?.classe_v12 as Record<string,ClassPlayState>|undefined;
  // Older sheets stored the same class resource under the subclass slug.
@@ -89,7 +89,7 @@ export function readClassPlay(c:Character):ClassPlayState {
  if(p?.classe_id==='combatente'){if(s.scene!==scene){s.marcas={};s.pilha=[];}else if(s.round!==round&&s.marcas){for(const m of Object.values(s.marcas))if(m.comp&&!m.compToken&&(m.compRodada??0)+1<round)m.comp=false;}}
  if(s.scene!==scene){s.scene=scene;delete s.undo;delete s.test;s.uses=Object.fromEntries(Object.entries(s.uses).filter(([k])=>k.startsWith('operation:')||k.startsWith('day:')));s.active={};s.focus=[];s.resource=res.reset==='cena'||p?.classe_id==='cacador'?res.initial:s.resource;if(res.reset==='cena')s.dice=[];if(p?.classe_id==='cacador'&&reached(p.ranking,'S')){s.resource=1;s.selections.dezPassosRodada=String(round);}}
  if(s.round!==round){s.round=round;delete s.undo;s.uses=Object.fromEntries(Object.entries(s.uses).filter(([k])=>!k.startsWith('round:')));if(p?.classe_id==='ancora')s.resource=res.max;if(p?.classe_id==='cacador'){s.resource=Number(s.selections.reservaPendente??0);delete s.selections.reservaPendente;}}
- s.companion=normalizeCompanion(s.companion,p?.ranking??'F',scene,round);
+ s.companion=normalizeCompanion(s.companion,p?.ranking??'F',scene,round,companheiros);
  s.resource=Math.max(0,Math.min(res.max,s.resource));return s;
 }
 /** PA conservados pelo Caçador ao fechar a rodada atual. */
@@ -131,9 +131,9 @@ function nomePassoFace(cmd:ClassCommand,s:ClassPlayState):string|null {
  default:return null;
  }
 }
-export function applyClassCommand(c:Character,cmd:ClassCommand,paMax:number,pvMax?:number):{character:Character;error?:string} {
+export function applyClassCommand(c:Character,cmd:ClassCommand,paMax:number,pvMax?:number, companheiros?: CatalogoCompanheiros):{character:Character;error?:string} {
  const p=progression(c);if(!p)return {character:c,error:'Escolha uma classe'};
- let s=structuredClone(readClassPlay(c));const previous=structuredClone(s);delete previous.undo;const res=classResource(c);let spent=0;let paRestaurado:number|undefined;
+ let s=structuredClone(readClassPlay(c, companheiros));const previous=structuredClone(s);delete previous.undo;const res=classResource(c);let spent=0;let paRestaurado:number|undefined;
  const fail=(error:string)=>({character:c,error});
  if(cmd.type!=='undo')delete s.undo;
  // Combatente: cada passo vai para a pilha do desfazer (até 30), com um nome para o botão.
@@ -145,9 +145,9 @@ export function applyClassCommand(c:Character,cmd:ClassCommand,paMax:number,pvMa
  if(p.classe_id==='vanguarda'&&cmd.type==='vanguarda'){const foto=structuredClone(s);delete foto.pilha;s.pilha=[...(s.pilha??[]),{estado:foto,pa:c.estado_jogo?.pa_gastos??0,nome:cmd.passo}].slice(-30);}
  if(p.classe_id==='tecnico'&&(cmd.type==='tecnico'||cmd.type==='marcarUso')){const foto=structuredClone(s);delete foto.pilha;s.pilha=[...(s.pilha??[]),{estado:foto,pa:c.estado_jogo?.pa_gastos??0,nome:cmd.passo??'Marcação'}].slice(-30);}
  switch(cmd.type){
- case 'companion':{if(p.subclasse_id!=='domador'||!reached(p.ranking,'E'))return fail('Companheiro indisponível');const result=companionChange(s.companion,cmd,p.ranking,s.scene,s.round,s.resource,Math.max(0,paMax-(c.estado_jogo?.pa_gastos??0)));if(result.error)return fail(result.error);if(cmd.operation==='retire'&&s.companion)s.companionHistory=[...(s.companionHistory??[]),{...s.companion,reason:cmd.reason}];s.companion=result.companion;spent=result.spent;s.resource-=result.reserveSpent;s.last=cmd.operation==='action'?`${cmd.name}: custo registrado; resolva a ação na mesa`:cmd.operation==='command'?'Comando':undefined;break;}
+ case 'companion':{if(p.subclasse_id!=='domador'||!reached(p.ranking,'E'))return fail('Companheiro indisponível');const result=companionChange(s.companion,cmd,p.ranking,s.scene,s.round,s.resource,Math.max(0,paMax-(c.estado_jogo?.pa_gastos??0)),companheiros);if(result.error)return fail(result.error);if(cmd.operation==='retire'&&s.companion)s.companionHistory=[...(s.companionHistory??[]),{...s.companion,reason:cmd.reason}];s.companion=result.companion;spent=result.spent;s.resource-=result.reserveSpent;s.last=cmd.operation==='action'?`${cmd.name}: custo registrado; resolva a ação na mesa`:cmd.operation==='command'?'Comando':undefined;break;}
  case 'cycle':{s.uses=Object.fromEntries(Object.entries(s.uses).filter(([k])=>!k.startsWith(cmd.cycle+':')));if(cmd.cycle==='operation'&&p.classe_id==='face'&&reached(p.ranking,'B')){s.dice=[];delete s.test;}s.last=cmd.cycle==='operation'?'Nova operação: usos da operação renovados':'Novo dia: usos diários renovados';break;}
- case 'undo':{const u=readClassPlay(c).undo;if(!u||u.paAfter!==(c.estado_jogo?.pa_gastos??0))return fail('Outra ação já alterou os PA');s=u.state;spent=u.paBefore-u.paAfter;break;}
+ case 'undo':{const u=readClassPlay(c, companheiros).undo;if(!u||u.paAfter!==(c.estado_jogo?.pa_gastos??0))return fail('Outra ação já alterou os PA');s=u.state;spent=u.paBefore-u.paAfter;break;}
  // Combatente: gastos de Dado de Manobra com o valor rolado, marcas de uso e Ponto Fraco.
  // Limites "1× por rodada" só ficam registrados em `uses`; nunca bloqueiam (o narrador pode não passar rodada).
  case 'gastarManobra':{if(p.classe_id!=='combatente')return fail('Dados de Manobra indisponíveis');if(cmd.uso==='round:impulso'&&s.uses['round:impulso'])return fail('Impulso Contínuo já usado nesta rodada');const livres=[0,1,2,3].filter(i=>!(s.spentDice??[]).includes(i));if(!cmd.itens.length||cmd.itens.length>livres.length)return fail('Dados de Manobra insuficientes');if(cmd.itens.some(x=>!Number.isInteger(x.valor)||x.valor<1||x.valor>(res.die??4)))return fail('Resultado de dado inválido');const valores=[...(s.valoresDados??[null,null,null,null])];cmd.itens.forEach((x,k)=>{const idx=livres[k];s.spentDice=[...(s.spentDice??[]),idx];valores[idx]=x.valor;s.gastos=[...(s.gastos??[]),{idx,nome:x.nome,valor:x.valor,texto:x.texto}];});s.valoresDados=valores;s.resource=4-(s.spentDice??[]).length;if(cmd.uso)s.uses[cmd.uso]=(s.uses[cmd.uso]??0)+1;s.last=cmd.itens.map(x=>x.nome).join(' + ');break;}
@@ -194,13 +194,13 @@ export function applyClassCommand(c:Character,cmd:ClassCommand,paMax:number,pvMa
  }
  // Telas de classe: o comando traz o custo (ou o desconto, se negativo) em PA; o DESFAZER devolve o PA de antes do passo.
  if('pa' in cmd&&typeof cmd.pa==='number')spent+=cmd.pa;
- const paBefore=c.estado_jogo?.pa_gastos??0, credit=p.classe_id==='cacador'?readClassPlay(c).resource:0;
+ const paBefore=c.estado_jogo?.pa_gastos??0, credit=p.classe_id==='cacador'?readClassPlay(c, companheiros).resource:0;
  // Undo devolve exatamente o que saiu: o gasto além do teto não acumulou, então não volta.
  const paAfter=paRestaurado!==undefined?paRestaurado:cmd.type==='undo'?paBefore+spent:somarPaGastos(paBefore,spent,paMax,credit);
  if(cmd.type==='companion'||cmd.type==='use'||cmd.type==='reserve'||cmd.type==='reserveSet'||cmd.type==='unit'||cmd.type==='swapFocus'||(cmd.type==='spend'&&p.classe_id==='cacador'))s.undo={state:previous,paBefore,paAfter};
  // Orientações Coordenadas acompanham a Intervenção que as gerou: não
  // viram o novo "desfazer" (recuperar a Intervenção desfaz as duas).
- if(cmd.type==='use'&&cmd.id==='orientar'){const before=readClassPlay(c);if(before.undo)s.undo=before.undo;else delete s.undo;s.last=before.last;}
+ if(cmd.type==='use'&&cmd.id==='orientar'){const before=readClassPlay(c, companheiros);if(before.undo)s.undo=before.undo;else delete s.undo;s.last=before.last;}
  const key=p.classe_id;return {character:{...c,estado_jogo:{...c.estado_jogo,pa_gastos:paAfter},metadados:{...c.metadados,schema_version:c.metadados?.schema_version??1,classe_v12:{...(c.metadados?.classe_v12 as Record<string,ClassPlayState>??{}),[key]:s}}}};
 }
 export function resetClassLongRest(c:Character):Character {const all=c.metadados?.classe_v12 as Record<string,ClassPlayState>|undefined;if(!all)return c;const combatKeys=['acrobata','brutalista','dissecador','mago_de_batalha','combatente'];return {...c,metadados:{...c.metadados!,classe_v12:Object.fromEntries(Object.entries(all).map(([key,s])=>[key,combatKeys.includes(key)?{...s,resource:4,spentDice:[],valoresDados:[null,null,null,null],gastos:[],pilha:[]}:s]))}};}

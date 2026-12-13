@@ -14,6 +14,7 @@
  * na cena em que se aplicam, a partir do ranking em que são liberadas.
  */
 
+import catalogoLegado from "../../../content/v12/db_acoes_v1_2.json";
 import type { Character } from "./types";
 import { getActionItemRequirements, normalizeConditionSlug, type ActionItemContext, type CombatActionContent } from "./actionConsole";
 import { SUBCLASS_ACTIONS, progression, reached, type ClassAction } from "./classManagement";
@@ -80,6 +81,38 @@ export interface AcaoV12 {
 export interface CatalogoAcoesV12 {
   grupos: Record<CenaAcao, { slug: string; nome: string }[]>;
   acoes: AcaoV12[];
+}
+
+
+/** O catálogo histórico define as famílias e opções do executor. Dados
+ * publicados do Novo Livro sobrepõem texto e custos comprovados pelo adaptador. */
+export function catalogoAcoesPublicadas(publicadas: readonly CombatActionContent[] = []): CatalogoAcoesV12 {
+  const base = catalogoLegado as unknown as CatalogoAcoesV12;
+  const porSlug = new Map(publicadas.filter(acao => acao.fonteRevisada).map(acao => [acao.slug, acao]));
+  if (!porSlug.size) return base;
+  const pa = (atual?: CombatActionContent) => {
+    const custo = atual?.custo as { tipo?: string; valor?: unknown } | undefined;
+    return custo?.tipo === "pa" && typeof custo.valor === "number" && Number.isSafeInteger(custo.valor) && custo.valor >= 0
+      ? custo.valor : undefined;
+  };
+  return { ...base, acoes: base.acoes.flatMap(acao => {
+    const atual = porSlug.get(acao.slug);
+    if (atual?.disponivelCatalogo === false) return [];
+    if (acao.slug === "sacar_guardar_trocar") {
+      const fontes = [porSlug.get("sacar_rapido"), porSlug.get("sacar_dificil")];
+      if (fontes.every(f => f?.descricao_longa)) {
+        return [{ ...acao, descricao: fontes.map(f => f!.descricao_longa).join("\n\n"),
+          opcoes: acao.opcoes?.map((opcao, i) => ({ ...opcao, descricao: undefined,
+            custo: { ...opcao.custo, pa: pa(fontes[i]) ?? opcao.custo.pa },
+          })),
+        }];
+      }
+    }
+    if (!atual) return [acao];
+    const custo = pa(atual);
+    return [{ ...acao, nome: atual.nome, descricao: atual.descricao_longa ?? acao.descricao,
+      custo: atual.custoPainel ?? (custo === undefined ? acao.custo : { ...acao.custo, pa: custo }) }];
+  }) };
 }
 
 export interface AvisoAcao {

@@ -50,7 +50,7 @@ function leadCaracteristicas(features: Caracteristica[]): string {
   return `Você adquire as características ${nomes.join(", ")}.`;
 }
 
-function dossieClasse(classe: ClassContentV12, subclasses: SubclassContentV12[]): DossieClasse {
+export function dossieClasse(classe: ClassContentV12, subclasses: SubclassContentV12[]): DossieClasse {
   return {
     role: classe.papel_principal,
     sec: classe.papeis_secundarios.join(", "),

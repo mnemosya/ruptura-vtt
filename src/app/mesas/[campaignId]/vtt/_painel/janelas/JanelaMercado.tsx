@@ -67,7 +67,7 @@ export function JanelaMercado({ campaignId, onFechar }: {
   const produtos = useMemo(() => {
     if (!catalogo) return [];
     const api = { catalogo, glossario, propriedadesCatalogo: propriedades };
-    return [...catalogo.values()].filter(m => (m.preco ?? 0) > 0).map(m => produtoDoModelo(api, m));
+    return [...catalogo.values()].filter(m => m.disponivelCatalogo !== false && (m.preco ?? 0) > 0).map(m => produtoDoModelo(api, m));
   }, [catalogo, glossario, propriedades]);
   const carga = personagem && catalogo ? resumoDeCarga(personagem, catalogo) : null;
   const saldo = personagem ? personagem.carteira?.aretz_informal ?? 0 : null;

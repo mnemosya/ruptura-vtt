@@ -12,10 +12,15 @@ export interface CompanionModelAcao {
   nome: string;
   /** Ausente para ações do tipo Reação (a fonte não define custo de PA para elas — nunca inventado). */
   custoPA?: number;
+  umaVezPorRodada?: boolean;
   descricao: string;
 }
 
 export interface CompanionModelSummary {
+  id?: string;
+  fonteRevisada?: boolean;
+  pdMaximo?: number;
+  sistemasTexto?: string;
   slug: string;
   nome: string;
   categoria: "drone" | "robo";
@@ -44,10 +49,15 @@ export function normalizeCompanionModel(raw: Record<string, unknown>): Companion
     .map((item) => ({
       nome: typeof item.nome === "string" ? item.nome : "Ação",
       custoPA: typeof item.custoPA === "number" ? item.custoPA : undefined,
+      umaVezPorRodada: item.umaVezPorRodada === true,
       descricao: typeof item.descricao === "string" ? item.descricao : "",
     }));
 
   return {
+    id: typeof raw.id === "string" ? raw.id : undefined,
+    fonteRevisada: raw.catalogo_notion === "1.5",
+    pdMaximo: typeof raw.pd_maximo === "number" ? raw.pd_maximo : undefined,
+    sistemasTexto: typeof raw.sistemas_texto === "string" ? raw.sistemas_texto : undefined,
     slug,
     nome: typeof raw.nome === "string" && raw.nome.trim() !== "" ? raw.nome : slug || "Modelo sem nome",
     categoria,
@@ -55,7 +65,8 @@ export function normalizeCompanionModel(raw: Record<string, unknown>): Companion
     raridade: typeof raw.raridade === "string" ? raw.raridade : undefined,
     descricaoCurta: typeof raw.descricao_curta === "string" ? raw.descricao_curta : undefined,
     descricaoLonga: typeof raw.descricao_longa === "string" ? raw.descricao_longa : undefined,
-    espacosTexto: typeof camposNotion?.["Espaços"] === "string" ? camposNotion["Espaços"] : undefined,
+    espacosTexto: typeof raw.espacos_texto === "string" ? raw.espacos_texto
+      : typeof camposNotion?.["Espaços"] === "string" ? camposNotion["Espaços"] : undefined,
     paMaximo: typeof raw.pa_maximo === "number" ? raw.pa_maximo : undefined,
     acoes,
   };

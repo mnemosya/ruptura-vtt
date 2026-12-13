@@ -14,6 +14,7 @@ export interface CapturaCompendioV15 {
   raiz: string;
   processamento: string;
   capturadaEm: string;
+  raizEditadoEm?: string;
   indice: BlocoNotion[];
   paginas: Record<string, PaginaCapturada>;
   correspondencias?: CorrespondenciaCompendio[];
@@ -24,13 +25,13 @@ const processamento = versaoProcessamento(fonte);
 const idNotion = /^[a-f0-9]{32}$/;
 const hashJson = (valor: unknown) => createHash("sha256").update(JSON.stringify(valor)).digest("hex");
 
-function lerCapitulos(indice: BlocoNotion[]) {
+function lerCapitulos(indice: BlocoNotion[], primeira: boolean) {
   const partes = indice.filter((bloco) => bloco.type === "heading_1");
   const secoes = partes.map((bloco) => {
     const dados = bloco.heading_1 as { rich_text?: Parameters<typeof converterTexto>[0] } | undefined;
     return converterTexto(dados?.rich_text).map((t) => t.texto).join("").trim();
   });
-  if (partes.length !== fonte.fimDasPartes.length || secoes.some((s) => !s) || new Set(secoes).size !== partes.length) {
+  if ((primeira ? partes.length !== fonte.fimDasPartes.length : partes.length === 0) || secoes.some((s) => !s) || new Set(secoes).size !== partes.length) {
     throw new Error("Inventário inválido: são esperadas sete Partes distintas.");
   }
 
@@ -38,10 +39,10 @@ function lerCapitulos(indice: BlocoNotion[]) {
   const ids = entradas.map((e) => e.notionPageId);
   const numerados = entradas.filter((e) => separarNumero(e.tituloPagina).numero !== null);
   if (ids.some((id) => !idNotion.test(id)) || new Set(ids).size !== ids.length
-    || numerados.length !== fonte.capitulos.length) {
+    || !numerados.length || (primeira && numerados.length !== fonte.capitulos.length)) {
     throw new Error("Inventário inválido: são esperados 42 capítulos numerados com IDs únicos.");
   }
-  numerados.forEach((entrada, i) => {
+  if (primeira) numerados.forEach((entrada, i) => {
     const parte = fonte.fimDasPartes.findIndex((fim) => i < fim);
     if (entrada.notionPageId !== fonte.capitulos[i] || separarNumero(entrada.tituloPagina).numero !== i + 1
       || entrada.secao !== secoes[parte]) {
@@ -55,7 +56,7 @@ function lerCapitulos(indice: BlocoNotion[]) {
   return entradas;
 }
 
-function descobrirSubpaginas(pageId: string, blocos: BlocoNotion[]): string[] {
+function descobrirSubpaginas(pageId: string, blocos: BlocoNotion[], primeira: boolean): string[] {
   const alvos: string[] = [];
   const galeriasVistas = new Set<string>();
   const ids = new Set<string>();
@@ -81,8 +82,8 @@ function descobrirSubpaginas(pageId: string, blocos: BlocoNotion[]): string[] {
         }
         const registros = bloco.linhas.map((linha) => semHifens(linha.id));
         const esperados: readonly string[] = galeria.paginas;
-        if (registros.length !== esperados.length || new Set(registros).size !== registros.length
-          || registros.some((registro) => !esperados.includes(registro))) {
+        if (new Set(registros).size !== registros.length || !registros.length
+          || (primeira && (registros.length !== esperados.length || registros.some((registro) => !esperados.includes(registro))))) {
           throw new Error(`Inventário divergente na galeria ${id}. Esperados: ${esperados.join(", ")}. Recebidos: ${registros.join(", ")}.`);
         }
         galeriasVistas.add(id);
@@ -112,11 +113,12 @@ function conferirPagina(id: string, pagina: PaginaCapturada | undefined): assert
   }
 }
 
-/** Lê cada página uma vez. Uma falha descarta a coleta inteira, sem cache incremental. */
-export async function coletarCompendioV15(notion: ClienteNotion): Promise<CapturaCompendioV15> {
+/** Coleta e valida o livro completo. O leitor pode reutilizar checkpoints privados. */
+export async function coletarCompendioV15(notion: ClienteNotion, primeira = true): Promise<CapturaCompendioV15> {
   if (versaoProcessamento(notion.configuracao) !== processamento) throw new Error("Leitor fora da configuração v1.5.");
+  const raizInicial = await notion.pagina(fonte.raiz);
   const indice = await notion.blocos(fonte.raiz);
-  const entradas = lerCapitulos(indice);
+  const entradas = lerCapitulos(indice, primeira);
   const paginas: CapturaCompendioV15["paginas"] = {};
   const fila = new Map(entradas.map((e) => [e.notionPageId, 0]));
   for (const [id, profundidade] of fila) {
@@ -124,7 +126,7 @@ export async function coletarCompendioV15(notion: ClienteNotion): Promise<Captur
     try {
       const pagina = { ...await notion.pagina(id), blocos: await notion.blocos(id) };
       conferirPagina(id, pagina);
-      for (const subpagina of descobrirSubpaginas(id, pagina.blocos)) {
+      for (const subpagina of descobrirSubpaginas(id, pagina.blocos, primeira)) {
         if (fila.has(subpagina)) continue;
         if (profundidade >= fonte.profundidadeMaximaSubpaginas) {
           throw new Error(`Limite entre páginas excedido em ${subpagina}.`);
@@ -136,21 +138,50 @@ export async function coletarCompendioV15(notion: ClienteNotion): Promise<Captur
       throw new Error(`Falha ao coletar a página ${id}.`, { cause: causa });
     }
   }
-  const captura = { raiz: fonte.raiz, processamento, capturadaEm: new Date().toISOString(), indice, paginas };
-  validarCaptura(captura);
+  const captura = { raiz: fonte.raiz, processamento, capturadaEm: new Date().toISOString(),
+    raizEditadoEm: raizInicial.editadoEm, indice, paginas };
+  validarCaptura(captura, primeira);
+  await conferirRevisaoCapturada(notion, captura);
   return captura;
+}
+
+export async function conferirRevisaoCapturada(notion: ClienteNotion, captura: CapturaCompendioV15) {
+  for (const [id, pagina] of Object.entries(captura.paginas)) {
+    if ((await notion.pagina(id)).editadoEm !== pagina.editadoEm) {
+      throw new Error(`A página ${id} mudou durante a coleta ou preparação.`);
+    }
+  }
+  if (notion.registrosGaleria) {
+    for (const galeria of fonte.galerias) {
+      const blocos = [...captura.paginas[galeria.capitulo].blocos];
+      let bloco: BlocoNotion | undefined;
+      while (blocos.length && !bloco) {
+        const candidato = blocos.pop()!;
+        if (semHifens(candidato.id) === galeria.bloco) bloco = candidato;
+        else blocos.push(...candidato.filhos ?? []);
+      }
+      const capturados = bloco?.linhas?.map(linha => semHifens(linha.id));
+      const vigentes = await notion.registrosGaleria(galeria.bloco);
+      if (!capturados || vigentes.length !== capturados.length || vigentes.some((id, i) => id !== capturados[i])) {
+        throw new Error(`A galeria ${galeria.bloco} mudou durante a coleta ou preparação.`);
+      }
+    }
+  }
+  if ((await notion.pagina(captura.raiz)).editadoEm !== captura.raizEditadoEm) {
+    throw new Error("O índice mudou durante a coleta ou preparação.");
+  }
 }
 
 type PaginaPlanejada = { id: string; pai: string | null; secao: string; numero: number | null };
 
-function validarCaptura(captura: CapturaCompendioV15) {
+function validarCaptura(captura: CapturaCompendioV15, primeira: boolean) {
   if (captura.raiz !== fonte.raiz || captura.processamento !== processamento) {
     throw new Error("Captura de fonte ou versão de conversor diferente. Faça uma coleta integral.");
   }
   if (!Number.isFinite(Date.parse(captura.capturadaEm)) || !Array.isArray(captura.indice) || !captura.paginas) {
     throw new Error("Captura v1.5 incompleta.");
   }
-  const capitulos = lerCapitulos(captura.indice);
+  const capitulos = lerCapitulos(captura.indice, primeira);
   const pais = new Map<string, string | null>(capitulos.map((e) => [e.notionPageId, null]));
   const plano: PaginaPlanejada[] = [];
   const duplicatas: { pai: string; pagina: string }[] = [];
@@ -158,7 +189,7 @@ function validarCaptura(captura: CapturaCompendioV15) {
   function visitar(pagina: PaginaPlanejada, caminho: readonly string[]) {
     conferirPagina(pagina.id, captura.paginas[pagina.id]);
     plano.push(pagina);
-    const subs = descobrirSubpaginas(pagina.id, captura.paginas[pagina.id].blocos);
+    const subs = descobrirSubpaginas(pagina.id, captura.paginas[pagina.id].blocos, primeira);
     for (const id of subs) {
       if (caminho.includes(id)) throw new Error(`Ciclo de páginas: ${[...caminho, id].join(" → ")}.`);
       if (pais.has(id)) {
@@ -195,17 +226,29 @@ export interface HashPaginaCandidata {
 }
 
 /** Converte somente uma captura integral validada. A saída ainda requer revisão de mídia e conteúdo. */
-export function prepararCompendioV15(captura: CapturaCompendioV15, commit: string, anterior: readonly HashPaginaCandidata[] = []) {
-  const { plano, duplicatas } = validarCaptura(captura);
-  if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error("Informe o commit de origem do conversor.");
+export function prepararCompendioV15(captura: CapturaCompendioV15, commit: string | null, anterior: readonly HashPaginaCandidata[] = [], primeira = true) {
+  const { plano, duplicatas } = validarCaptura(captura, primeira);
+  if (commit !== null && !/^[a-f0-9]{40}$/.test(commit)) throw new Error("Informe o commit de origem do conversor.");
 
+  const galeriaDaPagina = new Map<string, number>();
+  fonte.galerias.forEach(({ capitulo, bloco }, indice) => {
+    const restantes = [...captura.paginas[capitulo].blocos];
+    while (restantes.length) {
+      const atual = restantes.pop()!;
+      if (semHifens(atual.id) === bloco) {
+        for (const linha of atual.linhas ?? []) galeriaDaPagina.set(semHifens(linha.id), indice);
+        break;
+      }
+      restantes.push(...atual.filhos ?? []);
+    }
+  });
   const familias = new Map<string, FamiliaEditorial>();
   const documentos: CapituloCompendio[] = plano.map(({ id, pai, secao, numero }, ordem) => {
     const pagina = captura.paginas[id];
-    const familia: FamiliaEditorial = (fonte.galerias[0].paginas as readonly string[]).includes(id) ? "classe"
-      : (fonte.galerias[1].paginas as readonly string[]).includes(id) ? "vertente"
-      : numero === 15 ? "condicoes" : numero === 21 ? "combate"
-      : (numero !== null && numero >= 31 && numero <= 39) || (pai && familias.get(pai) === "lore") ? "lore" : "regras";
+    const familia: FamiliaEditorial = galeriaDaPagina.get(id) === 0 ? "classe"
+      : galeriaDaPagina.get(id) === 1 ? "vertente"
+      : id === fonte.capitulos[14] ? "condicoes" : id === fonte.capitulos[20] ? "combate"
+      : (fonte.capitulos.slice(30, 39) as readonly string[]).includes(id) || (pai && familias.get(pai) === "lore") ? "lore" : "regras";
     familias.set(id, familia);
     const convertida = converterBlocos(pagina.blocos, familia);
     const referencias = referenciasDosBlocos(convertida.blocos);
@@ -247,7 +290,7 @@ export function prepararCompendioV15(captura: CapturaCompendioV15, commit: strin
         card.imagem = capas.get(card.pageId) ?? null;
       }
     }
-    if (galeriaEsperada.paginas.some((id) => !exibidos.has(id))) {
+    if (!exibidos.size || (primeira && galeriaEsperada.paginas.some((id) => !exibidos.has(id)))) {
       throw new Error(`A conversão perdeu a galeria da página ${documento.notionPageId}.`);
     }
   }

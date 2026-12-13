@@ -30,9 +30,8 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, Crosshair, LayoutGrid, List, Star, Sword, X } from "lucide-react";
-import catalogoJson from "../../../../../content/v12/db_acoes_v1_2.json";
 import {
-  buscarAcoes, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type OpcaoAcaoV12, type CatalogoAcoesV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
+  buscarAcoes, catalogoAcoesPublicadas, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type OpcaoAcaoV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
 } from "../../../../lib/character/abaAcoes";
 import { ehCuraHabilidade } from "../../../../lib/character/classAbilityLog";
 import { oxanium } from "../../../_design/oxanium";
@@ -48,7 +47,6 @@ import { IconeLinhaLista, LinhaLista } from "./LinhaLista";
 import { ModalFichaHud } from "./hud/EquipamentoHud";
 import { BuscaHud } from "./hud/BuscaHud";
 
-const CATALOGO = catalogoJson as unknown as CatalogoAcoesV12;
 const NOME_CENA: Record<CenaAcao, string> = { combate: "Combate", investigacao: "Investigação", trama: "Trama" };
 const COR_CENA: Record<CenaAcao, string> = { combate: "#ff8a1f", investigacao: "#c578d9", trama: "#00d4ff" };
 // Cor por tipo de ação; grupos sem entrada caem na cor da cena.
@@ -67,7 +65,7 @@ const CHAVE_CENA = "ruptura:acoes:cena";
 const CHAVE_VISAO = "ruptura:acoes:visao-v2";
 type Visao = "cartao" | "lista";
 
-type AcoesApi = Pick<ConsoleApi, "character" | "derivados" | "catalogo" | "glossario" | "regras" | "somenteLeitura" | "ajustarPa" | "ajustarReacoes" | "adicionarCondicao" | "removerCondicao">;
+type AcoesApi = Pick<ConsoleApi, "acoesPublicadas" | "character" | "derivados" | "catalogo" | "glossario" | "regras" | "somenteLeitura" | "ajustarPa" | "ajustarReacoes" | "adicionarCondicao" | "removerCondicao">;
 
 function lerLocal<T>(chave: string, padrao: T): T {
   try {
@@ -173,7 +171,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
   }, [api.regras]);
 
   const ataques = useMemo(() => ataquesDaFicha(api, nomePericia), [api, nomePericia]);
-  const aba = useMemo(() => montarAbaAcoes(CATALOGO, api.character, {
+  const aba = useMemo(() => montarAbaAcoes(catalogoAcoesPublicadas(api.acoesPublicadas), api.character, {
     paMax: api.derivados.pa_max,
     reacoesPorRodada: api.derivados.reacoes_por_rodada,
     ataques,

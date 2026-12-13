@@ -67,6 +67,7 @@ import {
 // ---------------------------------------------------------------------
 
 export interface ItemContent {
+  disponivelCatalogo?: boolean;
   /** Pais declarados pelo catálogo para apresentação dos complementos. */
   marketEscalpoSlugs?: string[];
   id: string;
@@ -224,6 +225,7 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
     marketEscalpoSlugs: asRecord(raw.vinculos_sugeridos)?.content_type === "escalpo"
       ? asStringArray(asRecord(raw.vinculos_sugeridos)?.slugs) : undefined,
     id: String(raw.id ?? raw.slug ?? ""),
+    disponivelCatalogo: raw.disponivel_catalogo !== false,
     slug: String(raw.slug ?? raw.id ?? ""),
     nome: String(raw.nome ?? raw.slug ?? "Item"),
     categoria: String(raw.categoria ?? ""),
@@ -1126,6 +1128,10 @@ export function purchaseItem(params: {
   const carteira: Wallet = character.carteira ?? { aretz_informal: 0, cdi: 0, cdi_craqueada: 0 };
   const saldoAtual = carteira[walletId];
 
+  if (item.disponivelCatalogo === false) {
+    return { character, ok: false, reason: "Item retirado do catálogo de compras.",
+      totalCost, walletBefore: saldoAtual, walletAfter: saldoAtual };
+  }
   if (totalCost > saldoAtual && !params.permitirSaldoInsuficiente) {
     return {
       character,
@@ -1220,7 +1226,7 @@ export function purchaseItem(params: {
         municaoAtual: isCarregador && item.municaoMax != null ? 0 : undefined,
       };
 
-  // Arcos: criar Aljava compartilhada na primeira compra; adicionar kit inicial à Aljava.
+  // Suportes são adquiridos à parte. Um pacote explicitamente incluído vai para o estoque.
   let nextCharacterBase: Character = {
     ...character,
     carteira: { ...carteira, [walletId]: walletAfter },
@@ -1362,7 +1368,7 @@ export function installRuneOnItem(params: {
     return { character, ok: false, reason: "Item não encontrado no inventário.", compatibility: "unknown" };
   }
 
-  if (rune.status === "archived" || rune.status === "draft") return {character,ok:false,reason:"Runa retirada do catálogo de instalação.",compatibility:"incompatible"};
+  if (rune.status === "archived" || rune.status === "draft" || rune.raw.disponivel_catalogo === false) return {character,ok:false,reason:"Runa retirada do catálogo de instalação.",compatibility:"incompatible"};
   const compatibility = getRuneCompatibility(itemContent ?? { categoria: instance.categoria, subtipo: instance.subtipo }, rune);
   if (compatibility === "incompatible") {
     return { character, ok: false, reason: "Runa incompatível com este item.", compatibility };

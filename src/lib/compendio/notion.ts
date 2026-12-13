@@ -20,6 +20,10 @@ export interface ClienteNotion {
   blocos(id: string): Promise<BlocoNotion[]>;
   /** Quantas requisições foram feitas (para o relatório). */
   requisicoes(): number;
+  /** Relê somente a composição e a ordem de uma das galerias configuradas. */
+  registrosGaleria?(id: string): Promise<string[]>;
+  /** Recupera uma URL de arquivo renovada para um bloco conhecido. */
+  imagem?(id: string): Promise<string | undefined>;
 }
 
 interface PaginaNotion {
@@ -107,6 +111,17 @@ export function criarClienteNotion(token?: string, opcoes: OpcoesClienteNotion =
       return { id: p.id, titulo: (prop?.title ?? []).map((t) => t.plain_text).join(""), editadoEm: p.last_edited_time };
     },
     blocos: filhosDe,
+    async registrosGaleria(id) {
+      const galeria = configuracao.versao === "1.5" && configuracao.galerias.find(g => g.bloco === id);
+      if (!galeria) throw new Error("Galeria fora da configuração.");
+      const linhas = await linhasDoBanco(`/data_sources/${galeria.fonte}/query`);
+      return linhas.map(linha => semHifens(linha.id));
+    },
+    async imagem(id) {
+      const b = await chamar<BlocoNotion>(`/blocks/${id}`);
+      const imagem = b.type === "image" ? b.image as { file?: { url?: string } } : undefined;
+      return imagem?.file?.url;
+    },
     requisicoes,
   };
 }

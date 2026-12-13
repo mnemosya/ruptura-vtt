@@ -63,7 +63,7 @@ export function SpellsTab({
   const [expandido, setExpandido] = useState<Record<string, boolean>>({});
   // fusaoSelecionada[slug da principal] = slug da segunda magia a fundir
 
-  const publicadas = spells.filter((s) => s.status === "published");
+  const publicadas = spells.filter((s) => s.status === "published" && (s.disponivelCatalogo !== false || magiasAprendidas.some(a => a.spellSlug === s.slug)));
   const vertentesConhecidas = getKnownVertentes({ magias_aprendidas: magiasAprendidas }, publicadas);
   const todasVertentes = [...new Set(publicadas.map((s) => s.vertente))].sort();
   const vertentesVisiveis = sheetMode === "jogo" ? vertentesConhecidas : todasVertentes;
