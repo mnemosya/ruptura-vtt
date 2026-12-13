@@ -20,6 +20,7 @@ create table public.ruptura_livro_revisoes (
 );
 alter table public.ruptura_livro_revisoes enable row level security;
 revoke all on public.ruptura_livro_revisoes from public, anon, authenticated;
+grant select, insert on public.ruptura_livro_revisoes to service_role;
 
 create or replace function public.ativar_livro_ruptura(
   esperada text, revisao text, manifesto jsonb, documentos jsonb
@@ -36,6 +37,9 @@ begin
   select * into pacote from public.content_packs where id = id_pacote for update;
   if pacote.content_hash is distinct from esperada then
     raise exception 'A revisão publicada mudou durante a coleta';
+  end if;
+  if pacote.manifest->>'sincronizacaoPausada' = 'true' then
+    raise exception 'A sincronização está pausada após a reversão';
   end if;
   if jsonb_typeof(documentos) is distinct from 'array' or jsonb_array_length(documentos) = 0 then
     raise exception 'Revisão vazia';
