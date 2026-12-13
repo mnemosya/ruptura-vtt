@@ -65,7 +65,7 @@ function gravarUltimoLido(destino: DestinoLivro, versao?: string) {
   }
 }
 
-export function LivroCodex({ campaignId, inicial, buscaInicial = "", onClose }: { campaignId: string | null; inicial?: DestinoLivro | null; buscaInicial?: string; onClose: () => void }) {
+export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abrirMochilaNoMercado, onClose }: { campaignId: string | null; inicial?: DestinoLivro | null; buscaInicial?: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; onClose: () => void }) {
   const [montado, setMontado] = useState(false);
   const [fechando, setFechando] = useState(false);
   const solicitarFechamento = useCallback(() => setFechando(true), []);
@@ -73,13 +73,13 @@ export function LivroCodex({ campaignId, inicial, buscaInicial = "", onClose }: 
   if (!montado) return null;
   return createPortal(
     <Shell className="fj-shell--livro" rotulo="Compêndio de RUPTURA" onClose={solicitarFechamento} fechando={fechando} onSaidaConcluida={onClose}>
-      <Livro campaignId={campaignId} inicial={inicial ?? null} buscaInicial={buscaInicial} onClose={solicitarFechamento} />
+      <Livro campaignId={campaignId} inicial={inicial ?? null} buscaInicial={buscaInicial} versao={versao} abrirMochilaNoMercado={abrirMochilaNoMercado} onClose={solicitarFechamento} />
     </Shell>,
     document.body,
   );
 }
 
-function Livro({ campaignId, inicial, buscaInicial, onClose }: { campaignId: string | null; inicial: DestinoLivro | null; buscaInicial: string; onClose?: () => void }) {
+function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercado, onClose }: { campaignId: string | null; inicial: DestinoLivro | null; buscaInicial: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; onClose?: () => void }) {
   const [linhas, setLinhas] = useState<LinhaCapitulo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pedido, setAtual] = useState<DestinoLivro | null>(inicial);
@@ -171,7 +171,7 @@ function Livro({ campaignId, inicial, buscaInicial, onClose }: { campaignId: str
 
   useEffect(() => {
     let vivo = true;
-    void listarCapitulosAction(campaignId).then((r) => {
+    void listarCapitulosAction(campaignId, versao).then((r) => {
       if (!vivo) return;
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível carregar o Compêndio.");
       setLinhas(r.dados);
@@ -181,7 +181,7 @@ function Livro({ campaignId, inicial, buscaInicial, onClose }: { campaignId: str
       setUltimoLido(ultimo && r.dados.some((c) => c.pageId === ultimo.pageId) ? ultimo : null);
     });
     return () => { vivo = false; };
-  }, [campaignId]);
+  }, [campaignId, versao]);
 
   const capitulo = atual ? capitulos.get(atual.pageId) ?? null : null;
 
@@ -196,7 +196,7 @@ function Livro({ campaignId, inicial, buscaInicial, onClose }: { campaignId: str
     if (!linhas || !atual || capitulos.has(atual.pageId)) return;
     let vivo = true;
     setCarregando(true);
-    void abrirCapituloAction(campaignId, atual.pageId).then((r) => {
+    void abrirCapituloAction(campaignId, atual.pageId, versao).then((r) => {
       if (!vivo) return;
       setCarregando(false);
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível abrir o capítulo.");
@@ -204,27 +204,27 @@ function Livro({ campaignId, inicial, buscaInicial, onClose }: { campaignId: str
       setCapitulos((m) => new Map(m).set(atual.pageId, imagensDoCapitulo(r.dados!)));
     });
     return () => { vivo = false; };
-  }, [atual, capitulos, campaignId, linhas]);
+  }, [atual, capitulos, campaignId, linhas, versao]);
 
   // Numa subpágina, o índice mostra a árvore do capítulo raiz: carrega o raiz também.
   const raizAtual = atual && linhas ? capituloRaiz(linhas, atual.pageId) : null;
   useEffect(() => {
     if (!raizAtual || raizAtual === atual?.pageId || capitulos.has(raizAtual)) return;
     let vivo = true;
-    void abrirCapituloAction(campaignId, raizAtual).then((r) => {
+    void abrirCapituloAction(campaignId, raizAtual, versao).then((r) => {
       if (vivo && r.ok && r.dados) setCapitulos((m) => new Map(m).set(raizAtual, imagensDoCapitulo(r.dados!)));
     });
     return () => { vivo = false; };
-  }, [raizAtual, atual, capitulos, campaignId]);
+  }, [raizAtual, atual, capitulos, campaignId, versao]);
 
   // A busca no texto corrido só carrega o livro inteiro na primeira vez que alguém procura.
   useEffect(() => {
     if (busca.trim().length < 2 || textos || pedindoTextos.current) return;
     pedindoTextos.current = true;
-    void textosDoLivroAction(campaignId).then((r) => {
+    void textosDoLivroAction(campaignId, versao).then((r) => {
       if (r.ok && r.dados) setTextos(new Map(r.dados));
     });
-  }, [busca, textos, campaignId]);
+  }, [busca, textos, campaignId, versao]);
 
   const { scroller, active } = useIndiceAtivo(capitulo?.notionPageId ?? null);
   // Esc pela pilha de camadas. O livro inteiro é a camada do `Shell`
@@ -301,6 +301,7 @@ function Livro({ campaignId, inicial, buscaInicial, onClose }: { campaignId: str
     termos,
     pageId: atual?.pageId,
     versaoLivro: capitulo?.versaoLivro,
+    abrirMochilaNoMercado,
     paginas,
     ir,
     abertos,

@@ -38,7 +38,13 @@ async function exigirLeitor(campaignId: string | null): Promise<{ ok: true } | {
 }
 import { conteudoDoTrecho, rotuloCapitulo, textoPlanoDosBlocos, type LinhaCapitulo } from "./modelo";
 
-async function pacoteAtual() {
+import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
+
+async function pacoteAtual(versao?: "1.2") {
+  if (versao === "1.2") {
+    assertDevRouteAllowed();
+    return PACK_COMPENDIO;
+  }
   if (process.env.COMPENDIO_FONTE !== "novo-livro") return PACK_COMPENDIO;
   const id = COMPENDIO_V15.destino.pack;
   const { data, error } = await getContentClient().from("content_packs").select("status").eq("id", id).maybeSingle();
@@ -55,18 +61,18 @@ function consultaBase(pacote: string = PACK_COMPENDIO) {
     .eq("status", "published");
 }
 
-async function consultarPagina(pageId: string) {
-  const pacote = await pacoteAtual();
+async function consultarPagina(pageId: string, versao?: "1.2") {
+  const pacote = await pacoteAtual(versao);
   const pagina = await consultaBase(pacote).eq("slug", pageId).maybeSingle();
   if (pagina.error || pagina.data || pacote === PACK_COMPENDIO) return pagina;
   return consultaBase().eq("slug", pageId).maybeSingle();
 }
 
-export async function listarCapitulosAction(campaignId: string | null): Promise<ResultadoPainel<LinhaCapitulo[]>> {
+export async function listarCapitulosAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<LinhaCapitulo[]>> {
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const { data, error } = await consultaBase(await pacoteAtual());
+    const { data, error } = await consultaBase(await pacoteAtual(versao));
     if (error) throw new Error(error.message);
     const linhas = (data ?? []).map(({ payload }) => {
       const p = payload as CapituloCompendio;
@@ -75,18 +81,18 @@ export async function listarCapitulosAction(campaignId: string | null): Promise<
     // Usar o Compêndio é o que mantém o livro em dia: checa o Notion em segundo
     // plano, no máximo a cada 12 horas (Fase 3, sincronizacaoAutomatica.ts).
     // Só quem tem conta dispara a checagem; a leitura da tela de acesso, não.
-    if (sincronizacaoCompendioPermitida() && (campaignId || (await getCurrentUser()))) after(() => talvezSincronizar());
+    if (!versao && sincronizacaoCompendioPermitida() && (campaignId || (await getCurrentUser()))) after(() => talvezSincronizar());
     return { ok: true, dados: linhas.sort((a, b) => a.ordem - b.ordem) };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar o Compêndio.") };
   }
 }
 
-export async function abrirCapituloAction(campaignId: string | null, pageId: string): Promise<ResultadoPainel<CapituloCompendio>> {
+export async function abrirCapituloAction(campaignId: string | null, pageId: string, versao?: "1.2"): Promise<ResultadoPainel<CapituloCompendio>> {
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const { data, error } = await consultarPagina(pageId);
+    const { data, error } = await consultarPagina(pageId, versao);
     if (error) throw new Error(error.message);
     if (!data) return { ok: false, erro: "Capítulo não encontrado." };
     return { ok: true, dados: data.payload as CapituloCompendio };
@@ -95,11 +101,11 @@ export async function abrirCapituloAction(campaignId: string | null, pageId: str
   }
 }
 
-export async function textosDoLivroAction(campaignId: string | null): Promise<ResultadoPainel<[string, string][]>> {
+export async function textosDoLivroAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<[string, string][]>> {
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const { data, error } = await consultaBase(await pacoteAtual());
+    const { data, error } = await consultaBase(await pacoteAtual(versao));
     if (error) throw new Error(error.message);
     return {
       ok: true,

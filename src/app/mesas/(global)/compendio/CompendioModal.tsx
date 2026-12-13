@@ -9,11 +9,11 @@
 import { useRouter } from "next/navigation";
 import { LivroCodex } from "../../[campaignId]/vtt/_compendio/LivroCodex";
 
-export function CompendioModal() {
+export function CompendioModal({ versao }: { versao?: "1.2" } = {}) {
   const router = useRouter();
   const fechar = () => {
     if (window.history.length > 1) router.back();
     else router.push("/mesas");
   };
-  return <LivroCodex campaignId={null} onClose={fechar} />;
+  return <LivroCodex campaignId={null} versao={versao} onClose={fechar} />;
 }
