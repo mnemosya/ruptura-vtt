@@ -77,6 +77,7 @@ export interface ProdutoHud {
 
 export interface PropsMercadoHud {
   produtos: ProdutoHud[];
+  produtoInicial?: string;
   saldo: number | null;
   /** Edita o saldo no cabeçalho, como na carteira do inventário. Ausente = só leitura. */
   onDefinirSaldo?: (texto: string) => string | null;
@@ -203,7 +204,7 @@ function SeletorMercado({ rotulo, valor, opcoes, onChange, selecionados, onAlter
 }
 
 
-export function MercadoHud({ produtos, saldo, onDefinirSaldo, usados, capacidade, onComprar, comprador, erroCompra, arsRegioesInstaladas = [], onFechar, wishlist = [], onAlternarWishlist, projeto }: PropsMercadoHud) {
+export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, usados, capacidade, onComprar, comprador, erroCompra, arsRegioesInstaladas = [], onFechar, wishlist = [], onAlternarWishlist, projeto }: PropsMercadoHud) {
   const [wishlistAberta, setWishlistAberta] = useState(false);
   const [wishlistLocal, setWishlistLocal] = useState<string[]>([]);
   const desejos = onAlternarWishlist ? wishlist : wishlistLocal;
@@ -221,7 +222,7 @@ export function MercadoHud({ produtos, saldo, onDefinirSaldo, usados, capacidade
   const [categoriasAbertas, setCategoriasAbertas] = useState(false);
   const [categoriasOcultas, setCategoriasOcultas] = useState(false);
   const categoriasVisiveis = layout === "amplo" ? !categoriasOcultas : categoriasAbertas;
-  const [detalheAberto, setDetalheAberto] = useState(false);
+  const [detalheAberto, setDetalheAberto] = useState(!!produtoInicial);
   useEffect(() => {
     const el = raiz.current;
     if (!el) return;
@@ -275,7 +276,7 @@ export function MercadoHud({ produtos, saldo, onDefinirSaldo, usados, capacidade
   const [q, setQ] = useState("");
   const [raridadesSelecionadas, setRaridadesSelecionadas] = useState<string[]>([]);
   const [ordenacao, setOrdenacao] = useState<"categorias" | "menor_preco" | "maior_preco" | "nome">("categorias");
-  const [selSlug, setSel] = useState<string | null>(null);
+  const [selSlug, setSel] = useState<string | null>(produtoInicial ?? null);
   const [complementoSlug, setComplemento] = useState<string | null>(null);
   const [n, setN] = useState(1);
   const [regiaoArs, setRegiaoArs] = useState<ArsRegiao | "">("");
@@ -299,7 +300,9 @@ export function MercadoHud({ produtos, saldo, onDefinirSaldo, usados, capacidade
   const ordenarProdutos = (xs: ProdutoHud[]) => xs.sort((a, b) =>
     ordenacao === "menor_preco" ? a.preco - b.preco || porNome(a, b) :
     ordenacao === "maior_preco" ? b.preco - a.preco || porNome(a, b) : porNome(a, b));
-  const sel = lista.find((p) => p.slug === selSlug) ?? (ordenacao === "categorias" ? lista[0] : ordenarProdutos([...lista])[0]) ?? null;
+  const selecionado = lista.find((p) => p.slug === selSlug);
+  const primeiroProduto = ordenacao === "categorias" ? lista[0] : ordenarProdutos([...lista])[0];
+  const sel = selecionado ?? (produtoInicial && selSlug === produtoInicial ? null : primeiroProduto ?? null);
   const complementos = produtos.filter(p => sel && p.parentSlugs?.includes(sel.slug));
   const alvo = complementos.find(p => p.slug === complementoSlug) ?? sel;
   const compraArs = alvo?.slug === ARS_CONTENT_ID;

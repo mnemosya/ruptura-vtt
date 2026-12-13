@@ -263,6 +263,29 @@ interface CandidatoReferencia extends DestinoLivro {
 
 export type IndiceReferencias = Map<string, CandidatoReferencia[]>;
 
+const guiaDeCriacao = "4310a136355281f08064d19b08bde0e5";
+const escalpos = "4310a1363552816faac2f2eb9a6b364a";
+const utilidades = "4310a1363552816aad56fc0bb61a4bf2";
+
+const linksDoGuiaDeCriacao = new Map([
+  ["cabelo polimorfico", escalpos],
+  ["chifre quimerico", escalpos],
+  ["olho polimorfico", escalpos],
+  ["orelha quimerica", escalpos],
+  ["pele polimorfica", escalpos],
+  ["escalpos de moda", escalpos],
+  ["mochila mk-i", utilidades],
+]);
+
+export function referenciaDoGuiaDeCriacao(texto: string, indice: IndiceReferencias, pageId?: string) {
+  if (pageId !== guiaDeCriacao) return;
+  const chave = normalizar(texto);
+  const capitulo = linksDoGuiaDeCriacao.get(chave);
+  if (!capitulo) return;
+  const destinos = (indice.get(chave) ?? []).filter(destino => destino.pageId === capitulo);
+  if (destinos.length === 1) return destinos[0];
+}
+
 export function indiceDeReferencias(linhas: LinhaCapitulo[]): IndiceReferencias {
   const indice: IndiceReferencias = new Map();
   function adicionar(nome: string, alvo: CandidatoReferencia) {
@@ -281,9 +304,12 @@ export function indiceDeReferencias(linhas: LinhaCapitulo[]): IndiceReferencias 
     }
     if (pagina.referencias) {
       for (const item of pagina.referencias) {
-        if (!item.categoria) continue;
         const alvo = { pageId, ancora: item.ancora, categoria: item.categoria, caminho: item.caminho };
-        for (const nome of [item.nome, item.titulo, ...item.aliases ?? []]) adicionar(nome, alvo);
+        if (item.categoria) {
+          for (const nome of [item.nome, item.titulo, ...item.aliases ?? []]) adicionar(nome, alvo);
+        } else if (linksDoGuiaDeCriacao.get(normalizar(item.nome)) === pageId) {
+          adicionar(item.nome, alvo);
+        }
       }
     } else {
       for (const item of pagina.verbetes) {
@@ -303,7 +329,8 @@ export function candidatosDeReferencia(
   contexto: { pageId?: string; caminho?: string[]; categoria?: CategoriaReferencia } = {},
 ): CandidatoReferencia[] {
   const chave = normalizar(termo);
-  let candidatos = indice.get(chave) ?? [];
+  let candidatos = (indice.get(chave) ?? []).filter(candidato =>
+    candidato.categoria || !candidato.ancora || linksDoGuiaDeCriacao.get(chave) !== candidato.pageId);
   if (!candidatos.length && (!contexto.categoria || contexto.categoria === "condicao")) {
     const alias = nomeDaCondicaoPorAlias(chave);
     if (alias) candidatos = (indice.get(alias) ?? []).filter((c) => c.categoria === "condicao");

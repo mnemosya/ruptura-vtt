@@ -447,6 +447,7 @@ export function PainelVtt({
      as mesmas janelas do outro lado da tela (ver `JanelasDaMesa`). O
      painel continua sendo quem as DESENHA. */
   const janelas = useJanelasDaMesa();
+  const [produtoInicialMercado, setProdutoInicialMercado] = useState<string>();
   const compendioAberto = janelas.aberta("compendio");
   const participantesAberto = janelas.aberta("participantes");
   const personagensAberto = janelas.aberta("personagens");
@@ -714,8 +715,10 @@ export function PainelVtt({
           abertas de qualquer porta (painel ou menu da mesa). */}
       {janelas.aberta("mercado") && (
         <JanelaMercado
+          key={produtoInicialMercado}
           campaignId={campaignId}
-          onFechar={() => janelas.fechar("mercado")}
+          produtoInicial={produtoInicialMercado}
+          onFechar={() => { setProdutoInicialMercado(undefined); janelas.fechar("mercado"); }}
         />
       )}
       {janelas.aberta("novo-personagem") && (
@@ -754,7 +757,17 @@ export function PainelVtt({
       )}
       <JanelaAcessoPersonagem campaignId={campaignId} characterId={acessoDe} onFechar={() => setAcessoDe(null)} />
       {compendioAberto && (
-        <LivroCodex campaignId={campaignId} inicial={destinoCompendio} onClose={() => { setCompendioAberto(false); setDestinoCompendio(null); }} />
+        <LivroCodex
+          campaignId={campaignId}
+          inicial={destinoCompendio}
+          abrirMochilaNoMercado={() => {
+            setProdutoInicialMercado("ferramentas_mochila_mk_i");
+            setCompendioAberto(false);
+            setDestinoCompendio(null);
+            janelas.abrir("mercado");
+          }}
+          onClose={() => { setCompendioAberto(false); setDestinoCompendio(null); }}
+        />
       )}
       {participantesAberto && (
         <JanelaParticipantes

@@ -8,7 +8,7 @@
 import { ChevronRight, ChevronsRight, Maximize, Link2 } from "lucide-react";
 import { cloneElement, Fragment, type ReactNode } from "react";
 import type { BlocoCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
-import { candidatosDeReferencia, type DestinoLivro, type IndiceReferencias } from "./modelo";
+import { candidatosDeReferencia, referenciaDoGuiaDeCriacao, type DestinoLivro, type IndiceReferencias } from "./modelo";
 import { CORES_VERTENTE } from "../../../../_design/coresVertente";
 import { estiloDoCard } from "./enquadramento";
 
@@ -25,6 +25,7 @@ export interface ContextoLeitura {
   /** Verbetes abertos (por âncora). */
   abertos: Set<string>;
   alternar: (ancora: string) => void;
+  abrirMochilaNoMercado?: () => void;
   /** Abre a imagem em tela cheia. */
   expandir?: (url: string, legenda: string) => void;
   /** Envia um verbete ao chat da mesa. */
@@ -40,10 +41,18 @@ export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoComp
         if (t.italico) no = <em>{no}</em>;
 
         const etiqueta = t.termo ? <span className={ctx.versaoLivro === "1.5" ? "fj-livro-termo fj-livro-marca" : "fj-livro-termo"}>{no}</span> : no;
+        const destinoDoGuia = interativo && ctx.versaoLivro === "1.5" && (t.negrito || t.termo)
+          ? referenciaDoGuiaDeCriacao(t.texto, ctx.termos, ctx.pageId)
+          : undefined;
         if (interativo && t.paginaNotionId) {
           no = <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: t.paginaNotionId!, ancora: t.fragmento })}>{etiqueta}</button>;
         } else if (interativo && t.url) {
           no = <a className="fj-livro-link" href={t.url} target="_blank" rel="noreferrer noopener">{etiqueta}</a>;
+        } else if (destinoDoGuia) {
+          no = <button type="button" className={t.termo ? "fj-livro-termo fj-livro-termo--link" : "fj-livro-link"} onClick={() => {
+            if (t.texto.trim().toUpperCase() === "MOCHILA MK-I" && ctx.abrirMochilaNoMercado) ctx.abrirMochilaNoMercado();
+            else ctx.ir(destinoDoGuia);
+          }}>{no}</button>;
         } else if (interativo && t.termo) {
           const destinos = candidatosDeReferencia(t.texto, ctx.termos, { pageId: ctx.pageId, caminho: ctx.caminho });
           if (destinos.length === 1) no = <button type="button" className="fj-livro-termo fj-livro-termo--link" onClick={() => ctx.ir(destinos[0])} title="Abrir verbete">{no}</button>;
@@ -130,6 +139,13 @@ export function Blocos({ blocos, ctx }: { blocos: BlocoCompendio[]; ctx: Context
 }
 
 function Bloco({ b, ctx }: { b: BlocoCompendio; ctx: ContextoLeitura }) {
+  // Os controles do leitor já oferecem a navegação entre capítulos.
+  if (ctx.versaoLivro === "1.5" && b.tipo === "destaque" && b.filhos.length === 0) {
+    const [rotulo, destino, ...resto] = b.texto.filter(trecho => trecho.texto.trim());
+    if (rotulo && /^(anterior|próximo):$/iu.test(rotulo.texto.trim()) &&
+      destino?.paginaNotionId && !destino.fragmento && resto.length === 0) return null;
+  }
+
   const ancora = "ancora" in b ? b.ancora : b.origem;
   const contexto = b.editorial && ancora ? { ...ctx, caminho: [...ctx.caminho ?? [], ancora], emExemplo: ctx.emExemplo || b.editorial.papel === "exemplo" } : ctx;
   const elemento = desenharBloco(b, contexto);
@@ -147,7 +163,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
       );
       if (!b.editorial) return titulo;
       return (
-        <section data-compendio-referencia={!ctx.emExemplo && b.editorial.categoria ? b.ancora : undefined}>
+        <section className="fj-livro-secao" data-compendio-referencia={!ctx.emExemplo && b.editorial.categoria ? b.ancora : undefined}>
           {titulo}
           {!ctx.emExemplo && b.editorial.categoria && ctx.enviar && <BotaoEnviar ancora={b.ancora} enviar={ctx.enviar} />}
           <Blocos blocos={b.corpo ?? []} ctx={ctx} />

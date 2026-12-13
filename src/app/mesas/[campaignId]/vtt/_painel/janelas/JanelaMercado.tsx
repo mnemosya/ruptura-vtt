@@ -13,8 +13,9 @@ import type { TermoDeRegra } from "../../../../../ficha/_console/types";
 import { abrirConsoleAction, carregarCatalogosConsoleAction, comprarNoMercadoAction, definirSaldoAction } from "../acoes/consolePainel";
 import { listarPersonagensDaMesaAction, type PersonagemDaMesa } from "../../_acoes/campanhaActions";
 
-export function JanelaMercado({ campaignId, onFechar }: {
+export function JanelaMercado({ campaignId, produtoInicial, onFechar }: {
   campaignId: string;
+  produtoInicial?: string;
   onFechar: () => void;
 }) {
   const [personagens, setPersonagens] = useState<PersonagemDaMesa[]>([]);
@@ -120,6 +121,7 @@ export function JanelaMercado({ campaignId, onFechar }: {
     {fechar => <>
       <MercadoHud
         produtos={produtos}
+        produtoInicial={produtoInicial}
         saldo={saldo}
         onDefinirSaldo={definirSaldo}
         usados={carga?.ocupados ?? 0}

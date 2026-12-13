@@ -182,6 +182,8 @@
 .fj-livro-verbete__titulo[aria-expanded="true"] > .fj-livro-verbete__seta { transform: rotate(90deg); color: var(--fj-am); }
 .fj-livro-verbete__corpo { padding: 0 var(--hud-space-5) var(--hud-space-5) 40px; }
 .fj-livro-verbete__corpo > * + * { margin-top: var(--hud-space-3); }
+.fj-livro-verbete__corpo > * + .fj-livro-par,
+.fj-livro-secao > * + .fj-livro-par { margin-top: var(--hud-space-4); }
 
 /* ── Tabela ────────────────────────────────────────────── */
 .fj-livro-tabela-rolagem { overflow-x: auto; }
