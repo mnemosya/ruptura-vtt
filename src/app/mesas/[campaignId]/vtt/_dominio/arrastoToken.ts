@@ -57,11 +57,10 @@ export interface EstadoArrasto {
   /** Hex sob o cursor. Diverge da ponta de `rota` quando o cursor está sobre uma posição onde a pegada não cabe. */
   destinoAtual: Hex;
   /**
-   * `false` quando o cursor está sobre uma posição ILEGAL (fora do
-   * mapa, ou colidindo com outro token) — a trilha parou na última
-   * célula boa e o token fica lá, sem seguir o cursor pra dentro do
-   * obstáculo. Terreno bloqueado NUNCA entra aqui: é regra consultiva,
-   * vira aviso via `celulasBloqueadas`, nunca impedimento.
+   * `false` quando a ponta da trilha está sobre outro token (do próprio
+   * token ou de um acompanhante): dá pra passar, não pra parar, e soltar
+   * recua. Terreno bloqueado NUNCA entra aqui: é regra consultiva, vira
+   * aviso via `celulasBloqueadas`, nunca impedimento.
    */
   destinoAlcancavel: boolean;
   /**
@@ -100,10 +99,9 @@ export interface ContextoArrasto {
    * acompanhante é a do líder somada ao `deslocamento` dele — mesma
    * forma, mesma adjacência, sem nenhum caminho próprio a calcular.
    *
-   * A consequência que importa: uma posição da trilha só é legal
-   * quando cabe pro GRUPO INTEIRO. O líder para na borda porque um
-   * acompanhante lá atrás não caberia — é isso que mantém a formação
-   * intacta em vez de deixar o grupo se deformar na primeira parede.
+   * A consequência que importa: o token só PARA onde o GRUPO INTEIRO
+   * cabe. É isso que mantém a formação intacta em vez de um acompanhante
+   * ficar empilhado sobre outro token.
    *
    * `ocupados` (acima) NÃO pode conter as células de quem está no
    * grupo: eles saem das próprias células no mesmo instante, e se
@@ -167,13 +165,11 @@ export function iniciarArrastoToken(tokenId: string, origem: Hex): EstadoArrasto
  *    caminho: corta tudo depois dela. É o que desfaz um desvio (e
  *    dissolve zigue-zague de tremor) sem tecla nenhuma, e o que impede
  *    laço acumulado e custo cobrado duas vezes pela mesma ida-e-volta.
- * 2. POSIÇÃO OCUPADA (a pegada — do token ou de algum acompanhante —
- *    cairia sobre outro token) — para aqui. A trilha fica na última
- *    célula boa e `destinoAlcancavel` vira `false`; o token não entra
- *    no obstáculo mesmo que o cursor entre. Nem a borda da cena nem
- *    terreno bloqueado caem neste caso: a primeira não limita onde um
- *    token pode estar, o segundo é regra consultiva.
- * 3. LIVRE — entra na trilha.
+ * 2. QUALQUER OUTRA — entra na trilha, mesmo que haja uma criatura ali:
+ *    passar é permitido (e custa o dobro, ver `terrenoComCriaturas`).
+ *    Parar não: com a ponta sobre outro token, `destinoAlcancavel` vira
+ *    `false`, e soltar recua (`recuarAtePosicaoLivre`). Nem a borda da
+ *    cena nem terreno bloqueado contam aqui.
  */
 export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): EstadoArrasto {
   if (hexIguais(a.destinoAtual, hex)) return a;
@@ -184,7 +180,6 @@ export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): 
   const atravessadas = hexLinha(ponta, hex).slice(1);
 
   let rota = a.rota;
-  let alcancavel = true;
   let cortou = false;
 
   for (const c of atravessadas) {
@@ -195,17 +190,13 @@ export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): 
       if (idx + 1 !== rota.length) { rota = rota.slice(0, idx + 1); cortou = true; }
       continue;
     }
-    // Caso 2 — a pegada INTEIRA precisa caber. `ignorarBloqueioTerreno:
-    // true` porque bloqueio de terreno é consultivo: atravessar é
-    // permitido (e avisado), só limite de mapa e colisão impedem.
-    if (!posicaoDoGrupoValida(c, pegada, ctx).valido) {
-      alcancavel = false;
-      break;
-    }
-    // Caso 3 — livre.
+    // Caso 2 — entra.
     if (rota === a.rota) rota = [...a.rota];
     rota.push(c);
   }
+
+  // A PONTA precisa estar livre para o token parar. A origem sempre está.
+  const alcancavel = rota.length === 1 || posicaoDoGrupoValida(rota[rota.length - 1], pegada, ctx).valido;
 
   const mudou = rota !== a.rota || cortou;
   if (!mudou && alcancavel === a.destinoAlcancavel) {
@@ -220,6 +211,21 @@ export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): 
   const waypoints = cortou ? a.waypoints.filter((wp) => rota.some((c) => hexIguais(c, wp))) : a.waypoints;
   const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno);
   return { ...a, rota, waypoints, destinoAtual: hex, destinoAlcancavel: alcancavel, celulasBloqueadas, passosBloqueados };
+}
+
+/**
+ * Soltar com a ponta sobre uma criatura: o token para na última célula
+ * livre da trilha. Devolve a MESMA referência quando a ponta já é livre.
+ */
+export function recuarAtePosicaoLivre(a: EstadoArrasto, ctx: ContextoArrasto): EstadoArrasto {
+  const pegada = ctx.pegada ?? PEGADA_UMA_CELULA;
+  let n = a.rota.length;
+  while (n > 1 && !posicaoDoGrupoValida(a.rota[n - 1], pegada, ctx).valido) n--;
+  if (n === a.rota.length) return a;
+  const rota = a.rota.slice(0, n);
+  const waypoints = a.waypoints.filter((wp) => rota.some((c) => hexIguais(c, wp)));
+  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno);
+  return { ...a, rota, waypoints, destinoAtual: rota[n - 1], destinoAlcancavel: true, celulasBloqueadas, passosBloqueados };
 }
 
 /**

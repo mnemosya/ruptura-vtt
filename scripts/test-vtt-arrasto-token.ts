@@ -5,19 +5,19 @@
  * A garantia central: a rota é exatamente por onde o ponteiro passou.
  * Nada de pathfinding, nada de reotimização — o que muda a trilha é o
  * gesto, e só o gesto. Voltar por cima do caminho corta o excedente
- * (sem laço, sem custo dobrado); posições ilegais param a trilha em
- * vez de desviar por conta própria.
+ * (sem laço, sem custo dobrado). Criaturas podem ser atravessadas
+ * pagando o dobro; só não dá pra parar em cima.
  *
  * Uso: npx tsx scripts/test-vtt-arrasto-token.ts
  */
 
 import { type Hex, hexDistancia, hexIguais, hexKey } from "../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type MapaTerreno, type TipoTerreno, custoDeEntrada } from "../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
+import { type MapaTerreno, type TipoTerreno, custoDeEntrada, terrenoComCriaturas } from "../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
 import { pegadaPadrao } from "../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
 import {
   type ContextoArrasto, type EstadoArrasto,
   adicionarWaypoint, arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual,
-  removerUltimoWaypoint, rotaDoEstadoArrasto, rotaExibida, semMovimento,
+  recuarAtePosicaoLivre, removerUltimoWaypoint, rotaDoEstadoArrasto, rotaExibida, semMovimento,
 } from "../src/app/mesas/[campaignId]/vtt/_dominio/arrastoToken";
 
 let passou = 0;
@@ -111,15 +111,13 @@ function temRepetida(hexes: readonly Hex[]): boolean {
     adjacentePassoAPasso(rotaExibida(a)), `${rotaExibida(a).length} células`);
 }
 
-// ── 7: a interpolação PARA num obstáculo, nunca o atravessa ────────
-// Muro de tokens em q=3 cobrindo a faixa que a reta usaria.
+// ── 7: salto sobre tokens atravessa e segue contíguo ───────────────
 {
   const ocupados = new Set([hexKey(h(3, 0)), hexKey(h(2, 1)), hexKey(h(3, 1))]);
   const a = arrastar(h(0, 0), [h(6, 0)], ctx(VAZIO, ocupados));
   const r = rotaExibida(a);
-  const encostouNoMuro = r.every((c) => !ocupados.has(hexKey(c)));
-  ok("7 (salto sobre token alheio para ANTES dele, não do outro lado)",
-    encostouNoMuro && !a.destinoAlcancavel && hexIguais(r[r.length - 1], h(2, 0)), caminho(r));
+  ok("7 (salto sobre token alheio atravessa, com a ponta livre)",
+    adjacentePassoAPasso(r) && a.destinoAlcancavel && hexIguais(r[r.length - 1], h(6, 0)), caminho(r));
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -180,21 +178,26 @@ function temRepetida(hexes: readonly Hex[]): boolean {
 // D. Colisão, limites do mapa e pegada multicelular
 // ══════════════════════════════════════════════════════════════════
 
-// ── 14: token alheio bloqueia a entrada ────────────────────────────
+// ── 14: parar em cima de outro token não vale ──────────────────────
 {
   const ocupados = new Set([hexKey(h(2, 0))]);
-  const a = arrastar(h(0, 0), [h(1, 0), h(2, 0)], ctx(VAZIO, ocupados));
-  ok("14 (não entra na célula de outro token)",
-    caminho(rotaExibida(a)) === "0,0 1,0" && !a.destinoAlcancavel, caminho(rotaExibida(a)));
+  const c = ctx(VAZIO, ocupados);
+  const a = arrastar(h(0, 0), [h(1, 0), h(2, 0)], c);
+  const solto = recuarAtePosicaoLivre(a, c);
+  ok("14 (com a ponta ocupada, soltar para na última célula livre)",
+    !a.destinoAlcancavel && caminho(rotaExibida(solto)) === "0,0 1,0" && solto.destinoAlcancavel,
+    `${caminho(rotaExibida(a))} -> ${caminho(rotaExibida(solto))}`);
 }
 
-// ── 15: contornar o obstáculo pelo gesto funciona ──────────────────
-// O sistema não desvia sozinho — mas a mão pode, e a trilha registra.
+// ── 15: passar por cima é permitido e custa o dobro ────────────────
 {
   const ocupados = new Set([hexKey(h(2, 0))]);
-  const a = arrastar(h(0, 0), [h(1, 0), h(1, 1), h(2, 1), h(2, 0)], ctx(VAZIO, ocupados));
-  ok("15 (o obstáculo continua barrado mesmo contornando por baixo)",
-    !rotaExibida(a).some((c) => ocupados.has(hexKey(c))), caminho(rotaExibida(a)));
+  const c = ctx(VAZIO, ocupados);
+  const a = arrastar(h(0, 0), [h(1, 0), h(2, 0), h(3, 0)], c);
+  const rota = rotaDoEstadoArrasto(a, terrenoComCriaturas(VAZIO, ocupados));
+  ok("15 (atravessar criatura chega do outro lado com custo de terreno difícil)",
+    a.destinoAlcancavel && recuarAtePosicaoLivre(a, c) === a && rota.distanciaTotal === 3 && rota.custoTotal === 4,
+    `dist=${rota.distanciaTotal} custo=${rota.custoTotal}`);
 }
 
 // ── 16: a borda do mapa NÃO barra ──────────────────────────────────
@@ -208,16 +211,16 @@ function temRepetida(hexes: readonly Hex[]): boolean {
 }
 
 // ── 17: pegada multicelular valida a PEGADA INTEIRA, não a âncora ──
-// Token grande (7 células): um token alheio vizinho à âncora já
-// impede, mesmo com a âncora livre.
+// Token grande (7 células): um token alheio sob uma célula secundária
+// já impede PARAR ali.
 {
   const grande = pegadaPadrao("grande");
   const ocupados = new Set([hexKey(h(3, 1))]);
   const c: ContextoArrasto = { terreno: VAZIO, ocupados, largura: L, altura: A, pegada: grande };
   const a = arrastar(h(0, 0), [h(1, 0), h(2, 0), h(3, 0)], c);
-  const chegouEm30 = rotaExibida(a).some((x) => hexIguais(x, h(3, 0)));
-  ok("17 (pegada grande é barrada por colisão numa célula SECUNDÁRIA)",
-    !chegouEm30 && !a.destinoAlcancavel, caminho(rotaExibida(a)));
+  const solto = recuarAtePosicaoLivre(a, c);
+  ok("17 (pegada grande não para com célula SECUNDÁRIA sobre outro token)",
+    !a.destinoAlcancavel && !rotaExibida(solto).some((x) => hexIguais(x, h(3, 0))), caminho(rotaExibida(solto)));
 }
 
 // ── 18: terreno bloqueado NÃO barra (regra consultiva) ─────────────
@@ -252,13 +255,14 @@ function temRepetida(hexes: readonly Hex[]): boolean {
 // E. Posição visual e confirmação
 // ══════════════════════════════════════════════════════════════════
 
-// ── 21: o token fica na PONTA da trilha, nunca no cursor ilegal ────
+// ── 21: só uma criatura no caminho inteiro → soltar não move ──────
 {
-  const ocupados = new Set([hexKey(h(2, 0))]);
-  const a = arrastar(h(0, 0), [h(1, 0), h(2, 0)], ctx(VAZIO, ocupados));
-  ok("21 (posição visual é a última célula LEGAL, não o hex sob o cursor)",
-    hexIguais(posicaoVisual(a), h(1, 0)) && hexIguais(a.destinoAtual, h(2, 0)),
-    `visual=${caminho([posicaoVisual(a)])} cursor=${caminho([a.destinoAtual])}`);
+  const ocupados = new Set([hexKey(h(1, 0))]);
+  const c = ctx(VAZIO, ocupados);
+  const a = arrastar(h(0, 0), [h(1, 0)], c);
+  ok("21 (soltar sobre a criatura vizinha não é movimento)",
+    hexIguais(posicaoVisual(a), h(1, 0)) && semMovimento(recuarAtePosicaoLivre(a, c)),
+    caminho(rotaExibida(a)));
 }
 
 // ── 22: a rota confirmada é EXATAMENTE a trilha exibida ────────────
@@ -374,13 +378,12 @@ function temRepetida(hexes: readonly Hex[]): boolean {
     caminho(rotaExibida(a)));
 }
 
-// ── 33: fora da grade, colisão com outro token ainda impede ───────
+// ── 33: fora da grade, outro token ainda impede parar ─────────────
 {
   const ocupados = new Set([hexKey(h(0, -2))]);
   const a = arrastar(h(0, -3), [h(0, -2)], ctx(VAZIO, ocupados));
-  ok("33 (a única regra que sobra é colisão, e ela vale fora também)",
-    caminho(rotaExibida(a)) === "0,-3" && !a.destinoAlcancavel,
-    `${caminho(rotaExibida(a))} alcancavel=${a.destinoAlcancavel}`);
+  ok("33 (parar em cima de token vale como recusa fora da grade também)",
+    !a.destinoAlcancavel, `${caminho(rotaExibida(a))} alcancavel=${a.destinoAlcancavel}`);
 }
 
 // ── 34: o grupo inteiro pode sair junto ───────────────────────────
@@ -402,13 +405,14 @@ function temRepetida(hexes: readonly Hex[]): boolean {
     caminho(rotaExibida(seguidor)));
 }
 
-// ── 37: colisão de um acompanhante também segura o grupo ──────────
+// ── 37: acompanhante sem onde parar segura o grupo ────────────────
 {
   const grupo = [{ deslocamento: h(0, 1), pegada: pegadaPadrao("medio") }];
   const ocupados = new Set([hexKey(h(1, 1))]);
-  const a = arrastar(h(0, 0), [h(1, 0)], { ...ctx(VAZIO, ocupados), grupo });
-  ok("37 (acompanhante colidindo para o grupo, não só ele)",
-    caminho(rotaExibida(a)) === "0,0" && !a.destinoAlcancavel,
+  const c = { ...ctx(VAZIO, ocupados), grupo };
+  const a = arrastar(h(0, 0), [h(1, 0)], c);
+  ok("37 (acompanhante sobre token impede o grupo de parar ali)",
+    !a.destinoAlcancavel && semMovimento(recuarAtePosicaoLivre(a, c)),
     `${caminho(rotaExibida(a))} alcancavel=${a.destinoAlcancavel}`);
 }
 
