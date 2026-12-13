@@ -329,6 +329,13 @@ assert.equal(comRuna.compatibility, "compatible");
 const facaComRuna = comRuna.character.inventario!.find((i) => i.id === facaInstanceId)!;
 assert.equal(facaComRuna.runasInstaladas?.length, 1);
 assert.equal(facaComRuna.runasInstaladas![0].runeContentId, runaRetratil!.slug, "Deve referenciar o slug do modelo, nunca copiar o payload.");
+const runaHistorica = { ...runaRetratil, raw: { ...runaRetratil.raw, disponivel_catalogo: false } };
+const instalacaoRetirada = installRuneOnItem({
+  character: comRuna.character, instanceId: facaInstanceId, itemContent: faca,
+  rune: runaHistorica, nowIso: "2026-07-03T10:06:00.000Z",
+});
+assert.equal(instalacaoRetirada.ok, false);
+assert.equal(instalacaoRetirada.character, comRuna.character, "A retirada da oferta preserva a runa já instalada.");
 const propriedadesComRuna = deriveItemProperties({
   instance: facaComRuna,
   item: faca,

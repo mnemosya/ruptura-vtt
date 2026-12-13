@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ConsoleApi } from "../../types";
+import type { CompanionModelAcao, CompanionModelSummary } from "../../../../../lib/character/companionModels";
 import type { ClassPlayState } from "../../../../../lib/character/classManagement";
 import { paDaMaquina, unidade, INTRUSAO, type TecnicoAcao } from "../../../../../lib/character/tecnicoTela";
 import { ItemCategoryIcon } from "../../../../_design/itemIcons";
@@ -10,7 +11,7 @@ import { Painel } from "./painelClasse";
 import type { ChipSub, ModSub } from "./tecnicoSub";
 import "./tecnicoRoboticista.css";
 
-type Modelo = { slug: string; id: string; nome: string; categoria: string; preco: number; pa_maximo: number | null; pd_maximo: number | null; sistemas_texto: string | null; acoes: { nome: string; custoPA: number; descricao: string }[] };
+type Modelo = { slug: string; id: string; nome: string; categoria: string; preco: number; pa_maximo: number | null; pd_maximo: number | null; sistemas_texto: string | null; acoes: CompanionModelAcao[] };
 const MODELOS = (companheiros as unknown as { modelos_companheiros: Modelo[] }).modelos_companheiros;
 
 const Svg = ({ d, tam = 24, traco = 1.8 }: { d: string; tam?: number; traco?: number }) =>
@@ -26,23 +27,40 @@ const ICONES = {
 const sistemasDe = (t?: string | null) => (t ?? "").replace(/ e /g, ", ").split(",").map(p => p.trim()).filter(Boolean).map(p => p[0].toUpperCase() + p.slice(1));
 const primeiraFrase = (t: string) => t.split(".")[0].replace(/\*\*|`/g, "") + ".";
 
-type Maquina = { id: string; nome: string; tipo: "DRONE" | "ROBÔ"; categoria: "drone" | "robo"; pdMax: number; paMax: number; preco: number; sistemas: string[]; acoes: { nome: string; pa: number; texto: string }[] };
+type Maquina = { id: string; nome: string; tipo: "DRONE" | "ROBÔ"; categoria: "drone" | "robo"; pdMax: number; paMax: number; preco: number; sistemas: string[]; acoes: { nome: string; pa: number; texto: string; umaVezPorRodada?: boolean }[] };
 
-function maquinasDoPersonagem(api: Pick<ConsoleApi, "character">): Maquina[] {
+type Api = Pick<ConsoleApi, "character"> & Partial<Pick<ConsoleApi, "mercadoriasEspeciais">>;
+
+function maquinasDoPersonagem(api: Api): Maquina[] {
   const c = api.character;
-  const achar = (slug?: string, nome?: string) => MODELOS.find(m => (slug && (m.slug === slug || m.id === slug)) || (nome && m.nome.toLowerCase() === nome.toLowerCase()));
-  const nova = (id: string, nome: string, categoria: "drone" | "robo", m?: Modelo, paFicha?: number): Maquina => ({
-    id, nome, categoria, tipo: categoria === "drone" ? "DRONE" : "ROBÔ", pdMax: m?.pd_maximo ?? 10, paMax: paFicha ?? m?.pa_maximo ?? 3, preco: m?.preco ?? 0,
-    sistemas: sistemasDe(m?.sistemas_texto), acoes: (m?.acoes ?? []).map(a => ({ nome: a.nome.charAt(0) + a.nome.slice(1).toLowerCase(), pa: a.custoPA, texto: primeiraFrase(a.descricao) })) });
+  const vincular = <T extends { slug: string; id?: string; nome: string }>(fontes: T[], slug?: string, nome?: string) => {
+    const candidatas = fontes.filter(m => slug ? m.slug === slug || m.id === slug
+      : !!nome && m.nome.toLowerCase() === nome.toLowerCase());
+    return candidatas.length === 1 ? candidatas[0] : undefined;
+  };
+  const publicadas = api.mercadoriasEspeciais?.modelos.filter(m => m.fonteRevisada) ?? [];
+  const nova = (id: string, nome: string, categoria: "drone" | "robo", slug?: string, modelo?: string, paFicha?: number): Maquina => {
+    const legado = vincular(MODELOS, slug, modelo) ?? vincular(MODELOS, undefined, modelo);
+    const publicado: CompanionModelSummary | undefined = vincular(publicadas, slug, modelo);
+    const paCustomizado = paFicha !== undefined && paFicha !== legado?.pa_maximo;
+    return { id, nome, categoria, tipo: categoria === "drone" ? "DRONE" : "ROBÔ",
+      pdMax: publicado?.pdMaximo ?? legado?.pd_maximo ?? 10,
+      paMax: (paCustomizado ? paFicha : publicado?.paMaximo ?? paFicha) ?? legado?.pa_maximo ?? 3,
+      preco: publicado?.preco ?? legado?.preco ?? 0,
+      sistemas: sistemasDe(publicado?.sistemasTexto ?? legado?.sistemas_texto),
+      acoes: (publicado?.acoes ?? legado?.acoes ?? []).flatMap(a => Number.isSafeInteger(a.custoPA) && a.custoPA! >= 0
+        ? [{ nome: a.nome.charAt(0) + a.nome.slice(1).toLowerCase(), pa: a.custoPA!, umaVezPorRodada: a.umaVezPorRodada, texto: primeiraFrase(a.descricao) }] : []),
+    };
+  };
   return [
-    ...(c.drones ?? []).map(d => nova(d.id, d.nome, "drone", achar(d.modeloSlug, d.modelo))),
-    ...(c.robos ?? []).map(r => nova(r.id, r.nome, "robo", achar(r.modeloSlug, r.modelo), r.paMaximo)),
+    ...(c.drones ?? []).map(d => nova(d.id, d.nome, "drone", d.modeloSlug, d.modelo)),
+    ...(c.robos ?? []).map(r => nova(r.id, r.nome, "robo", r.modeloSlug, r.modelo, r.paMaximo)),
   ];
 }
 
 /** Roboticista (RB2): máquinas com IA no rodapé, Comunicação e Intrusão Mecânica nos chips. */
 export function useRoboticista({ api, st, rank, max, acao, locked }: {
-  api: Pick<ConsoleApi, "character">; st: ClassPlayState; rank: (r: string) => boolean; max: number;
+  api: Api; st: ClassPlayState; rank: (r: string) => boolean; max: number;
   acao: (a: TecnicoAcao, passo: string, pa?: number) => void; locked: boolean;
 }): ModSub {
   const [painel, setPainel] = useState<null | "maquinas" | "maquina" | "intrusao">(null);
@@ -119,7 +137,7 @@ export function useRoboticista({ api, st, rank, max, acao, locked }: {
         <button type="button" className="te-link" disabled={locked} onClick={() => acao({ op: "novaRodada" }, "Nova rodada")}>NOVA RODADA</button>
       </div>
       <span className="te-rotulo rb-sec">AÇÕES</span>
-      <div className="rb-acoes">{m.acoes.map(x => { const n = I.p.feitas.filter(f => f === x.nome).length, cabe = I.pd > 0 && I.p.n + x.pa <= I.lim;
+      <div className="rb-acoes">{m.acoes.map(x => { const n = I.p.feitas.filter(f => f === x.nome).length, cabe = I.pd > 0 && I.p.n + x.pa <= I.lim && !(x.umaVezPorRodada && n);
         return <button key={x.nome} type="button" className="rb-acao ca-tem-dica" disabled={locked || !cabe} onClick={() => acao({ op: "maquina", id: m.id, acao: x.nome, custo: x.pa }, passo(x.nome), seus(I, I.p.n, I.p.n + x.pa))}>
           <span><strong>{x.nome}</strong><small>{I.pd <= 0 ? "DESTRUÍDA" : n ? `${n}× NESTA RODADA` : cabe ? (I.ia && I.p.n + x.pa <= I.aut ? "COM PA AUTÔNOMO" : "COM PA SEU") : "ACIMA DO LIMITE"}</small></span>
           <b>{x.pa} PA</b>

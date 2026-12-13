@@ -227,15 +227,22 @@ function atualizarComercial(doc: CatalogoVigente, linhas: LinhaComercial[], vige
   const modulo = doc.content_type === "item" && p.categoria === "modulo_escalpo";
   if (typeof p.nome !== "string" || typeof p.preco !== "number" || (!modulo && typeof p.raridade !== "string")) return;
   const nomePublicado = normalizar(p.nome);
-  if (vigentes.filter(v => v.status === "published" && tiposComerciais.has(v.content_type) &&
-    (!nomesComerciaisRevisados[doc.slug] || v.content_type === doc.content_type) && typeof v.payload.nome === "string" && normalizar(v.payload.nome) === nomePublicado).length > 1) return;
-  const nomeAtual = normalizar(nomesComerciaisRevisados[doc.slug] ?? p.nome).replaceAll("-", " ");
+  const homonimos = vigentes.filter(v => v.status === "published" && tiposComerciais.has(v.content_type) &&
+    (!nomesComerciaisRevisados[doc.slug] || v.content_type === doc.content_type) && typeof v.payload.nome === "string" && normalizar(v.payload.nome) === nomePublicado).length > 1;
+  const rotuloEsperado = normalizar(nomesComerciaisRevisados[doc.slug] ?? p.nome).replaceAll("-", " ");
   const municaoRevisada = p.categoria === "municao" && (p.subtipo === "Flecha" || p.subtipo === "Célula");
   const cabecalho = municaoRevisada ? (p.subtipo === "Flecha" ? "municao" : "celula") : null;
-  const candidatas = linhas.filter(l => normalizar(l.nome).replaceAll("-", " ") === nomeAtual &&
-    (modulo ? "modulo_escalpo" : doc.content_type) === l.tipo && (!cabecalho || l.cabecalho === cabecalho));
+  const possiveis = linhas.filter(l => (modulo ? "modulo_escalpo" : doc.content_type) === l.tipo &&
+    (!cabecalho || l.cabecalho === cabecalho));
+  const origem = p.fonte_notion as { paginaNotionId?: string; linhaBlocoId?: string } | undefined;
+  const vinculadas = origem?.linhaBlocoId ? possiveis.filter(l =>
+    l.pagina === origem.paginaNotionId && mesmaAncora(l.bloco, origem.linhaBlocoId)) : [];
+  if (!vinculadas.length && homonimos) return;
+  const candidatas = vinculadas.length ? vinculadas : possiveis.filter(l => normalizar(l.nome).replaceAll("-", " ") === rotuloEsperado);
   if (candidatas.length !== 1) return;
   const linha = candidatas[0];
+  const nomeAtual = normalizar(linha.nome).replaceAll("-", " ");
+  const renomeada = !!nomesComerciaisRevisados[doc.slug] || (vinculadas.length === 1 && nomeAtual !== rotuloEsperado);
   const label = raridades.get(normalizar(linha.raridade));
   const preco = /^(?:[Ⱥ₳]\s*)?(\d+(?:\.\d{3})*)(?:\s*[Ⱥ₳])?(?:\s+(por unidade|pelo conjunto|por região))?$/iu.exec(linha.preco);
   const porKit = doc.slug === "armas_rv_12_razorstar_shuriken" && /kit de 3/i.test(linha.campos.espacos);
@@ -251,11 +258,12 @@ function atualizarComercial(doc: CatalogoVigente, linhas: LinhaComercial[], vige
   const ficha = fichas.length === 1 ? fichas[0] : undefined;
   const descricaoRevisada = ficha ? markdown(filhosDoBloco(ficha)) : linha.campos.resumo;
   const arco = linha.pagina === COMPENDIO_V15.capitulos[22] && p.categoria === "arma" && /^\d+ flechas?/.test(linha.campos.municao ?? "");
-  const revisarFicha = !!nomesComerciaisRevisados[doc.slug] || modulo || porKit || porRegiao || arco || doc.content_type === "companion_model";
+  const revisarFicha = renomeada || modulo || porKit || porRegiao || arco || doc.content_type === "companion_model";
   const stats = p.estatisticas && typeof p.estatisticas === "object" ? p.estatisticas : {};
   const dadosArco = arco && ficha ? dadosDoArco(linha, descricaoRevisada) : undefined;
   const dadosMaquina = doc.content_type === "companion_model" && ficha
-    ? Object.fromEntries(Object.entries(dadosDaMaquina(ficha, linha)).filter(([, valor]) => valor !== undefined))
+    ? { ...Object.fromEntries(Object.entries(dadosDaMaquina(ficha, linha)).filter(([, valor]) => valor !== undefined)),
+      catalogo_notion: "1.5" }
     : {};
   const pacote = /^\d+$/.test(linha.campos.quantidade ?? "") && cabecalho === "municao" ? linha.campos.quantidade + " flechas" : undefined;
   const cargas = /^\d+$/.test(linha.campos.cargas ?? "") && cabecalho === "celula" ? Number(linha.campos.cargas) : undefined;
@@ -265,7 +273,7 @@ function atualizarComercial(doc: CatalogoVigente, linhas: LinhaComercial[], vige
       typeof v.payload.nome === "string" && normalizar(v.payload.nome) === rotulo);
     return matches.length === 1 ? [matches[0].slug] : [];
   });
-  return { ...doc, payload: { ...p, ...dadosMaquina, nome: nomesComerciaisRevisados[doc.slug] ? linha.nome : p.nome,
+  return { ...doc, payload: { ...p, ...dadosMaquina, nome: renomeada ? linha.nome : p.nome,
     disponivel_catalogo: true, preco: valor, preco_texto: [linha.preco, !preco[2] && qualificador].filter(Boolean).join(" "),
     ...(revisarFicha && descricaoRevisada ? { descricao_longa: descricaoRevisada, descricao_curta: linha.campos.resumo || descricaoRevisada.split("\n\n")[0] } : {}),
     ...(pacote || cargas !== undefined || dadosArco ? { estatisticas: { ...stats, espacos_texto: linha.campos.espacos, ...dadosArco,
@@ -289,9 +297,10 @@ function dadosDaMaquina(ficha: BlocoCompendio, linha: LinhaComercial) {
   const natural = (s: string | undefined) => s && /^\d+$/.test(s) ? Number(s) : undefined;
   const acoes = listas.flatMap(b => b.itens.flatMap(item => {
     const rotulo = literal(item.texto);
-    const m = /^(.+?) +(?:(\d+) PA|REAÇÃO)$/iu.exec(rotulo);
+    const m = /^(.+?) +(?:(\d+) PA|REAÇÃO)(?: *· *(1×\s*\/\s*rodada))?$/iu.exec(rotulo);
     const descricao = markdown(item.filhos);
-    return m && descricao ? [{ nome: m[1], ...(m[2] ? { custoPA: Number(m[2]) } : {}), descricao }] : [];
+    return m && descricao ? [{ nome: m[1], ...(m[2] ? { custoPA: Number(m[2]) } : {}),
+      ...(m[3] ? { umaVezPorRodada: true } : {}), descricao }] : [];
   }));
   return {
     pa_maximo: natural(part("limite de pa")), pd_maximo: natural(part("pd")), mit: natural(part("mit")),
@@ -323,9 +332,12 @@ function acoesDeInvestigacaoETrama(
     const anterior = vigentes.find(d => d.id === id);
     // A fonte oficial continua dona de um registro com seu próprio executor.
     if (anterior && anterior.payload.apenas_painel !== true) continue;
-    const bloco = localizar([...blocosEmOrdem(pagina.blocos)], b => b.tipo === "verbete" &&
-      nome(b) === normalizar(acao.nome) && filhosDoBloco(b).length > 0);
-    if (!bloco?.origem) { pendentes.push(id); continue; }
+    const origem = anterior?.payload.fonte_notion as { paginaNotionId?: string; blocoNotionId?: string } | undefined;
+    const vinculado = origem?.blocoNotionId && origem.paginaNotionId === pagina.notionPageId
+      ? localizarAncora(pagina.blocos, origem.blocoNotionId)?.bloco : undefined;
+    const bloco = vinculado?.tipo === "verbete" ? vinculado : localizar([...blocosEmOrdem(pagina.blocos)], b =>
+      b.tipo === "verbete" && nome(b) === normalizar(acao.nome) && filhosDoBloco(b).length > 0);
+    if (!bloco?.origem || !filhosDoBloco(bloco).length) { pendentes.push(id); continue; }
     const custos = bloco.editorial?.custos.join(" ") ?? "";
     const pa = /(?:^|\s)(\d+) PA(?:\s|$)/i.exec(custos)?.[1];
     const ram = /(?:^|\s)(\d+) RAM(?:\s|$)/i.exec(custos)?.[1];
@@ -335,9 +347,11 @@ function acoesDeInvestigacaoETrama(
       pendentes.push(id);
       continue;
     }
+    const nomeAnterior = typeof anterior?.payload.nome === "string" ? anterior.payload.nome : acao.nome;
+    const rotulo = vinculado && normalizar(nomeAnterior) !== nome(bloco) ? titulo(bloco) : nomeAnterior;
     pronto.push({ id, slug: acao.slug, status: "published", content_type: "combat_action",
       payload_hash: anterior?.payload_hash ?? "",
-      payload: { id: acao.slug, slug: acao.slug, nome: acao.nome, tipo: acao.tipo, categoria: acao.grupo,
+      payload: { id: acao.slug, slug: acao.slug, nome: rotulo, tipo: acao.tipo, categoria: acao.grupo,
         catalogo_notion: "1.5", apenas_painel: true, visibilidade: "sempre",
         descricao_longa: markdown(filhosDoBloco(bloco)),
         custo_painel: { ...(pa ? { pa: Number(pa) } : {}), ...(ram !== undefined ? { ram: Number(ram) } : {}),
@@ -462,7 +476,8 @@ export function prepararCatalogosEditoriais(paginas: CapituloCompendio[], vigent
           typeof doc.payload.nome === "string" && !comerciais.some(l => l.cabecalho === "arma" && normalizar(l.nome) === normalizar(String(doc.payload.nome)))) {
         return [{ ...doc, payload: { ...doc.payload, disponivel_catalogo: false } }];
       }
-      if (!atualizado && doc.content_type === "rune" && catalogosComModulos) {
+      if (!atualizado && doc.content_type === "rune" && catalogosComModulos &&
+          !comerciais.some(l => l.tipo === "rune" && normalizar(l.nome) === normalizar(String(doc.payload.nome)))) {
         const origem = doc.payload.dados_notion as { pagina?: string } | undefined;
         if (["ARMAS", "ARMADURAS E ESCUDOS", "MÁQUINAS AUTÔNOMAS"].includes(origem?.pagina ?? "")) {
           return [{ ...doc, payload: { ...doc.payload, disponivel_catalogo: false } }];
@@ -518,7 +533,10 @@ export function prepararCatalogosEditoriais(paginas: CapituloCompendio[], vigent
     };
     // Rótulos revisados fora do índice de verbetes, ou ações que passaram
     // a integrar outra regra. Os slugs históricos ficam endereçáveis.
-    const ancora = ids.length === 1 ? ids[0] : !ids.length ? deslocadas[doc.slug] : undefined;
+    const origem = doc.payload.fonte_notion as { paginaNotionId?: string; blocoNotionId?: string } | undefined;
+    const mesmaOrigem = doc.payload.catalogo_notion === "1.5" && origem?.blocoNotionId &&
+      origem.paginaNotionId === capitulo.notionPageId && localizarAncora(capitulo.blocos, origem.blocoNotionId) ? origem.blocoNotionId : undefined;
+    const ancora = mesmaOrigem ?? (ids.length === 1 ? ids[0] : !ids.length ? deslocadas[doc.slug] : undefined);
     const bloco = ancora ? localizarAncora(capitulo.blocos, ancora)?.bloco : undefined;
     const corpo = bloco ? filhosDoBloco(bloco) : [];
     const item = bloco?.tipo === "lista" && bloco.itens.find(it => mesmaAncora(it.origem, ancora));
@@ -526,7 +544,10 @@ export function prepararCatalogosEditoriais(paginas: CapituloCompendio[], vigent
       : corpo.length ? markdown(corpo) : bloco?.tipo === "paragrafo" ? markdown([bloco]) : "";
     if (!ancora || !descricao) { pendentes.push(doc.id); return []; }
     const custo = !condicao && bloco ? (bloco.editorial?.custos.join(" ") || titulo(bloco)).match(/(?:^|\s)(\d+)\s+PA$/i)?.[1] : undefined;
-    return [{ ...doc, payload: { ...doc.payload, descricao_longa: descricao, catalogo_notion: "1.5",
+    return [{ ...doc, payload: { ...doc.payload,
+      ...(mesmaOrigem && bloco?.editorial?.nome && !deslocadas[doc.slug] &&
+        normalizar(bloco.editorial.nome) !== referencia ? { nome: bloco.editorial.nome } : {}),
+      descricao_longa: descricao, catalogo_notion: "1.5",
       ...(condicao ? { payload_automacao: mecanicaCondicao(doc.slug, doc.payload, corpo, descricao) } : {}),
       ...(custo && doc.payload.custo && typeof doc.payload.custo === "object" && "tipo" in doc.payload.custo &&
           doc.payload.custo.tipo === "pa" ? { custo: { ...doc.payload.custo, valor: Number(custo) } } : {}),

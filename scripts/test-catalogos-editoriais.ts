@@ -62,6 +62,14 @@ test("a linha do Arsenal atualiza preço e raridade sem mudar atributos do item"
   assert.equal(documentos[0].payload.raridade, "raro");
   assert.deepEqual(documentos[0].payload.estatisticas, p.estatisticas);
   assert.equal(documentos[0].id, doc.id);
+  const tabela = pagina.blocos[0];
+  assert.equal(tabela.tipo, "tabela");
+  const revisada = { ...pagina, blocos: [{ ...tabela, linhas: [tabela.linhas[0],
+    [celula("Nome revisado"), celula("Raro"), celula("Ⱥ 1.250")]] }] };
+  const resultadoRenomeacao = prepararCatalogosEditoriais([revisada], documentos).documentos[0];
+  assert.equal(resultadoRenomeacao.slug, doc.slug);
+  assert.equal(resultadoRenomeacao.payload.nome, "Nome revisado");
+  assert.equal(resultadoRenomeacao.payload.preco, 1250);
   const ambiguidade = prepararCatalogosEditoriais([pagina], [doc, { ...doc, slug: "outro", id: "item:outro" }]);
   assert.equal(ambiguidade.documentos.length, 0);
   assert.equal(ambiguidade.pendentes.length, 2);
@@ -143,4 +151,36 @@ test("Condições atualizam dados suportados pelo resolvedor de fim de rodada", 
   const { documentos } = prepararCatalogosEditoriais([pagina], vigentes);
   assert.deepEqual(documentos[0].payload.payload_automacao, { efeitos: [{ ...sangrando, dano_por_nivel: { 1: "1d6", 2: "1d8", 3: "1d10" } }] });
   assert.deepEqual(documentos[1].payload.payload_automacao, { efeitos: [{ ...envenenado, resistencia: { ...envenenado.resistencia, cd: 9 } }] });
+});
+
+test("modelos de Máquinas Autônomas importam atributos e custos lidos na ficha", () => {
+  const celula = (texto: string) => [{ texto }];
+  const pagina = {
+    notionPageId: COMPENDIO_V15.capitulos[26],
+    blocos: [
+      { tipo: "tabela", cabecalhoLinha: true, cabecalhoColuna: false, origensLinhas: ["tabela", "linha"],
+        linhas: [["Máquina", "Raridade", "Espaços", "Preço"], ["Vigia", "Raro", "2", "Ⱥ 500"]].map(l => l.map(celula)) },
+      { tipo: "verbete", ancora: "modelo", titulo: celula("Vigia"),
+        editorial: { nome: "Vigia", papel: "grupo", custos: [], recolhivel: true }, filhos: [
+        { tipo: "lista", ordenada: false, itens: [
+          { texto: celula("Limite de PA: 2"), filhos: [] },
+          { texto: celula("PD: 12"), filhos: [] },
+          { texto: celula("Sistemas: câmera"), filhos: [] },
+          { texto: celula("Observar 1 PA · 1×/rodada"), filhos: [{ tipo: "paragrafo", texto: celula("Examina um alvo.") }] },
+          { texto: celula("Aparar Reação"), filhos: [{ tipo: "paragrafo", texto: celula("Reage ao ataque.") }] },
+        ] },
+      ] },
+    ],
+  } as CapituloCompendio;
+  const vigente: CatalogoVigente = { id: "companion_model:vigia", slug: "vigia", status: "published",
+    content_type: "companion_model", payload_hash: "antes", payload: { nome: "Vigia", preco: 400, raridade: "raro", pd_maximo: 10 } };
+  const [doc] = prepararCatalogosEditoriais([pagina], [vigente]).documentos;
+  assert.equal(doc.id, vigente.id);
+  assert.equal(doc.payload.pd_maximo, 12);
+  assert.equal(doc.payload.pa_maximo, 2);
+  assert.equal(doc.payload.espacos_texto, "2");
+  assert.deepEqual(doc.payload.acoes, [
+    { nome: "Observar", custoPA: 1, umaVezPorRodada: true, descricao: "Examina um alvo." },
+    { nome: "Aparar", descricao: "Reage ao ataque." },
+  ]);
 });

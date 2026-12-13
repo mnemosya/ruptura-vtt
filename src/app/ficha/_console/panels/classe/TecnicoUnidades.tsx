@@ -25,7 +25,7 @@ import "./tecnicoUnidades.css";
 
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex", display: "swap" });
 
-type Api = Pick<ConsoleApi, "character" | "somenteLeitura"> & Partial<Pick<ConsoleApi, "classe" | "glossario" | "catalogo" | "escalpos">>;
+type Api = Pick<ConsoleApi, "character" | "somenteLeitura"> & Partial<Pick<ConsoleApi, "classe" | "glossario" | "catalogo" | "escalpos" | "mercadoriasEspeciais">>;
 type Livro = { nome: string; caracteristicas: Record<string, Caracteristica[]> };
 
 const classe = tecnico.classes[0] as unknown as Livro;
