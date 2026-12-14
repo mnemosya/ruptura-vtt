@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { blocosEmOrdem, converterBlocos, destinoDoLinkNotion } from "../src/lib/compendio/converter";
 import { localizarAncora, resolverCorrespondencia, trechosDoBloco } from "../src/lib/compendio/referencias";
 import { prepararCompendioV15 } from "../src/lib/compendio/preparar";
-import { separarCustos } from "../src/lib/compendio/semantica";
+import { nomeDaCondicaoPorAlias, separarCustos } from "../src/lib/compendio/semantica";
 import { separarTermos } from "../src/app/ficha/_console/termosDeRegra";
 import { Blocos } from "../src/app/mesas/[campaignId]/vtt/_compendio/Blocos";
 import { imagensDoCapitulo, PAGINA_BRAXUS_V12, posicaoDaCapa } from "../src/app/mesas/[campaignId]/vtt/_compendio/enquadramento";
@@ -185,4 +185,37 @@ test("exemplos e callouts mecânicos permanecem no corpo com autoria e texto lit
   }));
   assert.match(html, /fj-livro-nota__nome">CANALIZAÇÃO/);
   assert.match(html, /<strong class="fj-destaque">Uma frase<\/strong> continua\./);
+});
+
+test("tags de perícias abrem o verbete canônico e mantêm custos e homônimos sem destino arbitrário", () => {
+  const pericias = "4310a136355281f4a848d5e7e4b309d2";
+  const aplicacoes = "4340a136355281758532e874a055e8cc";
+  const arsenal = "4310a13635528151b7b0ec84b7d59a5e";
+  const paginaDeTags = (pageId: string, nomes: string[], caminho: string[]): LinhaCapitulo => ({
+    ...linhas[0], pageId,
+    referencias: nomes.map((nome, i) => ({ nome, titulo: nome, ancora: pageId + i, caminho, papel: "grupo", custos: [], recolhivel: true })),
+  });
+  const nomes = ["Balística", "Lógica", "Medicina", "Percepção", "Tecnomagia"];
+  const termos = indiceDeReferencias([
+    paginaDeTags(pericias, [...nomes, "Precisão"].map(nome => nome + " (C, M)"), [aplicacoes]),
+    paginaDeTags(arsenal, ["Precisão"], []),
+  ]);
+  for (const nome of nomes) assert.equal(resolverReferencia(nome, termos)?.pageId, pericias);
+  assert.equal(resolverReferencia("Percepção 2", termos)?.pageId, pericias);
+  assert.equal(resolverReferencia("Precisão", termos), null);
+  assert.equal(resolverReferencia("Precisão", termos, { pericia: true })?.pageId, pericias);
+  assert.equal(resolverReferencia("Precisão", termos, { pageId: arsenal })?.pageId, arsenal);
+  assert.equal(resolverReferencia("Precisão 2", termos), null);
+  for (const custo of ["2 PA", "3 Mana", "1 ponto"]) assert.equal(resolverReferencia(custo, termos), null);
+  assert.equal(nomeDaCondicaoPorAlias("Envenenada 2"), "envenenado");
+  assert.equal(nomeDaCondicaoPorAlias("Ofuscadas 2"), "ofuscado");
+
+  const html = renderToStaticMarkup(createElement(Blocos, {
+    blocos: [{ tipo: "tabela", cabecalhoLinha: true, cabecalhoColuna: true, linhas: [
+      [[{ texto: "Perícia" }]],
+      ...nomes.map(texto => [[{ texto, termo: true, negrito: true }]]),
+    ] }],
+    ctx: { termos, versaoLivro: "1.5", abertos: new Set<string>(), alternar() {}, ir() {}, paginas: new Map() },
+  }));
+  for (const nome of nomes) assert.ok(html.includes('<strong>' + nome + '</strong></button>'), nome);
 });

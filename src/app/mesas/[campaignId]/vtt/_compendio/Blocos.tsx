@@ -8,7 +8,7 @@
 import { ChevronRight, ChevronsRight, Maximize, Link2 } from "lucide-react";
 import { cloneElement, Fragment, type ReactNode } from "react";
 import type { BlocoCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
-import { candidatosDeReferencia, referenciaDoGuiaDeCriacao, type DestinoLivro, type IndiceReferencias } from "./modelo";
+import { candidatosDeReferencia, referenciaDoGuiaDeCriacao, normalizar, textoDe, type DestinoLivro, type IndiceReferencias } from "./modelo";
 import { CORES_VERTENTE } from "../../../../_design/coresVertente";
 import { estiloDoCard } from "./enquadramento";
 
@@ -26,13 +26,35 @@ export interface ContextoLeitura {
   abertos: Set<string>;
   alternar: (ancora: string) => void;
   abrirMochilaNoMercado?: () => void;
+  abrirForja?: () => void;
+  urlForja?: string;
   /** Abre a imagem em tela cheia. */
   expandir?: (url: string, legenda: string) => void;
   /** Envia um verbete ao chat da mesa. */
   enviar?: (ancora: string) => void;
 }
 
-export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoCompendio[]; ctx: ContextoLeitura; interativo?: boolean }) {
+const ordemAlfabetica = new Intl.Collator("pt-BR", { sensitivity: "base" });
+
+function ordenarSubclasses(blocos: BlocoCompendio[]): BlocoCompendio[] {
+  const verbetes = blocos.filter(b => b.tipo === "verbete")
+    .sort((a, b) => ordemAlfabetica.compare(textoDe(a.titulo), textoDe(b.titulo)));
+  let proximoVerbete = 0;
+  return blocos.map(bloco => {
+    if (bloco.tipo === "verbete") return verbetes[proximoVerbete++];
+    if (bloco.tipo !== "tabela" || !bloco.cabecalhoLinha || normalizar(textoDe(bloco.linhas[0]?.[0] ?? [])) !== "subclasse") return bloco;
+    const ordem = bloco.linhas.map((_, i) => i).slice(1)
+      .sort((a, b) => ordemAlfabetica.compare(textoDe(bloco.linhas[a][0] ?? []), textoDe(bloco.linhas[b][0] ?? [])));
+    ordem.unshift(0);
+    return {
+      ...bloco,
+      linhas: ordem.map(i => bloco.linhas[i]),
+      origensLinhas: bloco.origensLinhas && ordem.map(i => bloco.origensLinhas![i]),
+    };
+  });
+}
+
+export function Texto({ trechos, ctx, interativo = true, pericia }: { trechos: TrechoCompendio[]; ctx: ContextoLeitura; interativo?: boolean; pericia?: boolean }) {
   return (
     <>
       {trechos.map((t, i) => {
@@ -44,7 +66,13 @@ export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoComp
         const destinoDoGuia = interativo && ctx.versaoLivro === "1.5" && (t.negrito || t.termo)
           ? referenciaDoGuiaDeCriacao(t.texto, ctx.termos, ctx.pageId)
           : undefined;
-        if (interativo && t.paginaNotionId) {
+        if (interativo && ctx.versaoLivro === "1.5" && ctx.pageId === "4310a136355281f08064d19b08bde0e5" && normalizar(t.texto).trim() === "forja de refratario" && ctx.abrirForja && ctx.urlForja) {
+          no = <a href={ctx.urlForja} className="fj-livro-link" onClick={(e) => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            ctx.abrirForja?.();
+          }}>{etiqueta}</a>;
+        } else if (interativo && t.paginaNotionId) {
           no = <button type="button" className="fj-livro-link" onClick={() => ctx.ir({ pageId: t.paginaNotionId!, ancora: t.fragmento })}>{etiqueta}</button>;
         } else if (interativo && t.url) {
           no = <a className="fj-livro-link" href={t.url} target="_blank" rel="noreferrer noopener">{etiqueta}</a>;
@@ -54,7 +82,7 @@ export function Texto({ trechos, ctx, interativo = true }: { trechos: TrechoComp
             else ctx.ir(destinoDoGuia);
           }}>{no}</button>;
         } else if (interativo && t.termo) {
-          const destinos = candidatosDeReferencia(t.texto, ctx.termos, { pageId: ctx.pageId, caminho: ctx.caminho });
+          const destinos = candidatosDeReferencia(t.texto, ctx.termos, { pageId: ctx.pageId, caminho: ctx.caminho, pericia });
           if (destinos.length === 1) no = <button type="button" className="fj-livro-termo fj-livro-termo--link" onClick={() => ctx.ir(destinos[0])} title="Abrir verbete">{no}</button>;
           else no = etiqueta;
         } else {
@@ -207,24 +235,23 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
         </blockquote>
       );
     case "destaque": {
-      // Opção A (04/10/2026): rótulo técnico — losango âmbar, nome espaçado e um fio —
-      // em vez da caixa. O rótulo é o título do destaque, ou o negrito que abre o texto.
+      // O rótulo é o título do destaque, ou o negrito que abre o texto.
       const { rotulo, texto } = rotuloDoDestaque(b.texto);
       const filhos = ctx.versaoLivro !== "1.5" && b.filhos[0]?.tipo === "divisor" ? b.filhos.slice(1) : b.filhos;
       // Destaque que só embrulha links de página: o botão já é o destaque.
       if (!rotulo && texto.length === 0 && filhos.length > 0 && filhos.every((f) => f.tipo === "link_pagina")) {
         return <div className="fj-livro-paginas"><Blocos blocos={filhos} ctx={ctx} /></div>;
       }
+      // Opção B (13/12/2026): aba chanfrada — caixa de borda fina com canto cortado;
+      // o rótulo vira uma lingueta âmbar presa à borda de cima.
       return (
-        <div className="fj-livro-nota">
-          <div className="fj-livro-nota__rotulo">
-            <span className="fj-livro-nota__losango" aria-hidden="true" />
-            {rotulo && <span className="fj-livro-nota__nome">{rotulo}</span>}
-            <span className="fj-livro-nota__fio" aria-hidden="true" />
-          </div>
-          <div className="fj-livro-nota__corpo">
-            {texto.length > 0 && <p><Texto trechos={texto} ctx={ctx} /></p>}
-            {filhos.length > 0 && <Blocos blocos={filhos} ctx={ctx} />}
+        <div className={`fj-livro-nota ${rotulo ? "" : "fj-livro-nota--sem-rotulo"}`}>
+          {rotulo && <span className="fj-livro-nota__nome">{rotulo}</span>}
+          <div className="fj-livro-nota__borda">
+            <div className="fj-livro-nota__corpo">
+              {texto.length > 0 && <p><Texto trechos={texto} ctx={ctx} /></p>}
+              {filhos.length > 0 && <Blocos blocos={filhos} ctx={ctx} />}
+            </div>
           </div>
         </div>
       );
@@ -251,13 +278,18 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
           {aberto && !ctx.emExemplo && ctx.enviar && (!b.editorial || b.editorial.categoria) && <BotaoEnviar ancora={b.ancora} enviar={ctx.enviar} />}
           {aberto && (
             <div className="fj-livro-verbete__corpo">
-              <Blocos blocos={b.filhos} ctx={ctx} />
+              <Blocos blocos={ctx.versaoLivro === "1.5" && /^subclasses de /i.test(textoDe(b.titulo))
+                ? ordenarSubclasses(b.filhos)
+                : b.filhos} ctx={ctx} />
             </div>
           )}
         </section>
       );
     }
-    case "tabela":
+    case "tabela": {
+      const colunasDePericia = b.cabecalhoLinha
+        ? b.linhas[0]?.map(celula => /^pericias?$/.test(normalizar(celula.map(t => t.texto).join(""))))
+        : undefined;
       return (
         <div className="fj-livro-tabela-rolagem" role="region" aria-label="Tabela" tabIndex={0}>
           <table className="fj-livro-tabela">
@@ -269,7 +301,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
                     const Tag = cabecalho ? "th" : "td";
                     return (
                       <Tag key={j} scope={cabecalho ? (b.cabecalhoLinha && i === 0 ? "col" : "row") : undefined}>
-                        <Texto trechos={celula} ctx={ctx} />
+                        <Texto trechos={celula} ctx={ctx} pericia={!(b.cabecalhoLinha && i === 0) && colunasDePericia?.[j]} />
                       </Tag>
                     );
                   })}
@@ -279,6 +311,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
           </table>
         </div>
       );
+    }
     case "imagem":
       return (
         <figure className="fj-livro-figura">
@@ -301,7 +334,9 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
       const prefixo = /classe/i.test(b.titulo) ? "C" : /vertente/i.test(b.titulo) ? "V" : (b.titulo.trim()[0] ?? "A").toUpperCase();
       return (
         <div className="fj-livro-galeria" data-testid="compendio-galeria">
-          {b.itens.map((card, k) => {
+          {(ctx.versaoLivro === "1.5" && /^(classes|subclasses|vertentes)(?:$| de )/.test(normalizar(b.titulo))
+            ? [...b.itens].sort((a, b) => ordemAlfabetica.compare(a.titulo, b.titulo))
+            : b.itens).map((card, k) => {
             const cor = corDoCard(card.titulo);
             const nivel = nivelDeDificuldade(card.etiquetas);
             const outras = card.etiquetas.filter((e) => !/^dificuldade/i.test(e));

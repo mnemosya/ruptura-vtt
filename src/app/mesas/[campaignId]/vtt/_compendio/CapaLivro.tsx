@@ -3,16 +3,8 @@ import Image from "next/image";
 import { MarcaRuptura } from "../../../../_design/Marca";
 import cidadeVosek from "../../../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 
-/** Abertura editorial local: os capítulos continuam vindo do Notion. */
-export function CapaLivro({
-  retomar,
-  onRetomar,
-}: {
-  retomar: { titulo: string; ultimoLido: boolean } | null;
-  onRetomar: () => void;
-}) {
+export function HeroCapaLivro() {
   return (
-    <article className="fj-capa" data-testid="compendio-capa">
       <header className="fj-capa__cidade">
         <Image src={cidadeVosek} alt="Vista panorâmica de Vosek" fill sizes="(min-width: 1280px) 1028px, (min-width: 768px) calc(100vw - 320px), 100vw" className="fj-capa__imagem" priority />
         <div className="fj-capa__sombra" aria-hidden="true" />
@@ -27,14 +19,36 @@ export function CapaLivro({
         </div>
         <div className="fj-capa__subsolo"><span>ACIMA, O CONTROLE.</span><span>ABAIXO, A FAGULHA.</span></div>
       </header>
+  );
+}
 
+export function BotaoRetomarLivro({ retomar, onRetomar }: {
+  retomar: { titulo: string; ultimoLido: boolean };
+  onRetomar: () => void;
+}) {
+  return (
+    <button type="button" className="fj-capa__retomar" onClick={onRetomar} data-testid="compendio-retomar">
+      <span>{retomar.ultimoLido ? "Retomar leitura" : "Começar a ler"}<small>{retomar.titulo}</small></span>
+      <ArrowUpRight className="fj-livro-ico" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Abertura editorial local: os capítulos continuam vindo do Notion. */
+export function CapaLivro({
+  retomar,
+  onRetomar,
+  mostrarHero = true,
+}: {
+  retomar: { titulo: string; ultimoLido: boolean } | null;
+  onRetomar: () => void;
+  mostrarHero?: boolean;
+}) {
+  return (
+    <article className="fj-capa" data-testid="compendio-capa">
+      {mostrarHero && <HeroCapaLivro />}
       <div className="fj-capa__leitura">
-        {retomar && (
-          <button type="button" className="fj-capa__retomar" onClick={onRetomar} data-testid="compendio-retomar">
-            <span>{retomar.ultimoLido ? "Retomar leitura" : "Começar a ler"}<small>{retomar.titulo}</small></span>
-            <ArrowUpRight className="fj-livro-ico" aria-hidden="true" />
-          </button>
-        )}
+        {retomar && <BotaoRetomarLivro retomar={retomar} onRetomar={onRetomar} />}
         <div className="fj-capa__secao"><span>00</span><span>INTRODUÇÃO</span><i aria-hidden="true" /></div>
         <h2>Neste mundo,<br />o arcano <em>não é lenda.</em></h2>
         <div className="fj-capa__texto">

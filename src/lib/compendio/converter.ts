@@ -292,6 +292,13 @@ export function converterBlocos(blocos: BlocoNotion[], familia?: FamiliaEditoria
         case "table_of_contents":
         case "breadcrumb":
           break;
+        case "embed": {
+          const incorporacao = dados as { url?: string; caption?: RichTextNotion[] };
+          if (!incorporacao.url?.trim() && !incorporacao.caption?.length && !b.filhos?.length) break;
+          naoSuportados.push(b.type);
+          saida.push({ ...comOrigem, tipo: "nao_suportado", tipoNotion: b.type });
+          break;
+        }
         default:
           naoSuportados.push(b.type);
           saida.push({ ...comOrigem, tipo: "nao_suportado", tipoNotion: b.type });

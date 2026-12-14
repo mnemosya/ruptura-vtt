@@ -17,6 +17,7 @@ import { after } from "next/server";
 import { getContentAdminStatus } from "../../../../../lib/auth/contentAdmin";
 import { getContentClient } from "../../../../../lib/content/client";
 import { sincronizarAgora, talvezSincronizar } from "../../../../../lib/compendio/sincronizacaoAutomatica";
+import { blocosEmOrdem } from "../../../../../lib/compendio/converter";
 import { COMPENDIO_V15, sincronizacaoCompendioPermitida } from "../../../../../lib/compendio/configuracao";
 import { descreverPendencia } from "../../../../../lib/compendio/revisao";
 import { PACK_COMPENDIO, pendenciasDeRevisao } from "../../../../../lib/compendio/sincronizar";
@@ -76,7 +77,10 @@ export async function listarCapitulosAction(campaignId: string | null, versao?: 
     if (error) throw new Error(error.message);
     const linhas = (data ?? []).map(({ payload }) => {
       const p = payload as CapituloCompendio;
-      return { pageId: p.notionPageId, numero: p.numero, titulo: p.titulo, secao: p.secao, ordem: p.ordem, verbetes: p.verbetes, editadoEm: p.notionEditadoEm, paiPageId: p.paiPageId ?? null, versaoLivro: p.versaoLivro, categoriaReferencia: p.categoriaReferencia, referencias: p.referencias, correspondencias: p.correspondencias };
+      const arteSumario = p.versaoLivro === "1.5" && !p.paiPageId && (p.numero === 1 || p.numero === 31 || p.numero === 40)
+        ? p.capa?.url ?? Array.from(blocosEmOrdem(p.blocos)).find(b => b.tipo === "imagem")?.url
+        : undefined;
+      return { arteSumario, pageId: p.notionPageId, numero: p.numero, titulo: p.titulo, secao: p.secao, ordem: p.ordem, verbetes: p.verbetes, editadoEm: p.notionEditadoEm, paiPageId: p.paiPageId ?? null, versaoLivro: p.versaoLivro, categoriaReferencia: p.categoriaReferencia, referencias: p.referencias, correspondencias: p.correspondencias };
     });
     // Usar o Compêndio é o que mantém o livro em dia: checa o Notion em segundo
     // plano, no máximo a cada 12 horas (Fase 3, sincronizacaoAutomatica.ts).
@@ -207,6 +211,7 @@ export async function enviarTrechoAoChatAction(campaignId: string, pageId: strin
 export async function regrasARevisarAction(): Promise<ResultadoPainel<{ chave: string; texto: string; arquivo: string }[]>> {
   if (!(await getContentAdminStatus()).isAdmin) return { ok: false, erro: "Só administradoras de conteúdo." };
   try {
+    if (await pacoteAtual() !== PACK_COMPENDIO) return { ok: true, dados: [] };
     return {
       ok: true,
       dados: (await pendenciasDeRevisao(getContentClient())).map((p) => ({ chave: p.chave, texto: descreverPendencia(p), arquivo: p.arquivo })),

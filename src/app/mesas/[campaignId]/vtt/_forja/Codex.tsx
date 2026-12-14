@@ -219,12 +219,12 @@ export function FaixaEstado({ on, confirmado, pendente, colada }: { on: boolean;
 }
 
 /** Cabeçalho de modal do Códex: ícone, kicker, título, ações e fechar. */
-export function CabecalhoCodex({ icone, kicker, titulo, onClose, children }: { icone: ReactNode; kicker: string; titulo: string; onClose?: () => void; children?: ReactNode }) {
+export function CabecalhoCodex({ icone, kicker, titulo, onClose, children }: { icone: ReactNode; kicker: ReactNode; titulo: string; onClose?: () => void; children?: ReactNode }) {
   return (
     <header className="fj-codex-cab">
       {icone}
       <div className="fj-codex-cab__titulos">
-        <Mono pequeno tom="cy">{kicker}</Mono>
+        {typeof kicker === "string" ? <Mono pequeno tom="cy">{kicker}</Mono> : kicker}
         <div className="fj-codex-cab__titulo">{titulo}</div>
       </div>
       <div className="fj-codex-cab__acoes">

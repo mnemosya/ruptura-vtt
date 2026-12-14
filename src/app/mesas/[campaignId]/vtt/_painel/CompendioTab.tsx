@@ -10,9 +10,12 @@
  * Carrega só ao ficar visível pela primeira vez.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Image from "next/image";
-import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, CloudDownload, Loader2 } from "lucide-react";
+import { ArrowUpRight, BookOpen, CloudDownload, Loader2 } from "lucide-react";
+import { tituloCapitulo } from "../_compendio/modelo";
+import { BotaoParteLivro } from "../_compendio/BotaoParteLivro";
+import { dadosDaParte } from "../_compendio/SumarioLivro";
 import cidadeVosek from "../../../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import "./compendio-aba.css";
 import { BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes } from "./Diretorio";
@@ -36,7 +39,7 @@ export function CompendioTab({
 }) {
   const [estado, setEstado] = useState<Estado>({ fase: "ocioso" });
   const [busca, setBusca] = useState("");
-  /** Parte do livro aberta na aba (null = início com capa e partes). */
+  const idPartes = useId();
   const [parte, setParte] = useState<string | null>(null);
   const [podeSincronizar, setPodeSincronizar] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
@@ -128,57 +131,46 @@ export function CompendioTab({
         )}
 
         {estado.fase === "pronto" && !buscando && linhas.length > 0 && (() => {
-          const aberta = parte ? grupos.findIndex((g) => g.secao === parte) : -1;
-          if (aberta < 0) {
-            const primeiro = grupos[0]?.capitulos[0];
-            return (
-              <div className="cp-inicio" data-testid="painel-compendio-inicio">
-                <div className="cp-capa">
-                  <Image src={cidadeVosek} alt="" fill sizes="360px" className="cp-capa-img" />
-                  <span className="cp-capa-lema">A ordem é uma fachada</span>
-                  <b className="cp-capa-titulo">Ruptura</b>
-                  <span className="cp-capa-pe"><span>Acima, o controle.</span><span>Abaixo, a fagulha.</span></span>
-                </div>
-                {primeiro && (
-                  <button type="button" className="cp-ler" onClick={() => onAbrir({ pageId: primeiro.pageId })} data-testid="painel-compendio-comecar">
-                    <span><b>Começar a ler</b><small>{numero(primeiro.numero)} · {titulo(primeiro.titulo)}</small></span>
-                    <ArrowUpRight size={16} aria-hidden="true" />
-                  </button>
-                )}
-                <ul className="cp-partes">
-                  {grupos.map((g, i) => {
-                    return (
-                      <li key={g.secao}>
-                        <button type="button" className="cp-parte" onClick={() => setParte(g.secao)} data-testid="painel-compendio-parte">
-                          <span className="cp-parte-t"><b>{g.secao}</b><small>{g.capitulos.length} {g.capitulos.length === 1 ? "capítulo" : "capítulos"}</small></span>
-                          <ChevronRight size={16} aria-hidden="true" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          }
-          const g = grupos[aberta];
-          const seq = sequencia(grupos, aberta);
-          const indice = grupos.slice(0, aberta + 1).filter((_, i) => sequencia(grupos, i)).length;
+          const primeiro = grupos[0]?.capitulos[0];
           return (
-            <div className="cp-parte-aberta" data-testid="painel-compendio-parte-aberta">
-              <div className="cp-topo">
-                {seq && <span className="cp-topo-n" aria-hidden="true">{numero(indice)}</span>}
-                <button type="button" className="cp-volta" onClick={() => setParte(null)}><ChevronLeft size={13} aria-hidden="true" />Livro</button>
-                <small>{seq ? `Parte ${romano(indice)} · ` : ""}{g.capitulos.length} {g.capitulos.length === 1 ? "capítulo" : "capítulos"}</small>
-                <b>{frase(g.secao)}</b>
+            <div className="cp-inicio" data-testid="painel-compendio-inicio">
+              <div className="cp-capa">
+                <Image src={cidadeVosek} alt="" fill sizes="360px" className="cp-capa-img" />
+                <span className="cp-capa-lema">A ordem é uma fachada</span>
+                <b className="cp-capa-titulo">Ruptura</b>
+                <span className="cp-capa-pe"><span>Acima, o controle.</span><span>Abaixo, a fagulha.</span></span>
               </div>
-              <ul className="cp-caps">
-                {g.capitulos.map((c) => (
-                  <li key={c.pageId}>
-                    <button type="button" className="cp-cap" onClick={() => onAbrir({ pageId: c.pageId })} data-testid="painel-compendio-capitulo">
-                      {seq && <i>{numero(c.numero)}</i>}{titulo(c.titulo)}
-                    </button>
-                  </li>
-                ))}
+              {primeiro && (
+                <button type="button" className="cp-ler" onClick={() => onAbrir({ pageId: primeiro.pageId })} data-testid="painel-compendio-comecar">
+                  <span><b>Começar a ler</b><small>{numero(primeiro.numero)} · {tituloCapitulo(primeiro.titulo)}</small></span>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </button>
+              )}
+              <ul className="cp-partes cp-partes--capas">
+                {grupos.map((grupo, i) => {
+                  const expandida = parte === grupo.secao;
+                  const idCapitulos = `${idPartes}-${i}`;
+                  const numerados = sequencia(grupos, i);
+                  return (
+                    <li key={grupo.secao}>
+                      <BotaoParteLivro titulo={grupo.secao} capitulos={grupo.capitulos.length}
+                        aberta={expandida} controla={idCapitulos} testId="painel-compendio-parte"
+                        capa={grupo.capitulos[0].versaoLivro === "1.5" ? dadosDaParte(grupo.capitulos[0]) : undefined}
+                        onClick={() => setParte(atual => atual === grupo.secao ? null : grupo.secao)} />
+                      <div id={idCapitulos} className="cp-lista" inert={!expandida}>
+                        <ul className="cp-caps" data-testid="painel-compendio-parte-aberta">
+                          {grupo.capitulos.map(c => (
+                            <li key={c.pageId}>
+                              <button type="button" className="cp-cap" onClick={() => onAbrir({ pageId: c.pageId })} data-testid="painel-compendio-capitulo">
+                                {numerados && <i>{numero(c.numero)}</i>}{tituloCapitulo(c.titulo)}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           );
@@ -197,17 +189,6 @@ export function CompendioTab({
 }
 
 const numero = (n: number | null | undefined) => (n == null ? "··" : String(n).padStart(2, "0"));
-const romano = (n: number) => ["", "I", "II", "III", "IV", "V", "VI"][n] ?? String(n);
-const MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "a", "o", "os", "as", "em", "no", "na", "à", "ao", "seu", "sua", "ou"]);
-/** "CRIANDO SEU REFRATÁRIO" → "Criando seu Refratário" (o livro guarda os títulos em caixa alta). */
-function titulo(t: string) {
-  return t.toLocaleLowerCase("pt-BR").split(/\s+/).map((p, i) => (i && MINUSCULAS.has(p) ? p : p.charAt(0).toLocaleUpperCase("pt-BR") + p.slice(1))).join(" ");
-}
-/** "O JOGO EM MOVIMENTO" → "O jogo em movimento". */
-function frase(t: string) {
-  const m = t.toLocaleLowerCase("pt-BR");
-  return m.charAt(0).toLocaleUpperCase("pt-BR") + m.slice(1);
-}
 /** Faixa de capítulos de uma parte, quando ela continua a numeração do livro (Patch notes recomeça: sem faixa). */
 function sequencia(grupos: { capitulos: LinhaCapitulo[] }[], i: number): [number, number] | null {
   const ns = grupos[i].capitulos.map((c) => c.numero).filter((n): n is number => n != null);

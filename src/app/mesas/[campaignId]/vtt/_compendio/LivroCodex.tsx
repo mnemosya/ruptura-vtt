@@ -7,8 +7,8 @@
  * Ver docs/prd/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
-import { ChevronLeft, ChevronRight, Search, TableOfContents, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, TableOfContents, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CapituloCompendio } from "../../../../../lib/compendio/tipos";
 import { CabecalhoCodex, Shell, useIndiceAtivo } from "../_forja/Codex";
@@ -19,10 +19,13 @@ import "../_forja/forja.css";
 import "./compendio.css";
 import { abrirCapituloAction, enviarSelecaoAoChatAction, enviarTrechoAoChatAction, listarCapitulosAction, textosDoLivroAction } from "./acoes";
 import { BotaoExpandir, Blocos, type ContextoLeitura } from "./Blocos";
-import { CapaLivro } from "./CapaLivro";
+import { dadosDaParte, SumarioLivro } from "./SumarioLivro";
+import { BotaoParteLivro } from "./BotaoParteLivro";
+import { BotaoRetomarLivro, CapaLivro, HeroCapaLivro } from "./CapaLivro";
 import { imagensDoCapitulo, PAGINA_BRAXUS_V12, posicaoDaCapa } from "./enquadramento";
 import {
   agruparPorSecao,
+  tituloCapitulo,
   capituloRaiz,
   buscarNoLivro,
   indiceDeReferencias,
@@ -65,7 +68,7 @@ function gravarUltimoLido(destino: DestinoLivro, versao?: string) {
   }
 }
 
-export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abrirMochilaNoMercado, onClose }: { campaignId: string | null; inicial?: DestinoLivro | null; buscaInicial?: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; onClose: () => void }) {
+export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abrirMochilaNoMercado, abrirForja, onClose }: { campaignId: string | null; inicial?: DestinoLivro | null; buscaInicial?: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; abrirForja?: () => void; onClose: () => void }) {
   const [montado, setMontado] = useState(false);
   const [fechando, setFechando] = useState(false);
   const solicitarFechamento = useCallback(() => setFechando(true), []);
@@ -73,20 +76,22 @@ export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abr
   if (!montado) return null;
   return createPortal(
     <Shell className="fj-shell--livro" rotulo="Compêndio de RUPTURA" onClose={solicitarFechamento} fechando={fechando} onSaidaConcluida={onClose}>
-      <Livro campaignId={campaignId} inicial={inicial ?? null} buscaInicial={buscaInicial} versao={versao} abrirMochilaNoMercado={abrirMochilaNoMercado} onClose={solicitarFechamento} />
+      <Livro campaignId={campaignId} inicial={inicial ?? null} buscaInicial={buscaInicial} versao={versao} abrirMochilaNoMercado={abrirMochilaNoMercado} abrirForja={abrirForja} onClose={solicitarFechamento} />
     </Shell>,
     document.body,
   );
 }
 
-function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercado, onClose }: { campaignId: string | null; inicial: DestinoLivro | null; buscaInicial: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; onClose?: () => void }) {
+type PaginaLivro = DestinoLivro | "introducao" | null;
+
+function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercado, abrirForja, onClose }: { campaignId: string | null; inicial: DestinoLivro | null; buscaInicial: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; abrirForja?: () => void; onClose?: () => void }) {
   const [linhas, setLinhas] = useState<LinhaCapitulo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [pedido, setAtual] = useState<DestinoLivro | null>(inicial);
+  const [pedido, setAtual] = useState<PaginaLivro>(inicial);
   const correspondencias = useMemo(() => linhas?.flatMap((l) => l.correspondencias ?? []) ?? [], [linhas]);
-  const atual = useMemo(() => pedido ? resolverCorrespondencia(pedido, correspondencias) : null, [pedido, correspondencias]);
+  const atual = useMemo(() => pedido && pedido !== "introducao" ? resolverCorrespondencia(pedido, correspondencias) : null, [pedido, correspondencias]);
   const [navegou, setNavegou] = useState(false);
-  const [historico, setHistorico] = useState<(DestinoLivro | null)[]>([]);
+  const [historico, setHistorico] = useState<PaginaLivro[]>([]);
   const [ultimoLido, setUltimoLido] = useState<DestinoLivro | null>(null);
   const [capitulos, setCapitulos] = useState<Map<string, CapituloCompendio>>(new Map());
   const [carregando, setCarregando] = useState(false);
@@ -108,6 +113,15 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
 
   /** No celular o índice vira gaveta e a busca abre por um botão (desktop: sempre visíveis). */
   const [indiceAberto, setIndiceAberto] = useState(false);
+  const livroV15 = linhas?.[0]?.versaoLivro === "1.5";
+  const vendoSumario = livroV15 && pedido === null;
+  const nomeCapa = vendoSumario ? "Sumário" : "Introdução";
+  const grupos = useMemo(() => agruparPorSecao(linhas ?? []), [linhas]);
+  const [indiceRecolhido, setIndiceRecolhido] = useState(false);
+  const [parteAberta, setParteAberta] = useState<string | null>(null);
+  const idPartes = useId();
+  const [secoesExpandidas, setSecoesExpandidas] = useState<Map<string, boolean>>(() => new Map());
+  const [errosDoIndice, setErrosDoIndice] = useState<Map<string, string>>(() => new Map());
   const [buscaAberta, setBuscaAberta] = useState(!!buscaInicial);
   const campoBusca = useRef<HTMLInputElement>(null);
   const indiceRef = useRef<HTMLElement>(null);
@@ -183,7 +197,8 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     return () => { vivo = false; };
   }, [campaignId, versao]);
 
-  const capitulo = atual ? capitulos.get(atual.pageId) ?? null : null;
+  const capituloGuardado = atual ? capitulos.get(atual.pageId) ?? null : null;
+  const capitulo = useMemo(() => capituloGuardado ? imagensDoCapitulo(capituloGuardado) : null, [capituloGuardado]);
 
   useEffect(() => {
     if (atual && capitulo) {
@@ -201,7 +216,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
       setCarregando(false);
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível abrir o capítulo.");
       setErro(null);
-      setCapitulos((m) => new Map(m).set(atual.pageId, imagensDoCapitulo(r.dados!)));
+      setCapitulos((m) => new Map(m).set(atual.pageId, r.dados!));
     });
     return () => { vivo = false; };
   }, [atual, capitulos, campaignId, linhas, versao]);
@@ -212,7 +227,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     if (!raizAtual || raizAtual === atual?.pageId || capitulos.has(raizAtual)) return;
     let vivo = true;
     void abrirCapituloAction(campaignId, raizAtual, versao).then((r) => {
-      if (vivo && r.ok && r.dados) setCapitulos((m) => new Map(m).set(raizAtual, imagensDoCapitulo(r.dados!)));
+      if (vivo && r.ok && r.dados) setCapitulos((m) => new Map(m).set(raizAtual, r.dados!));
     });
     return () => { vivo = false; };
   }, [raizAtual, atual, capitulos, campaignId, versao]);
@@ -254,7 +269,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     } else {
       scroller.current?.scrollTo({ top: 0 });
     }
-  }, [atual, ancoraLocalizada, scroller, setAbertos]);
+  }, [atual, vendoSumario, ancoraLocalizada, scroller, setAbertos]);
 
   // Rola após os ancestrais recolhíveis entrarem no DOM.
   useEffect(() => {
@@ -266,29 +281,24 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     alvo.scrollIntoView({ block: "start" });
   }, [atual, abertos, ancoraLocalizada, scroller]);
 
-  const atualRef = useRef(atual);
-  atualRef.current = atual;
-  const ir = useCallback((destino: DestinoLivro) => {
+  const atualRef = useRef<PaginaLivro>(atual);
+  atualRef.current = pedido === "introducao" ? pedido : atual;
+  const ir = useCallback((destino: PaginaLivro) => {
     setNavegou(true);
     setBusca("");
     setBuscaAberta(false);
     const a = atualRef.current;
-    if (!a || a.pageId !== destino.pageId || a.ancora !== destino.ancora) setHistorico((h) => [...h, a]);
-    setAtual({ ...destino });
+    const mesmoCapitulo = a && destino && a !== "introducao" && destino !== "introducao"
+      && a.pageId === destino.pageId && a.ancora === destino.ancora;
+    if (a !== destino && !mesmoCapitulo) setHistorico((h) => [...h, a]);
+    setAtual(destino && destino !== "introducao" ? { ...destino } : destino);
   }, []);
-  const irCapa = () => {
-    setNavegou(true);
-    setBusca("");
-    setBuscaAberta(false);
-    if (atualRef.current) setHistorico((h) => [...h, atualRef.current]);
-    setAtual(null);
-  };
   const voltar = () => {
     const anterior = historico[historico.length - 1];
     if (anterior === undefined) return;
     setNavegou(true);
     setHistorico(historico.slice(0, -1));
-    setAtual(anterior ? { ...anterior } : null);
+    setAtual(anterior && anterior !== "introducao" ? { ...anterior } : anterior);
   };
 
   const termos = useMemo(() => indiceDeReferencias(linhas ?? []), [linhas]);
@@ -302,6 +312,8 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     pageId: atual?.pageId,
     versaoLivro: capitulo?.versaoLivro,
     abrirMochilaNoMercado,
+    abrirForja,
+    urlForja: campaignId ? `/mesas/${encodeURIComponent(campaignId)}?abrir=forja` : undefined,
     paginas,
     ir,
     abertos,
@@ -318,6 +330,13 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   const linhaAtual = linhas?.find((c) => c.pageId === atual?.pageId) ?? null;
   const destinoRetomar = (ultimoLido && linhas?.find((c) => c.pageId === ultimoLido.pageId))
     ?? linhas?.find((c) => !c.paiPageId) ?? null;
+  const retomar = destinoRetomar ? {
+    titulo: rotuloCapitulo(destinoRetomar),
+    ultimoLido: destinoRetomar.pageId === ultimoLido?.pageId,
+  } : null;
+  const onRetomar = () => {
+    if (destinoRetomar) ir(ultimoLido?.pageId === destinoRetomar.pageId ? ultimoLido : { pageId: destinoRetomar.pageId });
+  };
   const { anterior, proximo } = linhas && atual ? vizinhos(linhas, atual.pageId) : { anterior: null, proximo: null };
   // Na capa, "Próximo" abre o primeiro capítulo.
   const proximoDaBarra = atual ? proximo : linhas?.find((c) => !c.paiPageId) ?? null;
@@ -325,19 +344,43 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   const buscando = busca.trim().length >= 2;
   // Com capa, a abertura vai para o herói (ver separarAbertura).
   const braxusV12 = capitulo?.versaoLivro !== "1.5" && capitulo?.notionPageId === PAGINA_BRAXUS_V12;
-  const { abertura, corpo } = capitulo?.abertura?.length
+  const criacaoV15 = capitulo?.versaoLivro === "1.5" && capitulo.notionPageId === "4310a136355281f08064d19b08bde0e5";
+  const { abertura, corpo } = criacaoV15 && capitulo
+    ? separarAbertura([...(capitulo.abertura ?? []), ...capitulo.blocos], 2)
+    : capitulo?.abertura?.length
     ? { abertura: capitulo.abertura, corpo: capitulo.blocos }
-    : capitulo?.capa && capitulo.versaoLivro !== "1.5" ? separarAbertura(capitulo.blocos, braxusV12 ? 1 : undefined) : { abertura: [], corpo: capitulo?.blocos ?? [] };
-  const capituloRaizCarregado = raizAtual ? capitulos.get(raizAtual) ?? null : null;
-  const indiceAtivo = capituloRaizCarregado
-    ? indiceDoCapitulo([...capituloRaizCarregado.abertura ?? [], ...capituloRaizCarregado.blocos], capituloRaizCarregado.versaoLivro === "1.5")
-      .map((entrada) => ({ ...entrada, pageId: capituloRaizCarregado.notionPageId }))
-    : [];
-  if (capitulo?.versaoLivro === "1.5" && capitulo.notionPageId !== raizAtual) {
-    indiceAtivo.push(...indiceDoCapitulo([...capitulo.abertura ?? [], ...capitulo.blocos], true).map((t) => ({
-      ...t, pageId: capitulo.notionPageId, profundidade: (t.profundidade ?? 0) + 1,
-    })));
+    : capitulo?.capa ? separarAbertura(capitulo.blocos, braxusV12 ? 1 : undefined) : { abertura: [], corpo: capitulo?.blocos ?? [] };
+  function secoesDoCapitulo(pageId: string) {
+    const raiz = capitulos.get(pageId);
+    if (!raiz) return [];
+    const secoes = indiceDoCapitulo([...raiz.abertura ?? [], ...raiz.blocos], raiz.versaoLivro === "1.5")
+      .map(entrada => ({ ...entrada, pageId }));
+    if (pageId === raizAtual && capitulo?.versaoLivro === "1.5" && capitulo.notionPageId !== pageId) {
+      secoes.push(...indiceDoCapitulo([...capitulo.abertura ?? [], ...capitulo.blocos], true).map(entrada => ({
+        ...entrada, pageId: capitulo.notionPageId, profundidade: (entrada.profundidade ?? 0) + 1,
+      })));
+    }
+    return secoes;
   }
+
+  async function alternarSecoes(pageId: string, expandido: boolean) {
+    setSecoesExpandidas(mapa => new Map(mapa).set(pageId, !expandido));
+    if (expandido || capitulos.has(pageId)) return;
+    setErrosDoIndice(mapa => {
+      const proximos = new Map(mapa);
+      proximos.delete(pageId);
+      return proximos;
+    });
+    try {
+      const resultado = await abrirCapituloAction(campaignId, pageId, versao);
+      if (!resultado.ok || !resultado.dados) throw new Error(resultado.erro ?? "Não foi possível carregar o índice.");
+      const dados = resultado.dados;
+      setCapitulos(mapa => new Map(mapa).set(pageId, dados));
+    } catch (erro) {
+      setErrosDoIndice(mapa => new Map(mapa).set(pageId, erro instanceof Error ? erro.message : "Não foi possível carregar o índice."));
+    }
+  }
+
   const ancPendente = capitulo && atual?.ancora && !ancoraLocalizada;
 
   return (
@@ -373,14 +416,16 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
       <div className="fj-ch fj-vidro fj-codex__corpo">
         <CabecalhoCodex
           icone={<span className="fj-ch-hex fj-codex-cab__sigla">{linhaAtual?.numero ?? "RP"}</span>}
-          kicker={linhaAtual ? `Compêndio · ${linhaAtual.paiPageId ? titulos.get(linhaAtual.paiPageId) ?? linhaAtual.secao : linhaAtual.secao}` : `Compêndio · RUPTURA v${linhas?.[0]?.versaoLivro ?? "1.2"}`}
-          titulo={linhaAtual?.titulo ?? "Introdução"}
+          kicker={historico.length > 0 ? (
+            <button type="button" className="fj-fechar fj-livro-voltar" onClick={voltar} data-testid="compendio-voltar">
+              <ChevronLeft className="fj-livro-ico" aria-hidden="true" /> Voltar
+            </button>
+          ) : linhaAtual ? `Compêndio · ${linhaAtual.paiPageId ? titulos.get(linhaAtual.paiPageId) ?? linhaAtual.secao : linhaAtual.secao}`
+            : `Compêndio · RUPTURA v${linhas?.[0]?.versaoLivro ?? "1.2"}`}
+          titulo={linhaAtual?.titulo ?? nomeCapa}
         >
           {ancPendente && <span className="fj-livro-aviso" role="status">O destino desta referência ainda não foi identificado.</span>}
           {avisoEnvio && <span className="fj-mono fj-mono--pequeno fj-mono--am fj-livro-aviso-envio" role="status" data-testid="compendio-aviso-envio">{avisoEnvio}</span>}
-          {historico.length > 0 && (
-            <button type="button" className="fj-fechar fj-livro-voltar" onClick={voltar} aria-label="Voltar" data-testid="compendio-voltar"><ChevronLeft className="fj-livro-ico" aria-hidden="true" /><span className="fj-livro-so-desktop">Voltar</span></button>
-          )}
           <input
             ref={campoBusca}
             type="search"
@@ -406,6 +451,18 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           >
             {buscaAberta ? <IconeFechar /> : <IconeBusca />}
           </button>
+          <button
+            type="button"
+            className="fj-livro-icone fj-livro-so-desktop"
+            aria-label={indiceRecolhido ? "Mostrar índice" : "Esconder índice"}
+            title={indiceRecolhido ? "Mostrar índice" : "Esconder índice"}
+            aria-expanded={!indiceRecolhido}
+            aria-controls="compendio-indice"
+            onClick={() => setIndiceRecolhido(recolhido => !recolhido)}
+            data-testid="compendio-alternar-indice"
+          >
+            {indiceRecolhido ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+          </button>
           {onClose && (
             <button type="button" onClick={onClose} className="fj-fechar fj-livro-fechar" aria-label="Fechar o livro">
               <span className="fj-livro-so-desktop"><Key k="ESC" /> Fechar</span>
@@ -414,7 +471,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           )}
         </CabecalhoCodex>
 
-        <div className={`fj-codex__grade ${indiceAberto ? "fj-livro-grade--indice" : ""}`}>
+        <div className={`fj-codex__grade ${indiceAberto ? "fj-livro-grade--indice" : ""} ${indiceRecolhido ? "fj-livro-grade--indice-recolhido" : ""}`}>
           <button type="button" className="fj-livro-indice-veu" aria-label="Fechar índice" tabIndex={-1} onClick={() => setIndiceAberto(false)} />
           <nav
             ref={indiceRef}
@@ -422,64 +479,100 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
             className="fj-sem-barra fj-indice fj-livro-indice"
             aria-label="Índice do livro"
             // Escolher qualquer destino fecha a gaveta (no desktop não há gaveta).
-            onClick={(e) => { if ((e.target as Element).closest("button:not(.fj-livro-indice-topo__fechar)")) setIndiceAberto(false); }}
+            onClick={(e) => { if ((e.target as Element).closest("button:not(.fj-livro-indice-topo__fechar, .fj-livro-indice-capitulo__alternar, .cp-parte)")) setIndiceAberto(false); }}
           >
             <div className="fj-livro-indice-topo fj-livro-so-celular">
               <Mono pequeno tom="cy">Índice do livro</Mono>
               <button type="button" className="fj-livro-icone fj-livro-indice-topo__fechar" aria-label="Fechar índice" onClick={() => setIndiceAberto(false)}><IconeFechar /></button>
             </div>
             <div className="fj-indice__grupo">
-              <button type="button" onClick={irCapa} className={`fj-indice__item ${!atual ? "fj-indice__item--ativo" : ""}`} aria-current={!atual ? "page" : undefined} data-testid="compendio-indice-capa">
-                <span className="fj-indice__n">00</span>
+              {livroV15 && (
+                <button type="button" onClick={() => ir(null)} className={`fj-indice__item ${vendoSumario ? "fj-indice__item--ativo" : ""}`} aria-current={vendoSumario ? "page" : undefined}>
+                  <span className="fj-indice__rotulo fj-livro-indice-rotulo">Sumário</span>
+                </button>
+              )}
+              <button type="button" onClick={() => ir(livroV15 ? "introducao" : null)} className={`fj-indice__item ${!atual && !vendoSumario ? "fj-indice__item--ativo" : ""}`} aria-current={!atual && !vendoSumario ? "page" : undefined} data-testid="compendio-indice-capa">
                 <span className="fj-indice__rotulo fj-livro-indice-rotulo">Introdução</span>
               </button>
             </div>
-            {agruparPorSecao(linhas ?? []).map((g) => (
-              <div key={g.secao} className="fj-indice__grupo">
-                <div className="fj-livro-indice-secao"><Mono pequeno tom="am">{g.secao}</Mono></div>
-                {g.capitulos.map((c) => {
-                  const ativo = !!atual && c.pageId === capituloRaiz(linhas ?? [], atual.pageId);
-                  return (
-                    <div key={c.pageId}>
-                      <button
-                        type="button"
-                        onClick={() => ir({ pageId: c.pageId })}
-                        className={`fj-indice__item ${ativo ? "fj-indice__item--ativo" : ""}`}
-                        data-testid="compendio-indice-capitulo"
-                      >
-                        <span className="fj-indice__n">{c.numero != null ? String(c.numero).padStart(2, "0") : "··"}</span>
-                        <span className="fj-indice__rotulo fj-livro-indice-rotulo">{c.titulo}</span>
-                      </button>
-                      {ativo && indiceAtivo.map((t, k) => (
-                        <div key={`${t.pageId}:${t.ancora ?? k}`}>
-                          {t.ancora && (
-                            <button
-                              type="button"
-                              onClick={() => ir({ pageId: t.pageId, ancora: t.ancora! })}
-                              className={`fj-indice__sub ${atual?.pageId === t.pageId && active === t.ancora ? "fj-indice__sub--ativo" : ""}`}
-                              style={t.profundidade ? { marginInlineStart: `${t.profundidade}em` } : undefined}
-                            >
-                              {t.texto}
-                            </button>
-                          )}
-                          {t.subpaginas.map((sp) => (
-                            <button
-                              type="button"
-                              key={sp.pageId}
-                              onClick={() => ir({ pageId: sp.pageId })}
-                              className={`fj-indice__sub fj-livro-indice-subpagina ${capituloRaiz(linhas ?? [], atual?.pageId ?? "") === c.pageId && (atual?.pageId === sp.pageId || (linhas ?? []).find((l) => l.pageId === atual?.pageId)?.paiPageId === sp.pageId) ? "fj-indice__sub--ativo" : ""}`}
-                              data-testid="compendio-indice-subpagina"
-                            >
-                              {sp.titulo || titulos.get(sp.pageId)}
-                            </button>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+            <ul className="cp-partes cp-partes--capas fj-livro-indice-partes">
+              {grupos.map((g, i) => (
+                <li key={g.secao}>
+                  <BotaoParteLivro titulo={g.secao} capitulos={g.capitulos.length}
+                    aberta={parteAberta === g.secao} controla={`${idPartes}-${i}`}
+                    capa={livroV15 ? dadosDaParte(g.capitulos[0]) : undefined}
+                    onClick={() => setParteAberta(parte => parte === g.secao ? null : g.secao)} />
+                  <div id={`${idPartes}-${i}`} className="cp-lista" inert={parteAberta !== g.secao}>
+                    <ul className="cp-caps">
+                      {g.capitulos.map((c) => {
+                        const ativo = !!atual && c.pageId === capituloRaiz(linhas ?? [], atual.pageId);
+                        const expandido = secoesExpandidas.get(c.pageId) ?? false;
+                        const secoes = expandido ? secoesDoCapitulo(c.pageId) : [];
+                        const idSecoes = `compendio-secoes-${c.pageId}`;
+                        return (
+                          <li key={c.pageId}>
+                            <div className="fj-livro-indice-capitulo">
+                              <button
+                                type="button"
+                                onClick={() => ir({ pageId: c.pageId })}
+                                className={`cp-cap ${ativo ? "fj-indice__item--ativo" : ""}`}
+                                aria-current={ativo ? "page" : undefined}
+                                data-testid="compendio-indice-capitulo"
+                              >
+                                {c.numero != null && <i>{String(c.numero).padStart(2, "0")}</i>}
+                                {tituloCapitulo(c.titulo)}
+                              </button>
+                              <button
+                                type="button"
+                                className="fj-livro-indice-capitulo__alternar"
+                                aria-expanded={expandido}
+                                aria-controls={idSecoes}
+                                aria-label={`${expandido ? "Recolher" : "Expandir"} seções de ${c.titulo}`}
+                                onClick={() => void alternarSecoes(c.pageId, expandido)}
+                              >
+                                <ChevronRight className="fj-livro-ico" aria-hidden="true" />
+                              </button>
+                            </div>
+                            <div id={idSecoes} hidden={!expandido}>
+                              {expandido && !secoes.length && (
+                                <p className="fj-indice__sub" role="status">
+                                  {errosDoIndice.get(c.pageId) ?? (capitulos.has(c.pageId) ? "Sem seções" : "Carregando…")}
+                                </p>
+                              )}
+                              {secoes.map((t, k) => (
+                                <div key={`${t.pageId}:${t.ancora ?? k}`}>
+                                  {t.ancora && (
+                                    <button
+                                      type="button"
+                                      onClick={() => ir({ pageId: t.pageId, ancora: t.ancora! })}
+                                      className={`fj-indice__sub ${atual?.pageId === t.pageId && active === t.ancora ? "fj-indice__sub--ativo" : ""}`}
+                                      style={t.profundidade ? { paddingInlineStart: `calc(48px + ${t.profundidade}em)` } : undefined}
+                                    >
+                                      {t.texto}
+                                    </button>
+                                  )}
+                                  {t.subpaginas.map((sp) => (
+                                    <button
+                                      type="button"
+                                      key={sp.pageId}
+                                      onClick={() => ir({ pageId: sp.pageId })}
+                                      className={`fj-indice__sub fj-livro-indice-subpagina ${capituloRaiz(linhas ?? [], atual?.pageId ?? "") === c.pageId && (atual?.pageId === sp.pageId || (linhas ?? []).find((l) => l.pageId === atual?.pageId)?.paiPageId === sp.pageId) ? "fj-indice__sub--ativo" : ""}`}
+                                      data-testid="compendio-indice-subpagina"
+                                    >
+                                      {sp.titulo || titulos.get(sp.pageId)}
+                                    </button>
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </nav>
 
           <div ref={scroller} className="fj-codex__leitura" tabIndex={-1} data-testid="compendio-leitura" onContextMenu={abrirMenuSelecao}>
@@ -508,10 +601,20 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                   ))}
                 </ul>
               </div>
+            ) : vendoSumario ? (
+              <article className="fj-capa">
+                <HeroCapaLivro />
+                <SumarioLivro
+                  grupos={grupos}
+                  abrir={pageId => ir({ pageId })}
+                  atalhoLeitura={retomar && <BotaoRetomarLivro retomar={retomar} onRetomar={onRetomar} />}
+                />
+              </article>
             ) : linhas && !atual ? (
               <CapaLivro
-                retomar={destinoRetomar ? { titulo: rotuloCapitulo(destinoRetomar), ultimoLido: destinoRetomar.pageId === ultimoLido?.pageId } : null}
-                onRetomar={() => { if (destinoRetomar) ir(ultimoLido?.pageId === destinoRetomar.pageId ? ultimoLido : { pageId: destinoRetomar.pageId }); }}
+                mostrarHero={!livroV15}
+                retomar={livroV15 ? null : retomar}
+                onRetomar={onRetomar}
               />
             ) : capitulo && linhaAtual ? (
               <article key={capitulo.notionPageId}>
@@ -571,9 +674,9 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           <button
             type="button"
             className="fj-livro-barra__seta"
-            disabled={!anterior}
-            onClick={() => anterior && ir({ pageId: anterior.pageId })}
-            aria-label={anterior ? `Anterior: ${rotuloCapitulo(anterior)}` : "Anterior"}
+            disabled={!anterior && pedido !== "introducao"}
+            onClick={() => pedido === "introducao" ? ir(null) : anterior && ir({ pageId: anterior.pageId })}
+            aria-label={pedido === "introducao" ? "Anterior: Sumário" : anterior ? `Anterior: ${rotuloCapitulo(anterior)}` : "Anterior"}
           ><ChevronLeft className="fj-livro-ico" aria-hidden="true" /></button>
           <button
             type="button"
@@ -586,15 +689,15 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
             <IconeIndice />
             <span className="fj-livro-barra__rotulo">
               <span className="fj-mono fj-mono--pequeno">Índice</span>
-              <span className="fj-livro-barra__atual">{linhaAtual ? rotuloCapitulo(linhaAtual) : "Introdução"}</span>
+              <span className="fj-livro-barra__atual">{linhaAtual ? rotuloCapitulo(linhaAtual) : nomeCapa}</span>
             </span>
           </button>
           <button
             type="button"
             className="fj-livro-barra__seta"
-            disabled={!proximoDaBarra}
-            onClick={() => proximoDaBarra && ir({ pageId: proximoDaBarra.pageId })}
-            aria-label={proximoDaBarra ? `Próximo: ${rotuloCapitulo(proximoDaBarra)}` : "Próximo"}
+            disabled={!proximoDaBarra && !vendoSumario}
+            onClick={() => vendoSumario ? ir("introducao") : proximoDaBarra && ir({ pageId: proximoDaBarra.pageId })}
+            aria-label={vendoSumario ? "Próximo: Introdução" : proximoDaBarra ? `Próximo: ${rotuloCapitulo(proximoDaBarra)}` : "Próximo"}
           ><ChevronRight className="fj-livro-ico" aria-hidden="true" /></button>
         </nav>
       </div>

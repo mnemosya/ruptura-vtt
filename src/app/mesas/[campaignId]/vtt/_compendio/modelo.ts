@@ -63,6 +63,7 @@ export function separarAbertura(blocos: BlocoCompendio[], limiteParagrafos = MAX
 
 /** Linha leve de um capítulo: o que a aba e o índice precisam, sem os blocos. */
 export interface LinhaCapitulo {
+  arteSumario?: string;
   pageId: string;
   numero: number | null;
   titulo: string;
@@ -259,6 +260,8 @@ export function resolverTermo(termo: string, indice: Map<string, DestinoLivro>):
 interface CandidatoReferencia extends DestinoLivro {
   categoria?: CategoriaReferencia;
   caminho: string[];
+  pericia?: boolean;
+  atributo?: boolean;
 }
 
 export type IndiceReferencias = Map<string, CandidatoReferencia[]>;
@@ -286,6 +289,23 @@ export function referenciaDoGuiaDeCriacao(texto: string, indice: IndiceReferenci
   if (destinos.length === 1) return destinos[0];
 }
 
+const capituloDeAtributos = "4310a136355281f4a848d5e7e4b309d2";
+const aplicacoesDasPericias = "4340a136355281758532e874a055e8cc";
+const atributos = new Set(["corpo", "mente", "animo"]);
+const regrasDeConsulta = new Map<string, Record<string, string[]>>([
+  ["4310a13635528190b074d03af41b9825", {
+    "pontos de vida (pv)": ["PV", "Pontos de Vida"],
+    "pontos de estresse (pe)": ["PE", "Pontos de Estresse"],
+    mana: [],
+    "colapso fisico e mental": ["Colapso"],
+  }],
+  ["4310a136355281fcb479dc4d6f54bf7b", { "pontos de acao": ["PA"] }],
+  ["4310a13635528190b558c1bc15b19eb7", { sobrecarga: [], ruptura: [] }],
+  ["4310a13635528164b0f9ce9c773f6746", { "margem de impacto": [] }],
+  ["4310a1363552811d8697f79d73c3a89e", { "dado de sobrecarga": [] }],
+  ["4310a13635528151b7b0ec84b7d59a5e", { precisao: [] }],
+]);
+
 export function indiceDeReferencias(linhas: LinhaCapitulo[]): IndiceReferencias {
   const indice: IndiceReferencias = new Map();
   function adicionar(nome: string, alvo: CandidatoReferencia) {
@@ -305,7 +325,19 @@ export function indiceDeReferencias(linhas: LinhaCapitulo[]): IndiceReferencias 
     if (pagina.referencias) {
       for (const item of pagina.referencias) {
         const alvo = { pageId, ancora: item.ancora, categoria: item.categoria, caminho: item.caminho };
-        if (item.categoria) {
+        const chave = normalizar(item.nome);
+        const pericia = pageId === capituloDeAtributos && item.caminho.includes(aplicacoesDasPericias)
+          ? item.nome.match(/^(.+?)\s+\([CMA](?:,\s*[CMA])*\)$/i)?.[1]
+          : undefined;
+        const aliases = regrasDeConsulta.get(pageId)?.[chave];
+        if (pericia) {
+          adicionar(pericia, { ...alvo, pericia: true });
+          adicionar(item.nome, { ...alvo, pericia: true });
+        } else if (pageId === capituloDeAtributos && atributos.has(chave) && item.papel === "subsecao") {
+          adicionar(item.nome, { ...alvo, atributo: true });
+        } else if (Array.isArray(aliases)) {
+          for (const nome of [item.nome, ...aliases]) adicionar(nome, alvo);
+        } else if (item.categoria) {
           for (const nome of [item.nome, item.titulo, ...item.aliases ?? []]) adicionar(nome, alvo);
         } else if (linksDoGuiaDeCriacao.get(normalizar(item.nome)) === pageId) {
           adicionar(item.nome, alvo);
@@ -326,7 +358,7 @@ export function indiceDeReferencias(linhas: LinhaCapitulo[]): IndiceReferencias 
 
 export function candidatosDeReferencia(
   termo: string, indice: IndiceReferencias,
-  contexto: { pageId?: string; caminho?: string[]; categoria?: CategoriaReferencia } = {},
+  contexto: { pageId?: string; caminho?: string[]; categoria?: CategoriaReferencia; pericia?: boolean } = {},
 ): CandidatoReferencia[] {
   const chave = normalizar(termo);
   let candidatos = (indice.get(chave) ?? []).filter(candidato =>
@@ -334,6 +366,15 @@ export function candidatosDeReferencia(
   if (!candidatos.length && (!contexto.categoria || contexto.categoria === "condicao")) {
     const alias = nomeDaCondicaoPorAlias(chave);
     if (alias) candidatos = (indice.get(alias) ?? []).filter((c) => c.categoria === "condicao");
+  }
+  if (contexto.pericia) candidatos = candidatos.filter(candidato => candidato.pericia);
+  if (!candidatos.length && !contexto.categoria) {
+    const base = chave.replace(/\s+[0-5]$/, "");
+    if (base !== chave) {
+      const encontrados = indice.get(base) ?? [];
+      if (contexto.pericia) candidatos = encontrados.filter(candidato => candidato.pericia);
+      else if (encontrados.length === 1 && (encontrados[0].pericia || encontrados[0].atributo)) candidatos = encontrados;
+    }
   }
   if (contexto.categoria) {
     const daCategoria = candidatos.filter((c) => c.categoria === contexto.categoria);
@@ -459,4 +500,10 @@ export function indiceDoCapitulo(blocos: BlocoCompendio[], semantico = false): E
   };
   andar(blocos);
   return entradas;
+}
+
+const MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "a", "o", "os", "as", "em", "no", "na", "à", "ao", "seu", "sua", "ou"]);
+/** "CRIANDO SEU REFRATÁRIO" → "Criando seu Refratário" (o livro guarda os títulos em caixa alta). */
+export function tituloCapitulo(t: string) {
+  return t.toLocaleLowerCase("pt-BR").split(/\s+/).map((p, i) => (i && MINUSCULAS.has(p) ? p : p.charAt(0).toLocaleUpperCase("pt-BR") + p.slice(1))).join(" ");
 }

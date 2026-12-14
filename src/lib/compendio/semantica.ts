@@ -85,9 +85,13 @@ export function classificarBloco(titulo: string, familia: FamiliaEditorial, opco
 const flexoesCondicao: Record<string, readonly string[]> = {
   caido: ["Caída", "Caídos", "Caídas"],
   agarrado: ["Agarrada", "Agarradas", "Agarrados"],
+  atordoado: ["Atordoada", "Atordoadas", "Atordoados"],
+  contundido: ["Contundida", "Contundidas", "Contundidos"],
+  envenenado: ["Envenenada", "Envenenadas", "Envenenados"],
+  ofuscado: ["Ofuscada", "Ofuscadas", "Ofuscados"],
   imobilizado: ["Imobilizada", "Imobilizadas", "Imobilizados"],
 };
-const condicoesComNivel = new Set(["queimando", "sangrando", "lento", "envenenado"]);
+const condicoesComNivel = new Set(["queimando", "sangrando", "lento", "envenenado", "ofuscado", "contundido"]);
 const porFlexao = new Map(Object.entries(flexoesCondicao).flatMap(([nome, formas]) => formas.map((forma) => [normalizarReferencia(forma), nome])));
 
 export function flexoesDeCondicao(nome: string): readonly string[] {
@@ -101,5 +105,7 @@ export function condicaoComNivel(nome: string): boolean {
 export function nomeDaCondicaoPorAlias(termo: string): string | undefined {
   const chave = normalizarReferencia(termo);
   const semNivel = chave.replace(/\s+[1-9]\d*$/, "");
-  return porFlexao.get(chave) ?? (semNivel !== chave && condicoesComNivel.has(semNivel) ? semNivel : undefined);
+  if (semNivel === chave) return porFlexao.get(chave);
+  const canonico = porFlexao.get(semNivel) ?? semNivel;
+  return condicoesComNivel.has(canonico) ? canonico : undefined;
 }

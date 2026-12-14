@@ -1,0 +1,83 @@
+/* Estudo da lista numerada. Só a vitrine usa. */
+.co-l-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); gap: 32px 24px; margin-top: 12px; }
+.co-l-opcao > h3 { font: 700 14px var(--fj-display); text-transform: uppercase; letter-spacing: .14em; color: var(--fj-gelo); }
+.co-l-opcao > p { margin-top: 4px; min-height: 2.6em; font-size: 13px; color: var(--fj-apagado); }
+.co-l-coluna { padding-top: var(--hud-space-6) !important; }
+.co-l-coluna > * + * { margin-top: var(--hud-space-4) !important; }
+.co-l-filho { margin-top: var(--hud-space-2); }
+.co-l strong { color: var(--fj-gelo); font-weight: 700; }
+
+.co-l { list-style: none; display: flex; flex-direction: column; gap: var(--hud-space-3); }
+.co-l__item { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--hud-space-4); align-items: start; }
+.co-l__marca { display: flex; align-items: center; justify-content: flex-end; height: 1lh; }
+.co-l--grande .co-l__marca { align-items: flex-start; height: auto; padding-top: 2px; }
+.co-l__n { font: 700 12px var(--fj-display); letter-spacing: .06em; }
+
+/* A · Selo hexagonal */
+.co-l--hex .co-l__n { display: grid; place-items: center; width: 28px; height: 25px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: color-mix(in srgb, var(--fj-cy) 22%, transparent); color: var(--fj-gelo); font-size: 11px; }
+
+/* B · Trilho */
+.co-l--trilho { gap: 0; }
+.co-l--trilho .co-l__item { position: relative; padding-bottom: var(--hud-space-4); }
+.co-l--trilho .co-l__item:last-child { padding-bottom: 0; }
+.co-l--trilho .co-l__item:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: calc(0.5lh + 13px); bottom: 0; width: 1px; background: color-mix(in srgb, var(--fj-cy) 30%, transparent); }
+.co-l--trilho .co-l__n { display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid color-mix(in srgb, var(--fj-cy) 55%, transparent); background: var(--fj-abismo); color: var(--fj-cy); font-size: 11px; }
+
+/* C · Número grande */
+.co-l--grande { gap: var(--hud-space-5); }
+.co-l--grande .co-l__item { column-gap: var(--hud-space-5); }
+.co-l--grande .co-l__n { width: 40px; font: 800 30px/1 var(--fj-display); letter-spacing: 0; text-align: right; color: color-mix(in srgb, var(--fj-am) 55%, transparent); }
+
+/* D · Lingueta */
+.co-l--lingueta .co-l__n { display: grid; place-items: center; min-width: 30px; height: 20px; padding: 0 8px 0 6px; background: color-mix(in srgb, var(--fj-am) 85%, transparent); color: var(--fj-abismo); font-size: 11px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 100%, 0 100%); }
+
+/* E · Linhas */
+.co-l--tabela { gap: 0; border-top: 1px solid color-mix(in srgb, var(--fj-cy) 20%, transparent); }
+.co-l--tabela .co-l__item { padding: 12px 0; border-bottom: 1px solid color-mix(in srgb, var(--fj-cy) 20%, transparent); column-gap: var(--hud-space-5); }
+.co-l--tabela .co-l__n { width: 28px; padding-right: var(--hud-space-3); border-right: 1px solid color-mix(in srgb, var(--fj-am) 50%, transparent); color: var(--fj-am); }
+
+/* ── Rodada 2 ── */
+.co-l-rodada { grid-column: 1 / -1; padding-top: 24px; border-top: 1px solid color-mix(in srgb, var(--fj-cy) 25%, transparent); font: 700 13px var(--fj-display); text-transform: uppercase; letter-spacing: .2em; color: var(--fj-am); }
+
+/* Na linha de base do texto, sem caixa. */
+:is(.co-l--pendurado, .co-l--barra, .co-l--discreto, .co-l--ajustada, .co-l--fracao, .co-l--traco) .co-l__item { align-items: baseline; }
+:is(.co-l--pendurado, .co-l--barra, .co-l--discreto, .co-l--ajustada, .co-l--fracao, .co-l--traco) .co-l__marca { display: block; height: auto; text-align: right; }
+
+/* F · Pendurado */
+.co-l--pendurado { margin-left: -36px; }
+.co-l--pendurado .co-l__marca { width: 24px; }
+.co-l--pendurado .co-l__n { font: 700 16px var(--fj-display); letter-spacing: 0; color: var(--fj-am); }
+.co-l--pendurado .co-l__item { column-gap: 12px; }
+
+/* G · Barra */
+.co-l--barra .co-l__n { font: 400 12px var(--fj-mono); letter-spacing: .04em; color: var(--fj-apagado); }
+.co-l--barra .co-l__n b { margin-left: 4px; font-weight: 400; color: var(--fj-am); }
+
+/* H · Discreto */
+.co-l--discreto .co-l__marca { width: 16px; }
+.co-l--discreto .co-l__n { font: 500 13px var(--fj-corpo); letter-spacing: 0; color: var(--fj-apagado); }
+.co-l--discreto .co-l__item { column-gap: 10px; }
+
+/* I · Atual ajustada */
+.co-l--ajustada .co-l__marca { width: 22px; }
+.co-l--ajustada .co-l__n { font: 700 14px var(--fj-display); letter-spacing: .04em; color: var(--fj-cy); }
+
+/* J · Fração */
+.co-l--fracao .co-l__marca { width: 30px; }
+.co-l--fracao .co-l__n { font: 700 15px var(--fj-display); letter-spacing: 0; color: var(--fj-gelo); }
+.co-l--fracao .co-l__n b { font-weight: 400; font-size: 11px; color: var(--fj-apagado); }
+
+/* K · Losango */
+.co-l--losango .co-l__n { display: grid; place-items: center; width: 18px; height: 18px; margin: 0 3px; transform: rotate(45deg); border: 1px solid color-mix(in srgb, var(--fj-am) 75%, transparent); font-size: 10px; color: var(--fj-am); }
+.co-l--losango .co-l__n > span { transform: rotate(-45deg); }
+
+/* L · Traço */
+.co-l--traco .co-l__n { display: inline-flex; align-items: center; gap: 8px; font: 700 13px var(--fj-display); color: var(--fj-am); }
+.co-l--traco .co-l__n i { width: 14px; height: 1px; background: color-mix(in srgb, var(--fj-am) 60%, transparent); }
+.co-l--traco .co-l__item { column-gap: 8px; }
+
+/* M · Bloco de passo */
+.co-l--passo { gap: var(--hud-space-5); }
+.co-l--passo .co-l__item { grid-template-columns: minmax(0, 1fr); row-gap: 4px; padding-left: var(--hud-space-4); border-left: 1px solid color-mix(in srgb, var(--fj-cy) 25%, transparent); }
+.co-l--passo .co-l__marca { justify-content: flex-start; height: auto; }
+.co-l--passo .co-l__n { font: 700 11px var(--fj-display); text-transform: uppercase; letter-spacing: .2em; color: var(--fj-am); }
