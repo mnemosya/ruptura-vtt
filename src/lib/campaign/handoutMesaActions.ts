@@ -65,6 +65,64 @@ export async function meusHandouts(campaignId: string): Promise<Resultado<MeuHan
   }
 }
 
+/**
+ * O que os jogadores têm na mão, para a aba Arquivo do narrador: cada
+ * handout que algum PJ recebeu, com quem está e como chegou por último.
+ * A posse só é legível pelo dono da campanha (política da migration
+ * 20261206220000).
+ */
+export async function handoutsDaMesa(campaignId: string): Promise<Resultado<MeuHandout[]>> {
+  try {
+    const a = await exigirMembro(campaignId);
+    if (a.role !== "narrator") throw new Error("Só o narrador vê os handouts da mesa.");
+    const client = await getScopedTableClient();
+    const [posse, pjs] = await Promise.all([
+      client.from("campaign_handout_posse").select("entry_id,character_id,entrega_id,recebido_em")
+        .eq("campaign_id", campaignId).order("recebido_em", { ascending: false }),
+      client.rpc("handout_pjs_da_campanha", { p_campaign_id: campaignId }),
+    ]);
+    if (posse.error) throw posse.error;
+    if (pjs.error) throw pjs.error;
+    const ativos = new Set(((pjs.data ?? []) as unknown[]).map((x) => (typeof x === "string" ? x : String((x as Record<string, unknown>).handout_pjs_da_campanha ?? ""))));
+    const linhas = ((posse.data ?? []) as { entry_id: string; character_id: string; entrega_id: string | null; recebido_em: string }[])
+      .filter((l) => ativos.has(l.character_id));
+    if (!linhas.length) return { ok: true, data: [] };
+
+    const ids = [...new Set(linhas.map((l) => l.entry_id))];
+    const [paginas, entregas, nomes] = await Promise.all([
+      client.from("campaign_narrative_entries").select("id,titulo,handout").in("id", ids),
+      client.from("campaign_handout_entregas").select("id,modo,session_id").eq("campaign_id", campaignId).in("entry_id", ids),
+      nomesDe([...new Set(linhas.map((l) => l.character_id))]),
+    ]);
+    if (paginas.error) throw paginas.error;
+    if (entregas.error) throw entregas.error;
+    const pagina = new Map((paginas.data ?? []).map((p) => [p.id as string, p as { titulo: string | null; handout: { pele?: string } | null }]));
+    const entrega = new Map((entregas.data ?? []).map((e) => [e.id as string, e as { modo: MeuHandout["modo"]; session_id: string | null }]));
+    const sessoes = new Map<string, number | null>();
+    await Promise.all([...new Set((entregas.data ?? []).map((e) => e.session_id as string | null).filter((x): x is string => !!x))]
+      .map(async (s) => { const r = await client.rpc("handout_sessao_numero", { p_session: s }); sessoes.set(s, (r.data as number | null) ?? null); }));
+
+    return {
+      ok: true,
+      data: ids.map((id) => {
+        // Já vem do mais novo ao mais velho: a primeira é a entrega mais recente.
+        const minhas = linhas.filter((l) => l.entry_id === id);
+        const ultima = minhas[0]!;
+        const en = ultima.entrega_id ? entrega.get(ultima.entrega_id) : undefined;
+        const p = pagina.get(id);
+        return {
+          entryId: id, titulo: p?.titulo?.trim() || "Sem título", pele: p?.handout?.pele ?? "papel",
+          com: minhas.map((l) => nomes[l.character_id]).reverse().filter((x): x is string => !!x),
+          modo: en?.modo ?? "entregue", em: ultima.recebido_em, visto: true,
+          sessao: en?.session_id ? sessoes.get(en.session_id) ?? null : null,
+        };
+      }),
+    };
+  } catch (e) {
+    return { ok: false, error: mensagem(e) };
+  }
+}
+
 /** O documento atual, para quem tem (ou para o narrador). */
 export async function lerHandout(campaignId: string, entryId: string): Promise<Resultado<{ titulo: string; handout: DocHandout; com: string[] } | null>> {
   try {

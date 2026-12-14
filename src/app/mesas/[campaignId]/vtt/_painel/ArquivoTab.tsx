@@ -1,7 +1,9 @@
 "use client";
 
 /**
- * Aba Arquivo do jogador (PRD do Organizador, Parte 7; prancheta E8-B).
+ * Aba Arquivo (PRD do Organizador, Parte 7; prancheta E8-B). O narrador
+ * vê a mesma aba como espelho: o que os jogadores receberam e o que está
+ * público, sem selos de Novo e Mudou.
  *
  * A aba é a lista: Handouts, PN/PJs, Lugares e Anotações, só com o que
  * esta conta pode ler. Página abre por cima do mapa (aqui); handout abre
@@ -11,13 +13,15 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, FileText, MapPin, X } from "lucide-react";
+import { ChevronRight, FileText, FolderTree, MapPin, X } from "lucide-react";
 import { BuscaDiretorio } from "./Diretorio";
+import { EsqueletoLista } from "./Estados";
 import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArquivo, type TipoArquivo } from "../../../../../lib/campaign/arquivoActions";
-import { meusHandouts, type MeuHandout } from "../../../../../lib/campaign/handoutMesaActions";
+import { handoutsDaMesa, meusHandouts, type MeuHandout } from "../../../../../lib/campaign/handoutMesaActions";
 import { PELES } from "./janelas/organizador/handout/peles";
+import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
 import { urlDaImagem } from "./janelas/organizador/editor/ImagemBloco";
-import { EVENTO_LER_HANDOUT, fecharHandoutNaMesa, lerNaMesa } from "../_handouts/mime";
+import { EVENTO_ABRIR_ORGANIZADOR, EVENTO_LER_HANDOUT, fecharHandoutNaMesa, lerNaMesa } from "../_handouts/mime";
 import "../_handouts/handouts-mesa.css";
 import "./arquivo.css";
 
@@ -42,10 +46,13 @@ function areaDoMapa() {
   return painel && painel.left > 200 ? painel.left : window.innerWidth;
 }
 
+const lista = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "");
+
 type Linha = { id: string; nome: string; meta: string; novo: boolean; mudou: boolean; nivel: number; handout?: MeuHandout };
 
-export function ArquivoTab({ campaignId, visivel, onNovos }: {
+export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos }: {
   campaignId: string;
+  ehNarrador: boolean;
   visivel: boolean;
   /** Quantos itens nunca abertos, para o selo da aba. */
   onNovos: (n: number) => void;
@@ -59,15 +66,26 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
   const [sel, setSel] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
-    const [p, h] = await Promise.all([arquivoDoJogador(campaignId), meusHandouts(campaignId)]);
+    const [p, h] = await Promise.all([arquivoDoJogador(campaignId), ehNarrador ? handoutsDaMesa(campaignId) : meusHandouts(campaignId)]);
     if (p.ok) setPaginas(p.data);
     if (h.ok) setHandouts(h.data);
     setErro(!p.ok ? p.error : !h.ok ? h.error : null);
     setCarregou(true);
-  }, [campaignId]);
+  }, [campaignId, ehNarrador]);
 
   useEffect(() => { void carregar(); }, [carregar]);
   useEffect(() => { if (visivel) void carregar(); }, [visivel, carregar]);
+
+  // Narrador: a lista acompanha as entregas feitas com a aba aberta. O
+  // jogador já tem este canal em HandoutsNaMesa, que o narrador não assina.
+  useEffect(() => {
+    if (!ehNarrador) return;
+    const client = getBrowserSupabaseClient();
+    const canal = client?.channel(`campaign:${campaignId}:vtt:handouts`, { config: { private: true } })
+      .on("broadcast", { event: "handout" }, () => void carregar())
+      .subscribe();
+    return () => { if (canal && client) void client.removeChannel(canal); };
+  }, [campaignId, ehNarrador, carregar]);
 
   // Handout aberto em qualquer lugar da mesa (pino, aviso) deixa de ser novo.
   useEffect(() => {
@@ -80,7 +98,7 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
     return () => window.removeEventListener(EVENTO_LER_HANDOUT, visto);
   }, [carregar]);
 
-  const novos = paginas.filter((p) => p.novo).length + handouts.filter((h) => !h.visto).length;
+  const novos = ehNarrador ? 0 : paginas.filter((p) => p.novo).length + handouts.filter((h) => !h.visto).length;
   useEffect(() => { onNovos(novos); }, [novos, onNovos]);
 
   const porId = useMemo(() => new Map(paginas.map((p) => [p.id, p])), [paginas]);
@@ -104,14 +122,14 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
       let itens: Linha[];
       if (g.id === "handout") {
         itens = handouts.filter((h) => casa(h.titulo)).map((h) => ({
-          id: h.entryId, nome: h.titulo, meta: `${nomePele(h.pele)} · ${h.sessao ? `Sessão ${h.sessao}` : quando(h.em)}`,
+          id: h.entryId, nome: h.titulo, meta: [nomePele(h.pele), h.sessao ? `Sessão ${h.sessao}` : quando(h.em), ehNarrador ? lista(h.com) : ""].filter(Boolean).join(" · "),
           novo: !h.visto, mudou: false, nivel: 0, handout: h,
         }));
       } else {
         const doGrupo = paginas.filter((p) => p.tipo === g.id);
         const linha = (p: PaginaArquivo, nivel: number): Linha => {
           const fora = p.parent_id ? porId.get(p.parent_id) : null;
-          return { id: p.id, nome: p.titulo, meta: fora ? `${tipoDe(p)} · ${fora.titulo}` : tipoDe(p), novo: p.novo, mudou: p.mudou, nivel };
+          return { id: p.id, nome: p.titulo, meta: fora ? `${tipoDe(p)} · ${fora.titulo}` : tipoDe(p), novo: !ehNarrador && p.novo, mudou: !ehNarrador && p.mudou, nivel };
         };
         if (t) itens = doGrupo.filter((p) => casa(p.titulo, p.corpo)).map((p) => linha(p, 0));
         else {
@@ -128,7 +146,7 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
       }
       return { ...g, itens };
     }).filter((g) => g.itens.length > 0);
-  }, [busca, handouts, paginas, porId]);
+  }, [busca, ehNarrador, handouts, paginas, porId]);
 
   const vazio = carregou && !handouts.length && !paginas.length;
 
@@ -137,9 +155,18 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
       <div className="arq-busca rv-pn-linha-busca">
         <BuscaDiretorio valor={busca} onMudar={setBusca} rotulo="Buscar no arquivo" placeholder="Buscar no arquivo…" testId="arquivo-busca" />
       </div>
+      {ehNarrador ? (
+        <div className="arq-organizador">
+          <button type="button" data-testid="arquivo-abrir-organizador" onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_ORGANIZADOR))}>
+            <FolderTree size={18} strokeWidth={1.6} aria-hidden="true" />
+            <span>Organizador</span>
+          </button>
+        </div>
+      ) : null}
       <div className="arq-lista">
+        {!carregou ? <EsqueletoLista forma="linha" rotulo="Carregando o arquivo" testId="arquivo-carregando" /> : null}
         {erro ? <p className="arq-aviso" role="alert">{erro}</p> : null}
-        {vazio ? <p className="arq-aviso">Nada por aqui ainda. O que o narrador mostrar, entregar ou tornar público aparece nesta aba.</p> : null}
+        {vazio ? <p className="arq-aviso">{ehNarrador ? "Nada com os jogadores ainda. O que você mostrar, entregar ou tornar público aparece nesta aba." : "Nada por aqui ainda. O que o narrador mostrar, entregar ou tornar público aparece nesta aba."}</p> : null}
         {carregou && !vazio && busca && !grupos.length ? <p className="arq-aviso">Nada encontrado para “{busca}”.</p> : null}
         {grupos.map((g) => (
           <Fragment key={g.id}>
@@ -173,7 +200,7 @@ export function ArquivoTab({ campaignId, visivel, onNovos }: {
         ))}
       </div>
       {aberta ? (
-        <LeituraArquivo key={aberta.id} pagina={aberta} paginas={paginas} porId={porId} campaignId={campaignId} onAbrir={(id) => void abrirPagina(id)} onFechar={fechar} />
+        <LeituraArquivo key={aberta.id} pagina={ehNarrador ? { ...aberta, mudou: false } : aberta} paginas={paginas} porId={porId} campaignId={campaignId} onAbrir={(id) => void abrirPagina(id)} onFechar={fechar} />
       ) : null}
     </div>
   );

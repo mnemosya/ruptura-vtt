@@ -101,19 +101,19 @@ function log(parcial: Partial<TableLogEntry> & { id: string; created_at: string 
 
 // ═════════════════════════ MOLDURA ═════════════════════════
 
-ok("M1 (as cinco abas, na ordem canônica)", ABAS_ORDEM.join(",") === "chat,personagens,bando,compendio,imagens", ABAS_ORDEM.join(","));
+ok("M1 (as seis abas, na ordem canônica)", ABAS_ORDEM.join(",") === "chat,personagens,bando,compendio,imagens,arquivo", ABAS_ORDEM.join(","));
 ok("M2 (ehAbaId recusa qualquer coisa fora do catálogo)", ehAbaId("chat") && !ehAbaId("mapa") && !ehAbaId(null) && !ehAbaId(3), "ok");
 
 {
   const setas = ["ArrowRight", "ArrowDown"] as const;
   const okDireita = setas.every((k) => proximaAbaPorSeta("chat", k) === "personagens");
-  const okEsquerda = ["ArrowLeft", "ArrowUp"].every((k) => proximaAbaPorSeta("chat", k) === "imagens");
+  const okEsquerda = ["ArrowLeft", "ArrowUp"].every((k) => proximaAbaPorSeta("chat", k) === "arquivo");
   ok("M3 (setas andam nos dois eixos, com WRAP nas pontas)", okDireita && okEsquerda, `direita=${okDireita}, wrap-esquerda=${okEsquerda}`);
 }
 ok(
   "M4 (Home/End vão às pontas; tecla desconhecida devolve null)",
   proximaAbaPorSeta("compendio", "Home") === "chat" &&
-    proximaAbaPorSeta("chat", "End") === "imagens" &&
+    proximaAbaPorSeta("chat", "End") === "arquivo" &&
     proximaAbaPorSeta("chat", "Enter") === null &&
     proximaAbaPorSeta("chat", "Tab") === null,
   "ok",

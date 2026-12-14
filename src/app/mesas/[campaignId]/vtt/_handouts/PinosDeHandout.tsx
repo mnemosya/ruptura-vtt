@@ -47,7 +47,6 @@ export function usePinosDeHandout(campaignId: string, sceneId: string | null) {
   return { pinos, reler };
 }
 
-const lista = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "");
 
 export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoParaTela, paraHex, onMudou, onErro }: {
   campaignId: string;
@@ -191,11 +190,7 @@ export function PinosDeHandout({ campaignId, sceneId, pinos, ehNarrador, mundoPa
             </div>
           </div>
           <div style={{ margin: "10px 2px 8px", fontSize: 12.5, lineHeight: 1.45, color: "#7f95b3" }}>
-            {!selecionado.visivel
-              ? "Só você vê. Ao mostrar, quem clicar abre e o personagem guarda."
-              : selecionado.abriram.length
-                ? `${lista(selecionado.abriram)} ${selecionado.abriram.length > 1 ? "abriram e guardam" : "abriu e guarda"} o handout.`
-                : "Quem clicar abre e o personagem guarda."}
+            {selecionado.visivel ? null : "Só você vê."}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <button type="button" className="u mi" data-testid="handout-pino-alternar" onClick={() => void mudar(selecionado, !selecionado.visivel)}>

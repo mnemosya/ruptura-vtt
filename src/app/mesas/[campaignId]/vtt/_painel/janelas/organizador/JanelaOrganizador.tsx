@@ -16,6 +16,7 @@ import {
   Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle,
   Copy, CornerDownRight, FileDown, FileUp, FileUser, FolderDown, Hash, MonitorPlay, PanelRightOpen, Pin, PinOff, Plus, Send, Unlink,
 } from "lucide-react";
+import { BootPanel } from "../../../../../../_boundaries/BootPanel";
 import { MenuContexto, type ItemContexto, type MenuContextoEstado } from "./MenuContexto";
 import { useCamada } from "../../../../../../_design/camadas";
 import {
@@ -560,7 +561,9 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
             </nav>
 
             {!dados ? (
-              <div className="og-carregando" style={{ gridColumn: "2 / 4" }}>{erroCarga ?? "Carregando"}</div>
+              <div className="og-carregando" style={{ gridColumn: "2 / 4" }}>
+                {erroCarga ?? <BootPanel label="Carregando" />}
+              </div>
             ) : (
               <>
                 <ListaOrganizador

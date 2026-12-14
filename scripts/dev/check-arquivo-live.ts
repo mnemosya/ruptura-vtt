@@ -2,7 +2,8 @@
  * Aba Arquivo do jogador (PRD do Organizador, Parte 7) em navegador real:
  * só o que a jogadora pode ler, sem Sessões; menção a página privada vira
  * texto; "Mencionada em" filtrado; Novo e Mudou; handout abre no leitor da
- * mesa; o narrador não tem a aba.
+ * mesa; o narrador vê a mesma aba como espelho, sem selos, com quem tem
+ * cada handout.
  *
  * Uso: npx tsx scripts/dev/check-arquivo-live.ts [--captura]
  * (servidor dev já rodando em localhost:3000).
@@ -129,7 +130,7 @@ async function main() {
 
   const fechar: (() => Promise<void>)[] = [];
   try {
-    // 10 (antes: a primeira cena nasce quando o narrador entra). O narrador não tem a aba.
+    // 10 (antes: a primeira cena nasce quando o narrador entra). O narrador vê o espelho.
     {
       const { page: pn, close: fn } = await contextoDe(narrador.email, narrador.senha);
       fechar.push(fn);
@@ -137,8 +138,24 @@ async function main() {
       await pn.waitForSelector(".rv-ferramentas", { timeout: 30000 });
       await pn.waitForSelector('[data-testid="painel-aba-chat"]', { timeout: 20000 });
       await pn.waitForSelector('[data-testid="cortina-da-mesa"]', { state: "detached", timeout: 60000 }).catch(() => undefined);
-      const tem = await pn.locator('[data-testid="painel-aba-arquivo"]').count();
-      registrar("10 (o narrador não tem a aba Arquivo)", tem === 0, `abas arquivo=${tem}`);
+      await abrirAba(pn);
+      const nomes = (await pn.locator('[data-testid="arquivo-item"] .arq-nome').allTextContents()).map((n) => n.trim().toLowerCase());
+      const meta = await item(pn, "Carta para Kestrel").locator(".arq-meta-t").textContent();
+      const selos = await pn.locator('[data-testid="arquivo-novo"], [data-testid="painel-aba-arquivo-novos"]').count();
+      const esperado = ["carta para kestrel", "porto cinza", "armazém 7", "rumores do cais"];
+      registrar("10 (narrador: entregues e públicas, com quem tem, sem privada, sessão nem selos)",
+        JSON.stringify(nomes) === JSON.stringify(esperado) && /Maru/.test(meta ?? "") && selos === 0,
+        `itens=${JSON.stringify(nomes)}, meta=${meta}, selos=${selos}`);
+      await pn.locator('[data-testid="arquivo-abrir-organizador"]').click();
+      const janela = await pn.waitForSelector('[data-testid="painel-janela-organizador"]', { timeout: 30000 }).then(() => true).catch(() => false);
+      await cap(pn, "organizador");
+      registrar("12 (o botão da aba abre o Organizador)", janela, `abriu=${janela}`);
+      await pn.reload({ waitUntil: "networkidle" });
+      await abrirAba(pn);
+      await item(pn, "Carta para Kestrel").click();
+      const abriu = await pn.waitForSelector('[data-testid="handout-na-tela"]', { timeout: 15000 }).then(() => true).catch(() => false);
+      await cap(pn, "narrador");
+      registrar("11 (narrador abre o handout no leitor da mesa)", abriu, `abriu=${abriu}`);
     }
     const { page: pj, close } = await contextoDe(jogador.email, jogador.senha);
     fechar.push(close);

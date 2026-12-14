@@ -13,6 +13,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Copy, Trash2 } from "lucide-react";
+import { BootPanel } from "../../../../../../../_boundaries/BootPanel";
 import { lerNaMesa, porNoMapa } from "../../../../_handouts/mime";
 import {
   lerPagina, salvarPagina, listarEntregas, entregarHandout, personagensDaMesa,
@@ -277,7 +278,7 @@ export function PaginaHandout({
     onPedidoLido?.();
   }, [pedido, d]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!d) return <div className="og-pagina" aria-busy="true"><div className="og-carregando" role="status">Carregando</div></div>;
+  if (!d) return <div className="og-pagina" aria-busy="true"><div className="og-carregando"><BootPanel label="Carregando" /></div></div>;
   const vm = montar();
   const { h, docTopo, modoCls, modoEdCls, modoVerCls, irEd, irVer, barra, sk, peleMenu, peleBtnCls, abrePeleMenu, peleTroca, famTitulo, famTiles, 
     abreEnt, verEntregas, entMenu, entPessoas, entConfirma, comQuem, rotEscolher, descEscolher, escolherCls, irPessoas, irMapa, voltar, irConfirma,

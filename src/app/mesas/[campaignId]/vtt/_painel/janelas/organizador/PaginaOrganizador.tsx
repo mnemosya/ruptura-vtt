@@ -19,6 +19,7 @@ import {
   AlertTriangle, ChevronRight, Copy, FileText, MapPin, CornerDownRight, Eye, Lock, MoreHorizontal, Pin, PinOff, Plus, Trash2, Check,
   FileDown, FileUp, FolderDown, Hash, Unlink,
 } from "lucide-react";
+import { BootPanel } from "../../../../../../_boundaries/BootPanel";
 import {
   definirVisibilidade, lerPagina, salvarPagina, type Blocos, type InfoSessao, type Pagina, type PaginaResumo,
 } from "../../../../../../../lib/campaign/narrativeActions";
@@ -250,7 +251,7 @@ export function PaginaOrganizador({
   }, [campaignId]);
   const jogadores = elenco?.filter((p) => p.role === "player") ?? null;
 
-  if (!pagina) return <article className="og-pagina"><div className="og-carregando">Carregando</div></article>;
+  if (!pagina) return <article className="og-pagina"><div className="og-carregando"><BootPanel label="Carregando" /></div></article>;
 
   const menu = menuDe(pagina.tipo);
   const resumo = paginas.find((p) => p.id === id);

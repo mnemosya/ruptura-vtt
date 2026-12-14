@@ -16,10 +16,7 @@ export type AbaId = "chat" | "personagens" | "bando" | "compendio" | "imagens" |
  * (`janelas/participantes/JanelaParticipantes.tsx`). Preferência antiga
  * salva em "participantes" cai no padrão via `ehAbaId`.
  */
-export const ABAS_ORDEM: readonly AbaId[] = ["chat", "personagens", "bando", "compendio", "imagens"];
-
-/** O jogador tem também o Arquivo (PRD do Organizador, Parte 7); o narrador usa o Organizador. */
-export const ABAS_JOGADOR: readonly AbaId[] = [...ABAS_ORDEM, "arquivo"];
+export const ABAS_ORDEM: readonly AbaId[] = ["chat", "personagens", "bando", "compendio", "imagens", "arquivo"];
 
 export const ROTULO_ABA: Record<AbaId, string> = {
   chat: "Chat Log",
@@ -53,7 +50,7 @@ export function limitarLarguraPainel(largura: number): number {
 }
 
 export function ehAbaId(valor: unknown): valor is AbaId {
-  return typeof valor === "string" && (ABAS_JOGADOR as readonly string[]).includes(valor);
+  return typeof valor === "string" && (ABAS_ORDEM as readonly string[]).includes(valor);
 }
 
 /**

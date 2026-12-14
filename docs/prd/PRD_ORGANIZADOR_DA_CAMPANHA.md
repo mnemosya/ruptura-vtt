@@ -669,4 +669,4 @@ Lugares e Anotações usam o mesmo editor das outras páginas e não têm cabeç
 - Tornar uma página Privada a tira da lista do jogador; torná-la Pública para ele a põe na lista com a marca Novo.
 - Menção a página que o jogador não lê aparece como texto comum; "Mencionada em" só lista o que ele lê.
 - Editar uma página já lida mostra Mudou na lista e marca os parágrafos alterados na leitura; ao reabrir, a marca não aparece mais.
-- O narrador não vê a aba Arquivo.
+- O narrador vê a aba Arquivo como espelho (13/12): os handouts que algum PJ tem, com quem está, e as páginas públicas, sem selos de Novo e Mudou.

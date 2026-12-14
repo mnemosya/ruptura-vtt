@@ -77,7 +77,7 @@ const JanelaNovoPersonagem = dynamic(() => import("./janelas/JanelaNovoPersonage
 import { JanelaAcessoPersonagem } from "./janelas/JanelasAdmin";
 import { JanelaInterna } from "./ui/JanelaInterna";
 import type { PersonagemArrastado } from "./personagensModelo";
-import { ABAS_JOGADOR, ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
+import { ABAS_ORDEM, LARGURA_MAX, LARGURA_MIN, ROTULO_ABA, limitarLarguraPainel, type AbaId } from "./tipos";
 import { ArquivoTab } from "./ArquivoTab";
 import {
   PREFERENCIAS_PAINEL_PADRAO,
@@ -447,6 +447,13 @@ export function PainelVtt({
      as mesmas janelas do outro lado da tela (ver `JanelasDaMesa`). O
      painel continua sendo quem as DESENHA. */
   const janelas = useJanelasDaMesa();
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("abrir") !== "forja") return;
+    url.searchParams.delete("abrir");
+    window.history.replaceState(window.history.state, "", url);
+    janelas.abrir("novo-personagem");
+  }, [janelas.abrir]);
   const [produtoInicialMercado, setProdutoInicialMercado] = useState<string>();
   const compendioAberto = janelas.aberta("compendio");
   const participantesAberto = janelas.aberta("participantes");
@@ -488,9 +495,7 @@ export function PainelVtt({
   const aquecerConsole = useCallback(() => consoleDaMesa?.aquecer(), [consoleDaMesa]);
 
   const aberto = prefs.aberto;
-  // O narrador não tem o Arquivo (usa o Organizador): preferência salva nele cai no Chat.
-  const abas = ehNarrador ? ABAS_ORDEM : ABAS_JOGADOR;
-  const abaAtiva: AbaId = abas.includes(prefs.aba) ? prefs.aba : "chat";
+  const abaAtiva: AbaId = ABAS_ORDEM.includes(prefs.aba) ? prefs.aba : "chat";
   const [novosArquivo, setNovosArquivo] = useState(0);
   const abaVisivel = hidratado && aberto ? abaAtiva : null;
   useEffect(() => { onAbaVisivel?.(abaVisivel); }, [abaVisivel, onAbaVisivel]);
@@ -577,8 +582,8 @@ export function PainelVtt({
         onEnviarNoChat={enviarImagemNoChat}
       />
     ) : null,
-    arquivo: ehNarrador ? null : (
-      <ArquivoTab campaignId={campaignId} visivel={aberto && abaAtiva === "arquivo"} onNovos={setNovosArquivo} />
+    arquivo: (
+      <ArquivoTab campaignId={campaignId} ehNarrador={ehNarrador} visivel={aberto && abaAtiva === "arquivo"} onNovos={setNovosArquivo} />
     ),
   };
 
@@ -664,14 +669,14 @@ export function PainelVtt({
           onRecolher={recolher}
           onExpandir={expandir}
           idPainelDe={idPainelDe}
-          abas={abas}
+          abas={ABAS_ORDEM}
           contagem={novosArquivo ? { arquivo: novosArquivo } : undefined}
         />
 
         {/* Corpo: os cinco painéis existem sempre; só um fica visível.
             `hidden` (não desmontar) é o que preserva scroll e estado. */}
         <div className="rv-painel-corpo" hidden={!aberto}>
-          {abas.map((id) => (
+          {ABAS_ORDEM.map((id) => (
             <section
               key={id}
               id={idPainelDe(id)}
@@ -760,6 +765,11 @@ export function PainelVtt({
         <LivroCodex
           campaignId={campaignId}
           inicial={destinoCompendio}
+          abrirForja={() => {
+            setCompendioAberto(false);
+            setDestinoCompendio(null);
+            janelas.abrir("novo-personagem");
+          }}
           abrirMochilaNoMercado={() => {
             setProdutoInicialMercado("ferramentas_mochila_mk_i");
             setCompendioAberto(false);
