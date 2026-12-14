@@ -441,44 +441,6 @@ export function triangular(poli: Poligono): Poligono[] {
   return saida;
 }
 
-/**
- * O segmento `a→b` atravessa o INTERIOR do polígono convexo? Tocar só
- * um vértice, ou correr rente a uma aresta, NÃO conta — é exatamente a
- * distinção que a exceção da Linha (traço fino) exige.
- *
- * Recorte paramétrico do segmento pelos semiplanos do polígono; depois,
- * o ponto médio do trecho resultante precisa estar ESTRITAMENTE
- * dentro (com a folga relativa de `folgaDeInterior`), o que descarta o
- * caso do segmento colinear com uma aresta.
- */
-export function segmentoCruzaInteriorDoConvexo(a: Ponto, b: Ponto, convexo: Poligono, escala: number): boolean {
-  const semiplanos = semiPlanosDeConvexo(convexo);
-  if (semiplanos.length < 3) return false;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  let tMin = 0;
-  let tMax = 1;
-  for (const s of semiplanos) {
-    const f0 = s.nx * a.x + s.ny * a.y - s.c;
-    const df = s.nx * dx + s.ny * dy;
-    if (Math.abs(df) < 1e-15) {
-      if (f0 > 0) return false;
-      continue;
-    }
-    const t = -f0 / df;
-    if (df > 0) tMax = Math.min(tMax, t);
-    else tMin = Math.max(tMin, t);
-    if (tMin >= tMax) return false;
-  }
-  const folga = folgaDeInterior(escala);
-  const tm = (tMin + tMax) / 2;
-  const meio = { x: a.x + dx * tm, y: a.y + dy * tm };
-  for (const s of semiplanos) {
-    if (s.nx * meio.x + s.ny * meio.y - s.c > -folga) return false;
-  }
-  return true;
-}
-
 /** Rotaciona um ponto em torno de `centro` por `radianos`. */
 export function rotacionarPonto(p: Ponto, centro: Ponto, radianos: number): Ponto {
   const cos = Math.cos(radianos);

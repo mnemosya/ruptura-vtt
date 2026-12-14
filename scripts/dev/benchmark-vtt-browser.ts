@@ -396,7 +396,7 @@ async function main(): Promise<void> {
         }
         if (i === 0) {
           await page.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Terreno"]').click();
-          await page.locator('.rv-fp-opcao[data-tipo="dificil"]').click();
+          await page.locator('.rv-barra-contextual__opcao[data-tipo="dificil"]').click();
           await page.locator(".rv-camada-grade path").nth(230).dispatchEvent("pointerdown", { button: 0 });
           await page.locator(".rv-camada-grade path").nth(231).dispatchEvent("pointerover", { button: 0 });
           await page.locator("body").dispatchEvent("pointerup", { button: 0 });

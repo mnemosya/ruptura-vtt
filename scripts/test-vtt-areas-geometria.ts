@@ -9,7 +9,7 @@
 import {
   type Ponto, type Poligono,
   areaDiscoPoligono, areaInterseccaoConvexos, areaPoligono, areaUniaoConvexosEm,
-  caixaDe, caixasSeparadas, clipPorSemiPlano, poligonoSimples, segmentoCruzaInteriorDoConvexo,
+  caixaDe, caixasSeparadas, clipPorSemiPlano, poligonoSimples,
   semiPlanosDeConvexo, temPontosDuplicadosConsecutivos, triangular,
 } from "../src/app/mesas/[campaignId]/vtt/_dominio/geometria";
 import {
@@ -152,26 +152,6 @@ const METRO = T * Math.sqrt(3);
   ok("G7e (pontos duplicados consecutivos são detectados)", temPontosDuplicadosConsecutivos([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 2, y: 2 }]), "detectado");
   ok("G7f (sem duplicados, não acusa)", !temPontosDuplicadosConsecutivos(triangulo), "ok");
   ok("G7g (área zero — três pontos colineares)", areaPoligono([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }]) === 0, "0");
-}
-
-// ── 8. Travessia de interior (base da exceção da Linha) ─────────────
-{
-  const poli = poligonoDaCelula({ q: 0, r: 0 }, T);
-  const centro = { x: 0, y: 0 };
-  ok("G8 (segmento pelo centro atravessa o interior)", segmentoCruzaInteriorDoConvexo({ x: -100, y: 0 }, { x: 100, y: 0 }, poli, T), "sim");
-  // Segmento colinear com uma aresta: só tangencia, não atravessa.
-  const a0 = poli[0], a1 = poli[1];
-  const dir = { x: a1.x - a0.x, y: a1.y - a0.y };
-  const antes = { x: a0.x - dir.x * 3, y: a0.y - dir.y * 3 };
-  const depois = { x: a1.x + dir.x * 3, y: a1.y + dir.y * 3 };
-  ok("G8b (segmento rente a uma aresta NÃO atravessa)", !segmentoCruzaInteriorDoConvexo(antes, depois, poli, T), "recusado");
-  // Segmento tocando só um vértice (vindo de fora, tangente ao vértice do topo).
-  const topo = poli[0];
-  ok("G8c (segmento que toca só um vértice NÃO atravessa)", !segmentoCruzaInteriorDoConvexo({ x: topo.x - 40, y: topo.y }, { x: topo.x + 40, y: topo.y }, poli, T), "recusado");
-  ok("G8d (segmento inteiramente fora não atravessa)", !segmentoCruzaInteriorDoConvexo({ x: 300, y: 0 }, { x: 400, y: 0 }, poli, T), "recusado");
-  // Segmento curto totalmente dentro conta como travessia de interior.
-  ok("G8e (segmento curto dentro da célula atravessa o interior)", segmentoCruzaInteriorDoConvexo({ x: -3, y: 0 }, { x: 3, y: 0 }, poli, T), "sim");
-  void centro;
 }
 
 // ── 9. Caixas envolventes ───────────────────────────────────────────

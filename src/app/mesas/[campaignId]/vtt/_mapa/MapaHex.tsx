@@ -102,7 +102,7 @@ import {
   soltarBotao,
   totalDobras,
 } from "../_dominio/medicaoRegua";
-import { type AlcaArea, type AreaDesenhavel, type GuiaGesto, CamadaAreas, CapturaAreas } from "./CamadaAreas";
+import { type AlcaArea, type AreaDesenhavel, type GuiaGesto, CamadaAreas, CapturaAreas, ContornoAtingidos } from "./CamadaAreas";
 import { type RegiaoArea, pontoDentroDaRegiao } from "../_dominio/areaEfeito";
 import { type PontoAxial, mundoParaAxial } from "../_dominio/escalaMapa";
 import { type CantoImagem, CamadaImagens } from "./CamadaImagens";
@@ -526,7 +526,7 @@ export interface PropsMapaHex {
    * movimento total do gesto ficou abaixo do limiar de arrasto.
    */
   onMenuContextual?: (info: { clientX: number; clientY: number; tokenId: string | null; objetoId?: string; hex: Hex }) => void;
-  /** Shift + botão direito: alterna target sem seleção, cartão ou pan. */
+  /** ⌘/Ctrl + clique esquerdo: alterna target sem seleção, cartão ou arrasto. */
   onAlternarAlvo?: (tokenId: string) => void;
 
   /**
@@ -1999,17 +1999,16 @@ export function MapaHex({
   // direito ARRASTADO" (pan) pela distância total percorrida — o
   // mesmo limiar de `LIMIAR_ARRASTO_PX` usado pra distinguir clique de
   // arrasto em qualquer outro gesto deste arquivo.
-  const panOrigemRef = useRef<{ x: number; y: number; targetId: string | null; shift: boolean } | null>(null);
+  const panOrigemRef = useRef<{ x: number; y: number } | null>(null);
   const panDistanciaRef = useRef(0);
   const onPointerDownSvg = useCallback((e: React.PointerEvent) => {
     if (e.button !== 2) return;
     e.preventDefault();
     onFecharCartaoToken();
-    const targetId=(e.target as Element).closest('.rv-token')?.getAttribute('data-token-id')??null;
-    panOrigemRef.current = { x: e.clientX, y: e.clientY, targetId, shift:e.shiftKey };
+    panOrigemRef.current = { x: e.clientX, y: e.clientY };
     panDistanciaRef.current = 0;
-    if (onPan && !(e.shiftKey && targetId && onAlternarAlvo)) panRef.current = { x: e.clientX, y: e.clientY };
-  }, [onPan, onFecharCartaoToken, onAlternarAlvo]);
+    if (onPan) panRef.current = { x: e.clientX, y: e.clientY };
+  }, [onPan, onFecharCartaoToken]);
 
   // Espelho síncrono de `pontoMundo` — ele muda de referência a cada
   // tick de pan (depende de `pan.x/y`), e é EXATAMENTE esse tick que
@@ -2024,7 +2023,7 @@ export function MapaHex({
   useEffect(() => { pontoMundoRef.current = pontoMundo; }, [pontoMundo]);
 
   useEffect(() => {
-    if (!onPan && !onMenuContextual && !onAlternarAlvo) return;
+    if (!onPan && !onMenuContextual) return;
     function mover(e: PointerEvent) {
       if (panOrigemRef.current) {
         panDistanciaRef.current = Math.hypot(e.clientX - panOrigemRef.current.x, e.clientY - panOrigemRef.current.y);
@@ -2045,9 +2044,7 @@ export function MapaHex({
         const objetoId = !tokenId ? alvo?.closest("[data-objeto-id]")?.getAttribute("data-objeto-id") ?? undefined : undefined;
         const p = pontoMundoRef.current(e.clientX, e.clientY);
         const hex = p ? pixelParaHex(p.x, p.y, TAM) : { q: 0, r: 0 };
-        if(panOrigemRef.current.shift && panOrigemRef.current.targetId && onAlternarAlvo) {
-          if(tokenId===panOrigemRef.current.targetId)onAlternarAlvo(tokenId);
-        } else onMenuContextual?.({ clientX: e.clientX, clientY: e.clientY, tokenId, objetoId, hex });
+        onMenuContextual?.({ clientX: e.clientX, clientY: e.clientY, tokenId, objetoId, hex });
       }
       panRef.current = null;
       panOrigemRef.current = null;
@@ -2061,7 +2058,7 @@ export function MapaHex({
     // `pontoMundo` de propósito FORA desta lista — ver o comentário do
     // `pontoMundoRef` acima. `zoom` fica: não muda por pixel de pan
     // (só pela roda), então não gera a mesma reinscrição por tick.
-  }, [onPan, onMenuContextual, onAlternarAlvo, zoom]);
+  }, [onPan, onMenuContextual, zoom]);
 
   // ── Zoom pela roda do mouse/trackpad ─────────────────────────────
   // Listener NATIVO (não `onWheel` do React) — o listener sintético do
@@ -2602,7 +2599,7 @@ export function MapaHex({
       onPointerDown={onPointerDownSvg}
       onContextMenuCapture={(e) => {
         if (e.target instanceof Element && e.target.closest("textarea")) return;
-        if (onPan || onMenuContextual || onAlternarAlvo) e.preventDefault();
+        if (onPan || onMenuContextual) e.preventDefault();
       }}
       onKeyDown={(e) => {
         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
@@ -3244,6 +3241,7 @@ export function MapaHex({
                 onSelecionar={tokensBloqueados ? () => {} : onSelecionarToken}
                 onHover={onHoverToken}
                 onAtivarCartao={onAtivarCartaoToken}
+                onAlternarAlvo={onAlternarAlvo}
                 onFecharCartao={onFecharCartaoToken}
                 onIniciarArrasto={tokensBloqueados ? undefined : (clientX, clientY) => iniciarArrasto(t.id, t.pos, clientX, clientY)}
                 onIniciarMedicao={(clientX, clientY) => iniciarMedicao(t.pos, clientX, clientY, 0)}
@@ -3325,6 +3323,8 @@ export function MapaHex({
             );
           })()}
         </g>
+
+        {areasMostrarHalos && areas && cVisivel("tokens") && <ContornoAtingidos areas={areas} tamanhoCelula={TAM} />}
 
           </>),
         })}
@@ -3763,6 +3763,7 @@ function Token({
   onSelecionar,
   onHover,
   onAtivarCartao,
+  onAlternarAlvo,
   onFecharCartao,
   onIniciarArrasto,
   onIniciarMedicao,
@@ -3790,6 +3791,7 @@ function Token({
    */
   onHover: (id: string | null) => void;
   onAtivarCartao: (id: string, ancora: { x: number; y: number; width: number; height: number }) => void;
+  onAlternarAlvo?: (tokenId: string) => void;
   onFecharCartao: () => void;
   /** Devolve SE o arrasto começou — o `pointerdown` precisa disso pra saber se pode adiar a decisão sobre a seleção (ver o handler). */
   onIniciarArrasto?: (clientX: number, clientY: number) => boolean;
@@ -3924,6 +3926,13 @@ function Token({
       // competindo pelo mesmo token ao mesmo tempo.
       onPointerDown={(e) => {
         if (e.button !== 0) return;
+        // ⌘/Ctrl + clique marca o alvo: não seleciona, não arrasta e,
+        // sem `inicioCliqueRef`, o `click` que vem depois não abre o cartão.
+        if ((e.metaKey || e.ctrlKey) && onAlternarAlvo) {
+          inicioCliqueRef.current = null;
+          onAlternarAlvo(token.id);
+          return;
+        }
         inicioCliqueRef.current = { x: e.clientX, y: e.clientY };
         if (ferramenta === "medir") { onIniciarMedicao?.(e.clientX, e.clientY); return; }
         // Pressionar um token QUE JÁ ESTÁ SELECIONADO, dentro de uma

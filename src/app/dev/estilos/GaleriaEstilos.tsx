@@ -435,7 +435,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
     </Secao>
   ) },
   { chave: "jan-terreno", grupo: "Janelas de ferramenta", rotulo: "Terreno", render: () => (
-    <Secao titulo="Terreno" sub={<>Pincel ou balde, raio, e o tipo de terreno. Com um gesto concluído abre a conversão das células em objeto tático. Componente: <code>_shell/PainelTerreno.tsx</code>.</>}>
+    <Secao titulo="Terreno" sub={<>Barra de pintura para pintar ou apagar terreno. Componente: <code>_shell/BarrasContextuais.tsx</code>.</>}>
       <VitrineTerreno />
     </Secao>
   ) },

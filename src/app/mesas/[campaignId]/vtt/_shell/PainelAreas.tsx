@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Check, Eye, EyeOff, Minus, Plus, Settings2, Undo2, X } from "lucide-react";
 import {
   type CorArea, type TipoArea, CORES_AREA, HEX_COR_AREA,
-  MAXIMO_LARGURA_M, META_AREA, MINIMO_DIMENSAO_M, TIPOS_AREA,
+  MAXIMO_LARGURA_M, META_AREA, TIPOS_AREA,
 } from "../_dominio/areaEfeito";
-import { type ConfigAreas, type EstadoAreas } from "../_ferramentas/areasEstado";
+import { MINIMO_LARGURA_FAIXA_M, larguraInteiraFaixa, type ConfigAreas, type EstadoAreas } from "../_ferramentas/areasEstado";
 import { tipoTemDirecao } from "../_ferramentas/areasSnap";
 import { SwitchVtt } from "../../../_global/SwitchVtt";
+import "../../../../_design/botao-ajuste.css";
 
 interface PropsPainelAreas {
   config: ConfigAreas;
@@ -47,36 +48,75 @@ function IconeTipo({ tipo }: { tipo: TipoArea }) {
   );
 }
 
-function CampoParametro({ rotulo, valor, min, max, passo = 1, desabilitado = false, testId, onValor }: {
-  rotulo: string; valor: number; min: number; max: number; passo?: number; desabilitado?: boolean;
-  testId: string; onValor: (valor: number) => void;
+function CampoLarguraFaixa({ ancora, valor, desabilitado, onValor }: {
+  ancora: RefObject<HTMLButtonElement | null>;
+  valor: number;
+  desabilitado: boolean;
+  onValor: (valor: number) => void;
 }) {
-  const [texto, setTexto] = useState(String(valor));
-  useEffect(() => setTexto(String(valor)), [valor]);
+  const controleRef = useRef<HTMLDivElement>(null);
+  const larguraAtual = larguraInteiraFaixa(valor);
+  const [texto, setTexto] = useState(String(larguraAtual));
+  useEffect(() => setTexto(String(larguraAtual)), [larguraAtual]);
+  useLayoutEffect(() => {
+    const controle = controleRef.current;
+    const botao = ancora.current;
+    const formatos = botao?.parentElement;
+    const painel = controle?.parentElement;
+    if (!controle || !botao || !formatos || !painel) return;
+
+    const posicionar = () => {
+      const item = botao.getBoundingClientRect();
+      const trilho = formatos.getBoundingClientRect();
+      const centro = Math.max(trilho.left, Math.min(trilho.right, item.left + item.width / 2));
+      const largura = controle.getBoundingClientRect().width;
+      const esquerda = centro - painel.getBoundingClientRect().left - largura / 2;
+      controle.style.marginLeft = `${Math.max(0, Math.min(esquerda, painel.clientWidth - largura))}px`;
+    };
+
+    posicionar();
+    const resize = new ResizeObserver(posicionar);
+    for (const elemento of [painel, formatos, botao, controle]) resize.observe(elemento);
+    formatos.addEventListener("scroll", posicionar);
+    return () => {
+      resize.disconnect();
+      formatos.removeEventListener("scroll", posicionar);
+    };
+  }, [ancora]);
+
   const mudarPorPasso = (direcao: -1 | 1) => {
-    const proximo = Math.min(max, Math.max(min, Number((valor + direcao * passo).toFixed(2))));
-    onValor(proximo);
+    const proxima = larguraInteiraFaixa(larguraAtual + direcao);
+    setTexto(String(proxima));
+    onValor(proxima);
   };
+
   return (
-    <div className="jf-ajuste rv-area-compacta__ajuste">
-      <span className="jf-l">{rotulo}</span>
-      <span className="jf-ajuste-ctl">
-        <button type="button" aria-label={`Diminuir ${rotulo.toLowerCase()}`} disabled={desabilitado || valor <= min}
-          onClick={() => mudarPorPasso(-1)}><Minus size={14} /></button>
-        <input className="jf-ajuste-v rv-area-compacta__valor" type="text" inputMode="decimal"
-          value={texto} data-testid={testId} disabled={desabilitado}
-          aria-label={`${rotulo} em metros`}
-          onChange={(e) => {
-            const novoTexto = e.target.value;
-            setTexto(novoTexto);
-            if (!novoTexto.trim()) return;
-            const numero = Number(novoTexto.replace(",", "."));
-            if (Number.isFinite(numero)) onValor(Math.min(max, Math.max(min, numero)));
-          }}
-          onBlur={() => setTexto(String(valor))} />
-        <small>m</small>
-        <button type="button" aria-label={`Aumentar ${rotulo.toLowerCase()}`} disabled={desabilitado || valor >= max}
-          onClick={() => mudarPorPasso(1)}><Plus size={14} /></button>
+    <div ref={controleRef} className="rv-area-compacta__largura" data-testid="area-parametros" data-tipo="faixa"
+      role="group" aria-label="Largura da faixa">
+      <span className="rv-area-compacta__largura-rotulo" aria-hidden="true">Largura</span>
+      <span className="rv-area-compacta__largura-controle">
+        <button type="button" className="pf-mini" aria-label="Diminuir largura" disabled={desabilitado || larguraAtual <= MINIMO_LARGURA_FAIXA_M}
+          onClick={() => mudarPorPasso(-1)}><Minus size={10} strokeWidth={2.5} /></button>
+        <span className="rv-area-compacta__largura-medida">
+          <input className="rv-area-compacta__valor" type="text" inputMode="numeric"
+            value={texto} data-testid="area-campo-largura" disabled={desabilitado}
+            aria-label="Largura em metros"
+            onChange={(e) => {
+              const novoTexto = e.target.value;
+              if (!/^\d*$/.test(novoTexto)) return;
+              if (novoTexto === "") {
+                setTexto("");
+                return;
+              }
+              const proxima = larguraInteiraFaixa(Number(novoTexto));
+              setTexto(String(proxima));
+              onValor(proxima);
+            }}
+            onBlur={() => setTexto(String(larguraAtual))} />
+          <span aria-hidden="true">m</span>
+        </span>
+        <button type="button" className="pf-mini" aria-label="Aumentar largura" disabled={desabilitado || larguraAtual >= MAXIMO_LARGURA_M}
+          onClick={() => mudarPorPasso(1)}><Plus size={10} strokeWidth={2.5} /></button>
       </span>
     </div>
   );
@@ -85,6 +125,7 @@ function CampoParametro({ rotulo, valor, min, max, passo = 1, desabilitado = fal
 export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesfazerPonto, onDescartar, motivoNaoConclui, erro }: PropsPainelAreas) {
   const [configAberta, setConfigAberta] = useState(false);
   const raizRef = useRef<HTMLElement>(null);
+  const botaoFaixaRef = useRef<HTMLButtonElement>(null);
   const emPontos = estado.fase === "pontos";
   const formatoBloqueado = estado.fase === "concluida_local" || estado.fase === "editando"
     || estado.fase === "persistindo" || estado.fase === "erro";
@@ -189,7 +230,7 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
       <div className="rv-area-compacta__faixa">
         <div className="rv-area-compacta__formatos" role="group" aria-label="Formato da área">
           {TIPOS_AREA.map((tipo) => (
-            <button key={tipo} type="button" className="rv-area-compacta__tipo"
+            <button key={tipo} ref={tipo === "faixa" ? botaoFaixaRef : undefined} type="button" className="rv-area-compacta__tipo"
               data-testid={"area-tipo-" + tipo} aria-pressed={config.tipo === tipo}
               aria-label={META_AREA[tipo].rotulo} title={META_AREA[tipo].instrucao}
               disabled={formatoBloqueado} onClick={() => trocarTipo(tipo)}>
@@ -208,18 +249,8 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
       </div>
 
       {config.tipo === "faixa" && (
-        <div className="rv-area-compacta__parametros" data-testid="area-parametros" data-tipo="faixa"
-          role="group" aria-label="Parâmetros de Faixa">
-          <div className="rv-area-compacta__parametros-contexto">
-            <IconeTipo tipo="faixa" />
-            <span><strong>Faixa</strong><small>Comprimento pelo arrasto · largura declarada</small></span>
-          </div>
-          <div className="rv-area-compacta__parametros-controles">
-            <CampoParametro rotulo="Largura" valor={config.larguraFaixaM} min={MINIMO_DIMENSAO_M}
-              max={MAXIMO_LARGURA_M} passo={0.5} desabilitado={parametrosBloqueados} testId="area-campo-largura"
-              onValor={(larguraFaixaM) => onConfig({ larguraFaixaM })} />
-          </div>
-        </div>
+        <CampoLarguraFaixa ancora={botaoFaixaRef} valor={config.larguraFaixaM} desabilitado={parametrosBloqueados}
+          onValor={(larguraFaixaM) => onConfig({ larguraFaixaM })} />
       )}
 
       {emPontos && (

@@ -112,7 +112,8 @@ export function areaUtilDoMapa(): AreaUtil {
 export function AcoesAreaFlutuantes({ ancoraTela, onManter, onDescartar, persistindo, erro, editando, medida, onExcluir }: PropsAcoesAreaFlutuantes) {
   if (!ancoraTela) return null;
   const pos = posicaoDasAcoes(ancoraTela, areaUtilDoMapa(), !!medida);
-  const rotuloConfirmar = editando ? "Salvar" : "Manter";
+  const rotuloConfirmar = persistindo ? "Salvando…" : editando ? "Salvar" : "Manter";
+  const rotuloDescartar = editando ? "Cancelar" : "Descartar";
 
   return (
     <div
@@ -125,43 +126,44 @@ export function AcoesAreaFlutuantes({ ancoraTela, onManter, onDescartar, persist
       onPointerDown={(e) => e.stopPropagation()}
     >
       {medida && <span className="rv-area-acoes-medida" data-testid="area-acoes-medida">{medida}</span>}
-      <button
-        type="button"
-        className="rv-area-acao-flutuante rv-area-acao-flutuante--confirmar"
-        data-testid="area-flutuante-manter"
-        aria-label={editando ? "Salvar alterações" : "Manter área na mesa"}
-        disabled={persistindo}
-        onClick={onManter}
-      >
-        {persistindo ? <Loader2 size={15} className="rv-spin" /> : <Check size={15} />}
-        <span className="rv-area-acao-rotulo">{persistindo ? "Salvando…" : rotuloConfirmar}</span>
-      </button>
-      <button
-        type="button"
-        className="rv-area-acao-flutuante rv-area-acao-flutuante--descartar"
-        data-testid="area-flutuante-descartar"
-        aria-label={editando ? "Cancelar edição" : "Descartar área"}
-        disabled={persistindo}
-        onClick={onDescartar}
-      >
-        <X size={15} />
-        <span className="rv-area-acao-rotulo">{editando ? "Cancelar" : "Descartar"}</span>
-      </button>
-      {/* Só ícone: "Excluir" por extenso competiria com Cancelar, que
-          também "tira" algo — a lixeira diz que é a ÁREA que vai embora. */}
-      {editando && onExcluir && (
+      <div className="rv-area-acoes-botoes">
         <button
           type="button"
-          className="rv-area-acao-flutuante rv-area-acao-flutuante--excluir"
-          data-testid="area-flutuante-excluir"
-          aria-label="Excluir área"
-          title="Excluir área"
+          className="rv-area-acao-flutuante rv-area-acao-flutuante--confirmar"
+          data-testid="area-flutuante-manter"
+          aria-label={editando ? "Salvar alterações" : "Manter área na mesa"}
           disabled={persistindo}
-          onClick={onExcluir}
+          onClick={onManter}
         >
-          <Trash2 size={15} />
+          {persistindo ? <Loader2 size={15} className="rv-spin" /> : <Check size={15} />}
+          <span className="rv-dica rv-dica--abaixo" aria-hidden="true">{rotuloConfirmar}</span>
         </button>
-      )}
+        <button
+          type="button"
+          className="rv-area-acao-flutuante rv-area-acao-flutuante--descartar"
+          data-testid="area-flutuante-descartar"
+          aria-label={editando ? "Cancelar edição" : "Descartar área"}
+          disabled={persistindo}
+          onClick={onDescartar}
+        >
+          <X size={15} />
+          <span className="rv-dica rv-dica--abaixo" aria-hidden="true">{rotuloDescartar}</span>
+        </button>
+        {/* A lixeira diz que é a ÁREA que vai embora, e não só a edição. */}
+        {editando && onExcluir && (
+          <button
+            type="button"
+            className="rv-area-acao-flutuante rv-area-acao-flutuante--excluir"
+            data-testid="area-flutuante-excluir"
+            aria-label="Excluir área"
+            disabled={persistindo}
+            onClick={onExcluir}
+          >
+            <Trash2 size={15} />
+            <span className="rv-dica rv-dica--abaixo" aria-hidden="true">Excluir área</span>
+          </button>
+        )}
+      </div>
       {erro && <p className="rv-area-acao-erro" role="alert" data-testid="area-flutuante-erro">{erro}</p>}
     </div>
   );

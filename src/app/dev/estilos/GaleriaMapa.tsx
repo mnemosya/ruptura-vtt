@@ -3,16 +3,17 @@
 /**
  * FERRAMENTAS DE MAPA — as que desenham SOBRE o palco.
  *
- * Terreno e Objetos usam janelas de ferramenta. Áreas usa uma faixa
- * secundária sobre a barra principal, com ajustes em um painel compacto.
+ * Terreno e Áreas usam faixas secundárias sobre a barra principal.
+ * Objetos usa uma janela de ferramenta.
  *
  * O mesmo vale para o gerenciador de token (criar × editar) e para o
  * menu contextual (que só existe ancorado num ponto do mapa).
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Hexagon } from "lucide-react";
 import { ProvedorJanelasFerramenta } from "../../mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import { PainelTerreno } from "../../mesas/[campaignId]/vtt/_shell/PainelTerreno";
+import { BarraTerreno } from "../../mesas/[campaignId]/vtt/_shell/BarrasContextuais";
 import { PainelObjetos } from "../../mesas/[campaignId]/vtt/_shell/PainelObjetos";
 import { PainelAreas } from "../../mesas/[campaignId]/vtt/_shell/PainelAreas";
 import { MenuContextual } from "../../mesas/[campaignId]/vtt/_shell/MenuContextual";
@@ -51,41 +52,21 @@ function Alternador<T extends string>({ valor, onMudar, opcoes, rotulo }: {
 /* ── terreno ─────────────────────────────────────────────────────── */
 
 export function VitrineTerreno() {
-  const [modo, setModo] = useState<Parameters<typeof PainelTerreno>[0]["modoTerreno"]>("dificil");
-  const [pincel, setPincel] = useState<Parameters<typeof PainelTerreno>[0]["modoPincel"]>("pincel");
-  const [raio, setRaio] = useState(1);
-  const [gesto, setGesto] = useState<"ocioso" | "pintando" | "concluido">("concluido");
+  const [modo, setModo] = useState<Parameters<typeof BarraTerreno>[0]["modo"]>("dificil");
+  const [aberta, setAberta] = useState(true);
+  const ancora = useRef<HTMLButtonElement>(null);
 
   return (
-    <>
-      <Alternador
-        rotulo="Fase do gesto de terreno"
-        valor={gesto}
-        onMudar={setGesto}
-        opcoes={[
-          { v: "ocioso", rotulo: "Ocioso" },
-          { v: "pintando", rotulo: "Pintando" },
-          { v: "concluido", rotulo: "Gesto concluído" },
-        ]}
-      />
-      <span className="gal-nota">
-        Com um gesto concluído aparece a ação de converter as células pintadas num objeto tático.
-      </span>
-      <PalcoJanela chave={`terreno-${gesto}`}>
-        <PainelTerreno
-          modoTerreno={modo}
-          onModoTerreno={setModo}
-          modoPincel={pincel}
-          onModoPincel={setPincel}
-          raioPincel={raio}
-          onRaioPincel={setRaio}
-          contagemGesto={gesto === "pintando" ? 6 : null}
-          celulasUltimoGesto={gesto === "concluido" ? 9 : 0}
-          onConverterEmObjeto={SEM_EFEITO}
-          onFechar={SEM_EFEITO}
-        />
-      </PalcoJanela>
-    </>
+    <div className="gal-palco gal-palco--terreno">
+      <div className="rv-ferramentas">
+        <button ref={ancora} type="button" className="rv-ferr-btn" aria-label="Terreno (T)"
+          aria-pressed={aberta} onClick={() => setAberta((anterior) => !anterior)}>
+          <Hexagon size={17} aria-hidden="true" />
+          <span className="rv-ferr-tecla" aria-hidden="true">T</span>
+        </button>
+      </div>
+      {aberta && <BarraTerreno modo={modo} onModo={setModo} ancora={ancora} />}
+    </div>
   );
 }
 
@@ -128,10 +109,6 @@ export function VitrineObjetos() {
         <PainelObjetos
           presetObjeto={preset}
           onPresetObjeto={setPreset}
-          celulasPendentes={fase === "criar" ? 2 : 0}
-          criando={false}
-          onCriar={SEM_EFEITO}
-          onCancelarSelecao={SEM_EFEITO}
           objetoSelecionado={objeto}
           onDesmarcar={SEM_EFEITO}
           rascunho={fase === "editando" ? ({ nome: "Barricada de contêineres", cobertura: "maior", bloqueiaMovimento: true, bloqueiaLinhaDeVisao: true, pdMax: "20" } as unknown as Parameters<typeof PainelObjetos>[0]["rascunho"]) : null}

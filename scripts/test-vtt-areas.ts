@@ -7,7 +7,7 @@
  * Uso: npx tsx scripts/test-vtt-areas.ts
  */
 
-import { type Hex, hexKey } from "../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { type Hex, hexDistancia, hexKey } from "../src/app/mesas/[campaignId]/vtt/_mapa/hex";
 import { type CategoriaTamanho, type Pegada, origemMecanica, pegadaEfetiva, projetarPegada } from "../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
 import { areaDaCelula, axialParaMundo, metrosParaMundo, mundoParaAxial, poligonoDaCelula } from "../src/app/mesas/[campaignId]/vtt/_dominio/escalaMapa";
 import { areaPoligono } from "../src/app/mesas/[campaignId]/vtt/_dominio/geometria";
@@ -332,18 +332,30 @@ function fracoesSanas(res: ResultadoArea): boolean {
   ok("E1c (as duas meias-células das pontas ficam abaixo de 50% e são descartadas pela regra)", meiaOrigem > 0.4 && meiaOrigem < 0.5 && perto(meiaPonta, meiaOrigem, 1e-9), `origem=${meiaOrigem.toFixed(4)} ponta=${meiaPonta.toFixed(4)}`);
   ok("E1b (largura canônica de 1 metro — área somada = comprimento × 1 m)", perto(areaCoberta(umaCelula), 6 * U * U, 1e-9), `${areaCoberta(umaCelula).toFixed(3)} vs ${(6 * U * U).toFixed(3)}`);
 
-  // Traço fino: células ATRAVESSADAS, incluindo a de origem.
+  // Traço fino: uma célula por passo, incluindo a de origem.
   const fino = resolver({ ...paramsCelula, modo: "traco_fino" } as ParametrosArea);
   const finoEsperado = [0, 1, 2, 3, 4, 5, 6].map((d) => cel(d, 0));
-  ok("E2 (traço fino — todas as células cujo interior é atravessado)", mesmoConjunto(fino.celulas, finoEsperado), fino.celulas.map((c) => `${c.q - O.q},${c.r - O.r}`).join(" "));
+  ok("E2 (traço fino — da origem à ponta, uma célula por passo)", mesmoConjunto(fino.celulas, finoEsperado), fino.celulas.map((c) => `${c.q - O.q},${c.r - O.r}`).join(" "));
 
-  // Tangência de borda NÃO conta: traço exatamente sobre a aresta
-  // vertical compartilhada por `O` e `O+(1,0)`.
-  const meioX = mundoDe(O).x + (U / 2);
-  const aOrigem = mundoParaAxial(meioX, mundoDe(O).y - 6 * U, T);
-  const finoTangente = resolver({ tipo: "linha", origem: aOrigem, direcaoGraus: 90, comprimentoM: 12, modo: "traco_fino" });
-  const tocaOs2 = conjunto(finoTangente.celulas).has(hexKey(O)) || conjunto(finoTangente.celulas).has(hexKey(cel(1, 0)));
-  ok("E3 (traço rente a uma aresta NÃO conta as células dos dois lados)", !tocaOs2, `${finoTangente.celulas.length} células atravessadas, nenhuma delas as duas da aresta`);
+  // Vertical: o traço passa sobre arestas, e entra um lado só, alternando.
+  const vertical = resolver({ tipo: "linha", origem: { q: O.q, r: O.r }, direcaoGraus: 90, comprimentoM: 10, modo: "traco_fino" });
+  const lados = vertical.celulas.filter((c) => (c.r - O.r) % 2 !== 0).map((c) => Math.sign(mundoDe(c).x - mundoDe(O).x));
+  ok("E3 (traço sobre aresta conta um lado só, alternando)",
+    lados.length > 2 && lados.every((l, i) => i === 0 || l === -lados[i - 1]), lados.join(" "));
+
+  // Nenhum ângulo rende célula extra: sempre uma por passo, encadeadas.
+  const falhas: string[] = [];
+  for (const origem of [{ q: O.q, r: O.r }, { q: O.q + 0.4, r: O.r - 0.3 }]) {
+    for (const comprimentoM of [1, 7, 12]) {
+      for (let graus = 0; graus < 360; graus += 0.5) {
+        const { celulas } = resolver({ tipo: "linha", origem, direcaoGraus: graus, comprimentoM, modo: "traco_fino" });
+        const passos = hexDistancia(celulas[0], celulas[celulas.length - 1]);
+        const encadeada = celulas.every((c, i) => i === 0 || hexDistancia(celulas[i - 1], c) === 1);
+        if (celulas.length !== passos + 1 || !encadeada) falhas.push(`${graus}°/${comprimentoM}m`);
+      }
+    }
+  }
+  ok("E3b (em qualquer ângulo, uma célula por passo e sem buraco)", falhas.length === 0, falhas.slice(0, 8).join(" ") || "ok");
 
   // Exceção da Linha: criatura numa célula atravessada é afetada, mesmo
   // com cobertura de pegada muito abaixo de 50%.

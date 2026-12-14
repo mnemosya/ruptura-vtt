@@ -735,14 +735,8 @@ async function main() {
     // Editando também mostra os botões flutuantes e a régua de medida —
     // MESMO comportamento de quando está criando.
     await P.waitForSelector('[data-testid="area-acoes-flutuantes"]', { timeout: 5000 });
-    // Comparação sem caixa: `allInnerTexts` devolve o texto RENDERIZADO,
-    // e o CSS desenha estes rótulos em caixa alta — chegava
-    // ["SALVAR","CANCELAR"] e a comparação com "Salvar" reprovava um
-    // botão que estava certo. O critério é sobre QUAIS botões aparecem,
-    // não sobre como o CSS os desenha.
-    const rotulosEditando = (await P.locator('[data-testid="area-acoes-flutuantes"] .rv-area-acao-rotulo').allInnerTexts())
-      .map((t) => t.trim().toLowerCase());
-    registrar("14b2 (editando mostra os botões flutuantes com rótulos Salvar/Cancelar)", rotulosEditando.includes("salvar") && rotulosEditando.includes("cancelar"), JSON.stringify(rotulosEditando));
+    const rotulosEditando = await P.locator('[data-testid="area-acoes-flutuantes"] button .rv-dica').allTextContents();
+    registrar("14b2 (editando mostra os botões flutuantes Salvar/Cancelar)", rotulosEditando.includes("Salvar") && rotulosEditando.includes("Cancelar"), JSON.stringify(rotulosEditando));
     const medidaVisivel = await P.locator('[data-testid="area-acoes-medida"]').count();
     registrar("14b3 (a régua de medida fica visível editando, igual ao criar)", medidaVisivel === 1, `${medidaVisivel}`);
 
@@ -988,31 +982,31 @@ async function main() {
     await P.waitForTimeout(120);
   }
 
-  // ── 21. Snap angular ligado por padrão + medida inteira ─────────
+  // ── 21. Snap angular desligado por padrão + medida inteira ──────
   {
     await escolherTipo(P, "cone");
     const marcado = await P.locator('[data-testid="area-campo-snap"]').isChecked();
-    registrar("21 (snap angular de 15° vem LIGADO por padrão)", marcado, `marcado=${marcado}`);
+    registrar("21 (snap angular de 15° vem DESLIGADO por padrão)", !marcado, `marcado=${marcado}`);
 
     const [a, b] = await duasCelulas(P, { col: 12, row: 6 }, { col: 17, row: 7 });
     await arrastar(P, a, b);
     await P.waitForTimeout(120);
-    const dir = Number(await P.locator('[data-testid="area-campo-direcao"]').inputValue());
+    const dirLivre = Number(await P.locator('[data-testid="area-campo-direcao"]').inputValue());
     const alcance = Number(await P.locator('[data-testid="area-campo-alcance"]').inputValue());
-    registrar("21b (com snap ligado, a direção é múltiplo exato de 15°)", dir % 15 === 0, `direção=${dir}°`);
+    registrar("21b (com snap desligado, a direção é livre)", dirLivre % 15 !== 0, `direção=${dirLivre}°`);
     registrar("21c (a dimensão é INTEIRA por padrão, sem modificador)", Number.isInteger(alcance), `alcance=${alcance} m`);
     await P.locator('[data-testid="area-descartar"]').click();
     await P.waitForTimeout(120);
 
-    // Desligar o snap → direção livre (não múltiplo de 15 em geral).
-    await P.locator('label:has([data-testid="area-campo-snap"])').uncheck();
+    // Ligar o snap → direção em passos de 15°.
+    await P.locator('label:has([data-testid="area-campo-snap"])').check();
     await P.waitForTimeout(100);
     await arrastar(P, await celula(P, 12, 6), await celula(P, 17, 7));
     await P.waitForTimeout(120);
-    const dirLivre = Number(await P.locator('[data-testid="area-campo-direcao"]').inputValue());
-    registrar("21d (com snap desligado, a direção é livre)", dirLivre % 15 !== 0, `direção=${dirLivre}°`);
+    const dir = Number(await P.locator('[data-testid="area-campo-direcao"]').inputValue());
+    registrar("21d (com snap ligado, a direção é múltiplo exato de 15°)", dir % 15 === 0, `direção=${dir}°`);
     await P.locator('[data-testid="area-descartar"]').click();
-    await P.locator('label:has([data-testid="area-campo-snap"])').check();
+    await P.locator('label:has([data-testid="area-campo-snap"])').uncheck();
     await P.waitForTimeout(120);
   }
 

@@ -127,7 +127,7 @@ async function main() {
     console.log("\n— Menu —");
     await page.locator('[data-testid="painel-personagens-vazio-criar"]').click();
     const itens = await page.locator('[data-testid="painel-personagens-vazio-criar-menu"] .rv-seletor-nome').allTextContents();
-    criterio("o menu tem as três opções", itens.join("|") === "Com assistente|Em branco|Trazer existente", itens.join("|"));
+    criterio("o menu tem as três opções", itens.join("|") === "Forja de refratário|Em branco|Trazer existente", itens.join("|"));
     criterio("com o divisor antes de Trazer existente", (await page.locator(".rv-pn-menu-divisor").count()) === 1);
     await page.locator('[data-testid="painel-personagens-vazio-criar-trazer"]').click();
 

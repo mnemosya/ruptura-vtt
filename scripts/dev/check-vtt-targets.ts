@@ -29,13 +29,13 @@ async function esperar(fn: () => Promise<boolean>, nome: string, ms = 15000) {
   throw new Error(`Tempo esgotado: ${nome}`);
 }
 const token = (p: Page, id: string) => p.locator(`.rv-token[data-token-id="${id}"]`);
-async function clicar(p: Page, id: string, direito = false, shift = false) {
+async function clicar(p: Page, id: string, direito = false, tecla?: "Shift" | "ControlOrMeta") {
   const disco = token(p, id).locator('[data-token-disco]');
   const b = await disco.boundingBox();
   assert(b, `Token ${id} visível`);
-  if (shift) await p.keyboard.down("Shift");
+  if (tecla) await p.keyboard.down(tecla);
   await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: direito ? "right" : "left" });
-  if (shift) await p.keyboard.up("Shift");
+  if (tecla) await p.keyboard.up(tecla);
 }
 async function db(p: PromiseLike<{ error: unknown }>) { const r = await p; if (r.error) throw r.error; }
 try {
@@ -54,7 +54,7 @@ try {
   await token(j.page, alvo).waitFor();
   await clicar(n.page, ator);
   await n.page.locator('.rv-cartao-token').waitFor({ timeout: 10000 });
-  await clicar(n.page, alvo, false, true);
+  await clicar(n.page, alvo, false, "Shift");
   assert.equal(await n.page.locator('.rv-token.is-sel').count(), 2, "Shift+esquerdo mantém seleção múltipla");
   await n.page.keyboard.press("Escape");
   console.log("ok - clique normal abre status; Shift+esquerdo preserva multisseleção");
@@ -67,8 +67,8 @@ try {
   console.log("ok - RPCs recusam token oculto, estranho e ator não controlado");
   assert.equal((await n.client.rpc("read_vtt_action_context", { p_actor_id: ator, p_target_id: oculto })).data?.logVisibility, "gm");
   assert((await j.client.from("vtt_targets").select("*")).error, "Tabela não permite ler alvos sem filtro autorizado");
-  await clicar(j.page, alvo, true, true);
-  await esperar(async () => (await j.client.rpc("read_vtt_targets", { p_scene_id: cena })).data?.some((t: { autorId: string }) => t.autorId === j.id), "Shift+direito persiste alvo");
+  await clicar(j.page, alvo, false, "ControlOrMeta");
+  await esperar(async () => (await j.client.rpc("read_vtt_targets", { p_scene_id: cena })).data?.some((t: { autorId: string }) => t.autorId === j.id), "Cmd/Ctrl+clique persiste alvo");
   await esperar(async () => await token(n.page, alvo).locator(".rv-token-alvo").count() > 0, "outro participante vê alvo", 12000);
   assert.equal(await j.page.locator(".rv-menu-contextual").count(), 0, "Não abre menu ao targetar");
   await clicar(n.page, ator, true);
@@ -95,7 +95,7 @@ try {
   await painel.getByRole("button", { name: /Ataque desarmado/ }).click();
   assert.equal(await n.page.getByTestId("painel-janela-fundo").count(), 0);
   await n.page.screenshot({ path: "/tmp/tok07-aguardando.png" });
-  await clicar(n.page, alvo, true, true);
+  await clicar(n.page, alvo, false, "ControlOrMeta");
   await painel.getByRole("button", { name: /Sentinela QA/ }).waitFor({ timeout: 15000 });
   assert.equal(await painel.getByRole("button", { name: /Sentinela QA/ }).locator(".rv-token-flow__radio svg").count(), 1, "Alvo selecionado mostra check");
   assert.equal(await painel.getByRole("button", { name: "Confirmar ataque" }).isEnabled(), true);
@@ -109,7 +109,7 @@ try {
     const r = await admin.from("table_logs").select("payload").eq("campaign_id", campanha).eq("type", "action_used");
     return r.data?.some(t => t.payload.alvoTokenId === alvo && t.payload.actorTokenId === ator) ?? false;
   }, "ação confirma custo e publica alvo correto");
-  await clicar(j.page, alvo, true, true);
+  await clicar(j.page, alvo, false, "ControlOrMeta");
   await esperar(async () => {
     const r = await n.client.rpc("read_vtt_targets", { p_scene_id: cena });
     return r.data?.length === 1 && r.data[0].autorId === n.id;

@@ -41,10 +41,9 @@
  *
  * EXCEÇÃO DA LINHA (a única exceção do livro): no modo `traco_fino` a
  * linha é um traço geométrico sem área — então a regra dos 50% não se
- * aplica. Vale a regra textual: "qualquer criatura ocupando uma célula
- * atravessada pela linha pode ser afetada". Atravessar é cruzar o
- * INTERIOR da célula; tocar um vértice ou correr rente a uma aresta
- * não conta (`segmentoCruzaInteriorDoConvexo`).
+ * aplica. Entra UMA célula por passo de hexágono da origem à ponta
+ * (`celulasDoTraco`): contar tudo o que o traço raspa deixava a mira
+ * render até três células a mais com um ajuste mínimo.
  *
  * ── TRIDIMENSIONALIDADE ─────────────────────────────────────────────
  * Esfera, Domo, Parede e Cubo são volumes. O mapa é uma projeção
@@ -57,12 +56,12 @@
  * num só por terem o mesmo desenho 2D.
  */
 
-import { type Hex, hexKey } from "../_mapa/hex";
+import { type Hex, hexDistancia, hexKey, hexVizinhos, pixelParaHex } from "../_mapa/hex";
 import { dentroDoMapa } from "./movimento";
 import {
   type Caixa, type Ponto, type Poligono,
   TOLERANCIA_FRACAO, areaDiscoPoligono, areaPoligono, areaUniaoConvexosEm, caixaDe, caixasSeparadas,
-  clipPorSemiPlanos, poligonoSimples, segmentoCruzaInteriorDoConvexo, temPontosDuplicadosConsecutivos, triangular,
+  clipPorSemiPlanos, folgaDeInterior, poligonoSimples, temPontosDuplicadosConsecutivos, triangular,
 } from "./geometria";
 import { type PontoAxial, areaDaCelula, axialParaMundo, metrosParaMundo, mundoParaAxial, poligonoDaCelula } from "./escalaMapa";
 
@@ -569,6 +568,41 @@ function celulasCandidatas(regiao: RegiaoArea, ctx: ContextoMapaArea): Hex[] {
   return out;
 }
 
+/**
+ * Células da Linha em traço fino: uma por passo de hexágono entre a
+ * célula da origem e a da ponta. A cada passo vai pro vizinho, entre os
+ * que encurtam o caminho, cujo centro está mais perto do traço — assim
+ * não sobra buraco nem célula extra em ângulo nenhum. No empate (traço
+ * sobre uma aresta), alterna o lado.
+ */
+function celulasDoTraco(a: Ponto, b: Ponto, tamanhoCelula: number): Hex[] {
+  const comprimento = Math.hypot(b.x - a.x, b.y - a.y);
+  // Mundo com coordenada não-finita não pode virar um laço sem limite.
+  if (!Number.isFinite(comprimento) || comprimento <= 0) return [];
+  const fim = pixelParaHex(b.x, b.y, tamanhoCelula);
+  let atual = pixelParaHex(a.x, a.y, tamanhoCelula);
+  const celulas = [atual];
+  /** Distância do centro da célula ao traço, com sinal pro lado em que está. */
+  const desvio = (h: Hex) => {
+    const c = axialParaMundo(h, tamanhoCelula);
+    return ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / comprimento;
+  };
+  const folga = folgaDeInterior(tamanhoCelula);
+  let lado = 1;
+  for (let restam = hexDistancia(atual, fim); restam > 0; restam--) {
+    const [melhor, outro] = hexVizinhos(atual)
+      .filter((h) => hexDistancia(h, fim) === restam - 1)
+      .sort((x, y) => Math.abs(desvio(x)) - Math.abs(desvio(y)));
+    atual = melhor;
+    if (outro && Math.abs(desvio(outro)) - Math.abs(desvio(melhor)) <= folga) {
+      atual = Math.sign(desvio(melhor)) === lado ? melhor : outro;
+      lado = -lado;
+    }
+    celulas.push(atual);
+  }
+  return celulas;
+}
+
 export interface TokenParaArea {
   id: string;
   /** Células ABSOLUTAS ocupadas — a pegada já projetada por quem chama (`projetarPegada(pos, pegadaEfetiva(...))`). */
@@ -585,7 +619,7 @@ export interface TokenAfetado {
 }
 
 export interface ResultadoArea {
-  /** Células que cumprem a regra dos 50% (ou, em traço fino, as atravessadas). */
+  /** Células que cumprem a regra dos 50% (ou, em traço fino, uma por passo). */
   celulas: Hex[];
   /** Fração exata por célula candidata — a interface pode explicar POR QUE uma célula entrou ou ficou de fora. */
   fracaoPorCelula: Map<string, number>;
@@ -612,13 +646,10 @@ export function resolverArea(entrada: {
 
   if (regiao.forma === "segmento") {
     // ── Exceção da Linha ──────────────────────────────────────────
-    for (const c of celulasCandidatas(regiao, ctx)) {
-      const poli = poligonoDaCelula(c, ctx.tamanhoCelula);
-      if (caixasSeparadas(caixaDe(poli), caixaRegiao)) continue;
-      if (segmentoCruzaInteriorDoConvexo(regiao.a, regiao.b, poli, ctx.tamanhoCelula)) {
-        celulas.push(c);
-        fracaoPorCelula.set(hexKey(c), 1);
-      }
+    for (const c of celulasDoTraco(regiao.a, regiao.b, ctx.tamanhoCelula)) {
+      if (!dentroDoMapa(c, ctx.largura, ctx.altura) || fracaoPorCelula.has(hexKey(c))) continue;
+      celulas.push(c);
+      fracaoPorCelula.set(hexKey(c), 1);
     }
     const atravessadas = new Set(celulas.map(hexKey));
     const tokens = entrada.tokens.map<TokenAfetado>((t) => ({

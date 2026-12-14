@@ -92,7 +92,6 @@ export function PainelMarcadores({ onCriar, onFechar }: {
                 </button>
               </div>
             </div>
-            <span className="rv-mk-referencia">4 breve · 6 prolongado · 8 extenso</span>
           </div>
         </div>
 

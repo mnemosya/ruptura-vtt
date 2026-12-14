@@ -51,7 +51,7 @@ async function contexto(email: string, senha: string) {
 /** Assinatura do desenho: o `d` de cada path, que é o que difere um glifo do outro. */
 async function assinaturaDosBotoes(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    Array.from(document.querySelectorAll(".rv-fp-opcao, .rv-fp-sinal, [data-sinal]"))
+    Array.from(document.querySelectorAll(".rv-barra-contextual__opcao[data-tipo], .rv-fp-sinal, [data-sinal]"))
       .map((b) => Array.from(b.querySelectorAll("svg path, svg circle, svg line, svg polyline, svg rect"))
         .map((n) => n.getAttribute("d") ?? n.outerHTML.slice(0, 40)).join("|"))
       .filter(Boolean));

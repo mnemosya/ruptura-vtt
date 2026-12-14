@@ -55,7 +55,7 @@ import {
   ATALHO_FERRAMENTA, HISTORICO_VAZIO, ROTULO_FERRAMENTA,
   decidirTrocaFerramenta, elementoEhEditavel, ferramentasParaPapel, interpretarAtalho, prepararRedo, prepararUndo, registrarComando,
 } from "./_ferramentas/controlador";
-import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota, regiaoContiguaDeTerreno } from "./_dominio/movimento";
+import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota } from "./_dominio/movimento";
 import { type ObjetoTatico, montarMapaTatico } from "./_dominio/mapaTatico";
 import { PRESETS_OBJETO, valoresIniciaisDoPreset } from "./_dominio/presetsObjeto";
 import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "../../../../lib/vtt/sceneStorage";
@@ -113,9 +113,8 @@ import {
   tokenOrigemDaAura,
 } from "./_ferramentas/areasEstado";
 import { PainelAreas } from "./_shell/PainelAreas";
-import { BarraAnotar, BarraMedir, BarraMarcar } from "./_shell/BarrasContextuais";
+import { BarraAnotar, BarraMedir, BarraMarcar, BarraTerreno } from "./_shell/BarrasContextuais";
 import { useOrdemCamadas } from "./_ferramentas/camadasPreferencias";
-import { PainelTerreno } from "./_shell/PainelTerreno";
 import { PainelObjetos, type AjustePdObjeto } from "./_shell/PainelObjetos";
 import { ColocarImagem } from "./_shell/ColocarImagem";
 import { useImagensDaCena } from "./_shell/useImagensDaCena";
@@ -504,18 +503,12 @@ export function VttClient({
   }, [fecharCartaoToken]);
 
   const [modoTerreno, setModoTerreno] = useState<TipoTerreno | null>("dificil");
-  const [raioPincelTerreno, setRaioPincelTerreno] = useState(0); // 0/1/2 → 1/7/19 células (hexNoRaio)
-  const [modoPincelTerreno, setModoPincelTerreno] = useState<"pincel" | "balde">("pincel");
-  const [contagemGestoTerreno, setContagemGestoTerreno] = useState<number | null>(null);
-  const [ultimoGestoTerrenoCelulas, setUltimoGestoTerrenoCelulas] = useState<Hex[] | null>(null);
   const gestoTerrenoRef = useRef<Map<string, { hex: Hex; tipoAntes: TipoTerreno | null }> | null>(null);
   const [presetObjeto, setPresetObjeto] = useState<PresetObjeto>("caixa");
   const [encaixarObjetosNaGrade, setEncaixarObjetosNaGrade] = useState(true);
   const [destinoObjeto, setDestinoObjeto] = useState<{ id: string; celulas: Hex[]; deslocamento: PontoAxial; rotacao: number } | null>(null);
   const [ajusteDoGesto, setAjusteDoGesto] = useState<AjustePdObjeto>();
   const ultimaGravacaoObjetos = useRef(0);
-  const [celulasObjetoPendente, setCelulasObjetoPendente] = useState<Hex[]>([]);
-  const [criandoObjeto, setCriandoObjeto] = useState(false);
   const [objetoSelecionadoId, setObjetoSelecionadoId] = useState<string | null>(null);
   const [excluindoObjeto, setExcluindoObjeto] = useState(false);
   const [movendoObjeto, setMovendoObjeto] = useState(false);
@@ -2713,25 +2706,16 @@ export function VttClient({
     if (decisao === "bloqueada") return;
     if (decisao === "cancelar-e-trocar") cancelarPosicionamento();
     if (f?.fase === "configurando" && f.modo === "criar") fecharGerenciador();
-    // Seleção pendente de objeto é rascunho puramente local (nunca foi
-    // pra RPC) — trocar de ferramenta descarta, igual ao cancelamento
-    // de posicionamento de token acima. Seleção, "movendo" e rascunho de
-    // edição também são só ponteiros/estado local, somem junto.
+    // Trocar de ferramenta descarta a seleção e o rascunho do objeto.
     if (nova !== "objetos") {
-      setCelulasObjetoPendente([]);
       setObjetoSelecionadoId(null);
       setRascunhoEdicaoObjeto(null);
       setDeltaPdObjeto("");
     }
-    // Atalho "Converter em objeto" só faz sentido logo após o gesto de
-    // terreno que o gerou — sair da ferramenta Terreno (por qualquer
-    // caminho que não seja o próprio atalho, que já leu o valor antes
-    // de chamar `trocarFerramenta`) descarta a oferta.
     // Seleção de imagem é ponteiro local, como a de objeto: sair da
     // ferramenta desmarca, senão as alças de escala continuariam
     // desenhadas sob uma ferramenta que não as opera.
     if (nova !== "imagens" && !(nova === "interagir" && editandoImagensRef.current)) imgs.setSelecionadaId(null);
-    if (nova !== "terreno") setUltimoGestoTerrenoCelulas(null);
     // UMA JANELA POR VEZ: entre ferramentas isso já era automático (a
     // janela é a ferramenta ativa), mas Camadas e o Catálogo são
     // janelas de BOTÃO e ficavam abertas por cima. Abrir uma
@@ -3447,6 +3431,7 @@ export function VttClient({
    * precise receber ref nenhum por prop.
    */
   const ferramentasRef = useRef<HTMLElement | null>(null);
+  const botaoTerrenoRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const barra = ferramentasRef.current;
     const mesa = barra?.closest<HTMLElement>(".rv-mesa");
@@ -5230,59 +5215,31 @@ export function VttClient({
     return [...itemFicha, ...itensGiro.map((item, i) => (i === 0 && itemFicha.length > 0 ? { ...item, separadorAntes: true } : item)), { ...itemRetrato, separadorAntes: true }];
   }
 
-  // ── Terreno (narrador): pincel com raio (1/7/19 células via
-  // `hexNoRaio`) OU balde (região contígua via `regiaoContiguaDeTerreno`)
-  // — cada TICK de pressão/arrasto escreve na hora (arrasto contínuo,
-  // sem esperar soltar), mas o GESTO INTEIRO (da pressão até soltar o
-  // botão) vira UM comando de desfazer só, nunca um por célula — senão
-  // desfazer um pincel de 19 células (ou um balde de uma sala inteira)
-  // levaria N Ctrl+Z. `gestoTerrenoRef` acumula, por célula TOCADA
-  // nesta pincelada, o valor de ANTES (só na primeira vez que ela é
-  // tocada, pra não perder o "antes" de verdade se o pincel passar duas
-  // vezes pela mesma célula). `finalizarPincelTerreno` (efeito abaixo,
-  // no `pointerup` global) fecha o gesto e registra o comando combinado.
-  const pintarConjunto = useCallback((celulas: Hex[], tipo: TipoTerreno | null) => {
-    if (!estadoCena || celulas.length === 0) return;
-    const sceneId = estadoCena.cena.id;
-    const mudam = celulas.filter((h) => (terrenoReal.get(hexKey(h)) ?? null) !== tipo);
-    if (mudam.length === 0) return;
+  // Cada célula responde durante o arrasto. Guardamos o valor original
+  // na primeira passagem para desfazer a pincelada inteira de uma vez.
+  const pintarCelulaTerreno = useCallback((hex: Hex) => {
+    if (!ehNarrador || ferramenta !== "terreno" || !estadoCena) return;
+    const { id: sceneId, largura, altura } = estadoCena.cena;
+    if (!dentroDoMapa(hex, largura, altura)) return;
+
+    const chave = hexKey(hex);
+    const tipoAntes = terrenoPintado.get(chave) ?? null;
+    if (tipoAntes === modoTerreno || gestoTerrenoRef.current?.has(chave)) return;
 
     if (!gestoTerrenoRef.current) gestoTerrenoRef.current = new Map();
-    const gesto = gestoTerrenoRef.current;
-    for (const h of mudam) {
-      const k = hexKey(h);
-      if (!gesto.has(k)) gesto.set(k, { hex: h, tipoAntes: terrenoReal.get(k) ?? null });
-    }
-    setContagemGestoTerreno(gesto.size);
+    gestoTerrenoRef.current.set(chave, { hex, tipoAntes });
 
-    pintarTerrenoAction({ campaignId, sceneId, celulas: mudam.map((h) => ({ q: h.q, r: h.r })), tipo }).then((r) => {
+    pintarTerrenoAction({ campaignId, sceneId, celulas: [{ q: hex.q, r: hex.r }], tipo: modoTerreno }).then((r) => {
       if (!r.ok) { setErroAcao(r.erro ?? "Terreno recusado."); return; }
       setErroAcao(null);
       setEstadoCena((c) => {
-        if (!c) return c;
-        const chaves = new Set(mudam.map((h) => hexKey(h)));
-        const semCelulas = c.terreno.filter((x) => !chaves.has(hexKey({ q: x.q, r: x.r })));
-        return { ...c, terreno: tipo === null ? semCelulas : [...semCelulas, ...mudam.map((h) => ({ q: h.q, r: h.r, tipo }))] };
+        if (!c || c.cena.id !== sceneId) return c;
+        const terreno = c.terreno.filter((x) => hexKey(x) !== chave);
+        if (modoTerreno !== null) terreno.push({ q: hex.q, r: hex.r, tipo: modoTerreno });
+        return { ...c, terreno };
       });
     }).catch(() => setErroAcao("Falha de rede: o terreno não foi salvo."));
-  }, [campaignId, estadoCena, terrenoReal]);
-
-  const pintarComPincel = useCallback((centro: Hex, tipo: TipoTerreno | null) => {
-    if (!estadoCena) return;
-    const celulasPincel = hexNoRaio(centro, raioPincelTerreno)
-      .filter((h) => dentroDoMapa(h, estadoCena.cena.largura, estadoCena.cena.altura));
-    pintarConjunto(celulasPincel, tipo);
-  }, [estadoCena, raioPincelTerreno, pintarConjunto]);
-
-  // Balde: só reage à PRESSÃO inicial (nunca a arrastar) — um clique só
-  // preenche a região contígua inteira; permitir que o arrasto dispare
-  // um balde por célula tocada faria uma pincelada virar dezenas de
-  // preenchimentos empilhados sem controle.
-  const pintarComBalde = useCallback((origem: Hex, tipo: TipoTerreno | null) => {
-    if (!estadoCena) return;
-    const regiao = regiaoContiguaDeTerreno(origem, terrenoPintado, estadoCena.cena.largura, estadoCena.cena.altura);
-    pintarConjunto(regiao, tipo);
-  }, [estadoCena, terrenoPintado, pintarConjunto]);
+  }, [campaignId, ehNarrador, estadoCena, ferramenta, modoTerreno, terrenoPintado]);
 
   // Fecha o gesto de pincel no `pointerup` GLOBAL (não só na célula —
   // soltar fora da grade também encerra) e registra UM comando de
@@ -5301,16 +5258,11 @@ export function VttClient({
     function finalizarPincelTerreno() {
       const gesto = gestoTerrenoRef.current;
       gestoTerrenoRef.current = null;
-      setContagemGestoTerreno(null);
       const cena = estadoCenaRef.current;
       if (!gesto || gesto.size === 0 || !cena) return;
       const entradas = Array.from(gesto.values());
       const tipoFinal = modoTerrenoRef.current;
       const sceneId = cena.cena.id;
-      // "Apagar" não vira objeto — não há o que promover. Qualquer
-      // pintura de verdade fica disponível pro atalho "Converter em
-      // objeto" (troca o gesto anterior, nunca acumula com um velho).
-      setUltimoGestoTerrenoCelulas(tipoFinal === null ? null : entradas.map((e) => e.hex));
 
       async function aplicarUniforme(t: TipoTerreno | null) {
         const celulas = entradas.map((e) => ({ q: e.hex.q, r: e.hex.r }));
@@ -5832,12 +5784,7 @@ export function VttClient({
     };
   }, [ehNarrador, ancoraParaImagem, pontoAxialDoEvento]);
 
-  const cancelarObjetoPendente = useCallback(() => {
-    setCelulasObjetoPendente([]);
-  }, []);
-
   const selecionarObjetoNoMapa = useCallback((id: string) => {
-    setCelulasObjetoPendente([]); // selecionar um existente supera qualquer rascunho de posição
     setRascunhoEdicaoObjeto(null);
     setDeltaPdObjeto("");
     setObjetoSelecionadoId(id);
@@ -6087,14 +6034,13 @@ export function VttClient({
     });
   }, [campaignId, estadoCena, objetoSelecionadoId, salvandoEdicaoObjeto, executarComando]);
 
-  const criarObjetoPendente = useCallback((ajuste?: AjustePdObjeto, celulas = celulasObjetoPendente, deslocamento?: PontoAxial) => {
+  const colocarObjeto = useCallback((celulas: Hex[], deslocamento?: PontoAxial) => {
     if (!estadoCena || celulas.length === 0) return;
     const sceneId = estadoCena.cena.id;
     // O PD ajustado na janela sobrescreve o do preset (o objeto nasce inteiro: pd = pdMax).
     const base = valoresIniciaisDoPreset(presetObjeto);
+    const ajuste = ajusteDoGesto;
     const v = ajuste ? { ...base, categoria: ajuste.categoria, pd: ajuste.pd, pdMax: ajuste.pd } : base;
-    const peloPainel = celulas === celulasObjetoPendente;
-    if (peloPainel) setCriandoObjeto(true);
     return criarObjetoAction({
       campaignId, sceneId, nome: v.nome, preset: presetObjeto, deslocamento,
       celulas: celulas.map(c => ({ ...c })),
@@ -6109,13 +6055,10 @@ export function VttClient({
       const objeto = r.dados.objeto;
       setEstadoCena(c => c?.cena.id === sceneId && !c.objetos.some(o => o.id === objeto.id)
         ? { ...c, objetos: [...c.objetos, objeto] } : c);
-      if (peloPainel) setCelulasObjetoPendente(atual => atual === celulas ? [] : atual);
     }).catch(() => {
       if (estadoCenaRef.current?.cena.id === sceneId) setErroAcao("Falha ao criar o objeto.");
-    }).finally(() => {
-      if (peloPainel) setCriandoObjeto(false);
     });
-  }, [campaignId, estadoCena, celulasObjetoPendente, presetObjeto]);
+  }, [ajusteDoGesto, campaignId, estadoCena, presetObjeto]);
 
   const interacoesEmCurso = useRef(new Set<string>());
   const interagirAbertura = async (id: string, acao: AcaoAbertura) => {
@@ -6132,33 +6075,6 @@ export function VttClient({
     } catch { setErroAcao("Falha ao interagir com o objeto."); }
     finally { interacoesEmCurso.current.delete(id); }
   };
-
-  // Atalho "Converter em objeto": pega as células do ÚLTIMO gesto de
-  // pincel/balde de Terreno e semeia o rascunho de criação de objeto
-  // com elas — poupa redesenhar a mesma forma na ferramenta Objetos.
-  // Só troca de ferramenta e preenche o rascunho; a criação em si
-  // continua exigindo escolher um preset e clicar "Criar objeto" (o
-  // narrador decide o preset, nunca é adivinhado a partir do tipo de
-  // terreno pintado).
-  const converterGestoEmObjeto = useCallback(() => {
-    if (!ultimoGestoTerrenoCelulas || ultimoGestoTerrenoCelulas.length === 0) return;
-    setCelulasObjetoPendente(ultimoGestoTerrenoCelulas);
-    trocarFerramenta("objetos");
-  }, [ultimoGestoTerrenoCelulas, trocarFerramenta]);
-
-  // ── Terreno/Objetos: pressão inicial + arrastar pintando ──────────
-  const onPressCelula = useCallback((h: Hex) => {
-    if (!ehNarrador) return;
-    if (ferramenta === "terreno") {
-      if (modoPincelTerreno === "balde") pintarComBalde(h, modoTerreno);
-      else pintarComPincel(h, modoTerreno);
-    }
-  }, [ferramenta, ehNarrador, modoPincelTerreno, pintarComPincel, pintarComBalde, modoTerreno]);
-  const onEntrarCelulaPintando = useCallback((h: Hex) => {
-    if (!ehNarrador) return;
-    // Balde nunca reage a arrastar — só ao clique inicial (ver `pintarComBalde`).
-    if (ferramenta === "terreno" && modoPincelTerreno === "pincel") pintarComPincel(h, modoTerreno);
-  }, [ferramenta, ehNarrador, modoPincelTerreno, pintarComPincel, modoTerreno]);
 
   const podeMoverToken = useCallback((tokenId: string) => {
     if (ehNarrador) return true;
@@ -6286,10 +6202,12 @@ export function VttClient({
       );
       if (!acao) return;
       if (acao.tipo === "ferramenta") trocarFerramenta(acao.id);
-      // Cancelar uma medição em andamento é responsabilidade do
-      // listener de Escape DENTRO de `MapaHex` (o estado da medição
-      // vive lá) — aqui só limpa a seleção de tokens.
       else if (acao.tipo === "cancelar") {
+        if (ferramenta === "terreno") {
+          trocarFerramenta("interagir");
+          return;
+        }
+        // A medição em andamento é cancelada pelo listener do MapaHex.
         setSelecionadosIds(new Set());
         setSelecionadoId(null);
       }
@@ -6411,7 +6329,8 @@ export function VttClient({
     const anotarAtivo = id === "desenhar" && (ferramenta === "desenhar" || ferramenta === "texto");
     const rotulo = id === "desenhar" ? "Anotar" : ROTULO_FERRAMENTA[id];
     return (
-      <button key={id} type="button" className="rv-ferr-btn" data-janela-id={id} aria-pressed={anotarAtivo || ferramenta === id}
+      <button key={id} ref={id === "terreno" ? botaoTerrenoRef : undefined}
+        type="button" className="rv-ferr-btn" data-janela-id={id} aria-pressed={anotarAtivo || ferramenta === id}
         // Rodadas em andamento deixam o ícone ACESO mesmo com
         // outra ferramenta ativa: é estado da mesa, não da
         // ferramenta — e é o que responde "tem combate rolando?"
@@ -6587,8 +6506,8 @@ export function VttClient({
             onMoverImagem={(id, q, r) => { void imgs.mover(id, q, r); }}
             onEscalarImagem={(id, larguraM, centro) => { void imgs.escalar(id, larguraM, centro); }}
             onRotacionarImagem={(id, graus) => { void imgs.rotacionar(id, graus); }}
-            celulasRealce={ferramenta === "objetos" ? celulasObjetoPendente : []}
-            tipoRealce={ferramenta === "objetos" ? "objeto" : null}
+            celulasRealce={[]}
+            tipoRealce={null}
             onSelecionarToken={onSelecionarToken} onHoverToken={aoHoverToken}
             onAtivarCartaoToken={aoAtivarCartaoToken}
             onFecharCartaoToken={fecharCartaoToken}
@@ -6599,8 +6518,8 @@ export function VttClient({
             podeMoverToken={podeMoverToken}
             onSoltarToken={onSoltarToken}
             onSoltarTokens={onSoltarTokens}
-            onPressCelula={onPressCelula}
-            onEntrarCelulaPintando={onEntrarCelulaPintando}
+            onPressCelula={pintarCelulaTerreno}
+            onEntrarCelulaPintando={pintarCelulaTerreno}
             onClicarCelula={onClicarCelula}
             onSelecionarCaixa={onSelecionarCaixa}
             onSelecionarObjeto={selecionarObjetoNoMapa}
@@ -6611,7 +6530,7 @@ export function VttClient({
             onColocarObjeto={(celulas, deslocamento) => {
               setObjetoSelecionadoId(null);
               setRascunhoEdicaoObjeto(null);
-              return criarObjetoPendente(ajusteDoGesto, celulas, deslocamento);
+              return colocarObjeto(celulas, deslocamento);
             }}
             aberturaNaColocacao={ajusteDoGesto?.aberta}
             onMedicaoMudou={aoMedicaoMudou}
@@ -6620,15 +6539,7 @@ export function VttClient({
             medicoesPermanentes={medicoesParaMapa}
             onApagarMedicao={apagarMedicao}
             reguasAoVivo={reguasAoVivoParaMapa}
-            // Prévia só no PINCEL: o balde depende de flood-fill da
-            // região contígua, que muda conforme o terreno já pintado —
-            // pré-calcular isso a cada célula sob o cursor seria caro e,
-            // num mapa aberto, acenderia o mapa inteiro.
-            previaPincelRaio={
-              ferramenta === "terreno" && ehNarrador && modoPincelTerreno === "pincel"
-                ? raioPincelTerreno
-                : null
-            }
+            previaPincelRaio={ferramenta === "terreno" && ehNarrador ? 0 : null}
             marcas={marcasExibidas}
             onClicarMarca={onClicarMarca}
             anotacoes={anotacoesCena.anotacoes}
@@ -6780,26 +6691,12 @@ export function VttClient({
         <TempoDaCampanha campaignId={campaignId} ehNarrador={ehNarrador} />
 
         {ferramenta === "terreno" && ehNarrador && (
-          <PainelTerreno
-            modoTerreno={modoTerreno}
-            onModoTerreno={setModoTerreno}
-            modoPincel={modoPincelTerreno}
-            onModoPincel={setModoPincelTerreno}
-            raioPincel={raioPincelTerreno}
-            onRaioPincel={setRaioPincelTerreno}
-            contagemGesto={contagemGestoTerreno}
-            celulasUltimoGesto={ultimoGestoTerrenoCelulas?.length ?? 0}
-            onConverterEmObjeto={converterGestoEmObjeto}
-            onFechar={() => trocarFerramenta("interagir")}
-          />
+          <BarraTerreno modo={modoTerreno} onModo={setModoTerreno} ancora={botaoTerrenoRef} />
         )}
         {ferramenta === "objetos" && ehNarrador && (
           <PainelObjetos
             presetObjeto={presetObjeto}
             onPresetObjeto={setPresetObjeto}
-            celulasPendentes={celulasObjetoPendente.length}
-            criando={criandoObjeto}
-            onCriar={criarObjetoPendente}
             encaixarNaGrade={encaixarObjetosNaGrade}
             onEncaixarNaGrade={setEncaixarObjetosNaGrade}
             onAjusteDoGesto={setAjusteDoGesto}
@@ -6807,7 +6704,6 @@ export function VttClient({
               const obj = estadoCena?.objetos.find(o => o.id === objetoSelecionadoId);
               if (obj) void interagirAbertura(obj.id, obj.trancada ? "destrancar" : "trancar");
             }}
-            onCancelarSelecao={cancelarObjetoPendente}
             objetoSelecionado={estadoCena?.objetos.find((o) => o.id === objetoSelecionadoId) ?? null}
             onDesmarcar={() => setObjetoSelecionadoId(null)}
             rascunho={rascunhoEdicaoObjeto}

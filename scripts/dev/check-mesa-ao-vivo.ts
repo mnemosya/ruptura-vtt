@@ -157,7 +157,7 @@ async function main(): Promise<void> {
     // Pela FERRAMENTA, não por insert: é o caminho que uma pessoa faz.
     await sessaoN.page.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Terreno"]').click();
     await sessaoN.page.waitForSelector('section[aria-label="Ferramenta Terreno"]', { timeout: 8000 });
-    await sessaoN.page.locator('.rv-fp-opcao[data-tipo="dificil"]').click();
+    await sessaoN.page.locator('.rv-barra-contextual__opcao[data-tipo="dificil"]').click();
     await sessaoN.page.locator(".rv-camada-grade path").first().dispatchEvent("pointerdown");
     const msTerreno = await esperarAte(async () => (await sessaoJ!.page.locator(".rv-camada-terreno-real .rv-terreno-real--dificil").count()) > 0);
     registrar("2 (terreno pintado pelo narrador aparece para o jogador, sem reload)", msTerreno !== null, msTerreno !== null ? `${msTerreno}ms` : "não chegou em 10s");

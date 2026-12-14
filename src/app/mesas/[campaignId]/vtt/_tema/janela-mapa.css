@@ -1,5 +1,5 @@
 /* Linha F — CSS próprio desta janela. As peças compartilhadas estão em `janelas-f.css`.
-   Janelas do MAPA: Camadas, Terreno e Imagens. */
+   Janelas do MAPA: Camadas e Imagens. */
 
 /* ── CAMADAS ───────────────────────────────────────────────────────── */
 .jf-cam-hero { display: flex; align-items: center; gap: 18px; }
@@ -59,20 +59,6 @@
 .jf-cam-pontas { font: 600 8.5px var(--font-mono), monospace; letter-spacing: .12em; color: #2f4f62; }
 .jf-cam-pontas--fim { align-self: flex-end; margin-top: -4px; }
 
-/* ── TERRENO ───────────────────────────────────────────────────────── */
-.jf-ter-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.jf-cel { fill: rgba(17, 42, 57, .25); stroke: #16313f; stroke-width: 1; transition: fill 120ms ease-out, stroke 120ms ease-out; }
-.jf-cel.is-pinta { fill: color-mix(in srgb, var(--jf-t) 26%, transparent); stroke: var(--jf-t); }
-.jf-cel.is-pinta.is-apaga { fill: transparent; stroke: #7f95b3; stroke-dasharray: 2 2; }
-.jf-cel.is-centro { stroke-width: 2; }
-.jf-leg.is-vivo { color: #b8d8e8; }
-/* O tipo carrega `rv-fp-opcao` só como gancho de teste: neutraliza o
-   desenho antigo que não colide com `jf-tile`. */
-.rv-fp--f .jf-tile.rv-fp-opcao { width: auto; border-radius: 0; text-align: center; }
-.rv-fp--f .jf-tile.rv-fp-opcao::before { content: none; }
-.jf-ter-acao { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
-.jf-terreno .jf-prim { background: var(--jf-acento); }
-
 /* ── IMAGENS ───────────────────────────────────────────────────────── */
 .jf-img-solta {
   display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 16px 16px;
@@ -116,5 +102,5 @@
 .jf-imagens .jf-quieto:disabled { opacity: .45; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
-  .jf-placa, .jf-cel, .jf-cam, .jf-img, .jf-img-acts, .jf-img-estado, .jf-cam-ordem { transition: none; }
+  .jf-placa, .jf-cam, .jf-img, .jf-img-acts, .jf-img-estado, .jf-cam-ordem { transition: none; }
 }

@@ -1,25 +1,72 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { HexColorInput, HexColorPicker } from "react-colorful";
-import { ChevronDown, Eraser, Eye, EyeOff, Pencil, Settings2, Trash2, Type, X } from "lucide-react";
+import { ChevronDown, Ellipsis, Eraser, Eye, EyeOff, Pencil, Settings2, ShieldBan, Trash2, Type, X } from "lucide-react";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, type CorPredefinida } from "../_dominio/anotacoes";
+import type { TipoTerreno } from "../_dominio/movimento";
 import { SINAIS_MARCA } from "../_dominio/sinaisDeMarca";
 import { CORES_MARCA, DURACOES_MARCA, type PropsPainelMarcar } from "./PainelMarcar";
 import type { PropsPainelMedir } from "./PainelMedir";
 import type { PropsPainelAnotacoes } from "./PainelAnotacoes";
 
-function CascaBarra({ nome, acento, children, config, onAbrirConfig }: { nome: string; acento: string; children: ReactNode; config?: ReactNode; onAbrirConfig?: () => void }) {
+function CascaBarra({ nome, acento, children, config, onAbrirConfig, ancora }: {
+  nome: string;
+  acento: string;
+  children: ReactNode;
+  config?: ReactNode;
+  onAbrirConfig?: () => void;
+  ancora?: RefObject<HTMLButtonElement | null>;
+}) {
   const [aberta, setAberta] = useState(false);
   const raiz = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const faixa = raiz.current;
+    const palco = faixa?.offsetParent;
+    const botao = ancora?.current;
+    const trilho = botao?.closest(".rv-ferramentas");
+    if (!faixa || !(palco instanceof HTMLElement) || !botao || !trilho) return;
+
+    const posicionar = () => {
+      const base = palco.getBoundingClientRect();
+      const alvo = botao.getBoundingClientRect();
+      const barra = trilho.getBoundingClientRect();
+      const horizontal = barra.width > barra.height * 2;
+      const largura = faixa.offsetWidth;
+      const altura = faixa.offsetHeight;
+      const painel = Number.parseFloat(getComputedStyle(faixa).getPropertyValue("--rv-painel-aberto-ocupa")) || 0;
+      const centroX = Math.max(barra.left, Math.min(barra.right, alvo.left + alvo.width / 2));
+      const centroY = Math.max(barra.top, Math.min(barra.bottom, alvo.top + alvo.height / 2));
+      const x = horizontal ? centroX - largura / 2 : barra.right + 12;
+      const y = horizontal ? alvo.top - altura - 12 : centroY - altura / 2;
+      faixa.style.left = `${Math.max(6, Math.min(x - base.left - palco.clientLeft, palco.clientWidth - painel - largura - 6))}px`;
+      faixa.style.top = `${Math.max(6, Math.min(y - base.top - palco.clientTop, palco.clientHeight - altura - 6))}px`;
+    };
+
+    posicionar();
+    const observer = new ResizeObserver(posicionar);
+    for (const elemento of [faixa, palco, trilho, botao]) observer.observe(elemento);
+    const mesa = palco.closest(".rv-mesa");
+    const layout = new MutationObserver(posicionar);
+    if (mesa) layout.observe(mesa, { attributes: true, attributeFilter: ["style"] });
+    trilho.addEventListener("scroll", posicionar);
+    window.addEventListener("resize", posicionar);
+    return () => {
+      observer.disconnect();
+      layout.disconnect();
+      trilho.removeEventListener("scroll", posicionar);
+      window.removeEventListener("resize", posicionar);
+    };
+  }, [ancora]);
+
   useEffect(() => {
     if (!aberta) return;
     const fechar = (e: PointerEvent) => { if (!raiz.current?.contains(e.target as Node)) setAberta(false); };
     document.addEventListener("pointerdown", fechar);
     return () => document.removeEventListener("pointerdown", fechar);
   }, [aberta]);
-  return <section ref={raiz} className="rv-barra-contextual" style={{ ["--rv-contextual-acento" as string]: acento }} aria-label={`Ferramenta ${nome}`}
+  return <section ref={raiz} className="rv-barra-contextual" data-ancorada={ancora ? "" : undefined} style={{ ["--rv-contextual-acento" as string]: acento }} aria-label={`Ferramenta ${nome}`}
     onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => {
       if (e.key === "Escape" && aberta) { e.preventDefault(); e.stopPropagation(); setAberta(false); }
     }}>
@@ -38,6 +85,40 @@ function Visibilidade({ privada, onPrivada, disabled = false }: { privada: boole
     <button type="button" className="jf-tile" aria-pressed={privada} disabled={disabled} onClick={() => onPrivada(true)}><EyeOff size={15} /> Só você</button>
     <button type="button" className="jf-tile" aria-pressed={!privada} disabled={disabled} onClick={() => onPrivada(false)}><Eye size={15} /> Pra mesa</button>
   </div></div>;
+}
+
+const OPCOES_TERRENO = [
+  { valor: "dificil", nome: "Difícil", dica: "Cada passo custa ×2", cor: "#f5a200", Icone: Ellipsis },
+  { valor: "bloqueado", nome: "Bloqueado", dica: "Impede a passagem", cor: "#e0455f", Icone: ShieldBan },
+  { valor: null, nome: "Apagar", dica: "Remove o terreno pintado", cor: "#7f95b3", Icone: Eraser },
+] as const;
+
+export function BarraTerreno({ modo, onModo, ancora }: {
+  modo: TipoTerreno | null;
+  onModo: (modo: TipoTerreno | null) => void;
+  ancora: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <CascaBarra nome="Terreno" acento="#f5a200" ancora={ancora}>
+      <div className="rv-barra-contextual__opcoes" role="group" aria-label="Tipo de terreno">
+        {OPCOES_TERRENO.map(({ valor, nome, dica, cor, Icone }) => (
+          <button
+            key={nome}
+            type="button"
+            className="rv-barra-contextual__opcao"
+            data-tipo={valor ?? "apagar"}
+            style={{ ["--rv-contextual-acento" as string]: cor }}
+            aria-pressed={modo === valor}
+            title={dica}
+            onClick={() => onModo(valor)}
+          >
+            <Icone size={19} aria-hidden="true" />
+            {nome}
+          </button>
+        ))}
+      </div>
+    </CascaBarra>
+  );
 }
 
 function SeletorMedidaAnotacao({ desenho, valor, disabled, onValor }: {

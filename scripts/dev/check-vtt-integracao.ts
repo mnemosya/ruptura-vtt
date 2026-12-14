@@ -334,11 +334,8 @@ async function main() {
 
   // --- 4. Narrador pinta terreno pela UI ---
   await narradorPage.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Terreno"]').click();
-  // Terreno deixou de ser um submenu de uma linha e virou JANELA
-  // (`PainelTerreno`, na casca comum): o tipo é um ladrilho com o
-  // `data-tipo` do terreno real, não um botão com texto.
   await narradorPage.waitForSelector('section[aria-label="Ferramenta Terreno"]', { timeout: 8000 });
-  await narradorPage.locator('.rv-fp-opcao[data-tipo="dificil"]').click();
+  await narradorPage.locator('.rv-barra-contextual__opcao[data-tipo="dificil"]').click();
   // Primeira célula da grade — clique simples (sem arrastar) já pinta via onPressCelula.
   const celula = narradorPage.locator(".rv-camada-grade path").first();
   await celula.dispatchEvent("pointerdown");
@@ -828,9 +825,8 @@ async function main() {
   // 12e — terreno FUNCIONAL persistido bloqueado — pinta pela UI e confere o hint.
   {
     await narradorPage.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Terreno"]').click();
-    // Terreno virou JANELA (`PainelTerreno`), não mais um submenu.
     await narradorPage.waitForSelector('section[aria-label="Ferramenta Terreno"]', { timeout: 8000 });
-    await narradorPage.locator('.rv-fp-opcao[data-tipo="bloqueado"]').click();
+    await narradorPage.locator('.rv-barra-contextual__opcao[data-tipo="bloqueado"]').click();
     // Célula do MEIO do mapa (fileira 3, coluna 14 de 20). A 45 ficava
     // na faixa esquerda, embaixo da janela da ferramenta: a pintura
     // funcionava (`dispatchEvent` não passa por hit-test), mas o hover

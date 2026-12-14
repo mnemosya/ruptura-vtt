@@ -45,7 +45,7 @@
 
 import {
   type CorArea, type ParametrosArea, type PontoAxial, type TipoArea, type Veredito,
-  MINIMO_DIMENSAO_M, normalizarParametros, validarParametros, validarPercursoParede, validarPoligonoPersonalizado,
+  MAXIMO_LARGURA_M, MINIMO_DIMENSAO_M, normalizarParametros, validarParametros, validarPercursoParede, validarPoligonoPersonalizado,
 } from "../_dominio/areaEfeito";
 import { axialParaMundo, metrosParaMundo, mundoParaAxial, mundoParaMetros } from "../_dominio/escalaMapa";
 import {
@@ -59,6 +59,12 @@ import {
  * rotação — a mesa inteira precisa concordar sobre o que é um clique.
  */
 export const LIMIAR_ARRASTO_AREA_PX = 6;
+
+export const MINIMO_LARGURA_FAIXA_M = 1;
+
+export function larguraInteiraFaixa(metros: number): number {
+  return Math.min(MAXIMO_LARGURA_M, Math.max(MINIMO_LARGURA_FAIXA_M, arredondarDimensao(metros, false)));
+}
 
 /** Reexportado de `areasSnap.ts` — uma única definição do passo, consumida por painel, gesto e testes. */
 export { PASSO_SNAP_DIRECAO_GRAUS };
@@ -126,7 +132,7 @@ export const CONFIG_AREAS_PADRAO: ConfigAreas = {
   opacidade: 0.35,
   rotulo: "",
   visivel: true,
-  snapDirecao: true,
+  snapDirecao: false,
   snapOrigemToken: false,
   snapOrigemCelula: true,
 };
@@ -333,7 +339,10 @@ export function paramsDoArraste(
     case "linha":
       return normalizarParametros({ tipo: "linha", origem, direcaoGraus: direcao, comprimentoM: distancia, modo: "traco_fino" });
     case "faixa":
-      return normalizarParametros({ tipo: "faixa", origem, direcaoGraus: direcao, comprimentoM: distancia, larguraM: config.larguraFaixaM });
+      return normalizarParametros({
+        tipo: "faixa", origem, direcaoGraus: direcao, comprimentoM: distancia,
+        larguraM: larguraInteiraFaixa(config.larguraFaixaM),
+      });
     case "cubo":
       return normalizarParametros({ tipo: "cubo", origem, direcaoGraus: direcao, ladoM: distancia });
     case "cone":
@@ -618,7 +627,7 @@ export function reguaDosParametros(params: ParametrosArea, tamanhoCelula: number
     case "aura":
       return `raio ${m(params.raioM)}`;
     case "linha":
-      return `${m(params.comprimentoM)} · ${params.modo === "traco_fino" ? "traço fino" : "1 célula de largura"}`;
+      return params.modo === "traco_fino" ? m(params.comprimentoM) : `${m(params.comprimentoM)} · 1 célula de largura`;
     case "faixa":
       return `${m(params.comprimentoM)} × ${m(params.larguraM)}`;
     case "cubo":

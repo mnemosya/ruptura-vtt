@@ -4,7 +4,7 @@
  * Painel da ferramenta MEDIR — ancorado ao lado da barra, nunca modal
  * (o mapa continua visível e recebendo o gesto da régua por baixo).
  *
- * PURAMENTE APRESENTACIONAL, mesma disciplina de `PainelTerreno`/
+ * PURAMENTE APRESENTACIONAL, mesma disciplina de `BarraTerreno`/
  * `PainelObjetos`: não mede, não calcula distância, não fala com o
  * servidor. Recebe o resumo já calculado (`medir()`, em `MapaHex`) e
  * devolve intenções.

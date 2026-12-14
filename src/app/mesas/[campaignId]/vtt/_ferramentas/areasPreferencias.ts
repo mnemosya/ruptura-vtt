@@ -14,7 +14,7 @@
  */
 
 export interface PreferenciasAreas {
-  /** Snap angular de 15° — LIGADO por padrão. */
+  /** Snap angular de 15° — DESLIGADO por padrão: com ele a mira pula. */
   snapDirecao: boolean;
   /** Snap da origem no token mais próximo — DESLIGADO por padrão (altera o ponto escolhido). */
   snapOrigemToken: boolean;
@@ -29,12 +29,12 @@ export interface PreferenciasAreas {
 }
 
 export const PREFERENCIAS_AREAS_PADRAO: PreferenciasAreas = {
-  snapDirecao: true,
+  snapDirecao: false,
   snapOrigemToken: false,
   snapOrigemCelula: true,
 };
 
-const VERSAO_SCHEMA = "v1";
+const VERSAO_SCHEMA = "v2";
 
 /** Chave versionada por usuário e campanha — a preferência é individual e não deve vazar entre mesas. */
 export function chavePreferenciasAreas(usuarioId: string | null, campaignId: string): string {

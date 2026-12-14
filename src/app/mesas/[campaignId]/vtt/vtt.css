@@ -1148,7 +1148,7 @@
 @keyframes rv-spin { to { transform: rotate(360deg); } }
 
 /* `z-index: 90` explícito — alerta VERDADEIRAMENTE global, precisa ficar acima até da janela flutuante de token (45) e no mesmo patamar do backdrop de confirmação destrutiva (`.rv-modal-fundo`, 80). */
-.rv-erro-acao { bottom: 16px; left: 50%; transform: translateX(-50%); top: auto; padding: 9px 16px; border-radius: var(--rv-r-pill); background: var(--rv-dg-soft); border: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); color: #ffd7dc; font-size: 12px; cursor: pointer; max-width: 70vw; text-align: center; z-index: 90; }
+.rv-erro-acao { bottom: 92px; left: 50%; transform: translateX(-50%); top: auto; padding: 9px 16px; border-radius: var(--rv-r-pill); background: var(--rv-dg-soft); border: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); color: #ffd7dc; font-size: 12px; cursor: pointer; max-width: 70vw; text-align: center; z-index: 90; }
 
 .rv-ferr-btn:disabled { opacity: .35; cursor: not-allowed; }
 
@@ -1964,14 +1964,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-area-acoes-flutuantes {
   --jf-acento: var(--rv-areas-acento, #8878d6);
   position: fixed; z-index: 14;
-  /* GRID, e não flex-wrap: a régua/erro ocupam linha inteira via
-     `flex-basis: 100%`, mas a largura de um `position: fixed` sem
-     `width` é max-content — e max-content ignora a quebra forçada,
-     somando régua + botões numa linha só. Daí a faixa vazia à direita.
-     No grid a linha inteira é declarada (`grid-column: 1 / -1`) e a
-     largura sai do maior CONTEÚDO de linha, sem sobra. */
-  display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 6px;
-  padding: 8px 9px 9px 11px; border-radius: var(--rv-r);
+  display: flex; align-items: center; gap: 10px; white-space: nowrap;
+  padding: 6px 6px 6px 12px; border-radius: var(--rv-r);
   background: var(--rv-panel, #0e1620);
   box-shadow:
     inset 0 0 0 1px var(--rv-line-strong, var(--rv-line-strong, #1c2b45)),
@@ -1983,8 +1977,9 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    é o que faz o card parecer parte do VTT e não um diálogo genérico.
    O `rgba(255,255,255,.07)` de antes não era token nenhum — clareava
    por cima do mapa em vez de pertencer à paleta. */
+.rv-area-acoes-botoes { display: flex; justify-content: center; gap: 6px; }
 .rv-area-acao-flutuante {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 11px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px;
   border: 1px solid transparent; border-radius: var(--rv-r);
   background: transparent; color: var(--rv-ink-dim, var(--txt-dim));
   font-family: var(--rv-display), sans-serif;
@@ -1992,7 +1987,11 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   cursor: pointer; white-space: nowrap;
   transition: color .14s, border-color .14s, background .14s;
 }
-.rv-area-acao-flutuante:disabled { opacity: .45; cursor: not-allowed; }
+.rv-area-acao-flutuante { position: relative; }
+.rv-area-acao-flutuante:disabled { cursor: not-allowed; }
+/* Esmaece só o ícone: opacity no botão levaria o balão junto. */
+.rv-area-acao-flutuante:disabled > svg { opacity: .45; }
+.rv-area-acao-flutuante:hover .rv-dica, .rv-area-acao-flutuante:focus-visible .rv-dica { opacity: 1; transition-delay: .35s; }
 .rv-area-acao-flutuante:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: 2px; }
 /* Primária: borda + fundo no acento da ferramenta. */
 .rv-area-acao-flutuante--confirmar {
@@ -2015,11 +2014,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* Excluir: só a lixeira, separada do par Salvar/Cancelar por um fio —
    é destrutiva e definitiva, então já nasce na cor de perigo (atenuada)
    em vez de só avermelhar no hover como o Cancelar. */
-/* Com a lixeira o grupo tem TRÊS botões numa linha: a grade ganha a
-   terceira coluna, senão ela quebrava pra baixo do par. */
-.rv-area-acoes-flutuantes:has(.rv-area-acao-flutuante--excluir) { grid-template-columns: auto auto auto; }
 .rv-area-acao-flutuante--excluir {
-  padding: 6px 8px; margin-left: 4px;
+  margin-left: 4px;
   color: color-mix(in srgb, var(--dg) 70%, var(--rv-ink-dim, #8aa));
   box-shadow: -5px 0 0 -4px var(--rv-line-2, var(--rv-line-2, #16233a));
 }
@@ -2029,14 +2025,15 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   color: #ffb3bd;
 }
 .rv-area-acao-erro {
-  grid-column: 1 / -1; margin: 2px 1px 0; max-width: 220px;
+  /* Fora da linha: o erro não pode alargar a barra. */
+  position: absolute; top: calc(100% + 4px); left: 0; margin: 0; width: 220px; white-space: normal;
+  padding: 4px 6px; border-radius: var(--rv-r); background: var(--rv-panel, #0e1620);
   font-size: 10.5px; line-height: 1.35; color: #ffb3bd;
 }
 /* Medida da área — mesma régua que aparece durante o arrasto de
    criação, agora também visível editando. Vira RÓTULO do card (linha
    própria, caixa alta, acento), não um texto solto entre botões. */
 .rv-area-acoes-medida {
-  grid-column: 1 / -1; margin: 0 1px 2px;
   font-family: var(--font-mono), monospace; font-size: 9.5px; line-height: 1;
   font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
   color: var(--jf-acento);
@@ -2070,10 +2067,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-area-edicao-rapida-btn:hover .rv-dica, .rv-area-edicao-rapida-btn:focus-visible .rv-dica { opacity: 1; transition-delay: .35s; }
 .rv-area-edicao-rapida-btn .rv-dica { left: 50%; top: calc(100% + 8px); transform: translateX(-50%); }
 .rv-area-edicao-rapida-btn .rv-dica--acima { top: auto; bottom: calc(100% + 8px); }
-
-@media (max-width: 900px) {
-  .rv-area-acao-rotulo { display: none; }
-}
 
 /* Escolha do token de origem da Aura — realce DISCRETO em todo token
    elegível. O clique em si nunca chega ao token (a camada de captura
@@ -5114,7 +5107,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* "O narrador mudou a cena" — irmão de `.rv-erro-acao` na posição e na
    forma, e diferente na cor: isto não é falha, é a mesa andando. */
 .rv-aviso-palco {
-  bottom: 16px; left: 50%; transform: translateX(-50%); top: auto;
+  bottom: 92px; left: 50%; transform: translateX(-50%); top: auto;
   padding: 9px 16px; border-radius: var(--rv-r-pill);
   background: color-mix(in srgb, var(--cy) 14%, var(--rv-ground));
   border: 1px solid color-mix(in srgb, var(--cy) 40%, transparent);
@@ -6966,7 +6959,6 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-mk-segmentos-ctrl { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
 .rv-mk-rotulo { font: 10px var(--rv-mono); letter-spacing: .14em; color: var(--rv-ink-dim); }
 .rv-mk-opcional { color: var(--rv-ink-faint); }
-.rv-mk-referencia { font: 12px var(--rv-body); color: var(--rv-ink-faint); }
 .rv-mk-linha { display: flex; gap: 6px; align-items: center; }
 .rv-mk-divisor { width: 1px; height: 28px; margin: 0 4px; background: var(--rv-line); }
 

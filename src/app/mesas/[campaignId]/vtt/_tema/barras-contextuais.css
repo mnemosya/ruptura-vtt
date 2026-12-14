@@ -10,6 +10,10 @@
   color: #b8d8e8;
   font-family: var(--font-oxanium), sans-serif;
 }
+.rv-barra-contextual[data-ancorada] {
+  bottom: auto;
+  transform: none;
+}
 .rv-barra-contextual button { cursor: pointer; }
 .rv-barra-contextual button:disabled { cursor: not-allowed; opacity: .45; }
 .rv-barra-contextual button:focus-visible,

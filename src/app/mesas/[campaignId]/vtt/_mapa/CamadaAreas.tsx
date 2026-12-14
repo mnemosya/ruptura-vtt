@@ -127,6 +127,28 @@ function Forma({ area, contorno }: { area: AreaDesenhavel; contorno: boolean }) 
   );
 }
 
+/**
+ * Contorno de quem foi atingido, desenhado ACIMA dos tokens: a moldura do
+ * retrato ocupa o hex inteiro e escondia o halo, que fica por baixo. Só
+ * traço, na borda da célula, pra não cobrir o rosto.
+ */
+export function ContornoAtingidos({ areas, tamanhoCelula }: { areas: readonly AreaDesenhavel[]; tamanhoCelula: number }) {
+  const d = hexPath(tamanhoCelula - 1);
+  return (
+    <g className="rv-camada-atingidos" pointerEvents="none">
+      {areas.flatMap((area) => area.pegadasAfetadas.flatMap((pegada, i) => pegada.map((c) => {
+        const p = hexParaPixel(c, tamanhoCelula);
+        return (
+          <g key={`${area.id}-${i}-${hexKey(c)}`} transform={`translate(${p.x} ${p.y})`}>
+            <path d={d} fill="none" stroke="#04070b" strokeWidth={5} strokeOpacity={0.7} />
+            <path d={d} fill="none" stroke={area.cor} strokeWidth={2.4} />
+          </g>
+        );
+      })))}
+    </g>
+  );
+}
+
 export function CamadaAreas({ areas, tamanhoCelula, mostrarCelulas, mostrarHalos, guia, candidatoSnap }: PropsCamadaAreas) {
   if (areas.length === 0 && !guia && !candidatoSnap) return null;
   const dCelula = hexPath(tamanhoCelula - 1.5);

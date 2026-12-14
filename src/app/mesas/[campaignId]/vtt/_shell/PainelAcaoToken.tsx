@@ -56,6 +56,8 @@ export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onE
   const [escolhida, setEscolhida] = useState<string | null>(pedido.opcaoId ?? null);
   const [montado, setMontado] = useState(false);
   useEffect(() => setMontado(true), []);
+  const [teclaAlvo, setTeclaAlvo] = useState("Ctrl");
+  useEffect(() => { if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "")) setTeclaAlvo("⌘"); }, []);
   const [alvoId, setAlvoId] = useState<string | null>(null);
   const [fase, setFase] = useState<"escolher" | "revisar" | "concluido">(pedido.opcaoId ? "revisar" : "escolher");
   const [ocupado, setOcupado] = useState(false);
@@ -113,7 +115,7 @@ export function PainelAcaoToken({ pedido, nome, opcoes, alvos, erroCatalogo, onE
           {opcao?.visual ? <CartaoVisual o={opcao} onClick={() => !ocupado && setFase("escolher")} /> : <div className="pa-escolhida">{opcao ? <CartaoOpcao o={opcao} /> : <span className="pa-vazio">Opção indisponível</span>}</div>}
           <Secao rotulo="Alvo" acao={<span className="hx-tag pa-dim">{opcao?.alvo === "proprio" ? "você" : `${alvos.length} marcado${alvos.length === 1 ? "" : "s"}`}</span>} />
           {opcao?.alvo === "proprio" ? <div className="pa-alvo-proprio"><span className="hx-display">{nome}</span><span className="hx-tag pa-dim">uso em si mesmo</span></div> : <>
-            {!alvos.length && <div className="pa-alvo-vazio"><span aria-hidden="true">⌖</span><div><strong className="hx-display">Marque um token no mapa</strong><span className="hx-tag pa-dim"><kbd>Shift</kbd> + botão direito</span></div></div>}
+            {!alvos.length && <div className="pa-alvo-vazio"><span aria-hidden="true">⌖</span><div><strong className="hx-display">Marque um token no mapa</strong><span className="hx-tag pa-dim"><kbd>{teclaAlvo}</kbd> + clique</span></div></div>}
             <div className="pa-alvos">{alvos.map(a => (
               <button className="pa-alvo" type="button" key={a.tokenId} data-lado={a.lado === "pn" ? "pn" : "pj"} aria-pressed={alvo?.tokenId === a.tokenId} disabled={ocupado} onClick={() => setAlvoId(a.tokenId)}>
                 <span className="pa-alvo-face" aria-hidden="true">{a.retrato ? <img src={a.retrato} alt="" /> : (a.sigla || a.nome.slice(0, 3)).toUpperCase()}</span>

@@ -13,7 +13,7 @@
  * linha horizontal só, e nada dizia em que ponto do fluxo você estava:
  *   • "editando"    — formulário do objeto selecionado;
  *   • "selecionado" — identidade, PD, ações e zona destrutiva;
- *   • "criando"     — preset + seleção de células (estado inicial).
+ *   • "criando"     — preset + colocação direta no mapa (estado inicial).
  * A ordem do `if` abaixo É a precedência: mover e editar são fluxos
  * abertos, e enquanto um deles está em andamento nada mais aparece.
  */
@@ -21,7 +21,7 @@
 import { SwitchVtt as Switch } from "../../../_global/SwitchVtt";
 import { ArteObjeto } from "../_mapa/ArteObjeto";
 import { JanelaFerramenta } from "./JanelaFerramenta";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import {
   Ban, Blocks, Box, BrickWall, Car, Check, Construction, Container, DoorClosed, PanelsTopLeft,
   ChevronLeft, ChevronRight, Fence, Loader2, Lock, LockOpen, Minus,  Pencil,
@@ -67,18 +67,10 @@ export function categoriaDoPd(pd: number | null): CategoriaObjeto | null {
 export interface PropsPainelObjetos {
   presetObjeto: PresetObjeto;
   onPresetObjeto: (p: PresetObjeto) => void;
-  celulasPendentes: number;
-  criando: boolean;
-  /**
-   * Cria o objeto. `ajuste` leva o PD escolhido na vitrine ANTES de
-   * criar (e a categoria que segue dele); ausente = valores do preset.
-   */
   encaixarNaGrade?: boolean;
   onEncaixarNaGrade?: (valor: boolean) => void;
   onAjusteDoGesto?: (ajuste: AjustePdObjeto) => void;
   onFechadura?: () => void;
-  onCriar: (ajuste?: AjustePdObjeto) => void;
-  onCancelarSelecao: () => void;
 
   objetoSelecionado: ObjetoVtt | null;
   onDesmarcar: () => void;
@@ -221,7 +213,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
   const defMostrado = PRESETS_OBJETO[presetMostrado];
   const aberta = Boolean(aberturas[presetMostrado]);
   const bloqueia = defMostrado.bloqueiaMovimento && !aberta;
-  const compacta = presetMostrado === "coluna" || (presetMostrado === "caixa" && p.celulasPendentes < 2);
+  const compacta = presetMostrado === "coluna" || presetMostrado === "caixa";
   const pdDe = (k: PresetObjeto) => (k in pdAjustado ? pdAjustado[k]! : PRESETS_OBJETO[k].pd) ?? null;
   const pdMostrado = pdDe(presetMostrado);
   // Sem ajuste, a categoria é a do preset (fonte das regras); com
@@ -240,34 +232,13 @@ export function PainelObjetos(p: PropsPainelObjetos) {
   useLayoutEffect(() => {
     onAjusteDoGesto?.({ pd: pdEscolhido, categoria: categoriaEscolhida, aberta: aberturaEscolhida });
   }, [onAjusteDoGesto, pdEscolhido, categoriaEscolhida, aberturaEscolhida]);
-  const criar = useCallback(() => {
-    if (p.celulasPendentes === 0 || p.criando) return;
-    const k = p.presetObjeto;
-    p.onCriar(k in pdAjustado || aberturas[k] ? { pd: pdDe(k), categoria: catDe(k), aberta: aberturas[k] } : undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.celulasPendentes, p.criando, p.presetObjeto, p.onCriar, pdAjustado, aberturas]);
-
-  // ↵ cria — só quando o foco não está num campo nem num botão (ali o
-  // Enter já tem dono). É o fluxo de marcar células no mapa e confirmar.
-  useEffect(() => {
-    if (estado !== "criando") return;
-    function aoTeclar(e: KeyboardEvent) {
-      if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      const alvo = e.target as HTMLElement | null;
-      if (alvo && (alvo.closest("input, textarea, select, button, a, [contenteditable='true']"))) return;
-      e.preventDefault();
-      criar();
-    }
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [estado, criar]);
 
   return (
     <JanelaFerramenta
       id="objetos"
       icone={<Box size={16} />}
       titulo="Objetos"
-      modo={estado === "criando" && p.celulasPendentes > 0 ? `${p.celulasPendentes} célula${p.celulasPendentes === 1 ? "" : "s"}` : modoTexto}
+      modo={modoTexto}
       rotulo="Ferramenta Objetos"
       rotuloFechar="Fechar ferramenta Objetos"
       aoFechar={p.onFechar}
@@ -494,7 +465,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
           <>
             <div className="rv-obj-vitrine" aria-live="polite">
               <div className="rv-obj-sel">
-                <button type="button" className="rv-obj-seta" aria-label="Preset anterior" disabled={p.criando}
+                <button type="button" className="rv-obj-seta" aria-label="Preset anterior"
                   onClick={() => p.onPresetObjeto(CHAVES_PRESET[(idxSel - 1 + CHAVES_PRESET.length) % CHAVES_PRESET.length])}>
                   <ChevronLeft size={16} />
                 </button>
@@ -504,12 +475,12 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                   </svg>
                   <b>{defMostrado.rotulo}</b>
                   {temAbertura(presetMostrado) && !espiando ? (
-                    <button type="button" className="rv-obj-abertura" aria-pressed={aberta} disabled={p.criando}
+                    <button type="button" className="rv-obj-abertura" aria-pressed={aberta}
                       aria-label={`Alternar abertura: ${defMostrado.rotulo}`}
                       onClick={() => setAberturas(v => ({ ...v, [presetMostrado]: !aberta }))}>{aberta ? "Aberta" : "Fechada"}</button>
                   ) : <span className="jf-leg">{espiando ? "Prévia · clique pra escolher" : `${idxSel + 1} / ${CHAVES_PRESET.length}`}</span>}
                 </span>
-                <button type="button" className="rv-obj-seta" aria-label="Próximo preset" disabled={p.criando}
+                <button type="button" className="rv-obj-seta" aria-label="Próximo preset"
                   onClick={() => p.onPresetObjeto(CHAVES_PRESET[(idxSel + 1) % CHAVES_PRESET.length])}>
                   <ChevronRight size={16} />
                 </button>
@@ -531,7 +502,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                   <span className="jf-l">Durabilidade</span>
                   <Segs n={catMostrada ? NIVEL_CAT[catMostrada] : 0} />
                   <span className="rv-obj-pdctl">
-                    <button type="button" aria-label="Diminuir PD" disabled={p.criando || pdMostrado === null}
+                    <button type="button" aria-label="Diminuir PD" disabled={pdMostrado === null}
                       onClick={() => ajustarPd(pdMostrado === null || pdMostrado <= 1 ? null : pdMostrado - 1)}>
                       <Minus size={10} strokeWidth={3} />
                     </button>
@@ -539,7 +510,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                       {pdMostrado !== null && <b>{pdMostrado}</b>}
                       {catMostrada ? `PD · ${ROTULO_CATEGORIA[catMostrada].rotulo}` : "Sem PD"}
                     </span>
-                    <button type="button" aria-label="Aumentar PD" disabled={p.criando || (pdMostrado ?? 0) >= 99}
+                    <button type="button" aria-label="Aumentar PD" disabled={(pdMostrado ?? 0) >= 99}
                       onClick={() => ajustarPd(pdMostrado === null ? 1 : Math.min(99, pdMostrado + 1))}>
                       <Plus size={10} strokeWidth={3} />
                     </button>
@@ -556,7 +527,6 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                     key={k}
                     type="button" className="rv-obj-ic"
                     aria-pressed={p.presetObjeto === k}
-                    disabled={p.criando}
                     // O nome curto pode abreviar ("Caixa"), então o rótulo
                     // acessível carrega o nome COMPLETO do preset.
                     aria-label={PRESETS_OBJETO[k].rotulo} title={PRESETS_OBJETO[k].rotulo}
@@ -597,27 +567,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
             </>
           )}
           {estado === "criando" && (
-            <>
-              {p.celulasPendentes === 0 && p.onAjusteDoGesto ? <p className="jf-nota">Clique para colocar uma peça. Arraste para ocupar várias células.</p> : <div className="jf-acao rv-obj-acao">
-                <button
-                  type="button" className="jf-prim"
-                  disabled={p.celulasPendentes === 0 || p.criando}
-                  onClick={criar}
-                >
-                  {p.criando && <Loader2 size={14} className="rv-spin" />}
-                  <span>{p.celulasPendentes > 0 ? `Criar ${META_PRESET[p.presetObjeto].curto.toLowerCase()}` : "Marque as células no mapa"}</span>
-                  {p.celulasPendentes > 0 && !p.criando && <kbd className="jf-kbd">↵</kbd>}
-                </button>
-              </div>
-              }
-              {/* Secundária, não primária: descartar a seleção é o oposto
-                  da ação da janela. */}
-              {p.celulasPendentes > 0 && (
-                <button type="button" className="jf-quieto is-perigo rv-obj-limpar" disabled={p.criando} onClick={p.onCancelarSelecao}>
-                  <Ban size={14} /> Limpar seleção
-                </button>
-              )}
-            </>
+            <p className="jf-nota">Clique para colocar uma peça. Arraste para ocupar várias células.</p>
           )}
         </div>
       )}
