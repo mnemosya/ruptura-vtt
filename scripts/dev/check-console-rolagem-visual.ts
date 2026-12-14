@@ -30,7 +30,7 @@ function requireEnv(nome: string): string {
 }
 const supabaseUrl = requireEnv("SUPABASE_URL");
 const anonKey = requireEnv("SUPABASE_ANON_KEY");
-/** Onde as capturas vão (`ARTEFATOS=...` para não tocar nas versionadas). */
+/** Diretório local de capturas, configurável por ARTEFATOS. */
 const ARTEFATOS = process.env.ARTEFATOS ?? "scripts/dev/.artefatos-visuais";
 const admin = createClient(supabaseUrl, requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false, autoRefreshToken: false },

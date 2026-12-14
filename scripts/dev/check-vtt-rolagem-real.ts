@@ -45,7 +45,7 @@ const admin = createClient(supabaseUrl, requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-/** Onde as capturas vão (`ARTEFATOS=...` para não tocar nas versionadas). */
+/** Diretório local de capturas, configurável por ARTEFATOS. */
 const ARTEFATOS = process.env.ARTEFATOS ?? "scripts/dev/.artefatos-visuais";
 
 let passou = 0;

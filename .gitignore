@@ -28,3 +28,6 @@ build/
 
 # Pasta de trabalho temporário (importações, mockups)
 /work/
+
+# Capturas geradas pelos testes visuais do Playwright
+/scripts/dev/.artefatos-visuais/
