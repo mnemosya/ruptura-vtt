@@ -1,3 +1,5 @@
+@import "../../../../_design/botao-ajuste.css";
+
 /* =====================================================================
    Aba Personagem — o miolo da prancheta R3 (identidade à esquerda,
    leitura à direita). Mesmo escopo e tokens de `personagem.css`.
@@ -159,9 +161,6 @@ span.pf-fix-slot { color: var(--pf-sombra); background: color-mix(in srgb, var(-
 .pf-dia::after { content: ""; position: absolute; inset: -8px; }
 .pf-pval { display: inline-flex; align-items: center; gap: 4px; }
 .pf-pval > span { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
-.pf-mini { display: grid; place-items: center; width: 18px; height: 18px; color: var(--pf-sombra); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 18%, transparent); }
-.pf-mini:hover:not(:disabled) { color: var(--lh); box-shadow: inset 0 0 0 1px var(--lh); }
-.pf-mini:disabled { opacity: .3; cursor: default; }
 
 /* botão de categoria (Rolar defesa, Surto) */
 .pf-cat { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; font: 700 10px var(--hx-display); letter-spacing: .16em; text-transform: uppercase; color: var(--hx-cy); background: color-mix(in srgb, var(--hx-cy) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hx-cy) 35%, transparent); }

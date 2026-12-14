@@ -271,7 +271,8 @@ export function AttackWorkflowCard({
                       ))}
                     </div>
                   )}
-                  <RollButton label={aplicando ? "Rolando…" : defesa ? "Segure para rolar a defesa" : "Escolha a defesa"}
+                  {!cartao.alvoCharacterId && <p className="pn-ataque-passo-aviso" data-testid="painel-feed-defesa-sem-ficha">Alvo sem ficha: a rolagem é só o 1d10.</p>}
+                  <RollButton label={aplicando ? "Rolando…" : defesa ? "Segure para rolar" : "Escolha a defesa"}
                     disabled={!defesa || aplicando} onRoll={(forca) => defesa && onDefender?.({ defesa }, forca)} />
                 </>
               )}

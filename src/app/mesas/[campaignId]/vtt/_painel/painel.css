@@ -1203,6 +1203,10 @@
 .rv-pn-chat .pn-cartao-detalhes { margin-top:10px; padding-top:10px; border-top:1px dashed var(--fj-fundo-7, #1c2c44); }
 .rv-pn-chat .pn-cartao-acoes { flex-direction:row; align-items:stretch; gap:8px; margin-top:12px; padding:0; border:0; }
 .rv-pn-chat .pn-cartao-acoes > :not(.pn-cartao-expandir) { flex:1; }
+/* Passo do ataque e aviso de erro são blocos inteiros: lado a lado, um espremia o outro. */
+.rv-pn-chat .pn-cartao-acoes:has(> .pn-ataque-passo) { flex-direction:column; }
+.rv-pn-chat .pn-cartao-acoes:has(> .pn-ataque-passo) > * { flex:none; }
+.rv-pn-chat .pn-cartao-acoes:has(> .pn-ataque-passo) > .pn-cartao-expandir { align-self:flex-end; }
 .rv-pn-chat .pn-cartao-expandir { width:auto; height:auto; padding:4px 2px; border:0; color:var(--rv-ink-faint); font:10px var(--font-mono),monospace; transform:none!important; }
 /* Largura/estilo em LONGHAND: `border-top: 1px solid` é atalho, e
    atalho sem cor devolve `border-*-color` pro `currentColor`, apagando
@@ -2523,6 +2527,7 @@ textarea.rv-pn-input.rv-pn-input {
 .pn-ataque-passo { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .pn-ataque-passo-rot { font-family: var(--rv-mono, ui-monospace), monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--pn-ink-dim, #7f95b3); }
 .pn-ataque-passo-ops { display: flex; flex-wrap: wrap; gap: 6px; }
+.pn-ataque-passo-aviso { margin: 0; font-size: 12px; line-height: 1.45; color: var(--rv-am, #f5a200); }
 .pn-ataque-passo-total { display: flex; align-items: flex-end; gap: 8px; margin-top: 4px; }
 .pn-ataque-passo-total label { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .pn-ataque-passo-total input {
@@ -2530,6 +2535,10 @@ textarea.rv-pn-input.rv-pn-input {
   border: 1px solid var(--pn-line, #1a3a4b); background: var(--rv-sunken, #05101a); color: var(--rv-ink, #b8d8e8);
   font-family: var(--rv-mono, ui-monospace), monospace; font-size: 13px;
 }
+.pn-ataque-passo-total input { appearance: textfield; outline: none; }
+.pn-ataque-passo-total input::-webkit-inner-spin-button,
+.pn-ataque-passo-total input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pn-ataque-passo-total input:focus-visible { outline: none; border-color: var(--rv-cy, #00d4ff); }
 
 
 /* Regiões: escolha única antes de rolar o dano */

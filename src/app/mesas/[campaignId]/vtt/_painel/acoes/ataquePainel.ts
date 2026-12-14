@@ -253,26 +253,19 @@ export async function registrarDefesaAction(params: RegistrarDefesaParams): Prom
       const def = params.defesa ? DEFESAS[params.defesa] : null;
       if (!def) return { ok: false, erro: "Escolha uma defesa." };
       if (!(await podeAgirPor(params.campaignId, ehNarrador, alvoId))) return { ok: false, erro: "Só quem controla o alvo (ou o narrador) rola a defesa." };
-      if (!alvoId) return { ok: false, erro: "O alvo não tem ficha — o narrador informa o total." };
-      const registro = await getCharacterForCampaign(params.campaignId, alvoId);
-      if (!registro) return { ok: false, erro: "Ficha do alvo indisponível." };
+      // Token sem ficha (só o narrador passa de `podeAgirPor`): rola o 1d10 sem atributo nem perícia.
+      const registro = alvoId ? await getCharacterForCampaign(params.campaignId, alvoId) : null;
+      if (alvoId && !registro) return { ok: false, erro: "Ficha do alvo indisponível." };
       const mod = Math.trunc(params.modificador ?? 0);
       if (Math.abs(mod) > MODIFICADOR_MAX) return { ok: false, erro: "Modificador fora da faixa." };
-      const alvo = normalizeCharacter(registro.payload);
-      let r;
-      if (params.dados) {
-        const atributoValor = Math.trunc(alvo.atributos[def.atributo as "corpo"] ?? 0);
-        const faces = params.dados.map((d) => Math.trunc(d));
-        if (!dadoNormalValido(faces)) {
-          return { ok: false, erro: "A defesa rola 1d10." };
-        }
-        r = resolverPericia({
-          atributoId: def.atributo as "corpo", atributoNome: ATRIBUTOS[def.atributo] ?? def.atributo, atributoValor,
-          periciaId: def.pericia, periciaValor: Math.trunc(alvo.pericias[def.pericia] ?? 0), modificador: mod,
-        }, faces);
-      } else {
-        r = rolarTeste(alvo, def.atributo, def.pericia, mod);
-      }
+      const alvo = registro ? normalizeCharacter(registro.payload) : null;
+      const faces = params.dados?.map((d) => Math.trunc(d)) ?? [d10()];
+      if (!dadoNormalValido(faces)) return { ok: false, erro: "A defesa rola 1d10." };
+      const r = resolverPericia({
+        atributoId: def.atributo as "corpo", atributoNome: ATRIBUTOS[def.atributo] ?? def.atributo,
+        atributoValor: Math.trunc(alvo?.atributos[def.atributo as "corpo"] ?? 0),
+        periciaId: def.pericia, periciaValor: Math.trunc(alvo?.pericias[def.pericia] ?? 0), modificador: mod,
+      }, faces);
       totalDefesa = r.total; dadosDefesa = r.dados; defesaNome = def.nome; bloqueou = def.bloqueia; origem = "rolagem";
     }
 

@@ -94,15 +94,6 @@
 .hm-categorias-cab .hm-recolher { justify-items: end; padding: 0 !important; }
 .hm-filtro[hidden] { display: none; }
 .hm-filtro:hover, .hm-recolher:hover { color: var(--hx-amb) !important; background: rgba(255,138,31,.06) !important; }
-.hm-filtro::after, .hm-recolher::after {
-  content: attr(data-tooltip); position: absolute; top: calc(100% + 6px); z-index: 15;
-  padding: 7px 10px; border: 1px solid rgba(255,138,31,.25); background: var(--hx-casco);
-  box-shadow: 0 4px 14px #0006; color: var(--hx-ice); font-size: 12px; white-space: nowrap;
-  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 120ms ease-out;
-}
-.hm-filtro::after { left: 0; }
-.hm-recolher::after { right: 0; }
-.hm-filtro:is(:hover, :focus-visible)::after, .hm-recolher:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; }
 
 @container mercado (width >= 1120px) {
   .hm-mercado[data-categorias-ocultas] .hm-corpo { grid-template-columns: minmax(0,1fr) clamp(320px,29cqw,360px); }

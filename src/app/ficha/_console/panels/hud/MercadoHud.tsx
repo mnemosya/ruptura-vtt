@@ -206,6 +206,9 @@ function SeletorMercado({ rotulo, valor, opcoes, onChange, selecionados, onAlter
 
 export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, usados, capacidade, onComprar, comprador, erroCompra, arsRegioesInstaladas = [], onFechar, wishlist = [], onAlternarWishlist, projeto }: PropsMercadoHud) {
   const [wishlistAberta, setWishlistAberta] = useState(false);
+  const dicaWishlist = useDicaPortal(wishlistAberta ? "Voltar ao mercado" : "Wishlist", { lado: "abaixo" });
+  const dicaEsconderCategorias = useDicaPortal("Esconder categorias", { lado: "abaixo" });
+  const dicaMostrarCategorias = useDicaPortal("Mostrar categorias", { lado: "abaixo" });
   const [wishlistLocal, setWishlistLocal] = useState<string[]>([]);
   const desejos = onAlternarWishlist ? wishlist : wishlistLocal;
   const alternarDesejo = (slug: string) => {
@@ -359,7 +362,7 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
           <div style={{ textAlign: "right" }}><Tag className="hx-dim">mochila</Tag><div className="hx-display" style={{ fontSize: 18, fontWeight: 700 }}>{saldo === null ? "—" : usados}<span className="hx-dim">/{saldo === null ? "—" : capacidade}</span></div></div>
           <SaldoDoMercado valor={saldo} onDefinir={onDefinirSaldo} />
         </>}</div>
-        <div className="hm-cab-acoes">{!projeto && <button type="button" className="hx-fechar-quad hm-wishlist-acesso" aria-label={wishlistAberta ? "Voltar ao mercado" : `Abrir wishlist (${desejos.length})`} data-tooltip={wishlistAberta ? "Voltar ao mercado" : "Wishlist"} aria-pressed={wishlistAberta} onClick={() => { setWishlistAberta(!wishlistAberta); abrirGrupo(null); setDetalheAberto(false); }}><Heart size={18} fill={wishlistAberta ? "currentColor" : "none"} aria-hidden="true" /></button>}
+        <div className="hm-cab-acoes">{!projeto && <><button {...dicaWishlist.alvo} type="button" className="hx-fechar-quad hm-wishlist-acesso" aria-label={wishlistAberta ? "Voltar ao mercado" : `Abrir wishlist (${desejos.length})`} aria-pressed={wishlistAberta} onClick={() => { setWishlistAberta(!wishlistAberta); abrirGrupo(null); setDetalheAberto(false); }}><Heart size={18} fill={wishlistAberta ? "currentColor" : "none"} aria-hidden="true" /></button>{dicaWishlist.dica}</>}
         {onFechar && <button type="button" aria-label="Fechar mercado" className="hx-fechar-quad hm-fechar" onClick={onFechar}><X size={16} aria-hidden="true" /></button>}
         </div>
       </header>
@@ -368,7 +371,7 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
         {layout !== "amplo" && categoriasAbertas && <button type="button" className="hm-filtro-fundo" aria-label="Fechar categorias" onClick={fecharCategorias} />}
         <nav id={navId} className="hm-categorias" aria-label={comprador ? "Comprador e categorias" : "Categorias"} inert={!categoriasVisiveis}>
           {comprador && <SeletorMercado className="hm-comprador" rotulo="Comprador" valor={comprador.id} opcoes={[{ id: "", rotulo: "Escolher personagem" }, ...comprador.opcoes.map(p => ({ id: p.id, rotulo: p.nome }))]} onChange={comprador.onChange} desabilitado={comprando} />}
-          <div className="hm-categorias-cab"><Tag className="hx-amb">Categorias</Tag><button type="button" className="hm-recolher" data-tooltip="Esconder categorias" aria-label="Esconder painel de categorias" onClick={fecharCategorias}><PanelLeftClose size={18} aria-hidden="true" /></button></div>
+          <div className="hm-categorias-cab"><Tag className="hx-amb">Categorias</Tag><button {...dicaEsconderCategorias.alvo} type="button" className="hm-recolher" aria-label="Esconder painel de categorias" onClick={fecharCategorias}><PanelLeftClose size={18} aria-hidden="true" /></button>{dicaEsconderCategorias.dica}</div>
           <button type="button" onClick={() => { abrirGrupo(null); if (layout !== "amplo") fecharCategorias(); }} className="hx-cat-linha" data-ativo={!cat || undefined} style={{ marginBottom: 8 }}>
             <span className="hx-display" style={{ flex: 1, fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".14em" }}>Tudo</span><Tag className="hx-dim">{bases.length}</Tag>
           </button>
@@ -405,9 +408,10 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
 
         <div className="hm-catalogo" inert={(layout === "compacto" && detalheAberto) || (layout !== "amplo" && categoriasAbertas)}>
           <div className="hm-ferramentas">
-            <button ref={botaoCategorias} type="button" className="hm-filtro" hidden={categoriasVisiveis} data-tooltip="Mostrar categorias" aria-label="Mostrar categorias" aria-expanded={categoriasVisiveis} aria-controls={navId} onClick={() => { if (layout === "amplo") setCategoriasOcultas(false); else setCategoriasAbertas(true); }}>
+            <button {...dicaMostrarCategorias.alvo} ref={botaoCategorias} type="button" className="hm-filtro" hidden={categoriasVisiveis} aria-label="Mostrar categorias" aria-expanded={categoriasVisiveis} aria-controls={navId} onClick={() => { if (layout === "amplo") setCategoriasOcultas(false); else setCategoriasAbertas(true); }}>
               {categoriasVisiveis ? <PanelLeftClose size={20} aria-hidden="true" /> : <PanelLeftOpen size={20} aria-hidden="true" />}
             </button>
+            {dicaMostrarCategorias.dica}
             <label className="hx-busca">
               <Search size={16} aria-hidden="true" />
               <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar mercadoria…" aria-label="Buscar mercadoria" />

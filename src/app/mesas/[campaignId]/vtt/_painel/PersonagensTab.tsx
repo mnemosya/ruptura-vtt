@@ -53,7 +53,7 @@ import {
   Undo2,
   UserPlus,
   UserRound,
-  Wand2,
+  Hammer,
 } from "lucide-react";
 import { MenuContextual, type ItemMenuContextual } from "../_shell/MenuContextual";
 import { BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes } from "./Diretorio";
@@ -1228,7 +1228,7 @@ function BotaoNovoPersonagem({
   const [pos, setPos] = useState<React.CSSProperties | null>(null);
   const fechar = useCallback(() => setPos(null), []);
   const opcoes = [
-    { id: "assistente", rotulo: "Com assistente", descricao: "Passo a passo da criação.", icone: <Wand2 size={12} />, acao: onAssistente },
+    { id: "assistente", rotulo: "Forja de refratário", descricao: "Passo a passo da criação.", icone: <Hammer size={12} />, acao: onAssistente },
     { id: "em-branco", rotulo: "Em branco", descricao: "Só o nome; a ficha se preenche depois.", icone: <UserPlus size={12} />, acao: onEmBranco },
     // O divisor antes deste separa criar do zero de trazer um que já existe.
     { id: "trazer", rotulo: "Trazer existente", descricao: "Copia um personagem seu de outra campanha ou sem campanha.", icone: <CopyPlus size={12} />, acao: onTrazer, divisor: true },

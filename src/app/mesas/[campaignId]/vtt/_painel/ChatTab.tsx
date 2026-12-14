@@ -781,10 +781,10 @@ function ChatTabImpl({
       if ("total" in escolha) return registrarDefesaAction({ campaignId, logId: cartaoId, total: escolha.total });
       const def = DEFESAS_CARTAO.find((d) => d.id === escolha.defesa)!;
       let dados: number[] | undefined;
-      if (rolarNaMesa && cartao.alvoCharacterId) {
-        const ctx = await lerContextoRolagemAction(campaignId, cartao.alvoCharacterId);
-        const atributo = ctx.dados?.ficha?.atributos.find((a) => a.id === def.atributo);
-        if (atributo) {
+      if (rolarNaMesa) {
+        // Alvo sem ficha rola o mesmo d10; com ficha, só depois de ela ser lida.
+        const ctx = cartao.alvoCharacterId ? await lerContextoRolagemAction(campaignId, cartao.alvoCharacterId) : null;
+        if (!ctx || ctx.dados?.ficha?.atributos.some((a) => a.id === def.atributo)) {
           const fisicos = await rolarNaMesa([{ id: "defesa-0", sides: FACES_DO_TESTE }], "#9fb4c7", forca);
           dados = fisicos.map((d) => d.value);
         }

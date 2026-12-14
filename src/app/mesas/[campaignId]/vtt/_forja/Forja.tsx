@@ -564,7 +564,6 @@ function Titulo({ nomeMesa, c, completar, onContinuar, onNovo, onSair, semCampan
       <div className="fj-titulo__veu-base" />
       <div className="fj-scan fj-cobre" />
       <div className="fj-titulo__conteudo">
-        <Mono tom="am">{"// ANOMALIA DETECTADA · NOVO SINAL REFRATÁRIO"}</Mono>
         <div className="fj-titulo__marca">
           <MarcaRuptura />
         </div>
