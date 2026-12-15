@@ -31,3 +31,13 @@ build/
 
 # Capturas geradas pelos testes visuais do Playwright
 /scripts/dev/.artefatos-visuais/
+
+# Declarações geradas por next dev, next build e next typegen
+/next-env.d.ts
+
+# Estudos de interface e pacotes de referência locais
+/game UI.html
+/docs/htmls/
+/skills/skills-main.zip
+/skills/skills-emilkowalski/
+/src/app/dev/rolagem/capturas/

@@ -12,6 +12,8 @@ Inicie com `npm run dev` e abra [o login local](http://localhost:3000/login).
 
 ## Validação
 
+Para verificar os tipos em uma instalação nova, execute `npx next typegen` e depois `npx tsc --noEmit`. O Next.js gera `next-env.d.ts` localmente.
+
 - `npm run check:scripts-de-teste` analisa os imports dos scripts sem executar os testes.
 - `npm run build` gera o build de produção. Use `npm start` para conferir esse build localmente.
 - Alguns testes de integração criam usuários, campanhas e fichas. Confira o banco e o armazenamento de destino antes de rodá-los. Os scripts podem carregar variáveis de ambiente por conta própria.
@@ -19,6 +21,7 @@ Inicie com `npm run dev` e abra [o login local](http://localhost:3000/login).
 
 ## Organização
 
+- [Índice de documentação e histórico](docs/README.md)
 - [Aplicação](src/app) e [bibliotecas compartilhadas](src/lib)
 - [Migrations do Supabase](supabase/migrations)
 - [Importação de conteúdo](docs/README_importacao_conteudo.md)

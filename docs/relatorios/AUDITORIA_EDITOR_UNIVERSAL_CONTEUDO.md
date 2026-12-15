@@ -186,8 +186,8 @@ O padrão já existe e é consistente, útil como base para o editor:
 
 - `docs/RELATORIO_AUDITORIA_V0_50.md` — auditoria geral de código, confirma arquitetura data-driven e aponta a lacuna de `activeEffects.ts` não derivar de `db_condicoes`.
 - `docs/RELATORIO_AUTOMACAO_RUNAS.md` — classificação de automação das 40 runas (grupos A/C/D).
-- `docs/checkpoints/AUDITORIA_TALENTOS_CANONICOS.md` — reconciliação dos 22 talentos/66 níveis contra a fonte editorial em markdown.
-- `docs/checkpoints/CHECKPOINT_TALENTOS_COMPLETOS.md` — status de integração mecânica talento a talento (infraestrutura vs. mecânica conectada).
+- `docs/historico/checkpoints/AUDITORIA_TALENTOS_CANONICOS.md` — reconciliação dos 22 talentos/66 níveis contra a fonte editorial em markdown.
+- `docs/historico/checkpoints/CHECKPOINT_TALENTOS_COMPLETOS.md` — status de integração mecânica talento a talento (infraestrutura vs. mecânica conectada).
 
 ---
 

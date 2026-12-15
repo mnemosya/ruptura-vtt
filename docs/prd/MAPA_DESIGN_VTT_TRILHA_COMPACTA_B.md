@@ -1,6 +1,6 @@
 # Mapa visual — VTT · Trilha compacta B · retratos
 
-Fonte: terceiro board de `game UI.html`, **VTT · Trilha compacta B · retratos**. Comparação com a interface implementada em `src/app/mesas/[campaignId]/vtt`.
+Fonte: terceiro board de [game UI.html](https://github.com/mnemosya/ruptura-vtt/blob/deb27f403fa13c83e55ad29b96062b8c64c08a6c/game%20UI.html), **VTT · Trilha compacta B · retratos**. Comparação com a interface implementada em `src/app/mesas/[campaignId]/vtt`.
 
 > Este mapa registra as divergências encontradas antes da implementação visual desta etapa. O estado aplicado está resumido no fim do documento.
 

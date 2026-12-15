@@ -1,0 +1,20 @@
+# Documentação do Ruptura
+
+## Conteúdo e regras
+
+- [Compêndio](COMPENDIO-NOVO-LIVRO.md) reúne as orientações para trabalhar com o livro. Consulte também o [guia de renderização](GUIA-RENDERIZACAO-COMPENDIO.md) e os [catálogos v1.5](COMPENDIO-V15-CATALOGOS.md).
+- [Importação](README_importacao_conteudo.md) e [schema de conteúdo](SCHEMA_CANONICO_CONTEUDO_V1.md) descrevem a Biblioteca. Confira o comportamento atual em [contentSchema](../src/lib/contentSchema) e as mudanças de banco em [migrations](../supabase/migrations).
+- [Fontes](fontes/README.md) reúne textos de referência das regras.
+
+## Produto e interface
+
+- [Requisitos e planos](prd/) registram propostas de produto. Os [relatórios](relatorios/) retratam o estado encontrado na data de cada revisão.
+- [Inventário de interface](inventario-ui/LEIA.md) acompanha a tela local `/dev/inventario`. Essa tela lê o JSON e as capturas da pasta.
+- A galeria de estilos usa os [SVGs do Figma](../public/figma/inventario/). O [gerador de ícones](../scripts/dev/generate-filled-icons.py) usa os [originais com créditos](../scripts/dev/icones/).
+- O [medidor de saltos de layout](../scripts/dev/medir-saltos.ts) usa o [script de Emil Kowalski e sua licença](../scripts/dev/vendor/fix-layout-shift/).
+
+## Histórico
+
+[Checkpoints, revisões e tabelas originais](historico/) documentam versões anteriores. Para confirmar regras atuais, consulte os catálogos e o código da versão em uso.
+
+A tag [marcos/integracao-v1.5](https://github.com/mnemosya/ruptura-vtt/tree/deb27f403fa13c83e55ad29b96062b8c64c08a6c) preserva os protótipos HTML, o pacote de skills, os conversores do Figma, os prompts antigos e as capturas de rolagem. Para consultar um arquivo sem trocar de branch, use por exemplo `git show 'marcos/integracao-v1.5:game UI.html' > /tmp/ruptura-game-ui.html`.

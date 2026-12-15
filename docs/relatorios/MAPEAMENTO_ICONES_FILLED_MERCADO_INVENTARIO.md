@@ -1,6 +1,6 @@
 # Mapeamento de ícones filled — mercado e inventário
 
-Fonte: `icones/filled icons/`, `icones/energy/` e `icones/legacy/`. Atualizado em 11/10/2026. Trocas integradas no componente compartilhado; estrutura dorsal mantém `DorsalStructureIcon`. A fonte da pistola de bolso foi preservada em `legacy` após a substituição da pasta filled.
+Fonte: `scripts/dev/icones/filled icons/`, `scripts/dev/icones/energy/` e `scripts/dev/icones/legacy/`. Atualizado em 11/10/2026. Trocas integradas no componente compartilhado; estrutura dorsal mantém `DorsalStructureIcon`. A fonte da pistola de bolso foi preservada em `legacy` após a substituição da pasta filled.
 
 ## Vínculo atual
 
