@@ -15,10 +15,10 @@
 
 /* B · Aba chanfrada (borda em duas camadas, para o corte não comer a borda) */
 .co-aba { --corte: 14px; }
-.co-aba__lingueta { display: inline-block; padding: 5px 14px 4px; background: color-mix(in srgb, var(--fj-am) 85%, transparent); font: 700 11px var(--fj-display); text-transform: uppercase; letter-spacing: .2em; color: var(--fj-abismo); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%); }
+.co-aba__lingueta { display: block; width: fit-content; padding: 5px 14px 4px; background: color-mix(in srgb, var(--fj-am) 85%, transparent); font: 700 11px var(--fj-display); text-transform: uppercase; letter-spacing: .2em; color: var(--fj-abismo); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%); }
 .co-aba__borda { padding: 1px; background: color-mix(in srgb, var(--fj-cy) 30%, transparent); clip-path: polygon(0 0, calc(100% - var(--corte)) 0, 100% var(--corte), 100% 100%, 0 100%); }
 .co-aba__miolo { padding: 16px 20px 18px; background: var(--fj-casco); clip-path: polygon(0 0, calc(100% - var(--corte) + .4px) 0, 100% calc(var(--corte) - .4px), 100% 100%, 0 100%); }
-.co-aba:not(.co-aba--sem) .co-aba__borda { background: linear-gradient(to bottom, color-mix(in srgb, var(--fj-am) 85%, transparent) 0 1px, color-mix(in srgb, var(--fj-cy) 30%, transparent) 1px); }
+.co-aba:not(.co-aba--sem) .co-aba__borda { background: linear-gradient(to right, color-mix(in srgb, var(--fj-am) 85%, transparent), color-mix(in srgb, var(--fj-cy) 30%, transparent)) top / 100% 1px no-repeat, color-mix(in srgb, var(--fj-cy) 30%, transparent); }
 
 /* C · Faixa */
 .co-faixa { background: color-mix(in srgb, var(--fj-casco) 70%, transparent); }

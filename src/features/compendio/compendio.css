@@ -384,8 +384,9 @@
 /* Borda em duas camadas, para o corte não comer a borda. */
 .fj-livro-nota { --fj-nota-corte: 14px; margin-top: var(--hud-space-6) !important; }
 .fj-livro-par + .fj-livro-nota { margin-top: var(--hud-space-4) !important; }
-.fj-livro-nota__nome { display: inline-block; padding: 5px 14px 4px; background: color-mix(in srgb, var(--fj-am) 85%, transparent); font: 700 11px var(--fj-display); text-transform: uppercase; letter-spacing: 0.2em; color: var(--fj-abismo); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%); }
+.fj-livro-nota__nome { display: block; width: fit-content; padding: 5px 14px 4px; background: color-mix(in srgb, var(--fj-am) 85%, transparent); font: 700 11px var(--fj-display); text-transform: uppercase; letter-spacing: 0.2em; color: var(--fj-abismo); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%); }
 .fj-livro-nota__borda { padding: 1px; background: color-mix(in srgb, var(--fj-cy) 30%, transparent); clip-path: polygon(0 0, calc(100% - var(--fj-nota-corte)) 0, 100% var(--fj-nota-corte), 100% 100%, 0 100%); }
+.fj-livro-nota:not(.fj-livro-nota--sem-rotulo) .fj-livro-nota__borda { background: linear-gradient(to right, color-mix(in srgb, var(--fj-am) 85%, transparent), color-mix(in srgb, var(--fj-cy) 30%, transparent)) top / 100% 1px no-repeat, color-mix(in srgb, var(--fj-cy) 30%, transparent); }
 .fj-livro-nota__corpo { padding: 16px 20px 18px; background: var(--fj-casco); clip-path: polygon(0 0, calc(100% - var(--fj-nota-corte) + 0.4px) 0, 100% calc(var(--fj-nota-corte) - 0.4px), 100% 100%, 0 100%); }
 .fj-livro-nota__corpo > * + * { margin-top: var(--hud-space-3); }
 /* Verbete dentro do destaque: a caixa já é a linha; o verbete perde o filete e o fundo. */

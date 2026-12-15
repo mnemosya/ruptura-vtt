@@ -345,11 +345,21 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   // Com capa, a abertura vai para o herói (ver separarAbertura).
   const braxusV12 = capitulo?.versaoLivro !== "1.5" && capitulo?.notionPageId === PAGINA_BRAXUS_V12;
   const criacaoV15 = capitulo?.versaoLivro === "1.5" && capitulo.notionPageId === "4310a136355281f08064d19b08bde0e5";
-  const { abertura, corpo } = criacaoV15 && capitulo
+  const mundoEmRupturaV15 = capitulo?.versaoLivro === "1.5" && capitulo.notionPageId === "4310a13635528180965de6310cd03dbb";
+  const separacao = criacaoV15 && capitulo
     ? separarAbertura([...(capitulo.abertura ?? []), ...capitulo.blocos], 2)
     : capitulo?.abertura?.length
     ? { abertura: capitulo.abertura, corpo: capitulo.blocos }
     : capitulo?.capa ? separarAbertura(capitulo.blocos, braxusV12 ? 1 : undefined) : { abertura: [], corpo: capitulo?.blocos ?? [] };
+  const indiceTrechoMundo = mundoEmRupturaV15
+    ? separacao.corpo.findIndex(bloco => bloco.tipo === "paragrafo" && bloco.texto.map(trecho => trecho.texto).join("").trim().startsWith("Você ainda pode tentar outra coisa."))
+    : -1;
+  const abertura = indiceTrechoMundo >= 0
+    ? [...separacao.abertura, separacao.corpo[indiceTrechoMundo]]
+    : separacao.abertura;
+  const corpo = indiceTrechoMundo >= 0
+    ? separacao.corpo.filter((_, indice) => indice !== indiceTrechoMundo)
+    : separacao.corpo;
   function secoesDoCapitulo(pageId: string) {
     const raiz = capitulos.get(pageId);
     if (!raiz) return [];
