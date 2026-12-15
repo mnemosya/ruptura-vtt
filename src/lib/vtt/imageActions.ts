@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * Fronteira das imagens do VTT — arquivo novo, ao lado de
- * `sceneActions.ts`, porque o fluxo tem um passo que nenhuma outra ação
+ * Ações de imagens usadas pela mesa e pelos avatares.
+ * O fluxo tem um passo que nenhuma outra ação
  * da mesa tem: o browser fala com o Storage DIRETO, por uma capability
  * que este servidor emitiu.
  *
@@ -26,16 +26,16 @@
  */
 
 import "server-only";
-import { getScopedTableClient } from "@/lib/auth/scopedClient";
-import { resolveCampaignAccess } from "@/lib/campaign/access";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getScopedTableClient } from "../auth/scopedClient";
+import { resolveCampaignAccess } from "../campaign/access";
+import { getCurrentUser } from "../auth/session";
 import {
   ImagemIndisponivelError,
   assinarDownloadUrls,
   assinarUploadUrl,
   removerObjetoMarcado,
   validarEReencodar,
-} from "@/lib/vtt/imageService";
+} from "./imageService";
 
 export interface ResultadoAcao<T = undefined> {
   ok: boolean;

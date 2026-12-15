@@ -50,7 +50,7 @@ import {
 import {
   assinarImagensAction, cancelarUploadAction, criarImagemCenaAction,
   finalizarUploadCenaAction, reservarUploadAction,
-} from "../acoes/imageActions";
+} from "@/lib/vtt/imageActions";
 import {
   type ImagemPreparada, ImagemRecusadaError,
   enviarParaUrlAssinada, prepararImagem,

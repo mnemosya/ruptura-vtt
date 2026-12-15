@@ -11,7 +11,7 @@ build/
 .claude/
 
 # Sessão local do Playwright para browser checks autenticados (nunca commitar —
-# contém cookies de sessão). Ver scripts/dev/save-admin-session.ts.
+# contém cookies de sessão). Ver scripts/maintenance/save-admin-session.ts.
 .auth/
 
 # Referências locais de design do Console

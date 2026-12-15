@@ -24,7 +24,7 @@ import {
   SELO_ORIGEM, alturaEfetivaM, detalheDaImagem, efeitoDeExcluir, nomeDaImagem, origemDaImagem,
 } from "@/lib/vtt/imagemCena";
 import { MenuContextual, type ItemMenuContextual } from "../shell/MenuContextual";
-import type { AjusteImagemCena } from "../acoes/imageActions";
+import type { AjusteImagemCena } from "@/lib/vtt/imageActions";
 import { VisualizadorImagem, type ItemVisualizador } from "./VisualizadorImagem";
 import "./imagens.css";
 

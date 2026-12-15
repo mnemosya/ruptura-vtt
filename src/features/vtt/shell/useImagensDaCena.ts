@@ -52,7 +52,7 @@ import {
   moverImagemCenaAction,
   removerImagemCenaAction,
   reservarUploadAction,
-} from "../acoes/imageActions";
+} from "@/lib/vtt/imageActions";
 import {
   type ImagemBiblioteca,
   type ImagemCena,

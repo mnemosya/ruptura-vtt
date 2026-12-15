@@ -8,6 +8,7 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
+    "verify:structure": "node scripts/maintenance/verificar-estrutura.mjs",
     "db:migrate": "tsx scripts/database/apply-migration.ts",
     "db:replay": "tsx scripts/database/replay-migrations.mjs",
     "db:verificar-replay": "tsx tests/integration/check-replay-vs-remoto.mjs",

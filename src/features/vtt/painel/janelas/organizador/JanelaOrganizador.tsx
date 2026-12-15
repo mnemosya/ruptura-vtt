@@ -38,7 +38,7 @@ import type { Ficha } from "@/lib/campaign/fichasDoOrganizador";
 import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from "./markdown";
 import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
 import { listarCenasAction, listarPastasAction } from "@/features/vtt/acoes/sceneActions";
-import { assinarImagensAction } from "@/features/vtt/acoes/imageActions";
+import { assinarImagensAction } from "@/lib/vtt/imageActions";
 import { EVENTO_ABRIR_ORGANIZADOR, porNoMapa, tirarPedidoOrganizador } from "@/features/vtt/handouts/mime";
 import "./organizador.css";
 

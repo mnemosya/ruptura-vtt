@@ -19,7 +19,7 @@ import {
   lerPagina, salvarPagina, listarEntregas, entregarHandout, personagensDaMesa,
   type DocHandout, type EntregaHandout, type PersonagemDaMesa,
 } from "@/lib/campaign/narrativeActions";
-import { lerBibliotecaImagensAction } from "@/features/vtt/acoes/imageActions";
+import { lerBibliotecaImagensAction } from "@/lib/vtt/imageActions";
 import { enviarImagem, urlDaImagem } from "../editor/ImagemBloco";
 import { PELES, resolvePele, TIPO } from "./peles";
 import { ADDS, BAR, docInicial, F4, fNeutro, ICS, ESTR, LIVRE, nomeDaPele } from "./partes";

@@ -144,7 +144,7 @@ export async function promoverAvatarPessoal(characterId: string): Promise<void> 
 async function enviarAvatarParaCampanha(campaignId: string, characterId: string, bytes: Buffer): Promise<boolean> {
   // Import tardio: o módulo de ações de imagem é "use server" e puxa o resto do VTT.
   const { reservarUploadAction, finalizarUploadAvatarAction, definirAvatarPersonagemAction, cancelarUploadAction } =
-    await import("../../features/vtt/acoes/imageActions");
+    await import("../vtt/imageActions");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const reserva = await reservarUploadAction(campaignId, sha256, "avatar", null, characterId);
   if (!reserva.ok || !reserva.dados) return false;

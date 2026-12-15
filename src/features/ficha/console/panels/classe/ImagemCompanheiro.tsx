@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado } from "@/lib/vtt/imagePreparation";
-import { cancelarUploadAction, definirImagemCompanheiroAction, finalizarUploadCompanheiroAction, lerImagemCompanheiroAction, reservarUploadAction } from "@/features/vtt/acoes/imageActions";
+import { cancelarUploadAction, definirImagemCompanheiroAction, finalizarUploadCompanheiroAction, lerImagemCompanheiroAction, reservarUploadAction } from "@/lib/vtt/imageActions";
 
 type Mesa = { campaignId: string; characterId: string } | null | undefined;
 type Recorte = { x: number; y: number; tamanho: number };

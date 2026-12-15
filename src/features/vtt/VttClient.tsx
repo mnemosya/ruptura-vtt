@@ -160,7 +160,7 @@ import {
   definirRetratoImagemAction,
   finalizarUploadRetratoAction,
   reservarUploadAction,
-} from "./acoes/imageActions";
+} from "@/lib/vtt/imageActions";
 import { enviarParaUrlAssinada, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { PainelVtt } from "./painel/PainelVtt";
 import {

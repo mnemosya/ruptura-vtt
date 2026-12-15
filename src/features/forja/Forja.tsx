@@ -18,7 +18,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { CatalogosCriacaoV12 } from "@/features/vtt/acoes/criacaoV12Actions";
 import { ANTECEDENTE_PERSONALIZADO_ID, RANKINGS_V12, REGIOES_V12, escolhasDoAvancoV12, perfisAtributosV12, resolveClassResourceV12, type AttributeIdV12, type ClassContentV12, type DraftV12, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
 import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
-import { cancelarUploadAction, definirAvatarPersonagemAction, finalizarUploadAvatarAction, reservarUploadAction } from "@/features/vtt/acoes/imageActions";
+import { cancelarUploadAction, definirAvatarPersonagemAction, finalizarUploadAvatarAction, reservarUploadAction } from "@/lib/vtt/imageActions";
 import { enviarAvatarPessoalAction } from "@/features/vtt/acoes/avatarPessoalActions";
 import { REGIOES } from "./acervo/regioes";
 import { CLASSES_ACERVO } from "./acervo/classes";

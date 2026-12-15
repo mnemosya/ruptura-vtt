@@ -37,7 +37,7 @@ import {
   finalizarUploadAvatarAction,
   lerAvatarAssinadoAction,
   reservarUploadAction,
-} from "@/features/vtt/acoes/imageActions";
+} from "@/lib/vtt/imageActions";
 import { JanelaRetratoToken } from "./JanelaRetratoToken";
 import { estiloTokenDe } from "@/lib/vtt/estiloToken";
 import { ConsoleWindow } from "./ConsoleWindow";

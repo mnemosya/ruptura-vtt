@@ -47,7 +47,7 @@ import {
   definirRetratoUrlAction,
   finalizarUploadRetratoAction,
   reservarUploadAction,
-} from "../acoes/imageActions";
+} from "@/lib/vtt/imageActions";
 
 export interface PropsEditorRetratoToken {
   campaignId: string;

@@ -13,7 +13,7 @@ import { ImageIcon, ImageUp, Trash2, X } from "lucide-react";
 import { MenuContexto, type MenuContextoEstado } from "../MenuContexto";
 import {
   assinarImagensAction, cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction,
-} from "@/features/vtt/acoes/imageActions";
+} from "@/lib/vtt/imageActions";
 import { enviarParaUrlAssinada, prepararImagem, validarArquivo } from "@/lib/vtt/imagePreparation";
 import type { TamanhoImagem } from "./extensoes";
 

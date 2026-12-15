@@ -41,7 +41,7 @@ import { BandejaDados } from "../dados3d/RoladorDados";
 import { enviarMensagemChatAction, excluirCardAction, fixarCardAction, lerContextoChatAction, lerOpcoesComandoChatV2Action, type ContextoChatPainel, type OpcoesComandoChat } from "./acoes/chatPainel";
 import { ItemFeedComMenu, cardTemMenu, resumoDoCartao, type AcoesMenuCard } from "./feed/MenuCard";
 import { DialogoConfirmar } from "./ui/Dialogo";
-import { cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction } from "../acoes/imageActions";
+import { cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction } from "@/lib/vtt/imageActions";
 import { ImagemRecusadaError, enviarParaUrlAssinada, prepararImagem, validarArquivo } from "@/lib/vtt/imagePreparation";
 import { lerContextoRolagemAction, registrarRolagemLivreAction, registrarRolagemPericiaAction, type FichaRolagem } from "./acoes/rolagemPainel";
 import { lerComandoRolagem, type ComandoRolagem } from "./feed/comandoRolagem";
