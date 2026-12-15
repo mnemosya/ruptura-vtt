@@ -28,13 +28,13 @@ import {
 import { DISTORCOES_IDENTIDADE, quantidadeDistorcoesIdentidade } from "@/lib/character/identityDistortions";
 import { FAMILIAS_MARCA, MARCAS_RUPTURA, TIPOS_TRACO, marcaPorId, tracoPorDados } from "@/lib/rulesetV12/ruptura";
 import { useRolarNaMesa } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import type { ConsoleApi } from "../types";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { COR_FAMILIA, COR_TIPO_TRACO, FUNDO_FAMILIA, FUNDO_TIPO_TRACO, ICONE_MARCA, ICONE_TIPO_TRACO, ICONE_DISTORCAO, DISTORCAO_ESPACO, romano } from "./ruptura/iconesMarca";
 import { RodaTracos, type EscolhaTraco } from "./ruptura/RodaTracos";
 import { rotulo as rotuloVertente } from "./MagiasPanel";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import "./hud/hud-base.css";
 import "./hud/ruptura.css";
 

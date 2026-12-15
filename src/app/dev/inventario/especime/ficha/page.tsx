@@ -1,6 +1,6 @@
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import "@/app/_design/vtt-chassi.css";
-import "@/app/_design/console.css";
+import "@/styles/vtt-chassi.css";
+import "@/styles/console.css";
 import "@/app/mesas/[campaignId]/vtt/_painel/painel.css";
 import "@/app/mesas/[campaignId]/vtt/_tema/janelas-f.css";
 import "@/app/mesas/[campaignId]/vtt/_tema/janela-dados.css";

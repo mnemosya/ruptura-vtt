@@ -9,7 +9,7 @@ import "@/app/mesas/[campaignId]/vtt/_tema/barras-contextuais.css";
 import "@/app/mesas/[campaignId]/vtt/_painel/painel.css";
 // O HUD do token entra reaproveitando o harness de `/dev/vtt-hud`, que
 // traz a própria folha de estilo do palco de mentira dele.
-import "@/app/_design/console.css";
+import "@/styles/console.css";
 // NÃO importar mesa.css / app.css / auth.css aqui. Cada uma dessas
 // folhas assume que é DONA do documento — `.rv-seg-btn` é `flex: 1`,
 // `.auth-submit-btn` é `width: 100%`, e auth.css ainda ancora

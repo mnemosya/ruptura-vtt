@@ -5,7 +5,7 @@
  * por todos os cards, abas e janelas internas.
  *
  * Não é um sistema de design novo. É a MESMA linguagem do Console do
- * Personagem (`src/app/_design/console.css`), extraída para os
+ * Personagem (`src/styles/console.css`), extraída para os
  * componentes que o painel precisa e que o Console não expõe como
  * primitiva reutilizável:
  *

@@ -24,7 +24,7 @@ import { Check, Chevron, Cross, Dice, DoubleCheck, Half, Warn } from "./icones";
 import { X } from "lucide-react";
 import "./seletor.css";
 import type { TableLogVisibility } from "@/lib/table";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 
 /* ---- tokens do design ------------------------------------------- */
 
@@ -459,7 +459,7 @@ export function FaixaResultado({ r, nota, testIdTotal }: {
 /*  (`.rv-fp` em `vtt.css`), aqui em estilo inline.                     */
 /*                                                                     */
 /*  Por que inline e não a classe: `vtt.css` (e os tokens de           */
-/*  `_design/vtt-chassi.css` que ela importa) só é carregada nas rotas */
+/*  `styles/vtt-chassi.css` que ela importa) só é carregada nas rotas */
 /*  do VTT. O Console também roda em `/ficha` e no harness da ficha,   */
 /*  onde aquelas variáveis não existem — usar a classe ali daria uma   */
 /*  janela sem cor nenhuma. Os valores abaixo são os MESMOS da folha,  */

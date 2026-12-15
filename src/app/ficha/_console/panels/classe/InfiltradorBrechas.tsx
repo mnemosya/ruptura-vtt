@@ -7,7 +7,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "@/app/ficha/_console/types";
 import { classResource, readClassPlay, reached, FONTES_BRECHA, USOS_BRECHA, type ClassCommand, type RegistroBrecha } from "@/lib/character/classManagement";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import infiltrador from "../../../../../../content/v12/db_classe_infiltrador_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import "./ancoraRede.css";

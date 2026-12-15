@@ -1,7 +1,7 @@
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import "@/app/_design/mesa.css";
+import "@/styles/mesa.css";
 import "@/app/mesas/[campaignId]/vtt/vtt.css";
-import "@/app/_design/console.css";
+import "@/styles/console.css";
 import "@/app/mesas/[campaignId]/vtt/_tema/area-compacta.css";
 import "@/app/mesas/[campaignId]/vtt/_tema/barras-contextuais.css";
 import "@/app/mesas/[campaignId]/vtt/_tema/janela-anotacoes-areas.css";

@@ -14,8 +14,8 @@ import { deriveItemProperties } from "@/lib/character/inventory";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import "./hud/hud-base.css";
 import "./hud/surto.css";
-import { oxanium } from "@/app/_design/oxanium";
-import { Plus as ConsolePlus } from "@/app/_design/icons";
+import { oxanium } from "@/styles/oxanium";
+import { Plus as ConsolePlus } from "@/components/icons/icons";
 import type { RupturaRollResult } from "@/lib/dice/types";
 import {
   DISPLAY, DadosRolados, FaixaResultado, GroupLabel, INK, INK_FAINT, Leitura, MONO,
@@ -24,7 +24,7 @@ import {
 import type { InventoryItemInstance, ItemContent } from "@/lib/character";
 import { BODY_SLOT_LABELS, itensCompativeisComSlot, type BodySlotId } from "../slots";
 import { useCentroDoConsole } from "../useCentroDoConsole";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import type { ConsoleApi } from "../types";
 import { descricaoDoDano } from "./InventarioPanel";
 

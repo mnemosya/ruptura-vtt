@@ -1,5 +1,5 @@
 /**
- * Browser check da LINGUAGEM DE MOVIMENTO (`src/app/_design/motion.css`).
+ * Browser check da LINGUAGEM DE MOVIMENTO (`src/styles/motion.css`).
  *
  * Por que existe: as afirmações que a fase de motion faz são todas
  * temporais ("o painel sai em 150ms", "o véu sai junto", "o esqueleto

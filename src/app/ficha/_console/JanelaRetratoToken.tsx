@@ -16,12 +16,12 @@ import "./envioImagem.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, X } from "lucide-react";
-import { useCamada } from "@/app/_design/camadas";
-import { TokenMoldurado, molduraPorId } from "@/app/_design/MolduraToken";
+import { useCamada } from "@/hooks/camadas";
+import { TokenMoldurado, molduraPorId } from "@/components/ui/MolduraToken";
 import { MOLDURAS_TOKEN, CORES_MOLDURA } from "@/lib/vtt/moldurasToken";
 import { ESTILO_TOKEN_PADRAO, corDoEstilo, type EstiloToken } from "@/lib/vtt/estiloToken";
 import "./retratoToken.css";
-import { SeletorCor } from "@/app/_design/SeletorCor";
+import { SeletorCor } from "@/components/ui/SeletorCor";
 
 /** Os limites do zoom do mapa (`ZOOM_MIN`/`ZOOM_MAX` do VttClient). */
 const MAPA_ZOOM_MIN = 0.5;

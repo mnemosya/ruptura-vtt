@@ -2,7 +2,7 @@
 
 /*
  * Linguagem de movimento (`motion.css`) importada AQUI, e não só nas
- * folhas HUD, porque os boundaries globais (`src/app/_boundaries/*`,
+ * folhas HUD, porque os boundaries globais (`src/components/layout/boundaries/*`,
  * `loading.tsx`/`error.tsx` raiz) renderizam FORA de `.rm-root`,
  * `.ra-root` e `.rv-root` — servem /admin, /join e /login, que não
  * carregam nenhuma das três folhas. Sem este import, o `BootPanel`
@@ -22,11 +22,11 @@
  * faltando porque alguém mexeu neste arquivo. O bundler resolve o mesmo
  * módulo uma vez só.
  */
-@import "./_design/motion.css";
-@import "./_design/veuDeEntrada.css";
+@import "../styles/motion.css";
+@import "../styles/veuDeEntrada.css";
 /* Reservas com a medida das fontes de verdade (sem salto quando elas chegam). */
-@import "./_design/fontes-reserva.css";
-@import "./_design/dica.css";
+@import "../styles/fontes-reserva.css";
+@import "../styles/dica.css";
 
 :root {
   color-scheme: dark;
@@ -34,7 +34,7 @@
 
 /*
  * Esc esconde as dicas de hover/foco feitas só de CSS até o mouse ou o
- * foco irem para outro elemento (`_design/camadas.ts` põe e tira o
+ * foco irem para outro elemento (`hooks/camadas.ts` põe e tira o
  * atributo). É o "dispensável sem mover o ponteiro" da WCAG 1.4.13.
  * `visibility` não mexe no layout nem na opacidade do botão (o balão
  * continua opaco quando volta).

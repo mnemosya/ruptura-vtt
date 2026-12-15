@@ -15,8 +15,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Campaign } from "@/lib/table";
-import { usePresence } from "@/app/_design/usePresence";
-import { Check, Spinner, X } from "@/app/_design/icons";
+import { usePresence } from "@/hooks/usePresence";
+import { Check, Spinner, X } from "@/components/icons/icons";
 import {
   criarConviteAction,
   enviarConviteAction,
@@ -26,7 +26,7 @@ import {
   type DadosJogadoresConvites,
 } from "../[campaignId]/vtt/_painel/acoes/administracaoPainel";
 import { capaDaCampanha } from "./parts";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 
 /**
  * Remover/Revogar → Confirmar → spinner, empilhados (`.v1-rotulos`): o botão

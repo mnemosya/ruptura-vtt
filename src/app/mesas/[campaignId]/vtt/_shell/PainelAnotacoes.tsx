@@ -18,7 +18,7 @@ import { HexColorInput, HexColorPicker } from "react-colorful";
 import { Pencil, Type } from "lucide-react";
 import { JanelaFerramenta } from "./JanelaFerramenta";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, type CorAnotacao, type CorPredefinida } from "../_dominio/anotacoes";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 
 const assinarNada = () => () => {};
 /**

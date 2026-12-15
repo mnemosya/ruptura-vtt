@@ -22,7 +22,7 @@
  * exatamente a camada que a janela vai ocupar. `mo-scope` fica para os
  * tokens `--mo-*` do `BootPanel` resolverem — `motion.css` é global.
  */
-import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 
 export default function PerfilModalLoading() {
   return (

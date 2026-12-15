@@ -29,18 +29,18 @@ import { createCampaignWithMetadata } from "@/lib/campaign/metadataActions";
 import type { Campaign } from "@/lib/table";
 import type { OnlineSession } from "@/lib/campaign/onlineSessionActions";
 import { usePushToast } from "./_global/GlobalShell";
-import { usePresence } from "@/app/_design/usePresence";
+import { usePresence } from "@/hooks/usePresence";
 import { capaDaCampanha, nomeDaRegiao, relativeTime } from "./_global/parts";
 import { RANKINGS_V12, REGIOES_V12, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
 import { textoDeParticipantes } from "./_global/participantes";
-import { AlertTriangle, RotateCw, Search, Spinner, X } from "@/app/_design/icons";
-import { AvatarUsuario } from "@/app/_design/AvatarUsuario";
+import { AlertTriangle, RotateCw, Search, Spinner, X } from "@/components/icons/icons";
+import { AvatarUsuario } from "@/components/ui/AvatarUsuario";
 import { ConvitesModal } from "./_global/ConvitesModal";
 import { EnvioImagem, type RecorteEnvio } from "@/app/ficha/_console/EnvioImagem";
 import { prepararRecorte } from "@/lib/vtt/imagePreparation";
 import { CortinaDaMesa } from "./_global/CortinaDaMesa";
-import { useCamada } from "@/app/_design/camadas";
-import { ehEnter } from "@/app/_design/teclado";
+import { useCamada } from "@/hooks/camadas";
+import { ehEnter } from "@/components/ui/teclado";
 import { dataHoraDaMesa } from "@/lib/datas";
 
 /** Um personagem de jogador no elenco do destaque. */

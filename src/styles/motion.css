@@ -237,7 +237,7 @@
    `:disabled` do mesmo primitivo.
 
    Rotação compartilhada. NÃO desenha um spinner: o desenho vem do
-   ícone `Spinner` de `_design/icons.tsx`, o mesmo que /login e o
+   ícone `Spinner` de `components/icons/icons.tsx`, o mesmo que /login e o
    dashboard já usam. A primeira versão desenhava um círculo em CSS
    (`border-radius: 50%` + borda com um lado transparente) e virava um
    terceiro spinner no produto, com outro traço e outro raio que os dois

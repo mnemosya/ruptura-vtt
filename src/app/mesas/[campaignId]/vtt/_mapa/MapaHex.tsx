@@ -108,8 +108,8 @@ import { type PontoAxial, mundoParaAxial } from "../_dominio/escalaMapa";
 import { type CantoImagem, CamadaImagens } from "./CamadaImagens";
 import { type ImagemCena, alturaEfetivaM, pxPorMetro, retanguloDaImagem } from "../_dominio/imagemCena";
 import { useAnimacaoToken } from "./useAnimacaoToken";
-import { CORES_VERTENTE } from "@/app/_design/coresVertente";
-import { ehEnter } from "@/app/_design/teclado";
+import { CORES_VERTENTE } from "@/styles/coresVertente";
+import { ehEnter } from "@/components/ui/teclado";
 
 /** Anel e selo de quem já agiu na janela — neutro, sem a cor do lado. */
 const COR_JA_AGIU = "#5f7492";
@@ -199,7 +199,7 @@ export interface EstadoVisualToken {
   origemDeAura: boolean;
 }
 
-/* A PALETA DAS VERTENTES vem de `_design/coresVertente.ts`, a mesma
+/* A PALETA DAS VERTENTES vem de `styles/coresVertente.ts`, a mesma
    fonte da Forja de Refratário. */
 const COR_VERTENTE: Record<TokenApresentacao["vertente"], string> = CORES_VERTENTE;
 

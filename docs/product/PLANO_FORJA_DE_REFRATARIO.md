@@ -159,7 +159,7 @@ Com a Forja pronta, levantar o que vale para o VTT inteiro (Oxanium nos headings
 
 - **Fase 0 — entregue.** Token, mapa, Gerenciador de Token, ficha e CSS usam `biotica`/`cognitiva`/`energetica`. A leitura do token converte os nomes antigos. **Pendente:** aplicar `supabase/migrations/20261002120000_vtt_token_vertentes_v12.sql` **depois** do deploy desse código (o código anterior não reconhece os nomes novos).
 - **Fase 1 — entregue em `/dev/forja`.** A Forja vive em `src/app/mesas/[campaignId]/vtt/_forja/` com CSS próprio (`forja.css`, sem Tailwind) e ainda não substitui o assistente da mesa. Decisões tomadas na conversão:
-  - a paleta das Vertentes virou fonte única (`src/app/_design/coresVertente.ts`), usada pelo mapa e pela Forja;
+  - a paleta das Vertentes virou fonte única (`src/styles/coresVertente.ts`), usada pelo mapa e pela Forja;
   - as durações longas do protótipo (entrada `boot`, varreduras) ficaram, com as curvas do app; `prefers-reduced-motion` desliga o que é contínuo;
   - os breakpoints são de contêiner, para a Forja funcionar dentro da mesa;
   - as imagens usadas viraram WebP em `public/forja/` (de ~45 MB para ~1,9 MB), porque o build não pode depender dos PNGs do protótipo, que estão em Git LFS. As URLs do Unsplash continuam em espera;
@@ -186,8 +186,8 @@ Com a Forja pronta, levantar o que vale para o VTT inteiro (Oxanium nos headings
 
 - **Fase 5 — entregue.** Atalhos Q (voltar), E (confirmar; no último passo, Selar) e U (avatar), ignorados enquanto se digita ou com uma janela aberta. Abaixo de 1280px o menu vira uma faixa de passos no topo (só o atual mostra o nome; os outros têm o nome no `title`). Os losangos de estado são lidos como "concluído/pendente" pelo leitor de tela. O resto de 3.6 já vinha das fases anteriores.
 
-- **Fase 6 — em andamento.** A marca RUPTURA da tela de título virou componente do design system (`src/app/_design/Marca.tsx` + `marca.css`, prefixo `ds-marca`): letras em gelo, brilho ciano e eco com glitch (laranja na Forja, ciano no resto). Já usada na Forja e na tela de login. A Oxanium saiu da pasta da Forja para `src/app/_design/oxanium.ts`.
-  - Área autenticada com o visual da Forja (`src/app/_design/areaGlobal.css`, camada `.ag` sobre `app.css`): menu em grupos numerados com sublinhado âmbar, marca na barra lateral, placa de perfil chanfrada, títulos em gelo com brilho, destaque "Retomar operação" (sessão em andamento ou a última), cartões com a arte da região e cartão tracejado de nova campanha, painéis de vidro. Revisão sem login em `/dev/area`.
+- **Fase 6 — em andamento.** A marca RUPTURA da tela de título virou componente do design system (`src/components/ui/Marca.tsx` + `marca.css`, prefixo `ds-marca`): letras em gelo, brilho ciano e eco com glitch (laranja na Forja, ciano no resto). Já usada na Forja e na tela de login. A Oxanium saiu da pasta da Forja para `src/styles/oxanium.ts`.
+  - Área autenticada com o visual da Forja (`src/styles/areaGlobal.css`, camada `.ag` sobre `app.css`): menu em grupos numerados com sublinhado âmbar, marca na barra lateral, placa de perfil chanfrada, títulos em gelo com brilho, destaque "Retomar operação" (sessão em andamento ou a última), cartões com a arte da região e cartão tracejado de nova campanha, painéis de vidro. Revisão sem login em `/dev/area`.
   - Região da campanha: coluna `campaigns.regiao` (`20261002150000_campanha_regiao.sql`, aplicada), escolhida ao criar a campanha ou nas Configurações da mesa. Dá a arte do cartão e o segundo idioma na Forja, que deixa de perguntar.
 
 ## 6. Em espera

@@ -10,7 +10,7 @@ const pasta = ".cache/compendio-v15/pilotos";
 mkdirSync(pasta, {recursive:true});
 const vtt = "src/app/mesas/[campaignId]/vtt";
 const ler = arquivo => readFileSync(arquivo,"utf8");
-const css = ["src/app/_design/tokens.css","src/app/_design/console.css",vtt+"/_forja/forja.css",
+const css = ["src/styles/tokens.css","src/styles/console.css",vtt+"/_forja/forja.css",
   vtt+"/_compendio/compendio.css","src/app/ficha/_console/textoComRegras.css"].map(ler).join("\n");
 const fontes = [];
 if (existsSync(".next/static/css")) {

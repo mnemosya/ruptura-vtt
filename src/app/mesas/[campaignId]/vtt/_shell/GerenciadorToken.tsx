@@ -47,7 +47,7 @@ import { type LadoToken, type VertenteToken } from "../_dominio/tokenApresentaca
 import { GAP_LATERAL } from "../_ferramentas/janelasPreferencias";
 import { prepararRecorteQuadrado, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 
 export interface ValoresFormularioToken {
   nome: string;

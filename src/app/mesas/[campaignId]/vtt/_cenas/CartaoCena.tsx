@@ -32,7 +32,7 @@ import {
   Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, Copy,
   Loader2, MonitorPlay, MoreVertical, Pencil, SlidersHorizontal, Trash2, Users, UsersRound, X,
 } from "lucide-react";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 import { useDicaPortal } from "../_painel/ui/DicaPortal";
 import type {
   CartaoCena as DadosCartaoCena, ModoDuplicacao, PosicaoJogador,

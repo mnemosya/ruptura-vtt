@@ -316,7 +316,7 @@
    Em rota lenta isso lê como clique perdido, e a reação natural do
    usuário é clicar de novo.
 
-   O sinal vem de `<LinkPending>` (src/app/_design/NavPending.tsx), que
+   O sinal vem de `<LinkPending>` (src/components/layout/NavPending.tsx), que
    lê `useLinkStatus` do próprio Next — sem estado global, sem
    biblioteca, sem tocar no roteamento. Ele monta `.mo-linkflag` (um
    marcador que não pinta nada) DENTRO do link enquanto a navegação está

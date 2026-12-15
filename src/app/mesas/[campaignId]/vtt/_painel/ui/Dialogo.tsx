@@ -17,10 +17,10 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { BotaoTecnico } from "./primitivas";
 import type { Acento } from "./primitivas";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 
 function useMoldura(aoFechar: () => void, aberto: boolean) {
   const ref = useRef<HTMLDivElement>(null);

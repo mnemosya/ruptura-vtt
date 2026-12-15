@@ -1,7 +1,7 @@
 /**
  * Constantes de tempo do painel de carregamento (`BootPanel`) e da
  * SOBREPOSIÇÃO que garante a duração mínima dele — `BootMinDurationOverlay`,
- * em `_boundaries/BootMinDurationOverlay.tsx`.
+ * em `components/layout/boundaries/BootMinDurationOverlay.tsx`.
  *
  * ── Duas versões anteriores, e por que as duas quebraram ──────────────
  * A ideia original era coordenar a duração mínima através da fronteira

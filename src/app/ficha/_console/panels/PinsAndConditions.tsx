@@ -10,7 +10,7 @@
  */
 
 import { X } from "lucide-react";
-import { Plus } from "@/app/_design/icons";
+import { Plus } from "@/components/icons/icons";
 import type { ConsoleApi, ConsolePin } from "../types";
 import { visualDaCondicao } from "./condicoesVisual";
 import { CabecalhoModulo } from "./CabecalhoModulo";

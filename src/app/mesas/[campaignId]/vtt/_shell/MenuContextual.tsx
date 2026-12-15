@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 
 export interface ItemMenuContextual {
   id: string;

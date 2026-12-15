@@ -9,7 +9,7 @@
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { Especimes } from "../Especimes";
 import { lerItens } from "../lerItens";
-import "@/app/_design/mesa.css";
+import "@/styles/mesa.css";
 import "../especime.css";
 
 export const dynamic = "force-dynamic";

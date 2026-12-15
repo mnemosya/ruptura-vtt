@@ -1,6 +1,6 @@
 "use client";
 
-import { SectionError } from "@/app/_boundaries/SectionError";
+import { SectionError } from "@/components/layout/boundaries/SectionError";
 
 export default function MesasError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (

@@ -36,7 +36,7 @@ import { ProvedorJanelasDaMesa } from "../vtt/_shell/JanelasDaMesa";
 import { ProvedorMesaDados } from "../vtt/_dados3d/ContextoMesaDados";
 import { ProvedorTrilhaDaMesa } from "./TrilhaDaMesa";
 import { OnlineSessionProvider } from "./OnlineSessionProvider";
-import "@/app/_design/mesa.css";
+import "@/styles/mesa.css";
 
 /** O cursor HUD sai de cena para quem pediu menos movimento. */
 function useCursorHabilitado(): boolean {

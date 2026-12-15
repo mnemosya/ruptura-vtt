@@ -12,7 +12,7 @@
 
 import Link from "next/link";
 import { readUserProfile } from "@/lib/campaign/userProfileActions";
-import { Users } from "@/app/_design/icons";
+import { Users } from "@/components/icons/icons";
 import { PerfilAvatar } from "./PerfilAvatar";
 import "./perfil.css";
 

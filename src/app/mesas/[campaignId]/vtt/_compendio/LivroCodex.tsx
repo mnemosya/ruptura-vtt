@@ -13,8 +13,8 @@ import { createPortal } from "react-dom";
 import type { BlocoCompendio, CapituloCompendio } from "@/lib/compendio/tipos";
 import { CabecalhoCodex, Shell, useIndiceAtivo } from "../_forja/Codex";
 import { Key, Mono } from "../_forja/ui";
-import { oxanium } from "@/app/_design/oxanium";
-import { useCamada } from "@/app/_design/camadas";
+import { oxanium } from "@/styles/oxanium";
+import { useCamada } from "@/hooks/camadas";
 import "../_forja/forja.css";
 import "./compendio.css";
 import { abrirCapituloAction, enviarSelecaoAoChatAction, enviarTrechoAoChatAction, listarCapitulosAction, textosDoLivroAction } from "./acoes";
@@ -37,7 +37,7 @@ import {
   type LinhaCapitulo,
 } from "./modelo";
 import { localizarAncora, resolverCorrespondencia } from "@/lib/compendio/referencias";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 
 const CHAVE_ULTIMO_LIDO = "ruptura:compendio:ultimo";
 const SEM_ABERTOS = new Set<string>();

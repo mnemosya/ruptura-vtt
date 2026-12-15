@@ -8,7 +8,7 @@
  *   - CORES: as do app (mesa/console). Exceções decididas: o laranja do
  *     protótipo fica como `--fj-am`, só aqui, e os títulos mantêm o
  *     "ice" do protótipo (`--fj-gelo`). Vertentes vêm da paleta única
- *     (`_design/coresVertente.ts`), pelas variáveis `--vc`/`--vc-brilho`.
+ *     (`styles/coresVertente.ts`), pelas variáveis `--vc`/`--vc-brilho`.
  *   - ESPAÇO, CHANFRO: as escalas `--hud-*` de `tokens.css`.
  *   - TIPO: Oxanium nos títulos (do protótipo); Exo 2 e JetBrains
  *     Mono do app no corpo e nos rótulos. Nenhum texto abaixo de 10px.
@@ -20,7 +20,7 @@
  * viewport: a Forja vai abrir dentro da mesa, que não é a janela toda.
  * Os modais (Códex) são fixos na tela e usam viewport.
  */
-@import "../../../../_design/tokens.css";
+@import "../../../../../styles/tokens.css";
 
 /* ════════════════════════ TOKENS E BASE ════════════════════════ */
 

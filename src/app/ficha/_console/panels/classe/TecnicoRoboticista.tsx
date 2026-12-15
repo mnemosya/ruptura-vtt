@@ -5,7 +5,7 @@ import type { ConsoleApi } from "@/app/ficha/_console/types";
 import type { CompanionModelAcao, CompanionModelSummary } from "@/lib/character/companionModels";
 import type { ClassPlayState } from "@/lib/character/classManagement";
 import { paDaMaquina, unidade, INTRUSAO, type TecnicoAcao } from "@/lib/character/tecnicoTela";
-import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import companheiros from "../../../../../../content/v12/db_mercado_companheiros_v1_2.json";
 import { Painel } from "./painelClasse";
 import type { ChipSub, ModSub } from "./tecnicoSub";

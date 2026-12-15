@@ -23,21 +23,21 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LinkPending, NavPendingProvider } from "@/app/_design/NavPending";
-import { BootMinDurationOverlay } from "@/app/_boundaries/BootMinDurationOverlay";
+import { LinkPending, NavPendingProvider } from "@/components/layout/NavPending";
+import { BootMinDurationOverlay } from "@/components/layout/boundaries/BootMinDurationOverlay";
 import { setAppearOffline } from "@/lib/campaign/presencePreferenceActions";
 import { heartbeatAccountPresence } from "@/lib/campaign/accountPresenceActions";
 import { signOut, updateVisualPrefs } from "@/lib/auth/actions";
 import {
   AlertTriangle, BookText, CheckCircle, ChevronDown, Eye, EyeOff, LayoutGrid, LogOut,
   Plus, Spinner, Ticket, UserCog, Users, X,
-} from "@/app/_design/icons";
-import "@/app/_design/app.css";
-import "@/app/_design/areaGlobal.css";
-import "@/app/_design/areaV1.css";
-import { MarcaRuptura } from "@/app/_design/Marca";
-import { oxanium } from "@/app/_design/oxanium";
-import { teko } from "@/app/_design/teko";
+} from "@/components/icons/icons";
+import "@/styles/app.css";
+import "@/styles/areaGlobal.css";
+import "@/styles/areaV1.css";
+import { MarcaRuptura } from "@/components/ui/Marca";
+import { oxanium } from "@/styles/oxanium";
+import { teko } from "@/styles/teko";
 
 export type NavKey = "campaigns" | "characters" | "compendium" | "account";
 

@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RANKINGS_V12, VERTENTES_V12, type AttributeIdV12, type RankingV12 } from "@/lib/rulesetV12";
 import { avancarRankingV12Action, lerAvancoV12Action, type PacoteAvancoV12 } from "../_acoes/evolucaoV12Actions";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 
 const ATRIBUTOS: { id: AttributeIdV12; nome: string }[] = [
   { id: "corpo", nome: "Corpo" }, { id: "mente", nome: "Mente" }, { id: "animo", nome: "Ânimo" },

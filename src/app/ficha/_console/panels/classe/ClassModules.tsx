@@ -14,7 +14,7 @@ import { MachineRoster } from "./MachineRoster";
 import { TreatmentRoster } from "./TreatmentRoster";
 import skillRules from "../../../../../../content/db_regras_personagem_normalizado_v1_4.json";
 import { ModulePlaybook } from "./ModulePlaybook";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import "./classPolish.css";
 import { GameRepertoire } from "./GameRepertoire";
 import { TextoComRegras } from "@/app/ficha/_console/TextoComRegras";

@@ -16,9 +16,9 @@ import {
   Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle,
   Copy, CornerDownRight, FileDown, FileUp, FileUser, FolderDown, Hash, MonitorPlay, PanelRightOpen, Pin, PinOff, Plus, Send, Unlink,
 } from "lucide-react";
-import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { MenuContexto, type ItemContexto, type MenuContextoEstado } from "./MenuContexto";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import {
   buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarLixeira, listarPaginas, moverPagina,
   previaPagina, lerFichas, associarFicha, desassociarFicha, definirNaoConta, registrarSessao, type InfoSessao,

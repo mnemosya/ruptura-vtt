@@ -19,8 +19,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Pipette } from "lucide-react";
-import { useCamada } from "./camadas";
-import "./seletor-cor.css";
+import { useCamada } from "@/hooks/camadas";
+import "@/styles/seletor-cor.css";
 
 type Hsv = { h: number; s: number; v: number };
 

@@ -32,7 +32,7 @@ function PlusIcon() {
     // Preenchido, não dois traços cruzados: no cruzamento o
     // antialiasing das duas linhas se soma e o miolo do sinal fica
     // mais sólido que os braços, lendo como outra cor. Mesma razão
-    // do "+" de Equipamento e do conjunto em `_design/icons`.
+    // do "+" de Equipamento e do conjunto em `@/components/icons/icons`.
     <svg viewBox="0 0 11 11" fill="none" shapeRendering="crispEdges" aria-hidden="true">
       <path d="M4.99984 2.2915H5.99984V4.99984H8.70817V5.99984H5.99984V8.70817H4.99984V5.99984H2.2915V4.99984H4.99984V2.2915Z" fill="#418492" />
     </svg>

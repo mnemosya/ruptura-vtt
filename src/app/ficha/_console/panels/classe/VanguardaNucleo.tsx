@@ -9,7 +9,7 @@ import { classResource, readClassPlay, reached, type ClassCommand } from "@/lib/
 import { ativoNaRodada, estadoVanguarda, limiteAtivo, type VanguardaAcao } from "@/lib/character/vanguardaTela";
 import { getItemPdAtual } from "@/lib/character/inventory";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import vanguarda from "../../../../../../content/v12/db_classe_vanguarda_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import "./ancoraRede.css";

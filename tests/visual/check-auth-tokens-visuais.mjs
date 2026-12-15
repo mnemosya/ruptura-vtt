@@ -29,7 +29,7 @@ function registrar(c, ok, d) {
   if (ok) { passou++; console.log(`ok - ${c}: ${d}`); } else { falhou++; console.error(`FALHA - ${c}: ${d}`); }
 }
 
-const bruto = readFileSync("src/app/_design/app.css", "utf8");
+const bruto = readFileSync("src/styles/app.css", "utf8");
 const css = bruto.replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** Quebra a folha em regras {seletor, corpo}. */

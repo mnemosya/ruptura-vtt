@@ -18,7 +18,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { ChevronDown, Minus } from "lucide-react";
-import { Plus } from "@/app/_design/icons";
+import { Plus } from "@/components/icons/icons";
 import { MapaHex, type CenaMapa, type EstadoVisualToken } from "@/app/mesas/[campaignId]/vtt/_mapa/MapaHex";
 import type { AreaDesenhavel } from "@/app/mesas/[campaignId]/vtt/_mapa/CamadaAreas";
 import { AcoesAreaFlutuantes } from "@/app/mesas/[campaignId]/vtt/_shell/AcoesAreaFlutuantes";

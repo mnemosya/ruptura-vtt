@@ -18,7 +18,7 @@ import {
 import { VERTENTES_ACERVO } from "../acervo/vertentes";
 import { ArteSubclasse, type Acao } from "./Partes";
 import { TextoMd } from "./TextoMd";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 
 type Catalogos = Pick<CatalogosCriacaoV12, "subclasses" | "pericias">;
 export interface PropsPasso {

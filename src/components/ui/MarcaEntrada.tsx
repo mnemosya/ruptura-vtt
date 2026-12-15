@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { oxanium } from "./oxanium";
-import "./marca.css";
+import { oxanium } from "@/styles/oxanium";
+import "@/styles/marca.css";
 
 const TEXTO = "RUPTURA";
 const GLIFOS = "ABCDEFGHJKLMNPRSTUVXZ0123456789/#%<>";

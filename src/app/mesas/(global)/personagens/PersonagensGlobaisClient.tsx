@@ -21,9 +21,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { capaDaCampanha, relativeTime } from "@/app/mesas/_global/parts";
 import type { Campaign } from "@/lib/table";
-import { AlertTriangle, RotateCw, Search, Spinner, X } from "@/app/_design/icons";
-import { usePresence } from "@/app/_design/usePresence";
-import { useCamada } from "@/app/_design/camadas";
+import { AlertTriangle, RotateCw, Search, Spinner, X } from "@/components/icons/icons";
+import { usePresence } from "@/hooks/usePresence";
+import { useCamada } from "@/hooks/camadas";
 import { JanelaNovoPersonagem } from "@/app/mesas/[campaignId]/vtt/_painel/janelas/JanelaNovoPersonagem";
 import { cancelarPedidoAction, enviarParaCampanhaAction } from "./acoes";
 

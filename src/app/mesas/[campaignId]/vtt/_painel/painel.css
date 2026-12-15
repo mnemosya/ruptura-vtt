@@ -36,7 +36,7 @@
 
 .rv-painel {
   /* Paleta — agora APONTA para o chassi da mesa
-     (`_design/vtt-chassi.css`), que carrega a linguagem do estudo
+     (`styles/vtt-chassi.css`), que carrega a linguagem do estudo
      `chat % dice tray`. Os nomes `--pn-*` continuam porque esta folha
      inteira os consome; o que mudou foram os VALORES por trás deles.
 

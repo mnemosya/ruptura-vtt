@@ -17,7 +17,7 @@
  *
  * Este componente usa um sinal DIFERENTE, que já existia no projeto e
  * já estava provado funcionando: `useLinkStatus()`, via
- * `NavPendingProvider`/`useNavPending` (`_design/NavPending.tsx`) — o
+ * `NavPendingProvider`/`useNavPending` (`components/layout/NavPending.tsx`) — o
  * mesmo sinal que acende o glow de "destino pendente" no trilho de
  * navegação. Ele reflete a duração REAL de qualquer navegação
  * disparada por um `<Link>` rastreado, sem depender de o Suspense ter
@@ -61,8 +61,8 @@
  * assistente de personagem) que navegam pra FORA da casca atual.
  */
 import { useEffect, useRef, useState } from "react";
-import { useNavPending } from "@/app/_design/NavPending";
-import { BOOT_MIN_VISIBLE_MS, BOOT_OVERLAY_DELAY_MS } from "@/app/_design/bootTiming";
+import { useNavPending } from "@/components/layout/NavPending";
+import { BOOT_MIN_VISIBLE_MS, BOOT_OVERLAY_DELAY_MS } from "@/components/layout/bootTiming";
 import { BootPanel } from "./BootPanel";
 
 export function BootMinDurationOverlay({ label }: { label: string }) {

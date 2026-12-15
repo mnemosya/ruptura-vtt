@@ -11,8 +11,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Coins, Hand, Minus, NotebookPen, Package, Plus, Undo2, X } from "lucide-react";
-import { ItemCategoryIcon } from "@/app/_design/itemIcons";
-import { estiloCategoria } from "@/app/_design/itemCategoryColors";
+import { ItemCategoryIcon } from "@/components/icons/itemIcons";
+import { estiloCategoria } from "@/styles/itemCategoryColors";
 import { FichaItemModal } from "@/app/ficha/_console/panels/hud/EquipamentoHud";
 import { RodapeItem, type DestinoHud } from "@/app/ficha/_console/panels/inventario/InventarioHud";
 import { MenuContextoHud, type AncoraMenuHud } from "@/app/ficha/_console/panels/hud/MenuContextoHud";

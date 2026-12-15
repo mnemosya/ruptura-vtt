@@ -31,7 +31,7 @@ import { applyLongRest, applyShortRest } from "@/lib/character/rest";
 import { RANKINGS_V12, type RankingV12 } from "@/lib/rulesetV12";
 import type { ConsoleApi, ConsoleModo } from "../types";
 // A dica padrão do VTT, por portal (não é recortada pela janela da ficha).
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 
 /**

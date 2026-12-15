@@ -77,7 +77,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CharacterRecord } from "@/lib/character";
 import type { CampaignRole } from "@/lib/campaign/access";
-import "@/app/_design/console.css";
+import "@/styles/console.css";
 
 export function FichaHeader({
   campaignId,

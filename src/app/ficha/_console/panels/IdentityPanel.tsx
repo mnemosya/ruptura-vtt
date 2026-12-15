@@ -14,7 +14,7 @@ import type { ConsoleApi } from "../types";
 import { AvancoChip } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { JanelaMercado } from "./hud/JanelaMercado";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import ancora from "../../../../../content/v12/db_classe_ancora_v1_2.json";
 import cacador from "../../../../../content/v12/db_classe_cacador_v1_2.json";
 import combatente from "../../../../../content/v12/db_classe_combatente_v1_2.json";

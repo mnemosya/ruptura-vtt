@@ -34,12 +34,12 @@ import {
   Lock,
   Mail,
   User,
-} from "./_design/icons";
-import "./_design/auth.css";
-import { MarcaEntrada } from "./_design/MarcaEntrada";
-import { CompendioAcesso } from "./_design/CompendioAcesso";
-import { useBotaoSinal } from "./_design/botaoSinal";
-import { AuthParticles } from "./_design/AuthParticles";
+} from "@/components/icons/icons";
+import "@/styles/auth.css";
+import { MarcaEntrada } from "@/components/ui/MarcaEntrada";
+import { CompendioAcesso } from "@/features/compendio/CompendioAcesso";
+import { useBotaoSinal } from "@/features/auth/botaoSinal";
+import { AuthParticles } from "@/features/auth/AuthParticles";
 
 type AuthMode = "login" | "register";
 

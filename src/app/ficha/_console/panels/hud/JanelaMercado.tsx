@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import "./janela-mercado.css";
 
 /** Duração da saída em `janela-mercado.css` — só desmonta depois dela. */

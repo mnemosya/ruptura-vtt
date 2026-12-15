@@ -3,7 +3,7 @@
  * do Códex (texto de abertura, prática, progressão, magias por nível).
  *
  * `id` é o slug da v1.2 (`biotica`, `cinetica`…, ver `VERTENTES_V12`). A
- * cor vem da paleta única (`_design/coresVertente.ts`), a mesma do token.
+ * cor vem da paleta única (`styles/coresVertente.ts`), a mesma do token.
  *
  * O texto editorial de abertura e prática vem da extração enxuta do protótipo.
  * As magias são montadas do catálogo publicado v1.2; a Vertente Primária
@@ -12,7 +12,7 @@
 import grimoriosTexto from "./vertentesTexto.json";
 import primariasV12 from "./vertentesPrimariasV12.json";
 import magiasV12 from "../../../../../../../content/v12/db_magias_vertentes_v1_2.json";
-import { CORES_VERTENTE, brilhoVertente } from "@/app/_design/coresVertente";
+import { CORES_VERTENTE, brilhoVertente } from "@/styles/coresVertente";
 
 export type MagiaGrimorio = { n: string; tags: string[]; type: string; range: string; dur: string; req: string; d: string };
 export type Grimorio = {

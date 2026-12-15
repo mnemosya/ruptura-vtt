@@ -4,7 +4,7 @@
  * do lado mostra a dele na hora (como nos menus e barras de app nativo).
  *
  * O estado mora em `<html data-dica-quente>`, que o CSS das dicas só de
- * CSS também lê (`_design/dica.css`). As dicas por portal avisam por
+ * CSS também lê (`styles/dica.css`). As dicas por portal avisam por
  * `aquecer`/`esfriar`; as de CSS são percebidas pelo
  * ponteiro (`vigiarDicasCss`, montado uma vez em `SemDicaNativa`).
  */

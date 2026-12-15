@@ -12,7 +12,7 @@
 import { Search } from "lucide-react";
 import type { BlocoCompendio } from "@/lib/compendio/tipos";
 import type { DestinoLivro } from "@/app/mesas/[campaignId]/vtt/_compendio/modelo";
-import { MarcaRuptura } from "@/app/_design/Marca";
+import { MarcaRuptura } from "@/components/ui/Marca";
 import { htmlSimples } from "./fluxoHtml";
 import {
   ID_INTRODUCAO, nesteCapitulo, seloDoCaderno, separarAbertura, temDedeira, tituloDoCaderno, varianteAbertura,

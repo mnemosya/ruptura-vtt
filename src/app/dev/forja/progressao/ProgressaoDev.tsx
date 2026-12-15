@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
 import { etapasProgressaoV12, type DraftAvancoV12, type PartidaProgressaoV12, type RankingV12 } from "@/lib/rulesetV12";
 import { ProgressaoFluxo } from "@/app/mesas/[campaignId]/vtt/_forja/progressao/ProgressaoFluxo";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 
 /** Os níveis de perícia da prancheta de Perícias. */
 const PERICIAS_BASE = { arcanismo: 2, balistica: 1, intimidacao: 2, luta: 3, mobilidade: 1, percepcao: 1, precisao: 1, reflexos: 3, vigor: 1 };

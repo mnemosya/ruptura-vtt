@@ -26,7 +26,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Minus, X } from "lucide-react";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import "../painel.css";
 
 type Modo = "normal" | "minimizada";

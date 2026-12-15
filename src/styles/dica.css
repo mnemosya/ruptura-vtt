@@ -52,7 +52,7 @@
 :is(.cr-no, .cr-bonus):hover .cr-dica:not(#_) { transition-delay: .6s; }
 :is(:focus-visible, :focus):not(:hover) :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
 :is(:focus-visible, :focus):not(:hover) + :is(.fj-campo__tooltip, .rv-rodadas-modo-dica):not(#_) { opacity: 0; visibility: hidden; transition-delay: 0s; }
-/* Aquecida (`_design/dicaQuente.ts`): com uma dica aberta ou recém-fechada,
+/* Aquecida (`components/ui/dicaQuente.ts`): com uma dica aberta ou recém-fechada,
    a do controle vizinho abre sem esperar. */
 html[data-dica-quente] :hover > :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
 html[data-dica-quente] :hover + :is(.fj-campo__tooltip, .rv-rodadas-modo-dica):not(#_),

@@ -4,7 +4,7 @@ Fonte: `assets/icons/filled icons/`, `assets/icons/energy/` e `assets/icons/lega
 
 ## Vínculo atual
 
-MercadoHud, InventarioHud e EquipamentoHud importam `src/app/_design/itemIcons.tsx`, que expõe `ItemCategoryIcon`. Armas são resolvidas por `weaponIconMapping.ts` e desenhadas por `WeaponIcon`; categorias usam a tabela `ICONS`. A substituição deve ocorrer nesse ponto compartilhado.
+MercadoHud, InventarioHud e EquipamentoHud importam `src/components/icons/itemIcons.tsx`, que expõe `ItemCategoryIcon`. Armas são resolvidas por `weaponIconMapping.ts` e desenhadas por `WeaponIcon`; categorias usam a tabela `ICONS`. A substituição deve ocorrer nesse ponto compartilhado.
 
 O mercado fornece categoria, grupo e nome nas artes dos produtos. O inventário fornece categoria e `weaponName ?? nome`. Portanto, uma regra nova baseada em grupo ou subtipo precisa receber os mesmos dados nas duas telas. Algumas chamadas menores do mercado fornecem apenas categoria: continuam exibindo o ícone genérico até receberem o nome/metadados do produto.
 

@@ -22,8 +22,8 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { aquecer, dicaQuente, esfriar } from "@/app/_design/dicaQuente";
-import { useCamada } from "@/app/_design/camadas";
+import { aquecer, dicaQuente, esfriar } from "@/components/ui/dicaQuente";
+import { useCamada } from "@/hooks/camadas";
 import { descreverAlvo, ESPERA_DICA_MS } from "../_painel/ui/DicaPortal";
 
 export interface AlvoDaDica {

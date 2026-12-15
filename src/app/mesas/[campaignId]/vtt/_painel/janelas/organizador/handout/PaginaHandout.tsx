@@ -13,7 +13,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Copy, Trash2 } from "lucide-react";
-import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { lerNaMesa, porNoMapa } from "@/app/mesas/[campaignId]/vtt/_handouts/mime";
 import {
   lerPagina, salvarPagina, listarEntregas, entregarHandout, personagensDaMesa,

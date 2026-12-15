@@ -6,8 +6,8 @@
  */
 
 import { PerfilPageContent, type PerfilPageContentParams } from "./PerfilPageContent";
-import { oxanium } from "@/app/_design/oxanium";
-import { teko } from "@/app/_design/teko";
+import { oxanium } from "@/styles/oxanium";
+import { teko } from "@/styles/teko";
 
 export const dynamic = "force-dynamic";
 

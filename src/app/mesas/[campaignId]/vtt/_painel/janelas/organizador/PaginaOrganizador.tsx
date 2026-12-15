@@ -19,7 +19,7 @@ import {
   AlertTriangle, ChevronRight, Copy, FileText, MapPin, CornerDownRight, Eye, Lock, MoreHorizontal, Pin, PinOff, Plus, Trash2, Check,
   FileDown, FileUp, FolderDown, Hash, Unlink,
 } from "lucide-react";
-import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import {
   definirVisibilidade, lerPagina, salvarPagina, type Blocos, type InfoSessao, type Pagina, type PaginaResumo,
 } from "@/lib/campaign/narrativeActions";

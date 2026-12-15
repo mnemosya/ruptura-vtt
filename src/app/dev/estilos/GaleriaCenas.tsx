@@ -20,7 +20,7 @@
 
 import { useState } from "react";
 import { Archive, FolderPlus, ImagePlus } from "lucide-react";
-import { Plus } from "@/app/_design/icons";
+import { Plus } from "@/components/icons/icons";
 import { GavetaCasca } from "@/app/mesas/[campaignId]/vtt/_cenas/GavetaCasca";
 import { CartaoCena } from "@/app/mesas/[campaignId]/vtt/_cenas/CartaoCena";
 import { LinhaPasta } from "@/app/mesas/[campaignId]/vtt/_cenas/LinhaPasta";

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ConsoleApi } from "@/app/ficha/_console/types";
 import type { ClassPlayState } from "@/lib/character/classManagement";
 import { estadoEscalpo, funcaoDaRodada, type Melhoria, type TecnicoAcao } from "@/lib/character/tecnicoTela";
-import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import { Painel } from "./painelClasse";
 import type { ModSub } from "./tecnicoSub";
 import "./tecnicoBiomecanico.css";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, type ReactNode } from "react";
-import { AlertCircle, Spinner } from "@/app/_design/icons";
+import { AlertCircle, Spinner } from "@/components/icons/icons";
 import { aceitarConviteAction, type EstadoAceite } from "./actions";
 
 const INICIAL: EstadoAceite = { erro: null };

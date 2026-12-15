@@ -32,7 +32,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Archive, Check, ChevronDown, Clapperboard, FilePlus2, Folder, FolderOpen, FolderPlus, ImagePlus, Loader2, MoreVertical, Search, Undo2, UserRound, X } from "lucide-react";
-import { Plus } from "@/app/_design/icons";
+import { Plus } from "@/components/icons/icons";
 import { ALTURA_MENU_CENA, CartaoCena, ItensMenuCena, type EdicaoCartaoCena } from "./CartaoCena";
 import { ListaRolavel } from "./ListaRolavel";
 import { MenuPasta, posicaoAbaixoDe, posicaoNoCursor, type PosicaoMenu } from "./MenuPasta";
@@ -60,7 +60,7 @@ import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
 import { caixaDaGrade } from "../_dominio/imagemCena";
 import { GavetaCasca } from "./GavetaCasca";
 import { LinhaPasta } from "./LinhaPasta";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 import type {
   CartaoCena as DadosCartaoCena, CenaVtt, ModoDuplicacao, PastaCena, PosicaoJogador,
 } from "@/lib/vtt/sceneStorage";

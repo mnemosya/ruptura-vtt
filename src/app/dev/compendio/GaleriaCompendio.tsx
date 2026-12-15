@@ -9,7 +9,7 @@
 import { ChevronLeft, ChevronRight, PanelLeftClose, Search, TableOfContents, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import cidadeVosek from "../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import { CabecalhoCodex } from "@/app/mesas/[campaignId]/vtt/_forja/Codex";
 import { Key, Mono } from "@/app/mesas/[campaignId]/vtt/_forja/ui";
 import { Blocos, BotaoExpandir, type ContextoLeitura } from "@/app/mesas/[campaignId]/vtt/_compendio/Blocos";

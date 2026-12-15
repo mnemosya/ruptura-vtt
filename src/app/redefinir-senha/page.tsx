@@ -20,9 +20,9 @@ import { traduzirErroAuth } from "@/lib/auth/mensagens";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getBrowserRecoveryClient } from "@/lib/supabase/browserClient";
-import { AlertCircle, CheckCircle, KeyRound, Lock } from "@/app/_design/icons";
+import { AlertCircle, CheckCircle, KeyRound, Lock } from "@/components/icons/icons";
 import { AuthMoldura, Decodifica } from "@/app/LoginForm";
-import "@/app/_design/auth.css";
+import "@/styles/auth.css";
 
 type Phase =
   | { kind: "verifying" }

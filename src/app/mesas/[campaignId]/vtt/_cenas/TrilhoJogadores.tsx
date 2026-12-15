@@ -16,7 +16,7 @@
  */
 
 import { Loader2, MoreVertical, Undo2, UsersRound } from "lucide-react";
-import { AvatarUsuario } from "@/app/_design/AvatarUsuario";
+import { AvatarUsuario } from "@/components/ui/AvatarUsuario";
 import type { PosicaoJogador } from "@/lib/vtt/sceneStorage";
 
 /** MIME próprio: o ladrilho precisa saber se o que caiu é jogador ou cena. */

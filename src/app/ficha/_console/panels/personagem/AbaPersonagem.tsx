@@ -13,7 +13,7 @@ import {
   Minus, Trash2, X, Zap, Sparkles, Package, Sword, FlaskConical, Star, type LucideIcon,
   Upload,
 } from "lucide-react";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import { readCharacterIdentity } from "@/lib/character/identity";
 import { progression, readClassPlay } from "@/lib/character/classManagement";
 import { MAX_OVERLOAD_SURGES_PER_DAY, pisoPeNegativo, type CharacterAttributes } from "@/lib/character";

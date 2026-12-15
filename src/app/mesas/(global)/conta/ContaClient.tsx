@@ -24,9 +24,9 @@ import { prepararRecorteQuadrado } from "@/lib/vtt/imagePreparation";
 import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
 import { enviarAvatarConta, removerAvatarConta } from "./avatarActions";
 // A janela de recorte (`.rc-recorte-janela`) é estilizada no CSS do Console.
-import "@/app/_design/console.css";
+import "@/styles/console.css";
 import { useVisualPrefs } from "@/app/mesas/_global/GlobalShell";
-import { AlertTriangle, Check, Lock, LogOut, Spinner } from "@/app/_design/icons";
+import { AlertTriangle, Check, Lock, LogOut, Spinner } from "@/components/icons/icons";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
 

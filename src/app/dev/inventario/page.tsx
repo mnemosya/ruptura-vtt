@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import "@/app/_design/vtt-chassi.css";
+import "@/styles/vtt-chassi.css";
 import "./inventario.css";
 import { Inventario, type DadosInventario, type Entrada } from "./Inventario";
 

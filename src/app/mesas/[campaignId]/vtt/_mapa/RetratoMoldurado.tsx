@@ -12,7 +12,7 @@
  * cartão de hover e a área de clique, do mesmo tamanho de antes.
  */
 
-import { filtroBrilho, molduraPorId, useSvgMoldura } from "@/app/_design/MolduraToken";
+import { filtroBrilho, molduraPorId, useSvgMoldura } from "@/components/ui/MolduraToken";
 import type { TokenApresentacao } from "../_dominio/tokenApresentacao";
 
 const MEIA_CAIXA = 44 / (42 * 0.82);

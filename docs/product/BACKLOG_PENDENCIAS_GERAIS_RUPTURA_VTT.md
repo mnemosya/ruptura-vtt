@@ -120,8 +120,8 @@ PLOT-01 ──> PLOT-02
 ### AUTH-02 — Unificar linguagem visual da área autenticada com o VTT
 
 - **Status:** Em validação
-- **Revisão (2026-10-30):** a área autenticada recebeu nova versão visual em `45be4739` e já usa tokens em `src/app/_design/tokens.css`. Falta repetir a conferência visual de todas as rotas globais exigida no aceite após essa mudança.
-- **Decisão tomada (2026-09-20)** sobre “qual superfície do VTT é a referência”: o **chassi** (`_design/vtt-chassi.css`). Não foi escolha de gosto — `console.css` já documenta os próprios tokens como espelho dos `--rv-*` do chassi, então ele já era a fonte de fato.
+- **Revisão (2026-10-30):** a área autenticada recebeu nova versão visual em `45be4739` e já usa tokens em `src/styles/tokens.css`. Falta repetir a conferência visual de todas as rotas globais exigida no aceite após essa mudança.
+- **Decisão tomada (2026-09-20)** sobre “qual superfície do VTT é a referência”: o **chassi** (`styles/vtt-chassi.css`). Não foi escolha de gosto — `console.css` já documenta os próprios tokens como espelho dos `--rv-*` do chassi, então ele já era a fonte de fato.
 - **`clip-path` em controle não era estilo, era defeito de acessibilidade.** Ele recorta TODA a pintura do elemento, inclusive o contorno de foco; os controles da área autenticada desenham o foco com `outline-offset` positivo, isto é, **fora** da região recortada. O canto chanfrado apagava o único sinal de onde o teclado está. Saiu de `.ra-btn`, `.ra-iconbtn`, `.ra-switch` e dos campos de formulário, substituído por `border-radius: var(--ra-r)`. As **11 regras decorativas** (selo da marca, cards, modal, moldura, vazio) continuam com o chanfro: ali ele é identidade visual e não há foco para comer.
 - Raio em token (`--ra-r`, `--ra-r-sm`), com o comentário apontando a origem no chassi — a área autenticada não carrega aquela folha, então os valores são repetidos com o nome dizendo de onde vieram.
 - Cinco critérios estáticos em `tests/visual/check-auth-tokens-visuais.mjs`. O verificador remove comentários antes de contar: contar menção em comentário já produziu falso positivo duas vezes neste repositório.

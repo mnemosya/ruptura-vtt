@@ -31,7 +31,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { Image as IconeImagem, Loader2, Map, Shapes, X } from "lucide-react";
 import type { ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { larguraInicialM, pesoLegivel } from "../_dominio/imagemCena";

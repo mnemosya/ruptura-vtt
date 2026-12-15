@@ -10,7 +10,7 @@
  * Fica aqui, sem uso, para poder voltar: basta renderizar
  * `<TerminalDaMesa />` onde a cortina está (ou recriar o `loading.tsx`
  * da campanha devolvendo este componente). O CSS continua em
- * `_design/motion.css` (`.mo-boot-stage--campaign`) e no `BootPanel`.
+ * `styles/motion.css` (`.mo-boot-stage--campaign`) e no `BootPanel`.
  */
 import { BootPanel } from "./BootPanel";
 

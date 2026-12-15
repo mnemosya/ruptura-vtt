@@ -305,7 +305,7 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
      A janela flutua por cima da mesa, e o que fazia ela parecer de
      outro produto era o CROMO: fios cianos, superfícies e tintas
      próprias. Esses passam a ser os do chassi do VTT
-     (`_design/vtt-chassi.css`), valores JÁ RESOLVIDOS — aquela folha
+     (`styles/vtt-chassi.css`), valores JÁ RESOLVIDOS — aquela folha
      só carrega nas rotas do VTT, e o Console também roda em `/ficha` e
      no harness (mesmo motivo da moldura inline de
      `_dados3d/ResultadoRolagem.tsx`).
@@ -4975,7 +4975,7 @@ span.rc-acao-carga, span.rc-nsob-pip { cursor: default; }
 /* ── Leituras na fonte da Forja ────────────────────────────────────
    Nome, selo de Ranking, leitura do RPI, atributos, Integridade, Sobrecarga, PA e
    Reações — rótulos e valores — usam a Oxanium da Forja de Refratário
-   (`_design/oxanium.ts`, carregada na raiz do `ConsoleWindow`).
+   (`styles/oxanium.ts`, carregada na raiz do `ConsoleWindow`).
    Os tamanhos ficam os de cada regra acima; só a família muda. */
 .rc-nric-nome,
 .rc-nric-nome-campo,

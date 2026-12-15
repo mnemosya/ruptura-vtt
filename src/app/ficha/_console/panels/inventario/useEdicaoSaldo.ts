@@ -1,6 +1,6 @@
 import { useState, type InputHTMLAttributes } from "react";
-import { useCamada } from "@/app/_design/camadas";
-import { ehEnter } from "@/app/_design/teclado";
+import { useCamada } from "@/hooks/camadas";
+import { ehEnter } from "@/components/ui/teclado";
 
 /**
  * Edição do saldo no lugar, a mesma no Inventário e no Mercado: clicar abre o

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { WEAPON_ICON_TYPES, weaponIconForName } from "../../src/app/_design/weaponIconMapping";
-import { WEAPON_ICON_DATA } from "../../src/app/_design/weaponIconData";
-import { filledCategoryIcon, filledWeaponIconForName } from "../../src/app/_design/filledIconMapping";
-import { FILLED_ICON_DATA } from "../../src/app/_design/filledIconData";
+import { WEAPON_ICON_TYPES, weaponIconForName } from "../../src/components/icons/weaponIconMapping";
+import { WEAPON_ICON_DATA } from "../../src/components/icons/weaponIconData";
+import { filledCategoryIcon, filledWeaponIconForName } from "../../src/components/icons/filledIconMapping";
+import { FILLED_ICON_DATA } from "../../src/components/icons/filledIconData";
 import { ammunitionType } from "../../src/lib/character/ammunitionType";
 
 for (const icon of Object.values(WEAPON_ICON_TYPES)) {

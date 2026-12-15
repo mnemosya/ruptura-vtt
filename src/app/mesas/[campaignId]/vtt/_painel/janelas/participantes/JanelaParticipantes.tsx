@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Crosshair, Link2, MessageSquare, RotateCw, UserPlus, Users, X } from "lucide-react";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
 import { estadoPresenca, presencaDisponivel, ordenarParticipantes, type EstadoPresenca } from "@/app/mesas/[campaignId]/vtt/_painel/participantesModelo";
 import {
@@ -39,7 +39,7 @@ import {
   type ConviteAdmin,
 } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/administracaoPainel";
 import { iniciaisDe } from "@/app/mesas/[campaignId]/vtt/_painel/chatModelo";
-import { AvatarUsuario } from "@/app/_design/AvatarUsuario";
+import { AvatarUsuario } from "@/components/ui/AvatarUsuario";
 import "../organizador/organizador.css";
 import "./participantes.css";
 

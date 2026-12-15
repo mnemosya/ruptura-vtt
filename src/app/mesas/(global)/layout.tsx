@@ -43,7 +43,7 @@
  * deste arquivo — é de `BootMinDurationOverlay`, montado dentro de
  * `GlobalShell` (uma sobreposição independente da árvore de
  * `{children}}`, orientada por `useLinkStatus()`). Ver a explicação
- * completa em `_design/bootTiming.ts`.
+ * completa em `components/layout/bootTiming.ts`.
  */
 import { Suspense } from "react";
 import { redirect } from "next/navigation";

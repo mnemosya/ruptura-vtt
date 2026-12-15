@@ -9,7 +9,7 @@ import { ChevronRight, ChevronsRight, Maximize, Link2 } from "lucide-react";
 import { cloneElement, Fragment, type ReactNode } from "react";
 import type { BlocoCompendio, TrechoCompendio } from "@/lib/compendio/tipos";
 import { candidatosDeReferencia, referenciaDoGuiaDeCriacao, normalizar, textoDe, type DestinoLivro, type IndiceReferencias } from "./modelo";
-import { CORES_VERTENTE } from "@/app/_design/coresVertente";
+import { CORES_VERTENTE } from "@/styles/coresVertente";
 import { estiloDoCard } from "./enquadramento";
 
 

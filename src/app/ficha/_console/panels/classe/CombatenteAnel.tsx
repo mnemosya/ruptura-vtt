@@ -7,7 +7,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "@/app/ficha/_console/types";
 import { classResource, readClassPlay, reached, type ClassCommand, type MarcaPontoFraco } from "@/lib/character/classManagement";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import combatente from "../../../../../../content/v12/db_classe_combatente_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import { MANOBRAS, MODULACOES, REGIOES, REGRAS, manobraPorId, manobrasConhecidas, rolarDado, type Manobra } from "./combatenteDados";

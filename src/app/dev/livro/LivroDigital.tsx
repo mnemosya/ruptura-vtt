@@ -16,7 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from "react-dom";
 import type { BlocoCompendio } from "@/lib/compendio/tipos";
 import { indiceDeTermos, type DestinoLivro } from "@/app/mesas/[campaignId]/vtt/_compendio/modelo";
-import { CORES_VERTENTE } from "@/app/_design/coresVertente";
+import { CORES_VERTENTE } from "@/styles/coresVertente";
 import cidadeVosek from "../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import { carregarLivroAction } from "./acoes";
 import { compor } from "./compositor";

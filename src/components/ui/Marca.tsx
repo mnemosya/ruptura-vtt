@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { oxanium } from "./oxanium";
-import "./marca.css";
+import { oxanium } from "@/styles/oxanium";
+import "@/styles/marca.css";
 
 /** O logotipo RUPTURA com o brilho e o eco da Forja. Veja `marca.css`. */
 export function MarcaRuptura({ className = "", style, como: Tag = "h1" }: {

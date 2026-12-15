@@ -34,7 +34,7 @@
  */
 
 import { useFichaCompacta } from "../useFichaCompacta";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CharacterAttributes } from "@/lib/character";
 import type { RupturaRollResult } from "@/lib/dice/types";

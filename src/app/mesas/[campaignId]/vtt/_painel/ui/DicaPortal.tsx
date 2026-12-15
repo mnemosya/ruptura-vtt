@@ -14,8 +14,8 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { aquecer, dicaQuente, esfriar, ESPERA_DICA_MS } from "@/app/_design/dicaQuente";
-import { useCamada } from "@/app/_design/camadas";
+import { aquecer, dicaQuente, esfriar, ESPERA_DICA_MS } from "@/components/ui/dicaQuente";
+import { useCamada } from "@/hooks/camadas";
 
 /**
  * Liga a dica ao controle por `aria-describedby` enquanto ela está
@@ -24,7 +24,7 @@ import { useCamada } from "@/app/_design/camadas";
  * controle por conta própria.
  * Devolve quem desfaz a ligação.
  */
-export { ESPERA_DICA_MS } from "@/app/_design/dicaQuente";
+export { ESPERA_DICA_MS } from "@/components/ui/dicaQuente";
 
 export function descreverAlvo(el: HTMLElement, texto: ReactNode, id: string): (() => void) | null {
   if (el.hasAttribute("aria-describedby")) return null;

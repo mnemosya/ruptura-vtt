@@ -36,7 +36,7 @@ import { AvatarUserIcon } from "../avatarIcons";
 import { PassoValor } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { DiamondPip } from "../pips";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 import { useFichaCompacta } from "../useFichaCompacta";
 
 const ATRIBUTOS: { id: keyof CharacterAttributes; nome: string }[] = [

@@ -1,4 +1,4 @@
-import { SectionLoading } from "@/app/_boundaries/SectionLoading";
+import { SectionLoading } from "@/components/layout/boundaries/SectionLoading";
 
 export default function FichaLoading() {
   return <SectionLoading label="Carregando ficha…" />;

@@ -18,7 +18,7 @@
  */
 import type { BlocoCompendio, TrechoCompendio } from "@/lib/compendio/tipos";
 import { resolverTermo, type DestinoLivro } from "@/app/mesas/[campaignId]/vtt/_compendio/modelo";
-import { CORES_VERTENTE } from "@/app/_design/coresVertente";
+import { CORES_VERTENTE } from "@/styles/coresVertente";
 import { textoDe } from "./modelo";
 
 export interface CtxFluxo {

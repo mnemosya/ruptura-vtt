@@ -3,7 +3,7 @@
 /**
  * Feedback de NAVEGAÇÃO EM VOO — o único pedaço de JS da fase de motion,
  * e agora também a base do painel de carregamento com duração mínima
- * (`BootMinDurationOverlay`, em `_boundaries/`).
+ * (`BootMinDurationOverlay`, em `src/components/layout/boundaries/`).
  *
  * Problema real que ele resolve: as duas cascas (trilho da campanha e
  * sidebar global) marcam a rota ativa com `aria-current`, que só vira

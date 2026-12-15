@@ -14,7 +14,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { Mono } from "./ui";
 
 /** Abaixo disso a Forja é compacta (mesmo valor do `@container forja` do CSS). */

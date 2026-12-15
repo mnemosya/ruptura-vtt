@@ -7,7 +7,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "@/app/ficha/_console/types";
 import { classResource, readClassPlay, reached, type ClassCommand, type ResultadoNegociacao } from "@/lib/character/classManagement";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import face from "../../../../../../content/v12/db_classe_face_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import "./ancoraRede.css";

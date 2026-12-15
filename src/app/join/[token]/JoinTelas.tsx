@@ -10,7 +10,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AuthMoldura, Decodifica, LoginForm } from "@/app/LoginForm";
 import { ConfirmarEntrada } from "./ConfirmarEntrada";
-import { Spinner } from "@/app/_design/icons";
+import { Spinner } from "@/components/icons/icons";
 
 /**
  * Mesmo cabeçalho do login, sem selo nem divisor: título e, abaixo, a

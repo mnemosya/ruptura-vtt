@@ -707,7 +707,7 @@
   display: flex; padding: 24px;
   /* Estado (`data-open`), não `@keyframes`: keyframe só sabe ENTRAR —
      na saída React já removeu o nó. Quem segura o nó montado durante os
-     150ms de saída é `usePresence` (src/app/_design/usePresence.ts);
+     150ms de saída é `usePresence` (src/hooks/usePresence.ts);
      aqui só se descreve como cada estado se parece, e o browser
      interpola nos dois sentidos. Efeito colateral bem-vindo: fechar e
      reabrir no meio do caminho INVERTE a animação em vez de reiniciar. */

@@ -34,7 +34,7 @@ import {
   buscarAcoes, catalogoAcoesPublicadas, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type OpcaoAcaoV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
 } from "@/lib/character/abaAcoes";
 import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import { TextoComRegras } from "../TextoComRegras";
 import type { ConsoleApi } from "../types";
 import { CabecalhoModulo } from "./CabecalhoModulo";

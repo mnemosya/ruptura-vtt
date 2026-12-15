@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { ZoomIn } from "lucide-react";
-import { User, X } from "@/app/_design/icons";
+import { User, X } from "@/components/icons/icons";
 
 export function PerfilAvatar({ userId, versao, nome }: { userId: string; versao?: string | null; nome: string }) {
   const dialog = useRef<HTMLDialogElement>(null);

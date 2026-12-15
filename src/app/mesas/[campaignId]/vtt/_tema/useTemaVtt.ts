@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 
 /**
  * Tema do VTT: a linguagem da Forja.

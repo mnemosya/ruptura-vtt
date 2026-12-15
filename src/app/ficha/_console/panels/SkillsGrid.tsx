@@ -36,7 +36,7 @@ import type { CharacterAttributes, SkillDefinition } from "@/lib/character";
 import type { ConsoleApi } from "../types";
 import { PassoValor } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
-import { aquecer, dicaQuente, esfriar } from "@/app/_design/dicaQuente";
+import { aquecer, dicaQuente, esfriar } from "@/components/ui/dicaQuente";
 
 const ABREV: Record<string, string> = { corpo: "C", mente: "M", animo: "A" };
 const NOME_ATRIBUTO: Record<string, string> = { corpo: "Corpo", mente: "Mente", animo: "Ânimo" };
@@ -46,7 +46,7 @@ const DICA_AFASTAMENTO = 6;
 const DICA_MARGEM_TELA = 8;
 /** Espera do hover antes de mostrar — passar o mouse pela tabela não
     pode ir acendendo balão. Com um balão aberto (ou recém-fechado), a
-    linha do lado abre na hora (`_design/dicaQuente`). Foco não abre balão (só o mouse). */
+    linha do lado abre na hora (`@/components/ui/dicaQuente`). Foco não abre balão (só o mouse). */
 const DICA_ATRASO_MS = 600;
 
 interface DicaPericia {

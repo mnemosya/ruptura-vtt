@@ -9,7 +9,7 @@ import { availableClassActions, classActionBlock, classResource, focusLimit, rea
 import type { CuraHabilidadeId } from "@/lib/character/classAbilityLog";
 import { COR_RECURSO } from "@/app/ficha/_console/coresRecurso";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import ancora from "../../../../../../content/v12/db_classe_ancora_v1_2.json";
 import regrasPersonagem from "../../../../../../content/db_regras_personagem_normalizado_v1_4.json";
 import { ListaHabilidades, Painel, Rosto, Seletor, type Caracteristica } from "./painelClasse";

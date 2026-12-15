@@ -23,7 +23,7 @@ import { createPortal } from "react-dom";
 import { BookOpen, Sparkles, Wand2 } from "lucide-react";
 import { Faixa, Leitura, Titulo, type MagiaHud } from "@/app/ficha/_console/panels/hud/MagiasHud";
 import { TextoComRegras } from "@/app/ficha/_console/TextoComRegras";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import { CartaoBase } from "../ui/CartaoBase";
 import { BotaoTecnico, Chip, PainelTecnico } from "../ui/primitivas";
 import type { AcentoCartao, CartaoMagia, EstadoMagia } from "./contratos";

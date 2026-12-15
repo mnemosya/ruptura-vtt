@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Folder, FolderOpen, X } from "lucide-react";
 import type { PastaCena } from "@/lib/vtt/sceneStorage";
 import { MenuPasta, posicaoNoCursor, type PosicaoMenu } from "./MenuPasta";
-import { ehEnter } from "@/app/_design/teclado";
+import { ehEnter } from "@/components/ui/teclado";
 
 export interface PropsLinhaPasta {
   pasta: PastaCena;

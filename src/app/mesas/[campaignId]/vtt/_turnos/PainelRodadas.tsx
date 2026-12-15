@@ -28,7 +28,7 @@ import {
   PISO_PA, ROTULO_JANELA_CURTO, ROTULO_LADO, TETO_PA, paRestante,
 } from "./modelo";
 import type { TokenApresentacao } from "../_dominio/tokenApresentacao";
-import { CamadaModal } from "@/app/_design/CamadaModal";
+import { CamadaModal } from "@/components/ui/CamadaModal";
 
 /**
  * Modos que a trilha realmente usa. "tregua" suspende a contagem e

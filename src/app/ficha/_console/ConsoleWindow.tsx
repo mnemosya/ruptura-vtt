@@ -21,15 +21,15 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { DockArrastavel } from "./DockArrastavel";
 import { createPortal } from "react-dom";
 import { Minus, Square, Minimize2, Maximize2, X } from "lucide-react";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import { useConsoleWindow } from "./useConsoleWindow";
 import { ladoDoTrilho, type LadoTrilho } from "./geometry";
 import { useConsoleAncorado, useDestinoDockConsole, usePedidoAberturaConsole } from "./ConsoleCloseContext";
 import { Scrollbar } from "./scrollbar";
 import { HudCursor } from "@/app/mesas/_global/GlobalShell";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { useFichaCompacta } from "./useFichaCompacta";
-import "@/app/_design/console.css";
+import "@/styles/console.css";
 
 /** Não inicia arraste quando o clique nasce num elemento interativo. */
 function ehInterativo(alvo: EventTarget | null): boolean {

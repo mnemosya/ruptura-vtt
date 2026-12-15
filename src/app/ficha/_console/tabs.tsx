@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { LucideProps } from "lucide-react";
-import { FilledIcon, type FilledIconName } from "@/app/_design/FilledIcon";
+import { FilledIcon, type FilledIconName } from "@/components/icons/FilledIcon";
 
 type IconeConsole = ComponentType<LucideProps>;
 

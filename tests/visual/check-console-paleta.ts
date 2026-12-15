@@ -45,7 +45,7 @@ async function limpar() {
 }
 
 async function main() {
-  const css = readFileSync("src/app/_design/console.css", "utf8");
+  const css = readFileSync("src/styles/console.css", "utf8");
 
   // --- 1. Nenhum literal repete uma cor que já tem token ---
   {

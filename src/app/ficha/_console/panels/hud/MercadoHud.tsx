@@ -1,8 +1,8 @@
 "use client";
 
 import { useEdicaoSaldo } from "../inventario/useEdicaoSaldo";
-import { estiloCategoria as estiloGrupo } from "@/app/_design/itemCategoryColors";
-import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { estiloCategoria as estiloGrupo } from "@/styles/itemCategoryColors";
+import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import { PropriedadeDoItem } from "./EquipamentoHud";
 
 /**
@@ -22,7 +22,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { ARS_CONTENT_ID, ARS_REGIOES, type ArsRegiao } from "@/lib/character/escalpos";
 import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 import { RARIDADE_ITEM_LABELS } from "@/lib/contentSchema/itemLabels";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import "./hud-base.css";
 import "./mercado-layout.css";
 

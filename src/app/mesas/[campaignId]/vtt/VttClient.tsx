@@ -22,11 +22,11 @@
  * declaração muda — nunca é duplicado.
  */
 
-import { esperaDeDica } from "@/app/_design/dicaQuente";
+import { esperaDeDica } from "@/components/ui/dicaQuente";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, RotateCw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
-import { CamadaModal } from "@/app/_design/CamadaModal";
+import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./_mapa/MapaHex";
 import { useTargets } from "./_realtime/useTargets";
 import { ChartPie, Crosshair, FilePlus, Minimize2 } from "lucide-react";
@@ -147,7 +147,7 @@ import { GerenciadorCenas } from "./_cenas/GerenciadorCenas";
 import { esquecerCenaVista, gravarCenaVista, lerCenaVista } from "./_cenas/modelo";
 import { CartaoTokenHover } from "./_shell/CartaoTokenHover";
 import { useConsoleDaMesa } from "../_shell/ConsoleDaMesa";
-import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { CortinaDaMesa } from "@/app/mesas/_global/CortinaDaMesa";
 import type { Campaign } from "@/lib/table";
 import { capaDaCampanha, nomeDaRegiao } from "@/app/mesas/_global/parts";
@@ -169,7 +169,7 @@ import {
   type PersonagemArrastado,
 } from "./_painel/personagensModelo";
 import type { CharacterRulesPayload, ReactionRules } from "@/lib/character";
-import "@/app/_design/console.css";
+import "@/styles/console.css";
 import "./vtt.css";
 import "./_tema/tema-forja.css";
 import "./_turnos/trilha-compacta.css";
@@ -3497,7 +3497,7 @@ export function VttClient({
     const botao = alvo?.closest(".rv-ferr-btn"), dica = dicaFerramentaRef.current;
     if (!dica) return;
     if (!botao) { if (!dica.dataset.lado) ESPERA_DICA_FERR.fechar(() => { dica.hidden = true; }); return; }
-    // Espera na primeira dica; aquecida, a do vizinho abre na hora (`_design/dicaQuente`).
+    // Espera na primeira dica; aquecida, a do vizinho abre na hora (`@/components/ui/dicaQuente`).
     ESPERA_DICA_FERR.abrir(botao, () => {
       const r = retanguloEmRepouso(botao);
       delete dica.dataset.lado;

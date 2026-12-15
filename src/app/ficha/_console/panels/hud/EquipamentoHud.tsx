@@ -1,8 +1,8 @@
 "use client";
 
-import { corCategoria } from "@/app/_design/itemCategoryColors";
-import { ItemCategoryIcon } from "@/app/_design/itemIcons";
-import { FilledIcon } from "@/app/_design/FilledIcon";
+import { corCategoria } from "@/styles/itemCategoryColors";
+import { ItemCategoryIcon } from "@/components/icons/itemIcons";
+import { FilledIcon } from "@/components/icons/FilledIcon";
 
 /**
  * EQUIPAMENTO — o "ripperdoc" do protótipo
@@ -26,11 +26,11 @@ import { FilledIcon } from "@/app/_design/FilledIcon";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BODY_PATHS, type BodyRegiao } from "@/app/ficha/_console/bodySilhouette";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import { useCentroDoConsole } from "@/app/ficha/_console/useCentroDoConsole";
 import { useFichaCompacta } from "@/app/ficha/_console/useFichaCompacta";
 import { BODY_SLOT_LABELS } from "@/app/ficha/_console/slots";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, Plus, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
 import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 import { gatilhoMenuHud, MenuContextoHud, type AncoraMenuHud } from "./MenuContextoHud";

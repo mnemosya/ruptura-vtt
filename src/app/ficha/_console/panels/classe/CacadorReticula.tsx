@@ -8,7 +8,7 @@ import type { ConsoleApi } from "@/app/ficha/_console/types";
 import { availableClassActions, classActionBlock, classResource, readClassPlay, reached, HUNTER_PREPS, type ClassCommand } from "@/lib/character/classManagement";
 import { companionActionCost, huntingModels, type HuntingModel } from "@/lib/character/huntingCompanion";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "@/app/_design/oxanium";
+import { oxanium } from "@/styles/oxanium";
 import cacador from "../../../../../../content/v12/db_classe_cacador_v1_2.json";
 import condicoes from "../../../../../../content/db_condicoes_normalizado_v1_5.json";
 import type { TermoDeRegra } from "@/app/ficha/_console/types";

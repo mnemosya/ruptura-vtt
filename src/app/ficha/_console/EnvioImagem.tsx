@@ -19,13 +19,13 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useCamada } from "@/app/_design/camadas";
+import { useCamada } from "@/hooks/camadas";
 import { createPortal } from "react-dom";
 import { CircleAlert, Info, Upload, X } from "lucide-react";
 import { BYTES_ORIGINAL_MAXIMO } from "@/lib/vtt/imagePreparation";
 import { useCentroDoConsole } from "./useCentroDoConsole";
 /* Moldura das janelas do VTT (`.pn-jan`): tokens do chassi e a casca/topbar/rodapé. */
-import "@/app/_design/vtt-chassi.css";
+import "@/styles/vtt-chassi.css";
 import "@/app/mesas/[campaignId]/vtt/_painel/painel.css";
 import "./envioImagem.css";
 

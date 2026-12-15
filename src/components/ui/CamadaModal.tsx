@@ -11,7 +11,7 @@
  */
 
 import { forwardRef, useImperativeHandle, useRef, type HTMLAttributes } from "react";
-import { useCamada } from "./camadas";
+import { useCamada } from "@/hooks/camadas";
 
 export const CamadaModal = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & {
   /** `null`: consome o Esc sem fechar (fluxo que não se dispensa). */
