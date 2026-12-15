@@ -1739,30 +1739,6 @@ button.rc-modo-chip[data-evolucao="true"]:hover { --rc-card-fio: var(--rc-am); }
    junto, e como a outra ponta é medida a partir do eixo, a guia
    encurta sozinha. */
 .rc-eq-inner-container { --rc-eq-recuo: clamp(36px, calc(50% - 336px), 136px); position: relative; flex: 1 0 0; align-self: stretch; width: 100%; min-height: 380px; padding: 16px 0; box-sizing: border-box; }
-/* SVG inline, um <path> por região — `preserveAspectRatio` padrão
-   ("xMidYMid meet", o mesmo efeito do object-fit:contain) já centraliza
-   e maximiza sozinho, sem medir nada em JS. Hover é o path real
-   (pointer-events na área preenchida), não mais um retângulo
-   aproximado. */
-/* A silhueta desce 44px e ESTICA o mesmo tanto para baixo: ela passa
-   por trás do trilho do loadout em vez de parar em cima dele. O
-   `preserveAspectRatio` mantém a proporção; o que muda é a caixa em
-   que ela se encaixa, então o corpo cresce junto em vez de só
-   escorregar. O que passar do card é aparado pelo chanfro dele. */
-/* `top` + `height`, nunca `top` + `bottom`: SVG é elemento SUBSTITUÍDO
-   e, num posicionamento absoluto com `height: auto`, ele resolve pela
-   proporção do `viewBox` e IGNORA o `bottom` — foi assim que a caixa
-   foi parar em 2379px de altura. Com altura explícita (a do
-   container), o corpo desce 44px e termina 44px abaixo dele, passando
-   por trás do trilho do loadout; o que sobra é aparado pelo chanfro
-   do card. */
-/* `width: 100%` explícito pela MESMA razão do `height`: sendo elemento
-   substituído, `left: 0` + `right: 0` com largura automática também
-   cai na largura intrínseca — e a silhueta, que se centraliza dentro
-   da própria caixa, ia junto para a esquerda. */
-.rc-eq-body { position: absolute; top: 44px; left: 0; width: 100%; height: 100%; z-index: 0; }
-.rc-eq-body path { cursor: pointer; transition: fill 0.15s; }
-
 /* Box equipamento — pinado na borda esquerda/direita do container
    (nunca solto no meio), largura entre os limites da spec. Arma
    primária/secundária ficam num par empilhado (`.rc-eq-armas-stack`,
@@ -2828,10 +2804,8 @@ span.rc-ncond-abrir { cursor: default; }
 /* =====================================================================
    ABA INVENTÁRIO
    ---------------------------------------------------------------------
-   PORTE DIRETO do nó 159:40520 do Figma. A régua é a cópia fiel em
-   /dev/estilos ("Inventário (Figma)") e a leitura convertida ao lado;
-   os números abaixo foram MEDIDOS nela, não reconstruídos de memória —
-   caixa, respiro, fio, peso e tamanho de fonte de cada bloco.
+   Medidas do nó 159:40520 do Figma, incluindo caixa, respiro,
+   fio, peso e tamanho de fonte de cada bloco.
 
    A estrutura do desenho, que é o que dá a cara da aba:
 
