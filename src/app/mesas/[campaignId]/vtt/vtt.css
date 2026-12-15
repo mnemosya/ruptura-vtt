@@ -6470,31 +6470,6 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
   box-shadow: var(--rv-shadow-win, 0 30px 70px rgba(0, 0, 0, .55));
 }
 
-/* ── Boundary de erro da mesa (`vtt/error.tsx`) ──────────────────────
-   Ocupa a tela inteira porque a MESA ocupa: se esta tela não cobrisse
-   tudo, o que apareceria por baixo seria a casca da campanha, e a
-   falha da mesa pareceria uma troca de produto. */
-.rv-mesa--erro { display: grid; place-items: center; padding: 24px; }
-.rv-erro-mesa {
-  max-width: 460px; display: flex; flex-direction: column; gap: 10px;
-  padding: 22px 24px;
-  border: 1px solid var(--rv-line); border-radius: var(--rv-r);
-  background: var(--rv-panel-grad); box-shadow: var(--rv-shadow-win);
-}
-.rv-erro-mesa__selo {
-  margin: 0; font-family: var(--font-mono), monospace;
-  font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--rv-dg);
-}
-.rv-erro-mesa__titulo {
-  margin: 0; font-family: var(--rv-display), sans-serif;
-  font-size: 20px; font-weight: 600; color: var(--rv-ink);
-}
-.rv-erro-mesa__texto { margin: 0; font-size: 13px; line-height: 1.5; color: var(--rv-ink-dim); }
-.rv-erro-mesa__digest {
-  margin: 0; font-family: var(--font-mono), monospace; font-size: 10px; color: var(--rv-ink-faint);
-}
-.rv-erro-mesa__acoes { display: flex; gap: 8px; margin-top: 6px; }
-
 /* ── Menu do "Nova cena" (cabeçalho da gaveta) ───────────────────────
    Ao contrário do menu do ladrilho, este NÃO precisa de `fixed` medido:
    o cabeçalho da gaveta não rola e não recorta, então ancorar no botão
@@ -7053,3 +7028,64 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-gav-jogador-destino > div { display: flex; justify-content: flex-end; gap: 4px; }
 .rv-conteudo-filtros { margin-bottom: 16px; align-items: center; }
 .rv-conteudo-filtros .rv-pn-busca { flex: 1 1 220px; }
+
+/* ── Tela de erro da mesa (`error.tsx` do segmento) ─────────────────
+   Uma janela da linha F centrada no fundo da mesa. Autocontida: não
+   depende de `janelas-f.css`, que vem com o `VttClient` — e é ele que
+   pode ter falhado. Valores copiados da linha F (moldura, título,
+   `.jf-prim`, `.jf-cancelar`). */
+.rv-mesa--erro {
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 45%, rgba(69, 184, 201, .05), transparent 70%),
+    var(--rv-ground, #060a12);
+}
+.rv-erro-mesa {
+  --jf-acento: var(--rv-cy, #45b8c9);
+  width: min(440px, 100%);
+  background: linear-gradient(175deg, var(--fj-fundo-4, #0b1c29), var(--fj-fundo-2, #071621) 60%);
+  border: 1px solid var(--rv-line-strong, #1a3a4b);
+  border-top: 2px solid var(--rv-am, #e0a84a);
+  box-shadow: var(--rv-shadow-win, 0 24px 48px rgba(0, 0, 0, .55));
+  color: var(--fj-texto, #b8d8e8);
+  font-family: var(--rv-body), sans-serif;
+  animation: rv-erro-entra 220ms cubic-bezier(.23, 1, .32, 1) both;
+}
+@keyframes rv-erro-entra { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .rv-erro-mesa { animation: none; } }
+
+.rv-erro-mesa__cab { display: flex; align-items: center; gap: 10px; padding: 18px 20px 14px; }
+.rv-erro-mesa__icone { flex: none; color: var(--rv-am, #e0a84a); }
+.rv-erro-mesa__titulo {
+  margin: 0;
+  font: 700 15px var(--rv-display), sans-serif;
+  letter-spacing: .14em; text-transform: uppercase; line-height: 1;
+  color: #eaf6ff;
+}
+.rv-erro-mesa__corpo { display: flex; flex-direction: column; gap: 18px; padding: 2px 20px 20px; }
+.rv-erro-mesa__texto { margin: 0; font: 13px/1.55 var(--rv-body), sans-serif; color: #9fbccd; }
+
+.rv-erro-mesa__acoes { display: flex; gap: 6px; padding-top: 14px; border-top: 1px solid #122a38; }
+.rv-erro-mesa__prim,
+.rv-erro-mesa__sec {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 44px; border: 0; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: filter 120ms ease-out, background 120ms ease-out, color 120ms ease-out;
+}
+.rv-erro-mesa__prim {
+  flex: 1; padding: 0 16px; background: var(--jf-acento); color: #041018;
+  font: 800 12px var(--rv-display), sans-serif; letter-spacing: .2em; text-transform: uppercase;
+}
+.rv-erro-mesa__prim:hover { filter: brightness(1.12); }
+.rv-erro-mesa__sec {
+  padding: 0 16px; background: transparent; color: #4f7086;
+  font: 700 10.5px var(--rv-display), sans-serif; letter-spacing: .18em; text-transform: uppercase;
+}
+.rv-erro-mesa__sec:hover { background: #112a39; color: #eaf6ff; }
+.rv-erro-mesa__prim:focus-visible,
+.rv-erro-mesa__sec:focus-visible { outline: 1px solid var(--jf-acento); outline-offset: 2px; }
+/* "Não encontrado" da campanha (`not-found.tsx`): mesma janela, fio e
+   ícone em ciano — endereço vazio não é falha. */
+.rv-erro-mesa--aviso { border-top-color: var(--rv-cy, #45b8c9); }
+.rv-erro-mesa--aviso .rv-erro-mesa__icone { color: var(--rv-cy, #45b8c9); }

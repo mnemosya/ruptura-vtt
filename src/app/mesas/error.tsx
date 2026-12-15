@@ -6,9 +6,9 @@ export default function MesasError({ error, reset }: { error: Error & { digest?:
   return (
     <SectionError
       scope="mesas"
-      message="Não foi possível carregar suas mesas. Tente novamente — se persistir, recarregue."
+      message="Não foi possível carregar suas campanhas."
       backHref="/mesas"
-      backLabel="Minhas mesas"
+      backLabel="Minhas campanhas"
       error={error}
       reset={reset}
     />

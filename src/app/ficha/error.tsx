@@ -6,9 +6,9 @@ export default function FichaError({ error, reset }: { error: Error & { digest?:
   return (
     <SectionError
       scope="ficha"
-      message="Não foi possível carregar a ficha. Tente novamente — se persistir, recarregue."
+      message="Não foi possível carregar a ficha."
       backHref="/mesas"
-      backLabel="Minhas mesas"
+      backLabel="Minhas campanhas"
       error={error}
       reset={reset}
     />

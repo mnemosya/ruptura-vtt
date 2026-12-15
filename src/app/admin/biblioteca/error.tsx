@@ -6,7 +6,7 @@ export default function AdminBibliotecaError({ error, reset }: { error: Error & 
   return (
     <SectionError
       scope="admin.biblioteca"
-      message="Não foi possível carregar a Biblioteca. Tente novamente — se persistir, recarregue."
+      message="Não foi possível carregar a Biblioteca."
       backHref="/admin/biblioteca"
       backLabel="Biblioteca"
       error={error}
