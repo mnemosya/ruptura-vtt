@@ -4,7 +4,7 @@
  * Camada de interpretação data-driven: NUNCA lista ações manualmente.
  * A fonte de verdade é o conteúdo publicado na Biblioteca do Sistema
  * (content_type="combat_action", ver db_acoes_combate_normalizado e
- * scripts/seed-content.ts) — este módulo só transforma o payload bruto
+ * scripts/content/seed-content.ts) — este módulo só transforma o payload bruto
  * em itens operacionais de UI (ActionConsoleItem) e executa a fração
  * de automação explicitamente pedida neste checkpoint (consumo de
  * PA/Reação + remoção simples de condição no próprio personagem).

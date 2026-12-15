@@ -4,7 +4,7 @@
  * carregar força (`RollButton`) e o `cannon-es` (`ArenaDados`).
  *
  * Módulo PURO: sem `three`, sem `cannon-es`, sem DOM. Só números —
- * testável sem navegador, em `scripts/test-vtt-controlador.ts`.
+ * testável sem navegador, em `tests/unit/test-vtt-controlador.ts`.
  *
  * A força NUNCA escolhe a face: ela só entra como módulo de impulso,
  * componente vertical, teto de giro e (opcionalmente) uma variação a

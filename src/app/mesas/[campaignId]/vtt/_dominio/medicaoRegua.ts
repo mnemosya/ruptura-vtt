@@ -2,7 +2,7 @@
  * Estado da régua MULTI-SEGMENTO (ferramenta "Medir").
  *
  * Lógica pura, sem React e sem DOM — testável direto no node
- * (`scripts/test-vtt-medicao-regua.ts`), e é a MESMA lógica que
+ * (`tests/unit/test-vtt-medicao-regua.ts`), e é a MESMA lógica que
  * `MapaHex.tsx` usa nos handlers de `pointermove`/`keydown`. Mesma
  * disciplina de `_dominio/arrastoToken.ts`, e de propósito: o gesto de
  * fixar dobra com `Q` aqui é o análogo direto de `adicionarWaypoint`

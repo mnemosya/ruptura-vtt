@@ -61,7 +61,7 @@ A biblioteca é atualizada em uma transação com verificação da revisão ativ
 - Os testes abaixo podem ser executados sem credenciais. As três falhas históricas continuam registradas separadamente em compendio-converter, inventario-console e inventory.
 
 ```sh
-node --import tsx --test scripts/test-catalogos-editoriais.ts scripts/test-catalogos-v15.ts scripts/test-sincronizar-novo-livro.ts
+node --import tsx --test tests/unit/test-catalogos-editoriais.ts tests/unit/test-catalogos-v15.ts tests/integration/test-sincronizar-novo-livro.ts
 ./node_modules/.bin/tsc --noEmit --incremental false
 git diff --check
 ```

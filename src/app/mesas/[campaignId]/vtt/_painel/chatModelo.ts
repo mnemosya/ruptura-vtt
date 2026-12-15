@@ -4,7 +4,7 @@
  *
  * Sem React e sem rede — o `ChatTab.tsx` só liga isto ao
  * `CampaignRealtimeProvider` e à Server Action de envio. Tudo aqui é
- * exercitado por `scripts/test-vtt-painel.ts`.
+ * exercitado por `tests/unit/test-vtt-painel.ts`.
  *
  * AVISO sobre autoria: nada nesta função é AUTORIZAÇÃO. Ela decide o
  * que a interface OFERECE e o que o cliente PEDE; quem decide se o

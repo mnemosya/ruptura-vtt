@@ -20,7 +20,11 @@ const SAIDA = "/tmp/mapa-falhas-vtt.txt";
 // segunda passada, que refaz só os inconclusivos em vez de repetir a
 // coleta inteira.
 const alvos = process.argv.slice(2).filter((a) => a.startsWith("check-"));
-const scripts = alvos.length ? alvos : readdirSync("scripts/dev").filter((n) => n.startsWith("check-vtt-") && n.endsWith(".ts")).sort();
+const scripts = readdirSync("tests", { recursive: true })
+  .filter((path) => {
+    const nome = path.split("/").pop();
+    return alvos.length ? alvos.includes(nome) : nome.startsWith("check-vtt-") && nome.endsWith(".ts");
+  }).sort();
 const SAIDA_FINAL = alvos.length ? "/tmp/mapa-falhas-vtt-2.txt" : SAIDA;
 
 function assinatura(saida) {
@@ -42,7 +46,7 @@ function assinatura(saida) {
 const linhas = [];
 for (const nome of scripts) {
   const saida = await new Promise((res) => {
-    const p = spawn("npx", ["tsx", `scripts/dev/${nome}`], { encoding: "utf8" });
+    const p = spawn("npx", ["tsx", `tests/${nome}`], { encoding: "utf8" });
     let buf = "";
     const t = setTimeout(() => { p.kill("SIGKILL"); res(buf + "\n[MORTO POR TEMPO]"); }, TETO_MS);
     p.stdout.on("data", (d) => (buf += d));

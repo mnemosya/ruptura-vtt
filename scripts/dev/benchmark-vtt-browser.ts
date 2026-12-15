@@ -17,7 +17,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type CDPSession, type Page } from "playwright";
 import sharp from "sharp";
-import { personagemV12 } from "./fixtures/personagemV12";
+import { personagemV12 } from "../../tests/fixtures/personagemV12";
 
 loadDotenv({ path: ".env.local" });
 

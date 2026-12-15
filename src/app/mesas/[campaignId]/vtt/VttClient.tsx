@@ -3871,7 +3871,7 @@ export function VttClient({
    * (o próprio `src/middleware.ts`, ou o agendamento do
    * `CampaignRealtimeProvider`) bem no instante em que esta ação leu o
    * cookie antigo — a mesma corrida que `refreshAccessToken()` já sabe
-   * desambiguar (ver `scripts/dev/check-refresh-token-dedup.ts`). Por
+   * desambiguar (ver `tests/e2e/check-refresh-token-dedup.ts`). Por
    * isso, ANTES de aceitar "sessão expirada" como definitivo, tenta
    * renovar pela rotina CANÔNICA do projeto — nunca uma segunda lógica
    * de refresh paralela — e só desiste se ela mesma confirmar que

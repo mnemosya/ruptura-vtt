@@ -156,7 +156,7 @@ O índice de termos é montado pela própria sincronização, a partir dos títu
 - Aba Compêndio do painel trocada: índice do livro por seção, busca em capítulos e verbetes, "Abrir o livro". O diretório antigo (magias, itens, runas, condições, companheiros) e "Enviar ao Chat" saíram (`compendioModelo.ts`, `acoes/compendioPainel.ts`); cartões antigos `compendio_compartilhado` no chat continuam legíveis.
 - O livro abre num modal com a moldura do Códex da Forja (`_compendio/LivroCodex.tsx`): índice à esquerda (subtítulos do capítulo aberto), verbetes recolhíveis, etiquetas de termo com link para o verbete (`Lento` → cap. 22), links entre capítulos, Anterior/Próximo, Voltar, busca no texto completo (carregado só na primeira busca).
 - Esc: o painel tinha o próprio Esc em captura e engolia a tecla; o painel agora ignora Esc com um modal aberto e o livro escuta Esc em captura.
-- Verificação: `scripts/dev/check-compendio.ts <campaignId>` (9 critérios, todos aprovados), `test-vtt-painel` com os testes K do modelo novo.
+- Verificação: `tests/visual/check-compendio.ts <campaignId>` (9 critérios, todos aprovados), `test-vtt-painel` com os testes K do modelo novo.
 
 ### 03/10/2026 — Fase 3 (adaptada)
 

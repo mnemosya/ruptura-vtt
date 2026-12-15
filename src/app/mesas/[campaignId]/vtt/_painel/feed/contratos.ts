@@ -24,7 +24,7 @@
  * aqui resolve conteúdo por slug em tempo de render.
  *
  * Módulo PURO: sem React, sem rede. Exercitado por
- * `scripts/test-vtt-painel-feed.ts`.
+ * `tests/unit/test-vtt-painel-feed.ts`.
  */
 
 import type { TableLogEntry, TableLogVisibility } from "@/lib/table";

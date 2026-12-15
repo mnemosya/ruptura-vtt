@@ -238,7 +238,7 @@ const TOLERANCIA_HOVER_MUNDO = 8;
 // `useState` paralelos), o que elimina a chance de divergirem e
 // permite um só listener de teclado pra qualquer fase não-ociosa. Ela
 // mora em `_dominio/medicaoRegua.ts` (lógica pura, testada em
-// `scripts/test-vtt-medicao-regua.ts`) — aqui só se conectam os
+// `tests/unit/test-vtt-medicao-regua.ts`) — aqui só se conectam os
 // eventos de ponteiro/teclado às transições de lá.
 
 function hintParaObjeto(o: ObjetoCena): Omit<HintMapa, "x" | "y"> {

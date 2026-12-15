@@ -20,7 +20,7 @@
  * O FORMATADOR de log não mora mais aqui: `formatTableLogEntry` e os
  * ~40 formatadores por tipo foram para `src/lib/table/logPresentation.ts`
  * quando o painel da Mesa virou o terceiro consumidor de produção (os
- * outros dois: `SessionPanel` da casca e `scripts/test-realtime-minimal.ts`).
+ * outros dois: `SessionPanel` da casca e `tests/integration/test-realtime-minimal.ts`).
  * Nenhuma regra mudou. O reexport abaixo mantém importações antigas
  * (`from ".../MesaTab"`) funcionando.
  */

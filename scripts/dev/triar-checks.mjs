@@ -27,7 +27,7 @@
  * Uso:
  *   node scripts/dev/triar-checks.mjs                    # todos
  *   node scripts/dev/triar-checks.mjs --teto 240         # outro teto (s)
- *   node scripts/dev/triar-checks.mjs scripts/dev/check-x.ts ...
+ *   node scripts/dev/triar-checks.mjs tests/e2e/check-x.ts ...
  */
 
 import { spawn } from "node:child_process";
@@ -36,12 +36,12 @@ import { readdirSync, writeFileSync, appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 const idxTeto = args.indexOf("--teto");
 const TETO_MS = (idxTeto >= 0 ? Number(args[idxTeto + 1]) : 180) * 1000;
-const alvos = args.filter((a) => a.startsWith("scripts/"));
+const alvos = args.filter((a) => a.startsWith("tests/") || a.startsWith("scripts/"));
 const SAIDA = "/tmp/triagem-checks.txt";
 
-const scripts = alvos.length ? alvos : readdirSync("scripts/dev")
-  .filter((n) => n.startsWith("check-") && (n.endsWith(".ts") || n.endsWith(".mjs")))
-  .map((n) => `scripts/dev/${n}`)
+const scripts = alvos.length ? alvos : readdirSync("tests", { recursive: true })
+  .filter((n) => n.split("/").pop().startsWith("check-") && (n.endsWith(".ts") || n.endsWith(".mjs")))
+  .map((n) => `tests/${n}`)
   .sort();
 
 /** Classifica pela saída: há dois formatos no repositório, e ignorar um deles marcava tudo como desconhecido. */
@@ -91,7 +91,7 @@ console.log(`${scripts.length} script(s), teto de ${TETO_MS / 1000}s cada. Saíd
 
 const contagem = { passa: 0, falha: 0, trava: 0 };
 for (const [i, s] of scripts.entries()) {
-  const nome = s.replace("scripts/dev/", "");
+  const nome = s.split("/").pop();
   process.stdout.write(`[${i + 1}/${scripts.length}] ${nome} … `);
   const v = await rodar(s);
   console.log(v);
@@ -103,4 +103,4 @@ for (const [i, s] of scripts.entries()) {
 
 console.log(`\npassam ${contagem.passa} · falham ${contagem.falha} · travam ${contagem.trava}`);
 console.log("\nOs que travaram morreram antes de limpar. Varra o resíduo:");
-console.log("  npx tsx scripts/dev/varrer-residuo-de-teste.ts --apply");
+console.log("  npx tsx scripts/maintenance/varrer-residuo-de-teste.ts --apply");

@@ -43,7 +43,7 @@
  * responsabilidade do chamador, em `VttClient.tsx` — só a DECISÃO de
  * "o que expirou agora" é pura, ver `removerProtecoesExpiradas`) — pra
  * poder ser testado direto, sem browser (ver
- * `scripts/dev/check-reconciliacao-posicao-token.ts`).
+ * `tests/integration/check-reconciliacao-posicao-token.ts`).
  */
 
 import type { Hex } from "../_mapa/hex";

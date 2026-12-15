@@ -4,7 +4,7 @@
  * O resto do caminho de imagens é server-only porque roda dentro do
  * Next e nunca pode escorregar para o bundle do cliente. A coleta é
  * diferente: além de rodar pelo serviço, ela precisa rodar por script
- * (`scripts/dev/gc-vtt-imagens.ts`, chamável por agendador), e
+ * (`scripts/maintenance/gc-vtt-imagens.ts`, chamável por agendador), e
  * `server-only` lança fora do contexto de request.
  *
  * A proteção não se perde: nada aqui cria cliente nenhum. O

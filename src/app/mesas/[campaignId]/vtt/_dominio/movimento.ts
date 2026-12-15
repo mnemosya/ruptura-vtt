@@ -25,7 +25,7 @@
  * existe "distância".
  *
  * Nada aqui toca banco, React ou DOM — é o que permite testar as regras
- * sem browser (`scripts/test-vtt-movimento.ts`).
+ * sem browser (`tests/unit/test-vtt-movimento.ts`).
  */
 
 import { type Hex, hexDistancia, hexIguais, hexKey, hexLinha } from "../_mapa/hex";

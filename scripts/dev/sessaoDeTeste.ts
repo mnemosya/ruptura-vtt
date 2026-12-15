@@ -31,7 +31,7 @@
  *
  * Exige o stub registrado no comando:
  *   tsx --conditions=react-server \
- *       --import ./scripts/dev/stub-next-headers/register.mjs …
+ *       --import ./tests/support/stub-next-headers/register.mjs …
  */
 
 import { randomUUID } from "node:crypto";
@@ -119,7 +119,7 @@ export async function exigirStubDeCookies(comandoNpm: string): Promise<void> {
   if (!ativo) {
     throw new Error(
       `rode via \`npm run ${comandoNpm}\` — o stub de next/headers não está registrado ` +
-        "(o script precisa de `--import ./scripts/dev/stub-next-headers/register.mjs`)",
+        "(o script precisa de `--import ./tests/support/stub-next-headers/register.mjs`)",
     );
   }
 }

@@ -4,7 +4,7 @@
  * Função pura, separada do componente por dois motivos: é a parte com
  * regra de verdade (ordem de casamento, bordas com acento, o filtro de
  * maiúscula), e é a parte que dá pra testar sem DOM — ver
- * `scripts/test-inventario-console.ts`.
+ * `tests/unit/test-inventario-console.ts`.
  */
 
 import { condicaoComNivel, flexoesDeCondicao, nomeDaCondicaoPorAlias, normalizarReferencia } from "@/lib/compendio/semantica";

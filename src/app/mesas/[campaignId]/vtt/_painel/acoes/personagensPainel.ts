@@ -89,7 +89,7 @@ export interface EntradaDiretorio {
   /**
    * PV atual/máximo — o mesmo cálculo do resumo (`lerResumoPersonagemAction`),
    * só que para TODA a lista de uma vez. Opcional: os testes puros
-   * (`scripts/test-vtt-painel.ts`) montam `EntradaDiretorio` de mão pra
+   * (`tests/unit/test-vtt-painel.ts`) montam `EntradaDiretorio` de mão pra
    * testar só a árvore de pastas, sem regra de personagem nenhuma —
    * ausência aqui não é um bug, é "não computado", e a linha
    * simplesmente não desenha a barra.

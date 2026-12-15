@@ -14,7 +14,7 @@
   `read_vtt_scene_objects`. A precedência de bloqueio virou o helper único
   `vtt_celula_bloqueada(scene_id,q,r)`, que substituiu as DUAS cópias inline
   que existiam (`vtt_validar_pegada_em` e `rotacionar_vtt_token`).
-  Verificado por `scripts/dev/check-vtt-objetos-servidor.ts` (13 ok).
+  Verificado por `tests/integration/check-vtt-objetos-servidor.ts` (13 ok).
 
 - **Fase B2 (leitura no cliente) — CONCLUÍDA.** `ObjetoVtt` +
   `linhaParaObjeto` + `carregarObjetosDaCena` em `sceneStorage`; `objetos`
@@ -45,7 +45,7 @@
   nomeados (parede sólida = total, coluna larga = maior, mesa/balcão =
   parcial, barricada alta = total) e o PD de cada preset cai dentro da
   faixa da tabela de durabilidade (Frágil 2–5, Média 6–15, Resistente 16+).
-  `scripts/test-vtt-presets-objeto.ts` (**19 ok**) trava esse invariante.
+  `tests/unit/test-vtt-presets-objeto.ts` (**19 ok**) trava esse invariante.
   Objetos persistidos agora RENDERIZAM, reaproveitando o renderizador que
   já existia (sombra, faces, rachadura de dano, hint) via mapeamento
   preset → aparência. `ObjetoCena.pd/pdMax` viraram anuláveis: objeto sem
@@ -147,7 +147,7 @@
   (`null` = normal conta como valor), parando numa borda de valor
   diferente ou no limite do mapa. Sem teto artificial de células — o
   teto natural já é `largura × altura` da cena. 6 testes puros em
-  `scripts/test-vtt-balde-terreno.ts` (mapa vazio preenche tudo, borda
+  `tests/unit/test-vtt-balde-terreno.ts` (mapa vazio preenche tudo, borda
   contém, células isoladas, nunca sai do mapa, manchas não-adjacentes
   não se fundem).
   UI: botão "Balde" (ícone `PaintBucket`, o mesmo da ferramenta) no
@@ -379,7 +379,7 @@
   isso por engano.
 
 - **Fase A — CONCLUÍDA.** `_dominio/mapaTatico.ts` (precedência num lugar só) +
-  `scripts/test-vtt-mapa-tatico.ts` (18 testes). `VttClient` deriva
+  `tests/unit/test-vtt-mapa-tatico.ts` (18 testes). `VttClient` deriva
   `terrenoReal` de `montarMapaTatico`. Sem objetos, devolve o mapa pintado **por
   referência** — fase provadamente sem mudança de comportamento; os 16 suites
   puros passaram sem uma linha de teste alterada. `movimento.ts` e
@@ -388,7 +388,7 @@
 
 ## ⚠ Pendência conhecida — FORA do escopo deste plano
 
-`scripts/dev/check-vtt-areas.ts` fica **intermitente** (falha ~1 em 4, em
+`tests/e2e/check-vtt-areas.ts` fica **intermitente** (falha ~1 em 4, em
 `26f`, com `element detached` / `click timeout`). É do **lápis de edição
 rápida de áreas**, não de terreno/objetos.
 
@@ -593,7 +593,7 @@ já lê regras canônicas de lá).
 ```bash
 npx tsc --noEmit
 npm run build
-npx tsx scripts/dev/check-vtt-areas.ts     # regressão do VTT (baseline: 114 ok)
+npx tsx tests/e2e/check-vtt-areas.ts     # regressão do VTT (baseline: 114 ok)
 ```
 Mais um `scripts/dev/check-vtt-objetos.ts` novo cobrindo, no mínimo:
 bloqueio por objeto recusado **pelo servidor** (chamando a RPC direto, não só

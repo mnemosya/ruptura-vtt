@@ -8,7 +8,7 @@
 - `campaign_narrative_entries` (0142): uma tabela com `tipo`, `titulo`, `corpo` em texto, `etiquetas` e `estado` (rascunho/publicado/arquivado). Visibilidade por jogador (0143, 0145), relações, anexos e comentários.
 - Registro automático da sessão (0146): a entrada `sessao` nasce ao iniciar a sessão online, com os participantes acumulados por batimento. **Isso fica**: é a Parte 1.
 - Janela `_painel/janelas/organizador/` (CONT-03, ~600 linhas): lista com filtros e formulário. **Sai inteira.**
-- Testes vivos: `scripts/dev/check-organizador-live.ts` e `check-registro-sessao-live.ts`.
+- Testes vivos: `tests/e2e/check-organizador-live.ts` e `check-registro-sessao-live.ts`.
 
 O banco não tem usuários reais, então o schema pode ser trocado em vez de migrado.
 

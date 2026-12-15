@@ -1,6 +1,6 @@
 /**
  * Geometria da janela do Console — helpers puros, sem React e sem DOM,
- * para poderem ser testados isoladamente (`scripts/test-console.ts`).
+ * para poderem ser testados isoladamente (`tests/unit/test-console.ts`).
  *
  * A janela é posicionada em coordenadas de viewport (x/y = canto
  * superior esquerdo). O arraste nunca pode jogá-la inteiramente para

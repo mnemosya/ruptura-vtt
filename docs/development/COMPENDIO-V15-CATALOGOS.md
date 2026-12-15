@@ -38,7 +38,7 @@ O relatório distingue pareamento de identidade, conteúdo e autorização de au
 | Trajetórias, qualidades e complicações | db_trajetoria_v1_2.json, coleções background, quality e complication | Criação e escolhas persistentes de personagem | Mapear capítulo 04 e identificar opções e exceções |
 | Talentos, perícias, propriedades e regras | db_talentos_normalizado_v1_3.json, db_regras_personagem_normalizado_v1_4.json e db_propriedades_normalizado_v1.json no seed | Biblioteca publicada, adaptadores e regras de criação, pré-requisitos e progressão | Conferir IDs e contratos nos capítulos 03, 09, 12 e nos capítulos de equipamento |
 
-Pontos de inspeção comuns são scripts/seed-content.ts, src/lib/content/queries.ts, src/lib/contentSchema/adapters e src/lib/campaignContent/resolveEffectiveContent.ts. Overrides da mesa, cartões históricos e vínculos persistentes precisam ser considerados antes de uma futura migração. Ameaças e Encontros permanece no backlog autoral.
+Pontos de inspeção comuns são scripts/content/seed-content.ts, src/lib/content/queries.ts, src/lib/contentSchema/adapters e src/lib/campaignContent/resolveEffectiveContent.ts. Overrides da mesa, cartões históricos e vínculos persistentes precisam ser considerados antes de uma futura migração. Ameaças e Encontros permanece no backlog autoral.
 
 ## Limites de aceite
 

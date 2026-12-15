@@ -2,7 +2,7 @@
  * Contratos e lógica PURA da moldura do painel lateral da Mesa.
  *
  * Sem React, sem `lucide-react`, sem `window` — de propósito: tudo
- * aqui é exercitado direto por `scripts/test-vtt-painel.ts`, sem DOM e
+ * aqui é exercitado direto por `tests/unit/test-vtt-painel.ts`, sem DOM e
  * sem servidor. O que precisa de ícone (`PainelAbas.tsx`), de storage
  * (`preferencias.ts`) ou de dado (`*Tab.tsx`) mora ao lado, nunca aqui.
  */

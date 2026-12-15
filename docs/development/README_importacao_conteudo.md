@@ -11,8 +11,8 @@ filtrar.
 | Arquivo | Função |
 | --- | --- |
 | `supabase/migrations/0001_content_library.sql` | Cria `content_packs`, `content_documents`, `content_changelog`, o enum `content_type`, índices, triggers de `updated_at` e RLS. |
-| `scripts/seed-content.ts` | Lê o manifesto e os DBs, quebra coleções, gera `id`, faz upsert e grava changelog (apenas quando há mudança real). |
-| `scripts/validate-content-import.ts` | Confere contagens mínimas e checagens estruturais/integridade. |
+| `scripts/content/seed-content.ts` | Lê o manifesto e os DBs, quebra coleções, gera `id`, faz upsert e grava changelog (apenas quando há mudança real). |
+| `scripts/content/validate-content-import.ts` | Confere contagens mínimas e checagens estruturais/integridade. |
 | `package.json` / `tsconfig.json` | Dependências (`@supabase/supabase-js`, `tsx`, `typescript`) e atalhos `npm run seed:content` / `npm run validate:content`. |
 
 ## Modelo de dados

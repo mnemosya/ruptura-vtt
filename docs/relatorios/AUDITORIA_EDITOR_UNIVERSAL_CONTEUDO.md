@@ -21,7 +21,7 @@ Enum `content_type` (12 valores): `master_table, character_rule, combat_field, c
 
 **Política de versão vigente:** "última versão vence" — `unique(content_type, slug)`, sem coexistência de versões. Reimportar sobrescreve; o payload anterior só é recuperável via `content_changelog`. Essa decisão já está documentada e teria uma migração conhecida para a "Opção B" (multi-versão) se necessário — ver comentário no topo da migration 0001.
 
-**Origem dos dados:** arquivos em `/content` (12 arquivos `db_*_normalizado_*.json` + 12 `schema_*.json` + 1 manifesto `ruptura_core_manifest_v0_1.json`), carregados por `scripts/seed-content.ts` (usa a service role key, roda fora do Next.js, nunca no cliente) e checados por `scripts/validate-content-import.ts`. Leitura em runtime é 100% via `src/lib/content/{client.ts,queries.ts,technicalLibrary.ts,types.ts}`, sempre com a anon key e sempre filtrando `status = 'published'`.
+**Origem dos dados:** arquivos em `/content` (12 arquivos `db_*_normalizado_*.json` + 12 `schema_*.json` + 1 manifesto `ruptura_core_manifest_v0_1.json`), carregados por `scripts/content/seed-content.ts` (usa a service role key, roda fora do Next.js, nunca no cliente) e checados por `scripts/content/validate-content-import.ts`. Leitura em runtime é 100% via `src/lib/content/{client.ts,queries.ts,technicalLibrary.ts,types.ts}`, sempre com a anon key e sempre filtrando `status = 'published'`.
 
 **Não existe hoje nenhuma interface administrativa de escrita.** A única forma de alterar `content_documents` é rodar `seed-content.ts` manualmente/via CI com a service role key. Não há admin role, não há permissão diferenciada, não há rascunho/publicação — o "Editor Universal" descrito no aditivo é 100% a construir.
 
@@ -174,7 +174,7 @@ O padrão já existe e é consistente, útil como base para o editor:
 
 ## 9. Permissões e riscos de segurança
 
-- **Não existe hoje nenhum admin role nem checagem de autorização para mutação de conteúdo.** A única escrita em `content_documents`/`content_packs`/`content_changelog` é `scripts/seed-content.ts`, rodado manualmente/CI com a service role key, fora do Next.js.
+- **Não existe hoje nenhum admin role nem checagem de autorização para mutação de conteúdo.** A única escrita em `content_documents`/`content_packs`/`content_changelog` é `scripts/content/seed-content.ts`, rodado manualmente/CI com a service role key, fora do Next.js.
 - `src/lib/content/client.ts` já proíbe explicitamente uso de service role no cliente (lança erro se só a anon key estiver disponível) — bom precedente a manter no editor.
 - `src/lib/auth/` hoje só identifica **quem** está logado (Supabase Auth email/senha, cookies httpOnly com `access_token`/`refresh_token`), sem nenhum conceito de **o que** essa pessoa pode fazer — não há tabela de roles, não há coluna `is_admin`.
 - RLS de `content_documents`/`content_packs` hoje permite leitura pública (`anon`/`authenticated`) só de `status='published'`; não há nenhuma policy de escrita para essas roles — qualquer editor futuro precisará de uma rota server-side (Next.js Server Action ou Route Handler) que valide autorização antes de tocar o banco, e não pode expor a service role ao cliente em nenhuma hipótese (§6.4/§18.2 do aditivo).

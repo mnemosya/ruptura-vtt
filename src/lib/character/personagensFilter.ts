@@ -1,7 +1,7 @@
 /**
  * Lógica pura de classificação/filtro da página Personagens do
  * narrador (Fase 4, aditivo §9.1) — extraída para fora do componente
- * React só para poder ser testada diretamente (scripts/dev/validate-
+ * React só para poder ser testada diretamente (tests/validators/validate-
  * personagens-fase4.mjs) sem reimplementar a regra em duplicata.
  *
  * Classificação (decisão de implementação registrada no checkpoint da

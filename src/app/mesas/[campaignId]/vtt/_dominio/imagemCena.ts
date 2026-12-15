@@ -1,6 +1,6 @@
 /**
  * Geometria de imagem sobre o mapa — puro, sem React e sem DOM, para
- * ser testável direto (`scripts/test-vtt-imagens.ts`).
+ * ser testável direto (`tests/unit/test-vtt-imagens.ts`).
  *
  * ── POR QUE METRO, E NÃO "CÉLULA" ───────────────────────────────────
  * `hexParaPixel` (`_mapa/hex.ts`) é pointy-top:

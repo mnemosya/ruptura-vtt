@@ -30,6 +30,7 @@
   },
   "include": [
     "scripts/**/*.ts",
+    "tests/**/*.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
     "next-env.d.ts",

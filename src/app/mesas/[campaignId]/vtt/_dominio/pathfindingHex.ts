@@ -24,7 +24,7 @@
  * visual e nunca bloqueia nem encarece movimento.
  *
  * Nada aqui toca DOM/React — testável sem browser
- * (`scripts/test-vtt-pathfinding.ts`).
+ * (`tests/unit/test-vtt-pathfinding.ts`).
  *
  * MOVIMENTO CONSULTIVO (regra nova, só pra deslocar um token JÁ
  * existente): terreno bloqueado deixou de ser uma exclusão

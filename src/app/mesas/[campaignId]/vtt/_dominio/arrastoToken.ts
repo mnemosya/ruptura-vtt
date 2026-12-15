@@ -28,7 +28,7 @@
  * fantasma e sem loop).
  *
  * Nada aqui toca DOM, React nem `requestAnimationFrame` — testável sem
- * browser (`scripts/test-vtt-arrasto-token.ts`), e é a MESMA lógica
+ * browser (`tests/unit/test-vtt-arrasto-token.ts`), e é a MESMA lógica
  * que `MapaHex.tsx` usa nos handlers de `pointermove`/`keydown`.
  */
 

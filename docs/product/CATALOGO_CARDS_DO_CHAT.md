@@ -1,13 +1,13 @@
 # Catálogo de cards do chat (CHAT-01)
 
-**Gerado por** `node scripts/dev/check-chat-catalogo.mjs --tabela`. Não editar à mão.
+**Gerado por** `node tests/integration/check-chat-catalogo.mjs --tabela`. Não editar à mão.
 
 O inventário é gerado do código de propósito. Uma tabela escrita à mão envelhece na
 primeira vez que alguém acrescenta um tipo e não a atualiza — e ninguém descobre,
 porque `formatGenericLog` engole o desconhecido com elegância: o card sai legível,
 só que montado por despejo de campos em vez de frase.
 
-`node scripts/dev/check-chat-catalogo.mjs` (sem `--tabela`) **falha** quando um tipo
+`node tests/integration/check-chat-catalogo.mjs` (sem `--tabela`) **falha** quando um tipo
 passa a ser escrito sem ganhar renderizador próprio. Foi assim que `attack_damage_applied`,
 `turn_ended` e `turn_track_narrator_update` apareceram.
 

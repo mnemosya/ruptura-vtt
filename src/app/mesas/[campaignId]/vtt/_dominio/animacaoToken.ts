@@ -3,7 +3,7 @@
  * ponderada por terreno, easing e interpolação ao longo da rota
  * expandida. Nada aqui toca DOM, `requestAnimationFrame` ou React: é o
  * que permite testar a velocidade/trajetória sem browser
- * (`scripts/test-vtt-animacao.ts`), e é a MESMA lógica que tanto o
+ * (`tests/unit/test-vtt-animacao.ts`), e é a MESMA lógica que tanto o
  * autor do movimento quanto quem recebe o broadcast usam — a rota e o
  * relógio são os únicos insumos que variam entre eles.
  *

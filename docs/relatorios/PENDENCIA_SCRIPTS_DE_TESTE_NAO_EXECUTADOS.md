@@ -21,7 +21,7 @@ scripts de `test:` / `check:` / `validate:`:
 - **apenas 4 scripts atravessam a camada de storage do app**
   (`getScopedTableClient`), e os 3 registrados no `package.json` já
   autenticam de verdade via `dev/sessaoDeTeste.ts`. O quarto era
-  `scripts/test-vtt-presets-objeto.ts`, órfão — conferido, válido (19
+  `tests/unit/test-vtt-presets-objeto.ts`, órfão — conferido, válido (19
   critérios, todos passando) e registrado como
   `test:vtt-presets-objeto`. Ele só toca `sceneStorage.ts` por um
   `import type`, apagado em runtime;
@@ -190,7 +190,7 @@ da interface — criar rascunho, publicar conteúdo — e o que publicarem
 fica publicado.
 
 O que falta para desbloquear é um ambiente onde errar não custe nada.
-`scripts/dev/replay-ambiente.sh` chega perto: monta um Postgres com
+`scripts/database/replay-ambiente.sh` chega perto: monta um Postgres com
 todas as migrations aplicadas. Mas os checks precisam do app inteiro
 respondendo em `localhost:3000` contra esse banco, e para isso o stack
 de serviços do Supabase teria de subir — o que não acontece nesta

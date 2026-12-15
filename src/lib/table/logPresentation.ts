@@ -1003,7 +1003,7 @@ function formatProfileEvent(payload: Record<string, unknown>): string {
  * `formatGenericLog` degrada com elegância, e por isso a falta não
  * aparecia: o card saía legível, só que montado por despejo de campos
  * em vez de frase. O inventário executável
- * (`scripts/dev/check-chat-catalogo.mjs`) é que trouxe os três à tona.
+ * (`tests/integration/check-chat-catalogo.mjs`) é que trouxe os três à tona.
  */
 function formatAttackDamageApplied(payload: Record<string, unknown>): string {
   const alvo = typeof payload.alvoNome === "string" ? payload.alvoNome : "Alvo";

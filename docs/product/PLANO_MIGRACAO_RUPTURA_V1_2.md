@@ -621,7 +621,7 @@ Essa entrega deve terminar antes da implementação do novo wizard.
 
 ### 30/09/2026 — Seed de Classe e Subclasse
 
-- `scripts/seed-content.ts` passou a incluir `class` e `subclass` do pacote da Âncora, com versão fixa `1.2`;
+- `scripts/content/seed-content.ts` passou a incluir `class` e `subclass` do pacote da Âncora, com versão fixa `1.2`;
 - pacotes v1.2 são validados (contrato e referências Classe↔Subclasse) antes de qualquer escrita; um pacote inválido aborta o seed sem publicar nada;
 - novo modo `SEED_DRY_RUN=1` (`npm run seed:content:dry`): 454 documentos montados, incluindo `class:ancora` e as três Subclasses;
 - com credenciais, o dry-run também compara com o banco (somente leitura) e lista o que seria criado ou atualizado.
@@ -868,7 +868,7 @@ Equivalência das demais ações:
   - CHECK `characters_payload_schema_v2` exige `payload.schema_version = 2`. A primeira versão, sem `coalesce`, aceitava payload sem o campo (CHECK com NULL passa); corrigida e conferida com três casos;
   - a RPC de criação v1 (`complete_character_creation`) foi removida;
   - `complete_character_creation_v2` ganhou trava por (campanha, conta, pedido): duas chamadas simultâneas com o mesmo `creationRequestId` criavam dois personagens. O bug já existia na RPC v1 e foi apontado por `validate-campaign-session-concurrency` na linha de base;
-- fixture de teste v1.2: `scripts/dev/fixtures/personagem_v12.json`, gerado pelo builder real (`scripts/dev/v12/gerar_fixture_personagem.ts`), com helper `personagemV12(nome, extra)` em `.mjs` e `.ts`. O teste `test:fixture-personagem-v12` garante que continua válido;
+- fixture de teste v1.2: `tests/fixtures/personagem_v12.json`, gerado pelo builder real (`scripts/dev/v12/gerar_fixture_personagem.ts`), com helper `personagemV12(nome, extra)` em `.mjs` e `.ts`. O teste `test:fixture-personagem-v12` garante que continua válido;
 - 30 scripts que gravam personagens no banco passaram a usar a fixture (os testes que só usam personagem em memória ficaram como estavam). Os validadores de criação usam a RPC v2;
 - método: linha de base de todos os scripts antes da mudança, rodada depois e comparação script a script, com contagem do banco antes e depois (`scripts/dev/v12/contagem_banco.mjs`);
 - resultado:

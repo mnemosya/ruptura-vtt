@@ -3,7 +3,7 @@
  *
  * Única fonte de verdade sobre quais `content_type` existem, como são
  * armazenados hoje (`supabase/migrations/0001_content_library.sql`,
- * `scripts/seed-content.ts`) e quais seções do editor futuro cada um
+ * `scripts/content/seed-content.ts`) e quais seções do editor futuro cada um
  * habilita. O editor e o motor devem consultar este registro em vez de
  * hardcodear condicionais por `content_type` espalhadas pelo código.
  */

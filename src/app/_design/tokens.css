@@ -8,7 +8,7 @@
  * `console.css` consome `--font-mono`/`--font-orbitron`/`--font-corpo`
  * SEM redeclará-las no próprio escopo, então qualquer declaração nova
  * no `:root` com um desses nomes muda a tipografia do Console inteiro
- * sem ninguém ter tocado nele. `scripts/dev/check-console-baseline.ts`
+ * sem ninguém ter tocado nele. `tests/visual/check-console-baseline.ts`
  * existe justamente pra reprovar isso, e mede os nomes `--hud-*` daqui
  * DENTRO do Console esperando que continuem vazios.
  *

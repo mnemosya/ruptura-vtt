@@ -5,7 +5,7 @@
  * Nada aqui contorna autenticação: o arquivo salvo em `.auth/` é
  * exatamente o `storageState` (cookies) que o Playwright captura DEPOIS
  * de um login manual real feito pela pessoa dona da conta em
- * `scripts/dev/save-admin-session.ts` — o mesmo fluxo de `/login` do
+ * `scripts/maintenance/save-admin-session.ts` — o mesmo fluxo de `/login` do
  * app, sem atalho, sem RLS alterada, sem service role.
  *
  * Só faz sentido contra um servidor local (`http://localhost:3000`) —
@@ -29,7 +29,7 @@ export const LOGIN_URL = `${BASE_URL}/login`;
 export class SessaoAusenteOuExpiradaError extends Error {
   constructor(motivo: string) {
     super(
-      `${motivo}\n\nRepita o login manual:\n  npx tsx scripts/dev/save-admin-session.ts\n\n` +
+      `${motivo}\n\nRepita o login manual:\n  npx tsx scripts/maintenance/save-admin-session.ts\n\n` +
         "Isso abre um navegador local — faça login com sua conta normalmente e volte ao terminal.",
     );
     this.name = "SessaoAusenteOuExpiradaError";

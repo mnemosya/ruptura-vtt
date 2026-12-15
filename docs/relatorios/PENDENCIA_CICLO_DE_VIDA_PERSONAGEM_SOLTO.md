@@ -53,7 +53,7 @@ por conta própria seria decidir produto.
 
 ## O que existe hoje para não esquecer
 
-`scripts/test-character-storage.ts`, critério 9, afirma o comportamento
+`tests/integration/test-character-storage.ts`, critério 9, afirma o comportamento
 atual: a dona edita o solto e **não** consegue apagá-lo. O teste não
 está "aceitando" o defeito — está fixando o estado de hoje, para que
 qualquer mudança de policy apareça como falha apontando para este
