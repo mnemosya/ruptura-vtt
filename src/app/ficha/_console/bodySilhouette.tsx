@@ -1,12 +1,4 @@
-/**
- * Silhueta do corpo INLINE (não <img>) — paths exatos do
- * humanbody.svg, um por região anatômica (confirmado batendo
- * fill a fill contra os 6 SVGs de hover — cada hover troca UM
- * desses paths por uma versão com gradiente). Inline permite hover
- * PRECISO por região (sem retângulos aproximados) nos dois
- * sentidos: hover no path = hover no card, e vice-versa.
- */
-
+/** Silhueta compartilhada entre equipamentos e escalpos, separada por região. */
 export type BodyRegiao = "cabeca" | "tronco" | "membro_superior" | "membro_inferior" | "arma_primaria" | "arma_secundaria";
 
 export const BODY_PATHS: { regiao: BodyRegiao; d: string; fill: string }[] = [
@@ -19,49 +11,3 @@ export const BODY_PATHS: { regiao: BodyRegiao; d: string; fill: string }[] = [
   { regiao: "arma_secundaria", fill: "#1F3847", d: "M143.493 301.558C142.484 303.328 141.443 305.135 139.892 306.466C136.743 309.169 131.717 309.743 129.706 313.355C128.356 315.779 128.873 318.761 129.427 321.474C129.92 323.889 129.245 326.448 129.269 328.912C129.276 329.599 129.29 330.32 129.627 330.922C130.076 331.727 130.995 332.141 131.651 332.793C132.176 333.314 132.524 333.981 132.864 334.634C132.829 334.494 132.795 334.355 132.76 334.215C133.672 336.994 132.697 340.2 133.884 342.876C134.432 344.113 135.436 345.169 136.701 345.678C137.966 346.187 139.485 346.102 140.624 345.358C141.112 345.04 141.517 344.618 141.976 344.264C144.917 341.999 149.428 342.884 152.459 340.739C157.73 337.009 161.903 331.944 163.52 325.736C165.134 319.527 164.863 313.012 164.581 306.607C164.499 304.751 163.666 302.956 162.175 301.828C160.685 300.7 158.843 300.137 157.032 299.648C154.352 298.926 151.64 298.315 148.907 297.822C148.092 297.676 147.194 297.552 146.482 297.971C146.076 298.21 145.784 298.596 145.504 298.972C144.66 300.11 144.194 300.328 143.493 301.558Z" },
   { regiao: "cabeca", fill: "#223C4A", d: "M51.6671 16.5572C53.0496 13.7345 54.8528 11.1126 57.0201 8.82071C58.6219 7.12806 60.367 5.63461 62.3957 4.45676C74.1714 -2.38721 93.0061 -1.46438 103.175 8.02699C107.013 11.6083 109.047 16.7166 109.531 21.8488C109.984 26.659 109.244 31.4979 108.366 36.2507C107.408 41.4403 106.793 46.6745 105.969 51.8465C105.162 56.9277 104.19 61.3681 99.9909 64.7695C95.758 68.1978 91.6005 71.7458 87.2679 75.0511C85.3486 76.5159 83.5145 78.1209 81.4116 79.329C79.1497 80.6281 76.7551 81.0679 74.1763 81.3357C70.9345 81.6719 67.6457 81.5752 64.4293 81.0541C61.3934 80.5612 58.14 80.1263 56.303 77.4644C54.0439 74.1937 52.9787 70.319 52.3358 66.4525C51.6638 62.4089 51.1595 58.308 50.5891 54.2325C49.9687 49.7984 49.4804 45.3468 49.1259 40.8857C48.802 36.8325 48.2638 32.6073 48.4959 28.5541C48.7343 24.4021 49.8333 20.3027 51.6671 16.5572Z" },
 ];
-
-/**
- * `onAcionar` dispara a MESMA ação do box de equipamento daquela
- * região (abrir a mochila filtrada se o slot está vazio, ou abrir
- * ataque/usar item se está preenchido) — quem decide é o
- * `EquipmentPanel`, aqui só se traduz "path clicado → região".
- */
-export function BodySilhouette({
-  hover,
-  onHover,
-  onAcionar,
-}: {
-  hover: BodyRegiao | null;
-  onHover: (r: BodyRegiao | null) => void;
-  onAcionar: (r: BodyRegiao) => void;
-}) {
-  return (
-    <svg className="rc-eq-body" viewBox="0 0 201 613" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="rc-eq-body-hover-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="#00D4FF" stopOpacity="0.26" />
-          <stop offset="1" stopColor="#007f99" stopOpacity="0.43" />
-        </linearGradient>
-      </defs>
-      <g opacity="0.76">
-        {BODY_PATHS.map((p, i) => {
-          const ativo = hover === p.regiao;
-          return (
-            <path
-              key={i}
-              d={p.d}
-              fill={ativo ? "url(#rc-eq-body-hover-grad)" : p.fill}
-              stroke={ativo ? "#0b7489" : "none"}
-              strokeWidth={ativo ? 1 : 0}
-              style={ativo ? { mixBlendMode: "screen" } : undefined}
-              pointerEvents="fill"
-              onMouseEnter={() => onHover(p.regiao)}
-              onMouseLeave={() => onHover(null)}
-              onClick={() => onAcionar(p.regiao)}
-            />
-          );
-        })}
-      </g>
-    </svg>
-  );
-}

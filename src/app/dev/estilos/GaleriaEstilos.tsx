@@ -31,8 +31,6 @@ import "../../mesas/[campaignId]/vtt/_turnos/trilha-compacta.css";
    copiado: duas fixtures do mesmo HUD envelheceriam em ritmos
    diferentes, e a que ninguém abre é a que passa a mentir. */
 import { VitrineCartaoToken } from "./GaleriaCartaoToken";
-import { DialogFigma } from "./GaleriaInventarioFigma";
-import { InventarioFiel } from "./GaleriaInventarioFiel";
 import { InventarioHudGaleria } from "./GaleriaInventarioHud";
 import { MercadoHud } from "./hud/MercadoHud";
 import { EquipamentoHud } from "./hud/EquipamentoHud";
@@ -299,7 +297,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "equipamento-hud", grupo: "Console do personagem", rotulo: "Equipamento (HUD)", render: () => (
     <Secao
       titulo="Aba Equipamento — versão HUD (prévia)"
-      sub={<>Adaptação do protótipo <code>inventario equip magia/</code>: encaixes ligados por fio ao corpo, gaveta que empurra o palco e ficha do item em modal. A silhueta é a nossa (<code>bodySilhouette.tsx</code>) e os encaixes são os do modelo real. O mesmo componente do Console, com dados de exemplo. Componente: <code>ficha/_console/panels/hud/EquipamentoHud.tsx</code>.</>}
+      sub={<>Encaixes ligados por fio ao corpo, gaveta que empurra o palco e ficha do item em modal. A silhueta é a nossa (<code>bodySilhouette.tsx</code>) e os encaixes são os do modelo real. O mesmo componente do Console, com dados de exemplo. Componente: <code>ficha/_console/panels/hud/EquipamentoHud.tsx</code>.</>}
     >
       <EquipamentoHud />
     </Secao>
@@ -322,26 +320,10 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   ) },
   { chave: "inventario-hud", grupo: "Console do personagem", rotulo: "Inventário (HUD)", render: () => (
     <Secao
-      titulo="Aba Inventário — versão HUD (prévia)"
-      sub={<>Adaptação do protótipo do Figma Make (<code>inventario/</code>): régua de espaços, lista, abas numeradas, busca com <code>/</code>, carteira e cartão flutuante. Dados de exemplo e estado local — nada aqui toca ficha. Componente: <code>ficha/_console/panels/inventario/InventarioHud.tsx</code>.</>}
+      titulo="Aba Inventário — HUD"
+      sub={<>Régua de espaços, lista, abas numeradas, busca com <code>/</code>, carteira e cartão flutuante. Dados de exemplo e estado local — nada aqui toca ficha. Componente: <code>ficha/_console/panels/inventario/InventarioHud.tsx</code>.</>}
     >
       <InventarioHudGaleria />
-    </Secao>
-  ) },
-  { chave: "inventario-figma", grupo: "Console do personagem", rotulo: "Inventário (Figma)", render: () => (
-    <Secao
-      titulo="Aba Inventário — cópia fiel do Figma"
-      sub={<>Transcrição do nó <code>159:40520</code> sem nenhuma conversão: cores do arquivo (a paleta ANTIGA do Console), medidas absolutas e os ícones exportados do próprio desenho. É RÉGUA de comparação, não peça de produto — ver <code>GaleriaInventarioFigma.tsx</code>.</>}
-    >
-      <div className="gal-figma-palco-scroll"><div className="gal-figma-palco"><DialogFigma /></div></div>
-    </Secao>
-  ) },
-  { chave: "inventario", grupo: "Console do personagem", rotulo: "Inventário", render: () => (
-    <Secao
-      titulo="Aba Inventário"
-      sub={<>A estrutura do desenho com as cores do Console: mesma geometria da cópia fiel ao lado, gerada do mesmo nó, com as cores passando por uma tabela de tradução (a paleta do arquivo é a ANTIGA, aposentada em <code>3d6a9c6</code>). Componente: <code>GaleriaInventarioFiel.tsx</code>.</>}
-    >
-      <div className="gal-figma-palco-scroll"><div className="gal-figma-palco"><InventarioFiel /></div></div>
     </Secao>
   ) },
   { chave: "primitivas", grupo: "Vocabulário", rotulo: "Primitivas", render: () => (
