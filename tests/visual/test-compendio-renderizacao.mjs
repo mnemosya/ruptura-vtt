@@ -50,7 +50,7 @@ const bundle = await build({
   `},
   jsx:"automatic", write:false, bundle:true, loader:{".css":"empty"},
   plugins:[{name:"offline", setup(api) {
-    api.onResolve({filter:/next\/dynamic|_compendio\/(acoes|LivroCodex)$/}, args => ({path:args.path,namespace:"mock"}));
+    api.onResolve({filter:/next\/dynamic|compendio\/(acoes|LivroCodex)$/}, args => ({path:args.path,namespace:"mock"}));
     api.onLoad({filter:/.*/,namespace:"mock"}, () => ({contents:`
       export default () => () => null;
       export function listarCapitulosAction(){throw Error("Leitura externa bloqueada")}

@@ -14,7 +14,7 @@ const published: Raw[] = JSON.parse(await readFile(resolve(process.argv[3]), "ut
 await readFile(join(root,"fontes_notion/mercadorias.json"),"utf8");
 await mkdir(root,{recursive:true});
 const work = await mkdtemp(join(tmpdir(),"market-review-"));
-const replacements: Record<string,string> = { "../../../src/": resolve("src")+"/", "./notionTexto": resolve("scripts/dev/v12/notionTexto") };
+const replacements: Record<string,string> = { "../../../src/": resolve("src")+"/" };
 for (const filename of ["gerar_mercadorias_do_mercado.ts","classificar_mercadorias_v12.ts","gerar_catalogo_mercadorias_v12.ts"]) {
   let code = await readFile(resolve("scripts/dev/v12",filename),"utf8");
   code = code.replace('const raiz = resolve("content/v12");', `const raiz = ${JSON.stringify(root)};`);
