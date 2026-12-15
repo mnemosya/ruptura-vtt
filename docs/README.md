@@ -2,13 +2,13 @@
 
 ## Conteúdo e regras
 
-- [Compêndio](COMPENDIO-NOVO-LIVRO.md) reúne as orientações para trabalhar com o livro. Consulte também o [guia de renderização](GUIA-RENDERIZACAO-COMPENDIO.md) e os [catálogos v1.5](COMPENDIO-V15-CATALOGOS.md).
-- [Importação](README_importacao_conteudo.md) e [schema de conteúdo](SCHEMA_CANONICO_CONTEUDO_V1.md) descrevem a Biblioteca. Confira o comportamento atual em [contentSchema](../src/lib/contentSchema) e as mudanças de banco em [migrations](../supabase/migrations).
+- [Compêndio](development/COMPENDIO-NOVO-LIVRO.md) reúne as orientações para trabalhar com o livro. Consulte também o [guia de renderização](design/GUIA-RENDERIZACAO-COMPENDIO.md) e os [catálogos v1.5](development/COMPENDIO-V15-CATALOGOS.md).
+- [Importação](development/README_importacao_conteudo.md) e [schema de conteúdo](architecture/SCHEMA_CANONICO_CONTEUDO_V1.md) descrevem a Biblioteca. Confira o comportamento atual em [contentSchema](../src/lib/contentSchema) e as mudanças de banco em [migrations](../supabase/migrations).
 - [Fontes](fontes/README.md) reúne textos de referência das regras.
 
 ## Produto e interface
 
-- [Requisitos e planos](prd/) registram propostas de produto. Os [relatórios](relatorios/) retratam o estado encontrado na data de cada revisão.
+- [Requisitos e planos](product/) registram propostas de produto. Os [relatórios](relatorios/) retratam o estado encontrado na data de cada revisão.
 - [Inventário de interface](inventario-ui/LEIA.md) acompanha a tela local `/dev/inventario`. Essa tela lê o JSON e as capturas da pasta.
 - A galeria local `/dev/estilos` usa o HUD de inventário do Console. A rota `/dev/dados` carrega o rolador da mesa. O [gerador de ícones](../scripts/dev/generate-filled-icons.py) usa os [originais com créditos](../scripts/dev/icones/).
 - O [medidor de saltos de layout](../scripts/dev/medir-saltos.ts) usa o [script de Emil Kowalski e sua licença](../scripts/dev/vendor/fix-layout-shift/).

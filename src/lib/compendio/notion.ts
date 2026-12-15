@@ -3,7 +3,7 @@
  *
  * Respeita o limite da API (≈3 requisições/s) com um intervalo mínimo
  * entre chamadas e tenta de novo em 429/5xx com espera crescente.
- * Ver docs/prd/PLANO_COMPENDIO_NOTION.md §5 (Fase 1) e §6.
+ * Ver docs/product/PLANO_COMPENDIO_NOTION.md §5 (Fase 1) e §6.
  */
 
 import { semHifens, type BlocoNotion, type LinhaBancoNotion } from "./converter";

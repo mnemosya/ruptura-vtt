@@ -24,8 +24,8 @@ Para verificar os tipos em uma instalação nova, execute `npx next typegen` e d
 - [Índice de documentação e histórico](docs/README.md)
 - [Aplicação](src/app) e [bibliotecas compartilhadas](src/lib)
 - [Migrations do Supabase](supabase/migrations)
-- [Importação de conteúdo](docs/README_importacao_conteudo.md)
-- [Guia de renderização do compêndio](docs/GUIA-RENDERIZACAO-COMPENDIO.md)
+- [Importação de conteúdo](docs/development/README_importacao_conteudo.md)
+- [Guia de renderização do compêndio](docs/design/GUIA-RENDERIZACAO-COMPENDIO.md)
 
 ## Contribuição e publicação
 

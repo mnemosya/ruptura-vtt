@@ -21,7 +21,7 @@
  *
  * ⚠ Isto é a projeção do CLIENTE, usada para prévia e interface. A
  * verdade continua sendo do servidor: a RPC de movimento revalida
- * bloqueio contra o banco. Ver `docs/prd/PLANO_IMPLEMENTACAO_TERRENO_
+ * bloqueio contra o banco. Ver `docs/product/PLANO_IMPLEMENTACAO_TERRENO_
  * OBJETOS_TATICOS.md` (decisões D1/D3).
  */
 

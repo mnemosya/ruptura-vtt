@@ -10,7 +10,7 @@
  *   npx tsx scripts/notion/sincronizar.ts --capitulo=14 --rapido --reler="VIGOR,ATRIBUTOS"   # e relê esses recolhíveis
  *
  * Precisa de NOTION_TOKEN, SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no .env.local.
- * Ver docs/prd/PLANO_COMPENDIO_NOTION.md.
+ * Ver docs/product/PLANO_COMPENDIO_NOTION.md.
  */
 
 import { config } from "dotenv";

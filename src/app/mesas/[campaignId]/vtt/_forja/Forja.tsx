@@ -7,7 +7,7 @@
  * O visual e o motion são os do protótipo, com as cores e o CSS do app
  * (`forja.css`). Por baixo, o motor `useCriacao`: um `DraftV12` (o mesmo
  * formato do rascunho do servidor), as pendências da v1.2 e o salvamento.
- * Fases 2 e 3 do plano (`docs/prd/PLANO_FORJA_DE_REFRATARIO.md`): regras
+ * Fases 2 e 3 do plano (`docs/product/PLANO_FORJA_DE_REFRATARIO.md`): regras
  * da v1.2 e rascunho. O Selar e a troca do assistente da mesa são a Fase 4.
  */
 

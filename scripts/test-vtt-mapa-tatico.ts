@@ -7,7 +7,7 @@
  * é isso que permite objetos entrarem sem reescrever nenhuma função de
  * movimento ou pathfinding.
  *
- * Regra alvo (`docs/prd/PLANO_IMPLEMENTACAO_TERRENO_OBJETOS_TATICOS.md`,
+ * Regra alvo (`docs/product/PLANO_IMPLEMENTACAO_TERRENO_OBJETOS_TATICOS.md`,
  * decisão D3):
  *   1. objeto que bloqueia  → bloqueado
  *   2. senão pintado bloqueado → bloqueado

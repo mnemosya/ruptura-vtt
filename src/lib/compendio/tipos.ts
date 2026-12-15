@@ -5,7 +5,7 @@
  * É um formato PRÓPRIO, não o JSON do Notion: só os tipos de bloco que
  * o Compêndio sabe desenhar. Um bloco do Notion que não tem equivalente
  * vira `nao_suportado` (visível, nunca some em silêncio).
- * Ver docs/prd/PLANO_COMPENDIO_NOTION.md §4.1.
+ * Ver docs/product/PLANO_COMPENDIO_NOTION.md §4.1.
  */
 
 /** Trecho de texto com marcas. `termo` é o código inline do Notion (`Lento`, `1 PA`). */

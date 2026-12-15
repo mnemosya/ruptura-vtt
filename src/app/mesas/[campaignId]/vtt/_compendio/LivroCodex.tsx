@@ -4,7 +4,7 @@
  * Compêndio: o livro de RUPTURA v1.2 (sincronizado do Notion) num modal
  * com o visual do Códex da Forja. Índice do livro à esquerda, leitura à
  * direita, busca e "voltar" no cabeçalho.
- * Ver docs/prd/PLANO_COMPENDIO_NOTION.md, Fase 2.
+ * Ver docs/product/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
 import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, TableOfContents, X } from "lucide-react";

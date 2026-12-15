@@ -3,7 +3,7 @@
  *
  * Conversão do protótipo do Figma ("High-Fidelity Character Creator
  * Exploration", Tailwind) para o CSS do app. Não é tradução de um para
- * um; a regra (docs/prd/PLANO_FORJA_DE_REFRATARIO.md, seção 3.7) é:
+ * um; a regra (docs/product/PLANO_FORJA_DE_REFRATARIO.md, seção 3.7) é:
  *
  *   - CORES: as do app (mesa/console). Exceções decididas: o laranja do
  *     protótipo fica como `--fj-am`, só aqui, e os títulos mantêm o

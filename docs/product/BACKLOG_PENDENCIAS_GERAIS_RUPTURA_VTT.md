@@ -679,7 +679,7 @@ salvam sem preencher os campos obrigatórios dele.
 
 #### Triagem COMPLETA (94 scripts, 2026-09-20)
 
-**38 passam · 55 falham · 1 trava.** Menos de 40% da suíte funciona. Resultado completo, script a script, em `docs/prd/TRIAGEM_CHECKS_2026-09-20.md`; executor em `scripts/dev/triar-checks.mjs` (teto de 180s por script, porque os defasados travam em vez de falhar).
+**38 passam · 55 falham · 1 trava.** Menos de 40% da suíte funciona. Resultado completo, script a script, em `docs/product/TRIAGEM_CHECKS_2026-09-20.md`; executor em `scripts/dev/triar-checks.mjs` (teto de 180s por script, porque os defasados travam em vez de falhar).
 
 Os que passam se concentram no que foi escrito ou reparado recentemente, mais os checks de segurança e autorização do VTT. A tarefa que resta não é “consertar 55 scripts”: é decidir, um a um, entre **consertar** (envelheceu), **apagar** (verifica tela que não existe mais) e **reescrever** (o comportamento mudou de forma). Um check morto que ninguém apaga é pior que nenhum — aparece na lista e dá impressão de cobertura.
 
@@ -1020,7 +1020,7 @@ Ela não foi executada com `--apply` de propósito: o `--apply` leva junto duas 
 ### CHAT-01 — Catalogar e padronizar cards do chat
 
 - **Status:** Pronta (concluída)
-- **Andamento (2026-09-20):** o inventário é **gerado do código**, não escrito à mão: tabela manual envelhece no primeiro tipo novo e ninguém descobre, porque `formatGenericLog` engole o desconhecido com elegância — o card sai legível, só que montado por despejo de campos em vez de frase. Documento em `docs/prd/CATALOGO_CARDS_DO_CHAT.md`, gerado por `scripts/dev/check-chat-catalogo.mjs --tabela`. **Três lacunas reais encontradas e corrigidas:** `attack_damage_applied`, `turn_ended` e `turn_track_narrator_update` eram escritos sem card próprio. Sem `--tabela`, o check **falha** quando o próximo aparecer. Limite escrito no documento: só enxerga escrita estática.
+- **Andamento (2026-09-20):** o inventário é **gerado do código**, não escrito à mão: tabela manual envelhece no primeiro tipo novo e ninguém descobre, porque `formatGenericLog` engole o desconhecido com elegância — o card sai legível, só que montado por despejo de campos em vez de frase. Documento em `docs/product/CATALOGO_CARDS_DO_CHAT.md`, gerado por `scripts/dev/check-chat-catalogo.mjs --tabela`. **Três lacunas reais encontradas e corrigidas:** `attack_damage_applied`, `turn_ended` e `turn_track_narrator_update` eram escritos sem card próprio. Sem `--tabela`, o check **falha** quando o próximo aparecer. Limite escrito no documento: só enxerga escrita estática.
 - **Descrição:** criar inventário de todos os `table_logs.type` e respectivos renderizadores/fallbacks; padronizar cabeçalho, autor, horário, visibilidade, corpo, ações e estados de erro.
 - **Área afetada:** ChatTab, feed, `logPresentation` e geradores de log.
 - **Prioridade sugerida:** P1

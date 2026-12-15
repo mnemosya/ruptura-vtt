@@ -3,7 +3,7 @@
  *
  * Função pura: recebe os blocos já com os filhos carregados (campo
  * `filhos`, preenchido pelo leitor em `notion.ts`) e não faz rede.
- * Ver docs/prd/PLANO_COMPENDIO_NOTION.md §4.
+ * Ver docs/product/PLANO_COMPENDIO_NOTION.md §4.
  */
 
 import type { BlocoCompendio, DestinoCompendio, TrechoCompendio } from "./tipos";

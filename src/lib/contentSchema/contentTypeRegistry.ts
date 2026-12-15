@@ -94,7 +94,7 @@ export const CONTENT_TYPE_REGISTRY: Record<ContentTypeId, ContentTypeDefinition>
     ],
     statusAdapter: "implementado",
     observacao:
-      "estatisticas é campo livre no schema atual (sem sub-propriedades fixas) — tratado como somente leitura nesta etapa (docs/SCHEMA_CANONICO_CONTEUDO_V1.md §7.3).",
+      "estatisticas é campo livre no schema atual (sem sub-propriedades fixas) — tratado como somente leitura nesta etapa (docs/architecture/SCHEMA_CANONICO_CONTEUDO_V1.md §7.3).",
   },
   condition: {
     id: "condition",

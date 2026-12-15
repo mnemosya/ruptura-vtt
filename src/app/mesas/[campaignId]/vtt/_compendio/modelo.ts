@@ -1,7 +1,7 @@
 /**
  * Modelo puro do Compêndio (livro sincronizado do Notion).
  * Sem React e sem rede: agrupar o índice, buscar e resolver termos.
- * Ver docs/prd/PLANO_COMPENDIO_NOTION.md, Fase 2.
+ * Ver docs/product/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
 import { filhosDoBloco, localizarAncora, trechosDoBloco } from "@/lib/compendio/referencias";

@@ -5,7 +5,7 @@
 **Documento-base:** `docs/ADITIVO_PRD_EDITOR_UNIVERSAL_CONTEUDO.md`
 **Status:** Auditoria — nenhuma migration aplicada, nenhum conteúdo alterado.
 
-Este documento responde, com dados reais do repositório, às perguntas da Etapa 0 do aditivo. Ele não propõe schema nem plano — isso está em `docs/SCHEMA_CANONICO_CONTEUDO_V1.md` e `docs/PLANO_IMPLEMENTACAO_EDITOR_UNIVERSAL.md`.
+Este documento responde, com dados reais do repositório, às perguntas da Etapa 0 do aditivo. Ele não propõe schema nem plano — isso está em `docs/architecture/SCHEMA_CANONICO_CONTEUDO_V1.md` e `docs/PLANO_IMPLEMENTACAO_EDITOR_UNIVERSAL.md`.
 
 ---
 
