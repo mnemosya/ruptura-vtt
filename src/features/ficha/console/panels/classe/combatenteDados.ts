@@ -1,4 +1,4 @@
-import combatente from "../../../../../../content/v12/db_classe_combatente_v1_2.json";
+import combatente from "@content/v12/db_classe_combatente_v1_2.json";
 
 /* Dados da tela do Combatente. Nomes, gatilhos e efeitos saem das
    características do livro (Doutrina de Combate, Técnica Aprimorada,

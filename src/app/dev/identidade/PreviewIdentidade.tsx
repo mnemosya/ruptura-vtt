@@ -9,7 +9,7 @@ import identityWorkspaces from "@/features/ficha/console/panels/identidade/works
 import type { AbaId } from "@/features/ficha/console/tabs";
 import type { ConsoleApi } from "@/features/ficha/console/types";
 import { LARGURA_INICIAL_MAX, ALTURA_INICIAL_FALLBACK } from "@/features/ficha/console/geometry";
-import companionData from "../../../../content/db_companion_models_v1.json";
+import companionData from "@content/db_companion_models_v1.json";
 import { applyWorkshop } from "@/lib/character/workshop";
 import { applyClassCommand } from "@/lib/character/classManagement";
 import { resolverPericia } from "@/lib/dice";

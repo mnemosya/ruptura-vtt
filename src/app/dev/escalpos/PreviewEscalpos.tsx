@@ -6,8 +6,8 @@ import { ConsoleWindow } from "@/features/ficha/console/ConsoleWindow";
 import { createInitialCharacter, installEscalpo, removeInstalledEscalpo, definirDesgasteEscalpo, ativarArs, desativarArs, computeDerivedStats, normalizeItemContent } from "@/lib/character";
 import { normalizeTechnicalContentItem } from "@/lib/content/technicalLibrary";
 import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
-import db from "../../../../content/v12/db_mercado_escalpos_v1_2.json";
-import itens from "../../../../content/v12/db_mercado_itens_v1_2.json";
+import db from "@content/v12/db_mercado_escalpos_v1_2.json";
+import itens from "@content/v12/db_mercado_itens_v1_2.json";
 
 const catalogo = db.escalpos.map(normalizeTechnicalContentItem);
 const mercado = catalogWithMarketEscalpos(itens.itens.map(normalizeItemContent), catalogo);

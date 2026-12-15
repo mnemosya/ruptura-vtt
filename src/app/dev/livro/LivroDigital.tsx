@@ -17,7 +17,7 @@ import { flushSync } from "react-dom";
 import type { BlocoCompendio } from "@/lib/compendio/tipos";
 import { indiceDeTermos, type DestinoLivro } from "@/features/compendio/modelo";
 import { CORES_VERTENTE } from "@/styles/coresVertente";
-import cidadeVosek from "../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
+import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import { carregarLivroAction } from "./acoes";
 import { compor } from "./compositor";
 import { htmlDoCapitulo, type CtxFluxo } from "./fluxoHtml";

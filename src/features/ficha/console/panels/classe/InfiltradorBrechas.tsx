@@ -8,7 +8,7 @@ import type { ConsoleApi } from "@/features/ficha/console/types";
 import { classResource, readClassPlay, reached, FONTES_BRECHA, USOS_BRECHA, type ClassCommand, type RegistroBrecha } from "@/lib/character/classManagement";
 import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "@/styles/oxanium";
-import infiltrador from "../../../../../../content/v12/db_classe_infiltrador_v1_2.json";
+import infiltrador from "@content/v12/db_classe_infiltrador_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import "./ancoraRede.css";
 import "./combatenteAnel.css";

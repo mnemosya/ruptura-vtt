@@ -8,7 +8,7 @@
  */
 import { ChevronLeft, ChevronRight, PanelLeftClose, Search, TableOfContents, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import cidadeVosek from "../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
+import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import { oxanium } from "@/styles/oxanium";
 import { CabecalhoCodex } from "@/features/forja/Codex";
 import { Key, Mono } from "@/features/forja/ui";

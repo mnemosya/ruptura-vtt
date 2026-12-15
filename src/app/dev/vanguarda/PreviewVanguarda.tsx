@@ -5,7 +5,7 @@ import { VanguardaNucleo } from "@/features/ficha/console/panels/classe/Vanguard
 import { createInitialCharacter, normalizeItemContent } from "@/lib/character";
 import { applyClassCommand, type ClassCommand } from "@/lib/character/classManagement";
 import type { Character } from "@/lib/character/types";
-import itens from "../../../../content/v12/db_mercado_itens_v1_2.json";
+import itens from "@content/v12/db_mercado_itens_v1_2.json";
 
 const catalogo = new Map(itens.itens.map(normalizeItemContent).map(i => [i.slug, i]));
 const RANKS = ["F", "E", "D", "C", "B", "A", "S"];

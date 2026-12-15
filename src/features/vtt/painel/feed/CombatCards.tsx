@@ -24,7 +24,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Activity, CircleAlert, CircleDot, Dices, Flame, Heart, ListChecks, ShieldOff, Sparkles } from "lucide-react";
-import catalogoCondicoes from "../../../../../content/db_condicoes_normalizado_v1_5.json";
+import catalogoCondicoes from "@content/db_condicoes_normalizado_v1_5.json";
 import { CartaoBase } from "../ui/CartaoBase";
 import { Chip, FaixaResultado, PainelTecnico } from "../ui/primitivas";
 import type { CartaoDivisor, CartaoEfeito, CartaoPendencia, CartaoResolucao } from "./contratos";

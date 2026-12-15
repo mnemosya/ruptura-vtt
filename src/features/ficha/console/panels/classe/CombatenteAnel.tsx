@@ -8,7 +8,7 @@ import type { ConsoleApi } from "@/features/ficha/console/types";
 import { classResource, readClassPlay, reached, type ClassCommand, type MarcaPontoFraco } from "@/lib/character/classManagement";
 import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "@/styles/oxanium";
-import combatente from "../../../../../../content/v12/db_classe_combatente_v1_2.json";
+import combatente from "@content/v12/db_classe_combatente_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import { MANOBRAS, MODULACOES, REGIOES, REGRAS, manobraPorId, manobrasConhecidas, rolarDado, type Manobra } from "./combatenteDados";
 import "./ancoraRede.css";

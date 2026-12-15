@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { AcoesPanel } from "@/features/ficha/console/panels/AcoesPanel";
 import { somarPaGastos } from "@/lib/character/paGastos";
 import { createInitialCharacter, computeDerivedStats, normalizeItemContent, type Character, type CharacterRulesPayload } from "@/lib/character";
-import itens from "../../../../content/v12/db_mercado_itens_v1_2.json";
-import regrasJson from "../../../../content/db_regras_personagem_normalizado_v1_4.json";
+import itens from "@content/v12/db_mercado_itens_v1_2.json";
+import regrasJson from "@content/db_regras_personagem_normalizado_v1_4.json";
 
 const regras = regrasJson as unknown as CharacterRulesPayload;
 const catalogo = new Map(itens.itens.map(normalizeItemContent).map((i) => [i.slug, i]));

@@ -16,7 +16,7 @@ import { ArrowUpRight, BookOpen, CloudDownload, Loader2 } from "lucide-react";
 import { tituloCapitulo } from "@/features/compendio/modelo";
 import { BotaoParteLivro } from "@/features/compendio/BotaoParteLivro";
 import { dadosDaParte } from "@/features/compendio/SumarioLivro";
-import cidadeVosek from "../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
+import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import "./compendio-aba.css";
 import { BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes } from "./Diretorio";
 import { EsqueletoLista, EstadoErro, EstadoVazio } from "./Estados";

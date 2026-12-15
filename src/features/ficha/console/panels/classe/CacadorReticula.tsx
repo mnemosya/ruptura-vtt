@@ -9,8 +9,8 @@ import { availableClassActions, classActionBlock, classResource, readClassPlay, 
 import { companionActionCost, huntingModels, type HuntingModel } from "@/lib/character/huntingCompanion";
 import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "@/styles/oxanium";
-import cacador from "../../../../../../content/v12/db_classe_cacador_v1_2.json";
-import condicoes from "../../../../../../content/db_condicoes_normalizado_v1_5.json";
+import cacador from "@content/v12/db_classe_cacador_v1_2.json";
+import condicoes from "@content/db_condicoes_normalizado_v1_5.json";
 import type { TermoDeRegra } from "@/features/ficha/console/types";
 import { ListaHabilidades, Painel, Seletor, TextoRegra, type Caracteristica } from "./painelClasse";
 import { useImagemCompanheiro } from "./ImagemCompanheiro";

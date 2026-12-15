@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import { MarcaRuptura } from "@/components/ui/Marca";
-import cidadeVosek from "../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
+import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 
 export function HeroCapaLivro() {
   return (

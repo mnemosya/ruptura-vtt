@@ -1,4 +1,4 @@
-import catalogoAcoes from "../../../../../content/v12/db_acoes_v1_2.json";
+import catalogoAcoes from "@content/v12/db_acoes_v1_2.json";
 import indiceMagias from "@/lib/character/indiceMagiasChat.json";
 import type { AcaoV12, CatalogoAcoesV12 } from "@/lib/character/abaAcoes";
 import { normalizarComando } from "./comandoPericia";

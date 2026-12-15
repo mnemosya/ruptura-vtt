@@ -11,7 +11,7 @@
  */
 import grimoriosTexto from "./vertentesTexto.json";
 import primariasV12 from "./vertentesPrimariasV12.json";
-import magiasV12 from "../../../../content/v12/db_magias_vertentes_v1_2.json";
+import magiasV12 from "@content/v12/db_magias_vertentes_v1_2.json";
 import { CORES_VERTENTE, brilhoVertente } from "@/styles/coresVertente";
 
 export type MagiaGrimorio = { n: string; tags: string[]; type: string; range: string; dur: string; req: string; d: string };

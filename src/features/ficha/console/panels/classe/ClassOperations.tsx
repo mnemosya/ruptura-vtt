@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowRight, MapPin, Link2, Crosshair, HeartPulse, Minus, Plus, Radio, ScanEye, Shield, Zap } from "lucide-react";
 import type { ConsoleApi } from "@/features/ficha/console/types";
 import { availableClassActions, classActionBlock, classResource, readClassPlay, reached } from "@/lib/character/classManagement";
-import combatente from "../../../../../../content/v12/db_classe_combatente_v1_2.json";
+import combatente from "@content/v12/db_classe_combatente_v1_2.json";
 import "./classOperations.css";
 import "./classSecondary.css";
 import { GameRepertoire } from "./GameRepertoire";

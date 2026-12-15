@@ -16,7 +16,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import capa from "../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
+import capa from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 
 const carregarLivro = () => import("@/features/compendio/LivroCodex").then((m) => m.LivroCodex);
 const LivroCodex = dynamic(carregarLivro, { ssr: false });

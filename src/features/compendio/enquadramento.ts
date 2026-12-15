@@ -5,7 +5,7 @@
 import type React from "react";
 import type { CapituloCompendio } from "@/lib/compendio/tipos";
 import { MAPA_DO_IMPERIO } from "@/features/forja/acervo/regioes";
-import ajustes from "../../../content/v12/compendio_ajustes.json";
+import ajustes from "@content/v12/compendio_ajustes.json";
 
 export const PAGINA_BRAXUS_V12 = "d1d0a13635528315a0980176a3020e19";
 

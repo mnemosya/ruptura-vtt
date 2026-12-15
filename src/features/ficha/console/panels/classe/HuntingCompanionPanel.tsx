@@ -5,7 +5,7 @@ import { ArrowRight, Bird, Cat, ChevronRight, Crosshair, Dog, Footprints, Heart,
 import type { ConsoleApi } from '@/features/ficha/console/types';
 import { readClassPlay, type ClassCommand } from '@/lib/character/classManagement';
 import { huntingModels, type HuntingModel } from '@/lib/character/huntingCompanion';
-import conditions from '../../../../../../content/db_condicoes_normalizado_v1_5.json';
+import conditions from '@content/db_condicoes_normalizado_v1_5.json';
 import './huntingCompanion.css';
 import { TextoComRegras } from '@/features/ficha/console/TextoComRegras';
 

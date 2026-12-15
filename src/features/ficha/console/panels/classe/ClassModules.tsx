@@ -12,7 +12,7 @@ import { WorkshopPanel } from "./WorkshopPanel";
 import { HuntingCompanionCard, HuntingCompanionPanel } from "./HuntingCompanionPanel";
 import { MachineRoster } from "./MachineRoster";
 import { TreatmentRoster } from "./TreatmentRoster";
-import skillRules from "../../../../../../content/db_regras_personagem_normalizado_v1_4.json";
+import skillRules from "@content/db_regras_personagem_normalizado_v1_4.json";
 import { ModulePlaybook } from "./ModulePlaybook";
 import { oxanium } from "@/styles/oxanium";
 import "./classPolish.css";

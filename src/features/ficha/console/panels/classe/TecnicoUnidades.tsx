@@ -12,7 +12,7 @@ import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "@/styles/oxanium";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import { corCategoria } from "@/styles/itemCategoryColors";
-import tecnico from "../../../../../../content/v12/db_classe_tecnico_v1_2.json";
+import tecnico from "@content/v12/db_classe_tecnico_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import { useRoboticista } from "./TecnicoRoboticista";
 import { useTecelao } from "./TecnicoTecelao";

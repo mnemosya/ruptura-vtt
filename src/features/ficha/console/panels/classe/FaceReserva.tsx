@@ -8,7 +8,7 @@ import type { ConsoleApi } from "@/features/ficha/console/types";
 import { classResource, readClassPlay, reached, type ClassCommand, type ResultadoNegociacao } from "@/lib/character/classManagement";
 import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "@/styles/oxanium";
-import face from "../../../../../../content/v12/db_classe_face_v1_2.json";
+import face from "@content/v12/db_classe_face_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import "./ancoraRede.css";
 import "./combatenteAnel.css";
