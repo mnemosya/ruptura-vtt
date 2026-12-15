@@ -203,196 +203,196 @@ Medido no browser (sondas do script) e lido no código (estadosFaltando de cada 
 
 - 1144 classes sem uso e 88 componentes exportados sem uso — lista completa em `varredura.json` e na visão **Código** da página.
 - Rotas /dev: `/dev/acoes`, `/dev/area`, `/dev/auth`, `/dev/bando`, `/dev/character-sheet`, `/dev/convite-estudo` (estudo), `/dev/dados`, `/dev/escalpos`, `/dev/estilos`, `/dev/forja`, `/dev/identidade`, `/dev/inventario`, `/dev/join`, `/dev/livro`, `/dev/login`, `/dev/login-a` (estudo), `/dev/login-b` (estudo), `/dev/login-c` (estudo), `/dev/login-titulo` (estudo), `/dev/objetos`, `/dev/rolagem`, `/dev/rolagem-a` (estudo), `/dev/rolagem-b` (estudo), `/dev/rolagem-c` (estudo), `/dev/rolagem-d` (estudo), `/dev/rolagem-e` (estudo), `/dev/table`, `/dev/tecnico`, `/dev/tempo`, `/dev/vanguarda`, `/dev/vtt`.
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:880 RoladorDados (export usado só em src/app/dev/*)
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:888 RoladorClassico (só via RoladorDados)
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:628 DiceTabs (.rv-dados-tabs)
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:739 SeletorIdentidade
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:717 CartaoIdentidade
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:554 RupturaTest
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:545 SemFicha
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados.tsx:540 ResultBanner
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem.tsx:534 MolduraRolagem (único uso em RollResultModal, src/app/ficha/_console/panels/AuxModals.tsx:254, que não é renderizado)
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem.tsx:150 Leitura (único uso em RollResultModal morto)
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/vtt.css:6757 .rv-ident-cartao/.rv-ident-gatilho/.rv-ident-face/.rv-ident-nome/.rv-ident-seta/.rv-ident-lista (só SeletorIdentidade morto)
-- [vtt-dados-acoes] src/app/_design/vtt-chassi.css:276 .rv-dados-tabs (e vtt.css:6564; só DiceTabs morto)
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:10 .rv-rf-abas
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:17 .rv-rf-carregando
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:93 .rv-rf-paleta/.rv-rf-face/.rv-rf-face-nome
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:109 .rv-rf-pool/.rv-rf-pool-itens/.rv-rf-pool-dado
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:117 .rv-rf-limpar
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:124 .rv-rf-vazio-pool
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:125 .rv-rf-status
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:136 .rv-rf-comb
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/vtt.css:2700 .rv-forca-cheia
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/vtt.css:2728 .rup-mesa-arena
-- [vtt-dados-acoes] src/app/_design/vtt-chassi.css:411 .rup-settle
-- [vtt-dados-acoes] src/app/mesas/[campaignId]/vtt/_dados3d/seletor.css:47 .rv-seletor-opcao[data-com-descricao] (não usado pelo Select; só por PersonagensTab e MenuAncorado)
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/_shell/PainelAcaoToken.tsx:39 — PainelAcaoToken só é importado em src/app/dev (nenhum uso em produção); carrega a 3ª cópia do arrasto de janela (linha 259) e as classes pa-* de hud-base.css:487+
-- [vtt-shell] src/app/mesas/[campaignId]/_shell/AbrirFicha.tsx:1 — módulo sem nenhum importador
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/_shell/PainelMedir.tsx:96 — componente PainelMedir não é renderizado em produção (VttClient importa só o tipo ModoMedicao; substituído por BarraMedir); classes jmed-* ficam mortas
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/_shell/PainelMarcar.tsx:116 — componente PainelMarcar não renderizado em produção (só tipos/constantes; substituído por BarraMarcar); jmar-* e jf-tile--alto (único uso) ficam mortos
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/_shell/PainelAnotacoes.tsx:113 — componente PainelAnotacoes não renderizado em produção (só PropsPainelAnotacoes; substituído por BarraAnotar); rv-anot-corpo/rv-anot-* da janela ficam mortos
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/vtt.css:300 — .rv-cena-chip / __rot / __nome (regras 300-323) só usadas em src/app/dev/estilos/GaleriaPalco.tsx
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/vtt.css:349 — .rv-fp.rv-tempo-janela, .rv-tempo-corpo e .rv-tempo-secao (349-352) sem uso no TSX
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/vtt.css:5368 — .rv-menu-mesa-nota sem uso
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/vtt.css:5347 — .rv-menu-mesa-item[data-por-vir] e .rv-menu-mesa-selo (5350): nenhum item de ITENS tem porVir
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/_shell/tempo/tempo-board.css:40 — .tb .atbtn, .tb .primary, .tb .ghost (40-48) e .tb .agenda-rol (57) sem uso em JanelaTempo
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/vtt.css:174 — regra vertical de .rv-ferramentas (174-202: max-height com :has de chips, .rv-ferramentas .rv-dica fixed) totalmente sobrescrita pela barra horizontal de trilha-compacta.css:217
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/VttClient.tsx:6376 — <span class=rv-dica> dentro de cada .rv-ferr-btn é escondido por trilha-compacta.css:233 (display:none) e substituído por .rv-ferr-tooltip
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/VttClient.tsx:6705 — MapPin, 'Cena' e separador do chip de cena são renderizados e escondidos por trilha-compacta.css:160
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/vtt.css:2372 — primeiro bloco de .rv-fp-tag (2372-2378) anulado pelo de 3124; idem .rv-fp-opcao (2160 vs 2851) e .rv-fp-obj (2362 vs 3137)
-- [vtt-shell] src/app/mesas/[campaignId]/vtt/vtt.css:259 — cor de .rv-ferr-menu anulada pela regra forja da trilha-compacta.css:247
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/organizador.css:176 — .og-texto (e ::placeholder na 177) sem uso no TSX (o corpo virou EditorBlocos)
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/organizador.css:151 — .og-res[data-ativo] nunca aplicado
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/handout/handout.css:7 — .og-hd .cat/.cat:hover/.cat.on (7–9) sem uso
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/handout/handout.css:10 — .og-hd .row/.row:hover/.row.on (10–12) e .row.arr (73) sem uso
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/handout/handout.css:18 — .og-hd .h2 .h3 .ul .ol .todo (18–28) sem uso
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/handout/handout.css:31 — .og-hd .feito .tbl .div .cit .dest .rec .code (31–42) sem uso
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/handout/handout.css:45 — .og-hd .men.morta sem uso
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/handout/handout.css:50 — .og-hd .kbd, .sel, .gut (50–53) sem uso
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/handout/PaginaHandout.tsx:252 — classe og-hd-carregando sem regra CSS
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/editor/EditorBlocos.tsx:249 — classe og-ed-carregando sem regra CSS
-- [vtt-organizador] src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/MencionadaEm.tsx:66 — classe og-mencionada sem regra CSS (também HandoutsDaSessao.tsx:38)
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:296 — .rv-cena-chip/.rv-cena-chip__rot/__nome (296-323) sem uso em produção (só em src/app/dev)
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:604 — .rv-rodadas-canto (--se/--sd/--ie/--id, 604-616) não renderizado por NucleoRodada
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:631 — .rv-rodadas-janela (e @media 932) sem uso no TSX
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:2574 — .rv-rodadas-iniciar/.rv-rodadas-encerrar sem uso no TSX
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:3170 — .rv-rodadas-secao/.rv-rodadas-rotulo sem uso
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:3187 — .rv-rodadas-modos/.rv-rodadas-lado/.rv-rodadas-modo-caixa/.rv-rodadas-modo-dica (3187-3330) do painel antigo; .rv-rodadas-modo colide com o selo do NucleoRodada
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:3399 — .rv-rodadas-linha/.rv-rodadas-sigla/.rv-rodadas-mini/.rv-rodadas-olho (3399-3419) sem uso
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:5853 — .rv-gav-folha-par sem uso
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:6099 — bloco duplicado .rv-cena-jogador/.rv-cena-jogador-opcao/.rv-btn[data-tipo=reagrupar] (6099-6140) repete regras de 4981/5807/5798 com valores diferentes
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:4266 — .rv-girando + @keyframes rv-girar duplicados (já em 2494)
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/vtt.css:709 — .rv-faccao-conta e .rv-faccao-espinha (723) ficam display:none pela trilha-compacta.css:75 (efetivamente mortos no tema atual)
-- [vtt-cenas-turnos] src/app/mesas/[campaignId]/vtt/_turnos/PainelRodadas.tsx:153 — ramo !ehNarrador de Configuracao inalcançável (VttClient.tsx:6976 só monta para narrador)
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_shell/PainelMedir.tsx:96 — função PainelMedir nunca renderizada (só tipos importados por BarrasContextuais/VttClient)
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_shell/PainelMarcar.tsx:116 — função PainelMarcar nunca renderizada (só constantes/tipos usados)
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_shell/PainelAnotacoes.tsx:85 — função PainelAnotacoes nunca renderizada (só tipos e rv-anot-passo usados)
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_tema/janela-medir-marcar.css:1 — folha inteira (jmed-*, jmar-*, jmm-*) só serve às janelas mortas; ainda importada em VttClient.tsx:178. Exceção: .jf-cor:focus-visible (linha 141) é a única regra de foco das amostras de cor
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_tema/janela-anotacoes-areas.css:6 — rv-anot-* (exceto rv-anot-passo:49, usado no menu de espessura) e todo o bloco rv-area-f/rv-area-ficha/rv-area-item-f/rv-area-sec/rv-area-faixa/rv-area-motivo (linhas 81-151) sem uso em TSX
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_tema/janela-mapa.css:77 — bloco jf-img-* (Imagens: jf-img-solta, jf-img-lista, jf-img-thumb, jf-img-acts, jf-imagens) sem uso
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_tema/janelas-f.css:138 — .jf-tile--alto usado só no PainelMarcar morto
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/_tema/janela-dados.css:93 — rv-rf-paleta, rv-rf-face, rv-rf-pool, rv-rf-pool-dado, rv-rf-limpar sem uso em TSX
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/vtt.css:1620 — painel antigo de anotações (.rv-anotacoes-painel, .rv-anotacoes-cores, .rv-anotacoes-titulo-controle, .rv-anotacoes-cor-custom) sem uso; só .rv-anotacoes-seletor tem 1 uso (no PainelAnotacoes morto)
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/vtt.css:1765 — painel antigo de Áreas (.rv-area-tipo, .rv-area-tipos, .rv-area-campo e slider, .rv-area-lista, .rv-area-item, .rv-area-item-acoes, .rv-area-autoria, .rv-area-secao-cab, .rv-area-escolher-token, .rv-area-busca, .rv-area-rodape, .rv-area-corpo etc.) sem uso; idem a transcrição duplicada em vtt.css:3018
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/vtt.css:538 — .rv-sub-btn, .rv-sub-sep, .rv-sub-num (submenu legado) sem uso; .rv-submenu/.rv-sub-info sobrevivem só na dica de arrasto
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/vtt.css:2595 — .rv-fp-canto (4 regras) sem nenhum elemento no TSX; .rv-fp--f ainda o esconde (janelas-f.css:31)
-- [vtt-mapa] src/app/mesas/[campaignId]/vtt/vtt.css:203 — regras base de .rv-ferr-btn/.rv-ferramentas sombreadas: tema forja está sempre ligado (useTemaVtt.ts, TEMA fixo) e trilha-compacta.css reposiciona o trilho; o cabeçalho de tema-forja.css ainda diz 'experimental ?tema=forja'
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/ui/primitivas.tsx:257 Acoes (sem uso; .pn-acoes em painel.css:443)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/ui/primitivas.tsx:286 BarraRecurso (sem uso; .pn-recurso* em painel.css:454-466)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/ui/primitivas.tsx:318 Pip (sem uso; .pn-pip em painel.css:468)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/Estados.tsx:83 EstadoConectando (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:2361-2490 bloco .rv-org-* (Organizador CONT-03, nenhum TSX usa)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1505-1516 .rv-pn-chips/.rv-pn-chip (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1839 .rv-pn-detalhe-cab (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1849-1854 .rv-pn-bloco/.rv-pn-bullets (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1918-1926 .rv-fg-brackets (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1978 .rv-fg-lista-card/.rv-fg-lista-* (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:2237 .rv-fg-pips/.rv-fg-pip (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:2245 .rv-fg-emblema (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:2254-2262 .rv-fg-tabs/.rv-fg-tab (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:2264-2268 .rv-fg-linha-longa/.rv-fg-texto (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1211-1215 .pn-cartao-canto* (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1181-1199 .pn-cartao-pers* (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:620,631 .pn-msg-face/.pn-msg-conta (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:1425 .rv-pn-linha-busca .rv-pn-select (sem uso)
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/painel.css:2777 .pn-mk-trilha renderizada em MarcadorCard.tsx:84 mas escondida por display:none no chat
-- [vtt-painel] src/app/mesas/[campaignId]/vtt/_painel/PainelVtt.tsx:571 ParticipantesTab em conteudoAba nunca renderiza (participantes não está em ABAS_ORDEM; só a janela via menu da mesa)
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/passos/Progressao.tsx:74 — corpo de Progressao (grade fj-prog, trilha, cartões, vertentes, perícias) é inalcançável: Forja.tsx:633 só renderiza <Progressao> quando !classeSlug || !etapas.length, e o componente retorna antes nesses casos (linhas 64-65)
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:1307 — .fj-prog, .fj-prog-trilha*, .fj-prog__cartao/vertente/pericia/menos/saldo (até ~1410) só servem ao trecho morto acima
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:596 — .fj-tracos__aba (substituída por .fj-segmentado)
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:619 — .fj-traco__custo-btn (substituída por .fj-custo-seg; regras repetidas em 1236-1239)
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:970 — .fj-detalhes__resumo e .fj-detalhes[open] (o <details> virou Panel em Trajetoria.tsx:157)
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:590 — .fj-orcamentos/.fj-orcamento sem uso
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:737 — .fj-vagas/.fj-vagas__pips sem uso
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:1452 — .fj-evolucao__placa/__salto sem uso
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:648 — .fj-lado__chips, .fj-lado__caminhos, .fj-lado__lista sem uso
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/forja.css:104 — .fj-hazard-a e keyframe fj-glitch/.fj-glitch sem uso
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_compendio/compendio.css:150 — .fj-livro-destaque/__icone sem uso
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_compendio/Blocos.tsx:96 — span .fj-codex-botao__varredura sem regra base (só :hover em compendio.css:309)
-- [vtt-forja-compendio] src/app/mesas/[campaignId]/vtt/_forja/acervo/classesPrototipo.json:0 e vertentesPrototipo.json:0 — arquivos vazios
-- [console-classe] src/app/ficha/_console/panels/ClassPanel.tsx:58 — caminho genérico .hc-panel nunca é alcançado: as 7 classes (ancora, cacador, combatente, face, infiltrador, tecnico, vanguarda) retornam antes nas linhas 51–57
-- [console-classe] src/app/ficha/_console/panels/classe/ClassOperations.tsx:44 — ClassOperations só usado no caminho morto (ClassPanel.tsx:68)
-- [console-classe] src/app/ficha/_console/panels/classe/SubclassCodex.tsx:12 — SubclassCodex só no caminho morto (ClassPanel.tsx:70)
-- [console-classe] src/app/ficha/_console/panels/classe/ClassModules.tsx:70 — ClassModules só no caminho morto (ClassPanel.tsx:72)
-- [console-classe] src/app/ficha/_console/panels/classe/GameRepertoire.tsx:27 — usado só por ClassModules/ClassOperations (mortos)
-- [console-classe] src/app/ficha/_console/panels/classe/HuntingCompanionPanel.tsx:27 — HuntingCompanionCard/HuntingCompanionPanel só via ClassModules
-- [console-classe] src/app/ficha/_console/panels/classe/MachineRoster.tsx:5 — só via ClassModules
-- [console-classe] src/app/ficha/_console/panels/classe/TreatmentRoster.tsx:6 — só via ClassModules
-- [console-classe] src/app/ficha/_console/panels/classe/WorkshopPanel.tsx:6 — só via ClassModules
-- [console-classe] src/app/ficha/_console/panels/classe/ModulePlaybook.tsx:47 — só via ClassModules
-- [console-classe] src/app/ficha/_console/panels/classe/classGame.css:1 — estilos .hc-* (importado em ClassPanel.tsx:29) sem DOM vivo
-- [console-classe] src/app/ficha/_console/panels/classe/classPolish.css:1 — estilos .hc-* (154 regras .hc-panel) sem DOM vivo
-- [console-classe] src/app/ficha/_console/panels/classe/classe.css:1 — importado em ClassPanel.tsx:28, só .hc-*
-- [console-classe] src/app/ficha/_console/panels/classe/classModules.css:1, classSecondary.css:1, classOperations.css:1, subclassCodex.css:1, huntingCompanion.css:1 — CSS dos módulos mortos
-- [console-classe] src/app/ficha/_console/panels/classe/painelClasse.tsx:12 — TextoRegra exportado é usado só como padrão interno e no Caçador (CacadorReticula.tsx:13); ok, não morto
-- [console-ficha] src/app/ficha/_console/panels/AuxModals.tsx:254 — RollResultModal exportado e nunca importado (leva junto .rc-aux-defesa-aviso, data-testid console-roll-dados)
-- [console-ficha] src/app/ficha/_console/panels/VitalsRow.tsx:343 — ramo variant='hud' de ResourceControls (rc-nres-row/rc-nres-btn/rc-nres-val/rc-nres-eye): ninguém passa variant='hud'
-- [console-ficha] src/app/ficha/_console/CharacterConsole.tsx:525 — <DecoTop /> só renderiza para aba desconhecida (todas as abas estão na lista de exclusão); deco.tsx:18 e .rc-deco-top (console.css:451, 907) praticamente mortos
-- [console-ficha] src/app/ficha/_console/panels/identidade/ClassWorkspace.tsx:1 — componente não importado em produção (só workspaces.json no /dev/identidade); workspace.css junto
-- [console-ficha] src/app/ficha/_console/skillIcons.tsx:1 — não importado por ninguém; figmaSkillIcons.tsx só é importado por ele
-- [console-ficha] src/app/_design/console.css:649 — .rc-grid (modo Painel removido) ainda medido em ConsoleWindow.tsx:138 e useConsoleWindow.ts
-- [console-ficha] src/app/_design/console.css:468 — .rc-topbar-chip sem uso
-- [console-ficha] src/app/_design/console.css:2458 — .rc-picker-status, .rc-picker-aplicar (2462), .rc-picker-vazio (2480) sem uso em TSX
-- [console-ficha] src/app/_design/console.css:2502 — .rc-aux-dados, .rc-aux-dado, .rc-aux-total sem uso
-- [console-ficha] src/app/_design/console.css:1213 — .rc-npr-pip, .rc-npr-defesa (1229), .rc-npr-btn (1276) sem uso (substituídos por .rc-acao-*)
-- [console-ficha] src/app/_design/console.css:1373 — .rc-ncol-pip / .rc-colpip (1383) sem uso
-- [console-ficha] src/app/_design/console.css:4850 — .rc-eq-vazio, .rc-eq-inner--leitura, .rc-eq-readout (4571), .rc-eq-nome, .rc-eq-equipar-txt sem uso (Equipamentos virou HUD)
-- [console-ficha] src/app/_design/console.css:3216 — .rc-inv-stepper e .rc-inv-carteira-val / .rc-inv-qtd-rot sem uso
-- [console-ficha] src/app/_design/console.css:5010 — .rc-loja ('PROVISÓRIO') sem uso
-- [console-ficha] src/app/_design/console.css:1585 — regras base de .rc-tabrail-btn (borda/fundo/hover/active) inteiramente sobrescritas por .rc-tabrail .rc-tabrail-btn (1634)
-- [console-ficha] src/app/_design/console.css:2078 — hover de .rc-pin vazio duplicado em 4404
-- [areas-globais] src/app/mesas/_global/parts.tsx:14 RoleBadge (sem uso em produção)
-- [areas-globais] src/app/mesas/_global/parts.tsx:24 OnlineTag
-- [areas-globais] src/app/mesas/_global/parts.tsx:107 DecoTop
-- [areas-globais] src/app/mesas/_global/parts.tsx:116 DecoBottom
-- [areas-globais] src/app/mesas/_global/parts.tsx:125 PageHead
-- [areas-globais] src/app/mesas/_global/parts.tsx:134 SectionHead
-- [areas-globais] src/app/mesas/_global/GlobalShell.tsx:515 ModalCloseButton (.ra-iconbtn/.ra-modal-close)
-- [areas-globais] src/app/_boundaries/TerminalDaMesa.tsx:17 TerminalDaMesa (guardado sem uso)
-- [areas-globais] src/app/_design/auth.css:309 .rv-segmented / :313 .rv-seg-btn / :675 .rv-seg-indicador (abas antigas)
-- [areas-globais] src/app/_design/auth.css:414 .rv-submit (+ --cyan :439, --amber :444, .rv-submit-glow :450)
-- [areas-globais] src/app/_design/auth.css:274 .rv-badge / :285 .rv-title / :304 .rv-divider / :181 .rv-readings / :481 .rv-cmd-tag / :829 .rv-edge-light
-- [areas-globais] src/app/_design/auth.css:655 .rv-join-reserva (+ --nome/--email, .rv-join-voltar--reserva :662)
-- [areas-globais] src/app/_design/areaGlobal.css:51 .ra2-sidebar … :148 .ra2-toolbar/.ra2-secondary … :244 .ra2-panel (casca ra2 inteira) e :159-236 .ag-entrar/.ag-destaque/.ag-cartao/.ag-nova — 84 de 97 classes sem uso
-- [areas-globais] src/app/_design/app.css:141 .ra2-shell/.ra2-main/.ra2-topbar/.ra2-page e :127 .ra-page-head, :128 .ra-section-head, :460 .ra-deco-*, :404 .ra-iconbtn — ~166 de 206 classes sem uso em TSX
-- [areas-globais] src/app/_design/areaV1.css:202 .v1-tile, :209 .v1-idx, :243 .v1-texto-area, :93 .v1-sheen, :117 .v1-scan, :274 .vb-varre, :362 .v1-menu-cab/-nome/-mail, :67 .v1-logo, :249 .v1-eco, :189 .v1-flash, :190 .v1-carimbo, :200 .v1-gira, :72/74/76/78/80/170 variantes -b de animação
-- [areas-globais] src/app/_design/mesa.css:208 .rm-header, :282 .rm-navrail*, :375 .rm-drawer-*, :760 .rm-turndock*, :820 .rm-session*, :611 .rm-pill, :601 .rm-empty, :749 .rm-skeleton-, :927 .rm-sr-only, :247 .rm-sync-alerta, :86 .rm-bg*, :116 .rm-deco-*
-- [areas-globais] src/app/_design/vtt-chassi.css:488-567 .rv-jan/.rv-jan-top/.rv-jan-titulo/.rv-jan-btn/.rv-jan-corpo/.rv-jan-rodape (alias sem uso)
-- [areas-globais] src/app/_design/vtt-chassi.css:389 .rup-clip / :393 .rup-clip-sm / :412 .rup-settle
-- [areas-globais] src/app/_design/motion.css:540-597 .mo-boot--terminal e .mo-boot-terminal-* (variante terminal sem uso); :220 .mo-panel-in
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:880 RoladorDados (export usado só em src/app/dev/*)
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:888 RoladorClassico (só via RoladorDados)
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:628 DiceTabs (.rv-dados-tabs)
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:739 SeletorIdentidade
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:717 CartaoIdentidade
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:554 RupturaTest
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:545 SemFicha
+- [vtt-dados-acoes] src/features/vtt/dados3d/RoladorDados.tsx:540 ResultBanner
+- [vtt-dados-acoes] src/features/vtt/dados3d/ResultadoRolagem.tsx:534 MolduraRolagem (único uso em RollResultModal, src/features/ficha/console/panels/AuxModals.tsx:254, que não é renderizado)
+- [vtt-dados-acoes] src/features/vtt/dados3d/ResultadoRolagem.tsx:150 Leitura (único uso em RollResultModal morto)
+- [vtt-dados-acoes] src/features/vtt/vtt.css:6757 .rv-ident-cartao/.rv-ident-gatilho/.rv-ident-face/.rv-ident-nome/.rv-ident-seta/.rv-ident-lista (só SeletorIdentidade morto)
+- [vtt-dados-acoes] src/styles/vtt-chassi.css:276 .rv-dados-tabs (e vtt.css:6564; só DiceTabs morto)
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:10 .rv-rf-abas
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:17 .rv-rf-carregando
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:93 .rv-rf-paleta/.rv-rf-face/.rv-rf-face-nome
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:109 .rv-rf-pool/.rv-rf-pool-itens/.rv-rf-pool-dado
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:117 .rv-rf-limpar
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:124 .rv-rf-vazio-pool
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:125 .rv-rf-status
+- [vtt-dados-acoes] src/features/vtt/tema/janela-dados.css:136 .rv-rf-comb
+- [vtt-dados-acoes] src/features/vtt/vtt.css:2700 .rv-forca-cheia
+- [vtt-dados-acoes] src/features/vtt/vtt.css:2728 .rup-mesa-arena
+- [vtt-dados-acoes] src/styles/vtt-chassi.css:411 .rup-settle
+- [vtt-dados-acoes] src/features/vtt/dados3d/seletor.css:47 .rv-seletor-opcao[data-com-descricao] (não usado pelo Select; só por PersonagensTab e MenuAncorado)
+- [vtt-shell] src/features/vtt/shell/PainelAcaoToken.tsx:39 — PainelAcaoToken só é importado em src/app/dev (nenhum uso em produção); carrega a 3ª cópia do arrasto de janela (linha 259) e as classes pa-* de hud-base.css:487+
+- [vtt-shell] src/features/campanhas/sessao/AbrirFicha.tsx:1 — módulo sem nenhum importador
+- [vtt-shell] src/features/vtt/shell/PainelMedir.tsx:96 — componente PainelMedir não é renderizado em produção (VttClient importa só o tipo ModoMedicao; substituído por BarraMedir); classes jmed-* ficam mortas
+- [vtt-shell] src/features/vtt/shell/PainelMarcar.tsx:116 — componente PainelMarcar não renderizado em produção (só tipos/constantes; substituído por BarraMarcar); jmar-* e jf-tile--alto (único uso) ficam mortos
+- [vtt-shell] src/features/vtt/shell/PainelAnotacoes.tsx:113 — componente PainelAnotacoes não renderizado em produção (só PropsPainelAnotacoes; substituído por BarraAnotar); rv-anot-corpo/rv-anot-* da janela ficam mortos
+- [vtt-shell] src/features/vtt/vtt.css:300 — .rv-cena-chip / __rot / __nome (regras 300-323) só usadas em src/app/dev/estilos/GaleriaPalco.tsx
+- [vtt-shell] src/features/vtt/vtt.css:349 — .rv-fp.rv-tempo-janela, .rv-tempo-corpo e .rv-tempo-secao (349-352) sem uso no TSX
+- [vtt-shell] src/features/vtt/vtt.css:5368 — .rv-menu-mesa-nota sem uso
+- [vtt-shell] src/features/vtt/vtt.css:5347 — .rv-menu-mesa-item[data-por-vir] e .rv-menu-mesa-selo (5350): nenhum item de ITENS tem porVir
+- [vtt-shell] src/features/vtt/shell/tempo/tempo-board.css:40 — .tb .atbtn, .tb .primary, .tb .ghost (40-48) e .tb .agenda-rol (57) sem uso em JanelaTempo
+- [vtt-shell] src/features/vtt/vtt.css:174 — regra vertical de .rv-ferramentas (174-202: max-height com :has de chips, .rv-ferramentas .rv-dica fixed) totalmente sobrescrita pela barra horizontal de trilha-compacta.css:217
+- [vtt-shell] src/features/vtt/VttClient.tsx:6376 — <span class=rv-dica> dentro de cada .rv-ferr-btn é escondido por trilha-compacta.css:233 (display:none) e substituído por .rv-ferr-tooltip
+- [vtt-shell] src/features/vtt/VttClient.tsx:6705 — MapPin, 'Cena' e separador do chip de cena são renderizados e escondidos por trilha-compacta.css:160
+- [vtt-shell] src/features/vtt/vtt.css:2372 — primeiro bloco de .rv-fp-tag (2372-2378) anulado pelo de 3124; idem .rv-fp-opcao (2160 vs 2851) e .rv-fp-obj (2362 vs 3137)
+- [vtt-shell] src/features/vtt/vtt.css:259 — cor de .rv-ferr-menu anulada pela regra forja da trilha-compacta.css:247
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/organizador.css:176 — .og-texto (e ::placeholder na 177) sem uso no TSX (o corpo virou EditorBlocos)
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/organizador.css:151 — .og-res[data-ativo] nunca aplicado
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/handout/handout.css:7 — .og-hd .cat/.cat:hover/.cat.on (7–9) sem uso
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/handout/handout.css:10 — .og-hd .row/.row:hover/.row.on (10–12) e .row.arr (73) sem uso
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/handout/handout.css:18 — .og-hd .h2 .h3 .ul .ol .todo (18–28) sem uso
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/handout/handout.css:31 — .og-hd .feito .tbl .div .cit .dest .rec .code (31–42) sem uso
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/handout/handout.css:45 — .og-hd .men.morta sem uso
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/handout/handout.css:50 — .og-hd .kbd, .sel, .gut (50–53) sem uso
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/handout/PaginaHandout.tsx:252 — classe og-hd-carregando sem regra CSS
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/editor/EditorBlocos.tsx:249 — classe og-ed-carregando sem regra CSS
+- [vtt-organizador] src/features/vtt/painel/janelas/organizador/MencionadaEm.tsx:66 — classe og-mencionada sem regra CSS (também HandoutsDaSessao.tsx:38)
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:296 — .rv-cena-chip/.rv-cena-chip__rot/__nome (296-323) sem uso em produção (só em src/app/dev)
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:604 — .rv-rodadas-canto (--se/--sd/--ie/--id, 604-616) não renderizado por NucleoRodada
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:631 — .rv-rodadas-janela (e @media 932) sem uso no TSX
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:2574 — .rv-rodadas-iniciar/.rv-rodadas-encerrar sem uso no TSX
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:3170 — .rv-rodadas-secao/.rv-rodadas-rotulo sem uso
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:3187 — .rv-rodadas-modos/.rv-rodadas-lado/.rv-rodadas-modo-caixa/.rv-rodadas-modo-dica (3187-3330) do painel antigo; .rv-rodadas-modo colide com o selo do NucleoRodada
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:3399 — .rv-rodadas-linha/.rv-rodadas-sigla/.rv-rodadas-mini/.rv-rodadas-olho (3399-3419) sem uso
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:5853 — .rv-gav-folha-par sem uso
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:6099 — bloco duplicado .rv-cena-jogador/.rv-cena-jogador-opcao/.rv-btn[data-tipo=reagrupar] (6099-6140) repete regras de 4981/5807/5798 com valores diferentes
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:4266 — .rv-girando + @keyframes rv-girar duplicados (já em 2494)
+- [vtt-cenas-turnos] src/features/vtt/vtt.css:709 — .rv-faccao-conta e .rv-faccao-espinha (723) ficam display:none pela trilha-compacta.css:75 (efetivamente mortos no tema atual)
+- [vtt-cenas-turnos] src/features/vtt/turnos/PainelRodadas.tsx:153 — ramo !ehNarrador de Configuracao inalcançável (VttClient.tsx:6976 só monta para narrador)
+- [vtt-mapa] src/features/vtt/shell/PainelMedir.tsx:96 — função PainelMedir nunca renderizada (só tipos importados por BarrasContextuais/VttClient)
+- [vtt-mapa] src/features/vtt/shell/PainelMarcar.tsx:116 — função PainelMarcar nunca renderizada (só constantes/tipos usados)
+- [vtt-mapa] src/features/vtt/shell/PainelAnotacoes.tsx:85 — função PainelAnotacoes nunca renderizada (só tipos e rv-anot-passo usados)
+- [vtt-mapa] src/features/vtt/tema/janela-medir-marcar.css:1 — folha inteira (jmed-*, jmar-*, jmm-*) só serve às janelas mortas; ainda importada em VttClient.tsx:178. Exceção: .jf-cor:focus-visible (linha 141) é a única regra de foco das amostras de cor
+- [vtt-mapa] src/features/vtt/tema/janela-anotacoes-areas.css:6 — rv-anot-* (exceto rv-anot-passo:49, usado no menu de espessura) e todo o bloco rv-area-f/rv-area-ficha/rv-area-item-f/rv-area-sec/rv-area-faixa/rv-area-motivo (linhas 81-151) sem uso em TSX
+- [vtt-mapa] src/features/vtt/tema/janela-mapa.css:77 — bloco jf-img-* (Imagens: jf-img-solta, jf-img-lista, jf-img-thumb, jf-img-acts, jf-imagens) sem uso
+- [vtt-mapa] src/features/vtt/tema/janelas-f.css:138 — .jf-tile--alto usado só no PainelMarcar morto
+- [vtt-mapa] src/features/vtt/tema/janela-dados.css:93 — rv-rf-paleta, rv-rf-face, rv-rf-pool, rv-rf-pool-dado, rv-rf-limpar sem uso em TSX
+- [vtt-mapa] src/features/vtt/vtt.css:1620 — painel antigo de anotações (.rv-anotacoes-painel, .rv-anotacoes-cores, .rv-anotacoes-titulo-controle, .rv-anotacoes-cor-custom) sem uso; só .rv-anotacoes-seletor tem 1 uso (no PainelAnotacoes morto)
+- [vtt-mapa] src/features/vtt/vtt.css:1765 — painel antigo de Áreas (.rv-area-tipo, .rv-area-tipos, .rv-area-campo e slider, .rv-area-lista, .rv-area-item, .rv-area-item-acoes, .rv-area-autoria, .rv-area-secao-cab, .rv-area-escolher-token, .rv-area-busca, .rv-area-rodape, .rv-area-corpo etc.) sem uso; idem a transcrição duplicada em vtt.css:3018
+- [vtt-mapa] src/features/vtt/vtt.css:538 — .rv-sub-btn, .rv-sub-sep, .rv-sub-num (submenu legado) sem uso; .rv-submenu/.rv-sub-info sobrevivem só na dica de arrasto
+- [vtt-mapa] src/features/vtt/vtt.css:2595 — .rv-fp-canto (4 regras) sem nenhum elemento no TSX; .rv-fp--f ainda o esconde (janelas-f.css:31)
+- [vtt-mapa] src/features/vtt/vtt.css:203 — regras base de .rv-ferr-btn/.rv-ferramentas sombreadas: tema forja está sempre ligado (useTemaVtt.ts, TEMA fixo) e trilha-compacta.css reposiciona o trilho; o cabeçalho de tema-forja.css ainda diz 'experimental ?tema=forja'
+- [vtt-painel] src/features/vtt/painel/ui/primitivas.tsx:257 Acoes (sem uso; .pn-acoes em painel.css:443)
+- [vtt-painel] src/features/vtt/painel/ui/primitivas.tsx:286 BarraRecurso (sem uso; .pn-recurso* em painel.css:454-466)
+- [vtt-painel] src/features/vtt/painel/ui/primitivas.tsx:318 Pip (sem uso; .pn-pip em painel.css:468)
+- [vtt-painel] src/features/vtt/painel/Estados.tsx:83 EstadoConectando (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:2361-2490 bloco .rv-org-* (Organizador CONT-03, nenhum TSX usa)
+- [vtt-painel] src/features/vtt/painel/painel.css:1505-1516 .rv-pn-chips/.rv-pn-chip (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:1839 .rv-pn-detalhe-cab (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:1849-1854 .rv-pn-bloco/.rv-pn-bullets (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:1918-1926 .rv-fg-brackets (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:1978 .rv-fg-lista-card/.rv-fg-lista-* (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:2237 .rv-fg-pips/.rv-fg-pip (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:2245 .rv-fg-emblema (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:2254-2262 .rv-fg-tabs/.rv-fg-tab (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:2264-2268 .rv-fg-linha-longa/.rv-fg-texto (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:1211-1215 .pn-cartao-canto* (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:1181-1199 .pn-cartao-pers* (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:620,631 .pn-msg-face/.pn-msg-conta (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:1425 .rv-pn-linha-busca .rv-pn-select (sem uso)
+- [vtt-painel] src/features/vtt/painel/painel.css:2777 .pn-mk-trilha renderizada em MarcadorCard.tsx:84 mas escondida por display:none no chat
+- [vtt-painel] src/features/vtt/painel/PainelVtt.tsx:571 ParticipantesTab em conteudoAba nunca renderiza (participantes não está em ABAS_ORDEM; só a janela via menu da mesa)
+- [vtt-forja-compendio] src/features/forja/passos/Progressao.tsx:74 — corpo de Progressao (grade fj-prog, trilha, cartões, vertentes, perícias) é inalcançável: Forja.tsx:633 só renderiza <Progressao> quando !classeSlug || !etapas.length, e o componente retorna antes nesses casos (linhas 64-65)
+- [vtt-forja-compendio] src/features/forja/forja.css:1307 — .fj-prog, .fj-prog-trilha*, .fj-prog__cartao/vertente/pericia/menos/saldo (até ~1410) só servem ao trecho morto acima
+- [vtt-forja-compendio] src/features/forja/forja.css:596 — .fj-tracos__aba (substituída por .fj-segmentado)
+- [vtt-forja-compendio] src/features/forja/forja.css:619 — .fj-traco__custo-btn (substituída por .fj-custo-seg; regras repetidas em 1236-1239)
+- [vtt-forja-compendio] src/features/forja/forja.css:970 — .fj-detalhes__resumo e .fj-detalhes[open] (o <details> virou Panel em Trajetoria.tsx:157)
+- [vtt-forja-compendio] src/features/forja/forja.css:590 — .fj-orcamentos/.fj-orcamento sem uso
+- [vtt-forja-compendio] src/features/forja/forja.css:737 — .fj-vagas/.fj-vagas__pips sem uso
+- [vtt-forja-compendio] src/features/forja/forja.css:1452 — .fj-evolucao__placa/__salto sem uso
+- [vtt-forja-compendio] src/features/forja/forja.css:648 — .fj-lado__chips, .fj-lado__caminhos, .fj-lado__lista sem uso
+- [vtt-forja-compendio] src/features/forja/forja.css:104 — .fj-hazard-a e keyframe fj-glitch/.fj-glitch sem uso
+- [vtt-forja-compendio] src/features/compendio/compendio.css:150 — .fj-livro-destaque/__icone sem uso
+- [vtt-forja-compendio] src/features/compendio/Blocos.tsx:96 — span .fj-codex-botao__varredura sem regra base (só :hover em compendio.css:309)
+- [vtt-forja-compendio] src/features/forja/acervo/classesPrototipo.json:0 e vertentesPrototipo.json:0 — arquivos vazios
+- [console-classe] src/features/ficha/console/panels/ClassPanel.tsx:58 — caminho genérico .hc-panel nunca é alcançado: as 7 classes (ancora, cacador, combatente, face, infiltrador, tecnico, vanguarda) retornam antes nas linhas 51–57
+- [console-classe] src/features/ficha/console/panels/classe/ClassOperations.tsx:44 — ClassOperations só usado no caminho morto (ClassPanel.tsx:68)
+- [console-classe] src/features/ficha/console/panels/classe/SubclassCodex.tsx:12 — SubclassCodex só no caminho morto (ClassPanel.tsx:70)
+- [console-classe] src/features/ficha/console/panels/classe/ClassModules.tsx:70 — ClassModules só no caminho morto (ClassPanel.tsx:72)
+- [console-classe] src/features/ficha/console/panels/classe/GameRepertoire.tsx:27 — usado só por ClassModules/ClassOperations (mortos)
+- [console-classe] src/features/ficha/console/panels/classe/HuntingCompanionPanel.tsx:27 — HuntingCompanionCard/HuntingCompanionPanel só via ClassModules
+- [console-classe] src/features/ficha/console/panels/classe/MachineRoster.tsx:5 — só via ClassModules
+- [console-classe] src/features/ficha/console/panels/classe/TreatmentRoster.tsx:6 — só via ClassModules
+- [console-classe] src/features/ficha/console/panels/classe/WorkshopPanel.tsx:6 — só via ClassModules
+- [console-classe] src/features/ficha/console/panels/classe/ModulePlaybook.tsx:47 — só via ClassModules
+- [console-classe] src/features/ficha/console/panels/classe/classGame.css:1 — estilos .hc-* (importado em ClassPanel.tsx:29) sem DOM vivo
+- [console-classe] src/features/ficha/console/panels/classe/classPolish.css:1 — estilos .hc-* (154 regras .hc-panel) sem DOM vivo
+- [console-classe] src/features/ficha/console/panels/classe/classe.css:1 — importado em ClassPanel.tsx:28, só .hc-*
+- [console-classe] src/features/ficha/console/panels/classe/classModules.css:1, classSecondary.css:1, classOperations.css:1, subclassCodex.css:1, huntingCompanion.css:1 — CSS dos módulos mortos
+- [console-classe] src/features/ficha/console/panels/classe/painelClasse.tsx:12 — TextoRegra exportado é usado só como padrão interno e no Caçador (CacadorReticula.tsx:13); ok, não morto
+- [console-ficha] src/features/ficha/console/panels/AuxModals.tsx:254 — RollResultModal exportado e nunca importado (leva junto .rc-aux-defesa-aviso, data-testid console-roll-dados)
+- [console-ficha] src/features/ficha/console/panels/VitalsRow.tsx:343 — ramo variant='hud' de ResourceControls (rc-nres-row/rc-nres-btn/rc-nres-val/rc-nres-eye): ninguém passa variant='hud'
+- [console-ficha] src/features/ficha/console/CharacterConsole.tsx:525 — <DecoTop /> só renderiza para aba desconhecida (todas as abas estão na lista de exclusão); deco.tsx:18 e .rc-deco-top (console.css:451, 907) praticamente mortos
+- [console-ficha] src/features/ficha/console/panels/identidade/ClassWorkspace.tsx:1 — componente não importado em produção (só workspaces.json no /dev/identidade); workspace.css junto
+- [console-ficha] src/features/ficha/console/skillIcons.tsx:1 — não importado por ninguém; figmaSkillIcons.tsx só é importado por ele
+- [console-ficha] src/styles/console.css:649 — .rc-grid (modo Painel removido) ainda medido em ConsoleWindow.tsx:138 e useConsoleWindow.ts
+- [console-ficha] src/styles/console.css:468 — .rc-topbar-chip sem uso
+- [console-ficha] src/styles/console.css:2458 — .rc-picker-status, .rc-picker-aplicar (2462), .rc-picker-vazio (2480) sem uso em TSX
+- [console-ficha] src/styles/console.css:2502 — .rc-aux-dados, .rc-aux-dado, .rc-aux-total sem uso
+- [console-ficha] src/styles/console.css:1213 — .rc-npr-pip, .rc-npr-defesa (1229), .rc-npr-btn (1276) sem uso (substituídos por .rc-acao-*)
+- [console-ficha] src/styles/console.css:1373 — .rc-ncol-pip / .rc-colpip (1383) sem uso
+- [console-ficha] src/styles/console.css:4850 — .rc-eq-vazio, .rc-eq-inner--leitura, .rc-eq-readout (4571), .rc-eq-nome, .rc-eq-equipar-txt sem uso (Equipamentos virou HUD)
+- [console-ficha] src/styles/console.css:3216 — .rc-inv-stepper e .rc-inv-carteira-val / .rc-inv-qtd-rot sem uso
+- [console-ficha] src/styles/console.css:5010 — .rc-loja ('PROVISÓRIO') sem uso
+- [console-ficha] src/styles/console.css:1585 — regras base de .rc-tabrail-btn (borda/fundo/hover/active) inteiramente sobrescritas por .rc-tabrail .rc-tabrail-btn (1634)
+- [console-ficha] src/styles/console.css:2078 — hover de .rc-pin vazio duplicado em 4404
+- [areas-globais] src/features/campanhas/global/parts.tsx:14 RoleBadge (sem uso em produção)
+- [areas-globais] src/features/campanhas/global/parts.tsx:24 OnlineTag
+- [areas-globais] src/features/campanhas/global/parts.tsx:107 DecoTop
+- [areas-globais] src/features/campanhas/global/parts.tsx:116 DecoBottom
+- [areas-globais] src/features/campanhas/global/parts.tsx:125 PageHead
+- [areas-globais] src/features/campanhas/global/parts.tsx:134 SectionHead
+- [areas-globais] src/features/campanhas/global/GlobalShell.tsx:515 ModalCloseButton (.ra-iconbtn/.ra-modal-close)
+- [areas-globais] src/components/layout/boundaries/TerminalDaMesa.tsx:17 TerminalDaMesa (guardado sem uso)
+- [areas-globais] src/styles/auth.css:309 .rv-segmented / :313 .rv-seg-btn / :675 .rv-seg-indicador (abas antigas)
+- [areas-globais] src/styles/auth.css:414 .rv-submit (+ --cyan :439, --amber :444, .rv-submit-glow :450)
+- [areas-globais] src/styles/auth.css:274 .rv-badge / :285 .rv-title / :304 .rv-divider / :181 .rv-readings / :481 .rv-cmd-tag / :829 .rv-edge-light
+- [areas-globais] src/styles/auth.css:655 .rv-join-reserva (+ --nome/--email, .rv-join-voltar--reserva :662)
+- [areas-globais] src/styles/areaGlobal.css:51 .ra2-sidebar … :148 .ra2-toolbar/.ra2-secondary … :244 .ra2-panel (casca ra2 inteira) e :159-236 .ag-entrar/.ag-destaque/.ag-cartao/.ag-nova — 84 de 97 classes sem uso
+- [areas-globais] src/styles/app.css:141 .ra2-shell/.ra2-main/.ra2-topbar/.ra2-page e :127 .ra-page-head, :128 .ra-section-head, :460 .ra-deco-*, :404 .ra-iconbtn — ~166 de 206 classes sem uso em TSX
+- [areas-globais] src/styles/areaV1.css:202 .v1-tile, :209 .v1-idx, :243 .v1-texto-area, :93 .v1-sheen, :117 .v1-scan, :274 .vb-varre, :362 .v1-menu-cab/-nome/-mail, :67 .v1-logo, :249 .v1-eco, :189 .v1-flash, :190 .v1-carimbo, :200 .v1-gira, :72/74/76/78/80/170 variantes -b de animação
+- [areas-globais] src/styles/mesa.css:208 .rm-header, :282 .rm-navrail*, :375 .rm-drawer-*, :760 .rm-turndock*, :820 .rm-session*, :611 .rm-pill, :601 .rm-empty, :749 .rm-skeleton-, :927 .rm-sr-only, :247 .rm-sync-alerta, :86 .rm-bg*, :116 .rm-deco-*
+- [areas-globais] src/styles/vtt-chassi.css:488-567 .rv-jan/.rv-jan-top/.rv-jan-titulo/.rv-jan-btn/.rv-jan-corpo/.rv-jan-rodape (alias sem uso)
+- [areas-globais] src/styles/vtt-chassi.css:389 .rup-clip / :393 .rup-clip-sm / :412 .rup-settle
+- [areas-globais] src/styles/motion.css:540-597 .mo-boot--terminal e .mo-boot-terminal-* (variante terminal sem uso); :220 .mo-panel-in
 - [areas-globais] src/app/globals.css:96 .rv-nav-link / :79 .ruptura-pulse
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:157 .hx-opcao (sem uso em TSX)
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:244 .hx-trilho-cat
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:255 .hx-balcao-linha
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:258 .hx-btn-carrinho
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:240 .hx-btn-contorno
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:261 .hx-limpar
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:262 .hx-destino
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:65 .hx-console*
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:89 @keyframes hx-flash
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:77 @keyframes hx-rollin
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:163 primeira definição de .hx-busca (redefinida em 459)
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:177 primeira definição de .hx-sub-linha (redefinida em 182)
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/hud-base.css:135 .hx-btn-acao (só usada por Btn, que tem 0 usos)
-- [console-hud-inventario] src/app/ficha/_console/panels/hud/EquipamentoHud.tsx:562 componente Btn (0 usos)
-- [console-hud-inventario] src/app/ficha/_console/panels/identidade/ClassWorkspace.tsx (não importado em produção; só /dev/identidade)
-- [console-hud-inventario] src/app/ficha/_console/panels/identidade/workspace.css (só usado por ClassWorkspace)
-- [console-hud-inventario] src/app/ficha/_console/panels/identidade/workspaces.json (só /dev/identidade)
-- [console-hud-inventario] src/app/ficha/_console/panels/inventario/inventario-hud.css:223 .ih-cartao e filhas (quase morto: só quando fichaDe retorna null, InventarioHud.tsx:703)
-- [transversal-comportamento] src/app/_design/motion.css:220 — .mo-panel-in definida e sem uso no TSX
-- [transversal-comportamento] src/app/_design/motion.css:626 — .mo-scrim (véu com @starting-style) sem uso no TSX
-- [transversal-comportamento] src/app/_design/app.css:644 — .ra-spin sem uso (0 ocorrências no TSX)
-- [transversal-comportamento] src/app/_design/app.css:749 — .ra-toasts sem uso (toasts da conta usam .v1-toasts)
-- [transversal-comportamento] src/app/_design/mesa.css:200 — .rm-shell-panel (drawer com @starting-style em mesa.css:1008) sem uso no TSX
-- [transversal-comportamento] src/app/mesas/[campaignId]/vtt/_painel/Estados.tsx:83 — EstadoConectando exportado e nunca usado
-- [transversal-comportamento] src/app/_design/usePresence.ts:48 — retorno 'visivel' (data-open) não é lido por nenhum dos 3 usos
-- [transversal-layout-icones-copy] src/app/ficha/_console/skillIcons.tsx:37 — SKILL_ICONS exportado e nunca importado (o arquivo inteiro está sem uso)
-- [transversal-layout-icones-copy] src/app/ficha/_console/figmaSkillIcons.tsx:6 — só é importado por skillIcons.tsx (morto em cadeia)
-- [transversal-layout-icones-copy] src/app/_design/icons.tsx — 16 exports sem nenhum import: LogIn:92, ChevronRight:154, ChevronLeft:160, Menu:189, PanelLeftClose:197, PanelLeftOpen:205, Clock:273, Activity:280, ScrollText:300, Monitor:318, Zap:326, Shield:332, Swords:345, Backpack:359, Store:368, Settings:377
-- [transversal-layout-icones-copy] src/app/mesas/[campaignId]/vtt/vtt.css:2473 — @media (max-width:1360px) .rv-fp{width:296px} nunca vence (.rv-fp{width:400px} em vtt.css:3465 vem depois com a mesma especificidade, e .rv-fp.rv-fp--f fixa 420px)
-- [transversal-layout-icones-copy] src/app/mesas/[campaignId]/vtt/vtt.css:2476 — @media (max-width:1100px) .rv-fp{width:min(280px,…)} pelo mesmo motivo
-- [transversal-layout-icones-copy] src/app/mesas/[campaignId]/vtt/vtt.css:4266 — .rv-girando redeclarada (idêntica à de vtt.css:2494)
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:157 .hx-opcao (sem uso em TSX)
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:244 .hx-trilho-cat
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:255 .hx-balcao-linha
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:258 .hx-btn-carrinho
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:240 .hx-btn-contorno
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:261 .hx-limpar
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:262 .hx-destino
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:65 .hx-console*
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:89 @keyframes hx-flash
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:77 @keyframes hx-rollin
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:163 primeira definição de .hx-busca (redefinida em 459)
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:177 primeira definição de .hx-sub-linha (redefinida em 182)
+- [console-hud-inventario] src/features/ficha/console/panels/hud/hud-base.css:135 .hx-btn-acao (só usada por Btn, que tem 0 usos)
+- [console-hud-inventario] src/features/ficha/console/panels/hud/EquipamentoHud.tsx:562 componente Btn (0 usos)
+- [console-hud-inventario] src/features/ficha/console/panels/identidade/ClassWorkspace.tsx (não importado em produção; só /dev/identidade)
+- [console-hud-inventario] src/features/ficha/console/panels/identidade/workspace.css (só usado por ClassWorkspace)
+- [console-hud-inventario] src/features/ficha/console/panels/identidade/workspaces.json (só /dev/identidade)
+- [console-hud-inventario] src/features/inventario/inventario-hud.css:223 .ih-cartao e filhas (quase morto: só quando fichaDe retorna null, InventarioHud.tsx:703)
+- [transversal-comportamento] src/styles/motion.css:220 — .mo-panel-in definida e sem uso no TSX
+- [transversal-comportamento] src/styles/motion.css:626 — .mo-scrim (véu com @starting-style) sem uso no TSX
+- [transversal-comportamento] src/styles/app.css:644 — .ra-spin sem uso (0 ocorrências no TSX)
+- [transversal-comportamento] src/styles/app.css:749 — .ra-toasts sem uso (toasts da conta usam .v1-toasts)
+- [transversal-comportamento] src/styles/mesa.css:200 — .rm-shell-panel (drawer com @starting-style em mesa.css:1008) sem uso no TSX
+- [transversal-comportamento] src/features/vtt/painel/Estados.tsx:83 — EstadoConectando exportado e nunca usado
+- [transversal-comportamento] src/hooks/usePresence.ts:48 — retorno 'visivel' (data-open) não é lido por nenhum dos 3 usos
+- [transversal-layout-icones-copy] src/features/ficha/console/skillIcons.tsx:37 — SKILL_ICONS exportado e nunca importado (o arquivo inteiro está sem uso)
+- [transversal-layout-icones-copy] src/features/ficha/console/figmaSkillIcons.tsx:6 — só é importado por skillIcons.tsx (morto em cadeia)
+- [transversal-layout-icones-copy] src/components/icons/icons.tsx — 16 exports sem nenhum import: LogIn:92, ChevronRight:154, ChevronLeft:160, Menu:189, PanelLeftClose:197, PanelLeftOpen:205, Clock:273, Activity:280, ScrollText:300, Monitor:318, Zap:326, Shield:332, Swords:345, Backpack:359, Store:368, Settings:377
+- [transversal-layout-icones-copy] src/features/vtt/vtt.css:2473 — @media (max-width:1360px) .rv-fp{width:296px} nunca vence (.rv-fp{width:400px} em vtt.css:3465 vem depois com a mesma especificidade, e .rv-fp.rv-fp--f fixa 420px)
+- [transversal-layout-icones-copy] src/features/vtt/vtt.css:2476 — @media (max-width:1100px) .rv-fp{width:min(280px,…)} pelo mesmo motivo
+- [transversal-layout-icones-copy] src/features/vtt/vtt.css:4266 — .rv-girando redeclarada (idêntica à de vtt.css:2494)
 
 ## Como regerar
 
