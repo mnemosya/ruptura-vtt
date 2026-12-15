@@ -1,5 +1,7 @@
 # Documentação do Ruptura
 
+O [mapa do repositório](architecture/README.md) indica onde ficam as telas, regras, ferramentas e testes.
+
 ## Conteúdo e regras
 
 - [Compêndio](development/COMPENDIO-NOVO-LIVRO.md) reúne as orientações para trabalhar com o livro. Consulte também o [guia de renderização](design/GUIA-RENDERIZACAO-COMPENDIO.md) e os [catálogos v1.5](development/COMPENDIO-V15-CATALOGOS.md).

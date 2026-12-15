@@ -14,6 +14,7 @@ Inicie com `npm run dev` e abra [o login local](http://localhost:3000/login).
 
 Para verificar os tipos em uma instalação nova, execute `npx next typegen` e depois `npx tsc --noEmit`. O Next.js gera `next-env.d.ts` localmente.
 
+- `npm run verify:structure` verifica os caminhos dos comandos e as dependências entre camadas.
 - `npm run check:scripts-de-teste` analisa os imports dos scripts sem executar os testes.
 - `npm run build` gera o build de produção. Use `npm start` para conferir esse build localmente.
 - Alguns testes de integração criam usuários, campanhas e fichas. Confira o banco e o armazenamento de destino antes de rodá-los. Os scripts podem carregar variáveis de ambiente por conta própria.
@@ -22,7 +23,9 @@ Para verificar os tipos em uma instalação nova, execute `npx next typegen` e d
 ## Organização
 
 - [Índice de documentação e histórico](docs/README.md)
-- [Aplicação](src/app) e [bibliotecas compartilhadas](src/lib)
+- [Mapa do repositório](docs/architecture/README.md)
+- [Rotas](src/app), [funcionalidades](src/features) e [bibliotecas compartilhadas](src/lib)
+- [Componentes](src/components), [estilos](src/styles) e [testes](tests)
 - [Migrations do Supabase](supabase/migrations)
 - [Importação de conteúdo](docs/development/README_importacao_conteudo.md)
 - [Guia de renderização do compêndio](docs/design/GUIA-RENDERIZACAO-COMPENDIO.md)

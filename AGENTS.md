@@ -15,3 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Organização do Ruptura
+
+Consulte o [mapa do repositório](docs/architecture/README.md) antes de criar módulos.
+
+- Mantenha rotas e composição em `src/app`, a interface de cada funcionalidade em `src/features` e regras e serviços em `src/lib`.
+- Reutilize `src/components`, `src/hooks` e `src/styles` para recursos compartilhados. Mantenha componentes e CSS de uso específico no módulo responsável.
+- Para cruzar módulos na interface, use `@/` e `@content/`. Em `src/lib`, mantenha imports relativos compatíveis com os validadores CommonJS.
+- Ao mover arquivos, revise imports dinâmicos, leituras por caminho, testes e comandos npm. Rode `npm run verify:structure`, gere os tipos de rota e confira o TypeScript.
