@@ -41,7 +41,7 @@
 .cp-parte:hover { background: linear-gradient(90deg, rgba(240,122,31,.08), transparent 80%); }
 .cp-parte:hover .cp-parte-t b { color: #ff9a4a; } .cp-parte:hover > svg { color: #f07a1f; transform: translateX(3px); }
 .cp-parte[aria-expanded="true"] > svg { color: #f07a1f; transform: rotate(90deg); }
-.cp-cap { position: relative; display: flex; gap: 14px; align-items: baseline; width: 100%; padding: 9px 10px; font: 400 15px var(--font-corpo), sans-serif; color: #cfeff4; transition: background .15s, color .15s; }
+.cp-caps .cp-cap { position: relative; display: flex; gap: 14px; align-items: baseline; width: 100%; padding: 9px 10px; font: 400 15px var(--font-corpo), sans-serif; color: #cfeff4; transition: background .15s, color .15s; }
 .cp-cap i { font: 600 12px var(--font-oxanium), sans-serif; font-style: normal; width: 20px; flex: none; text-align: right; color: #00d4ff; opacity: .6; transition: opacity .15s; }
 .cp-cap::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; background: #00d4ff; transform: scaleY(0); transition: transform .2s cubic-bezier(.23,1,.32,1); }
 .cp-cap:hover { background: linear-gradient(90deg, rgba(0,212,255,.08), transparent 80%); color: #00d4ff; }

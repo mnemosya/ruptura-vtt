@@ -10,7 +10,7 @@
 import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, TableOfContents, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { CapituloCompendio } from "../../../../../lib/compendio/tipos";
+import type { BlocoCompendio, CapituloCompendio } from "../../../../../lib/compendio/tipos";
 import { CabecalhoCodex, Shell, useIndiceAtivo } from "../_forja/Codex";
 import { Key, Mono } from "../_forja/ui";
 import { oxanium } from "../../../../_design/oxanium";
@@ -646,7 +646,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                   </div>
                 </header>
                 <div className="fj-codex__coluna fj-livro-texto">
-                  <Blocos blocos={corpo} ctx={ctx} />
+                  <Blocos blocos={semDivisorFinal(corpo)} ctx={ctx} />
                   <nav className="fj-livro-vizinhos" aria-label="Capítulos vizinhos">
                     {anterior ? (
                       <button type="button" className="fj-livro-vizinho" onClick={() => ir({ pageId: anterior.pageId })}>
@@ -715,4 +715,14 @@ function IconeFechar() {
 
 function IconeIndice() {
   return <TableOfContents aria-hidden="true" />;
+}
+
+/** O fim do capítulo já tem a divisória dos vizinhos: tira o divisor que fecha o texto,
+ *  mesmo quando ele está no fim do corpo da última seção. */
+function semDivisorFinal(blocos: BlocoCompendio[]): BlocoCompendio[] {
+  const ultimo = blocos.at(-1);
+  if (!ultimo) return blocos;
+  if (ultimo.tipo === "divisor") return semDivisorFinal(blocos.slice(0, -1));
+  if (ultimo.tipo === "titulo" && ultimo.corpo?.length) return [...blocos.slice(0, -1), { ...ultimo, corpo: semDivisorFinal(ultimo.corpo) }];
+  return blocos;
 }

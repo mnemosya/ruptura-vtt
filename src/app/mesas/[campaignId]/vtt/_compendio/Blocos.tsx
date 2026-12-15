@@ -236,8 +236,16 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
       );
     case "destaque": {
       // O rótulo é o título do destaque, ou o negrito que abre o texto.
-      const { rotulo, texto } = rotuloDoDestaque(b.texto);
-      const filhos = ctx.versaoLivro !== "1.5" && b.filhos[0]?.tipo === "divisor" ? b.filhos.slice(1) : b.filhos;
+      const doTexto = rotuloDoDestaque(b.texto);
+      let filhos = ctx.versaoLivro !== "1.5" && b.filhos[0]?.tipo === "divisor" ? b.filhos.slice(1) : b.filhos;
+      // Destaque sem texto que abre com um título: o título vira a lingueta.
+      const primeiro = filhos[0];
+      const tituloRotulo = !doTexto.rotulo && doTexto.texto.every((t) => !t.texto.trim()) && primeiro?.tipo === "titulo" ? primeiro : null;
+      if (tituloRotulo) filhos = [...(tituloRotulo.corpo ?? []), ...filhos.slice(1)];
+      // O divisor logo depois do rótulo duplicaria a borda de cima.
+      if (filhos[0]?.tipo === "divisor" && (tituloRotulo || doTexto.rotulo)) filhos = filhos.slice(1);
+      const rotulo = tituloRotulo ? textoDe(tituloRotulo.texto) : doTexto.rotulo;
+      const texto = doTexto.texto;
       // Destaque que só embrulha links de página: o botão já é o destaque.
       if (!rotulo && texto.length === 0 && filhos.length > 0 && filhos.every((f) => f.tipo === "link_pagina")) {
         return <div className="fj-livro-paginas"><Blocos blocos={filhos} ctx={ctx} /></div>;
@@ -246,7 +254,7 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
       // o rótulo vira uma lingueta âmbar presa à borda de cima.
       return (
         <div className={`fj-livro-nota ${rotulo ? "" : "fj-livro-nota--sem-rotulo"}`}>
-          {rotulo && <span className="fj-livro-nota__nome">{rotulo}</span>}
+          {rotulo && <span id={tituloRotulo?.ancora} className="fj-livro-nota__nome">{rotulo}</span>}
           <div className="fj-livro-nota__borda">
             <div className="fj-livro-nota__corpo">
               {texto.length > 0 && <p><Texto trechos={texto} ctx={ctx} /></p>}

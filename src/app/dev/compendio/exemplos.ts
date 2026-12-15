@@ -65,6 +65,7 @@ export const CITACOES: BlocoCompendio[] = [
 export const DESTAQUES: BlocoCompendio[] = [
   { tipo: "destaque", icone: null, texto: [t("Rótulo do destaque:", { negrito: true }), t(" o negrito que abre o texto vira a lingueta presa à borda.")], filhos: [] },
   { tipo: "destaque", icone: null, texto: [t("Destaque sem rótulo: só a caixa.")], filhos: [frase("E um filho dentro dele.")] },
+  { tipo: "destaque", icone: null, texto: [], filhos: [{ tipo: "titulo", nivel: 3, texto: [t("Título que vira lingueta")], ancora: "dt" }, frase("Destaque que abre com um título: o título vira o rótulo.")] },
   { tipo: "destaque", icone: null, texto: [], filhos: [{ tipo: "verbete", titulo: [t("Exemplo de personagem")], ancora: "vd", filhos: [frase("Verbete dentro do destaque: sem filete próprio.")] }] },
   {
     tipo: "destaque", icone: null, texto: [], filhos: [
