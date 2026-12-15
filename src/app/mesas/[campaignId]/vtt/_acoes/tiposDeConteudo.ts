@@ -10,7 +10,7 @@
  * Servidor e janela leem daqui, então continuam sendo a mesma lista.
  */
 
-import type { DraftContentType } from "../../../../../lib/contentSchema";
+import type { DraftContentType } from "@/lib/contentSchema";
 
 export const TIPOS_DE_CONTEUDO: { id: DraftContentType; label: string }[] = [
   { id: "spell", label: "Magia" },

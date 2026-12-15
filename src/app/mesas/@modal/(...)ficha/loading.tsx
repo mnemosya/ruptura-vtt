@@ -36,7 +36,7 @@
  * quando abre) — `display:grid; place-items:center` sobre `inset:0` já
  * centraliza certo pro que ele é.
  */
-import { BootPanel } from "../../../_boundaries/BootPanel";
+import { BootPanel } from "@/app/_boundaries/BootPanel";
 
 export default function FichaModalLoading() {
   return (

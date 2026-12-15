@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FileUser, ImagePlus, Link2, Radio, UserRound, X } from "lucide-react";
 import { enviarImagem, urlDaImagem } from "./editor/ImagemBloco";
-import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
+import type { Ficha } from "@/lib/campaign/fichasDoOrganizador";
 
 /** Retrato da página sem ficha: clicar ou soltar um arquivo escolhe a imagem. */
 function RetratoLivre({ campaignId, assetId, onMudar, onErro }: {

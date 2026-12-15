@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { TextoComRegras } from "../../TextoComRegras";
+import { TextoComRegras } from "@/app/ficha/_console/TextoComRegras";
 import { Check, ChevronRight, Clock3, Shield, Radio, HeartPulse, Users, Wrench, Crosshair, Expand, MoveUpRight } from "lucide-react";
-import type { ClassPlayState } from "../../../../../lib/character/classManagement";
+import type { ClassPlayState } from "@/lib/character/classManagement";
 
 type Props = { kind: string; state: ClassPlayState; readOnly: boolean; save: (key: string, value: string) => void };
 type Choice = { title: string; value: string; label: string; description: string; icon?: typeof Shield };

@@ -27,7 +27,7 @@ import {
   type PendenciaCriacaoV12,
   type RegiaoIdV12,
   type RankingV12,
-} from "../../../../../lib/rulesetV12";
+} from "@/lib/rulesetV12";
 import {
   apagarRascunhoV12Action,
   criarPersonagemV12Action,

@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Activity, Brain, Dices, Eye, EyeOff, HeartPulse, ShieldCheck, ShieldPlus, Skull, Zap } from "lucide-react";
-import { MAX_COLLAPSE_SEGMENTS, pisoPeNegativo } from "../../../../lib/character";
+import { MAX_COLLAPSE_SEGMENTS, pisoPeNegativo } from "@/lib/character";
 import { useClickGuard } from "../useClickGuard";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { ResourceValueCard } from "./ResourceValueCard";

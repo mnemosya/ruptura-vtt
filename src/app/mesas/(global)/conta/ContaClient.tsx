@@ -18,15 +18,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUp } from "lucide-react";
-import { SwitchVtt } from "../../_global/SwitchVtt";
-import { signOut, updateDisplayName } from "../../../../lib/auth/actions";
-import { prepararRecorteQuadrado } from "../../../../lib/vtt/imagePreparation";
-import { EnvioImagem } from "../../../ficha/_console/EnvioImagem";
+import { SwitchVtt } from "@/app/mesas/_global/SwitchVtt";
+import { signOut, updateDisplayName } from "@/lib/auth/actions";
+import { prepararRecorteQuadrado } from "@/lib/vtt/imagePreparation";
+import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
 import { enviarAvatarConta, removerAvatarConta } from "./avatarActions";
 // A janela de recorte (`.rc-recorte-janela`) é estilizada no CSS do Console.
-import "../../../_design/console.css";
-import { useVisualPrefs } from "../../_global/GlobalShell";
-import { AlertTriangle, Check, Lock, LogOut, Spinner } from "../../../_design/icons";
+import "@/app/_design/console.css";
+import { useVisualPrefs } from "@/app/mesas/_global/GlobalShell";
+import { AlertTriangle, Check, Lock, LogOut, Spinner } from "@/app/_design/icons";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
 

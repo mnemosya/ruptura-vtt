@@ -18,16 +18,16 @@
  */
 
 import "server-only";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { listCharactersForNarratorCampaign, listControlledCharacters } from "../../../../../lib/character/storage";
-import { renameCampaign, setCampaignRegion } from "../../../../../lib/table/storage";
-import { REGIOES_V12 } from "../../../../../lib/rulesetV12";
-import { compararTresVias, type ComparacaoTresVias } from "../../../../../lib/campaignContent/campaignContentDiff";
-import { getContentDocument } from "../../../../../lib/content/queries";
-import { getOpcoesDeRegras, type OpcoesDeRegras } from "../../../../../lib/contentSchema/characterRuleOptions";
-import { construirDraftViewModel, type BaseDocumentoStatus, type DraftEfeitosPreservados } from "../../../../../lib/contentSchema/draftView";
-import type { ContentDraftRow } from "../../../../../lib/contentSchema/draftTypes";
-import { listConditions } from "../../../../../lib/content/queries";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { listCharactersForNarratorCampaign, listControlledCharacters } from "@/lib/character/storage";
+import { renameCampaign, setCampaignRegion } from "@/lib/table/storage";
+import { REGIOES_V12 } from "@/lib/rulesetV12";
+import { compararTresVias, type ComparacaoTresVias } from "@/lib/campaignContent/campaignContentDiff";
+import { getContentDocument } from "@/lib/content/queries";
+import { getOpcoesDeRegras, type OpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
+import { construirDraftViewModel, type BaseDocumentoStatus, type DraftEfeitosPreservados } from "@/lib/contentSchema/draftView";
+import type { ContentDraftRow } from "@/lib/contentSchema/draftTypes";
+import { listConditions } from "@/lib/content/queries";
 import {
   getCampaignContentDocumentById,
   getCampaignDraftById,
@@ -37,7 +37,7 @@ import {
   type CampaignContentDocumentRow,
   type CampaignContentDraftRow,
   type ConteudoEfetivo,
-} from "../../../../../lib/campaignContent";
+} from "@/lib/campaignContent";
 import { TIPOS_DE_CONTEUDO } from "./tiposDeConteudo";
 
 export interface ResultadoAcao<T = undefined> {

@@ -18,7 +18,7 @@
  * abertos, e enquanto um deles está em andamento nada mais aparece.
  */
 
-import { SwitchVtt as Switch } from "../../../_global/SwitchVtt";
+import { SwitchVtt as Switch } from "@/app/mesas/_global/SwitchVtt";
 import { ArteObjeto } from "../_mapa/ArteObjeto";
 import { JanelaFerramenta } from "./JanelaFerramenta";
 import { useEffect, useLayoutEffect, useState } from "react";
@@ -29,7 +29,7 @@ import {
 import { FAIXA_PD_POR_CATEGORIA, PRESETS_OBJETO } from "../_dominio/presetsObjeto";
 import {
   type CategoriaObjeto, type GrauCoberturaObjeto, type ObjetoVtt, type PresetObjeto,
-} from "../../../../../lib/vtt/sceneStorage";
+} from "@/lib/vtt/sceneStorage";
 
 /** Campos editáveis — espelha o rascunho mantido por `VttClient`. */
 export interface RascunhoEdicaoObjeto {

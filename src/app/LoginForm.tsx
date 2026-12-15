@@ -25,8 +25,8 @@ import {
   signInWithPassword,
   signUpWithPassword,
   requestPasswordReset,
-} from "../lib/auth/actions";
-import { activatePendingEmailInvites } from "../lib/table/storage";
+} from "@/lib/auth/actions";
+import { activatePendingEmailInvites } from "@/lib/table/storage";
 import {
   AlertCircle,
   Eye,

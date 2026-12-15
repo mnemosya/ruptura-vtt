@@ -13,21 +13,21 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Copy, Trash2 } from "lucide-react";
-import { BootPanel } from "../../../../../../../_boundaries/BootPanel";
-import { lerNaMesa, porNoMapa } from "../../../../_handouts/mime";
+import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { lerNaMesa, porNoMapa } from "@/app/mesas/[campaignId]/vtt/_handouts/mime";
 import {
   lerPagina, salvarPagina, listarEntregas, entregarHandout, personagensDaMesa,
   type DocHandout, type EntregaHandout, type PersonagemDaMesa,
-} from "../../../../../../../../lib/campaign/narrativeActions";
-import { lerBibliotecaImagensAction } from "../../../../_acoes/imageActions";
+} from "@/lib/campaign/narrativeActions";
+import { lerBibliotecaImagensAction } from "@/app/mesas/[campaignId]/vtt/_acoes/imageActions";
 import { enviarImagem, urlDaImagem } from "../editor/ImagemBloco";
 import { PELES, resolvePele, TIPO } from "./peles";
 import { ADDS, BAR, docInicial, F4, fNeutro, ICS, ESTR, LIVRE, nomeDaPele } from "./partes";
 import { fontesHandout } from "./fontes";
 import { DocItem, EscolhaMercado, MiniItem, type ItemMercadoOpcao } from "./PeleItem";
-import { carregarCatalogosConsoleAction } from "../../../acoes/consolePainel";
-import { catalogWithMarketEscalpos } from "../../../../../../../../lib/character/marketEscalpos";
-import { podeSerHandout } from "../../../../../../../../lib/campaign/handoutItem";
+import { carregarCatalogosConsoleAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/consolePainel";
+import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
+import { podeSerHandout } from "@/lib/campaign/handoutItem";
 import "./handout.css";
 
 const S = (o: Record<string, string>) => o as CSSProperties;

@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { DraftContentType } from "../../../../../lib/contentSchema/draftTypes";
-import { slugDuplicadoSugerido, slugify } from "../../../../../lib/contentSchema/slug";
-import { criarRascunhoDeEdicao, duplicarConteudo } from "../../../../../lib/contentSchema/draftServerActions";
-import { diagnosticarConversaoLegado } from "../../../../../lib/contentSchema/legacyConversionServerActions";
-import { buttonStyle, inputStyle, primaryButtonStyle } from "../../rascunhos/_shared/formStyles";
+import type { DraftContentType } from "@/lib/contentSchema/draftTypes";
+import { slugDuplicadoSugerido, slugify } from "@/lib/contentSchema/slug";
+import { criarRascunhoDeEdicao, duplicarConteudo } from "@/lib/contentSchema/draftServerActions";
+import { diagnosticarConversaoLegado } from "@/lib/contentSchema/legacyConversionServerActions";
+import { buttonStyle, inputStyle, primaryButtonStyle } from "@/app/admin/biblioteca/rascunhos/_shared/formStyles";
 
 /** Ações de rascunho no detalhe de conteúdo publicado (Etapa 3) — só para os 3 content_types do MVP. */
 export function DraftActionsBar({ contentType, slug, nomeAtual }: { contentType: DraftContentType; slug: string; nomeAtual: string }) {

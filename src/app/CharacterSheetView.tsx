@@ -16,11 +16,11 @@
  * DENTRO do VTT. Aqui ficou só a montagem do Client.
  */
 
-import { carregarDadosConsole } from "../lib/console/dadosConsole";
-import { listLegacyCharactersDev } from "../lib/character/storage";
-import { listCampaigns } from "../lib/table/storage";
-import type { CharacterRecord } from "../lib/character";
-import type { Campaign } from "../lib/table";
+import { carregarDadosConsole } from "@/lib/console/dadosConsole";
+import { listLegacyCharactersDev } from "@/lib/character/storage";
+import { listCampaigns } from "@/lib/table/storage";
+import type { CharacterRecord } from "@/lib/character";
+import type { Campaign } from "@/lib/table";
 import { TABS, type TabId } from "./dev/character-sheet/components/CharacterSheetTabs";
 import CharacterSheetClient from "./dev/character-sheet/CharacterSheetClient";
 

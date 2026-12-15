@@ -1,7 +1,7 @@
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
-import "../../../../perfil/perfil.css";
-import "../../../../_design/app.css";
-import "../../../../_design/areaV1.css";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import "@/app/perfil/perfil.css";
+import "@/app/_design/app.css";
+import "@/app/_design/areaV1.css";
 import { Especime } from "../Especime";
 
 export const dynamic = "force-dynamic";

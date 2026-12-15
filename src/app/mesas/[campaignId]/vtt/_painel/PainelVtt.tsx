@@ -34,8 +34,8 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
-import { useFichaCompacta } from "../../../../ficha/_console/useFichaCompacta";
-import { useCampaignSession } from "../../_shell/CampaignRealtimeProvider";
+import { useFichaCompacta } from "@/app/ficha/_console/useFichaCompacta";
+import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
 import { projetarEntrada, type CartaoFeed } from "./feed/contratos";
 import { resumoDoCartao } from "./feed/MenuCard";
 import { PainelAbas } from "./PainelAbas";
@@ -49,7 +49,7 @@ import { LivroCodex } from "../_compendio/LivroCodex";
 import { EVENTO_ABRIR_COMPENDIO, type DestinoLivro } from "../_compendio/modelo";
 import { EVENTO_ABRIR_ORGANIZADOR } from "../_handouts/mime";
 import { LimiteErroAba } from "./LimiteErroAba";
-import { useConsoleDaMesa } from "../../_shell/ConsoleDaMesa";
+import { useConsoleDaMesa } from "@/app/mesas/[campaignId]/_shell/ConsoleDaMesa";
 import dynamic from "next/dynamic";
 import { useJanelasDaMesa } from "../_shell/JanelasDaMesa";
 /**

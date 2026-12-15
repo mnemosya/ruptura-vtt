@@ -32,11 +32,11 @@ import {
   Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, Copy,
   Loader2, MonitorPlay, MoreVertical, Pencil, SlidersHorizontal, Trash2, Users, UsersRound, X,
 } from "lucide-react";
-import { ehEnter } from "../../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 import { useDicaPortal } from "../_painel/ui/DicaPortal";
 import type {
   CartaoCena as DadosCartaoCena, ModoDuplicacao, PosicaoJogador,
-} from "../../../../../lib/vtt/sceneStorage";
+} from "@/lib/vtt/sceneStorage";
 
 export type EdicaoCartaoCena = "renomeando" | "duplicando" | "excluindo" | "jogadores";
 type Modo = "normal" | EdicaoCartaoCena;

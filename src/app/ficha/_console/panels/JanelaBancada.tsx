@@ -16,9 +16,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import type { Bancada } from "../../../../lib/character/supportLoadout";
+import type { Bancada } from "@/lib/character/supportLoadout";
 import { AuxJanela } from "./AuxModals";
-import { ehEnter } from "../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 
 /** Cor de cada tipo — estável pela ordem das linhas. */
 const CORES = ["#9fb2c8", "#ff5f74", "#ffc94a", "#00d4ff", "#8d62e8", "#22d3aa"];

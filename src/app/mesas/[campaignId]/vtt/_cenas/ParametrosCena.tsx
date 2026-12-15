@@ -19,7 +19,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, SlidersHorizontal, X } from "lucide-react";
-import type { CartaoCena as DadosCartaoCena } from "../../../../../lib/vtt/sceneStorage";
+import type { CartaoCena as DadosCartaoCena } from "@/lib/vtt/sceneStorage";
 import { CampoCorGrade } from "./CampoCorGrade";
 import { CampoNumero, formatarNumero } from "./CampoNumero";
 

@@ -1,7 +1,7 @@
 "use client";
 
-import type { CamposItem } from "../../../../../lib/contentSchema/draftTypes";
-import { RARIDADE_ITEM_LABELS } from "../../../../../lib/contentSchema/itemLabels";
+import type { CamposItem } from "@/lib/contentSchema/draftTypes";
+import { RARIDADE_ITEM_LABELS } from "@/lib/contentSchema/itemLabels";
 import { fieldGridStyle, inputStyle, labelStyle } from "./formStyles";
 import { StringListEditor } from "./StringListEditor";
 

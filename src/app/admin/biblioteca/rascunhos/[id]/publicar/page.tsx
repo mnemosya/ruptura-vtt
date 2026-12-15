@@ -8,8 +8,8 @@
  */
 
 import { notFound } from "next/navigation";
-import { getDraftById } from "../../../../../../lib/contentSchema/draftQueries";
-import { montarRevisaoPublicacao } from "../../../../../../lib/contentSchema/publishReview";
+import { getDraftById } from "@/lib/contentSchema/draftQueries";
+import { montarRevisaoPublicacao } from "@/lib/contentSchema/publishReview";
 import { PublicarClient } from "./PublicarClient";
 
 export const dynamic = "force-dynamic";

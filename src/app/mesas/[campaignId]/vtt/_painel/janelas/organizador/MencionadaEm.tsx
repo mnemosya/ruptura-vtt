@@ -8,7 +8,7 @@
 
 import { useContext, useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { mencionadaEm, type Mencao, type PaginaResumo } from "../../../../../../../lib/campaign/narrativeActions";
+import { mencionadaEm, type Mencao, type PaginaResumo } from "@/lib/campaign/narrativeActions";
 import { ContextoMencoes, ICONE_TIPO, NOME_TIPO, type TipoAlvo } from "./editor/mencoes";
 import { diaMes, tituloDe } from "./menus";
 

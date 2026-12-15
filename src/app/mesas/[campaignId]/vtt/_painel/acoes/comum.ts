@@ -18,7 +18,7 @@ import "server-only";
  * descobrir "você não é membro desta campanha").
  */
 
-import { resolveCampaignAccess, type CampaignAccess } from "../../../../../../lib/campaign/access";
+import { resolveCampaignAccess, type CampaignAccess } from "@/lib/campaign/access";
 
 export interface ResultadoPainel<T = undefined> {
   ok: boolean;

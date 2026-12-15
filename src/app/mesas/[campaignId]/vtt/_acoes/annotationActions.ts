@@ -1,8 +1,8 @@
 "use server";
 
 import "server-only";
-import { getScopedTableClient } from "../../../../../lib/auth/scopedClient";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
 import { type AnotacaoCena, type CorAnotacao, corAnotacaoValida, pontosValidos, pontosValidosParaAtualizacao, type TipoAnotacao } from "../_dominio/anotacoes";
 import type { PontoAxial } from "../_dominio/escalaMapa";
 

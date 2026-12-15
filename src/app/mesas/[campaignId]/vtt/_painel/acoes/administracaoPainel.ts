@@ -28,16 +28,16 @@ import {
   listCampaignRoster,
   removeCampaignMember,
   revokeCampaignInvite,
-} from "../../../../../../lib/table/storage";
-import { configurarEnvioConvite } from "../../../../../../lib/campaign/emailConvite";
-import type { CampaignInvite } from "../../../../../../lib/table";
+} from "@/lib/table/storage";
+import { configurarEnvioConvite } from "@/lib/campaign/emailConvite";
+import type { CampaignInvite } from "@/lib/table";
 import {
   grantCharacterControl,
   listCharacterControllers,
   listCharactersForNarratorCampaign,
   revokeCharacterControl,
   type PermissaoPersonagem,
-} from "../../../../../../lib/character/storage";
+} from "@/lib/character/storage";
 import { exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 export interface ParticipanteAdmin {

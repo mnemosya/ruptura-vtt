@@ -10,7 +10,7 @@
  */
 
 import { useId, useMemo } from "react";
-import { MOLDURAS_TOKEN, type MolduraToken } from "../../lib/vtt/moldurasToken";
+import { MOLDURAS_TOKEN, type MolduraToken } from "@/lib/vtt/moldurasToken";
 
 const POR_ID = new Map(MOLDURAS_TOKEN.map((m) => [m.id, m]));
 

@@ -10,11 +10,11 @@
 import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, TableOfContents, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { BlocoCompendio, CapituloCompendio } from "../../../../../lib/compendio/tipos";
+import type { BlocoCompendio, CapituloCompendio } from "@/lib/compendio/tipos";
 import { CabecalhoCodex, Shell, useIndiceAtivo } from "../_forja/Codex";
 import { Key, Mono } from "../_forja/ui";
-import { oxanium } from "../../../../_design/oxanium";
-import { useCamada } from "../../../../_design/camadas";
+import { oxanium } from "@/app/_design/oxanium";
+import { useCamada } from "@/app/_design/camadas";
 import "../_forja/forja.css";
 import "./compendio.css";
 import { abrirCapituloAction, enviarSelecaoAoChatAction, enviarTrechoAoChatAction, listarCapitulosAction, textosDoLivroAction } from "./acoes";
@@ -36,8 +36,8 @@ import {
   type DestinoLivro,
   type LinhaCapitulo,
 } from "./modelo";
-import { localizarAncora, resolverCorrespondencia } from "../../../../../lib/compendio/referencias";
-import { ehEnter } from "../../../../_design/teclado";
+import { localizarAncora, resolverCorrespondencia } from "@/lib/compendio/referencias";
+import { ehEnter } from "@/app/_design/teclado";
 
 const CHAVE_ULTIMO_LIDO = "ruptura:compendio:ultimo";
 const SEM_ABERTOS = new Set<string>();

@@ -29,14 +29,14 @@
  */
 
 import { useFichaCompacta } from "../useFichaCompacta";
-import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "../../../../lib/rulesetV12";
+import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "@/lib/rulesetV12";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { CharacterAttributes, SkillDefinition } from "../../../../lib/character";
+import type { CharacterAttributes, SkillDefinition } from "@/lib/character";
 import type { ConsoleApi } from "../types";
 import { PassoValor } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
-import { aquecer, dicaQuente, esfriar } from "../../../_design/dicaQuente";
+import { aquecer, dicaQuente, esfriar } from "@/app/_design/dicaQuente";
 
 const ABREV: Record<string, string> = { corpo: "C", mente: "M", animo: "A" };
 const NOME_ATRIBUTO: Record<string, string> = { corpo: "Corpo", mente: "Mente", animo: "Ânimo" };

@@ -13,17 +13,17 @@ import {
   Minus, Trash2, X, Zap, Sparkles, Package, Sword, FlaskConical, Star, type LucideIcon,
   Upload,
 } from "lucide-react";
-import { oxanium } from "../../../../_design/oxanium";
-import { readCharacterIdentity } from "../../../../../lib/character/identity";
-import { progression, readClassPlay } from "../../../../../lib/character/classManagement";
-import { MAX_OVERLOAD_SURGES_PER_DAY, pisoPeNegativo, type CharacterAttributes } from "../../../../../lib/character";
-import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "../../../../../lib/rulesetV12";
-import { useDicaPortal } from "../../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
-import type { ConsoleApi, ConsolePin, ConsolePinTipo } from "../../types";
+import { oxanium } from "@/app/_design/oxanium";
+import { readCharacterIdentity } from "@/lib/character/identity";
+import { progression, readClassPlay } from "@/lib/character/classManagement";
+import { MAX_OVERLOAD_SURGES_PER_DAY, pisoPeNegativo, type CharacterAttributes } from "@/lib/character";
+import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "@/lib/rulesetV12";
+import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
+import type { ConsoleApi, ConsolePin, ConsolePinTipo } from "@/app/ficha/_console/types";
 import { visualDaCondicao } from "../condicoesVisual";
 import { COR_COLAPSO } from "./RetornoJanela";
 import { MonitorVitais, type CanalVital } from "./MonitorVitais";
-import { useFichaCompacta } from "../../useFichaCompacta";
+import { useFichaCompacta } from "@/app/ficha/_console/useFichaCompacta";
 import "./personagem.css";
 import "./aba.css";
 

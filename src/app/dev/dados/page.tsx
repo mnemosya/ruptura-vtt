@@ -12,13 +12,13 @@
  * Guardada por `assertDevRouteAllowed`, como as demais rotas `/dev`.
  */
 
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { PainelHarness } from "./PainelHarness";
 import { VitrineEstilos } from "./VitrineEstilos";
-import { BandejaDados, RoladorDados } from "../../mesas/[campaignId]/vtt/_dados3d/RoladorDados";
-import { ProvedorMesaDados } from "../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { MesaDadosOverlay } from "../../mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
-import "../../mesas/[campaignId]/vtt/vtt.css";
+import { BandejaDados, RoladorDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados";
+import { ProvedorMesaDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import { MesaDadosOverlay } from "@/app/mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
+import "@/app/mesas/[campaignId]/vtt/vtt.css";
 
 export const dynamic = "force-dynamic";
 

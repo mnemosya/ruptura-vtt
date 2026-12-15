@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { RANKINGS_V12, type RankingV12 } from "../../../../../lib/rulesetV12";
+import { RANKINGS_V12, type RankingV12 } from "@/lib/rulesetV12";
 import { ArteJanela, JanelaFicha } from "./JanelaFicha";
 
 /** Evoluir ranking: escolhe o alvo acima do atual e abre a Forja de evolução até ele. */

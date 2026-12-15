@@ -1,6 +1,6 @@
 import { Section } from "./Section";
 import { NumberField } from "./NumberField";
-import type { CharacterSkills, SkillDefinition } from "../../../../lib/character";
+import type { CharacterSkills, SkillDefinition } from "@/lib/character";
 
 export function SkillsTab({
   pericias,

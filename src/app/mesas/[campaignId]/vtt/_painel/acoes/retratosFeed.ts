@@ -16,9 +16,9 @@
  * fallback da aba Personagens.
  */
 
-import { getAdminSupabaseClient } from "../../../../../../lib/supabase/adminClient";
-import { assinarDownloadUrls } from "../../../../../../lib/vtt/imageService";
-import { getCurrentUser } from "../../../../../../lib/auth/session";
+import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
+import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { getCurrentUser } from "@/lib/auth/session";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 export interface RetratoFeed {

@@ -20,9 +20,9 @@
  * `BootPanel` ocupa a área do nome; quando o perfil chega, só o miolo
  * do cabeçalho troca e a lista cresce para baixo, sem mover nada acima.
  */
-import { BootPanel } from "../_boundaries/BootPanel";
-import { oxanium } from "../_design/oxanium";
-import { teko } from "../_design/teko";
+import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { oxanium } from "@/app/_design/oxanium";
+import { teko } from "@/app/_design/teko";
 import "./perfil.css";
 
 export default function PerfilLoading() {

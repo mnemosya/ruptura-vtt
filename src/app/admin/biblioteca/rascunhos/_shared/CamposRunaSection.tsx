@@ -1,6 +1,6 @@
 "use client";
 
-import type { CamposRuna } from "../../../../../lib/contentSchema/draftTypes";
+import type { CamposRuna } from "@/lib/contentSchema/draftTypes";
 import { fieldGridStyle, inputStyle, labelStyle } from "./formStyles";
 
 const RARIDADES = ["comum", "incomum", "muito_comum", "raro", "muito_raro"];

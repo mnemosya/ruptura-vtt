@@ -7,9 +7,9 @@
  * `user_metadata.avatar_path` (mesmo lugar do nome de exibição).
  */
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "../../../../lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import ContaClient from "./ContaClient";
-import { contagensDoMenu } from "../../_global/contagens";
+import { contagensDoMenu } from "@/app/mesas/_global/contagens";
 
 export const dynamic = "force-dynamic";
 

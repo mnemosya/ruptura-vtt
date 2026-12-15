@@ -11,8 +11,8 @@
  */
 
 import Link from "next/link";
-import { readUserProfile } from "../../lib/campaign/userProfileActions";
-import { Users } from "../_design/icons";
+import { readUserProfile } from "@/lib/campaign/userProfileActions";
+import { Users } from "@/app/_design/icons";
 import { PerfilAvatar } from "./PerfilAvatar";
 import "./perfil.css";
 

@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, X } from "lucide-react";
-import { oxanium } from "../../../../_design/oxanium";
-import { useCentroDoConsole } from "../../../../ficha/_console/useCentroDoConsole";
-import { CartaoListaHud } from "../../../../ficha/_console/panels/hud/CartaoListaHud";
-import { corTipo, Glifo, VERTENTES_HUD } from "../../../../ficha/_console/panels/hud/MagiasHud";
-import { ItemCategoryIcon } from "../../../../_design/itemIcons";
-import { corCategoria } from "../../../../_design/itemCategoryColors";
-import "../../../../ficha/_console/panels/hud/hud-base.css";
+import { oxanium } from "@/app/_design/oxanium";
+import { useCentroDoConsole } from "@/app/ficha/_console/useCentroDoConsole";
+import { CartaoListaHud } from "@/app/ficha/_console/panels/hud/CartaoListaHud";
+import { corTipo, Glifo, VERTENTES_HUD } from "@/app/ficha/_console/panels/hud/MagiasHud";
+import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { corCategoria } from "@/app/_design/itemCategoryColors";
+import "@/app/ficha/_console/panels/hud/hud-base.css";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "../_dominio/targets";
 
 export interface OpcaoAcaoToken {

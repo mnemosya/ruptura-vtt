@@ -7,7 +7,7 @@ import { BotaoCodex, BotaoEscolha, CabecalhoCodex, FaixaEstado, IndiceCodex, Rul
 import { lerMagiasPublicadas } from "../magiasPublicadas";
 import { Mono, Panel } from "../ui";
 import type { SetDraft } from "../tipos";
-import type { DraftV12 } from "../../../../../../lib/rulesetV12";
+import type { DraftV12 } from "@/lib/rulesetV12";
 
 const vmeta = (id: string): VertenteAcervo => VERTENTES_ACERVO.find((v) => v.id === id) ?? VERTENTES_ACERVO[0];
 const plain = (s: string) => s.replace(/\*\*/g, "");

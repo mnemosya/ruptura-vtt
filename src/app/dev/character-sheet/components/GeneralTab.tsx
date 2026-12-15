@@ -1,8 +1,8 @@
 import { Section } from "./Section";
 import { buttonStyle } from "./styles";
 import { ModeToggle, type SheetMode } from "./ModeToggle";
-import type { Campaign } from "../../../../lib/table";
-import type { Character, EvolutionHistoryEntry } from "../../../../lib/character";
+import type { Campaign } from "@/lib/table";
+import type { Character, EvolutionHistoryEntry } from "@/lib/character";
 
 const inputStyle: React.CSSProperties = {
   background: "#0f1014",

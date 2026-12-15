@@ -1,12 +1,12 @@
 "use client";
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Check, Crosshair, Dice5, HeartPulse, Link2, LockKeyhole, Radio, Shield, Sparkles, Swords, Target, Users, Wrench, X, Zap } from 'lucide-react';
-import type { ConsoleApi } from '../../types';
-import { CLASS_RANKS, SUBCLASS_ACTIONS, availableClassActions, classActionBlock, classActionPaWarning, classResource, progression, readClassPlay, reached, type ClassAction } from '../../../../../lib/character/classManagement';
+import type { ConsoleApi } from '@/app/ficha/_console/types';
+import { CLASS_RANKS, SUBCLASS_ACTIONS, availableClassActions, classActionBlock, classActionPaWarning, classResource, progression, readClassPlay, reached, type ClassAction } from '@/lib/character/classManagement';
 import { JanelaMercado } from '../hud/JanelaMercado';
 import modelos from './workspaces.json';
 import './workspace.css';
-import { TextoComRegras } from '../../TextoComRegras';
+import { TextoComRegras } from '@/app/ficha/_console/TextoComRegras';
 export const identityWorkspaces = modelos;
 type Api = Pick<ConsoleApi,'character'|'somenteLeitura'> & Partial<Pick<ConsoleApi,'classe'|'derivados'|'catalogo'|'rolarPericia'|'rolarDefesa'|'definirPd'|'mercadoriasEspeciais'|'rolarTeste'|'atributoDaPericia'>>;
 const animais = [

@@ -10,21 +10,21 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Anchor, BatteryCharging, Bomb, Check, CircleAlert, Crosshair, EyeOff, Scale, Shield, Swords, Timer, TriangleAlert, Wind, X, Zap } from "lucide-react";
 import { FAMILIAS_CONDICAO, ICONE_CONDICAO, visualDaCondicao } from "./condicoesVisual";
-import { deriveItemProperties } from "../../../../lib/character/inventory";
-import { SURTOS_SOBRECARGA } from "../../../../lib/rulesetV12/ruptura";
+import { deriveItemProperties } from "@/lib/character/inventory";
+import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import "./hud/hud-base.css";
 import "./hud/surto.css";
-import { oxanium } from "../../../_design/oxanium";
-import { Plus as ConsolePlus } from "../../../_design/icons";
-import type { RupturaRollResult } from "../../../../lib/dice/types";
+import { oxanium } from "@/app/_design/oxanium";
+import { Plus as ConsolePlus } from "@/app/_design/icons";
+import type { RupturaRollResult } from "@/lib/dice/types";
 import {
   DISPLAY, DadosRolados, FaixaResultado, GroupLabel, INK, INK_FAINT, Leitura, MONO,
   MolduraRolagem, RESULTS, Stack, type ResultKey,
-} from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import type { InventoryItemInstance, ItemContent } from "../../../../lib/character";
+} from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import type { InventoryItemInstance, ItemContent } from "@/lib/character";
 import { BODY_SLOT_LABELS, itensCompativeisComSlot, type BodySlotId } from "../slots";
 import { useCentroDoConsole } from "../useCentroDoConsole";
-import { useCamada } from "../../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 import type { ConsoleApi } from "../types";
 import { descricaoDoDano } from "./InventarioPanel";
 

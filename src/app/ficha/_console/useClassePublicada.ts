@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { lerClassePublicada } from "../../mesas/[campaignId]/vtt/_forja/classePublicada";
+import { lerClassePublicada } from "@/app/mesas/[campaignId]/vtt/_forja/classePublicada";
 
 export function useClassePublicada(slug: string | null | undefined) {
   const [publicado, setPublicado] = useState<NonNullable<Awaited<ReturnType<typeof lerClassePublicada>>> | null>(null);

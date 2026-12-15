@@ -22,24 +22,24 @@
  * porque o console minimizado precisa mostrar a MESMA imagem.
  */
 
-import { enviarAvatarPessoalAction, lerAvatarPessoalAction, removerAvatarPessoalAction } from "../../mesas/[campaignId]/vtt/_acoes/avatarPessoalActions";
-import { useConsoleDaMesa } from "../../mesas/[campaignId]/_shell/ConsoleDaMesa";
+import { enviarAvatarPessoalAction, lerAvatarPessoalAction, removerAvatarPessoalAction } from "@/app/mesas/[campaignId]/vtt/_acoes/avatarPessoalActions";
+import { useConsoleDaMesa } from "@/app/mesas/[campaignId]/_shell/ConsoleDaMesa";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import {
   ImagemRecusadaError,
   enviarParaUrlAssinada,
   prepararRecorteQuadrado,
-} from "../../../lib/vtt/imagePreparation";
+} from "@/lib/vtt/imagePreparation";
 import {
   cancelarUploadAction,
   definirAvatarPersonagemAction,
   finalizarUploadAvatarAction,
   lerAvatarAssinadoAction,
   reservarUploadAction,
-} from "../../mesas/[campaignId]/vtt/_acoes/imageActions";
+} from "@/app/mesas/[campaignId]/vtt/_acoes/imageActions";
 import { JanelaRetratoToken } from "./JanelaRetratoToken";
-import { estiloTokenDe } from "../../../lib/vtt/estiloToken";
+import { estiloTokenDe } from "@/lib/vtt/estiloToken";
 import { ConsoleWindow } from "./ConsoleWindow";
 import { Scrollbar } from "./scrollbar";
 import { DecoTop } from "./deco";
@@ -54,12 +54,12 @@ import { AcoesPanel } from "./panels/AcoesPanel";
 import { TabRail } from "./panels/TabRail";
 import { MinimizedDockContent } from "./panels/MinimizedDockContent";
 import { AvancoChip, CompletarCriacaoChip, DescansoChip, ModoChip, GravacaoChip } from "./panels/ModoEvolucao";
-import { useJanelasDaMesa } from "../../mesas/[campaignId]/vtt/_shell/JanelasDaMesa";
+import { useJanelasDaMesa } from "@/app/mesas/[campaignId]/vtt/_shell/JanelasDaMesa";
 import dynamic from "next/dynamic";
 import { useConsoleCloseOverride } from "./ConsoleCloseContext";
-import type { RankingV12 } from "../../../lib/rulesetV12";
+import type { RankingV12 } from "@/lib/rulesetV12";
 // A Forja de evolução (e o forja.css) só carregam quando alguém evolui.
-const JanelaEvolucao = dynamic(() => import("../../mesas/[campaignId]/vtt/_painel/janelas/JanelaEvolucao").then((m) => m.JanelaEvolucao), { ssr: false });
+const JanelaEvolucao = dynamic(() => import("@/app/mesas/[campaignId]/vtt/_painel/janelas/JanelaEvolucao").then((m) => m.JanelaEvolucao), { ssr: false });
 import {
   AttackModal,
   BackpackPickerModal,
@@ -78,12 +78,12 @@ import { AdicionarCondicaoJanela, CondicaoDetalheJanela } from "./panels/persona
 import { PainelRolagem, type PrefillRolagem } from "./panels/PainelRolagem";
 import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
 import { JanelaBancada } from "./panels/JanelaBancada";
-import type { Bancada } from "../../../lib/character/supportLoadout";
-import type { FonteRecarga } from "../../../lib/character/reloadSources";
-import { useRolarNaMesa } from "../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import type { Bancada } from "@/lib/character/supportLoadout";
+import type { FonteRecarga } from "@/lib/character/reloadSources";
+import { useRolarNaMesa } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
 import type { ConsoleApi, ConsolePin } from "./types";
 import { GlossarioDoConsole } from "./TextoComRegras";
-import { parseTerceiroSegmentoThreshold, pisoPeNegativo, type CharacterAttributes, type InventoryItemInstance, type ItemContent } from "../../../lib/character";
+import { parseTerceiroSegmentoThreshold, pisoPeNegativo, type CharacterAttributes, type InventoryItemInstance, type ItemContent } from "@/lib/character";
 
 /** Estado do modal auxiliar aberto no momento (um por vez). */
 type Aux =

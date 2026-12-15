@@ -24,8 +24,8 @@ import {
 import {
   VitrineBandeja, VitrineCampos, VitrineDadosEFaixa, VitrineMesa3D, VitrineMoldura, VitrineRolador,
 } from "./GaleriaRolagem";
-import { TrilhaFaccoes } from "../../mesas/[campaignId]/vtt/_turnos/TrilhaFaccoes";
-import "../../mesas/[campaignId]/vtt/_turnos/trilha-compacta.css";
+import { TrilhaFaccoes } from "@/app/mesas/[campaignId]/vtt/_turnos/TrilhaFaccoes";
+import "@/app/mesas/[campaignId]/vtt/_turnos/trilha-compacta.css";
 /* O HUD já tinha um harness visual próprio, com as quatro situações
    montadas (`/dev/vtt-hud`). Ele entra na galeria REAPROVEITADO, não
    copiado: duas fixtures do mesmo HUD envelheceriam em ritmos
@@ -48,11 +48,11 @@ import { VitrineAcoesArea, VitrineJanelasAdmin, VitrineMapa } from "./GaleriaPal
 import {
   RepetidosAbas, RepetidosBotoes, RepetidosCampos, RepetidosChips, RepetidosEstados,
 } from "./GaleriaRepetidos";
-import { NucleoRodada } from "../../mesas/[campaignId]/vtt/_turnos/NucleoRodada";
-import { PainelRodadas } from "../../mesas/[campaignId]/vtt/_turnos/PainelRodadas";
-import { ProvedorJanelasFerramenta } from "../../mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import type { EstadoTrilha, Lado, Participante } from "../../mesas/[campaignId]/vtt/_turnos/modelo";
-import type { TokenApresentacao } from "../../mesas/[campaignId]/vtt/_dominio/tokenApresentacao";
+import { NucleoRodada } from "@/app/mesas/[campaignId]/vtt/_turnos/NucleoRodada";
+import { PainelRodadas } from "@/app/mesas/[campaignId]/vtt/_turnos/PainelRodadas";
+import { ProvedorJanelasFerramenta } from "@/app/mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
+import type { EstadoTrilha, Lado, Participante } from "@/app/mesas/[campaignId]/vtt/_turnos/modelo";
+import type { TokenApresentacao } from "@/app/mesas/[campaignId]/vtt/_dominio/tokenApresentacao";
 
 /* ── fixtures ───────────────────────────────────────────────────── */
 

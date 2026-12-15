@@ -19,13 +19,13 @@
  */
 
 import "server-only";
-import { getScopedTableClient } from "../../../../../lib/auth/scopedClient";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { getCurrentUser } from "../../../../../lib/auth/session";
-import { fetchControlledCharacterIdsStrict } from "../../../../../lib/campaign/session";
-import { listCharactersForNarratorCampaign } from "../../../../../lib/character/storage";
-import { addLog } from "../../../../../lib/table/storage";
-import { renovarRecursosDaRodadaVtt } from "../../../../../lib/table/renovarRodadaVtt";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { getCurrentUser } from "@/lib/auth/session";
+import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
+import { listCharactersForNarratorCampaign } from "@/lib/character/storage";
+import { addLog } from "@/lib/table/storage";
+import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../_painel/feed/eventosCombate";
 import {
   carregarCenaAtiva,
@@ -112,7 +112,7 @@ import {
   type SinalMarca,
   type DuracaoMarca,
   expirarMarcasDaCena,
-} from "../../../../../lib/vtt/sceneStorage";
+} from "@/lib/vtt/sceneStorage";
 
 /** Dimensões padrão (em células = metros) de uma cena recém-criada, sem conteúdo. */
 const LARGURA_CENA_PADRAO = 20;

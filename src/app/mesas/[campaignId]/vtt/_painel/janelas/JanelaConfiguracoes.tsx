@@ -18,11 +18,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { JanelaInterna } from "../ui/JanelaInterna";
-import { definirRegiaoCampanhaAction, renomearCampanhaAction } from "../../_acoes/campanhaActions";
-import { RANKINGS_V12, REGIOES_V12, regiaoValida, type RankingV12, type RegiaoIdV12 } from "../../../../../../lib/rulesetV12";
-import { useCampaignSession } from "../../../_shell/CampaignRealtimeProvider";
-import { setCampaignCover, setCampaignDescription, setCampaignInitialRanking } from "../../../../../../lib/campaign/metadataActions";
-import { EnvioImagem } from "../../../../../ficha/_console/EnvioImagem";
+import { definirRegiaoCampanhaAction, renomearCampanhaAction } from "@/app/mesas/[campaignId]/vtt/_acoes/campanhaActions";
+import { RANKINGS_V12, REGIOES_V12, regiaoValida, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
+import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
+import { setCampaignCover, setCampaignDescription, setCampaignInitialRanking } from "@/lib/campaign/metadataActions";
+import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
 
 type EstadoSalvar =
   | { tipo: "parado" }

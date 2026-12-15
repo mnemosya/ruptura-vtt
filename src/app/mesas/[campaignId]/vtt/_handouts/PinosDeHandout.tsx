@@ -11,8 +11,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpenText, Eye, EyeOff, MapPinXInside, MousePointerClick } from "lucide-react";
-import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
-import { abrirPino, mudarPino, pinosDaCena, porPino, type PinoHandout } from "../../../../../lib/campaign/handoutMesaActions";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import { abrirPino, mudarPino, pinosDaCena, porPino, type PinoHandout } from "@/lib/campaign/handoutMesaActions";
 import { hexParaPixel, type Hex } from "../_mapa/hex";
 import { TAM } from "../_mapa/MapaHex";
 import { MiniPele } from "./MiniPele";

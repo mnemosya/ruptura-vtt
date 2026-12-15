@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { changeOnlineSession, continueOnlineSession, type OnlineSession } from "../../../../lib/campaign/onlineSessionActions";
+import { changeOnlineSession, continueOnlineSession, type OnlineSession } from "@/lib/campaign/onlineSessionActions";
 import styles from "./SessionTimeoutDialog.module.css";
 
 export function SessionTimeoutDialog({ campaignId, session, clockOffset, syncError, reload }: {

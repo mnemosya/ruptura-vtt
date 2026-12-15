@@ -2,9 +2,9 @@
 
 /** Grava a moldura do token (`token_moldura`) no payload do personagem — usado pela Forja ao selar. */
 
-import { normalizeCharacter } from "../../../../../lib/character";
-import { getCharacter, updateCharacterSheetPayload } from "../../../../../lib/character/storage";
-import type { EstiloToken } from "../../../../../lib/vtt/estiloToken";
+import { normalizeCharacter } from "@/lib/character";
+import { getCharacter, updateCharacterSheetPayload } from "@/lib/character/storage";
+import type { EstiloToken } from "@/lib/vtt/estiloToken";
 
 export async function gravarEstiloTokenAction(characterId: string, estilo: EstiloToken): Promise<{ ok: boolean; erro?: string }> {
   try {

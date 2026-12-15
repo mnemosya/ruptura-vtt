@@ -1,6 +1,6 @@
 "use client";
 
-import type { OpcoesDeRegras } from "../../../../../lib/contentSchema/characterRuleOptions";
+import type { OpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
 import {
   FAIXAS_RESULTADO_TESTE,
   RECURSOS_ALTERAR,
@@ -51,7 +51,7 @@ import {
   type FaixaResultadoTeste,
   type ModificadorSimplesEfeitoTemporario,
   type ResultadoTeste,
-} from "../../../../../lib/contentSchema/effectDraftTypes";
+} from "@/lib/contentSchema/effectDraftTypes";
 import { inputStyle, labelStyle } from "./formStyles";
 import { StringListEditor } from "./StringListEditor";
 import { EffectsEditorSection } from "./EffectsEditorSection";

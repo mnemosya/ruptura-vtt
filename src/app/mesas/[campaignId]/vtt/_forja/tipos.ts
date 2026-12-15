@@ -3,7 +3,7 @@
  * do servidor), dentro do motor `useCriacao`. Aqui ficam só constantes de
  * apresentação da Forja.
  */
-import type { DraftV12 } from "../../../../../lib/rulesetV12";
+import type { DraftV12 } from "@/lib/rulesetV12";
 
 export type SetDraft = (p: Partial<DraftV12>) => void;
 

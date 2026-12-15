@@ -3,7 +3,7 @@
  * enquadramentos de content/v12/compendio_ajustes.json e mapas locais de Braxus.
  */
 import type React from "react";
-import type { CapituloCompendio } from "../../../../../lib/compendio/tipos";
+import type { CapituloCompendio } from "@/lib/compendio/tipos";
 import { MAPA_DO_IMPERIO } from "../_forja/acervo/regioes";
 import ajustes from "../../../../../../content/v12/compendio_ajustes.json";
 

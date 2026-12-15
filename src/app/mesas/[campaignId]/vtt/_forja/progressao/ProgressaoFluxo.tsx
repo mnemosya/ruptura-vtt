@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { CatalogosCriacaoV12 } from "../../_acoes/criacaoV12Actions";
-import type { ClassContentV12, DraftAvancoV12, DraftV12, EtapaProgressaoV12 } from "../../../../../../lib/rulesetV12";
+import type { CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
+import type { ClassContentV12, DraftAvancoV12, DraftV12, EtapaProgressaoV12 } from "@/lib/rulesetV12";
 import { Cabecalho, HexRanking, Rodape, Stepper, type Acao, type ItemStepper } from "./Partes";
 import { PassoAtributo, PassoGanhos, PassoPericias, PassoSubclasse, PassoVertente, type PropsPasso } from "./Passos";
 import { PassoEntrada } from "./PassoEntrada";

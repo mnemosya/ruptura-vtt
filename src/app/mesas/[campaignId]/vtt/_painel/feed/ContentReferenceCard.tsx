@@ -20,10 +20,10 @@
 import { BookOpen, Package, Sparkles, Wand2 } from "lucide-react";
 import { CartaoBase } from "../ui/CartaoBase";
 import { BarraAlvo, Chip, Chips, Modulo, Modulos, PainelTecnico } from "../ui/primitivas";
-import { ACCENTS, DadosRolados } from "../../_dados3d/ResultadoRolagem";
+import { ACCENTS, DadosRolados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import type { AcentoCartao, CartaoReferencia, CartaoUso, SnapshotConteudo } from "./contratos";
 import { cabecalhoDe } from "./CabecalhoPersonagem";
-import { EVENTO_ABRIR_COMPENDIO } from "../../_compendio/modelo";
+import { EVENTO_ABRIR_COMPENDIO } from "@/app/mesas/[campaignId]/vtt/_compendio/modelo";
 
 /** O livro mora no painel; o cartão só pede para abri-lo (ver `PainelVtt`, evento `EVENTO_ABRIR_COMPENDIO`). */
 function abrirNoLivro(destino: { pageId: string; ancora: string | null }) {

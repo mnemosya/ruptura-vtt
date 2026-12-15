@@ -1,18 +1,18 @@
 "use server";
 
-import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "../../../../../../lib/character/storage";
-import { listCombatActions, getCharacterRules } from "../../../../../../lib/content";
-import { listSpellsEffective } from "../../../../../../lib/campaignContent";
-import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "../../../../../../lib/character";
-import { SURTOS_SOBRECARGA } from "../../../../../../lib/rulesetV12/ruptura";
-import { catalogoAcoesPublicadas, montarAbaAcoes, type ItemAbaAcao } from "../../../../../../lib/character/abaAcoes";
-import { somarPaGastos } from "../../../../../../lib/character/paGastos";
-import { addLog } from "../../../../../../lib/table/storage";
-import type { TableLogVisibility } from "../../../../../../lib/table";
-import { normalizeCombatActionContent } from "../../../../../../lib/character/actionConsole";
+import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
+import { listCombatActions, getCharacterRules } from "@/lib/content";
+import { listSpellsEffective } from "@/lib/campaignContent";
+import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
+import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
+import { catalogoAcoesPublicadas, montarAbaAcoes, type ItemAbaAcao } from "@/lib/character/abaAcoes";
+import { somarPaGastos } from "@/lib/character/paGastos";
+import { addLog } from "@/lib/table/storage";
+import type { TableLogVisibility } from "@/lib/table";
+import { normalizeCombatActionContent } from "@/lib/character/actionConsole";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import { registrarRolagemPericiaAction } from "./rolagemPainel";
-import { ehCuraHabilidade } from "../../../../../../lib/character/classAbilityLog";
+import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
 import { normalizarComando } from "../feed/comandoPericia";
 
 type Pedido = { campaignId: string; characterId: string; id: string; visibilidade: TableLogVisibility; argumento?: string };

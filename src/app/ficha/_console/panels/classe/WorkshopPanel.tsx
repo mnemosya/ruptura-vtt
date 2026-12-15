@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import type { ConsoleApi } from "../../types";
-import { WORKSHOP_OPTIONS, workshopCompatible } from "../../../../../lib/character/workshop";
-import { readClassPlay } from "../../../../../lib/character/classManagement";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import { WORKSHOP_OPTIONS, workshopCompatible } from "@/lib/character/workshop";
+import { readClassPlay } from "@/lib/character/classManagement";
 export function WorkshopPanel({api}:{api:Pick<ConsoleApi,'character'|'somenteLeitura'> & Partial<Pick<ConsoleApi,'oficina'|'catalogo'|'classe'>>}){
  const [itemId,setItemId]=useState('');const [mod,setMod]=useState('');const [configuration,setConfiguration]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [tab,setTab]=useState('modify');
  const state=readClassPlay(api.character);const item=api.character.inventario?.find(i=>i.id===itemId);const model=item?api.catalogo?.get(item.itemSlug):undefined;const options=item?WORKSHOP_OPTIONS.filter(o=>workshopCompatible(item,o.id,model)):[];const selected=options.find(o=>o.id===mod);const existing=item?.propriedadesTecnicas?.find(p=>p.workshopAuthor===api.oficina?.authorId);const locked=!!api.somenteLeitura||!api.oficina;

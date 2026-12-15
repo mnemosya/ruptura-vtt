@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { getImportSessionById } from "../../../../../lib/contentSchema/importSessionQueries";
-import { dataHoraDaMesa } from "../../../../../lib/datas";
+import { getImportSessionById } from "@/lib/contentSchema/importSessionQueries";
+import { dataHoraDaMesa } from "@/lib/datas";
 
 export const dynamic = "force-dynamic";
 

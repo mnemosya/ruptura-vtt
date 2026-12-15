@@ -1,8 +1,8 @@
-import type { DraftEfeitosPreservados } from "../../../../../lib/contentSchema/draftView";
-import { getEfeitoTipoDefinition } from "../../../../../lib/contentSchema/effectTypeRegistry";
-import { EffectsPanel } from "../../[contentType]/[slug]/EffectsPanel";
-import { DiagnosticsPanel } from "../../[contentType]/[slug]/DiagnosticsPanel";
-import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_SIMBOLO } from "../../labels";
+import type { DraftEfeitosPreservados } from "@/lib/contentSchema/draftView";
+import { getEfeitoTipoDefinition } from "@/lib/contentSchema/effectTypeRegistry";
+import { EffectsPanel } from "@/app/admin/biblioteca/[contentType]/[slug]/EffectsPanel";
+import { DiagnosticsPanel } from "@/app/admin/biblioteca/[contentType]/[slug]/DiagnosticsPanel";
+import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_SIMBOLO } from "@/app/admin/biblioteca/labels";
 
 /**
  * Preview somente leitura dos efeitos que NÃO entraram no Construtor de

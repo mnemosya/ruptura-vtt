@@ -29,7 +29,7 @@
 
 import { useEffect, useState } from "react";
 import { Image as IconeImagem, ImagePlus, Loader2, Trash2, X } from "lucide-react";
-import type { ImagemPreparada } from "../../../../../lib/vtt/imagePreparation";
+import type { ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { caixaDaGrade, gradeParaMapa } from "../_dominio/imagemCena";
 import { CampoCorGrade } from "./CampoCorGrade";
 import { CampoNumero, formatarNumero } from "./CampoNumero";

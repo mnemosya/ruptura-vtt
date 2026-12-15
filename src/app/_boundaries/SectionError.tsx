@@ -8,7 +8,7 @@
  */
 
 import { useEffect } from "react";
-import { logError } from "../../lib/logger";
+import { logError } from "@/lib/logger";
 import { TelaFalha } from "./TelaFalha";
 import { eErroDeChunk } from "./erroDeChunk";
 

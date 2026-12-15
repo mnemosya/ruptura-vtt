@@ -30,10 +30,10 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen } from "lucide-react";
 import dynamic from "next/dynamic";
-import { destinoDoLinkNotion } from "../../../lib/compendio/converter";
+import { destinoDoLinkNotion } from "@/lib/compendio/converter";
 
 /* O livro só carrega quando um link é aberto: fica fora do pacote (e do SSR) da ficha. */
-const LivroCodex = dynamic(() => import("../../mesas/[campaignId]/vtt/_compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
+const LivroCodex = dynamic(() => import("@/app/mesas/[campaignId]/vtt/_compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
 import { TermoComDica } from "./TermoComDica";
 import { separarTermos } from "./termosDeRegra";
 import type { TermoDeRegra } from "./types";

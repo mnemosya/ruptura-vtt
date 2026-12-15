@@ -22,11 +22,11 @@
  * declaração muda — nunca é duplicado.
  */
 
-import { esperaDeDica } from "../../../_design/dicaQuente";
+import { esperaDeDica } from "@/app/_design/dicaQuente";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, RotateCw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
-import { CamadaModal } from "../../../_design/CamadaModal";
+import { CamadaModal } from "@/app/_design/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./_mapa/MapaHex";
 import { useTargets } from "./_realtime/useTargets";
 import { ChartPie, Crosshair, FilePlus, Minimize2 } from "lucide-react";
@@ -58,7 +58,7 @@ import {
 import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota } from "./_dominio/movimento";
 import { type ObjetoTatico, montarMapaTatico } from "./_dominio/mapaTatico";
 import { PRESETS_OBJETO, valoresIniciaisDoPreset } from "./_dominio/presetsObjeto";
-import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "../../../../lib/vtt/sceneStorage";
+import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "@/lib/vtt/sceneStorage";
 import {
   type MovimentoVisualToken,
   DURACAO_FALLBACK_SEM_BROADCAST, DURACAO_RECONCILIACAO, DISTANCIA_MAXIMA_FALLBACK_RETO,
@@ -81,7 +81,7 @@ import {
   iniciarTrilhaAction, atualizarTrilhaAction, encerrarTrilhaAction, lerTrilhaAction,
   interagirAberturaAction, criarObjetoAction, removerObjetoAction, atualizarObjetoAction, moverObjetoAction, danificarObjetoAction,
   type AtualizarObjetoParams, definirCamadasCenaAction, salvarConfigCenaAction } from "./_acoes/sceneActions";
-import { refreshAccessToken } from "../../../../lib/auth/actions";
+import { refreshAccessToken } from "@/lib/auth/actions";
 import { pegadaEfetiva, projetarPegada, pegadasSobrepoem, origemMecanica } from "./_dominio/pegada";
 import {
   type ParametrosArea, type RegiaoArea, type TipoArea,
@@ -94,7 +94,7 @@ import { PinosDeHandout, usePinosDeHandout } from "./_handouts/PinosDeHandout";
 import { ColocarHandout } from "./_handouts/ColocarHandout";
 import { HandoutsNaMesa } from "./_handouts/HandoutsNaMesa";
 import { EVENTO_POR_NO_MAPA, MIME_HANDOUT, selecionarPino } from "./_handouts/mime";
-import { porPino } from "../../../../lib/campaign/handoutMesaActions";
+import { porPino } from "@/lib/campaign/handoutMesaActions";
 import { useMarcadoresDaCampanha } from "./_shell/useMarcadoresDaCampanha";
 import { FaixaMarcadores } from "./_shell/FaixaMarcadores";
 import { PainelMarcadores } from "./_shell/PainelMarcadores";
@@ -137,7 +137,7 @@ import {
   subscribeToVttScene, subscribeToVttTokenMovement, subscribeToVttPing, subscribeToVttRegua, subscribeToVttTokensChanged,
   subscribeToVttAreasChanged, subscribeToCamadasDaCena, subscribeToVttPalco,
   subscribeToVttAtribuicoes } from "./_realtime/vttRealtime";
-import { useCampaignCharacterControllersRealtime } from "../../../../lib/realtime/useCampaignRealtime";
+import { useCampaignCharacterControllersRealtime } from "@/lib/realtime/useCampaignRealtime";
 import { GerenciadorToken, type ValoresFormularioToken, sugerirSigla, tamanhoTemOrientacaoVariavel } from "./_shell/GerenciadorToken";
 import { MenuContextual, type ItemMenuContextual } from "./_shell/MenuContextual";
 import { ProvedorJanelasFerramenta } from "./_shell/JanelaFerramenta";
@@ -147,29 +147,29 @@ import { GerenciadorCenas } from "./_cenas/GerenciadorCenas";
 import { esquecerCenaVista, gravarCenaVista, lerCenaVista } from "./_cenas/modelo";
 import { CartaoTokenHover } from "./_shell/CartaoTokenHover";
 import { useConsoleDaMesa } from "../_shell/ConsoleDaMesa";
-import { BootPanel } from "../../../_boundaries/BootPanel";
-import { CortinaDaMesa } from "../../_global/CortinaDaMesa";
-import type { Campaign } from "../../../../lib/table";
-import { capaDaCampanha, nomeDaRegiao } from "../../_global/parts";
+import { BootPanel } from "@/app/_boundaries/BootPanel";
+import { CortinaDaMesa } from "@/app/mesas/_global/CortinaDaMesa";
+import type { Campaign } from "@/lib/table";
+import { capaDaCampanha, nomeDaRegiao } from "@/app/mesas/_global/parts";
 import { AvisoSincronizacao } from "./_shell/AvisoSincronizacao";
 import { MenuDaMesa, posicaoAoLadoDe, type PosicaoMenuMesa } from "./_shell/MenuDaMesa";
 import { readSelectedTokenHudAction } from "./_acoes/hudActions";
-import type { SelectedTokenHudData } from "../../../../lib/vtt/hudTypes";
+import type { SelectedTokenHudData } from "@/lib/vtt/hudTypes";
 import { EditorRetratoToken } from "./_shell/EditorRetratoToken";
 import {
   definirRetratoImagemAction,
   finalizarUploadRetratoAction,
   reservarUploadAction,
 } from "./_acoes/imageActions";
-import { enviarParaUrlAssinada, type ImagemPreparada } from "../../../../lib/vtt/imagePreparation";
+import { enviarParaUrlAssinada, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { PainelVtt } from "./_painel/PainelVtt";
 import {
   MIME_PERSONAGEM_ARRASTADO,
   desserializarPersonagemArrastado,
   type PersonagemArrastado,
 } from "./_painel/personagensModelo";
-import type { CharacterRulesPayload, ReactionRules } from "../../../../lib/character";
-import "../../../_design/console.css";
+import type { CharacterRulesPayload, ReactionRules } from "@/lib/character";
+import "@/app/_design/console.css";
 import "./vtt.css";
 import "./_tema/tema-forja.css";
 import "./_turnos/trilha-compacta.css";
@@ -183,8 +183,8 @@ import "./_tema/janela-mapa.css";
 import "./_tema/janela-objetos-token.css";
 import "./_tema/janela-combate.css";
 import { useTemaVtt } from "./_tema/useTemaVtt";
-import { EnvioImagem } from "../../../ficha/_console/EnvioImagem";
-import { useFichaCompacta } from "../../../ficha/_console/useFichaCompacta";
+import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
+import { useFichaCompacta } from "@/app/ficha/_console/useFichaCompacta";
 
 type EstadoCenaVtt = Awaited<ReturnType<typeof lerCenaAtiva>>["dados"];
 

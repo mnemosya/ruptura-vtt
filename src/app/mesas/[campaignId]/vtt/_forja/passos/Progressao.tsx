@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { CatalogosCriacaoV12 } from "../../_acoes/criacaoV12Actions";
+import type { CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
 import {
   ATRIBUTO_MAXIMO_V12,
   NIVEL_MAXIMO_VERTENTE_V12,
@@ -12,7 +12,7 @@ import {
   type DraftV12,
   type EtapaProgressaoV12,
   type RankingV12,
-} from "../../../../../../lib/rulesetV12";
+} from "@/lib/rulesetV12";
 import { VERTENTES_ACERVO } from "../acervo/vertentes";
 import { Mono, Panel } from "../ui";
 import { Cabecalho } from "./Trajetoria";

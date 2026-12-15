@@ -15,9 +15,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, X } from "lucide-react";
-import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
-import { lerHandout, marcarHandoutsVistos, meusHandouts, type MeuHandout } from "../../../../../lib/campaign/handoutMesaActions";
-import type { DocHandout } from "../../../../../lib/campaign/narrativeActions";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import { lerHandout, marcarHandoutsVistos, meusHandouts, type MeuHandout } from "@/lib/campaign/handoutMesaActions";
+import type { DocHandout } from "@/lib/campaign/narrativeActions";
 import { LeitorHandout } from "../_painel/janelas/organizador/handout/PaginaHandout";
 import { MiniPele } from "./MiniPele";
 import { GuardarItem } from "./GuardarItem";

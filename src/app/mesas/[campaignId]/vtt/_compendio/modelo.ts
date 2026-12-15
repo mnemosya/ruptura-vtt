@@ -4,10 +4,10 @@
  * Ver docs/prd/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
-import { filhosDoBloco, localizarAncora, trechosDoBloco } from "../../../../../lib/compendio/referencias";
-import { nomeDaCondicaoPorAlias, separarCustos } from "../../../../../lib/compendio/semantica";
-import { ancoraDe } from "../../../../../lib/compendio/converter";
-import type { BlocoCompendio, CapituloCompendio, CategoriaReferencia, CorrespondenciaCompendio, ReferenciaCompendio, TrechoCompendio } from "../../../../../lib/compendio/tipos";
+import { filhosDoBloco, localizarAncora, trechosDoBloco } from "@/lib/compendio/referencias";
+import { nomeDaCondicaoPorAlias, separarCustos } from "@/lib/compendio/semantica";
+import { ancoraDe } from "@/lib/compendio/converter";
+import type { BlocoCompendio, CapituloCompendio, CategoriaReferencia, CorrespondenciaCompendio, ReferenciaCompendio, TrechoCompendio } from "@/lib/compendio/tipos";
 
 /** Até quantos parágrafos de abertura sobem para o herói quando a página tem capa. */
 export const MAX_PARAGRAFOS_ABERTURA = 3;

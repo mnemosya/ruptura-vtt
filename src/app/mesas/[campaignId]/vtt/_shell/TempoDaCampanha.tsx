@@ -6,7 +6,7 @@ import {
   ChevronDown, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudRainWind, CloudSnow, CloudSun,
   CloudSunRain, Gem, Snowflake, Sun, Wind, Zap, type LucideIcon,
 } from "lucide-react";
-import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { lerTempoCampanhaAction, salvarTempoCampanhaAction } from "../_acoes/tempoActions";
 import {
   CONDICOES_CLIMATICAS, MESES_IMPERIAIS, TEMPO_VAZIO, ajustarContextoManual, avancarTempoImperial, definirClimaManual,

@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { ArrowRight, BookOpen, ChevronRight, ClipboardList, Crosshair, Radio, Users, Wrench, X, PawPrint } from "lucide-react";
-import type { ConsoleApi } from "../../types";
-import type { ClassContentV12, SubclassContentV12 } from "../../../../../lib/rulesetV12/contracts";
-import { readClassPlay, reached } from "../../../../../lib/character/classManagement";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import type { ClassContentV12, SubclassContentV12 } from "@/lib/rulesetV12/contracts";
+import { readClassPlay, reached } from "@/lib/character/classManagement";
 import { JanelaMercado } from "../hud/JanelaMercado";
 import "./classModules.css";
 import "./classSecondary.css";
@@ -14,10 +14,10 @@ import { MachineRoster } from "./MachineRoster";
 import { TreatmentRoster } from "./TreatmentRoster";
 import skillRules from "../../../../../../content/db_regras_personagem_normalizado_v1_4.json";
 import { ModulePlaybook } from "./ModulePlaybook";
-import { oxanium } from "../../../../_design/oxanium";
+import { oxanium } from "@/app/_design/oxanium";
 import "./classPolish.css";
 import { GameRepertoire } from "./GameRepertoire";
-import { TextoComRegras } from "../../TextoComRegras";
+import { TextoComRegras } from "@/app/ficha/_console/TextoComRegras";
 
 type Api = Pick<ConsoleApi, "character" | "somenteLeitura"> & Partial<Pick<ConsoleApi, "classe" | "oficina" | "catalogo" | "derivados">>;
 type Module = { key: string; title: string; subtitle: string; feature: string; icon: typeof BookOpen };

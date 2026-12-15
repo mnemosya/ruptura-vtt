@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { CampaignContentDocumentRow } from "../../../../../../../lib/campaignContent";
-import type { ComparacaoTresVias } from "../../../../../../../lib/campaignContent/campaignContentDiff";
+import type { CampaignContentDocumentRow } from "@/lib/campaignContent";
+import type { ComparacaoTresVias } from "@/lib/campaignContent/campaignContentDiff";
 import {
   adotarOficialAtual,
   criarRascunhoReconciliacao,
   manterOverrideAposRevisao,
-} from "../../../../../../../lib/campaignContent/campaignContentServerActions";
+} from "@/lib/campaignContent/campaignContentServerActions";
 
 function ListaAlteracoes({ titulo, itens }: { titulo: string; itens: { caminho: string; valorAnterior?: unknown; valorNovo: unknown }[] }) {
   if (itens.length === 0) return <p className="rm-faint">{titulo}: nenhuma alteração.</p>;

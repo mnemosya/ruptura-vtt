@@ -7,8 +7,8 @@
  */
 
 import { useState } from "react";
-import { MercadoHud as Mercado, type ProdutoHud } from "../../../ficha/_console/panels/hud/MercadoHud";
-import { JanelaMercado } from "../../../ficha/_console/panels/hud/JanelaMercado";
+import { MercadoHud as Mercado, type ProdutoHud } from "@/app/ficha/_console/panels/hud/MercadoHud";
+import { JanelaMercado } from "@/app/ficha/_console/panels/hud/JanelaMercado";
 
 type Raridade = "comum" | "incomum" | "raro";
 type Cat = { id: string; nome: string; c: string; g: string };

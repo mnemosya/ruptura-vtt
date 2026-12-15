@@ -34,23 +34,23 @@
  */
 
 import { useFichaCompacta } from "../useFichaCompacta";
-import { useCamada } from "../../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CharacterAttributes } from "../../../../lib/character";
-import type { RupturaRollResult } from "../../../../lib/dice/types";
-import { FACES_DO_TESTE } from "../../../../lib/dice/types";
-import { classificarMargem } from "../../../../lib/dice/rollRuptura";
-import { progression, readClassPlay } from "../../../../lib/character/classManagement";
-import type { TableLogVisibility } from "../../../../lib/table";
-import type { PhysicsDieSpec } from "../../../mesas/[campaignId]/vtt/_dados3d/ArenaDados";
-import { useRolarNaMesa } from "../../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { lerContextoRolagemAction } from "../../../mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel";
-import { type ResultKey } from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import { CorpoTesteF, type EstadoTesteF, type RolagemF } from "../../../mesas/[campaignId]/vtt/_dados3d/RoladorDados";
-import type { FichaRolagem } from "../../../mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel";
+import type { CharacterAttributes } from "@/lib/character";
+import type { RupturaRollResult } from "@/lib/dice/types";
+import { FACES_DO_TESTE } from "@/lib/dice/types";
+import { classificarMargem } from "@/lib/dice/rollRuptura";
+import { progression, readClassPlay } from "@/lib/character/classManagement";
+import type { TableLogVisibility } from "@/lib/table";
+import type { PhysicsDieSpec } from "@/app/mesas/[campaignId]/vtt/_dados3d/ArenaDados";
+import { useRolarNaMesa } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import { lerContextoRolagemAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel";
+import { type ResultKey } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { CorpoTesteF, type EstadoTesteF, type RolagemF } from "@/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados";
+import type { FichaRolagem } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel";
 import { Dices, X } from "lucide-react";
-import "../../../mesas/[campaignId]/vtt/_tema/janelas-f.css";
-import "../../../mesas/[campaignId]/vtt/_tema/janela-dados.css";
+import "@/app/mesas/[campaignId]/vtt/_tema/janelas-f.css";
+import "@/app/mesas/[campaignId]/vtt/_tema/janela-dados.css";
 import type { ConsoleApi } from "../types";
 import { useCentroDoConsole } from "../useCentroDoConsole";
 import { DEFESAS, requisitoDaDefesa, TIPOS_DEFESA, type TipoDefesa } from "./AuxModals";

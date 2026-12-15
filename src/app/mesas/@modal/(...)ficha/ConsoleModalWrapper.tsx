@@ -9,7 +9,7 @@
 
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { ConsoleCloseProvider } from "../../../ficha/_console/ConsoleCloseContext";
+import { ConsoleCloseProvider } from "@/app/ficha/_console/ConsoleCloseContext";
 
 export function ConsoleModalWrapper({ children }: { children: ReactNode }) {
   const router = useRouter();

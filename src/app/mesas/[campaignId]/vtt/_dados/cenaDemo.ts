@@ -55,7 +55,7 @@ export interface ObjetoCena {
   /** `null` = objeto sem durabilidade definida (o narrador não atribuiu PD). */
   pd: number | null;
   pdMax: number | null;
-  preset?: import("../../../../../lib/vtt/sceneStorage").PresetObjeto;
+  preset?: import("@/lib/vtt/sceneStorage").PresetObjeto;
   aberta?: boolean;
   trancada?: boolean;
   /** Aparência do objeto no mapa. */

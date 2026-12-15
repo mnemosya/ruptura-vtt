@@ -14,7 +14,7 @@ import { Extension, Node, mergeAttributes, NodeViewWrapper, ReactNodeViewRendere
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import { Calendar, FileText, Map as MapIcon, MapPin, NotebookPen, NotebookText, Package, User, Users, type LucideIcon } from "lucide-react";
-import type { MenuOrganizador } from "../../../../../../../../lib/campaign/narrativeActions";
+import type { MenuOrganizador } from "@/lib/campaign/narrativeActions";
 
 /** `entrada`, `integrante` e `item` são do Bando (caderno do bando usa o mesmo editor). */
 export type TipoAlvo = MenuOrganizador | "cena" | "entrada" | "integrante" | "item";

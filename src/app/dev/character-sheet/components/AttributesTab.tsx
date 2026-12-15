@@ -1,7 +1,7 @@
 import { Section } from "./Section";
 import { NumberField } from "./NumberField";
 import { buttonStyle } from "./styles";
-import type { AttributeDefinition, CharacterAttributes } from "../../../../lib/character";
+import type { AttributeDefinition, CharacterAttributes } from "@/lib/character";
 
 export function AttributesTab({
   atributos,

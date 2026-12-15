@@ -29,7 +29,7 @@ import { useEffect, useState } from "react";
 import { Loader2, ShieldHalf, Swords } from "lucide-react";
 import { CartaoBase } from "../ui/CartaoBase";
 import { BotaoTecnico, Chip, Chips, FaixaResultado, Modulo, Modulos } from "../ui/primitivas";
-import { RollButton } from "../../_dados3d/ResultadoRolagem";
+import { RollButton } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import type { AcentoCartao, CartaoAtaque, EstadoAtaque } from "./contratos";
 import { ClassEffects } from "./ClassEffects";
 import { cabecalhoDe } from "./CabecalhoPersonagem";

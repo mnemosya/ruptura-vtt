@@ -1,4 +1,4 @@
-import { ehMochilaMk } from "../../../lib/character/backpacks";
+import { ehMochilaMk } from "@/lib/character/backpacks";
 /**
  * Slots de equipamento do Console — projeção de leitura e regra de
  * compatibilidade, ambas DERIVADAS do conteúdo publicado.
@@ -13,8 +13,8 @@ import { ehMochilaMk } from "../../../lib/character/backpacks";
  * novo é gravado no payload do personagem por este módulo.
  */
 
-import { equipmentPositions } from "../../../lib/character/equipmentPositions";
-import type { InventoryItemInstance, ItemContent } from "../../../lib/character";
+import { equipmentPositions } from "@/lib/character/equipmentPositions";
+import type { InventoryItemInstance, ItemContent } from "@/lib/character";
 
 export type BodySlotId =
   | "cabeca"

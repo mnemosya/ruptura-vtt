@@ -7,7 +7,7 @@
  */
 
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "../../../../lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { CompendioModal } from "./CompendioModal";
 
 export const dynamic = "force-dynamic";

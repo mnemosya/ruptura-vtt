@@ -1,6 +1,6 @@
 import { Section } from "./Section";
 import { buttonStyle } from "./styles";
-import type { ConditionResistanceCheck } from "../../../../lib/character";
+import type { ConditionResistanceCheck } from "@/lib/character";
 
 /**
  * Pendências de teste de resistência de fim de rodada/exposição

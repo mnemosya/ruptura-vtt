@@ -1,4 +1,4 @@
-import { CONTENT_TYPE_REGISTRY, type DiagnosticoManifesto } from "../../../lib/contentSchema";
+import { CONTENT_TYPE_REGISTRY, type DiagnosticoManifesto } from "@/lib/contentSchema";
 
 /** Painel de diagnóstico de divergência manifesto × dados reais — inclui o caso já conhecido (item: 119 vs 120), sem corrigi-lo. */
 export function ManifestPanel({ diagnostico }: { diagnostico: DiagnosticoManifesto }) {

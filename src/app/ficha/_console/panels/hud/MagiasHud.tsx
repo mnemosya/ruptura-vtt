@@ -17,16 +17,16 @@
  */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { Select } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { createPortal } from "react-dom";
 import { ArrowRight, Dices, Eye, HeartPulse, MessageSquare, Trash2, Zap } from "lucide-react";
-import { oxanium } from "../../../../_design/oxanium";
-import { IconeVertente } from "../../../../_design/IconeVertente";
+import { oxanium } from "@/app/_design/oxanium";
+import { IconeVertente } from "@/app/_design/IconeVertente";
 import { CartaoListaHud } from "./CartaoListaHud";
 import { BarraCatalogoHud } from "./BarraCatalogoHud";
 import { EstadoVazioHud } from "./EstadoVazioHud";
 import "./hud-base.css";
-import { useFichaCompacta } from "../../useFichaCompacta";
+import { useFichaCompacta } from "@/app/ficha/_console/useFichaCompacta";
 
 export const VERTENTES_HUD = [
   { id: "cinetica", nome: "Cinética", c: "#e0455f", s: "CIN" },

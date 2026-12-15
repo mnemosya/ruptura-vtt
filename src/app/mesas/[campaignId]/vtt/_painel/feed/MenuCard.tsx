@@ -14,7 +14,7 @@
 
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { Ellipsis, Pin, PinOff, Trash2, UserRound } from "lucide-react";
-import { MenuContextual, type ItemMenuContextual } from "../../_shell/MenuContextual";
+import { MenuContextual, type ItemMenuContextual } from "@/app/mesas/[campaignId]/vtt/_shell/MenuContextual";
 import type { CartaoFeed } from "./contratos";
 
 /* O botão "⋯" mora DENTRO da linha de cabeçalho de cada card (depois

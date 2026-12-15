@@ -3,8 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type MouseEvent, type KeyboardEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useCamada } from "../../../../_design/camadas";
-import { oxanium } from "../../../../_design/oxanium";
+import { useCamada } from "@/app/_design/camadas";
+import { oxanium } from "@/app/_design/oxanium";
 
 export type AncoraMenuHud = { x: number; y: number; alvo: HTMLElement | SVGElement };
 

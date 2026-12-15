@@ -26,11 +26,11 @@
  */
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { resolveCampaignAccess } from "../../../lib/campaign/access";
-import { resolveCampaignSessionViewer } from "../../../lib/campaign/session";
-import { readAuthTokens } from "../../../lib/auth/session";
-import { listCampaignRoster, listLogsForViewer, type CampaignRosterEntry } from "../../../lib/table/storage";
-import type { TableLogEntry } from "../../../lib/table";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { resolveCampaignSessionViewer } from "@/lib/campaign/session";
+import { readAuthTokens } from "@/lib/auth/session";
+import { listCampaignRoster, listLogsForViewer, type CampaignRosterEntry } from "@/lib/table/storage";
+import type { TableLogEntry } from "@/lib/table";
 import { CampaignRealtimeProvider } from "./_shell/CampaignRealtimeProvider";
 import { CampaignShell } from "./_shell/CampaignShell";
 

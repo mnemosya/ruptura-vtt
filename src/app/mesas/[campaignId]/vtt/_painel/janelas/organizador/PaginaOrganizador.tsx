@@ -19,15 +19,15 @@ import {
   AlertTriangle, ChevronRight, Copy, FileText, MapPin, CornerDownRight, Eye, Lock, MoreHorizontal, Pin, PinOff, Plus, Trash2, Check,
   FileDown, FileUp, FolderDown, Hash, Unlink,
 } from "lucide-react";
-import { BootPanel } from "../../../../../../_boundaries/BootPanel";
+import { BootPanel } from "@/app/_boundaries/BootPanel";
 import {
   definirVisibilidade, lerPagina, salvarPagina, type Blocos, type InfoSessao, type Pagina, type PaginaResumo,
-} from "../../../../../../../lib/campaign/narrativeActions";
-import { lerJogadoresConvitesAction } from "../../acoes/administracaoPainel";
+} from "@/lib/campaign/narrativeActions";
+import { lerJogadoresConvitesAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/administracaoPainel";
 import { menuDe, quando, tituloDe } from "./menus";
 import { CabecalhoSessao } from "./CabecalhoSessao";
 import { CabecalhoPersonagem } from "./CabecalhoPersonagem";
-import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
+import type { Ficha } from "@/lib/campaign/fichasDoOrganizador";
 import { MencionadaEm } from "./MencionadaEm";
 import { HandoutsDaSessao } from "./handout/HandoutsDaSessao";
 import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./editor/EditorBlocos";

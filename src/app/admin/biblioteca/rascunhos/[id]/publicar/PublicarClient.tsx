@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { RevisaoPublicacao } from "../../../../../../lib/contentSchema/publishReview";
-import { publicarRascunho } from "../../../../../../lib/contentSchema/publishServerActions";
-import { CONTENT_TYPE_REGISTRY } from "../../../../../../lib/contentSchema/contentTypeRegistry";
-import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_LABEL } from "../../../labels";
-import { buttonStyle, dangerTextStyle, inputStyle, primaryButtonStyle, sectionStyle, warnTextStyle } from "../../_shared/formStyles";
-import { DiffView } from "../../_shared/DiffView";
+import type { RevisaoPublicacao } from "@/lib/contentSchema/publishReview";
+import { publicarRascunho } from "@/lib/contentSchema/publishServerActions";
+import { CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema/contentTypeRegistry";
+import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_LABEL } from "@/app/admin/biblioteca/labels";
+import { buttonStyle, dangerTextStyle, inputStyle, primaryButtonStyle, sectionStyle, warnTextStyle } from "@/app/admin/biblioteca/rascunhos/_shared/formStyles";
+import { DiffView } from "@/app/admin/biblioteca/rascunhos/_shared/DiffView";
 
 type RevisaoCliente = Omit<RevisaoPublicacao, "corpo" | "metadataEfeitos">;
 

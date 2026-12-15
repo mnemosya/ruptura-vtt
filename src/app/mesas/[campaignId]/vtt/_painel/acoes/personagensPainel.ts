@@ -19,7 +19,7 @@
  * aqui, nenhum segundo caminho de escrita em `characters`.
  */
 
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import {
   acceptCharacterJoin,
   archiveCharacter,
@@ -37,18 +37,18 @@ import {
   listControlledCharacters,
   renameCharacter,
   restoreCharacter,
-} from "../../../../../../lib/character/storage";
+} from "@/lib/character/storage";
 import {
   characterDerivedFormulas,
   computeDerivedStats,
   normalizeCharacter,
   type CharacterRecord,
   type CharacterRulesPayload,
-} from "../../../../../../lib/character";
-import { getCharacterRules } from "../../../../../../lib/content";
-import { assinarDownloadUrls } from "../../../../../../lib/vtt/imageService";
-import { getCurrentUser } from "../../../../../../lib/auth/session";
-import { listCampaignRoster } from "../../../../../../lib/table/storage";
+} from "@/lib/character";
+import { getCharacterRules } from "@/lib/content";
+import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { getCurrentUser } from "@/lib/auth/session";
+import { listCampaignRoster } from "@/lib/table/storage";
 import { exigirAcessoPainel, exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 const TABELA_PASTAS = "campaign_character_folders";
@@ -582,7 +582,7 @@ export async function lerPersonagensParaTrazerAction(
     // Imagens da biblioteca assinadas numa ida só; avatar pessoal sai pela rota própria.
     const ids = lista.map((p) => p.avatarImageId).filter((id): id is string => !!id);
     const assinados = ids.length ? await assinarDownloadUrls(ids, v.acesso.user.id).catch(() => new Map<string, string>()) : new Map<string, string>();
-    const { urlAvatarPessoal } = await import("../../../../../../lib/character/avatarPessoal");
+    const { urlAvatarPessoal } = await import("@/lib/character/avatarPessoal");
     return {
       ok: true,
       dados: { destino: (campanha as { name: string } | null)?.name ?? "Esta campanha", personagens: lista.map((p) => {
@@ -610,7 +610,7 @@ export async function trazerPersonagemAction(campaignId: string, characterId: st
   try {
     const copia = await bringCharacterCopy(characterId, campaignId);
     // A cara vem junto; falhar aqui deixa a cópia só com a sigla.
-    const { copiarAvatarParaCopia } = await import("../../../../../../lib/character/avatarPessoal");
+    const { copiarAvatarParaCopia } = await import("@/lib/character/avatarPessoal");
     await copiarAvatarParaCopia(characterId, copia.id).catch(() => {});
     return { ok: true, dados: { id: copia.id } };
   } catch (e) {

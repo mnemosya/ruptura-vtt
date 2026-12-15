@@ -26,16 +26,16 @@
  */
 
 import "server-only";
-import { getScopedTableClient } from "../../../../../lib/auth/scopedClient";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { getCurrentUser } from "../../../../../lib/auth/session";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { getCurrentUser } from "@/lib/auth/session";
 import {
   ImagemIndisponivelError,
   assinarDownloadUrls,
   assinarUploadUrl,
   removerObjetoMarcado,
   validarEReencodar,
-} from "../../../../../lib/vtt/imageService";
+} from "@/lib/vtt/imageService";
 
 export interface ResultadoAcao<T = undefined> {
   ok: boolean;

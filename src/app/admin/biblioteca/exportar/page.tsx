@@ -1,4 +1,4 @@
-import { CONTENT_TYPE_REGISTRY } from "../../../../lib/contentSchema";
+import { CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema";
 import { ExportarClient } from "./ExportarClient";
 
 export const dynamic = "force-dynamic";

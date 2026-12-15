@@ -1,4 +1,4 @@
-import { SURTOS_SOBRECARGA } from "../../../../../../lib/rulesetV12/ruptura";
+import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import { normalizarComando } from "./comandoPericia";
 
 export type LeituraSobrecarga = { tipo: "texto" | "parcial" } | { tipo: "erro"; erro: string } | { tipo: "ok"; nome: string; pontos: number };

@@ -4,14 +4,14 @@
  * estados de Alerta e o resultado de cada operação.
  */
 import type { JSONContent } from "@tiptap/react";
-import { deriveItemProperties, type InventoryItemInstance } from "../../../../../lib/character";
-import { catalogWithMarketEscalpos } from "../../../../../lib/character/marketEscalpos";
-import type { DadosConsole } from "../../../../../lib/console/dadosConsole";
-import type { ConsoleApi } from "../../../../ficha/_console/types";
-import type { PecaHud } from "../../../../ficha/_console/panels/hud/EquipamentoHud";
-import type { ItemHud } from "../../../../ficha/_console/panels/inventario/InventarioHud";
-import { pecaDe } from "../../../../ficha/_console/panels/EquipmentPanel";
-import { itemDoHud } from "../../../../ficha/_console/panels/InventarioPanel";
+import { deriveItemProperties, type InventoryItemInstance } from "@/lib/character";
+import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
+import type { DadosConsole } from "@/lib/console/dadosConsole";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import type { PecaHud } from "@/app/ficha/_console/panels/hud/EquipamentoHud";
+import type { ItemHud } from "@/app/ficha/_console/panels/inventario/InventarioHud";
+import { pecaDe } from "@/app/ficha/_console/panels/EquipmentPanel";
+import { itemDoHud } from "@/app/ficha/_console/panels/InventarioPanel";
 
 /** Rank do bando: [letra, título, Cobalto mínimo]. */
 export const RANKS: readonly [string, string, number][] = [

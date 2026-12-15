@@ -20,7 +20,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { ehEnter } from "../../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 
 /** Cores de LINHA, não de preenchimento: claras o bastante pra ler sobre mapa escuro. */
 export const CORES_DA_GRADE: { hex: string; rotulo: string }[] = [

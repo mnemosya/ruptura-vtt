@@ -23,21 +23,21 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LinkPending, NavPendingProvider } from "../../_design/NavPending";
-import { BootMinDurationOverlay } from "../../_boundaries/BootMinDurationOverlay";
-import { setAppearOffline } from "../../../lib/campaign/presencePreferenceActions";
-import { heartbeatAccountPresence } from "../../../lib/campaign/accountPresenceActions";
-import { signOut, updateVisualPrefs } from "../../../lib/auth/actions";
+import { LinkPending, NavPendingProvider } from "@/app/_design/NavPending";
+import { BootMinDurationOverlay } from "@/app/_boundaries/BootMinDurationOverlay";
+import { setAppearOffline } from "@/lib/campaign/presencePreferenceActions";
+import { heartbeatAccountPresence } from "@/lib/campaign/accountPresenceActions";
+import { signOut, updateVisualPrefs } from "@/lib/auth/actions";
 import {
   AlertTriangle, BookText, CheckCircle, ChevronDown, Eye, EyeOff, LayoutGrid, LogOut,
   Plus, Spinner, Ticket, UserCog, Users, X,
-} from "../../_design/icons";
-import "../../_design/app.css";
-import "../../_design/areaGlobal.css";
-import "../../_design/areaV1.css";
-import { MarcaRuptura } from "../../_design/Marca";
-import { oxanium } from "../../_design/oxanium";
-import { teko } from "../../_design/teko";
+} from "@/app/_design/icons";
+import "@/app/_design/app.css";
+import "@/app/_design/areaGlobal.css";
+import "@/app/_design/areaV1.css";
+import { MarcaRuptura } from "@/app/_design/Marca";
+import { oxanium } from "@/app/_design/oxanium";
+import { teko } from "@/app/_design/teko";
 
 export type NavKey = "campaigns" | "characters" | "compendium" | "account";
 

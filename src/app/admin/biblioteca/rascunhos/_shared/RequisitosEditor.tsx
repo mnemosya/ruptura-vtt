@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ContentTypeId } from "../../../../../lib/contentSchema/types";
-import type { RequisitoSimples } from "../../../../../lib/contentSchema/draftTypes";
+import type { ContentTypeId } from "@/lib/contentSchema/types";
+import type { RequisitoSimples } from "@/lib/contentSchema/draftTypes";
 import { buttonStyle, inputStyle } from "./formStyles";
 
 const TIPOS_REFERENCIA: (ContentTypeId | "desconhecido")[] = [

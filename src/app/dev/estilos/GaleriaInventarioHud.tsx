@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import { MercadoHud } from "./hud/MercadoHud";
-import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "../../ficha/_console/panels/inventario/InventarioHud";
+import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "@/app/ficha/_console/panels/inventario/InventarioHud";
 
 const SEMENTE: ItemHud[] = [
   { id: "adaga", nome: "Adaga", categoria: "arma", categoriaRotulo: "Arma", vertente: "cinetica", raridade: "comum",

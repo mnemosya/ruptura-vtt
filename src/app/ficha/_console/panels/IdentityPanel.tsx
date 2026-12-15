@@ -1,20 +1,20 @@
 "use client";
-import { Select } from "../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { Select } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { useClassePublicada } from "../useClassePublicada";
 import { TextoComRegras } from "../TextoComRegras";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BookOpenText, ChevronRight, CirclePlus, Fingerprint, IdCard, Link2, Lock, Pencil, Route, Save, Shield, ShieldCheck, Split, Target, TriangleAlert, UserRound, X, type LucideIcon } from "lucide-react";
 import { ICONES_CLASSE } from "../tabs";
-import { ANTECEDENTE_PERSONALIZADO_ID, REGIOES_V12, regiaoValida } from "../../../../lib/rulesetV12/contracts";
-import type { CharacterV2, ClassContentV12, SubclassContentV12, RankingV12 } from "../../../../lib/rulesetV12/contracts";
-import { lerCarteiraRpi, readCharacterIdentity, SITUACOES_RPI, type IdentityDossier } from "../../../../lib/character/identity";
-import { reached } from "../../../../lib/character/classManagement";
+import { ANTECEDENTE_PERSONALIZADO_ID, REGIOES_V12, regiaoValida } from "@/lib/rulesetV12/contracts";
+import type { CharacterV2, ClassContentV12, SubclassContentV12, RankingV12 } from "@/lib/rulesetV12/contracts";
+import { lerCarteiraRpi, readCharacterIdentity, SITUACOES_RPI, type IdentityDossier } from "@/lib/character/identity";
+import { reached } from "@/lib/character/classManagement";
 import type { ConsoleApi } from "../types";
 import { AvancoChip } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { JanelaMercado } from "./hud/JanelaMercado";
-import { oxanium } from "../../../_design/oxanium";
+import { oxanium } from "@/app/_design/oxanium";
 import ancora from "../../../../../content/v12/db_classe_ancora_v1_2.json";
 import cacador from "../../../../../content/v12/db_classe_cacador_v1_2.json";
 import combatente from "../../../../../content/v12/db_classe_combatente_v1_2.json";

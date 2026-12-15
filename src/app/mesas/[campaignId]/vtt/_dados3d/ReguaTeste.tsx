@@ -12,7 +12,7 @@
  */
 
 import type { CSSProperties } from "react";
-import { FACES_DO_TESTE, resolverPericia, type RupturaRollResult } from "../../../../../lib/dice";
+import { FACES_DO_TESTE, resolverPericia, type RupturaRollResult } from "@/lib/dice";
 import { ACCENTS, RESULTS, type ResultKey } from "./ResultadoRolagem";
 import "./regua-teste.css";
 

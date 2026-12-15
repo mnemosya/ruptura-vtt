@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Plus, ChevronRight, Crosshair, Shield, Footprints, Backpack, Radio, RotateCcw, Swords, ScanEye, Wrench, Zap, Network, MessageSquare } from "lucide-react";
-import { TextoComRegras } from "../../TextoComRegras";
+import { TextoComRegras } from "@/app/ficha/_console/TextoComRegras";
 
 export type RepertoireEntry = { id: string; name: string; description: string; category?: string };
 function entryIcon(name: string) {

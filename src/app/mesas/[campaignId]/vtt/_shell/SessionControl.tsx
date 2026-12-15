@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { EyeOff, Play, Square } from "lucide-react";
-import { useCampaignSession } from "../../_shell/CampaignRealtimeProvider";
-import { useOnlineSession } from "../../_shell/OnlineSessionProvider";
-import { changeOnlineSession } from "../../../../../lib/campaign/onlineSessionActions";
-import { readAppearOffline } from "../../../../../lib/campaign/presencePreferenceActions";
-import { dataHoraDaMesa, horaDaMesa } from "../../../../../lib/datas";
+import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
+import { useOnlineSession } from "@/app/mesas/[campaignId]/_shell/OnlineSessionProvider";
+import { changeOnlineSession } from "@/lib/campaign/onlineSessionActions";
+import { readAppearOffline } from "@/lib/campaign/presencePreferenceActions";
+import { dataHoraDaMesa, horaDaMesa } from "@/lib/datas";
 
 export function SessionControl() {
   const { campaignId, isNarrator, realtimeAuthDegradado, sessionSyncStatus } = useCampaignSession();

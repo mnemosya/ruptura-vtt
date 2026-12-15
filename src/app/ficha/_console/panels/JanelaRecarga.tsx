@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from "react";
 import { X, Check } from "lucide-react";
-import type { FonteRecarga } from "../../../../lib/character/reloadSources";
+import type { FonteRecarga } from "@/lib/character/reloadSources";
 import { AuxJanela } from "./AuxModals";
 
 const ROTULO_LOCAL: Record<FonteRecarga["local"], string> = {

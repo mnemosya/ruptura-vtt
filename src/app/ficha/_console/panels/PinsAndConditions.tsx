@@ -10,11 +10,11 @@
  */
 
 import { X } from "lucide-react";
-import { Plus } from "../../../_design/icons";
+import { Plus } from "@/app/_design/icons";
 import type { ConsoleApi, ConsolePin } from "../types";
 import { visualDaCondicao } from "./condicoesVisual";
 import { CabecalhoModulo } from "./CabecalhoModulo";
-import { useDicaPortal } from "../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
+import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 
 const LIMITE_PINS = 6;
 

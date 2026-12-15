@@ -12,7 +12,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { lerRetratosFeedAction, type RetratoFeed } from "../acoes/retratosFeed";
-import { assinarImagensAction } from "../../_acoes/imageActions";
+import { assinarImagensAction } from "@/app/mesas/[campaignId]/vtt/_acoes/imageActions";
 
 const RetratosContext = createContext<ReadonlyMap<string, RetratoFeed>>(new Map());
 const ImagensContext = createContext<ReadonlyMap<string, string>>(new Map());

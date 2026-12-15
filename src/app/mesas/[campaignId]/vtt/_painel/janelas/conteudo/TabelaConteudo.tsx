@@ -2,10 +2,10 @@
 
 import { useRef, useState } from "react";
 import { Archive, Copy, FileDiff, MoreVertical, Pencil, Undo2 } from "lucide-react";
-import { BuscaDiretorio } from "../../Diretorio";
-import { MenuContextual, type ItemMenuContextual } from "../../../_shell/MenuContextual";
-import type { DraftContentType } from "../../../../../../../lib/contentSchema";
-import type { CampaignContentDraftRow, ConteudoEfetivo } from "../../../../../../../lib/campaignContent";
+import { BuscaDiretorio } from "@/app/mesas/[campaignId]/vtt/_painel/Diretorio";
+import { MenuContextual, type ItemMenuContextual } from "@/app/mesas/[campaignId]/vtt/_shell/MenuContextual";
+import type { DraftContentType } from "@/lib/contentSchema";
+import type { CampaignContentDraftRow, ConteudoEfetivo } from "@/lib/campaignContent";
 import {
   arquivarHomebrewCampanha,
   criarRascunhoCopiaHomebrew,
@@ -14,7 +14,7 @@ import {
   excluirRascunhoCampanha,
   previewImpactoRemocao,
   removerOverrideCampanha,
-} from "../../../../../../../lib/campaignContent/campaignContentServerActions";
+} from "@/lib/campaignContent/campaignContentServerActions";
 
 const IMPACTO_LABEL: Record<string, string> = {
   sem_impacto_detectado: "Sem impacto detectado",

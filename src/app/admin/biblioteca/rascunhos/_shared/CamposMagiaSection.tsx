@@ -1,6 +1,6 @@
 "use client";
 
-import type { CamposMagia } from "../../../../../lib/contentSchema/draftTypes";
+import type { CamposMagia } from "@/lib/contentSchema/draftTypes";
 import { fieldGridStyle, inputStyle, labelStyle } from "./formStyles";
 import { RequisitosEditor } from "./RequisitosEditor";
 

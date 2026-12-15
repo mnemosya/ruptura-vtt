@@ -16,16 +16,16 @@
 
 import { useState } from "react";
 import { Bancada } from "./GaleriaVocabulario";
-import { PolyDie } from "../../mesas/[campaignId]/vtt/_dados3d/PolyDie";
+import { PolyDie } from "@/app/mesas/[campaignId]/vtt/_dados3d/PolyDie";
 import {
   ACCENTS, CampoCD, DadosRolados, FaixaResultado, GroupLabel, Leitura, MolduraRolagem,
   RESULTS, RollButton, Select, SeletorVisibilidade, Stepper, VISIBILIDADES,
   type ResultKey,
-} from "../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import { BandejaDados, RoladorDados } from "../../mesas/[campaignId]/vtt/_dados3d/RoladorDados";
-import { ProvedorMesaDados } from "../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { MesaDadosOverlay } from "../../mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
-import type { TableLogVisibility } from "../../../lib/table";
+} from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { BandejaDados, RoladorDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados";
+import { ProvedorMesaDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import { MesaDadosOverlay } from "@/app/mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
+import type { TableLogVisibility } from "@/lib/table";
 
 const SEM_EFEITO = () => {};
 

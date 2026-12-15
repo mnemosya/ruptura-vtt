@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { arquivarConteudo } from "../../../../../lib/contentSchema/publishServerActions";
-import { buttonStyle, dangerTextStyle, inputStyle } from "../../rascunhos/_shared/formStyles";
+import { arquivarConteudo } from "@/lib/contentSchema/publishServerActions";
+import { buttonStyle, dangerTextStyle, inputStyle } from "@/app/admin/biblioteca/rascunhos/_shared/formStyles";
 
 /** Ação de arquivar conteúdo publicado (Etapa 5). Motivo obrigatório; confirmação explícita. */
 export function ArchiveBar({ documentId, nome }: { documentId: string; nome: string }) {

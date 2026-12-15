@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { definirTargetAction, lerTargetsAction } from "../_painel/acoes/targetsPainel";
 import { targetsVisiveis, type TargetVtt } from "../_dominio/targets";
 

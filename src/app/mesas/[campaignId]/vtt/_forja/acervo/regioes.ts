@@ -9,7 +9,7 @@
  * Texto vindo do protótipo `High-Fidelity Character Creator Exploration`.
  * `tint` é a cor de cada região nos marcadores e na arte, não da UI.
  */
-import type { RegiaoIdV12 } from "../../../../../../lib/rulesetV12/contracts";
+import type { RegiaoIdV12 } from "@/lib/rulesetV12/contracts";
 
 export const MAPA_DO_IMPERIO = "/forja/regioes/mapa.webp";
 

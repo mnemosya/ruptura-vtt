@@ -17,7 +17,7 @@
  */
 
 import { MoreVertical } from "lucide-react";
-import type { PosicaoJogador } from "../../../../../lib/vtt/sceneStorage";
+import type { PosicaoJogador } from "@/lib/vtt/sceneStorage";
 import { useDicaFlutuante } from "../_shell/DicaFlutuante";
 
 export interface PropsMiniCartaoCena {

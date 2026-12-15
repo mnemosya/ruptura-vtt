@@ -11,7 +11,7 @@ import { Clock, Eye, RotateCcw, Trash2, X } from "lucide-react";
 import { MenuContexto, type MenuContextoEstado } from "./MenuContexto";
 import {
   excluirDeVez, listarLixeira, restaurarPagina, type PaginaNaLixeira,
-} from "../../../../../../../lib/campaign/narrativeActions";
+} from "@/lib/campaign/narrativeActions";
 import { menuDe, quando } from "./menus";
 
 const PRAZO_DIAS = 30;

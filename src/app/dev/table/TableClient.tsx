@@ -17,19 +17,19 @@ import {
   createCampaignInvite,
   listCampaignInvites,
   revokeCampaignInvite,
-} from "../../../lib/table/storage";
+} from "@/lib/table/storage";
 import {
   TABLE_LOG_VISIBILITIES,
   type Campaign,
   type CampaignInvite,
   type TableLogEntry,
   type TableLogVisibility,
-} from "../../../lib/table";
-import { getCharacter, updateCharacter, listCharactersForNarratorCampaign } from "../../../lib/character/storage";
-import { endCampaignRound } from "../../../lib/table/endRound";
-import { buildCampaignEndRoundSummary } from "../../../lib/table/endRoundSummary";
-import { endCampaignScene } from "../../../lib/table/endScene";
-import { buildCampaignEndSceneSummary } from "../../../lib/table/endSceneSummary";
+} from "@/lib/table";
+import { getCharacter, updateCharacter, listCharactersForNarratorCampaign } from "@/lib/character/storage";
+import { endCampaignRound } from "@/lib/table/endRound";
+import { buildCampaignEndRoundSummary } from "@/lib/table/endRoundSummary";
+import { endCampaignScene } from "@/lib/table/endScene";
+import { buildCampaignEndSceneSummary } from "@/lib/table/endSceneSummary";
 import {
   characterDerivedFormulas,
   computeDerivedStats,
@@ -70,9 +70,9 @@ import {
   type ConditionEndRoundEffect,
   type InventoryItemInstance,
   type MarginBandRules,
-} from "../../../lib/character";
-import { executarAplicarCondicao } from "../../../lib/character/conditionEffectExecutor";
-import { rollPericia } from "../../../lib/dice";
+} from "@/lib/character";
+import { executarAplicarCondicao } from "@/lib/character/conditionEffectExecutor";
+import { rollPericia } from "@/lib/dice";
 import type { NarratorConditionOption } from "./page";
 
 const buttonStyle: React.CSSProperties = {

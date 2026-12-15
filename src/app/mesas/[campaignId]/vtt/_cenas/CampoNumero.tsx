@@ -26,7 +26,7 @@
  */
 
 import { useState } from "react";
-import { ehEnter } from "../../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 
 /**
  * O texto que o campo mostra para um número.

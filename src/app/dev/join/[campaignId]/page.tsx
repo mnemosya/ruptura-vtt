@@ -15,11 +15,11 @@
  */
 
 import Link from "next/link";
-import { getCampaign } from "../../../../lib/table/storage";
-import { listControlledCharacters } from "../../../../lib/character/storage";
-import { getCurrentUser } from "../../../../lib/auth/session";
-import { LoginForm } from "../../../LoginForm";
-import { assertDevRouteAllowed } from "../../../../lib/dev/guard";
+import { getCampaign } from "@/lib/table/storage";
+import { listControlledCharacters } from "@/lib/character/storage";
+import { getCurrentUser } from "@/lib/auth/session";
+import { LoginForm } from "@/app/LoginForm";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 
 export const dynamic = "force-dynamic";
 

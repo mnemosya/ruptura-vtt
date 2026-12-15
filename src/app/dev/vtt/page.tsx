@@ -19,9 +19,9 @@
  * Guardada por `assertDevRouteAllowed`, como as demais rotas `/dev`.
  */
 
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
-import { VttClient } from "../../mesas/[campaignId]/vtt/VttClient";
-import { ProvedorMesaDados } from "../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { VttClient } from "@/app/mesas/[campaignId]/vtt/VttClient";
+import { ProvedorMesaDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
 
 export const dynamic = "force-dynamic";
 

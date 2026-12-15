@@ -18,13 +18,13 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { ChevronDown, Minus } from "lucide-react";
-import { Plus } from "../../_design/icons";
-import { MapaHex, type CenaMapa, type EstadoVisualToken } from "../../mesas/[campaignId]/vtt/_mapa/MapaHex";
-import type { AreaDesenhavel } from "../../mesas/[campaignId]/vtt/_mapa/CamadaAreas";
-import { AcoesAreaFlutuantes } from "../../mesas/[campaignId]/vtt/_shell/AcoesAreaFlutuantes";
-import { JanelaAcessoPersonagem } from "../../mesas/[campaignId]/vtt/_painel/janelas/JanelasAdmin";
-import { ConsoleNoVtt } from "../../mesas/[campaignId]/vtt/_painel/janelas/ConsoleNoVtt";
-import type { TokenApresentacao } from "../../mesas/[campaignId]/vtt/_dominio/tokenApresentacao";
+import { Plus } from "@/app/_design/icons";
+import { MapaHex, type CenaMapa, type EstadoVisualToken } from "@/app/mesas/[campaignId]/vtt/_mapa/MapaHex";
+import type { AreaDesenhavel } from "@/app/mesas/[campaignId]/vtt/_mapa/CamadaAreas";
+import { AcoesAreaFlutuantes } from "@/app/mesas/[campaignId]/vtt/_shell/AcoesAreaFlutuantes";
+import { JanelaAcessoPersonagem } from "@/app/mesas/[campaignId]/vtt/_painel/janelas/JanelasAdmin";
+import { ConsoleNoVtt } from "@/app/mesas/[campaignId]/vtt/_painel/janelas/ConsoleNoVtt";
+import type { TokenApresentacao } from "@/app/mesas/[campaignId]/vtt/_dominio/tokenApresentacao";
 import { SemCampanha } from "./SemCampanha";
 
 const SEM_EFEITO = () => {};

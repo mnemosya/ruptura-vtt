@@ -2,7 +2,7 @@
 
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { ChevronsUp, Gem, ListChecks, ShieldCheck, Sparkles } from "lucide-react";
-import { RANKINGS_V12, type EtapaProgressaoV12 } from "../../../../../../lib/rulesetV12";
+import { RANKINGS_V12, type EtapaProgressaoV12 } from "@/lib/rulesetV12";
 import { ArteSubclasse, Rodape, type Acao } from "./Partes";
 import { passoResolvido, tiposDaEtapa, type TipoPasso } from "./fluxo";
 import { rotuloGanho } from "./Passos";

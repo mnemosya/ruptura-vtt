@@ -2,8 +2,8 @@
 
 /** Avatar do personagem sem campanha: envio e remoção (ver `lib/character/avatarPessoal`). */
 
-import { getCurrentUser } from "../../../../../lib/auth/session";
-import { enviarAvatarPessoal, lerCaminhoAvatarPessoal, removerAvatarPessoal, urlAvatarPessoal } from "../../../../../lib/character/avatarPessoal";
+import { getCurrentUser } from "@/lib/auth/session";
+import { enviarAvatarPessoal, lerCaminhoAvatarPessoal, removerAvatarPessoal, urlAvatarPessoal } from "@/lib/character/avatarPessoal";
 
 export async function enviarAvatarPessoalAction(characterId: string, dados: FormData): Promise<{ ok: boolean; erro?: string; url?: string }> {
   const user = await getCurrentUser();

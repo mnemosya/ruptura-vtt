@@ -1,4 +1,4 @@
-import { baixarAvatarPessoal } from "../../../../../lib/character/avatarPessoal";
+import { baixarAvatarPessoal } from "@/lib/character/avatarPessoal";
 
 /**
  * Avatar de personagem sem campanha (`characters.avatar_path`). Quem

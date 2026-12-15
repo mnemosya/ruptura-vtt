@@ -8,12 +8,12 @@
  * no Client Component (TableClient).
  */
 
-import { listCampaigns } from "../../../lib/table/storage";
-import { listLegacyCharactersDev } from "../../../lib/character/storage";
-import { getCurrentUser } from "../../../lib/auth/session";
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
-import { getCharacterRules, getCombatFlow, listConditions, listItems } from "../../../lib/content";
-import type { Campaign } from "../../../lib/table";
+import { listCampaigns } from "@/lib/table/storage";
+import { listLegacyCharactersDev } from "@/lib/character/storage";
+import { getCurrentUser } from "@/lib/auth/session";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { getCharacterRules, getCombatFlow, listConditions, listItems } from "@/lib/content";
+import type { Campaign } from "@/lib/table";
 import {
   normalizeItemContent,
   normalizeReactionRules,
@@ -23,7 +23,7 @@ import {
   type ItemContent,
   type ReactionRules,
   type ConditionContent,
-} from "../../../lib/character";
+} from "@/lib/character";
 import TableClient from "./TableClient";
 
 export const dynamic = "force-dynamic";

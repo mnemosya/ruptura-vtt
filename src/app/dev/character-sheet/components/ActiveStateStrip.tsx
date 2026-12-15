@@ -23,7 +23,7 @@ import {
   type ActiveEffect,
   type Character,
   type ConditionContent,
-} from "../../../../lib/character";
+} from "@/lib/character";
 
 export type StateChipKind = "condicao" | "debuff" | "buff" | "aviso" | "fim_de_rodada" | "pendencia" | "placeholder";
 

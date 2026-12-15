@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Eye, Loader2, Pencil, ShieldCheck, UserMinus, UserPlus, UserRound } from "lucide-react";
 import { MenuAncorado } from "../ui/MenuAncorado";
 import { useDicaPortal } from "../ui/DicaPortal";
-import type { PermissaoPersonagem } from "../../../../../../lib/character/storage";
+import type { PermissaoPersonagem } from "@/lib/character/storage";
 import { JanelaInterna } from "../ui/JanelaInterna";
 import { BotaoTecnico, Chip, Chips } from "../ui/primitivas";
 import { EstadoCarregando, EstadoErro, EstadoVazio } from "../Estados";

@@ -1,17 +1,17 @@
 "use client";
 
-import { useClassePublicada } from "../../useClassePublicada";
+import { useClassePublicada } from "@/app/ficha/_console/useClassePublicada";
 
 import { useState } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
-import type { ConsoleApi } from "../../types";
-import { classResource, readClassPlay, reached, type ClassCommand } from "../../../../../lib/character/classManagement";
-import { funcaoDaRodada, unidade, PD_UNIDADE, type TecnicoAcao } from "../../../../../lib/character/tecnicoTela";
-import { getItemPdBase, workshopDefenseBonus } from "../../../../../lib/character/inventory";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import { classResource, readClassPlay, reached, type ClassCommand } from "@/lib/character/classManagement";
+import { funcaoDaRodada, unidade, PD_UNIDADE, type TecnicoAcao } from "@/lib/character/tecnicoTela";
+import { getItemPdBase, workshopDefenseBonus } from "@/lib/character/inventory";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "../../../../_design/oxanium";
-import { ItemCategoryIcon } from "../../../../_design/itemIcons";
-import { corCategoria } from "../../../../_design/itemCategoryColors";
+import { oxanium } from "@/app/_design/oxanium";
+import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { corCategoria } from "@/app/_design/itemCategoryColors";
 import tecnico from "../../../../../../content/v12/db_classe_tecnico_v1_2.json";
 import { ListaHabilidades, Painel, type Caracteristica } from "./painelClasse";
 import { useRoboticista } from "./TecnicoRoboticista";

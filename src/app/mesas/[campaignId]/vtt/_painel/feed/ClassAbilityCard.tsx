@@ -2,7 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
-import { ACCENTS, DadosRolados, INK_DIM, MONO, OXANIUM, TEKO } from "../../_dados3d/ResultadoRolagem";
+import { ACCENTS, DadosRolados, INK_DIM, MONO, OXANIUM, TEKO } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { CartaoBase } from "../ui/CartaoBase";
 import { cabecalhoDe } from "./CabecalhoPersonagem";
 import { acentoDoCartao, type CartaoHabilidade } from "./contratos";

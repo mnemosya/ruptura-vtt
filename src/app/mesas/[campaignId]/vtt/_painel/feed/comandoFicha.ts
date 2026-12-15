@@ -1,4 +1,4 @@
-import { ABAS, type AbaId } from "../../../../../ficha/_console/tabs";
+import { ABAS, type AbaId } from "@/app/ficha/_console/tabs";
 import { normalizarComando } from "./comandoPericia";
 
 export const ABAS_COMANDO_FICHA = [{ id: "personagem" as AbaId, label: "Ficha" }, ...ABAS.map(({ id, label }) => ({ id, label }))];

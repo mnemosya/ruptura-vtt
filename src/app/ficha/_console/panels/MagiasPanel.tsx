@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { SURTO_DE_ENERGIA, canonicalVertenteId, checkSpellVertenteLevel, describeSpellManualEffects, getSpellAttackProfile, getSpellCostChoice, getSpellDamageEffect, getSpellHealEffect, separarTabelaDeNiveis, getVertenteCd, getVertenteLevel, resolveSpellResistance, type SpellContent } from "../../../../lib/character";
+import { SURTO_DE_ENERGIA, canonicalVertenteId, checkSpellVertenteLevel, describeSpellManualEffects, getSpellAttackProfile, getSpellCostChoice, getSpellDamageEffect, getSpellHealEffect, separarTabelaDeNiveis, getVertenteCd, getVertenteLevel, resolveSpellResistance, type SpellContent } from "@/lib/character";
 import type { ConsoleApi } from "../types";
 import { TextoComRegras } from "../TextoComRegras";
-import { enviarMagiaAoChatAction } from "../../../mesas/[campaignId]/vtt/_acoes/magiaChatActions";
+import { enviarMagiaAoChatAction } from "@/app/mesas/[campaignId]/vtt/_acoes/magiaChatActions";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { MagiasHud, type MagiaHud } from "./hud/MagiasHud";
 import { CatalogoMagiasHud } from "./hud/CatalogoMagiasHud";

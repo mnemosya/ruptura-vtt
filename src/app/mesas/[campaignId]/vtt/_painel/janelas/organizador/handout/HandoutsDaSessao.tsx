@@ -8,8 +8,8 @@
 
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { handoutsDaSessao, type EntregaHandout, type PaginaResumo } from "../../../../../../../../lib/campaign/narrativeActions";
-import type { Ficha } from "../../../../../../../../lib/campaign/fichasDoOrganizador";
+import { handoutsDaSessao, type EntregaHandout, type PaginaResumo } from "@/lib/campaign/narrativeActions";
+import type { Ficha } from "@/lib/campaign/fichasDoOrganizador";
 import { TIPO } from "./peles";
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });

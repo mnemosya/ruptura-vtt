@@ -10,9 +10,9 @@
  */
 
 import "server-only";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { getCurrentUser } from "../../../../../lib/auth/session";
-import { resolveEffectiveList } from "../../../../../lib/campaignContent/resolveEffectiveContent";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { getCurrentUser } from "@/lib/auth/session";
+import { resolveEffectiveList } from "@/lib/campaignContent/resolveEffectiveContent";
 import {
   createCharacterV2,
   deleteCharacterCreationDraft,
@@ -20,9 +20,9 @@ import {
   saveCharacterCreationDraftV12,
   updateCharacterSheetPayload,
   type LoadDraftV12Result,
-} from "../../../../../lib/character/storage";
-import { getCharacterRules } from "../../../../../lib/content";
-import type { Character, CharacterRulesPayload } from "../../../../../lib/character/types";
+} from "@/lib/character/storage";
+import { getCharacterRules } from "@/lib/content";
+import type { Character, CharacterRulesPayload } from "@/lib/character/types";
 import {
   REGIOES_V12,
   VERTENTES_V12,
@@ -34,7 +34,7 @@ import {
   type CreationChoicesV12,
   type DraftV12,
   type TrajectoryOptionContentV12,
-} from "../../../../../lib/rulesetV12";
+} from "@/lib/rulesetV12";
 
 export interface ResultadoAcao<T = undefined> {
   ok: boolean;

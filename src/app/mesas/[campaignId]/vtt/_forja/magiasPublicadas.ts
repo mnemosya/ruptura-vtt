@@ -1,10 +1,10 @@
 "use server";
 
-import { getContentDocument, listSpells } from "../../../../../lib/content/queries";
-import { COMPENDIO_V15 } from "../../../../../lib/compendio/configuracao";
-import { PAGINAS_VERTENTES } from "../../../../../lib/compendio/catalogosEditoriais";
-import type { CapituloCompendio, TextosVertente } from "../../../../../lib/compendio/tipos";
-import { normalizeSpellContent } from "../../../../../lib/character/spells";
+import { getContentDocument, listSpells } from "@/lib/content/queries";
+import { COMPENDIO_V15 } from "@/lib/compendio/configuracao";
+import { PAGINAS_VERTENTES } from "@/lib/compendio/catalogosEditoriais";
+import type { CapituloCompendio, TextosVertente } from "@/lib/compendio/tipos";
+import { normalizeSpellContent } from "@/lib/character/spells";
 import type { MagiaGrimorio, VertenteId } from "./acervo/vertentes";
 
 export async function lerMagiasPublicadas(id: VertenteId): Promise<{ niveis: Record<number, MagiaGrimorio[]>; textos: TextosVertente | null } | null> {

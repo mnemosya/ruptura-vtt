@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Backpack, Check } from "lucide-react";
-import { guardarItemDoHandout, itemDoHandoutNaMesa, type ItemDoHandoutNaMesa } from "../../../../../lib/campaign/handoutItemActions";
+import { guardarItemDoHandout, itemDoHandoutNaMesa, type ItemDoHandoutNaMesa } from "@/lib/campaign/handoutItemActions";
 
 export function GuardarItem({ campaignId, entryId }: { campaignId: string; entryId: string }) {
   const [estado, setEstado] = useState<ItemDoHandoutNaMesa | null>(null);

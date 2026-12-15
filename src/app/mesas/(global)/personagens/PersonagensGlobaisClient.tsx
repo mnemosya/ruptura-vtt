@@ -19,12 +19,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { capaDaCampanha, relativeTime } from "../../_global/parts";
-import type { Campaign } from "../../../../lib/table";
-import { AlertTriangle, RotateCw, Search, Spinner, X } from "../../../_design/icons";
-import { usePresence } from "../../../_design/usePresence";
-import { useCamada } from "../../../_design/camadas";
-import { JanelaNovoPersonagem } from "../../[campaignId]/vtt/_painel/janelas/JanelaNovoPersonagem";
+import { capaDaCampanha, relativeTime } from "@/app/mesas/_global/parts";
+import type { Campaign } from "@/lib/table";
+import { AlertTriangle, RotateCw, Search, Spinner, X } from "@/app/_design/icons";
+import { usePresence } from "@/app/_design/usePresence";
+import { useCamada } from "@/app/_design/camadas";
+import { JanelaNovoPersonagem } from "@/app/mesas/[campaignId]/vtt/_painel/janelas/JanelaNovoPersonagem";
 import { cancelarPedidoAction, enviarParaCampanhaAction } from "./acoes";
 
 /** Até 900px o painel do personagem vira gaveta (mesmo corte do `@media` em `areaV1.css`). */

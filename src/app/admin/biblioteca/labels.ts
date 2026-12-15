@@ -1,5 +1,5 @@
-import type { ModoAutomacao } from "../../../lib/contentSchema";
-import type { ClassificacaoLegado } from "../../../lib/contentSchema";
+import type { ModoAutomacao } from "@/lib/contentSchema";
+import type { ClassificacaoLegado } from "@/lib/contentSchema";
 
 export const MODO_AUTOMACAO_LABEL: Record<ModoAutomacao, string> = {
   automatico: "Automático",

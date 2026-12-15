@@ -1,7 +1,7 @@
 "use client";
 
-import type { CamposComuns } from "../../../../../lib/contentSchema/draftTypes";
-import { slugify, isValidSlug } from "../../../../../lib/contentSchema/slug";
+import type { CamposComuns } from "@/lib/contentSchema/draftTypes";
+import { slugify, isValidSlug } from "@/lib/contentSchema/slug";
 import { fieldGridStyle, inputStyle, labelStyle } from "./formStyles";
 import { StringListEditor } from "./StringListEditor";
 

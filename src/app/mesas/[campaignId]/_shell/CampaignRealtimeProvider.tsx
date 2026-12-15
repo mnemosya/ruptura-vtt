@@ -43,15 +43,15 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { getCampaign, listLogsForViewer, listCampaignRoster, type CampaignRosterEntry } from "../../../../lib/table/storage";
-import { reloadControlledCharacterIds } from "../../../../lib/campaign/sessionActions";
-import { setBrowserSupabaseRealtimeAuth } from "../../../../lib/supabase/browserClient";
-import { refreshAccessToken } from "../../../../lib/auth/actions";
-import { useCampaignSessionRealtime, useCampaignPresence } from "../../../../lib/realtime/useCampaignRealtime";
-import type { RealtimeStatus } from "../../../../lib/realtime/tableRealtime";
-import type { Campaign, TableLogEntry } from "../../../../lib/table";
-import type { CampaignRole } from "../../../../lib/campaign/access";
-import type { CampaignSessionViewer } from "../../../../lib/campaign/session";
+import { getCampaign, listLogsForViewer, listCampaignRoster, type CampaignRosterEntry } from "@/lib/table/storage";
+import { reloadControlledCharacterIds } from "@/lib/campaign/sessionActions";
+import { setBrowserSupabaseRealtimeAuth } from "@/lib/supabase/browserClient";
+import { refreshAccessToken } from "@/lib/auth/actions";
+import { useCampaignSessionRealtime, useCampaignPresence } from "@/lib/realtime/useCampaignRealtime";
+import type { RealtimeStatus } from "@/lib/realtime/tableRealtime";
+import type { Campaign, TableLogEntry } from "@/lib/table";
+import type { CampaignRole } from "@/lib/campaign/access";
+import type { CampaignSessionViewer } from "@/lib/campaign/session";
 
 export interface CampaignSessionValue {
   campaignId: string;

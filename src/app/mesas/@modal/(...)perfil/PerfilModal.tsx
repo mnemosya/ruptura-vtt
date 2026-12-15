@@ -13,10 +13,10 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "../../../_design/icons";
-import { oxanium } from "../../../_design/oxanium";
-import { teko } from "../../../_design/teko";
-import { useCamada } from "../../../_design/camadas";
+import { X } from "@/app/_design/icons";
+import { oxanium } from "@/app/_design/oxanium";
+import { teko } from "@/app/_design/teko";
+import { useCamada } from "@/app/_design/camadas";
 
 export function PerfilModal({ children }: { children: ReactNode }) {
   const router = useRouter();

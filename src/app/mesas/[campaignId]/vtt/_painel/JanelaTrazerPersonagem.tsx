@@ -12,8 +12,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useCamada } from "../../../../_design/camadas";
-import { ehEnter } from "../../../../_design/teclado";
+import { useCamada } from "@/app/_design/camadas";
+import { ehEnter } from "@/app/_design/teclado";
 import { lerPersonagensParaTrazerAction, type PersonagemParaTrazerPainel } from "./acoes/personagensPainel";
 import { siglaDoNome } from "./personagensModelo";
 import { BuscaDiretorio } from "./Diretorio";

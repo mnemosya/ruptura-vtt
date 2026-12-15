@@ -1,4 +1,4 @@
-import { listImportSessions } from "../../../../lib/contentSchema/importSessionQueries";
+import { listImportSessions } from "@/lib/contentSchema/importSessionQueries";
 
 export const dynamic = "force-dynamic";
 

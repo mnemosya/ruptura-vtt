@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { ajustarPreenchidos, type MarcadorVtt, type TipoMarcador } from "../_dominio/marcadores";
 import {
   criarMarcadorAction, definirPreenchidosAction, lerMarcadoresAction, registrarMudancaMarcadorAction, removerMarcadorAction, restaurarMarcadorAction,

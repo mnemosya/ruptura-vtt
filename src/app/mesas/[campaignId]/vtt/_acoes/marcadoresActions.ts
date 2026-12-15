@@ -8,9 +8,9 @@
  */
 
 import "server-only";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { addLog } from "../../../../../lib/table/storage";
-import { criarMarcador, definirPreenchidos, lerMarcador, listarMarcadores, removerMarcador, restaurarMarcador, type MarcadorDb } from "../../../../../lib/vtt/marcadoresStorage";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { addLog } from "@/lib/table/storage";
+import { criarMarcador, definirPreenchidos, lerMarcador, listarMarcadores, removerMarcador, restaurarMarcador, type MarcadorDb } from "@/lib/vtt/marcadoresStorage";
 import { limitarTotal, normalizarNome, type TipoMarcador } from "../_dominio/marcadores";
 
 type ResultadoAcao<T> = { ok: true; dados: T } | { ok: false; erro: string };

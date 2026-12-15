@@ -9,8 +9,8 @@ import {
   listTechnicalContentCategories,
   describeTechnicalContentEffects,
   type TechnicalContentItem,
-} from "../../../../lib/content";
-import type { InstalledEscalpo } from "../../../../lib/character";
+} from "@/lib/content";
+import type { InstalledEscalpo } from "@/lib/character";
 
 /**
  * Aba "Biblioteca" (checkpoint v0.53, PRD §0/2.1/4/8/11 — achado

@@ -2,11 +2,11 @@
 
 import { useRef, useState } from "react";
 import { ChevronRight, X, BookOpen, Crosshair, HeartPulse, Swords, Handshake, HatGlasses, Cpu, Shield } from "lucide-react";
-import { ICONES_CLASSE } from "../../tabs";
-import type { SubclassContentV12 } from "../../../../../lib/rulesetV12/contracts";
-import { reached } from "../../../../../lib/character/classManagement";
+import { ICONES_CLASSE } from "@/app/ficha/_console/tabs";
+import type { SubclassContentV12 } from "@/lib/rulesetV12/contracts";
+import { reached } from "@/lib/character/classManagement";
 import { JanelaMercado } from "../hud/JanelaMercado";
-import { TextoComRegras } from "../../TextoComRegras";
+import { TextoComRegras } from "@/app/ficha/_console/TextoComRegras";
 import "./subclassCodex.css";
 
 export function SubclassCodex({ sub, rank, color }: { sub: SubclassContentV12; rank: string; color: string }) {

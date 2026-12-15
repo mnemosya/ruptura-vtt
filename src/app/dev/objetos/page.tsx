@@ -1,4 +1,4 @@
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { EstudoObjetos } from "./EstudoObjetos";
 import "./objetos.css";
 

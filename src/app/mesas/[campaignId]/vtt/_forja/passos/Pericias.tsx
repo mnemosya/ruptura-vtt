@@ -1,7 +1,7 @@
 "use client";
 
-import type { CatalogosCriacaoV12 } from "../../_acoes/criacaoV12Actions";
-import { contagemPericiasV12, niveisPericiaV12, type ClassContentV12, type DraftV12 } from "../../../../../../lib/rulesetV12";
+import type { CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
+import { contagemPericiasV12, niveisPericiaV12, type ClassContentV12, type DraftV12 } from "@/lib/rulesetV12";
 import { Mono, Panel } from "../ui";
 import { Cabecalho } from "./Trajetoria";
 import type { SetDraft } from "../tipos";

@@ -13,7 +13,7 @@
  * autor não possa gerenciar — `can_manage_character`, migration 0057).
  */
 
-import type { TableLogEntry, TableLogVisibility } from "../../../../../lib/table";
+import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
 
 /**
  * Ordem CRONOLÓGICA convencional (mais antigo em cima, mais novo

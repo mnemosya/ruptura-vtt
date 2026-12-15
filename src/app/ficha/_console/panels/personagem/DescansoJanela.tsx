@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Character, DerivedStats } from "../../../../../lib/character";
-import { applyLongRest, applyShortRest } from "../../../../../lib/character/rest";
+import type { Character, DerivedStats } from "@/lib/character";
+import { applyLongRest, applyShortRest } from "@/lib/character/rest";
 import { JanelaFicha } from "./JanelaFicha";
 
 type TipoDescanso = "curto" | "longo";

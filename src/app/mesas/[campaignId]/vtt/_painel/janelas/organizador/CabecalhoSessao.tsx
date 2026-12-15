@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Check, NotebookPen, PenLine } from "lucide-react";
 import {
   lerPresentes, setSessionParticipant, type InfoSessao, type Presente,
-} from "../../../../../../../lib/campaign/narrativeActions";
+} from "@/lib/campaign/narrativeActions";
 
 const TZ = "America/Sao_Paulo";
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });

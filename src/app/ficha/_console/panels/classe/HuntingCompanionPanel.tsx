@@ -2,12 +2,12 @@
 
 import { useState, type MouseEvent } from 'react';
 import { ArrowRight, Bird, Cat, ChevronRight, Crosshair, Dog, Footprints, Heart, PawPrint, Swords, Worm } from 'lucide-react';
-import type { ConsoleApi } from '../../types';
-import { readClassPlay, type ClassCommand } from '../../../../../lib/character/classManagement';
-import { huntingModels, type HuntingModel } from '../../../../../lib/character/huntingCompanion';
+import type { ConsoleApi } from '@/app/ficha/_console/types';
+import { readClassPlay, type ClassCommand } from '@/lib/character/classManagement';
+import { huntingModels, type HuntingModel } from '@/lib/character/huntingCompanion';
 import conditions from '../../../../../../content/db_condicoes_normalizado_v1_5.json';
 import './huntingCompanion.css';
-import { TextoComRegras } from '../../TextoComRegras';
+import { TextoComRegras } from '@/app/ficha/_console/TextoComRegras';
 
 type Api = Pick<ConsoleApi, 'character' | 'somenteLeitura' | 'companheirosPublicados'> & Partial<Pick<ConsoleApi, 'classe' | 'derivados'>>;
 const conditionOptions = conditions.condicoes.flatMap(v => 'nivel_maximo' in v && typeof v.nivel_maximo === 'number' ? Array.from({length:v.nivel_maximo},(_,i)=>`${v.nome} ${i+1}`) : [v.nome]);

@@ -1,8 +1,8 @@
 "use server";
 
 import "server-only";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { getScopedTableClient } from "../../../../../lib/auth/scopedClient";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { validarNovaMarcacao, type EdicaoMarcacao, type MarcacaoCalendario, type NovaMarcacao } from "../_dominio/marcacoesCalendario";
 
 type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };

@@ -15,7 +15,7 @@ import {
   getSpellAttackProfile,
   type SpellContent,
   type LearnedSpell,
-} from "../../../../lib/character";
+} from "@/lib/character";
 
 const input: React.CSSProperties = { background: "#0f1014", color: "inherit", border: "1px solid #333", borderRadius: 4, padding: "4px 8px", fontSize: 12, width: 60 };
 

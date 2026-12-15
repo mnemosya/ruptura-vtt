@@ -26,11 +26,11 @@
  */
 
 import { distanciaTokens } from "./distanciaTokens";
-import { ataqueCorpoACorpo, somarCorpoNoDano } from "../../../../../../lib/character/attackWeapon";
-import { weaponRangeAt } from "../../../../../../lib/character/weaponRange";
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { getCurrentUser } from "../../../../../../lib/auth/session";
-import { getCharacterForCampaign, listControlledCharacters } from "../../../../../../lib/character/storage";
+import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
+import { weaponRangeAt } from "@/lib/character/weaponRange";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getCharacterForCampaign, listControlledCharacters } from "@/lib/character/storage";
 import {
   BODY_REGION_LABELS,
   normalizeCharacter,
@@ -39,11 +39,11 @@ import {
   rollDamageFormula,
   rollExtraMarginDie,
   type BodyRegion,
-} from "../../../../../../lib/character";
-import { listItems } from "../../../../../../lib/content";
-import { FACES_DO_TESTE, resolverPericia } from "../../../../../../lib/dice";
-import { addLog } from "../../../../../../lib/table/storage";
-import type { TableLogEntry } from "../../../../../../lib/table";
+} from "@/lib/character";
+import { listItems } from "@/lib/content";
+import { FACES_DO_TESTE, resolverPericia } from "@/lib/dice";
+import { addLog } from "@/lib/table/storage";
+import type { TableLogEntry } from "@/lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 const TABELA_PASSOS = "campaign_workflow_steps";

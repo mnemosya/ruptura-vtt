@@ -22,7 +22,7 @@
  * calado seria pior que não ter preset.
  */
 
-import type { CategoriaObjeto, GrauCoberturaObjeto, PresetObjeto } from "../../../../../lib/vtt/sceneStorage";
+import type { CategoriaObjeto, GrauCoberturaObjeto, PresetObjeto } from "@/lib/vtt/sceneStorage";
 
 /** Faixa oficial de PD por categoria (`max: null` = "16+", sem teto). */
 export const FAIXA_PD_POR_CATEGORIA: Record<CategoriaObjeto, { min: number; max: number | null }> = {

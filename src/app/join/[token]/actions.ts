@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { acceptCampaignInvite } from "../../../lib/campaignContent/campaignContentServerActions";
+import { acceptCampaignInvite } from "@/lib/campaignContent/campaignContentServerActions";
 
 export interface EstadoAceite {
   erro: string | null;

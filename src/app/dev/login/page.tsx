@@ -4,8 +4,8 @@
  * é /login (→ /mesas).
  */
 
-import { LoginForm } from "../../LoginForm";
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
+import { LoginForm } from "@/app/LoginForm";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 
 export default function DevLoginPage() {
   assertDevRouteAllowed();

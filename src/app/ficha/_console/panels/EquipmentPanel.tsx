@@ -1,8 +1,8 @@
 "use client";
-import { workshopDefenseBonus } from "../../../../lib/character/inventory";
-import { itemDescription } from "../../../../lib/character/itemDescription";
-import { itemDisplayName } from "../../../../lib/character/itemDisplayName";
-import { itemPropertyPresentation } from "../../../../lib/character/itemPropertyPresentation";
+import { workshopDefenseBonus } from "@/lib/character/inventory";
+import { itemDescription } from "@/lib/character/itemDescription";
+import { itemDisplayName } from "@/lib/character/itemDisplayName";
+import { itemPropertyPresentation } from "@/lib/character/itemPropertyPresentation";
 
 /**
  * Aba EQUIPAMENTOS — o "ripperdoc" (`hud/EquipamentoHud.tsx`) ligado
@@ -18,8 +18,8 @@ import { itemPropertyPresentation } from "../../../../lib/character/itemProperty
  * escudo à frente quando os dois existem — a mesma decisão de antes.
  */
 
-import { espacosDoItem, espacosDaInstancia } from "../../../../lib/character/carga";
-import type { InventoryItemInstance, ItemContent } from "../../../../lib/character";
+import { espacosDoItem, espacosDaInstancia } from "@/lib/character/carga";
+import type { InventoryItemInstance, ItemContent } from "@/lib/character";
 import { itemCabeNoSlot, type BodySlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
 import { TextoComRegras } from "../TextoComRegras";

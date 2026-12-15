@@ -21,15 +21,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Crosshair, Link2, MessageSquare, RotateCw, UserPlus, Users, X } from "lucide-react";
-import { useCamada } from "../../../../../../_design/camadas";
-import { useCampaignSession } from "../../../../_shell/CampaignRealtimeProvider";
-import { estadoPresenca, presencaDisponivel, ordenarParticipantes, type EstadoPresenca } from "../../participantesModelo";
+import { useCamada } from "@/app/_design/camadas";
+import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
+import { estadoPresenca, presencaDisponivel, ordenarParticipantes, type EstadoPresenca } from "@/app/mesas/[campaignId]/vtt/_painel/participantesModelo";
 import {
   enviarSussurroAction,
   lerPersonagensDaMesaAction,
   trocarJogadorAction,
   type PersonagemDaMesa,
-} from "../../acoes/participantesJanela";
+} from "@/app/mesas/[campaignId]/vtt/_painel/acoes/participantesJanela";
 import {
   criarConviteAction,
   enviarConviteAction,
@@ -37,9 +37,9 @@ import {
   removerParticipanteAction,
   revogarConviteAction,
   type ConviteAdmin,
-} from "../../acoes/administracaoPainel";
-import { iniciaisDe } from "../../chatModelo";
-import { AvatarUsuario } from "../../../../../../_design/AvatarUsuario";
+} from "@/app/mesas/[campaignId]/vtt/_painel/acoes/administracaoPainel";
+import { iniciaisDe } from "@/app/mesas/[campaignId]/vtt/_painel/chatModelo";
+import { AvatarUsuario } from "@/app/_design/AvatarUsuario";
 import "../organizador/organizador.css";
 import "./participantes.css";
 

@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { ArrowRight, MapPin, Link2, Crosshair, HeartPulse, Minus, Plus, Radio, ScanEye, Shield, Zap } from "lucide-react";
-import type { ConsoleApi } from "../../types";
-import { availableClassActions, classActionBlock, classResource, readClassPlay, reached } from "../../../../../lib/character/classManagement";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import { availableClassActions, classActionBlock, classResource, readClassPlay, reached } from "@/lib/character/classManagement";
 import combatente from "../../../../../../content/v12/db_classe_combatente_v1_2.json";
 import "./classOperations.css";
 import "./classSecondary.css";
 import { GameRepertoire } from "./GameRepertoire";
-import { ehEnter } from "../../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 
 type Api = Pick<ConsoleApi, "character" | "somenteLeitura"> & Partial<Pick<ConsoleApi, "classe" | "derivados" | "atributoDaPericia" | "rolarTeste">>;
 type Maneuver = { id: string; name: string; category: string; description: string };

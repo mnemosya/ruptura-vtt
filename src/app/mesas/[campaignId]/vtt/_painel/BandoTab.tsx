@@ -11,13 +11,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Coins, Hand, Minus, NotebookPen, Package, Plus, Undo2, X } from "lucide-react";
-import { ItemCategoryIcon } from "../../../../_design/itemIcons";
-import { estiloCategoria } from "../../../../_design/itemCategoryColors";
-import { FichaItemModal } from "../../../../ficha/_console/panels/hud/EquipamentoHud";
-import { RodapeItem, type DestinoHud } from "../../../../ficha/_console/panels/inventario/InventarioHud";
-import { MenuContextoHud, type AncoraMenuHud } from "../../../../ficha/_console/panels/hud/MenuContextoHud";
-import { subscribeToBandoRealtime } from "../../../../../lib/realtime/tableRealtime";
-import type { DadosConsole } from "../../../../../lib/console/dadosConsole";
+import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { estiloCategoria } from "@/app/_design/itemCategoryColors";
+import { FichaItemModal } from "@/app/ficha/_console/panels/hud/EquipamentoHud";
+import { RodapeItem, type DestinoHud } from "@/app/ficha/_console/panels/inventario/InventarioHud";
+import { MenuContextoHud, type AncoraMenuHud } from "@/app/ficha/_console/panels/hud/MenuContextoHud";
+import { subscribeToBandoRealtime } from "@/lib/realtime/tableRealtime";
+import type { DadosConsole } from "@/lib/console/dadosConsole";
 import { buscarCatalogos } from "./janelas/ConsoleNoVtt";
 import { useDicaPortal } from "./ui/DicaPortal";
 import { DialogoConfirmar } from "./ui/Dialogo";

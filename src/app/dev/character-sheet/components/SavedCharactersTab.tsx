@@ -1,6 +1,6 @@
 import { Section } from "./Section";
 import { buttonStyle } from "./styles";
-import type { CharacterRecord } from "../../../../lib/character";
+import type { CharacterRecord } from "@/lib/character";
 
 export function SavedCharactersTab({
   personagens,

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ClassPlayState } from "../../../../../lib/character/classManagement";
-import { unidade, type ComandoTrama, type DocaTrama, type TecnicoAcao } from "../../../../../lib/character/tecnicoTela";
+import type { ClassPlayState } from "@/lib/character/classManagement";
+import { unidade, type ComandoTrama, type DocaTrama, type TecnicoAcao } from "@/lib/character/tecnicoTela";
 import { Painel } from "./painelClasse";
 import type { ModSub } from "./tecnicoSub";
 

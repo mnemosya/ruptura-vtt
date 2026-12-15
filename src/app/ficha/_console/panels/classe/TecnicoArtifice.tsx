@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import type { ConsoleApi } from "../../types";
-import type { SubclassContentV12 } from "../../../../../lib/rulesetV12/contracts";
-import type { ClassPlayState } from "../../../../../lib/character/classManagement";
-import type { ItemContent } from "../../../../../lib/character";
-import type { ModInstalada, Projeto, TecnicoAcao } from "../../../../../lib/character/tecnicoTela";
-import { ItemCategoryIcon } from "../../../../_design/itemIcons";
-import { corCategoria } from "../../../../_design/itemCategoryColors";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import type { SubclassContentV12 } from "@/lib/rulesetV12/contracts";
+import type { ClassPlayState } from "@/lib/character/classManagement";
+import type { ItemContent } from "@/lib/character";
+import type { ModInstalada, Projeto, TecnicoAcao } from "@/lib/character/tecnicoTela";
+import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { corCategoria } from "@/app/_design/itemCategoryColors";
 import { JanelaMercado } from "../hud/JanelaMercado";
 import { MercadoHud } from "../hud/MercadoHud";
 import { produtoDoModelo } from "../InventarioPanel";

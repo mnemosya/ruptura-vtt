@@ -1,7 +1,7 @@
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { linhaParaTokenVtt } from "../../../../../../lib/vtt/sceneStorage";
-import { pegadaEfetiva, projetarPegada } from "../../_dominio/pegada";
-import { hexDistancia } from "../../_mapa/hex";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { linhaParaTokenVtt } from "@/lib/vtt/sceneStorage";
+import { pegadaEfetiva, projetarPegada } from "@/app/mesas/[campaignId]/vtt/_dominio/pegada";
+import { hexDistancia } from "@/app/mesas/[campaignId]/vtt/_mapa/hex";
 export async function distanciaTokens(sceneId:string, actorId:string,targetId:string):Promise<number|null> {
   const client=await getScopedTableClient();
   const {data,error}=await client.rpc("read_vtt_scene_tokens",{p_scene_id:sceneId});

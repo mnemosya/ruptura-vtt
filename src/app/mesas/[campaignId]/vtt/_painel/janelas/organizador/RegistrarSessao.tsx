@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { lerJogadoresConvitesAction } from "../../acoes/administracaoPainel";
+import { lerJogadoresConvitesAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/administracaoPainel";
 
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 const hojeLocal = () => { const d = new Date(); return `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`; };

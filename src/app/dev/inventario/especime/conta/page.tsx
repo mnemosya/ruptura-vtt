@@ -1,9 +1,9 @@
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
-import "../../../../_design/app.css";
-import "../../../../_design/areaGlobal.css";
-import "../../../../_design/areaV1.css";
-import "../../../../_design/console.css";
-import "../../../../_design/marca.css";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import "@/app/_design/app.css";
+import "@/app/_design/areaGlobal.css";
+import "@/app/_design/areaV1.css";
+import "@/app/_design/console.css";
+import "@/app/_design/marca.css";
 import { Especime } from "../Especime";
 
 export const dynamic = "force-dynamic";

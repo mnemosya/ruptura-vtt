@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
-import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "../../_acoes/criacaoV12Actions";
-import { ANTECEDENTE_PERSONALIZADO_ID, isCustomTraitIdV12, somaPontosV12, type DraftEscolhaV12, type DraftForjaV12, type DraftV12 } from "../../../../../../lib/rulesetV12";
+import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
+import { ANTECEDENTE_PERSONALIZADO_ID, isCustomTraitIdV12, somaPontosV12, type DraftEscolhaV12, type DraftForjaV12, type DraftV12 } from "@/lib/rulesetV12";
 import { Mono, Panel, Rich } from "../ui";
 import { CATEGORIAS_TRACO, type SetDraft } from "../tipos";
 import { GavetaForja, useForjaCompacta } from "../compacta";

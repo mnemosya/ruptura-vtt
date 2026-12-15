@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AcoesPanel } from "../../ficha/_console/panels/AcoesPanel";
-import { somarPaGastos } from "../../../lib/character/paGastos";
-import { createInitialCharacter, computeDerivedStats, normalizeItemContent, type Character, type CharacterRulesPayload } from "../../../lib/character";
+import { AcoesPanel } from "@/app/ficha/_console/panels/AcoesPanel";
+import { somarPaGastos } from "@/lib/character/paGastos";
+import { createInitialCharacter, computeDerivedStats, normalizeItemContent, type Character, type CharacterRulesPayload } from "@/lib/character";
 import itens from "../../../../content/v12/db_mercado_itens_v1_2.json";
 import regrasJson from "../../../../content/db_regras_personagem_normalizado_v1_4.json";
 

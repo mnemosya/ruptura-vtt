@@ -18,20 +18,20 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { OpcoesDeRegras } from "../../../../../../../lib/contentSchema/characterRuleOptions";
-import type { CamposItem, CamposMagia, CamposRuna, CamposTalento } from "../../../../../../../lib/contentSchema/draftTypes";
-import { CONTENT_TYPE_REGISTRY } from "../../../../../../../lib/contentSchema/contentTypeRegistry";
-import type { BaseDocumentoStatus, DraftEfeitosPreservados } from "../../../../../../../lib/contentSchema/draftView";
-import { CamposComunsSection } from "../../../../../../admin/biblioteca/rascunhos/_shared/CamposComunsSection";
-import { CamposItemSection } from "../../../../../../admin/biblioteca/rascunhos/_shared/CamposItemSection";
-import { CamposMagiaSection } from "../../../../../../admin/biblioteca/rascunhos/_shared/CamposMagiaSection";
-import { CamposRunaSection } from "../../../../../../admin/biblioteca/rascunhos/_shared/CamposRunaSection";
-import { CamposTalentoSection } from "../../../../../../admin/biblioteca/rascunhos/_shared/CamposTalentoSection";
-import { EffectsEditorSection } from "../../../../../../admin/biblioteca/rascunhos/_shared/EffectsEditorSection";
-import { EffectsPreviewList } from "../../../../../../admin/biblioteca/rascunhos/_shared/EffectsPreviewList";
-import { PreviewPreservado } from "../../../../../../admin/biblioteca/rascunhos/_shared/PreviewPreservado";
-import type { CampaignContentDraftRow } from "../../../../../../../lib/campaignContent";
-import { atualizarRascunhoCampanha, excluirRascunhoCampanha, publicarRascunhoCampanha } from "../../../../../../../lib/campaignContent/campaignContentServerActions";
+import type { OpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
+import type { CamposItem, CamposMagia, CamposRuna, CamposTalento } from "@/lib/contentSchema/draftTypes";
+import { CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema/contentTypeRegistry";
+import type { BaseDocumentoStatus, DraftEfeitosPreservados } from "@/lib/contentSchema/draftView";
+import { CamposComunsSection } from "@/app/admin/biblioteca/rascunhos/_shared/CamposComunsSection";
+import { CamposItemSection } from "@/app/admin/biblioteca/rascunhos/_shared/CamposItemSection";
+import { CamposMagiaSection } from "@/app/admin/biblioteca/rascunhos/_shared/CamposMagiaSection";
+import { CamposRunaSection } from "@/app/admin/biblioteca/rascunhos/_shared/CamposRunaSection";
+import { CamposTalentoSection } from "@/app/admin/biblioteca/rascunhos/_shared/CamposTalentoSection";
+import { EffectsEditorSection } from "@/app/admin/biblioteca/rascunhos/_shared/EffectsEditorSection";
+import { EffectsPreviewList } from "@/app/admin/biblioteca/rascunhos/_shared/EffectsPreviewList";
+import { PreviewPreservado } from "@/app/admin/biblioteca/rascunhos/_shared/PreviewPreservado";
+import type { CampaignContentDraftRow } from "@/lib/campaignContent";
+import { atualizarRascunhoCampanha, excluirRascunhoCampanha, publicarRascunhoCampanha } from "@/lib/campaignContent/campaignContentServerActions";
 
 type CamposUniao = CamposMagia | CamposItem | CamposRuna | CamposTalento;
 

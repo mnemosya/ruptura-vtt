@@ -18,10 +18,10 @@
  * entrada — os dois chamam esta mesma função.
  */
 
-import { resolveCampaignAccess } from "../../lib/campaign/access";
-import { listCharactersForNarratorCampaign, listControlledCharacters } from "../../lib/character/storage";
-import type { CharacterRecord } from "../../lib/character";
-import { CharacterSheetView } from "../CharacterSheetView";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { listCharactersForNarratorCampaign, listControlledCharacters } from "@/lib/character/storage";
+import type { CharacterRecord } from "@/lib/character";
+import { CharacterSheetView } from "@/app/CharacterSheetView";
 import { FichaHeader } from "./FichaHeader";
 
 export interface FichaPageContentParams {

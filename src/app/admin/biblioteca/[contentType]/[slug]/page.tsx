@@ -6,9 +6,9 @@
  */
 
 import { notFound } from "next/navigation";
-import type { ContentType } from "../../../../../lib/content";
-import { adaptarParaAdmin, CONTENT_TYPE_REGISTRY, getContentDocumentForAdmin, isDraftContentType, listBookLinksForDocument } from "../../../../../lib/contentSchema";
-import { CLASSIFICACAO_LEGADO_LABEL, formatarValor } from "../../labels";
+import type { ContentType } from "@/lib/content";
+import { adaptarParaAdmin, CONTENT_TYPE_REGISTRY, getContentDocumentForAdmin, isDraftContentType, listBookLinksForDocument } from "@/lib/contentSchema";
+import { CLASSIFICACAO_LEGADO_LABEL, formatarValor } from "@/app/admin/biblioteca/labels";
 import { ArchiveBar } from "./ArchiveBar";
 import { DraftActionsBar } from "./DraftActionsBar";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";

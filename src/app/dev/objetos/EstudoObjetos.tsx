@@ -1,8 +1,8 @@
 "use client";
 
-import { ArteObjeto, type TipoDesenho } from "../../mesas/[campaignId]/vtt/_mapa/ArteObjeto";
+import { ArteObjeto, type TipoDesenho } from "@/app/mesas/[campaignId]/vtt/_mapa/ArteObjeto";
 import { useState } from "react";
-import { contornoDaPegada, hexParaPixel, hexPath, type Hex } from "../../mesas/[campaignId]/vtt/_mapa/hex";
+import { contornoDaPegada, hexParaPixel, hexPath, type Hex } from "@/app/mesas/[campaignId]/vtt/_mapa/hex";
 
 const raio = 30;
 const ponto = (h: Hex) => hexParaPixel(h, raio);

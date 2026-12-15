@@ -33,7 +33,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, ZoomIn } from "lucide-react";
 import { useCentroDoConsole } from "./useCentroDoConsole";
-import { useCamada } from "../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 
 /** Lado da janela de enquadramento, em pixels de tela. */
 const JANELA = 240;

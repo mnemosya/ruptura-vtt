@@ -12,8 +12,8 @@
  */
 
 import { useState } from "react";
-import { criarVinculoEditorialAction, removerVinculoEditorialAction } from "../../../../../lib/contentSchema/bookLinkServerActions";
-import type { ContentBookLinkRow, TipoVinculoEditorial } from "../../../../../lib/contentSchema/bookLinksQueries";
+import { criarVinculoEditorialAction, removerVinculoEditorialAction } from "@/lib/contentSchema/bookLinkServerActions";
+import type { ContentBookLinkRow, TipoVinculoEditorial } from "@/lib/contentSchema/bookLinksQueries";
 
 // Duplicado (não importado em runtime de bookLinksQueries.ts) de propósito: esse módulo
 // também traz getScopedTableClient/next-headers no seu import de topo, o que quebraria o

@@ -28,10 +28,10 @@
 import { useEffect, useState } from "react";
 import { Section } from "./Section";
 import { buttonStyle } from "./styles";
-import { addLog, listLogsForViewer } from "../../../../lib/table/storage";
-import { useTableLogsRealtime } from "../../../../lib/realtime/useTableLogsRealtime";
-import { describeRealtimeStatus } from "../../../../lib/realtime/tableRealtime";
-import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "../../../../lib/table";
+import { addLog, listLogsForViewer } from "@/lib/table/storage";
+import { useTableLogsRealtime } from "@/lib/realtime/useTableLogsRealtime";
+import { describeRealtimeStatus } from "@/lib/realtime/tableRealtime";
+import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "@/lib/table";
 import {
   VISIBILITY_LABELS,
   VISIBILITY_FILTERS,
@@ -43,7 +43,7 @@ import {
   entryKindLabel,
   formatTableLogEntry,
   type VisibilityFilter,
-} from "../../../../lib/table/logPresentation";
+} from "@/lib/table/logPresentation";
 
 /** Reexport de compatibilidade — a implementação vive em `lib/table/logPresentation.ts`. */
 export { formatTableLogEntry };

@@ -1,4 +1,4 @@
-import { SectionNotFound } from "../../_boundaries/SectionNotFound";
+import { SectionNotFound } from "@/app/_boundaries/SectionNotFound";
 
 export default function AdminBibliotecaNotFound() {
   return (

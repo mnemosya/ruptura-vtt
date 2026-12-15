@@ -7,7 +7,7 @@
  */
 
 import { useRouter } from "next/navigation";
-import { LivroCodex } from "../../[campaignId]/vtt/_compendio/LivroCodex";
+import { LivroCodex } from "@/app/mesas/[campaignId]/vtt/_compendio/LivroCodex";
 
 export function CompendioModal({ versao }: { versao?: "1.2" } = {}) {
   const router = useRouter();

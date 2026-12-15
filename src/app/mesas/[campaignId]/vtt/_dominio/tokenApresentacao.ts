@@ -21,7 +21,7 @@
 
 import type { Hex, TamanhoCriatura } from "../_mapa/hex";
 import type { CondicaoSlug } from "../_dados/cenaDemo";
-import type { EstiloToken } from "../../../../../lib/vtt/estiloToken";
+import type { EstiloToken } from "@/lib/vtt/estiloToken";
 
 export type LadoToken = "pj" | "pn" | "neutro";
 export type VertenteToken =

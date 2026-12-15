@@ -1,6 +1,6 @@
 import { eixoDoGrupo, girarAxial, gruposContiguos, type CelulaObjeto } from "./segmentosObjeto";
 import { memo, useId, useMemo } from "react";
-import type { PresetObjeto } from "../../../../../lib/vtt/sceneStorage";
+import type { PresetObjeto } from "@/lib/vtt/sceneStorage";
 import { hexKey, hexParaPixel, type Hex } from "./hex";
 
 export type TipoDesenho = PresetObjeto | "conteiner" | "barril";

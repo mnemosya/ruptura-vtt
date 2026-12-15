@@ -40,20 +40,20 @@ function SetaEnviar() {
   );
 }
 import { MenuAncorado, type ItemMenu } from "../ui/MenuAncorado";
-import type { TableLogVisibility } from "../../../../../../lib/table";
+import type { TableLogVisibility } from "@/lib/table";
 import type { FichaRolagem } from "../acoes/rolagemPainel";
 import { lerComandoPericia, normalizarComando, type PericiaComando } from "./comandoPericia";
 import { lerComandoConteudo, type OpcaoComando } from "./comandoConteudo";
-import { ATTR_ICONS } from "../../../../../ficha/_console/attrIcons";
-import { IconeVertente } from "../../../../../_design/IconeVertente";
-import { iconeDaAcao } from "../../../../../ficha/_console/panels/iconeAcao";
+import { ATTR_ICONS } from "@/app/ficha/_console/attrIcons";
+import { IconeVertente } from "@/app/_design/IconeVertente";
+import { iconeDaAcao } from "@/app/ficha/_console/panels/iconeAcao";
 import { completarIdentidadeComando } from "./identidadeComando";
 import { etapaPendente } from "./etapasComando";
 import { lerComandoSobrecarga } from "./comandoSobrecarga";
 import { ABAS_COMANDO_FICHA, lerComandoFicha } from "./comandoFicha";
-import { ABAS, type AbaId } from "../../../../../ficha/_console/tabs";
-import { SURTOS_SOBRECARGA } from "../../../../../../lib/rulesetV12/ruptura";
-import { ehEnter } from "../../../../../_design/teclado";
+import { ABAS, type AbaId } from "@/app/ficha/_console/tabs";
+import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
+import { ehEnter } from "@/app/_design/teclado";
 
 type SugestaoComando = { id: string; rotulo: string; detalhe: string; completar: string; tipo?: "s" | "f"; aba?: AbaId; marca?: string; acento?: string; custo?: { pa?: string; mana?: string; extra?: string }; identidade?: OpcaoComando["identidade"] | { familia: "p"; atributo: string }; valorPericia?: number; ajuda?: string };
 const COR_ATRIBUTO: Record<string, string> = { corpo: "#11d43b", mente: "#7e50f1", animo: "#00d4ff" };

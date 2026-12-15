@@ -11,8 +11,8 @@
  */
 
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ItemCategoryIcon } from "../../../../../../../_design/itemIcons";
-import { FilledIcon } from "../../../../../../../_design/FilledIcon";
+import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { FilledIcon } from "@/app/_design/FilledIcon";
 
 const S = (o: Record<string, string>) => o as CSSProperties;
 /** Altura máxima da foto do item; sem foto, a área do ícone tem altura fixa. */

@@ -32,9 +32,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { ChevronDown, Crosshair, LayoutGrid, List, Star, Sword, X } from "lucide-react";
 import {
   buscarAcoes, catalogoAcoesPublicadas, montarAbaAcoes, type AcaoV12, type AtaqueAtalho, type OpcaoAcaoV12, type CenaAcao, type GrupoAbaAcao, type ItemAbaAcao,
-} from "../../../../lib/character/abaAcoes";
-import { ehCuraHabilidade } from "../../../../lib/character/classAbilityLog";
-import { oxanium } from "../../../_design/oxanium";
+} from "@/lib/character/abaAcoes";
+import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
+import { oxanium } from "@/app/_design/oxanium";
 import { TextoComRegras } from "../TextoComRegras";
 import type { ConsoleApi } from "../types";
 import { CabecalhoModulo } from "./CabecalhoModulo";

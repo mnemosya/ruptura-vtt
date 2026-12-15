@@ -1,15 +1,15 @@
 "use client";
 
-import { useClassePublicada } from "../../useClassePublicada";
+import { useClassePublicada } from "@/app/ficha/_console/useClassePublicada";
 
 import { Fragment, useRef, useState } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
-import type { ConsoleApi } from "../../types";
-import { availableClassActions, classActionBlock, classResource, focusLimit, readClassPlay, reached } from "../../../../../lib/character/classManagement";
-import type { CuraHabilidadeId } from "../../../../../lib/character/classAbilityLog";
-import { COR_RECURSO } from "../../coresRecurso";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import { availableClassActions, classActionBlock, classResource, focusLimit, readClassPlay, reached } from "@/lib/character/classManagement";
+import type { CuraHabilidadeId } from "@/lib/character/classAbilityLog";
+import { COR_RECURSO } from "@/app/ficha/_console/coresRecurso";
 import { CabecalhoModulo } from "../CabecalhoModulo";
-import { oxanium } from "../../../../_design/oxanium";
+import { oxanium } from "@/app/_design/oxanium";
 import ancora from "../../../../../../content/v12/db_classe_ancora_v1_2.json";
 import regrasPersonagem from "../../../../../../content/db_regras_personagem_normalizado_v1_4.json";
 import { ListaHabilidades, Painel, Rosto, Seletor, type Caracteristica } from "./painelClasse";

@@ -17,8 +17,8 @@ import { useState } from "react";
 import { Section } from "./Section";
 import { buttonStyle } from "./styles";
 import { PendingConditionChecks } from "./PendingConditionChecks";
-import { describeDuration, describeModifier } from "../../../../lib/character";
-import type { ActiveCondition, ActiveEffect, ConditionResistanceCheck, TemporaryEffect } from "../../../../lib/character";
+import { describeDuration, describeModifier } from "@/lib/character";
+import type { ActiveCondition, ActiveEffect, ConditionResistanceCheck, TemporaryEffect } from "@/lib/character";
 
 const TEMP_SOURCE_LABELS: Record<TemporaryEffect["sourceType"], string> = {
   talent: "Talento",

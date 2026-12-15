@@ -20,7 +20,7 @@ import {
   type MargemClassificacao,
   type PreparedRoll,
   type RupturaRollResult,
-} from "../../../../lib/dice";
+} from "@/lib/dice";
 import {
   getAutoFailReason,
   type ActiveEffect,
@@ -28,9 +28,9 @@ import {
   type CharacterSkills,
   type AttributeDefinition,
   type SkillDefinition,
-} from "../../../../lib/character";
-import { addLog } from "../../../../lib/table/storage";
-import { TABLE_LOG_VISIBILITIES, type TableLogVisibility } from "../../../../lib/table";
+} from "@/lib/character";
+import { addLog } from "@/lib/table/storage";
+import { TABLE_LOG_VISIBILITIES, type TableLogVisibility } from "@/lib/table";
 
 const HISTORICO_MAX = 10;
 const SEM_PERICIA = "";

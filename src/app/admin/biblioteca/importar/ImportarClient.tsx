@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { ContentPackage } from "../../../../lib/contentSchema";
-import { confirmarImportacao, gerarPreviewImportacao, validarPacoteBruto, type DecisaoImportacao } from "../../../../lib/contentSchema/packageImport";
-import type { ClassificacaoDocumentoImportado, PreviewDocumentoImportado } from "../../../../lib/contentSchema/importPreview";
+import type { ContentPackage } from "@/lib/contentSchema";
+import { confirmarImportacao, gerarPreviewImportacao, validarPacoteBruto, type DecisaoImportacao } from "@/lib/contentSchema/packageImport";
+import type { ClassificacaoDocumentoImportado, PreviewDocumentoImportado } from "@/lib/contentSchema/importPreview";
 
 const CLASSIFICACAO_LABEL: Record<ClassificacaoDocumentoImportado, string> = {
   novo: "Novo",

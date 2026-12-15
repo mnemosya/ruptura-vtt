@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { Section } from "./Section";
 import { buttonStyle } from "./styles";
-import type { ActionConsoleItem } from "../../../../lib/character";
+import type { ActionConsoleItem } from "@/lib/character";
 
 const CATEGORIAS = ["todos", "movimento", "ofensiva", "defensiva", "diversa", "livre"] as const;
 type Categoria = (typeof CATEGORIAS)[number];

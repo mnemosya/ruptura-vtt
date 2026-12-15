@@ -26,13 +26,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpCircle, Check, Moon, Sliders, Wand2 } from "lucide-react";
-import { MAX_OVERLOAD_SURGES_PER_DAY, type Character, type DerivedStats } from "../../../../lib/character";
-import { applyLongRest, applyShortRest } from "../../../../lib/character/rest";
-import { RANKINGS_V12, type RankingV12 } from "../../../../lib/rulesetV12";
+import { MAX_OVERLOAD_SURGES_PER_DAY, type Character, type DerivedStats } from "@/lib/character";
+import { applyLongRest, applyShortRest } from "@/lib/character/rest";
+import { RANKINGS_V12, type RankingV12 } from "@/lib/rulesetV12";
 import type { ConsoleApi, ConsoleModo } from "../types";
 // A dica padrão do VTT, por portal (não é recortada pela janela da ficha).
-import { oxanium } from "../../../_design/oxanium";
-import { useDicaPortal } from "../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
+import { oxanium } from "@/app/_design/oxanium";
+import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 
 /**
  * O QUE ESTÁ ACONTECENDO COM A GRAVAÇÃO — só quando há o que dizer.

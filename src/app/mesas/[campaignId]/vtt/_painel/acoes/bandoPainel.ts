@@ -12,10 +12,10 @@
  * na ficha leva `bandoId` = id da linha.
  */
 
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { getCharacterForCampaign, listCharactersForNarratorCampaign, listControlledCharacters } from "../../../../../../lib/character/storage";
-import { addInstanceToInventory, normalizeCharacter, type InventoryItemInstance } from "../../../../../../lib/character";
-import { listCampaignRoster } from "../../../../../../lib/table/storage";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { getCharacterForCampaign, listCharactersForNarratorCampaign, listControlledCharacters } from "@/lib/character/storage";
+import { addInstanceToInventory, normalizeCharacter, type InventoryItemInstance } from "@/lib/character";
+import { listCampaignRoster } from "@/lib/table/storage";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 export interface BandoFaixa {

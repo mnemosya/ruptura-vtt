@@ -18,15 +18,15 @@
  */
 
 import { useState } from "react";
-import { ProvedorJanelasFerramenta } from "../../mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import { PainelMedir } from "../../mesas/[campaignId]/vtt/_shell/PainelMedir";
-import { type ModoMedicao, MODO_MEDICAO_PADRAO } from "../../mesas/[campaignId]/vtt/_dominio/medicaoRegua";
-import { PainelMarcar } from "../../mesas/[campaignId]/vtt/_shell/PainelMarcar";
-import { CAMADAS_PADRAO, PainelCamadas } from "../../mesas/[campaignId]/vtt/_shell/PainelCamadas";
-import { PainelDados } from "../../mesas/[campaignId]/vtt/_shell/PainelDados";
-import { JanelaFerramenta } from "../../mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import { ProvedorMesaDados } from "../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { MesaDadosOverlay } from "../../mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
+import { ProvedorJanelasFerramenta } from "@/app/mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
+import { PainelMedir } from "@/app/mesas/[campaignId]/vtt/_shell/PainelMedir";
+import { type ModoMedicao, MODO_MEDICAO_PADRAO } from "@/app/mesas/[campaignId]/vtt/_dominio/medicaoRegua";
+import { PainelMarcar } from "@/app/mesas/[campaignId]/vtt/_shell/PainelMarcar";
+import { CAMADAS_PADRAO, PainelCamadas } from "@/app/mesas/[campaignId]/vtt/_shell/PainelCamadas";
+import { PainelDados } from "@/app/mesas/[campaignId]/vtt/_shell/PainelDados";
+import { JanelaFerramenta } from "@/app/mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
+import { ProvedorMesaDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import { MesaDadosOverlay } from "@/app/mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
 import { Ruler } from "lucide-react";
 
 const SEM_EFEITO = () => {};

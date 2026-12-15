@@ -35,7 +35,7 @@
  */
 
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { useCampaignSession } from "../../_shell/CampaignRealtimeProvider";
+import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
 
 export function AvisoSincronizacao() {
   const { realtimeAuthEstado, renovarRealtimeAuth } = useCampaignSession();

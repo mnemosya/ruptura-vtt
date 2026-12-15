@@ -5,7 +5,7 @@
  * Vesna…) ficaram de fora: um handout novo nasce com texto neutro.
  */
 
-import type { DocHandout } from "../../../../../../../../lib/campaign/narrativeActions";
+import type { DocHandout } from "@/lib/campaign/narrativeActions";
 import { PELES } from "./peles";
 
 type Parte = DocHandout["doc"][number];

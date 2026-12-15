@@ -20,7 +20,7 @@ import {
   listarCapitulosAction,
   type CapituloAberto,
   type CapituloDoLivro,
-} from "../../_acoes/campanhaActions";
+} from "@/app/mesas/[campaignId]/vtt/_acoes/campanhaActions";
 
 const TIPO_CONTEUDO_LABEL: Record<string, string> = {
   spell: "Magia",

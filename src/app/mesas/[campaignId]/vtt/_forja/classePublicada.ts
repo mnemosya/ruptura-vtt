@@ -1,8 +1,8 @@
 "use server";
 
-import { getContentDocument, listContentDocuments } from "../../../../../lib/content/queries";
-import { COMPENDIO_V15 } from "../../../../../lib/compendio/configuracao";
-import type { ClassContentV12, SubclassContentV12 } from "../../../../../lib/rulesetV12/contracts";
+import { getContentDocument, listContentDocuments } from "@/lib/content/queries";
+import { COMPENDIO_V15 } from "@/lib/compendio/configuracao";
+import type { ClassContentV12, SubclassContentV12 } from "@/lib/rulesetV12/contracts";
 
 export async function lerClassePublicada(slug: string) {
   if (process.env.COMPENDIO_FONTE !== "novo-livro") return null;

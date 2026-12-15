@@ -16,15 +16,15 @@ import {
   Calendar, CheckCircle2, FileText, MapPin, NotebookPen, Search, Trash2, Users, X, AlertTriangle,
   Copy, CornerDownRight, FileDown, FileUp, FileUser, FolderDown, Hash, MonitorPlay, PanelRightOpen, Pin, PinOff, Plus, Send, Unlink,
 } from "lucide-react";
-import { BootPanel } from "../../../../../../_boundaries/BootPanel";
+import { BootPanel } from "@/app/_boundaries/BootPanel";
 import { MenuContexto, type ItemContexto, type MenuContextoEstado } from "./MenuContexto";
-import { useCamada } from "../../../../../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 import {
   buscarPaginas, criarPagina, definirOrdem, duplicarPagina, excluirPagina, fixarPagina, lerPagina, listarLixeira, listarPaginas, moverPagina,
   previaPagina, lerFichas, associarFicha, desassociarFicha, definirNaoConta, registrarSessao, type InfoSessao,
   prepararProximaSessao,
   type MenuOrganizador, type OrdemLista, type PaginaResumo, type DocHandout,
-} from "../../../../../../../lib/campaign/narrativeActions";
+} from "@/lib/campaign/narrativeActions";
 import { MENUS, menuDe, numerarSessoes, tituloDe } from "./menus";
 import { ListaOrganizador } from "./ListaOrganizador";
 import { PaginaOrganizador } from "./PaginaOrganizador";
@@ -34,12 +34,12 @@ import { RegistrarSessao } from "./RegistrarSessao";
 import { PaginaHandout } from "./handout/PaginaHandout";
 import { NovoHandout } from "./handout/NovoHandout";
 import { docInicial } from "./handout/partes";
-import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
+import type { Ficha } from "@/lib/campaign/fichasDoOrganizador";
 import { exportarMarkdown, importarMarkdown, nomeDeArquivo, type AlvoWiki } from "./markdown";
 import { ContextoMencoes, NOME_TIPO, normalizar, type AlvoMencao, type ContextoMencoesValor } from "./editor/mencoes";
-import { listarCenasAction, listarPastasAction } from "../../../_acoes/sceneActions";
-import { assinarImagensAction } from "../../../_acoes/imageActions";
-import { EVENTO_ABRIR_ORGANIZADOR, porNoMapa, tirarPedidoOrganizador } from "../../../_handouts/mime";
+import { listarCenasAction, listarPastasAction } from "@/app/mesas/[campaignId]/vtt/_acoes/sceneActions";
+import { assinarImagensAction } from "@/app/mesas/[campaignId]/vtt/_acoes/imageActions";
+import { EVENTO_ABRIR_ORGANIZADOR, porNoMapa, tirarPedidoOrganizador } from "@/app/mesas/[campaignId]/vtt/_handouts/mime";
 import "./organizador.css";
 
 const ICONES: Record<MenuOrganizador, typeof Calendar> = {

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { DraftContentType } from "../../../../../lib/contentSchema/draftTypes";
-import { slugify } from "../../../../../lib/contentSchema/slug";
-import { criarRascunhoNovo } from "../../../../../lib/contentSchema/draftServerActions";
+import type { DraftContentType } from "@/lib/contentSchema/draftTypes";
+import { slugify } from "@/lib/contentSchema/slug";
+import { criarRascunhoNovo } from "@/lib/contentSchema/draftServerActions";
 import { fieldGridStyle, inputStyle, labelStyle, primaryButtonStyle } from "../_shared/formStyles";
 
 const TIPOS: { value: DraftContentType; label: string }[] = [

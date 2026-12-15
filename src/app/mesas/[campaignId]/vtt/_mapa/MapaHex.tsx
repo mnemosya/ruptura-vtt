@@ -17,7 +17,7 @@
  */
 
 import { RetratoMoldurado } from "./RetratoMoldurado";
-import { corDoEstilo } from "../../../../../lib/vtt/estiloToken";
+import { corDoEstilo } from "@/lib/vtt/estiloToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -108,8 +108,8 @@ import { type PontoAxial, mundoParaAxial } from "../_dominio/escalaMapa";
 import { type CantoImagem, CamadaImagens } from "./CamadaImagens";
 import { type ImagemCena, alturaEfetivaM, pxPorMetro, retanguloDaImagem } from "../_dominio/imagemCena";
 import { useAnimacaoToken } from "./useAnimacaoToken";
-import { CORES_VERTENTE } from "../../../../_design/coresVertente";
-import { ehEnter } from "../../../../_design/teclado";
+import { CORES_VERTENTE } from "@/app/_design/coresVertente";
+import { ehEnter } from "@/app/_design/teclado";
 
 /** Anel e selo de quem já agiu na janela — neutro, sem a cor do lado. */
 const COR_JA_AGIU = "#5f7492";

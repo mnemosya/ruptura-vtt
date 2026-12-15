@@ -13,7 +13,7 @@
  */
 
 import Link from "next/link";
-import { AuthMoldura, Decodifica } from "../LoginForm";
+import { AuthMoldura, Decodifica } from "@/app/LoginForm";
 
 export function TelaFalha({
   titulo,

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { exportarDocumentoUnico, exportarSelecao, type ItemSelecaoExportacao } from "../../../../lib/contentSchema/packageExport";
-import type { ContentPackage } from "../../../../lib/contentSchema";
+import { exportarDocumentoUnico, exportarSelecao, type ItemSelecaoExportacao } from "@/lib/contentSchema/packageExport";
+import type { ContentPackage } from "@/lib/contentSchema";
 
 interface Props {
   tipos: { id: string; label: string }[];

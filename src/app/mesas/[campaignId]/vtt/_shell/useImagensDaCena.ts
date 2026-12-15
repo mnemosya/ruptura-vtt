@@ -38,7 +38,7 @@ import {
   ImagemRecusadaError,
   enviarParaUrlAssinada,
   prepararImagem,
-} from "../../../../../lib/vtt/imagePreparation";
+} from "@/lib/vtt/imagePreparation";
 import {
   type AjusteImagemCena,
   assinarImagensAction,

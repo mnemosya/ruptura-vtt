@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { FAMILIAS_CONDICAO, visualDaCondicao } from "../condicoesVisual";
-import type { ConsoleApi } from "../../types";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
 import { ArteJanela, JanelaFicha } from "./JanelaFicha";
 
 type Regra = ConsoleApi["condicoesDisponiveis"][number];

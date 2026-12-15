@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Plus, Check, Archive } from "lucide-react";
-import type { ClassPlayState } from "../../../../../lib/character/classManagement";
+import type { ClassPlayState } from "@/lib/character/classManagement";
 type Treatment = { id:string; patient:string; origin:string; successes:number; archived?:boolean };
 export function TreatmentRoster({state,save,readOnly,allies}:{state:ClassPlayState;save:(key:string,value:string)=>void;readOnly:boolean;allies:{id:string;nome:string}[]}) {
  const [selected,setSelected]=useState("");

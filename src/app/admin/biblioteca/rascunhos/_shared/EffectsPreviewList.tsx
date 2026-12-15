@@ -1,6 +1,6 @@
-import { diagnosticarEfeitoEditavel } from "../../../../../lib/contentSchema/effectDiagnostics";
-import { formatarFormulaCura, formatarFormulaDano, type EfeitoEditavel } from "../../../../../lib/contentSchema/effectDraftTypes";
-import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_SIMBOLO } from "../../labels";
+import { diagnosticarEfeitoEditavel } from "@/lib/contentSchema/effectDiagnostics";
+import { formatarFormulaCura, formatarFormulaDano, type EfeitoEditavel } from "@/lib/contentSchema/effectDraftTypes";
+import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_SIMBOLO } from "@/app/admin/biblioteca/labels";
 import { LABEL_TIPO } from "./EffectsEditorSection";
 
 function resumoEfeito(efeito: EfeitoEditavel): string {

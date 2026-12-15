@@ -47,23 +47,23 @@ import { createPortal } from "react-dom";
 import { UserRound } from "lucide-react";
 import dynamic from "next/dynamic";
 import { JanelaInterna } from "../ui/JanelaInterna";
-import { ConsoleCloseProvider, useDestinoDockConsole, usePedidoAberturaConsole, type PedidoAberturaConsole } from "../../../../../ficha/_console/ConsoleCloseContext";
-import { useConsoleDaMesa } from "../../../_shell/ConsoleDaMesa";
+import { ConsoleCloseProvider, useDestinoDockConsole, usePedidoAberturaConsole, type PedidoAberturaConsole } from "@/app/ficha/_console/ConsoleCloseContext";
+import { useConsoleDaMesa } from "@/app/mesas/[campaignId]/_shell/ConsoleDaMesa";
 import { EstadoErro } from "../Estados";
 import {
   abrirConsoleAction,
   carregarCatalogosConsoleAction,
   type AberturaConsole,
 } from "../acoes/consolePainel";
-import type { DadosConsole } from "../../../../../../lib/console/dadosConsole";
-import type { AlvoAcaoToken, PedidoAcaoToken } from "../../_dominio/targets";
+import type { DadosConsole } from "@/lib/console/dadosConsole";
+import type { AlvoAcaoToken, PedidoAcaoToken } from "@/app/mesas/[campaignId]/vtt/_dominio/targets";
 
 /**
  * `CharacterSheetClient` puxa a ficha inteira (abas, motores, ícones).
  * Fora do bundle inicial do VTT: quem só abre o mapa nunca baixa isso.
  * `ssr: false` porque o Console é client-only de qualquer forma.
  */
-const CharacterSheetClient = dynamic(() => import("../../../../../dev/character-sheet/CharacterSheetClient"), {
+const CharacterSheetClient = dynamic(() => import("@/app/dev/character-sheet/CharacterSheetClient"), {
   ssr: false,
   loading: CarregandoFicha,
 });
@@ -124,7 +124,7 @@ export function buscarCatalogos(campaignId: string): Promise<DadosConsole | null
  */
 export function precarregarConsole(campaignId: string): void {
   void buscarCatalogos(campaignId);
-  void import("../../../../../dev/character-sheet/CharacterSheetClient");
+  void import("@/app/dev/character-sheet/CharacterSheetClient");
 }
 
 /** Esqueleto com a geometria do Console — nunca um spinner solto. */

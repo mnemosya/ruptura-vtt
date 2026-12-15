@@ -5,7 +5,7 @@
  *   RAIZ_APP="[data-testid=tempo-board]" node scripts/dev/compare-board.mjs TempoA.dc.html "http://localhost:3000/dev/tempo"
  */
 
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { Bancada } from "./Bancada";
 
 export const dynamic = "force-dynamic";

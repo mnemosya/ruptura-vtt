@@ -1,19 +1,19 @@
 "use client";
 
-import { useClassePublicada } from "../../ficha/_console/useClassePublicada";
-import { applyWorkshop } from "../../../lib/character/workshop";
-import { applyClassCommand, guardDefenseBonus, progression, resetRoundPaWithClass } from "../../../lib/character/classManagement";
-import { ehCuraHabilidade, montarRegistroHabilidade, type CuraHabilidadeId } from "../../../lib/character/classAbilityLog";
-import { somarPaGastos } from "../../../lib/character/paGastos";
-import { d4DeExcesso, receberSobrecarga } from "../../../lib/character/overload";
-import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "../../../lib/character/rupturaV12";
-import { marcaPorId, tracoPorDados } from "../../../lib/rulesetV12/ruptura";
-import { reorderInventoryItem } from "../../../lib/character/inventoryOrder";
-import { distorcaoConhecida } from "../../../lib/character/identityDistortions";
+import { useClassePublicada } from "@/app/ficha/_console/useClassePublicada";
+import { applyWorkshop } from "@/lib/character/workshop";
+import { applyClassCommand, guardDefenseBonus, progression, resetRoundPaWithClass } from "@/lib/character/classManagement";
+import { ehCuraHabilidade, montarRegistroHabilidade, type CuraHabilidadeId } from "@/lib/character/classAbilityLog";
+import { somarPaGastos } from "@/lib/character/paGastos";
+import { d4DeExcesso, receberSobrecarga } from "@/lib/character/overload";
+import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "@/lib/character/rupturaV12";
+import { marcaPorId, tracoPorDados } from "@/lib/rulesetV12/ruptura";
+import { reorderInventoryItem } from "@/lib/character/inventoryOrder";
+import { distorcaoConhecida } from "@/lib/character/identityDistortions";
 
-import { weaponRangeAt } from "../../../lib/character/weaponRange";
-import { ehCelulaDeEnergia, fonteDoPadrao, listarFontesRecarga, recarregarDaFonte } from "../../../lib/character/reloadSources";
-import { aplicarBancada, montarBancada } from "../../../lib/character/supportLoadout";
+import { weaponRangeAt } from "@/lib/character/weaponRange";
+import { ehCelulaDeEnergia, fonteDoPadrao, listarFontesRecarga, recarregarDaFonte } from "@/lib/character/reloadSources";
+import { aplicarBancada, montarBancada } from "@/lib/character/supportLoadout";
 
 /**
  * Página de DEBUG da ficha mínima — não é a interface final do VTT.
@@ -35,7 +35,7 @@ import { aplicarBancada, montarBancada } from "../../../lib/character/supportLoa
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { curarAliadoComClasseAction, lerAliadosClasseAction, type AliadoClasse } from "../../mesas/[campaignId]/vtt/_painel/acoes/aliadosClasse";
+import { curarAliadoComClasseAction, lerAliadosClasseAction, type AliadoClasse } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/aliadosClasse";
 import {
   createInitialCharacter,
   characterDerivedFormulas,
@@ -148,7 +148,7 @@ import {
   definirDesgasteEscalpo,
   ativarArs,
   desativarArs,
-} from "../../../lib/character";
+} from "@/lib/character";
 import {
   updateCharacter,
   getCharacter,
@@ -156,7 +156,7 @@ import {
   deleteCharacter,
   getCharacterForCampaign,
   updateCharacterSheetPayload,
-} from "../../../lib/character/storage";
+} from "@/lib/character/storage";
 import type {
   ActiveCondition,
   Character,
@@ -177,36 +177,36 @@ import type {
   AttackWeaponCandidate,
   TemporaryEffect,
   CompanionModelSummary,
-} from "../../../lib/character";
-import type { TechnicalContentItem } from "../../../lib/content";
-import { catalogWithMarketEscalpos } from "../../../lib/character/marketEscalpos";
-import { lerPermissaoNaFicha } from "../../../lib/campaign/sessionActions";
-import { resolverPericia, rollPericia, type PreparedRoll } from "../../../lib/dice";
-import { addLog } from "../../../lib/table/storage";
-import { mandarParaBandoAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/bandoPainel";
-import type { Campaign, TableLogVisibility } from "../../../lib/table";
-import { aplicarComandoRpi, editarDossiePersonagem, lerCarteiraRpi, nivelDoModeloRpi, reconciliarCarteiraRpi } from "../../../lib/character/identity";
-import { useCharacterRealtime } from "../../../lib/realtime/useCharacterRealtime";
-import { describeRealtimeStatus } from "../../../lib/realtime/tableRealtime";
+} from "@/lib/character";
+import type { TechnicalContentItem } from "@/lib/content";
+import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
+import { lerPermissaoNaFicha } from "@/lib/campaign/sessionActions";
+import { resolverPericia, rollPericia, type PreparedRoll } from "@/lib/dice";
+import { addLog } from "@/lib/table/storage";
+import { mandarParaBandoAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/bandoPainel";
+import type { Campaign, TableLogVisibility } from "@/lib/table";
+import { aplicarComandoRpi, editarDossiePersonagem, lerCarteiraRpi, nivelDoModeloRpi, reconciliarCarteiraRpi } from "@/lib/character/identity";
+import { useCharacterRealtime } from "@/lib/realtime/useCharacterRealtime";
+import { describeRealtimeStatus } from "@/lib/realtime/tableRealtime";
 import { CharacterSheetTabs, type TabId } from "./components/CharacterSheetTabs";
-import { CharacterConsole } from "../../ficha/_console/CharacterConsole";
-import { ConsoleErrorBoundary } from "../../ficha/_console/ConsoleErrorBoundary";
-import { useConsoleCloseOverride } from "../../ficha/_console/ConsoleCloseContext";
-import { PainelAcaoToken, type OpcaoAcaoToken } from "../../mesas/[campaignId]/vtt/_shell/PainelAcaoToken";
-import { acaoDaMagia } from "../../ficha/_console/panels/hud/MagiasHud";
-import { canonicalVertenteId } from "../../../lib/character/spells";
-import { PainelRolagem } from "../../ficha/_console/panels/PainelRolagem";
-import { contextoAcaoTokenAction, usarItemEmAliadoAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/targetsPainel";
-import { declararAtaqueAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/ataquePainel";
-import type { AlvoAcaoToken, ContextoAcaoToken, PedidoAcaoToken } from "../../mesas/[campaignId]/vtt/_dominio/targets";
-import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "../../../lib/character/itemUse";
-import { useRolarNaMesa } from "../../mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { registrarRolagemPericiaAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel";
-import { fazerManutencaoClasseAction } from "../../mesas/[campaignId]/vtt/_painel/acoes/habilidadesClasse";
-import type { TurnWindow } from "../../../lib/table/turnTrack";
-import type { ConsoleApi, ConsolePin, TermoDeRegra } from "../../ficha/_console/types";
-import { resumoDeCarga } from "../../../lib/character/carga";
-import type { BodySlotId } from "../../ficha/_console/slots";
+import { CharacterConsole } from "@/app/ficha/_console/CharacterConsole";
+import { ConsoleErrorBoundary } from "@/app/ficha/_console/ConsoleErrorBoundary";
+import { useConsoleCloseOverride } from "@/app/ficha/_console/ConsoleCloseContext";
+import { PainelAcaoToken, type OpcaoAcaoToken } from "@/app/mesas/[campaignId]/vtt/_shell/PainelAcaoToken";
+import { acaoDaMagia } from "@/app/ficha/_console/panels/hud/MagiasHud";
+import { canonicalVertenteId } from "@/lib/character/spells";
+import { PainelRolagem } from "@/app/ficha/_console/panels/PainelRolagem";
+import { contextoAcaoTokenAction, usarItemEmAliadoAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/targetsPainel";
+import { declararAtaqueAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/ataquePainel";
+import type { AlvoAcaoToken, ContextoAcaoToken, PedidoAcaoToken } from "@/app/mesas/[campaignId]/vtt/_dominio/targets";
+import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
+import { useRolarNaMesa } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import { registrarRolagemPericiaAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel";
+import { fazerManutencaoClasseAction } from "@/app/mesas/[campaignId]/vtt/_painel/acoes/habilidadesClasse";
+import type { TurnWindow } from "@/lib/table/turnTrack";
+import type { ConsoleApi, ConsolePin, TermoDeRegra } from "@/app/ficha/_console/types";
+import { resumoDeCarga } from "@/lib/character/carga";
+import type { BodySlotId } from "@/app/ficha/_console/slots";
 import { GeneralTab } from "./components/GeneralTab";
 import { AttributesTab } from "./components/AttributesTab";
 import { SkillsTab } from "./components/SkillsTab";
@@ -214,8 +214,8 @@ import { ResourcesTab } from "./components/ResourcesTab";
 import { RollsTab } from "./components/RollsTab";
 import { LogTab, type LogEntry, type LogTipo } from "./components/LogTab";
 import { ConditionsTab, type ConditionOption } from "./components/ConditionsTab";
-import { applyGmCondition } from "../../../lib/character/gmActions";
-import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "../../../lib/rulesetV12";
+import { applyGmCondition } from "@/lib/character/gmActions";
+import { LIMITE_PERICIA_POR_RANKING_V12, type RankingV12 } from "@/lib/rulesetV12";
 import { InventoryTab } from "./components/InventoryTab";
 import { SpellsTab } from "./components/SpellsTab";
 import { BibliotecaTab } from "./components/BibliotecaTab";
@@ -2131,7 +2131,7 @@ export default function CharacterSheetClient({
    * (`purchaseItem`, `lib/character/inventory.ts`). Sem fundos
    * suficientes, não muda nada e só avisa no log local.
    */
-  function handleBuyItem(itemSlug: string, quantidade: number, walletId: WalletId, precoUnitario: number, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao) {
+  function handleBuyItem(itemSlug: string, quantidade: number, walletId: WalletId, precoUnitario: number, regiaoArs?: import("@/lib/character/escalpos").ArsRegiao) {
     const current = characterRef.current;
     const item = catalogoItens.get(itemSlug);
     if (!item) return;
@@ -2919,7 +2919,7 @@ export default function CharacterSheetClient({
    * referência passiva ao modelo (`installEscalpo`, `lib/character/
    * escalpos.ts`); nenhum efeito mecânico é aplicado nesta fase.
    */
-  function handleInstallEscalpo(contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao, instanceId?: string) {
+  function handleInstallEscalpo(contentId: string, regiaoArs?: import("@/lib/character/escalpos").ArsRegiao, instanceId?: string) {
     const current = characterRef.current;
     if (somenteLeitura) return;
     const agora = new Date().toISOString();

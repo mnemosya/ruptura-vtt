@@ -10,13 +10,13 @@
  * removido sem levar lógica junto.
  */
 
-import type { WalletId } from "../../../lib/character/inventory";
+import type { WalletId } from "@/lib/character/inventory";
 import type { ComponentProps } from "react";
-import type { SpellsTab } from "../../dev/character-sheet/components/SpellsTab";
-import type { TechnicalContentItem } from "../../../lib/content";
-import type { FonteRecarga } from "../../../lib/character/reloadSources";
-import type { Bancada } from "../../../lib/character/supportLoadout";
-import type { CompanionModelSummary } from "../../../lib/character/companionModels";
+import type { SpellsTab } from "@/app/dev/character-sheet/components/SpellsTab";
+import type { TechnicalContentItem } from "@/lib/content";
+import type { FonteRecarga } from "@/lib/character/reloadSources";
+import type { Bancada } from "@/lib/character/supportLoadout";
+import type { CompanionModelSummary } from "@/lib/character/companionModels";
 import type {
   ActiveCondition,
   Character,
@@ -25,13 +25,13 @@ import type {
   DerivedStats,
   InventoryItemInstance,
   ItemContent,
-} from "../../../lib/character";
-import type { RupturaRollResult } from "../../../lib/dice/types";
-import type { EscolhaRuptura } from "../../../lib/character/rupturaV12";
-import type { TableLogVisibility } from "../../../lib/table";
+} from "@/lib/character";
+import type { RupturaRollResult } from "@/lib/dice/types";
+import type { EscolhaRuptura } from "@/lib/character/rupturaV12";
+import type { TableLogVisibility } from "@/lib/table";
 import type { BodySlotId } from "./slots";
-import type { ItemLoadoutState } from "../../../lib/character/inventory";
-import type { ResumoDeCarga } from "../../../lib/character/carga";
+import type { ItemLoadoutState } from "@/lib/character/inventory";
+import type { ResumoDeCarga } from "@/lib/character/carga";
 
 export type RecursoEditavel = "pv" | "pe" | "mana";
 
@@ -56,7 +56,7 @@ export interface ConsoleApi {
     catalogo: TechnicalContentItem[];
     erro: string | null;
     /** `instanceId`: item do inventário que está sendo instalado — sai de lá. */
-    instalar: (contentId: string, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao, instanceId?: string) => void;
+    instalar: (contentId: string, regiaoArs?: import("@/lib/character/escalpos").ArsRegiao, instanceId?: string) => void;
     remover: (instanceId: string) => void;
     instalarModulo?: (itemInstanceId: string, escalpoId: string) => void;
     removerModulo?: (escalpoId: string, moduloId: string) => void;
@@ -72,8 +72,8 @@ export interface ConsoleApi {
   /** Derivados já calculados por `computeDerivedStats`. */
   derivados: DerivedStats;
   regras: CharacterRulesPayload | null;
-  companheirosPublicados?: import("../../../lib/character/huntingCompanion").CatalogoCompanheiros;
-  acoesPublicadas?: readonly import("../../../lib/character/actionConsole").CombatActionContent[];
+  companheirosPublicados?: import("@/lib/character/huntingCompanion").CatalogoCompanheiros;
+  acoesPublicadas?: readonly import("@/lib/character/actionConsole").CombatActionContent[];
   /** Catálogo publicado, indexado por slug — para ler dados do modelo do item. */
   catalogo: Map<string, ItemContent>;
   /** Mercadorias publicadas com registro próprio fora do inventário. */
@@ -280,7 +280,7 @@ export interface ConsoleApi {
    */
   definirCarteira: (walletId: WalletId, valor: number) => void;
   /** PROVISÓRIO: compra do catálogo (`purchaseItem`), para testar Inventário e Equipamentos. */
-  comprarItem: (itemSlug: string, quantidade: number, walletId: WalletId, precoUnitario: number, regiaoArs?: import("../../../lib/character/escalpos").ArsRegiao) => void;
+  comprarItem: (itemSlug: string, quantidade: number, walletId: WalletId, precoUnitario: number, regiaoArs?: import("@/lib/character/escalpos").ArsRegiao) => void;
   alternarWishlist?: (slug: string) => void;
   editarPericia: (id: string, valor: number) => void;
   /**
@@ -291,21 +291,21 @@ export interface ConsoleApi {
   editarNome: (nome: string) => void;
   /** Manda a instância inteira para o inventário do bando (ausente fora de uma mesa). */
   mandarParaBando?: (instanceId: string) => Promise<void>;
-  oficina?: { authorId:string; aplicar:(command:import("../../../lib/character/workshop").WorkshopCommand)=>string | undefined };
+  oficina?: { authorId:string; aplicar:(command:import("@/lib/character/workshop").WorkshopCommand)=>string | undefined };
   classe?: {
     carregandoAlvos?: boolean;
     erroAlvos?: string;
     atualizarAlvos?: () => void;
     alvos: { id: string; nome: string; aliado: boolean; pv?: number; pe?: number; pvMax?: number; peMax?: number; condicoes?: string[]; avatarUrl?: string | null }[];
-    executar: (comando: import("../../../lib/character/classManagement").ClassCommand) => void;
-    curar?: (habilidade: import("../../../lib/character/classAbilityLog").CuraHabilidadeId, alvoId: string) =>
+    executar: (comando: import("@/lib/character/classManagement").ClassCommand) => void;
+    curar?: (habilidade: import("@/lib/character/classAbilityLog").CuraHabilidadeId, alvoId: string) =>
       Promise<{ mensagem: string; erro?: boolean }>;
     manutencao?: (unidade: number, itemId: string) => Promise<{ mensagem: string; erro?: boolean }>;
-    testeComBrecha?: (pedido: Omit<import("../../mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel").RegistrarRolagemPericiaParams,
+    testeComBrecha?: (pedido: Omit<import("@/app/mesas/[campaignId]/vtt/_painel/acoes/rolagemPainel").RegistrarRolagemPericiaParams,
       "campaignId" | "characterId" | "usarBrecha">) => Promise<{ erro?: string }>;
   };
-  editarIdentidade?: (dados: import("../../../lib/character/identity").IdentityDossier, rpiId?: string | null) => void;
-  alterarRpi?: (comando: import("../../../lib/character/identity").ComandoRpi) => void;
+  editarIdentidade?: (dados: import("@/lib/character/identity").IdentityDossier, rpiId?: string | null) => void;
+  alterarRpi?: (comando: import("@/lib/character/identity").ComandoRpi) => void;
 
   /** Pins (referência tipada, nunca cópia da entidade). */
   pins: ConsolePin[];

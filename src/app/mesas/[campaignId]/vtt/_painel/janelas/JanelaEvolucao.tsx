@@ -8,15 +8,15 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useCamada } from "../../../../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 import { createPortal } from "react-dom";
-import type { RankingV12 } from "../../../../../../lib/rulesetV12";
-import { ForjaEvolucao } from "../../_forja/ForjaEvolucao";
-import { VeuForja } from "../../_forja/VeuForja";
-import { oxanium } from "../../../../../_design/oxanium";
-import { lerCatalogosCriacaoV12Action, type CatalogosCriacaoV12 } from "../../_acoes/criacaoV12Actions";
-import { lerPartidaEvolucaoV12Action, type PartidaEvolucaoV12 } from "../../_acoes/evolucaoV12Actions";
-import "../../_forja/forja.css";
+import type { RankingV12 } from "@/lib/rulesetV12";
+import { ForjaEvolucao } from "@/app/mesas/[campaignId]/vtt/_forja/ForjaEvolucao";
+import { VeuForja } from "@/app/mesas/[campaignId]/vtt/_forja/VeuForja";
+import { oxanium } from "@/app/_design/oxanium";
+import { lerCatalogosCriacaoV12Action, type CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
+import { lerPartidaEvolucaoV12Action, type PartidaEvolucaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/evolucaoV12Actions";
+import "@/app/mesas/[campaignId]/vtt/_forja/forja.css";
 
 export function JanelaEvolucao({ campaignId, characterId, alvo, onFechar }: {
   /** Nulo: personagem sem campanha. */

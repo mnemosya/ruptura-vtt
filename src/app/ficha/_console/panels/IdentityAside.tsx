@@ -24,11 +24,11 @@
  */
 
 import { Fragment, useEffect, useRef, useState, useId } from "react";
-import { readCharacterIdentity } from "../../../../lib/character/identity";
-import { DISTORCOES_IDENTIDADE, quantidadeDistorcoesIdentidade } from "../../../../lib/character/identityDistortions";
-import { progression, readClassPlay } from "../../../../lib/character/classManagement";
+import { readCharacterIdentity } from "@/lib/character/identity";
+import { DISTORCOES_IDENTIDADE, quantidadeDistorcoesIdentidade } from "@/lib/character/identityDistortions";
+import { progression, readClassPlay } from "@/lib/character/classManagement";
 import { ImageUp, Trash2 } from "lucide-react";
-import { MAX_OVERLOAD_SURGES_PER_DAY, type CharacterAttributes } from "../../../../lib/character";
+import { MAX_OVERLOAD_SURGES_PER_DAY, type CharacterAttributes } from "@/lib/character";
 import { useClickGuard } from "../useClickGuard";
 import type { ConsoleApi } from "../types";
 import { AvatarUserIcon } from "../avatarIcons";
@@ -36,7 +36,7 @@ import { AvatarUserIcon } from "../avatarIcons";
 import { PassoValor } from "./ModoEvolucao";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { DiamondPip } from "../pips";
-import { ehEnter } from "../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 import { useFichaCompacta } from "../useFichaCompacta";
 
 const ATRIBUTOS: { id: keyof CharacterAttributes; nome: string }[] = [

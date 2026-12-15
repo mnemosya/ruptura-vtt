@@ -13,7 +13,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { parseResourceEdit } from "../resourceMath";
-import { ehEnter } from "../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 
 export function ResourceValueCard({
   atual,

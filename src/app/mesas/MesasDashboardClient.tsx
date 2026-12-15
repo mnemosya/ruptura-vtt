@@ -25,23 +25,23 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createCampaignWithMetadata } from "../../lib/campaign/metadataActions";
-import type { Campaign } from "../../lib/table";
-import type { OnlineSession } from "../../lib/campaign/onlineSessionActions";
+import { createCampaignWithMetadata } from "@/lib/campaign/metadataActions";
+import type { Campaign } from "@/lib/table";
+import type { OnlineSession } from "@/lib/campaign/onlineSessionActions";
 import { usePushToast } from "./_global/GlobalShell";
-import { usePresence } from "../_design/usePresence";
+import { usePresence } from "@/app/_design/usePresence";
 import { capaDaCampanha, nomeDaRegiao, relativeTime } from "./_global/parts";
-import { RANKINGS_V12, REGIOES_V12, type RankingV12, type RegiaoIdV12 } from "../../lib/rulesetV12";
+import { RANKINGS_V12, REGIOES_V12, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
 import { textoDeParticipantes } from "./_global/participantes";
-import { AlertTriangle, RotateCw, Search, Spinner, X } from "../_design/icons";
-import { AvatarUsuario } from "../_design/AvatarUsuario";
+import { AlertTriangle, RotateCw, Search, Spinner, X } from "@/app/_design/icons";
+import { AvatarUsuario } from "@/app/_design/AvatarUsuario";
 import { ConvitesModal } from "./_global/ConvitesModal";
-import { EnvioImagem, type RecorteEnvio } from "../ficha/_console/EnvioImagem";
-import { prepararRecorte } from "../../lib/vtt/imagePreparation";
+import { EnvioImagem, type RecorteEnvio } from "@/app/ficha/_console/EnvioImagem";
+import { prepararRecorte } from "@/lib/vtt/imagePreparation";
 import { CortinaDaMesa } from "./_global/CortinaDaMesa";
-import { useCamada } from "../_design/camadas";
-import { ehEnter } from "../_design/teclado";
-import { dataHoraDaMesa } from "../../lib/datas";
+import { useCamada } from "@/app/_design/camadas";
+import { ehEnter } from "@/app/_design/teclado";
+import { dataHoraDaMesa } from "@/lib/datas";
 
 /** Um personagem de jogador no elenco do destaque. */
 export interface MembroElenco {

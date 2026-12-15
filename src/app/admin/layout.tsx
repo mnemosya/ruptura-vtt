@@ -7,7 +7,7 @@
  */
 
 import type { ReactNode } from "react";
-import { getContentAdminStatus } from "../../lib/auth/contentAdmin";
+import { getContentAdminStatus } from "@/lib/auth/contentAdmin";
 import { AcessoNegado } from "./AcessoNegado";
 
 export const dynamic = "force-dynamic";

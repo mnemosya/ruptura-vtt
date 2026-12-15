@@ -25,15 +25,15 @@
  */
 
 import { useEffect, useState } from "react";
-import { resolverPericia } from "../../../../../../lib/dice";
+import { resolverPericia } from "@/lib/dice";
 import { Dices, Target, Undo2 } from "lucide-react";
 import { CartaoBase } from "../ui/CartaoBase";
 import { BarraAlvo } from "../ui/primitivas";
-import { DadosLivres, DadosRolados, FaixaSoma, MONO, TEKO, OXANIUM, INK_DIM, INK_FAINT, ACCENTS, RESULTS } from "../../_dados3d/ResultadoRolagem";
+import { DadosLivres, DadosRolados, FaixaSoma, MONO, TEKO, OXANIUM, INK_DIM, INK_FAINT, ACCENTS, RESULTS } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import type { CartaoRolagem } from "./contratos";
 import { acentoDoCartao, classificacaoVisivelDaRolagem } from "./contratos";
 import { cabecalhoDe } from "./CabecalhoPersonagem";
-import { ParSobrecarga, ReguaTeste } from "../../_dados3d/ReguaTeste";
+import { ParSobrecarga, ReguaTeste } from "@/app/mesas/[campaignId]/vtt/_dados3d/ReguaTeste";
 import { ClassEffects } from "./ClassEffects";
 
 /** Modificadores nomeados, na linha extra que a faixa reserva pra isso. */

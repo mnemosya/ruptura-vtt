@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Key, Mono } from "./ui";
-import { oxanium } from "../../../../_design/oxanium";
+import { oxanium } from "@/app/_design/oxanium";
 import { eventoDaForjaDisponivel } from "./atalhos";
-import { useCamada } from "../../../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 
 /** Teclado de leitura: "I" abre o Códex quando o foco não está num campo de texto. */
 export function useAtalhoCodex(abrir: () => void) {

@@ -1,15 +1,15 @@
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { GaleriaEstilos } from "./GaleriaEstilos";
-import "../../mesas/[campaignId]/vtt/vtt.css";
-import "../../mesas/[campaignId]/vtt/_tema/janelas-f.css";
-import "../../mesas/[campaignId]/vtt/_tema/area-compacta.css";
-import "../../mesas/[campaignId]/vtt/_tema/barras-contextuais.css";
+import "@/app/mesas/[campaignId]/vtt/vtt.css";
+import "@/app/mesas/[campaignId]/vtt/_tema/janelas-f.css";
+import "@/app/mesas/[campaignId]/vtt/_tema/area-compacta.css";
+import "@/app/mesas/[campaignId]/vtt/_tema/barras-contextuais.css";
 // Os cards do feed são desenhados por `painel.css` — sem ela a estante
 // de cards sai crua (sem espinha, sem clip de canto, sem padding).
-import "../../mesas/[campaignId]/vtt/_painel/painel.css";
+import "@/app/mesas/[campaignId]/vtt/_painel/painel.css";
 // O HUD do token entra reaproveitando o harness de `/dev/vtt-hud`, que
 // traz a própria folha de estilo do palco de mentira dele.
-import "../../_design/console.css";
+import "@/app/_design/console.css";
 // NÃO importar mesa.css / app.css / auth.css aqui. Cada uma dessas
 // folhas assume que é DONA do documento — `.rv-seg-btn` é `flex: 1`,
 // `.auth-submit-btn` é `width: 100%`, e auth.css ainda ancora

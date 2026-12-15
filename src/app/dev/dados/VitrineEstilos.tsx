@@ -9,10 +9,10 @@
  */
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { criarDadoDeVitrine } from "../../mesas/[campaignId]/vtt/_dados3d/ArenaDados";
+import { criarDadoDeVitrine } from "@/app/mesas/[campaignId]/vtt/_dados3d/ArenaDados";
 import {
   ESTILO_PADRAO, ESTILOS_DADO, gravarEstiloDado, lerEstiloDado, montarCenarioEstilizado, type EstiloDado,
-} from "../../mesas/[campaignId]/vtt/_dados3d/estilosDado";
+} from "@/app/mesas/[campaignId]/vtt/_dados3d/estilosDado";
 
 const LADOS = [4, 6, 8, 10, 12, 20];
 const CORES = [

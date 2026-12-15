@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { AuthMoldura, Decodifica } from "../../LoginForm";
-import { logError } from "../../../lib/logger";
-import "../../_design/auth.css";
+import { AuthMoldura, Decodifica } from "@/app/LoginForm";
+import { logError } from "@/lib/logger";
+import "@/app/_design/auth.css";
 
 /** Falha inesperada ao ler o convite: mesma moldura, com tentar de novo. */
 export default function JoinError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

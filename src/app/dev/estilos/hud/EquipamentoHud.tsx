@@ -7,7 +7,7 @@
  */
 
 import { useState } from "react";
-import { EquipamentoHud as Equipamento, type EncaixeHud, type PecaHud } from "../../../ficha/_console/panels/hud/EquipamentoHud";
+import { EquipamentoHud as Equipamento, type EncaixeHud, type PecaHud } from "@/app/ficha/_console/panels/hud/EquipamentoHud";
 
 const p = (id: string, nome: string, categoria: string, x: Partial<PecaHud> = {}): PecaHud => ({
   id, nome, categoria, categoriaRotulo: { arma: "Arma", armadura: "Armadura", escudo: "Escudo", farmacia: "Farmácia", vertina: "Vertina", explosivo: "Explosivo" }[categoria] ?? categoria,

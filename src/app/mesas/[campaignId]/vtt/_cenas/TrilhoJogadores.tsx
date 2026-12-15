@@ -16,8 +16,8 @@
  */
 
 import { Loader2, MoreVertical, Undo2, UsersRound } from "lucide-react";
-import { AvatarUsuario } from "../../../../_design/AvatarUsuario";
-import type { PosicaoJogador } from "../../../../../lib/vtt/sceneStorage";
+import { AvatarUsuario } from "@/app/_design/AvatarUsuario";
+import type { PosicaoJogador } from "@/lib/vtt/sceneStorage";
 
 /** MIME próprio: o ladrilho precisa saber se o que caiu é jogador ou cena. */
 export const MIME_JOGADOR = "ruptura/vtt-jogador";

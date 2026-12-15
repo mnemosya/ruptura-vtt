@@ -1,7 +1,7 @@
 "use server";
 import { distanciaTokens } from "./distanciaTokens";
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { lerTargets, type ContextoAcaoToken, type TargetVtt } from "../../_dominio/targets";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { lerTargets, type ContextoAcaoToken, type TargetVtt } from "@/app/mesas/[campaignId]/vtt/_dominio/targets";
 import type { ResultadoPainel } from "./comum";
 
 export async function lerTargetsAction(sceneId: string, renovar=false): Promise<ResultadoPainel<TargetVtt[]>> {

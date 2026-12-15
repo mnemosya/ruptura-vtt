@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { reached, CLASS_RANKS } from "../../../../../lib/character/classManagement";
-import { TextoComRegras } from "../../TextoComRegras";
-import type { TermoDeRegra } from "../../types";
+import { reached, CLASS_RANKS } from "@/lib/character/classManagement";
+import { TextoComRegras } from "@/app/ficha/_console/TextoComRegras";
+import type { TermoDeRegra } from "@/app/ficha/_console/types";
 
 /** Peças comuns às telas de classe redesenhadas (Âncora, Caçador). */
 

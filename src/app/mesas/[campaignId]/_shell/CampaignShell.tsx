@@ -30,13 +30,13 @@
  */
 
 import { useEffect, useState, type ReactNode } from "react";
-import { HudCursor } from "../../_global/GlobalShell";
+import { HudCursor } from "@/app/mesas/_global/GlobalShell";
 import { ProvedorConsoleDaMesa } from "./ConsoleDaMesa";
 import { ProvedorJanelasDaMesa } from "../vtt/_shell/JanelasDaMesa";
 import { ProvedorMesaDados } from "../vtt/_dados3d/ContextoMesaDados";
 import { ProvedorTrilhaDaMesa } from "./TrilhaDaMesa";
 import { OnlineSessionProvider } from "./OnlineSessionProvider";
-import "../../../_design/mesa.css";
+import "@/app/_design/mesa.css";
 
 /** O cursor HUD sai de cena para quem pediu menos movimento. */
 function useCursorHabilitado(): boolean {

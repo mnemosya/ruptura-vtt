@@ -2,7 +2,7 @@
 
 import "server-only";
 
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
 import {
   applyConsoleMutation,
   characterDerivedFormulas,
@@ -12,21 +12,21 @@ import {
   type CharacterRulesPayload,
   type ConsoleMutation,
   type ConsoleMutationContext,
-} from "../../../../../lib/character";
-import { getCharacterRules, getCombatFlow, listConditions } from "../../../../../lib/content";
+} from "@/lib/character";
+import { getCharacterRules, getCombatFlow, listConditions } from "@/lib/content";
 import {
   mutateUnlinkedSelectedTokenHud,
   readSelectedTokenHud,
   setSelectedTokenHudVisibility,
   updateLinkedSelectedTokenCharacter,
   type RawSelectedTokenHud,
-} from "../../../../../lib/vtt/hudStorage";
+} from "@/lib/vtt/hudStorage";
 import type {
   HudMutationInput,
   HudMutationMeta,
   HudResourceId,
   SelectedTokenHudData,
-} from "../../../../../lib/vtt/hudTypes";
+} from "@/lib/vtt/hudTypes";
 
 interface HudActionResult {
   ok: boolean;

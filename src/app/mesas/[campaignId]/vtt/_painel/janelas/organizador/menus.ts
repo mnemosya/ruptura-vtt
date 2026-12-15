@@ -2,7 +2,7 @@
  * Os cinco menus do Organizador (PRD, 1.3) e o vocabulário de cada um.
  * Textos de lista vazia vêm da prancheta E7-1.
  */
-import type { MenuOrganizador, PaginaResumo } from "../../../../../../../lib/campaign/narrativeActions";
+import type { MenuOrganizador, PaginaResumo } from "@/lib/campaign/narrativeActions";
 
 export interface MenuDef {
   id: MenuOrganizador;

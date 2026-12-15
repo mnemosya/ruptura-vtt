@@ -1,14 +1,14 @@
 "use client";
 
-import { estiloCategoria } from "../../../../_design/itemCategoryColors";
+import { estiloCategoria } from "@/app/_design/itemCategoryColors";
 import { AcaoPrincipalMenuItemHud, CabecalhoMenuItemHud } from "../hud/MenuContextoHud";
 import { FichaItemModal, IconeDoEncaixe, type EncaixeHud, type PecaHud } from "../hud/EquipamentoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import { IconeLinhaLista, LinhaLista } from "../LinhaLista";
-import { Select } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { Select } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, ListChecks, Search, Shirt, Trash2, Warehouse, X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { ItemCategoryIcon } from "../../../../_design/itemIcons";
+import { ItemCategoryIcon } from "@/app/_design/itemIcons";
 
 /**
  * INVENTÁRIO — a versão HUD, adaptada do protótipo do Figma Make
@@ -32,7 +32,7 @@ import { ItemCategoryIcon } from "../../../../_design/itemIcons";
  */
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { oxanium } from "../../../../_design/oxanium";
+import { oxanium } from "@/app/_design/oxanium";
 import { useEdicaoSaldo } from "./useEdicaoSaldo";
 import "./inventario-hud.css";
 

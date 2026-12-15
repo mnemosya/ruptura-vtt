@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { type AnotacaoCena, type CorAnotacao, type TipoAnotacao } from "../_dominio/anotacoes";
 import type { PontoAxial } from "../_dominio/escalaMapa";
 import { atualizarAnotacaoAction, criarAnotacaoAction, lerAnotacoesAction, removerAnotacaoAction } from "../_acoes/annotationActions";

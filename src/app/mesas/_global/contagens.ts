@@ -1,6 +1,6 @@
 import "server-only";
-import { listCampaigns } from "../../../lib/table/storage";
-import { listCharactersForNarratorCampaign, listControlledCharacters } from "../../../lib/character/storage";
+import { listCampaigns } from "@/lib/table/storage";
+import { listCharactersForNarratorCampaign, listControlledCharacters } from "@/lib/character/storage";
 
 export interface ContagensDoMenu { campanhas: number; personagens: number; /** Campanhas que esta conta narra. */ narradas: number }
 

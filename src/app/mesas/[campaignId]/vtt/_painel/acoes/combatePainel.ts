@@ -26,9 +26,9 @@
  *     sobre a versão do ataque e da ficha usadas para calcular a perda.
  */
 
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { getCharacter } from "../../../../../../lib/character/storage";
-import { reduzirPerdaPvDaClasse } from "../../../../../../lib/character/classDamage";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { getCharacter } from "@/lib/character/storage";
+import { reduzirPerdaPvDaClasse } from "@/lib/character/classDamage";
 import {
   applyGmDamage,
   armaduraDaRegiao,
@@ -37,10 +37,10 @@ import {
   normalizeItemContent,
   resolveLayeredDefense,
   type BodyRegion,
-} from "../../../../../../lib/character";
-import { listItems } from "../../../../../../lib/content";
-import type { TableLogEntry } from "../../../../../../lib/table";
-import { lerTrilhaDaCenaAtiva } from "../../../../../../lib/vtt/sceneStorage";
+} from "@/lib/character";
+import { listItems } from "@/lib/content";
+import type { TableLogEntry } from "@/lib/table";
+import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
 import { exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 const TABELA_PASSOS = "campaign_workflow_steps";

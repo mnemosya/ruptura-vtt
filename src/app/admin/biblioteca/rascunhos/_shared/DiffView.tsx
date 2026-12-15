@@ -4,7 +4,7 @@
  * versões do histórico. Componente puro (sem estado/`use client`).
  */
 
-import type { MudancaCampo, ResultadoDiff } from "../../../../../lib/contentSchema/publishDiff";
+import type { MudancaCampo, ResultadoDiff } from "@/lib/contentSchema/publishDiff";
 
 function valorCurto(v: unknown): string {
   if (v === undefined) return "—";

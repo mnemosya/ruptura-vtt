@@ -1,8 +1,8 @@
 "use client";
 
-import { corCategoria } from "../../../../_design/itemCategoryColors";
-import { ItemCategoryIcon } from "../../../../_design/itemIcons";
-import { FilledIcon } from "../../../../_design/FilledIcon";
+import { corCategoria } from "@/app/_design/itemCategoryColors";
+import { ItemCategoryIcon } from "@/app/_design/itemIcons";
+import { FilledIcon } from "@/app/_design/FilledIcon";
 
 /**
  * EQUIPAMENTO — o "ripperdoc" do protótipo
@@ -25,14 +25,14 @@ import { FilledIcon } from "../../../../_design/FilledIcon";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { BODY_PATHS, type BodyRegiao } from "../../bodySilhouette";
-import { oxanium } from "../../../../_design/oxanium";
-import { useCentroDoConsole } from "../../useCentroDoConsole";
-import { useFichaCompacta } from "../../useFichaCompacta";
-import { BODY_SLOT_LABELS } from "../../slots";
-import { useCamada } from "../../../../_design/camadas";
+import { BODY_PATHS, type BodyRegiao } from "@/app/ficha/_console/bodySilhouette";
+import { oxanium } from "@/app/_design/oxanium";
+import { useCentroDoConsole } from "@/app/ficha/_console/useCentroDoConsole";
+import { useFichaCompacta } from "@/app/ficha/_console/useFichaCompacta";
+import { BODY_SLOT_LABELS } from "@/app/ficha/_console/slots";
+import { useCamada } from "@/app/_design/camadas";
 import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, Plus, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
-import { useDicaPortal } from "../../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
+import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 import { gatilhoMenuHud, MenuContextoHud, type AncoraMenuHud } from "./MenuContextoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import "./hud-base.css";

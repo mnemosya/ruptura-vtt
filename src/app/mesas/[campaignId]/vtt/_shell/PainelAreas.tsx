@@ -8,8 +8,8 @@ import {
 } from "../_dominio/areaEfeito";
 import { MINIMO_LARGURA_FAIXA_M, larguraInteiraFaixa, type ConfigAreas, type EstadoAreas } from "../_ferramentas/areasEstado";
 import { tipoTemDirecao } from "../_ferramentas/areasSnap";
-import { SwitchVtt } from "../../../_global/SwitchVtt";
-import "../../../../_design/botao-ajuste.css";
+import { SwitchVtt } from "@/app/mesas/_global/SwitchVtt";
+import "@/app/_design/botao-ajuste.css";
 
 interface PropsPainelAreas {
   config: ConfigAreas;

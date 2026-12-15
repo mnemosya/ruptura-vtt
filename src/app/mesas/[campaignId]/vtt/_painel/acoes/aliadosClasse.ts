@@ -1,12 +1,12 @@
 "use server";
 
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { getCurrentUser } from "../../../../../../lib/auth/session";
-import { assinarDownloadUrls } from "../../../../../../lib/vtt/imageService";
-import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter, type CharacterRulesPayload } from "../../../../../../lib/character";
-import { getCharacterRules } from "../../../../../../lib/content";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { getCurrentUser } from "@/lib/auth/session";
+import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter, type CharacterRulesPayload } from "@/lib/character";
+import { getCharacterRules } from "@/lib/content";
 import { exigirAcessoPainel, type ResultadoPainel } from "./comum";
-import type { CuraHabilidadeId } from "../../../../../../lib/character/classAbilityLog";
+import type { CuraHabilidadeId } from "@/lib/character/classAbilityLog";
 
 /** `avatarUrl` já assinado; `null` quando a ficha não tem avatar (a tela cai na sigla). PV/PE com o teto calculado pelas regras. */
 export interface AliadoClasse { id: string; nome: string; avatarUrl?: string | null; pv?: number; pvMax?: number; pe?: number; peMax?: number; condicoes?: string[] }

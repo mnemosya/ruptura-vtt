@@ -23,17 +23,17 @@
  *     da mesma mesa não paga de novo.
  */
 
-import { carregarDadosConsole, type DadosConsole } from "../../../../../../lib/console/dadosConsole";
-import { getCharacterForCampaign, updateCharacterSheetPayload } from "../../../../../../lib/character/storage";
-import { getCharacterRules } from "../../../../../../lib/content";
-import { normalizeCharacter, purchaseItem, removeQuantityFromInventory } from "../../../../../../lib/character";
-import { ARS_CONTENT_ID, ARS_REGIOES, installEscalpo, type ArsRegiao } from "../../../../../../lib/character/escalpos";
-import { catalogWithMarketEscalpos } from "../../../../../../lib/character/marketEscalpos";
-import { addLog } from "../../../../../../lib/table/storage";
-import type { CharacterRecord, CharacterRulesPayload } from "../../../../../../lib/character";
+import { carregarDadosConsole, type DadosConsole } from "@/lib/console/dadosConsole";
+import { getCharacterForCampaign, updateCharacterSheetPayload } from "@/lib/character/storage";
+import { getCharacterRules } from "@/lib/content";
+import { normalizeCharacter, purchaseItem, removeQuantityFromInventory } from "@/lib/character";
+import { ARS_CONTENT_ID, ARS_REGIOES, installEscalpo, type ArsRegiao } from "@/lib/character/escalpos";
+import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
+import { addLog } from "@/lib/table/storage";
+import type { CharacterRecord, CharacterRulesPayload } from "@/lib/character";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
-import { lerTrilhaDaCenaAtiva } from "../../../../../../lib/vtt/sceneStorage";
-import type { TurnWindow } from "../../../../../../lib/table/turnTrack";
+import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
+import type { TurnWindow } from "@/lib/table/turnTrack";
 
 export interface AberturaConsole {
   personagem: CharacterRecord;

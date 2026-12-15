@@ -1,8 +1,8 @@
 "use server";
 
 import "server-only";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { getScopedTableClient } from "../../../../../lib/auth/scopedClient";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { REGIOES, TEMPO_VAZIO, validarTempo, type TempoCampanha } from "../_dominio/tempoCampanha";
 
 type Resultado = { ok: true; dados: TempoCampanha | null } | { ok: false; erro: string };

@@ -10,7 +10,7 @@
  * devolve quatro estados distintos, nunca um booleano.
  */
 
-import type { RealtimeStatus } from "../../../../../lib/realtime/tableRealtime";
+import type { RealtimeStatus } from "@/lib/realtime/tableRealtime";
 
 export type EstadoPresenca = "online" | "offline" | "conectando" | "indisponivel";
 

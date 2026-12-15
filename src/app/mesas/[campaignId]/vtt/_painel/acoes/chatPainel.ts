@@ -22,19 +22,19 @@
  * mandando `gm` na chamada.
  */
 
-import { getCurrentUser } from "../../../../../../lib/auth/session";
-import { getCharacterForCampaign, listControlledCharacters, listCharactersForNarratorCampaign } from "../../../../../../lib/character/storage";
-import { addLog, listCampaignRoster } from "../../../../../../lib/table/storage";
-import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "../../../../../../lib/table";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getCharacterForCampaign, listControlledCharacters, listCharactersForNarratorCampaign } from "@/lib/character/storage";
+import { addLog, listCampaignRoster } from "@/lib/table/storage";
+import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "@/lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { listCombatActions, getCharacterRules } from "../../../../../../lib/content";
-import type { CharacterRulesPayload } from "../../../../../../lib/character";
-import { getSpellCostChoice, getVertenteLevel, normalizeCharacter, normalizeSpellContent } from "../../../../../../lib/character";
-import { listSpellsEffective } from "../../../../../../lib/campaignContent";
-import { catalogoAcoesPublicadas, montarAbaAcoes, type CatalogoAcoesV12 } from "../../../../../../lib/character/abaAcoes";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { listCombatActions, getCharacterRules } from "@/lib/content";
+import type { CharacterRulesPayload } from "@/lib/character";
+import { getSpellCostChoice, getVertenteLevel, normalizeCharacter, normalizeSpellContent } from "@/lib/character";
+import { listSpellsEffective } from "@/lib/campaignContent";
+import { catalogoAcoesPublicadas, montarAbaAcoes, type CatalogoAcoesV12 } from "@/lib/character/abaAcoes";
 import type { EtapaComando, OpcaoComando } from "../feed/comandoConteudo";
-import { normalizeCombatActionContent } from "../../../../../../lib/character/actionConsole";
+import { normalizeCombatActionContent } from "@/lib/character/actionConsole";
 
 /** Teto de tamanho de uma mensagem — protege o payload jsonb e a renderização; o excedente é recusado, nunca truncado em silêncio. */
 const MAX_CARACTERES_MENSAGEM = 2000;

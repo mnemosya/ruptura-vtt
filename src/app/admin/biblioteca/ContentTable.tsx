@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import type { ContentDocument } from "../../../lib/content";
-import { adaptarParaAdmin, CONTENT_TYPE_REGISTRY } from "../../../lib/contentSchema";
+import type { ContentDocument } from "@/lib/content";
+import { adaptarParaAdmin, CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema";
 import { CLASSIFICACAO_LEGADO_LABEL, MODO_AUTOMACAO_COR, MODO_AUTOMACAO_SIMBOLO } from "./labels";
 
 const cellStyle: CSSProperties = { padding: "8px 10px", borderBottom: "1px solid #26262e", verticalAlign: "top" };

@@ -23,20 +23,20 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   CampaignSessionContext, type CampaignSessionValue,
-} from "../../mesas/[campaignId]/_shell/CampaignRealtimeProvider";
-import { VttClient } from "../../mesas/[campaignId]/vtt/VttClient";
-import { normalizeReactionRules } from "../../../lib/character";
-import { PainelVtt } from "../../mesas/[campaignId]/vtt/_painel/PainelVtt";
-import { PainelAbas } from "../../mesas/[campaignId]/vtt/_painel/PainelAbas";
-import { ChatTab } from "../../mesas/[campaignId]/vtt/_painel/ChatTab";
-import { CompendioTab } from "../../mesas/[campaignId]/vtt/_painel/CompendioTab";
-import { PersonagensTab } from "../../mesas/[campaignId]/vtt/_painel/PersonagensTab";
-import { Composer } from "../../mesas/[campaignId]/vtt/_painel/feed/Composer";
-import { EnvioImagem } from "../../ficha/_console/EnvioImagem";
-import { LimiteErroAba } from "../../mesas/[campaignId]/vtt/_painel/LimiteErroAba";
-import { JanelaParticipantes } from "../../mesas/[campaignId]/vtt/_painel/janelas/participantes/JanelaParticipantes";
+} from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
+import { VttClient } from "@/app/mesas/[campaignId]/vtt/VttClient";
+import { normalizeReactionRules } from "@/lib/character";
+import { PainelVtt } from "@/app/mesas/[campaignId]/vtt/_painel/PainelVtt";
+import { PainelAbas } from "@/app/mesas/[campaignId]/vtt/_painel/PainelAbas";
+import { ChatTab } from "@/app/mesas/[campaignId]/vtt/_painel/ChatTab";
+import { CompendioTab } from "@/app/mesas/[campaignId]/vtt/_painel/CompendioTab";
+import { PersonagensTab } from "@/app/mesas/[campaignId]/vtt/_painel/PersonagensTab";
+import { Composer } from "@/app/mesas/[campaignId]/vtt/_painel/feed/Composer";
+import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
+import { LimiteErroAba } from "@/app/mesas/[campaignId]/vtt/_painel/LimiteErroAba";
+import { JanelaParticipantes } from "@/app/mesas/[campaignId]/vtt/_painel/janelas/participantes/JanelaParticipantes";
 import { SemCampanha } from "./SemCampanha";
-import type { TableLogEntry, TableLogVisibility } from "../../../lib/table";
+import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
 
 const SEM_EFEITO = () => {};
 const SEM_EFEITO_ASYNC = async () => {};

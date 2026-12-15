@@ -33,15 +33,15 @@
  * upload (que é dele), mas nenhuma regra de token.
  */
 
-import { JanelaRetratoToken } from "../../../../ficha/_console/JanelaRetratoToken";
-import type { EstiloToken } from "../../../../../lib/vtt/estiloToken";
+import { JanelaRetratoToken } from "@/app/ficha/_console/JanelaRetratoToken";
+import type { EstiloToken } from "@/lib/vtt/estiloToken";
 import { useEffect, useRef, useState } from "react";
 import { ImageUp, Link2, Loader2, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import {
   enviarParaUrlAssinada,
   prepararRecorteQuadrado,
-} from "../../../../../lib/vtt/imagePreparation";
-import { EnvioImagem } from "../../../../ficha/_console/EnvioImagem";
+} from "@/lib/vtt/imagePreparation";
+import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
 import {
   definirRetratoImagemAction,
   definirRetratoUrlAction,

@@ -7,7 +7,7 @@
  * `scripts/test-inventario-console.ts`.
  */
 
-import { condicaoComNivel, flexoesDeCondicao, nomeDaCondicaoPorAlias, normalizarReferencia } from "../../../lib/compendio/semantica";
+import { condicaoComNivel, flexoesDeCondicao, nomeDaCondicaoPorAlias, normalizarReferencia } from "@/lib/compendio/semantica";
 import type { TermoDeRegra } from "./types";
 
 export interface PedacoDeTexto {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Section } from "./Section";
 import { buttonStyle } from "./styles";
-import type { PendingRuptureChoice } from "../../../../lib/character";
+import type { PendingRuptureChoice } from "@/lib/character";
 
 /**
  * Pendências de Marca/Traço narrativo de uma Ruptura resolvida

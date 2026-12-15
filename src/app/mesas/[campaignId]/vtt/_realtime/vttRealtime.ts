@@ -15,8 +15,8 @@
  */
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { getBrowserSupabaseClient } from "../../../../../lib/supabase/browserClient";
-import type { AreaVtt, CelulaTerreno, MarcaVtt, MedicaoVtt, TokenVtt } from "../../../../../lib/vtt/sceneStorage";
+import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import type { AreaVtt, CelulaTerreno, MarcaVtt, MedicaoVtt, TokenVtt } from "@/lib/vtt/sceneStorage";
 import { dentroDoMapa } from "../_dominio/movimento";
 
 export type EventoToken =

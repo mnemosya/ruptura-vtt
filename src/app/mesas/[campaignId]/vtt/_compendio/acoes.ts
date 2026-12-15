@@ -14,16 +14,16 @@
  */
 
 import { after } from "next/server";
-import { getContentAdminStatus } from "../../../../../lib/auth/contentAdmin";
-import { getContentClient } from "../../../../../lib/content/client";
-import { sincronizarAgora, talvezSincronizar } from "../../../../../lib/compendio/sincronizacaoAutomatica";
-import { blocosEmOrdem } from "../../../../../lib/compendio/converter";
-import { COMPENDIO_V15, sincronizacaoCompendioPermitida } from "../../../../../lib/compendio/configuracao";
-import { descreverPendencia } from "../../../../../lib/compendio/revisao";
-import { PACK_COMPENDIO, pendenciasDeRevisao } from "../../../../../lib/compendio/sincronizar";
-import type { CapituloCompendio } from "../../../../../lib/compendio/tipos";
-import { addLog } from "../../../../../lib/table/storage";
-import { getCurrentUser } from "../../../../../lib/auth/session";
+import { getContentAdminStatus } from "@/lib/auth/contentAdmin";
+import { getContentClient } from "@/lib/content/client";
+import { sincronizarAgora, talvezSincronizar } from "@/lib/compendio/sincronizacaoAutomatica";
+import { blocosEmOrdem } from "@/lib/compendio/converter";
+import { COMPENDIO_V15, sincronizacaoCompendioPermitida } from "@/lib/compendio/configuracao";
+import { descreverPendencia } from "@/lib/compendio/revisao";
+import { PACK_COMPENDIO, pendenciasDeRevisao } from "@/lib/compendio/sincronizar";
+import type { CapituloCompendio } from "@/lib/compendio/tipos";
+import { addLog } from "@/lib/table/storage";
+import { getCurrentUser } from "@/lib/auth/session";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "../_painel/acoes/comum";
 
 /**
@@ -39,7 +39,7 @@ async function exigirLeitor(campaignId: string | null): Promise<{ ok: true } | {
 }
 import { conteudoDoTrecho, rotuloCapitulo, textoPlanoDosBlocos, type LinhaCapitulo } from "./modelo";
 
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 
 async function pacoteAtual(versao?: "1.2") {
   if (versao === "1.2") {

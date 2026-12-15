@@ -9,10 +9,10 @@
  * vêm dele. Personagem citado é relido pela RLS antes de assinar o cartão.
  */
 
-import { getContentClient } from "../../../../../lib/content/client";
-import { normalizeSpellContent } from "../../../../../lib/character/spells";
-import { getCharacterForCampaign } from "../../../../../lib/character/storage";
-import { addLog } from "../../../../../lib/table/storage";
+import { getContentClient } from "@/lib/content/client";
+import { normalizeSpellContent } from "@/lib/character/spells";
+import { getCharacterForCampaign } from "@/lib/character/storage";
+import { addLog } from "@/lib/table/storage";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "../_painel/acoes/comum";
 
 const VERTENTE_ROTULO: Record<string, string> = {

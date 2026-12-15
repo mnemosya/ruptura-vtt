@@ -20,9 +20,9 @@
  */
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { oxanium } from "../../_design/oxanium";
-import { teko } from "../../_design/teko";
-import "../../_design/areaV1.css";
+import { oxanium } from "@/app/_design/oxanium";
+import { teko } from "@/app/_design/teko";
+import "@/app/_design/areaV1.css";
 
 export function CortinaDaMesa({ nome, papel, regiao, capa, continuacao = false }: {
   nome: string;

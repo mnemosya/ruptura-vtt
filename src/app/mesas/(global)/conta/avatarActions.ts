@@ -1,8 +1,8 @@
 "use server";
 
-import { getCurrentUser } from "../../../../lib/auth/session";
-import { getScopedTableClient } from "../../../../lib/auth/scopedClient";
-import { removeAccountAvatar, uploadAccountAvatar } from "../../../../lib/account/avatarService";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { removeAccountAvatar, uploadAccountAvatar } from "@/lib/account/avatarService";
 
 export type AvatarActionResult = { ok: true; avatarPath: string | null } | { ok: false; error: string };
 

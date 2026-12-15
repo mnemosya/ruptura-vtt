@@ -23,11 +23,11 @@ import {
 import {
   MESES_IMPERIAIS, REGIOES, VENTOS, NOMES_VENTO, condicaoEspecial, diaDaSemanaImperial, estacaoDoMes,
   minutoImperial, mudarMesImperial, nomeCondicao, type Condicao, type Regiao, type TempoCampanha, type Vento,
-} from "../../_dominio/tempoCampanha";
+} from "@/app/mesas/[campaignId]/vtt/_dominio/tempoCampanha";
 import {
   NOMES_TIPO_MARCACAO, NOMES_VISIBILIDADE, TIPOS_MARCACAO, TITULO_MARCACAO_MAX, VISIBILIDADES_MARCACAO,
   diasEntre, distanciaRelativa, type EdicaoMarcacao, type MarcacaoCalendario, type NovaMarcacao, type TipoMarcacao, type VisibilidadeMarcacao,
-} from "../../_dominio/marcacoesCalendario";
+} from "@/app/mesas/[campaignId]/vtt/_dominio/marcacoesCalendario";
 import { HoraEditavel } from "./HoraEditavel";
 import "./tempo-board.css";
 

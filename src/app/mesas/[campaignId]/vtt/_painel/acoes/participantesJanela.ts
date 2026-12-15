@@ -18,13 +18,13 @@
  *     antigo — nunca um instante em que o personagem fique sem dono.
  */
 
-import { getAdminSupabaseClient } from "../../../../../../lib/supabase/adminClient";
-import { assinarDownloadUrls } from "../../../../../../lib/vtt/imageService";
-import { getCurrentUser } from "../../../../../../lib/auth/session";
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { listCampaignRoster } from "../../../../../../lib/table/storage";
-import { grantCharacterControl, revokeCharacterControl, type PermissaoPersonagem } from "../../../../../../lib/character/storage";
-import type { TableLogEntry } from "../../../../../../lib/table/types";
+import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
+import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { listCampaignRoster } from "@/lib/table/storage";
+import { grantCharacterControl, revokeCharacterControl, type PermissaoPersonagem } from "@/lib/character/storage";
+import type { TableLogEntry } from "@/lib/table/types";
 import { exigirAcessoPainel, exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 export interface PersonagemDaMesa {

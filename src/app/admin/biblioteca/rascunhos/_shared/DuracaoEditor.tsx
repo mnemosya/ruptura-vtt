@@ -1,6 +1,6 @@
 "use client";
 
-import type { DuracaoCanonica, TipoDuracao } from "../../../../../lib/contentSchema/types";
+import type { DuracaoCanonica, TipoDuracao } from "@/lib/contentSchema/types";
 import { inputStyle, labelStyle } from "./formStyles";
 
 const TIPOS_DURACAO: { value: TipoDuracao; label: string }[] = [

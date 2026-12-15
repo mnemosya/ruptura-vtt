@@ -37,8 +37,8 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ResourceValueCard } from "../../../../ficha/_console/panels/ResourceValueCard";
-import type { HudResourceId, SelectedTokenHudData } from "../../../../../lib/vtt/hudTypes";
+import { ResourceValueCard } from "@/app/ficha/_console/panels/ResourceValueCard";
+import type { HudResourceId, SelectedTokenHudData } from "@/lib/vtt/hudTypes";
 import { mutateSelectedTokenHudAction } from "../_acoes/hudActions";
 import type { LadoToken } from "../_dominio/tokenApresentacao";
 import { CONDICOES, type CondicaoSlug } from "../_dados/cenaDemo";

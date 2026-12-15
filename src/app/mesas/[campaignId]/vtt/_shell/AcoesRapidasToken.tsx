@@ -1,5 +1,5 @@
 "use client";
-import { AcoesIcon, ICONES_CLASSE, MagiasIcon, MochilaIcon } from "../../../../ficha/_console/tabs";
+import { AcoesIcon, ICONES_CLASSE, MagiasIcon, MochilaIcon } from "@/app/ficha/_console/tabs";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";

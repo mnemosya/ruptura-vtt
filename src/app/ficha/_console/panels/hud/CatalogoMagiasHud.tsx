@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Search, X, Check } from "lucide-react";
-import { oxanium } from "../../../../_design/oxanium";
+import { oxanium } from "@/app/_design/oxanium";
 import { Faixa, Glifo, Leitura, Titulo, VERTENTES_HUD, acaoDaMagia, type MagiaHud } from "./MagiasHud";
 import "./catalogo-magias.css";
 

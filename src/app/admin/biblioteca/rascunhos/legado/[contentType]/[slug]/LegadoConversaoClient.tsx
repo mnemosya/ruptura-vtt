@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { DraftContentType } from "../../../../../../../lib/contentSchema/draftTypes";
-import { criarRascunhoDeEdicaoLegado } from "../../../../../../../lib/contentSchema/legacyConversionServerActions";
-import type { RelatorioConversaoLegado } from "../../../../../../../lib/contentSchema/legacyConversion";
-import { buttonStyle, dangerTextStyle, primaryButtonStyle, sectionStyle, warnTextStyle } from "../../../_shared/formStyles";
+import type { DraftContentType } from "@/lib/contentSchema/draftTypes";
+import { criarRascunhoDeEdicaoLegado } from "@/lib/contentSchema/legacyConversionServerActions";
+import type { RelatorioConversaoLegado } from "@/lib/contentSchema/legacyConversion";
+import { buttonStyle, dangerTextStyle, primaryButtonStyle, sectionStyle, warnTextStyle } from "@/app/admin/biblioteca/rascunhos/_shared/formStyles";
 
 const CLASSIFICACAO_LABEL: Record<string, string> = {
   conversao_direta: "Conversão direta",

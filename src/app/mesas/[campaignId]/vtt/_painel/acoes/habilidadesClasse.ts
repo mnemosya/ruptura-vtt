@@ -1,12 +1,12 @@
 "use server";
 
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { getCharacterForCampaign, listControlledCharacters } from "../../../../../../lib/character/storage";
-import { progression, readClassPlay, reached } from "../../../../../../lib/character/classManagement";
-import type { Character } from "../../../../../../lib/character/types";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { getCharacterForCampaign, listControlledCharacters } from "@/lib/character/storage";
+import { progression, readClassPlay, reached } from "@/lib/character/classManagement";
+import type { Character } from "@/lib/character/types";
 import { projetarEntrada } from "../feed/contratos";
-import type { TableLogEntry } from "../../../../../../lib/table";
-import { lerTrilhaDaCenaAtiva } from "../../../../../../lib/vtt/sceneStorage";
+import type { TableLogEntry } from "@/lib/table";
+import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
 import { exigirAcessoPainel, type ResultadoPainel } from "./comum";
 
 type Pedido = { campaignId: string; characterId: string; logId: string };

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { buttonStyle, inputStyle } from "./formStyles";
-import { ehEnter } from "../../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 
 export function StringListEditor({
   label,

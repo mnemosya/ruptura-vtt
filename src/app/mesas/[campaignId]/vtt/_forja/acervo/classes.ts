@@ -6,7 +6,7 @@ import faceV12 from "../../../../../../../content/v12/db_classe_face_v1_2.json";
 import infiltradorV12 from "../../../../../../../content/v12/db_classe_infiltrador_v1_2.json";
 import tecnicoV12 from "../../../../../../../content/v12/db_classe_tecnico_v1_2.json";
 import vanguardaV12 from "../../../../../../../content/v12/db_classe_vanguarda_v1_2.json";
-import type { ClassContentV12, SubclassContentV12 } from "../../../../../../lib/rulesetV12/contracts";
+import type { ClassContentV12, SubclassContentV12 } from "@/lib/rulesetV12/contracts";
 
 export type Caracteristica = { n: string; d: string };
 export type RankDossie = { r: string; lead: string; feats: Caracteristica[] };

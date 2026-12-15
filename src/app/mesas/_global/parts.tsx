@@ -6,8 +6,8 @@
  */
 
 import type { CSSProperties } from "react";
-import { REGIOES_V12, regiaoValida } from "../../../lib/rulesetV12";
-import type { Campaign } from "../../../lib/table";
+import { REGIOES_V12, regiaoValida } from "@/lib/rulesetV12";
+import type { Campaign } from "@/lib/table";
 
 export type Role = "narrator" | "player";
 

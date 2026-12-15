@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AtSign } from "lucide-react";
-import { mencionadaEm, type Mencao } from "../../../../../lib/campaign/narrativeActions";
+import { mencionadaEm, type Mencao } from "@/lib/campaign/narrativeActions";
 
 const nomeDe = (m: Mencao) => m.titulo?.trim()
   || (m.tipo === "sessao" ? `Sessão · ${new Date(m.acontecida_em ?? m.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : "Sem título");

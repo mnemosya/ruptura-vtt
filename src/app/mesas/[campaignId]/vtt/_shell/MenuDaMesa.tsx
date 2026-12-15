@@ -29,7 +29,7 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import { useCampaignSession } from "../../_shell/CampaignRealtimeProvider";
+import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
 import { useJanelasDaMesa, type JanelaDaMesa } from "./JanelasDaMesa";
 import { SessionControl } from "./SessionControl";
 

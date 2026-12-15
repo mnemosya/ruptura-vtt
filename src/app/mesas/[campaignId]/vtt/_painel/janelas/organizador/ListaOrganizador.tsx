@@ -12,10 +12,10 @@ import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { ArrowUpDown, CalendarPlus, ChevronRight, Pin, Plus, Search } from "lucide-react";
 import {
   buscarPaginas, type InfoSessao, type MenuOrganizador, type OrdemLista, type PaginaResumo,
-} from "../../../../../../../lib/campaign/narrativeActions";
-import type { Ficha } from "../../../../../../../lib/campaign/fichasDoOrganizador";
+} from "@/lib/campaign/narrativeActions";
+import type { Ficha } from "@/lib/campaign/fichasDoOrganizador";
 import { nomeDaPele } from "./handout/partes";
-import { MIME_HANDOUT } from "../../../_handouts/mime";
+import { MIME_HANDOUT } from "@/app/mesas/[campaignId]/vtt/_handouts/mime";
 import { diaMes, mesAno, quando, tituloDe, type MenuDef } from "./menus";
 
 const CY = "#00d4ff", AM = "#ff8a1f", OK = "#22d3aa", AP = "#4f7086";

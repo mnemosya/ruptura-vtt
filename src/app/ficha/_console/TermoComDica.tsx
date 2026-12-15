@@ -14,12 +14,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { listarCapitulosAction } from "../../mesas/[campaignId]/vtt/_compendio/acoes";
-import { indiceDeReferencias, resolverReferencia, type DestinoLivro, type IndiceReferencias } from "../../mesas/[campaignId]/vtt/_compendio/modelo";
+import { listarCapitulosAction } from "@/app/mesas/[campaignId]/vtt/_compendio/acoes";
+import { indiceDeReferencias, resolverReferencia, type DestinoLivro, type IndiceReferencias } from "@/app/mesas/[campaignId]/vtt/_compendio/modelo";
 import type { TermoDeRegra } from "./types";
-import { useCamada } from "../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 
-const LivroCodex = dynamic(() => import("../../mesas/[campaignId]/vtt/_compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
+const LivroCodex = dynamic(() => import("@/app/mesas/[campaignId]/vtt/_compendio/LivroCodex").then((m) => m.LivroCodex), { ssr: false });
 
 let indiceDoCodex: Promise<IndiceReferencias> | null = null;
 

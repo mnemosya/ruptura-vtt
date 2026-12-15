@@ -1,4 +1,4 @@
-import "../../_design/switch-vtt.css";
+import "@/app/_design/switch-vtt.css";
 
 type Props = {
   checked: boolean;

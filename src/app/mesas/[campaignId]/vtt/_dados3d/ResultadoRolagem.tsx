@@ -23,8 +23,8 @@ import { CARGA_MAX_MS } from "./lancamento";
 import { Check, Chevron, Cross, Dice, DoubleCheck, Half, Warn } from "./icones";
 import { X } from "lucide-react";
 import "./seletor.css";
-import type { TableLogVisibility } from "../../../../../lib/table";
-import { ehEnter } from "../../../../_design/teclado";
+import type { TableLogVisibility } from "@/lib/table";
+import { ehEnter } from "@/app/_design/teclado";
 
 /* ---- tokens do design ------------------------------------------- */
 

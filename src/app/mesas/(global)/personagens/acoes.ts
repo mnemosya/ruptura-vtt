@@ -9,8 +9,8 @@
 
 import "server-only";
 import { revalidatePath } from "next/cache";
-import { resolveCampaignAccess } from "../../../../lib/campaign/access";
-import { cancelCharacterJoin, enterCharacterIntoCampaign } from "../../../../lib/character/storage";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { cancelCharacterJoin, enterCharacterIntoCampaign } from "@/lib/character/storage";
 
 type Resultado = { ok: true; entrouDireto?: boolean } | { ok: false; erro: string };
 

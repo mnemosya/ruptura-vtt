@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { BatteryCharging, Bomb, Crosshair, Expand, EyeOff, Minus, Plus, Scale, ShieldPlus, Split, Timer, Zap, type LucideIcon } from "lucide-react";
-import { SURTOS_SOBRECARGA } from "../../../../../lib/rulesetV12/ruptura";
-import { useDicaPortal } from "../../../../mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
+import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
+import { useDicaPortal } from "@/app/mesas/[campaignId]/vtt/_painel/ui/DicaPortal";
 import { JanelaFicha } from "./JanelaFicha";
 
 const ICONE: Record<string, LucideIcon> = {

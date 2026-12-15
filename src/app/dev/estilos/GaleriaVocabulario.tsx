@@ -23,16 +23,16 @@ import {
   Acoes, BarraAlvo, BarraRecurso, BotaoTecnico, Caption, Chip, Chips, Label,
   Modulo, Modulos, PainelTecnico, Pip, SecaoDossie, FaixaResultado,
   type Acento,
-} from "../../mesas/[campaignId]/vtt/_painel/ui/primitivas";
+} from "@/app/mesas/[campaignId]/vtt/_painel/ui/primitivas";
 import {
   EstadoCarregando, EstadoConectando, EstadoErro, EstadoIndisponivel, EstadoVazio,
-} from "../../mesas/[campaignId]/vtt/_painel/Estados";
+} from "@/app/mesas/[campaignId]/vtt/_painel/Estados";
 import {
   BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes,
-} from "../../mesas/[campaignId]/vtt/_painel/Diretorio";
-import { DialogoConfirmar, DialogoTexto } from "../../mesas/[campaignId]/vtt/_painel/ui/Dialogo";
-import { MenuAncorado } from "../../mesas/[campaignId]/vtt/_painel/ui/MenuAncorado";
-import { JanelaInterna } from "../../mesas/[campaignId]/vtt/_painel/ui/JanelaInterna";
+} from "@/app/mesas/[campaignId]/vtt/_painel/Diretorio";
+import { DialogoConfirmar, DialogoTexto } from "@/app/mesas/[campaignId]/vtt/_painel/ui/Dialogo";
+import { MenuAncorado } from "@/app/mesas/[campaignId]/vtt/_painel/ui/MenuAncorado";
+import { JanelaInterna } from "@/app/mesas/[campaignId]/vtt/_painel/ui/JanelaInterna";
 
 const SEM_EFEITO = () => {};
 

@@ -11,11 +11,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { ArrowLeft, Check, CornerDownRight, MoreHorizontal, NotebookPen, Pin, PinOff, Plus, Trash2 } from "lucide-react";
-import type { ConsoleApi } from "../../../../ficha/_console/types";
-import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArquivo } from "../../../../../lib/campaign/arquivoActions";
+import type { ConsoleApi } from "@/app/ficha/_console/types";
+import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArquivo } from "@/lib/campaign/arquivoActions";
 import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./janelas/organizador/editor/EditorBlocos";
 import { ContextoMencoes, NOME_TIPO, type AlvoMencao, type ContextoMencoesValor } from "./janelas/organizador/editor/mencoes";
-import { MenuContextoHud, type AncoraMenuHud } from "../../../../ficha/_console/panels/hud/MenuContextoHud";
+import { MenuContextoHud, type AncoraMenuHud } from "@/app/ficha/_console/panels/hud/MenuContextoHud";
 import { LeituraArquivo } from "./ArquivoTab";
 import { useDicaPortal } from "./ui/DicaPortal";
 import {

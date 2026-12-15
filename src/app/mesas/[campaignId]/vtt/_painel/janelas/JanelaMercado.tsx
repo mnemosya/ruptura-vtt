@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Character, ItemContent } from "../../../../../../lib/character";
-import { normalizeCharacter } from "../../../../../../lib/character";
-import { resumoDeCarga } from "../../../../../../lib/character/carga";
-import { ARS_CONTENT_ID, type ArsRegiao } from "../../../../../../lib/character/escalpos";
-import { catalogWithMarketEscalpos } from "../../../../../../lib/character/marketEscalpos";
-import { JanelaMercado as JanelaMercadoConsole } from "../../../../../ficha/_console/panels/hud/JanelaMercado";
-import { MercadoHud } from "../../../../../ficha/_console/panels/hud/MercadoHud";
-import { produtoDoModelo, saldoDoTexto } from "../../../../../ficha/_console/panels/InventarioPanel";
-import type { TermoDeRegra } from "../../../../../ficha/_console/types";
+import type { Character, ItemContent } from "@/lib/character";
+import { normalizeCharacter } from "@/lib/character";
+import { resumoDeCarga } from "@/lib/character/carga";
+import { ARS_CONTENT_ID, type ArsRegiao } from "@/lib/character/escalpos";
+import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
+import { JanelaMercado as JanelaMercadoConsole } from "@/app/ficha/_console/panels/hud/JanelaMercado";
+import { MercadoHud } from "@/app/ficha/_console/panels/hud/MercadoHud";
+import { produtoDoModelo, saldoDoTexto } from "@/app/ficha/_console/panels/InventarioPanel";
+import type { TermoDeRegra } from "@/app/ficha/_console/types";
 import { abrirConsoleAction, carregarCatalogosConsoleAction, comprarNoMercadoAction, definirSaldoAction } from "../acoes/consolePainel";
-import { listarPersonagensDaMesaAction, type PersonagemDaMesa } from "../../_acoes/campanhaActions";
+import { listarPersonagensDaMesaAction, type PersonagemDaMesa } from "@/app/mesas/[campaignId]/vtt/_acoes/campanhaActions";
 
 export function JanelaMercado({ campaignId, produtoInicial, onFechar }: {
   campaignId: string;

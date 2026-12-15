@@ -17,15 +17,15 @@
  * Desfazer devolve exatamente o que aquela troca cobrou.
  */
 
-import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "../../../../../../lib/character/storage";
-import { normalizeCharacter, type CharacterRulesPayload } from "../../../../../../lib/character";
-import { d4DeExcesso, receberSobrecarga } from "../../../../../../lib/character/overload";
-import { limiteSobrecarga } from "../../../../../../lib/character/rupturaV12";
-import { getCharacterRules } from "../../../../../../lib/content";
-import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "../../../../../../lib/dice";
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
-import { addLog } from "../../../../../../lib/table/storage";
-import type { TableLogEntry } from "../../../../../../lib/table";
+import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
+import { normalizeCharacter, type CharacterRulesPayload } from "@/lib/character";
+import { d4DeExcesso, receberSobrecarga } from "@/lib/character/overload";
+import { limiteSobrecarga } from "@/lib/character/rupturaV12";
+import { getCharacterRules } from "@/lib/content";
+import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "@/lib/dice";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { addLog } from "@/lib/table/storage";
+import type { TableLogEntry } from "@/lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 
 type P = Record<string, unknown>;

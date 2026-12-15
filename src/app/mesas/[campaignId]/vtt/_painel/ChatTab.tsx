@@ -21,8 +21,8 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronsDown, ImagePlus, Pin } from "lucide-react";
-import { useCampaignSession } from "../../_shell/CampaignRealtimeProvider";
-import type { TableLogVisibility } from "../../../../../lib/table";
+import { useCampaignSession } from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
+import type { TableLogVisibility } from "@/lib/table";
 import {
   contarNaoLidos,
   estaNoFim,
@@ -42,7 +42,7 @@ import { enviarMensagemChatAction, excluirCardAction, fixarCardAction, lerContex
 import { ItemFeedComMenu, cardTemMenu, resumoDoCartao, type AcoesMenuCard } from "./feed/MenuCard";
 import { DialogoConfirmar } from "./ui/Dialogo";
 import { cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction } from "../_acoes/imageActions";
-import { ImagemRecusadaError, enviarParaUrlAssinada, prepararImagem, validarArquivo } from "../../../../../lib/vtt/imagePreparation";
+import { ImagemRecusadaError, enviarParaUrlAssinada, prepararImagem, validarArquivo } from "@/lib/vtt/imagePreparation";
 import { lerContextoRolagemAction, registrarRolagemLivreAction, registrarRolagemPericiaAction, type FichaRolagem } from "./acoes/rolagemPainel";
 import { lerComandoRolagem, type ComandoRolagem } from "./feed/comandoRolagem";
 import { lerComandoPericia, type ComandoPericia } from "./feed/comandoPericia";
@@ -57,10 +57,10 @@ import { registrarDefesaAction, resolverDanoAction } from "./acoes/ataquePainel"
 import { desfazerSobrecargaRolagemAction, usarSobrecargaRolagemAction } from "./acoes/sobrecargaTroca";
 import { DEFESAS_CARTAO, type EscolhaDefesa } from "./feed/AttackWorkflowCard";
 import type { CartaoAtaque } from "./feed/contratos";
-import { FACES_DO_TESTE } from "../../../../../lib/dice";
+import { FACES_DO_TESTE } from "@/lib/dice";
 import { prepararAcaoChatAction } from "./acoes/comandosChat";
 import { EstadoErro, EstadoVazio } from "./Estados";
-import { EnvioImagem } from "../../../../ficha/_console/EnvioImagem";
+import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
 
 /** Acento das rolagens feitas pelo chat — o mesmo ciano do composer. */
 /**

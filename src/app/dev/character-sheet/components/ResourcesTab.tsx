@@ -19,7 +19,7 @@ import {
   type DerivedDefinition,
   type DerivedStats,
   type PendingRuptureChoice,
-} from "../../../../lib/character";
+} from "@/lib/character";
 
 const RECURSO_MAXIMO_IDS = ["pv_max", "pe_max", "mana_max", "integridade_max"] as const;
 const OUTROS_DERIVADOS_IDS = ["reacoes_por_rodada", "andar_m", "correr_m", "pa_max"] as const;

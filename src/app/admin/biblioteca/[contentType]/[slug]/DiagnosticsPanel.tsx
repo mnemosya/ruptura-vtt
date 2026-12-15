@@ -1,5 +1,5 @@
-import type { CampoDesconhecido, Referencia, ResultadoValidacao } from "../../../../../lib/contentSchema";
-import { formatarValor } from "../../labels";
+import type { CampoDesconhecido, Referencia, ResultadoValidacao } from "@/lib/contentSchema";
+import { formatarValor } from "@/app/admin/biblioteca/labels";
 
 function ValidationList({ validacao }: { validacao: ResultadoValidacao }) {
   if (validacao.erros.length === 0 && validacao.avisos.length === 0 && validacao.infos.length === 0) {

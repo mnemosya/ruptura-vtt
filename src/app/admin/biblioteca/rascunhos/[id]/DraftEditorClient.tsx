@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { OpcoesDeRegras } from "../../../../../lib/contentSchema/characterRuleOptions";
-import type { CamposCapitulo, CamposItem, CamposMagia, CamposRuna, CamposTalento, ContentDraftRow } from "../../../../../lib/contentSchema/draftTypes";
-import { CONTENT_TYPE_REGISTRY } from "../../../../../lib/contentSchema/contentTypeRegistry";
-import { atualizarRascunho, excluirRascunho } from "../../../../../lib/contentSchema/draftServerActions";
-import type { BaseDocumentoStatus, DraftEfeitosPreservados } from "../../../../../lib/contentSchema/draftView";
+import type { OpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
+import type { CamposCapitulo, CamposItem, CamposMagia, CamposRuna, CamposTalento, ContentDraftRow } from "@/lib/contentSchema/draftTypes";
+import { CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema/contentTypeRegistry";
+import { atualizarRascunho, excluirRascunho } from "@/lib/contentSchema/draftServerActions";
+import type { BaseDocumentoStatus, DraftEfeitosPreservados } from "@/lib/contentSchema/draftView";
 import { CamposCapituloSection } from "../_shared/CamposCapituloSection";
 import { CamposComunsSection } from "../_shared/CamposComunsSection";
 import { CamposItemSection } from "../_shared/CamposItemSection";

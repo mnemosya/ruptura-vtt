@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { CLASSES_ACERVO, dossieClasse, type DossieClasse, type RankDossie } from "../acervo/classes";
-import { useClassePublicada } from "../../../../../ficha/_console/useClassePublicada";
+import { useClassePublicada } from "@/app/ficha/_console/useClassePublicada";
 import { vertentePorNome } from "../acervo/vertentes";
 import { BotaoCodex, BotaoEscolha, CabecalhoCodex, IndiceCodex, RuleText, SecHead, Shell, useAtalhoCodex, useIndiceAtivo, type ItemIndice } from "../Codex";
 import { Mono } from "../ui";
 import { CartaoDossie } from "./CartaoDossie";
-import type { DraftV12 } from "../../../../../../lib/rulesetV12";
+import type { DraftV12 } from "@/lib/rulesetV12";
 
 const meta = (id: string) => CLASSES_ACERVO.find((c) => c.id === id) ?? CLASSES_ACERVO[0];
 

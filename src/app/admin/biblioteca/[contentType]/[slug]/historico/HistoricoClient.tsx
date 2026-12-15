@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ContentChangelogRow } from "../../../../../../lib/contentSchema/changelogQueries";
-import { compararPublicado } from "../../../../../../lib/contentSchema/publishDiff";
-import { buttonStyle, sectionStyle } from "../../../rascunhos/_shared/formStyles";
-import { DiffView } from "../../../rascunhos/_shared/DiffView";
-import { dataDaMesa, dataHoraDaMesa } from "../../../../../../lib/datas";
+import type { ContentChangelogRow } from "@/lib/contentSchema/changelogQueries";
+import { compararPublicado } from "@/lib/contentSchema/publishDiff";
+import { buttonStyle, sectionStyle } from "@/app/admin/biblioteca/rascunhos/_shared/formStyles";
+import { DiffView } from "@/app/admin/biblioteca/rascunhos/_shared/DiffView";
+import { dataDaMesa, dataHoraDaMesa } from "@/lib/datas";
 
 const CHANGE_LABEL: Record<ContentChangelogRow["change_type"], string> = {
   created: "Criado",

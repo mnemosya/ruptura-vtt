@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { heartbeatOnlineSession, type OnlineSession } from "../../../../lib/campaign/onlineSessionActions";
+import { heartbeatOnlineSession, type OnlineSession } from "@/lib/campaign/onlineSessionActions";
 import { useCampaignSession } from "./CampaignRealtimeProvider";
 import { SessionTimeoutDialog } from "./SessionTimeoutDialog";
 

@@ -23,7 +23,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ConsoleNoVtt, precarregarConsole } from "../vtt/_painel/janelas/ConsoleNoVtt";
-import type { PedidoAberturaConsole } from "../../../ficha/_console/ConsoleCloseContext";
+import type { PedidoAberturaConsole } from "@/app/ficha/_console/ConsoleCloseContext";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "../vtt/_dominio/targets";
 
 interface ApiConsoleDaMesa {

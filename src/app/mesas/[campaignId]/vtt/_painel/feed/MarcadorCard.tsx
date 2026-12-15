@@ -19,7 +19,7 @@
 import { CartaoBase } from "../ui/CartaoBase";
 import { CircleDot } from "lucide-react";
 import type { CartaoMarcador } from "./contratos";
-import { ROTULO_TIPO, SELO_CONCLUSAO } from "../../_dominio/marcadores";
+import { ROTULO_TIPO, SELO_CONCLUSAO } from "@/app/mesas/[campaignId]/vtt/_dominio/marcadores";
 
 type EstadoSegmento = "cheio" | "novo" | "saiu" | "vazio";
 

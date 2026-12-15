@@ -10,10 +10,10 @@
  */
 
 import { useMemo, useState } from "react";
-import { escolhasDoAvancoV12, etapasProgressaoV12, type DraftAvancoV12, type PartidaProgressaoV12, type RankingV12 } from "../../../../../lib/rulesetV12";
+import { escolhasDoAvancoV12, etapasProgressaoV12, type DraftAvancoV12, type PartidaProgressaoV12, type RankingV12 } from "@/lib/rulesetV12";
 import type { CatalogosCriacaoV12 } from "../_acoes/criacaoV12Actions";
 import { avancarRankingV12Action } from "../_acoes/evolucaoV12Actions";
-import { oxanium } from "../../../../_design/oxanium";
+import { oxanium } from "@/app/_design/oxanium";
 import { BarraTopo } from "./Forja";
 import { ProgressaoFluxo } from "./progressao/ProgressaoFluxo";
 import { REGIOES } from "./acervo/regioes";

@@ -16,7 +16,7 @@
  * "fechar o Console" significa (aqui, `router.back()`).
  */
 
-import { FichaPageContent, type FichaPageContentParams } from "../../../ficha/FichaPageContent";
+import { FichaPageContent, type FichaPageContentParams } from "@/app/ficha/FichaPageContent";
 import { ConsoleModalWrapper } from "./ConsoleModalWrapper";
 
 interface PageProps {

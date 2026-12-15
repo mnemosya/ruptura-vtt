@@ -28,8 +28,8 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, RotateCw, TriangleAlert } from "lucide-react";
-import { logError } from "../../../lib/logger";
-import { eErroDeChunk } from "../../_boundaries/erroDeChunk";
+import { logError } from "@/lib/logger";
+import { eErroDeChunk } from "@/app/_boundaries/erroDeChunk";
 
 export default function VttError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {

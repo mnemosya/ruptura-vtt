@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado } from "../../../../../lib/vtt/imagePreparation";
-import { cancelarUploadAction, definirImagemCompanheiroAction, finalizarUploadCompanheiroAction, lerImagemCompanheiroAction, reservarUploadAction } from "../../../../mesas/[campaignId]/vtt/_acoes/imageActions";
+import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado } from "@/lib/vtt/imagePreparation";
+import { cancelarUploadAction, definirImagemCompanheiroAction, finalizarUploadCompanheiroAction, lerImagemCompanheiroAction, reservarUploadAction } from "@/app/mesas/[campaignId]/vtt/_acoes/imageActions";
 
 type Mesa = { campaignId: string; characterId: string } | null | undefined;
 type Recorte = { x: number; y: number; tamanho: number };

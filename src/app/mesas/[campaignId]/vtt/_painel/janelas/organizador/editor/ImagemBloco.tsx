@@ -13,8 +13,8 @@ import { ImageIcon, ImageUp, Trash2, X } from "lucide-react";
 import { MenuContexto, type MenuContextoEstado } from "../MenuContexto";
 import {
   assinarImagensAction, cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction,
-} from "../../../../_acoes/imageActions";
-import { enviarParaUrlAssinada, prepararImagem, validarArquivo } from "../../../../../../../../lib/vtt/imagePreparation";
+} from "@/app/mesas/[campaignId]/vtt/_acoes/imageActions";
+import { enviarParaUrlAssinada, prepararImagem, validarArquivo } from "@/lib/vtt/imagePreparation";
 import type { TamanhoImagem } from "./extensoes";
 
 export const ContextoImagem = createContext<{ campaignId: string; editavel: boolean }>({ campaignId: "", editavel: false });

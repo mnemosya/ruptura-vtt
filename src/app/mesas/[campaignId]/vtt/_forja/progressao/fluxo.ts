@@ -7,7 +7,7 @@
  * Puro: não guarda estado nem fala com o servidor. As regras (o que falta,
  * a base de cada Ranking) continuam em `etapasProgressaoV12`.
  */
-import type { EtapaProgressaoV12, RankingV12 } from "../../../../../../lib/rulesetV12";
+import type { EtapaProgressaoV12, RankingV12 } from "@/lib/rulesetV12";
 
 export type TipoPasso = "entrada" | "subclasse" | "ganhos" | "atributo" | "vertente" | "pericias";
 

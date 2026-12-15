@@ -3,7 +3,7 @@
 import { REGIOES } from "./acervo/regioes";
 import { CLASSES_ACERVO } from "./acervo/classes";
 import { VERTENTES_ACERVO } from "./acervo/vertentes";
-import type { DraftV12 } from "../../../../../lib/rulesetV12";
+import type { DraftV12 } from "@/lib/rulesetV12";
 
 /**
  * O personagem projetado como registro holográfico. Instável (cinza,

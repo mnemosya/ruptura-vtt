@@ -49,11 +49,11 @@ import {
   type ContextoRolagem,
   type FichaRolagem,
 } from "../_painel/acoes/rolagemPainel";
-import type { TableLogVisibility } from "../../../../../lib/table";
-import { FACES_DO_TESTE } from "../../../../../lib/dice/types";
+import type { TableLogVisibility } from "@/lib/table";
+import { FACES_DO_TESTE } from "@/lib/dice/types";
 import { useDicaPortal } from "../_painel/ui/DicaPortal";
 import "./rolador-e.css";
-import { ehEnter } from "../../../../_design/teclado";
+import { ehEnter } from "@/app/_design/teclado";
 
 /* Tokens do design, faixas de margem e as peças de RESULTADO moram em
    `ResultadoRolagem.tsx` — o Console do Personagem desenha o resultado

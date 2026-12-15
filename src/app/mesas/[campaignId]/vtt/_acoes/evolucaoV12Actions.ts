@@ -13,12 +13,12 @@
  */
 
 import "server-only";
-import { resolveCampaignAccess } from "../../../../../lib/campaign/access";
-import { resolveEffectiveList } from "../../../../../lib/campaignContent/resolveEffectiveContent";
-import { advanceCharacterRankingV2, getCharacter, getCharacterForCampaign } from "../../../../../lib/character/storage";
-import { getCurrentUser } from "../../../../../lib/auth/session";
-import { getCharacterRules } from "../../../../../lib/content";
-import type { Character, CharacterRulesPayload } from "../../../../../lib/character/types";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { resolveEffectiveList } from "@/lib/campaignContent/resolveEffectiveContent";
+import { advanceCharacterRankingV2, getCharacter, getCharacterForCampaign } from "@/lib/character/storage";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getCharacterRules } from "@/lib/content";
+import type { Character, CharacterRulesPayload } from "@/lib/character/types";
 import {
   advancementPackageV12,
   applyAdvancementV12,
@@ -32,7 +32,7 @@ import {
   type RankAdvancementV12,
   type RankingV12,
   type SubclassContentV12,
-} from "../../../../../lib/rulesetV12";
+} from "@/lib/rulesetV12";
 
 export interface ResultadoAcao<T = undefined> {
   ok: boolean;

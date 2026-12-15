@@ -28,8 +28,8 @@ import {
   type ComparacaoAberta,
   type ConteudoDaCampanha,
   type RascunhoAberto,
-} from "../../_acoes/campanhaActions";
-import { TIPOS_DE_CONTEUDO } from "../../_acoes/tiposDeConteudo";
+} from "@/app/mesas/[campaignId]/vtt/_acoes/campanhaActions";
+import { TIPOS_DE_CONTEUDO } from "@/app/mesas/[campaignId]/vtt/_acoes/tiposDeConteudo";
 
 type Vista =
   | { tipo: "lista" }

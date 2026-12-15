@@ -6,10 +6,10 @@
  */
 
 import { notFound } from "next/navigation";
-import { getOpcoesDeRegras } from "../../../../../lib/contentSchema/characterRuleOptions";
-import { getDraftById } from "../../../../../lib/contentSchema/draftQueries";
-import { construirDraftViewModel } from "../../../../../lib/contentSchema/draftView";
-import { listConditions } from "../../../../../lib/content/queries";
+import { getOpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
+import { getDraftById } from "@/lib/contentSchema/draftQueries";
+import { construirDraftViewModel } from "@/lib/contentSchema/draftView";
+import { listConditions } from "@/lib/content/queries";
 import { DraftEditorClient } from "./DraftEditorClient";
 
 export const dynamic = "force-dynamic";

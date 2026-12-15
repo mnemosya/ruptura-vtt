@@ -2,9 +2,9 @@
 
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { Eye, Lock, Minus, Plus, Users } from "lucide-react";
-import "../../../../mesas/[campaignId]/vtt/_tema/janelas-f.css";
-import type { TableLogVisibility } from "../../../../../lib/table";
-import { RollButton, VISIBILIDADES } from "../../../../mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import "@/app/mesas/[campaignId]/vtt/_tema/janelas-f.css";
+import type { TableLogVisibility } from "@/lib/table";
+import { RollButton, VISIBILIDADES } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
 import { JanelaFicha } from "./JanelaFicha";
 
 const ICONE_VISIB: Record<TableLogVisibility, ReactNode> = {

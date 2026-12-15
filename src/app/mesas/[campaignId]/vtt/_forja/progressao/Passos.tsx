@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties, type ReactNode } from "react";
 import { Maximize2, X, Zap } from "lucide-react";
 import { createPortal } from "react-dom";
-import type { CatalogosCriacaoV12 } from "../../_acoes/criacaoV12Actions";
+import type { CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
 import {
   ATRIBUTO_MAXIMO_V12,
   NIVEL_MAXIMO_VERTENTE_V12,
@@ -14,11 +14,11 @@ import {
   type DraftAvancoV12,
   type EtapaProgressaoV12,
   type FeatureV12,
-} from "../../../../../../lib/rulesetV12";
+} from "@/lib/rulesetV12";
 import { VERTENTES_ACERVO } from "../acervo/vertentes";
 import { ArteSubclasse, type Acao } from "./Partes";
 import { TextoMd } from "./TextoMd";
-import { useCamada } from "../../../../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 
 type Catalogos = Pick<CatalogosCriacaoV12, "subclasses" | "pericias">;
 export interface PropsPasso {

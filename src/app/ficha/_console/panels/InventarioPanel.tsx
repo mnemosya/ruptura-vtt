@@ -1,9 +1,9 @@
 "use client";
-import { itemDescription } from "../../../../lib/character/itemDescription";
-import { ammunitionType } from "../../../../lib/character/ammunitionType";
-import { itemDisplayName } from "../../../../lib/character/itemDisplayName";
-import { itemPropertyPresentation } from "../../../../lib/character/itemPropertyPresentation";
-import { ehMochilaMk } from "../../../../lib/character/backpacks";
+import { itemDescription } from "@/lib/character/itemDescription";
+import { ammunitionType } from "@/lib/character/ammunitionType";
+import { itemDisplayName } from "@/lib/character/itemDisplayName";
+import { itemPropertyPresentation } from "@/lib/character/itemPropertyPresentation";
+import { ehMochilaMk } from "@/lib/character/backpacks";
 
 /**
  * Aba INVENTÁRIO — a lista de itens do personagem, com detalhe ao lado.
@@ -28,10 +28,10 @@ import { ehMochilaMk } from "../../../../lib/character/backpacks";
  */
 
 import { useCallback, useState, type ReactNode } from "react";
-import { espacosDaInstancia, espacosDoItem } from "../../../../lib/character/carga";
-import { ocupacao } from "../../../../lib/character/supportLoadout";
-import { ataqueCorpoACorpo, somarCorpoNoDano } from "../../../../lib/character/attackWeapon";
-import type { InventoryItemInstance, ItemContent, ItemLoadoutState } from "../../../../lib/character";
+import { espacosDaInstancia, espacosDoItem } from "@/lib/character/carga";
+import { ocupacao } from "@/lib/character/supportLoadout";
+import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
+import type { InventoryItemInstance, ItemContent, ItemLoadoutState } from "@/lib/character";
 import { TextoComRegras } from "../TextoComRegras";
 import { itemCabeNoSlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
@@ -40,12 +40,12 @@ import { CabecalhoModulo } from "./CabecalhoModulo";
 import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "./inventario/InventarioHud";
 import { MercadoHud, type ProdutoHud } from "./hud/MercadoHud";
 import { JanelaMercado } from "./hud/JanelaMercado";
-import { marketEscalpoParents } from "../../../../lib/character/marketEscalpos";
-import { ARS_CONTENT_ID, ARS_REGIOES, type ArsRegiao } from "../../../../lib/character/escalpos";
+import { marketEscalpoParents } from "@/lib/character/marketEscalpos";
+import { ARS_CONTENT_ID, ARS_REGIOES, type ArsRegiao } from "@/lib/character/escalpos";
 import { Wrench } from "lucide-react";
-import { ehObjetoDeHandout } from "../../../../lib/campaign/handoutItem";
-import { lerNaMesa } from "../../../mesas/[campaignId]/vtt/_handouts/mime";
-import { dadosEscalpo } from "../../../../lib/character/escalpoPresentation";
+import { ehObjetoDeHandout } from "@/lib/campaign/handoutItem";
+import { lerNaMesa } from "@/app/mesas/[campaignId]/vtt/_handouts/mime";
+import { dadosEscalpo } from "@/lib/character/escalpoPresentation";
 
 /**
  * Categoria → VERTENTE. A cor de um item é a vertente dele, e essa

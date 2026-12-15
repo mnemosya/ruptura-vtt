@@ -48,8 +48,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { VeuDeEntrada } from "../_global/VeuDeEntrada";
-import { getCurrentUser } from "../../../lib/auth/session";
-import { readAppearOffline } from "../../../lib/campaign/presencePreferenceActions";
+import { getCurrentUser } from "@/lib/auth/session";
+import { readAppearOffline } from "@/lib/campaign/presencePreferenceActions";
 import { GlobalShell } from "../_global/GlobalShell";
 import { contagensDoMenu } from "../_global/contagens";
 import { ChegadaDoLogin } from "../_global/ChegadaDoLogin";

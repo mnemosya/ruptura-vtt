@@ -27,12 +27,12 @@
  * `scripts/test-vtt-painel-feed.ts`.
  */
 
-import type { TableLogEntry, TableLogVisibility } from "../../../../../../lib/table";
+import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
 /* Type-only: some na compilação, então o módulo continua PURO (o teste
    em node nunca carrega o componente). É o que evita duplicar a união
    das seis faixas em dois lugares que precisariam mudar juntos. */
-import type { ResultKey } from "../../_dados3d/ResultadoRolagem";
-import { lerClassificacaoMargem } from "../../../../../../lib/dice/types";
+import type { ResultKey } from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
+import { lerClassificacaoMargem } from "@/lib/dice/types";
 
 /** Versão do contrato de card. Sobe quando a FORMA de um card muda de um jeito que o render antigo não entenderia. */
 export const SCHEMA_VERSION_CARTAO = 1;

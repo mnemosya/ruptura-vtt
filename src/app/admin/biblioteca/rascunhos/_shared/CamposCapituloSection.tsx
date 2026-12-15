@@ -19,8 +19,8 @@
  */
 
 import { useId, useState } from "react";
-import type { BlocoCapitulo, CamposCapitulo } from "../../../../../lib/contentSchema/draftTypes";
-import { buscarConteudoParaVinculoCapitulo, type ItemBuscaVinculo } from "../../../../../lib/contentSchema/bookDragServerActions";
+import type { BlocoCapitulo, CamposCapitulo } from "@/lib/contentSchema/draftTypes";
+import { buscarConteudoParaVinculoCapitulo, type ItemBuscaVinculo } from "@/lib/contentSchema/bookDragServerActions";
 import { buttonStyle, inputStyle, labelStyle, sectionStyle } from "./formStyles";
 
 const DRAG_MIME = "application/x-ruptura-book-entity";

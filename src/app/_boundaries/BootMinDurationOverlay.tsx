@@ -61,8 +61,8 @@
  * assistente de personagem) que navegam pra FORA da casca atual.
  */
 import { useEffect, useRef, useState } from "react";
-import { useNavPending } from "../_design/NavPending";
-import { BOOT_MIN_VISIBLE_MS, BOOT_OVERLAY_DELAY_MS } from "../_design/bootTiming";
+import { useNavPending } from "@/app/_design/NavPending";
+import { BOOT_MIN_VISIBLE_MS, BOOT_OVERLAY_DELAY_MS } from "@/app/_design/bootTiming";
 import { BootPanel } from "./BootPanel";
 
 export function BootMinDurationOverlay({ label }: { label: string }) {

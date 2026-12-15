@@ -3,8 +3,8 @@
 import { BookOpen, ChevronRight, Cpu, Crosshair, Handshake, HatGlasses, HeartPulse, Shield, Swords } from "lucide-react";
 import { ICONES_CLASSE } from "../tabs";
 import type { ConsoleApi } from "../types";
-import type { ClassContentV12, SubclassContentV12 } from "../../../../lib/rulesetV12/contracts";
-import { progression, readClassPlay, reached } from "../../../../lib/character/classManagement";
+import type { ClassContentV12, SubclassContentV12 } from "@/lib/rulesetV12/contracts";
+import { progression, readClassPlay, reached } from "@/lib/character/classManagement";
 import { TextoComRegras } from "../TextoComRegras";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { ClassOperations } from "./classe/ClassOperations";

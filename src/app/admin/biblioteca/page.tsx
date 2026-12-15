@@ -4,8 +4,8 @@
  * no layout pai (`../layout.tsx`); esta página só assume que já passou.
  */
 
-import type { ContentType } from "../../../lib/content";
-import { getManifestDiagnostics, listContentDocumentsForAdmin, type AdminStatusFiltro } from "../../../lib/contentSchema";
+import type { ContentType } from "@/lib/content";
+import { getManifestDiagnostics, listContentDocumentsForAdmin, type AdminStatusFiltro } from "@/lib/contentSchema";
 import { ContentTable } from "./ContentTable";
 import { ListFilters } from "./ListFilters";
 import { ManifestPanel } from "./ManifestPanel";

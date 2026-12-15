@@ -7,8 +7,8 @@
  */
 
 import { notFound } from "next/navigation";
-import { isDraftContentType } from "../../../../../../../lib/contentSchema/draftTypes";
-import { diagnosticarConversaoLegado } from "../../../../../../../lib/contentSchema/legacyConversionServerActions";
+import { isDraftContentType } from "@/lib/contentSchema/draftTypes";
+import { diagnosticarConversaoLegado } from "@/lib/contentSchema/legacyConversionServerActions";
 import { LegadoConversaoClient } from "./LegadoConversaoClient";
 
 export const dynamic = "force-dynamic";

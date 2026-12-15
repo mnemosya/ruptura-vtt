@@ -1,7 +1,7 @@
 "use client";
 
-import type { OpcoesDeRegras } from "../../../../../lib/contentSchema/characterRuleOptions";
-import type { CamposTalento, CamposTalentoNivel } from "../../../../../lib/contentSchema/draftTypes";
+import type { OpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
+import type { CamposTalento, CamposTalentoNivel } from "@/lib/contentSchema/draftTypes";
 import { EffectsEditorSection } from "./EffectsEditorSection";
 import { inputStyle, labelStyle, sectionStyle } from "./formStyles";
 import { RequisitosEditor } from "./RequisitosEditor";

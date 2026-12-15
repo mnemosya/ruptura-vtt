@@ -12,12 +12,12 @@
  */
 
 import { gravarEstiloTokenAction } from "../_acoes/estiloTokenActions";
-import type { EstiloToken } from "../../../../../lib/vtt/estiloToken";
-import { JanelaRetratoToken } from "../../../../ficha/_console/JanelaRetratoToken";
+import type { EstiloToken } from "@/lib/vtt/estiloToken";
+import { JanelaRetratoToken } from "@/app/ficha/_console/JanelaRetratoToken";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { CatalogosCriacaoV12 } from "../_acoes/criacaoV12Actions";
-import { ANTECEDENTE_PERSONALIZADO_ID, RANKINGS_V12, REGIOES_V12, escolhasDoAvancoV12, perfisAtributosV12, resolveClassResourceV12, type AttributeIdV12, type ClassContentV12, type DraftV12, type RankingV12, type RegiaoIdV12 } from "../../../../../lib/rulesetV12";
-import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado, type ImagemPreparada } from "../../../../../lib/vtt/imagePreparation";
+import { ANTECEDENTE_PERSONALIZADO_ID, RANKINGS_V12, REGIOES_V12, escolhasDoAvancoV12, perfisAtributosV12, resolveClassResourceV12, type AttributeIdV12, type ClassContentV12, type DraftV12, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
+import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { cancelarUploadAction, definirAvatarPersonagemAction, finalizarUploadAvatarAction, reservarUploadAction } from "../_acoes/imageActions";
 import { enviarAvatarPessoalAction } from "../_acoes/avatarPessoalActions";
 import { REGIOES } from "./acervo/regioes";
@@ -26,8 +26,8 @@ import { VERTENTES_ACERVO } from "./acervo/vertentes";
 import { Carrossel } from "./Carrossel";
 import { Holograma } from "./Holograma";
 import { Key, Mono, Panel, Seg } from "./ui";
-import { oxanium } from "../../../../_design/oxanium";
-import { MarcaRuptura } from "../../../../_design/Marca";
+import { oxanium } from "@/app/_design/oxanium";
+import { MarcaRuptura } from "@/app/_design/Marca";
 import { AVATAR_PADRAO, PASSOS, RANKING_INICIAL, type SetDraft } from "./tipos";
 import { PASSO_DO_CAMPO, useCriacao, type Criacao } from "./useCriacao";
 import { RegiaoLateral } from "./passos/Regiao";

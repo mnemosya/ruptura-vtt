@@ -45,9 +45,9 @@ import { type MapaTerreno, dentroDoMapa, pegadaBloqueada } from "../_dominio/mov
 import { pegadaEfetiva, projetarPegada, pegadasSobrepoem } from "../_dominio/pegada";
 import { type LadoToken, type VertenteToken } from "../_dominio/tokenApresentacao";
 import { GAP_LATERAL } from "../_ferramentas/janelasPreferencias";
-import { prepararRecorteQuadrado, type ImagemPreparada } from "../../../../../lib/vtt/imagePreparation";
-import { EnvioImagem } from "../../../../ficha/_console/EnvioImagem";
-import { ehEnter } from "../../../../_design/teclado";
+import { prepararRecorteQuadrado, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
+import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
+import { ehEnter } from "@/app/_design/teclado";
 
 export interface ValoresFormularioToken {
   nome: string;

@@ -1,6 +1,6 @@
-import { assertDevRouteAllowed } from "../../../../lib/dev/guard";
-import { GlobalShell } from "../../../mesas/_global/GlobalShell";
-import ContaClient from "../../../mesas/(global)/conta/ContaClient";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { GlobalShell } from "@/app/mesas/_global/GlobalShell";
+import ContaClient from "@/app/mesas/(global)/conta/ContaClient";
 
 export const dynamic = "force-dynamic";
 

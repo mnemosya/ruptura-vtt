@@ -7,10 +7,10 @@ import { BotaoCodex, BotaoEscolha, IndiceCodex, SecHead, Shell, useAtalhoCodex, 
 import { Key, Mono } from "../ui";
 import { CartaoDossie } from "./CartaoDossie";
 import type { SetDraft } from "../tipos";
-import type { DraftV12 } from "../../../../../../lib/rulesetV12";
-import { oxanium } from "../../../../../_design/oxanium";
-import { useCamada } from "../../../../../_design/camadas";
-import type { RegiaoIdV12 } from "../../../../../../lib/rulesetV12/contracts";
+import type { DraftV12 } from "@/lib/rulesetV12";
+import { oxanium } from "@/app/_design/oxanium";
+import { useCamada } from "@/app/_design/camadas";
+import type { RegiaoIdV12 } from "@/lib/rulesetV12/contracts";
 
 const reg = (id: string) => REGIOES.find((r) => r.id === id) ?? REGIOES[0];
 

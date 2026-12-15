@@ -14,16 +14,16 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { useCamada } from "../../../../../_design/camadas";
+import { useCamada } from "@/app/_design/camadas";
 import { createPortal } from "react-dom";
-import { Forja } from "../../_forja/Forja";
-import { VeuForja } from "../../_forja/VeuForja";
-import { oxanium } from "../../../../../_design/oxanium";
-import { lerCatalogosCriacaoV12Action, type CatalogosCriacaoV12 } from "../../_acoes/criacaoV12Actions";
-import type { PersonagemACompletar } from "../../_shell/JanelasDaMesa";
-import "../../_forja/forja.css";
+import { Forja } from "@/app/mesas/[campaignId]/vtt/_forja/Forja";
+import { VeuForja } from "@/app/mesas/[campaignId]/vtt/_forja/VeuForja";
+import { oxanium } from "@/app/_design/oxanium";
+import { lerCatalogosCriacaoV12Action, type CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
+import type { PersonagemACompletar } from "@/app/mesas/[campaignId]/vtt/_shell/JanelasDaMesa";
+import "@/app/mesas/[campaignId]/vtt/_forja/forja.css";
 // A janela de recorte do avatar é a mesma da ficha, estilizada no Console.
-import "../../../../../_design/console.css";
+import "@/app/_design/console.css";
 
 export function JanelaNovoPersonagem({
   campaignId,

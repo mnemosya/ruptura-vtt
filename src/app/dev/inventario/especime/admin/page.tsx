@@ -1,4 +1,4 @@
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 
 import { Especime } from "../Especime";
 

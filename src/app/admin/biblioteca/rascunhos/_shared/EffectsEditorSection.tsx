@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { diagnosticarEfeitoEditavel } from "../../../../../lib/contentSchema/effectDiagnostics";
-import { getEfeitoTipoDefinition } from "../../../../../lib/contentSchema/effectTypeRegistry";
-import { novoEfeitoEditavel, TIPOS_EFEITO_EDITAVEL, CADENCIAS_USO_TALENTO, type EfeitoEditavel, type TipoEfeitoEditavel } from "../../../../../lib/contentSchema/effectDraftTypes";
-import type { OpcoesDeRegras } from "../../../../../lib/contentSchema/characterRuleOptions";
+import { diagnosticarEfeitoEditavel } from "@/lib/contentSchema/effectDiagnostics";
+import { getEfeitoTipoDefinition } from "@/lib/contentSchema/effectTypeRegistry";
+import { novoEfeitoEditavel, TIPOS_EFEITO_EDITAVEL, CADENCIAS_USO_TALENTO, type EfeitoEditavel, type TipoEfeitoEditavel } from "@/lib/contentSchema/effectDraftTypes";
+import type { OpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
 import { buttonStyle, inputStyle, labelStyle, sectionStyle } from "./formStyles";
 import { DuracaoEditor } from "./DuracaoEditor";
 import { EfeitoCamposPorTipo } from "./EfeitoCamposPorTipo";
-import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_LABEL, MODO_AUTOMACAO_SIMBOLO } from "../../labels";
-import { GATILHOS_INICIAIS, ALVOS_INICIAIS } from "../../../../../lib/contentSchema/effectDraftTypes";
+import { MODO_AUTOMACAO_COR, MODO_AUTOMACAO_LABEL, MODO_AUTOMACAO_SIMBOLO } from "@/app/admin/biblioteca/labels";
+import { GATILHOS_INICIAIS, ALVOS_INICIAIS } from "@/lib/contentSchema/effectDraftTypes";
 
 export const LABEL_TIPO: Record<TipoEfeitoEditavel, string> = {
   dano: "Dano",

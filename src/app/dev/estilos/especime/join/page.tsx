@@ -5,9 +5,9 @@
  * "Convite"). `?tela=` escolhe qual.
  */
 
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
-import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem, TelaJoinVerificando } from "../../../../join/[token]/JoinTelas";
-import "../../../../_design/auth.css";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem, TelaJoinVerificando } from "@/app/join/[token]/JoinTelas";
+import "@/app/_design/auth.css";
 
 export const dynamic = "force-dynamic";
 

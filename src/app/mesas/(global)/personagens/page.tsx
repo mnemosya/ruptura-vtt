@@ -16,17 +16,17 @@
  * campanha ou aguardando o narrador — é um campo da linha, não uma seção.
  */
 
-import { urlAvatarPessoal } from "../../../../lib/character/avatarPessoal";
+import { urlAvatarPessoal } from "@/lib/character/avatarPessoal";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "../../../../lib/auth/session";
-import { listCampaigns } from "../../../../lib/table/storage";
+import { getCurrentUser } from "@/lib/auth/session";
+import { listCampaigns } from "@/lib/table/storage";
 import {
   listCharactersForNarratorCampaign,
   listControlledCharacters,
   listMyLooseCharacters,
-} from "../../../../lib/character/storage";
-import type { CharacterRecord } from "../../../../lib/character";
-import { assinarDownloadUrls } from "../../../../lib/vtt/imageService";
+} from "@/lib/character/storage";
+import type { CharacterRecord } from "@/lib/character";
+import { assinarDownloadUrls } from "@/lib/vtt/imageService";
 import PersonagensGlobaisClient, { type CampanhaDestino, type PersonagemLinha } from "./PersonagensGlobaisClient";
 
 export const dynamic = "force-dynamic";

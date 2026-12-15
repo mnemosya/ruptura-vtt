@@ -1,6 +1,6 @@
-import { getEfeitoTipoDefinition } from "../../../../../lib/contentSchema/effectTypeRegistry";
-import type { EfeitoCanonico } from "../../../../../lib/contentSchema/types";
-import { formatarValor, MODO_AUTOMACAO_COR, MODO_AUTOMACAO_LABEL, MODO_AUTOMACAO_SIMBOLO } from "../../labels";
+import { getEfeitoTipoDefinition } from "@/lib/contentSchema/effectTypeRegistry";
+import type { EfeitoCanonico } from "@/lib/contentSchema/types";
+import { formatarValor, MODO_AUTOMACAO_COR, MODO_AUTOMACAO_LABEL, MODO_AUTOMACAO_SIMBOLO } from "@/app/admin/biblioteca/labels";
 
 function EffectCard({ efeito }: { efeito: EfeitoCanonico }) {
   const definicao = getEfeitoTipoDefinition(efeito.tipo);

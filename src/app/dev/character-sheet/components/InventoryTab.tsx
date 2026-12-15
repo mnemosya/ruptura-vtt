@@ -35,8 +35,8 @@ import {
   type ItemLoadoutState,
   type Aljava,
   type ActiveCondition,
-} from "../../../../lib/character";
-import type { TechnicalContentItem } from "../../../../lib/content";
+} from "@/lib/character";
+import type { TechnicalContentItem } from "@/lib/content";
 
 const input: React.CSSProperties = { background: "#0f1014", color: "inherit", border: "1px solid #333", borderRadius: 4, padding: "6px 8px", fontSize: 13 };
 const widgetBox2: React.CSSProperties = { background: "#15161b", borderRadius: 6, padding: "6px 8px", display: "flex", flexDirection: "column", gap: 4, fontSize: 11 };

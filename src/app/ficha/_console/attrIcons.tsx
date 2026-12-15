@@ -9,7 +9,7 @@
  * o papel da faixa de borda que no Figma vem de uma máscara separada.
  */
 
-import type { CharacterAttributes } from "../../../lib/character";
+import type { CharacterAttributes } from "@/lib/character";
 
 const HEX_D =
   "M38 1.51953L74.01 24.0258C74.3024 24.2085 74.48 24.529 74.48 24.8738V63.2853C74.48 63.6301 74.3024 63.9505 74.01 64.1333L38.53 86.3083C38.2057 86.5109 37.7943 86.5109 37.47 86.3083L1.99002 64.1333C1.69764 63.9505 1.52002 63.6301 1.52002 63.2853V24.8738C1.52002 24.529 1.69764 24.2085 1.99002 24.0258L38 1.51953Z";

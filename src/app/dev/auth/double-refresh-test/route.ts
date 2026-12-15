@@ -20,8 +20,8 @@
  */
 
 import { NextResponse } from "next/server";
-import { assertDevRouteAllowed } from "../../../../lib/dev/guard";
-import { refreshAccessToken } from "../../../../lib/auth/actions";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { refreshAccessToken } from "@/lib/auth/actions";
 
 export const dynamic = "force-dynamic";
 

@@ -31,21 +31,21 @@
  * que rolar pelo Console (RNG no servidor), não por aqui.
  */
 
-import { getCurrentUser } from "../../../../../../lib/auth/session";
-import { getScopedTableClient } from "../../../../../../lib/auth/scopedClient";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import {
   getCharacterForCampaign,
   listCharactersForNarratorCampaign,
   listControlledCharacters,
-} from "../../../../../../lib/character/storage";
-import { normalizeCharacter } from "../../../../../../lib/character";
-import type { AttributeDefinition, CharacterRulesPayload, SkillDefinition } from "../../../../../../lib/character";
-import { getCharacterRules } from "../../../../../../lib/content";
-import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "../../../../../../lib/dice";
-import { addLog, listCampaignRoster } from "../../../../../../lib/table/storage";
-import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "../../../../../../lib/table";
+} from "@/lib/character/storage";
+import { normalizeCharacter } from "@/lib/character";
+import type { AttributeDefinition, CharacterRulesPayload, SkillDefinition } from "@/lib/character";
+import { getCharacterRules } from "@/lib/content";
+import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "@/lib/dice";
+import { addLog, listCampaignRoster } from "@/lib/table/storage";
+import { TABLE_LOG_VISIBILITIES, type TableLogEntry, type TableLogVisibility } from "@/lib/table";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
-import { assinarDownloadUrls } from "../../../../../../lib/vtt/imageService";
+import { assinarDownloadUrls } from "@/lib/vtt/imageService";
 
 /** Teto do modificador manual — protege o payload e a leitura do card; fora disso é recusado, nunca truncado em silêncio. */
 const MODIFICADOR_MAX = 20;
