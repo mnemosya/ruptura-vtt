@@ -5,7 +5,7 @@ import { FILLED_ICON_DATA } from "./filledIconData";
  * VERTENTES no Notion, viewBox 90×90, preenchidos numa cor só). A cor
  * vem de quem desenha (`CORES_VERTENTE`), não do SVG original.
  *
- * Cinética usa `icones/filled icons/noun_Motion_8334488.svg`, sem a área de créditos.
+ * Cinética usa `scripts/dev/icones/filled icons/noun_Motion_8334488.svg`, sem a área de créditos.
  *
  * Sináptica não tem ícone próprio no Códex: usa o `Radio` do lucide
  * (traço, viewBox 24), resolvido em `IconeVertente`.

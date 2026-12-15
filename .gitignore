@@ -14,8 +14,7 @@ build/
 # contém cookies de sessão). Ver scripts/dev/save-admin-session.ts.
 .auth/
 
-# Material de referência/fonte de design do Console (não servido pelo app —
-# os assets usados de fato ficam em public/console/ e public/humanbody/).
+# Referências locais de design do Console
 /images/
 .tmp-validadores/
 
@@ -28,3 +27,16 @@ build/
 
 # Pasta de trabalho temporário (importações, mockups)
 /work/
+
+# Capturas geradas pelos testes visuais do Playwright
+/scripts/dev/.artefatos-visuais/
+
+# Declarações geradas por next dev, next build e next typegen
+/next-env.d.ts
+
+# Estudos de interface e pacotes de referência locais
+/game UI.html
+/docs/htmls/
+/skills/skills-main.zip
+/skills/skills-emilkowalski/
+/src/app/dev/rolagem/capturas/

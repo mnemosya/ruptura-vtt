@@ -1,6 +1,6 @@
 /**
  * Mede os saltos de layout (CLS) da autenticação e da área logada com o
- * script da skill `fix-layout-shift` (skills/skills-emilkowalski): rede
+ * script da skill `fix-layout-shift` de Emil Kowalski: rede
  * Slow 4G, cache desligado, 390px (CPU 4× mais lenta) e 1440px, com um
  * vídeo por tela marcando em vermelho cada elemento que se moveu.
  *
@@ -15,7 +15,7 @@
  *   BASE_URL=http://localhost:3200 npx tsx scripts/dev/medir-saltos.ts antes
  *   ... corrige ...
  *   BASE_URL=http://localhost:3200 npx tsx scripts/dev/medir-saltos.ts depois
- *   (cd work/saltos && node ../../skills/skills-emilkowalski/skills/fix-layout-shift/scripts/shifts.cjs compare antes-logada depois-logada)
+ *   (cd work/saltos && node ../../scripts/dev/vendor/fix-layout-shift/shifts.cjs compare antes-logada depois-logada)
  *
  * SO=anon ou SO=logada mede só uma das metades.
  */
@@ -43,7 +43,7 @@ if (!ROTULO) { console.error("uso: medir-saltos.ts <rótulo>"); process.exit(1);
 const SO = process.env.SO;
 
 const RAIZ = resolve("work/saltos");
-const SHIFTS = resolve("skills/skills-emilkowalski/skills/fix-layout-shift/scripts/shifts.cjs");
+const SHIFTS = resolve("scripts/dev/vendor/fix-layout-shift/shifts.cjs");
 const CHROME = process.env.CHROME_PATH ?? join(homedir(), "Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing");
 
 const supabaseUrl = req("SUPABASE_URL"), anonKey = req("SUPABASE_ANON_KEY");

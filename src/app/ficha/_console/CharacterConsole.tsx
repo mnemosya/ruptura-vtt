@@ -221,7 +221,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
   const tabpanelRef = useRef<HTMLDivElement>(null);
 
   // TROCA DE ABA — um método só, pra todas, nos limites das skills do
-  // Emil Kowalski (`skills/skills-emilkowalski`: review-animations e
+  // Emil Kowalski (review-animations e
   // choreograph). Troca de aba é gesto de alta frequência, então:
   // - nada espera: o conteúdo novo entra no clique, sem saída do antigo
   //   segurando a troca;

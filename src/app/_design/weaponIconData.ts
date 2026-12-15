@@ -1,4 +1,4 @@
-// Formas dos SVGs em /icones. Peso original estimado por área/perímetro para compensação óptica.
+// Formas dos SVGs em scripts/dev/icones. Peso original estimado por área/perímetro para compensação óptica.
 export const WEAPON_ICON_DATA = {
   "assult rifle": {
     "width": 84,
