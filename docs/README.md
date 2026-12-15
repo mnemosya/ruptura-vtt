@@ -10,7 +10,7 @@
 
 - [Requisitos e planos](product/) registram propostas de produto. Os [relatórios](relatorios/) retratam o estado encontrado na data de cada revisão.
 - [Inventário de interface](inventario-ui/LEIA.md) acompanha a tela local `/dev/inventario`. Essa tela lê o JSON e as capturas da pasta.
-- A galeria local `/dev/estilos` usa o HUD de inventário do Console. A rota `/dev/dados` carrega o rolador da mesa. O [gerador de ícones](../scripts/dev/generate-filled-icons.py) usa os [originais com créditos](../scripts/dev/icones/).
+- A galeria local `/dev/estilos` usa o HUD de inventário do Console. A rota `/dev/dados` carrega o rolador da mesa. O [gerador de ícones](../scripts/generators/generate-filled-icons.py) usa os [originais com créditos](../assets/icons/).
 - O [medidor de saltos de layout](../scripts/dev/medir-saltos.ts) usa o [script de Emil Kowalski e sua licença](../scripts/dev/vendor/fix-layout-shift/).
 
 ## Histórico
