@@ -264,7 +264,8 @@
 @container forja (min-width: 1024px) { .fj-topo { padding-inline: var(--hud-space-8); } }
 
 /* ── Menu lateral ── */
-.fj-menu { display: flex; flex-direction: column; }
+/* Acima do centro: as cartas laterais do carrossel passam por baixo do menu e não podem roubar o clique. */
+.fj-menu { position: relative; z-index: 2; display: flex; flex-direction: column; }
 .fj-menu__titulo {
   margin-bottom: var(--hud-space-4); padding: var(--hud-space-3) 0 var(--hud-space-3) var(--hud-space-5);
   background: linear-gradient(to right, color-mix(in srgb, var(--fj-cy) 40%, transparent), color-mix(in srgb, var(--fj-cy) 5%, transparent));
