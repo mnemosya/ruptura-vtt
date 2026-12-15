@@ -25,15 +25,15 @@
  * Uso: npx tsx tests/unit/test-vtt-areas-diferencial.ts
  */
 
-import { type Hex, hexParaPixel } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { poligonoDaCelula, axialParaMundo } from "../../src/app/mesas/[campaignId]/vtt/_dominio/escalaMapa";
+import { type Hex, hexParaPixel } from "../../src/lib/vtt/hex";
+import { poligonoDaCelula, axialParaMundo } from "../../src/features/vtt/dominio/escalaMapa";
 import {
   type Ponto, type Poligono,
   areaDiscoPoligono, areaPoligono, areaUniaoConvexosEm, pontoDentroDoPoligono, rotacionarPonto,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/geometria";
+} from "../../src/features/vtt/dominio/geometria";
 import {
   type ParametrosArea, ABERTURA_CONE_GRAUS, fracaoDeCobertura, regiaoDaArea,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/areaEfeito";
+} from "../../src/features/vtt/dominio/areaEfeito";
 
 let passou = 0;
 let falhou = 0;

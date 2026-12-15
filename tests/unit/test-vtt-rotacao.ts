@@ -10,9 +10,9 @@
  * Uso: npx tsx tests/unit/test-vtt-rotacao.ts
  */
 
-import { type Hex, hexIguais, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada } from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
-import { pegadaEfetiva, pegadaPadrao, pegadasSobrepoem, projetarPegada, rotacionarPegada } from "../../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
+import { type Hex, hexIguais, hexKey } from "../../src/lib/vtt/hex";
+import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada } from "../../src/features/vtt/dominio/movimento";
+import { pegadaEfetiva, pegadaPadrao, pegadasSobrepoem, projetarPegada, rotacionarPegada } from "../../src/features/vtt/dominio/pegada";
 
 let passou = 0;
 let falhou = 0;

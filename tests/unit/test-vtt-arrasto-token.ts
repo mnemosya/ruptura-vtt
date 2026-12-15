@@ -11,14 +11,14 @@
  * Uso: npx tsx tests/unit/test-vtt-arrasto-token.ts
  */
 
-import { type Hex, hexDistancia, hexIguais, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type MapaTerreno, type TipoTerreno, custoDeEntrada, terrenoComCriaturas } from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
-import { pegadaPadrao } from "../../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
+import { type Hex, hexDistancia, hexIguais, hexKey } from "../../src/lib/vtt/hex";
+import { type MapaTerreno, type TipoTerreno, custoDeEntrada, terrenoComCriaturas } from "../../src/features/vtt/dominio/movimento";
+import { pegadaPadrao } from "../../src/features/vtt/dominio/pegada";
 import {
   type ContextoArrasto, type EstadoArrasto,
   adicionarWaypoint, arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual,
   recuarAtePosicaoLivre, removerUltimoWaypoint, rotaDoEstadoArrasto, rotaExibida, semMovimento,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/arrastoToken";
+} from "../../src/features/vtt/dominio/arrastoToken";
 
 let passou = 0;
 let falhou = 0;

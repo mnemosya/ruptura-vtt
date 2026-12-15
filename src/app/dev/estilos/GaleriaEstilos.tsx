@@ -24,8 +24,8 @@ import {
 import {
   VitrineBandeja, VitrineCampos, VitrineDadosEFaixa, VitrineMesa3D, VitrineMoldura, VitrineRolador,
 } from "./GaleriaRolagem";
-import { TrilhaFaccoes } from "@/app/mesas/[campaignId]/vtt/_turnos/TrilhaFaccoes";
-import "@/app/mesas/[campaignId]/vtt/_turnos/trilha-compacta.css";
+import { TrilhaFaccoes } from "@/features/vtt/turnos/TrilhaFaccoes";
+import "@/features/vtt/turnos/trilha-compacta.css";
 /* O HUD já tinha um harness visual próprio, com as quatro situações
    montadas (`/dev/vtt-hud`). Ele entra na galeria REAPROVEITADO, não
    copiado: duas fixtures do mesmo HUD envelheceriam em ritmos
@@ -48,11 +48,11 @@ import { VitrineAcoesArea, VitrineJanelasAdmin, VitrineMapa } from "./GaleriaPal
 import {
   RepetidosAbas, RepetidosBotoes, RepetidosCampos, RepetidosChips, RepetidosEstados,
 } from "./GaleriaRepetidos";
-import { NucleoRodada } from "@/app/mesas/[campaignId]/vtt/_turnos/NucleoRodada";
-import { PainelRodadas } from "@/app/mesas/[campaignId]/vtt/_turnos/PainelRodadas";
-import { ProvedorJanelasFerramenta } from "@/app/mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import type { EstadoTrilha, Lado, Participante } from "@/app/mesas/[campaignId]/vtt/_turnos/modelo";
-import type { TokenApresentacao } from "@/app/mesas/[campaignId]/vtt/_dominio/tokenApresentacao";
+import { NucleoRodada } from "@/features/vtt/turnos/NucleoRodada";
+import { PainelRodadas } from "@/features/vtt/turnos/PainelRodadas";
+import { ProvedorJanelasFerramenta } from "@/features/vtt/shell/JanelaFerramenta";
+import type { EstadoTrilha, Lado, Participante } from "@/features/vtt/turnos/modelo";
+import type { TokenApresentacao } from "@/features/vtt/dominio/tokenApresentacao";
 
 /* ── fixtures ───────────────────────────────────────────────────── */
 
@@ -297,7 +297,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "equipamento-hud", grupo: "Console do personagem", rotulo: "Equipamento (HUD)", render: () => (
     <Secao
       titulo="Aba Equipamento — versão HUD (prévia)"
-      sub={<>Encaixes ligados por fio ao corpo, gaveta que empurra o palco e ficha do item em modal. A silhueta é a nossa (<code>bodySilhouette.tsx</code>) e os encaixes são os do modelo real. O mesmo componente do Console, com dados de exemplo. Componente: <code>ficha/_console/panels/hud/EquipamentoHud.tsx</code>.</>}
+      sub={<>Encaixes ligados por fio ao corpo, gaveta que empurra o palco e ficha do item em modal. A silhueta é a nossa (<code>bodySilhouette.tsx</code>) e os encaixes são os do modelo real. O mesmo componente do Console, com dados de exemplo. Componente: <code>features/ficha/console/panels/hud/EquipamentoHud.tsx</code>.</>}
     >
       <EquipamentoHud />
     </Secao>
@@ -305,7 +305,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "magias-hud", grupo: "Console do personagem", rotulo: "Magias (HUD)", render: () => (
     <Secao
       titulo="Aba Magias — versão HUD (prévia)"
-      sub={<>Anel das seis vertentes, grimório por nível e leitura completa em modal (custo de mana e PA, CD = 6 + nível). Cores de vertente canônicas. O mesmo componente do Console, com dados de exemplo. Componente: <code>ficha/_console/panels/hud/MagiasHud.tsx</code>.</>}
+      sub={<>Anel das seis vertentes, grimório por nível e leitura completa em modal (custo de mana e PA, CD = 6 + nível). Cores de vertente canônicas. O mesmo componente do Console, com dados de exemplo. Componente: <code>features/ficha/console/panels/hud/MagiasHud.tsx</code>.</>}
     >
       <MagiasHud />
     </Secao>
@@ -313,7 +313,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "mercado-hud", grupo: "Console do personagem", rotulo: "Mercado (HUD)", render: () => (
     <Secao
       titulo="Mercado — versão HUD (prévia)"
-      sub={<>Abre de dentro do Inventário (botão Mercado / tecla M). Opção Catálogo: categorias, cartões e ficha do produto. O mesmo componente do Console, com dados de exemplo. Componente: <code>ficha/_console/panels/hud/MercadoHud.tsx</code>.</>}
+      sub={<>Abre de dentro do Inventário (botão Mercado / tecla M). Opção Catálogo: categorias, cartões e ficha do produto. O mesmo componente do Console, com dados de exemplo. Componente: <code>features/ficha/console/panels/hud/MercadoHud.tsx</code>.</>}
     >
       <MercadoHud />
     </Secao>
@@ -321,7 +321,7 @@ function montarPecas(campaignId: string | null): Peca[] { return [
   { chave: "inventario-hud", grupo: "Console do personagem", rotulo: "Inventário (HUD)", render: () => (
     <Secao
       titulo="Aba Inventário — HUD"
-      sub={<>Régua de espaços, lista, abas numeradas, busca com <code>/</code>, carteira e cartão flutuante. Dados de exemplo e estado local — nada aqui toca ficha. Componente: <code>ficha/_console/panels/inventario/InventarioHud.tsx</code>.</>}
+      sub={<>Régua de espaços, lista, abas numeradas, busca com <code>/</code>, carteira e cartão flutuante. Dados de exemplo e estado local — nada aqui toca ficha. Componente: <code>features/inventario/InventarioHud.tsx</code>.</>}
     >
       <InventarioHudGaleria />
     </Secao>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CLASSES_ACERVO, type Caracteristica, type DossieClasse } from "../../src/app/mesas/[campaignId]/vtt/_forja/acervo/classes";
+import { CLASSES_ACERVO, type Caracteristica, type DossieClasse } from "../../src/features/forja/acervo/classes";
 import ancora from "../../content/v12/db_classe_ancora_v1_2.json";
 import cacador from "../../content/v12/db_classe_cacador_v1_2.json";
 import combatente from "../../content/v12/db_classe_combatente_v1_2.json";

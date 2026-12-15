@@ -10,7 +10,7 @@ import { getOpcoesDeRegras } from "@/lib/contentSchema/characterRuleOptions";
 import { getDraftById } from "@/lib/contentSchema/draftQueries";
 import { construirDraftViewModel } from "@/lib/contentSchema/draftView";
 import { listConditions } from "@/lib/content/queries";
-import { DraftEditorClient } from "./DraftEditorClient";
+import { DraftEditorClient } from "@/features/admin/biblioteca/rascunhos/DraftEditorClient";
 
 export const dynamic = "force-dynamic";
 

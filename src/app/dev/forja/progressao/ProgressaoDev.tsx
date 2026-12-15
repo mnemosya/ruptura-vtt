@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
+import type { CatalogosCriacaoV12 } from "@/features/vtt/acoes/criacaoV12Actions";
 import { etapasProgressaoV12, type DraftAvancoV12, type PartidaProgressaoV12, type RankingV12 } from "@/lib/rulesetV12";
-import { ProgressaoFluxo } from "@/app/mesas/[campaignId]/vtt/_forja/progressao/ProgressaoFluxo";
+import { ProgressaoFluxo } from "@/features/forja/progressao/ProgressaoFluxo";
 import { oxanium } from "@/styles/oxanium";
 
 /** Os níveis de perícia da prancheta de Perícias. */

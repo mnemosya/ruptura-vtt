@@ -6,7 +6,7 @@
  * Uso: npx tsx tests/unit/test-vtt-lancamento.ts
  */
 
-import { CARGA_MAX_MS, FORCA_MINIMA, parametrosDeLancamento } from "../../src/app/mesas/[campaignId]/vtt/_dados3d/lancamento";
+import { CARGA_MAX_MS, FORCA_MINIMA, parametrosDeLancamento } from "../../src/features/vtt/dados3d/lancamento";
 
 let passou = 0;
 let falhou = 0;

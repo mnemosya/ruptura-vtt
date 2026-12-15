@@ -88,7 +88,7 @@ console.log("4. Conjunto canônico v1.2 de efeitos de fim de rodada — OK");
 // -------------------------------------------------------------
 // 5. Nenhuma duplicação hardcoded de slugs no código-fonte.
 // -------------------------------------------------------------
-const activeStateStripSrc = readFileSync("src/app/dev/character-sheet/components/ActiveStateStrip.tsx", "utf8");
+const activeStateStripSrc = readFileSync("src/features/ficha/character-sheet/components/ActiveStateStrip.tsx", "utf8");
 const endRoundSrc = readFileSync("src/lib/table/endRound.ts", "utf8");
 assert.ok(!activeStateStripSrc.includes("FIM_DE_RODADA_SLUGS"), "ActiveStateStrip.tsx não deve mais ter FIM_DE_RODADA_SLUGS hardcoded.");
 assert.ok(!endRoundSrc.includes("FIM_DE_RODADA_SLUGS"), "endRound.ts não deve mais ter FIM_DE_RODADA_SLUGS hardcoded.");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createInitialCharacter } from "../../src/lib/character";
 import { normalizeItemContent, purchaseItem, setItemEmEncaixe, equipDefensiveItem, setItemLoadoutState } from "../../src/lib/character/inventory";
-import { projectBodySlots } from "../../src/app/ficha/_console/slots";
+import { projectBodySlots } from "../../src/features/ficha/console/slots";
 import { espacosDaInstancia, resumoDeCarga } from "../../src/lib/character/carga";
 import { loadAmmoSupport, reloadFromInventory } from "../../src/lib/character/ammunitionSupport";
 import { checkAttackAmmoBlock, consumeAttackAmmo } from "../../src/lib/character/ammunition";

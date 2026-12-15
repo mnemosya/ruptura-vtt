@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { anotacaoDeLinha, corAnotacaoValida, hexDaAnotacao, limitarTraco, pontosValidos, pontosValidosParaAtualizacao, simplificarTraco } from "../../src/app/mesas/[campaignId]/vtt/_dominio/anotacoes";
+import { anotacaoDeLinha, corAnotacaoValida, hexDaAnotacao, limitarTraco, pontosValidos, pontosValidosParaAtualizacao, simplificarTraco } from "../../src/features/vtt/dominio/anotacoes";
 
 const reta = Array.from({ length: 1000 }, (_, i) => ({ q: i / 100, r: i / 200 }));
 const reduzida = simplificarTraco(reta);

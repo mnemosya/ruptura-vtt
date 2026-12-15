@@ -1,5 +1,5 @@
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import "@/app/perfil/perfil.css";
+import "@/features/perfil/perfil.css";
 import "@/styles/app.css";
 import "@/styles/areaV1.css";
 import { Especime } from "../Especime";

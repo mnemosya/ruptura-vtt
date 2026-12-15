@@ -6,7 +6,7 @@
  */
 
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem, TelaJoinVerificando } from "@/app/join/[token]/JoinTelas";
+import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem, TelaJoinVerificando } from "@/features/campanhas/convite/JoinTelas";
 import "@/styles/auth.css";
 
 export const dynamic = "force-dynamic";

@@ -187,7 +187,7 @@ async function main() {
   // ═══════════════════════════════════════════════════════════════
   // Validação de payload em runtime — PURA, sem rede.
   // ═══════════════════════════════════════════════════════════════
-  const { validarPayloadPing } = await import("../../src/app/mesas/[campaignId]/vtt/_realtime/vttRealtime");
+  const { validarPayloadPing } = await import("../../src/features/vtt/realtime/vttRealtime");
   const esperado = { campaignId: campanhaId, sceneId };
   const pingValido = { v: 1, id: randomUUID(), campaignId: campanhaId, sceneId, autorId: randomUUID(), q: 1, r: 1, largura: 20, altura: 20, ts: Date.now() };
 

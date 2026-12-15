@@ -23,12 +23,12 @@ import {
   proximaAbaPorSeta,
   type AbaId,
   type EstadoAba,
-} from "../../src/app/mesas/[campaignId]/vtt/_painel/tipos";
+} from "../../src/features/vtt/painel/tipos";
 import {
   PREFERENCIAS_PAINEL_PADRAO,
   chavePreferenciasPainel,
   normalizarPreferenciasPainel,
-} from "../../src/app/mesas/[campaignId]/vtt/_painel/preferencias";
+} from "../../src/features/vtt/painel/preferencias";
 import {
   contarNaoLidos,
   detalheDaRolagem,
@@ -40,14 +40,14 @@ import {
   resolverIdentidade,
   visibilidadesDoPapel,
   type EnvioPendente,
-} from "../../src/app/mesas/[campaignId]/vtt/_painel/chatModelo";
+} from "../../src/features/vtt/painel/chatModelo";
 import {
   contarOnline,
   estadoPresenca,
   montarLinhasParticipantes,
   ordenarParticipantes,
   presencaDisponivel,
-} from "../../src/app/mesas/[campaignId]/vtt/_painel/participantesModelo";
+} from "../../src/features/vtt/painel/participantesModelo";
 import {
   contarEntradas,
   desserializarPersonagemArrastado,
@@ -56,7 +56,7 @@ import {
   normalizarBusca,
   serializarPersonagemArrastado,
   siglaDoNome,
-} from "../../src/app/mesas/[campaignId]/vtt/_painel/personagensModelo";
+} from "../../src/features/vtt/painel/personagensModelo";
 import {
   agruparPorSecao,
   buscarNoLivro,
@@ -69,10 +69,10 @@ import {
   textoPlanoDosBlocos,
   vizinhos,
   type LinhaCapitulo,
-} from "../../src/app/mesas/[campaignId]/vtt/_compendio/modelo";
+} from "../../src/features/compendio/modelo";
 import { formatTableLogEntry } from "../../src/lib/table/logPresentation";
 import type { TableLogEntry } from "../../src/lib/table";
-import type { EntradaDiretorio, PastaDiretorio } from "../../src/app/mesas/[campaignId]/vtt/_painel/acoes/personagensPainel";
+import type { EntradaDiretorio, PastaDiretorio } from "../../src/features/vtt/painel/acoes/personagensPainel";
 import type { BlocoCompendio } from "../../src/lib/compendio/tipos";
 
 let passou = 0;

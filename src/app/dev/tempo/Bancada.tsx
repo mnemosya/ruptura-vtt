@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import "@/app/mesas/[campaignId]/vtt/vtt.css";
-import "@/app/mesas/[campaignId]/vtt/_tema/tema-forja.css";
-import { JanelaTempo } from "@/app/mesas/[campaignId]/vtt/_shell/tempo/JanelaTempo";
+import "@/features/vtt/vtt.css";
+import "@/features/vtt/tema/tema-forja.css";
+import { JanelaTempo } from "@/features/vtt/shell/tempo/JanelaTempo";
 import {
   CONDICOES_CLIMATICAS, ajustarContextoManual, avancarTempoImperial, definirClimaManual, minutoImperial,
   nomeCondicao, sortearClima, type TempoCampanha,
-} from "@/app/mesas/[campaignId]/vtt/_dominio/tempoCampanha";
-import type { MarcacaoCalendario } from "@/app/mesas/[campaignId]/vtt/_dominio/marcacoesCalendario";
+} from "@/features/vtt/dominio/tempoCampanha";
+import type { MarcacaoCalendario } from "@/features/vtt/dominio/marcacoesCalendario";
 
 const desde = minutoImperial({ ano: 186, mes: 12, dia: 16, hora: "20:00" })!;
 const agora = minutoImperial({ ano: 186, mes: 12, dia: 17, hora: "20:00" })!;

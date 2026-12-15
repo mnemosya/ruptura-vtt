@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { emBlocos } from '../../src/app/ficha/_console/blocosDeRegra';
+import { emBlocos } from '../../src/features/ficha/console/blocosDeRegra';
 import ancora from '../../content/v12/db_classe_ancora_v1_2.json';
 const text = ancora.classes[0].caracteristicas.F[0].descricao;
 const atuais = emBlocos(text);

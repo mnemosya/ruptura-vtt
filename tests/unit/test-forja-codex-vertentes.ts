@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { VERTENTES_ACERVO } from "../../src/app/mesas/[campaignId]/vtt/_forja/acervo/vertentes";
-import primarias from "../../src/app/mesas/[campaignId]/vtt/_forja/acervo/vertentesPrimariasV12.json";
+import { VERTENTES_ACERVO } from "../../src/features/forja/acervo/vertentes";
+import primarias from "../../src/features/forja/acervo/vertentesPrimariasV12.json";
 import magias from "../../content/v12/db_magias_vertentes_v1_2.json";
 
 assert.equal(VERTENTES_ACERVO.length, 6);

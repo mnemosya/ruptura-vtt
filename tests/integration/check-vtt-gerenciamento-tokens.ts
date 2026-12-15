@@ -153,7 +153,7 @@ async function main() {
     const cwd = process.cwd();
     const { stdout } = await import("node:child_process").then((cp) => new Promise<{ stdout: string }>((resolve) => {
       cp.exec(
-        `grep -rn "CENA_DEMO\\.tokens\\|demoIdPorPersistidoId\\|persistidoPorSigla\\|tokenIdDemo" "src/app/mesas/[campaignId]/vtt/VttClient.tsx" "src/app/mesas/[campaignId]/vtt/_mapa/MapaHex.tsx" "src/app/mesas/[campaignId]/vtt/_dominio/tokenApresentacao.ts"`,
+        `grep -rn "CENA_DEMO\\.tokens\\|demoIdPorPersistidoId\\|persistidoPorSigla\\|tokenIdDemo" "src/features/vtt/VttClient.tsx" "src/features/vtt/mapa/MapaHex.tsx" "src/features/vtt/dominio/tokenApresentacao.ts"`,
         { cwd },
         (_err, out) => resolve({ stdout: out }),
       );
@@ -849,7 +849,7 @@ async function main() {
   // tanto pela leitura persistida quanto pelo payload de Realtime.
   // ═══════════════════════════════════════════════════════════════
   {
-    const mod = await import("../../src/app/mesas/[campaignId]/vtt/_shell/PainelCamadas");
+    const mod = await import("../../src/features/vtt/shell/PainelCamadas");
 
     const semNada = mod.camadasDeJson(undefined);
     ok("camadas-1 (cena sem camadas → padrão, tudo visível/destravado)", JSON.stringify(semNada) === JSON.stringify(mod.CAMADAS_PADRAO), JSON.stringify(semNada));

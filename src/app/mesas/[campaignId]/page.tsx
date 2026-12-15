@@ -10,11 +10,11 @@
  */
 
 import { resolveCampaignAccess } from "@/lib/campaign/access";
-import { VttClient } from "./vtt/VttClient";
+import { VttClient } from "@/features/vtt/VttClient";
 // No SEGMENTO, não só no cliente: assim a folha da mesa também vale
 // para o `error.tsx` ao lado, que precisa dela justamente quando o
 // `VttClient` não chegou a montar.
-import "./vtt/vtt.css";
+import "@/features/vtt/vtt.css";
 
 export const dynamic = "force-dynamic";
 // O Compêndio retoma a coleta por página e precisa completar revisões e mídia

@@ -11,10 +11,10 @@ import {
   areaDiscoPoligono, areaInterseccaoConvexos, areaPoligono, areaUniaoConvexosEm,
   caixaDe, caixasSeparadas, clipPorSemiPlano, poligonoSimples,
   semiPlanosDeConvexo, temPontosDuplicadosConsecutivos, triangular,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/geometria";
+} from "../../src/features/vtt/dominio/geometria";
 import {
   areaDaCelula, axialParaMundo, metrosParaMundo, mundoParaAxial, mundoParaMetros, poligonoDaCelula,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/escalaMapa";
+} from "../../src/features/vtt/dominio/escalaMapa";
 
 let passou = 0;
 let falhou = 0;

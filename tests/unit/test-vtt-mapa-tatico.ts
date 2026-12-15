@@ -19,7 +19,7 @@
  * Uso: npx tsx tests/unit/test-vtt-mapa-tatico.ts
  */
 
-import { type Hex, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { type Hex, hexKey } from "../../src/lib/vtt/hex";
 import {
   type MapaTerreno,
   type TipoTerreno,
@@ -28,13 +28,13 @@ import {
   custoDeEntrada,
   estaBloqueada,
   pegadaBloqueada,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
+} from "../../src/features/vtt/dominio/movimento";
 import {
   type ObjetoTatico,
   MAPA_TATICO_VAZIO,
   montarMapaTatico,
   objetosEm,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/mapaTatico";
+} from "../../src/features/vtt/dominio/mapaTatico";
 
 let passou = 0;
 let falhou = 0;

@@ -3,7 +3,7 @@
  *
  * Existe pra responder uma pergunta que nenhum grep responde sozinho:
  * "quantos valores diferentes o produto usa pra dizer a mesma coisa?".
- * Ele varre todas as folhas de `src/app`, separa cada declaração por
+ * Ele varre todas as folhas de `src`, separa cada declaração por
  * FAMÍLIA (cor, fonte, tamanho, espaço, raio, borda, sombra, z-index,
  * transição), conta cada valor e mostra onde ele aparece.
  *

@@ -18,7 +18,7 @@
  * Uso: npx tsx tests/unit/test-vtt-trilha-serializacao.ts
  */
 
-import type { EstadoTrilha } from "../../src/app/mesas/[campaignId]/vtt/_turnos/modelo";
+import type { EstadoTrilha } from "../../src/features/vtt/turnos/modelo";
 import {
   PA_PADRAO_TRILHA,
   adicionarParticipantes,
@@ -28,7 +28,7 @@ import {
   removerParticipante,
   trilhaDeJson,
   trilhaParaJson,
-} from "../../src/app/mesas/[campaignId]/vtt/_turnos/serializacao";
+} from "../../src/features/vtt/turnos/serializacao";
 
 let passou = 0;
 let falhou = 0;

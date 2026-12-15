@@ -1,6 +1,6 @@
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import { GlobalShell } from "@/app/mesas/_global/GlobalShell";
-import PersonagensGlobaisClient, { type PersonagemLinha } from "@/app/mesas/(global)/personagens/PersonagensGlobaisClient";
+import { GlobalShell } from "@/features/campanhas/global/GlobalShell";
+import PersonagensGlobaisClient, { type PersonagemLinha } from "@/features/personagens/PersonagensGlobaisClient";
 
 export const dynamic = "force-dynamic";
 

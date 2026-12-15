@@ -25,8 +25,8 @@ import {
   ocupaEspaco,
   resumoDeCarga,
 } from "../../src/lib/character/carga";
-import { separarTermos } from "../../src/app/ficha/_console/termosDeRegra";
-import type { TermoDeRegra } from "../../src/app/ficha/_console/types";
+import { separarTermos } from "../../src/features/ficha/console/termosDeRegra";
+import type { TermoDeRegra } from "../../src/features/ficha/console/types";
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;

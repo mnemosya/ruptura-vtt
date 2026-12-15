@@ -20,8 +20,8 @@
  */
 
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import { VttClient } from "@/app/mesas/[campaignId]/vtt/VttClient";
-import { ProvedorMesaDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
+import { VttClient } from "@/features/vtt/VttClient";
+import { ProvedorMesaDados } from "@/features/vtt/dados3d/ContextoMesaDados";
 
 export const dynamic = "force-dynamic";
 

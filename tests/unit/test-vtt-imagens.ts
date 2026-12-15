@@ -26,8 +26,8 @@ import {
   pxPorMetro,
   retanguloDaImagem,
   type ImagemCena,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/imagemCena";
-import { hexParaPixel, type Hex } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+} from "../../src/lib/vtt/imagemCena";
+import { hexParaPixel, type Hex } from "../../src/lib/vtt/hex";
 
 let passou = 0, falhou = 0;
 function ok(criterio: string, cond: boolean, detalhe: string) {

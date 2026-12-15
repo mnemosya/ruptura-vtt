@@ -1,4 +1,4 @@
-import { ImportarClient } from "./ImportarClient";
+import { ImportarClient } from "@/features/admin/biblioteca/importar/ImportarClient";
 
 export const dynamic = "force-dynamic";
 

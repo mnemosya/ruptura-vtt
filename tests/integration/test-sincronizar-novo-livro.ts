@@ -8,7 +8,7 @@ import { normalizeSpellContent, isSpellLearned } from "../../src/lib/character/s
 import { prepararMagiasPublicadas, type MagiaPublicada } from "../../src/lib/compendio/magiasPublicadas";
 import { extrairCatalogos } from "../../src/lib/compendio/catalogos";
 import { fixtureCatalogos } from "../fixtures/catalogos-v15";
-import { textoPlanoDosBlocos } from "../../src/app/mesas/[campaignId]/vtt/_compendio/modelo";
+import { textoPlanoDosBlocos } from "../../src/features/compendio/modelo";
 import type { CapituloCompendio } from "../../src/lib/compendio/tipos";
 
 function leitor(captura: ReturnType<typeof fixtureCatalogos>): ClienteNotion {

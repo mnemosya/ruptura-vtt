@@ -21,12 +21,12 @@
 import { useState } from "react";
 import { Archive, FolderPlus, ImagePlus } from "lucide-react";
 import { Plus } from "@/components/icons/icons";
-import { GavetaCasca } from "@/app/mesas/[campaignId]/vtt/_cenas/GavetaCasca";
-import { CartaoCena } from "@/app/mesas/[campaignId]/vtt/_cenas/CartaoCena";
-import { LinhaPasta } from "@/app/mesas/[campaignId]/vtt/_cenas/LinhaPasta";
-import { MiniCartaoCena } from "@/app/mesas/[campaignId]/vtt/_cenas/MiniCartaoCena";
-import { TrilhoJogadores } from "@/app/mesas/[campaignId]/vtt/_cenas/TrilhoJogadores";
-import { ParametrosCena } from "@/app/mesas/[campaignId]/vtt/_cenas/ParametrosCena";
+import { GavetaCasca } from "@/features/vtt/cenas/GavetaCasca";
+import { CartaoCena } from "@/features/vtt/cenas/CartaoCena";
+import { LinhaPasta } from "@/features/vtt/cenas/LinhaPasta";
+import { MiniCartaoCena } from "@/features/vtt/cenas/MiniCartaoCena";
+import { TrilhoJogadores } from "@/features/vtt/cenas/TrilhoJogadores";
+import { ParametrosCena } from "@/features/vtt/cenas/ParametrosCena";
 import type {
   CartaoCena as DadosCartaoCena, PastaCena, PosicaoJogador,
 } from "@/lib/vtt/sceneStorage";

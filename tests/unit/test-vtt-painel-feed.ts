@@ -10,13 +10,13 @@
  * Uso: npx tsx tests/unit/test-vtt-painel-feed.ts
  */
 
-import { escreverComando, lerComandoRolagem } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/comandoRolagem";
-import { lerComandoPericia } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/comandoPericia";
-import { lerComandoConteudo } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/comandoConteudo";
-import { completarIdentidadeComando } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/identidadeComando";
-import { etapaPendente } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/etapasComando";
-import { lerComandoSobrecarga } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/comandoSobrecarga";
-import { ABAS_COMANDO_FICHA, lerComandoFicha } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/comandoFicha";
+import { escreverComando, lerComandoRolagem } from "../../src/features/vtt/painel/feed/comandoRolagem";
+import { lerComandoPericia } from "../../src/features/vtt/painel/feed/comandoPericia";
+import { lerComandoConteudo } from "../../src/features/vtt/painel/feed/comandoConteudo";
+import { completarIdentidadeComando } from "../../src/features/vtt/painel/feed/identidadeComando";
+import { etapaPendente } from "../../src/features/vtt/painel/feed/etapasComando";
+import { lerComandoSobrecarga } from "../../src/features/vtt/painel/feed/comandoSobrecarga";
+import { ABAS_COMANDO_FICHA, lerComandoFicha } from "../../src/features/vtt/painel/feed/comandoFicha";
 import {
   EXCLUIDOS_DO_FEED,
   PROJETORES,
@@ -32,13 +32,13 @@ import {
   type CartaoMensagem,
   type CartaoResolucao,
   type CartaoRolagem,
-} from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/contratos";
+} from "../../src/features/vtt/painel/feed/contratos";
 import {
   diffTrilha,
   paraComparavel,
   payloadDoEvento,
   rotuloDaJanela,
-} from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/eventosCombate";
+} from "../../src/features/vtt/painel/feed/eventosCombate";
 import type { TableLogEntry } from "../../src/lib/table";
 
 let passou = 0;

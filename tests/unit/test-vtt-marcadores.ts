@@ -7,9 +7,9 @@
 import {
   ajustarPreenchidos, estaCompleto, gradienteAnel, limitarTotal, normalizarNome, rotuloAcessivel,
   SEGMENTOS_MAX, SEGMENTOS_MIN,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/marcadores";
-import { ferramentasParaPapel, interpretarAtalho } from "../../src/app/mesas/[campaignId]/vtt/_ferramentas/controlador";
-import { projetarEntrada, tipoNoFeed } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/contratos";
+} from "../../src/features/vtt/dominio/marcadores";
+import { ferramentasParaPapel, interpretarAtalho } from "../../src/features/vtt/ferramentas/controlador";
+import { projetarEntrada, tipoNoFeed } from "../../src/features/vtt/painel/feed/contratos";
 import type { TableLogEntry } from "../../src/lib/table";
 
 let passou = 0;

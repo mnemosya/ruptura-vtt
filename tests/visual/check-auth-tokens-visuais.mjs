@@ -111,13 +111,14 @@ const CONTROLES = [".ra-btn", ".ra-iconbtn", ".ra-switch", ".ra-input", ".ra-tex
 //     folha estava limpa e a tela continuava chanfrada.
 {
   const arquivos = [];
-  (function andar(dir) {
+  function andar(dir) {
     for (const nome of readdirSync(dir)) {
       const p = join(dir, nome);
       if (statSync(p).isDirectory()) { if (nome !== "node_modules") andar(p); }
       else if (nome.endsWith(".tsx")) arquivos.push(p);
     }
-  })("src/app/mesas");
+  }
+  for (const dir of ["src/app/mesas", "src/features"]) andar(dir);
 
   const ruins = [];
   for (const f of arquivos) {

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { LoginForm } from "@/app/LoginForm";
+import { LoginForm } from "@/features/auth/LoginForm";
 
 export default async function LoginPage() {
   // Sem loading.tsx neste segmento, a abertura direta pode responder com

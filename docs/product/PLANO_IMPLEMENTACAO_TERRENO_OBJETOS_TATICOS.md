@@ -442,7 +442,7 @@ aplica — "esse objeto obstrui o caminho", "esse trecho é terreno difícil",
 
 - `TipoTerreno = "dificil" | "bloqueado"` e
   `MapaTerreno = ReadonlyMap<string, TipoTerreno>` —
-  `src/app/mesas/[campaignId]/vtt/_dominio/movimento.ts` (~L33/L36).
+  `src/features/vtt/dominio/movimento.ts` (~L33/L36).
   É o **único** insumo de terreno de: `terrenoEm`, `estaBloqueada`,
   `custoDeEntrada`, `pegadaBloqueada`, `custoDePassoPegada`, `montarRota`,
   `validarMovimento`, `medir`, `alcancaveis`. Costura pequena e limpa.
@@ -467,7 +467,7 @@ aplica — "esse objeto obstrui o caminho", "esse trecho é terreno difícil",
 
   Respeite isso. É a razão de elevação estar fora do MVP.
 - `ObjetoCena` (decorativo, vindo de `CENA_DEMO`) —
-  `src/app/mesas/[campaignId]/vtt/_dados/cenaDemo.ts` (~L90):
+  `src/features/vtt/dados/cenaDemo.ts` (~L90):
   `{ id, nome, celulas: Hex[], grau, categoria, pd, pdMax, tipo, rotacao? }`.
   Já quase o shape final: faltam `bloqueiaMovimento` e `alturaM`.
   `GrauCobertura`, `CategoriaCobertura`, `CATEGORIA_COBERTURA` e
@@ -477,7 +477,7 @@ aplica — "esse objeto obstrui o caminho", "esse trecho é terreno difícil",
   `pode_criar_vtt_area` / `pode_editar_vtt_area`, RLS por campanha.
 - Realtime: `postgres_changes` filtrado por `campaign_id` para `vtt_terrain`,
   `vtt_marks` e `vtt_areas` —
-  `src/app/mesas/[campaignId]/vtt/_realtime/vttRealtime.ts`.
+  `src/features/vtt/realtime/vttRealtime.ts`.
   (Tokens migraram para broadcast `tokens_changed` na `0084`.)
 - `VttClient` já tem `historico.desfazer/refazer` — reaproveite.
 

@@ -16,15 +16,15 @@
 
 import { useState } from "react";
 import { Bancada } from "./GaleriaVocabulario";
-import { PolyDie } from "@/app/mesas/[campaignId]/vtt/_dados3d/PolyDie";
+import { PolyDie } from "@/features/vtt/dados3d/PolyDie";
 import {
   ACCENTS, CampoCD, DadosRolados, FaixaResultado, GroupLabel, Leitura, MolduraRolagem,
   RESULTS, RollButton, Select, SeletorVisibilidade, Stepper, VISIBILIDADES,
   type ResultKey,
-} from "@/app/mesas/[campaignId]/vtt/_dados3d/ResultadoRolagem";
-import { BandejaDados, RoladorDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/RoladorDados";
-import { ProvedorMesaDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { MesaDadosOverlay } from "@/app/mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
+} from "@/features/vtt/dados3d/ResultadoRolagem";
+import { BandejaDados, RoladorDados } from "@/features/vtt/dados3d/RoladorDados";
+import { ProvedorMesaDados } from "@/features/vtt/dados3d/ContextoMesaDados";
+import { MesaDadosOverlay } from "@/features/vtt/dados3d/MesaDadosOverlay";
 import type { TableLogVisibility } from "@/lib/table";
 
 const SEM_EFEITO = () => {};

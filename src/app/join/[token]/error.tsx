@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { AuthMoldura, Decodifica } from "@/app/LoginForm";
+import { AuthMoldura, Decodifica } from "@/features/auth/LoginForm";
 import { logError } from "@/lib/logger";
 import "@/styles/auth.css";
 

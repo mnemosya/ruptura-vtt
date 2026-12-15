@@ -15,7 +15,7 @@
  */
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { CartaoTokenHover } from "@/app/mesas/[campaignId]/vtt/_shell/CartaoTokenHover";
+import { CartaoTokenHover } from "@/features/vtt/shell/CartaoTokenHover";
 import type { SelectedTokenHudData } from "@/lib/vtt/hudTypes";
 
 const BASE: SelectedTokenHudData = {

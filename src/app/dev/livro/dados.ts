@@ -9,7 +9,7 @@ import "server-only";
 import { getContentClient } from "@/lib/content/client";
 import { PACK_COMPENDIO } from "@/lib/compendio/sincronizar";
 import type { BlocoCompendio, CapituloCompendio } from "@/lib/compendio/tipos";
-import { posicaoDaCapa } from "@/app/mesas/[campaignId]/vtt/_compendio/enquadramento";
+import { posicaoDaCapa } from "@/features/compendio/enquadramento";
 import type { LinhaLivro } from "./modelo";
 
 let memo: { quando: number; capitulos: CapituloCompendio[] } | null = null;

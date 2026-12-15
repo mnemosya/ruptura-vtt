@@ -13,7 +13,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { textoDeParticipantes } from "../../src/app/mesas/_global/participantes";
+import { textoDeParticipantes } from "../../src/features/campanhas/global/participantes";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {

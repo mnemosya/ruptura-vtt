@@ -18,15 +18,15 @@
  */
 
 import { useState } from "react";
-import { ProvedorJanelasFerramenta } from "@/app/mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import { PainelMedir } from "@/app/mesas/[campaignId]/vtt/_shell/PainelMedir";
-import { type ModoMedicao, MODO_MEDICAO_PADRAO } from "@/app/mesas/[campaignId]/vtt/_dominio/medicaoRegua";
-import { PainelMarcar } from "@/app/mesas/[campaignId]/vtt/_shell/PainelMarcar";
-import { CAMADAS_PADRAO, PainelCamadas } from "@/app/mesas/[campaignId]/vtt/_shell/PainelCamadas";
-import { PainelDados } from "@/app/mesas/[campaignId]/vtt/_shell/PainelDados";
-import { JanelaFerramenta } from "@/app/mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import { ProvedorMesaDados } from "@/app/mesas/[campaignId]/vtt/_dados3d/ContextoMesaDados";
-import { MesaDadosOverlay } from "@/app/mesas/[campaignId]/vtt/_dados3d/MesaDadosOverlay";
+import { ProvedorJanelasFerramenta } from "@/features/vtt/shell/JanelaFerramenta";
+import { PainelMedir } from "@/features/vtt/shell/PainelMedir";
+import { type ModoMedicao, MODO_MEDICAO_PADRAO } from "@/features/vtt/dominio/medicaoRegua";
+import { PainelMarcar } from "@/features/vtt/shell/PainelMarcar";
+import { CAMADAS_PADRAO, PainelCamadas } from "@/features/vtt/shell/PainelCamadas";
+import { PainelDados } from "@/features/vtt/shell/PainelDados";
+import { JanelaFerramenta } from "@/features/vtt/shell/JanelaFerramenta";
+import { ProvedorMesaDados } from "@/features/vtt/dados3d/ContextoMesaDados";
+import { MesaDadosOverlay } from "@/features/vtt/dados3d/MesaDadosOverlay";
 import { Ruler } from "lucide-react";
 
 const SEM_EFEITO = () => {};

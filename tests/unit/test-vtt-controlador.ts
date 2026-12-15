@@ -16,7 +16,7 @@ import {
   prepararRedo,
   prepararUndo,
   registrarComando,
-} from "../../src/app/mesas/[campaignId]/vtt/_ferramentas/controlador";
+} from "../../src/features/vtt/ferramentas/controlador";
 
 let passou = 0;
 let falhou = 0;
@@ -173,7 +173,7 @@ function comandoFake(rotulo: string, autorId: string, log: string[]): Comando {
   // chip "Cena ativa" compartilham: o `trocarFerramenta` foi parar
   // DENTRO do updater de `setPainelCenasAberto`, e o catálogo deixou de
   // abrir pelos dois caminhos. Por isso a ordem virou asserção.
-  const fonte = readFileSync("src/app/mesas/[campaignId]/vtt/VttClient.tsx", "utf8");
+  const fonte = readFileSync("src/features/vtt/VttClient.tsx", "utf8");
   const corpo = fonte.slice(fonte.indexOf("const alternarCatalogoCenas"), fonte.indexOf("const [salvandoCena"));
   const posTroca = corpo.indexOf('trocarFerramenta("interagir")');
   const posAbrir = corpo.indexOf("setPainelCenasAberto(abrir)");

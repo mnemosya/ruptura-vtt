@@ -23,13 +23,13 @@ import { createClient } from "@supabase/supabase-js";
 import type { ConsoleMessage } from "playwright";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { hexParaPixel } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { hexParaPixel } from "../../src/lib/vtt/hex";
 // IMPORTADO de verdade, nunca copiado — um `const TAM = 40` local
 // (cópia de outro script desta sessão) divergiu do `TAM = 26` real de
 // `MapaHex.tsx` e fez todo clique de mundo→tela apontar pra um pixel
 // bem longe do token de verdade (achado real, diagnosticado com
 // `document.elementFromPoint`: o clique caía no painel lateral).
-import { TAM } from "../../src/app/mesas/[campaignId]/vtt/_mapa/MapaHex";
+import { TAM } from "../../src/features/vtt/mapa/MapaHex";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {

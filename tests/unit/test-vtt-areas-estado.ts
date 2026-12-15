@@ -12,7 +12,7 @@ import {
   type ConfigAreas, type EstadoAreas,
   AREAS_OCIOSA, CONFIG_AREAS_PADRAO,
   comecarEscolhaDeTokenDaAura, escapeNaAura, escolherTokenDaAura, mover, paramsDaFase, paramsDoArraste, pressionar, soltar,
-} from "../../src/app/mesas/[campaignId]/vtt/_ferramentas/areasEstado";
+} from "../../src/features/vtt/ferramentas/areasEstado";
 
 let passou = 0;
 let falhou = 0;

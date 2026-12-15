@@ -13,7 +13,7 @@
  * ou token em momento nenhum — só verifica SE um cookie de sessão
  * existe (boolean), nunca o valor dele. Não é bypass de autenticação:
  * é o mesmo cookie que qualquer navegador guardaria depois de um login
- * real pelo fluxo real de /login (src/app/LoginForm.tsx →
+ * real pelo fluxo real de /login (src/features/auth/LoginForm.tsx →
  * src/lib/auth/actions.ts). Não altera RLS, não usa service role, só
  * funciona contra http://localhost:3000.
  *

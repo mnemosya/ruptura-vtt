@@ -12,8 +12,8 @@ import {
   CASAS_PRECISAO_LIVRE, LIMITE_SNAP_TOKEN_CELULAS, PASSO_SNAP_DIRECAO_GRAUS,
   arredondarDimensao, candidatoAoSnap, formatarMetros, limitarCasas, limiteSnapTokenEmMundo,
   normalizarGraus, precisaoLivreDoEvento, resolverOrigemArea, resolverSnapCelula, resolverSnapToken, snapAngular, tipoTemDirecao,
-} from "../../src/app/mesas/[campaignId]/vtt/_ferramentas/areasSnap";
-import { mundoParaAxial, axialParaMundo } from "../../src/app/mesas/[campaignId]/vtt/_dominio/escalaMapa";
+} from "../../src/features/vtt/ferramentas/areasSnap";
+import { mundoParaAxial, axialParaMundo } from "../../src/features/vtt/dominio/escalaMapa";
 
 let passou = 0;
 let falhou = 0;

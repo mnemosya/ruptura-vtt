@@ -47,8 +47,8 @@ import { createClient } from "@supabase/supabase-js";
 import type { ConsoleMessage } from "playwright";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { hexParaPixel } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { TAM } from "../../src/app/mesas/[campaignId]/vtt/_mapa/MapaHex";
+import { hexParaPixel } from "../../src/lib/vtt/hex";
+import { TAM } from "../../src/features/vtt/mapa/MapaHex";
 import { garantirTokenAlcancavel, recolherPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 
 import { personagemV12 } from "../fixtures/personagemV12";

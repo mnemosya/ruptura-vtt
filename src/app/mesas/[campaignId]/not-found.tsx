@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, SearchX } from "lucide-react";
-import "./vtt/vtt.css";
+import "@/features/vtt/vtt.css";
 
 /**
  * `notFound()` disparado DENTRO da campanha (ex.: capítulo inexistente

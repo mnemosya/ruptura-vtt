@@ -17,7 +17,7 @@ import { BASE_URL } from "../../scripts/dev/authSession";
 import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { personagemV12 } from "../fixtures/personagemV12";
-import { importarMarkdown } from "../../src/app/mesas/[campaignId]/vtt/_painel/janelas/organizador/markdown";
+import { importarMarkdown } from "../../src/features/vtt/painel/janelas/organizador/markdown";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {

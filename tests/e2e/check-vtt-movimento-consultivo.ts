@@ -26,12 +26,12 @@ import { createClient } from "@supabase/supabase-js";
 import type { ConsoleMessage } from "playwright";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { hexParaPixel } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { hexParaPixel } from "../../src/lib/vtt/hex";
 // IMPORTADO de verdade, nunca copiado — um `const TAM = 40` local
 // divergiu do `TAM = 26` real de `MapaHex.tsx` (achado real, encontrado
 // via `document.elementFromPoint` em `check-vtt-camadas-visuais.ts`: um
 // clique de mundo→tela calculado com o TAM errado caía longe do alvo).
-import { TAM } from "../../src/app/mesas/[campaignId]/vtt/_mapa/MapaHex";
+import { TAM } from "../../src/features/vtt/mapa/MapaHex";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {

@@ -23,8 +23,8 @@
  */
 
 import { useState } from "react";
-import { EntradaFeed } from "@/app/mesas/[campaignId]/vtt/_painel/feed/EntradaFeed";
-import { projetarFeed, type CartaoFeed } from "@/app/mesas/[campaignId]/vtt/_painel/feed/contratos";
+import { EntradaFeed } from "@/features/vtt/painel/feed/EntradaFeed";
+import { projetarFeed, type CartaoFeed } from "@/features/vtt/painel/feed/contratos";
 import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
 
 /* ── fixtures ───────────────────────────────────────────────────── */

@@ -11,7 +11,7 @@
  */
 import { Search } from "lucide-react";
 import type { BlocoCompendio } from "@/lib/compendio/tipos";
-import type { DestinoLivro } from "@/app/mesas/[campaignId]/vtt/_compendio/modelo";
+import type { DestinoLivro } from "@/features/compendio/modelo";
 import { MarcaRuptura } from "@/components/ui/Marca";
 import { htmlSimples } from "./fluxoHtml";
 import {

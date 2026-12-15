@@ -1,4 +1,4 @@
-import { NovoConteudoForm } from "./NovoConteudoForm";
+import { NovoConteudoForm } from "@/features/admin/biblioteca/rascunhos/novo/NovoConteudoForm";
 
 export const dynamic = "force-dynamic";
 

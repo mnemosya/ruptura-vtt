@@ -15,7 +15,7 @@ import {
   PRESETS_OBJETO,
   pdDentroDaFaixa,
   valoresIniciaisDoPreset,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/presetsObjeto";
+} from "../../src/features/vtt/dominio/presetsObjeto";
 import type { PresetObjeto } from "../../src/lib/vtt/sceneStorage";
 
 let passou = 0, falhou = 0;

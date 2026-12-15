@@ -8,7 +8,7 @@
 
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { CompendioModal } from "./CompendioModal";
+import { CompendioModal } from "@/features/compendio/CompendioModal";
 
 export const dynamic = "force-dynamic";
 // O Compêndio retoma a coleta por página e precisa completar revisões e mídia

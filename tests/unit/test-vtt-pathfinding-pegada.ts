@@ -8,10 +8,10 @@
  * Uso: npx tsx tests/unit/test-vtt-pathfinding-pegada.ts
  */
 
-import { type Hex, hexIguais, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type MapaTerreno, type TipoTerreno, CUSTO_DIFICIL, CUSTO_NORMAL, custoDePassoPegada, pegadaBloqueada } from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
-import { pegadaPadrao, projetarPegada, rotacionarPegada } from "../../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
-import { encontrarMenorCaminhoHex } from "../../src/app/mesas/[campaignId]/vtt/_dominio/pathfindingHex";
+import { type Hex, hexIguais, hexKey } from "../../src/lib/vtt/hex";
+import { type MapaTerreno, type TipoTerreno, CUSTO_DIFICIL, CUSTO_NORMAL, custoDePassoPegada, pegadaBloqueada } from "../../src/features/vtt/dominio/movimento";
+import { pegadaPadrao, projetarPegada, rotacionarPegada } from "../../src/features/vtt/dominio/pegada";
+import { encontrarMenorCaminhoHex } from "../../src/features/vtt/dominio/pathfindingHex";
 
 let passou = 0;
 let falhou = 0;

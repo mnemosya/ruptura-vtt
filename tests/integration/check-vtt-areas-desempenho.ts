@@ -13,12 +13,12 @@
  * Uso: npx tsx tests/integration/check-vtt-areas-desempenho.ts
  */
 
-import { type Hex, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type CategoriaTamanho, pegadaEfetiva, projetarPegada } from "../../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
+import { type Hex, hexKey } from "../../src/lib/vtt/hex";
+import { type CategoriaTamanho, pegadaEfetiva, projetarPegada } from "../../src/features/vtt/dominio/pegada";
 import {
   type ContextoMapaArea, type ParametrosArea, type TokenParaArea,
   regiaoDaArea, resolverArea,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/areaEfeito";
+} from "../../src/features/vtt/dominio/areaEfeito";
 
 const T = 26;
 const CTX: ContextoMapaArea = { tamanhoCelula: T, largura: 60, altura: 40 }; // cena grande, realista

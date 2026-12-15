@@ -20,7 +20,7 @@ fora, mensagem própria à direita, mais respiro — e nada mais.)
 
 | Prancheta | Alvo no código | Estado | Delta provável | Risco |
 |---|---|---|---|---|
-| **Main** (V1 Seco) | `src/app/mesas/MesasDashboardClient.tsx` (+ `vtt-chassi.css`/`_design`) | **Já existe** (cita a prancheta) | só conferir paridade com a última versão | Baixo |
+| **Main** (V1 Seco) | `src/features/campanhas/MesasDashboardClient.tsx` (+ `vtt-chassi.css`/`_design`) | **Já existe** (cita a prancheta) | só conferir paridade com a última versão | Baixo |
 | **VazioCampanhasB** (Narrar ou Jogar) | `MesasDashboardClient.tsx` → `VazioCampanhas` (`data-testid=dash-vazio`) | **Já existe** | paridade | Baixo |
 | **ChatLogCards** (15 tipos) | `vtt/_painel/feed/*` (`contratos.ts`, `CartaoBase`, renderers) | **Já existe** (robusto) | avatar/token fora, self à direita, espaço — _já desenhado na prancheta, falta no código_ | Médio (CabeçalhoPersonagem é compartilhado: continuação + selo de privacidade) |
 | **TempoA** (Tempo e clima, interativo) | `vtt/_shell/TempoDaCampanha.tsx` + `_dominio/tempoCampanha.ts` | **Já existe** (a lógica da prancheta saiu daqui) | deltas visuais (agenda de eventos, contexto enxuto, botões fixos) | Baixo-médio |

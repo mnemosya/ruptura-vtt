@@ -13,7 +13,7 @@
  * Uso: npx tsx tests/unit/test-vtt-movimento.ts
  */
 
-import { type Hex, hexDistancia, hexKey, hexLinha } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { type Hex, hexDistancia, hexKey, hexLinha } from "../../src/lib/vtt/hex";
 import {
   type MapaTerreno,
   type TipoTerreno,
@@ -25,7 +25,7 @@ import {
   medirEntreCriaturas,
   montarRota,
   validarMovimento,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
+} from "../../src/features/vtt/dominio/movimento";
 
 let passou = 0;
 let falhou = 0;

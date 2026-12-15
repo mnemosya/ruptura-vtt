@@ -19,7 +19,7 @@
 import {
   type ContextoMapaArea, type ParametrosArea,
   MAGNITUDE_MAXIMA_COORDENADA, normalizarParametros, regiaoDaArea, resolverArea,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/areaEfeito";
+} from "../../src/features/vtt/dominio/areaEfeito";
 
 let passou = 0;
 let falhou = 0;

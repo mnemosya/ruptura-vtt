@@ -25,7 +25,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { decidirTrocaFerramenta } from "../../src/app/mesas/[campaignId]/vtt/_ferramentas/controlador";
+import { decidirTrocaFerramenta } from "../../src/features/vtt/ferramentas/controlador";
 import { continuarParaPosicionar, escolherTamanhoDoToken } from "../../scripts/dev/gerenciadorDeToken";
 import { garantirAlcancavel } from "../../scripts/dev/painelDaSessao";
 

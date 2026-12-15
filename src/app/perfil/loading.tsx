@@ -23,7 +23,7 @@
 import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { oxanium } from "@/styles/oxanium";
 import { teko } from "@/styles/teko";
-import "./perfil.css";
+import "@/features/perfil/perfil.css";
 
 export default function PerfilLoading() {
   return (

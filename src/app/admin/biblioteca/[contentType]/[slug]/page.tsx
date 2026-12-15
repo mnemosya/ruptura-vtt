@@ -8,12 +8,12 @@
 import { notFound } from "next/navigation";
 import type { ContentType } from "@/lib/content";
 import { adaptarParaAdmin, CONTENT_TYPE_REGISTRY, getContentDocumentForAdmin, isDraftContentType, listBookLinksForDocument } from "@/lib/contentSchema";
-import { CLASSIFICACAO_LEGADO_LABEL, formatarValor } from "@/app/admin/biblioteca/labels";
-import { ArchiveBar } from "./ArchiveBar";
-import { DraftActionsBar } from "./DraftActionsBar";
-import { DiagnosticsPanel } from "./DiagnosticsPanel";
-import { EffectsPanel } from "./EffectsPanel";
-import { VinculosEditoriaisPanel } from "./VinculosEditoriaisPanel";
+import { CLASSIFICACAO_LEGADO_LABEL, formatarValor } from "@/features/admin/biblioteca/labels";
+import { ArchiveBar } from "@/features/admin/biblioteca/detalhe/ArchiveBar";
+import { DraftActionsBar } from "@/features/admin/biblioteca/detalhe/DraftActionsBar";
+import { DiagnosticsPanel } from "@/features/admin/biblioteca/detalhe/DiagnosticsPanel";
+import { EffectsPanel } from "@/features/admin/biblioteca/detalhe/EffectsPanel";
+import { VinculosEditoriaisPanel } from "@/features/admin/biblioteca/detalhe/VinculosEditoriaisPanel";
 
 export const dynamic = "force-dynamic";
 

@@ -1,12 +1,12 @@
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { GaleriaEstilos } from "./GaleriaEstilos";
-import "@/app/mesas/[campaignId]/vtt/vtt.css";
-import "@/app/mesas/[campaignId]/vtt/_tema/janelas-f.css";
-import "@/app/mesas/[campaignId]/vtt/_tema/area-compacta.css";
-import "@/app/mesas/[campaignId]/vtt/_tema/barras-contextuais.css";
+import "@/features/vtt/vtt.css";
+import "@/features/vtt/tema/janelas-f.css";
+import "@/features/vtt/tema/area-compacta.css";
+import "@/features/vtt/tema/barras-contextuais.css";
 // Os cards do feed são desenhados por `painel.css` — sem ela a estante
 // de cards sai crua (sem espinha, sem clip de canto, sem padding).
-import "@/app/mesas/[campaignId]/vtt/_painel/painel.css";
+import "@/features/vtt/painel/painel.css";
 // O HUD do token entra reaproveitando o harness de `/dev/vtt-hud`, que
 // traz a própria folha de estilo do palco de mentira dele.
 import "@/styles/console.css";

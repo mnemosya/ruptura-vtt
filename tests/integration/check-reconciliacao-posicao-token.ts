@@ -22,7 +22,7 @@
  * verificável por leitura do arquivo (poucas linhas, comentadas).
  */
 
-import type { Hex } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import type { Hex } from "../../src/lib/vtt/hex";
 import {
   type ProtecaoMovimentoVisual,
   criarProtecaoMovimento,
@@ -32,7 +32,7 @@ import {
   limparTodasAsProtecoes,
   proximaExpiracao,
   removerProtecoesExpiradas,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/reconciliacaoPosicao";
+} from "../../src/features/vtt/dominio/reconciliacaoPosicao";
 
 let passou = 0;
 let falhou = 0;

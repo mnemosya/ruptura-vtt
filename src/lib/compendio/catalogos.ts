@@ -5,7 +5,7 @@ import { prepararCompendioV15, type CapturaCompendioV15 } from "./preparar";
 import { filhosDoBloco } from "./referencias";
 import { normalizarReferencia, separarCustos } from "./semantica";
 import type { BlocoCompendio } from "./tipos";
-import { renderizarBlocos, type BlocoNotion as BlocoMarkdown } from "../../../scripts/dev/v12/notionTexto";
+import { renderizarBlocos, type BlocoNotion as BlocoMarkdown } from "./notionTexto";
 
 const matriz = [
   [7, 12, 8, 7, 7], [8, 8, 9, 2, 3], [8, 9, 10, 7, 4],

@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * Prévia de `ficha/_console/panels/hud/MercadoHud.tsx` (opção Catálogo)
+ * Prévia de `features/ficha/console/panels/hud/MercadoHud.tsx` (opção Catálogo)
  * com o catálogo de exemplo do protótipo — o MESMO componente que o
  * Inventário do Console abre no botão Mercado.
  */
 
 import { useState } from "react";
-import { MercadoHud as Mercado, type ProdutoHud } from "@/app/ficha/_console/panels/hud/MercadoHud";
-import { JanelaMercado } from "@/app/ficha/_console/panels/hud/JanelaMercado";
+import { MercadoHud as Mercado, type ProdutoHud } from "@/features/ficha/console/panels/hud/MercadoHud";
+import { JanelaMercado } from "@/features/ficha/console/panels/hud/JanelaMercado";
 
 type Raridade = "comum" | "incomum" | "raro";
 type Cat = { id: string; nome: string; c: string; g: string };

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const bundle = await build({
-  entryPoints: ['src/app/mesas/_global/participantes.ts'],
+  entryPoints: ['src/features/campanhas/global/participantes.ts'],
   bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external',
   outdir: '/tmp/ruptura-dash-participantes', jsx: 'automatic',
 });

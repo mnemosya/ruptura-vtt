@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { slugify } from "../../../src/lib/contentSchema/slug";
-import { renderizarBlocos, type BlocoNotion } from "./notionTexto";
+import { renderizarBlocos, type BlocoNotion } from "../../../src/lib/compendio/notionTexto";
 
 type Mercadoria = {
   id: string; slug_sugerido: string; nome: string; categoria: string; tipo_tabela: string; secao: string[];

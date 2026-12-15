@@ -39,7 +39,7 @@ import {
 import type { CharacterRecord } from "@/lib/character";
 import { assinarDownloadUrls } from "@/lib/vtt/imageService";
 import type { Campaign } from "@/lib/table";
-import MesasDashboardClient, { type CampaignCardData, type MembroElenco } from "../MesasDashboardClient";
+import MesasDashboardClient, { type CampaignCardData, type MembroElenco } from "@/features/campanhas/MesasDashboardClient";
 
 export const dynamic = "force-dynamic";
 

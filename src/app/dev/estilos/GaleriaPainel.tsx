@@ -23,18 +23,18 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   CampaignSessionContext, type CampaignSessionValue,
-} from "@/app/mesas/[campaignId]/_shell/CampaignRealtimeProvider";
-import { VttClient } from "@/app/mesas/[campaignId]/vtt/VttClient";
+} from "@/features/campanhas/sessao/CampaignRealtimeProvider";
+import { VttClient } from "@/features/vtt/VttClient";
 import { normalizeReactionRules } from "@/lib/character";
-import { PainelVtt } from "@/app/mesas/[campaignId]/vtt/_painel/PainelVtt";
-import { PainelAbas } from "@/app/mesas/[campaignId]/vtt/_painel/PainelAbas";
-import { ChatTab } from "@/app/mesas/[campaignId]/vtt/_painel/ChatTab";
-import { CompendioTab } from "@/app/mesas/[campaignId]/vtt/_painel/CompendioTab";
-import { PersonagensTab } from "@/app/mesas/[campaignId]/vtt/_painel/PersonagensTab";
-import { Composer } from "@/app/mesas/[campaignId]/vtt/_painel/feed/Composer";
-import { EnvioImagem } from "@/app/ficha/_console/EnvioImagem";
-import { LimiteErroAba } from "@/app/mesas/[campaignId]/vtt/_painel/LimiteErroAba";
-import { JanelaParticipantes } from "@/app/mesas/[campaignId]/vtt/_painel/janelas/participantes/JanelaParticipantes";
+import { PainelVtt } from "@/features/vtt/painel/PainelVtt";
+import { PainelAbas } from "@/features/vtt/painel/PainelAbas";
+import { ChatTab } from "@/features/vtt/painel/ChatTab";
+import { CompendioTab } from "@/features/vtt/painel/CompendioTab";
+import { PersonagensTab } from "@/features/vtt/painel/PersonagensTab";
+import { Composer } from "@/features/vtt/painel/feed/Composer";
+import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
+import { LimiteErroAba } from "@/features/vtt/painel/LimiteErroAba";
+import { JanelaParticipantes } from "@/features/vtt/painel/janelas/participantes/JanelaParticipantes";
 import { SemCampanha } from "./SemCampanha";
 import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
 

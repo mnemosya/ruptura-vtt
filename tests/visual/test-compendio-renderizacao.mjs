@@ -8,10 +8,10 @@ import { pilotosDoLivro } from "../fixtures/compendio-renderizacao.ts";
 const pilotos = pilotosDoLivro();
 const pasta = ".cache/compendio-v15/pilotos";
 mkdirSync(pasta, {recursive:true});
-const vtt = "src/app/mesas/[campaignId]/vtt";
+const features = "src/features";
 const ler = arquivo => readFileSync(arquivo,"utf8");
-const css = ["src/styles/tokens.css","src/styles/console.css",vtt+"/_forja/forja.css",
-  vtt+"/_compendio/compendio.css","src/app/ficha/_console/textoComRegras.css"].map(ler).join("\n");
+const css = ["src/styles/tokens.css","src/styles/console.css",features+"/forja/forja.css",
+  features+"/compendio/compendio.css","src/features/ficha/console/textoComRegras.css"].map(ler).join("\n");
 const fontes = [];
 if (existsSync(".next/static/css")) {
   for (const f of readdirSync(".next/static/css",{recursive:true}).filter(f => f.endsWith(".css"))) {
@@ -25,9 +25,9 @@ const bundle = await build({
   stdin:{resolveDir:process.cwd(),loader:"tsx",contents:`
     import { useState } from "react";
     import { createRoot } from "react-dom/client";
-    import { Blocos } from "./${vtt}/_compendio/Blocos";
-    import { indiceDeReferencias } from "./${vtt}/_compendio/modelo";
-    import { TextoComRegras } from "./src/app/ficha/_console/TextoComRegras";
+    import { Blocos } from "./${features}/compendio/Blocos";
+    import { indiceDeReferencias } from "./${features}/compendio/modelo";
+    import { TextoComRegras } from "./src/features/ficha/console/TextoComRegras";
     const pilotos = window.pilotos;
     const termos = indiceDeReferencias(pilotos);
     const raiz = createRoot(document.querySelector("main"));

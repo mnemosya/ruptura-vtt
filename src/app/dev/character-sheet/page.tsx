@@ -3,7 +3,7 @@
  * A rota real é /ficha; esta fica como acesso de diagnóstico/dev.
  */
 
-import { CharacterSheetView } from "@/app/CharacterSheetView";
+import { CharacterSheetView } from "@/features/ficha/CharacterSheetView";
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
 
 export const dynamic = "force-dynamic";

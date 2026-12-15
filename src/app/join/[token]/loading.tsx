@@ -1,4 +1,4 @@
-import { TelaJoinVerificando } from "./JoinTelas";
+import { TelaJoinVerificando } from "@/features/campanhas/convite/JoinTelas";
 import "@/styles/auth.css";
 
 /** Enquanto o convite e o acesso são verificados. */

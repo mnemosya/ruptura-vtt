@@ -28,7 +28,7 @@
  * promete mais que isso.
  */
 
-import { LADO_MAXIMO_PX, dimensoesAposDownscale } from "../../app/mesas/[campaignId]/vtt/_dominio/imagemCena";
+import { LADO_MAXIMO_PX, dimensoesAposDownscale } from "./imagemCena";
 
 /** O que o pipeline aceita RECEBER. WebP também entra: mesmo assim é reencodado. */
 export const TIPOS_ACEITOS = ["image/png", "image/jpeg", "image/webp"] as const;

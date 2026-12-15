@@ -1,6 +1,6 @@
 /** Conteúdo de mentira da vitrine: só exercita os componentes, não é regra do livro. */
 import type { BlocoCompendio, TrechoCompendio } from "@/lib/compendio/tipos";
-import type { LinhaCapitulo } from "@/app/mesas/[campaignId]/vtt/_compendio/modelo";
+import type { LinhaCapitulo } from "@/features/compendio/modelo";
 
 export const t = (texto: string, marcas: Omit<TrechoCompendio, "texto"> = {}): TrechoCompendio => ({ texto, ...marcas });
 export type Blocos = BlocoCompendio[];

@@ -6,14 +6,14 @@ import { blocosEmOrdem, converterBlocos, destinoDoLinkNotion } from "../../src/l
 import { localizarAncora, resolverCorrespondencia, trechosDoBloco } from "../../src/lib/compendio/referencias";
 import { prepararCompendioV15 } from "../../src/lib/compendio/preparar";
 import { nomeDaCondicaoPorAlias, separarCustos } from "../../src/lib/compendio/semantica";
-import { separarTermos } from "../../src/app/ficha/_console/termosDeRegra";
-import { Blocos } from "../../src/app/mesas/[campaignId]/vtt/_compendio/Blocos";
-import { imagensDoCapitulo, PAGINA_BRAXUS_V12, posicaoDaCapa } from "../../src/app/mesas/[campaignId]/vtt/_compendio/enquadramento";
+import { separarTermos } from "../../src/features/ficha/console/termosDeRegra";
+import { Blocos } from "../../src/features/compendio/Blocos";
+import { imagensDoCapitulo, PAGINA_BRAXUS_V12, posicaoDaCapa } from "../../src/features/compendio/enquadramento";
 import {
   separarAbertura, buscarNoLivro, candidatosDeReferencia, caminhoParaAncora, conteudoDoTrecho,
   indiceDeReferencias, indiceDoCapitulo, resolverReferencia, textoPlanoDosBlocos, type LinhaCapitulo,
-} from "../../src/app/mesas/[campaignId]/vtt/_compendio/modelo";
-import { projetarEntrada } from "../../src/app/mesas/[campaignId]/vtt/_painel/feed/contratos";
+} from "../../src/features/compendio/modelo";
+import { projetarEntrada } from "../../src/features/vtt/painel/feed/contratos";
 import type { TableLogEntry } from "../../src/lib/table/types";
 import { fixtureConversaoV15 } from "../fixtures/compendio-conversao-v15";
 import { DATA_FIXTURE } from "../fixtures/compendio-v15";

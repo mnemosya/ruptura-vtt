@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AcoesPanel } from "@/app/ficha/_console/panels/AcoesPanel";
+import { AcoesPanel } from "@/features/ficha/console/panels/AcoesPanel";
 import { somarPaGastos } from "@/lib/character/paGastos";
 import { createInitialCharacter, computeDerivedStats, normalizeItemContent, type Character, type CharacterRulesPayload } from "@/lib/character";
 import itens from "../../../../content/v12/db_mercado_itens_v1_2.json";

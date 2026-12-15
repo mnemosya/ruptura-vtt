@@ -5,7 +5,7 @@
  * substituir a página de baixo.
  */
 
-import { PerfilPageContent, type PerfilPageContentParams } from "./PerfilPageContent";
+import { PerfilPageContent, type PerfilPageContentParams } from "@/features/perfil/PerfilPageContent";
 import { oxanium } from "@/styles/oxanium";
 import { teko } from "@/styles/teko";
 

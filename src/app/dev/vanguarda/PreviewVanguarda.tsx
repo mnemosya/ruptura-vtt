@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { VanguardaNucleo } from "@/app/ficha/_console/panels/classe/VanguardaNucleo";
+import { VanguardaNucleo } from "@/features/ficha/console/panels/classe/VanguardaNucleo";
 import { createInitialCharacter, normalizeItemContent } from "@/lib/character";
 import { applyClassCommand, type ClassCommand } from "@/lib/character/classManagement";
 import type { Character } from "@/lib/character/types";

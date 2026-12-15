@@ -1,5 +1,5 @@
 import { CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema";
-import { ExportarClient } from "./ExportarClient";
+import { ExportarClient } from "@/features/admin/biblioteca/exportar/ExportarClient";
 
 export const dynamic = "force-dynamic";
 

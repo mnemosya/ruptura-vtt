@@ -10,8 +10,8 @@
  * Uso: npx tsx tests/unit/test-vtt-balde-terreno.ts
  */
 
-import { type Hex, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type MapaTerreno, regiaoContiguaDeTerreno } from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
+import { type Hex, hexKey } from "../../src/lib/vtt/hex";
+import { type MapaTerreno, regiaoContiguaDeTerreno } from "../../src/features/vtt/dominio/movimento";
 
 let passou = 0, falhou = 0;
 function ok(criterio: string, cond: boolean, detalhe: string) {

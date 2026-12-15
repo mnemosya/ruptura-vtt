@@ -40,7 +40,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ConsoleMessage } from "playwright";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { pegadaEfetiva, projetarPegada, type CategoriaTamanho } from "../../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
+import { pegadaEfetiva, projetarPegada, type CategoriaTamanho } from "../../src/features/vtt/dominio/pegada";
 import { recolherPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 
 loadDotenv({ path: ".env.local" });

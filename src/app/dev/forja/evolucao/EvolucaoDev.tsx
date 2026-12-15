@@ -1,7 +1,7 @@
 "use client";
 
-import type { CatalogosCriacaoV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
-import { ForjaEvolucao } from "@/app/mesas/[campaignId]/vtt/_forja/ForjaEvolucao";
+import type { CatalogosCriacaoV12 } from "@/features/vtt/acoes/criacaoV12Actions";
+import { ForjaEvolucao } from "@/features/forja/ForjaEvolucao";
 
 export function EvolucaoDev({ catalogos }: { catalogos: CatalogosCriacaoV12 }) {
   const classe = catalogos.classes[0];

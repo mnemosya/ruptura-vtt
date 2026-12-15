@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getBrowserRecoveryClient } from "@/lib/supabase/browserClient";
 import { AlertCircle, CheckCircle, KeyRound, Lock } from "@/components/icons/icons";
-import { AuthMoldura, Decodifica } from "@/app/LoginForm";
+import { AuthMoldura, Decodifica } from "@/features/auth/LoginForm";
 import "@/styles/auth.css";
 
 type Phase =

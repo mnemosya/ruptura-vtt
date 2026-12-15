@@ -305,7 +305,7 @@ async function main() {
 
     // --- 10. FichaHeader.tsx sem paleta/helper de estilo copiados ---
     {
-      const fonte = readFileSync("src/app/ficha/FichaHeader.tsx", "utf-8");
+      const fonte = readFileSync("src/features/ficha/FichaHeader.tsx", "utf-8");
       const semCSSProperties = !/CSSProperties/.test(fonte);
       const semHelperBadge = !/function badge\s*\(/.test(fonte);
       const semObjetoColor = !/const color\s*=/.test(fonte);

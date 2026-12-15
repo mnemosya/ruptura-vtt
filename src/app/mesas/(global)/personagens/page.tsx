@@ -27,7 +27,7 @@ import {
 } from "@/lib/character/storage";
 import type { CharacterRecord } from "@/lib/character";
 import { assinarDownloadUrls } from "@/lib/vtt/imageService";
-import PersonagensGlobaisClient, { type CampanhaDestino, type PersonagemLinha } from "./PersonagensGlobaisClient";
+import PersonagensGlobaisClient, { type CampanhaDestino, type PersonagemLinha } from "@/features/personagens/PersonagensGlobaisClient";
 
 export const dynamic = "force-dynamic";
 

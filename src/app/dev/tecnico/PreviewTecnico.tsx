@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TecnicoUnidades } from "@/app/ficha/_console/panels/classe/TecnicoUnidades";
+import { TecnicoUnidades } from "@/features/ficha/console/panels/classe/TecnicoUnidades";
 import { createInitialCharacter, normalizeItemContent } from "@/lib/character";
 import { applyClassCommand, type ClassCommand } from "@/lib/character/classManagement";
 import { normalizeTechnicalContentItem } from "@/lib/content/technicalLibrary";

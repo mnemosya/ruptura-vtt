@@ -14,7 +14,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { SINAIS_MARCA } from "../../src/app/mesas/[campaignId]/vtt/_dominio/sinaisDeMarca";
+import { SINAIS_MARCA } from "../../src/features/vtt/dominio/sinaisDeMarca";
 
 loadDotenv({ path: ".env.local" });
 function req(n: string): string {

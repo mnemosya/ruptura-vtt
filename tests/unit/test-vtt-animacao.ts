@@ -23,13 +23,13 @@
  * Uso: npx tsx tests/unit/test-vtt-animacao.ts
  */
 
-import { type Hex, hexDistancia, hexKey, hexParaPixel } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type MapaTerreno, type TipoTerreno, expandirRota } from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
+import { type Hex, hexDistancia, hexKey, hexParaPixel } from "../../src/lib/vtt/hex";
+import { type MapaTerreno, type TipoTerreno, expandirRota } from "../../src/features/vtt/dominio/movimento";
 import {
   DURACAO_MAXIMA, DURACAO_MINIMA, MS_POR_HEX, PESO_DIFICIL, PESO_NORMAL,
   calcularDuracao, interpolarMovimento, pesosDaRota, posicaoNaRota, progressoComEasing,
   type MovimentoVisualToken,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/animacaoToken";
+} from "../../src/features/vtt/dominio/animacaoToken";
 
 let passou = 0;
 let falhou = 0;

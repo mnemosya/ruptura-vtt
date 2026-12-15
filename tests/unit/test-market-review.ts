@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { normalizeItemContent, purchaseItem } from "../../src/lib/character/inventory";
 import { createInitialCharacter } from "../../src/lib/character";
-import { itemCabeNoSlot } from "../../src/app/ficha/_console/slots";
+import { itemCabeNoSlot } from "../../src/features/ficha/console/slots";
 const root="content/v12/revisao-2026-10-10/";
 const candidate=JSON.parse(readFileSync(root+"catalogo-candidato.json","utf8")).registros;
 const diff=JSON.parse(readFileSync(root+"diff-revisao.json","utf8"));

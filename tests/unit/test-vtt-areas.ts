@@ -7,17 +7,17 @@
  * Uso: npx tsx tests/unit/test-vtt-areas.ts
  */
 
-import { type Hex, hexDistancia, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
-import { type CategoriaTamanho, type Pegada, origemMecanica, pegadaEfetiva, projetarPegada } from "../../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
-import { areaDaCelula, axialParaMundo, metrosParaMundo, mundoParaAxial, poligonoDaCelula } from "../../src/app/mesas/[campaignId]/vtt/_dominio/escalaMapa";
-import { areaPoligono } from "../../src/app/mesas/[campaignId]/vtt/_dominio/geometria";
+import { type Hex, hexDistancia, hexKey } from "../../src/lib/vtt/hex";
+import { type CategoriaTamanho, type Pegada, origemMecanica, pegadaEfetiva, projetarPegada } from "../../src/features/vtt/dominio/pegada";
+import { areaDaCelula, axialParaMundo, metrosParaMundo, mundoParaAxial, poligonoDaCelula } from "../../src/features/vtt/dominio/escalaMapa";
+import { areaPoligono } from "../../src/features/vtt/dominio/geometria";
 import {
   type ContextoMapaArea, type ParametrosArea, type ResultadoArea, type TokenParaArea,
   ABERTURA_CONE_GRAUS, LARGURA_PAREDE_M, META_AREA, TIPOS_AREA,
   caminhoDaRegiao, celulaAfetadaPelaFracao, comprimentoDoPercurso, fracaoDeCobertura,
   normalizarParametros, origemDeAura, regiaoDaArea, resolverArea,
   validarParametros, validarPercursoParede, validarPoligonoPersonalizado,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/areaEfeito";
+} from "../../src/features/vtt/dominio/areaEfeito";
 
 let passou = 0;
 let falhou = 0;

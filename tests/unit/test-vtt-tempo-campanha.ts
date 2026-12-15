@@ -4,7 +4,7 @@ import {
   CONDICOES_CLIMATICAS, MESES_IMPERIAIS, REGIOES, TEMPO_VAZIO,
   ajustarContextoManual, avancarTempoImperial, definirClimaManual, diaDaSemanaImperial, estacaoDoMes,
   minutoImperial, sortearClima, temperaturaAlvo, validarTempo,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/tempoCampanha";
+} from "../../src/features/vtt/dominio/tempoCampanha";
 
 const base = { ...TEMPO_VAZIO, ano: 186, mes: 6, dia: 6, hora: "18:40" };
 assert.equal(MESES_IMPERIAIS.length, 12);

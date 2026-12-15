@@ -6,7 +6,7 @@
  * mesa, o catálogo vem do banco (conteúdo publicado + o da campanha);
  * aqui é só a transcrição versionada no repositório.
  */
-import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "@/app/mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
+import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "@/features/vtt/acoes/criacaoV12Actions";
 import { REGIOES_V12, type ClassContentV12, type SubclassContentV12, type TrajectoryOptionContentV12 } from "@/lib/rulesetV12/contracts";
 import { VERTENTES_V12 } from "@/lib/rulesetV12/creation";
 import trajetoria from "../../../../content/v12/db_trajetoria_v1_2.json";

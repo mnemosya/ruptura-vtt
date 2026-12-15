@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { lerTargets, targetsVisiveis } from "../../src/app/mesas/[campaignId]/vtt/_dominio/targets";
+import { lerTargets, targetsVisiveis } from "../../src/features/vtt/dominio/targets";
 const agora = Date.parse("2026-09-27T12:00:00Z");
 const vivo = new Date(agora + 90000).toISOString();
 const expirado = new Date(agora).toISOString();

@@ -8,13 +8,13 @@
  * Uso: npx tsx tests/unit/test-vtt-pegada.ts
  */
 
-import { type Hex, hexDistancia, hexIguais, hexKey } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { type Hex, hexDistancia, hexIguais, hexKey } from "../../src/lib/vtt/hex";
 import {
   type Pegada,
   anelHexParaTestes, caixaVisual, celulaNaPegada, centroGeometrico, origemMecanica,
   pegadaEfetiva, pegadaPadrao, pegadaPersonalizadaValida, pegadasAdjacentes, pegadasSobrepoem,
   projetarPegada, rotacionarPegada,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/pegada";
+} from "../../src/features/vtt/dominio/pegada";
 
 let passou = 0;
 let falhou = 0;

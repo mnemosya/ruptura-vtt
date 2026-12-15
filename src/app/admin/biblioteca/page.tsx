@@ -6,10 +6,10 @@
 
 import type { ContentType } from "@/lib/content";
 import { getManifestDiagnostics, listContentDocumentsForAdmin, type AdminStatusFiltro } from "@/lib/contentSchema";
-import { ContentTable } from "./ContentTable";
-import { ListFilters } from "./ListFilters";
-import { ManifestPanel } from "./ManifestPanel";
-import { Pagination } from "./Pagination";
+import { ContentTable } from "@/features/admin/biblioteca/ContentTable";
+import { ListFilters } from "@/features/admin/biblioteca/ListFilters";
+import { ManifestPanel } from "@/features/admin/biblioteca/ManifestPanel";
+import { Pagination } from "@/features/admin/biblioteca/Pagination";
 
 export const dynamic = "force-dynamic";
 

@@ -12,7 +12,7 @@ import { criarTransporteNotion } from "../../src/lib/compendio/notionTransport";
 import { coletarCompendioV15, prepararCompendioV15 } from "../../src/lib/compendio/preparar";
 import { sincronizarCompendio, tirarImagem } from "../../src/lib/compendio/sincronizar";
 import { talvezSincronizar, sincronizarAgora } from "../../src/lib/compendio/sincronizacaoAutomatica";
-import { podeSincronizarAction, sincronizarAgoraAction } from "../../src/app/mesas/[campaignId]/vtt/_compendio/acoes";
+import { podeSincronizarAction, sincronizarAgoraAction } from "../../src/features/compendio/acoes";
 import { criarCacheBlocos } from "../../scripts/notion/cacheBlocos";
 import { DATA_FIXTURE, NETA_FIXTURE, SUBPAGINA_FIXTURE, fixtureCompendioV15 } from "../fixtures/compendio-v15";
 

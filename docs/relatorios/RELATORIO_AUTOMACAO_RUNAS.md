@@ -107,7 +107,7 @@ seria uma regra inventada pelo código, não pela fonte.
 - `src/lib/character/inventory.ts` (novo campo de estado de item)
 - `src/lib/character/technicalEffects.ts` (ou novo módulo dedicado a
   ativações) para o toggle reversível
-- `src/app/dev/character-sheet/components/InventoryTab.tsx` (UI de
+- `src/features/ficha/character-sheet/components/InventoryTab.tsx` (UI de
   ativar/desativar)
 - Testes puros equivalentes aos já existentes em `tests/unit/test-inventory.ts`
   / `tests/unit/test-technical-effects.ts`

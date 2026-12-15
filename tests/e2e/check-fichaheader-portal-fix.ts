@@ -4,7 +4,7 @@
  * a Fase 6 e a reestrutura inteira, em três rodadas).
  *
  * Três bugs reais confirmados antes deste fix, em ordem de descoberta
- * (ver docblock de `src/app/ficha/FichaHeader.tsx`):
+ * (ver docblock de `src/features/ficha/FichaHeader.tsx`):
  *   1. (relatado) Aberto via modal, o header caía no fluxo normal de
  *      documento (`src/app/mesas/layout.tsx` renderiza `{modal}` como
  *      irmão comum de `{children}`, sem overlay/portal) — ficava fora

@@ -9,7 +9,7 @@
 import { notFound } from "next/navigation";
 import { isDraftContentType } from "@/lib/contentSchema/draftTypes";
 import { diagnosticarConversaoLegado } from "@/lib/contentSchema/legacyConversionServerActions";
-import { LegadoConversaoClient } from "./LegadoConversaoClient";
+import { LegadoConversaoClient } from "@/features/admin/biblioteca/rascunhos/legado/detalhe/LegadoConversaoClient";
 
 export const dynamic = "force-dynamic";
 

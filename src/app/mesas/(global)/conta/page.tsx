@@ -8,8 +8,8 @@
  */
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import ContaClient from "./ContaClient";
-import { contagensDoMenu } from "@/app/mesas/_global/contagens";
+import ContaClient from "@/features/conta/ContaClient";
+import { contagensDoMenu } from "@/features/campanhas/global/contagens";
 
 export const dynamic = "force-dynamic";
 

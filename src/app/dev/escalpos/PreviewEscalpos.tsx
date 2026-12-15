@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { EscalposPanel } from "@/app/ficha/_console/panels/EscalposPanel";
-import { ConsoleWindow } from "@/app/ficha/_console/ConsoleWindow";
+import { EscalposPanel } from "@/features/ficha/console/panels/EscalposPanel";
+import { ConsoleWindow } from "@/features/ficha/console/ConsoleWindow";
 import { createInitialCharacter, installEscalpo, removeInstalledEscalpo, definirDesgasteEscalpo, ativarArs, desativarArs, computeDerivedStats, normalizeItemContent } from "@/lib/character";
 import { normalizeTechnicalContentItem } from "@/lib/content/technicalLibrary";
 import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";

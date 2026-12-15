@@ -76,7 +76,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { ConsoleMessage } from "playwright";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { hexParaPixel, hexRotacionar } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { hexParaPixel, hexRotacionar } from "../../src/lib/vtt/hex";
 import { garantirTokenAlcancavel } from "../../scripts/dev/painelDaSessao";
 
 loadDotenv({ path: ".env.local" });

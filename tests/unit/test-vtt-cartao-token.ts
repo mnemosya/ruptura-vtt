@@ -37,13 +37,13 @@ assert.equal(added.character.condicoes_ativas?.at(-1)?.id, condition.id);
 const removed = applyConsoleMutation(added.character, { type: "condition_remove", conditionId: condition.id, nowIso: "2026-08-25T12:01:00.000Z" }, context);
 assert.equal(removed.character.condicoes_ativas?.at(-1)?.ativa, false);
 
-const vttClient = readFileSync("src/app/mesas/[campaignId]/vtt/VttClient.tsx", "utf8");
-const cartao = readFileSync("src/app/mesas/[campaignId]/vtt/_shell/CartaoTokenHover.tsx", "utf8");
-const vitals = readFileSync("src/app/ficha/_console/panels/VitalsRow.tsx", "utf8");
-const identity = readFileSync("src/app/ficha/_console/panels/IdentityAside.tsx", "utf8");
-const conditions = readFileSync("src/app/ficha/_console/panels/PinsAndConditions.tsx", "utf8");
+const vttClient = readFileSync("src/features/vtt/VttClient.tsx", "utf8");
+const cartao = readFileSync("src/features/vtt/shell/CartaoTokenHover.tsx", "utf8");
+const vitals = readFileSync("src/features/ficha/console/panels/VitalsRow.tsx", "utf8");
+const identity = readFileSync("src/features/ficha/console/panels/IdentityAside.tsx", "utf8");
+const conditions = readFileSync("src/features/ficha/console/panels/PinsAndConditions.tsx", "utf8");
 const migration = readFileSync("supabase/migrations/0084_vtt_selected_token_hud.sql", "utf8");
-const realtime = readFileSync("src/app/mesas/[campaignId]/vtt/_realtime/vttRealtime.ts", "utf8");
+const realtime = readFileSync("src/features/vtt/realtime/vttRealtime.ts", "utf8");
 
 assert.match(vitals, /export function ResourceControls/);
 assert.match(vitals, /<ResourceControls/);

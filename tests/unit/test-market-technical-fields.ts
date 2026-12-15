@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { normalizeMarketTechnicalFields } from "../../src/lib/character/marketTechnicalFields";
 import { normalizeItemContent } from "../../src/lib/character/inventory";
-import { itemCabeNoSlot } from "../../src/app/ficha/_console/slots";
+import { itemCabeNoSlot } from "../../src/features/ficha/console/slots";
 const source=JSON.parse(readFileSync("content/v12/db_mercado_itens_v1_2.json","utf8")).itens;
 const traje=source.find((i:any)=>i.nome==="Traje urbano híbrido");
 const model=normalizeItemContent(traje);

@@ -4,7 +4,7 @@ import { normalizeItemContent, setItemEmEncaixe, setItemLoadoutState, purchaseIt
 import { createInitialCharacter } from "../../src/lib/character/createCharacter";
 import { capacidadeDeEspacos, resumoDeCarga, espacosDoItem } from "../../src/lib/character/carga";
 import { normalizeCharacter } from "../../src/lib/character/normalizeCharacter";
-import { projectBodySlots } from "../../src/app/ficha/_console/slots";
+import { projectBodySlots } from "../../src/features/ficha/console/slots";
 import { equipmentPositions } from "../../src/lib/character/equipmentPositions";
 const raw = JSON.parse(readFileSync("content/v12/sincronizacao-mochilas-2026-10-11.json","utf8"));
 const items = raw.map(normalizeItemContent);

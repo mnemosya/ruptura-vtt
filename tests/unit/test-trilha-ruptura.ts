@@ -31,7 +31,7 @@ import {
   podeEncerrarJanela,
   proximaRodada,
   tetoPaAgora,
-} from "../../src/app/mesas/[campaignId]/vtt/_turnos/modelo";
+} from "../../src/features/vtt/turnos/modelo";
 
 let passou = 0;
 let falhou = 0;

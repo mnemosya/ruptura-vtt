@@ -2,7 +2,7 @@
  * Apresentação COMPARTILHADA de `table_logs` — rótulo, glifo, cor e
  * texto por tipo de evento, mais o dispatcher `formatTableLogEntry`.
  *
- * Estava dentro de `src/app/dev/character-sheet/components/MesaTab.tsx`,
+ * Estava dentro de `src/features/ficha/character-sheet/components/MesaTab.tsx`,
  * um componente de rota `/dev`, mesmo já sendo consumido por produção
  * (`SessionPanel` da casca da campanha) e por script de teste. Com o
  * painel da Mesa (`vtt/_painel/ChatTab.tsx`) virando o terceiro

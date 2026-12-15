@@ -1,5 +1,5 @@
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
-import { CompendioModal } from "@/app/mesas/(global)/compendio/CompendioModal";
+import { CompendioModal } from "@/features/compendio/CompendioModal";
 
 export const dynamic = "force-dynamic";
 

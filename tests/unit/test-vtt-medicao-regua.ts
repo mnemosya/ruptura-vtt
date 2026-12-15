@@ -10,7 +10,7 @@
  * Uso: npx tsx tests/unit/test-vtt-medicao-regua.ts
  */
 
-import { type Hex } from "../../src/app/mesas/[campaignId]/vtt/_mapa/hex";
+import { type Hex } from "../../src/lib/vtt/hex";
 import {
   type EstadoMedicao,
   comecarAMedir,
@@ -22,9 +22,9 @@ import {
   removerUltimaDobra,
   soltarBotao,
   totalDobras,
-} from "../../src/app/mesas/[campaignId]/vtt/_dominio/medicaoRegua";
-import { validarPayloadRegua } from "../../src/app/mesas/[campaignId]/vtt/_realtime/vttRealtime";
-import { medir } from "../../src/app/mesas/[campaignId]/vtt/_dominio/movimento";
+} from "../../src/features/vtt/dominio/medicaoRegua";
+import { validarPayloadRegua } from "../../src/features/vtt/realtime/vttRealtime";
+import { medir } from "../../src/features/vtt/dominio/movimento";
 
 let passou = 0, falhou = 0;
 function ok(criterio: string, cond: boolean, detalhe: string) {

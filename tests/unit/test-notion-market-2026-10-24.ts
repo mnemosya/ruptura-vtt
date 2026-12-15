@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { normalizeItemContent } from "../../src/lib/character/inventory";
 import { itemPropertyPresentation } from "../../src/lib/character/itemPropertyPresentation";
 import { normalizeCompanionModel } from "../../src/lib/character/companionModels";
-import { itemCabeNoSlot } from "../../src/app/ficha/_console/slots";
+import { itemCabeNoSlot } from "../../src/features/ficha/console/slots";
 import type { ItemContent } from "../../src/lib/character";
 
 const items = JSON.parse(readFileSync("content/v12/db_mercado_itens_v1_2.json", "utf8")).itens;

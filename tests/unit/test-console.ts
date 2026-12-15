@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseResourceEdit } from "../../src/app/ficha/_console/resourceMath";
+import { parseResourceEdit } from "../../src/features/ficha/console/resourceMath";
 import {
   areaLivreDaMesa,
   geometriaFlutuante,
@@ -20,8 +20,8 @@ import {
   MIN_H,
   TABLIST_W,
   type Geometry,
-} from "../../src/app/ficha/_console/geometry";
-import { itemCabeNoSlot, itensCompativeisComSlot, projectBodySlots } from "../../src/app/ficha/_console/slots";
+} from "../../src/features/ficha/console/geometry";
+import { itemCabeNoSlot, itensCompativeisComSlot, projectBodySlots } from "../../src/features/ficha/console/slots";
 import { normalizeItemContent, type InventoryItemInstance, type ItemContent } from "../../src/lib/character";
 
 console.log("=== test-console ===\n");

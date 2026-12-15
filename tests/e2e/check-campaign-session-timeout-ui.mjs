@@ -7,7 +7,7 @@ const bundle = await build({
   stdin: { contents: `
     import React from 'react';
     import { createRoot } from 'react-dom/client';
-    import { SessionTimeoutDialog } from './src/app/mesas/[campaignId]/_shell/SessionTimeoutDialog';
+    import { SessionTimeoutDialog } from './src/features/campanhas/sessao/SessionTimeoutDialog';
     const root = createRoot(document.getElementById('root'));
     window.calls = []; window.reloads = 0;
     window.renderDialog = (seconds = 600) => root.render(<SessionTimeoutDialog key={seconds}

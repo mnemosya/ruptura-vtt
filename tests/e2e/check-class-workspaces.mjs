@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
-const configs=JSON.parse(readFileSync('src/app/ficha/_console/panels/identidade/workspaces.json','utf8'));
+const configs=JSON.parse(readFileSync('src/features/ficha/console/panels/identidade/workspaces.json','utf8'));
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1120,height:1000},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));

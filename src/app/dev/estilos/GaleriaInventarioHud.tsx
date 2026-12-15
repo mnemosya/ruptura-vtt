@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * Prévia do inventário HUD (`ficha/_console/panels/inventario/InventarioHud.tsx`)
+ * Prévia do inventário HUD (`features/inventario/InventarioHud.tsx`)
  * com os itens de exemplo do protótipo e estado LOCAL — usar, mover,
  * somar e descartar funcionam aqui sem tocar em ficha nenhuma.
  */
 
 import { useState } from "react";
 import { MercadoHud } from "./hud/MercadoHud";
-import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "@/app/ficha/_console/panels/inventario/InventarioHud";
+import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "@/features/inventario/InventarioHud";
 
 const SEMENTE: ItemHud[] = [
   { id: "adaga", nome: "Adaga", categoria: "arma", categoriaRotulo: "Arma", vertente: "cinetica", raridade: "comum",
