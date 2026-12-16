@@ -8,19 +8,19 @@
  */
 import { ChevronLeft, ChevronRight, PanelLeftClose, Search, TableOfContents, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import cidadeVosek from "../../../../content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
-import { oxanium } from "../../_design/oxanium";
-import { CabecalhoCodex } from "../../mesas/[campaignId]/vtt/_forja/Codex";
-import { Key, Mono } from "../../mesas/[campaignId]/vtt/_forja/ui";
-import { Blocos, BotaoExpandir, type ContextoLeitura } from "../../mesas/[campaignId]/vtt/_compendio/Blocos";
-import { CapaLivro } from "../../mesas/[campaignId]/vtt/_compendio/CapaLivro";
-import { LivroCodex } from "../../mesas/[campaignId]/vtt/_compendio/LivroCodex";
-import { indiceDeReferencias } from "../../mesas/[campaignId]/vtt/_compendio/modelo";
+import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
+import { oxanium } from "@/styles/oxanium";
+import { CabecalhoCodex } from "@/features/forja/Codex";
+import { Key, Mono } from "@/features/forja/ui";
+import { Blocos, BotaoExpandir, type ContextoLeitura } from "@/features/compendio/Blocos";
+import { CapaLivro } from "@/features/compendio/CapaLivro";
+import { LivroCodex } from "@/features/compendio/LivroCodex";
+import { indiceDeReferencias } from "@/features/compendio/modelo";
 import * as ex from "./exemplos";
 import { OpcoesCallout } from "./OpcoesCallout";
 import { OpcoesLista } from "./OpcoesLista";
-import "../../mesas/[campaignId]/vtt/_forja/forja.css";
-import "../../mesas/[campaignId]/vtt/_compendio/compendio.css";
+import "@/features/forja/forja.css";
+import "@/features/compendio/compendio.css";
 import "./galeria.css";
 
 const ARTE = cidadeVosek.src;

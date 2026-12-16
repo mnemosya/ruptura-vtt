@@ -16,9 +16,9 @@
  *   data-ir/-anc  clique leva a outra página do livro;
  *   data-pag      recebe o número da página do destino.
  */
-import type { BlocoCompendio, TrechoCompendio } from "../../../lib/compendio/tipos";
-import { resolverTermo, type DestinoLivro } from "../../mesas/[campaignId]/vtt/_compendio/modelo";
-import { CORES_VERTENTE } from "../../_design/coresVertente";
+import type { BlocoCompendio, TrechoCompendio } from "@/lib/compendio/tipos";
+import { resolverTermo, type DestinoLivro } from "@/features/compendio/modelo";
+import { CORES_VERTENTE } from "@/styles/coresVertente";
 import { textoDe } from "./modelo";
 
 export interface CtxFluxo {

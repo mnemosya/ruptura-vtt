@@ -6,10 +6,10 @@ import "server-only";
  * (a RLS só entrega o que está publicado). Sem sessão: a rota é de
  * desenvolvimento e passa por `assertDevRouteAllowed`.
  */
-import { getContentClient } from "../../../lib/content/client";
-import { PACK_COMPENDIO } from "../../../lib/compendio/sincronizar";
-import type { BlocoCompendio, CapituloCompendio } from "../../../lib/compendio/tipos";
-import { posicaoDaCapa } from "../../mesas/[campaignId]/vtt/_compendio/enquadramento";
+import { getContentClient } from "@/lib/content/client";
+import { PACK_COMPENDIO } from "@/lib/compendio/sincronizar";
+import type { BlocoCompendio, CapituloCompendio } from "@/lib/compendio/tipos";
+import { posicaoDaCapa } from "@/features/compendio/enquadramento";
 import type { LinhaLivro } from "./modelo";
 
 let memo: { quando: number; capitulos: CapituloCompendio[] } | null = null;

@@ -1,6 +1,6 @@
-import { getCurrentUser } from "../../../../lib/auth/session";
-import { getAdminSupabaseClient } from "../../../../lib/supabase/adminClient";
-import { AVATAR_BUCKET } from "../../../../lib/account/avatarService";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
+import { AVATAR_BUCKET } from "@/lib/account/avatarService";
 
 /** Avatar do usuário logado. O caminho muda a cada troca, então a URL leva `?v=<caminho>` e pode ser cacheada. */
 export async function GET() {

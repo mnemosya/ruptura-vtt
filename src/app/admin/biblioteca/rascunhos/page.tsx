@@ -5,8 +5,8 @@
  * admin-only de `content_drafts`.
  */
 
-import { CONTENT_TYPE_REGISTRY } from "../../../../lib/contentSchema";
-import { listDrafts } from "../../../../lib/contentSchema/draftQueries";
+import { CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema";
+import { listDrafts } from "@/lib/contentSchema/draftQueries";
 
 export const dynamic = "force-dynamic";
 

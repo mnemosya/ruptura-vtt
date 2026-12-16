@@ -12,15 +12,15 @@
 
 import { useRef, useState } from "react";
 import { Hexagon } from "lucide-react";
-import { ProvedorJanelasFerramenta } from "../../mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import { BarraTerreno } from "../../mesas/[campaignId]/vtt/_shell/BarrasContextuais";
-import { PainelObjetos } from "../../mesas/[campaignId]/vtt/_shell/PainelObjetos";
-import { PainelAreas } from "../../mesas/[campaignId]/vtt/_shell/PainelAreas";
-import { MenuContextual } from "../../mesas/[campaignId]/vtt/_shell/MenuContextual";
-import { GerenciadorToken } from "../../mesas/[campaignId]/vtt/_shell/GerenciadorToken";
+import { ProvedorJanelasFerramenta } from "@/features/vtt/shell/JanelaFerramenta";
+import { BarraTerreno } from "@/features/vtt/shell/BarrasContextuais";
+import { PainelObjetos } from "@/features/vtt/shell/PainelObjetos";
+import { PainelAreas } from "@/features/vtt/shell/PainelAreas";
+import { MenuContextual } from "@/features/vtt/shell/MenuContextual";
+import { GerenciadorToken } from "@/features/vtt/shell/GerenciadorToken";
 import {
   AREAS_OCIOSA, CONFIG_AREAS_PADRAO,
-} from "../../mesas/[campaignId]/vtt/_ferramentas/areasEstado";
+} from "@/features/vtt/ferramentas/areasEstado";
 
 const SEM_EFEITO = () => {};
 const SEM_EFEITO_ASYNC = async () => ({ ok: true });

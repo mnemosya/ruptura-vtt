@@ -21,25 +21,25 @@
  */
 
 import { redirect } from "next/navigation";
-import { readOnlineSession } from "../../../lib/campaign/onlineSessionActions";
-import { readNetworkPresence } from "../../../lib/campaign/userProfileActions";
-import { heartbeatAccountPresence } from "../../../lib/campaign/accountPresenceActions";
-import { getCurrentUser } from "../../../lib/auth/session";
-import { getScopedTableClient } from "../../../lib/auth/scopedClient";
+import { readOnlineSession } from "@/lib/campaign/onlineSessionActions";
+import { readNetworkPresence } from "@/lib/campaign/userProfileActions";
+import { heartbeatAccountPresence } from "@/lib/campaign/accountPresenceActions";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import {
   getCampaignParticipantInfo,
   listCampaignMembers,
   listCampaigns,
-} from "../../../lib/table/storage";
+} from "@/lib/table/storage";
 import {
   listCharacterControllers,
   listCharactersForNarratorCampaign,
   listControlledCharacters,
-} from "../../../lib/character/storage";
-import type { CharacterRecord } from "../../../lib/character";
-import { assinarDownloadUrls } from "../../../lib/vtt/imageService";
-import type { Campaign } from "../../../lib/table";
-import MesasDashboardClient, { type CampaignCardData, type MembroElenco } from "../MesasDashboardClient";
+} from "@/lib/character/storage";
+import type { CharacterRecord } from "@/lib/character";
+import { assinarDownloadUrls } from "@/lib/vtt/imageService";
+import type { Campaign } from "@/lib/table";
+import MesasDashboardClient, { type CampaignCardData, type MembroElenco } from "@/features/campanhas/MesasDashboardClient";
 
 export const dynamic = "force-dynamic";
 

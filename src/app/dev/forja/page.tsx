@@ -1,8 +1,8 @@
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
-import { Forja } from "../../mesas/[campaignId]/vtt/_forja/Forja";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { Forja } from "@/features/forja/Forja";
 import { catalogoDev } from "./catalogoDev";
-import "../../mesas/[campaignId]/vtt/_forja/forja.css";
-import "../../_design/console.css";
+import "@/features/forja/forja.css";
+import "@/styles/console.css";
 
 export const dynamic = "force-dynamic";
 

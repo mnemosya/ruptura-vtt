@@ -22,7 +22,7 @@
  * entradas nunca duplicarem a lógica de carregamento.
  */
 
-import { FichaPageContent, type FichaPageContentParams } from "./FichaPageContent";
+import { FichaPageContent, type FichaPageContentParams } from "@/features/ficha/FichaPageContent";
 
 export const dynamic = "force-dynamic";
 

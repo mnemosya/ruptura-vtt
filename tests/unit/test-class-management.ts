@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { createInitialCharacter } from '../../src/lib/character/createCharacter';
+import { applyClassCommand, availableClassActions, classActionBlock, readClassPlay, resetClassLongRest, guardDefenseBonus, hunterCarriedPa, resetRoundPaWithClass } from '../../src/lib/character/classManagement';
+import type { Character } from '../../src/lib/character/types';
+const make=(classe:string,sub:string,rank='C'):Character=>({...createInitialCharacter(null,'Teste'),progressao:{classe_id:classe,subclasse_id:sub,ranking:rank},current_round:1,current_scene:1} as Character);
+assert.equal(resetRoundPaWithClass({...make('combatente','acrobata'),estado_jogo:{pa_gastos:3}}).estado_jogo?.pa_gastos,0);
+let c=make('ancora','terapeuta');
+let r=applyClassCommand(c,{type:'use',id:'aterramento',target:'aliado-a'},4);assert.equal(r.character.estado_jogo?.pa_gastos,2);c=r.character;
+assert.equal(classActionBlock(c,availableClassActions(c).find(a=>a.id==='aterramento')!,4,'aliado-a'),null,'cadência é arbitrada pela mesa');
+assert.equal(applyClassCommand(c,{type:'use',id:'aterramento',target:'aliado-a'},4).character.estado_jogo?.pa_gastos,4);
+assert.equal(applyClassCommand(c,{type:'use',id:'aterramento',target:'aliado-b'},4).character.estado_jogo?.pa_gastos,4);
+assert.equal(applyClassCommand(c,{type:'use',id:'retomar',target:'aliado-a'},4).character,c,'ranking bloqueado');
+c={...c,current_scene:2,estado_jogo:{pa_gastos:0}};assert.equal(applyClassCommand(c,{type:'use',id:'aterramento',target:'aliado-a'},4).error,undefined);
+c=make('ancora','coordenador','D');c=applyClassCommand(c,{type:'focus',id:'a'},4).character;c=applyClassCommand(c,{type:'focus',id:'b'},4).character;
+r=applyClassCommand(c,{type:'swapFocus',out:'a',in:'x'},4);assert.equal(r.character.estado_jogo?.pa_gastos??0,1,'troca de Foco custa 1 PA');assert.deepEqual(readClassPlay(r.character).focus,['x','b'],'quem entra ocupa a vaga de quem sai');
+r=applyClassCommand(c,{type:'swapFocus',out:'a',in:'x',free:true},4);assert.equal(r.character.estado_jogo?.pa_gastos??0,0,'troca grátis da Atenção Dividida');assert.ok(applyClassCommand(r.character,{type:'swapFocus',out:'x',in:'y',free:true},4).error,'troca grátis 1× por cena');
+{let o=make('ancora','coordenador','E');o=applyClassCommand(o,{type:'focus',id:'a'},4).character;o=applyClassCommand(o,{type:'focus',id:'b'},4).character;o=applyClassCommand(o,{type:'use',id:'ajustar',target:'a'},4).character;o=applyClassCommand(o,{type:'use',id:'orientar',target:'b'},4).character;assert.ok(readClassPlay(o).last?.startsWith('Ajustar'),'orientar mantém o registro da Intervenção');o=applyClassCommand(o,{type:'undo'},4).character;assert.equal(readClassPlay(o).resource,1,'recuperar a Intervenção depois de orientar');}
+{let f=make('ancora','vitalista','E');f=applyClassCommand(f,{type:'focus',id:'a'},4).character;f=applyClassCommand(f,{type:'use',id:'ajustar',target:'a'},4).character;assert.equal(readClassPlay(f).resource,0);f=applyClassCommand(f,{type:'refill'},4).character;assert.equal(readClassPlay(f).resource,1,'restaurar Intervenções');assert.ok(applyClassCommand(make('face','icone'),{type:'refill'},4).error);}
+{let rebaixado=make('ancora','vitalista','C');rebaixado=applyClassCommand(rebaixado,{type:'focus',id:'a'},4).character;rebaixado=applyClassCommand(rebaixado,{type:'focus',id:'b'},4).character;rebaixado={...rebaixado,progressao:{classe_id:'ancora',subclasse_id:'vitalista',ranking:'E'}} as Character;const t=applyClassCommand(rebaixado,{type:'swapFocus',out:'b',in:'a'},4);assert.equal(t.error,undefined,'Focos acima do limite saem antes da troca');assert.deepEqual(readClassPlay(t.character).focus,['a']);}
+assert.ok(applyClassCommand(make('ancora','vitalista','E'),{type:'swapFocus',out:'a',in:'x',free:true},4).error,'sem troca grátis antes do D');
+c=make('combatente','dissecador');r=applyClassCommand(c,{type:'use',id:'comprometer',target:'alvo'},4);assert.equal(readClassPlay(r.character).resource,3);assert.equal(readClassPlay(c).resource,4,'imutável');assert.equal(applyClassCommand(r.character,{type:'use',id:'comprometer',target:'alvo'},4).error,undefined);
+c={...r.character,current_round:2};assert.equal(applyClassCommand(c,{type:'use',id:'comprometer',target:'alvo'},4).error,undefined);assert.equal(readClassPlay(resetClassLongRest(c)).resource,4);
+c=applyClassCommand(c,{type:'toggleDie',index:1},4).character;assert.deepEqual(readClassPlay(c).spentDice,[0,1]);assert.equal(readClassPlay(c).resource,2);c=applyClassCommand(c,{type:'toggleDie',index:1},4).character;assert.equal(readClassPlay(c).resource,3);
+c=make('cacador','atirador_de_elite','B');r=applyClassCommand(c,{type:'reserve'},4);assert.equal(r.character.estado_jogo?.pa_gastos,2,'conservar PA usa somente saldo livre');assert.equal(hunterCarriedPa(r.character),2);assert.equal(readClassPlay(r.character).resource,0);c={...resetRoundPaWithClass(r.character),current_round:2};const snapshot=JSON.stringify(c);assert.equal(readClassPlay(c).resource,2);assert.equal(4-(c.estado_jogo?.pa_gastos??0),6,'PA conservados integram o saldo da rodada seguinte');assert.equal(hunterCarriedPa(c),0,'crédito não se repete');assert.equal(JSON.stringify(c),snapshot,'leitura não altera origem');c=applyClassCommand(c,{type:'select',key:'x',value:'y'},4).character;c={...c,current_round:3};assert.equal(readClassPlay(c).resource,0,'reserva expira');
+c=make('cacador','assassino','B');c=applyClassCommand(c,{type:'reserveSet',value:2},4).character;assert.equal(c.estado_jogo?.pa_gastos,2);c=applyClassCommand(c,{type:'reserveSet',value:1},4).character;assert.equal(c.estado_jogo?.pa_gastos,1,'ajuste devolve PA ao HUD');assert.equal(hunterCarriedPa(c),1);
+// Caçador: Preparos, Reação Planejada, Plano Alternativo, gasto da Reserva desfazível e Dez Passos à Frente.
+{let h=make('cacador','atirador_de_elite','B');h={...resetRoundPaWithClass(applyClassCommand(h,{type:'reserveSet',value:2},4).character),current_round:2};assert.equal(readClassPlay(h).resource,2);
+ let u=applyClassCommand(h,{type:'use',id:'prep_acao'},4);assert.equal(u.error,undefined);assert.equal(readClassPlay(u.character).uses['scene:prep_acao'],1,'Preparo conta uso por cena');assert.equal(u.character.estado_jogo?.pa_gastos,h.estado_jogo?.pa_gastos,'Preparo não custa PA');
+ u=applyClassCommand(h,{type:'spend'},4);assert.equal(readClassPlay(u.character).resource,1);assert.equal(readClassPlay(u.character).last,'Reserva gasta');u=applyClassCommand(u.character,{type:'undo'},4);assert.equal(readClassPlay(u.character).resource,2,'gasto da Reserva volta no desfazer');
+ u=applyClassCommand(h,{type:'use',id:'reacaoPlanejada'},4);assert.equal(readClassPlay(u.character).resource,1,'Reação Planejada consome Reserva');
+ u=applyClassCommand(applyClassCommand(applyClassCommand(h,{type:'spend'},4).character,{type:'spend'},4).character,{type:'use',id:'reacaoPlanejada'},4);assert.ok(u.error,'sem Reserva não há Reação Planejada');
+ u=applyClassCommand(applyClassCommand(h,{type:'spend'},4).character,{type:'use',id:'prep_plano'},4);assert.equal(readClassPlay(u.character).resource,2,'Plano Alternativo devolve 1 PA à Reserva');
+ assert.equal(applyClassCommand(h,{type:'use',id:'janela'},4).error,undefined,'Janela de Abate não pede aliado como alvo');
+ assert.ok(applyClassCommand(make('cacador','atirador_de_elite','C'),{type:'use',id:'reacaoPlanejada'},4).error,'Reação Planejada só no B');
+ let s=make('cacador','perito','S');s=applyClassCommand(s,{type:'select',key:'x',value:'y'},4).character;s={...s,current_scene:2};assert.equal(readClassPlay(s).resource,1,'Dez Passos: 1 PA de Reserva no início da cena');assert.equal(readClassPlay(s).selections.dezPassosRodada,String(s.current_round??1));
+ s=applyClassCommand(s,{type:'select',key:'x',value:'y'},4).character;s={...s,current_round:(s.current_round??1)+1};assert.equal(readClassPlay(s).resource,0,'perdido no fim da primeira rodada');}
+c=make('face','mercador');c={...c,atributos:{...c.atributos,animo:2}};c=applyClassCommand(c,{type:'setDie',index:0,value:4},4).character;assert.deepEqual(readClassPlay(c).dice,[4]);c=applyClassCommand(c,{type:'setDie',index:0,value:8},4).character;assert.deepEqual(readClassPlay(c).dice,[8]);c=applyClassCommand(c,{type:'interactionStart',faces:[2,8],skill:'influencia',attribute:'animo'},4).character;c=applyClassCommand(c,{type:'storeDie',index:1},4).character;assert.deepEqual(readClassPlay(c).dice,[8,8]);assert.deepEqual(readClassPlay(c).test?.dice,[2]);assert.ok(applyClassCommand(c,{type:'storeDie',index:0},4).error);c=applyClassCommand(c,{type:'interactionDone'},4).character;c=applyClassCommand(c,{type:'interactionStart',faces:[3,6],skill:'influencia',attribute:'animo'},4).character;c=applyClassCommand(c,{type:'swapDie',index:0,reserveIndex:0},4).character;assert.deepEqual(readClassPlay(c).dice,[3,8]);assert.deepEqual(readClassPlay(c).test?.dice,[8,6]);assert.equal(applyClassCommand(c,{type:'swapDie',index:1,reserveIndex:0},4).error,undefined);
+c=make('tecnico','artifice');c=applyClassCommand(c,{type:'unit',index:0,operation:'install'},4).character;assert.equal(c.estado_jogo?.pa_gastos,1);c=applyClassCommand(c,{type:'unitPd',index:0,value:4},4).character;assert.equal(readClassPlay(c).entities[0].value,4);c=applyClassCommand(c,{type:'unit',index:0,operation:'operate'},4).character;assert.equal(c.estado_jogo?.pa_gastos,2);assert.equal(applyClassCommand(c,{type:'unit',index:0,operation:'operate'},4).error,undefined);assert.ok(applyClassCommand(c,{type:'unit',index:1,operation:'install'},4).error);
+c=make('vanguarda','berserker');c={...c,recursos_atuais:{pv:4}};assert.equal(availableClassActions(c,10).find(a=>a.id==='furia')?.resource,0);assert.equal(applyClassCommand(c,{type:'use',id:'furia'},4,10).error,undefined);
+assert.equal(guardDefenseBonus(make('vanguarda','guardiao')),0);
+let legacy=make('infiltrador','batedor','F');
+legacy=applyClassCommand(legacy,{type:'gain'},4).character;
+assert.equal(readClassPlay(legacy).resource,1,'recurso disponível antes da subclasse');
+legacy=applyClassCommand(legacy,{type:'gain'},4).character;assert.equal(readClassPlay(legacy).resource,2,'ganho repetido não é bloqueado por rodada');
+legacy={...legacy,progressao:{classe_id:'infiltrador',subclasse_id:'sorrateiro',ranking:'E'}} as Character;
+assert.equal(readClassPlay(legacy).resource,2,'aquisição de subclasse preserva recurso da classe');
+const old=make('combatente','acrobata','E');
+const oldState={...readClassPlay(old),resource:2};
+const oldMetadata={...old.metadados,classe_v12:{acrobata:oldState}};
+const migrated={...old,metadados:oldMetadata} as Character;
+assert.equal(readClassPlay(migrated).resource,2,'estado legado sob subclasse continua legível');
+assert.equal(readClassPlay({...migrated,progressao:{classe_id:'combatente',subclasse_id:'dissecador',ranking:'E'}} as Character).resource,2,'troca de subclasse lê estado legado anterior');
+assert.equal(readClassPlay(applyClassCommand(migrated,{type:'select',key:'teste',value:'ok'},4).character).resource,2,'primeira gravação migra sem zerar');
+console.log('Classe: custos, cadência manual, dados individuais, d8 manual, reserva, PD das unidades, descanso e imutabilidade OK.');
+// Installation geometry belongs to the deployed entity and survives PD adjustments.
+let deployed=make('tecnico','artifice','B');
+deployed=applyClassCommand(deployed,{type:'unit',index:0,operation:'install',installation:'attached',attachment:'Drone de reconhecimento'},4).character;
+assert.equal(readClassPlay(deployed).entities[0].installation,'attached');
+assert.equal(readClassPlay(deployed).entities[0].attachment,'Drone de reconhecimento');
+deployed=applyClassCommand(deployed,{type:'unitPd',index:0,value:7},4).character;
+assert.equal(readClassPlay(deployed).entities[0].attachment,'Drone de reconhecimento');
+deployed=applyClassCommand(deployed,{type:'unit',index:1,operation:'install',installation:'positioned'},4).character;
+assert.equal(readClassPlay(deployed).entities[1].installation,'positioned');
+// Sem PA a operação segue (agir com 0 PA é permitido) e o contador não passa do máximo.
+const semPa=applyClassCommand({...deployed,estado_jogo:{pa_gastos:4}},{type:'unit',index:0,operation:'retrieve'},4);
+assert.ok(!semPa.error);assert.equal(readClassPlay(semPa.character).entities.length,1);assert.equal(semPa.character.estado_jogo?.pa_gastos,4,'teto de PA gastos');
+const desfeito=applyClassCommand(semPa.character,{type:'undo'},4);
+assert.equal(desfeito.character.estado_jogo?.pa_gastos,4,'undo não devolve PA que não saiu');assert.equal(readClassPlay(desfeito.character).entities.length,2);
+deployed=applyClassCommand(deployed,{type:'unit',index:0,operation:'retrieve'},4).character;
+assert.equal(readClassPlay(deployed).entities.length,1);
+console.log('Unidades: instalação posicionada/acoplada, sistema conectado, PD e recolhimento OK.');
+// Combatente: dado com valor, registro, Ponto Fraco, Comprometer, marcas sem trava e desfazer passo a passo.
+{let k=make('combatente','dissecador','B');
+ let g=applyClassCommand(k,{type:'gastarManobra',itens:[{nome:'Explorar a Guarda',valor:6,texto:'+6 de dano'}]},4);assert.equal(g.error,undefined);
+ let st=readClassPlay(g.character);assert.deepEqual(st.spentDice,[0]);assert.equal(st.valoresDados?.[0],6);assert.equal(st.gastos?.length,1);assert.equal(st.resource,3);
+ assert.ok(applyClassCommand(k,{type:'gastarManobra',itens:[{nome:'X',valor:9,texto:''}]},4).error,'d8 não sai 9');
+ g=applyClassCommand(g.character,{type:'gastarManobra',itens:[{nome:'Cortar',valor:2,texto:''},{nome:'Explorar',valor:5,texto:''}],uso:'round:composta'},4);st=readClassPlay(g.character);
+ assert.deepEqual(st.spentDice,[0,1,2],'Composta gasta dois dados');assert.equal(st.uses['round:composta'],1);
+ assert.equal(applyClassCommand(g.character,{type:'gastarManobra',itens:[{nome:'A',valor:1,texto:''},{nome:'B',valor:1,texto:''}],uso:'round:composta'},4).error,'Dados de Manobra insuficientes');
+ assert.equal(applyClassCommand(g.character,{type:'gastarManobra',itens:[{nome:'A',valor:1,texto:''}],uso:'round:composta'},4).error,undefined,'uso por rodada não trava');
+ let d=applyClassCommand(g.character,{type:'desfazerCombate'},4);st=readClassPlay(d.character);assert.deepEqual(st.spentDice,[0],'desfaz a Composta inteira');assert.equal(st.uses['round:composta'],undefined);
+ d=applyClassCommand(d.character,{type:'desfazerCombate'},4);assert.equal(readClassPlay(d.character).resource,4,'desfaz até o primeiro gasto');
+ assert.ok(applyClassCommand(d.character,{type:'desfazerCombate'},4).error,'pilha vazia');
+ let m=applyClassCommand(k,{type:'toggleDie',index:2},4);st=readClassPlay(m.character);assert.equal(st.gastos?.[0].nome,'Marcado à mão');m=applyClassCommand(m.character,{type:'toggleDie',index:2},4);assert.equal(readClassPlay(m.character).gastos?.length,0,'restaurar tira do registro');
+ let u=applyClassCommand(k,{type:'marcarUso',chave:'round:vantagem'},4);assert.equal(readClassPlay(u.character).uses['round:vantagem'],1);u=applyClassCommand(u.character,{type:'marcarUso',chave:'round:vantagem'},4);assert.equal(readClassPlay(u.character).uses['round:vantagem'],undefined,'marcar de novo desmarca');
+ let pf=applyClassCommand(k,{type:'pontoFraco',alvo:'saq',regiao:'pernas'},4);assert.equal(readClassPlay(pf.character).marcas?.saq.regiao,'pernas');
+ assert.equal(applyClassCommand(pf.character,{type:'pontoFraco',alvo:'saq',regiao:'cabeca'},4).error,undefined,'marcar de novo na rodada não trava');
+ assert.ok(applyClassCommand(k,{type:'comprometer',alvo:'saq',valor:4},4).error,'sem marca não compromete');
+ let cp=applyClassCommand(pf.character,{type:'comprometer',alvo:'saq',valor:4},4);st=readClassPlay(cp.character);assert.equal(st.marcas?.saq.comp,true);assert.equal(st.resource,3);
+ assert.equal(readClassPlay({...cp.character,current_round:3}).marcas?.saq.comp,false,'comprometimento acaba depois da rodada seguinte');
+ assert.equal(readClassPlay({...cp.character,current_round:2}).marcas?.saq.comp,true);
+ assert.deepEqual(readClassPlay({...cp.character,current_scene:2}).marcas,{},'marcas acabam com a cena');
+ let tm=applyClassCommand(cp.character,{type:'pontoFraco',alvo:'saq',regiao:null},4);assert.equal(readClassPlay(tm.character).marcas?.saq,undefined,'tirar marca');
+ assert.ok(applyClassCommand(make('combatente','brutalista','B'),{type:'pontoFraco',alvo:'x',regiao:'pernas'},4).error,'Ponto Fraco é do Dissecador');
+ const descanso=readClassPlay(resetClassLongRest(cp.character));assert.equal(descanso.resource,4);assert.deepEqual(descanso.gastos,[]);
+}
+console.log('Combatente: dados com valor, registro, Ponto Fraco, Comprometer e desfazer OK.');
+{let b=make("combatente","brutalista","B");b=applyClassCommand(b,{type:"marcarUso",chave:"round:x",valor:true},4).character;b=applyClassCommand(b,{type:"marcarUso",chave:"round:x",valor:true},4).character;assert.equal(readClassPlay(b).uses["round:x"],1,"valor:true não desmarca");}
+// Face: Reserva com valores, esvaziar, usos da subclasse com limite, Persona, negociação do Mercador e desfazer.
+{let f=make('face','icone','D');f={...f,atributos:{...f.atributos,mente:2}} as Character;
+ let r=applyClassCommand(f,{type:'setDie',index:0,value:6},4);r=applyClassCommand(r.character,{type:'setDie',index:1,value:3},4);r=applyClassCommand(r.character,{type:'setDie',index:2,value:8},4);
+ assert.deepEqual(readClassPlay(r.character).dice,[6,3,8],'três vagas no ranking D');
+ assert.ok(applyClassCommand(r.character,{type:'setDie',index:3,value:1},4).error,'não passa de 3 vagas');
+ r=applyClassCommand(r.character,{type:'setDie',index:0,value:null},4);assert.deepEqual(readClassPlay(r.character).dice,[3,8],'tirar compacta as vagas');
+ let d=applyClassCommand(r.character,{type:'desfazerCombate'},4);assert.deepEqual(readClassPlay(d.character).dice,[6,3,8],'desfaz o tirar');
+ r=applyClassCommand(r.character,{type:'esvaziarReserva'},4);assert.deepEqual(readClassPlay(r.character).dice,[]);
+ assert.deepEqual(readClassPlay(applyClassCommand(r.character,{type:'desfazerCombate'},4).character).dice,[3,8],'desfaz o esvaziar');
+ assert.deepEqual(readClassPlay({...d.character,current_scene:2}).dice,[],'Reserva acaba com a cena antes do B');
+ let m=applyClassCommand(f,{type:'marcarUso',chave:'scene:mobilizar',limite:2},4);assert.equal(readClassPlay(m.character).uses['scene:mobilizar'],1);
+ m=applyClassCommand(m.character,{type:'marcarUso',chave:'scene:mobilizar',limite:2},4);assert.equal(readClassPlay(m.character).uses['scene:mobilizar'],2,'Mobilização: dois pedidos');
+ m=applyClassCommand(m.character,{type:'marcarUso',chave:'scene:mobilizar',limite:2},4);assert.equal(readClassPlay(m.character).uses['scene:mobilizar'],undefined,'terceiro toque zera');
+ let ps=applyClassCommand(f,{type:'select',key:'persona_imagem',value:'A Voz da Fronteira'},4);assert.equal(readClassPlay(ps.character).selections.persona_imagem,'A Voz da Fronteira');
+ assert.equal(readClassPlay(applyClassCommand(ps.character,{type:'desfazerCombate'},4).character).selections.persona_imagem,undefined,'desfaz a Persona');
+ let mc=make('face','mercador','D');mc={...mc,atributos:{...mc.atributos,mente:2}} as Character;
+ assert.ok(applyClassCommand(f,{type:'negociacao',op:'abrir',tipo:'vender',horas:2,dados:[7,4]},4).error,'Intermediação é do Mercador');
+ assert.ok(applyClassCommand(mc,{type:'negociacao',op:'abrir',tipo:'vender',horas:3,dados:[7,4,2]},4).error,'no máximo Mente dados');
+ let n=applyClassCommand(mc,{type:'negociacao',op:'abrir',tipo:'vender',horas:3,dados:[7,4]},4);assert.equal(n.error,undefined);
+ assert.ok(applyClassCommand(n.character,{type:'negociacao',op:'abrir',tipo:'comprar',horas:1,dados:[5]},4).error,'uma negociação por vez');
+ n=applyClassCommand(n.character,{type:'negociacao',op:'dado',index:1,valor:2},4);assert.deepEqual(readClassPlay(n.character).negociacao?.dados,[7,2]);
+ assert.deepEqual(readClassPlay({...n.character,current_scene:3}).negociacao?.dados,[7,2],'a negociação atravessa cenas');
+ assert.ok(applyClassCommand(n.character,{type:'negociacao',op:'concluir',resultado:'padrao'},4).error,'venda pede valor justo');
+ let v=applyClassCommand(n.character,{type:'negociacao',op:'concluir',resultado:'padrao',valor:480},4);let sv=readClassPlay(v.character);
+ assert.equal(sv.negociacao,undefined);assert.equal(sv.uses['operation:vendido'],480);assert.equal(sv.uses['day:venda'],1);
+ v=applyClassCommand(v.character,{type:'cycle',cycle:'day'},4);assert.equal(readClassPlay(v.character).uses['day:venda'],undefined,'novo dia libera a venda');assert.equal(readClassPlay(v.character).uses['operation:vendido'],480);
+ let c=applyClassCommand(mc,{type:'negociacao',op:'abrir',tipo:'comprar',horas:1,dados:[5]},4);c=applyClassCommand(c.character,{type:'negociacao',op:'concluir',resultado:'falha'},4);assert.equal(readClassPlay(c.character).uses['operation:compra'],undefined,'compra que falhou não conta');
+ c=applyClassCommand(mc,{type:'negociacao',op:'abrir',tipo:'comprar',horas:1,dados:[5]},4);c=applyClassCommand(c.character,{type:'negociacao',op:'concluir',resultado:'limitado'},4);assert.equal(readClassPlay(c.character).uses['operation:compra'],1);
+ assert.equal(readClassPlay(applyClassCommand(c.character,{type:'desfazerCombate'},4).character).negociacao?.tipo,'comprar','desfaz o concluir');
+ let g=applyClassCommand(mc,{type:'marcarUso',chave:'operation:garimpo',passo:'Desconto do Garimpo'},4);assert.equal(readClassPlay({...g.character,current_scene:5}).uses['operation:garimpo'],1,'uso da operação atravessa cenas');
+}
+console.log('Face: Reserva, usos, Persona, negociação do Mercador e desfazer OK.');
+
+// Infiltrador: Brechas por gatilho e por Procurar Brecha, usos por ranking e subclasse, registro da cena, poderes do B e do S e desfazer.
+{const i=make('infiltrador','batedor','D');
+ assert.deepEqual(readClassPlay(i).registro,[],'registro começa vazio');
+ let r=applyClassCommand(i,{type:'brecha',op:'receber',fonte:'procurar'},4);let s=readClassPlay(r.character);
+ assert.equal(s.resource,1);assert.equal(s.uses['scene:procurar'],1);assert.equal(r.character.estado_jogo?.pa_gastos??0,0,'Procurar Brecha não desconta PA sozinho');
+ r=applyClassCommand(r.character,{type:'brecha',op:'receber',fonte:'despercebido'},4);r=applyClassCommand(r.character,{type:'brecha',op:'receber',fonte:'barreira'},4);s=readClassPlay(r.character);
+ assert.equal(s.resource,3,'três Brechas no D');assert.equal(s.uses['round:gatilho'],2,'o limite por rodada só é contado, não trava');
+ assert.ok(applyClassCommand(r.character,{type:'brecha',op:'receber',fonte:'info'},4).error,'não passa do limite');
+ assert.ok(applyClassCommand(r.character,{type:'brecha',op:'receber',fonte:'inventada'},4).error,'só fontes do livro');
+ r=applyClassCommand(r.character,{type:'brecha',op:'usar',uso:'encobrir'},4);assert.equal(readClassPlay(r.character).resource,2,'Encobrir falha a partir do D');
+ assert.ok(applyClassCommand(r.character,{type:'brecha',op:'usar',uso:'aliado'},4).error,'Encobrir aliado só no C');
+ assert.ok(applyClassCommand(r.character,{type:'brecha',op:'usar',uso:'posicao'},4).error,'Posição Falsa é do Sorrateiro');
+ assert.deepEqual(readClassPlay(r.character).registro?.map(x=>`${x.tipo}:${x.id}`),['recebeu:procurar','recebeu:despercebido','recebeu:barreira','usou:encobrir']);
+ const d=applyClassCommand(r.character,{type:'desfazerCombate'},4);assert.equal(readClassPlay(d.character).resource,3,'desfaz o uso');assert.equal(readClassPlay(d.character).registro?.length,3,'e tira do registro');
+ r=applyClassCommand(r.character,{type:'brecha',op:'perder'},4);s=readClassPlay(r.character);assert.equal(s.resource,0);assert.deepEqual(s.registro?.at(-1),{tipo:'perdeu',id:'perdeu',n:2,rodada:1});
+ const nova=readClassPlay({...r.character,current_scene:2});assert.deepEqual([nova.resource,nova.registro,nova.uses['scene:procurar']],[0,[],undefined],'nova cena zera Brechas, registro e Procurar');
+ assert.ok(applyClassCommand(i,{type:'brecha',op:'fantasma'},4).error,'Caminho Fantasma no B');
+ let b=make('infiltrador','batedor','C');b=applyClassCommand(b,{type:'brecha',op:'receber',fonte:'vaga'},4).character;
+ assert.equal(applyClassCommand(b,{type:'brecha',op:'usar',uso:'aliado'},4).error,undefined,'Encobrir aliado no C');
+ let p=applyClassCommand(b,{type:'marcarUso',chave:'ativo:passos',passo:'Sigam Meus Passos'},4);assert.equal(readClassPlay(p.character).registro?.at(-1)?.id,'passos','Sigam Meus Passos entra no registro');
+ assert.equal(readClassPlay({...p.character,current_round:2}).uses['ativo:passos'],1,'a orientação atravessa a rodada');
+ assert.equal(readClassPlay({...p.character,current_scene:2}).uses['ativo:passos'],undefined,'e acaba com a cena');
+ let so=make('infiltrador','sorrateiro','A');so=applyClassCommand(so,{type:'brecha',op:'receber',fonte:'vaga'},4).character;so=applyClassCommand(so,{type:'brecha',op:'receber',fonte:'vaga'},4).character;
+ assert.ok(applyClassCommand(make('infiltrador','sorrateiro','A'),{type:'brecha',op:'usar',uso:'piscar'},4).error,'Entre Um Piscar pede 2 Brechas');
+ let pi=applyClassCommand(so,{type:'brecha',op:'usar',uso:'piscar'},4);assert.equal(readClassPlay(pi.character).resource,0);assert.equal(readClassPlay(pi.character).uses['scene:piscar'],1);
+ let pf=applyClassCommand(so,{type:'brecha',op:'usar',uso:'posicao'},4);assert.deepEqual([readClassPlay(pf.character).uses['round:posicao'],readClassPlay(pf.character).uses['ativo:posicao']],[1,1],'Posição Falsa marca a rodada e fica ativa');
+ let fa=applyClassCommand(pf.character,{type:'brecha',op:'fantasma'},4);assert.equal(readClassPlay(fa.character).resource,2);assert.equal(readClassPlay(fa.character).uses['scene:fantasma'],1,'antes do S, 1× por cena');
+ const sx=make('infiltrador','sorrateiro','S');const ss=readClassPlay(sx);
+ assert.equal(ss.resource,2,'Ninguém Esteve Aqui: começa a cena com 2');assert.deepEqual(ss.registro,[{tipo:'recebeu',id:'inicio',rodada:0,n:2}]);
+ let f2=applyClassCommand(applyClassCommand(sx,{type:'brecha',op:'usar',uso:'margem'},4).character,{type:'brecha',op:'fantasma'},4);assert.equal(readClassPlay(f2.character).uses['round:fantasma'],1,'no S, por rodada');
+ let pl=applyClassCommand(f2.character,{type:'brecha',op:'plano'},4);assert.equal(readClassPlay(pl.character).resource,0);assert.deepEqual(readClassPlay(pl.character).registro?.at(-1),{tipo:'perdeu',id:'plano',n:2,rodada:1});
+ assert.equal(readClassPlay(applyClassCommand(pl.character,{type:'desfazerCombate'},4).character).resource,2,'desfaz o Plano');
+ assert.equal(readClassPlay({...pl.character,current_scene:2}).resource,2,'nova cena no S recomeça com 2');
+}
+console.log('Infiltrador: Brechas, usos, registro, Caminho Fantasma, Plano e desfazer OK.');
+{
+ const acrobata=make('combatente','acrobata','C');
+ const livre=applyClassCommand(acrobata,{type:'impulsoGratis',valor:4},4);
+ assert.equal(livre.error,undefined);
+ let estado=readClassPlay(livre.character);
+ assert.equal(estado.resource,4,'Impulso gratuito não consome Dado de Manobra');
+ assert.equal(estado.uses['scene:impulsoValor'],4);
+ assert.ok(applyClassCommand(livre.character,{type:'impulsoGratis',valor:3},4).error,'um uso gratuito por cena');
+ assert.ok(applyClassCommand(livre.character,{type:'gastarManobra',itens:[{nome:'Impulso Contínuo',valor:3,texto:'+3 m'}],uso:'round:impulso'},4).error,'Impulso ainda respeita o limite da rodada');
+ estado=readClassPlay({...livre.character,current_round:2});
+ assert.equal(estado.uses['round:impulso'],undefined);
+ assert.equal(estado.uses['scene:impulsoGratis'],1);
+ assert.equal(readClassPlay({...livre.character,current_scene:2}).uses['scene:impulsoGratis'],undefined);
+ assert.equal(readClassPlay(applyClassCommand(livre.character,{type:'desfazerCombate'},4).character).uses['scene:impulsoGratis'],undefined);
+}

@@ -1,4 +1,4 @@
-// Gera scripts/dev/fixtures/personagem_v12.json: um personagem RUPTURA v1.2
+// Gera tests/fixtures/personagem_v12.json: um personagem RUPTURA v1.2
 // completo (Âncora, Ranking F), montado pelo builder real (buildCharacterV2).
 // É a base dos personagens de teste criados no banco pelos scripts de dev —
 // o banco recusa payload sem schema_version 2 desde a Fase 10.
@@ -35,5 +35,5 @@ const r = buildCharacterV2({
   agora: () => "2026-10-01T00:00:00.000Z",
 });
 if (!r.ok) throw new Error(r.errors.join(" | "));
-fs.writeFileSync("scripts/dev/fixtures/personagem_v12.json", JSON.stringify(r.character, null, 2) + "\n");
-console.log("scripts/dev/fixtures/personagem_v12.json gerado.");
+fs.writeFileSync("tests/fixtures/personagem_v12.json", JSON.stringify(r.character, null, 2) + "\n");
+console.log("tests/fixtures/personagem_v12.json gerado.");

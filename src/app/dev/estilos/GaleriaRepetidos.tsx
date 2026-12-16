@@ -360,10 +360,10 @@ export function RepetidosChips() {
             <span className="pn-chip" data-acento="perigo">perigo</span>
           </div>
         </Especime>
-        <EspecimeIsolado classe="rm-badge" folha="_design/mesa.css" sistema="mesa" familia="chips" altura={70} />
-        <EspecimeIsolado classe="ra-tag" folha="_design/app.css" sistema="app" familia="chips" altura={70} />
-        <EspecimeIsolado classe="rv-badge" folha="_design/auth.css" sistema="auth" familia="chips" altura={70} />
-        <Especime classe="rc-ncond-tag" folha="_design/console.css" raiz="rc-window-wrap">
+        <EspecimeIsolado classe="rm-badge" folha="styles/mesa.css" sistema="mesa" familia="chips" altura={70} />
+        <EspecimeIsolado classe="ra-tag" folha="styles/app.css" sistema="app" familia="chips" altura={70} />
+        <EspecimeIsolado classe="rv-badge" folha="styles/auth.css" sistema="auth" familia="chips" altura={70} />
+        <Especime classe="rc-ncond-tag" folha="styles/console.css" raiz="rc-window-wrap">
           <div className="gal-esp-linha"><span className="rc-ncond-tag">Sangrando</span></div>
         </Especime>
       </Fileira>
@@ -382,10 +382,10 @@ export function RepetidosCampos() {
         <strong>nenhum</strong> componente compartilhado. Todo formulário do produto redesenha campo do zero.
       </p>
       <Fileira titulo="Campo de texto e seleção" contagem="6 de 30">
-        <EspecimeIsolado classe="rv-input" folha="_design/auth.css" sistema="auth" familia="campos" altura={80} />
-        <EspecimeIsolado classe="rm-input · rm-select" folha="_design/mesa.css" sistema="mesa" familia="campos" altura={90} />
-        <EspecimeIsolado classe="ra-input · ra-select" folha="_design/app.css" sistema="app" familia="campos" altura={90} />
-        <Especime classe="rc-dock-input" folha="_design/console.css" raiz="rc-window-wrap">
+        <EspecimeIsolado classe="rv-input" folha="styles/auth.css" sistema="auth" familia="campos" altura={80} />
+        <EspecimeIsolado classe="rm-input · rm-select" folha="styles/mesa.css" sistema="mesa" familia="campos" altura={90} />
+        <EspecimeIsolado classe="ra-input · ra-select" folha="styles/app.css" sistema="app" familia="campos" altura={90} />
+        <Especime classe="rc-dock-input" folha="styles/console.css" raiz="rc-window-wrap">
           <input className="rc-dock-input" defaultValue="Texto" />
         </Especime>
         <Especime classe="rv-pn-select" folha="_painel/painel.css" raiz="rv-painel">
@@ -412,9 +412,9 @@ export function RepetidosEstados() {
         <Especime classe="rv-pn-estado" folha="_painel/painel.css" raiz="rv-painel" nota="Tem componente: EstadoVazio / EstadoErro / EstadoCarregando.">
           <p className="rv-pn-estado rv-pn-estado--vazio">Nenhuma mensagem ainda.</p>
         </Especime>
-        <EspecimeIsolado classe="rm-vazio · rm-erro" folha="_design/mesa.css" sistema="mesa" familia="estados" altura={100} />
-        <EspecimeIsolado classe="ra-empty" folha="_design/app.css" sistema="app" familia="estados" altura={170} />
-        <Especime classe="rc-vazio · rc-tab-vazio" folha="_design/console.css" raiz="rc-window-wrap">
+        <EspecimeIsolado classe="rm-vazio · rm-erro" folha="styles/mesa.css" sistema="mesa" familia="estados" altura={100} />
+        <EspecimeIsolado classe="ra-empty" folha="styles/app.css" sistema="app" familia="estados" altura={170} />
+        <Especime classe="rc-vazio · rc-tab-vazio" folha="styles/console.css" raiz="rc-window-wrap">
           <p className="rc-vazio">Sem condições ativas.</p>
         </Especime>
         <Especime classe="rv-fp-erro" folha="vtt.css" raiz="rv-mesa">
@@ -441,13 +441,13 @@ export function RepetidosAbas() {
             <button type="button" className="rv-pn-aba">Bando</button>
           </div>
         </Especime>
-        <Especime classe="rc-tabrail-btn" folha="_design/console.css" raiz="rc-window-wrap">
+        <Especime classe="rc-tabrail-btn" folha="styles/console.css" raiz="rc-window-wrap">
           <div className="gal-esp-linha">
             <button type="button" className="rc-tabrail-btn" aria-selected="true">Ficha</button>
             <button type="button" className="rc-tabrail-btn">Perícias</button>
           </div>
         </Especime>
-        <EspecimeIsolado classe="rm-session-tab" folha="_design/mesa.css" sistema="mesa" familia="abas" altura={80} />
+        <EspecimeIsolado classe="rm-session-tab" folha="styles/mesa.css" sistema="mesa" familia="abas" altura={80} />
         <Especime classe="rv-aba" folha="vtt-chassi.css" raiz="rv-mesa">
           <div className="gal-esp-linha">
             <button type="button" className="rv-aba" aria-selected="true">Aba</button>

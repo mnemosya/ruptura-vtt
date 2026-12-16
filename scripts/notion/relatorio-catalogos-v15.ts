@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { extrairCatalogos } from "./catalogos-v15";
 import { compararCatalogos } from "./comparar-catalogos-v15";
-import { fixtureCatalogos } from "../fixtures/catalogos-v15";
+import { fixtureCatalogos } from "../../tests/fixtures/catalogos-v15";
 
 const ler = (arquivo: string | URL) => JSON.parse(readFileSync(arquivo, "utf8"));
 try {

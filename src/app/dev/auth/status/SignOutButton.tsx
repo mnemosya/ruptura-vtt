@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { signOut } from "../../../../lib/auth/actions";
+import { signOut } from "@/lib/auth/actions";
 
 const buttonStyle: React.CSSProperties = {
   background: "#1d1e24",

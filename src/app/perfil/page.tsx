@@ -5,9 +5,9 @@
  * substituir a página de baixo.
  */
 
-import { PerfilPageContent, type PerfilPageContentParams } from "./PerfilPageContent";
-import { oxanium } from "../_design/oxanium";
-import { teko } from "../_design/teko";
+import { PerfilPageContent, type PerfilPageContentParams } from "@/features/perfil/PerfilPageContent";
+import { oxanium } from "@/styles/oxanium";
+import { teko } from "@/styles/teko";
 
 export const dynamic = "force-dynamic";
 

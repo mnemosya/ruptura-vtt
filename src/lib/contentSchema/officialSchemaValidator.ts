@@ -4,7 +4,7 @@
  * Auditoria: NENHUMA validação contra os schemas oficiais (`content/
  * schema_*.json`) rodava em produção antes desta etapa — só existia
  * como técnica de verificação em scripts de desenvolvimento
- * (`scripts/dev/validate-*.mjs`), usando um avaliador mínimo de JSON
+ * (`tests/validators/validate-*.mjs`), usando um avaliador mínimo de JSON
  * Schema reescrito a cada etapa. Este módulo é a PRIMEIRA vez que essa
  * validação roda dentro do próprio app (import), reaproveitando
  * exatamente o mesmo avaliador mínimo (subconjunto: type/enum/const/

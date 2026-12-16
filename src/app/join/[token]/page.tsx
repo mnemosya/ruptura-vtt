@@ -15,10 +15,10 @@
  */
 
 import { redirect } from "next/navigation";
-import { resolveCampaignInvite } from "../../../lib/table/storage";
-import { getCurrentUser } from "../../../lib/auth/session";
-import { resolveCampaignAccess } from "../../../lib/campaign/access";
-import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem } from "./JoinTelas";
+import { resolveCampaignInvite } from "@/lib/table/storage";
+import { getCurrentUser } from "@/lib/auth/session";
+import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { TelaJoinConfirmar, TelaJoinLogin, TelaJoinMensagem } from "@/features/campanhas/convite/JoinTelas";
 
 export const dynamic = "force-dynamic";
 

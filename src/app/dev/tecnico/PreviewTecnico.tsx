@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { TecnicoUnidades } from "../../ficha/_console/panels/classe/TecnicoUnidades";
-import { createInitialCharacter, normalizeItemContent } from "../../../lib/character";
-import { applyClassCommand, type ClassCommand } from "../../../lib/character/classManagement";
-import { normalizeTechnicalContentItem } from "../../../lib/content/technicalLibrary";
-import type { Character } from "../../../lib/character/types";
-import escalpos from "../../../../content/v12/db_mercado_escalpos_v1_2.json";
-import itens from "../../../../content/v12/db_mercado_itens_v1_2.json";
+import { TecnicoUnidades } from "@/features/ficha/console/panels/classe/TecnicoUnidades";
+import { createInitialCharacter, normalizeItemContent } from "@/lib/character";
+import { applyClassCommand, type ClassCommand } from "@/lib/character/classManagement";
+import { normalizeTechnicalContentItem } from "@/lib/content/technicalLibrary";
+import type { Character } from "@/lib/character/types";
+import escalpos from "@content/v12/db_mercado_escalpos_v1_2.json";
+import itens from "@content/v12/db_mercado_itens_v1_2.json";
 
 const catalogoEscalpos = escalpos.escalpos.map(normalizeTechnicalContentItem);
 const catalogo = new Map(itens.itens.map(normalizeItemContent).map(i => [i.slug, i]));

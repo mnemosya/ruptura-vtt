@@ -10,9 +10,9 @@
  * fio ciano paralelo, deslocado — duas tintas fora de registro.
  */
 import { Search } from "lucide-react";
-import type { BlocoCompendio } from "../../../lib/compendio/tipos";
-import type { DestinoLivro } from "../../mesas/[campaignId]/vtt/_compendio/modelo";
-import { MarcaRuptura } from "../../_design/Marca";
+import type { BlocoCompendio } from "@/lib/compendio/tipos";
+import type { DestinoLivro } from "@/features/compendio/modelo";
+import { MarcaRuptura } from "@/components/ui/Marca";
 import { htmlSimples } from "./fluxoHtml";
 import {
   ID_INTRODUCAO, nesteCapitulo, seloDoCaderno, separarAbertura, temDedeira, tituloDoCaderno, varianteAbertura,

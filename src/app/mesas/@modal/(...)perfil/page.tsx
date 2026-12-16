@@ -10,8 +10,8 @@
  * MESMO `PerfilPageContent` — nada de carregamento duplicado.
  */
 
-import { PerfilPageContent, type PerfilPageContentParams } from "../../../perfil/PerfilPageContent";
-import { PerfilModal } from "./PerfilModal";
+import { PerfilPageContent, type PerfilPageContentParams } from "@/features/perfil/PerfilPageContent";
+import { PerfilModal } from "@/features/perfil/PerfilModal";
 
 export default function PerfilInterceptado({ searchParams }: { searchParams: Promise<PerfilPageContentParams> }) {
   return (

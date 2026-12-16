@@ -1,7 +1,7 @@
 "use client";
 
-import { ProvedorJanelasFerramenta } from "../../mesas/[campaignId]/vtt/_shell/JanelaFerramenta";
-import { PainelDados } from "../../mesas/[campaignId]/vtt/_shell/PainelDados";
+import { ProvedorJanelasFerramenta } from "@/features/vtt/shell/JanelaFerramenta";
+import { PainelDados } from "@/features/vtt/shell/PainelDados";
 
 /** Só a moldura flutuante do painel, para conferir espinha/cantos/cabeçalho. */
 export function PainelHarness() {

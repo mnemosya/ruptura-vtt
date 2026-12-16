@@ -1,7 +1,7 @@
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
-import { GlobalShell } from "../../mesas/_global/GlobalShell";
-import MesasDashboardClient, { type CampaignCardData } from "../../mesas/MesasDashboardClient";
-import type { Campaign } from "../../../lib/table";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import { GlobalShell } from "@/features/campanhas/global/GlobalShell";
+import MesasDashboardClient, { type CampaignCardData } from "@/features/campanhas/MesasDashboardClient";
+import type { Campaign } from "@/lib/table";
 
 export const dynamic = "force-dynamic";
 

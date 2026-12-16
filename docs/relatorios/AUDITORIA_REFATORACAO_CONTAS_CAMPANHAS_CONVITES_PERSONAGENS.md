@@ -463,7 +463,7 @@ Cenário base: contas `U1` (dono da Campanha A), `U2` (dono da Campanha B), `U3`
 - [ ] Busca textual no repositório por `campaign_profile`, `profile_session`, `profileId` não retorna ocorrência em código ativo.
 - [ ] `/ficha?campaignId=...&characterId=...` funciona para jogador controlador (com membership ativa) e narrador dono; nega acesso para conta sem relação, jogador removido da campanha, e jogador com controle revogado (mesmo com `owner_id` residual).
 - [ ] Todos os 20 testes comportamentais da seção 13.8 passam contra Supabase real.
-- [ ] `scripts/dev/validate-campaign-session-concurrency.mjs` reescrito e passando.
+- [ ] `tests/validators/validate-campaign-session-concurrency.mjs` reescrito e passando.
 - [ ] Build limpo, sem referências quebradas.
 
 ---

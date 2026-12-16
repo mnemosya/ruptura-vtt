@@ -8,7 +8,7 @@
  * para caber na tela), a paginação é a mesma em qualquer monitor — e
  * "página 142" passa a significar a mesma coisa para a mesa inteira.
  */
-import type { BlocoCompendio, TrechoCompendio } from "../../../lib/compendio/tipos";
+import type { BlocoCompendio, TrechoCompendio } from "@/lib/compendio/tipos";
 
 /** Medidas da página, em px do desenho (o palco escala o livro inteiro). */
 export const L = {

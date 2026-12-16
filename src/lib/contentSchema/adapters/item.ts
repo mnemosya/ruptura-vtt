@@ -5,7 +5,7 @@
  * `estatisticas` é campo livre no schema legado (sem sub-propriedades
  * fixas — varia por categoria: arma tem dado_dano/perícia/propriedades,
  * outras categorias têm outros campos). Decisão registrada em
- * `docs/SCHEMA_CANONICO_CONTEUDO_V1.md` §7.3: tratar como somente
+ * `docs/architecture/SCHEMA_CANONICO_CONTEUDO_V1.md` §7.3: tratar como somente
  * leitura nesta etapa, preservado inteiro como campo desconhecido, em
  * vez de arriscar um mapeamento parcial/instável.
  */

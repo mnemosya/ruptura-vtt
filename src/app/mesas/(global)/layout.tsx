@@ -43,16 +43,16 @@
  * deste arquivo — é de `BootMinDurationOverlay`, montado dentro de
  * `GlobalShell` (uma sobreposição independente da árvore de
  * `{children}}`, orientada por `useLinkStatus()`). Ver a explicação
- * completa em `_design/bootTiming.ts`.
+ * completa em `components/layout/bootTiming.ts`.
  */
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { VeuDeEntrada } from "../_global/VeuDeEntrada";
-import { getCurrentUser } from "../../../lib/auth/session";
-import { readAppearOffline } from "../../../lib/campaign/presencePreferenceActions";
-import { GlobalShell } from "../_global/GlobalShell";
-import { contagensDoMenu } from "../_global/contagens";
-import { ChegadaDoLogin } from "../_global/ChegadaDoLogin";
+import { VeuDeEntrada } from "@/features/campanhas/global/VeuDeEntrada";
+import { getCurrentUser } from "@/lib/auth/session";
+import { readAppearOffline } from "@/lib/campaign/presencePreferenceActions";
+import { GlobalShell } from "@/features/campanhas/global/GlobalShell";
+import { contagensDoMenu } from "@/features/campanhas/global/contagens";
+import { ChegadaDoLogin } from "@/features/campanhas/global/ChegadaDoLogin";
 
 export default function AreaGlobalLayout({ children }: { children: React.ReactNode }) {
   return (

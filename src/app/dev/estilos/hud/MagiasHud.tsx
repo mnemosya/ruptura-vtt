@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * Prévia de `ficha/_console/panels/hud/MagiasHud.tsx` com os dados de
+ * Prévia de `features/ficha/console/panels/hud/MagiasHud.tsx` com os dados de
  * exemplo do protótipo — o MESMO componente que a aba Magias do
  * Console usa, numa moldura do tamanho do Console (860 × 760).
  */
 
 import { useState, type ReactNode } from "react";
-import { MagiasHud as Magias, type MagiaHud } from "../../../ficha/_console/panels/hud/MagiasHud";
+import { MagiasHud as Magias, type MagiaHud } from "@/features/ficha/console/panels/hud/MagiasHud";
 
 const rico = (t: string): ReactNode => t.split(/\*\*(.+?)\*\*/g).map((p, i) => (i % 2 ? <b key={i} style={{ color: "#cfeff4" }}>{p}</b> : p));
 const m = (slug: string, nome: string, vertente: string, nivel: number, tipo: string, mana: number | null, pa: number, alcance: string, duracao: string, descricao: string, efeito: string, x: Partial<MagiaHud> = {}): MagiaHud =>

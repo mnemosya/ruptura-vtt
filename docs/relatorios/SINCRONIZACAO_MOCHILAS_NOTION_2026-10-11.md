@@ -23,9 +23,9 @@ O banco rejeita múltiplas mochilas equipadas e posições Luvas obsoletas. A tr
 
 ## Validação
 
-- `scripts/test-backpacks.ts`: modelos, 15 slots, capacidade, criação gratuita, exclusividade, mochilas individuais, custos de armazenamento, troca e normalização legada.
-- `scripts/test-market-notion-update.ts`: armas, munição, suportes, recarga, compatibilidade e Luvas como ferramenta.
-- `scripts/test-console.ts`: projeção e compatibilidade.
-- `scripts/test-ruleset-v12-criacao.ts`: mochila gratuita sem alteração de orçamento.
+- `tests/unit/test-backpacks.ts`: modelos, 15 slots, capacidade, criação gratuita, exclusividade, mochilas individuais, custos de armazenamento, troca e normalização legada.
+- `tests/unit/test-market-notion-update.ts`: armas, munição, suportes, recarga, compatibilidade e Luvas como ferramenta.
+- `tests/unit/test-console.ts`: projeção e compatibilidade.
+- `tests/unit/test-ruleset-v12-criacao.ts`: mochila gratuita sem alteração de orçamento.
 - TypeScript e `git diff --check`.
 - Consultas no banco: quatro registros canônicos, uma mochila equipada por personagem, nenhuma posição Luvas; teste transacional de rejeição de mochila duplicada.

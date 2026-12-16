@@ -1,10 +1,10 @@
 # Mapeamento de ícones filled — mercado e inventário
 
-Fonte: `scripts/dev/icones/filled icons/`, `scripts/dev/icones/energy/` e `scripts/dev/icones/legacy/`. Atualizado em 11/10/2026. Trocas integradas no componente compartilhado; estrutura dorsal mantém `DorsalStructureIcon`. A fonte da pistola de bolso foi preservada em `legacy` após a substituição da pasta filled.
+Fonte: `assets/icons/filled icons/`, `assets/icons/energy/` e `assets/icons/legacy/`. Atualizado em 11/10/2026. Trocas integradas no componente compartilhado; estrutura dorsal mantém `DorsalStructureIcon`. A fonte da pistola de bolso foi preservada em `legacy` após a substituição da pasta filled.
 
 ## Vínculo atual
 
-MercadoHud, InventarioHud e EquipamentoHud importam `src/app/_design/itemIcons.tsx`, que expõe `ItemCategoryIcon`. Armas são resolvidas por `weaponIconMapping.ts` e desenhadas por `WeaponIcon`; categorias usam a tabela `ICONS`. A substituição deve ocorrer nesse ponto compartilhado.
+MercadoHud, InventarioHud e EquipamentoHud importam `src/components/icons/itemIcons.tsx`, que expõe `ItemCategoryIcon`. Armas são resolvidas por `weaponIconMapping.ts` e desenhadas por `WeaponIcon`; categorias usam a tabela `ICONS`. A substituição deve ocorrer nesse ponto compartilhado.
 
 O mercado fornece categoria, grupo e nome nas artes dos produtos. O inventário fornece categoria e `weaponName ?? nome`. Portanto, uma regra nova baseada em grupo ou subtipo precisa receber os mesmos dados nas duas telas. Algumas chamadas menores do mercado fornecem apenas categoria: continuam exibindo o ícone genérico até receberem o nome/metadados do produto.
 
@@ -58,7 +58,7 @@ Manoplas, tonfa, martelo pesado, bastão, corrente leve, escopetas, metralhadora
 2. Atualizar os tipos de arma individualmente, evitando trocar globalmente `knife`, `handaxe`, `spear` ou `pistol`, pois cada chave antiga atende itens que agora precisam de desenhos diferentes.
 3. Atualizar a tabela de categorias em `itemIcons.tsx` para as trocas diretas.
 4. Para flechas, aljava e poção, resolver a identidade visual com metadados canônicos e fornecer os mesmos campos no mercado e no inventário; evitar regras locais em cada tela.
-5. Conferir a mesma mercadoria nas listas e detalhes das duas telas e nos equipamentos, nos tamanhos existentes de 16 a 150 px. Execute `python3 scripts/dev/generate-filled-icons.py` para regenerar os dados. Os paths das pastas de origem estão incorporados em `filledIconData.ts` e renderizados por `FilledIcon`, sem contorno adicional. Atualizações nos SVGs precisam regenerar esses dados.
+5. Conferir a mesma mercadoria nas listas e detalhes das duas telas e nos equipamentos, nos tamanhos existentes de 16 a 150 px. Execute `python3 scripts/generators/generate-filled-icons.py` para regenerar os dados. Os paths das pastas de origem estão incorporados em `filledIconData.ts` e renderizados por `FilledIcon`, sem contorno adicional. Atualizações nos SVGs precisam regenerar esses dados.
 
 
 ## Complemento: armas convencionais e de energia

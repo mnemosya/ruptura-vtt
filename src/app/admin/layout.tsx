@@ -7,8 +7,8 @@
  */
 
 import type { ReactNode } from "react";
-import { getContentAdminStatus } from "../../lib/auth/contentAdmin";
-import { AcessoNegado } from "./AcessoNegado";
+import { getContentAdminStatus } from "@/lib/auth/contentAdmin";
+import { AcessoNegado } from "@/features/admin/AcessoNegado";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     return (
       <AcessoNegado
         titulo="Acesso restrito"
-        motivo={`A conta ${user.email ?? user.id} está autenticada, mas não tem acesso administrativo à Biblioteca. Peça para quem administra o projeto conceder acesso (scripts/grant-content-admin.ts).`}
+        motivo={`A conta ${user.email ?? user.id} está autenticada, mas não tem acesso administrativo à Biblioteca. Peça para quem administra o projeto conceder acesso (scripts/maintenance/grant-content-admin.ts).`}
       />
     );
   }

@@ -33,7 +33,7 @@ export function coletarCamposDesconhecidos(
 /**
  * Marca um campo inteiro como preservado-mas-não-interpretado (ex.:
  * `estatisticas` de item, decisão registrada em
- * docs/SCHEMA_CANONICO_CONTEUDO_V1.md §7.3).
+ * docs/architecture/SCHEMA_CANONICO_CONTEUDO_V1.md §7.3).
  */
 export function marcarCampoSomenteLeitura(caminho: string, valor: unknown, motivo: string): CampoDesconhecido[] {
   if (valor === undefined || valor === null) return [];

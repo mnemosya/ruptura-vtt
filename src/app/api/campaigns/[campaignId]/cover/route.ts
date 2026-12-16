@@ -1,6 +1,6 @@
-import { getCampaign } from "../../../../../lib/table/storage";
-import { getAdminSupabaseClient } from "../../../../../lib/supabase/adminClient";
-import { COVER_BUCKET } from "../../../../../lib/campaign/coverService";
+import { getCampaign } from "@/lib/table/storage";
+import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
+import { COVER_BUCKET } from "@/lib/campaign/coverService";
 
 export async function GET(_request: Request, context: { params: Promise<{ campaignId: string }> }) {
   const { campaignId } = await context.params;

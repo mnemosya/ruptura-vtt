@@ -6,9 +6,9 @@
  */
 
 import { notFound } from "next/navigation";
-import { CONTENT_TYPE_REGISTRY } from "../../../../../../lib/contentSchema/contentTypeRegistry";
-import { listarHistorico } from "../../../../../../lib/contentSchema/changelogQueries";
-import { HistoricoClient } from "./HistoricoClient";
+import { CONTENT_TYPE_REGISTRY } from "@/lib/contentSchema/contentTypeRegistry";
+import { listarHistorico } from "@/lib/contentSchema/changelogQueries";
+import { HistoricoClient } from "@/features/admin/biblioteca/detalhe/historico/HistoricoClient";
 
 export const dynamic = "force-dynamic";
 

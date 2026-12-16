@@ -2,14 +2,14 @@ import type { Metadata, Viewport } from "next";
 import { Chakra_Petch, Exo_2, Orbitron, JetBrains_Mono, Teko, Oxanium } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { SemDicaNativa } from "./_design/SemDicaNativa";
+import { SemDicaNativa } from "@/components/ui/SemDicaNativa";
 import "./globals.css";
 
 /**
  * Tipografia da identidade Ruptura (Orbitron / Exo 2 / JetBrains Mono).
  * Servidas por `next/font` (auto-hospedadas, sem requisição externa em
  * runtime) e expostas como variáveis CSS — as folhas de estilo em
- * `src/app/_design/*.css` referenciam `var(--font-orbitron)` etc.
+ * `src/styles/*.css` referenciam `var(--font-orbitron)` etc.
  *
  * Ficam no layout raiz porque tanto a tela de autenticação quanto a área
  * autenticada global as usam; as páginas de /dev e /admin continuam com
@@ -84,7 +84,7 @@ const oxanium = Oxanium({
   weight: ["600", "700", "800"],
   variable: "--font-oxanium",
   display: "swap",
-  // Reserva medida por peso (fontes-reserva.css), como em _design/oxanium.ts.
+  // Reserva medida por peso (fontes-reserva.css), como em styles/oxanium.ts.
   adjustFontFallback: false,
   fallback: ["Ruptura Oxanium Reserva", "sans-serif"],
 });

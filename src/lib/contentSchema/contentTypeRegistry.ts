@@ -3,7 +3,7 @@
  *
  * Única fonte de verdade sobre quais `content_type` existem, como são
  * armazenados hoje (`supabase/migrations/0001_content_library.sql`,
- * `scripts/seed-content.ts`) e quais seções do editor futuro cada um
+ * `scripts/content/seed-content.ts`) e quais seções do editor futuro cada um
  * habilita. O editor e o motor devem consultar este registro em vez de
  * hardcodear condicionais por `content_type` espalhadas pelo código.
  */
@@ -94,7 +94,7 @@ export const CONTENT_TYPE_REGISTRY: Record<ContentTypeId, ContentTypeDefinition>
     ],
     statusAdapter: "implementado",
     observacao:
-      "estatisticas é campo livre no schema atual (sem sub-propriedades fixas) — tratado como somente leitura nesta etapa (docs/SCHEMA_CANONICO_CONTEUDO_V1.md §7.3).",
+      "estatisticas é campo livre no schema atual (sem sub-propriedades fixas) — tratado como somente leitura nesta etapa (docs/architecture/SCHEMA_CANONICO_CONTEUDO_V1.md §7.3).",
   },
   condition: {
     id: "condition",

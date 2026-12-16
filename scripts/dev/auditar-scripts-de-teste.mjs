@@ -64,7 +64,9 @@ const EXTENSOES = [".ts", ".tsx", ".mts", ".js", ".mjs"];
 
 /** Resolve um import relativo para um arquivo em disco, ou null. */
 function resolverRelativo(deQual, especificador) {
-  const base = resolve(dirname(deQual), especificador);
+  const base = especificador.startsWith("@/")
+    ? resolve(RAIZ, "src", especificador.slice(2))
+    : resolve(dirname(deQual), especificador);
   const candidatos = [
     base,
     ...EXTENSOES.map((e) => base + e),
@@ -156,7 +158,7 @@ function auditar(entrada) {
         if (!perigos.has(esp)) perigos.set(esp, [...caminho]);
         continue;
       }
-      if (!esp.startsWith(".")) continue; // pacote externo: não entra no grafo
+      if (!esp.startsWith(".") && !esp.startsWith("@/")) continue; // pacote externo: não entra no grafo
       const alvo = resolverRelativo(arquivo, esp);
       if (alvo && !vistos.has(alvo)) fila.push([alvo, [...caminho, alvo]]);
     }

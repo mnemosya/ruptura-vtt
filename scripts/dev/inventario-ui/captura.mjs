@@ -21,7 +21,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
-import { personagemV12 } from "../fixtures/personagemV12.ts";
+import { personagemV12 } from "../../../tests/fixtures/personagemV12.ts";
 
 const PREFIXO = "zz_e2e_inventario";
 const SENHA = "Fixture#Inventario12345";

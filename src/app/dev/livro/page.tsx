@@ -5,7 +5,7 @@
  * conteúdo, outra forma de ler (página dupla, folhear, dedeiras, fita).
  * Guardada por `assertDevRouteAllowed`, como as demais rotas `/dev`.
  */
-import { assertDevRouteAllowed } from "../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { carregarIndice } from "./dados";
 import { LivroDigital } from "./LivroDigital";
 import "./livro.css";

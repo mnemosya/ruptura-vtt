@@ -6,10 +6,10 @@
  * outras superfícies da galeria.
  */
 
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { Especimes } from "../Especimes";
 import { lerItens } from "../lerItens";
-import "../../../../_design/mesa.css";
+import "@/styles/mesa.css";
 import "../especime.css";
 
 export const dynamic = "force-dynamic";

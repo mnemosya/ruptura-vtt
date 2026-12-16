@@ -22,7 +22,7 @@ import {
 
 const PUBLISHED = "published";
 
-// Slugs estáveis dos documentos singleton (ver scripts/seed-content.ts).
+// Slugs estáveis dos documentos singleton (ver scripts/content/seed-content.ts).
 const SINGLETON_SLUGS = {
   character_rule: "regras_personagem",
   combat_field: "campo_combate",

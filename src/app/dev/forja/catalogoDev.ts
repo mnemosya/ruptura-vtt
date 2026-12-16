@@ -6,18 +6,18 @@
  * mesa, o catálogo vem do banco (conteúdo publicado + o da campanha);
  * aqui é só a transcrição versionada no repositório.
  */
-import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "../../mesas/[campaignId]/vtt/_acoes/criacaoV12Actions";
-import { REGIOES_V12, type ClassContentV12, type SubclassContentV12, type TrajectoryOptionContentV12 } from "../../../lib/rulesetV12/contracts";
-import { VERTENTES_V12 } from "../../../lib/rulesetV12/creation";
-import trajetoria from "../../../../content/v12/db_trajetoria_v1_2.json";
-import ancora from "../../../../content/v12/db_classe_ancora_v1_2.json";
-import cacador from "../../../../content/v12/db_classe_cacador_v1_2.json";
-import combatente from "../../../../content/v12/db_classe_combatente_v1_2.json";
-import face from "../../../../content/v12/db_classe_face_v1_2.json";
-import infiltrador from "../../../../content/v12/db_classe_infiltrador_v1_2.json";
-import tecnico from "../../../../content/v12/db_classe_tecnico_v1_2.json";
-import vanguarda from "../../../../content/v12/db_classe_vanguarda_v1_2.json";
-import regras from "../../../../content/db_regras_personagem_normalizado_v1_4.json";
+import type { CatalogosCriacaoV12, OpcaoTrajetoriaV12 } from "@/features/vtt/acoes/criacaoV12Actions";
+import { REGIOES_V12, type ClassContentV12, type SubclassContentV12, type TrajectoryOptionContentV12 } from "@/lib/rulesetV12/contracts";
+import { VERTENTES_V12 } from "@/lib/rulesetV12/creation";
+import trajetoria from "@content/v12/db_trajetoria_v1_2.json";
+import ancora from "@content/v12/db_classe_ancora_v1_2.json";
+import cacador from "@content/v12/db_classe_cacador_v1_2.json";
+import combatente from "@content/v12/db_classe_combatente_v1_2.json";
+import face from "@content/v12/db_classe_face_v1_2.json";
+import infiltrador from "@content/v12/db_classe_infiltrador_v1_2.json";
+import tecnico from "@content/v12/db_classe_tecnico_v1_2.json";
+import vanguarda from "@content/v12/db_classe_vanguarda_v1_2.json";
+import regras from "@content/db_regras_personagem_normalizado_v1_4.json";
 
 const porNome = <T extends { nome: string }>(a: T, b: T) => a.nome.localeCompare(b.nome, "pt-BR");
 

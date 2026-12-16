@@ -1,6 +1,6 @@
 # Inventário do CSS
 
-Gerado por `scripts/css-inventario.ts` — 13 folhas, 13000 declarações.
+Gerado por `scripts/generators/css-inventario.ts` — 13 folhas, 13000 declarações.
 
 Este arquivo é SAÍDA DE SCRIPT: não edite à mão, rode o script de novo.
 

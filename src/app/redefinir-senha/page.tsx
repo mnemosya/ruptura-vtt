@@ -16,13 +16,13 @@
  * ao final, a pessoa entra normalmente por /login.
  */
 
-import { traduzirErroAuth } from "../../lib/auth/mensagens";
+import { traduzirErroAuth } from "@/lib/auth/mensagens";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getBrowserRecoveryClient } from "../../lib/supabase/browserClient";
-import { AlertCircle, CheckCircle, KeyRound, Lock } from "../_design/icons";
-import { AuthMoldura, Decodifica } from "../LoginForm";
-import "../_design/auth.css";
+import { getBrowserRecoveryClient } from "@/lib/supabase/browserClient";
+import { AlertCircle, CheckCircle, KeyRound, Lock } from "@/components/icons/icons";
+import { AuthMoldura, Decodifica } from "@/features/auth/LoginForm";
+import "@/styles/auth.css";
 
 type Phase =
   | { kind: "verifying" }

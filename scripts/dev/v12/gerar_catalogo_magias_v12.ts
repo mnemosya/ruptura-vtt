@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { renderizarBlocos, type BlocoNotion } from "./notionTexto";
+import { renderizarBlocos, type BlocoNotion } from "../../../src/lib/compendio/notionTexto";
 
 type MagiaFonte = {
   slug: string; nome: string; vertente: string; nivel: number; tipo: string; alcance: string; duracao: string; prerequisito: string;

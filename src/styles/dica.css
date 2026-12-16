@@ -1,0 +1,60 @@
+/*
+ * DICA ÚNICA — todo balão de hover/foco do app (VTT, Console, mesas) tem
+ * a mesma peça do tooltip de condição/ação (`.rc-termo-dica`):
+ *   · fundo `#0c1c26`, cantos retos, fio de 1px (`#1c3645`);
+ *   · espinha de acento de 2px à esquerda;
+ *   · título em mono, negrito, 10px, tracking 1,6px, CAIXA ALTA.
+ *
+ * O acento padrão é o ÂMBAR. Quem precisa de outra cor (um selo de
+ * presença, um marcador, um terreno) define `--dica-cor` no próprio
+ * balão — nunca `--jf-acento`, que é a cor da JANELA e fazia as dicas
+ * herdarem o ciano/roxo de onde estavam.
+ *
+ * Esta folha só diz COMO o balão se parece. Posição, transform, opacidade
+ * e gatilhos continuam nas regras de cada peça.
+ *
+ * Especificidade: o seletor é repetido (`:is(X):is(X):is(X)`) para
+ * ganhar das regras de cada peça sem `!important` e sem depender da
+ * ordem em que o Next carrega as folhas.
+ */
+
+/* ── Etiquetas: só o título ──────────────────────────────────────── */
+:is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica):is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica):is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica) {
+  padding: 9px 12px; border: 0; border-radius: 0;
+  background: #0c1c26; backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px #1c3645, inset 2px 0 0 var(--dica-cor, #ff8a1f), 0 14px 30px rgba(0, 0, 0, .55);
+  color: var(--dica-cor, #ff8a1f);
+  font: 700 10px/1.45 var(--font-mono), monospace;
+  letter-spacing: 1.6px; text-transform: uppercase;
+}
+/* A tecla de atalho segue o acento da dica. */
+:is(.rv-dica, .rv-menu-item-dica):is(.rv-dica, .rv-menu-item-dica) kbd { color: var(--dica-cor, #ff8a1f); }
+
+/* ── Balões com texto corrido: mesma caixa, o texto fica como está ── */
+:is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica) {
+  border: 0; border-radius: 0; clip-path: none;
+  background: #0c1c26; backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px #1c3645, inset 2px 0 0 var(--dica-cor, #ff8a1f), 0 14px 30px rgba(0, 0, 0, .55);
+}
+/* Terreno e marcador carregam a cor do que descrevem. */
+.rv-tooltip-terreno { --dica-cor: var(--rv-op-cor, #ff8a1f); }
+.rv-mk-dica { --dica-cor: var(--mk-cor, #ff8a1f); }
+
+/* ── Gatilho: só o mouse, e só depois de parar em cima ───────────────
+   A espera (600ms) é a mesma de `ESPERA_DICA_MS` nas dicas por portal.
+   Vale na ENTRADA: sair do controle esconde na hora. `:not(#_)` ganha
+   das regras de cada peça, que davam .35s ou nada.
+   O foco do teclado não abre mais o balão: com foco e sem mouse em cima,
+   ele fica escondido. */
+:hover > :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
+:hover + :is(.fj-campo__tooltip, .rv-rodadas-modo-dica):not(#_),
+.rv-rodadas-modo-caixa:hover .rv-rodadas-modo-dica:not(#_),
+:is(.cr-no, .cr-bonus):hover .cr-dica:not(#_) { transition-delay: .6s; }
+:is(:focus-visible, :focus):not(:hover) :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
+:is(:focus-visible, :focus):not(:hover) + :is(.fj-campo__tooltip, .rv-rodadas-modo-dica):not(#_) { opacity: 0; visibility: hidden; transition-delay: 0s; }
+/* Aquecida (`components/ui/dicaQuente.ts`): com uma dica aberta ou recém-fechada,
+   a do controle vizinho abre sem esperar. */
+html[data-dica-quente] :hover > :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
+html[data-dica-quente] :hover + :is(.fj-campo__tooltip, .rv-rodadas-modo-dica):not(#_),
+html[data-dica-quente] .rv-rodadas-modo-caixa:hover .rv-rodadas-modo-dica:not(#_),
+html[data-dica-quente] :is(.cr-no, .cr-bonus):hover .cr-dica:not(#_) { transition-delay: 0s; }

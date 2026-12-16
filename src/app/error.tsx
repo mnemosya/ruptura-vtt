@@ -5,7 +5,7 @@
  * Visual e log via `SectionError` (moldura do login, escopo "root").
  */
 
-import { SectionError } from "./_boundaries/SectionError";
+import { SectionError } from "@/components/layout/boundaries/SectionError";
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (

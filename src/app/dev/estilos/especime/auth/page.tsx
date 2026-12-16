@@ -6,10 +6,10 @@
  * outras superfícies da galeria.
  */
 
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { Especimes } from "../Especimes";
 import { lerItens } from "../lerItens";
-import "../../../../_design/auth.css";
+import "@/styles/auth.css";
 import "../especime.css";
 
 export const dynamic = "force-dynamic";

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Roda os validadores `scripts/dev/validate-*.mjs`.
+ * Roda os validadores `tests/validators/validate-*.mjs`.
  *
  * ── Por que eles precisavam de um wrapper ────────────────────────────
  *
@@ -131,7 +131,7 @@ const ESCREVEM_NO_BANCO = new Set([
 
 const comBanco = process.argv.includes("--com-banco");
 
-const todos = readdirSync("scripts/dev")
+const todos = readdirSync("tests/validators")
   .filter((f) => /^validate-.*\.mjs$/.test(f))
   .sort();
 
@@ -140,7 +140,7 @@ const todos = readdirSync("scripts/dev")
 // tratado como escrita e denunciado.
 const naoDeclarados = todos.filter(
   (f) => !ESCREVEM_NO_BANCO.has(f)
-    && /SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(readFileSync(join("scripts/dev", f), "utf8")),
+    && /SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(readFileSync(join("tests/validators", f), "utf8")),
 );
 for (const f of naoDeclarados) {
   console.log(`  aviso ${f} — toca no banco e não estava na lista; tratado como escrita`);
@@ -159,7 +159,7 @@ const problemas = [];
 console.log(`\nRodando ${validadores.length} validadores:\n`);
 
 for (const nome of validadores) {
-  const caminho = resolve("scripts/dev", nome);
+  const caminho = resolve("tests/validators", nome);
   let saida = null;
   let rodou = false;
   for (const dir of CANDIDATOS) {

@@ -1,6 +1,6 @@
-import { assertDevRouteAllowed } from "../../../../../lib/dev/guard";
-import "../../../../_design/auth.css";
-import "../../../../_design/marca.css";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
+import "@/styles/auth.css";
+import "@/styles/marca.css";
 import { Especime } from "../Especime";
 
 export const dynamic = "force-dynamic";

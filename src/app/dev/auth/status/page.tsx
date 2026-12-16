@@ -5,8 +5,8 @@
  */
 
 import Link from "next/link";
-import { getCurrentUser } from "../../../../lib/auth/session";
-import { assertDevRouteAllowed } from "../../../../lib/dev/guard";
+import { getCurrentUser } from "@/lib/auth/session";
+import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { SignOutButton } from "./SignOutButton";
 
 export const dynamic = "force-dynamic";

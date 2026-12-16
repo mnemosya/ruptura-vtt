@@ -1,6 +1,6 @@
-import { getScopedTableClient } from "../../../../../lib/auth/scopedClient";
-import { getAdminSupabaseClient } from "../../../../../lib/supabase/adminClient";
-import { AVATAR_BUCKET } from "../../../../../lib/account/avatarService";
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { getAdminSupabaseClient } from "@/lib/supabase/adminClient";
+import { AVATAR_BUCKET } from "@/lib/account/avatarService";
 
 /**
  * Avatar de qualquer pessoa que divide campanha com quem pede.

@@ -21,7 +21,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { chromium, type Page } from "playwright";
-import { personagemV12 } from "./fixtures/personagemV12";
+import { personagemV12 } from "../../tests/fixtures/personagemV12";
 
 loadDotenv({ path: ".env.local" });
 function req(n: string): string {

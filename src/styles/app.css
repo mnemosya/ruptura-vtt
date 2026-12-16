@@ -1,0 +1,1143 @@
+/*
+ * Identidade visual da ÁREA AUTENTICADA GLOBAL (fora de qualquer campanha):
+ * Minhas Campanhas, Personagens, Compêndio e Conta e Preferências.
+ *
+ * Portado do protótipo do Figma Make (que injetava `HUD_STYLES` +
+ * `REDESIGN_STYLES` por `<style>` e completava com utilitários Tailwind)
+ * para CSS real. O projeto não usa Tailwind — todas as utilidades do
+ * protótipo viraram classes nomeadas aqui, com os mesmos valores.
+ *
+ * Prefixos: `ra-` (HUD base) e `ra2-` (shell/redesign da área global).
+ * Famílias tipográficas vêm de `next/font` (ver src/app/layout.tsx).
+ */
+
+/* Cursor HUD (dot+ring) — compartilhado com o Console do Personagem
+   via `.rc-cursor-scope`; a folha de estilo vive só em cursor.css. */
+@import "./cursor.css";
+/* Linguagem de movimento compartilhada (escalas `--mo-*` + utilitários
+   `mo-*`). Importada aqui, e não no `layout.tsx`, pelo mesmo motivo do
+   cursor: a folha que USA os nomes é quem garante que eles existem —
+   nenhuma tela pode aparecer com metade do vocabulário faltando porque
+   alguém esqueceu um import lá em cima. */
+@import "./motion.css";
+
+.ra-root {
+  --cy: #00d4ff;
+  --am: #f5a200;
+  /* AUTH-02 — RAIO em token, espelhando o chassi do VTT
+     (`--rv-r`/`--rv-r-sm` em `vtt-chassi.css`). A área autenticada não
+     carrega aquela folha, então os valores são repetidos aqui com o
+     nome dizendo de onde vieram — um número solto em cada regra é o
+     que faz duas telas do mesmo produto divergirem sem ninguém decidir
+     que deviam divergir. */
+  /* Peças chanfradas recebem `border-radius: 0` na regra compartilhada
+     mais abaixo. Todo o restante usa este raio curto e constante. */
+  --ra-r: 2px;
+  --ra-r-sm: 2px;
+  position: relative;
+  min-height: 100dvh;
+  background: #07090f;
+  color: #b8d8e8;
+  font-family: var(--font-corpo), sans-serif;
+  font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco);
+}
+.ra-root *,
+.ra-root *::before,
+.ra-root *::after { box-sizing: border-box; }
+.ra-root button,
+.ra-root input,
+.ra-root select,
+.ra-root textarea { font-family: inherit; }
+
+/* ── Fundo ─────────────────────────────────────────────────────── */
+.ra-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.ra-bg-img {
+  position: absolute; inset: -4%;
+  background-image: url('/brand/app-hud.jpg');
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.5) saturate(1.05);
+  will-change: transform;
+}
+.ra-bg-vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 90% 80% at 50% 30%, transparent 0%, rgba(7, 9, 15, 0.55) 62%, rgba(7, 9, 15, 0.94) 100%);
+}
+.ra-bg-grid {
+  position: absolute; inset: 0; opacity: 0.5;
+  background-image:
+    linear-gradient(rgba(0, 212, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 212, 255, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 40%, #000 30%, transparent 85%);
+  mask-image: radial-gradient(ellipse 70% 70% at 50% 40%, #000 30%, transparent 85%);
+}
+/* Fundo específico da tela "Minhas Campanhas" (bg2.png) — fixo em tela
+   cheia, passando por baixo da sidebar e da topbar (que são
+   translúcidas). `z-index: -1` o coloca atrás de tudo dentro do
+   contexto de empilhamento do `.ra2-shell`, mas ainda na frente do
+   `.ra-bg` global. Mesmas camadas de decoração da imagem de fundo da tela
+   de autenticação (.rv-img/.rv-img-tint/.rv-img-grad/.rv-img-mask):
+   leve realce de brilho/saturação, tingimento azul discreto, gradiente
+   ciano sutil e vinheta radial. */
+/* min-height:100% (não só o conteúdo próprio) para o fundo cobrir até
+   o rodapé real quando a lista de campanhas é curta e sobra espaço
+   até o fim da viewport — .ra2-content (flex:1 dentro de .ra2-main,
+   coluna com altura definida por .ra2-shell) já resolve 100% para
+   esse caso; quando o conteúdo é mais alto que a viewport, o wrapper
+   cresce normalmente com o conteúdo (min-height, não height fixo). */
+.ra2-page-bg-wrap { position: relative; min-height: 100%; }
+.ra2-page-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ra2-page-bg-img {
+  position: absolute; inset: 0;
+  background-image: url('/brand/campaigns-hud.jpg');
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.98) saturate(1.02);
+}
+.ra2-page-bg-tint { position: absolute; inset: 0; background: rgba(0, 40, 80, 0.04); }
+.ra2-page-bg-grad {
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, transparent 0%, rgba(0, 212, 255, 0.04) 50%, transparent 100%);
+}
+.ra2-page-bg-mask {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 90% 90% at 50% 50%, transparent 0%, rgba(7, 9, 15, 0.25) 72%, rgba(7, 9, 15, 0.68) 100%);
+}
+
+/* ── Cantos da viewport ────────────────────────────────────────── */
+
+/* ── Tipografia ────────────────────────────────────────────────── */
+.ra-mono { font-family: var(--font-mono), monospace; }
+.ra-orbit { font-family: var(--font-orbitron), sans-serif; }
+
+.ra-eyebrow {
+  font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.28em; color: rgba(0, 212, 255, 0.88);
+  text-transform: uppercase; margin: 0;
+}
+.ra-h1 {
+  font-family: var(--font-orbitron), sans-serif; font-weight: 900; font-size: 34px; letter-spacing: 0.1em;
+  line-height: 1.5; color: rgba(216, 238, 248, 0.9); margin: 0; text-shadow: 0 0 40px rgba(0, 212, 255, 0.14);
+}
+.ra-h2 { font-family: var(--font-orbitron), sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.14em; color: #bfe2f0; margin: 0; }
+.ra-h3 { font-family: var(--font-orbitron), sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.06em; color: #eaf7ff; margin: 0; }
+.ra-muted { color: rgba(184, 216, 232, 0.7); font-size: 13.5px; line-height: 1.55; }
+.ra-faint { color: rgba(184, 216, 232, 0.5); font-size: 12px; }
+
+.ra-page-head { display: flex; flex-direction: column; gap: 8px; }
+.ra-section-head { display: flex; align-items: center; gap: 14px; width: 100%; padding-top: 34px; }
+.ra-section-head .ra-line { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(0, 212, 255, 0.22), rgba(0, 212, 255, 0)); }
+.ra-section-count {
+  font-family: var(--font-mono), monospace; font-weight: 700; font-size: 11px; letter-spacing: 0.19em;
+  color: #54acbe; text-transform: uppercase; white-space: nowrap;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ── Shell ─────────────────────────────────────────────────────── */
+.ra2-shell { position: relative; z-index: 1; display: flex; width: 100%; min-height: 100dvh; }
+.ra2-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ra2-topbar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: flex-end; gap: 12px; height: 60px; padding: 0 24px;
+  border-bottom: 1px solid rgba(0, 212, 255, 0.1);
+  background: linear-gradient(180deg, rgba(9, 13, 22, 0.55), rgba(9, 13, 22, 0.35));
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+/* `relative`: ancestral de posicionamento pra `.mo-boot-overlay`
+   (`BootMinDurationOverlay`), que cobre esta área com
+   `position: absolute; inset: 0` enquanto uma navegação demora mais
+   que o mínimo pra ler. */
+.ra2-content { flex: 1; position: relative; }
+.ra2-page { width: 100%; max-width: 1360px; margin: 0 auto; padding: 34px 40px 60px; display: flex; flex-direction: column; gap: 24px; }
+.ra2-page--narrow { max-width: 900px; }
+.ra2-home-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+.ra2-col { display: flex; flex-direction: column; min-width: 0; }
+.ra2-side { display: flex; flex-direction: column; gap: 12px; }
+
+/* ── Sidebar ───────────────────────────────────────────────────── */
+.ra2-sidebar {
+  position: sticky; top: 0; align-self: flex-start; height: 100dvh;
+  display: flex; flex-direction: column; gap: 24px;
+  width: 240px; flex-shrink: 0; padding: 20px 24px;
+  border-right: 1px solid rgba(0, 212, 255, 0.12);
+  background: linear-gradient(180deg, rgba(9, 13, 22, 0.55), rgba(7, 10, 17, 0.65));
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  /* LIMITAÇÃO CONHECIDA e aceita: `width` é propriedade de layout, e
+     animá-la custa reflow. É intencional — recolher a sidebar é uma
+     mudança de LAYOUT real (o conteúdo ao lado precisa refluir junto);
+     fazer com `transform` deixaria um buraco de 164px onde a sidebar
+     estava. Reflow de um elemento por gesto deliberado do usuário, uma
+     vez, não é o caso que a regra "só transform/opacity" existe pra
+     evitar (que é animação contínua ou por frame). */
+  transition: width var(--mo-dur-enter) var(--mo-ease-out), padding var(--mo-dur-enter) var(--mo-ease-out);
+}
+.ra2-sidebar--collapsed { width: 76px; padding: 20px 12px; }
+
+/* A marca é um link, e sem reset o navegador desenhava o sublinhado e a
+   tinta de link nela. Os filhos sobrescreviam a COR do texto, mas não a
+   do sublinhado — daí a linha roxa por baixo de texto ciano, sob a
+   versão. */
+.ra2-brand {
+  display: flex; flex-direction: column; min-height: 34px; overflow: hidden;
+  color: inherit; text-decoration: none;
+}
+.ra2-brand-name {
+  font-family: var(--font-orbitron), sans-serif; font-weight: 900; font-size: 16px; line-height: 16px;
+  letter-spacing: 0.22em; color: #cfeaf6; white-space: nowrap;
+}
+.ra2-brand-sub {
+  font-family: var(--font-mono), monospace; font-weight: 400; font-size: 10px; line-height: 13.5px;
+  /* 0.6 dava 4.45:1 sobre o fundo da barra — abaixo do 4.5 que AA pede
+     para texto pequeno, e este está em 10px. 0.8 leva a 7.1:1 sem
+     mudar a hierarquia: continua secundário ao lado de RUPTURA, que
+     está em 15:1. */
+  letter-spacing: 0.28em; color: rgba(0, 212, 255, 0.8); text-transform: uppercase; padding-top: 3px; white-space: nowrap;
+}
+.ra2-brand-mark {
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-orbitron), sans-serif; font-weight: 900; font-size: 18px; color: #07121a;
+  background: linear-gradient(135deg, var(--cy), #0088c0);
+  box-shadow: 0 0 18px rgba(0, 212, 255, 0.35);
+  border-radius: var(--ra-r);
+}
+
+.ra2-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.ra2-nav-item {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 12px; width: 100%;
+  text-align: left; text-decoration: none; background: transparent; border: 1px solid transparent;
+  color: #ffffff;
+  transition:
+    background var(--mo-dur-micro) var(--mo-ease-standard),
+    box-shadow var(--mo-dur-micro) var(--mo-ease-standard),
+    border-color var(--mo-dur-micro) var(--mo-ease-standard);
+}
+.ra2-nav-item > .ra2-nav-icon { flex-shrink: 0; display: flex; opacity: 0.7; }
+.ra2-nav-item > .ra2-nav-label {
+  font-family: var(--font-corpo), sans-serif; font-weight: 600; font-size: 16px; line-height: 24px;
+  white-space: nowrap; opacity: 0.7; overflow: hidden;
+  letter-spacing: var(--corpo-espaco);
+}
+.ra2-nav-item:hover { background: rgba(0, 212, 255, 0.06); }
+.ra2-nav-item--active {
+  background: rgba(0, 60, 90, 0.5); border-color: rgba(0, 212, 255, 0.5);
+  box-shadow: inset 0 0 14px 0 rgba(0, 212, 255, 0.18);
+}
+.ra2-nav-item--active:hover { background: rgba(0, 60, 90, 0.6); }
+.ra2-nav-item--active > .ra2-nav-icon,
+.ra2-nav-item--active > .ra2-nav-label { color: var(--cy); opacity: 1; }
+.ra2-nav-item--active::before {
+  content: ''; position: absolute; left: -1px; top: 9px; height: 30px; width: 2px;
+  background: var(--cy); box-shadow: 0 0 8px 0 var(--cy);
+}
+.ra2-nav-item:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.8); outline-offset: 1px; }
+
+/* ── Destino pendente ──────────────────────────────────────────────
+   Mesma solução do trilho da campanha (ver o bloco equivalente em
+   `mesa.css`, que tem a explicação completa): `<LinkPending>` monta
+   `.mo-linkflag` dentro do `<Link>` enquanto a rota está em voo, e
+   `:has()` deixa o item inteiro reagir. Sem isto, `--active` só chegava
+   DEPOIS que a rota resolvia — o clique ficava sem resposta no
+   meio-tempo.
+
+   O item ACENDE com o mesmo glow interno do estado `--active`, só que
+   respirando, e SEM a barra lateral `::before` nem o fundo do ativo —
+   é o que mantém "indo pra lá" e "estou aqui" distinguíveis com um
+   vocabulário só.
+
+   Nada estático fora da animação: é o `both` com `--mo-delay-busy` que
+   segura o estado invisível nos primeiros 120ms. Uma regra estática
+   acenderia no frame do clique e apagaria logo depois em toda navegação
+   rápida — o pisca-pisca que o atraso existe pra evitar. */
+.ra2-nav-item:has(.mo-linkflag) {
+  animation: mo-armado 1300ms var(--mo-ease-standard) var(--mo-delay-busy) infinite both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ra2-nav-item:has(.mo-linkflag) {
+    animation: none;
+    box-shadow: inset 0 0 14px rgba(0, 212, 255, 0.22), 0 0 8px rgba(0, 212, 255, 0.24);
+  }
+}
+.ra2-nav-logout > .ra2-nav-icon,
+.ra2-nav-logout > .ra2-nav-label { color: #ff3452; opacity: 1; }
+.ra2-nav-logout:hover { background: rgba(255, 52, 82, 0.1); }
+.ra2-nav-logout:focus-visible { outline-color: rgba(255, 52, 82, 0.9); }
+.ra2-nav-logout:disabled { opacity: 0.6; }
+
+.ra2-sidebar--collapsed .ra2-nav-item { justify-content: center; padding: 12px 0; }
+.ra2-sidebar--collapsed .ra2-nav-label { display: none; }
+
+.ra2-collapse-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 8px; background: rgba(0, 20, 35, 0.5);
+  border: 1px solid rgba(0, 212, 255, 0.16); color: rgba(0, 212, 255, 0.7);
+  font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+  transition:
+    border-color var(--mo-dur-micro) var(--mo-ease-standard),
+    color var(--mo-dur-micro) var(--mo-ease-standard),
+    background var(--mo-dur-micro) var(--mo-ease-standard);
+}
+.ra2-collapse-btn:hover { border-color: rgba(0, 212, 255, 0.45); color: #eaf7ff; background: rgba(0, 30, 50, 0.6); }
+.ra2-collapse-btn:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 2px; }
+.ra2-sidebar--collapsed .ra2-collapse-btn span { display: none; }
+
+.ra2-sidebar-foot { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Perfil na topbar ──────────────────────────────────────────── */
+.ra2-profile {
+  display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 6px;
+  background: rgba(0, 20, 35, 0.5); border: 1px solid rgba(0, 212, 255, 0.16); color: #b8d8e8;
+  transition: border-color var(--mo-dur-micro) var(--mo-ease-standard), background var(--mo-dur-micro) var(--mo-ease-standard);
+}
+.ra2-profile:hover { border-color: rgba(0, 212, 255, 0.4); background: rgba(0, 26, 45, 0.6); }
+.ra2-profile:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 2px; }
+.ra2-profile-avatar {
+  width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(0, 212, 255, 0.3); background: rgba(0, 212, 255, 0.06); color: #418292; border-radius: 2px;
+}
+.ra2-profile-name { font-family: var(--font-corpo), sans-serif; font-weight: 700; font-size: 14px; line-height: 20px; white-space: nowrap; letter-spacing: var(--corpo-espaco); }
+.ra2-chevron { color: rgba(0, 212, 255, 0.5); transition: transform var(--mo-dur-micro) var(--mo-ease-standard); }
+.ra2-chevron--up { transform: rotate(180deg); }
+
+.ra-online { display: inline-flex; align-items: center; gap: 8px; }
+.ra-online-dot { width: 4px; height: 4px; border-radius: 3px; background: var(--am); box-shadow: 0 0 6px 0 var(--am); }
+.ra-online-txt {
+  font-family: var(--font-mono), monospace; font-weight: 800; font-size: 10px; line-height: 13.5px;
+  letter-spacing: 0.28em; color: rgba(245, 162, 0, 0.8); text-transform: uppercase;
+}
+
+/* ── Menu suspenso da conta ────────────────────────────────────── */
+.ra-menu-anchor { position: relative; }
+.ra-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 240px; z-index: 200;
+  background: rgb(15, 19, 27); border: 1px solid rgba(0, 212, 255, 0.28);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 0 30px rgba(0, 60, 90, 0.14);
+  /* `mo-pop-in` (motion.css) no lugar do keyframe local `ra-pop`, que
+     era uma cópia com outra duração e outra curva. Menu ancorado não
+     leva escala: ele é extensão do botão que o abriu, não uma camada
+     nova — quem leva escala é modal/overlay (`mo-surface-in`). */
+  animation: mo-pop-in var(--mo-dur-micro) var(--mo-ease-out) both; padding: 6px;
+  border-radius: var(--ra-r);
+}
+.ra-menu-head { padding: 12px 12px 10px; border-bottom: 1px solid rgba(0, 212, 255, 0.12); margin-bottom: 6px; }
+.ra-menu-name { font-weight: 600; color: #cfeaf6; font-size: 14px; }
+.ra-menu-mail { font-size: 11.5px; color: rgba(184, 216, 232, 0.55); word-break: break-all; }
+.ra-menu-item {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: transparent;
+  border: none; color: #b8d8e8; font-family: var(--font-corpo), sans-serif; font-size: 13px; font-weight: 500;
+  text-align: left; text-decoration: none;
+  transition: background var(--mo-dur-micro) var(--mo-ease-standard), color var(--mo-dur-micro) var(--mo-ease-standard);
+  letter-spacing: var(--corpo-espaco);
+}
+.ra-menu-item:hover { background: rgba(0, 212, 255, 0.08); color: #eaf7ff; }
+.ra-menu-item:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.6); outline-offset: -2px; }
+.ra-menu-item--danger { color: #ff8ea0; }
+.ra-menu-item--danger:hover { background: rgba(255, 60, 80, 0.1); }
+
+/* ── Botões ────────────────────────────────────────────────────── */
+.ra2-primary,
+.ra2-secondary {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  height: 42px; padding: 0 17px; border-radius: 1px; border: 1px solid transparent;
+  font-family: var(--font-mono), monospace; font-weight: 600; font-size: 11px; line-height: 16px;
+  letter-spacing: 0.22em; text-transform: uppercase; text-decoration: none;
+  transition:
+    transform var(--mo-dur-micro) var(--mo-ease-standard),
+    border-color var(--mo-dur-micro) var(--mo-ease-standard),
+    box-shadow var(--mo-dur-micro) var(--mo-ease-standard),
+    color var(--mo-dur-micro) var(--mo-ease-standard);
+}
+/* Mesmo tratamento do botão de auth/.ra2-secondary: preenchimento
+   sólido/opaco em vez de gradiente translúcido de alfa baixo (que
+   compõe para quase-cinza sobre o painel escuro). */
+.ra2-primary {
+  background: linear-gradient(95.6deg, #123640 0%, #1f5464 100%);
+  border-color: #3a94ac; color: #d3f4ff;
+  box-shadow: 0 0 14px rgba(0, 212, 255, 0.15);
+}
+.ra2-primary:hover:not(:disabled) { border-color: #6fe0ff; box-shadow: 0 0 18px rgba(0, 212, 255, 0.28); color: #eafcff; }
+.ra2-primary:active:not(:disabled) { border-color: #1db3ce; transform: translateY(1px); }
+.ra2-primary:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 2px; }
+/* Mesmo problema do botão de auth (ver auth.css .auth-submit-btn--amber):
+   gradiente translúcido de alfa baixo (rgba ...,0.1) sobre painel escuro
+   compõe para quase-cinza, não âmbar. Mesma correção: preenchimento
+   sólido/opaco — não depende do que está atrás. */
+.ra2-secondary {
+  background: linear-gradient(93.9deg, #40290f 0%, #654119 100%);
+  border-color: #a97a30; color: #ffe6bd;
+  box-shadow: 0 0 14px rgba(245, 162, 0, 0.15);
+}
+.ra2-secondary:hover:not(:disabled) { border-color: rgba(245, 180, 70, 0.9); box-shadow: 0 0 18px rgba(245, 162, 0, 0.28); }
+.ra2-secondary:active:not(:disabled) { transform: translateY(1px); }
+.ra2-secondary:focus-visible { outline: 2px solid rgba(245, 162, 0, 0.7); outline-offset: 2px; }
+.ra2-primary:disabled,
+.ra2-secondary:disabled { opacity: 0.5; }
+.ra2-btn-block { width: 100%; }
+
+/* .ra-btn/--amber/--danger: mesmo tratamento — preenchimento sólido em
+   vez de fill translúcido de alfa baixo sobre o painel escuro.
+   .ra-btn--ghost fica de fora de propósito (é pra ser transparente). */
+.ra-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px;
+  font-family: var(--font-mono), monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.16em;
+  border: 1px solid #3a94ac; background: linear-gradient(95.6deg, #123640 0%, #1f5464 100%); color: #d3f4ff;
+  position: relative; overflow: hidden; text-transform: uppercase; text-decoration: none;
+  transition: filter 0.2s, border-color 0.2s, transform 0.12s, box-shadow 0.2s;
+  border-radius: var(--ra-r);
+}
+.ra-btn:hover:not(:disabled) { filter: brightness(1.15); border-color: #6fe0ff; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0, 212, 255, 0.18); }
+.ra-btn:active:not(:disabled) { transform: translateY(0); }
+.ra-btn:disabled { opacity: 0.4; }
+.ra-btn:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.75); outline-offset: 3px; }
+.ra-btn--amber { border-color: #a97a30; background: linear-gradient(95.6deg, #40290f 0%, #654119 100%); color: #ffe6bd; }
+.ra-btn--amber:hover:not(:disabled) { border-color: #ffcf8a; filter: brightness(1.15); box-shadow: 0 6px 20px rgba(245, 162, 0, 0.2); }
+.ra-btn--ghost { background: transparent; border-color: rgba(0, 212, 255, 0.2); color: rgba(0, 212, 255, 0.7); }
+.ra-btn--ghost:hover:not(:disabled) { background: rgba(0, 212, 255, 0.06); border-color: rgba(0, 212, 255, 0.45); }
+.ra-btn--danger { border-color: #c94f63; background: linear-gradient(95.6deg, #3a1017 0%, #5c1c26 100%); color: #ffc4cf; }
+.ra-btn--danger:hover:not(:disabled) { border-color: #ff96a8; filter: brightness(1.15); box-shadow: 0 6px 20px rgba(255, 60, 80, 0.2); }
+.ra-btn--block { width: 100%; }
+.ra-btn--sm { padding: 8px 13px; font-size: 10px; }
+
+.ra-iconbtn {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  color: rgba(0, 212, 255, 0.6); background: rgba(0, 20, 35, 0.4); border: 1px solid rgba(0, 212, 255, 0.16);
+  transition: color 0.16s, border-color 0.16s, background 0.16s;
+  border-radius: var(--ra-r);
+}
+.ra-iconbtn:hover { color: #eaf7ff; border-color: rgba(0, 212, 255, 0.45); background: rgba(0, 30, 50, 0.6); }
+.ra-iconbtn:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 2px; }
+
+.ra-linkbtn {
+  background: none; border: none; padding: 0; color: var(--cy); text-decoration: underline;
+  font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.1em;
+}
+.ra-linkbtn:hover { color: #eaf7ff; }
+
+/* ── Barra de ferramentas ──────────────────────────────────────── */
+.ra2-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; width: 100%; }
+.ra2-toolbar-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
+.ra2-search {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  height: 42px; width: 348px; max-width: 100%; padding: 0 13px; border-radius: 1px;
+  background: #15212c; border: 1px solid rgba(0, 212, 255, 0.14);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ra2-search:hover { border-color: rgba(0, 212, 255, 0.28); }
+.ra2-search:focus-within { border-color: rgba(0, 212, 255, 0.6); box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.25); }
+.ra2-search-icon { color: #418292; flex-shrink: 0; display: flex; }
+.ra2-search input {
+  flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+  font-family: var(--font-corpo), sans-serif; font-weight: 400; font-size: 15px; color: #cfeaf6;
+  letter-spacing: var(--corpo-espaco);
+}
+.ra2-search input::placeholder { color: rgba(84, 172, 190, 0.6); }
+.ra2-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+.ra2-segmented {
+  display: flex; align-items: center; gap: 4px; padding: 4px; height: 42px; border-radius: 2px;
+  background: rgba(2, 10, 20, 0.5); border: 1px solid rgba(0, 212, 255, 0.1);
+}
+.ra2-seg {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 34px; padding: 0 17px; border-radius: 1px; background: transparent; border: 1px solid transparent;
+  font-family: var(--font-mono), monospace; font-weight: 700; font-size: 11px; line-height: 14px;
+  letter-spacing: 0.18em; text-transform: uppercase; white-space: nowrap;
+  color: rgba(195, 245, 255, 0.6); transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.ra2-seg:not(.ra2-seg--active):hover { background: rgba(0, 212, 255, 0.06); color: rgba(195, 245, 255, 0.85); }
+.ra2-seg--active {
+  color: #eafcff; border-color: #3a94ac;
+  background: linear-gradient(92.7deg, #123640 0%, #1f5464 100%);
+  box-shadow: 0 0 10px rgba(0, 212, 255, 0.18);
+}
+.ra2-seg:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 1px; }
+
+/* ── Decorações de painel ──────────────────────────────────────── */
+.ra-deco-top,
+.ra-deco-bottom {
+  position: absolute; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  pointer-events: none; z-index: 20;
+}
+.ra-deco-top { top: 0; left: 16px; right: 16px; }
+.ra-deco-bottom { bottom: 0; left: 0; width: 100%; }
+.ra-deco-a { height: 1px; width: 348px; max-width: 100%; background: linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(0, 212, 255, 0.6) 50%, rgba(0, 0, 0, 0)); }
+.ra-deco-b { height: 1px; width: 100%; opacity: 0.89; background: linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(0, 212, 255, 0.35) 50%, rgba(0, 0, 0, 0)); }
+.ra-deco-c { height: 1px; width: 92%; background: linear-gradient(90deg, rgba(0, 0, 0, 0), rgba(0, 212, 255, 0.6) 50%, rgba(0, 0, 0, 0)); }
+
+/* ── Campanha em destaque ──────────────────────────────────────── */
+.ra2-featured {
+  position: relative; width: 100%; min-height: 315px; overflow: hidden; border-radius: 4px;
+  background: #0b0f17; transition: box-shadow 0.25s ease;
+}
+.ra2-featured:hover { box-shadow: 0 0 32px rgba(0, 212, 255, 0.14); }
+.ra2-cover {
+  position: absolute; inset: 0; background-size: cover; background-position: center;
+  filter: brightness(1.75) saturate(1.15);
+}
+.ra2-featured-scrim {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(118deg, rgba(7, 9, 15, 0.96) 6%, rgba(7, 9, 15, 0.8) 43%, rgba(7, 9, 15, 0.25) 94%);
+}
+.ra2-featured-edge { position: absolute; top: 0; height: 100%; width: 8px; opacity: 0.6; box-shadow: 0 0 18px 0 rgba(56, 193, 212, 0.22); }
+.ra2-featured-edge--l { left: 0; background-image: linear-gradient(180deg, rgba(230, 165, 46, 0.2) 0%, rgb(230, 165, 46) 13%, rgba(56, 193, 212, 0.12) 47%, rgb(56, 193, 212) 82%, rgba(56, 193, 212, 0.2) 100%); }
+.ra2-featured-edge--r { right: 0; background-image: linear-gradient(180deg, rgba(56, 193, 212, 0.2) 0%, rgb(56, 193, 212) 18%, rgba(56, 193, 212, 0.12) 53%, rgb(230, 165, 46) 87%, rgba(230, 165, 46, 0.2) 100%); }
+.ra2-featured-body {
+  position: relative; z-index: 10; display: flex; flex-direction: column; justify-content: space-between;
+  gap: 24px; min-height: 315px; padding: 40px;
+}
+.ra2-featured-title {
+  font-family: var(--font-orbitron), sans-serif; font-weight: 900; font-size: 32px; line-height: 44px;
+  letter-spacing: 0.056em; color: rgba(216, 238, 248, 0.9); margin: 0;
+}
+/* Contador de quem está na mesa agora — acompanha o título do hero sem
+   competir com ele; o texto gramatical vive no title/aria-label. */
+/* A mesma etiqueta serve aos dois estados: quem está aparecendo offline
+   vê o próprio ponto apagado, em vez de um "Online" que mente para ele. */
+.ra-online[data-offline] .ra-online-dot { background: rgba(150, 174, 186, 0.55); box-shadow: none; }
+.ra-online[data-offline] .ra-online-txt { color: rgba(150, 174, 186, 0.75); }
+/* A linha da Rede virou link: alvo inteiro clicável, com hover e foco
+   que não mexem no layout (só fundo e borda, nada de tamanho). */
+.ra2-person--link { text-decoration: none; color: inherit; border: 1px solid transparent; border-radius: 3px; }
+.ra2-person--link:hover { background: rgba(0, 212, 255, 0.07); border-color: rgba(84, 172, 190, 0.28); }
+.ra2-person--link:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.6); outline-offset: 1px; }
+.ra-menu-estado {
+  margin-left: auto; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: rgba(150, 174, 186, 0.7);
+}
+.ra2-featured-pessoas {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 3px;
+  background: rgba(0, 212, 255, 0.08); border: 1px solid rgba(84, 172, 190, 0.22);
+  font-family: var(--font-orbitron), sans-serif; font-weight: 500; font-size: 13px;
+  letter-spacing: 0.08em; color: rgba(207, 234, 246, 0.88); cursor: default;
+}
+.ra2-featured-desc {
+  font-family: var(--font-corpo), sans-serif; font-weight: 500; font-size: 16px; line-height: 24px;
+  color: rgba(184, 216, 232, 0.82); max-width: 480px; margin: 0;
+  letter-spacing: var(--corpo-espaco);
+}
+.ra2-featured-frame { position: absolute; inset: 0; border: 1px solid rgba(0, 212, 255, 0.35); pointer-events: none; border-radius: 4px; }
+.ra2-featured-glow { position: absolute; inset: -2px; border: 1px solid rgba(0, 212, 255, 0.18); border-radius: 6px; pointer-events: none; box-shadow: 0 0 12px 0 rgba(0, 212, 255, 0.12); }
+.ra2-count-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 3px;
+  background: rgba(0, 212, 255, 0.08); border: 1px solid rgba(84, 172, 190, 0.1);
+  font-family: var(--font-orbitron), sans-serif; font-weight: 500; font-size: 12px; letter-spacing: 0.4em; color: #cfeaf6;
+}
+.ra2-count-chip em { font-style: normal; color: rgba(207, 234, 246, 0.6); }
+
+/* ── Cards ─────────────────────────────────────────────────────── */
+.ra2-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; padding-top: 16px; }
+/* SEM entrada própria: o card chega no fade da rota, junto com o resto
+   da tela. Duas versões anteriores animaram card por card —
+   `style={{ animationDelay: index*60ms }}` inline (1,2s de cauda numa
+   conta com 20 campanhas) e depois um stagger com teto no 8º item. O
+   teto consertava o tempo, não o problema: card entrando um a um chama
+   atenção pro ato de carregar em vez de pro conteúdo, e num grid de
+   cards grandes com borda luminosa lê como pipoca. */
+.ra2-card { position: relative; width: 100%; transition: transform var(--mo-dur-micro) var(--mo-ease-standard); }
+.ra2-card-inner {
+  position: relative; height: 222px; overflow: hidden; background: #0d1119;
+  border: 1px solid rgba(0, 212, 255, 0.16); border-radius: 8px;
+  transition: border-color var(--mo-dur-micro) var(--mo-ease-standard), box-shadow var(--mo-dur-micro) var(--mo-ease-standard);
+}
+.ra2-card:hover { transform: translateY(-3px); }
+.ra2-card:hover .ra2-card-inner { border-color: rgba(0, 212, 255, 0.4); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 18px rgba(0, 212, 255, 0.12); }
+.ra2-card:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 3px; }
+.ra2-card-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7, 9, 15, 0.15) 0%, rgba(7, 9, 15, 0.55) 30%, #080e1d 72%); }
+.ra2-card-body { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 24px; padding: 20px; }
+.ra2-card-title {
+  font-family: var(--font-orbitron), sans-serif; font-weight: 700; font-size: 16px; line-height: 24px;
+  letter-spacing: 0.0625em; color: #eaf7ff; margin: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ra2-card-meta {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-corpo), sans-serif; font-weight: 600; font-size: 12px; line-height: 14px;
+  letter-spacing: 0.047em; color: #54acbe;
+}
+
+/* ── Painéis laterais ──────────────────────────────────────────── */
+.ra2-panel {
+  position: relative; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 1px;
+  background: rgba(13, 21, 28, 0.8); border: 1px solid rgba(0, 212, 255, 0.14);
+}
+.ra2-panel-title {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono), monospace; font-weight: 500; font-size: 11px; line-height: 14px;
+  letter-spacing: 0.17em; text-transform: uppercase; color: #54acbe;
+}
+.ra2-panel-list { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.ra2-panel-sep { height: 1px; width: 100%; background: rgba(0, 212, 255, 0.08); }
+.ra2-panel-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; }
+.ra2-panel-row-main { display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; line-height: 18.75px; }
+.ra2-panel-row-main strong { font-family: var(--font-corpo), sans-serif; font-weight: 700; color: #b8d8e8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: var(--corpo-espaco); }
+.ra2-panel-row-main span { font-family: var(--font-corpo), sans-serif; font-weight: 500; color: rgba(184, 216, 232, 0.8); letter-spacing: var(--corpo-espaco); }
+.ra-diamond { width: 6px; height: 6px; background: #418292; transform: rotate(45deg); display: inline-block; flex-shrink: 0; }
+.ra2-people { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.ra2-person { display: flex; align-items: center; gap: 10px; width: 100%; }
+.ra2-person-avatar {
+  width: 30px; height: 30px; border-radius: 2px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 212, 255, 0.06); border: 1px solid rgba(0, 212, 255, 0.3); color: #418292;
+}
+.ra2-person--off .ra2-person-avatar { opacity: 0.5; }
+.ra2-person-main { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ra2-person-name { font-family: var(--font-corpo), sans-serif; font-weight: 700; font-size: 12.5px; line-height: 18.75px; color: #b8d8e8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: var(--corpo-espaco); }
+.ra2-person--off .ra2-person-name { font-weight: 500; color: rgba(184, 216, 232, 0.8); }
+.ra2-person-off { font-family: var(--font-corpo), sans-serif; font-weight: 500; font-size: 12.5px; color: rgba(207, 234, 246, 0.6); letter-spacing: var(--corpo-espaco); }
+
+/* ── Selos ─────────────────────────────────────────────────────── */
+.ra-role {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  font-family: var(--font-mono), monospace; font-weight: 700; font-size: 10px; line-height: 14px;
+  letter-spacing: 0.144em; text-transform: uppercase; white-space: nowrap;
+}
+.ra-role--narrator { background: rgba(245, 162, 0, 0.16); border: 1px solid rgba(245, 162, 0, 0.5); color: rgba(255, 206, 109, 0.85); box-shadow: 0 0 12px 0 rgba(245, 162, 0, 0.14); }
+.ra-role--player { background: rgba(0, 212, 255, 0.14); border: 1px solid rgba(0, 212, 255, 0.45); color: #a9e9ff; }
+.ra-role .ra-diamond { width: 6px; height: 6px; }
+.ra-role--narrator .ra-diamond { background: #ffce6d; }
+.ra-role--player .ra-diamond { background: #a9e9ff; }
+
+.ra-tag {
+  display: inline-flex; align-items: center; padding: 3px 7px;
+  font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  border-radius: var(--ra-r);
+}
+.ra-tag--cyan { color: #a9e9ff; background: rgba(0, 212, 255, 0.1); border: 1px solid rgba(0, 212, 255, 0.35); }
+.ra-tag--amber { color: #ffdca0; background: rgba(245, 162, 0, 0.12); border: 1px solid rgba(245, 162, 0, 0.4); }
+.ra-tag--muted { color: rgba(184, 216, 232, 0.6); background: rgba(184, 216, 232, 0.06); border: 1px solid rgba(184, 216, 232, 0.2); }
+
+/* ── Estados (vazio, erro, esqueleto) ──────────────────────────── */
+.ra-empty {
+  position: relative; padding: 70px 40px; text-align: center; overflow: hidden;
+  border: 1px solid rgba(0, 212, 255, 0.16);
+  background: radial-gradient(ellipse 70% 90% at 50% 20%, rgba(0, 60, 90, 0.28), rgba(11, 15, 23, 0.9));
+  animation: mo-view-in var(--mo-dur-view) var(--mo-ease-out) both;
+  border-radius: var(--ra-r);
+}
+.ra-empty-glyph {
+  width: 96px; height: 96px; margin: 0 auto 24px; display: flex; align-items: center; justify-content: center;
+  color: var(--cy); border: 1px solid rgba(0, 212, 255, 0.3); opacity: 0.9;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); animation: ra-float 5s ease-in-out infinite;
+}
+@keyframes ra-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.ra-empty-title { font-family: var(--font-orbitron), sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.06em; color: #d8eef8; margin: 0 0 10px; }
+.ra-empty-text { font-size: 14px; color: rgba(184, 216, 232, 0.7); max-width: 460px; margin: 0 auto 26px; line-height: 1.55; }
+.ra-empty-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+.ra-state-box {
+  padding: 56px 40px; text-align: center; border: 1px solid rgba(0, 212, 255, 0.14); background: rgba(11, 15, 23, 0.7);
+  border-radius: var(--ra-r);
+}
+.ra-state-box--error { border-color: rgba(255, 60, 80, 0.3); }
+.ra-state-icon { display: flex; justify-content: center; margin-bottom: 16px; }
+
+.ra-skel {
+  background: linear-gradient(100deg, rgba(0, 40, 60, 0.14) 30%, rgba(0, 80, 120, 0.24) 50%, rgba(0, 40, 60, 0.14) 70%);
+  background-size: 200% 100%; animation: ra-shimmer 1.3s linear infinite;
+}
+@keyframes ra-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.ra-skel-card { height: 222px; border: 1px solid rgba(0, 212, 255, 0.1); }
+
+.ra-spin { animation: ra-rot 0.9s linear infinite; }
+@keyframes ra-rot { to { transform: rotate(360deg); } }
+
+/* ── Módulos e formulários ─────────────────────────────────────── */
+.ra-module {
+  position: relative; background: rgba(11, 15, 23, 0.9); border: 1px solid rgba(0, 212, 255, 0.14); padding: 18px 20px;
+  border-radius: var(--ra-r);
+}
+.ra-module-title {
+  font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.2em; color: rgba(0, 212, 255, 0.55);
+  text-transform: uppercase; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+}
+.ra-field { display: flex; flex-direction: column; gap: 6px; }
+.ra-flabel { font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.2em; color: rgba(0, 212, 255, 0.55); text-transform: uppercase; }
+.ra-input,
+.ra-textarea,
+.ra-select {
+  width: 100%; background: rgba(0, 18, 32, 0.65); border: 1px solid rgba(0, 212, 255, 0.16); color: #cdeaf6;
+  font-family: var(--font-corpo), sans-serif; font-size: 14px; padding: 11px 14px; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  border-radius: var(--ra-r);
+  font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco);
+}
+.ra-select { appearance: none; }
+.ra-textarea { resize: vertical; min-height: 82px; line-height: 1.5; }
+.ra-input::placeholder, .ra-textarea::placeholder { color: rgba(0, 212, 255, 0.28); }
+.ra-input:focus, .ra-textarea:focus, .ra-select:focus { border-color: rgba(0, 212, 255, 0.55); box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.12); background: rgba(0, 25, 45, 0.75); }
+/* Segundo pixel por dentro: o texto do nome não se desloca no hover. */
+#conta-nome-exibicao:is(:hover, :focus) {
+  border-color: rgba(0, 212, 255, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(0, 212, 255, 0.55);
+}
+.ra-hint { font-family: var(--font-mono), monospace; font-size: 10px; color: rgba(184, 216, 232, 0.45); letter-spacing: 0.06em; line-height: 1.6; }
+
+.ra-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(0, 212, 255, 0.08); }
+.ra-toggle-row:last-child { border-bottom: none; }
+.ra-toggle-copy { display: flex; flex-direction: column; gap: 3px; }
+.ra-toggle-copy strong { font-weight: 600; font-size: 14px; color: #cdeaf6; display: flex; align-items: center; gap: 6px; }
+.ra-toggle-copy span { font-size: 12px; color: rgba(184, 216, 232, 0.55); }
+.ra-switch {
+  width: 44px; height: 24px; flex-shrink: 0; border: 1px solid rgba(0, 212, 255, 0.3); background: rgba(0, 18, 32, 0.7);
+  position: relative; transition: background 0.2s, border-color 0.2s;
+  border-radius: var(--ra-r);
+}
+.ra-switch-knob { border-radius: var(--ra-r-sm); }
+.ra-switch-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: rgba(0, 212, 255, 0.55); transition: transform 0.2s, background 0.2s; }
+.ra-switch--on { background: rgba(0, 60, 90, 0.7); border-color: rgba(0, 212, 255, 0.6); }
+.ra-switch--on .ra-switch-knob { transform: translateX(20px); background: var(--cy); box-shadow: 0 0 8px var(--cy); }
+.ra-switch:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 2px; }
+
+.ra-save { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+.ra-save--idle { color: rgba(184, 216, 232, 0.35); }
+.ra-save--saving { color: rgba(0, 212, 255, 0.7); }
+.ra-save--saved { color: #22d3aa; }
+.ra-save--error { color: #ff6a80; }
+
+.ra-kv { display: flex; flex-direction: column; gap: 9px; font-size: 12.5px; color: rgba(184, 216, 232, 0.75); }
+.ra-kv > div { display: flex; justify-content: space-between; gap: 12px; }
+.ra-kv .ra-kv-v { font-family: var(--font-mono), monospace; color: rgba(0, 212, 255, 0.6); font-size: 11px; word-break: break-all; text-align: right; }
+
+/* ── Overlay / modal ───────────────────────────────────────────── */
+.ra-overlay {
+  position: fixed; inset: 0; z-index: 400; background: rgba(4, 7, 12, 0.72); backdrop-filter: blur(3px);
+  display: flex; padding: 24px;
+  /* Estado (`data-open`), não `@keyframes`: keyframe só sabe ENTRAR —
+     na saída React já removeu o nó. Quem segura o nó montado durante os
+     150ms de saída é `usePresence` (src/hooks/usePresence.ts);
+     aqui só se descreve como cada estado se parece, e o browser
+     interpola nos dois sentidos. Efeito colateral bem-vindo: fechar e
+     reabrir no meio do caminho INVERTE a animação em vez de reiniciar. */
+  opacity: 0;
+  transition: opacity var(--mo-dur-exit) var(--mo-ease-in);
+}
+.ra-overlay[data-open="true"] {
+  opacity: 1;
+  transition: opacity var(--mo-dur-enter) var(--mo-ease-out);
+}
+.ra-modal {
+  margin: auto; width: 520px; max-width: 100%; max-height: 88vh; overflow-y: auto; position: relative;
+  background: rgb(15, 19, 27); border: 1px solid rgba(0, 212, 255, 0.28);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), inset 0 0 40px rgba(0, 60, 90, 0.12);
+  /* 300ms → `--mo-dur-enter` (200ms), e o deslocamento de 18px → 10px:
+     era a animação mais longa e mais deslocada do app inteiro, e um
+     modal que "sobe" quase 20px lê como lentidão, não como cuidado.
+     Véu e modal agora compartilham duração e curva — antes o véu
+     terminava (200ms) com o modal ainda a 100ms de chegar, e na saída
+     os dois simplesmente sumiam. */
+  padding: 30px 34px;
+  opacity: 0;
+  transform: translateY(var(--mo-dist-md)) scale(var(--mo-scale-in));
+  transition:
+    opacity var(--mo-dur-exit) var(--mo-ease-in),
+    transform var(--mo-dur-exit) var(--mo-ease-in);
+  border-radius: var(--ra-r);
+}
+.ra-overlay[data-open="true"] .ra-modal {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--mo-dur-enter) var(--mo-ease-out),
+    transform var(--mo-dur-enter) var(--mo-ease-out);
+}
+.ra-modal-close { position: absolute; top: 18px; right: 20px; }
+
+/* ── Toasts ────────────────────────────────────────────────────── */
+.ra-toasts { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 600; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.ra-toast {
+  display: flex; align-items: center; gap: 10px; padding: 12px 18px; background: rgb(10, 14, 20);
+  border: 1px solid rgba(0, 212, 255, 0.35); font-family: var(--font-mono), monospace; font-size: 11px;
+  letter-spacing: 0.06em; color: #cdeaf6; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  animation: mo-surface-in var(--mo-dur-enter) var(--mo-ease-out) both;
+  border-radius: var(--ra-r);
+}
+.ra-toast--success { border-color: rgba(34, 211, 170, 0.5); color: #7ff0d0; }
+.ra-toast--error { border-color: rgba(255, 60, 80, 0.5); color: #ffa0b0; }
+
+/* ── Personagens / Compêndio ───────────────────────────────────── */
+.ra-char-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.ra-charcard {
+  position: relative; display: flex; gap: 14px; padding: 16px; text-decoration: none; color: inherit;
+  border: 1px solid rgba(0, 212, 255, 0.16); background: rgb(12, 16, 24);
+  transition:
+    border-color var(--mo-dur-micro) var(--mo-ease-standard),
+    transform var(--mo-dur-micro) var(--mo-ease-standard),
+    box-shadow var(--mo-dur-micro) var(--mo-ease-standard);
+  /* A entrada saiu daqui de vez (ver a nota em `.ra2-card`): o card
+     chega no fade da rota, com a tela inteira. A versão anterior
+     animava cada card por 450ms — todos ao mesmo tempo, pelo dobro do
+     tempo do resto do app, e ainda por cima duplicando a entrada que a
+     própria página já fazia. */;
+  border-radius: var(--ra-r);
+}
+.ra-charcard:hover { border-color: rgba(0, 212, 255, 0.42); transform: translateY(-3px); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
+.ra-charcard:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 3px; }
+.ra-char-portrait {
+  width: 64px; height: 64px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(0, 212, 255, 0.28); background: rgba(0, 212, 255, 0.05); color: #418292;
+  border-radius: var(--ra-r);
+}
+.ra-char-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ra-char-name { font-family: var(--font-orbitron), sans-serif; font-weight: 700; font-size: 14px; color: #eaf7ff; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ra-char-sub { font-size: 11.5px; color: rgba(184, 216, 232, 0.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ra-char-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.ra-comp-list { display: flex; flex-direction: column; gap: 6px; }
+.ra-comp-row {
+  display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+  background: rgba(11, 15, 23, 0.72); border: 1px solid rgba(0, 212, 255, 0.1);
+  transition: border-color 0.18s, background 0.18s;
+}
+.ra-comp-row:hover { border-color: rgba(0, 212, 255, 0.3); background: rgba(0, 30, 50, 0.42); }
+.ra-comp-name { font-family: var(--font-corpo), sans-serif; font-weight: 700; font-size: 14px; color: #cfeaf6; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: var(--corpo-espaco); }
+.ra-comp-slug { font-family: var(--font-mono), monospace; font-size: 10px; color: rgba(0, 212, 255, 0.4); letter-spacing: 0.08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ra-comp-typebar { display: flex; flex-wrap: wrap; gap: 6px; }
+.ra-comp-type {
+  padding: 6px 11px; font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: 0.14em;
+  text-transform: uppercase; background: rgba(2, 10, 20, 0.5); border: 1px solid rgba(0, 212, 255, 0.12);
+  color: rgba(195, 245, 255, 0.6); transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+.ra-comp-type:hover { color: rgba(195, 245, 255, 0.9); border-color: rgba(0, 212, 255, 0.3); }
+.ra-comp-type--active { color: #eafcff; border-color: #3a94ac; background: linear-gradient(92.7deg, #123640, #1f5464); box-shadow: 0 0 10px rgba(0, 212, 255, 0.18); }
+.ra-comp-type:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 1px; }
+
+/* ── Chanfro compartilhado da área autenticada ────────────────────
+   O recorte apaga o trecho diagonal de uma `border` normal. A forma e
+   o fio ficam separados como no Console: `clip-path` recorta a peça e
+   `::after` redesenha somente as duas diagonais. */
+:is(
+  .ra2-nav-item,
+  .ra2-brand-mark,
+  .ra2-collapse-btn,
+  .ra2-profile,
+  .ra2-profile-avatar,
+  .ra-menu,
+  .ra2-primary,
+  .ra2-secondary,
+  .ra-btn,
+  .ra-iconbtn,
+  .ra2-search,
+  .ra2-segmented,
+  .ra2-seg,
+  .ra2-featured-pessoas,
+  .ra2-count-chip,
+  .ra2-panel,
+  .ra2-person--link,
+  .ra2-person-avatar,
+  .ra-role,
+  .ra-tag,
+  .ra-empty,
+  .ra-state-box,
+  .ra-skel-card,
+  .ra-module,
+  .ra-modal,
+  .ra-toast,
+  .ra-charcard,
+  .ra-char-portrait,
+  .ra-comp-row,
+  .ra-comp-type
+) {
+  --ra-chanfro: 9px;
+  --ra-chanfro-fio: rgba(0, 212, 255, 0.16);
+  position: relative;
+  border-radius: 4px 0 4px 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--ra-chanfro)) 0,
+    100% var(--ra-chanfro),
+    100% 100%,
+    var(--ra-chanfro) 100%,
+    0 calc(100% - var(--ra-chanfro))
+  );
+}
+:is(
+  .ra2-nav-item,
+  .ra2-brand-mark,
+  .ra2-collapse-btn,
+  .ra2-profile,
+  .ra2-profile-avatar,
+  .ra-menu,
+  .ra2-primary,
+  .ra2-secondary,
+  .ra-btn,
+  .ra-iconbtn,
+  .ra2-search,
+  .ra2-segmented,
+  .ra2-seg,
+  .ra2-featured-pessoas,
+  .ra2-count-chip,
+  .ra2-panel,
+  .ra2-person--link,
+  .ra2-person-avatar,
+  .ra-role,
+  .ra-tag,
+  .ra-empty,
+  .ra-state-box,
+  .ra-skel-card,
+  .ra-module,
+  .ra-modal,
+  .ra-toast,
+  .ra-charcard,
+  .ra-char-portrait,
+  .ra-comp-row,
+  .ra-comp-type
+)::after {
+  content: "";
+  position: absolute; inset: -1px;
+  pointer-events: none;
+  background:
+    linear-gradient(45deg,
+      transparent calc(50% - 1px),
+      var(--ra-chanfro-fio) calc(50% - 1px) 50%,
+      transparent 50%
+    ) top right / var(--ra-chanfro) var(--ra-chanfro) no-repeat,
+    linear-gradient(45deg,
+      transparent 50%,
+      var(--ra-chanfro-fio) 50% calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ) bottom left / var(--ra-chanfro) var(--ra-chanfro) no-repeat;
+}
+
+/* Peças compactas abaixo mantêm a normalização mínima de 2px.
+   As abas do segmented usam os 4px do bloco compartilhado acima. */
+:is(
+  .ra2-brand-mark,
+  .ra2-profile-avatar,
+  .ra2-person-avatar,
+  .ra2-count-chip,
+  .ra2-person--link,
+  .ra-role,
+  .ra-tag,
+  .ra-comp-type
+) { border-radius: 2px 0 2px 0; }
+
+/* O fio diagonal acompanha a borda real em repouso e nos estados. */
+.ra2-nav-item { --ra-chanfro-fio: transparent; }
+.ra2-nav-item--active { --ra-chanfro-fio: rgba(0, 212, 255, 0.5); }
+.ra2-brand-mark { --ra-chanfro: 7px; --ra-chanfro-fio: transparent; }
+.ra2-collapse-btn { --ra-chanfro-fio: rgba(0, 212, 255, 0.16); }
+.ra2-collapse-btn:hover { --ra-chanfro-fio: rgba(0, 212, 255, 0.45); }
+.ra2-profile { --ra-chanfro: 7px; --ra-chanfro-fio: rgba(0, 212, 255, 0.16); }
+.ra2-profile:hover { --ra-chanfro-fio: rgba(0, 212, 255, 0.4); }
+.ra2-profile-avatar, .ra2-person-avatar { --ra-chanfro: 5px; --ra-chanfro-fio: rgba(0, 212, 255, 0.3); }
+.ra-menu {
+  /* A regra compartilhada do chanfro vem depois do posicionamento do menu. */
+  position: absolute;
+  --ra-chanfro-fio: rgba(0, 212, 255, 0.28);
+}
+.ra2-primary, .ra-btn { --ra-chanfro-fio: #3a94ac; }
+.ra2-primary:hover:not(:disabled), .ra-btn:hover:not(:disabled) { --ra-chanfro-fio: #6fe0ff; }
+.ra2-primary:active:not(:disabled) { --ra-chanfro-fio: #1db3ce; }
+.ra2-secondary, .ra-btn--amber { --ra-chanfro-fio: #a97a30; }
+.ra2-secondary:hover:not(:disabled) { --ra-chanfro-fio: rgba(245, 180, 70, 0.9); }
+.ra-btn--amber:hover:not(:disabled) { --ra-chanfro-fio: #ffcf8a; }
+.ra-btn--ghost { --ra-chanfro-fio: rgba(0, 212, 255, 0.2); }
+.ra-btn--ghost:hover:not(:disabled) { --ra-chanfro-fio: rgba(0, 212, 255, 0.45); }
+.ra-btn--danger { --ra-chanfro-fio: #c94f63; }
+.ra-btn--danger:hover:not(:disabled) { --ra-chanfro-fio: #ff96a8; }
+.ra-iconbtn { --ra-chanfro: 7px; --ra-chanfro-fio: rgba(0, 212, 255, 0.16); }
+.ra-iconbtn:hover { --ra-chanfro-fio: rgba(0, 212, 255, 0.45); }
+.ra2-search { --ra-chanfro-fio: rgba(0, 212, 255, 0.14); }
+.ra2-search:hover { --ra-chanfro-fio: rgba(0, 212, 255, 0.28); }
+.ra2-search:focus-within { --ra-chanfro-fio: rgba(0, 212, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(0, 212, 255, 0.25); }
+/* Busca quadrada: segundo pixel e brilho são pintados por dentro para
+   manter texto e ícone parados ao passar o mouse ou focar. */
+.ra2-search {
+  clip-path: none;
+  border-radius: 0;
+  corner-shape: round;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.ra2-search::after { content: none; }
+.ra2-search:is(:hover, :focus-within) {
+  border-color: rgba(0, 212, 255, .65);
+  background: #1b303e;
+  box-shadow: inset 0 0 0 1px rgba(0, 212, 255, .65), 0 0 14px rgba(0, 212, 255, .14);
+}
+.ra2-segmented { --ra-chanfro-fio: rgba(0, 212, 255, 0.1); }
+.ra2-seg { --ra-chanfro: 6px; --ra-chanfro-fio: transparent; }
+.ra2-seg--active { --ra-chanfro-fio: #3a94ac; }
+.ra2-featured { border: 1px solid rgba(0, 212, 255, 0.35); }
+.ra2-featured-frame { border: 0; }
+.ra2-featured-pessoas, .ra2-count-chip { --ra-chanfro: 5px; --ra-chanfro-fio: rgba(84, 172, 190, 0.22); }
+/* Os painéis laterais (Atividade, Rede) mantêm o chanfro, mas os
+   cantos retos acompanham o raio de 8px dos cards de campanha. */
+.ra2-panel { --ra-chanfro-fio: rgba(0, 212, 255, 0.14); border-radius: 8px 0 8px 0; }
+.ra2-person--link { --ra-chanfro: 6px; --ra-chanfro-fio: transparent; }
+.ra2-person--link:hover { --ra-chanfro-fio: rgba(84, 172, 190, 0.28); }
+.ra-role, .ra-tag, .ra-comp-type { --ra-chanfro: 6px; }
+.ra-role--narrator, .ra-tag--amber { --ra-chanfro-fio: rgba(245, 162, 0, 0.5); }
+.ra-role--player, .ra-tag--cyan { --ra-chanfro-fio: rgba(0, 212, 255, 0.45); }
+.ra-tag--muted { --ra-chanfro-fio: rgba(184, 216, 232, 0.2); }
+.ra-state-box--error { --ra-chanfro-fio: rgba(255, 60, 80, 0.3); }
+.ra-toast--success { --ra-chanfro-fio: rgba(34, 211, 170, 0.5); }
+.ra-toast--error { --ra-chanfro-fio: rgba(255, 60, 80, 0.5); }
+.ra-charcard:hover { --ra-chanfro-fio: rgba(0, 212, 255, 0.42); }
+.ra-char-portrait { --ra-chanfro: 7px; --ra-chanfro-fio: rgba(0, 212, 255, 0.28); }
+.ra-comp-row { --ra-chanfro-fio: rgba(0, 212, 255, 0.1); }
+.ra-comp-row:hover { --ra-chanfro-fio: rgba(0, 212, 255, 0.3); }
+.ra-comp-type--active { --ra-chanfro-fio: #3a94ac; }
+
+/* O foco precisa viver dentro da área recortada. */
+:is(
+  .ra2-nav-item,
+  .ra2-collapse-btn,
+  .ra2-profile,
+  .ra2-person--link,
+  .ra2-primary,
+  .ra2-secondary,
+  .ra-btn,
+  .ra-iconbtn,
+  .ra2-seg,
+  .ra-charcard,
+  .ra-comp-type
+):focus-visible { outline-offset: -3px; }
+
+/* ── Animações de entrada ──────────────────────────────────────── */
+/* 500ms/`ease`/10px → o degrau de ROTA do sistema (260ms, curva de
+   saída suave, 6px). Meio segundo era o suficiente pra a tela parecer
+   que estava carregando depois de já ter carregado.
+
+   Os keyframes locais `ra2-fade`, `ra-view`, `ra-pop`, `ra-fade`,
+   `ra-modal-in` e `ra-toast-in` foram removidos junto: eram seis
+   variantes do MESMO gesto, com seis durações, que `mo-view-in` /
+   `mo-surface-in` / `mo-pop-in` / `mo-fade-in` agora cobrem. Todos os
+   consumidores foram reapontados (`.ra2-card`, `.ra-charcard` e
+   `.ra-empty` estão nos blocos acima). */
+.ra2-view-enter { animation: mo-view-in var(--mo-dur-view) var(--mo-ease-out) both; }
+
+/* ── Responsivo ────────────────────────────────────────────────── */
+.ra2-sidebar-wrap { display: contents; }
+.ra2-menu-btn { display: none; }
+.ra2-scrim { display: none; }
+
+@media (max-width: 1100px) {
+  .ra2-home-cols { grid-template-columns: 1fr; }
+}
+@media (max-width: 1000px) {
+  .ra2-sidebar { width: 76px; padding: 20px 12px; }
+  .ra2-sidebar .ra2-nav-label,
+  .ra2-sidebar .ra2-brand-full,
+  .ra2-sidebar .ra2-collapse-btn span { display: none; }
+  .ra2-sidebar .ra2-nav-item { justify-content: center; padding: 12px 0; }
+}
+@media (max-width: 860px) {
+  .ra2-page { padding: 24px 20px 48px; }
+  .ra2-featured-body { padding: 26px 22px; }
+  .ra2-menu-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-right: auto;
+    background: rgba(0, 20, 35, 0.5); border: 1px solid rgba(0, 212, 255, 0.16); color: var(--cy);
+  }
+  .ra2-menu-btn:focus-visible { outline: 2px solid rgba(0, 212, 255, 0.7); outline-offset: 2px; }
+  /* Drawer da navegação global no mobile. `transform` (nunca `left`)
+     desde antes desta fase — o que muda aqui é só a duração/curva, que
+     agora são as mesmas do véu, e a ASSIMETRIA: entra em 200ms com
+     desaceleração, sai em 150ms acelerando. Antes os dois lados eram
+     250ms lineares-ish e o véu (montado/desmontado por React) sumia
+     seco enquanto a sidebar ainda estava deslizando. */
+  .ra2-sidebar-wrap {
+    display: block; position: fixed; inset: 0 auto 0 0; z-index: 60;
+    transform: translateX(-100%);
+    /* Fora da tela, o drawer não pode ser alcançável por Tab —
+       `transform` sozinho não tira nada da ordem de foco, então a
+       versão anterior deixava a navegação inteira tabulável por trás do
+       conteúdo no mobile (bug de acessibilidade real, corrigido aqui de
+       carona). `visibility: hidden` resolve os dois: some da ordem de
+       foco E do hit-testing.
+
+       É `visibility`, e não o atributo `inert` no TSX, de propósito:
+       `inert` seria aplicado pelo React sem saber o breakpoint, e acima
+       de 860px este mesmo elemento é a sidebar NORMAL (`display:
+       contents`, sempre visível) — inertizá-la ali mataria a navegação
+       do desktop. A media query, que é quem de fato sabe o breakpoint,
+       é o lugar certo pra essa decisão.
+
+       `allow-discrete` faz `visibility` esperar o slide terminar em vez
+       de sumir no primeiro frame da saída. */
+    visibility: hidden;
+    transition:
+      transform var(--mo-dur-exit) var(--mo-ease-in),
+      visibility var(--mo-dur-exit) allow-discrete;
+  }
+  .ra2-sidebar-wrap--open {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform var(--mo-dur-enter) var(--mo-ease-out),
+      visibility var(--mo-dur-enter) allow-discrete;
+  }
+  .ra2-sidebar-wrap .ra2-sidebar { height: 100dvh; width: 240px; padding: 20px 24px; }
+  .ra2-sidebar-wrap .ra2-nav-label,
+  .ra2-sidebar-wrap .ra2-brand-full { display: block; }
+  .ra2-sidebar-wrap .ra2-nav-item { justify-content: flex-start; padding: 12px; }
+  .ra2-sidebar-wrap .ra2-collapse-btn { display: none; }
+  /* `display: block` incondicional: quem controla a visibilidade agora
+     é `.mo-scrim` (motion.css) via `data-open`, pra o véu poder SAIR
+     junto com o drawer em vez de ser removido do DOM no frame do
+     clique. Ver a mesma decisão em `CampaignShell.tsx`. */
+  .ra2-scrim { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); z-index: 55; }
+  }
+
+/* ── Preferências de acessibilidade ────────────────────────────── */
+.ra-hc .ra-module,
+.ra-hc .ra2-panel,
+.ra-hc .ra2-card-inner,
+.ra-hc .ra-charcard,
+.ra-hc .ra-comp-row,
+.ra-hc .ra-input,
+.ra-hc .ra2-search { border-color: rgba(0, 212, 255, 0.45) !important; }
+.ra-hc .ra-muted,
+.ra-hc .ra-faint { color: rgba(216, 238, 248, 0.9); }
+
+.ra-reduce-motion,
+.ra-reduce-motion *,
+.ra-reduce-motion *::before,
+.ra-reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ra-root, .ra-root *, .ra-root *::before, .ra-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important;
+  }
+  /* .ra-cursor-dot/.ra-cursor-ring e o fallback de cursor:auto ficam
+     em cursor.css (compartilhado com o Console). */
+}
+
+/* Avatar da conta (página Conta): o quadro é o próprio botão de upload.
+   No hover/foco, a borda acende, a imagem recua sob um véu e o rótulo
+   diz o que o clique faz. */
+.ra-avatar-upload {
+  position: relative; width: 112px; height: 112px; padding: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  border: 1px solid rgba(0, 212, 255, 0.35); border-radius: var(--ra-r);
+  background: rgba(0, 212, 255, 0.06); color: #418292;
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.16);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ra-avatar-upload > img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.25s ease, filter 0.25s ease; }
+.ra-avatar-upload__veu {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: rgba(4, 12, 20, 0.72); color: #9beaff; opacity: 0;
+  font-family: var(--font-mono), monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase;
+  box-shadow: inset 0 0 18px rgba(0, 212, 255, 0.18);
+  transition: opacity 0.18s ease;
+}
+.ra-avatar-upload:hover:not(:disabled),
+.ra-avatar-upload:focus-visible {
+  border-style: dashed; border-color: #3fd2f0; box-shadow: 0 0 26px rgba(0, 212, 255, 0.32); outline: none;
+}
+.ra-avatar-upload:hover:not(:disabled) > img,
+.ra-avatar-upload:focus-visible > img { transform: scale(1.06); filter: saturate(0.6); }
+.ra-avatar-upload:hover:not(:disabled) .ra-avatar-upload__veu,
+.ra-avatar-upload:focus-visible .ra-avatar-upload__veu { opacity: 1; }
+.ra-avatar-upload:disabled { cursor: progress; }
+.ra-reduce-motion .ra-avatar-upload > img { transition: none; }
+.ra-reduce-motion .ra-avatar-upload:hover > img { transform: none; }
