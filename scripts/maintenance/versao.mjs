@@ -56,9 +56,10 @@ function proxima(atual, lista) {
   return null;
 }
 
-function bloco({ versao, data, lista }) {
+function bloco({ versao, data, lista, inicio }) {
   const linhas = [`## ${versao} — ${data}`, ""];
-  if (!lista.length) linhas.push("Sem mudanças de interface ou regra.", "");
+  if (inicio) linhas.push("Início do projeto: primeiro commit do repositório.", "");
+  else if (!lista.length) linhas.push("Sem mudanças de interface ou regra.", "");
   for (const secao of SECOES) {
     const itens = lista.filter((c) => secao.tipos.includes(c.tipo));
     if (!itens.length) continue;
@@ -75,7 +76,7 @@ function bloco({ versao, data, lista }) {
 
 function changelog(versoes) {
   const corpo = versoes
-    .map((v, i) => bloco({ ...v, lista: commits(i ? `${versoes[i - 1].tag}..${v.tag}` : v.tag) }))
+    .map((v, i) => bloco({ ...v, inicio: i === 0, lista: i ? commits(`${versoes[i - 1].tag}..${v.tag}`) : [] }))
     .reverse()
     .join("\n");
   return `# Histórico de versões do Ruptura VTT

@@ -1075,3 +1075,7 @@ Gerado por `npm run versao` a partir das mensagens de commit. Não edite à mão
 - **imagem:** título no corpo das janelas e linha de estado com o arquivo (0a46d31c)
 
 </details>
+
+## 0.0.0 — 2026-06-30
+
+Início do projeto: primeiro commit do repositório.
