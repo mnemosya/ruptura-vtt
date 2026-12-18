@@ -40,6 +40,7 @@ import { MarcaEntrada } from "@/components/ui/MarcaEntrada";
 import { CompendioAcesso } from "@/features/compendio/CompendioAcesso";
 import { useBotaoSinal } from "@/features/auth/botaoSinal";
 import { AuthParticles } from "@/features/auth/AuthParticles";
+import { VERSAO_ATUAL_COMPENDIO } from "@/lib/compendio/tipos";
 
 type AuthMode = "login" | "register";
 
@@ -377,8 +378,8 @@ export function AuthMoldura({
         <div>ALT: 1609m // SETOR: VOSEK-07</div>
       </div>
       <div className="rv-coord rv-coord-br" aria-hidden="true">
-        <div>RUPTURA VTT ENGINE v0.0.1</div>
-        <div>SYS.RUPTURA v1.2 // NÓ: <span className="rv-val--amber">AUTH-01</span></div>
+        <div>RUPTURA VTT ENGINE v{process.env.NEXT_PUBLIC_APP_VERSION}</div>
+        <div>SYS.RUPTURA v{VERSAO_ATUAL_COMPENDIO} // NÓ: <span className="rv-val--amber">AUTH-01</span></div>
       </div>
       <CompendioAcesso />
 

@@ -73,7 +73,7 @@ async function carregar(campaignId: string | null, characterId: string) {
   if (!record) return { erro: "Personagem não encontrado." as const };
   const personagem = record.payload as unknown;
   const v = validateCharacterV2(personagem);
-  if (!v.ok) return { erro: "Este personagem não segue a RUPTURA v1.2; o avanço de Ranking não se aplica a ele." as const };
+  if (!v.ok) return { erro: "Ficha inválida." as const };
   const character = personagem as CharacterV2;
 
   const [regrasDoc, classes, subclasses] = await Promise.all([

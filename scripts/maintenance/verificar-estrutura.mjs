@@ -39,6 +39,18 @@ for (const arquivo of config.fileNames) {
   }
 }
 
+// Versões exibidas vêm do package.json e de VERSAO_ATUAL_COMPENDIO (compendio/tipos.ts), nunca de um número escrito no texto.
+const versaoEscrita = /(RUPTURA|ENGINE)\s+v\d+\.\d/;
+for (const arquivo of config.fileNames) {
+  const origem = caminho(arquivo);
+  if (!/^src\/(app|features|components)\//.test(origem) || origem.startsWith("src/app/dev/")) continue;
+  readFileSync(arquivo, "utf8").split("\n").forEach((linha, i) => {
+    if (versaoEscrita.test(linha) && !/^\s*(\*|\/\/|\/\*|\{\/\*)/.test(linha)) {
+      erros.push(`${origem}:${i + 1} escreve a versão à mão; use NEXT_PUBLIC_APP_VERSION ou VERSAO_ATUAL_COMPENDIO`);
+    }
+  });
+}
+
 console.log(`${Object.keys(pacote.scripts).length} comandos npm e ${total} imports internos verificados.`);
 if (erros.length) {
   console.error(erros.join("\n"));

@@ -1,6 +1,6 @@
 {
   "name": "ruptura-vtt-content-pipeline",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Pipeline de importação da Biblioteca do Sistema do Ruptura VTT (Supabase/Postgres, JSONB-first).",
   "type": "module",
@@ -9,6 +9,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "verify:structure": "node scripts/maintenance/verificar-estrutura.mjs",
+    "versao": "node scripts/maintenance/versao.mjs",
     "db:migrate": "tsx scripts/database/apply-migration.ts",
     "db:replay": "tsx scripts/database/replay-migrations.mjs",
     "db:verificar-replay": "tsx tests/integration/check-replay-vs-remoto.mjs",
