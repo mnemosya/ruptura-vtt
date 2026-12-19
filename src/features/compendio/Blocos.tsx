@@ -199,10 +199,11 @@ function desenharBloco(b: BlocoCompendio, ctx: ContextoLeitura): React.ReactElem
       );
     }
     case "paragrafo": {
-      const texto = <p className="fj-livro-par"><Texto trechos={b.texto} ctx={ctx} /></p>;
+      const rotuloLocal = b.editorial?.papel === "rotulo-local";
+      const texto = <p className={rotuloLocal ? "fj-livro-par fj-livro-par--rotulo" : "fj-livro-par"}><Texto trechos={b.texto} ctx={ctx} /></p>;
       if (!b.editorial && !b.corpo?.length) return texto;
       return (
-        <div data-compendio-referencia={!ctx.emExemplo && b.editorial?.categoria ? b.origem : undefined}>
+        <div className="fj-livro-par-bloco" data-compendio-referencia={!ctx.emExemplo && b.editorial?.categoria ? b.origem : undefined}>
           {texto}
           {!ctx.emExemplo && b.editorial?.categoria && b.origem && ctx.enviar && <BotaoEnviar ancora={b.origem} enviar={ctx.enviar} />}
           <Blocos blocos={b.corpo ?? []} ctx={ctx} />

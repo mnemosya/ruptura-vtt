@@ -16,6 +16,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { VERSAO_ATUAL_COMPENDIO } from "@/lib/compendio/tipos";
 import capa from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 
 const carregarLivro = () => import("@/features/compendio/LivroCodex").then((m) => m.LivroCodex);
@@ -27,8 +28,8 @@ export function CompendioAcesso() {
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key === "Escape") { setAberto(false); return; }
-      if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== "l") return;
-      if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.key !== "l" && e.key !== "L")) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable='true']")) return;
       e.preventDefault();
       setAberto((a) => !a);
     };
@@ -52,7 +53,7 @@ export function CompendioAcesso() {
           <Image src={capa} alt="" fill sizes="192px" className="rv-compendio-arte" />
         </span>
         <span className="rv-compendio-texto">
-          <span className="rv-compendio-kicker">Compêndio · v1.2</span>
+          <span className="rv-compendio-kicker">Compêndio · v{VERSAO_ATUAL_COMPENDIO}</span>
           <span className="rv-compendio-titulo">Ler o livro</span>
         </span>
         <kbd className="rv-compendio-tecla" aria-hidden="true">L</kbd>

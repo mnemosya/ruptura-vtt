@@ -17,8 +17,8 @@ import { JanelaRetratoToken } from "@/features/ficha/console/JanelaRetratoToken"
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { CatalogosCriacaoV12 } from "@/features/vtt/acoes/criacaoV12Actions";
 import { ANTECEDENTE_PERSONALIZADO_ID, RANKINGS_V12, REGIOES_V12, escolhasDoAvancoV12, perfisAtributosV12, resolveClassResourceV12, type AttributeIdV12, type ClassContentV12, type DraftV12, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
-import { ImagemRecusadaError, enviarParaUrlAssinada, prepararRecorteQuadrado, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
-import { cancelarUploadAction, definirAvatarPersonagemAction, finalizarUploadAvatarAction, reservarUploadAction } from "@/lib/vtt/imageActions";
+import { ImagemRecusadaError, enviarParaUrlAssinada, dadosDaInteira, prepararRetrato, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
+import { cancelarUploadAction, definirAvatarPersonagemAction, finalizarUploadAvatarAction, guardarImagemInteiraAction, reservarUploadAction } from "@/lib/vtt/imageActions";
 import { enviarAvatarPessoalAction } from "@/features/vtt/acoes/avatarPessoalActions";
 import { REGIOES } from "./acervo/regioes";
 import { CLASSES_ACERVO } from "./acervo/classes";
@@ -258,7 +258,7 @@ function useAvatarDaForja() {
   const confirmarRecorte = async (arquivo: File, recorte: { x: number; y: number; tamanho: number }): Promise<boolean> => {
     setOcupado(true);
     try {
-      const p = await prepararRecorteQuadrado(arquivo, recorte);
+      const p = await prepararRetrato(arquivo, recorte);
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
       previewRef.current = p.previewUrl;
       setPreparada(p);
@@ -291,6 +291,8 @@ function useAvatarDaForja() {
         const r = await finalizarUploadAvatarAction(campaignId, reserva.dados.reservaId!, preparada.sha256, characterId);
         if (!r.ok) throw new Error(r.erro ?? "Não foi possível concluir o envio.");
       }
+      reservaId = null;
+      if (preparada.inteira) await guardarImagemInteiraAction(campaignId, preparada.sha256, { characterId }, dadosDaInteira(preparada.inteira));
     } catch {
       if (reservaId) void cancelarUploadAction(campaignId, reservaId).catch(() => {});
       // O personagem já existe: o avatar pode ser enviado de novo pela ficha.
@@ -301,6 +303,7 @@ function useAvatarDaForja() {
     if (!preparada) return;
     const dados = new FormData();
     dados.set("arquivo", new File([preparada.blob], "avatar.webp", { type: "image/webp" }));
+    if (preparada.inteira) dados.set("inteira", new File([preparada.inteira], "inteira.webp", { type: "image/webp" }));
     // Falha não desfaz a criação: o avatar pode ser enviado de novo pela ficha.
     await enviarAvatarPessoalAction(characterId, dados).catch(() => {});
   };

@@ -37,7 +37,7 @@ async function exigirLeitor(campaignId: string | null): Promise<{ ok: true } | {
   if (campaignId) return exigirAcessoPainel(campaignId);
   return { ok: true };
 }
-import { conteudoDoTrecho, rotuloCapitulo, textoPlanoDosBlocos, type LinhaCapitulo } from "./modelo";
+import { conteudoDoTrecho, rotuloCapitulo, textoPlanoDosBlocos, trechosBuscaDosBlocos, type LinhaCapitulo, type TrechoBuscaLivro } from "./modelo";
 
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
 
@@ -105,7 +105,7 @@ export async function abrirCapituloAction(campaignId: string | null, pageId: str
   }
 }
 
-export async function textosDoLivroAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<[string, string][]>> {
+export async function textosDoLivroAction(campaignId: string | null, versao?: "1.2"): Promise<ResultadoPainel<[string, TrechoBuscaLivro[]][]>> {
   const v = await exigirLeitor(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
@@ -115,7 +115,7 @@ export async function textosDoLivroAction(campaignId: string | null, versao?: "1
       ok: true,
       dados: (data ?? []).map(({ payload }) => {
         const p = payload as CapituloCompendio;
-        return [p.notionPageId, textoPlanoDosBlocos([...p.abertura ?? [], ...p.blocos])];
+        return [p.notionPageId, trechosBuscaDosBlocos([...p.abertura ?? [], ...p.blocos])];
       }),
     };
   } catch (e) {

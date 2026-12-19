@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Compêndio: o livro de RUPTURA v1.2 (sincronizado do Notion) num modal
+ * Compêndio: o livro de RUPTURA (sincronizado do Notion) num modal
  * com o visual do Códex da Forja. Índice do livro à esquerda, leitura à
  * direita, busca e "voltar" no cabeçalho.
  * Ver docs/product/PLANO_COMPENDIO_NOTION.md, Fase 2.
@@ -10,7 +10,7 @@
 import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, TableOfContents, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { BlocoCompendio, CapituloCompendio } from "@/lib/compendio/tipos";
+import { VERSAO_ATUAL_COMPENDIO, type BlocoCompendio, type CapituloCompendio } from "@/lib/compendio/tipos";
 import { CabecalhoCodex, Shell, useIndiceAtivo } from "@/features/forja/Codex";
 import { Key, Mono } from "@/features/forja/ui";
 import { oxanium } from "@/styles/oxanium";
@@ -35,6 +35,7 @@ import {
   vizinhos,
   type DestinoLivro,
   type LinhaCapitulo,
+  type TrechoBuscaLivro,
 } from "./modelo";
 import { localizarAncora, resolverCorrespondencia } from "@/lib/compendio/referencias";
 import { ehEnter } from "@/components/ui/teclado";
@@ -96,7 +97,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   const [capitulos, setCapitulos] = useState<Map<string, CapituloCompendio>>(new Map());
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState(buscaInicial);
-  const [textos, setTextos] = useState<Map<string, string> | undefined>(undefined);
+  const [textos, setTextos] = useState<Map<string, TrechoBuscaLivro[]> | undefined>(undefined);
   const pedindoTextos = useRef(false);
   const [abertosPorPagina, setAbertosPorPagina] = useState<Map<string, Set<string>>>(new Map());
   const pageIdAtual = atual?.pageId;
@@ -113,7 +114,8 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
 
   /** No celular o índice vira gaveta e a busca abre por um botão (desktop: sempre visíveis). */
   const [indiceAberto, setIndiceAberto] = useState(false);
-  const livroV15 = linhas?.[0]?.versaoLivro === "1.5";
+  const versaoLivro = linhas?.length ? linhas[0].versaoLivro ?? "1.2" : versao ?? VERSAO_ATUAL_COMPENDIO;
+  const livroV15 = versaoLivro === "1.5";
   const vendoSumario = livroV15 && pedido === null;
   const nomeCapa = vendoSumario ? "Sumário" : "Introdução";
   const grupos = useMemo(() => agruparPorSecao(linhas ?? []), [linhas]);
@@ -131,7 +133,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   }, [indiceAberto]);
 
   /** Imagem aberta em tela cheia ("Expandir"). */
-  const [ampliada, setAmpliada] = useState<{ url: string; legenda: string } | null>(null);
+  const [ampliada, setAmpliada] = useState<{ url: string; legenda: string; espelhada?: boolean } | null>(null);
 
   /** Menu de contexto sobre uma seleção (só na mesa: fora dela não há chat). */
   const [menuSelecao, setMenuSelecao] = useState<{ x: number; y: number; texto: string; ancora: string | null } | null>(null);
@@ -199,6 +201,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
 
   const capituloGuardado = atual ? capitulos.get(atual.pageId) ?? null : null;
   const capitulo = useMemo(() => capituloGuardado ? imagensDoCapitulo(capituloGuardado) : null, [capituloGuardado]);
+  const capaEspelhada = capitulo?.notionPageId === "4310a136355281eab4b9c659688555f5"; // Máquinas Autônomas
 
   useEffect(() => {
     if (atual && capitulo) {
@@ -403,7 +406,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           </div>
           <div className="fj-mapa-grande__area">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ampliada.url} alt={ampliada.legenda} className="fj-livro-ampliada__img" onClick={(e) => e.stopPropagation()} />
+            <img src={ampliada.url} alt={ampliada.legenda} className={`fj-livro-ampliada__img${ampliada.espelhada ? " fj-livro-imagem--espelhada" : ""}`} onClick={(e) => e.stopPropagation()} />
           </div>
         </div>,
         document.body,
@@ -431,7 +434,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
               <ChevronLeft className="fj-livro-ico" aria-hidden="true" /> Voltar
             </button>
           ) : linhaAtual ? `Compêndio · ${linhaAtual.paiPageId ? titulos.get(linhaAtual.paiPageId) ?? linhaAtual.secao : linhaAtual.secao}`
-            : `Compêndio · RUPTURA v${linhas?.[0]?.versaoLivro ?? "1.2"}`}
+            : `Compêndio · RUPTURA v${versaoLivro}`}
           titulo={linhaAtual?.titulo ?? nomeCapa}
         >
           {ancPendente && <span className="fj-livro-aviso" role="status">O destino desta referência ainda não foi identificado.</span>}
@@ -599,7 +602,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                       <button
                         type="button"
                         className="fj-livro-resultado"
-                        onClick={() => ir(r.tipo === "verbete" ? { pageId: r.capitulo.pageId, ancora: r.ancora } : { pageId: r.capitulo.pageId })}
+                        onClick={() => ir({ pageId: r.capitulo.pageId, ancora: r.tipo === "capitulo" ? undefined : r.ancora })}
                         data-testid="compendio-resultado"
                       >
                         <span className="fj-mono fj-mono--pequeno">{r.tipo === "capitulo" ? "Capítulo" : r.tipo === "verbete" ? "Verbete" : "Texto"} · {rotuloCapitulo(r.capitulo)}{r.tipo === "verbete" && r.contexto ? ` · ${r.contexto}` : ""}</span>
@@ -611,7 +614,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                   ))}
                 </ul>
               </div>
-            ) : vendoSumario ? (
+            ) : vendoSumario && linhas?.length ? (
               <article className="fj-capa">
                 <HeroCapaLivro />
                 <SumarioLivro
@@ -632,8 +635,8 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
                   {capitulo.capa && (
                     <div className="fj-livro-heroi__arte">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={capitulo.capa.url} alt="" className="fj-codex__heroi-img" style={posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) ? { objectPosition: posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) } : undefined} />
-                      <BotaoExpandir onClick={() => setAmpliada({ url: capitulo.capa!.url, legenda: capitulo.titulo })} />
+                      <img src={capitulo.capa.url} alt="" className={`fj-codex__heroi-img${capaEspelhada ? " fj-livro-imagem--espelhada" : ""}`} style={posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) ? { objectPosition: posicaoDaCapa(capitulo.notionPageId, capitulo.versaoLivro) } : undefined} />
+                      <BotaoExpandir onClick={() => setAmpliada({ url: capitulo.capa!.url, legenda: capitulo.titulo, espelhada: capaEspelhada })} />
                     </div>
                   )}
                   <div className="fj-codex__heroi-texto">
