@@ -38,7 +38,6 @@ import {
   pixelParaHex, pixelParaHexExato } from "@/lib/vtt/hex";
 import {
   type ObjetoCena,
-  CATEGORIA_COBERTURA,
   CONDICOES,
   GRAU_COBERTURA,
 } from "../dados/cenaDemo";
@@ -251,14 +250,13 @@ const TOLERANCIA_HOVER_MUNDO = 8;
 
 function hintParaObjeto(o: ObjetoCena): Omit<HintMapa, "x" | "y"> {
   const grau = GRAU_COBERTURA[o.grau];
-  const categoria = CATEGORIA_COBERTURA[o.categoria];
   // Sem PD atribuído não se inventa "0/0": a linha simplesmente não
   // aparece — o narrador pode não ter definido durabilidade pra este.
   const temPd = o.pd !== null && o.pdMax !== null;
   const danificado = temPd && o.pd! < o.pdMax!;
   return {
     titulo: o.nome,
-    classificacao: `${grau.rotulo} · Categoria ${categoria.rotulo}`,
+    classificacao: grau.rotulo,
     detalhes: [
       ...(o.preset === "porta" || o.preset === "janela" ? [o.trancada ? "Trancada" : o.aberta ? "Aberta" : "Fechada"] : []),
       ...(temPd ? [`PD ${o.pd}/${o.pdMax}${danificado ? " · Danificado" : ""}`] : []),
@@ -510,6 +508,8 @@ export interface PropsMapaHex {
   onApagarMedicao?: (id: string) => void;
   /** Ferramenta "Objetos" ativa + clique num objeto já persistido — seleciona pra excluir (não pra criar). */
   onSelecionarObjeto?: (id: string) => void;
+  /** Clique sem arrasto num objeto com PD, na ferramenta Interagir: abre o cartão dele. */
+  onAtivarCartaoObjeto?: (id: string, ancora: { x: number; y: number; width: number; height: number }) => void;
   onInteragirAbertura?: (id: string, aberta: boolean) => void;
   presetColocacao?: TipoDesenho;
   aberturaNaColocacao?: boolean;
@@ -705,6 +705,7 @@ export function MapaHex({
   reguasAoVivo,
   onApagarMedicao,
   onSelecionarObjeto,
+  onAtivarCartaoObjeto,
   onInteragirAbertura, encaixarObjetosNaGrade = true, onMoverObjeto, presetColocacao, aberturaNaColocacao, onColocarObjeto,
   marcas,
   onClicarMarca,
@@ -962,6 +963,7 @@ export function MapaHex({
       const centro = hexParaPixel(centroObjeto(objeto.celulas), TAM);
       const offset = hexParaPixel(origem, TAM);
       const x = centro.x + offset.x, y = centro.y + offset.y;
+      onFecharCartaoToken();
       const delta = Math.atan2(ponto.y-y, ponto.x-x) - Math.atan2(gesto.y-y, gesto.x-x);
       aplicarGiro(objeto, Math.round(delta/(Math.PI/3)), soltar);
       return;
@@ -971,6 +973,7 @@ export function MapaHex({
       return;
     }
     suprimirClique.current = true;
+    onFecharCartaoToken();
     const base = hexParaPixel(origem, TAM);
     const inteira = pixelParaHex(base.x + dx, base.y + dy, TAM);
     const total = encaixarObjetosNaGrade ? inteira : pixelParaHexExato(base.x + dx, base.y + dy, TAM);
@@ -3224,6 +3227,7 @@ export function MapaHex({
             const tipo = o.preset ?? (o.tipo === "banca" ? "mesa" : o.tipo);
             const podeInteragir = ferramenta === "interagir" && !!onInteragirAbertura && (tipo === "porta" || tipo === "janela");
             const ativar = () => onInteragirAbertura?.(o.id, !!o.aberta);
+            const abreCartao = ferramenta === "interagir" && !!onAtivarCartaoObjeto && !podeInteragir && o.pd !== null && o.pdMax !== null && o.celulas.length > 0;
             const danificado = o.pd !== null && o.pdMax !== null && o.pd < o.pdMax;
             const manipulavel = Boolean(onMoverObjeto) && !o.travado && !cBloqueada("objetos") && (ferramenta === "objetos" || ferramenta === "interagir");
             const selecionado = objetoSelecionadoId === o.id;
@@ -3246,7 +3250,14 @@ export function MapaHex({
                 aria-label={podeInteragir ? `${o.aberta ? "Fechar" : "Abrir"} ${o.nome}${o.trancada ? " (trancada)" : ""}` : o.nome}
                 role={podeInteragir ? "button" : undefined}
                 tabIndex={podeInteragir ? 0 : undefined}
-                onClick={podeInteragir ? e => { e.stopPropagation(); if (!suprimirClique.current || !manipulavel) ativar(); suprimirClique.current = false; } : undefined}
+                onClick={podeInteragir ? e => { e.stopPropagation(); if (!suprimirClique.current || !manipulavel) ativar(); suprimirClique.current = false; } : abreCartao ? e => {
+                  if (manipulavel && suprimirClique.current) { suprimirClique.current = false; return; }
+                  // A âncora são as células: o grupo inclui a alça de girar, que fica fora da peça.
+                  const r = [...e.currentTarget.querySelectorAll("[data-celula-objeto]")].map(c => c.getBoundingClientRect());
+                  const x = Math.min(...r.map(c => c.left)), y = Math.min(...r.map(c => c.top));
+                  setHint(null);
+                  onAtivarCartaoObjeto!(o.id, { x, y, width: Math.max(...r.map(c => c.right)) - x, height: Math.max(...r.map(c => c.bottom)) - y });
+                } : undefined}
                 onKeyDown={podeInteragir ? e => {
                   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) ativar(); }
                 } : undefined}
@@ -3274,7 +3285,7 @@ export function MapaHex({
               >
                 {o.celulas.map(c => {
                   const p = hexParaPixel(c, TAM);
-                  return <path key={hexKey(c)} d={dHex} transform={`translate(${p.x} ${p.y})`} fill="transparent"/>;
+                  return <path key={hexKey(c)} data-celula-objeto="" d={dHex} transform={`translate(${p.x} ${p.y})`} fill="transparent"/>;
                 })}
                 <ArteObjeto tipo={tipo} celulas={o.celulas} aberta={o.aberta} raio={TAM} rotacao={o.rotacao}/>
                 {objetoSelecionadoId === o.id && contornoDaPegada(o.celulas, TAM).map(d =>

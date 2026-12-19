@@ -160,6 +160,7 @@ import { type CorMarcaUi, type SinalMarcaUi, type DuracaoMarcaUi } from "./shell
 import { GerenciadorCenas } from "./cenas/GerenciadorCenas";
 import { esquecerCenaVista, gravarCenaVista, lerCenaVista } from "./cenas/modelo";
 import { CartaoTokenHover } from "./shell/CartaoTokenHover";
+import { CartaoObjeto } from "./shell/CartaoObjeto";
 import { useConsoleDaMesa } from "@/features/campanhas/sessao/ConsoleDaMesa";
 import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { CortinaDaMesa } from "@/features/campanhas/global/CortinaDaMesa";
@@ -477,7 +478,14 @@ export function VttClient({
 
   const aoHoverToken = useCallback((id: string | null) => setHoverId(id), []);
 
+  const [cartaoObjeto, setCartaoObjeto] = useState<{ id: string; ancora: { x: number; y: number; width: number; height: number } } | null>(null);
+  const aoAtivarCartaoObjeto = useCallback((id: string, ancora: { x: number; y: number; width: number; height: number }) => {
+    setCartaoObjeto((c) => (c?.id === id ? null : { id, ancora }));
+  }, []);
+
+  /** Fecha o cartão aberto no mapa, de token ou de objeto. */
   const fecharCartaoToken = useCallback(() => {
+    setCartaoObjeto(null);
     aguardandoCartaoRef.current = null;
     setCartaoHover(null);
     setDadosCartao(null);
@@ -505,7 +513,17 @@ export function VttClient({
   useEffect(() => {
     const aoPointerDown = (e: PointerEvent) => {
       const alvo = e.target as Element | null;
-      if (alvo?.closest?.(".rv-cartao-token, .rv-token")) return;
+      if (alvo?.closest?.(".rv-cartao-token")) return;
+      // No próprio objeto o cartão fica: quem fecha é o clique, que alterna.
+      const objeto = alvo?.closest?.("[data-objeto-id]")?.getAttribute("data-objeto-id");
+      if (objeto) {
+        setCartaoObjeto((c) => (c?.id === objeto ? c : null));
+        setCartaoHover(null);
+        setDadosCartao(null);
+        aguardandoCartaoRef.current = null;
+        return;
+      }
+      if (alvo?.closest?.(".rv-token")) { setCartaoObjeto(null); return; }
       fecharCartaoToken();
     };
     const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape") fecharCartaoToken(); };
@@ -5486,6 +5504,9 @@ export function VttClient({
             } },
           { id: "travar-objeto", rotulo: obj.travado ? "Destravar objeto" : "Travar objeto", icone: obj.travado ? <Unlock size={14} /> : <Lock size={14} />,
             desabilitado: salvandoEdicaoObjeto, onSelecionar: () => alternarTravamentoObjetoSelecionado(obj.id) },
+          { id: "remover-objeto", rotulo: "Remover", icone: <Trash2 size={14} />, perigoso: true, separadorAntes: true,
+            desabilitado: obj.travado || excluindoObjeto, dica: obj.travado ? "Objeto travado." : undefined,
+            onSelecionar: () => void excluirObjeto(obj.id) },
         );
       }
       if (itens.length) return itens;
@@ -6267,21 +6288,79 @@ export function VttClient({
     setSelecionadoId(null);
   }, []);
 
-  const excluirObjetoSelecionado = useCallback(() => {
-    if (!objetoSelecionadoId || excluindoObjeto) return;
-    const id = objetoSelecionadoId;
-    setExcluindoObjeto(true);
-    removerObjetoAction({ campaignId, objectId: id }).then((r) => {
-      setExcluindoObjeto(false);
-      if (!r.ok) { setErroAcao(r.erro ?? "Falha ao remover objeto."); return; }
+  // Desfazer uma remoção recria o objeto com id NOVO. Os comandos mais
+  // antigos do histórico guardam o id de antes e chegam nele por aqui.
+  const objetosRecriados = useRef(new Map<string, string>());
+  const idDoHistorico = useCallback((id: string) => {
+    let atual = id;
+    while (objetosRecriados.current.has(atual)) atual = objetosRecriados.current.get(atual)!;
+    return atual;
+  }, []);
+  const objetoDoHistorico = useCallback((id: string) => {
+    const atual = idDoHistorico(id);
+    return estadoCenaRef.current?.objetos.find((o) => o.id === atual);
+  }, [idDoHistorico]);
+
+  const excluirObjeto = async (id: string) => {
+    const original = estadoCenaRef.current?.objetos.find((o) => o.id === id);
+    if (!original || excluindoObjeto) return;
+    if (original.travado) { setErroAcao("Este objeto está travado."); return; }
+
+    async function remover(): Promise<boolean> {
+      const atual = objetoDoHistorico(id);
+      if (!atual) return false;
+      // Some na hora; volta se o servidor recusar.
+      const sumir = () => setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.filter((o) => o.id !== atual.id) } : c));
+      const voltar = () => setEstadoCena((c) => (c?.cena.id === atual.sceneId && !c.objetos.some((o) => o.id === atual.id) ? { ...c, objetos: [...c.objetos, atual] } : c));
+      ultimaGravacaoObjetos.current++;
+      sumir();
+      setObjetoSelecionadoId((s) => (s === atual.id ? null : s));
+      try {
+        const r = await removerObjetoAction({ campaignId, objectId: atual.id });
+        if (!r.ok) { voltar(); setErroAcao(r.erro ?? "Falha ao remover objeto."); return false; }
+      } catch {
+        voltar(); setErroAcao("Falha de rede: o objeto não foi removido."); return false;
+      }
+      ultimaGravacaoObjetos.current++;
       setErroAcao(null);
-      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.filter((o) => o.id !== id) } : c));
-      setObjetoSelecionadoId(null);
-    }).catch(() => {
-      setExcluindoObjeto(false);
-      setErroAcao("Falha de rede: o objeto não foi removido.");
-    });
-  }, [campaignId, objetoSelecionadoId, excluindoObjeto]);
+      sumir();
+      return true;
+    }
+    async function recriar(o: ObjetoVtt) {
+      const r = await criarObjetoAction({
+        campaignId, sceneId: o.sceneId, nome: o.nome, preset: o.preset, deslocamento: o.deslocamento, celulas: o.celulas,
+        bloqueiaMovimento: o.bloqueiaMovimento, terrenoProjetado: o.terrenoProjetado, grauCobertura: o.grauCobertura,
+        categoria: o.categoria, pd: o.pd, pdMax: o.pdMax, visivel: o.visivel,
+      });
+      if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Falha ao devolver o objeto."); return; }
+      let novo = r.dados.objeto;
+      // A criação não recebe giro nem tranca: entram em seguida.
+      if (o.rotacao) {
+        const g = await moverObjetoAction({ campaignId, objectId: novo.id, revisionEsperada: novo.revision, celulas: o.celulas, deslocamento: o.deslocamento ?? { q: 0, r: 0 }, rotacao: o.rotacao });
+        if (g.ok && g.dados) novo = g.dados.objeto; else setErroAcao(g.erro ?? "O objeto voltou sem o giro.");
+      }
+      if (o.trancada) {
+        const t = await interagirAberturaAction(novo.id, novo.revision, "trancar");
+        if (t.ok && t.dados) novo = { ...novo, ...t.dados }; else setErroAcao(t.erro ?? "O objeto voltou destrancado.");
+      }
+      ultimaGravacaoObjetos.current++;
+      objetosRecriados.current.set(idDoHistorico(id), novo.id);
+      setEstadoCena((c) => (c?.cena.id === o.sceneId ? { ...c, objetos: [...c.objetos.filter((x) => x.id !== novo.id), novo] } : c));
+    }
+
+    setExcluindoObjeto(true);
+    try {
+      if (!(await remover())) return;
+      executarComando({
+        rotulo: `remover ${original.nome}`,
+        autorId: usuarioIdRef.current ?? "",
+        executar: () => remover().then(() => {}),
+        desfazer: () => recriar(original),
+      });
+    } finally { setExcluindoObjeto(false); }
+  };
+  const excluirObjetoRef = useRef(excluirObjeto);
+  excluirObjetoRef.current = excluirObjeto;
 
   // Payload completo de `atualizarObjetoAction` a partir do objeto
   // ATUAL, só trocando o(s) campo(s) que a ação realmente quer mudar —
@@ -6317,13 +6396,13 @@ export function VttClient({
     const deslocamentoAntes = obj.deslocamento ?? { q: 0, r: 0 };
 
     async function aplicar(celulas: Hex[], deslocamento: PontoAxial, rotacao: number): Promise<boolean> {
-      const atual = estadoCenaRef.current?.objetos.find((o) => o.id === objectId);
+      const atual = objetoDoHistorico(objectId);
       if (!atual) return false;
-      const r = await moverObjetoAction({ campaignId, objectId, revisionEsperada: atual.revision, celulas, deslocamento, rotacao });
+      const r = await moverObjetoAction({ campaignId, objectId: atual.id, revisionEsperada: atual.revision, celulas, deslocamento, rotacao });
       if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Movimento de objeto recusado."); return false; }
       ultimaGravacaoObjetos.current++;
       setErroAcao(null);
-      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === objectId ? r.dados!.objeto : o)) } : c));
+      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === atual.id ? r.dados!.objeto : o)) } : c));
       return true;
     }
 
@@ -6373,12 +6452,12 @@ export function VttClient({
     const novo = { ...rascunhoEdicaoObjeto };
 
     async function aplicar(campos: typeof original): Promise<boolean> {
-      const atual = estadoCenaRef.current?.objetos.find((o) => o.id === objectId);
+      const atual = objetoDoHistorico(objectId);
       if (!atual) return false;
-      const r = await atualizarObjetoAction({ campaignId, objectId, revisionEsperada: atual.revision, ...campos });
+      const r = await atualizarObjetoAction({ campaignId, objectId: atual.id, revisionEsperada: atual.revision, ...campos });
       if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Edição de objeto recusada."); return false; }
       setErroAcao(null);
-      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === objectId ? r.dados!.objeto : o)) } : c));
+      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === atual.id ? r.dados!.objeto : o)) } : c));
       return true;
     }
 
@@ -6407,12 +6486,12 @@ export function VttClient({
     const travadoAntes = obj.travado;
 
     async function aplicar(travado: boolean): Promise<boolean> {
-      const atual = estadoCenaRef.current?.objetos.find((o) => o.id === objectId);
+      const atual = objetoDoHistorico(objectId);
       if (!atual) return false;
-      const r = await atualizarObjetoAction({ campaignId, objectId, revisionEsperada: atual.revision, ...payloadDeObjeto(atual, { travado }) });
+      const r = await atualizarObjetoAction({ campaignId, objectId: atual.id, revisionEsperada: atual.revision, ...payloadDeObjeto(atual, { travado }) });
       if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Falha ao travar/destravar objeto."); return false; }
       setErroAcao(null);
-      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === objectId ? r.dados!.objeto : o)) } : c));
+      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === atual.id ? r.dados!.objeto : o)) } : c));
       return true;
     }
 
@@ -6434,14 +6513,9 @@ export function VttClient({
   // sozinho no servidor; aqui só manda a MAGNITUDE com o sinal certo.
   // Chegar a 0 PD não remove nem transforma nada (D8) — vira só um
   // indicador "Destruído" no painel, ver `virarEntulhoObjetoSelecionado`.
-  const aplicarDanoObjetoSelecionado = useCallback((sinal: 1 | -1) => {
-    if (!objetoSelecionadoId || !estadoCena || aplicandoDanoObjeto) return;
-    const obj = estadoCena.objetos.find((o) => o.id === objetoSelecionadoId);
-    if (!obj) return;
-    const objectId = obj.id;
-    const nome = obj.nome;
-    const magnitude = Math.abs(Math.trunc(Number(deltaPdObjeto)));
-    if (!magnitude) return;
+  /** Dano (negativo) ou reparo (positivo) num objeto, com desfazer. Devolve o que de fato mudou. */
+  const mudarPdObjeto = useCallback(async (objectId: string, deltaNominal: number): Promise<number | null> => {
+    const nome = objetoDoHistorico(objectId)?.nome ?? "objeto";
 
     // O servidor clampa entre 0 e o PD máximo — se o dano/reparo bater
     // no teto, o delta NOMINAL não é o que de fato aconteceu. Desfazer/
@@ -6449,30 +6523,37 @@ export function VttClient({
     // senão um dano de 10 num objeto com só 3 PD (clampado em −3) viraria
     // um "desfazer" de +10 — reparando 7 PD que nunca existiram.
     async function aplicar(delta: number): Promise<number | null> {
-      const atual = estadoCenaRef.current?.objetos.find((o) => o.id === objectId);
+      const atual = objetoDoHistorico(objectId);
       if (!atual || atual.pd === null) return null;
       const pdAntes = atual.pd;
-      const r = await danificarObjetoAction({ campaignId, objectId, revisionEsperada: atual.revision, delta });
+      const r = await danificarObjetoAction({ campaignId, objectId: atual.id, revisionEsperada: atual.revision, delta });
       if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Dano/reparo recusado."); return null; }
       setErroAcao(null);
-      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === objectId ? r.dados!.objeto : o)) } : c));
+      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === atual.id ? r.dados!.objeto : o)) } : c));
       return r.dados.objeto.pd !== null ? r.dados.objeto.pd - pdAntes : delta;
     }
 
-    setAplicandoDanoObjeto(true);
-    const deltaNominal = sinal * magnitude;
-    aplicar(deltaNominal).then((deltaEfetivo) => {
-      setAplicandoDanoObjeto(false);
-      if (deltaEfetivo === null) return;
-      setDeltaPdObjeto("");
-      executarComando({
-        rotulo: `${sinal === -1 ? "dano em" : "reparo em"} ${nome} (${magnitude})`,
-        autorId: usuarioIdRef.current ?? "",
-        executar: () => aplicar(deltaEfetivo).then(() => {}),
-        desfazer: () => aplicar(-deltaEfetivo).then(() => {}),
-      });
+    const deltaEfetivo = await aplicar(deltaNominal);
+    if (!deltaEfetivo) return deltaEfetivo;
+    executarComando({
+      rotulo: `${deltaNominal < 0 ? "dano em" : "reparo em"} ${nome} (${Math.abs(deltaNominal)})`,
+      autorId: usuarioIdRef.current ?? "",
+      executar: () => aplicar(deltaEfetivo).then(() => {}),
+      desfazer: () => aplicar(-deltaEfetivo).then(() => {}),
     });
-  }, [campaignId, estadoCena, objetoSelecionadoId, deltaPdObjeto, aplicandoDanoObjeto, executarComando]);
+    return deltaEfetivo;
+  }, [campaignId, objetoDoHistorico, executarComando]);
+
+  const aplicarDanoObjetoSelecionado = useCallback((sinal: 1 | -1) => {
+    if (!objetoSelecionadoId || aplicandoDanoObjeto) return;
+    const magnitude = Math.abs(Math.trunc(Number(deltaPdObjeto)));
+    if (!magnitude) return;
+    setAplicandoDanoObjeto(true);
+    void mudarPdObjeto(objetoSelecionadoId, sinal * magnitude).then((delta) => {
+      setAplicandoDanoObjeto(false);
+      if (delta !== null) setDeltaPdObjeto("");
+    });
+  }, [objetoSelecionadoId, deltaPdObjeto, aplicandoDanoObjeto, mudarPdObjeto]);
 
   // "Virar entulho" (0 PD) é só um ATALHO pro que "Editar" já permite
   // campo a campo: desliga bloqueio de movimento e projeta terreno
@@ -6489,12 +6570,12 @@ export function VttClient({
     const depois = { bloqueiaMovimento: false, terrenoProjetado: "dificil" as const };
 
     async function aplicar(campos: typeof antes): Promise<boolean> {
-      const atual = estadoCenaRef.current?.objetos.find((o) => o.id === objectId);
+      const atual = objetoDoHistorico(objectId);
       if (!atual) return false;
-      const r = await atualizarObjetoAction({ campaignId, objectId, revisionEsperada: atual.revision, ...payloadDeObjeto(atual, campos) });
+      const r = await atualizarObjetoAction({ campaignId, objectId: atual.id, revisionEsperada: atual.revision, ...payloadDeObjeto(atual, campos) });
       if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Falha ao virar entulho."); return false; }
       setErroAcao(null);
-      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === objectId ? r.dados!.objeto : o)) } : c));
+      setEstadoCena((c) => (c ? { ...c, objetos: c.objetos.map((o) => (o.id === atual.id ? r.dados!.objeto : o)) } : c));
       return true;
     }
 
@@ -6687,6 +6768,11 @@ export function VttClient({
         // A medição em andamento é cancelada pelo listener do MapaHex.
         setSelecionadosIds(new Set());
         setSelecionadoId(null);
+        if (ferramenta === "interagir") setObjetoSelecionadoId(null);
+      }
+      else if (acao.tipo === "apagar" && ehNarrador && objetoSelecionadoId && (ferramenta === "interagir" || ferramenta === "objetos")) {
+        e.preventDefault();
+        if (!e.repeat) void excluirObjetoRef.current(objetoSelecionadoId);
       }
       else if (acao.tipo === "apagar" && ehNarrador && ferramenta === "interagir") {
         const ids = selecionadosIds.size ? [...selecionadosIds] : selecionadoId ? [selecionadoId] : [];
@@ -7057,6 +7143,7 @@ export function VttClient({
             onClicarCelula={onClicarCelula}
             onSelecionarCaixa={onSelecionarCaixa}
             onSelecionarObjeto={selecionarObjetoNoMapa}
+            onAtivarCartaoObjeto={aoAtivarCartaoObjeto}
             onInteragirAbertura={(id, aberta) => void interagirAbertura(id, aberta ? "fechar" : "abrir")}
             encaixarObjetosNaGrade={encaixarObjetosNaGrade}
             onMoverObjeto={ehNarrador && !movendoObjeto ? confirmarMoverObjeto : undefined}
@@ -7386,7 +7473,7 @@ export function VttClient({
             onAplicarDano={aplicarDanoObjetoSelecionado}
             onVirarEntulho={virarEntulhoObjetoSelecionado}
             excluindo={excluindoObjeto}
-            onExcluir={excluirObjetoSelecionado}
+            onExcluir={() => { if (objetoSelecionadoId) void excluirObjeto(objetoSelecionadoId); }}
             onFechar={() => {
               if (objetoAbertoPeloMenu.current) trocarFerramenta("interagir");
               else { cancelarEdicaoObjeto(); setObjetoSelecionadoId(null); }
@@ -7684,6 +7771,17 @@ export function VttClient({
             onDadosAtualizados={(d) => { dadosCartaoRef.current.set(cartaoHover.tokenId, d); setDadosCartao(d); }}
           />
         )}
+
+        {(() => {
+          const o = cartaoObjeto && estadoCena?.objetos.find((x) => x.id === cartaoObjeto.id);
+          return o && o.pd !== null && o.pdMax !== null ? (
+            <CartaoObjeto
+              key={o.id} nome={o.nome} pd={o.pd} pdMax={o.pdMax}
+              podeEditar={ehNarrador} ancora={cartaoObjeto.ancora}
+              onMudarPd={(delta) => mudarPdObjeto(o.id, delta)}
+            />
+          ) : null;
+        })()}
 
         {/* CATÁLOGO. `versaoExterna` é a revisão da cena ABERTA: quando
             ela muda, foi `set_vtt_scene_config` (renomear pela janela de

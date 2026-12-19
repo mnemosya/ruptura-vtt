@@ -36,12 +36,13 @@
  * exatamente como valiam.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ResourceValueCard } from "@/features/ficha/console/panels/ResourceValueCard";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { HudResourceId, SelectedTokenHudData } from "@/lib/vtt/hudTypes";
 import { mutateSelectedTokenHudAction } from "../acoes/hudActions";
 import type { LadoToken } from "../dominio/tokenApresentacao";
 import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
+import { LinhaRecurso } from "./LinhaRecurso";
+import { usePosicaoDoCartao } from "./usePosicaoDoCartao";
 
 /** Ordem e identidade visual de cada linha — a mesma do Figma, e os acentos são os do chassi do VTT. */
 const RECURSOS: { id: HudResourceId; rotulo: string }[] = [
@@ -86,8 +87,6 @@ export interface PropsCartaoTokenHover {
    */
   dadosFixos?: SelectedTokenHudData;
 }
-
-const MARGEM_TELA = 8;
 
 export function CartaoTokenHover(p: PropsCartaoTokenHover) {
   const [dados, setDados] = useState<SelectedTokenHudData>(p.dadosFixos ?? p.dados);
@@ -145,70 +144,10 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.campaignId, p.tokenId, p.dadosFixos]);
 
-  // Posição: acima do token quando cabe, abaixo quando não cabe, e
-  // sempre dentro da janela. O cartão é `position: fixed` e vive FORA
-  // do `<svg>` de propósito — dentro dele o texto encolheria com o
-  // zoom do mapa, que é exatamente o que a hint do mapa já evita.
-  //
-  // MEDIDO, não estimado: o cartão tem três tamanhos bem diferentes
-  // (só o nome, nome + barras, nome + barras + pips) e ele muda de
-  // tamanho DEPOIS que os dados chegam. Uma altura fixa chutada aqui
-  // acertaria um dos três casos e erraria os outros dois — pondo o
-  // cartão por cima do token ou fora da tela.
-  const cartaoRef = useRef<HTMLDivElement>(null);
-  const [posicao, setPosicao] = useState<{
-    left: number;
-    top: number;
-    setaX: number;
-    lado: "acima" | "abaixo";
-  } | null>(null);
-  useLayoutEffect(() => {
-    const el = cartaoRef.current;
-    if (!el) return;
-    const { width, height } = el.getBoundingClientRect();
-    const left = Math.min(
-      Math.max(MARGEM_TELA, p.ancora.x + p.ancora.width / 2 - width / 2),
-      window.innerWidth - width - MARGEM_TELA,
-    );
-    const acima = p.ancora.y - height - 10;
-    const abaixo = p.ancora.y + p.ancora.height + 10;
-
-    // O CARTÃO NUNCA FICA EM CIMA DA ALÇA DE ROTAÇÃO.
-    //
-    // A alça mora além da aresta frontal do token; quando o token olha
-    // pra cima ela cai exatamente onde o cartão é ancorado. E o cartão
-    // é HTML `position: fixed` sobre um mapa em SVG, então ele ganha
-    // sempre: o `pointerdown` destinado à alça chegava no cartão.
-    // Girar com o mouse ficava impossível, e como o cartão tem os
-    // botões de PV/PE/Mana a pressão ainda podia MUDAR um recurso no
-    // lugar de girar o token.
-    //
-    // A alça é lida do DOM em vez de vir por prop porque só existe uma
-    // na tela (ela só aparece no token único selecionado), e porque
-    // quem precisa dessa informação é só esta conta.
-    const alca = document.querySelector(".rv-token-alca-rotacao-toque")?.getBoundingClientRect() ?? null;
-    const colide = (topo: number) =>
-      !!alca && alca.right > left && alca.left < left + width
-        && alca.bottom > topo && alca.top < topo + height;
-
-    // Preferência de sempre: acima, se couber na tela. Se o lado
-    // preferido bater na alça e o outro não, vai pro outro — uma
-    // dispensa passiva não desloca um controle, é o contrário.
-    const acimaCabe = acima > MARGEM_TELA;
-    const preferido = acimaCabe ? acima : abaixo;
-    const alternativo = acimaCabe ? abaixo : acima;
-    const alternativoCabeNaTela = acimaCabe
-      ? abaixo + height < window.innerHeight - MARGEM_TELA
-      : acima > MARGEM_TELA;
-
-    const top = colide(preferido) && alternativoCabeNaTela && !colide(alternativo)
-      ? alternativo
-      : preferido;
-    const centroToken = p.ancora.x + p.ancora.width / 2;
-    const setaX = Math.min(Math.max(16, centroToken - left), width - 16);
-
-    setPosicao({ left, top, setaX, lado: top === acima ? "acima" : "abaixo" });
-  }, [p.ancora, p.condicoes, dados, condicoesExpandidas]);
+  const { cartaoRef, estilo, setaX, setaLado } = usePosicaoDoCartao(
+    p.ancora, ".rv-token-alca-rotacao-toque",
+    JSON.stringify([dados, p.condicoes, condicoesExpandidas]),
+  );
 
   const nome = dados.name;
   const podeEditar = dados.canControl === true;
@@ -219,16 +158,14 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
     <div
       ref={cartaoRef}
       className="rv-cartao-token"
-      // Invisível até estar MEDIDO e posicionado: um quadro no canto
-      // errado da tela, mesmo que só um, lê como salto.
-      style={{ left: posicao?.left ?? -9999, top: posicao?.top ?? -9999, visibility: posicao ? undefined : "hidden" }}
+      style={estilo}
       role="dialog"
       aria-label={`Detalhes de ${nome}`}
-      data-seta-lado={posicao?.lado}
+      data-seta-lado={setaLado}
     >
       <span
         className="rv-cartao-token__seta"
-        style={{ left: posicao?.setaX ?? "50%" }}
+        style={{ left: setaX }}
         aria-hidden="true"
       />
       {/* CABEÇALHO: nome à esquerda, lado à direita. O nome não é mais
@@ -244,57 +181,12 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
       {recursosVisiveis.length > 0 && <div className="rv-cartao-token__recursos">
         {recursosVisiveis.map(({ id, rotulo }) => {
           const r = dados.resources[id]!;
-          const pct = r.max > 0 ? Math.max(0, Math.min(100, (r.atual / r.max) * 100)) : 0;
-          const ocupado = pendente.has(id);
           return (
-            <div className="rv-cartao-token__linha" key={id} data-recurso={id} aria-busy={ocupado || undefined}>
-              <span className="rv-cartao-token__rot">{rotulo}</span>
-              <span
-                className="rv-cartao-token__trilho"
-                role="progressbar" aria-label={rotulo}
-                aria-valuenow={r.atual} aria-valuemin={0} aria-valuemax={r.max}
-              >
-                <span className="rv-cartao-token__barra" style={{ width: `${pct}%` }} />
-              </span>
-              {/* OS BOTÕES FLANQUEIAM O NÚMERO: menos à esquerda, mais à
-                  direita, os três colados. Antes o par vinha DEPOIS da
-                  fração, e a relação entre o que se aperta e o que muda
-                  ficava a 40px de distância. Sem controle (só leitura),
-                  sobra a fração sozinha nesta coluna. */}
-              <span className="rv-cartao-token__ctrl">
-                {podeEditar && (
-                  <button
-                    type="button" className="rv-cartao-token__pip"
-                    onClick={() => gravar(id, Math.max(0, r.atual - 1))}
-                    disabled={ocupado || r.atual <= 0}
-                    aria-label={`Reduzir ${rotulo} em 1`}
-                  >
-                    <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" /></svg>
-                  </button>
-                )}
-                <ResourceValueCard
-                  atual={r.atual}
-                  max={r.max}
-                  rotulo={rotulo}
-                  className="rv-cartao-token__val"
-                  inputClassName="rv-cartao-token__input"
-                  readOnly={!podeEditar}
-                  disabled={ocupado}
-                  onGravar={(valor) => gravar(id, valor)}
-                  testIdPrefix="cartao-token-res"
-                />
-                {podeEditar && (
-                  <button
-                    type="button" className="rv-cartao-token__pip"
-                    onClick={() => gravar(id, Math.min(r.max, r.atual + 1))}
-                    disabled={ocupado || r.atual >= r.max}
-                    aria-label={`Aumentar ${rotulo} em 1`}
-                  >
-                    <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6M5 2v6" /></svg>
-                  </button>
-                )}
-              </span>
-            </div>
+            <LinhaRecurso
+              key={id} id={id} rotulo={rotulo} atual={r.atual} max={r.max}
+              ocupado={pendente.has(id)} podeEditar={podeEditar}
+              onGravar={(valor) => gravar(id, valor)} testIdPrefix="cartao-token-res"
+            />
           );
         })}
       </div>}
