@@ -11,6 +11,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
+import "./imagens.css";
 
 export interface ItemVisualizador {
   chave: string;
@@ -65,7 +66,7 @@ export function VisualizadorImagem({
         <span className="im-exp-selo" style={{ color: atual.cor }}>{atual.selo}</span>
         <span className="im-exp-nome">{atual.nome}</span>
         <span className="im-exp-det">{atual.det}</span>
-        <span className="im-exp-pos">{i + 1} / {n}</span>
+        <span className="im-exp-pos">{n > 1 ? `${i + 1} / ${n}` : null}</span>
         <span className="im-exp-kbd">ESC</span>
         <button type="button" className="im-exp-gh im-exp-fechar" aria-label="Fechar" onClick={onFechar}>
           <X size={16} strokeWidth={2.2} aria-hidden />
@@ -86,7 +87,7 @@ export function VisualizadorImagem({
         )}
       </div>
 
-      <footer className="im-exp-pe">
+      {(n > 1 || acoes) && <footer className="im-exp-pe">
         <div className="im-exp-fita" ref={fitaRef}>
           {itens.map((x) => {
             const on = x.chave === atual.chave;
@@ -106,7 +107,7 @@ export function VisualizadorImagem({
             </button>
           </div>
         )}
-      </footer>
+      </footer>}
     </div>,
     document.body,
   );

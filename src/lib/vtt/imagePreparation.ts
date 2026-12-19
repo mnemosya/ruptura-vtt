@@ -45,6 +45,8 @@ export const BYTES_MAXIMO_RETRATO = 2 * 1024 * 1024;
 
 export interface ImagemPreparada {
   blob: Blob;
+  /** A imagem sem recorte, só nos retratos (`prepararRetrato`). */
+  inteira?: Blob;
   sha256: string;
   widthPx: number;
   heightPx: number;
@@ -137,11 +139,12 @@ async function sha256Hex(blob: Blob): Promise<string> {
 export async function prepararImagem(
   arquivo: File,
   bytesMaximo = BYTES_MAXIMO,
+  ladoMaximo = LADO_MAXIMO_PX,
 ): Promise<ImagemPreparada> {
   validarArquivo(arquivo);
 
   const bitmap = await decodificar(arquivo);
-  const { largura, altura } = dimensoesAposDownscale(bitmap.width, bitmap.height, LADO_MAXIMO_PX);
+  const { largura, altura } = dimensoesAposDownscale(bitmap.width, bitmap.height, ladoMaximo);
 
   const canvas = document.createElement("canvas");
   canvas.width = largura;
@@ -175,14 +178,11 @@ export async function prepararImagem(
  *
  * ── POR QUE O RECORTE ACONTECE ANTES DO HASH ────────────────────────
  * O `sha256` é do blob que SOBE, e é ele que decide dedup e caminho no
- * Storage. Recortar depois significaria subir a foto inteira e guardar
- * o enquadramento à parte — dois dados para manter de acordo, e a
- * imagem original no servidor por nada. Recortando antes, o arquivo
- * armazenado já é exatamente o que a mesa vê.
+ * Storage. Recortando antes, o arquivo armazenado já é exatamente o
+ * que o token e a ficha desenham.
  *
- * A consequência, dita para não virar surpresa: reenquadrar depois pede
- * um upload novo. É o preço de não guardar o original, e é o preço
- * certo — o original é o que mais pesa na quota e o que ninguém olha.
+ * O retrato guarda TAMBÉM a imagem inteira, que é o que "Ver retrato"
+ * mostra: use `prepararRetrato`.
  *
  * `origem` está em pixels da imagem decodificada; `lado` é o lado do
  * quadrado de saída.
@@ -224,6 +224,26 @@ export async function prepararRecorteQuadrado(
     heightPx: lado,
     previewUrl: URL.createObjectURL(blob),
   };
+}
+
+/** Lado máximo da imagem inteira do retrato. */
+const LADO_INTEIRA = 2048;
+
+/** Retrato: o recorte que o token e a ficha desenham, mais a imagem inteira. */
+export async function prepararRetrato(
+  arquivo: File,
+  recorte: { x: number; y: number; tamanho: number },
+): Promise<ImagemPreparada> {
+  const inteira = await prepararImagem(arquivo, BYTES_MAXIMO_RETRATO, LADO_INTEIRA);
+  URL.revokeObjectURL(inteira.previewUrl);
+  return { ...await prepararRecorteQuadrado(arquivo, recorte), inteira: inteira.blob };
+}
+
+/** Corpo de `guardarImagemInteiraAction`. */
+export function dadosDaInteira(inteira: Blob): FormData {
+  const dados = new FormData();
+  dados.set("arquivo", new File([inteira], "inteira.webp", { type: "image/webp" }));
+  return dados;
 }
 
 /**

@@ -45,7 +45,7 @@ import { type MapaTerreno, dentroDoMapa, pegadaBloqueada } from "../dominio/movi
 import { pegadaEfetiva, projetarPegada, pegadasSobrepoem } from "../dominio/pegada";
 import { type LadoToken, type VertenteToken } from "../dominio/tokenApresentacao";
 import { GAP_LATERAL } from "../ferramentas/janelasPreferencias";
-import { prepararRecorteQuadrado, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
+import { prepararRetrato, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { ehEnter } from "@/components/ui/teclado";
 
@@ -395,7 +395,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
 
 export function GerenciadorToken({
   aberto, modo, valoresIniciais, personagens, largura, altura, terrenoReal, ocupadosPorOutros,
-  onConfirmarEdicao, onContinuarParaPosicionar, onFechar, onCriarFicha,
+  retratoAtual = null, onConfirmarEdicao, onContinuarParaPosicionar, onFechar, onCriarFicha,
 }: {
   aberto: boolean;
   modo: "criar" | "editar";
@@ -406,6 +406,8 @@ export function GerenciadorToken({
   terrenoReal: MapaTerreno;
   /** Células (hexKey) ocupadas por OUTROS tokens — nunca inclui o próprio, no modo editar. Só usado pela revalidação de redimensionar (modo editar). */
   ocupadosPorOutros: ReadonlySet<string>;
+  /** Retrato que o token já mostra quando vem de arquivo ou da ficha — só para exibir, nunca gravado como endereço. */
+  retratoAtual?: string | null;
   /** Só chamado no modo EDITAR — mesma RPC de sempre, sem posição/orientação envolvidas. */
   onConfirmarEdicao: (valores: ValoresFormularioToken) => Promise<{ ok: boolean; erro?: string }>;
   /** Só chamado no modo CRIAR — NUNCA toca a rede; só entrega o rascunho validado pra `VttClient.tsx` iniciar o posicionamento. */
@@ -451,7 +453,7 @@ export function GerenciadorToken({
       // "Mais opções" começa aberta em edição só se algum campo dela já estiver preenchido — economiza um clique sem esconder dado existente.
       setMaisOpcoesAberto(
         modo === "editar" && (
-          valoresIniciais.vertente !== "nenhuma" || !!valoresIniciais.retratoUrl
+          valoresIniciais.vertente !== "nenhuma" || !!valoresIniciais.retratoUrl || !!retratoAtual
           || valoresIniciais.pvAtual !== null || valoresIniciais.pvMax !== null || valoresIniciais.condicoes.length > 0
         ),
       );
@@ -561,7 +563,7 @@ export function GerenciadorToken({
     setPreparandoArquivo(true);
     setErroArquivo(null);
     try {
-      const preparada = await prepararRecorteQuadrado(arquivo, origem);
+      const preparada = await prepararRetrato(arquivo, origem);
       setValores((v) => {
         if (v.retratoArquivo) URL.revokeObjectURL(v.retratoArquivo.previewUrl);
         // Arquivo e endereço são exclusivos — escolher um limpa o outro.
@@ -683,7 +685,7 @@ export function GerenciadorToken({
         arquivoInicial={envioRetrato.arquivo}
         erro={erroArquivo}
         enviando={preparandoArquivo}
-        aviso="A imagem sobe quando o token for criado."
+        aviso={modo === "criar" ? "A imagem sobe quando o token for criado." : "A imagem sobe quando você salvar o token."}
         rotuloUsar="USAR NO TOKEN"
         onUsar={(arquivo, recorte) => recorte ? prepararArquivo(arquivo, recorte) : false}
         onRemover={() => { setValores((v) => { if (v.retratoArquivo) URL.revokeObjectURL(v.retratoArquivo.previewUrl); return { ...v, retratoArquivo: null }; }); return true; }}
@@ -733,7 +735,10 @@ export function GerenciadorToken({
               : valores.retratoUrl && validacaoImagem.ok && !imagemFalhou
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={valores.retratoUrl} alt="" onError={() => setImagemFalhou(true)} />
-                : null}
+                : !valores.retratoUrl && retratoAtual
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={retratoAtual} alt="" />
+                  : null}
             <input
               type="text" maxLength={3} value={valores.sigla} placeholder={sugerirSigla(valores.nome) || "?"}
               aria-label="Sigla"
@@ -854,7 +859,7 @@ export function GerenciadorToken({
             <button type="button" className="jf-sec-cab" aria-expanded={maisOpcoesAberto} onClick={() => setMaisOpcoesAberto((v) => !v)}>
               <span className="jf-l">Retrato e vida</span>
               <span className="jf-sec-res">
-                {valores.retratoArquivo || valores.retratoUrl ? "Com retrato" : "Sem retrato"}
+                {valores.retratoArquivo || valores.retratoUrl || retratoAtual ? "Com retrato" : "Sem retrato"}
                 {" · "}{temFicha ? "vida da ficha" : valores.pvMax !== null ? `PV ${valores.pvMax}` : "sem PV"}
                 {valores.condicoes.length > 0 ? ` · ${valores.condicoes.length} cond.` : ""}
               </span>
@@ -878,7 +883,7 @@ export function GerenciadorToken({
                       : <ImageUp size={18} aria-hidden />}
                     <span>{valores.retratoArquivo ? "Trocar retrato" : "Escolher retrato"}</span>
                     <small>
-                      {valores.retratoArquivo ? "Enviada quando o token for criado" : "PNG, JPEG ou WebP · até 2 MB"}
+                      {valores.retratoArquivo ? (modo === "criar" ? "Enviada quando o token for criado" : "Enviada ao salvar") : "PNG, JPEG ou WebP · até 2 MB"}
                     </small>
                   </button>
                   {valores.retratoArquivo && (

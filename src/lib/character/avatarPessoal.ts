@@ -23,7 +23,8 @@ import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { getScopedTableClient } from "../auth/scopedClient";
 import { getAdminSupabaseClient } from "../supabase/adminClient";
-import { BUCKET_IMAGENS_VTT } from "../vtt/imageGc";
+import { BUCKET_IMAGENS_VTT, caminhoDaInteira } from "../vtt/imageGc";
+import { normalizarInteira } from "../vtt/imageService";
 
 export const BUCKET_AVATAR_PESSOAL = "character-avatars";
 const BYTES_MAXIMO = 2 * 1024 * 1024;
@@ -58,7 +59,7 @@ async function exigirDonoSemCampanha(userId: string, characterId: string): Promi
 }
 
 /** Normaliza (decodifica e reencoda) e grava; troca e apaga o anterior. */
-export async function enviarAvatarPessoal(userId: string, characterId: string, arquivo: File): Promise<string> {
+export async function enviarAvatarPessoal(userId: string, characterId: string, arquivo: File, inteira: File | null = null): Promise<string> {
   if (arquivo.size === 0 || arquivo.size > BYTES_MAXIMO) throw new Error("O avatar deve ter até 2 MB.");
   const linha = await exigirDonoSemCampanha(userId, characterId);
   const entrada = Buffer.from(await arquivo.arrayBuffer());
@@ -69,16 +70,26 @@ export async function enviarAvatarPessoal(userId: string, characterId: string, a
   if (meta.width > 4096 || meta.height > 4096) throw new Error("O avatar deve ter no máximo 4096 px por lado.");
   const normalizada = await sharp(entrada).rotate().resize(LADO, LADO, { fit: "cover" }).webp({ quality: 86 }).toBuffer();
 
+  const inteiraNormalizada = inteira ? await normalizarInteira(Buffer.from(await inteira.arrayBuffer())) : null;
+
   const a = admin();
   const caminho = `${userId}/${characterId}/${randomUUID()}.webp`;
   const { error: erroEnvio } = await a.storage.from(BUCKET_AVATAR_PESSOAL).upload(caminho, normalizada, { contentType: "image/webp", upsert: false });
   if (erroEnvio) throw new Error(`Não foi possível enviar o avatar: ${erroEnvio.message}`);
+  if (inteiraNormalizada) {
+    const { error: erroInteira } = await a.storage.from(BUCKET_AVATAR_PESSOAL)
+      .upload(caminhoDaInteira(caminho), inteiraNormalizada, { contentType: "image/webp", upsert: false });
+    if (erroInteira) {
+      void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([caminho]);
+      throw new Error(`Não foi possível enviar o avatar: ${erroInteira.message}`);
+    }
+  }
   const { error } = await a.from("characters").update({ avatar_path: caminho }).eq("id", characterId);
   if (error) {
-    void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([caminho]);
+    void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([caminho, caminhoDaInteira(caminho)]);
     throw new Error(`Não foi possível salvar o avatar: ${error.message}`);
   }
-  if (linha.avatar_path) void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([linha.avatar_path]);
+  if (linha.avatar_path) void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([linha.avatar_path, caminhoDaInteira(linha.avatar_path)]);
   return caminho;
 }
 
@@ -88,7 +99,7 @@ export async function removerAvatarPessoal(userId: string, characterId: string):
   const a = admin();
   const { error } = await a.from("characters").update({ avatar_path: null }).eq("id", characterId);
   if (error) throw new Error(`Não foi possível remover o avatar: ${error.message}`);
-  void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([linha.avatar_path]);
+  void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([linha.avatar_path, caminhoDaInteira(linha.avatar_path)]);
 }
 
 /** Caminho atual do avatar pessoal, para quem consegue ler o personagem. */
@@ -130,30 +141,45 @@ export async function promoverAvatarPessoal(characterId: string): Promise<void> 
   if (!linha.avatar_image_id) {
     const { data: blob, error } = await a.storage.from(BUCKET_AVATAR_PESSOAL).download(caminho);
     if (error || !blob) return;
-    if (!(await enviarAvatarParaCampanha(campaignId, characterId, Buffer.from(await blob.arrayBuffer())))) return;
+    if (!(await enviarAvatarParaCampanha(campaignId, characterId, Buffer.from(await blob.arrayBuffer()), await baixarInteira(BUCKET_AVATAR_PESSOAL, caminho)))) return;
   }
   await a.from("characters").update({ avatar_path: null }).eq("id", characterId);
-  void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([caminho]);
+  void a.storage.from(BUCKET_AVATAR_PESSOAL).remove([caminho, caminhoDaInteira(caminho)]);
+}
+
+/** A imagem inteira guardada ao lado de um avatar, se houver. */
+async function baixarInteira(bucket: string, caminho: string): Promise<Blob | null> {
+  return (await admin().storage.from(bucket).download(caminhoDaInteira(caminho))).data;
 }
 
 /**
  * Põe `bytes` (webp) como avatar do personagem na biblioteca da campanha,
  * pelo fluxo de sempre (reserva → upload → finalize). Roda como quem fez a
- * ação. `false` quando algo falhou no caminho.
+ * ação. `false` quando algo falhou no caminho. A imagem inteira vai junto;
+ * sem ela o avatar continua valendo.
  */
-async function enviarAvatarParaCampanha(campaignId: string, characterId: string, bytes: Buffer): Promise<boolean> {
+async function enviarAvatarParaCampanha(campaignId: string, characterId: string, bytes: Buffer, inteira: Blob | null): Promise<boolean> {
   // Import tardio: o módulo de ações de imagem é "use server" e puxa o resto do VTT.
-  const { reservarUploadAction, finalizarUploadAvatarAction, definirAvatarPersonagemAction, cancelarUploadAction } =
+  const { reservarUploadAction, finalizarUploadAvatarAction, definirAvatarPersonagemAction, cancelarUploadAction, guardarImagemInteiraAction } =
     await import("../vtt/imageActions");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const guardarInteira = async () => {
+    if (!inteira) return;
+    const dados = new FormData();
+    dados.set("arquivo", new File([inteira], "inteira.webp", { type: "image/webp" }));
+    await guardarImagemInteiraAction(campaignId, sha256, { characterId }, dados);
+  };
   const reserva = await reservarUploadAction(campaignId, sha256, "avatar", null, characterId);
   if (!reserva.ok || !reserva.dados) return false;
   if (reserva.dados.reutilizado) {
-    return (await definirAvatarPersonagemAction(campaignId, characterId, reserva.dados.assetId)).ok;
+    const { ok } = await definirAvatarPersonagemAction(campaignId, characterId, reserva.dados.assetId);
+    if (ok) await guardarInteira();
+    return ok;
   }
   const put = await fetch(reserva.dados.uploadUrl!, { method: "PUT", headers: { "content-type": "image/webp" }, body: new Uint8Array(bytes) });
   const r = put.ok ? await finalizarUploadAvatarAction(campaignId, reserva.dados.reservaId!, sha256, characterId) : { ok: false };
-  if (!r.ok) void cancelarUploadAction(campaignId, reserva.dados.reservaId!).catch(() => {});
+  if (r.ok) await guardarInteira();
+  else void cancelarUploadAction(campaignId, reserva.dados.reservaId!).catch(() => {});
   return r.ok;
 }
 
@@ -173,13 +199,18 @@ export async function copiarAvatarParaCopia(origemId: string, copiaId: string): 
   const c = copia as { owner_id: string | null; campaign_id: string | null } | null;
   if (!o || !c?.campaign_id || !o.owner_id || o.owner_id !== c.owner_id) return;
   let blob: Blob | null = null;
+  let inteira: Blob | null = null;
   if (o.avatar_image_id) {
     const { data: asset } = await a.from("vtt_image_assets").select("storage_path").eq("id", o.avatar_image_id).maybeSingle();
     const caminho = (asset as { storage_path: string } | null)?.storage_path;
-    if (caminho) blob = (await a.storage.from(BUCKET_IMAGENS_VTT).download(caminho)).data;
+    if (caminho) {
+      blob = (await a.storage.from(BUCKET_IMAGENS_VTT).download(caminho)).data;
+      inteira = await baixarInteira(BUCKET_IMAGENS_VTT, caminho);
+    }
   } else if (o.avatar_path?.startsWith(`${o.owner_id}/${origemId}/`)) {
     blob = (await a.storage.from(BUCKET_AVATAR_PESSOAL).download(o.avatar_path)).data;
+    inteira = await baixarInteira(BUCKET_AVATAR_PESSOAL, o.avatar_path);
   }
   if (!blob) return;
-  await enviarAvatarParaCampanha(c.campaign_id, copiaId, Buffer.from(await blob.arrayBuffer()));
+  await enviarAvatarParaCampanha(c.campaign_id, copiaId, Buffer.from(await blob.arrayBuffer()), inteira);
 }

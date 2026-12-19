@@ -20,6 +20,24 @@ import { type SupabaseClient } from "@supabase/supabase-js";
 
 export const BUCKET_IMAGENS_VTT = "vtt-imagens";
 
+const SUFIXO_INTEIRA = ".inteira.webp";
+
+/**
+ * O retrato é guardado em dois objetos: o recorte quadrado (o asset, com
+ * linha no banco) e a imagem INTEIRA, ao lado dele. A inteira não tem linha
+ * própria: existe, é lida e é apagada junto com o recorte.
+ */
+export function caminhoDaInteira(storagePath: string): string {
+  return storagePath.replace(/\.webp$/, SUFIXO_INTEIRA);
+}
+
+/** Caminho com linha no banco que responde por este objeto. */
+export function caminhoDoAsset(storagePath: string): string {
+  return storagePath.endsWith(SUFIXO_INTEIRA)
+    ? `${storagePath.slice(0, -SUFIXO_INTEIRA.length)}.webp`
+    : storagePath;
+}
+
 export interface ResultadoColeta {
   reservasVencidas: number;
   semUso: number;
@@ -28,9 +46,10 @@ export interface ResultadoColeta {
   orfaosNoBucket: number;
 }
 
-/** Remove um objeto; `true` também quando ele já não estava lá. */
+/** Remove um objeto e a versão inteira dele; `true` também quando já não estavam lá. */
 async function removerObjeto(client: SupabaseClient, storagePath: string): Promise<boolean> {
-  const { error } = await client.storage.from(BUCKET_IMAGENS_VTT).remove([storagePath]);
+  const { error } = await client.storage.from(BUCKET_IMAGENS_VTT)
+    .remove(Array.from(new Set([storagePath, caminhoDaInteira(caminhoDoAsset(storagePath))])));
   return !error;
 }
 
@@ -94,7 +113,7 @@ export async function coletarLixoCom(
       const { data: linha } = await client
         .from("vtt_image_assets")
         .select("id")
-        .eq("storage_path", caminho)
+        .eq("storage_path", caminhoDoAsset(caminho))
         .maybeSingle();
       if (linha) continue;
       if (await removerObjeto(client, caminho)) resultado.orfaosNoBucket += 1;

@@ -15,7 +15,7 @@ import { ScannerImagem } from "./EnvioImagem";
 import "./envioImagem.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Minus, Plus, X } from "lucide-react";
+import { ImageUp, Minus, Plus, X } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
 import { TokenMoldurado, molduraPorId } from "@/components/ui/MolduraToken";
 import { MOLDURAS_TOKEN, CORES_MOLDURA } from "@/lib/vtt/moldurasToken";
@@ -203,8 +203,8 @@ export function JanelaRetratoToken({
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <button type="button" className="rt-sec" onClick={() => inputRef.current?.click()} disabled={enviando}><ImageUp size={14} strokeWidth={2} aria-hidden="true" />Escolher outra</button>
                     <span className="rt-dica">Arraste a imagem dentro da moldura</span>
-                    <button type="button" className="rt-sec" onClick={() => inputRef.current?.click()} disabled={enviando}>Escolher outra</button>
                   </div>
                   {!semEstilo && <>
                   <div>

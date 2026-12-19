@@ -32,7 +32,9 @@ import { getCurrentUser } from "../auth/session";
 import {
   ImagemIndisponivelError,
   assinarDownloadUrls,
+  assinarInteira,
   assinarUploadUrl,
+  guardarInteira,
   removerObjetoMarcado,
   validarEReencodar,
 } from "./imageService";
@@ -128,6 +130,60 @@ export async function reservarUploadAction(
     };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Não foi possível preparar o envio.") };
+  }
+}
+
+/**
+ * Guarda a imagem INTEIRA de um retrato cujo recorte (`sha256`) já está
+ * pronto. Quem autoriza é a mesma reserva do recorte: com o arquivo pronto
+ * ela devolve `reutilizado`, depois de conferir o controle sobre o alvo.
+ */
+export async function guardarImagemInteiraAction(
+  campaignId: string,
+  sha256: string,
+  alvo: { tokenId: string } | { characterId: string },
+  dados: FormData,
+): Promise<ResultadoAcao> {
+  const v = await exigirAcesso(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  const arquivo = dados.get("arquivo");
+  if (!(arquivo instanceof File)) return { ok: false, erro: "Nenhuma imagem recebida." };
+
+  try {
+    const client = await getScopedTableClient();
+    const { data, error } = await client.rpc("reservar_upload_vtt_imagem", {
+      p_campaign_id: campaignId,
+      p_sha256: sha256,
+      p_intencao: "tokenId" in alvo ? "retrato" : "avatar",
+      p_token_id: "tokenId" in alvo ? alvo.tokenId : null,
+      p_character_id: "characterId" in alvo ? alvo.characterId : null,
+    });
+    if (error || !data) return { ok: false, erro: error?.message ?? "Não foi possível guardar a imagem inteira." };
+    const reserva = data as { reutilizado: boolean; reserva_id: string | null; storage_path: string };
+    if (!reserva.reutilizado) {
+      if (reserva.reserva_id) await client.rpc("cancelar_upload_vtt_imagem", { p_reserva_id: reserva.reserva_id });
+      return { ok: false, erro: "O retrato ainda não foi enviado." };
+    }
+    await guardarInteira(reserva.storage_path, Buffer.from(await arquivo.arrayBuffer()));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Não foi possível guardar a imagem inteira.") };
+  }
+}
+
+/** URL da imagem inteira de um retrato; `null` quando só existe o recorte. */
+export async function lerImagemInteiraAction(
+  campaignId: string,
+  assetId: string,
+): Promise<ResultadoAcao<{ url: string | null }>> {
+  const v = await exigirAcesso(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  const usuario = await getCurrentUser();
+  if (!usuario) return { ok: false, erro: "Sessão expirada." };
+  try {
+    return { ok: true, dados: { url: await assinarInteira(assetId, usuario.id) } };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Não foi possível carregar a imagem.") };
   }
 }
 
