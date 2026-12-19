@@ -191,7 +191,7 @@ function SeletorMercado({ rotulo, valor, opcoes, onChange, selecionados, onAlter
   return <div ref={raiz} className={`hm-seletor ${icone ? "hm-seletor--icone" : ""} ${className}`} data-mercado-menu-aberto={aberto || undefined} onKeyDown={aoTeclar} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setAberto(false); }}>
     {!icone && <span className="hm-seletor-rotulo">{rotulo}</span>}
     <button ref={gatilho} type="button" className="hm-seletor-gatilho" data-ativo={ativo || undefined} aria-label={`${rotulo}: ${atual}`} title={`${rotulo}: ${atual}`} aria-haspopup="menu" aria-controls={menuId} aria-expanded={aberto} disabled={desabilitado} onClick={() => setAberto(v => !v)}>{icone ?? <><span>{atual}</span><ChevronDown size={15} aria-hidden="true" /></>}</button>
-    {aberto && <div ref={menu} id={menuId} className="rv-menu-contextual rv-menu-contextual--compacto hm-seletor-menu" role="menu" aria-label={rotulo}>
+    {aberto && <div ref={menu} id={menuId} className="rv-menu-contextual hm-seletor-menu" role="menu" aria-label={rotulo}>
       {opcoes.map(opcao => {
         const marcado = selecionados ? (opcao.id === "" ? selecionados.length === 0 : selecionados.includes(opcao.id)) : opcao.id === valor;
         return <button key={opcao.id} type="button" className="rv-menu-item" role={selecionados ? "menuitemcheckbox" : "menuitemradio"} aria-checked={marcado} onClick={() => {

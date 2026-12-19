@@ -2065,7 +2065,7 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
         />}
       folha={<>
         <MenuContextual posicao={jogadorMenu ? menuJogador : null} itens={itensMenuJogador}
-          onFechar={() => setMenuJogador(null)} gatilhoRef={gatilhoJogador} semEspinha />
+          onFechar={() => setMenuJogador(null)} gatilhoRef={gatilhoJogador} />
 
         {menuMini && cenaMini && (
           <div ref={menuMiniRef} className="rv-cena-menu" role="menu" tabIndex={-1}

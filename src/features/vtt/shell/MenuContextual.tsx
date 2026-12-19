@@ -42,7 +42,7 @@ export interface ItemMenuContextual {
 const MARGEM = 8;
 
 export function MenuContextual({
-  posicao, itens, onFechar, gatilhoRef, codigo = "A\u00e7\u00f5es", alvo, semEspinha = false,
+  posicao, itens, onFechar, gatilhoRef, alvo,
 }: {
   /** `null` = fechado. Coordenadas de TELA (`clientX/clientY`) de onde abrir. */
   posicao: { x: number; y: number } | null;
@@ -50,12 +50,8 @@ export function MenuContextual({
   onFechar: () => void;
   /** Botão que alterna o menu e recebe o foco de volta ao fechar por Esc. */
   gatilhoRef?: RefObject<HTMLElement | null>;
-  /** Texto VERTICAL da espinha — a mesma coluna das janelas de ferramenta. Curto: uma palavra. */
-  codigo?: string;
-  /** Sobre o que este menu age (nome do token, coordenada do hex) — vira o cabe\u00e7alho em mono. Sem ele o cabe\u00e7alho n\u00e3o aparece. */
+  /** Sobre o que este menu age (nome do token ou do objeto) — vira o cabe\u00e7alho em mono. Sem ele o cabe\u00e7alho n\u00e3o aparece. */
   alvo?: string;
-  /** Força o menu compacto (sem espinha) mesmo com mais de duas opções — ex.: o menu dos cards do chat. */
-  semEspinha?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const x = posicao?.x;
@@ -120,16 +116,11 @@ export function MenuContextual({
   }, [aberto, onFechar, gatilhoRef]);
 
   if (!aberto) return null;
-  /* Com uma ou duas opções a espinha era mais alta que o próprio
-     conteúdo — o código ("TOKEN") e o ponto ciano viravam ruído em
-     volta de um botão só. O menu compacto fica sem ela; o cabeçalho
-     (nome do alvo) continua dizendo sobre o que ele age. */
-  const compacto = semEspinha || itens.length <= 2;
 
   return (
     <div
       ref={ref}
-      className={`rv-menu-contextual${compacto ? " rv-menu-contextual--compacto" : ""}`}
+      className="rv-menu-contextual"
       role="menu"
       tabIndex={-1}
       // O clique direito do mapa abre no pointerup. Se o navegador
@@ -137,15 +128,6 @@ export function MenuContextual({
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
       style={{ outline: "none" }}
     >
-      {/* A espinha usa literalmente a classe da janela de ferramenta:
-          o menu passa a ser a mesma peça de móvel, não um primo parecido. */}
-      {!compacto && (
-        <span className="rv-fp-espinha" aria-hidden="true">
-          <span className="rv-fp-espinha-indice">::</span>
-          <span className="rv-fp-espinha-codigo">{codigo}</span>
-          <span className="rv-fp-espinha-ponto" />
-        </span>
-      )}
       {alvo && <p className="rv-menu-cab">{alvo}</p>}
       {itens.map((item) => (
         <div key={item.id}>

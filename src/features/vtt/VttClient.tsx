@@ -7134,13 +7134,10 @@ export function VttClient({
         posicao={menuContextual ? { x: menuContextual.clientX, y: menuContextual.clientY } : null}
         itens={itensMenuContextual()}
         onFechar={fecharMenuContextual}
-        /* A espinha diz sobre O QUE é o menu (mapa ou token) e o
-           cabeçalho diz QUAL — o nome do token ou a coordenada do hex. */
-        codigo={menuContextual?.tokenId ? "Token" : menuContextual?.objetoId ? "Objeto" : "Célula"}
+        /* O cabeçalho diz QUAL token ou objeto; célula vazia não tem cabeçalho. */
         alvo={menuContextual
           ? (menuContextual.tokenId ? tokenPorId.get(menuContextual.tokenId)?.nome
             : estadoCena?.objetos.find((o) => o.id === menuContextual.objetoId)?.nome)
-            ?? `${menuContextual.hex.q}, ${menuContextual.hex.r}`
           : undefined}
       />
 

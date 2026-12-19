@@ -273,7 +273,7 @@ export function TabelaConteudo({ campaignId, tipos, efetivos, rascunhos, rascunh
         </table>
       </div>
       <MenuContextual posicao={regraMenu ? menu : null} itens={regraMenu && menu ? acoesDaRegra(regraMenu, menu.chave) : []}
-        onFechar={() => setMenu(null)} gatilhoRef={gatilhoMenu} semEspinha />
+        onFechar={() => setMenu(null)} gatilhoRef={gatilhoMenu} />
     </div>
   );
 }

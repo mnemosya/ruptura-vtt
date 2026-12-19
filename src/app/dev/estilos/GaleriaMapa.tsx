@@ -241,7 +241,6 @@ export function VitrineMenuContextual() {
         <MenuContextual
           posicao={{ x: 320, y: 260 }}
           onFechar={SEM_EFEITO}
-          codigo="Célula"
           alvo="12, -4"
           itens={[
             { id: "focar", rotulo: "Centralizar aqui", onSelecionar: SEM_EFEITO },

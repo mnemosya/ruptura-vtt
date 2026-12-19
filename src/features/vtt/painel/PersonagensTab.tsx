@@ -1166,7 +1166,6 @@ export function PersonagensTab({
         posicao={menu ? { x: menu.x, y: menu.y } : null}
         itens={menu?.itens ?? []}
         onFechar={() => setMenu(null)}
-        semEspinha
       />
 
       <JanelaTrazerPersonagem

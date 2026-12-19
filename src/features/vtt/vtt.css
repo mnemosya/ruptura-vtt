@@ -1187,26 +1187,18 @@
 /* ── Menu contextual (clique direito no mapa) ────────────────────
    `position: fixed` — as coordenadas que `VttClient.tsx` passa já são
    de TELA (`clientX/clientY`), nunca relativas ao palco. */
-/* CHASSI DA JANELA DE FERRAMENTA, literalmente: o menu usa as mesmas
-   classes de bracket e espinha (`.rv-fp-canto`, `.rv-fp-espinha`) e a
-   mesma moldura dos cards do chat — fio de 1px em `--rv-line-2`, raio
-   de 2px e o gradiente vertical do painel. A espinha de 36px é
-   `position: absolute`, daí o `padding-left` aqui (mesma solução do
-   `.rv-fp`: um flex-row quebraria o alinhamento dos itens).
-   Havia DUAS declarações de `box-shadow` no bloco antigo — a primeira
-   nunca teve efeito. Uma só. */
+/* Mesma moldura dos cards do chat: fio de 1px em `--rv-line-2`, raio
+   de 2px e o gradiente vertical do painel. */
 .rv-menu-contextual {
   --jf-acento: var(--rv-cy, var(--cy));
-  position: fixed; z-index: 70; min-width: 216px; max-width: calc(100vw - 16px); padding: 6px 6px 6px 42px;
+  position: fixed; z-index: 70; min-width: 180px; max-width: calc(100vw - 16px); padding: 6px;
   border: 1px solid var(--rv-line-2, var(--rv-line-2, #16233a)); border-radius: var(--rv-r);
   background: linear-gradient(180deg, var(--fj-fundo-3, #0b1322), var(--fj-fundo-2, #080e19));
   box-shadow: var(--sombra);
   display: flex; flex-direction: column; gap: 1px;
 }
-/* Quando há mais itens que espaço, o menu compacto pode rolar. */
-.rv-menu-contextual--compacto:not(:has(.rv-menu-item-dica)) { max-height: calc(100dvh - 16px); overflow-y: auto; }
-/* Sem espinha (poucas opções): some também o recuo de 42px dela. */
-.rv-menu-contextual--compacto { padding-left: 6px; min-width: 180px; }
+/* Quando há mais itens que espaço, o menu pode rolar. */
+.rv-menu-contextual:not(:has(.rv-menu-item-dica)) { max-height: calc(100dvh - 16px); overflow-y: auto; }
 /* Cabeçalho: sobre O QUE o menu age. Mesma régua dos cards do chat —
    mono 8.5px, caixa alta, `letter-spacing: .12em`, em `--rv-ink-faint`. */
 .rv-menu-cab {

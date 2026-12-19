@@ -119,7 +119,6 @@ export function ItemFeedComMenu({
           itens={itens}
           onFechar={() => setPosicao(null)}
           gatilhoRef={botaoRef}
-          semEspinha
         />
       )}
     </div>

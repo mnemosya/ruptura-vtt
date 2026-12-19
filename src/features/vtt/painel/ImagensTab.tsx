@@ -405,7 +405,7 @@ export function ImagensTab(p: PropsImagensTab) {
         )}
       </footer>
 
-      <MenuContextual posicao={itemMenu ? menu : null} itens={itensMenu} onFechar={() => setMenu(null)} gatilhoRef={gatilhoMenu} semEspinha />
+      <MenuContextual posicao={itemMenu ? menu : null} itens={itensMenu} onFechar={() => setMenu(null)} gatilhoRef={gatilhoMenu} />
 
       {expandida && (
         <VisualizadorImagem
