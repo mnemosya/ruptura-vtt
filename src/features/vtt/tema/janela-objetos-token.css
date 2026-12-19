@@ -40,6 +40,8 @@
 .rv-obj-peca .jf-leg, .rv-obj-abertura { height: 19px; box-sizing: border-box; line-height: 19px; }
 .rv-obj-abertura { margin-top: -4px; padding: 0 8px; border: 1px solid #34515e; background: #10252d; color: #c8dbdb; font-size: 11px; cursor: pointer; }
 .rv-fp--f .rv-fp-rodape:has(.rv-obj-acao) { display: flex; flex-direction: column; gap: 14px; padding: 0 20px 20px; border-top: 0; }
+/* Botões na mesma linha dos campos. */
+.rv-fp--f .rv-fp-rodape:has(.rv-fp-primaria) { padding-inline: 20px; }
 .rv-obj-limpar { align-self: center; margin: -6px 0 0; }
 
 /* Chanfro do botão principal nas duas janelas (o chassi tira dos controles). */

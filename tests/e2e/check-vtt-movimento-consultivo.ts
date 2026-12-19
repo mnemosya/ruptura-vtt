@@ -261,10 +261,10 @@ async function main() {
     await page.waitForTimeout(250);
 
     const linhasAmbar = await page.locator(".rv-camada-rota-preview line[stroke='#ff9d4d']").count();
-    const avisoTexto = await page.locator(".rv-camada-rota-preview text").textContent().catch(() => null);
+    const avisoTexto = await page.locator("[data-testid='vtt-rotulo-arrasto']").textContent().catch(() => null);
     registrar(
       "2a (única passagem atravessa bloqueio: prévia destaca em âmbar E mostra aviso textual — MONTA a rota, não recusa)",
-      linhasAmbar > 0 && !!avisoTexto && avisoTexto.includes("bloqueada"),
+      linhasAmbar > 0 && !!avisoTexto && avisoTexto.includes("bloqueado"),
       `linhasÂmbar=${linhasAmbar}, aviso="${avisoTexto}"`,
     );
 

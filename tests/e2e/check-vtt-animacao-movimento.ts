@@ -10,7 +10,7 @@
  *
  *  1/2. Movimento não salta — em progresso intermediário, o token não
  *       está nem na origem nem no destino.
- *  3.   Rota com curva (arrasto em L) segue os waypoints, não uma reta.
+ *  3.   Rota com curva (arrasto em L) segue o cotovelo, não uma reta.
  *  4/5. Arrasto rápido (poucos `steps` de mouse) ainda produz um
  *       movimento ACEITO pelo servidor — prova indireta de que a rota
  *       enviada foi expandida e é adjacente (senão a migration 0069
@@ -517,11 +517,7 @@ async function main() {
     }
   }
 
-  // --- 3. Rota com WAYPOINT EXPLÍCITO (tecla Q no cotovelo) segue o ponto confirmado, não a reta direta ---
-  // Atualizado na rodada de correção do zigue-zague: um arrasto em L
-  // SEM pressionar Q agora vai direto (rota canônica mínima,
-  // recalculada a cada movimento do cursor) — dobrar o mouse sem Q
-  // não é mais o jeito de criar uma curva. Fixar o cotovelo com Q é.
+  // --- 3. Arrasto em L: a rota segue o caminho da mão, não a reta direta ---
   {
     const tokenNarrador2 = tokB;
     {
@@ -537,10 +533,9 @@ async function main() {
       if (box && boxCotovelo && boxDestino3) {
         await narradorPage.mouse.move(box.x, box.y);
         await narradorPage.mouse.down();
-        // Perna 1: reto até o cotovelo — e FIXA esse hex como waypoint com Q.
+        // Perna 1: reto até o cotovelo.
         await narradorPage.mouse.move(boxCotovelo.x, boxCotovelo.y, { steps: 8 });
-        await narradorPage.keyboard.press("q");
-        // Perna 2: dobra e desce até o destino — agora um waypoint de verdade, não um acidente do rastro do cursor.
+        // Perna 2: dobra e desce até o destino.
         await narradorPage.mouse.move(boxDestino3.x, boxDestino3.y, { steps: 8 });
         await narradorPage.mouse.up();
 
@@ -554,14 +549,14 @@ async function main() {
         // Reta direta origem→destino passaria bem mais longe do cotovelo real.
         const distRetaDiretaDoCotovelo = distanciaPontoReta(pCotoveloMundo, pOrigemMundo, pDestinoMundo);
         registrar(
-          "3 (rota com waypoint explícito: posição intermediária segue o cotovelo confirmado, não a reta direta)",
+          "3 (arrasto em L: posição intermediária segue o cotovelo, não a reta direta)",
           !!meio && distDoCotovelo < TAM * 2,
           `meio=${JSON.stringify(meio)}, dist do cotovelo=${distDoCotovelo.toFixed(1)}px (esperado < ${(TAM * 2).toFixed(0)}px), a reta direta passaria a ${distRetaDiretaDoCotovelo.toFixed(1)}px do cotovelo`,
         );
 
         const linhaFinal = await esperarNoBanco<{ q: number; r: number }>(
           tokenNarrador2.id, "q,r", (l) => l?.q === destino.q && l?.r === destino.r);
-        registrar("3b (rota com waypoint chega no destino certo, não no atalho reto)", linhaFinal?.q === destino.q && linhaFinal?.r === destino.r, `chegou em (${linhaFinal?.q},${linhaFinal?.r}), esperado (${destino.q},${destino.r})`);
+        registrar("3b (arrasto em L chega no destino certo, não no atalho reto)", linhaFinal?.q === destino.q && linhaFinal?.r === destino.r, `chegou em (${linhaFinal?.q},${linhaFinal?.r}), esperado (${destino.q},${destino.r})`);
       } else {
         registrar("3 (rota com curva)", false, "token sem bounding box");
       }

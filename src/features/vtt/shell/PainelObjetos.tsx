@@ -237,10 +237,11 @@ export function PainelObjetos(p: PropsPainelObjetos) {
     <JanelaFerramenta
       id="objetos"
       icone={<Box size={16} />}
-      titulo="Objetos"
+      titulo="Objeto"
+      tecla={null}
       modo={modoTexto}
-      rotulo="Ferramenta Objetos"
-      rotuloFechar="Fechar ferramenta Objetos"
+      rotulo="Objeto"
+      rotuloFechar="Fechar objeto"
       aoFechar={p.onFechar}
     >
 

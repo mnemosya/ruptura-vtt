@@ -189,6 +189,15 @@
   .pn-jan,
   .pn-menu
 ):not(:is(
+  /* Gaveta do Montar: geometria própria, portada das pranchetas. */
+  [class*="rv-mt-"],
+  /* Menu contextual e Menu da mesa: canto reto na caixa e nos itens. */
+  .rv-menu-contextual,
+  .rv-menu-item,
+  .rv-menu-mesa,
+  .rv-menu-mesa-item,
+  /* Aliado fora da tela: disco redondo, não botão de chassi. */
+  .rv-seta-aliado,
   .rv-ferr-btn,
   .rc-tabrail-btn,
   .rc-winbtn,
@@ -254,8 +263,6 @@
 .pn-cartao-expandir { --rv-notch: 5px; } /* 21px */
 .rv-ator-agir { --rv-notch: 6px; }       /* 24px */
 .pn-chipbtn { --rv-notch: 6px; }         /* 26px */
-.rv-menu-item { --rv-notch: 7px; }       /* 30px */
-.rv-menu-mesa-item { --rv-notch: 7px; }  /* ~32px — itens do menu da mesa */
 .rv-cena-chip { --rv-notch: 8px; }       /* 33px */
 .rv-gaveta .rv-btn { --rv-notch: 7px; }  /* 28–29px — Nova cena, Arquivo, Reagrupar */
 .rv-pasta-degrau { --rv-notch: 7px; }    /* 27px — trilha de pastas */

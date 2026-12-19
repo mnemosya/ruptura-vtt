@@ -542,10 +542,6 @@
 .rv-sub-num { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--txt-dim); }
 .rv-sub-num input { accent-color: var(--cy); }
 .rv-sub-info { font-size: 12px; color: var(--txt); padding: 2px 4px; }
-/* Dica do arraste de token: embaixo, centralizada, acima da barra
-   de ferramentas de baixo — no canto de cima
-   ela caía por cima da barra lateral de ferramentas. */
-.rv-dica-arrasto { left: 50%; top: auto; bottom: 96px; z-index: 21; transform: translateX(-50%); max-width: 70vw; flex-wrap: nowrap; white-space: nowrap; pointer-events: none; }
 
 /* ── TRILHA — FACÇÕES EM CONFRONTO ─────────────────────────
    Três superfícies estreitas encostadas nas bordas do palco, nunca uma
@@ -1148,7 +1144,7 @@
 @keyframes rv-spin { to { transform: rotate(360deg); } }
 
 /* `z-index: 90` explícito — alerta VERDADEIRAMENTE global, precisa ficar acima até da janela flutuante de token (45) e no mesmo patamar do backdrop de confirmação destrutiva (`.rv-modal-fundo`, 80). */
-.rv-erro-acao { bottom: 92px; left: 50%; transform: translateX(-50%); top: auto; padding: 9px 16px; border-radius: var(--rv-r-pill); background: var(--rv-dg-soft); border: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); color: #ffd7dc; font-size: 12px; cursor: pointer; max-width: 70vw; text-align: center; z-index: 90; }
+.rv-erro-acao { bottom: 92px; left: var(--rv-ferr-centro, 50%); transform: translateX(-50%); top: auto; padding: 9px 16px; border-radius: var(--rv-r-pill); background: var(--rv-dg-soft); border: 1px solid color-mix(in srgb, var(--dg) 30%, transparent); color: #ffd7dc; font-size: 12px; cursor: pointer; max-width: 70vw; text-align: center; z-index: 90; }
 
 .rv-ferr-btn:disabled { opacity: .35; cursor: not-allowed; }
 
@@ -1684,6 +1680,10 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    propósito (maior que qualquer token/marca da mesa). */
 .rv-ping-anel { transform-origin: center; animation: rv-ping-expandir 1.1s ease-out infinite; filter: drop-shadow(0 0 6px currentColor); }
 .rv-ping-anel--2 { animation-delay: .35s; }
+/* Ruído no escuro: três ondas claras mais lentas e fracas, sem núcleo — algo se mexeu, não se sabe o quê. */
+.rv-ping--ruido .rv-ping-anel { animation-duration: 1.6s; filter: none; stroke-opacity: .7; }
+.rv-ping--ruido .rv-ping-anel--2 { animation-delay: .53s; }
+.rv-ping--ruido .rv-ping-anel--3 { animation-delay: 1.06s; }
 .rv-ping--proprio .rv-ping-anel { animation-duration: 1s; }
 .rv-ping-nucleo { animation: rv-ping-nucleo-pulso 1.1s ease-out infinite; filter: drop-shadow(0 0 8px currentColor); }
 @keyframes rv-ping-expandir {
@@ -1728,7 +1728,11 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-area--selecionada .rv-area-celula { stroke-opacity: .8; }
 .rv-area-alca circle, .rv-area-alca rect { pointer-events: none; }
 .rv-area-alca [role="slider"] { pointer-events: auto; }
-.rv-area-alca [role="slider"]:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+/* Alças do mapa: foco de teclado é um aro no formato da peça, nunca o
+   contorno quadrado do navegador (o clique nem dá foco, ver focoDoMapa.ts). */
+.rv-mapa :is([role="slider"], .rv-objeto):focus { outline: none; }
+.rv-mapa [role="slider"]:focus-visible { stroke: var(--cy); stroke-width: 1.5; }
+.rv-mapa .rv-objeto:focus-visible { filter: drop-shadow(0 0 3px var(--cy)); }
 .rv-area-contorno-alvo:hover { stroke: color-mix(in srgb, var(--cy) 22%, transparent); }
 
 /* Painel flutuante — nunca modal: a mesa continua clicável por baixo. */
@@ -2920,7 +2924,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   font-family: var(--rv-display), sans-serif;
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .22em;
 }
-.rv-fp-rodape .rv-fp-primaria::before { content: "▹"; opacity: .7; }
 .rv-fp-rodape .rv-fp-primaria:hover:not(:disabled) { border-color: var(--jf-acento, var(--rv-cy-texto, #35c7d8)); }
 
 /* ── Trechos (detalhe da régua) ── */
@@ -3850,7 +3853,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   font-family: var(--font-mono), monospace;
   font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--rv-ink-faint, #4f6285);
 }
-/* `select` dentro de campo segue o mesmo tratamento do input. */
+/* `select` dentro de campo segue o mesmo tratamento do input. Sem a
+   aparência nativa, que soma 4px ao padding e cola a seta na borda. */
 .rv-fp-campo select {
   width: 100%; min-width: 0; margin-top: 6px;
   padding: 8px 12px; border: 1px solid var(--rv-line-2, #16233a); border-radius: var(--rv-r);

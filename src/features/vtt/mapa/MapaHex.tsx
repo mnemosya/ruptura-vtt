@@ -20,7 +20,7 @@ import { RetratoMoldurado } from "./RetratoMoldurado";
 import { corDoEstilo } from "@/lib/vtt/estiloToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ORDEM_CENA_PADRAO, type CamadaCenaId } from "../ferramentas/camadasPreferencias";
 import { GLIFO_DO_SINAL, SINAIS_MARCA } from "../dominio/sinaisDeMarca";
 import {
@@ -45,6 +45,14 @@ import {
 import { type TokenApresentacao } from "../dominio/tokenApresentacao";
 import { ehCamadaDeFerramenta } from "../shell/PainelCamadas";
 import { type AnotacaoCena, hexDaAnotacao } from "../dominio/anotacoes";
+import type { BarreirasHex } from "../dominio/paredes";
+import { CamadaParedes } from "./CamadaParedes";
+import { semFocoNoClique } from "./focoDoMapa";
+import { CamadaPortas } from "./CamadaPortas";
+import { CamadaParedesJogo } from "./CamadaParedesJogo";
+import { SetasAliados, type Aliado } from "./CamadaAliados";
+import { CamadaConferir } from "./CamadaConferir";
+import { CamadaVisao } from "./CamadaVisao";
 
 /**
  * Cena pronta pra este componente desenhar — `tokens`, `nome`,
@@ -74,7 +82,7 @@ import { type MapaTerreno, type Rota, medirEntreCriaturas, pegadaBloqueada, terr
 import { type MovimentoVisualToken } from "../dominio/animacaoToken";
 import {
   type EstadoArrasto,
-  adicionarWaypoint, arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual, recuarAtePosicaoLivre, removerUltimoWaypoint, rotaDoEstadoArrasto, rotaExibida, semMovimento,
+  arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual, recuarAtePosicaoLivre, rotaDoEstadoArrasto, rotaExibida, semMovimento,
 } from "../dominio/arrastoToken";
 import {
   type Pegada,
@@ -331,6 +339,22 @@ export interface PropsMapaHex {
   // Espelha `FerramentaId` (`_ferramentas/controlador.ts`) — repetido
   // como literal para o mapa não depender do módulo de ferramentas.
   ferramenta?: "interagir" | "dados" | "medir" | "marcar" | "desenhar" | "texto" | "terreno" | "objetos" | "imagens" | "areas" | "rodadas" | "marcadores";
+  /** Paredes traçadas: desenho e traço só para o narrador no Montar; as passagens fechadas valem para todos no aviso de movimento. */
+  /** Paredes, grades e vãos do Montar; a câmera (zoom, tamanho, ponto) vem do mapa. */
+  paredes?: Omit<ComponentProps<typeof CamadaParedes>, "zoom" | "tam" | "pontoMundo"> | null;
+  /** Visão ligada na cena: o escuro fora do que as fontes enxergam. */
+  visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa"> | null;
+  /** Paredes no jogo (fora do Montar): o traço à vista, por baixo do escuro. */
+  paredesJogo?: Omit<ComponentProps<typeof CamadaParedesJogo>, "tam"> | null;
+  /** Portas no jogo (fora do Montar): ícone clicável no meio de cada porta. */
+  portas?: Omit<ComponentProps<typeof CamadaPortas>, "zoom" | "tam"> | null;
+  /** Com a visão ligada: os tokens que o escuro nunca cobre (os da pessoa e os do grupo). */
+  tokensAcimaDoEscuro?: ReadonlySet<string>;
+  /** Outros do grupo com a visão ligada: token por cima do escuro, seta quando fora da tela. */
+  aliados?: { lista: Aliado[]; onIr: (id: string) => void } | null;
+  /** Conferir do Montar: frestas e olho de teste. */
+  conferir?: Omit<ComponentProps<typeof CamadaConferir>, "zoom" | "tam" | "pontoMundo" | "caixa"> | null;
+  barreirasParedes?: BarreirasHex;
   anotacoes?: readonly AnotacaoCena[];
   anotacoesSceneId?: string | null;
   anotacaoSelecionadaId?: string | null;
@@ -512,7 +536,8 @@ export interface PropsMapaHex {
    * participante, sem precisar mostrar nome (`_realtime/vttRealtime.ts`
    * documenta por que `autorId` aqui é confiável — vem do servidor).
    */
-  pingsExibidos?: { id: string; q: number; r: number; cor: string; proprio: boolean }[];
+  /** `escuro`: fora do que o jogador vê — desenhado por cima do escuro. `ruido`: do narrador no escuro, só ondas. */
+  pingsExibidos?: { id: string; q: number; r: number; cor: string; proprio: boolean; escuro?: boolean; ruido?: boolean }[];
   /** Ferramenta "Ping" ativa + clique numa célula (ou em cima de token/objeto/marca, que usam o hex correspondente) — dispara o envio. */
   onPingCelula?: (h: Hex) => void;
 
@@ -645,6 +670,8 @@ export interface PropsMapaHex {
   onAnimacaoConcluida?: (tokenId: string, movementId: string, destino?: Hex) => void;
 }
 
+const SEM_TOKENS: ReadonlySet<string> = new Set();
+
 export function MapaHex({
   cena,
   zoom,
@@ -681,6 +708,14 @@ export function MapaHex({
   onInteragirAbertura, encaixarObjetosNaGrade = true, onMoverObjeto, presetColocacao, aberturaNaColocacao, onColocarObjeto,
   marcas,
   onClicarMarca,
+  paredes,
+  conferir,
+  visao,
+  portas,
+  aliados,
+  tokensAcimaDoEscuro,
+  paredesJogo,
+  barreirasParedes,
   anotacoes,
   anotacoesSceneId,
   anotacaoSelecionadaId,
@@ -1387,7 +1422,7 @@ export function MapaHex({
   //
   // Deliberadamente SEPARADO de `arrasto` (o de token), e não uma
   // variante dele. O arrasto de token carrega rota, pathfinding,
-  // pegada, waypoints e colisão; imagem não tem nada disso — ela flutua
+  // pegada, trilha e colisão; imagem não tem nada disso — ela flutua
   // livre em coordenada contínua, sem encaixar em célula e sem
   // consultar terreno. Enfiar os dois no mesmo estado significaria um
   // punhado de campos sempre nulos num deles e uma condição de "qual
@@ -1621,7 +1656,7 @@ export function MapaHex({
         // — nunca da origem (ver doc de `moverDestino`). `pegada`
         // garante que CADA posição candidata valida a pegada inteira,
         // não só a âncora.
-        const novo = moverDestino(a, hex, { terreno: terrenoParaRota, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota });
+        const novo = moverDestino(a, hex, { terreno: terrenoParaRota, barreiras: barreirasParedes, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota });
         // Síncrono, dentro do próprio handler — não esperar o efeito
         // de espelho (que só reflete depois do commit) garante que
         // `soltar()` sempre leia o valor mais recente, mesmo numa
@@ -1639,7 +1674,7 @@ export function MapaHex({
       // clique ou arrasto.
       if (gesto && semMovimento(gesto) && acompanhantesRef.current.length > 0) onSelecionarToken(gesto.tokenId, false);
       // Soltou em cima de uma criatura: para na última célula livre.
-      const a = gesto && recuarAtePosicaoLivre(gesto, { terreno: terrenoParaRota, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota });
+      const a = gesto && recuarAtePosicaoLivre(gesto, { terreno: terrenoParaRota, barreiras: barreirasParedes, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota });
       if (a && !semMovimento(a)) {
         // `rotaDoEstadoArrasto` só lê `a.rota` — dado puro do ESTADO,
         // sem recalcular nada e sem depender de nenhum valor derivado
@@ -1690,24 +1725,7 @@ export function MapaHex({
     function tecla(e: KeyboardEvent) {
       if (document.querySelector('[aria-modal="true"]')) return;
       if (elementoEhEditavel(document.activeElement as HTMLElement | null)) return;
-      if (e.key === "Escape") { encerrarArrasto(); return; }
-      if (e.key.toLowerCase() === "q") {
-        setArrasto((a) => {
-          if (!a) return a;
-          const novo = adicionarWaypoint(a);
-          if (novo !== a) arrastoRef.current = novo;
-          return novo;
-        });
-        return;
-      }
-      if (e.key === "Backspace") {
-        setArrasto((a) => {
-          if (!a) return a;
-          const novo = removerUltimoWaypoint(a);
-          if (novo !== a) arrastoRef.current = novo;
-          return novo;
-        });
-      }
+      if (e.key === "Escape") encerrarArrasto();
     }
 
     window.addEventListener("pointermove", mover);
@@ -1854,7 +1872,7 @@ export function MapaHex({
       // que o menu contextual já usa pra descobrir o token sob o
       // cursor. Alças de área/rotação e imagens têm gesto próprio: um
       // clique nelas não é "clique no vazio".
-      if (alvo?.closest?.(".rv-token, .rv-area-alca, .rv-token-alca-rotacao, .rv-imagem-cena")) return;
+      if (alvo?.closest?.(".rv-token, .rv-objeto[data-selecionavel], .rv-camada-paredes, .rv-area-alca, .rv-token-alca-rotacao, .rv-imagem-cena")) return;
       origem = { x: e.clientX, y: e.clientY };
     }
     function aoSoltar(e: PointerEvent) {
@@ -2219,9 +2237,8 @@ export function MapaHex({
   // já respeita (`VttClient`): tecla digitada num campo de texto não
   // pode mexer numa régua no mapa por baixo.
   //
-  // `Q`/`Backspace` são o MESMO par do arrasto de token (fixar marco /
-  // desfazer o último) — de propósito: quem aprendeu um já sabe o
-  // outro. `Enter` conclui, `Esc` descarta.
+  // `Q` dobra a régua, `Backspace` desfaz a última dobra, `Enter`
+  // conclui, `Esc` descarta.
   useEffect(() => {
     if (estadoMedicao.fase === "ociosa") return;
     function tecla(e: KeyboardEvent) {
@@ -2584,6 +2601,128 @@ export function MapaHex({
       onPressionarGiro={(id, e) => pressionarImagem(id, "girar", e)}
     />
   );
+
+  // Com a visão ligada, os tokens da própria pessoa e os do grupo são os
+  // mesmos de sempre, só que desenhados por cima do escuro (estejam à vista
+  // ou não, para não trocar de camada no meio de um movimento).
+  const acima = tokensAcimaDoEscuro ?? SEM_TOKENS;
+  const desenharToken = (t: (typeof cena.tokens)[number]) => {
+    const est = estadoVisual(t, estadoPorToken, selecionadoId, hoverId, alvoIds);
+    // Token sendo arrastado fica visualmente na origem, opaco
+    // reduzido — o fantasma na posição atual é desenhado à
+    // parte, e é ele que se move de verdade com o cursor.
+    // O grupo inteiro em arrasto fica apagado na origem: quem
+    // se move de verdade é o fantasma de cada um.
+    const emArrasto = arrasto?.tokenId === t.id || acompanhantes.some((seg) => seg.tokenId === t.id);
+    const tokensBloqueados = cBloqueada("tokens");
+    const movimentoDesteToken = movimentosVisuais?.get(t.id);
+    // Elegibilidade da ALÇA DE ROTAÇÃO — todas as condições do
+    // pedido, numa expressão só: ferramenta certa, sem
+    // posicionamento de token novo em andamento, sem animação
+    // de movimento NESTE token, seleção ÚNICA (nunca com
+    // seleção múltipla), este token de fato selecionado, e
+    // autorizado a mexer nele (mesma checagem do arrasto — quem
+    // pode mover pode girar). Pegada simétrica também gira —
+    // girar só muda a direção "pra frente", nunca esconde a alça.
+    const elegívelParaAlca = ferramenta === "interagir" && !posicionamentoToken?.ativo && !movimentoDesteToken
+      && (idsSelecionados?.length ?? 0) <= 1 && est.selecionado && (podeMoverToken?.(t.id) ?? false);
+    const estadoAlcaDesteToken = rotacaoAlca?.tokenId === t.id
+      ? { emGesto: true, orientacaoAtual: rotacaoAlca.orientacaoAtual, valida: rotacaoAlca.valida }
+      : null;
+    return (
+      <Token
+        key={t.id}
+        token={t}
+        estado={est}
+        opacoReduzido={emArrasto}
+        ferramenta={ferramenta}
+        onSelecionar={tokensBloqueados ? () => {} : onSelecionarToken}
+        onHover={onHoverToken}
+        onAtivarCartao={onAtivarCartaoToken}
+        onAlternarAlvo={onAlternarAlvo}
+        onFecharCartao={onFecharCartaoToken}
+        onIniciarArrasto={tokensBloqueados ? undefined : (clientX, clientY) => iniciarArrasto(t.id, t.pos, clientX, clientY)}
+        onIniciarMedicao={(clientX, clientY) => iniciarMedicao(t.pos, clientX, clientY, 0)}
+        movimentoVisual={movimentoDesteToken}
+        onAnimacaoConcluida={onAnimacaoConcluida}
+        elegívelParaAlcaRotacao={onRotacaoAlcaSolta ? elegívelParaAlca : false}
+        estadoAlcaRotacao={estadoAlcaDesteToken}
+        onIniciarAlcaRotacao={onRotacaoAlcaSolta ? (e) => iniciarRotacaoAlca(t, e) : undefined}
+        onMoverAlcaRotacao={onRotacaoAlcaSolta ? moverRotacaoAlca : undefined}
+        onSoltarAlcaRotacao={onRotacaoAlcaSolta ? soltarRotacaoAlca : undefined}
+        onCancelarAlcaRotacao={onRotacaoAlcaSolta ? cancelarRotacaoAlca : undefined}
+        onTeclaAlcaRotacao={onRotacaoAlcaSolta ? (e) => tecladoRotacaoAlca(t, e) : undefined}
+      />
+    );
+  };
+
+  const fantasmasDoArrasto = <>
+    {/* Fantasma do token em arrasto — fica na PONTA DA TRILHA
+        (última célula legal), não no hex cru sob o cursor: é
+        onde o token de fato vai parar se soltar agora, então ele
+        nunca aparece dentro de um obstáculo nem fora do mapa.
+        A pegada inteira (não só um círculo na âncora) projetada
+        ali — mesma forma que o token real vai ocupar.
+        `transition` no transform: o encaixe de uma célula pra
+        outra vira um deslize curto em vez de um salto seco. 90ms
+        é curto o bastante pra não atrasar a leitura da posição
+        (o rótulo e a linha já mudaram) e longo o bastante pra
+        tirar o serrilhado de célula a célula num arrasto rápido. */}
+    {/* Um fantasma por acompanhante, na MESMA ponta da trilha
+        transladada pelo vetor dele — o grupo inteiro aparece na
+        posição em que vai pousar, não só o token sob o cursor.
+        Mesma cor do líder (verde/vermelho): a validade é do
+        GRUPO, então mostrar um membro "ok" ao lado de um membro
+        "barrado" seria mentira — quando um não cabe, nenhum anda. */}
+    {arrasto && acompanhantes.map((seg) => {
+      const tok = cena.tokens.find((t) => t.id === seg.tokenId);
+      if (!tok) return null;
+      const ponta = posicaoVisual(arrasto);
+      const p = hexParaPixel({ q: ponta.q + seg.deslocamento.q, r: ponta.r + seg.deslocamento.r }, TAM);
+      const raio = TAM * 0.82 * TAMANHOS[tok.tamanho].escala;
+      const cor = arrasto.destinoAlcancavel ? "#22d3aa" : "#ff5f74";
+      const origemLocal = hexParaPixel(origemMecanica(seg.pegada), TAM);
+      return (
+        <g key={seg.tokenId} transform={`translate(${p.x} ${p.y})`} pointerEvents="none" opacity={0.72}
+          style={{ transition: "transform 90ms linear" }}>
+          {seg.pegada.length > 1 && seg.pegada.map((offset, i) => {
+            const lp = hexParaPixel(offset, TAM);
+            return <path key={i} d={hexPath(TAM - 1.5)} transform={`translate(${lp.x} ${lp.y})`} fill={`${cor}1f`} stroke={cor} strokeWidth="1.2" strokeDasharray="4 3" />;
+          })}
+          <g transform={`translate(${origemLocal.x} ${origemLocal.y})`}>
+            <circle r={raio} fill="#0d141b" stroke={cor} strokeWidth="2.5" strokeDasharray="4 3" />
+            <text textAnchor="middle" y={raio * 0.16} style={{ fontSize: raio * 0.62, fontFamily: "monospace", fontWeight: 700, fill: "#eafcff" }}>
+              {tok.sigla}
+            </text>
+          </g>
+        </g>
+      );
+    })}
+    {arrasto && (() => {
+      const tok = cena.tokens.find((t) => t.id === arrasto.tokenId);
+      if (!tok) return null;
+      const pegada = pegadaEmArrasto ?? [{ q: 0, r: 0 }];
+      const p = hexParaPixel(posicaoVisual(arrasto), TAM);
+      const raio = TAM * 0.82 * TAMANHOS[tok.tamanho].escala;
+      const cor = arrasto.destinoAlcancavel ? "#22d3aa" : "#ff5f74";
+      const origemLocal = hexParaPixel(origemMecanica(pegada), TAM);
+      return (
+        <g transform={`translate(${p.x} ${p.y})`} pointerEvents="none" opacity={0.72}
+          style={{ transition: "transform 90ms linear" }}>
+          {pegada.length > 1 && pegada.map((offset, i) => {
+            const lp = hexParaPixel(offset, TAM);
+            return <path key={i} d={hexPath(TAM - 1.5)} transform={`translate(${lp.x} ${lp.y})`} fill={`${cor}1f`} stroke={cor} strokeWidth="1.2" strokeDasharray="4 3" />;
+          })}
+          <g transform={`translate(${origemLocal.x} ${origemLocal.y})`}>
+            <circle r={raio} fill="#0d141b" stroke={cor} strokeWidth="2.5" strokeDasharray="4 3" />
+            <text textAnchor="middle" y={raio * 0.16} style={{ fontSize: raio * 0.62, fontFamily: "monospace", fontWeight: 700, fill: "#eafcff" }}>
+              {tok.sigla}
+            </text>
+          </g>
+        </g>
+      );
+    })()}
+  </>;
 
   return (
     <>
@@ -2981,7 +3120,7 @@ export function MapaHex({
             por cima de qualquer coisa. */}
         {pingsExibidos && pingsExibidos.length > 0 && cVisivel("pings") && (
           <g className="rv-camada-pings" pointerEvents="none">
-            {pingsExibidos.map((pg) => {
+            {pingsExibidos.filter((pg) => !pg.escuro).map((pg) => {
               const p = hexParaPixel({ q: pg.q, r: pg.r }, TAM);
               return (
                 <g key={pg.id} transform={`translate(${p.x} ${p.y})`} className={`rv-ping${pg.proprio ? " rv-ping--proprio" : ""}`}>
@@ -3047,37 +3186,6 @@ export function MapaHex({
                   fill="#ff9d4d26" stroke="#ff9d4d" strokeWidth="1.5" strokeDasharray="2 2" opacity="0.9" />
               );
             })}
-            {/* Marcador de waypoint — losango, distinto por FORMA dos
-                marcadores redondos de origem/destino de Medir e do
-                próprio token, nunca só cor. */}
-            {arrasto.waypoints.map((wp, i) => {
-              const p = hexParaPixel(wp, TAM);
-              return (
-                <path key={`wp-${i}`} d="M0,-9 L9,0 L0,9 L-9,0 Z" transform={`translate(${p.x} ${p.y})`}
-                  fill="#22d3aa" stroke="#0b141c" strokeWidth="1.5" opacity="0.95" />
-              );
-            })}
-            {/* Rótulo de distância/custo ancorado na PONTA DA TRILHA. */}
-            {(() => {
-              const ponta = arrasto.rota[arrasto.rota.length - 1];
-              const pPonta = hexParaPixel(ponta, TAM);
-              const avisoBloqueio = arrasto.celulasBloqueadas.length > 0;
-              const texto = !arrasto.destinoAlcancavel
-                ? "espaço ocupado — o token para antes"
-                : avisoBloqueio
-                  ? "atravessa área normalmente bloqueada"
-                  : `${rotaPreview.distanciaTotal}m · ${rotaPreview.custoTotal} custo`;
-              const largura = Math.max(68, texto.length * 6.4 + 16);
-              return (
-                <g transform={`translate(${pPonta.x} ${pPonta.y - 34})`}>
-                  <rect x={-largura / 2} y={-11} width={largura} height={20} rx={4} fill="#0b141c" opacity="0.92" />
-                  <text textAnchor="middle" y={3} fontSize="10" fontFamily="monospace"
-                    fill={!arrasto.destinoAlcancavel ? "#ff96a8" : avisoBloqueio ? "#ffc98a" : "#eafcff"}>
-                    {avisoBloqueio ? "⚠ " : ""}{texto}
-                  </text>
-                </g>
-              );
-            })()}
           </g>
         )}
 
@@ -3134,6 +3242,7 @@ export function MapaHex({
                 className="rv-objeto"
                 transform={centro && giroArrasto ? `${translacao ?? ""} rotate(${giroArrasto*60} ${centro.x} ${centro.y})` : translacao}
                 data-objeto-id={o.id}
+                data-selecionavel={manipulavel || (ferramenta === "objetos" && onSelecionarObjeto) ? "" : undefined}
                 aria-label={podeInteragir ? `${o.aberta ? "Fechar" : "Abrir"} ${o.nome}${o.trancada ? " (trancada)" : ""}` : o.nome}
                 role={podeInteragir ? "button" : undefined}
                 tabIndex={podeInteragir ? 0 : undefined}
@@ -3175,7 +3284,7 @@ export function MapaHex({
                   <circle r={5} fill="#00d4ff" stroke="#0b141c" strokeWidth={1.2} pointerEvents="none"/>
                   <circle r={13} fill="transparent" role="slider" tabIndex={0} aria-label={`Girar ${o.nome}`}
                     aria-valuemin={0} aria-valuemax={300} aria-valuenow={((o.rotacao ?? 0)+giroArrasto+6)%6*60}
-                    style={{cursor:"grab"}} onPointerDown={e => iniciarManipulacao(e, o, true)}
+                    style={{cursor:"grab"}} onMouseDown={semFocoNoClique} onPointerDown={e => iniciarManipulacao(e, o, true)}
                     onClick={e => e.stopPropagation()}
                     onKeyDown={e => {
                       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -3208,120 +3317,8 @@ export function MapaHex({
             opacity: cAtenuacao("tokens"),
             pointerEvents: ferramenta === "terreno" || ferramenta === "objetos" ? "none" : undefined,
           }}>
-          {cena.tokens.map((t) => {
-            const est = estadoVisual(t, estadoPorToken, selecionadoId, hoverId, alvoIds);
-            // Token sendo arrastado fica visualmente na origem, opaco
-            // reduzido — o fantasma na posição atual é desenhado à
-            // parte, e é ele que se move de verdade com o cursor.
-            // O grupo inteiro em arrasto fica apagado na origem: quem
-            // se move de verdade é o fantasma de cada um.
-            const emArrasto = arrasto?.tokenId === t.id || acompanhantes.some((seg) => seg.tokenId === t.id);
-            const tokensBloqueados = cBloqueada("tokens");
-            const movimentoDesteToken = movimentosVisuais?.get(t.id);
-            // Elegibilidade da ALÇA DE ROTAÇÃO — todas as condições do
-            // pedido, numa expressão só: ferramenta certa, sem
-            // posicionamento de token novo em andamento, sem animação
-            // de movimento NESTE token, seleção ÚNICA (nunca com
-            // seleção múltipla), este token de fato selecionado, e
-            // autorizado a mexer nele (mesma checagem do arrasto — quem
-            // pode mover pode girar). Pegada simétrica também gira —
-            // girar só muda a direção "pra frente", nunca esconde a alça.
-            const elegívelParaAlca = ferramenta === "interagir" && !posicionamentoToken?.ativo && !movimentoDesteToken
-              && (idsSelecionados?.length ?? 0) <= 1 && est.selecionado && (podeMoverToken?.(t.id) ?? false);
-            const estadoAlcaDesteToken = rotacaoAlca?.tokenId === t.id
-              ? { emGesto: true, orientacaoAtual: rotacaoAlca.orientacaoAtual, valida: rotacaoAlca.valida }
-              : null;
-            return (
-              <Token
-                key={t.id}
-                token={t}
-                estado={est}
-                opacoReduzido={emArrasto}
-                ferramenta={ferramenta}
-                onSelecionar={tokensBloqueados ? () => {} : onSelecionarToken}
-                onHover={onHoverToken}
-                onAtivarCartao={onAtivarCartaoToken}
-                onAlternarAlvo={onAlternarAlvo}
-                onFecharCartao={onFecharCartaoToken}
-                onIniciarArrasto={tokensBloqueados ? undefined : (clientX, clientY) => iniciarArrasto(t.id, t.pos, clientX, clientY)}
-                onIniciarMedicao={(clientX, clientY) => iniciarMedicao(t.pos, clientX, clientY, 0)}
-                movimentoVisual={movimentoDesteToken}
-                onAnimacaoConcluida={onAnimacaoConcluida}
-                elegívelParaAlcaRotacao={onRotacaoAlcaSolta ? elegívelParaAlca : false}
-                estadoAlcaRotacao={estadoAlcaDesteToken}
-                onIniciarAlcaRotacao={onRotacaoAlcaSolta ? (e) => iniciarRotacaoAlca(t, e) : undefined}
-                onMoverAlcaRotacao={onRotacaoAlcaSolta ? moverRotacaoAlca : undefined}
-                onSoltarAlcaRotacao={onRotacaoAlcaSolta ? soltarRotacaoAlca : undefined}
-                onCancelarAlcaRotacao={onRotacaoAlcaSolta ? cancelarRotacaoAlca : undefined}
-                onTeclaAlcaRotacao={onRotacaoAlcaSolta ? (e) => tecladoRotacaoAlca(t, e) : undefined}
-              />
-            );
-          })}
-          {/* Fantasma do token em arrasto — fica na PONTA DA TRILHA
-              (última célula legal), não no hex cru sob o cursor: é
-              onde o token de fato vai parar se soltar agora, então ele
-              nunca aparece dentro de um obstáculo nem fora do mapa.
-              A pegada inteira (não só um círculo na âncora) projetada
-              ali — mesma forma que o token real vai ocupar.
-              `transition` no transform: o encaixe de uma célula pra
-              outra vira um deslize curto em vez de um salto seco. 90ms
-              é curto o bastante pra não atrasar a leitura da posição
-              (o rótulo e a linha já mudaram) e longo o bastante pra
-              tirar o serrilhado de célula a célula num arrasto rápido. */}
-          {/* Um fantasma por acompanhante, na MESMA ponta da trilha
-              transladada pelo vetor dele — o grupo inteiro aparece na
-              posição em que vai pousar, não só o token sob o cursor.
-              Mesma cor do líder (verde/vermelho): a validade é do
-              GRUPO, então mostrar um membro "ok" ao lado de um membro
-              "barrado" seria mentira — quando um não cabe, nenhum anda. */}
-          {arrasto && acompanhantes.map((seg) => {
-            const tok = cena.tokens.find((t) => t.id === seg.tokenId);
-            if (!tok) return null;
-            const ponta = posicaoVisual(arrasto);
-            const p = hexParaPixel({ q: ponta.q + seg.deslocamento.q, r: ponta.r + seg.deslocamento.r }, TAM);
-            const raio = TAM * 0.82 * TAMANHOS[tok.tamanho].escala;
-            const cor = arrasto.destinoAlcancavel ? "#22d3aa" : "#ff5f74";
-            const origemLocal = hexParaPixel(origemMecanica(seg.pegada), TAM);
-            return (
-              <g key={seg.tokenId} transform={`translate(${p.x} ${p.y})`} pointerEvents="none" opacity={0.72}
-                style={{ transition: "transform 90ms linear" }}>
-                {seg.pegada.length > 1 && seg.pegada.map((offset, i) => {
-                  const lp = hexParaPixel(offset, TAM);
-                  return <path key={i} d={hexPath(TAM - 1.5)} transform={`translate(${lp.x} ${lp.y})`} fill={`${cor}1f`} stroke={cor} strokeWidth="1.2" strokeDasharray="4 3" />;
-                })}
-                <g transform={`translate(${origemLocal.x} ${origemLocal.y})`}>
-                  <circle r={raio} fill="#0d141b" stroke={cor} strokeWidth="2.5" strokeDasharray="4 3" />
-                  <text textAnchor="middle" y={raio * 0.16} style={{ fontSize: raio * 0.62, fontFamily: "monospace", fontWeight: 700, fill: "#eafcff" }}>
-                    {tok.sigla}
-                  </text>
-                </g>
-              </g>
-            );
-          })}
-          {arrasto && (() => {
-            const tok = cena.tokens.find((t) => t.id === arrasto.tokenId);
-            if (!tok) return null;
-            const pegada = pegadaEmArrasto ?? [{ q: 0, r: 0 }];
-            const p = hexParaPixel(posicaoVisual(arrasto), TAM);
-            const raio = TAM * 0.82 * TAMANHOS[tok.tamanho].escala;
-            const cor = arrasto.destinoAlcancavel ? "#22d3aa" : "#ff5f74";
-            const origemLocal = hexParaPixel(origemMecanica(pegada), TAM);
-            return (
-              <g transform={`translate(${p.x} ${p.y})`} pointerEvents="none" opacity={0.72}
-                style={{ transition: "transform 90ms linear" }}>
-                {pegada.length > 1 && pegada.map((offset, i) => {
-                  const lp = hexParaPixel(offset, TAM);
-                  return <path key={i} d={hexPath(TAM - 1.5)} transform={`translate(${lp.x} ${lp.y})`} fill={`${cor}1f`} stroke={cor} strokeWidth="1.2" strokeDasharray="4 3" />;
-                })}
-                <g transform={`translate(${origemLocal.x} ${origemLocal.y})`}>
-                  <circle r={raio} fill="#0d141b" stroke={cor} strokeWidth="2.5" strokeDasharray="4 3" />
-                  <text textAnchor="middle" y={raio * 0.16} style={{ fontSize: raio * 0.62, fontFamily: "monospace", fontWeight: 700, fill: "#eafcff" }}>
-                    {tok.sigla}
-                  </text>
-                </g>
-              </g>
-            );
-          })()}
+          {cena.tokens.filter((t) => !acima.has(t.id)).map(desenharToken)}
+          {acima.size === 0 && fantasmasDoArrasto}
         </g>
 
         {areasMostrarHalos && areas && cVisivel("tokens") && <ContornoAtingidos areas={areas} tamanhoCelula={TAM} />}
@@ -3423,6 +3420,43 @@ export function MapaHex({
             escondidos atrás deles — achado real ao medir cruzando um
             token ou uma cobertura, onde a camada antiga (antes da
             camada de objetos/tokens) deixava o texto ilegível. */}
+        {/* Visão: depois dos tokens, antes de régua e medições — as ferramentas ficam por cima do escuro. */}
+        {paredesJogo && <CamadaParedesJogo {...paredesJogo} tam={TAM} />}
+        {visao && (
+          <CamadaVisao {...visao} tam={TAM}
+            caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />
+        )}
+        {/* Ping no escuro: por cima da sombra. O do narrador é ruído — ondas claras, sem o ponto. */}
+        {pingsExibidos && pingsExibidos.some((pg) => pg.escuro) && cVisivel("pings") && (
+          <g className="rv-camada-pings rv-camada-pings--escuro" pointerEvents="none">
+            {pingsExibidos.filter((pg) => pg.escuro).map((pg) => {
+              const p = hexParaPixel({ q: pg.q, r: pg.r }, TAM);
+              const cor = pg.ruido ? "#cfeff4" : pg.cor;
+              return (
+                <g key={pg.id} transform={`translate(${p.x} ${p.y})`} data-testid={pg.ruido ? "vtt-ruido" : undefined}
+                  className={`rv-ping${pg.proprio ? " rv-ping--proprio" : ""}${pg.ruido ? " rv-ping--ruido" : ""}`}>
+                  <circle r={8} fill="none" stroke={cor} strokeWidth="4" className="rv-ping-anel rv-ping-anel--1" />
+                  <circle r={8} fill="none" stroke={cor} strokeWidth="4" className="rv-ping-anel rv-ping-anel--2" />
+                  {pg.ruido
+                    ? <circle r={8} fill="none" stroke={cor} strokeWidth="4" className="rv-ping-anel rv-ping-anel--3" />
+                    : <circle r={6} fill={cor} className="rv-ping-nucleo" />}
+                </g>
+              );
+            })}
+          </g>
+        )}
+        {acima.size > 0 && (
+          <g className="rv-camada-tokens" data-testid="vtt-tokens-acima"
+            style={{
+              display: cVisivel("tokens") ? undefined : "none",
+              opacity: cAtenuacao("tokens"),
+              pointerEvents: ferramenta === "terreno" || ferramenta === "objetos" ? "none" : undefined,
+            }}>
+            {cena.tokens.filter((t) => acima.has(t.id)).map(desenharToken)}
+            {fantasmasDoArrasto}
+          </g>
+        )}
+        {portas && portas.portas.length > 0 && <CamadaPortas {...portas} zoom={zoom} tam={TAM} />}
         {/* ── Medições PERMANENTES (persistidas, de todos) ─────────
             Desenhadas ANTES da régua ativa: a que você está fazendo
             agora tem que ficar por cima das que já estavam lá. Traço
@@ -3475,7 +3509,7 @@ export function MapaHex({
               const pts = m.pontos.map((h) => hexParaPixel(h, TAM));
               const calc = medirNoMapa(m.pontos);
               const pFim = pts[pts.length - 1];
-              const texto = calc.metros === calc.custo ? `${calc.metros} m` : `${calc.metros} m · custo ${calc.custo}`;
+              const texto = calc.metros === calc.custo ? `${calc.metros} m` : `${calc.metros} m · custa ${calc.custo} m`;
               // Régua PRIVADA (0128) desenha com o mesmo traço, em
               // tracejado curto e com um prefixo no rótulo. Não é
               // decoração: se nada distingue, o autor não tem como
@@ -3554,7 +3588,7 @@ export function MapaHex({
           const meio = { x: (pOrigem.x + pAtual.x) / 2, y: (pOrigem.y + pAtual.y) / 2 };
           const texto = medicaoCalc.metros === medicaoCalc.custo
             ? `${medicaoCalc.metros} m`
-            : `${medicaoCalc.metros} m · custo ${medicaoCalc.custo}`;
+            : `${medicaoCalc.metros} m · custa ${medicaoCalc.custo} m`;
           const larguraTexto = Math.max(60, texto.length * 6.6 + 18);
           const segmentos = medicaoCalc.rota.segmentos;
           // O total fica na PONTA (junto do cursor), não no meio: com
@@ -3675,20 +3709,44 @@ export function MapaHex({
             onAlcaMoverPara={onAreaAlcaMover ?? (() => {})}
           />
         )}
+        {paredes && (
+          <CamadaParedes {...paredes} zoom={zoom} tam={TAM} pontoMundo={pontoMundo} />
+        )}
+        {conferir && (
+          <CamadaConferir {...conferir} zoom={zoom} tam={TAM} pontoMundo={pontoMundo}
+            caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />
+        )}
+        {/* Distância/custo do arraste, na ponta da trilha. Última camada do
+            mapa: paredes, portas, tokens e sombra nunca passam por cima.
+            Tamanho de tela fixo (o `scale` desfaz o zoom). */}
+        {arrasto && rotaPreview && (() => {
+          const ponta = hexParaPixel(arrasto.rota[arrasto.rota.length - 1], TAM);
+          const bloqueado = arrasto.celulasBloqueadas.length > 0;
+          const distancia = `${rotaPreview.distanciaTotal} m`;
+          return (
+            <g className="rv-rotulo-arrasto" data-testid="vtt-rotulo-arrasto" pointerEvents="none"
+              transform={`translate(${ponta.x} ${ponta.y - TAM}) scale(${1 / zoom})`}>
+              <foreignObject x={-200} y={-38} width={400} height={40} overflow="visible">
+                <div className="rv-mt rv-mt-naTela is-centro">
+                  <span className={`rv-mt-medida${!arrasto.destinoAlcancavel ? " is-ocupado" : bloqueado ? " is-ambar" : ""}`}>
+                    {!arrasto.destinoAlcancavel
+                      ? <>{distancia} · <b>Espaço ocupado</b></>
+                      : bloqueado
+                        ? <>{distancia} · <b>Caminho bloqueado</b></>
+                        : rotaPreview.custoTotal === rotaPreview.distanciaTotal
+                          ? distancia
+                          : `${distancia} · custa ${rotaPreview.custoTotal} m`}
+                  </span>
+                </div>
+              </foreignObject>
+            </g>
+          );
+        })()}
       </g>
     </svg>
 
-    {/* Dica de waypoint durante o arraste de token — mesmas classes
-        visuais do balão de instrução de Medir (`.rv-flutuante
-        .rv-submenu .rv-sub-info`, em `VttClient.tsx`), pra manter a
-        mesma linguagem visual sem precisar subir o estado `arrasto`
-        (local a este componente) pro pai. Nunca aparece ao mesmo
-        tempo que a de Medir — só existe enquanto um token está sendo
-        arrastado, e isso só acontece com "interagir" ativa. */}
-    {arrasto && (
-      <div className="rv-flutuante rv-submenu rv-dica-arrasto" role="status">
-        <span className="rv-sub-info">Q: adicionar ponto · Backspace: remover ponto · Esc: cancelar</span>
-      </div>
+    {aliados && aliados.lista.length > 0 && (
+      <SetasAliados aliados={aliados.lista} svgRef={svgRef} zoom={zoom} pan={pan} tam={TAM} onIr={aliados.onIr} />
     )}
 
     {/* Hint de mapa — HTML, fora do SVG, de propósito (ver comentário
@@ -4228,6 +4286,7 @@ function Token({
                   aria-valuemin={0} aria-valuemax={5} aria-valuenow={orientacaoExibida}
                   aria-valuetext={`Orientação ${orientacaoExibida + 1} de 6`}
                   style={{ cursor: emGestoDeRotacao ? "grabbing" : "grab" }}
+                  onMouseDown={semFocoNoClique}
                   onPointerDown={(e) => {
                     if (e.button !== 0) return;
                     onFecharCartao();

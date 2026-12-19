@@ -235,7 +235,7 @@ export function BarraMedir(p: PropsPainelMedir) {
     {p.resumo && <div className="rv-barra-contextual__trechos"><span className="jf-rot">Trechos</span>{p.resumo.trechos.map((metros, i) => <span key={i}>{i + 1}. {metros} m</span>)}{p.resumo.custo > p.resumo.metros && <strong>Terreno difícil · +{p.resumo.custo - p.resumo.metros} de custo</strong>}{p.resumo.atravessaBloqueio && <strong>O percurso atravessa terreno bloqueado</strong>}</div>}
     <p className="jf-desc">Arraste para medir · Q dobra · Backspace desfaz · Enter conclui</p>
   </>}>
-    <div className="rv-barra-contextual__resultado" role="status" aria-live="polite">{p.resumo ? <><strong>{p.resumo.metros}<small> m</small></strong><span>Custo {p.resumo.custo} · {p.resumo.trechos.length} trecho(s){p.dobras > 0 ? ` · ${p.dobras} dobra(s)` : ""}{p.resumo.atravessaBloqueio ? " · bloqueado" : ""}</span></> : <span>Arraste no mapa para medir</span>}</div>
+    <div className="rv-barra-contextual__resultado" role="status" aria-live="polite">{p.resumo ? <><strong>{p.resumo.metros}<small> m</small></strong><span>{p.resumo.custo !== p.resumo.metros ? `Custa ${p.resumo.custo} m · ` : ""}{p.resumo.trechos.length} trecho(s){p.dobras > 0 ? ` · ${p.dobras} dobra(s)` : ""}{p.resumo.atravessaBloqueio ? " · bloqueado" : ""}</span></> : <span>Arraste no mapa para medir</span>}</div>
   </CascaBarra>;
 }
 

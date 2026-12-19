@@ -27,6 +27,7 @@
  */
 
 import { type Hex, hexKey, hexParaPixel, hexPath } from "@/lib/vtt/hex";
+import { semFocoNoClique } from "./focoDoMapa";
 import { type RegiaoArea, type TipoArea, caminhoDaRegiao } from "../dominio/areaEfeito";
 import { type PontoAxial, axialParaMundo, metrosParaMundo, mundoParaAxial } from "../dominio/escalaMapa";
 
@@ -429,6 +430,7 @@ export function CapturaAreas({
               r={13} fill="transparent" role="slider" tabIndex={0}
               aria-label={a.rotulo} aria-valuetext={a.rotulo}
               style={{ cursor: "grab" }}
+              onMouseDown={semFocoNoClique}
               onPointerDown={(e) => { if (e.button === 0) { e.stopPropagation(); onAlcaPointerDown(a.id, e); } }}
               onPointerMove={onAlcaPointerMove}
               onPointerUp={onAlcaPointerUp}

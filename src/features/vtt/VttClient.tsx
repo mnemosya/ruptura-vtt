@@ -29,7 +29,7 @@ import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
-import { ChartPie, Crosshair, FilePlus, Minimize2 } from "lucide-react";
+import { ChartPie, Crosshair, DoorClosed, FilePlus, Hammer, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -56,6 +56,7 @@ import {
   decidirTrocaFerramenta, elementoEhEditavel, ferramentasParaPapel, interpretarAtalho, prepararRedo, prepararUndo, registrarComando,
 } from "./ferramentas/controlador";
 import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota } from "./dominio/movimento";
+import { usePosicoesEmMovimento } from "./mapa/usePosicoesEmMovimento";
 import { type ObjetoTatico, montarMapaTatico } from "./dominio/mapaTatico";
 import { PRESETS_OBJETO, valoresIniciaisDoPreset } from "./dominio/presetsObjeto";
 import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "@/lib/vtt/sceneStorage";
@@ -113,9 +114,20 @@ import {
   tokenOrigemDaAura,
 } from "./ferramentas/areasEstado";
 import { PainelAreas } from "./shell/PainelAreas";
-import { BarraAnotar, BarraMedir, BarraMarcar, BarraTerreno } from "./shell/BarrasContextuais";
+import { BarraAnotar, BarraMedir, BarraMarcar } from "./shell/BarrasContextuais";
 import { useOrdemCamadas } from "./ferramentas/camadasPreferencias";
-import { PainelObjetos, type AjustePdObjeto } from "./shell/PainelObjetos";
+import { categoriaDoPd, PainelObjetos, type AjustePdObjeto } from "./shell/PainelObjetos";
+import { MenuAncorado } from "./painel/ui/MenuAncorado";
+import { GavetaMontar, categoriaDaPeca, primeiraPeca, type CategoriaMontar, type PecaMontar } from "./shell/GavetaMontar";
+import { useParedesDaCena } from "./shell/useParedesDaCena";
+import type { ModoTraco, PecaEstrutura } from "./mapa/CamadaParedes";
+import {
+  type AberturaParede, comprimentoTrecho, type EstadoPorta, LARGURA_PADRAO_ABERTURA, type TipoTraco,
+} from "./dominio/paredes";
+import {
+  acharFrestas, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, paraMundo, portasNoMapa, portasVistas,
+  segmentosQueTapam, unirFresta,
+} from "./dominio/visao";
 import { ColocarImagem } from "./shell/ColocarImagem";
 import { useImagensDaCena } from "./shell/useImagensDaCena";
 import { type ModoMedicao } from "./shell/PainelMedir";
@@ -176,6 +188,7 @@ import "./turnos/trilha-compacta.css";
 import "./tema/janelas-f.css";
 import "./tema/janela-dados.css";
 import "./tema/janela-medir-marcar.css";
+import "./tema/gaveta-montar.css";
 import "./tema/janela-anotacoes-areas.css";
 import "./tema/area-compacta.css";
 import "./tema/barras-contextuais.css";
@@ -505,6 +518,28 @@ export function VttClient({
   const [modoTerreno, setModoTerreno] = useState<TipoTerreno | null>("dificil");
   const gestoTerrenoRef = useRef<Map<string, { hex: Hex; tipoAntes: TipoTerreno | null }> | null>(null);
   const [presetObjeto, setPresetObjeto] = useState<PresetObjeto>("caixa");
+  // Peça de Estrutura armada no Montar (parede, grade, porta, janela): a
+  // ferramenta continua "objetos", e a camada de paredes toma o clique.
+  const [estruturaArmada, setEstruturaArmada] = useState<Extract<PecaMontar, { tipo: "traco" | "abertura" }> | null>(null);
+  const [modoTraco, setModoTraco] = useState<ModoTraco>("pontos");
+  const [imaParede, setImaParede] = useState(true);
+  const [larguraVao, setLarguraVao] = useState(LARGURA_PADRAO_ABERTURA);
+  // Conferir do Montar: aberto, Planta, olho de teste e a fresta da vez.
+  // Tudo some ao fechar o Montar — o olho não é peça da cena.
+  const [conferirAberto, setConferirAberto] = useState(false);
+  /** Selecionar do Montar: nenhuma peça na mão, o clique pega o que está no mapa. */
+  const [selecionarAberto, setSelecionarAberto] = useState(false);
+  const [plantaLigada, setPlantaLigada] = useState(false);
+  const [olhoLigado, setOlhoLigado] = useState(false);
+  const [olhoTeste, setOlhoTeste] = useState<PontoAxial | null>(null);
+  const [frestaAtual, setFrestaAtual] = useState(0);
+  const [paredeSelecionadaId, setParedeSelecionadaIdBruto] = useState<string | null>(null);
+  const [aberturaSelecionadaId, setAberturaSelecionadaIdBruto] = useState<string | null>(null);
+  // Uma seleção de Estrutura por vez: parede/grade OU abertura.
+  const setParedeSelecionadaId = useCallback((id: string | null) => { setParedeSelecionadaIdBruto(id); if (id) setAberturaSelecionadaIdBruto(null); }, []);
+  const setAberturaSelecionadaId = useCallback((id: string | null) => { setAberturaSelecionadaIdBruto(id); if (id) setParedeSelecionadaIdBruto(null); }, []);
+  /** Última peça armada em cada categoria do Montar — voltar à categoria rearma ela. */
+  const ultimaPecaMontar = useRef<Partial<Record<CategoriaMontar, PecaMontar>>>({});
   const [encaixarObjetosNaGrade, setEncaixarObjetosNaGrade] = useState(true);
   const [destinoObjeto, setDestinoObjeto] = useState<{ id: string; celulas: Hex[]; deslocamento: PontoAxial; rotacao: number } | null>(null);
   const [ajusteDoGesto, setAjusteDoGesto] = useState<AjustePdObjeto>();
@@ -779,6 +814,7 @@ export function VttClient({
   // `aplicarMovimentosVisuais` abaixo, nunca por `setMovimentosVisuais`
   // direto, pra manter os dois coerentes.
   const movimentosVisuaisRef = useRef<Map<string, MovimentoVisualToken>>(new Map());
+  const onAnimacaoConcluidaRef = useRef<(tokenId: string, movementId: string, destino?: Hex) => void>(() => {});
   const aplicarMovimentosVisuais = useCallback((proximo: Map<string, MovimentoVisualToken>) => {
     movimentosVisuaisRef.current = proximo;
     setMovimentosVisuais(proximo);
@@ -1197,12 +1233,149 @@ export function VttClient({
   // `vtt_tokens_select`, migration 0065: `visivel or is_campaign_owner`)
   // — uma linha oculta nem chega em `estadoCena.tokens` pra um jogador,
   // então não há filtro de visibilidade a refazer aqui.
+  const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null);
+  const frestas = useMemo(() => acharFrestas(paredesCena.paredes), [paredesCena.paredes]);
+  const frestaDaVez = frestas.length ? Math.min(frestaAtual, frestas.length - 1) : 0;
+  // Fechar o Montar leva junto o Conferir: Planta e olho de teste não ficam na mesa.
+  useEffect(() => {
+    if (ehNarrador && (ferramenta === "terreno" || ferramenta === "objetos")) return;
+    setConferirAberto(false);
+    setPlantaLigada(false);
+    setOlhoLigado(false);
+    setOlhoTeste(null);
+  }, [ehNarrador, ferramenta]);
+  // ── Visão (por cena) ─────────────────────────────────────────────
+  // Jogador vê pelos próprios tokens; tokens fora da vista nem chegam ao
+  // mapa, ao cartão ou à trilha. Narrador vê tudo, com sombra no que
+  // nenhum PJ vê, ou "vê como" um personagem. Durante o arrasto a
+  // visão não muda; solto o token, ela anda junto com ele.
+  const [verComoId, setVerComoId] = useState<string | null>(null);
+  const [chipVisao, setChipVisao] = useState<HTMLButtonElement | null>(null);
+  const [menuVisaoAberto, setMenuVisaoAberto] = useState(false);
+  const segmentosVisao = useMemo(
+    () => segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas),
+    [paredesCena.paredes, paredesCena.aberturas],
+  );
+  const verComo = paredesCena.visaoLigada && ehNarrador && verComoId
+    ? (estadoCena?.tokens ?? []).find((t) => t.id === verComoId) ?? null : null;
+  // Jogador: até a primeira leitura das paredes chegar, não se sabe se a
+  // visão está ligada — fica tudo escuro, só os próprios tokens à vista.
+  const aguardandoVisao = !ehNarrador && !paredesCena.carregado;
+  const visaoAtiva = paredesCena.visaoLigada || aguardandoVisao;
+  const vistaDeJogador = visaoAtiva && (!ehNarrador || verComo !== null);
+  const fontesVisao = useMemo(() => {
+    if (!visaoAtiva) return null;
+    const todos = estadoCena?.tokens ?? [];
+    if (verComo) return [verComo];
+    if (ehNarrador) return todos.filter((t) => t.lado === "pj");
+    return todos.filter((t) => t.podeControlar === true || (!!t.characterId && controlledCharacterIds.includes(t.characterId)));
+  }, [visaoAtiva, estadoCena?.tokens, verComo, ehNarrador, controlledCharacterIds]);
+  /** O que a conta da visão usa: nada enquanto se espera a leitura. */
+  const fontesCalculo = aguardandoVisao ? [] : fontesVisao;
+  const { celulas: celulasEmMovimento, posicaoViva } = usePosicoesEmMovimento(
+    movimentosVisuais, visaoAtiva, (id, movementId, destino) => onAnimacaoConcluidaRef.current(id, movementId, destino),
+  );
+  /** De onde o token vê (e é visto) agora: a célula por onde está passando, ou a posição salva. */
+  const lugarNaVisao = useCallback((t: { id: string; q: number; r: number; offsetQ: number; offsetR: number }) => {
+    const mov = movimentosVisuais.get(t.id);
+    return mov ? celulasEmMovimento.get(t.id) ?? mov.rota[0] : { q: t.q + t.offsetQ, r: t.r + t.offsetR };
+  }, [movimentosVisuais, celulasEmMovimento]);
+  const tokensVistos = useMemo(() => {
+    if (!vistaDeJogador || !fontesVisao) return null;
+    if (aguardandoVisao) return new Set(fontesVisao.map((t) => t.id));
+    const comCentro = (t: { id: string; q: number; r: number; offsetQ: number; offsetR: number }) =>
+      ({ id: t.id, centro: paraMundo(lugarNaVisao(t)) });
+    return alvosVistos(fontesVisao.map(comCentro), (estadoCena?.tokens ?? []).map(comCentro), segmentosVisao);
+  }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao]);
+  // Ver como some junto com a visão ou com o token.
+  useEffect(() => {
+    if (verComoId && !verComo) setVerComoId(null);
+  }, [verComoId, verComo]);
+  // Área explorada: o que as fontes veem entra para o grupo, inclusive o
+  // que só se viu de passagem. Manda em lotes, no máximo um a cada 300 ms.
+  const larguraCena = estadoCena?.cena.largura ?? 0;
+  const alturaCena = estadoCena?.cena.altura ?? 0;
+  const celulasCena = useMemo(() => celulasDaCena(larguraCena, alturaCena), [larguraCena, alturaCena]);
+  const caixaCena = useMemo(() => caixaDasCelulas(celulasCena), [celulasCena]);
+  const chaveFontes = (fontesCalculo ?? []).map((t) => { const l = lugarNaVisao(t); return `${l.q},${l.r}`; }).join(";");
+  /** O que as fontes veem agora, como "q,r" — para o ruído; o explorado usa a mesma conta. */
+  const celulasVistasAgora = useMemo(() => {
+    if (!chaveFontes || !celulasCena.length) return null;
+    const fontes = chaveFontes.split(";").map((k) => {
+      const [q, r] = k.split(",").map(Number);
+      return paraMundo({ q, r });
+    });
+    return new Set(celulasVistas(fontes, celulasCena, segmentosVisao, caixaCena));
+  }, [chaveFontes, celulasCena, caixaCena, segmentosVisao]);
+  const pingsNoEscuro = vistaDeJogador ? celulasVistasAgora : null;
+  const marcarExplorado = paredesCena.marcarExplorado;
+  // Depois de "esquecer", o que os personagens veem agora volta na hora.
+  const exploradoVazio = paredesCena.explorado.size === 0;
+  const aExplorarRef = useRef({ celulas: new Set<string>(), espera: 0 });
+  useEffect(() => () => {
+    window.clearTimeout(aExplorarRef.current.espera);
+    aExplorarRef.current = { celulas: new Set(), espera: 0 };
+  }, [marcarExplorado]);
+  useEffect(() => {
+    if (!celulasVistasAgora) return;
+    const lote = aExplorarRef.current;
+    for (const k of celulasVistasAgora) lote.celulas.add(k);
+    if (lote.espera) return;
+    lote.espera = window.setTimeout(() => {
+      lote.espera = 0;
+      const celulas = [...lote.celulas];
+      lote.celulas.clear();
+      void marcarExplorado(celulas);
+    }, 300);
+  }, [celulasVistasAgora, marcarExplorado, exploradoVazio]);
+
+  // Portas no jogo: o jogador só vê as que alguém do grupo vê ou já viu,
+  // e nunca as secretas. O narrador vê todas.
+  const portasCena = useMemo(() => portasNoMapa(paredesCena.paredes, paredesCena.aberturas), [paredesCena.paredes, paredesCena.aberturas]);
+  const portasMostradas = useMemo(() => {
+    const semSecretas = vistaDeJogador || !ehNarrador ? portasCena.filter((p) => p.abertura.estado !== "secreta") : portasCena;
+    if (!fontesCalculo || !vistaDeJogador) return semSecretas;
+    const fontes = fontesCalculo.map((t) => paraMundo(lugarNaVisao(t)));
+    return portasVistas(fontes, semSecretas, segmentosVisao, paredesCena.explorado);
+  }, [portasCena, vistaDeJogador, ehNarrador, fontesCalculo, segmentosVisao, paredesCena.explorado, lugarNaVisao]);
+  // Grupo nunca se perde: os outros PJs aparecem mesmo fora da vista.
+  const aliadosVisao = useMemo(() => {
+    if (!fontesVisao || !vistaDeJogador) return null;
+    const proprios = new Set(fontesVisao.map((t) => t.id));
+    return (estadoCena?.tokens ?? [])
+      .filter((t) => t.lado === "pj" && !proprios.has(t.id))
+      .map((t) => ({
+        id: t.id, nome: t.nome, sigla: t.sigla || t.nome.slice(0, 2).toUpperCase(),
+        pos: { q: t.q + t.offsetQ, r: t.r + t.offsetR },
+      }));
+  }, [fontesVisao, vistaDeJogador, estadoCena?.tokens]);
+  const tokensAcimaDoEscuro = useMemo(
+    () => new Set([...(vistaDeJogador ? fontesVisao ?? [] : []), ...(aliadosVisao ?? [])].map((t) => t.id)),
+    [vistaDeJogador, fontesVisao, aliadosVisao],
+  );
+  const [menuPorta, setMenuPorta] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  // Esc volta a ver tudo — em captura, antes de quem fecha ferramentas.
+  useEffect(() => {
+    if (!verComoId) return;
+    const ouvir = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setVerComoId(null);
+    };
+    window.addEventListener("keydown", ouvir, true);
+    return () => window.removeEventListener("keydown", ouvir, true);
+  }, [verComoId]);
+
   const tokensApresentacao = useMemo(
     // `(t) => …` e não `map(tokenApresentacaoDe)`: passar a função nua
     // entregaria o ÍNDICE do `map` no segundo parâmetro, que agora é o
     // mapa de URLs assinadas.
-    () => (estadoCena?.tokens ?? []).map((t) => tokenApresentacaoDe(t, imgs.urls)),
-    [estadoCena, imgs.urls],
+    () => (estadoCena?.tokens ?? [])
+      .filter((t) => !tokensVistos || tokensVistos.has(t.id) || t.lado === "pj")
+      .map((t) => tokenApresentacaoDe(t, imgs.urls)),
+    [estadoCena, imgs.urls, tokensVistos],
   );
   const tokenPorId = useMemo(() => new Map(tokensApresentacao.map((t) => [t.id, t])), [tokensApresentacao]);
   const idsTargetsVisiveis = useMemo(() => new Set(tokenPorId.keys()), [tokenPorId]);
@@ -1431,6 +1604,7 @@ export function VttClient({
 
   // ── Seleção (único + shift-click múltiplo + caixa) ────────────────
   const onSelecionarToken = useCallback((id: string, aditivo: boolean) => {
+    setObjetoSelecionadoId(null);
     if (!aditivo) {
       setSelecionadosIds(new Set([id]));
       setSelecionadoId(id);
@@ -1446,9 +1620,11 @@ export function VttClient({
   // invalidaria memo e efeito de quem depende dele lá dentro.
   const idsSelecionadosLista = useMemo(() => [...selecionadosIds], [selecionadosIds]);
   const onSelecionarCaixa = useCallback((ids: string[], aditivo: boolean) => {
+    if (ferramenta === "interagir" || selecionarAberto) setObjetoSelecionadoId(null);
+    if (selecionarAberto) { setParedeSelecionadaIdBruto(null); setAberturaSelecionadaIdBruto(null); }
     setSelecionadoId(ids[ids.length - 1] ?? null);
     setSelecionadosIds((s) => (aditivo ? new Set([...s, ...ids]) : new Set(ids)));
-  }, []);
+  }, [ferramenta, selecionarAberto]);
 
   // ── Movimento ──────────────────────────────────────────────────
   const executarComando = useCallback((cmd: Comando) => {
@@ -1581,6 +1757,7 @@ export function VttClient({
     novo.delete(tokenId);
     aplicarMovimentosVisuais(novo);
   }, [aplicarMovimentosVisuais]);
+  useEffect(() => { onAnimacaoConcluidaRef.current = onAnimacaoConcluida; }, [onAnimacaoConcluida]);
 
   // Recebido de OUTRO cliente via broadcast — nunca do próprio autor
   // (o canal não usa `self: true`); a checagem de `autorId` abaixo é
@@ -3431,7 +3608,7 @@ export function VttClient({
    * precise receber ref nenhum por prop.
    */
   const ferramentasRef = useRef<HTMLElement | null>(null);
-  const botaoTerrenoRef = useRef<HTMLButtonElement>(null);
+  const botaoMontarRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const barra = ferramentasRef.current;
     const mesa = barra?.closest<HTMLElement>(".rv-mesa");
@@ -4651,6 +4828,203 @@ export function VttClient({
 
   // Desenhos e textos compartilham a camada, mas nunca o estado dos sinais de Marcar.
   const anotacoesCena = useAnotacoesDaCena(campaignId, estadoCena?.cena.id ?? null);
+  useEffect(() => { setParedeSelecionadaId(null); setAberturaSelecionadaId(null); }, [estadoCena?.cena.id, ferramenta, setParedeSelecionadaId, setAberturaSelecionadaId]);
+  const paredeSelecionada = paredesCena.paredes.find((p) => p.id === paredeSelecionadaId) ?? null;
+  const aberturaSelecionada = paredesCena.aberturas.find((a) => a.id === aberturaSelecionadaId) ?? null;
+
+  type DadosAbertura = Pick<AberturaParede, "tipo" | "segmento" | "t" | "larguraM" | "estado">;
+  const dadosDaAbertura = (a: AberturaParede): DadosAbertura => ({ tipo: a.tipo, segmento: a.segmento, t: a.t, larguraM: a.larguraM, estado: a.estado });
+
+  /** Toda escrita de parede entra no histórico: desfazer tira, refazer põe de volta. */
+  const criarParedeComHistorico = useCallback(async (pontos: PontoAxial[], tipo: TipoTraco) => {
+    const r = await paredesCena.criar(pontos, tipo);
+    if (!r.ok || !usuarioId) return;
+    const atual = { id: r.dados.id };
+    executarComando({
+      rotulo: tipo === "grade" ? "Traçar grade" : "Traçar parede",
+      autorId: usuarioId,
+      desfazer: async () => {
+        const linha = paredesCena.paredesRef.current.find((p) => p.id === atual.id);
+        if (linha) await paredesCena.remover(linha.id, linha.revision);
+      },
+      executar: async () => {
+        const novo = await paredesCena.criar(pontos, tipo);
+        if (novo.ok) atual.id = novo.dados.id;
+      },
+    });
+  }, [paredesCena.criar, paredesCena.remover, paredesCena.paredesRef, executarComando, usuarioId]);
+
+  /** Tirar a parede leva os vãos dela junto; desfazer devolve os dois. */
+  const removerParedeComHistorico = useCallback(async (id: string) => {
+    const linha = paredesCena.paredesRef.current.find((p) => p.id === id);
+    if (!linha) return;
+    const vaos = paredesCena.aberturasRef.current.filter((a) => a.paredeId === id).map(dadosDaAbertura);
+    const r = await paredesCena.remover(linha.id, linha.revision);
+    if (!r.ok || !usuarioId) return;
+    setParedeSelecionadaId(null);
+    const dados = { tipo: linha.tipo, pontos: linha.pontos, bloqueia: linha.bloqueiaMovimento };
+    const atual = { id: linha.id };
+    executarComando({
+      rotulo: linha.tipo === "grade" ? "Tirar grade" : "Tirar parede",
+      autorId: usuarioId,
+      executar: async () => {
+        const l = paredesCena.paredesRef.current.find((p) => p.id === atual.id);
+        if (l) await paredesCena.remover(l.id, l.revision);
+      },
+      desfazer: async () => {
+        const novo = await paredesCena.criar(dados.pontos, dados.tipo, dados.bloqueia);
+        if (!novo.ok) return;
+        atual.id = novo.dados.id;
+        for (const v of vaos) await paredesCena.criarAbertura({ paredeId: novo.dados.id, ...v });
+      },
+    });
+  }, [paredesCena.criar, paredesCena.remover, paredesCena.criarAbertura, paredesCena.paredesRef, paredesCena.aberturasRef, executarComando, usuarioId, setParedeSelecionadaId]);
+
+  /** Unir: a ponta solta da fresta da vez vai até onde devia encostar. Desfaz devolvendo os pontos. */
+  const unirFrestaComHistorico = useCallback(async () => {
+    const f = frestas[frestaDaVez];
+    const linha = f && paredesCena.paredesRef.current.find((p) => p.id === f.paredeId);
+    if (!f || !linha) return;
+    const antes = linha.pontos;
+    const depois = unirFresta(linha, f);
+    const r = await paredesCena.atualizar(linha.id, linha.revision, { pontos: depois });
+    if (!r.ok || !usuarioId) return;
+    const aplicar = async (pontos: PontoAxial[]) => {
+      const l = paredesCena.paredesRef.current.find((p) => p.id === linha.id);
+      if (l) await paredesCena.atualizar(l.id, l.revision, { pontos });
+    };
+    executarComando({
+      rotulo: "Unir fresta",
+      autorId: usuarioId,
+      executar: () => aplicar(depois),
+      desfazer: () => aplicar(antes),
+    });
+  }, [frestas, frestaDaVez, paredesCena.atualizar, paredesCena.paredesRef, executarComando, usuarioId]);
+
+  /** Quina ou corpo arrastado no mapa. Desfazer devolve os pontos de antes. */
+  const editarPontosParedeComHistorico = useCallback(async (id: string, pontos: PontoAxial[]) => {
+    const linha = paredesCena.paredesRef.current.find((p) => p.id === id);
+    if (!linha) return;
+    const antes = linha.pontos;
+    const r = await paredesCena.atualizar(linha.id, linha.revision, { pontos });
+    if (!r.ok || !usuarioId) return;
+    const aplicar = async (pts: PontoAxial[]) => {
+      const l = paredesCena.paredesRef.current.find((p) => p.id === id);
+      if (l) await paredesCena.atualizar(l.id, l.revision, { pontos: pts });
+    };
+    executarComando({
+      rotulo: linha.tipo === "grade" ? "Ajustar grade" : "Ajustar parede",
+      autorId: usuarioId,
+      executar: () => aplicar(pontos),
+      desfazer: () => aplicar(antes),
+    });
+  }, [paredesCena.atualizar, paredesCena.paredesRef, executarComando, usuarioId]);
+
+  const bloqueioParedeComHistorico = useCallback(async (id: string, bloqueia: boolean) => {
+    const linha = paredesCena.paredesRef.current.find((p) => p.id === id);
+    if (!linha) return;
+    const r = await paredesCena.atualizar(linha.id, linha.revision, { bloqueiaMovimento: bloqueia });
+    if (!r.ok || !usuarioId) return;
+    const aplicar = async (v: boolean) => {
+      const l = paredesCena.paredesRef.current.find((p) => p.id === id);
+      if (l) await paredesCena.atualizar(l.id, l.revision, { bloqueiaMovimento: v });
+    };
+    executarComando({
+      rotulo: bloqueia ? "Parede bloqueia passagem" : "Parede deixa passar",
+      autorId: usuarioId,
+      executar: () => aplicar(bloqueia),
+      desfazer: () => aplicar(!bloqueia),
+    });
+  }, [paredesCena.atualizar, paredesCena.paredesRef, executarComando, usuarioId]);
+
+  // ── Vãos (porta, janela): mesmo histórico ─────────────────────────────
+  const criarAberturaComHistorico = useCallback(async (paredeId: string, dados: DadosAbertura) => {
+    const r = await paredesCena.criarAbertura({ paredeId, ...dados });
+    if (!r.ok) return;
+    setAberturaSelecionadaId(r.dados.id);
+    if (!usuarioId) return;
+    const atual = { id: r.dados.id };
+    executarComando({
+      rotulo: dados.tipo === "porta" ? "Abrir porta na parede" : "Abrir janela na parede",
+      autorId: usuarioId,
+      desfazer: async () => {
+        const a = paredesCena.aberturasRef.current.find((x) => x.id === atual.id);
+        if (a) await paredesCena.removerAbertura(a.id, a.revision);
+      },
+      executar: async () => {
+        const novo = await paredesCena.criarAbertura({ paredeId, ...dados });
+        if (novo.ok) atual.id = novo.dados.id;
+      },
+    });
+  }, [paredesCena.criarAbertura, paredesCena.removerAbertura, paredesCena.aberturasRef, executarComando, usuarioId, setAberturaSelecionadaId]);
+
+  const removerAberturaComHistorico = useCallback(async (id: string) => {
+    const a = paredesCena.aberturasRef.current.find((x) => x.id === id);
+    if (!a) return;
+    const r = await paredesCena.removerAbertura(a.id, a.revision);
+    if (!r.ok || !usuarioId) return;
+    setAberturaSelecionadaId(null);
+    const dados = dadosDaAbertura(a);
+    const atual = { id: a.id };
+    executarComando({
+      rotulo: a.tipo === "porta" ? "Tirar porta" : "Tirar janela",
+      autorId: usuarioId,
+      executar: async () => {
+        const x = paredesCena.aberturasRef.current.find((y) => y.id === atual.id);
+        if (x) await paredesCena.removerAbertura(x.id, x.revision);
+      },
+      desfazer: async () => {
+        const novo = await paredesCena.criarAbertura({ paredeId: a.paredeId, ...dados });
+        if (novo.ok) atual.id = novo.dados.id;
+      },
+    });
+  }, [paredesCena.criarAbertura, paredesCena.removerAbertura, paredesCena.aberturasRef, executarComando, usuarioId, setAberturaSelecionadaId]);
+
+  const editarAberturaComHistorico = useCallback(async (id: string, patch: { t?: number; larguraM?: number; estado?: EstadoPorta }) => {
+    const a = paredesCena.aberturasRef.current.find((x) => x.id === id);
+    if (!a) return;
+    const antes = { ...(patch.t !== undefined ? { t: a.t } : {}), ...(patch.larguraM !== undefined ? { larguraM: a.larguraM } : {}), ...(patch.estado !== undefined && a.estado ? { estado: a.estado } : {}) };
+    const r = await paredesCena.atualizarAbertura(a.id, a.revision, patch);
+    if (!r.ok || !usuarioId) return;
+    const aplicar = async (valor: typeof patch) => {
+      const x = paredesCena.aberturasRef.current.find((y) => y.id === id);
+      if (x) await paredesCena.atualizarAbertura(x.id, x.revision, valor);
+    };
+    executarComando({
+      rotulo: patch.estado ? "Estado da porta" : "Ajustar vão",
+      autorId: usuarioId,
+      executar: () => aplicar(patch),
+      desfazer: () => aplicar(antes),
+    });
+  }, [paredesCena.atualizarAbertura, paredesCena.aberturasRef, executarComando, usuarioId]);
+
+  /** Largura pelo passo da fita: cabe no trecho e o centro recua para dentro. */
+  const larguraDaAberturaSelecionada = useCallback((m: number) => {
+    const a = aberturaSelecionada;
+    const w = a && paredesCena.paredesRef.current.find((p) => p.id === a.paredeId);
+    if (!a || !w) return;
+    const l = comprimentoTrecho(w, a.segmento);
+    const larguraM = Math.min(m, l);
+    const meia = larguraM / 2 / l;
+    void editarAberturaComHistorico(a.id, { larguraM, t: Math.max(meia, Math.min(1 - meia, a.t)) });
+  }, [aberturaSelecionada, paredesCena.paredesRef, editarAberturaComHistorico]);
+
+  // Seleção de Estrutura: Esc solta (antes de fechar o Montar); Delete tira.
+  useEffect(() => {
+    if (!paredeSelecionadaId && !aberturaSelecionadaId) return;
+    const ouvir = (e: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]') || elementoEhEditavel(document.activeElement as HTMLElement | null)) return;
+      if (e.key === "Escape") { setParedeSelecionadaId(null); setAberturaSelecionadaId(null); }
+      else if (e.key === "Delete" || e.key === "Backspace") {
+        if (aberturaSelecionadaId) void removerAberturaComHistorico(aberturaSelecionadaId);
+        else if (paredeSelecionadaId) void removerParedeComHistorico(paredeSelecionadaId);
+      } else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", ouvir, true);
+    return () => window.removeEventListener("keydown", ouvir, true);
+  }, [paredeSelecionadaId, aberturaSelecionadaId, removerParedeComHistorico, removerAberturaComHistorico, setParedeSelecionadaId, setAberturaSelecionadaId]);
   const marcadores = useMarcadoresDaCampanha(campaignId);
   const [anotacaoSelecionadaId, setAnotacaoSelecionadaId] = useState<string | null>(null);
   const [pontoTextoPendente, setPontoTextoPendente] = useState<PontoAxial | null>(null);
@@ -4854,7 +5228,7 @@ export function VttClient({
   // usuário); some sozinho depois de ~2s via `setTimeout` local — nunca
   // fica esperando outro evento pra desaparecer.
   const PING_EXIBICAO_MS = 2000;
-  const [pingsAtivos, setPingsAtivos] = useState<Map<string, { id: string; q: number; r: number; autorId: string }>>(new Map());
+  const [pingsAtivos, setPingsAtivos] = useState<Map<string, { id: string; q: number; r: number; autorId: string; narrador: boolean }>>(new Map());
   const pingsTimeoutRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   /**
@@ -4934,7 +5308,7 @@ export function VttClient({
     const unsubscribe = subscribeToVttPing({
       campaignId, sceneId,
       onPing: (e) => {
-        setPingsAtivos((m) => { const novo = new Map(m); novo.set(e.autorId, { id: e.id, q: e.q, r: e.r, autorId: e.autorId }); return novo; });
+        setPingsAtivos((m) => { const novo = new Map(m); novo.set(e.autorId, { id: e.id, q: e.q, r: e.r, autorId: e.autorId, narrador: e.narrador }); return novo; });
         const timers = pingsTimeoutRef.current;
         const anterior = timers.get(e.autorId);
         if (anterior) clearTimeout(anterior);
@@ -4957,9 +5331,15 @@ export function VttClient({
     };
   }, [campaignId, estadoCena?.cena.id, centralizarCameraEmHex]);
 
-  const pingsExibidos = useMemo(() => [...pingsAtivos.values()].map((p) => ({
-    id: p.id, q: p.q, r: p.r, cor: p.autorId === usuarioId ? "#00d4ff" : "#f5a200", proprio: p.autorId === usuarioId,
-  })), [pingsAtivos, usuarioId]);
+  // Na vista de jogador, ping fora do que se vê agora fica por cima do
+  // escuro; o do narrador vira ruído — ondas sem o ponto.
+  const pingsExibidos = useMemo(() => [...pingsAtivos.values()].map((p) => {
+    const escuro = !!pingsNoEscuro && !pingsNoEscuro.has(`${p.q},${p.r}`);
+    return {
+      id: p.id, q: p.q, r: p.r, cor: p.autorId === usuarioId ? "#00d4ff" : "#f5a200", proprio: p.autorId === usuarioId,
+      escuro, ruido: escuro && p.narrador,
+    };
+  }), [pingsAtivos, usuarioId, pingsNoEscuro]);
 
   const onPingCelula = useCallback((h: Hex, foco = false) => {
     if (!estadoCena) return;
@@ -5013,7 +5393,13 @@ export function VttClient({
       if (ehNarrador) {
         itens.push(
           { id: "editar-objeto", rotulo: "Editar objeto", icone: <Pencil size={14} />, desabilitado: salvandoEdicaoObjeto,
-            onSelecionar: () => { trocarFerramenta("objetos"); selecionarObjetoNoMapa(obj.id); iniciarEdicaoObjetoSelecionado(obj.id); } },
+            onSelecionar: () => {
+              // Só a janela: nenhuma peça na mão, e fechar volta para Interagir.
+              armarPeca({ tipo: "selecionar" });
+              selecionarObjetoNoMapa(obj.id);
+              iniciarEdicaoObjetoSelecionado(obj.id);
+              objetoAbertoPeloMenu.current = true;
+            } },
           { id: "travar-objeto", rotulo: obj.travado ? "Destravar objeto" : "Travar objeto", icone: obj.travado ? <Unlock size={14} /> : <Lock size={14} />,
             desabilitado: salvandoEdicaoObjeto, onSelecionar: () => alternarTravamentoObjetoSelecionado(obj.id) },
         );
@@ -5784,10 +6170,17 @@ export function VttClient({
     };
   }, [ehNarrador, ancoraParaImagem, pontoAxialDoEvento]);
 
+  const objetoAbertoPeloMenu = useRef(false);
   const selecionarObjetoNoMapa = useCallback((id: string) => {
+    objetoAbertoPeloMenu.current = false;
     setRascunhoEdicaoObjeto(null);
     setDeltaPdObjeto("");
     setObjetoSelecionadoId(id);
+    // Uma coisa por vez: Delete apaga o que está selecionado.
+    setParedeSelecionadaIdBruto(null);
+    setAberturaSelecionadaIdBruto(null);
+    setSelecionadosIds(new Set());
+    setSelecionadoId(null);
   }, []);
 
   const excluirObjetoSelecionado = useCallback(() => {
@@ -6203,7 +6596,7 @@ export function VttClient({
       if (!acao) return;
       if (acao.tipo === "ferramenta") trocarFerramenta(acao.id);
       else if (acao.tipo === "cancelar") {
-        if (ferramenta === "terreno") {
+        if (ferramenta === "terreno" || (ferramenta === "objetos" && objetoSelecionadoId === null)) {
           trocarFerramenta("interagir");
           return;
         }
@@ -6232,7 +6625,7 @@ export function VttClient({
     }
     window.addEventListener("keydown", ouvir);
     return () => window.removeEventListener("keydown", ouvir);
-  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, enquadrarMapa]);
+  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, objetoSelecionadoId, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, enquadrarMapa]);
 
   // Ferramenta ativa some da barra (ex.: papel mudou) — nunca fica presa numa ferramenta invisível. Passa por `trocarFerramenta` como qualquer outra troca — nunca um `setFerramenta` divergente.
   useEffect(() => { if (!ferramentasDisponiveis.includes(ferramenta)) trocarFerramenta("interagir"); }, [ferramentasDisponiveis, ferramenta, trocarFerramenta]);
@@ -6318,8 +6711,53 @@ export function VttClient({
 
   const ferramentasDeTodos = ferramentasDisponiveis.filter((id) =>
     !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas"].includes(id));
-  const ferramentasDoNarrador = (["terreno", "objetos", "marcadores"] as FerramentaId[])
+  const ferramentasDoNarrador = (["marcadores"] as FerramentaId[])
     .filter((id) => ferramentasDisponiveis.includes(id));
+  // MONTAR: um botão só para Terreno e Objetos. As duas continuam sendo
+  // as ferramentas que o mapa entende; a gaveta escolhe entre elas.
+  const montarAtivo = ehNarrador && (ferramenta === "terreno" || ferramenta === "objetos");
+  const pecaMontar: PecaMontar = ferramenta === "terreno"
+    ? { tipo: "terreno", modo: modoTerreno }
+    : conferirAberto ? { tipo: "conferir" }
+    : selecionarAberto ? { tipo: "selecionar" }
+      : estruturaArmada ?? { tipo: "objeto", preset: presetObjeto };
+  const objetoAberto = ehNarrador && ferramenta === "objetos" && !!estadoCena?.objetos.some((o) => o.id === objetoSelecionadoId);
+  const conferindo = montarAtivo && ferramenta === "objetos" && conferirAberto;
+  const selecionando = montarAtivo && ferramenta === "objetos" && selecionarAberto;
+  const estruturaNoMapa: PecaEstrutura | null = !(montarAtivo && ferramenta === "objetos" && estruturaArmada) ? null
+    : estruturaArmada.tipo === "traco" ? estruturaArmada
+      : { tipo: "abertura", abertura: estruturaArmada.abertura, larguraM: larguraVao };
+  const armarPeca = (peca: PecaMontar) => {
+    ultimaPecaMontar.current[categoriaDaPeca(peca)] = peca;
+    setConferirAberto(peca.tipo === "conferir");
+    setSelecionarAberto(peca.tipo === "selecionar");
+    setParedeSelecionadaIdBruto(null);
+    setAberturaSelecionadaIdBruto(null);
+    if (peca.tipo === "conferir" || peca.tipo === "selecionar") {
+      setEstruturaArmada(null);
+      setObjetoSelecionadoId(null);
+      if (ferramenta !== "objetos") trocarFerramenta("objetos");
+      return;
+    }
+    if (peca.tipo === "traco" || peca.tipo === "abertura") {
+      setEstruturaArmada(peca);
+      setObjetoSelecionadoId(null);
+      if (ferramenta !== "objetos") trocarFerramenta("objetos");
+      return;
+    }
+    setEstruturaArmada(null);
+    if (peca.tipo === "terreno") {
+      setModoTerreno(peca.modo);
+      if (ferramenta !== "terreno") trocarFerramenta("terreno");
+      return;
+    }
+    setPresetObjeto(peca.preset);
+    // A peça nasce com os valores do preset; ajuste fino é depois de criada.
+    setAjusteDoGesto(undefined);
+    if (ferramenta !== "objetos") trocarFerramenta("objetos");
+  };
+  const escolherCategoriaMontar = (c: CategoriaMontar) =>
+    armarPeca(ultimaPecaMontar.current[c] ?? primeiraPeca(c));
   const iconeCompacto = (arquivo: string) => {
     const mascara = `url(/vtt/trilha-compacta/${arquivo}.svg)`;
     return <span className="rv-ferr-icone-design" aria-hidden="true" style={{ maskImage: mascara, WebkitMaskImage: mascara }} />;
@@ -6329,7 +6767,7 @@ export function VttClient({
     const anotarAtivo = id === "desenhar" && (ferramenta === "desenhar" || ferramenta === "texto");
     const rotulo = id === "desenhar" ? "Anotar" : ROTULO_FERRAMENTA[id];
     return (
-      <button key={id} ref={id === "terreno" ? botaoTerrenoRef : undefined}
+      <button key={id}
         type="button" className="rv-ferr-btn" data-janela-id={id} aria-pressed={anotarAtivo || ferramenta === id}
         // Rodadas em andamento deixam o ícone ACESO mesmo com
         // outra ferramenta ativa: é estado da mesa, não da
@@ -6440,6 +6878,17 @@ export function VttClient({
               <span className="rv-ferr-tecla" aria-hidden="true">C</span>
               <span className="rv-dica">Camadas do mapa<kbd>C</kbd></span>
             </button>
+            {ferramentasDisponiveis.includes("objetos") && (
+              <button
+                ref={botaoMontarRef} type="button" className="rv-ferr-btn" data-janela-id="montar"
+                aria-pressed={montarAtivo} aria-label="Construir (O)" data-testid="vtt-montar"
+                onClick={() => trocarFerramenta(montarAtivo ? "interagir" : "objetos")}
+              >
+                <Hammer size={17} strokeWidth={1.6} aria-hidden="true" />
+                <span className="rv-ferr-tecla" aria-hidden="true">O</span>
+                <span className="rv-dica">Construir<kbd>O</kbd></span>
+              </button>
+            )}
             {ferramentasDoNarrador.map(botaoDeFerramenta)}
             {/* Camada do narrador (TOK-03): um MODO, não uma janela nem
                 uma ferramenta de ponteiro — dá para selecionar, arrastar
@@ -6469,7 +6918,8 @@ export function VttClient({
       <div ref={dicaFerramentaRef} className="rv-ferr-tooltip" hidden aria-hidden="true" />
 
       {/* ═══ PALCO — mapa em tela cheia, tudo flutua por cima ═══ */}
-      <main className="rv-palco" ref={palcoRef} data-arrastando-arquivo={arrastandoArquivo || undefined}>
+      <main className="rv-palco" ref={palcoRef} data-arrastando-arquivo={arrastandoArquivo || undefined}
+        data-planta={conferindo && plantaLigada ? "true" : undefined}>
         {radialTokenId && tokenPorId.get(radialTokenId)?.podeControlar && <AcoesRapidasToken tokenId={radialTokenId} nome={tokenPorId.get(radialTokenId)!.nome} onEscolher={escolherAcaoToken} onAbrirAcoes={abrirAbaAcoesDoToken} onFechar={fecharRadial} />}
         {targets.erro && <div className="rv-target-status" role="status">{targets.erro}</div>}
         {/* O contêiner do mapa é quem recebe o arrasto vindo do painel
@@ -6526,7 +6976,7 @@ export function VttClient({
             onInteragirAbertura={(id, aberta) => void interagirAbertura(id, aberta ? "fechar" : "abrir")}
             encaixarObjetosNaGrade={encaixarObjetosNaGrade}
             onMoverObjeto={ehNarrador && !movendoObjeto ? confirmarMoverObjeto : undefined}
-            presetColocacao={ehNarrador ? presetObjeto : undefined}
+            presetColocacao={ehNarrador && !selecionando ? presetObjeto : undefined}
             onColocarObjeto={(celulas, deslocamento) => {
               setObjetoSelecionadoId(null);
               setRascunhoEdicaoObjeto(null);
@@ -6542,6 +6992,52 @@ export function VttClient({
             previaPincelRaio={ferramenta === "terreno" && ehNarrador ? 0 : null}
             marcas={marcasExibidas}
             onClicarMarca={onClicarMarca}
+            paredes={montarAtivo ? {
+              paredes: paredesCena.paredes, aberturas: paredesCena.aberturas, peca: estruturaNoMapa,
+              modo: modoTraco, ima: imaParede,
+              selecionadaId: paredeSelecionadaId, aberturaSelecionadaId,
+              selecionavel: selecionando,
+              onEditarPontos: editarPontosParedeComHistorico,
+              onCriar: (pontos) => { void criarParedeComHistorico(pontos, estruturaNoMapa?.tipo === "traco" ? estruturaNoMapa.traco : "parede"); },
+              onSelecionar: (id) => { setObjetoSelecionadoId(null); setParedeSelecionadaId(id); },
+              onCriarAbertura: ({ paredeId, ...lugar }) => {
+                if (estruturaNoMapa?.tipo !== "abertura") return;
+                const tipo = estruturaNoMapa.abertura;
+                void criarAberturaComHistorico(paredeId, { tipo, ...lugar, estado: tipo === "porta" ? "fechada" : null });
+              },
+              onSelecionarAbertura: (id) => { setObjetoSelecionadoId(null); setAberturaSelecionadaId(id); },
+              onAjustarAbertura: (id, patch) => { void editarAberturaComHistorico(id, patch); },
+            } : null}
+            visao={fontesCalculo ? {
+              fontes: fontesCalculo.map((t) => ({ id: t.id, ...lugarNaVisao(t) })),
+              andando: fontesCalculo.some((t) => movimentosVisuais.has(t.id)), posicaoViva,
+              segmentos: segmentosVisao, opaco: vistaDeJogador, explorado: paredesCena.explorado,
+            } : null}
+            tokensAcimaDoEscuro={tokensAcimaDoEscuro}
+            aliados={aliadosVisao?.length ? {
+              lista: aliadosVisao,
+              onIr: (id) => {
+                const a = aliadosVisao.find((x) => x.id === id);
+                if (a) centralizarCameraEmPonto(axialParaMundo(a.pos, TAM));
+              },
+            } : null}
+            paredesJogo={!montarAtivo && paredesCena.paredesVisiveis && paredesCena.paredes.length ? {
+              paredes: paredesCena.visaoLigada ? paredesCena.paredes : paredesCena.paredes.filter((w) => w.bloqueiaMovimento),
+              aberturas: paredesCena.aberturas,
+            } : null}
+            portas={!montarAtivo ? {
+              portas: portasMostradas, narrador: ehNarrador && !vistaDeJogador,
+              onUsar: paredesCena.usarPorta,
+              onMenu: (id, x, y) => setMenuPorta({ id, x, y }),
+            } : null}
+            conferir={montarAtivo ? {
+              paredes: paredesCena.paredes, aberturas: paredesCena.aberturas,
+              frestas, frestaAtual: frestaDaVez, ativo: conferindo,
+              olho: conferindo && olhoLigado ? olhoTeste : null,
+              olhoArmado: conferindo && olhoLigado && !olhoTeste,
+              onOlho: setOlhoTeste, onFresta: setFrestaAtual,
+            } : null}
+            barreirasParedes={paredesCena.barreiras}
             anotacoes={anotacoesCena.anotacoes}
             anotacoesSceneId={estadoCena?.cena.id}
             anotacaoSelecionadaId={anotacaoSelecionadaId}
@@ -6660,6 +7156,7 @@ export function VttClient({
           <div className="rv-contexto">
             {estadoCena && <span className="rv-contexto-modo" data-combate={!!trilha}>◆ {trilha ? "COMBATE" : "EXPLORAÇÃO"}</span>}
             {estadoCena && (ehNarrador ? (
+              <div className="rv-contexto-linha">
               <button type="button" className="rv-tempo-chip rv-contexto-cena" data-janela-id="cenas"
                 onClick={alternarCatalogoCenas}
                 aria-haspopup="dialog" aria-expanded={painelCenasAberto}
@@ -6674,6 +7171,47 @@ export function VttClient({
                 )}
                 <ChevronDown size={14} className="rv-tempo-chip-seta" aria-hidden="true" />
               </button>
+              {/* Visão por cena: o narrador liga onde quer que paredes e portas escondam o caminho. */}
+              <button type="button" className="rv-contexto-visao" aria-pressed={paredesCena.visaoLigada}
+                ref={setChipVisao} aria-haspopup="menu" aria-expanded={menuVisaoAberto}
+                aria-label={paredesCena.visaoLigada ? "Visão ligada nesta cena" : "Visão desligada nesta cena"}
+                onClick={() => setMenuVisaoAberto((v) => !v)}
+                data-testid="visao-chip">
+                {paredesCena.visaoLigada ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
+                Visão
+              </button>
+              <MenuAncorado ancora={chipVisao} aberto={menuVisaoAberto} onFechar={() => setMenuVisaoAberto(false)}
+                rotulo="Visão da cena" testId="visao-menu"
+                itens={[
+                  {
+                    id: "ligar", rotulo: paredesCena.visaoLigada ? "Desligar a visão" : "Ligar a visão",
+                    icone: paredesCena.visaoLigada ? <EyeOff size={14} /> : <Eye size={14} />,
+                    onSelecionar: () => { setVerComoId(null); void paredesCena.definirVisao(!paredesCena.visaoLigada); },
+                  },
+                  // Ver como só existe com a visão ligada.
+                  ...(paredesCena.visaoLigada ? [
+                    { id: "tudo", rotulo: "Narrador", grupoAntes: "Ver como", selecionado: !verComoId, onSelecionar: () => setVerComoId(null) },
+                    ...(estadoCena.tokens ?? []).filter((t) => t.lado === "pj").map((t) => ({
+                      id: t.id, rotulo: t.nome, selecionado: verComoId === t.id, onSelecionar: () => setVerComoId(t.id),
+                    })),
+                    ...(paredesCena.explorado.size ? [{
+                      id: "esquecer", rotulo: "Esquecer o explorado", grupoAntes: "Explorado",
+                      icone: <RotateCcw size={14} />, onSelecionar: () => { void paredesCena.esquecerExplorado(); },
+                    }] : []),
+                  ] : []),
+                  // Mapa já desenhado na imagem: os traços só mecanizam, sem aparecer.
+                  ...(paredesCena.paredes.length ? [
+                    {
+                      id: "paredes-vista", rotulo: "À vista", grupoAntes: "Paredes no jogo", selecionado: paredesCena.paredesVisiveis,
+                      onSelecionar: () => { void paredesCena.definirParedesVisiveis(true); },
+                    },
+                    {
+                      id: "paredes-invisiveis", rotulo: "Invisíveis", selecionado: !paredesCena.paredesVisiveis,
+                      onSelecionar: () => { void paredesCena.definirParedesVisiveis(false); },
+                    },
+                  ] : []),
+                ]} />
+              </div>
             ) : estadoCena.cena.mostrarNome && estadoCena.cena.nome && (
               /* Nome escondido: o servidor nem o manda (20261006220000),
                  então o jogador não tem chip para ver. */
@@ -6685,15 +7223,60 @@ export function VttClient({
               </p>
             ))}
           </div>
+        {verComo && (
+          <button type="button" className="rv-vendo-como" onClick={() => setVerComoId(null)} data-testid="vendo-como">
+            <Eye size={14} aria-hidden="true" />Vendo como <b>{verComo.nome}</b>
+            <span className="rv-vendo-como__ap">· <kbd>Esc</kbd> volta</span>
+          </button>
+        )}
         {/* O relógio fica FORA de `.rv-contexto`: ela é posicionada, e
             a janela de Tempo e clima (absoluta, ancorada no palco) ficava
             presa à altura da pilha. */}
         <TempoDaCampanha campaignId={campaignId} ehNarrador={ehNarrador} />
 
-        {ferramenta === "terreno" && ehNarrador && (
-          <BarraTerreno modo={modoTerreno} onModo={setModoTerreno} ancora={botaoTerrenoRef} />
+        {/* Uma janela por vez: com um objeto aberto, a gaveta dá lugar à janela dele. */}
+        {montarAtivo && !objetoAberto && (
+          <GavetaMontar
+            peca={pecaMontar}
+            parede={{
+              modo: modoTraco, onModo: setModoTraco, ima: imaParede, onIma: setImaParede,
+              selecionada: paredeSelecionada,
+              onBloqueia: (v) => { if (paredeSelecionada) void bloqueioParedeComHistorico(paredeSelecionada.id, v); },
+              onRemover: () => { if (paredeSelecionada) void removerParedeComHistorico(paredeSelecionada.id); },
+              largura: larguraVao, onLargura: setLarguraVao,
+              aberturaSelecionada,
+              onEstado: (estado) => { if (aberturaSelecionada) void editarAberturaComHistorico(aberturaSelecionada.id, { estado }); },
+              onLarguraSelecionada: larguraDaAberturaSelecionada,
+              onRemoverAbertura: () => { if (aberturaSelecionada) void removerAberturaComHistorico(aberturaSelecionada.id); },
+            }}
+            objeto={{
+              pd: ajusteDoGesto ? ajusteDoGesto.pd : PRESETS_OBJETO[presetObjeto].pd,
+              categoria: ajusteDoGesto ? ajusteDoGesto.categoria : PRESETS_OBJETO[presetObjeto].categoria,
+              // De volta ao PD do preset, a categoria também é a dele.
+              onPd: (pd) => setAjusteDoGesto(pd === PRESETS_OBJETO[presetObjeto].pd ? undefined : { pd, categoria: categoriaDoPd(pd) }),
+              encaixar: encaixarObjetosNaGrade, onEncaixar: setEncaixarObjetosNaGrade,
+            }}
+            conferir={{
+              frestas, atual: frestaDaVez, onAtual: (i) => {
+                setFrestaAtual(i);
+                const f = frestas[i];
+                if (f) centralizarCameraEmPonto(axialParaMundo({ q: (f.de.q + f.para.q) / 2, r: (f.de.r + f.para.r) / 2 }, TAM));
+              },
+              onIr: () => {
+                const f = frestas[frestaDaVez];
+                if (f) centralizarCameraEmPonto(axialParaMundo({ q: (f.de.q + f.para.q) / 2, r: (f.de.r + f.para.r) / 2 }, TAM));
+              },
+              onUnir: () => { void unirFrestaComHistorico(); },
+              nomeDaParede: paredesCena.paredes.find((w) => w.id === frestas[frestaDaVez]?.paredeId)?.tipo === "grade" ? "Grade" : "Parede",
+              planta: plantaLigada, onPlanta: () => setPlantaLigada((v) => !v),
+              olho: olhoLigado, onOlho: () => { setOlhoLigado((v) => !v); setOlhoTeste(null); },
+            }}
+            onPeca={armarPeca}
+            onCategoria={escolherCategoriaMontar}
+            ancora={botaoMontarRef}
+          />
         )}
-        {ferramenta === "objetos" && ehNarrador && (
+        {objetoAberto && (
           <PainelObjetos
             presetObjeto={presetObjeto}
             onPresetObjeto={setPresetObjeto}
@@ -6720,7 +7303,10 @@ export function VttClient({
             onVirarEntulho={virarEntulhoObjetoSelecionado}
             excluindo={excluindoObjeto}
             onExcluir={excluirObjetoSelecionado}
-            onFechar={() => trocarFerramenta("interagir")}
+            onFechar={() => {
+              if (objetoAbertoPeloMenu.current) trocarFerramenta("interagir");
+              else { cancelarEdicaoObjeto(); setObjetoSelecionadoId(null); }
+            }}
           />
         )}
         {envioCena && (
@@ -7129,6 +7715,32 @@ export function VttClient({
             : <div className="mo-boot-stage mo-boot-stage--campaign" role="status" aria-label="Preparando mapa"><BootPanel label="Preparando mapa" variante="campaign-terminal" /></div>}
         </div>
       )}
+
+      <MenuContextual
+        posicao={menuPorta ? { x: menuPorta.x, y: menuPorta.y } : null}
+        alvo={(() => {
+          const e = paredesCena.aberturas.find((a) => a.id === menuPorta?.id)?.estado;
+          return e === "aberta" ? "Aberta" : e === "trancada" ? "Trancada" : e === "secreta" ? "Secreta" : "Fechada";
+        })()}
+        onFechar={() => setMenuPorta(null)}
+        itens={(() => {
+          const ab = paredesCena.aberturas.find((a) => a.id === menuPorta?.id);
+          if (!ab) return [];
+          const por = (estado: EstadoPorta) => () => { setMenuPorta(null); void paredesCena.usarPorta(ab.id, estado); };
+          const e = ab.estado ?? "fechada";
+          return [
+            e === "aberta"
+              ? { id: "fechar", rotulo: "Fechar", icone: <DoorClosed size={14} />, onSelecionar: por("fechada") }
+              : { id: "abrir", rotulo: "Abrir", icone: <DoorOpen size={14} />, onSelecionar: por("aberta") },
+            e === "trancada"
+              ? { id: "destrancar", rotulo: "Destrancar", icone: <Unlock size={14} />, onSelecionar: por("fechada"), separadorAntes: true }
+              : { id: "trancar", rotulo: "Trancar", icone: <Lock size={14} />, onSelecionar: por("trancada"), separadorAntes: true },
+            e === "secreta"
+              ? { id: "revelar", rotulo: "Revelar aos jogadores", icone: <Eye size={14} />, onSelecionar: por("fechada") }
+              : { id: "esconder", rotulo: "Esconder dos jogadores", icone: <EyeOff size={14} />, onSelecionar: por("secreta") },
+          ];
+        })()}
+      />
 
       <MenuContextual
         posicao={menuContextual ? { x: menuContextual.clientX, y: menuContextual.clientY } : null}

@@ -32,6 +32,7 @@
  * que `MapaHex.tsx` usa nos handlers de `pointermove`/`keydown`.
  */
 
+import type { BarreirasHex } from "./paredes";
 import { type Hex, hexIguais, hexKey, hexLinha } from "@/lib/vtt/hex";
 import { type MapaTerreno, custoDePassoPegada, type Rota } from "./movimento";
 import { type Pegada, pegadaPadrao, projetarPegada } from "./pegada";
@@ -43,8 +44,6 @@ export interface EstadoArrasto {
   tokenId: string;
   /** Posição inicial do token — nunca muda durante o arraste, é sempre `rota[0]`. */
   origem: Hex;
-  /** Marcos fixados EXPLICITAMENTE com a tecla Q — metadado visual, sempre um SUBCONJUNTO de `rota`. Não influencia o traçado. */
-  waypoints: Hex[];
   /**
    * A trilha percorrida, célula a célula, sempre adjacente e sempre
    * LEGAL (a pegada inteira cabe em cada posição). Começa na origem.
@@ -85,6 +84,8 @@ export interface EstadoArrasto {
 /** O que a trilha precisa pra validar cada célula que o cursor atravessa. */
 export interface ContextoArrasto {
   terreno: MapaTerreno;
+  /** Passagens fechadas por paredes: entram no aviso como o terreno bloqueado. */
+  barreiras?: BarreirasHex;
   /** Já a UNIÃO de todas as células de todas as pegadas de OUTROS tokens — nunca só âncoras alheias. */
   ocupados: ReadonlySet<string>;
   largura: number;
@@ -142,7 +143,7 @@ function posicaoDoGrupoValida(ancora: Hex, pegada: Pegada, ctx: ContextoArrasto)
 
 export function iniciarArrastoToken(tokenId: string, origem: Hex): EstadoArrasto {
   return {
-    tokenId, origem, waypoints: [],
+    tokenId, origem,
     rota: [origem], destinoAtual: origem, destinoAlcancavel: true,
     celulasBloqueadas: [], passosBloqueados: [false],
   };
@@ -206,11 +207,8 @@ export function moverDestino(a: EstadoArrasto, hex: Hex, ctx: ContextoArrasto): 
     return { ...a, destinoAtual: hex };
   }
 
-  // Marcos que ficaram além do corte deixam de existir — nunca um
-  // waypoint órfão, fora da trilha que ele deveria marcar.
-  const waypoints = cortou ? a.waypoints.filter((wp) => rota.some((c) => hexIguais(c, wp))) : a.waypoints;
-  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno);
-  return { ...a, rota, waypoints, destinoAtual: hex, destinoAlcancavel: alcancavel, celulasBloqueadas, passosBloqueados };
+  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno, ctx.barreiras);
+  return { ...a, rota, destinoAtual: hex, destinoAlcancavel: alcancavel, celulasBloqueadas, passosBloqueados };
 }
 
 /**
@@ -223,35 +221,8 @@ export function recuarAtePosicaoLivre(a: EstadoArrasto, ctx: ContextoArrasto): E
   while (n > 1 && !posicaoDoGrupoValida(a.rota[n - 1], pegada, ctx).valido) n--;
   if (n === a.rota.length) return a;
   const rota = a.rota.slice(0, n);
-  const waypoints = a.waypoints.filter((wp) => rota.some((c) => hexIguais(c, wp)));
-  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno);
-  return { ...a, rota, waypoints, destinoAtual: rota[n - 1], destinoAlcancavel: true, celulasBloqueadas, passosBloqueados };
-}
-
-/**
- * Tecla Q — marca a ponta atual da trilha como marco fixo. Metadado
- * visual: a trilha já é imutável pelo que a mão fez, então um marco
- * não precisa "congelar" nada — serve pra o jogador se orientar num
- * percurso longo. Devolve a MESMA referência (recusa silenciosa)
- * quando a ponta é a própria origem ou repete o último marco.
- */
-export function adicionarWaypoint(a: EstadoArrasto): EstadoArrasto {
-  const ponta = a.rota[a.rota.length - 1];
-  if (hexIguais(ponta, a.origem)) return a;
-  const ultimo = a.waypoints[a.waypoints.length - 1];
-  if (ultimo && hexIguais(ultimo, ponta)) return a;
-  return { ...a, waypoints: [...a.waypoints, ponta] };
-}
-
-/**
- * Tecla Backspace — remove só o ÚLTIMO marco. NUNCA corta a trilha:
- * desfazer o CAMINHO é gestual (voltar o cursor por cima dele),
- * Backspace desfaz só a marcação. No-op (mesma referência) se não
- * houver marco nenhum.
- */
-export function removerUltimoWaypoint(a: EstadoArrasto): EstadoArrasto {
-  if (a.waypoints.length === 0) return a;
-  return { ...a, waypoints: a.waypoints.slice(0, -1) };
+  const { celulas: celulasBloqueadas, passos: passosBloqueados } = bloqueiosNaRota(rota, pegada, ctx.terreno, ctx.barreiras);
+  return { ...a, rota, destinoAtual: rota[n - 1], destinoAlcancavel: true, celulasBloqueadas, passosBloqueados };
 }
 
 /**
@@ -274,7 +245,6 @@ export function arrastoDoAcompanhante(a: EstadoArrasto, tokenId: string, desloca
     ...a,
     tokenId,
     origem: somar(a.origem, deslocamento),
-    waypoints: a.waypoints.map((w) => somar(w, deslocamento)),
     rota: a.rota.map((c) => somar(c, deslocamento)),
     destinoAtual: somar(a.destinoAtual, deslocamento),
     celulasBloqueadas: [],
@@ -292,14 +262,9 @@ export function posicaoVisual(a: EstadoArrasto): Hex {
   return a.rota[a.rota.length - 1];
 }
 
-/**
- * Voltar exatamente pra origem sem marco nenhum não é um movimento —
- * distância zero, nada a persistir, nenhuma animação. Com marcos
- * fixados, mesmo terminando na origem, é uma rota de ida-e-volta
- * genuína — essa combinação não é tratada como no-op.
- */
+/** Voltar exatamente pra origem não é um movimento: nada a persistir, nenhuma animação. */
 export function semMovimento(a: EstadoArrasto): boolean {
-  return a.waypoints.length === 0 && a.rota.length === 1;
+  return a.rota.length === 1;
 }
 
 /**
