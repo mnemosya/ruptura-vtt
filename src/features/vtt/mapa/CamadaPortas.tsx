@@ -1,0 +1,85 @@
+"use client";
+
+/**
+ * Portas no jogo: um botão redondo no meio de cada porta, com o estado no
+ * ícone. Clique abre e fecha. O narrador tranca, destranca e esconde pelo
+ * botão direito. Para o jogador, porta trancada balança e diz "Trancada";
+ * fora de alcance, diz "Fora de alcance".
+ *
+ * Só fora do Montar — lá a camada de paredes desenha as portas.
+ * Tamanhos de TELA: divididos pelo zoom no mundo.
+ */
+
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { DoorClosed, DoorClosedLocked, DoorOpen, EyeOff } from "lucide-react";
+import { hexParaPixel, type Hex } from "@/lib/vtt/hex";
+import type { AberturaParede, EstadoPorta } from "../dominio/paredes";
+import type { PortaNoMapa } from "../dominio/visao";
+
+const CIANO = "#00d4ff";
+const AMBAR = "#ff8a1f";
+const ICONE = { aberta: DoorOpen, fechada: DoorClosed, trancada: DoorClosedLocked, secreta: EyeOff } as const;
+const ROTULO: Record<EstadoPorta, string> = { aberta: "Porta aberta", fechada: "Porta fechada", trancada: "Porta trancada", secreta: "Porta secreta" };
+
+export function CamadaPortas({ portas, narrador, zoom, tam, onUsar, onMenu }: {
+  portas: readonly PortaNoMapa[];
+  narrador: boolean;
+  zoom: number;
+  tam: number;
+  onUsar: (id: string, estado: EstadoPorta) => Promise<{ ok: boolean; erro?: string }>;
+  onMenu: (id: string, clientX: number, clientY: number) => void;
+}) {
+  const s = 1 / zoom;
+  const [aviso, setAviso] = useState<{ id: string; texto: string; n: number } | null>(null);
+  const temporizador = useRef<number | null>(null);
+  useEffect(() => () => { if (temporizador.current) window.clearTimeout(temporizador.current); }, []);
+
+  const avisar = (id: string, texto: string) => {
+    setAviso((a) => ({ id, texto, n: (a?.n ?? 0) + 1 }));
+    if (temporizador.current) window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(() => setAviso(null), 1400);
+  };
+
+  const clicar = async (e: ReactMouseEvent, ab: AberturaParede) => {
+    e.stopPropagation();
+    const estado = ab.estado ?? "fechada";
+    if (!narrador && estado === "trancada") { avisar(ab.id, "Trancada"); return; }
+    const r = await onUsar(ab.id, estado === "aberta" ? "fechada" : "aberta");
+    if (!r.ok) avisar(ab.id, r.erro?.includes("alcance") ? "Fora de alcance" : r.erro?.includes("Trancada") ? "Trancada" : "Não abriu");
+  };
+
+  return (
+    <g className="rv-camada-portas" data-testid="vtt-portas">
+      {portas.map(({ abertura: ab, centro }) => {
+        const estado = ab.estado ?? "fechada";
+        const c = hexParaPixel(centro as Hex, tam);
+        const Icone = ICONE[estado];
+        const balanca = aviso?.id === ab.id;
+        return (
+          <g key={ab.id} transform={`translate(${c.x} ${c.y}) scale(${s})`}>
+            <g key={balanca ? `b${aviso.n}` : "p"} className={`rv-porta${balanca ? " is-balanca" : ""}`}
+              role="button" aria-label={ROTULO[estado]}
+              data-testid="vtt-porta" data-estado={estado} style={{ cursor: "pointer" }}
+              onPointerDown={(e) => { if (e.button === 0 || (e.button === 2 && narrador)) e.stopPropagation(); }}
+              onClick={(e) => { void clicar(e, ab); }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (narrador) onMenu(ab.id, e.clientX, e.clientY);
+              }}>
+              <circle r={13} fill="#06121c" stroke={estado === "trancada" ? AMBAR : "#1a3a4b"}
+                strokeWidth={1.5} strokeDasharray={estado === "secreta" ? "3 2" : undefined} className="rv-porta__aro" />
+              <Icone x={-7.5} y={-7.5} width={15} height={15} strokeWidth={1.9}
+                color={estado === "trancada" ? AMBAR : estado === "secreta" ? "#7f95b3" : CIANO} aria-hidden />
+            </g>
+            {balanca && (
+              <foreignObject x={18} y={-14} width={200} height={28} overflow="visible" pointerEvents="none">
+                <div className="rv-mt rv-mt-naTela"><span className="rv-mt-dica is-ambar">{aviso.texto}</span></div>
+              </foreignObject>
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
