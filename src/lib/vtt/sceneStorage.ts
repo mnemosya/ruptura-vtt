@@ -22,6 +22,7 @@ import { estiloTokenDe, type EstiloToken } from "./estiloToken";
 import "server-only";
 import { getScopedTableClient } from "../auth/scopedClient";
 import { getCurrentUser } from "../auth/session";
+import { lerVisibilidade, type MarcaVisibilidade } from "./visibilidade";
 
 export type TipoTerreno = "dificil" | "bloqueado";
 export type TipoMarca = "linha" | "seta" | "desenho" | "texto";
@@ -134,6 +135,8 @@ export interface TokenVtt {
   manaAtual: number | null;
   manaMax: number | null;
   condicoes: string[];
+  /** Visibilidade marcada pelo narrador. `null` = a projeção não trouxe o campo. */
+  visibilidade: MarcaVisibilidade[] | null;
   /** Flags só chegam a narrador/controlador; observador recebe null. */
   pvPublico: boolean | null;
   pePublico: boolean | null;
@@ -1299,6 +1302,14 @@ export async function definirFlagsToken(params: {
   return { ok: true, revision: linha.revision as number };
 }
 
+/** Grava o conjunto de marcas de cada token — narrador-only (`vtt_definir_visibilidade`). Não muda a revisão. */
+export async function definirVisibilidadeTokens(sceneId: string, marcas: Record<string, MarcaVisibilidade[]>): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client.rpc("vtt_definir_visibilidade", { p_scene_id: sceneId, p_marcas: marcas });
+  if (error) return { ok: false, erro: error.message };
+  return data === Object.keys(marcas).length ? { ok: true } : { ok: false, erro: "Algum token não está mais nesta cena." };
+}
+
 export function linhaParaTokenVtt(linha: Record<string, unknown>): TokenVtt {
   return {
     id: linha.id as string,
@@ -1329,6 +1340,7 @@ export function linhaParaTokenVtt(linha: Record<string, unknown>): TokenVtt {
     manaAtual: (linha.mana_atual as number | null) ?? null,
     manaMax: (linha.mana_max as number | null) ?? null,
     condicoes: (linha.condicoes as string[] | null) ?? [],
+    visibilidade: lerVisibilidade(linha.visibilidade),
     pvPublico: typeof linha.pv_publico === "boolean" ? linha.pv_publico : null,
     pePublico: typeof linha.pe_publico === "boolean" ? linha.pe_publico : null,
     manaPublica: typeof linha.mana_publica === "boolean" ? linha.mana_publica : null,

@@ -18,6 +18,8 @@
 
 import { RetratoMoldurado } from "./RetratoMoldurado";
 import { corDoEstilo } from "@/lib/vtt/estiloToken";
+import { NOME_VISIBILIDADE } from "@/lib/vtt/visibilidade";
+import { SeloVisibilidade } from "../shell/VisibilidadeToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -3978,7 +3980,7 @@ function Token({
       opacity={opacoReduzido ? 0.35 : undefined}
       tabIndex={0}
       role="button"
-      aria-label={`${token.nome}, ${token.lado === "pj" ? "aliado" : token.lado === "pn" ? "hostil" : "neutro"}${pvVisivel !== null ? `, PV ${token.pv} de ${token.pvMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${token.condicoes.length ? `, condições: ${token.condicoes.map((c) => CONDICOES[c].rotulo).join(", ")}` : ""}${token.visivel ? "" : ", oculto"}${estado.alvo ? ", marcado como alvo" : ""}`}
+      aria-label={`${token.nome}, ${token.lado === "pj" ? "aliado" : token.lado === "pn" ? "hostil" : "neutro"}${pvVisivel !== null ? `, PV ${token.pv} de ${token.pvMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${token.condicoes.length ? `, condições: ${token.condicoes.map((c) => CONDICOES[c].rotulo).join(", ")}` : ""}${token.visibilidade?.length ? `, visibilidade: ${token.visibilidade.map((m) => NOME_VISIBILIDADE[m]).join(", ")}` : ""}${token.visivel ? "" : ", oculto"}${estado.alvo ? ", marcado como alvo" : ""}`}
       // Seleção + início de arraste no MESMO evento (pointerdown), não
       // em onClick — onClick dispararia DE NOVO no soltar do mesmo
       // gesto (mousedown+mouseup no mesmo alvo geram click), chamando
@@ -4425,6 +4427,7 @@ function Token({
           <circle className="rv-token-condicao-badge" r={4.5} />
         </g>
       )}
+      {!!token.visibilidade?.length && <SeloVisibilidade marcas={token.visibilidade} raio={raio} />}
 
       </g>
       </g>

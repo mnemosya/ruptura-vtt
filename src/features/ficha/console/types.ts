@@ -69,6 +69,8 @@ export interface ConsoleApi {
   magias: ComponentProps<typeof SpellsTab>;
   /** Estado atual do personagem (fonte única — vem do client). */
   character: Character;
+  /** Visibilidade marcada no token deste personagem no mapa; a rolagem sugere a partir dela. */
+  visibilidadeDoToken?: readonly import("@/lib/vtt/visibilidade").MarcaVisibilidade[];
   /** Derivados já calculados por `computeDerivedStats`. */
   derivados: DerivedStats;
   regras: CharacterRulesPayload | null;

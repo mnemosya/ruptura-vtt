@@ -55,6 +55,8 @@ import type { ConsoleApi } from "../types";
 import { useCentroDoConsole } from "../useCentroDoConsole";
 import { DEFESAS, requisitoDaDefesa, TIPOS_DEFESA, type TipoDefesa } from "./AuxModals";
 import { COR_COLAPSO } from "./personagem/RetornoJanela";
+import { visibilidadeNoTeste, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
+import { VisibilidadeNaRolagem } from "@/features/vtt/shell/VisibilidadeToken";
 import { corDoAtributo, RolagemJanela, sinal, type ParteFormula } from "./personagem/RolagemJanela";
 
 /** A cor do Dado de Sobrecarga, a mesma do rolador da mesa. */
@@ -87,6 +89,8 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     nome: string;
     visibilidade: "public" | "gm";
     penalidadeAlcance?: number;
+    /** Disparo ou arremesso (névoa pesa); `false` = corpo a corpo. */
+    aDistancia?: boolean;
     /**
      * Ataque CONTESTADO (com alvo): chamado com a rolagem pronta, para
      * abrir o cartão de ataque no chat (`declararAtaqueAction`). As faces
@@ -166,6 +170,15 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     prefill.tipo !== "defesa" && progression(api.character)?.classe_id === "infiltrador" &&
     readClassPlay(api.character).resource > 0;
 
+  // Visibilidade marcada no token: já vem na conta, um clique tira.
+  const [semMarca, setSemMarca] = useState<ReadonlySet<MarcaVisibilidade>>(new Set());
+  const linhasVisibilidade = testeColapso || prefill.tipo === "defesa" ? [] : visibilidadeNoTeste(
+    api.visibilidadeDoToken ?? [],
+    { periciaId: periciaId === SEM_PERICIA ? null : periciaId, aDistancia: acaoToken?.aDistancia },
+    api.character.escalpos_instalados,
+  );
+  const modVisibilidade = linhasVisibilidade.reduce((s, l) => s + (semMarca.has(l.marca) ? 0 : l.valor ?? 0), 0);
+
   const doRoll = useCallback(async (forca: number) => {
     if (rolando || !rolarNaMesa || (acaoToken && resultado)) return;
     setRolando(true);
@@ -212,7 +225,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const pedidoTeste: Parameters<ConsoleApi["rolarTeste"]>[0] = {
       atributoId: atributoId as keyof CharacterAttributes,
       periciaId: periciaId === SEM_PERICIA ? null : periciaId,
-      modificador: mods + (info?.penalidade ?? 0) + (acaoToken?.penalidadeAlcance ?? 0),
+      modificador: mods + modVisibilidade + (info?.penalidade ?? 0) + (acaoToken?.penalidadeAlcance ?? 0),
       cd: cdNum != null && Number.isFinite(cdNum) ? cdNum : null,
       dados,
       dadoSobrecarga,
@@ -242,13 +255,13 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     acaoToken?.onRolado?.({
       atributoId,
       periciaId: periciaId === SEM_PERICIA ? null : periciaId,
-      modificador: mods + (info?.penalidade ?? 0),
+      modificador: mods + modVisibilidade + (info?.penalidade ?? 0),
       dados: r.dados,
     });
     setRolando(false);
     setLanded(true);
     setTimeout(() => setLanded(false), 500);
-  }, [api, atributoId, brecha, cdInput, facesDoTeste, mods, periciaId, podeBrecha, prefill, quantidadeDados, rolando, rolarNaMesa, testeColapso, visibilidade, acaoToken, resultado, nomeDefesa, rolaSobrecarga]);
+  }, [api, atributoId, brecha, cdInput, facesDoTeste, mods, modVisibilidade, periciaId, podeBrecha, prefill, quantidadeDados, rolando, rolarNaMesa, testeColapso, visibilidade, acaoToken, resultado, nomeDefesa, rolaSobrecarga]);
 
   /* Rolagem de uma AÇÃO DO TOKEN (depois de confirmar o ataque) fecha
      só pelo X: fechar no clique fora derrubava a rolagem quando a pessoa
@@ -316,7 +329,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const reacoesMax = api.derivados.reacoes_por_rodada ?? 0;
     const restantes = Math.max(0, reacoesMax - (api.character.estado_jogo?.reacoes_usadas ?? 0));
     const penalidade = defesaTipo && restantes === 0 ? (api.character.estado_jogo?.defesas_sem_reacao ?? 0) + 1 : 0;
-    const total = valorAtributo + valorPericia + mods - penalidade;
+    const total = valorAtributo + valorPericia + modVisibilidade + mods - penalidade;
     const cdNum = cdInput.trim() === "" ? null : Number.parseInt(cdInput, 10);
     const cd = cdNum != null && Number.isFinite(cdNum) && cdNum > 0 ? cdNum : null;
     const corColapso = api.character.colapso?.tipo === "pe" || atributoId === "mente" ? "pe" : "pv";
@@ -332,6 +345,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
       { rotulo: nomeAtributo(atributoId), valor: sinal(valorAtributo), cor },
       ...(pericia ? [{ rotulo: pericia.nome, valor: sinal(valorPericia) }] : []),
       ...(penalidade ? [{ rotulo: "Sem reação", valor: String(penalidade), cor: "var(--hx-perigo)", menos: true }] : []),
+      ...(modVisibilidade ? [{ rotulo: "Visibilidade", valor: String(Math.abs(modVisibilidade)), menos: modVisibilidade < 0 }] : []),
       ...(mods ? [{ rotulo: "Mod.", valor: String(Math.abs(mods)), menos: mods < 0 }] : []),
     ];
     // Atributos que valem para a perícia: o principal e os alternativos da regra.
@@ -374,6 +388,13 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
         reacao={defesaTipo ? (restantes > 0
           ? { texto: `${restantes}/${reacoesMax} · gasta 1`, sem: false }
           : { texto: `Sem Reação · −${penalidade} no teste`, sem: true }) : undefined}
+        visibilidadeDoToken={linhasVisibilidade.length > 0 && (
+          <VisibilidadeNaRolagem linhas={linhasVisibilidade} fora={semMarca} onAlternar={(m) => setSemMarca((s) => {
+            const n = new Set(s);
+            if (!n.delete(m)) n.add(m);
+            return n;
+          })} />
+        )}
         mods={mods} setMods={setMods}
         cd={cd} setCd={(n) => setCdInput(n == null ? "" : String(n))}
         visibilidade={mesa ? { valor: visibilidade, ehNarrador, mudar: setVisibilidade } : undefined}

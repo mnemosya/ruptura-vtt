@@ -25,6 +25,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { listCharactersForNarratorCampaign } from "@/lib/character/storage";
 import { addLog } from "@/lib/table/storage";
+import { lerVisibilidade, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
 import {
@@ -74,6 +75,7 @@ import {
   apontarToken,
   rotacionarToken,
   definirFlagsToken,
+  definirVisibilidadeTokens,
   criarToken,
   atualizarToken,
   editarToken,
@@ -1091,6 +1093,21 @@ export async function definirFlagsTokenAction(params: {
   const r = await definirFlagsToken({ tokenId: params.tokenId, bloqueado: params.bloqueado, visivel: params.visivel });
   if (!r.ok) return { ok: false, erro: r.erro };
   return { ok: true, dados: { revision: r.revision! } };
+}
+
+/** Marca a visibilidade de um ou vários tokens de uma vez (só o narrador). Recebe o conjunto final de cada um. */
+export async function definirVisibilidadeTokensAction(params: {
+  campaignId: string;
+  sceneId: string;
+  marcas: Record<string, MarcaVisibilidade[]>;
+}): Promise<ResultadoAcao<null>> {
+  const v = await exigirAcesso(params.campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador marca a visibilidade." };
+  const marcas = Object.fromEntries(Object.entries(params.marcas).map(([id, m]) => [id, lerVisibilidade(m) ?? []]));
+  if (!Object.keys(marcas).length) return { ok: false, erro: "Nenhum token escolhido." };
+  const r = await definirVisibilidadeTokens(params.sceneId, marcas);
+  return r.ok ? { ok: true, dados: null } : r;
 }
 
 /**

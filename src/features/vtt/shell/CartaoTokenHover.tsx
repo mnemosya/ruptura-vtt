@@ -41,8 +41,10 @@ import type { HudResourceId, SelectedTokenHudData } from "@/lib/vtt/hudTypes";
 import { mutateSelectedTokenHudAction } from "../acoes/hudActions";
 import type { LadoToken } from "../dominio/tokenApresentacao";
 import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
+import type { MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 import { LinhaRecurso } from "./LinhaRecurso";
 import { usePosicaoDoCartao } from "./usePosicaoDoCartao";
+import { VisibilidadeNoCartao } from "./VisibilidadeToken";
 
 /** Ordem e identidade visual de cada linha — a mesma do Figma, e os acentos são os do chassi do VTT. */
 const RECURSOS: { id: HudResourceId; rotulo: string }[] = [
@@ -75,6 +77,8 @@ export interface PropsCartaoTokenHover {
   lado?: LadoToken;
   /** Condições públicas já presentes na projeção do token do mapa. */
   condicoes?: CondicaoSlug[];
+  /** Visibilidade marcada no token pelo narrador. */
+  visibilidade?: MarcaVisibilidade[] | null;
   /** Uma escrita voltou do servidor — o mapa guarda o valor novo no cache dele. */
   onDadosAtualizados: (d: SelectedTokenHudData) => void;
   /** Retângulo do DISCO do token na tela, pra ancorar o cartão. */
@@ -146,13 +150,14 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
 
   const { cartaoRef, estilo, setaX, setaLado } = usePosicaoDoCartao(
     p.ancora, ".rv-token-alca-rotacao-toque",
-    JSON.stringify([dados, p.condicoes, condicoesExpandidas]),
+    JSON.stringify([dados, p.condicoes, p.visibilidade, condicoesExpandidas]),
   );
 
   const nome = dados.name;
   const podeEditar = dados.canControl === true;
   const recursosVisiveis = RECURSOS.filter(({ id }) => dados.resources[id]);
   const condicoes = p.condicoes ?? [];
+  const visibilidade = p.visibilidade ?? [];
 
   return (
     <div
@@ -171,7 +176,7 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
       {/* CABEÇALHO: nome à esquerda, lado à direita. O nome não é mais
           sozinho na linha — a etiqueta é o que diz de quem é o token
           sem precisar procurar a cor do disco no mapa. */}
-      <div className="rv-cartao-token__cab" data-com-conteudo={(recursosVisiveis.length > 0 || condicoes.length > 0) || undefined}>
+      <div className="rv-cartao-token__cab" data-com-conteudo={(recursosVisiveis.length > 0 || condicoes.length > 0 || visibilidade.length > 0) || undefined}>
         <p className="rv-cartao-token__nome">{nome}</p>
         {(p.lado === "pj" || p.lado === "pn") && (
           <span className="rv-cartao-token__lado">{p.lado === "pj" ? "PJ" : "PN"}</span>
@@ -190,6 +195,8 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
           );
         })}
       </div>}
+
+      {visibilidade.length > 0 && <VisibilidadeNoCartao marcas={visibilidade} />}
 
       {condicoes.length > 0 && (
         <section className="rv-cartao-token__condicoes" aria-label="Condições" data-expandida={condicoesExpandidas || undefined}>

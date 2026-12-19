@@ -199,6 +199,8 @@ import { PainelRolagem } from "@/features/ficha/console/panels/PainelRolagem";
 import { contextoAcaoTokenAction, usarItemEmAliadoAction } from "@/features/vtt/painel/acoes/targetsPainel";
 import { declararAtaqueAction } from "@/features/vtt/painel/acoes/ataquePainel";
 import type { AlvoAcaoToken, ContextoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
+import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
 import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import { registrarRolagemPericiaAction } from "@/features/vtt/painel/acoes/rolagemPainel";
@@ -254,6 +256,7 @@ const RECURSO_LABELS: Record<keyof CharacterResources, string> = {
 interface Props {
   acaoToken?: PedidoAcaoToken | null;
   alvosNoMapa?: AlvoAcaoToken[];
+  visibilidadeNoMapa?: VisibilidadeNoMapa[];
   regras: CharacterRulesPayload | null;
   usandoFallback: boolean;
   personagensIniciais: CharacterRecord[];
@@ -354,6 +357,7 @@ const ROTULO_DA_ACAO: Record<string, string> = { acao: "ação", reacao: "reaç�
 export default function CharacterSheetClient({
   acaoToken,
   alvosNoMapa = [],
+  visibilidadeNoMapa = [],
   regras,
   usandoFallback,
   personagensIniciais,
@@ -4049,6 +4053,7 @@ export default function CharacterSheetClient({
     nome: string;
     visibilidade: "public" | "gm";
     penalidadeAlcance?: number;
+    aDistancia?: boolean;
     onRolado?: (entrada: { atributoId: string; periciaId: string | null; modificador: number; dados: number[] }) => void;
   } | null>(null);
 
@@ -4074,8 +4079,12 @@ export default function CharacterSheetClient({
 
   const aliadosDaMesa = aliadosClasse?.campanha === selectedCampaignId ? aliadosClasse.dados : [];
   const vitaisPorAliado = new Map(aliadosDaMesa.map((aliado) => [aliado.id, aliado]));
+  // Com dois tokens do mesmo personagem na cena, só a ação aberta por um deles diz qual vale.
+  const tokensDele = visibilidadeNoMapa.filter((t) => t.characterId === characterId);
+  const tokenDaRolagem = acaoToken ? tokensDele.find((t) => t.tokenId === acaoToken.tokenId) : tokensDele.length === 1 ? tokensDele[0] : undefined;
   const consoleApi: ConsoleApi = {
     somenteLeitura,
+    visibilidadeDoToken: tokenDaRolagem?.marcas,
     escalpos: {
       catalogo: escalposIniciais,
       erro: escalposError,
@@ -4606,7 +4615,8 @@ export default function CharacterSheetClient({
       if (acaoToken.categoria === "atacar") {
         if (!attackActionContent || !getAttackWeaponCandidates(antes, itemsIniciais).some(c => (c.instanceId ?? "__desarmado__") === opcao.id)) throw new Error("Arma indisponível.");
         const weaponInst=antes.inventario?.find(i=>i.id===opcao.id);
-        const range=r.dados.distanciaMetros != null ? weaponRangeAt(weaponInst ? catalogoItens.get(weaponInst.itemSlug) ?? null : null,r.dados.distanciaMetros,weaponInst?.modoAtaqueEscolhido) : null;
+        const arma=weaponInst ? catalogoItens.get(weaponInst.itemSlug) ?? null : null;
+        const range=r.dados.distanciaMetros != null ? weaponRangeAt(arma,r.dados.distanciaMetros,weaponInst?.modoAtaqueEscolhido) : null;
         if(range && !range.allowed) throw new Error(`Alvo fora do alcance (${range.maximum} m).`);
         const ok = await handleUseAction(attackActionContent.id, opcao.id === "__desarmado__" ? null : opcao.id, r.dados);
         if (!ok) throw new Error("Ataque bloqueado. Confira PA, condições e munição.");
@@ -4615,6 +4625,7 @@ export default function CharacterSheetClient({
         if (opcao.pericia) setRolagemToken({
           pericia: opcao.pericia,
           penalidadeAlcance: range?.penalty ?? 0,
+          aDistancia: !!arma && !ataqueCorpoACorpo(arma, weaponInst?.modoAtaqueEscolhido),
           nome: `Atacar · ${opcao.nome}${ctx.alvoNome ? ` → ${ctx.alvoNome}` : ""}`,
           visibilidade: ctx.logVisibility,
           // Com alvo, a rolagem abre o ATAQUE CONTESTADO no chat: a

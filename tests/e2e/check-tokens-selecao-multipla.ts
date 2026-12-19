@@ -126,7 +126,7 @@ async function main() {
       const rotulos = await pn.locator(".rv-menu-item").allTextContents();
       await pn.keyboard.press("Escape");
       registrar("1 (seleção de um mantém o menu de token único)",
-        rotulos.some((r) => /^Virar à esquerda$/.test(r.trim())) && !rotulos.some((r) => /\(\d+\)/.test(r)),
+        rotulos.some((r) => /^Editar$/.test(r.trim())) && !rotulos.some((r) => /\(\d+\)/.test(r)),
         `${rotulos.length} itens`);
     }
 
@@ -140,36 +140,22 @@ async function main() {
         rotulos.length > 0 && rotulos.every((r) => /\(3\)$/.test(r)), JSON.stringify(rotulos));
     }
 
-    // --- 3. Virar gira CADA token no próprio eixo ---
+    // --- 3. A visibilidade marca os três e o menu continua aberto ---
     {
-      const antes = await admin.from("vtt_tokens").select("id,direcao").eq("campaign_id", campaignId);
       await selecionar(pn, ["AU", "BD", "GT"]);
       await abrirMenuEm(pn, "BD");
-      await pn.locator(".rv-menu-item", { hasText: "Virar à direita" }).click();
-      // Espera pela CONDIÇÃO, não pelo relógio: o lote são N idas ao
-      // servidor, e um tempo fixo que basta na máquina ociosa falha
-      // quando ela está ocupada — este check já deu falso negativo
-      // assim, rodando junto com a triagem.
-      const depois = await esperarNoBanco(
-        async () => (await admin.from("vtt_tokens").select("id,direcao,q,r").eq("campaign_id", campaignId)),
-        (r) => (r.data ?? []).every((d) => {
-          const a = antes.data?.find((x) => x.id === d.id);
-          return a && d.direcao !== a.direcao;
-        }));
-      const todosGiraram = (depois.data ?? []).every((d) => {
-        const a = antes.data?.find((x) => x.id === d.id);
-        return a && d.direcao !== a.direcao;
-      });
-      registrar("3 (virar gira os três, cada um no próprio eixo)", todosGiraram,
-        `direções: ${(depois.data ?? []).map((d) => d.direcao).join(",")}`);
-    }
-
-    // --- 4. Virar NÃO move ninguém de célula ---
-    {
-      const { data } = await admin.from("vtt_tokens").select("q,r").eq("campaign_id", campaignId).order("q");
-      registrar("4 (a formação fica onde estava: virar é o olhar, não movimento)",
-        JSON.stringify((data ?? []).map((d) => [d.q, d.r])) === JSON.stringify([[0, 0], [2, 0], [4, 0]]),
-        JSON.stringify((data ?? []).map((d) => [d.q, d.r])));
+      const nevoa = pn.getByRole("menuitemcheckbox", { name: /^Névoa/ });
+      await nevoa.click();
+      const data = await esperarNoBanco(
+        async () => (await admin.from("vtt_tokens").select("q,r,visibilidade").eq("campaign_id", campaignId).order("q")).data ?? [],
+        (linhas) => linhas.length === 3 && linhas.every((d) => d.visibilidade.includes("nevoa")));
+      const aberto = await nevoa.isVisible();
+      await pn.keyboard.press("Escape");
+      registrar("3 (a névoa entra nos três e o menu continua aberto)",
+        aberto && data.every((d) => d.visibilidade.includes("nevoa")), JSON.stringify(data.map((d) => d.visibilidade)));
+      registrar("4 (a formação fica onde estava)",
+        JSON.stringify(data.map((d) => [d.q, d.r])) === JSON.stringify([[0, 0], [2, 0], [4, 0]]),
+        JSON.stringify(data.map((d) => [d.q, d.r])));
     }
 
     // --- 5. Ocultar em lote leva todos ao MESMO estado ---

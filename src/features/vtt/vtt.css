@@ -1233,6 +1233,9 @@
   color: var(--jf-acento);
 }
 .rv-menu-item:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: -2px; }
+/* Opção ligada: mesma tinta do item mirado, com o visto à direita. */
+.rv-menu-item[aria-checked="true"], .rv-menu-item[aria-checked="true"] .rv-menu-item-icone { color: var(--jf-acento); }
+.rv-menu-item-visto { flex: none; margin-left: auto; }
 .rv-menu-item:disabled { opacity: .4; cursor: not-allowed; background: transparent; border-color: transparent; }
 .rv-menu-item:disabled:hover { background: transparent; border-color: transparent; color: var(--rv-ink-dim, var(--txt)); }
 .rv-menu-item--perigoso { color: #ff8a97; }
@@ -3858,8 +3861,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-fp-campo select {
   appearance: none;
   width: 100%; min-width: 0; margin-top: 6px;
-  padding: 8px 12px; border: 1px solid var(--rv-line-2, #16233a); border-radius: var(--rv-r);
-  background: transparent; font: inherit; font-size: 12px; color: var(--rv-ink, #b9c9dc);
+  padding: 8px 32px 8px 12px; border: 1px solid var(--rv-line-2, #16233a); border-radius: var(--rv-r);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238fb0c2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; font: inherit; font-size: 12px; color: var(--rv-ink, #b9c9dc);
 }
 .rv-fp-campo select:focus-visible {
   outline: none; border-color: color-mix(in srgb, var(--jf-acento, var(--rv-cy, #45b8c9)) 55%, transparent);
@@ -6353,7 +6356,7 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* Cada linha carrega o próprio acento; o resto da folha lê só as duas
    variáveis, então acrescentar um recurso novo é uma regra de três
    linhas, não uma cascata paralela. */
-.rv-cartao-token__linha[data-recurso="pv"] { --rec: #ab3141; --rec-glow: rgba(209, 80, 104, .47); --rec-txt: var(--rv-dg); }
+.rv-cartao-token__linha:is([data-recurso="pv"], [data-recurso="pd"]) { --rec: #ab3141; --rec-glow: rgba(209, 80, 104, .47); --rec-txt: var(--rv-dg); }
 .rv-cartao-token__linha[data-recurso="pe"] { --rec: #6a49bc; --rec-glow: rgba(136, 120, 214, .47); --rec-txt: var(--rv-ar); }
 .rv-cartao-token__linha[data-recurso="mana"] { --rec: #05a1c3; --rec-glow: rgba(69, 184, 201, .47); --rec-txt: var(--rv-cy); }
 

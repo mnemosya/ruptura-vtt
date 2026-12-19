@@ -39,6 +39,8 @@ export function RolagemJanela(p: {
   resistir?: { id: string; nome: string; valor: number; sel: boolean; escolher: () => void }[];
   atributos?: { id: string; nome: string; valor: number; sel: boolean; escolher: () => void }[];
   reacao?: { texto: string; sem: boolean };
+  /** Linhas da visibilidade marcada no token, acima do Modificador. */
+  visibilidadeDoToken?: ReactNode;
   mods: number; setMods: (n: number) => void;
   cd: number | null; setCd: (n: number | null) => void;
   visibilidade?: { valor: TableLogVisibility; ehNarrador: boolean; mudar: (v: TableLogVisibility) => void };
@@ -109,7 +111,7 @@ export function RolagemJanela(p: {
       ) : (
         <>
           {p.formula && (
-            <div className="pf-formula">
+            <div className="pf-formula" data-cheia={p.formula.partes.length > 3 || undefined}>
               {p.formula.partes.map((x, i) => (
                 <Fragment key={i}>
                   {i > 0 && <span className="pf-mais">{x.menos ? "−" : "+"}</span>}
@@ -128,6 +130,7 @@ export function RolagemJanela(p: {
           )}
           <div className="pf-linhas">
             {p.reacao && <div><span className="pf-tag hx-dim">Reação</span><span className="pf-reac" data-sem={p.reacao.sem ? "" : undefined}>{p.reacao.texto}</span></div>}
+            {p.visibilidadeDoToken}
             <div><span className="pf-tag hx-dim">Modificador</span>
               <span className="pf-passo">
                 <button type="button" aria-label="Diminuir modificador" onClick={() => p.setMods(p.mods - 1)}><Minus size={10} strokeWidth={2.5} /></button>

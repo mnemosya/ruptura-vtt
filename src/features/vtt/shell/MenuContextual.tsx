@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { Check } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
 
 export interface ItemMenuContextual {
@@ -37,6 +38,8 @@ export interface ItemMenuContextual {
    * escrever o atalho dentro do `rotulo`.
    */
   atalho?: string[];
+  /** Liga e desliga: mostra o visto quando `true`, e o menu continua aberto depois do clique. */
+  marcado?: boolean;
 }
 
 const MARGEM = 8;
@@ -134,14 +137,16 @@ export function MenuContextual({
           {item.separadorAntes && <span className="rv-menu-sep" role="separator" />}
           <button
             type="button"
-            role="menuitem"
+            role={item.marcado === undefined ? "menuitem" : "menuitemcheckbox"}
+            aria-checked={item.marcado}
             className={`rv-menu-item${item.perigoso ? " rv-menu-item--perigoso" : ""}`}
             disabled={item.desabilitado}
             title={item.dica}
-            onClick={() => { item.onSelecionar(); onFechar(); }}
+            onClick={() => { item.onSelecionar(); if (item.marcado === undefined) onFechar(); }}
           >
             <span className="rv-menu-item-icone" aria-hidden="true">{item.icone}</span>
             {item.rotulo}
+            {item.marcado && <Check className="rv-menu-item-visto" size={13} strokeWidth={2.5} aria-hidden="true" />}
             {/* O atalho não disputa espaço com o rótulo: aparece só no
                 hover/foco, na dica padrão da mesa (a mesma da barra de
                 ferramentas), com as teclas em `<kbd>`. */}

@@ -25,6 +25,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ConsoleNoVtt, precarregarConsole } from "@/features/vtt/painel/janelas/ConsoleNoVtt";
 import type { PedidoAberturaConsole } from "@/features/ficha/console/ConsoleCloseContext";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 
 interface ApiConsoleDaMesa {
   /**
@@ -41,6 +42,8 @@ interface ApiConsoleDaMesa {
   abrirComando: (characterId: string, comando: { familia: "a" | "m"; id: string }) => void;
   abrirAcaoToken: (characterId: string, pedido: PedidoAcaoToken) => void;
   definirAlvosNoMapa: (alvos: AlvoAcaoToken[]) => void;
+  /** O VTT conta a visibilidade marcada nos tokens que a pessoa controla, para a rolagem sugerir. */
+  definirVisibilidadeNoMapa: (tokens: VisibilidadeNoMapa[]) => void;
   fecharAcaoToken: () => void;
   /**
    * Atacar com UMA arma a partir da ficha: abre o mesmo painel do atalho
@@ -97,6 +100,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
     setDe(null);
   }, []);
   const [alvosNoMapa, definirAlvosNoMapa] = useState<AlvoAcaoToken[]>([]);
+  const [visibilidadeNoMapa, definirVisibilidadeNoMapa] = useState<VisibilidadeNoMapa[]>([]);
   const abrirAcaoToken = useCallback((characterId: string, pedido: PedidoAcaoToken) => {
     setPedidoAbertura({ minimizado: false });
     setAcaoToken(pedido);
@@ -148,7 +152,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   const aquecer = useCallback(() => precarregarConsole(campaignId), [campaignId]);
 
   const api = useMemo(
-    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, atacarCom, registrarTokenDoPersonagem, registrarRodapeConsole, aquecer, aberto: de !== null, fechadaEm }),
+    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, definirVisibilidadeNoMapa, atacarCom, registrarTokenDoPersonagem, registrarRodapeConsole, aquecer, aberto: de !== null, fechadaEm }),
     [abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, atacarCom, registrarTokenDoPersonagem, aquecer, de, fechadaEm],
   );
 
@@ -203,7 +207,7 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   return (
     <Contexto.Provider value={api}>
       {children}
-      <ConsoleNoVtt campaignId={campaignId} characterId={de} abaInicial={abaInicial} pedidoAbertura={pedidoAbertura} destinoDock={noVtt ? rodapeConsole : undefined} comandoAberto={comandoAberto} onFechar={fechar} acaoToken={acaoToken} alvosNoMapa={alvosNoMapa} />
+      <ConsoleNoVtt campaignId={campaignId} characterId={de} abaInicial={abaInicial} pedidoAbertura={pedidoAbertura} destinoDock={noVtt ? rodapeConsole : undefined} comandoAberto={comandoAberto} onFechar={fechar} acaoToken={acaoToken} alvosNoMapa={alvosNoMapa} visibilidadeNoMapa={visibilidadeNoMapa} />
     </Contexto.Provider>
   );
 }

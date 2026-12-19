@@ -57,6 +57,7 @@ import {
 } from "../acoes/consolePainel";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 
 /**
  * `CharacterSheetClient` puxa a ficha inteira (abas, motores, ícones).
@@ -185,6 +186,7 @@ export function ConsoleNoVtt({
   comandoAberto,
   acaoToken,
   alvosNoMapa,
+  visibilidadeNoMapa,
   onFechar,
 }: {
   campaignId: string;
@@ -197,6 +199,7 @@ export function ConsoleNoVtt({
   comandoAberto?: { familia: "a" | "m"; id: string; sequencia: number } | null;
   acaoToken?: PedidoAcaoToken | null;
   alvosNoMapa?: AlvoAcaoToken[];
+  visibilidadeNoMapa?: VisibilidadeNoMapa[];
   onFechar: () => void;
 }) {
   const consoleDaMesa = useConsoleDaMesa();
@@ -261,6 +264,7 @@ export function ConsoleNoVtt({
             key={characterId}
             acaoToken={acaoToken}
             alvosNoMapa={alvosNoMapa}
+            visibilidadeNoMapa={visibilidadeNoMapa}
             regras={catalogos.regras}
             usandoFallback={catalogos.usandoFallback}
             personagensIniciais={[abertura.personagem]}

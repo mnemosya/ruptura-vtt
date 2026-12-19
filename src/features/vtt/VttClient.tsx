@@ -24,7 +24,7 @@
 
 import { esperaDeDica } from "@/components/ui/dicaQuente";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, RotateCw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
+import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
@@ -79,7 +79,7 @@ import {
   pintarTerrenoAction, criarMarcaAction, apagarMarcaAction, rotacionarTokenAction, apontarTokenAction,
   criarMedicaoAction, apagarMedicaoAction, limparMedicoesAction,
   obterControleAction, criarTokenAction, editarTokenAction,
-  duplicarTokenAction, removerTokenAction, definirFlagsTokenAction, criarFichaDoTokenAction, enviarPingAction, listarPersonagensAction,
+  duplicarTokenAction, removerTokenAction, definirFlagsTokenAction, definirVisibilidadeTokensAction, criarFichaDoTokenAction, enviarPingAction, listarPersonagensAction,
   criarAreaAction, atualizarAreaAction, removerAreaAction, lerObjetosCenaAction,
   iniciarTrilhaAction, atualizarTrilhaAction, encerrarTrilhaAction, lerTrilhaAction,
   interagirAberturaAction, criarObjetoAction, removerObjetoAction, atualizarObjetoAction, moverObjetoAction, danificarObjetoAction,
@@ -117,6 +117,8 @@ import {
 } from "./ferramentas/areasEstado";
 import { PainelAreas } from "./shell/PainelAreas";
 import { BarraAnotar, BarraMedir, BarraMarcar } from "./shell/BarrasContextuais";
+import { IconeVisibilidade } from "./shell/VisibilidadeToken";
+import { MARCAS_VISIBILIDADE, NOME_VISIBILIDADE, comMarca, type MarcaVisibilidade, type VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 import { useOrdemCamadas } from "./ferramentas/camadasPreferencias";
 import { categoriaDoPd, PainelObjetos, type AjustePdObjeto } from "./shell/PainelObjetos";
 import { MenuAncorado } from "./painel/ui/MenuAncorado";
@@ -2677,6 +2679,13 @@ export function VttClient({
   const fecharAcaoToken = consoleDaMesa?.fecharAcaoToken;
   useEffect(() => () => { fecharAcaoToken?.(); definirAlvosNoMapa?.([]); }, [estadoCena?.cena.id, fecharAcaoToken, definirAlvosNoMapa]);
   useEffect(() => { definirAlvosNoMapa?.(meusAlvos); }, [definirAlvosNoMapa, meusAlvos]);
+  // A ficha sugere na rolagem a visibilidade do token do personagem. A
+  // chave em texto evita redesenhar a ficha a cada passo de token no mapa.
+  const definirVisibilidadeNoMapa = consoleDaMesa?.definirVisibilidadeNoMapa;
+  const visibilidadeDosMeus = JSON.stringify(tokensApresentacao.flatMap((t): VisibilidadeNoMapa[] =>
+    t.characterId && t.podeControlar ? [{ tokenId: t.id, characterId: t.characterId, marcas: t.visibilidade ?? [] }] : []));
+  useEffect(() => { definirVisibilidadeNoMapa?.(JSON.parse(visibilidadeDosMeus) as VisibilidadeNoMapa[]); }, [definirVisibilidadeNoMapa, visibilidadeDosMeus]);
+  useEffect(() => () => definirVisibilidadeNoMapa?.([]), [definirVisibilidadeNoMapa]);
   useEffect(() => { setRadialTokenId(null); }, [estadoCena?.cena.id]);
   const abrirRadial = useCallback((id: string) => {
     const t = tokenPorId.get(id);
@@ -3478,6 +3487,42 @@ export function VttClient({
       : c);
     return true;
   }, [campaignId]);
+
+  // ── Visibilidade marcada no token (menu do botão direito).
+  // Grava o conjunto final de cada token, então repetir ou desfazer dá
+  // sempre no mesmo lugar. Passa pela fila do token para dois cliques
+  // seguidos chegarem na ordem.
+  const aplicarVisibilidade = useCallback(async (marcas: Record<string, MarcaVisibilidade[]>): Promise<boolean> => {
+    const cena = estadoCenaRef.current;
+    if (!cena) return false;
+    const sceneId = cena.cena.id;
+    const antes = Object.fromEntries(cena.tokens.filter((t) => t.id in marcas).map((t) => [t.id, t.visibilidade]));
+    const pintar = (valores: Record<string, MarcaVisibilidade[] | null>) => setEstadoCena((c) => c && c.cena.id === sceneId
+      ? { ...c, tokens: c.tokens.map((t) => t.id in valores ? { ...t, visibilidade: valores[t.id] } : t) } : c);
+    pintar(marcas);
+    const r = await filaDoToken.enfileirar(Object.keys(marcas), () => definirVisibilidadeTokensAction({ campaignId, sceneId, marcas }))
+      .catch(() => ({ ok: false as const, erro: undefined }));
+    if (!r.ok) { pintar(antes); setErroAcao(r.erro ?? "Não foi possível marcar a visibilidade."); return false; }
+    setErroAcao(null);
+    return true;
+  }, [campaignId, filaDoToken]);
+
+  const alternarVisibilidade = useCallback((ids: readonly string[], marca: MarcaVisibilidade) => {
+    const alvos = (estadoCenaRef.current?.tokens ?? []).filter((t) => ids.includes(t.id) && t.visibilidade);
+    if (!alvos.length) return;
+    const ligar = !alvos.every((t) => t.visibilidade!.includes(marca));
+    const antes = Object.fromEntries(alvos.map((t) => [t.id, t.visibilidade!]));
+    const depois = Object.fromEntries(alvos.map((t) => [t.id, comMarca(t.visibilidade!, marca, ligar)]));
+    void aplicarVisibilidade(depois).then((ok) => {
+      if (!ok) return;
+      executarComando({
+        rotulo: `${ligar ? "marcar" : "tirar"} ${NOME_VISIBILIDADE[marca].toLowerCase()} · ${alvos.length === 1 ? alvos[0].nome : `${alvos.length} tokens`}`,
+        autorId: usuarioId ?? "",
+        executar: () => aplicarVisibilidade(depois).then(() => {}),
+        desfazer: () => aplicarVisibilidade(antes).then(() => {}),
+      });
+    });
+  }, [aplicarVisibilidade, executarComando, usuarioId]);
 
   // Limpa TODA referência solta a um token que deixou de existir pra
   // este cliente (removido de verdade, OU ocultado — pro jogador as
@@ -5561,7 +5606,13 @@ export function VttClient({
        Não é atômico no servidor — são N chamadas. Por isso o erro é
        relatado por token, e não como um "falhou" genérico que deixaria
        o narrador sem saber quais passaram. */
-    const doLote = selecionadosIds.has(tokenId) && selecionadosIds.size > 1;
+    const itensVisibilidade = (alvos: TokenApresentacao[], sufixo = ""): ItemMenuContextual[] =>
+      alvos.some((a) => a.visibilidade) ? MARCAS_VISIBILIDADE.map((marca) => ({
+        id: `visibilidade-${marca}`, rotulo: `${NOME_VISIBILIDADE[marca]}${sufixo}`, icone: <IconeVisibilidade marca={marca} size={14} />,
+        marcado: alvos.every((a) => a.visibilidade?.includes(marca)),
+        onSelecionar: () => alternarVisibilidade(alvos.map((a) => a.id), marca),
+      })) : [];
+    const doLote = ehNarrador && selecionadosIds.has(tokenId) && selecionadosIds.size > 1;
     if (doLote) {
       const alvos = [...selecionadosIds].map((id) => tokenPorId.get(id)).filter((x): x is TokenApresentacao => !!x);
       const n = alvos.length;
@@ -5591,10 +5642,7 @@ export function VttClient({
         }
       };
       const itensLote: ItemMenuContextual[] = [
-        { id: "lote-girar-esq", rotulo: `Virar à esquerda (${n})`, icone: <RotateCcw size={14} />,
-          onSelecionar: () => void emLote("Virar", (a) => onRotacionarToken(a.id, -1)) },
-        { id: "lote-girar-dir", rotulo: `Virar à direita (${n})`, icone: <RotateCw size={14} />,
-          onSelecionar: () => void emLote("Virar", (a) => onRotacionarToken(a.id, 1)) },
+        ...itensVisibilidade(alvos, ` (${n})`),
       ];
       if (ehNarrador) {
         itensLote.push(
@@ -5617,13 +5665,7 @@ export function VttClient({
       return itensLote;
     }
 
-    // VIRAR aparece pra TODO token: é só o olhar, não move célula
-    // nenhuma, e por isso nunca é recusado (0135).
-    const itensGiro: ItemMenuContextual[] = [
-      { id: "girar-esq", rotulo: "Virar à esquerda", icone: <RotateCcw size={14} />, onSelecionar: () => onRotacionarToken(tokenId, -1) },
-      { id: "girar-dir", rotulo: "Virar à direita", icone: <RotateCw size={14} />, onSelecionar: () => onRotacionarToken(tokenId, 1) },
-    ];
-    /* GIRAR A FORMA é outra coisa, e só existe onde muda alguma: o
+    /* GIRAR A FORMA só existe onde muda alguma coisa: o
        triângulo do Grande (e pegadas personalizadas) é a única forma
        que ocupa células diferentes ao rodar — pequeno/médio/enorme/
        colossal são simétricos, e ali a ação seria um botão que não faz
@@ -5695,15 +5737,15 @@ export function VttClient({
         }]),
         itemRetrato,
         { id: "duplicar", rotulo: "Duplicar", icone: <Copy size={14} />, onSelecionar: () => duplicarTokenHandler(tokenId) },
-        ...itensGiro.map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
         ...itensForma,
+        ...itensVisibilidade([t]).map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
         { id: "ocultar", rotulo: t.visivel ? "Mover para a camada do narrador" : "Mover para a camada de tokens", icone: t.visivel ? <EyeOff size={14} /> : <Eye size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "visivel"), separadorAntes: true },
         { id: "bloquear", rotulo: t.bloqueado ? "Desbloquear" : "Bloquear", icone: t.bloqueado ? <Unlock size={14} /> : <Lock size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "bloqueado") },
         { id: "remover", rotulo: "Remover", icone: <Trash2 size={14} />, perigoso: true, onSelecionar: () => setConfirmandoRemocao(t), separadorAntes: true },
       ];
     }
     if (!podeMoverToken(tokenId)) return itemFicha;
-    return [...itemFicha, ...itensGiro.map((item, i) => (i === 0 && itemFicha.length > 0 ? { ...item, separadorAntes: true } : item)), { ...itemRetrato, separadorAntes: true }];
+    return [...itemFicha, { ...itemRetrato, separadorAntes: true }];
   }
 
   // Cada célula responde durante o arrasto. Guardamos o valor original
@@ -7768,6 +7810,7 @@ export function VttClient({
             dados={dadosCartao}
             lado={tokenPorId.get(cartaoHover.tokenId)?.lado}
             condicoes={tokenPorId.get(cartaoHover.tokenId)?.condicoes}
+            visibilidade={tokenPorId.get(cartaoHover.tokenId)?.visibilidade}
             onDadosAtualizados={(d) => { dadosCartaoRef.current.set(cartaoHover.tokenId, d); setDadosCartao(d); }}
           />
         )}

@@ -22,6 +22,7 @@
 import type { Hex, TamanhoCriatura } from "@/lib/vtt/hex";
 import type { CondicaoSlug } from "../dados/cenaDemo";
 import type { EstiloToken } from "@/lib/vtt/estiloToken";
+import type { MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 
 export type LadoToken = "pj" | "pn" | "neutro";
 export type VertenteToken =
@@ -70,6 +71,8 @@ export interface TokenApresentacao {
   mana: number | null;
   manaMax: number | null;
   condicoes: CondicaoSlug[];
+  /** Visibilidade marcada pelo narrador; ausente ou `null` = o banco não trouxe o campo. */
+  visibilidade?: MarcaVisibilidade[] | null;
   visivel: boolean;
   bloqueado: boolean;
   characterId: string | null;
@@ -140,6 +143,7 @@ export function tokenApresentacaoDe(t: {
   manaAtual: number | null;
   manaMax: number | null;
   condicoes: string[];
+  visibilidade?: MarcaVisibilidade[] | null;
   visivel: boolean;
   bloqueado: boolean;
   characterId: string | null;
@@ -189,6 +193,7 @@ export function tokenApresentacaoDe(t: {
     mana: t.manaAtual,
     manaMax: t.manaMax,
     condicoes: condicoesValidas(t.condicoes),
+    visibilidade: t.visibilidade ?? null,
     visivel: t.visivel,
     bloqueado: t.bloqueado,
     characterId: t.characterId,
