@@ -1,0 +1,13 @@
+/* Harness de /dev/montar: desfaz o layout de tela cheia de `.rv-mesa`
+   (mesmo recurso de `.gal-esp-palco.rv-mesa` na galeria de estilos),
+   mantendo os tokens e as regras globais que valem dentro dela. */
+.mt-raiz.rv-mesa {
+  position: static; inset: auto; display: block; overflow: visible;
+  width: auto; height: auto; min-height: 100vh; grid-template-columns: none; grid-template-rows: none;
+  padding: 32px; background: #070f15;
+}
+.mt-nav { display: flex; gap: 16px; margin-bottom: 24px; font: 12px var(--font-mono), monospace; }
+.mt-nav a { color: #6a8aa0; }
+.mt-nav a[aria-current="page"] { color: #00d4ff; }
+.mt-amostras { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
+.mt-palco { display: flex; align-items: center; justify-content: center; padding: 28px; background: #0b151c; box-shadow: inset 0 0 0 1px #122a38; }
