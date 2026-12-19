@@ -371,7 +371,13 @@ html:has(.v1.ra-root) { scrollbar-gutter: stable; background: #06121c; }
 .v1 .v1-conteudo { position: relative; flex: 1; display: flex; flex-direction: column; }
 /* O palco de carregamento ocupa a área toda e centraliza o painel (o `min-height: 100%` dele não resolve numa coluna flex). */
 .v1 .v1-conteudo > .mo-boot-stage { flex: 1; min-height: 0; }
-.v1 .v1-conteudo > .mo-boot-overlay .mo-boot-stage { height: 100%; }
+/* A cortina cobre a lista inteira, mas o indicador acompanha a janela visível. */
+.v1 .v1-conteudo > .mo-boot-overlay > .mo-boot-in {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+}
 
 .v1 .v1-toasts { position: fixed; left: 50%; bottom: 28px; z-index: 80; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .v1 .v1-toast { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 12px 20px; background: var(--v1-fundo); border-left: 3px solid var(--v1-cy); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); font-family: var(--v1-ox); font-weight: 700; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--v1-gelo); animation: v1-entra 0.3s var(--v1-sai) both; }

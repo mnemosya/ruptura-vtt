@@ -101,3 +101,36 @@ export function montarRegistroHabilidade(
     custoClasse: delta < 0 ? `−${-delta} ${recurso}` : undefined,
   };
 }
+
+/**
+ * Um registro por Dado de Manobra rolado num comando já aceito (a Manobra
+ * Composta rola dois). Restaurar ou desfazer não rola nada, então não registra.
+ */
+export function montarRegistrosManobra(
+  comando: ClassCommand,
+  antes: Character,
+  depois: Character,
+  nomeDoAlvo: (id: string) => string | undefined,
+) {
+  const rolados: { nome: string; valor: number; texto: string; alvo?: string; gratis?: boolean }[] = [];
+  if (comando.type === "gastarManobra") rolados.push(...comando.itens);
+  else if (comando.type === "comprometer") {
+    rolados.push({ nome: "Comprometer", valor: comando.valor, texto: `+${comando.valor} de dano · região comprometida`, alvo: nomeDoAlvo(comando.alvo) });
+  } else if (comando.type === "impulsoGratis") {
+    rolados.push({ nome: "Impulso Contínuo", valor: comando.valor, texto: `−1 PA na ação ofensiva · +${comando.valor} m no Manobrar`, gratis: true });
+  } else if (comando.type === "toggleDie" && comando.valor !== undefined &&
+      (readClassPlay(depois).spentDice ?? []).includes(comando.index)) {
+    rolados.push({ nome: "Dado de Manobra", valor: comando.valor, texto: "" });
+  }
+  const faces = classResource(antes).die ?? 4;
+  return rolados.map((x) => ({
+    characterNome: depois.nome,
+    nome: x.nome,
+    alvo: x.alvo,
+    resultado: { valor: x.valor, rotulo: x.texto || `Resultado no d${faces}` },
+    dado: x.valor,
+    faces,
+    custoPa: 0,
+    custoClasse: x.gratis ? undefined : "−1 Dado de Manobra",
+  }));
+}

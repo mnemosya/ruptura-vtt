@@ -560,7 +560,7 @@ const LIVRO: LinhaCapitulo[] = [
   );
 }
 {
-  const textos = new Map([["p22", "Recuperar pelo menos 1 PV reduz Sangrando em 1 nível."]]);
+  const textos = new Map([["p22", [{ texto: "Recuperar pelo menos 1 PV reduz Sangrando em 1 nível." }]]]);
   const r = buscarNoLivro(LIVRO, "recuperar", textos);
   ok("K3 (busca no texto corrido devolve trecho)", r.length === 1 && r[0].tipo === "texto" && r[0].trecho.includes("Recuperar"), JSON.stringify(r));
 }

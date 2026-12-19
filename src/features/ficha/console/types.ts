@@ -199,7 +199,8 @@ export interface ConsoleApi {
   desequipar: (instanceId: string) => void;
   /** MIT (armadura) e PD (escudo) atuais da instância. */
   definirModoAtaque?: (instanceId: string, modo: string) => void;
-  definirMit: (instanceId: string, valor: number) => void;
+  /** Com `regiao`, a MIT só daquela região (armadura que cobre mais de uma). */
+  definirMit: (instanceId: string, valor: number, regiao?: string) => void;
   /** Munição carregada na arma (0..municao_max) — edição direta, como os recursos. */
   definirMunicao: (instanceId: string, valor: number) => void;
   definirPd: (instanceId: string, valor: number) => void;

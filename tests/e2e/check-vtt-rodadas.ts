@@ -9,7 +9,7 @@
  * Cobre, com duas sessões reais (narrador e jogador da mesma mesa):
  *
  *   1. Iniciar combate normal escolhendo o elenco no painel.
- *   2. Iniciar emboscada (exige escolher o lado que surpreendeu).
+ *   2. O preparo não mostra escolha de modo.
  *   3. Adicionar e remover participante com o combate aberto.
  *   4. Recarregar a página com rodada ativa — volta na mesma rodada.
  *   5. Ocultar a trilha SÓ pra mim — não encerra nem afeta o outro.
@@ -157,7 +157,7 @@ async function abrirVtt(page: Page) {
   await page.waitForTimeout(1200);
 }
 
-const botaoRodadas = (page: Page) => page.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Rodadas"]');
+const botaoRodadas = (page: Page) => page.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Combate"]');
 const painel = (page: Page) => page.locator('[data-testid="painel-rodadas"]');
 
 async function abrirPainel(page: Page) {
@@ -518,7 +518,7 @@ async function main() {
       !!eEstranho && JSON.stringify(await textosDeMarcas()) === JSON.stringify(["combate", "persistente"]),
       `erro="${eEstranho?.message ?? "NENHUM"}" restantes=${JSON.stringify(await textosDeMarcas())}`);
 
-    // ── 2: emboscada — precisa reiniciar, então encerra antes ──────
+    // ── encerrar o combate ─────────────────────────────────
     const tokensAntesDeEncerrar = await admin.from("vtt_tokens").select("id, q, r, nome, revision").eq("campaign_id", campaignId!);
     await narrador.page.locator('[data-testid="rodadas-encerrar"]').click();
     await narrador.page.locator('[role="alertdialog"] .rv-btn--perigo').click();
@@ -551,34 +551,11 @@ async function main() {
       iguais && (tokensDepois.data?.length ?? 0) === 5,
       `tokens antes=${tokensAntesDeEncerrar.data?.length} depois=${tokensDepois.data?.length} idênticos=${iguais}`);
 
-    // ── 2: emboscada ───────────────────────────────────────────────
+    // ── 2: o preparo não oferece modo ──────────────────────────────
     await abrirPainel(narrador.page);
-    await narrador.page.locator('[data-testid="rodadas-modo-emboscada"]').click();
-    await narrador.page.waitForTimeout(300);
-    const bloqueadoSemLado = !(await narrador.page.locator('[data-testid="rodadas-iniciar"]').isEnabled());
-    const avisoSemLado = await narrador.page.locator('[data-testid="rodadas-aviso"]').textContent();
-    registrar("2 (emboscada exige escolher o lado que surpreendeu antes de iniciar)",
-      bloqueadoSemLado && /lado/i.test(avisoSemLado ?? ""),
-      `iniciarDesabilitado=${bloqueadoSemLado} aviso="${avisoSemLado?.trim()}"`);
-
-    await narrador.page.locator('[data-testid="rodadas-surpresa-pn"]').click();
-    await narrador.page.waitForTimeout(200);
-    await narrador.page.locator('[data-testid="rodadas-iniciar"]').click();
-    const iniciouEmboscada = await esperarAte(async () => (await linhaDoBanco())?.estado.modo === "emboscada", 10000);
-    const linhaEmb = await linhaDoBanco();
-    registrar("2b (emboscada inicia com o lado surpresa gravado)",
-      iniciouEmboscada && linhaEmb?.estado.ladoSurpresa === "pn",
-      `modo=${linhaEmb?.estado.modo} ladoSurpresa=${linhaEmb?.estado.ladoSurpresa}`);
-
-    const nucleo = (await narrador.page.locator(".rv-rodadas").textContent()) ?? "";
-    registrar("2c (o núcleo da trilha anuncia o modo emboscada)",
-      /emboscada/i.test(nucleo), `núcleo="${nucleo.replace(/\s+/g, " ").trim()}"`);
-
-    // Limpa a trilha da emboscada pra deixar a cena como encontrou.
-    await abrirPainel(narrador.page);
-    await narrador.page.locator('[data-testid="rodadas-encerrar"]').click();
-    await narrador.page.locator('[role="alertdialog"] .rv-btn--perigo').click();
-    await esperarAte(async () => (await linhaDoBanco()) === null, 10000);
+    await narrador.page.locator('[data-testid="rodadas-iniciar"]').waitFor();
+    const seletoresDeModo = await narrador.page.locator('[data-testid="painel-rodadas"] [role="radio"]').count();
+    registrar("2 (o preparo não mostra escolha de modo)", seletoresDeModo === 0, `opções=${seletoresDeModo}`);
 
     // ── Console limpo ──────────────────────────────────────────────
     registrar("C (console limpo nas duas sessões durante todo o fluxo)",

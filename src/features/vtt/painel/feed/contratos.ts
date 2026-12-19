@@ -230,7 +230,7 @@ export interface CartaoHabilidade extends CartaoComum {
   formula: string | null;
   custoPa: number;
   custoClasse: string | null;
-  dado: { valor: number; faces: 4 | 6; bonus: number } | null;
+  dado: { valor: number; faces: number; bonus: number } | null;
   resultado: { valor: number; rotulo: string; antes: number | null; depois: number | null } | null;
 }
 
@@ -898,7 +898,7 @@ function projetarHabilidade(entry: TableLogEntry): CartaoHabilidade | null {
     formula: txt(p, "formula"),
     custoPa: Math.max(0, num(p, "custoPa") ?? 0),
     custoClasse: txt(p, "custoClasse"),
-    dado: (faces === 4 || faces === 6) && dado != null && Number.isInteger(dado) && dado >= 1 && dado <= faces
+    dado: faces != null && [4, 6, 8, 10, 12].includes(faces) && dado != null && Number.isInteger(dado) && dado >= 1 && dado <= faces
       ? { valor: dado, faces, bonus: num(p, "bonus") ?? 0 } : null,
     resultado: valor != null && rotulo ? { valor, rotulo, antes: num(r, "antes"), depois: num(r, "depois") } : null,
   };

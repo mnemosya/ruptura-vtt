@@ -3,7 +3,7 @@
 import { useClassePublicada } from "@/features/ficha/console/useClassePublicada";
 import { applyWorkshop } from "@/lib/character/workshop";
 import { applyClassCommand, guardDefenseBonus, progression, resetRoundPaWithClass } from "@/lib/character/classManagement";
-import { ehCuraHabilidade, montarRegistroHabilidade, type CuraHabilidadeId } from "@/lib/character/classAbilityLog";
+import { ehCuraHabilidade, montarRegistroHabilidade, montarRegistrosManobra, type CuraHabilidadeId } from "@/lib/character/classAbilityLog";
 import { somarPaGastos } from "@/lib/character/paGastos";
 import { d4DeExcesso, receberSobrecarga } from "@/lib/character/overload";
 import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "@/lib/character/rupturaV12";
@@ -2689,11 +2689,11 @@ export default function CharacterSheetClient({
     addLogEntry("recurso", `Desequipado: ${instance?.itemNome ?? "item"}.`);
   }
 
-  function handleSetMitAtual(instanceId: string, value: number) {
+  function handleSetMitAtual(instanceId: string, value: number, regiao?: string) {
     const current = characterRef.current;
     const instance = current.inventario?.find((i) => i.id === instanceId);
     const item = instance ? itemsIniciais.find((i) => i.slug === instance.itemSlug) : undefined;
-    const next = setItemMitAtual(current, instanceId, value, item?.mitMax ?? null);
+    const next = setItemMitAtual(current, instanceId, value, item?.mitMax ?? null, regiao);
     characterRef.current = next;
     setCharacter(next);
   }
@@ -4193,16 +4193,15 @@ export default function CharacterSheetClient({
         setCharacter(result.character);
         if (comando.type === "use") addLogEntry("recurso", `Classe — uso de ${comando.id}: custos e disponibilidade atualizados.`);
         if (!selectedCampaignId || !characterId) return;
-        const uso = montarRegistroHabilidade(comando, antes, result.character, (id) =>
-          consoleApi.classe?.alvos.find((alvo) => alvo.id === id)?.nome
-        );
-        if (uso) void addLog({
-          campaignId: selectedCampaignId,
-          characterId,
-          type: "class_ability_used",
-          visibility: "public",
-          payload: uso,
-        }).catch(avisarFalhaLogMesa);
+        const nomeDoAlvo = (id: string) => consoleApi.classe?.alvos.find((alvo) => alvo.id === id)?.nome;
+        const uso = montarRegistroHabilidade(comando, antes, result.character, nomeDoAlvo);
+        const registros = [...(uso ? [uso] : []), ...montarRegistrosManobra(comando, antes, result.character, nomeDoAlvo)];
+        // Em sequência: os dois dados da Manobra Composta entram no chat na ordem em que foram escolhidos.
+        void (async () => {
+          for (const payload of registros) {
+            await addLog({ campaignId: selectedCampaignId, characterId, type: "class_ability_used", visibility: "public", payload });
+          }
+        })().catch(avisarFalhaLogMesa);
       },
     },
     editarIdentidade: (dados, rpiId) => {

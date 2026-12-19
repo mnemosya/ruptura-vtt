@@ -29,7 +29,7 @@ import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
-import { ChartPie, Crosshair, DoorClosed, FilePlus, Hammer, Minimize2 } from "lucide-react";
+import { ChartPie, CircleUserRound, Crosshair, DoorClosed, FilePlus, Hammer, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -172,13 +172,15 @@ import { AvisoSincronizacao } from "./shell/AvisoSincronizacao";
 import { MenuDaMesa, posicaoAoLadoDe, type PosicaoMenuMesa } from "./shell/MenuDaMesa";
 import { readSelectedTokenHudAction } from "./acoes/hudActions";
 import type { SelectedTokenHudData } from "@/lib/vtt/hudTypes";
-import { EditorRetratoToken } from "./shell/EditorRetratoToken";
+import { VisualizadorImagem } from "./painel/VisualizadorImagem";
 import {
   definirRetratoImagemAction,
   finalizarUploadRetratoAction,
+  guardarImagemInteiraAction,
+  lerImagemInteiraAction,
   reservarUploadAction,
 } from "@/lib/vtt/imageActions";
-import { enviarParaUrlAssinada, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
+import { dadosDaInteira, enviarParaUrlAssinada, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { PainelVtt } from "./painel/PainelVtt";
 import {
   MIME_PERSONAGEM_ARRASTADO,
@@ -429,8 +431,10 @@ export function VttClient({
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [radialTokenId, setRadialTokenId] = useState<string | null>(null);
   const fecharRadial = useCallback(() => setRadialTokenId(null), []);
-  /** Token cujo retrato está sendo trocado — aberto pelo menu contextual (ver `itensMenuContextual`). */
-  const [editandoRetratoDe, setEditandoRetratoDe] = useState<string | null>(null);
+  /** Token cujo retrato está aberto em tamanho grande. */
+  const [vendoRetratoDe, setVendoRetratoDe] = useState<string | null>(null);
+  /** Imagem inteira do retrato aberto; `undefined` enquanto procura, `null` quando só há o recorte. */
+  const [retratoInteiro, setRetratoInteiro] = useState<string | null | undefined>(undefined);
   /** Cartão de detalhes do token — aberto por clique, nunca por hover. */
   const [cartaoHover, setCartaoHover] = useState<{ tokenId: string; ancora: { x: number; y: number; width: number; height: number } } | null>(null);
   /**
@@ -641,6 +645,18 @@ export function VttClient({
       : idsRetratoEmCena),
     [idsRetratoEmCena, avatarDoRascunho],
   );
+  const idRetratoAberto = vendoRetratoDe
+    ? estadoCena?.tokens.find((t) => t.id === vendoRetratoDe)?.retratoEfetivoId ?? null
+    : null;
+  useEffect(() => {
+    if (!vendoRetratoDe || !idRetratoAberto) { setRetratoInteiro(null); return; }
+    let vivo = true;
+    setRetratoInteiro(undefined);
+    lerImagemInteiraAction(campaignId, idRetratoAberto)
+      .then((r) => { if (vivo) setRetratoInteiro(r.dados?.url ?? null); })
+      .catch(() => { if (vivo) setRetratoInteiro(null); });
+    return () => { vivo = false; };
+  }, [campaignId, vendoRetratoDe, idRetratoAberto]);
   const imgs = useImagensDaCena({
     campaignId,
     sceneId: estadoCena?.cena.id ?? null,
@@ -2780,9 +2796,10 @@ export function VttClient({
     return {
       nome: t.nome, sigla: t.sigla, lado: t.lado, vertente: t.vertente,
       tamanho: t.tamanho, orientacao: t.orientacao, q: t.pos.q, r: t.pos.r,
-      characterId: t.characterId, visivel: t.visivel, bloqueado: t.bloqueado, retratoUrl: t.retrato,
-      // Editar não sobe arquivo: o retrato de um token que já existe se
-      // troca pelo editor próprio, que tem o id e a revisão em mãos.
+      characterId: t.characterId, visivel: t.visivel, bloqueado: t.bloqueado,
+      // Só endereço de verdade: em arquivo e avatar herdado, `t.retrato` é
+      // um link assinado que expira e não pode ser gravado no token.
+      retratoUrl: t.origemRetrato === "endereco" ? t.retrato : null,
       retratoArquivo: null,
       pvAtual: t.pv, pvMax: t.pvMax,
       peAtual: t.pe, peMax: t.peMax, manaAtual: t.mana, manaMax: t.manaMax,
@@ -2861,6 +2878,52 @@ export function VttClient({
     [ocupadosExcluindo, idTokenEmEdicao],
   );
 
+  /** Reflete na cena o retrato que o servidor acabou de gravar. */
+  const aplicarRetratoSalvo = useCallback((tokenId: string, dados: unknown): string | null => {
+    const salvo = dados as { revision?: number; retrato_image_id?: string | null } | null;
+    if (!salvo || typeof salvo.revision !== "number") return null;
+    const revision = salvo.revision;
+    const novoId = salvo.retrato_image_id ?? null;
+    filaDoToken.confirmarRevisao(tokenId, revision);
+    setEstadoCena((c) => (c ? {
+      ...c,
+      tokens: c.tokens.map((tk) => (tk.id === tokenId ? {
+        ...tk, revision: Math.max(tk.revision, revision), retratoImageId: novoId,
+        retratoUrl: novoId ? null : tk.retratoUrl, retratoEfetivoId: novoId ?? tk.retratoEfetivoId,
+      } : tk)),
+    } : c));
+    return novoId;
+  }, [filaDoToken]);
+
+  /**
+   * ENVIA O RETRATO de um token que já existe: reservar pela intenção,
+   * `PUT` na capability, finalizar. Devolve o id da imagem ligada ao
+   * token; lança se o retrato não foi trocado.
+   */
+  const enviarRetratoDoToken = useCallback(async (tokenId: string, revision: number, imagem: ImagemPreparada): Promise<string | null> => {
+    const reserva = await reservarUploadAction(campaignId, imagem.sha256, "retrato", tokenId);
+    if (!reserva.ok || !reserva.dados) throw new Error(reserva.erro ?? "Não foi possível preparar o envio.");
+    const { reutilizado, assetId, uploadUrl, reservaId } = reserva.dados;
+    if (!reutilizado) await enviarParaUrlAssinada(uploadUrl!, imagem.blob);
+
+    // Conteúdo repetido já está lá: liga direto, sem subir de novo.
+    const fim = await filaDoToken.enfileirar([tokenId], () => {
+      const atual = filaDoToken.revisao(tokenId, revision);
+      return reutilizado
+        ? definirRetratoImagemAction(campaignId, tokenId, assetId, atual)
+        : finalizarUploadRetratoAction(campaignId, reservaId!, imagem.sha256, tokenId, atual);
+    });
+    if (!fim.ok) throw new Error(fim.erro ?? "Não foi possível concluir o envio.");
+    const imageId = aplicarRetratoSalvo(tokenId, fim.dados);
+
+    if (imagem.inteira) {
+      const r = await guardarImagemInteiraAction(campaignId, imagem.sha256, { tokenId }, dadosDaInteira(imagem.inteira))
+        .catch(() => ({ ok: false, erro: undefined }));
+      if (!r.ok) setErroAcao(`O retrato foi salvo só com o recorte: ${r.erro ?? "a imagem inteira não subiu."}`);
+    }
+    return imageId;
+  }, [campaignId, filaDoToken, aplicarRetratoSalvo]);
+
   // ── Editar (modo "editar" — nunca reposiciona/rotaciona; ver
   // cabeçalho de `_shell/GerenciadorToken.tsx`) ─────────────────────
   const confirmarEdicaoToken = useCallback(async (valores: ValoresFormularioToken): Promise<{ ok: boolean; erro?: string }> => {
@@ -2896,7 +2959,26 @@ export function VttClient({
     }
 
     const resultado = await aplicarEdicao(valores);
-    if (!resultado.ok) return { ok: false, erro: resultado.erro };
+    if (!resultado.ok || !resultado.token) return { ok: false, erro: resultado.erro };
+
+    // A imagem sobe depois dos campos; o id novo fica para o refazer.
+    const imagemAnterior = tokenAtual.retratoImageId;
+    let imagemNova: string | null = null;
+    let erroImagem: string | null = null;
+    if (valores.retratoArquivo) {
+      try {
+        imagemNova = await enviarRetratoDoToken(tokenId, resultado.token.revision, valores.retratoArquivo);
+      } catch (e) {
+        erroImagem = `A imagem não subiu${e instanceof Error ? `: ${e.message}` : "."} O resto foi salvo.`;
+      }
+    }
+    async function ligarImagem(imageId: string | null): Promise<void> {
+      const r = await filaDoToken.enfileirar([tokenId], () => definirRetratoImagemAction(
+        campaignId, tokenId, imageId, filaDoToken.revisao(tokenId, tokenAtual!.revision),
+      ));
+      if (!r.ok) throw new Error(r.erro ?? "Não foi possível trocar o retrato.");
+      aplicarRetratoSalvo(tokenId, r.dados);
+    }
 
     // `.catch()` aqui — não porque undo/redo precise de retry (a UI
     // não oferece isso pra esta ação), mas porque sem ele uma rejeição
@@ -2907,11 +2989,14 @@ export function VttClient({
     executarComando({
       rotulo: `editar ${valores.nome}`,
       autorId: usuarioId ?? "",
-      executar: () => aplicarEdicao(valores).then(() => {}).catch((e: unknown) => setErroAcao(e instanceof Error ? `Falha de rede ao refazer: ${e.message}` : "Falha de rede ao refazer a edição.")),
-      desfazer: () => aplicarEdicao(original).then(() => {}).catch((e: unknown) => setErroAcao(e instanceof Error ? `Falha de rede ao desfazer: ${e.message}` : "Falha de rede ao desfazer a edição.")),
+      executar: () => aplicarEdicao(valores).then((r) => (r.ok && imagemNova ? ligarImagem(imagemNova) : undefined)).catch((e: unknown) => setErroAcao(e instanceof Error ? `Falha de rede ao refazer: ${e.message}` : "Falha de rede ao refazer a edição.")),
+      // O retrato volta antes: a edição seguinte relê o token inteiro.
+      desfazer: () => (imagemNova ? ligarImagem(imagemAnterior) : Promise.resolve()).then(() => aplicarEdicao(original)).then(() => {}).catch((e: unknown) => setErroAcao(e instanceof Error ? `Falha de rede ao desfazer: ${e.message}` : "Falha de rede ao desfazer a edição.")),
     });
+    if (erroImagem) return { ok: false, erro: erroImagem };
+    if (valores.retratoArquivo) URL.revokeObjectURL(valores.retratoArquivo.previewUrl);
     return { ok: true };
-  }, [campaignId, estadoCena, filaDoToken, fluxoToken, tokenPorId, mesclarTokenNoEstado, executarComando, usuarioId]);
+  }, [campaignId, estadoCena, filaDoToken, fluxoToken, tokenPorId, mesclarTokenNoEstado, executarComando, usuarioId, enviarRetratoDoToken, aplicarRetratoSalvo]);
 
   // ── Fechamento do formulário de configurar (`GerenciadorToken`,
   // fase "configurando") — PONTO ÚNICO, chamado por X/Cancelar/
@@ -3105,42 +3190,13 @@ export function VttClient({
   }, [moverPosicionamento, ehNarrador]);
 
   /**
-   * ENVIA O RETRATO de um token recém-criado — os mesmos três passos do
-   * editor (`EditorRetratoToken`): reservar pela intenção, `PUT` na
-   * capability, finalizar. Aqui eles rodam DEPOIS da criação porque a
-   * autorização da reserva é sobre um token que precisa existir.
-   *
-   * Não bloqueia nem desfaz nada: se o envio falhar, o token continua
-   * no mapa com a sigla e o aviso conta o que aconteceu. Desfazer a
-   * criação por causa da imagem seria perder o gesto inteiro por causa
-   * do acessório.
+   * ENVIA O RETRATO de um token recém-criado. Não bloqueia nem desfaz
+   * nada: se o envio falhar, o token continua no mapa com a sigla e o
+   * aviso conta o que aconteceu.
    */
   const enviarRetratoDoRascunho = useCallback(async (tokenId: string, revision: number, imagem: ImagemPreparada) => {
     try {
-      const reserva = await reservarUploadAction(campaignId, imagem.sha256, "retrato", tokenId);
-      if (!reserva.ok || !reserva.dados) throw new Error(reserva.erro ?? "Não foi possível preparar o envio.");
-
-      // Conteúdo repetido já está lá: liga direto, sem subir de novo.
-      let fim;
-      if (reserva.dados.reutilizado) {
-        fim = await definirRetratoImagemAction(campaignId, tokenId, reserva.dados.assetId, revision);
-      } else {
-        await enviarParaUrlAssinada(reserva.dados.uploadUrl!, imagem.blob);
-        fim = await finalizarUploadRetratoAction(campaignId, reserva.dados.reservaId!, imagem.sha256, tokenId, revision);
-      }
-      if (!fim.ok) throw new Error(fim.erro ?? "Não foi possível concluir o envio.");
-
-      const salvo = fim.dados as { revision?: number; retrato_image_id?: string | null } | null;
-      if (salvo && typeof salvo.revision === "number") {
-        const novaRevisao = salvo.revision;
-        const novoId = salvo.retrato_image_id ?? null;
-        setEstadoCena((c) => (c ? {
-          ...c,
-          tokens: c.tokens.map((tk) => (tk.id === tokenId ? {
-            ...tk, revision: novaRevisao, retratoImageId: novoId, retratoEfetivoId: novoId ?? tk.retratoEfetivoId,
-          } : tk)),
-        } : c));
-      }
+      await enviarRetratoDoToken(tokenId, revision, imagem);
     } catch (e) {
       setErroAcao(e instanceof Error
         ? `O token foi criado, mas a imagem não subiu: ${e.message}`
@@ -3148,7 +3204,7 @@ export function VttClient({
     } finally {
       URL.revokeObjectURL(imagem.previewUrl);
     }
-  }, [campaignId]);
+  }, [enviarRetratoDoToken]);
 
   /**
    * CRIA O TOKEN numa âncora — a única porta pra `create_vtt_token`.
@@ -5716,17 +5772,13 @@ export function VttClient({
       icone: <Crosshair size={14} />, separadorAntes: temFicha && !temAcoesRapidas,
       onSelecionar: () => { void targets.alternar(tokenId); } });
 
-    // ALTERAR RETRATO — a única porta que o JOGADOR tem pra isso.
-    // Ela era o retrato do HUD ("o retrato é o botão"), e sumiu junto
-    // com ele; sem este item, `EditorRetratoToken` viraria código
-    // inalcançável e a 0101, que existe justamente pra dar esse
-    // caminho a quem controla o token sem conduzir a mesa, deixaria de
-    // ter efeito. Aparece pra quem pode mover o token — a mesma
-    // autorização que o HUD usava (`canControl`).
-    const itemRetrato: ItemMenuContextual = {
-      id: "retrato", rotulo: "Alterar retrato", icone: <ImageUp size={14} />,
-      onSelecionar: () => setEditandoRetratoDe(tokenId),
+    // VER RETRATO — só olhar, então vale pra qualquer token do mapa.
+    const itemVerRetrato: ItemMenuContextual = {
+      id: "ver-retrato", rotulo: "Ver retrato", icone: <CircleUserRound size={14} />,
+      desabilitado: !t.retrato, dica: t.retrato ? undefined : "Este token não tem retrato.",
+      onSelecionar: () => setVendoRetratoDe(tokenId),
     };
+
     if (ehNarrador) {
       return [
         ...itemFicha,
@@ -5735,7 +5787,7 @@ export function VttClient({
           id: "criar-ficha", rotulo: "Criar ficha", icone: <FilePlus size={14} />,
           onSelecionar: () => { void criarFichaDoTokenHandler(tokenId); },
         }]),
-        itemRetrato,
+        itemVerRetrato,
         { id: "duplicar", rotulo: "Duplicar", icone: <Copy size={14} />, onSelecionar: () => duplicarTokenHandler(tokenId) },
         ...itensForma,
         ...itensVisibilidade([t]).map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
@@ -5744,8 +5796,8 @@ export function VttClient({
         { id: "remover", rotulo: "Remover", icone: <Trash2 size={14} />, perigoso: true, onSelecionar: () => setConfirmandoRemocao(t), separadorAntes: true },
       ];
     }
-    if (!podeMoverToken(tokenId)) return itemFicha;
-    return [...itemFicha, { ...itemRetrato, separadorAntes: true }];
+    if (!podeMoverToken(tokenId)) return [...itemFicha, itemVerRetrato];
+    return [...itemFicha, { ...itemVerRetrato, separadorAntes: true }];
   }
 
   // Cada célula responde durante o arrasto. Guardamos o valor original
@@ -7740,56 +7792,17 @@ export function VttClient({
           />
         )}
 
-        {editandoRetratoDe && (() => {
-          const t = tokenPorId.get(editandoRetratoDe);
-          if (!t) return null;
+        {vendoRetratoDe && (() => {
+          const t = tokenPorId.get(vendoRetratoDe);
+          if (!t?.retrato) return null;
           return (
-            <div className="rv-retrato-editor-flutuante">
-              <EditorRetratoToken
-                campaignId={campaignId}
-                tokenId={t.id}
-                revision={t.revision}
-                retratoUrlAtual={t.retrato}
-                previewAtual={t.retrato}
-                origem={t.origemRetrato}
-                nomePersonagem={null}
-                estilo={t.estilo ?? null}
-                onConcluido={(o) => {
-                  /* APLICA NA HORA o que a RPC devolveu. O canal de
-                     Realtime (`tokens_changed`) também avisa, e continua
-                     valendo pros OUTROS na mesa — mas quem acabou de
-                     salvar não pode ficar esperando o próprio eco pra
-                     ver a cara que escolheu. Era esse o sintoma: o
-                     retrato só aparecia depois de recarregar a página.
-
-                     `retratoEfetivoId` entra junto: é ele que o mapa
-                     desenha e o que entra na leva de assinatura — sem
-                     ele, o token ficaria com a sigla mesmo com o id
-                     novo no lugar certo. */
-                  if (o?.salvo) {
-                    const s = o.salvo;
-                    setEstadoCena((c) => (c ? {
-                      ...c,
-                      tokens: c.tokens.map((tk) => (tk.id === t.id ? {
-                        ...tk,
-                        revision: s.revision,
-                        retratoImageId: s.retratoImageId,
-                        retratoUrl: s.retratoUrl,
-                        /* Ao REMOVER: se o efetivo era o retrato do
-                           próprio token, ele some; se era herdado da
-                           ficha, continua valendo. A RPC não devolve o
-                           efetivo — esta é a única conta possível aqui,
-                           e o eco do Realtime reconcilia o resto. */
-                        retratoEfetivoId: s.retratoImageId
-                          ?? (tk.retratoEfetivoId === tk.retratoImageId ? null : tk.retratoEfetivoId),
-                      } : tk)),
-                    } : c));
-                  }
-                  if (!o?.manterAberto) setEditandoRetratoDe(null);
-                }}
-                onCancelar={() => setEditandoRetratoDe(null)}
-              />
-            </div>
+            <VisualizadorImagem
+              itens={[{ chave: t.id, nome: t.nome, det: "", src: retratoInteiro === undefined ? null : retratoInteiro ?? t.retrato, selo: "Retrato", cor: "#00d4ff" }]}
+              chave={t.id}
+              onTrocar={() => {}}
+              onFechar={() => setVendoRetratoDe(null)}
+              acoes={null}
+            />
           );
         })()}
 
@@ -7984,6 +7997,10 @@ export function VttClient({
           personagens={personagensNarrador}
           largura={estadoCena.cena.largura} altura={estadoCena.cena.altura} terrenoReal={terrenoReal}
           ocupadosPorOutros={ocupadosPorOutros}
+          retratoAtual={(() => {
+            const t = idTokenEmEdicao ? tokenPorId.get(idTokenEmEdicao) : null;
+            return t && t.origemRetrato !== "endereco" ? t.retrato : null;
+          })()}
           onConfirmarEdicao={confirmarEdicaoToken}
           onContinuarParaPosicionar={iniciarPosicionamento}
           onFechar={fecharGerenciador}

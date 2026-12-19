@@ -122,6 +122,9 @@ const DESTINOS: {
   { id: "abrigo", label: "Abrigo", estado: "abrigo" },
 ];
 
+const REGIOES_CORPO = DESTINOS.filter((d): d is typeof d & { slot: BodySlotId } =>
+  d.slot === "cabeca" || d.slot === "tronco" || d.slot === "membro_superior" || d.slot === "membro_inferior");
+
 const OCULTAVEL_ROTULO: Record<string, string> = {
   sim: "Sim",
   parcial: "Parcialmente",
@@ -444,7 +447,12 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
   const destinosDe = (item: ItemHud): DestinoHud[] => {
     const instancia = porId.get(item.id);
     const modelo = instancia ? api.catalogo.get(instancia.itemSlug) : undefined;
+    // Armadura de várias regiões veste todas de uma vez: um destino só.
+    const regioesArmadura = modelo?.categoria === "armadura" ? REGIOES_CORPO.filter((d) => itemCabeNoSlot(modelo, d.slot)) : [];
+    const coberturaUnica = regioesArmadura.length > 1 ? (regioesArmadura.find((d) => d.id === "tronco") ?? regioesArmadura[0]).id : null;
+    const coberturaRotulo = regioesArmadura.length >= 4 ? "Corpo inteiro" : regioesArmadura.map((d) => d.label).join(" e ");
     return DESTINOS.filter((d) => {
+      if (coberturaUnica && regioesArmadura.some((r) => r.id === d.id) && d.id !== coberturaUnica) return false;
       // Os encaixes específicos aparecem quando aceitam este item.
       if (d.slot && !["arma_primaria", "arma_secundaria", "acesso_rapido_1", "acesso_rapido_2"].includes(d.slot)) return itemCabeNoSlot(modelo, d.slot);
       if (d.id === "equipado") return !!modelo && !modelo.suporteMunicao && ["acessorio", "mobilidade", "veiculo"].includes(modelo.categoria);
@@ -454,7 +462,7 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
       const jaEsta = d.estado != null && instancia?.estado === d.estado;
       return {
         id: d.id,
-        rotulo: d.label,
+        rotulo: d.id === coberturaUnica ? coberturaRotulo : d.label,
         motivo: d.indisponivel ?? (!cabe
           ? `${item.categoriaRotulo} não vai para ${d.label.toLocaleLowerCase("pt-BR")}.`
           : jaEsta ? "O item já está aqui." : null),

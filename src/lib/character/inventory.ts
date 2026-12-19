@@ -411,6 +411,12 @@ export interface InventoryItemInstance {
   equipamentoSlot?: "armadura" | "escudo";
   /** MIT atual da armadura — ausente até equipar pela primeira vez; então editável manualmente. */
   mitAtual?: number;
+  /**
+   * Armadura que cobre mais de uma região: cada região tem a própria MIT
+   * ("cabeca" | "tronco" | "bracos" | "pernas"). Região ausente cai em
+   * `mitAtual` (instâncias antigas) e depois no máximo do modelo.
+   */
+  mitPorRegiao?: Record<string, number>;
   /** PD atual do escudo — ausente até equipar/comprar; então editável manualmente. */
   pdAtual?: number;
   /**
@@ -1565,8 +1571,9 @@ export function getItemPdBase(instance: Pick<InventoryItemInstance, "pdAtual">, 
 }
 
 /** MIT-BASE atual da instância (sem Toque de Midas) — mesmo critério de `getItemPdBase`. */
-export function getItemMitBase(instance: Pick<InventoryItemInstance, "mitAtual">, item?: Pick<ItemContent, "mitMax">): number {
-  return instance.mitAtual ?? item?.mitMax ?? 0;
+export function getItemMitBase(instance: Pick<InventoryItemInstance, "mitAtual" | "mitPorRegiao">, item?: Pick<ItemContent, "mitMax">, regiao?: string): number {
+  const daRegiao = regiao ? instance.mitPorRegiao?.[regiao] : undefined;
+  return daRegiao ?? instance.mitAtual ?? item?.mitMax ?? 0;
 }
 
 /** PD temporário RESTANTE de Toque de Midas (granted - consumed), 0 se inativo/expirado. Pool separado do PD-base. */
@@ -1583,9 +1590,9 @@ export function getItemPdAtual(instance: InventoryItemInstance, item?: Pick<Item
 }
 
 /** MIT-BASE + bônus de Toque de Midas ativo (mit) — o total efetivamente em vigor AGORA. */
-export function getItemMitAtual(instance: InventoryItemInstance, item?: Pick<ItemContent, "mitMax">, nowIso?: string): number {
+export function getItemMitAtual(instance: InventoryItemInstance, item?: Pick<ItemContent, "mitMax">, nowIso?: string, regiao?: string): number {
   const bonus = isItemTemporaryEffectActive(instance, nowIso) ? instance.toqueDeMidas?.modifiers.mit ?? 0 : 0;
-  return getItemMitBase(instance, item) + bonus;
+  return getItemMitBase(instance, item, regiao) + bonus;
 }
 
 /**
@@ -1688,14 +1695,24 @@ export function unequipDefensiveItem(character: Character, instanceId: string): 
   return { ...character, inventario: next };
 }
 
-/** Ajusta MIT atual manualmente — nunca negativo, nunca acima do máximo conhecido (se houver). */
-export function setItemMitAtual(character: Character, instanceId: string, value: number, mitMax?: number | null): Character {
+/**
+ * Ajusta MIT atual manualmente — nunca negativo, nunca acima do máximo
+ * conhecido (se houver). Com `regiao`, muda só a MIT daquela região
+ * (armadura de várias regiões); sem ela, a MIT única da peça.
+ */
+export function setItemMitAtual(character: Character, instanceId: string, value: number, mitMax?: number | null, regiao?: string): Character {
   const clamped = Math.max(0, Math.trunc(Number.isFinite(value) ? value : 0));
   const bonus=(character.inventario?.find(i=>i.id===instanceId)?.propriedadesTecnicas??[]).filter(p=>p.workshopAuthor && p.key==="blindagem").length*3;
   const bounded = mitMax != null ? Math.min(clamped, mitMax+bonus) : clamped;
   const inventario = character.inventario ?? [];
-  const next = inventario.map((i) => (i.id === instanceId ? { ...i, mitAtual: bounded } : i));
+  const next = inventario.map((i) => (i.id !== instanceId ? i
+    : regiao ? { ...i, mitPorRegiao: { ...i.mitPorRegiao, [regiao]: bounded } } : { ...i, mitAtual: bounded }));
   return { ...character, inventario: next };
+}
+
+/** Regiões que têm MIT própria: só armadura que cobre mais de uma. */
+export function regioesComMitPropria(item: Pick<ItemContent, "categoria" | "regioes"> | undefined): string[] {
+  return item?.categoria === "armadura" && item.regioes.length > 1 ? item.regioes : [];
 }
 
 /** Ajusta PD atual manualmente — mesmo critério de `setItemMitAtual`. */
@@ -1744,7 +1761,11 @@ export function workshopDefenseBonus(instance: Pick<InventoryItemInstance,"propr
   return (instance.propriedadesTecnicas??[]).filter(p=>p.workshopAuthor && p.key===(kind==="mit"?"blindagem":"reforco")).length*(kind==="mit"?3:5);
 }
 
-export interface ArmaduraVestida { instance: InventoryItemInstance; item: ItemContent; mitMax: number; mitAtual: number; tipoProtecao: string | null }
+export interface ArmaduraVestida {
+  instance: InventoryItemInstance; item: ItemContent; mitMax: number; mitAtual: number; tipoProtecao: string | null;
+  /** Presente quando a MIT é desta região (armadura de várias regiões) — repassar a `setItemMitAtual`. */
+  regiao?: string;
+}
 
 export interface EquippedDefenseProfile {
   /**
@@ -1785,9 +1806,15 @@ export function getEquippedDefenseProfile(character: Pick<Character, "inventario
   return profile;
 }
 
-/** A armadura vestida que cobre esta região ("cabeca" | "tronco" | "bracos" | "pernas"), se houver. */
+/**
+ * A armadura vestida que cobre esta região ("cabeca" | "tronco" |
+ * "bracos" | "pernas"), se houver — com a MIT DESTA região quando a
+ * peça cobre mais de uma.
+ */
 export function armaduraDaRegiao(defense: EquippedDefenseProfile | undefined, regiao: string): ArmaduraVestida | undefined {
-  return defense?.armaduras.find((a) => a.item.regioes.includes(regiao));
+  const armadura = defense?.armaduras.find((a) => a.item.regioes.includes(regiao));
+  if (!armadura || !regioesComMitPropria(armadura.item).includes(regiao)) return armadura;
+  return { ...armadura, regiao, mitAtual: getItemMitAtual(armadura.instance, armadura.item, undefined, regiao) };
 }
 
 // ---------------------------------------------------------------------
@@ -2002,6 +2029,7 @@ export function canSplitInstanceQuantity(instance: InventoryItemInstance): boole
   if ((instance.estadosTecnicos?.length ?? 0) > 0) return false;
   if (instance.equipadoDefensivo) return false;
   if (instance.mitAtual != null) return false;
+  if (instance.mitPorRegiao != null) return false;
   if (instance.pdAtual != null) return false;
   if (instance.toqueDeMidas != null) return false; // efeito de Toque de Midas pertence a UMA unidade física — força transferência da instância inteira.
   if (instance.sobregravacao != null) return false; // Sobregravação (autoria/aliados/multiplicador) pertence a UMA unidade física — mesma regra do Toque de Midas, nunca perder a autorização num split parcial.

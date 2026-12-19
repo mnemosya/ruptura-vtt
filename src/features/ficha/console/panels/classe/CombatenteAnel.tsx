@@ -2,10 +2,11 @@
 
 import { useClassePublicada } from "@/features/ficha/console/useClassePublicada";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import type { ConsoleApi } from "@/features/ficha/console/types";
 import { classResource, readClassPlay, reached, type ClassCommand, type MarcaPontoFraco } from "@/lib/character/classManagement";
+import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import { CabecalhoModulo } from "../CabecalhoModulo";
 import { oxanium } from "@/styles/oxanium";
 import combatente from "@content/v12/db_classe_combatente_v1_2.json";
@@ -82,7 +83,10 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
   const res = classResource(api.character);
   const faces = res.die ?? 4;
   const send = api.classe?.executar;
-  const locked = !!api.somenteLeitura || !send;
+  const rolarNaMesa = useRolarNaMesa();
+  const [rolando, setRolando] = useState(false);
+  const rolandoRef = useRef(false);
+  const locked = !!api.somenteLeitura || !send || rolando;
   const at = (r: string) => reached(rank, r);
   const publicado = useClassePublicada("combatente");
   const livroClasse = publicado?.classe ?? classe;
@@ -97,10 +101,30 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
   const enviar = (cmd: ClassCommand) => { if (!locked) send?.(cmd); };
   const desfazer = () => enviar({ type: "desfazerCombate" });
 
+  /**
+   * Rola N Dados de Manobra na mesa 3D: a face que parar é o resultado. Fora da
+   * mesa, sorteio. A tela trava até os dados pararem (`null` = já havia rolagem).
+   */
+  const rolarManobra = async (n: number): Promise<number[] | null> => {
+    if (locked || rolandoRef.current) return null;
+    if (!rolarNaMesa) return Array.from({ length: n }, () => rolarDado(faces));
+    rolandoRef.current = true;
+    setRolando(true);
+    try {
+      const pedido = Array.from({ length: n }, (_, i) => ({ id: `manobra-${i}`, sides: faces }));
+      const fisicos = await rolarNaMesa(pedido, "#ff5f74");
+      return pedido.map(d => fisicos.find(f => f.id === d.id)?.value ?? rolarDado(faces));
+    } finally {
+      rolandoRef.current = false;
+      setRolando(false);
+    }
+  };
+
   /** Gasta N dados (os próximos prontos), rolando cada um. */
-  const gastar = (itens: { nome: string; texto: (n: number) => string }[], uso?: string, passo?: string) => {
+  const gastar = async (itens: { nome: string; texto: (n: number) => string }[], uso?: string, passo?: string) => {
     if (locked || itens.length > livres.length) return null;
-    const valoresRolados = itens.map(() => rolarDado(faces));
+    const valoresRolados = await rolarManobra(itens.length);
+    if (!valoresRolados) return null;
     setRecentes(livres.slice(0, itens.length));
     // Impulso Contínuo e Ataque Encadeado tiram 1 PA da ação: o PA volta ao personagem (e sai de novo no DESFAZER).
     const desconto = (uso === "round:impulso" ? 1 : 0) + (itens.some(x => x.nome === "Ataque Encadeado") ? 1 : 0);
@@ -122,11 +146,11 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
       const proximas = escolhidas.includes(m.id) ? escolhidas.filter(x => x !== m.id) : [...escolhidas, m.id];
       if (proximas.length < 2) { setEscolhidas(proximas); return; }
       const par = proximas.map(id => manobraPorId(id)!);
-      gastar(par.map(x => ({ nome: x.nome, texto: x.efeito })), "round:composta", "Manobra Composta");
+      void gastar(par.map(x => ({ nome: x.nome, texto: x.efeito })), "round:composta", "Manobra Composta");
       setEscolhidas([]); setModo(null);
       return;
     }
-    gastar([{ nome: m.nome, texto: m.efeito }], m.limite ? `round:m:${m.id}` : undefined);
+    void gastar([{ nome: m.nome, texto: m.efeito }], m.limite ? `round:m:${m.id}` : undefined);
   };
   const no = (m: Manobra) => {
     const escolhida = escolhidas.includes(m.id);
@@ -164,11 +188,17 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
   const dados = DIAGONAIS.map((g, i) => {
     const p = ponto(g), estaGasto = gasto.includes(i), recente = recentes.includes(i) && estaGasto, v = valores[i];
     const uso = st.gastos?.filter(x => x.idx === i).at(-1);
-    const aria = estaGasto ? `Dado de manobra ${i + 1}: gasto${uso ? (uso.valor == null ? ", marcado à mão" : ` em ${uso.nome}, resultado ${uso.valor}`) : ""}; clicar para restaurar` : `Dado de manobra ${i + 1}: d${faces} pronto; clicar para marcar como gasto`;
+    const aria = estaGasto ? `Dado de manobra ${i + 1}: gasto${uso ? (uso.valor == null ? ", marcado à mão" : ` em ${uso.nome}, resultado ${uso.valor}`) : ""}; clicar para restaurar` : `Dado de manobra ${i + 1}: d${faces} pronto; clicar para gastar e rolar`;
     return <button key={i} type="button" className="ca-dado" data-pronto={!estaGasto} aria-pressed={estaGasto} aria-label={aria} disabled={locked}
       style={{ left: p.x - 31, top: p.y - 32, color: recente ? "var(--ca-claro)" : estaGasto ? "#3a5566" : "var(--ca)", filter: recente ? "drop-shadow(0 0 10px var(--ca-halo))" : estaGasto ? "none" : "drop-shadow(0 0 6px var(--ca-halo))" }}
       onMouseEnter={() => setDadoEmFoco(i)} onMouseLeave={() => setDadoEmFoco(null)} onFocus={() => setDadoEmFoco(i)} onBlur={() => setDadoEmFoco(null)}
-      onClick={() => { setRecentes([]); enviar({ type: "toggleDie", index: i }); }}>
+      onClick={async () => {
+        if (estaGasto) { setRecentes([]); enviar({ type: "toggleDie", index: i }); return; }
+        const v = await rolarManobra(1);
+        if (!v) return;
+        setRecentes([i]);
+        enviar({ type: "toggleDie", index: i, valor: v[0] });
+      }}>
       <svg width="62" height="64" viewBox="0 0 48 50" fill={recente ? "var(--ca-medio)" : estaGasto ? "#0b161c" : "var(--ca-fundo)"} stroke="currentColor" strokeWidth={recente ? 2.4 : 1.8} strokeLinejoin="round" aria-hidden="true"><path d="M24 2 46 24 24 46 2 24Z" /><path d="M2 24 24 11l22 13-22 13Z" fill="none" strokeWidth="1" /></svg>
       <span style={{ color: recente ? "#fff" : estaGasto ? "#8fa6b4" : "var(--ca-claro)" }}>{estaGasto ? (v ?? "") : `D${faces}`}</span>
     </button>;
@@ -195,7 +225,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
   const [historico, setHistorico] = useState<{ dano: typeof dano; extras: number[]; nome: string; motor?: string }[]>([]);
   const [ferramenta, setFerramenta] = useState<null | "mao" | "forcar" | "explodir">(null);
   const guardarPasso = (nome: string, motor?: string) => setHistorico(h => [...h, { dano, extras, nome, motor }]);
-  const aplicar = (id: "mao" | "forcar" | "explodir", i: number) => {
+  const aplicar = async (id: "mao" | "forcar" | "explodir", i: number) => {
     const d = dano[i]; if (!d) return;
     if (id === "mao") {
       const novo = rolarDado(arma.faces);
@@ -204,7 +234,9 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
       setDano(dano.map((x, j) => j === i ? (novo > x.v ? { v: novo, era: x.v } : { ...x, saiu: novo }) : x));
     } else if (id === "forcar") {
       if (d.v >= arma.faces || !livres.length) return;
-      const v = rolarDado(faces), novo = Math.min(arma.faces, d.v + v);
+      const rolado = await rolarManobra(1);
+      if (!rolado) return;
+      const v = rolado[0], novo = Math.min(arma.faces, d.v + v);
       guardarPasso("Forçar o Limite", "Forçar o Limite");
       setRecentes(livres.slice(0, 1));
       enviar({ type: "gastarManobra", itens: [{ nome: "Forçar o Limite", valor: v, texto: `d${arma.faces} de ${d.v} para ${novo}${novo === arma.faces ? " · explodiu" : ""}` }], uso: "round:forcar", passo: "Forçar o Limite" });
@@ -222,10 +254,10 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
   const armarFerramenta = (id: "mao" | "forcar" | "explodir") => {
     if (ferramenta === id) { setFerramenta(null); return; }
     const eleg = dano.map((x, i) => podeEm(id, x.v) ? i : -1).filter(i => i >= 0);
-    if (eleg.length === 1) aplicar(id, eleg[0]); else setFerramenta(id);
+    if (eleg.length === 1) void aplicar(id, eleg[0]); else setFerramenta(id);
   };
   const desfazerDano = () => {
-    const ult = historico.at(-1); if (!ult) return;
+    const ult = historico.at(-1); if (!ult || rolando) return;
     if (ult.motor && topoPilha === ult.motor) desfazer();
     setDano(ult.dano); setExtras(ult.extras); setHistorico(historico.slice(0, -1)); setFerramenta(null);
   };
@@ -234,10 +266,10 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
 
   // Mago: modulação no anel.
   const maxMods = at("C") ? 2 : 1;
-  const modular = () => {
+  const modular = async () => {
     if (!mods.length) return;
     const escolhidasMod = MODULACOES.filter(x => mods.includes(x.id));
-    const v = gastar([{ nome: "Modulação de Combate", texto: n => `${escolhidasMod.map(x => x.nome).join(" + ")} · ${escolhidasMod.map(x => x.efeito(n)).join(" · ")}` }], "round:modulacao", "Modulação de Combate");
+    const v = await gastar([{ nome: "Modulação de Combate", texto: n => `${escolhidasMod.map(x => x.nome).join(" + ")} · ${escolhidasMod.map(x => x.efeito(n)).join(" · ")}` }], "round:modulacao", "Modulação de Combate");
     if (v) setResultadoMod({ valor: v[0], nomes: escolhidasMod.map(x => x.nome.toUpperCase()).join(" + "), texto: escolhidasMod.map(x => x.efeito(v[0])).join(" · ") });
   };
 
@@ -278,7 +310,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
       <span style={{ position: "absolute", left: 0, right: 0, top: 40, display: "flex", justifyContent: "center", alignItems: "flex-start", gap: 8 }}>
         {dano.map((x, i) => {
           const eleg = !!ferramenta && podeEm(ferramenta, x.v), max = x.v === arma.faces;
-          return <button key={i} type="button" className="ca-ddado" data-max={max} data-eleg={eleg} data-apagado={!!ferramenta && !eleg} disabled={locked} aria-label={`Dado de dano ${i + 1}: ${x.v} de ${arma.faces}${eleg ? ". Tocar para aplicar" : ""}`} onClick={() => { if (ferramenta && eleg) aplicar(ferramenta, i); }}>
+          return <button key={i} type="button" className="ca-ddado" data-max={max} data-eleg={eleg} data-apagado={!!ferramenta && !eleg} disabled={locked} aria-label={`Dado de dano ${i + 1}: ${x.v} de ${arma.faces}${eleg ? ". Tocar para aplicar" : ""}`} onClick={() => { if (ferramenta && eleg) void aplicar(ferramenta, i); }}>
             <span>{x.v}</span><small>{x.era != null ? `ERA ${x.era}` : x.saiu != null ? `SAIU ${x.saiu}` : max ? "MÁX" : ""}</small>
           </button>;
         })}
@@ -288,8 +320,8 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
         {ferramenta === "mao" ? "TOQUE NO DADO PARA ROLAR DE NOVO" : ferramenta === "forcar" ? `TOQUE NO DADO QUE RECEBE O D${faces}` : ferramenta === "explodir" ? "TOQUE NO DADO NO MÁXIMO" : algumMax && !extras.length ? "DADO NO MÁXIMO · PODE EXPLODIR" : "PARA MELHORAR, TOQUE NUMA FERRAMENTA DO ANEL"}
       </span>
       <span style={{ position: "absolute", left: 0, right: 0, top: 164, display: "flex", justifyContent: "center", gap: 18 }}>
-        {historico.length > 0 && <button type="button" className="ca-link" onClick={desfazerDano}>DESFAZER</button>}
-        <button type="button" className="ca-link" data-tom="neutro" onClick={() => { guardarPasso("Nova rolagem"); setDano([]); setExtras([]); setFerramenta(null); }}>NOVA ROLAGEM</button>
+        {historico.length > 0 && <button type="button" className="ca-link" disabled={rolando} onClick={desfazerDano}>DESFAZER</button>}
+        <button type="button" className="ca-link" data-tom="neutro" disabled={rolando} onClick={() => { guardarPasso("Nova rolagem"); setDano([]); setExtras([]); setFerramenta(null); }}>NOVA ROLAGEM</button>
       </span>
     </div>;
   } else {
@@ -368,12 +400,12 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
       <div className="ca-losangos">
         {at("C") ? <Losango nome="Impulso Contínuo" icone="M4 18c3-9 9-13 16-12M14 4l6 2-2 6" dica={REGRAS.impulso} desligado={locked || !prontos || usado("round:impulso")}
           estado={!prontos ? "usado" : usado("round:impulso") ? "usado" : "pronto"} status={usado("round:impulso") ? "USADO NESTA RODADA" : !prontos ? "SEM DADOS" : `1 DADO · −1 PA · +D${faces} M`}
-          onClick={() => gastar([{ nome: "Impulso Contínuo", texto: v => `−1 PA na ação ofensiva · +${v} m no Manobrar` }], "round:impulso")} />
+          onClick={() => void gastar([{ nome: "Impulso Contínuo", texto: v => `−1 PA na ação ofensiva · +${v} m no Manobrar` }], "round:impulso")} />
           : <Losango nome="Impulso Contínuo" icone="M4 18c3-9 9-13 16-12M14 4l6 2-2 6" estado="travado" status="RANKING C" dica={REGRAS.impulso} />}
         {at("C") && <Losango nome="Impulso livre" icone="M12 3v18M4 12h16" dica="Uma vez por cena, role o Dado de Manobra sem gastá-lo. O resultado aumenta o deslocamento restante de Manobrar. Ainda vale o limite de uma vez por rodada."
           estado={usado("scene:impulsoGratis") ? "usado" : "pronto"} status={usado("scene:impulsoGratis") ? "USADO NESTA CENA" : `1/CENA · ROLAR D${faces}`}
           desligado={locked || usado("scene:impulsoGratis") || usado("round:impulso")}
-          onClick={() => enviar({ type: "impulsoGratis", valor: rolarDado(faces), pa: -1 })} />}
+          onClick={async () => { const v = await rolarManobra(1); if (v) enviar({ type: "impulsoGratis", valor: v[0], pa: -1 }); }} />}
         <Losango nome="+1 de vantagem" icone="M12 5v14M5 12h14" dica={`${REGRAS.vantagem} Toque para marcar o uso; toque de novo para desmarcar.`} estado={usado("round:vantagemTransitoria") ? "usado" : "pronto"}
           status={usado("round:vantagemTransitoria") ? "USADA NESTA RODADA" : "AÇÃO OFENSIVA TRANSITÓRIA"} desligado={locked}
           onClick={() => enviar({ type: "marcarUso", chave: "round:vantagemTransitoria", passo: "+1 de vantagem" })} />
@@ -494,7 +526,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
     {painel === "ponto" && alvoAberto && <Painel baixo titulo="PONTO FRACO" fechar={() => setPainel(null)}>
       <FolhaPonto alvos={inimigos} alvo={alvoAberto} marcas={marcasPF} locked={locked} podeComprometer={at("C")} prontos={prontos}
         trocar={setAlvoSel} marcar={(regiao) => enviar({ type: "pontoFraco", alvo: alvoAberto.id, regiao })}
-        comprometer={() => { if (!livres.length) return; setRecentes(livres.slice(0, 1)); enviar({ type: "comprometer", alvo: alvoAberto.id, valor: rolarDado(faces) }); }}
+        comprometer={async () => { if (!livres.length) return; const v = await rolarManobra(1); if (!v) return; setRecentes(livres.slice(0, 1)); enviar({ type: "comprometer", alvo: alvoAberto.id, valor: v[0] }); }}
         usouComprometer={usado("round:comprometer")} />
     </Painel>}
     </div>

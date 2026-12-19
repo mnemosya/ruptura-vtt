@@ -125,7 +125,7 @@ async function leituraDaRodada(page: Page): Promise<{ rodada: string; janela: st
 
 async function abrirPainelRodadas(page: Page): Promise<void> {
   if ((await page.locator('[data-testid="painel-rodadas"]').count()) === 0) {
-    await page.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Rodadas"]').click();
+    await page.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Combate"]').click();
   }
   await page.waitForSelector('[data-testid="painel-rodadas"]', { timeout: 10000 });
 }

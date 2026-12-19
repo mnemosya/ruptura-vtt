@@ -25,20 +25,10 @@ import { ChevronDown, Eye, EyeOff, Loader2, Swords, UserPlus } from "lucide-reac
 import { JanelaFerramenta } from "../shell/JanelaFerramenta";
 import {
   type EstadoTrilha, type Janela, type Lado, type ModoCena, type Participante,
-  PISO_PA, ROTULO_JANELA_CURTO, ROTULO_LADO, TETO_PA, paRestante,
+  PISO_PA, ROTULO_JANELA_CURTO, TETO_PA, paRestante,
 } from "./modelo";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { CamadaModal } from "@/components/ui/CamadaModal";
-
-/**
- * Modos que a trilha realmente usa. "tregua" suspende a contagem e
- * "exploracao" é a ausência de combate — oferecê-los como forma de
- * INICIAR rodadas seria um botão que se contradiz.
- */
-const MODOS_INICIAIS: { id: ModoCena; rotulo: string; dica: string }[] = [
-  { id: "combate", rotulo: "Combate padrão", dica: "Rodada normal: as jogadas alternam entre os dois lados." },
-  { id: "emboscada", rotulo: "Emboscada", dica: "Rodada surpresa: o lado que emboscou age inteiro, só com turnos rápidos." },
-];
 
 /** Ciclo da declaração na linha: nenhuma → rápido → lento → nenhuma. */
 const CICLO: (Janela | null)[] = [null, "rapidos", "lentos"];
@@ -134,14 +124,8 @@ function Configuracao({ ehNarrador, tokens, ocupado, onIniciar, onLocalizar }: P
   // Começa com TODO MUNDO dentro: montar o combate com o elenco inteiro
   // é o caso comum, e tirar dois é menos trabalho que pôr oito.
   const [escolhidos, setEscolhidos] = useState<Set<string>>(() => new Set(tokens.map((t) => t.id)));
-  const [modo, setModo] = useState<ModoCena>("combate");
-  const [ladoSurpresa, setLadoSurpresa] = useState<Lado | null>(null);
-  const [foco, setFoco] = useState<string | null>(null);
-  const ajuda = ajudaCom(setFoco);
 
   const dentro = tokens.filter((t) => escolhidos.has(t.id));
-  const pj = dentro.filter((t) => t.lado === "pj");
-  const pn = dentro.filter((t) => t.lado !== "pj"); // neutro conta como narrador, como em `participanteDeToken`
   const total = dentro.length;
 
   const alternar = (id: string) => setEscolhidos((s) => {
@@ -162,20 +146,10 @@ function Configuracao({ ehNarrador, tokens, ocupado, onIniciar, onLocalizar }: P
     );
   }
 
-  const impedimento = total === 0 ? "Escolha pelo menos um participante."
-    : modo === "emboscada" && ladoSurpresa === null ? "Escolha qual lado surpreendeu."
-    : null;
-  const dicaModo = MODOS_INICIAIS.find((m) => m.id === modo)!.dica;
+  const impedimento = total === 0 ? "Escolha pelo menos um participante." : null;
 
   return (
     <>
-      {/* Vitrine: os dois lados que vão se enfrentar. */}
-      <div className="jf-hero jfc-placar" data-testid="rodadas-placar">
-        <LadoPlacar lado="pj" n={pj.length} />
-        <span className="jfc-vs" aria-hidden="true">VS</span>
-        <LadoPlacar lado="pn" n={pn.length} dir />
-      </div>
-
       <div className="jf-grupo">
         <span className="jf-rot">
           <span id="jfc-rot-quem">Quem entra <span className="jfc-conta"><b data-testid="rodadas-conta-total">{total}</b> de {tokens.length}</span></span>
@@ -194,7 +168,7 @@ function Configuracao({ ehNarrador, tokens, ocupado, onIniciar, onLocalizar }: P
               // A linha inteira põe/tira (mouse); o losango é o controle
               // de teclado e leitor de tela — botão dentro de botão não pode.
               <div key={t.id} className={`jf-item jfc-part${den ? "" : " is-fora"}`} data-lado={lado}
-                data-testid={`rodadas-quem-${t.id}`} onClick={() => alternar(t.id)} {...ajuda(texto)}>
+                data-testid={`rodadas-quem-${t.id}`} onClick={() => alternar(t.id)}>
                 <button type="button" className="jfc-marca" role="checkbox" aria-checked={den} aria-label={texto}
                   onClick={(e) => { e.stopPropagation(); alternar(t.id); }}><i /></button>
                 <Disco token={t} lado={lado} />
@@ -207,8 +181,7 @@ function Configuracao({ ehNarrador, tokens, ocupado, onIniciar, onLocalizar }: P
                   <span className="jf-acts">
                     <button type="button" className="jf-mini" aria-label={`Achar ${t.nome} no mapa`}
                       data-testid={`rodadas-localizar-${t.id}`}
-                      onClick={(e) => { e.stopPropagation(); onLocalizar(t.id); }}
-                      {...ajuda(`Achar ${t.nome} no mapa`, texto)}><Mira /></button>
+                      onClick={(e) => { e.stopPropagation(); onLocalizar(t.id); }}><Mira /></button>
                   </span>
                 )}
               </div>
@@ -217,60 +190,15 @@ function Configuracao({ ehNarrador, tokens, ocupado, onIniciar, onLocalizar }: P
         </div>
       </div>
 
-      <div className="jf-grupo">
-        <span className="jf-rot" id="jfc-rot-modo">Modo</span>
-        <div className="jf-tiles" role="radiogroup" aria-labelledby="jfc-rot-modo">
-          {MODOS_INICIAIS.map((m) => (
-            <button key={m.id} type="button" role="radio" aria-checked={modo === m.id} className="jf-tile"
-              data-testid={`rodadas-modo-${m.id}`}
-              onClick={() => { setModo(m.id); if (m.id !== "emboscada") setLadoSurpresa(null); }}
-              {...ajuda(m.dica)}>
-              {m.rotulo}
-            </button>
-          ))}
-        </div>
-        {modo === "emboscada" && (
-          <>
-            <span className="jf-rot jfc-rot-surpresa" id="jfc-rot-surpresa">Quem emboscou</span>
-            <div className="jf-tiles jfc-surpresa" role="radiogroup" aria-labelledby="jfc-rot-surpresa">
-              {(["pj", "pn"] as Lado[]).map((lado) => (
-                <button key={lado} type="button" role="radio" aria-checked={ladoSurpresa === lado}
-                  className="jf-tile" data-lado={lado} data-testid={`rodadas-surpresa-${lado}`}
-                  onClick={() => setLadoSurpresa(lado)}>
-                  <span className="jf-ponto" aria-hidden="true" />{ROTULO_LADO[lado]}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      <p className="jf-desc">{foco ?? dicaModo}</p>
-
       <div className="jfc-prim-caixa">
         <button type="button" className="jf-prim" data-testid="rodadas-iniciar"
           disabled={impedimento !== null || ocupado}
-          onClick={() => onIniciar({ tokenIds: dentro.map((t) => t.id), modo, ladoSurpresa })}>
+          onClick={() => onIniciar({ tokenIds: dentro.map((t) => t.id), modo: "combate", ladoSurpresa: null })}>
           {ocupado ? <><Loader2 size={13} className="rv-girando" /> Iniciando…</> : "Iniciar rodadas"}
         </button>
       </div>
       {impedimento && <p className="jf-nota" role="status" data-testid="rodadas-aviso">{impedimento}</p>}
     </>
-  );
-}
-
-function LadoPlacar({ lado, n, dir }: { lado: Lado; n: number; dir?: boolean }) {
-  // Fileira curta: passa de 8, vira "+N" — a vitrine é um placar, não a lista.
-  const MAX = 8;
-  return (
-    <div className={`jfc-lado${dir ? " jfc-lado--dir" : ""}`} data-lado={lado}>
-      <span className="jf-rot">{ROTULO_LADO[lado]}</span>
-      <b>{n}</b>
-      <span className="jfc-discos" aria-hidden="true">
-        {Array.from({ length: Math.min(n, MAX) }, (_, i) => <i key={i} />)}
-        {n > MAX && <small>+{n - MAX}</small>}
-      </span>
-    </div>
   );
 }
 

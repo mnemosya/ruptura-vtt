@@ -902,6 +902,8 @@ export interface Character {
     equipadoDefensivo?: boolean;
     equipamentoSlot?: "armadura" | "escudo";
     mitAtual?: number;
+    /** MIT de cada região quando a armadura cobre mais de uma. */
+    mitPorRegiao?: Record<string, number>;
     pdAtual?: number;
     /** Munição atual no carregador/câmara (checkpoint v0.59) — armas de fogo e bestas. */
     municaoAtual?: number;

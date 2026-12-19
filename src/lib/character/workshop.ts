@@ -31,11 +31,11 @@ export function applyWorkshop(c:Character,cmd:WorkshopCommand,authorId:string,mo
  const limit=reached(p.ranking,'A')?4:reached(p.ranking,'C')?3:2;
  if(option&&!ledger.includes(item.id)&&ledger.length>=limit)return fail(`Limite de ${limit} Modificações instalado. Recolha um item modificado para remover sua Modificação.`);
  let next={...item,propriedadesTecnicas:(item.propriedadesTecnicas??[]).filter(m=>m!==existing)};
- if(existing?.key==='blindagem')next.mitAtual=Math.max(0,(next.mitAtual??0)-3);
+ if(existing?.key==='blindagem'){next.mitAtual=Math.max(0,(next.mitAtual??0)-3);if(next.mitPorRegiao)next.mitPorRegiao=Object.fromEntries(Object.entries(next.mitPorRegiao).map(([r,v])=>[r,Math.max(0,v-3)]));}
  if(existing?.key==='reforco')next.pdAtual=Math.max(0,(next.pdAtual??0)-5);
  if(option){
  next.propriedadesTecnicas.push({id:existing?.id??crypto.randomUUID(),sourceType:'manual',sourceContentId:'artifice-modificacoes',sourceInstanceId:authorId,sourceLabel:`Oficina de ${c.nome}`,workshopAuthor:authorId,key:option.id,label:option.name,value:cmd.configuration??'',description:`${option.effect}${cmd.configuration?` ${cmd.configuration}.`:''}`,mechanicalEffectAutomated:['blindagem','reforco','sobregravacao'].includes(option.id),createdAt:existing?.createdAt??new Date().toISOString()});
- if(option.id==='blindagem')next.mitAtual=(next.mitAtual??model?.mitMax??0)+3;
+ if(option.id==='blindagem'){next.mitAtual=(next.mitAtual??model?.mitMax??0)+3;if(next.mitPorRegiao)next.mitPorRegiao=Object.fromEntries(Object.entries(next.mitPorRegiao).map(([r,v])=>[r,v+3]));}
  if(option.id==='reforco')next.pdAtual=(next.pdAtual??model?.pdMax??0)+5;
  ledger=Array.from(new Set([...ledger,item.id]));
  }else ledger=ledger.filter(id=>id!==item.id);

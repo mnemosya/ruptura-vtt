@@ -288,7 +288,7 @@ async function main() {
     const botoes = (await narradorPage.locator(".rv-ferramentas .rv-ferr-btn[aria-pressed]:not([data-tipo='janela'])").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))));
     const temTerreno = botoes.some((b) => b?.startsWith("Terreno"));
     const temAreas = botoes.some((b) => b?.startsWith("Áreas"));
-    const temRodadas = botoes.some((b) => b?.startsWith("Rodadas"));
+    const temRodadas = botoes.some((b) => b?.startsWith("Combate"));
     const semApontar = !botoes.some((b) => b?.startsWith("Apontar"));
     // Passou de 5 pra 6 com ÁREAS (migration 0081), de 6 pra 8 com
     // RODADAS (migration 0088), de 8 pra 7 com a remoção de APONTAR
@@ -324,7 +324,7 @@ async function main() {
     // janela e quem está agindo é de todo participante; o que é só do
     // narrador (iniciar, editar elenco, encerrar) fica desabilitado
     // dentro do painel e é recusado pelas RPCs.
-    const temRodadas = botoes.some((b) => b?.startsWith("Rodadas"));
+    const temRodadas = botoes.some((b) => b?.startsWith("Combate"));
     // Apontar não é mais botão nenhum — é gesto global, disponível
     // pros dois papéis sem precisar aparecer na barra.
     const semApontar = !botoes.some((b) => b?.startsWith("Apontar"));

@@ -29,12 +29,14 @@ import { Eye } from "lucide-react";
 import {
   ImagemRecusadaError,
   enviarParaUrlAssinada,
-  prepararRecorteQuadrado,
+  dadosDaInteira,
+  prepararRetrato,
 } from "@/lib/vtt/imagePreparation";
 import {
   cancelarUploadAction,
   definirAvatarPersonagemAction,
   finalizarUploadAvatarAction,
+  guardarImagemInteiraAction,
   lerAvatarAssinadoAction,
   reservarUploadAction,
 } from "@/lib/vtt/imageActions";
@@ -341,9 +343,10 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       setAvatarEnviando(true);
       setAvatarErro(null);
       try {
-        const preparada = await prepararRecorteQuadrado(arquivo, recorte);
+        const preparada = await prepararRetrato(arquivo, recorte);
         const dados = new FormData();
         dados.set("arquivo", new File([preparada.blob], "avatar.webp", { type: "image/webp" }));
+        if (preparada.inteira) dados.set("inteira", new File([preparada.inteira], "inteira.webp", { type: "image/webp" }));
         const r = await enviarAvatarPessoalAction(soltoId, dados);
         if (!r.ok) throw new Error(r.erro ?? "Não foi possível enviar a imagem.");
         setAvatarUrl(r.url ?? preparada.previewUrl);
@@ -357,14 +360,14 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     }
     if (!mesa) {
       // Sem mesa não há onde guardar; a prévia local vale nesta sessão.
-      try { setAvatarUrl((await prepararRecorteQuadrado(arquivo, recorte)).previewUrl); return true; }
+      try { setAvatarUrl((await prepararRetrato(arquivo, recorte)).previewUrl); return true; }
       catch (e) { setAvatarErro(e instanceof Error ? e.message : "Não foi possível processar a imagem."); return false; }
     }
     setAvatarEnviando(true);
     setAvatarErro(null);
     let reservaId: string | null = null;
     try {
-      const preparada = await prepararRecorteQuadrado(arquivo, recorte);
+      const preparada = await prepararRetrato(arquivo, recorte);
       const reserva = await reservarUploadAction(
         mesa.campaignId, preparada.sha256, "avatar", null, mesa.characterId,
       );
@@ -386,6 +389,13 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       // Mostra o recorte local na hora; a URL assinada chega logo em
       // seguida pelo efeito acima e substitui esta sem piscar.
       setAvatarUrl(preparada.previewUrl);
+      reservaId = null;
+      if (preparada.inteira) {
+        const r = await guardarImagemInteiraAction(
+          mesa.campaignId, preparada.sha256, { characterId: mesa.characterId }, dadosDaInteira(preparada.inteira),
+        );
+        if (!r.ok) throw new Error(`O avatar foi salvo só com o recorte: ${r.erro ?? "a imagem inteira não subiu."}`);
+      }
       return true;
     } catch (e) {
       // Reserva viva sem uso prende quota até vencer; devolver aqui é

@@ -25,7 +25,7 @@ export function resolveLayeredDefense(params: {
     shield: escudo ? { atual: escudo.pdAtual, max: escudo.pdMax, tipoProtecao: escudo.tipoProtecao } : undefined,
   });
   let next = character;
-  if (armadura && externa.mitigatedByMit > 0) next = setItemMitAtual(next, armadura.instance.id, externa.mitAfter ?? armadura.mitAtual, armadura.mitMax);
+  if (armadura && externa.mitigatedByMit > 0) next = setItemMitAtual(next, armadura.instance.id, externa.mitAfter ?? armadura.mitAtual, armadura.mitMax, armadura.regiao);
   if (escudo && externa.mitigatedByPd > 0) next = setItemPdAtual(next, escudo.instance.id, externa.pdAfter ?? escudo.pdAtual, escudo.pdMax);
 
   // Bloquear já escolheu PD; a ARS cobre apenas dano físico de ataques não bloqueados.

@@ -108,14 +108,6 @@
 .jfc-rodape .jf-quieto:disabled { opacity: .4; cursor: default; }
 
 /* ── Preparo ───────────────────────────────────────────────────────── */
-.jfc-placar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-.jfc-lado { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.jfc-lado--dir { align-items: flex-end; text-align: right; }
-.jfc-lado b { font: 800 40px/.8 var(--rv-display), sans-serif; color: var(--jf-l); text-shadow: 0 0 18px color-mix(in srgb, var(--jf-l) 40%, transparent); }
-.jfc-discos { display: flex; align-items: center; gap: 4px; min-height: 16px; }
-.jfc-discos i { width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--jf-l); background: color-mix(in srgb, var(--jf-l) 14%, #070d17); }
-.jfc-discos small { font: 9.5px var(--font-mono), monospace; color: #7f95b3; }
-.jfc-vs { padding: 0 18px; font: 800 12px var(--rv-display), sans-serif; letter-spacing: .2em; color: #2f4f62; }
 
 .jfc-conta { margin-left: 6px; font: 9.5px var(--font-mono), monospace; letter-spacing: .08em; color: #4f7086; }
 .jfc-conta b { color: #b8d8e8; font-weight: 600; }
@@ -131,8 +123,5 @@
 .jfc-marca i { width: 10px; height: 10px; transform: rotate(45deg); box-shadow: inset 0 0 0 1px #2f4f62; transition: background 120ms ease-out, box-shadow 120ms ease-out; }
 .jfc-marca[aria-checked="true"] i { background: var(--jf-acento); box-shadow: 0 0 8px color-mix(in srgb, var(--jf-acento) 60%, transparent); }
 .jfc-ladov { flex: none; width: 26px; text-align: center; font: 700 9.5px var(--font-mono), monospace; color: var(--jf-l); }
-
-.jfc-rot-surpresa { margin-top: 8px; }
-.jfc-surpresa .jf-tile { --jf-t: var(--jf-l); }
 
 .jfc-prim-caixa { display: flex; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }

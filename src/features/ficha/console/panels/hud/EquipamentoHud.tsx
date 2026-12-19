@@ -71,6 +71,8 @@ export interface PecaHud {
   /** "fisica" | "energetica" | "hibrida" — armaduras e escudos. */
   protecao?: string | null;
   mit?: [number, number] | null;
+  /** A região cuja MIT `mit` mostra — armadura que cobre mais de uma tem uma MIT por região. */
+  regiaoMit?: string;
   pd?: [number, number] | null;
   /** Regiões cobertas ("cabeca", "tronco", "bracos", "pernas"). */
   regioes?: string[];
@@ -95,7 +97,7 @@ export interface PropsEquipamentoHud {
   onTrazer: (id: string) => void;
   onMover?: (id: string, estado: "acesso_rapido" | "abrigo" | "mochila") => void;
   onDescartar?: (id: string) => void;
-  onDefinirMit: (id: string, valor: number) => void;
+  onDefinirMit: (id: string, valor: number, regiao?: string) => void;
   onDefinirPd: (id: string, valor: number) => void;
   onDefinirMunicao?: (id: string, valor: number) => void;
   onAtacar: (e: "arma_primaria" | "arma_secundaria") => void;
@@ -766,7 +768,7 @@ function Gaveta(props: PropsEquipamentoHud & { sel: EncaixeHud; onFechar: () => 
   ) : null;
   const peDoAtual = (p: PecaHud) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      {p.mit && <Passo rotulo="mit" atual={p.mit[0]} max={p.mit[1]} cor={corDe(p)} onMudar={leitura ? undefined : (v) => props.onDefinirMit(p.id, v)} />}
+      {p.mit && <Passo rotulo="mit" atual={p.mit[0]} max={p.mit[1]} cor={corDe(p)} onMudar={leitura ? undefined : (v) => props.onDefinirMit(p.id, v, p.regiaoMit)} />}
       {p.pd && <Passo rotulo="pd" atual={p.pd[0]} max={p.pd[1]} cor={corDe(p)} onMudar={leitura ? undefined : (v) => props.onDefinirPd(p.id, v)} />}
       {modoDoAtual(p)}
       {p.municao && <Municao atual={p.municao[0]} max={p.municao[1]} onMudar={leitura || !props.onDefinirMunicao ? undefined : (v) => props.onDefinirMunicao?.(p.id, v)} />}

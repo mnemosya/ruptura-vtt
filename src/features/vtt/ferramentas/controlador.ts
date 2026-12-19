@@ -30,7 +30,7 @@ export const ROTULO_FERRAMENTA: Record<FerramentaId, string> = {
   objetos: "Objetos",
   imagens: "Imagens",
   areas: "Áreas",
-  rodadas: "Rodadas",
+  rodadas: "Combate",
   marcadores: "Marcadores",
 };
 

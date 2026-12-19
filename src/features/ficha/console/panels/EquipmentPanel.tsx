@@ -1,5 +1,5 @@
 "use client";
-import { workshopDefenseBonus } from "@/lib/character/inventory";
+import { getItemMitBase, regioesComMitPropria, workshopDefenseBonus } from "@/lib/character/inventory";
 import { itemDescription } from "@/lib/character/itemDescription";
 import { itemDisplayName } from "@/lib/character/itemDisplayName";
 import { itemPropertyPresentation } from "@/lib/character/itemPropertyPresentation";
@@ -28,9 +28,21 @@ import { EquipamentoHud, type EncaixeHud, type PecaHud } from "./hud/Equipamento
 import { grupoESubDoModelo, temaDoModelo, VERTENTE_DA_CATEGORIA, descricaoDeOcultavel, descricaoDoPorte, descricaoDaMunicao, descricaoDoAlcance, descricaoDoDano } from "./InventarioPanel";
 
 /** Item do inventário → peça do HUD de equipamento (também alimenta o modal de item do Inventário). */
-export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
+/** Encaixe do corpo → região da armadura. */
+const REGIAO_DO_ENCAIXE: Partial<Record<BodySlotId, string>> = { cabeca: "cabeca", tronco: "tronco", membro_superior: "bracos", membro_inferior: "pernas" };
+
+/**
+ * `encaixe`: o encaixe do corpo onde a peça é vista. Armadura que cobre
+ * mais de uma região mostra e edita a MIT daquela região; fora de um
+ * encaixe (cartão do inventário), a do tronco ou da primeira região.
+ */
+export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance, encaixe?: BodySlotId): PecaHud {
   const modelo = api.catalogo.get(inst.itemSlug);
   const categoria = modelo?.categoria ?? inst.categoria;
+  const proprias = regioesComMitPropria(modelo);
+  const doEncaixe = encaixe ? REGIAO_DO_ENCAIXE[encaixe] : undefined;
+  const regiao = proprias.length === 0 ? undefined
+    : doEncaixe && proprias.includes(doEncaixe) ? doEncaixe : proprias.includes("tronco") ? "tronco" : proprias[0];
   const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, inst.modoAtaqueEscolhido);
   const alcance = descricaoDoAlcance(modelo);
   const ocultavel = descricaoDeOcultavel(modelo);
@@ -68,7 +80,8 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance): PecaHud {
     onde: inst.estado === "abrigo" ? "abrigo" : inst.estado === "mochila" ? "mochila" : "equipado",
     espacos: espacosDoItem(modelo),
     protecao: modelo?.tipoProtecao ?? null,
-    mit: modelo?.mitMax != null ? [inst.mitAtual ?? modelo.mitMax, modelo.mitMax+workshopDefenseBonus(inst,"mit")] : null,
+    mit: modelo?.mitMax != null ? [getItemMitBase(inst, modelo, regiao), modelo.mitMax+workshopDefenseBonus(inst,"mit")] : null,
+    ...(regiao ? { regiaoMit: regiao } : {}),
     pd: modelo?.pdMax != null ? [inst.pdAtual ?? modelo.pdMax, modelo.pdMax+workshopDefenseBonus(inst,"pd")] : null,
     regioes: modelo?.regioes ?? [],
     dano: dano ? { dado: dano.dado, tipo: dano.tipo } : null,
@@ -99,6 +112,7 @@ export function EquipmentPanel({
   const porId = new Map(inventario.map((i) => [i.id, i]));
   const peca = (i: InventoryItemInstance | null) => (i ? pecaDe(api, i) : null);
   const secundaria = por("arma_secundaria");
+  const pecaNoCorpo = (e: BodySlotId) => { const i = por(e); return i ? pecaDe(api, i, e) : null; };
 
   const encaixes: Record<EncaixeHud, PecaHud | null> = {
     traje: peca(por("traje")),
@@ -108,10 +122,10 @@ export function EquipmentPanel({
     locomocao: peca(por("locomocao")),
     mochila_equipada: peca(por("mochila_equipada")),
     suporte_municao: peca(por("suporte_municao")),
-    cabeca: peca(por("cabeca")),
-    tronco: peca(por("tronco")),
-    membro_superior: peca(por("membro_superior")),
-    membro_inferior: peca(por("membro_inferior")),
+    cabeca: pecaNoCorpo("cabeca"),
+    tronco: pecaNoCorpo("tronco"),
+    membro_superior: pecaNoCorpo("membro_superior"),
+    membro_inferior: pecaNoCorpo("membro_inferior"),
     arma_primaria: peca(por("arma_primaria")),
     arma_secundaria: peca(secundaria),
     acesso_rapido_1: peca(por("acesso_rapido_1")),
@@ -142,7 +156,7 @@ export function EquipmentPanel({
             onMover={(id, estado) => api.moverItemPara(id, estado)}
             onDescartar={(id) => api.descartarItem(id)}
             onModoAtaque={(id, modo) => api.definirModoAtaque?.(id, modo)}
-            onDefinirMit={(id, v) => api.definirMit(id, v)}
+            onDefinirMit={(id, v, regiao) => api.definirMit(id, v, regiao)}
             onDefinirPd={(id, v) => api.definirPd(id, v)}
             onDefinirMunicao={(id, v) => api.definirMunicao(id, v)}
             onAtacar={(e) => {
