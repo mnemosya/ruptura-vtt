@@ -7,26 +7,20 @@
  * pela rota real /login (redireciona para /mesas), pela rota dev
  * /dev/login e pelo fluxo de convite por e-mail (`lockedEmail`). O que
  * mudou nesta versão foi só a INTERFACE — a lógica de auth é a mesma:
- * `signInWithPassword` / `signUpWithPassword` (Server Actions com a anon
- * key server-side, sessão em cookie httpOnly) e
- * `activatePendingEmailInvites` logo após entrar.
+ * `POST /api/auth/login` e `/api/auth/cadastro` (anon key server-side,
+ * sessão em cookie httpOnly, convites por e-mail ativados na mesma ida).
  *
  * O protótipo do Figma Make tinha três mocks aqui, todos resolvidos:
  *   - "ENTRADA RÁPIDA", que pulava a autenticação: removido;
- *   - submit com `setTimeout` fingindo sucesso: agora chama as Server
- *     Actions reais e mostra o erro real do Supabase;
+ *   - submit com `setTimeout` fingindo sucesso: agora chama as rotas
+ *     reais e mostra o erro real do Supabase;
  *   - "RECUPERAR SENHA" sem ação: agora chama `requestPasswordReset`.
  */
 
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { preload } from "react-dom";
-import {
-  signInWithPassword,
-  signUpWithPassword,
-  requestPasswordReset,
-} from "@/lib/auth/actions";
-import { activatePendingEmailInvites } from "@/lib/table/storage";
+import { requestPasswordReset, type AuthActionResult } from "@/lib/auth/actions";
 import {
   AlertCircle,
   Eye,
@@ -434,6 +428,24 @@ export function AuthMoldura({
  */
 const SAIDA_DE_CENA_MS = 2050;
 
+/**
+ * Login e cadastro vão por rota de API, não por Server Action: a action
+ * que grava cookie fazia a `/login` renderizar de novo e redirecionar
+ * sozinha para `/mesas`, antes da saída de cena (ver `lib/auth/entrada.ts`).
+ */
+async function pedirEntrada(rota: "login" | "cadastro", corpo: Record<string, string>): Promise<AuthActionResult> {
+  try {
+    const resposta = await fetch(`/api/auth/${rota}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    return (await resposta.json()) as AuthActionResult;
+  } catch {
+    return { ok: false, error: "Sem conexão com o servidor. Tente de novo." };
+  }
+}
+
 function sairDeCena(destino: string) {
   const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // A área autenticada lê isto e continua a cena: o escuro se dissolve sobre ela.
@@ -532,7 +544,7 @@ export function LoginForm({
     setBusy(true);
 
     if (isLogin) {
-      const res = await signInWithPassword(email, password);
+      const res = await pedirEntrada("login", { email, password });
       if (!res.ok) {
         setBusy(false);
         setFeedback({ kind: "error", message: res.error ?? "Erro desconhecido no login." });
@@ -540,7 +552,6 @@ export function LoginForm({
         setAvisoSeq((n) => n + 1);
         return;
       }
-      await activatePendingEmailInvites().catch(() => []);
       setFeedback({ kind: "success", message: "Autenticação bem-sucedida. Iniciando sessão na malha…" });
       // Carga completa em vez de router.push + refresh: a navegação do
       // cliente, disparada junto com o refresh logo após gravar os cookies
@@ -550,7 +561,7 @@ export function LoginForm({
       return;
     }
 
-    const res = await signUpWithPassword(email, password, name);
+    const res = await pedirEntrada("cadastro", { email, password, name });
     if (!res.ok) {
       setBusy(false);
       setFeedback({ kind: "error", message: res.error ?? "Erro desconhecido no cadastro." });
@@ -563,7 +574,6 @@ export function LoginForm({
       setFeedback({ kind: "needsConfirmation", email: email.trim() });
       return;
     }
-    await activatePendingEmailInvites().catch(() => []);
     setFeedback({ kind: "success", message: "Conta criada. Iniciando sessão na malha…" });
     sairDeCena(redirectTo);
   }
