@@ -11,7 +11,7 @@
 
 import { type Hex, hexIguais, hexKey } from "../../src/lib/vtt/hex";
 import { type MapaTerreno, type TipoTerreno, CUSTO_DIFICIL, CUSTO_NORMAL } from "../../src/features/vtt/dominio/movimento";
-import { encontrarMenorCaminhoHex } from "../../src/features/vtt/dominio/pathfindingHex";
+import { encontrarMenorCaminhoHex, rotaDaPosicaoAtual } from "../../src/features/vtt/dominio/pathfindingHex";
 
 let passou = 0;
 let falhou = 0;
@@ -154,6 +154,19 @@ function caminhoHexes(hexes: Hex[]): string {
   const ocupadoPorOutroToken: ReadonlySet<string> = new Set([hexKey(destino2)]);
   const r2 = encontrarMenorCaminhoHex({ origem: h(0, 0), destino: destino2, terreno: VAZIO, ocupados: ocupadoPorOutroToken, largura: L, altura: A, ignorarBloqueioTerreno: true });
   ok("14 (colisão com outro token no DESTINO continua excluindo mesmo com `ignorarBloqueioTerreno`)", !r2.encontrado, `encontrado=${r2.encontrado}`);
+}
+
+// Arrasto em que o token mudou de lugar entre pegar e soltar.
+{
+  const ctx = { terreno: VAZIO, largura: L, altura: A };
+  const rota = [h(0, 0), h(1, 0), h(2, 0), h(3, 0)];
+  ok("15 (não saiu do lugar → mesma rota)", rotaDaPosicaoAtual(rota, h(0, 0), ctx) === rota, "intacta");
+  ok("16 (já andou parte da rota → só o resto)", caminhoHexes(rotaDaPosicaoAtual(rota, h(2, 0), ctx)) === "2,0 3,0", caminhoHexes(rotaDaPosicaoAtual(rota, h(2, 0), ctx)));
+  const r = rotaDaPosicaoAtual(rota, h(0, 4), ctx);
+  ok("17 (foi para outro lugar → parte de lá, chega no destino)", hexIguais(r[0], h(0, 4)) && hexIguais(r[r.length - 1], h(3, 0))
+    && r.every((c, i) => i === 0 || (Math.abs(c.q - r[i - 1].q) + Math.abs(c.r - r[i - 1].r) + Math.abs(c.q + c.r - r[i - 1].q - r[i - 1].r)) / 2 === 1), caminhoHexes(r));
+  const fora = rotaDaPosicaoAtual(rota, h(-5, 0), ctx);
+  ok("18 (fora da grade → linha reta, sem perder o destino)", hexIguais(fora[0], h(-5, 0)) && hexIguais(fora[fora.length - 1], h(3, 0)), caminhoHexes(fora));
 }
 
 console.log(`\n${passou} ok, ${falhou} falha(s).`);

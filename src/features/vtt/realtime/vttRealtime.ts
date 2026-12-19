@@ -662,6 +662,8 @@ export interface EventoPing {
    * adiante, nunca interpreta.
    */
   foco: boolean;
+  /** Veio do narrador: no escuro, vira ruído para quem está na vista de jogador. `false` se ausente. */
+  narrador: boolean;
   /** `Date.now()`-like, em ms, do INSTANTE do servidor — usado pra descartar eventos antigos (ver `validadeMs`). */
   ts: number;
 }
@@ -716,6 +718,7 @@ export function validarPayloadPing(bruto: unknown, esperado: { campaignId: strin
     // anterior da RPC (janela de deploy) continua produzindo pings
     // válidos, só sem foco.
     foco: p.foco === true,
+    narrador: p.narrador === true,
     ts: p.ts,
   };
 }
