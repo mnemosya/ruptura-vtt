@@ -16,6 +16,7 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import type { LoteDeDados } from "../dados3d/transmissao";
 import type { AreaVtt, CelulaTerreno, MarcaVtt, MedicaoVtt, TokenVtt } from "@/lib/vtt/sceneStorage";
 import { dentroDoMapa } from "../dominio/movimento";
 
@@ -512,19 +513,28 @@ function nomeCanalMovimento(campaignId: string): string {
 export function subscribeToVttTokenMovement(params: {
   campaignId: string;
   onMovimento: (e: EventoMovimentoToken) => void;
-}): { publicar: (e: EventoMovimentoToken) => void; unsubscribe: () => void } {
+  /**
+   * Dados 3D de outra pessoa (`dados3d/transmissao.ts`). Vai no MESMO
+   * canal do movimento porque é a mesma coisa — espetáculo efêmero da
+   * mesa, publicado por qualquer membro — e a autorização da 0070 já o
+   * cobre. Payload bruto: quem recebe valida.
+   */
+  onDados: (bruto: unknown) => void;
+}): { publicar: (e: EventoMovimentoToken) => void; publicarDados: (l: LoteDeDados) => void; unsubscribe: () => void } {
   const client = getBrowserSupabaseClient();
-  if (!client) return { publicar: () => {}, unsubscribe: () => {} };
+  if (!client) return { publicar: () => {}, publicarDados: () => {}, unsubscribe: () => {} };
 
   const channel: RealtimeChannel = client
     .channel(nomeCanalMovimento(params.campaignId), { config: { private: true } })
     .on("broadcast", { event: "token_move" }, (payload) => {
       params.onMovimento(payload.payload as EventoMovimentoToken);
     })
+    .on("broadcast", { event: "dados" }, (payload) => { params.onDados(payload.payload); })
     .subscribe();
 
   return {
     publicar: (e) => { void channel.send({ type: "broadcast", event: "token_move", payload: e }); },
+    publicarDados: (l) => { void channel.send({ type: "broadcast", event: "dados", payload: l }); },
     unsubscribe: () => { client.removeChannel(channel); },
   };
 }

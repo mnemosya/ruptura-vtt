@@ -139,6 +139,7 @@ import { type ModoMedicao } from "./shell/PainelMedir";
 import { MODO_MEDICAO_PADRAO } from "./dominio/medicaoRegua";
 import { PainelDados } from "./shell/PainelDados";
 import { MesaDadosOverlay } from "./dados3d/MesaDadosOverlay";
+import type { CanalDeDados } from "./dados3d/transmissao";
 import { AcoesAreaFlutuantes, BotaoEdicaoRapidaArea, usePosicoesEdicaoRapida } from "./shell/AcoesAreaFlutuantes";
 import {
   type PreferenciasAreas, PREFERENCIAS_AREAS_PADRAO,
@@ -1902,11 +1903,16 @@ export function VttClient({
     reagendarExpiracaoProtecao();
   }, [aplicarMovimentosVisuais, reagendarExpiracaoProtecao]);
 
+  // Dados 3D da mesa: o overlay liga o `receber`; o canal abaixo, o `publicar`.
+  const canalDeDados = useMemo<CanalDeDados>(() => ({ campaignId, publicar: () => {}, receber: () => {} }), [campaignId]);
   useEffect(() => {
-    const { publicar, unsubscribe } = subscribeToVttTokenMovement({ campaignId, onMovimento: receberMovimentoRemoto });
+    const { publicar, publicarDados, unsubscribe } = subscribeToVttTokenMovement({
+      campaignId, onMovimento: receberMovimentoRemoto, onDados: (bruto) => canalDeDados.receber(bruto),
+    });
     publicarMovimentoRef.current = publicar;
-    return () => { unsubscribe(); publicarMovimentoRef.current = () => {}; };
-  }, [campaignId, receberMovimentoRemoto]);
+    canalDeDados.publicar = publicarDados;
+    return () => { unsubscribe(); publicarMovimentoRef.current = () => {}; canalDeDados.publicar = () => {}; };
+  }, [campaignId, receberMovimentoRemoto, canalDeDados]);
 
   /**
    * Aplica uma linha de ÁREA no estado local. Idempotente por REVISÃO:
@@ -7944,7 +7950,7 @@ export function VttClient({
             `.rv-palco` já é `position: relative; overflow: hidden`, o
             recorte natural pro overlay: nunca vaza por cima da barra de
             ferramentas nem do painel lateral. */}
-        <MesaDadosOverlay zoomMapa={zoom} />
+        <MesaDadosOverlay zoomMapa={zoom} canal={canalDeDados} />
       </main>
 
       {/* ═══ DIREITA — painel da sessão (Chat/Personagens/Participantes/

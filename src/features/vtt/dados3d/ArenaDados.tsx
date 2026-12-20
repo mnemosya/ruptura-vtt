@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import * as CANNON from "cannon-es";
 import { parametrosDeLancamento } from "./lancamento";
+import type { Pose, Reproducao } from "./transmissao";
 import { criarHalo, criarVisualEstilizado, lerEstiloDado, montarCenarioEstilizado, type EstiloDado } from "./estilosDado";
 
 /* ---- triangles per face (non-indexed geometry) ------------------- */
@@ -476,6 +477,11 @@ function randomBetween(min: number, max: number) {
   return min + (max - min) * random01();
 }
 
+export interface GravadorDaArena {
+  quadro: (ms: number, poses: () => Pose[]) => void;
+  parou: (ms: number, poses: Pose[], faces: number[]) => void;
+}
+
 export type PerfilArena = "bandeja" | "mesa";
 
 export function PhysicsDiceArena({
@@ -488,6 +494,8 @@ export function PhysicsDiceArena({
   perfil = "bandeja",
   forca,
   estilo,
+  gravar,
+  reproducao,
 }: {
   dice: PhysicsDieSpec[];
   rollToken: number;
@@ -507,6 +515,11 @@ export function PhysicsDiceArena({
   /** Estilo visual (`estilosDado`). Sem valor, vale o escolhido no
    *  harness `/dev/dados` — e, sem escolha, o `ESTILO_PADRAO` (metal). */
   estilo?: EstiloDado;
+  /** Chamado uma vez por rolagem: devolve quem recebe o movimento, para a
+   *  mesa transmitir aos outros participantes. */
+  gravar?: (meiaX: number, meiaZ: number, estilo: EstiloDado) => GravadorDaArena | null;
+  /** Rolagem de OUTRA pessoa: em vez de simular, repete o movimento recebido. */
+  reproducao?: Reproducao;
   /** Compatibilidade com o chamador. O overlay tem escala própria em
    * pixels e não acompanha o zoom do mapa. */
   zoomMapa?: number;
@@ -514,6 +527,8 @@ export function PhysicsDiceArena({
   const containerRef = useRef<HTMLDivElement>(null);
   const onSettledRef = useRef(onSettled);
   onSettledRef.current = onSettled;
+  const gravarRef = useRef(gravar);
+  gravarRef.current = gravar;
   const diceSignature = dice.map((die) => `${die.id}:${die.sides}:${!!die.sobrecarga}`).join("|");
 
   useEffect(() => {
@@ -546,13 +561,21 @@ export function PhysicsDiceArena({
     // aproximadamente 124 CSS px de diâmetro, sem voltar a variar com
     // a altura do lançamento.
     const pixelsPorUnidadeAlvo = 54;
-    let pixelsPorUnidade = Math.min(pixelsPorUnidadeAlvo, Math.max(1, Math.min(el.clientWidth, el.clientHeight)) / 8);
     // Câmera um pouco inclinada pra frente, como quem olha a mesa
     // sentado: reta de cima, as faces do d4 (a ~70° do chão) ficavam
     // achatadas a um terço. Inclinada, o piso visível encolhe na
     // vertical por cos(inclinação) — por isso a metade Z do piso é a
     // metade da TELA dividida por ele, pra paredes e borda baterem.
     const inclinacao = THREE.MathUtils.degToRad(15);
+    const escalaDaTela = (largura: number, altura: number) => {
+      const propria = Math.min(pixelsPorUnidadeAlvo, Math.max(1, Math.min(largura, altura)) / 8);
+      if (!reproducao) return propria;
+      // A mesa de quem rolou precisa caber inteira nesta tela, sem
+      // distorcer: os dados encolhem juntos em vez de sair da borda.
+      const { meiaX, meiaZ } = reproducao.mesa;
+      return Math.min(propria, Math.max(largura, 1) / (2 * meiaX), Math.max(altura, 1) / (2 * meiaZ * Math.cos(inclinacao)));
+    };
+    let pixelsPorUnidade = escalaDaTela(el.clientWidth, el.clientHeight);
     let metadeTelaV = Math.max(el.clientHeight, 1) / (2 * pixelsPorUnidade);
     let arenaHalfX = Math.max(el.clientWidth, 1) / (2 * pixelsPorUnidade);
     let arenaHalfZ = metadeTelaV / Math.cos(inclinacao);
@@ -786,12 +809,20 @@ export function PhysicsDiceArena({
       };
       return { die, model, group, body, material, edgeGeo, edgeMaterial, estilizado, halo, sincronizarVisual };
     });
+    const lerPoses = (): Pose[] => physicalDice.map(({ group: { position: p, quaternion: q } }) => [p.x, p.y, p.z, q.x, q.y, q.z, q.w]);
+    const aplicarPoses = (ms: number) => reproducao?.poses(ms).forEach(([x, y, z, qx, qy, qz, qw], i) => {
+      const { group, halo } = physicalDice[i];
+      group.position.set(x, y, z);
+      group.quaternion.set(qx, qy, qz, qw);
+      halo?.seguir(x, y, z);
+    });
+    let msReproducao = reproducao?.inicio ?? 0;
 
     const resize = () => {
       const width = Math.max(el.clientWidth, 1);
       const nextHeight = Math.max(el.clientHeight, 1);
       renderer.setSize(width, nextHeight, false);
-      pixelsPorUnidade = Math.min(pixelsPorUnidadeAlvo, Math.min(width, nextHeight) / 8);
+      pixelsPorUnidade = escalaDaTela(width, nextHeight);
       arenaHalfX = width / (2 * pixelsPorUnidade);
       metadeTelaV = nextHeight / (2 * pixelsPorUnidade);
       arenaHalfZ = metadeTelaV / Math.cos(inclinacao);
@@ -806,7 +837,8 @@ export function PhysicsDiceArena({
       walls[3].position.z = arenaHalfZ - folga;
       walls.forEach((wall) => { wall.aabbNeedsUpdate = true; });
       world.broadphase.dirty = true;
-      physicalDice.forEach(({ body, sincronizarVisual }) => {
+      if (reproducao) aplicarPoses(msReproducao);
+      else physicalDice.forEach(({ body, sincronizarVisual }) => {
         body.position.x = dentro(body.position.x, arenaHalfX - folga);
         body.position.z = dentro(body.position.z, arenaHalfZ - folga);
         body.aabbNeedsUpdate = true;
@@ -819,6 +851,7 @@ export function PhysicsDiceArena({
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(el);
+    const gravador = reproducao ? null : gravarRef.current?.(arenaHalfX, arenaHalfZ, estiloAtivo) ?? null;
 
     let raf: number;
     let last = performance.now();
@@ -826,12 +859,29 @@ export function PhysicsDiceArena({
     let stableFrames = 0;
     let reported = false;
     const loop = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.05);
+      // `now` é do início do quadro e pode ser ANTERIOR a `last` quando
+      // montar a cena demorou: sem o piso, o relógio andaria para trás.
+      const dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
       last = now;
+      if (reproducao) {
+        // Não passa do que já chegou: um lote atrasado segura o movimento.
+        msReproducao = Math.min(msReproducao + dt * 1000, reproducao.duracao);
+        aplicarPoses(msReproducao);
+        const faces = reproducao.facesSeAcabou(msReproducao, performance.now());
+        if (faces) {
+          reported = true;
+          faces.forEach((valor, i) => physicalDice[i]?.estilizado?.destacar(valor));
+          onSettledRef.current(faces.map((value, i) => ({ ...dice[i], value })));
+        }
+        renderer.render(scene, camera);
+        if (!reported) raf = requestAnimationFrame(loop);
+        return;
+      }
       elapsed += dt;
       world.step(1 / 120, dt, 8);
 
       physicalDice.forEach(({ sincronizarVisual }) => sincronizarVisual());
+      gravador?.quadro(elapsed * 1000, lerPoses);
 
       const stable = physicalDice.every(({ body }) =>
         body.velocity.lengthSquared() < 0.018 && body.angularVelocity.lengthSquared() < 0.025,
@@ -848,6 +898,7 @@ export function PhysicsDiceArena({
         // A face lida acende e as outras recuam — desenhado no quadro
         // final, logo abaixo, antes de o laço parar.
         physicalDice.forEach(({ estilizado }, i) => estilizado?.destacar(results[i].value));
+        gravador?.parou(elapsed * 1000, lerPoses(), results.map((r) => r.value));
         onSettledRef.current(results);
       }
 

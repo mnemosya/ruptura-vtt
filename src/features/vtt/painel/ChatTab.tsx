@@ -223,6 +223,8 @@ function ChatTabImpl({
 
   const cronologicos = useMemo(() => ordenarCronologicamente(logs), [logs]);
   const cartoes = useMemo(() => projetarFeed(cronologicos), [cronologicos]);
+  const cartoesRef = useRef(cartoes);
+  cartoesRef.current = cartoes;
   const pendentesVisiveis = useMemo(() => pendentesAindaVisiveis(cronologicos, pendentes), [cronologicos, pendentes]);
 
   useEffect(() => {
@@ -415,11 +417,11 @@ function ChatTabImpl({
   const rolarNaMesa = useRolarNaMesa();
   /* Acima do limite, os d4 de Integridade rolam na tela: a ação diz quantos,
      os dados caem e ela é chamada de novo com as faces. */
-  const comD4DeIntegridade = useCallback(async <R extends { ok: boolean; precisaD4?: number }>(chamar: (d4?: number[]) => Promise<R>): Promise<R> => {
+  const comD4DeIntegridade = useCallback(async <R extends { ok: boolean; precisaD4?: number }>(chamar: (d4?: number[]) => Promise<R>, quemVe: TableLogVisibility): Promise<R> => {
     const r = await chamar();
     if (r.ok || !r.precisaD4) return r;
     const corpos = Array.from({ length: r.precisaD4 }, (_, i) => ({ id: `integridade-${i}`, sides: 4, corpo: "brasa" as const }));
-    const caidos = rolarNaMesa ? await rolarNaMesa(corpos, "#ff8a1f") : [];
+    const caidos = rolarNaMesa ? await rolarNaMesa(corpos, "#ff8a1f", undefined, quemVe) : [];
     return chamar(corpos.flatMap((c) => caidos.find((d) => d.id === c.id)?.value ?? []));
   }, [rolarNaMesa]);
 
@@ -443,7 +445,7 @@ function ChatTabImpl({
         corpos.push({ id: `cmd-${i}`, sides: faces });
       }
     });
-    const caidos = await rolarNaMesa(corpos, ACENTO_ROLAGEM_CHAT);
+    const caidos = await rolarNaMesa(corpos, ACENTO_ROLAGEM_CHAT, undefined, visibilidade);
     const dados = pedidos.map((faces, i) => ({
       faces,
       valor: mapa[i].reduce((t, j) => t + (caidos[j]?.value ?? 0), 0),
@@ -481,7 +483,7 @@ function ChatTabImpl({
     const pericia = ficha.pericias.find((p) => p.id === comando.periciaId);
     const atributo = ficha.atributos.find((a) => a.id === (comando.atributoId ?? pericia?.atributoPrimario));
     if (!pericia || !atributo) { setErroEnvio("Perícia ou atributo indisponível nesta ficha."); return; }
-    const caidos = await rolarNaMesa(pedidoDoTeste("chat-pericia", !!ficha.magista), ACENTO_ROLAGEM_CHAT);
+    const caidos = await rolarNaMesa(pedidoDoTeste("chat-pericia", !!ficha.magista), ACENTO_ROLAGEM_CHAT, undefined, visibilidade);
     const r = await registrarRolagemPericiaAction({
       campaignId, characterId, periciaId: pericia.id, atributoId: atributo.id,
       modificador: comando.modificador, cd: comando.cd,
@@ -629,7 +631,7 @@ function ChatTabImpl({
       setErroEnvio(null);
       try {
         const characterId = identidade.characterId;
-        const r = await comD4DeIntegridade((d4Integridade) => usarSobrecargaChatAction({ campaignId, characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade, d4Integridade }));
+        const r = await comD4DeIntegridade((d4Integridade) => usarSobrecargaChatAction({ campaignId, characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade, d4Integridade }), visibilidade);
         if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao usar Sobrecarga."); return; }
         ultimaEnviadaRef.current = conteudo;
         setTexto("");
@@ -673,7 +675,7 @@ function ChatTabImpl({
           let dadoSobrecarga: number | null = null;
           if (previa.dados) {
             if (!rolarNaMesa) { setErroEnvio("A mesa de dados não está aberta nesta tela."); return; }
-            const caidos = await rolarNaMesa(pedidoDoTeste("chat-acao", previa.dados.magista), ACENTO_ROLAGEM_CHAT);
+            const caidos = await rolarNaMesa(pedidoDoTeste("chat-acao", previa.dados.magista), ACENTO_ROLAGEM_CHAT, undefined, visibilidade);
             ({ dados, dadoSobrecarga } = lerDadosDoTeste(caidos));
           }
           const r = await executarAcaoChatAction({ ...pedido, dados, dadoSobrecarga });
@@ -786,7 +788,7 @@ function ChatTabImpl({
         // Alvo sem ficha rola o mesmo d10; com ficha, só depois de ela ser lida.
         const ctx = cartao.alvoCharacterId ? await lerContextoRolagemAction(campaignId, cartao.alvoCharacterId) : null;
         if (!ctx || ctx.dados?.ficha?.atributos.some((a) => a.id === def.atributo)) {
-          const fisicos = await rolarNaMesa([{ id: "defesa-0", sides: FACES_DO_TESTE }], "#9fb4c7", forca);
+          const fisicos = await rolarNaMesa([{ id: "defesa-0", sides: FACES_DO_TESTE }], "#9fb4c7", forca, cartao.visibilidade);
           dados = fisicos.map((d) => d.value);
         }
       }
@@ -802,7 +804,7 @@ function ChatTabImpl({
       let dados: number[] | undefined;
       if (rolarNaMesa && m) {
         const n = Number(m[1]) + (cartao.faixaMargem === "critical" ? 1 : 0), lados = Number(m[2]);
-        const fisicos = await rolarNaMesa(Array.from({ length: n }, (_, i) => ({ id: `dano-${i}`, sides: lados })), "#ff5f74", forca);
+        const fisicos = await rolarNaMesa(Array.from({ length: n }, (_, i) => ({ id: `dano-${i}`, sides: lados })), "#ff5f74", forca, cartao.visibilidade);
         dados = fisicos.map((d) => d.value);
       }
       return resolverDanoAction({ campaignId, logId: cartao.id, regiao: regiao as "cabeca" | "tronco" | "bracos" | "pernas", dados });
@@ -837,7 +839,8 @@ function ChatTabImpl({
     });
   }, [reloadLogs]);
   const usarSobrecarga = useCallback(
-    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => comD4DeIntegridade((d4Integridade) => usarSobrecargaRolagemAction({ campaignId, logId: cartaoId, d4Integridade }))),
+    (cartaoId: string) => enfileirarSobrecarga(cartaoId, () => comD4DeIntegridade((d4Integridade) => usarSobrecargaRolagemAction({ campaignId, logId: cartaoId, d4Integridade }),
+      cartoesRef.current.find((c) => c.id === cartaoId)?.visibilidade ?? "private")),
     [enfileirarSobrecarga, comD4DeIntegridade, campaignId],
   );
   const desfazerSobrecarga = useCallback(

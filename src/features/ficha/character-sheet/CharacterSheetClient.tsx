@@ -393,10 +393,10 @@ export default function CharacterSheetClient({
    * resultado. Fora da mesa (/dev), `null` e o sorteio de sempre.
    */
   const rolarNaMesa = useRolarNaMesa();
-  async function facesNaMesa(formulas: string[], cor: string, corpo?: "brasa"): Promise<{ value: number; sides: number }[] | null> {
+  async function facesNaMesa(formulas: string[], cor: string, corpo?: "brasa", visibilidade?: TableLogVisibility): Promise<{ value: number; sides: number }[] | null> {
     const pedido = formulas.flatMap((f, i) => dadosDaFormula(f).map((sides, j) => ({ id: `efeito-${i}-${j}`, sides, corpo })));
     if (!rolarNaMesa || !pedido.length) return null;
-    const fisicos = await rolarNaMesa(pedido, cor);
+    const fisicos = await rolarNaMesa(pedido, cor, undefined, visibilidade);
     // A física devolve na ordem em que os corpos pararam: volta à ordem do pedido.
     return pedido.map((d) => ({ value: fisicos.find((f) => f.id === d.id)?.value ?? 1, sides: d.sides }));
   }
@@ -2324,7 +2324,7 @@ export default function CharacterSheetClient({
     }
 
     const nowIso = new Date().toISOString();
-    const faces = await facesNaMesa(formulasRoladasDoItem(itemModelo), "#22d3aa");
+    const faces = await facesNaMesa(formulasRoladasDoItem(itemModelo), "#22d3aa", undefined, contexto?.logVisibility);
     const result = useItemOnCharacter({
       rng: faces ? rngDeFaces(faces) : undefined,
       character: current,
@@ -4645,7 +4645,7 @@ export default function CharacterSheetClient({
       else if (r.dados.alvoCharacterId && r.dados.alvoCharacterId !== characterId && r.dados.alvoTokenId) {
         // O jogador não grava a ficha de outro: o banco aplica no aliado e consome aqui.
         const modelo = catalogoItens.get(antes.inventario?.find(i => i.id === opcao.id)?.itemSlug ?? "");
-        const faces = modelo ? await facesNaMesa(formulasRoladasDoItem(modelo), "#22d3aa") : null;
+        const faces = modelo ? await facesNaMesa(formulasRoladasDoItem(modelo), "#22d3aa", undefined, r.dados.logVisibility) : null;
         const uso = await usarItemEmAliadoAction(acaoToken.tokenId, r.dados.alvoTokenId, opcao.id, faces?.map(f => f.value) ?? null);
         if (!uso.ok || !uso.dados) throw new Error(uso.erro ?? "Não foi possível usar o item.");
         const u = uso.dados;

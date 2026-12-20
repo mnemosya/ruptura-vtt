@@ -25,11 +25,13 @@
  * impedir o clique nele.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { ArenaSobDemanda } from "./ArenaSobDemanda";
 import type { PhysicsDieResult } from "./ArenaDados";
 import { usePedidoMesaDados } from "./ContextoMesaDados";
+import { DadosDosOutros } from "./DadosDosOutros";
+import { criarGravador, type CanalDeDados } from "./transmissao";
 
 /** Quanto tempo os dados ficam parados na mesa, legíveis, antes de sumir.
  *  Eram 950ms, dos quais 320 já apagando: com quatro ou cinco dados não
@@ -38,7 +40,7 @@ const TEMPO_LEITURA_MS = 1800;
 /** Janela final desse tempo em que eles se apagam, em vez de sumir seco. */
 const TEMPO_SAIDA_MS = 320;
 
-export function MesaDadosOverlay({ zoomMapa }: { zoomMapa?: number } = {}) {
+export function MesaDadosOverlay({ zoomMapa, canal }: { zoomMapa?: number; canal?: CanalDeDados } = {}) {
   const ctx = usePedidoMesaDados();
   const [saindo, setSaindo] = useState(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -58,10 +60,18 @@ export function MesaDadosOverlay({ zoomMapa }: { zoomMapa?: number } = {}) {
   const [montado, setMontado] = useState(false);
   useEffect(() => { setMontado(true); }, []);
 
-  if (!ctx?.pedido || !montado) return null;
-  const { pedido } = ctx;
+  const pedidoAtual = ctx?.pedido ?? null;
+  const gravar = useCallback<NonNullable<ComponentProps<typeof ArenaSobDemanda>["gravar"]>>((meiaX, meiaZ, estilo) => {
+    if (!canal || pedidoAtual?.visibilidade !== "public") return null;
+    const dados = pedidoAtual.dice.map(({ sides, accent, corpo }) => ({ sides, ...(accent ? { accent } : {}), ...(corpo ? { corpo } : {}) }));
+    return criarGravador(canal.campaignId, crypto.randomUUID(), { dados, accent: pedidoAtual.accent, estilo, meiaX, meiaZ }, (l) => canal.publicar(l));
+  }, [canal, pedidoAtual]);
+
+  if (!ctx || !montado) return null;
+  const pedido = pedidoAtual;
 
   const aoAssentar = (results: PhysicsDieResult[]) => {
+    if (!pedido) return;
     // Resolve JÁ — quem pediu (o pool no painel) atualiza o número na
     // hora. A mesa só continua mostrando os dados parados mais um
     // instante, pro efeito não sumir no mesmo frame em que assenta.
@@ -72,7 +82,9 @@ export function MesaDadosOverlay({ zoomMapa }: { zoomMapa?: number } = {}) {
     );
   };
 
-  return createPortal(
+  return <>
+    {canal && <DadosDosOutros canal={canal} mesaOcupada={!!pedido} leituraMs={TEMPO_LEITURA_MS} saidaMs={TEMPO_SAIDA_MS} />}
+    {pedido && createPortal(
     <div className="rv-mesa-dados-overlay" data-saindo={saindo || undefined} aria-hidden="true">
       <ArenaSobDemanda
         dice={pedido.dice}
@@ -82,8 +94,10 @@ export function MesaDadosOverlay({ zoomMapa }: { zoomMapa?: number } = {}) {
         forca={pedido.forca}
         zoomMapa={zoomMapa}
         onSettled={aoAssentar}
+        gravar={gravar}
       />
     </div>,
     document.body,
-  );
+  )}
+  </>;
 }

@@ -96,6 +96,7 @@
     "check:vtt-arquivo-e-duplicacao": "tsx tests/e2e/check-vtt-arquivo-e-duplicacao.ts",
     "check:vtt-pastas": "tsx tests/integration/check-vtt-pastas.ts",
     "check:mesa-ao-vivo": "tsx tests/e2e/check-mesa-ao-vivo.ts",
+    "check:dados-ao-vivo": "tsx tests/e2e/check-dados-ao-vivo.ts",
     "check:sessao-ao-vivo": "tsx tests/e2e/check-sessao-ao-vivo.ts",
     "check:ficha-ao-vivo": "tsx tests/e2e/check-ficha-ao-vivo.ts",
     "check:cena-ao-vivo": "tsx tests/e2e/check-cena-ao-vivo.ts",

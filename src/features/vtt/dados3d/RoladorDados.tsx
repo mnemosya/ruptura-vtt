@@ -161,7 +161,7 @@ function useLivre({
         dice.push({ id: `free-${index}`, sides });
       }
     });
-    const final = await rolarNaMesa(dice, ACCENTS.arcane.hex, forca);
+    const final = await rolarNaMesa(dice, ACCENTS.arcane.hex, forca, visibilidade);
     const juntados = pool.map((sides, index) => ({
       sides,
       value: mapa[index].reduce((t, j) => t + (final[j]?.value ?? 0), 0),

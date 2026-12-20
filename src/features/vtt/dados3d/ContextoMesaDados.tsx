@@ -23,6 +23,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArenaSobDemanda, usePreCargaDaArena } from "./ArenaSobDemanda";
 import type { PhysicsDieResult, PhysicsDieSpec } from "./ArenaDados";
+import type { TableLogVisibility } from "@/lib/table";
+
+/** Pede a rolagem. `visibilidade` decide se as outras telas da mesa também veem os dados cair. */
+export type RolarNaMesa = (
+  dice: PhysicsDieSpec[], accent: string, forca?: number, visibilidade?: TableLogVisibility,
+) => Promise<PhysicsDieResult[]>;
 
 export type PedidoRolagemMesa = {
   token: number;
@@ -30,11 +36,13 @@ export type PedidoRolagemMesa = {
   accent: string;
   /** 0–1 — quanto o botão foi carregado. Ver `lancamento.ts`. */
   forca: number;
+  /** Só `public` sai desta tela: rolagem privada ou do narrador não é transmitida. */
+  visibilidade: TableLogVisibility;
 };
 
 interface ContextoMesaDadosValor {
   pedido: PedidoRolagemMesa | null;
-  pedir: (dice: PhysicsDieSpec[], accent: string, forca?: number) => Promise<PhysicsDieResult[]>;
+  pedir: RolarNaMesa;
   /** A física assentou: resolve a Promise de quem pediu. */
   resolverPedido: (token: number, results: PhysicsDieResult[]) => void;
   /** O período de leitura (dados parados na mesa) acabou: libera a mesa pro próximo da fila. */
@@ -66,9 +74,9 @@ export function ProvedorMesaDados({ children }: { children: ReactNode }) {
   const filaRef = useRef<PedidoRolagemMesa[]>([]);
   const resolversRef = useRef<Map<number, (results: PhysicsDieResult[]) => void>>(new Map());
 
-  const pedir = useCallback((dice: PhysicsDieSpec[], accent: string, forca = 0) => {
+  const pedir = useCallback<RolarNaMesa>((dice, accent, forca = 0, visibilidade = "public") => {
     return new Promise<PhysicsDieResult[]>((resolve) => {
-      const item: PedidoRolagemMesa = { token: proximoToken++, dice, accent, forca };
+      const item: PedidoRolagemMesa = { token: proximoToken++, dice, accent, forca, visibilidade };
       resolversRef.current.set(item.token, resolve);
       setPedido((atual) => {
         if (atual) {
@@ -152,7 +160,7 @@ function PalcoDeReserva() {
  * acontecer fora de `/dev`, guardado caso a caso por quem chama)
  * retorna `null` — quem chama decide o que fazer sem mesa por perto.
  */
-export function useRolarNaMesa(): ((dice: PhysicsDieSpec[], accent: string, forca?: number) => Promise<PhysicsDieResult[]>) | null {
+export function useRolarNaMesa(): RolarNaMesa | null {
   const ctx = useContext(ContextoMesaDados);
   return ctx?.pedir ?? null;
 }

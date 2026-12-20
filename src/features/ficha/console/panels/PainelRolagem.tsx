@@ -190,7 +190,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     // mostrarem quando pararem — nunca sorteadas antes.
     const pedido: PhysicsDieSpec[] = Array.from({ length: quantidadeDados }, (_, i) => ({ id: `teste-${i}`, sides: facesDoTeste }));
     if (rolaSobrecarga) pedido.push({ id: "sobrecarga-0", sides: FACES_DO_TESTE, sobrecarga: true, accent: COR_SOBRECARGA, corpo: "brasa" });
-    const fisicos = await rolarNaMesa(pedido, "#00d4ff", forca);
+    const fisicos = await rolarNaMesa(pedido, "#00d4ff", forca, visibilidade);
     const dados = fisicos.filter((d) => d.id.startsWith("teste-")).map((d) => d.value);
     const dadoSobrecarga = fisicos.find((d) => d.id === "sobrecarga-0")?.value ?? null;
 
