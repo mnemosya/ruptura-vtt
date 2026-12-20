@@ -40,35 +40,9 @@ import {
 } from "./modelo";
 import { localizarAncora, resolverCorrespondencia } from "@/lib/compendio/referencias";
 import { ehEnter } from "@/components/ui/teclado";
+import { gravarUltimoLido, ultimoLidoNoLivro } from "./ultimoLido";
 
-const CHAVE_ULTIMO_LIDO = "ruptura:compendio:ultimo";
 const SEM_ABERTOS = new Set<string>();
-
-/** A chave histórica guarda o pageId literal. As novas guardam também o fragmento. */
-function lerUltimoLido(versao?: string): DestinoLivro | null {
-  try {
-    if (versao !== "1.5") {
-      const pageId = localStorage.getItem(CHAVE_ULTIMO_LIDO);
-      if (!localStorage.getItem(`${CHAVE_ULTIMO_LIDO}:1.2`) && pageId) return { pageId };
-    }
-    const lido = JSON.parse(localStorage.getItem(`${CHAVE_ULTIMO_LIDO}:${versao ?? "1.2"}`) ?? "null");
-    return lido && typeof lido.pageId === "string" ? {
-      pageId: lido.pageId,
-      ancora: typeof lido.ancora === "string" ? lido.ancora : undefined,
-    } : null;
-  } catch {
-    return null;
-  }
-}
-
-function gravarUltimoLido(destino: DestinoLivro, versao?: string) {
-  try {
-    localStorage.setItem(`${CHAVE_ULTIMO_LIDO}:${versao ?? "1.2"}`, JSON.stringify(destino));
-    if (versao !== "1.5") localStorage.setItem(CHAVE_ULTIMO_LIDO, destino.pageId);
-  } catch {
-    // sem armazenamento: nada a fazer
-  }
-}
 
 export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abrirMochilaNoMercado, abrirForja, onClose }: { campaignId: string | null; inicial?: DestinoLivro | null; buscaInicial?: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; abrirForja?: () => void; onClose: () => void }) {
   const [montado, setMontado] = useState(false);
@@ -196,9 +170,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível carregar o Compêndio.");
       setLinhas(r.dados);
       // Sem destino pedido, a capa abre primeiro. O último capítulo aparece no botão de retomada.
-      const salvo = lerUltimoLido(r.dados[0]?.versaoLivro);
-      const ultimo = salvo ? resolverCorrespondencia(salvo, r.dados.flatMap((l) => l.correspondencias ?? [])) : null;
-      setUltimoLido(ultimo && r.dados.some((c) => c.pageId === ultimo.pageId) ? ultimo : null);
+      setUltimoLido(ultimoLidoNoLivro(r.dados));
     });
     return () => { vivo = false; };
   }, [campaignId, versao, guardado]);
@@ -287,6 +259,36 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     ancoraPendente.current = null;
     alvo.scrollIntoView({ block: "start" });
   }, [atual, abertos, ancoraLocalizada, scroller]);
+
+  // Guarda o bloco que está no topo da leitura, para retomar do trecho e não do início do capítulo.
+  const versaoDoCapitulo = capitulo?.versaoLivro;
+  useEffect(() => {
+    const raiz = scroller.current;
+    if (!raiz || !pageIdAtual || !capitulo) return;
+    const blocos = [...capitulo.abertura ?? [], ...capitulo.blocos];
+    let quadro = 0;
+    let ultima: string | undefined | null = null;
+    const guardar = () => {
+      quadro = 0;
+      if (ancoraPendente.current) return;
+      const topo = raiz.getBoundingClientRect().top + 4;
+      // Do último para o primeiro: o bloco mais próximo do topo que o livro sabe reencontrar.
+      const ancora = raiz.scrollTop < 4 ? undefined : [...raiz.querySelectorAll<HTMLElement>("[id]")].reverse().find((no) =>
+        no.getBoundingClientRect().top <= topo + (parseFloat(getComputedStyle(no).scrollMarginTop) || 0)
+        && localizarAncora(blocos, no.id))?.id;
+      if (ancora === ultima) return;
+      ultima = ancora;
+      const destino = { pageId: pageIdAtual, ancora };
+      gravarUltimoLido(destino, versaoDoCapitulo);
+      setUltimoLido(destino);
+    };
+    const aoRolar = () => { quadro ||= requestAnimationFrame(guardar); };
+    raiz.addEventListener("scroll", aoRolar, { passive: true });
+    return () => {
+      raiz.removeEventListener("scroll", aoRolar);
+      cancelAnimationFrame(quadro);
+    };
+  }, [pageIdAtual, capitulo, versaoDoCapitulo, scroller]);
 
   const atualRef = useRef<PaginaLivro>(atual);
   atualRef.current = pedido === "introducao" ? pedido : atual;

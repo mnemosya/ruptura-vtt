@@ -571,6 +571,7 @@ export function PainelVtt({
       <CompendioTab
         campaignId={campaignId}
         visivel={aberto && abaAtiva === "compendio"}
+        livroAberto={compendioAberto}
         onAbrir={(destino) => { setDestinoCompendio(destino); setCompendioAberto(true); }}
         fixtureVisual={fixtureVisual?.compendio}
       />
