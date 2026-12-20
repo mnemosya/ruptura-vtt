@@ -20,7 +20,8 @@ import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import "./compendio-aba.css";
 import { BotaoAba, BuscaDiretorio, CabecalhoGrupo, LinhaDiretorio, RodapeAcoes } from "./Diretorio";
 import { EsqueletoLista, EstadoErro, EstadoVazio } from "./Estados";
-import { listarCapitulosAction, podeSincronizarAction, regrasARevisarAction, sincronizarAgoraAction } from "@/features/compendio/acoes";
+import { esquecerLivro, lerLinhas } from "@/features/compendio/livroEmMemoria";
+import { podeSincronizarAction, regrasARevisarAction, sincronizarAgoraAction } from "@/features/compendio/acoes";
 import { agruparPorSecao, buscarNoLivro, rotuloCapitulo, type DestinoLivro, type LinhaCapitulo } from "@/features/compendio/modelo";
 
 type Estado = { fase: "ocioso" } | { fase: "carregando" } | { fase: "erro"; mensagem: string } | { fase: "pronto"; linhas: LinhaCapitulo[] };
@@ -62,14 +63,17 @@ export function CompendioTab({
       (mudou === 0 ? "Livro já estava em dia." : `${atualizados} capítulo(s) atualizado(s), ${criados} novo(s), ${arquivados} arquivado(s).`) +
         (falhas.length ? ` Falhas: ${falhas.join("; ")}` : ""),
     );
-    if (mudou > 0) carregar();
+    if (mudou > 0) {
+      esquecerLivro();
+      carregar();
+    }
     conferirRegras();
   }
 
   function carregar() {
     if (fixtureVisual) return setEstado({ fase: "pronto", linhas: fixtureVisual });
     setEstado({ fase: "carregando" });
-    void listarCapitulosAction(campaignId).then((r) =>
+    void lerLinhas(campaignId).then((r) =>
       setEstado(r.ok && r.dados ? { fase: "pronto", linhas: r.dados } : { fase: "erro", mensagem: r.erro ?? "Não foi possível carregar o Compêndio." }),
     );
   }

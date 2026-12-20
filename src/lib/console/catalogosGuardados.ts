@@ -14,22 +14,22 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { getCharacterRules, listContentDocuments } from "../content/queries";
 import type { ContentType } from "../content/types";
 
-const TAG = "catalogos-oficiais";
-const VALIDADE_S = 300;
+export const TAG_OFICIAIS = "catalogos-oficiais";
+export const VALIDADE_S = 300;
 
-/** Uma entrada por tipo: o teto do cache é por entrada, e os capítulos do livro não passam por aqui. */
+/** Uma entrada por tipo: o teto do cache é por entrada, e do livro só a lista leve é guardada, em `compendio/acoes.ts`. */
 export const listarOficiaisGuardados = unstable_cache(
   (contentType: ContentType) => listContentDocuments(contentType),
   ["catalogo-oficial"],
-  { tags: [TAG], revalidate: VALIDADE_S },
+  { tags: [TAG_OFICIAIS], revalidate: VALIDADE_S },
 );
 
 export const regrasDePersonagemGuardadas = unstable_cache(
   () => getCharacterRules(),
   ["regras-de-personagem"],
-  { tags: [TAG], revalidate: VALIDADE_S },
+  { tags: [TAG_OFICIAIS], revalidate: VALIDADE_S },
 );
 
 export function esquecerCatalogosOficiais(): void {
-  revalidateTag(TAG, { expire: 0 });
+  revalidateTag(TAG_OFICIAIS, { expire: 0 });
 }

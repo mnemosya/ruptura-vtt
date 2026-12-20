@@ -17,7 +17,8 @@ import { oxanium } from "@/styles/oxanium";
 import { useCamada } from "@/hooks/camadas";
 import "@/features/forja/forja.css";
 import "./compendio.css";
-import { abrirCapituloAction, enviarSelecaoAoChatAction, enviarTrechoAoChatAction, listarCapitulosAction, textosDoLivroAction } from "./acoes";
+import { enviarSelecaoAoChatAction, enviarTrechoAoChatAction } from "./acoes";
+import { lerCapitulo, lerLinhas, lerTextos, livroGuardado } from "./livroEmMemoria";
 import { BotaoExpandir, Blocos, type ContextoLeitura } from "./Blocos";
 import { dadosDaParte, SumarioLivro } from "./SumarioLivro";
 import { BotaoParteLivro } from "./BotaoParteLivro";
@@ -86,7 +87,9 @@ export function LivroCodex({ campaignId, inicial, buscaInicial = "", versao, abr
 type PaginaLivro = DestinoLivro | "introducao" | null;
 
 function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercado, abrirForja, onClose }: { campaignId: string | null; inicial: DestinoLivro | null; buscaInicial: string; versao?: "1.2"; abrirMochilaNoMercado?: () => void; abrirForja?: () => void; onClose?: () => void }) {
-  const [linhas, setLinhas] = useState<LinhaCapitulo[] | null>(null);
+  // Reabrir começa do que já foi lido, sem tela de carregamento.
+  const [guardado] = useState(() => livroGuardado(versao));
+  const [linhas, setLinhas] = useState<LinhaCapitulo[] | null>(guardado.linhas);
   const [erro, setErro] = useState<string | null>(null);
   const [pedido, setAtual] = useState<PaginaLivro>(inicial);
   const correspondencias = useMemo(() => linhas?.flatMap((l) => l.correspondencias ?? []) ?? [], [linhas]);
@@ -94,10 +97,10 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   const [navegou, setNavegou] = useState(false);
   const [historico, setHistorico] = useState<PaginaLivro[]>([]);
   const [ultimoLido, setUltimoLido] = useState<DestinoLivro | null>(null);
-  const [capitulos, setCapitulos] = useState<Map<string, CapituloCompendio>>(new Map());
+  const [capitulos, setCapitulos] = useState<Map<string, CapituloCompendio>>(guardado.capitulos);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState(buscaInicial);
-  const [textos, setTextos] = useState<Map<string, TrechoBuscaLivro[]> | undefined>(undefined);
+  const [textos, setTextos] = useState<Map<string, TrechoBuscaLivro[]> | undefined>(guardado.textos);
   const pedindoTextos = useRef(false);
   const [abertosPorPagina, setAbertosPorPagina] = useState<Map<string, Set<string>>>(new Map());
   const pageIdAtual = atual?.pageId;
@@ -187,8 +190,9 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
 
   useEffect(() => {
     let vivo = true;
-    void listarCapitulosAction(campaignId, versao).then((r) => {
+    void lerLinhas(campaignId, versao).then((r) => {
       if (!vivo) return;
+      if ((!r.ok || !r.dados) && guardado.linhas) return;
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível carregar o Compêndio.");
       setLinhas(r.dados);
       // Sem destino pedido, a capa abre primeiro. O último capítulo aparece no botão de retomada.
@@ -197,7 +201,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
       setUltimoLido(ultimo && r.dados.some((c) => c.pageId === ultimo.pageId) ? ultimo : null);
     });
     return () => { vivo = false; };
-  }, [campaignId, versao]);
+  }, [campaignId, versao, guardado]);
 
   const capituloGuardado = atual ? capitulos.get(atual.pageId) ?? null : null;
   const capitulo = useMemo(() => capituloGuardado ? imagensDoCapitulo(capituloGuardado) : null, [capituloGuardado]);
@@ -214,7 +218,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
     if (!linhas || !atual || capitulos.has(atual.pageId)) return;
     let vivo = true;
     setCarregando(true);
-    void abrirCapituloAction(campaignId, atual.pageId, versao).then((r) => {
+    void lerCapitulo(campaignId, atual.pageId, versao).then((r) => {
       if (!vivo) return;
       setCarregando(false);
       if (!r.ok || !r.dados) return setErro(r.erro ?? "Não foi possível abrir o capítulo.");
@@ -229,7 +233,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   useEffect(() => {
     if (!raizAtual || raizAtual === atual?.pageId || capitulos.has(raizAtual)) return;
     let vivo = true;
-    void abrirCapituloAction(campaignId, raizAtual, versao).then((r) => {
+    void lerCapitulo(campaignId, raizAtual, versao).then((r) => {
       if (vivo && r.ok && r.dados) setCapitulos((m) => new Map(m).set(raizAtual, r.dados!));
     });
     return () => { vivo = false; };
@@ -239,8 +243,8 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   useEffect(() => {
     if (busca.trim().length < 2 || textos || pedindoTextos.current) return;
     pedindoTextos.current = true;
-    void textosDoLivroAction(campaignId, versao).then((r) => {
-      if (r.ok && r.dados) setTextos(new Map(r.dados));
+    void lerTextos(campaignId, versao).then((lidos) => {
+      if (lidos) setTextos(lidos);
     });
   }, [busca, textos, campaignId, versao]);
 
@@ -385,7 +389,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
       return proximos;
     });
     try {
-      const resultado = await abrirCapituloAction(campaignId, pageId, versao);
+      const resultado = await lerCapitulo(campaignId, pageId, versao);
       if (!resultado.ok || !resultado.dados) throw new Error(resultado.erro ?? "Não foi possível carregar o índice.");
       const dados = resultado.dados;
       setCapitulos(mapa => new Map(mapa).set(pageId, dados));

@@ -14,7 +14,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { listarCapitulosAction } from "@/features/compendio/acoes";
+import { lerLinhas } from "@/features/compendio/livroEmMemoria";
 import { indiceDeReferencias, resolverReferencia, type DestinoLivro, type IndiceReferencias } from "@/features/compendio/modelo";
 import type { TermoDeRegra } from "./types";
 import { useCamada } from "@/hooks/camadas";
@@ -25,7 +25,7 @@ let indiceDoCodex: Promise<IndiceReferencias> | null = null;
 
 function carregarIndiceDoCodex() {
   if (!indiceDoCodex) {
-    indiceDoCodex = listarCapitulosAction(null).then((r) => {
+    indiceDoCodex = lerLinhas(null).then((r) => {
       if (!r.ok || !r.dados) throw new Error(r.erro ?? "Não foi possível carregar o Códex.");
       return indiceDeReferencias(r.dados);
     }).catch((erro) => {
