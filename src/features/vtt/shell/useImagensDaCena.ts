@@ -61,6 +61,7 @@ import {
   imagensCenaDeJson,
   larguraInicialM,
 } from "@/lib/vtt/imagemCena";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import type { ImagensIniciais } from "../acoes/cargaCena";
 import type { PontoAxial } from "../dominio/escalaMapa";
 
@@ -122,9 +123,9 @@ export function useImagensDaCena(params: {
   // ── Leitura ────────────────────────────────────────────────────────
   /** Devolve a lista lida — quem chama às vezes precisa achar nela a
       imagem que acabou de criar (ver `colocarDaBiblioteca`). */
-  const recarregar = useCallback(async (): Promise<ImagemCena[] | null> => {
+  const recarregar = useCallback(async (primeira = false): Promise<ImagemCena[] | null> => {
     if (!sceneId) { setImagens([]); return null; }
-    const r = await lerImagensCenaAction(campaignId, sceneId);
+    const r = await (primeira ? lerDaMesa(campaignId, "imagensDaCena", sceneId) : lerImagensCenaAction(campaignId, sceneId));
     if (!r.ok || r.dados === undefined) return null;
     const lista = imagensCenaDeJson(r.dados);
     // Uma releitura tardia de OUTRA cena nunca pode sobrescrever a
@@ -138,7 +139,7 @@ export function useImagensDaCena(params: {
 
   useEffect(() => {
     setSelecionadaId(null);
-    void recarregar();
+    void recarregar(true).catch(() => {});
   }, [recarregar]);
 
   // ── Assinatura das URLs ────────────────────────────────────────────
@@ -155,8 +156,8 @@ export function useImagensDaCena(params: {
     let vivo = true;
 
     async function assinar() {
-      const r = await assinarImagensAction(campaignId, idsNecessarios);
-      if (!vivo || !r.ok || !r.dados) return;
+      const r = await lerDaMesa(campaignId, "imagens", idsNecessarios).catch(() => null);
+      if (!vivo || !r?.ok || !r.dados) return;
       // Substitui, não mescla: um id que deixou de ser assinável
       // (camada escondida, colocação removida) precisa SUMIR do cache,
       // senão a imagem continuaria desenhada com a URL antiga até ela

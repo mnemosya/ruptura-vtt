@@ -15,6 +15,7 @@
  * dentro do RPC — nunca simulada por várias chamadas independentes.
  */
 
+import { esquecerCatalogosOficiais } from "../console/catalogosGuardados";
 import { revalidatePath } from "next/cache";
 import { getContentAdminStatus } from "../auth/contentAdmin";
 import { getScopedTableClient } from "../auth/scopedClient";
@@ -86,6 +87,7 @@ export async function publicarRascunho(draftId: string, expectedDraftVersion: nu
     }
 
     const resultado = data as { documentId: string; versionBefore: string | null; versionAfter: string };
+    esquecerCatalogosOficiais();
     revalidatePath("/admin/biblioteca");
     revalidatePath("/admin/biblioteca/rascunhos");
     revalidatePath(`/admin/biblioteca/${draft.content_type}/${draft.slug}`);
@@ -115,6 +117,7 @@ export async function arquivarConteudo(documentId: string, motivo: string): Prom
     if (error) return { ok: false, erro: `Falha ao arquivar: ${error.message}` };
 
     const [contentType, ...slugParts] = documentId.split(":");
+    esquecerCatalogosOficiais();
     revalidatePath("/admin/biblioteca");
     revalidatePath(`/admin/biblioteca/${contentType}/${slugParts.join(":")}`);
     return { ok: true };

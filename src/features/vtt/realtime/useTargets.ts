@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { definirTargetAction, lerTargetsAction } from "../painel/acoes/targetsPainel";
 import { targetsVisiveis, type TargetVtt } from "../dominio/targets";
@@ -14,17 +15,17 @@ export function useTargets(campaignId:string,sceneId:string|null,userId:string|n
   const aplicar=useCallback((dados:TargetVtt[])=>{registrosRef.current=dados;setRegistros(dados);},[]);
   const cenaRef=useRef(sceneId);cenaRef.current=sceneId;
   const leitura=useRef(0), ocupado=useRef(false);
-  const atualizar=useCallback(async(renovar=false)=>{
+  const atualizar=useCallback(async(renovar=false,primeira=false)=>{
     if(!sceneId||ocupado.current)return;
     const seq=++leitura.current;
-    const r=await lerTargetsAction(sceneId,renovar);
+    const r=await (primeira?lerDaMesa(campaignId,"alvos",sceneId):lerTargetsAction(sceneId,renovar)).catch(()=>({ok:false as const,erro:"Alvos sem sincronização.",dados:undefined}));
     if(cenaRef.current!==sceneId||seq!==leitura.current)return;
     if(r.ok){aplicar(r.dados??[]);setErro(null);}else setErro(r.erro??"Alvos sem sincronização.");
-  },[sceneId,aplicar]);
+  },[campaignId,sceneId,aplicar]);
   useEffect(()=>{
     aplicar([]);setErro(null);setErroCanal(null);
     if(!sceneId||!userId)return;
-    void atualizar();
+    void atualizar(false,true);
     let vivo=true;
     const client=getBrowserSupabaseClient();
     const channel=client?.channel(`campaign:${campaignId}:scene:${sceneId}:vtt:targets`,{config:{private:true}})

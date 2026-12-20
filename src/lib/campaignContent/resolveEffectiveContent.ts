@@ -64,9 +64,14 @@ function paraConteudoEfetivoCampanha(row: CampaignContentDocumentRow, officialCu
  * homebrews publicados da campanha como entradas adicionais.
  */
 /** `campaignId` nulo (personagem sem campanha): só o conteúdo oficial. */
-export async function resolveEffectiveList(campaignId: string | null, contentType: ContentType): Promise<ConteudoEfetivo[]> {
+export async function resolveEffectiveList(
+  campaignId: string | null,
+  contentType: ContentType,
+  /** Quem lê o oficial — a ficha passa a leitura guardada no servidor. */
+  listarOficiais: (contentType: ContentType) => Promise<ContentDocument[]> = listContentDocuments,
+): Promise<ConteudoEfetivo[]> {
   const [oficiais, campanhaRows] = await Promise.all([
-    listContentDocuments(contentType as ContentType),
+    listarOficiais(contentType),
     campaignId ? listCampaignContentDocumentsPublic(campaignId, contentType) : Promise.resolve([]),
   ]);
 

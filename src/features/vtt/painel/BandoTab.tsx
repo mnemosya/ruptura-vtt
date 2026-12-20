@@ -10,6 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { ChevronRight, Coins, Hand, Minus, NotebookPen, Package, Plus, Undo2, X } from "lucide-react";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import { estiloCategoria } from "@/styles/itemCategoryColors";
@@ -27,8 +28,13 @@ import {
   type Bando, type BandoFaixa, type ItemDoBando,
 } from "./acoes/bandoPainel";
 import { ALERTAS, OPERACOES, apiDeCatalogo, fichaDoItem, hudDoItem, primeiroNome, rankDe, saldoDoTexto, sigla } from "./bandoModelo";
-import { BandoCaderno } from "./BandoCaderno";
 import "./bando.css";
+
+/** Traz o editor de texto inteiro: só desce quando alguém abre o caderno. */
+const BandoCaderno = dynamic(() => import("./BandoCaderno").then((m) => m.BandoCaderno), {
+  ssr: false,
+  loading: () => <div className="bd" aria-busy="true" />,
+});
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 

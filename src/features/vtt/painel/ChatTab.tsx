@@ -38,7 +38,8 @@ import { lerHabilidadesDosCardsAction, type OpcaoHabilidadeClasse } from "./acoe
 import { RetratosFeedProvider } from "./feed/retratos";
 import { Composer } from "./feed/Composer";
 import { BandejaDados } from "../dados3d/RoladorDados";
-import { enviarMensagemChatAction, excluirCardAction, fixarCardAction, lerContextoChatAction, lerOpcoesComandoChatV2Action, type ContextoChatPainel, type OpcoesComandoChat } from "./acoes/chatPainel";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
+import { enviarMensagemChatAction, excluirCardAction, fixarCardAction, lerOpcoesComandoChatV2Action, type ContextoChatPainel, type OpcoesComandoChat } from "./acoes/chatPainel";
 import { ItemFeedComMenu, cardTemMenu, resumoDoCartao, type AcoesMenuCard } from "./feed/MenuCard";
 import { DialogoConfirmar } from "./ui/Dialogo";
 import { cancelarUploadAction, finalizarUploadChatAction, reservarUploadAction } from "@/lib/vtt/imageActions";
@@ -234,14 +235,14 @@ function ChatTabImpl({
   // ── Contexto de autoria ────────────────────────────────────────
   const carregarContexto = useCallback(() => {
     if (fixtureVisual) { setContexto(fixtureVisual); setErroContexto(null); return; }
-    lerContextoChatAction(campaignId).then((r) => {
+    lerDaMesa(campaignId, "chat").then((r) => {
       if (r.ok && r.dados) {
         setContexto(r.dados);
         setErroContexto(null);
       } else {
         setErroContexto(r.erro ?? "Falha ao carregar o contexto do Chat.");
       }
-    });
+    }).catch(() => setErroContexto("Falha ao carregar o contexto do Chat."));
   }, [campaignId, fixtureVisual]);
 
   useEffect(() => {

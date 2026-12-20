@@ -21,7 +21,8 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PhysicsDiceArena, type PhysicsDieResult, type PhysicsDieSpec } from "./ArenaDados";
+import { ArenaSobDemanda, usePreCargaDaArena } from "./ArenaSobDemanda";
+import type { PhysicsDieResult, PhysicsDieSpec } from "./ArenaDados";
 
 export type PedidoRolagemMesa = {
   token: number;
@@ -59,6 +60,7 @@ const ContextoMesaDados = createContext<ContextoMesaDadosValor | null>(null);
 let proximoToken = 1;
 
 export function ProvedorMesaDados({ children }: { children: ReactNode }) {
+  usePreCargaDaArena();
   const [pedido, setPedido] = useState<PedidoRolagemMesa | null>(null);
   const [palcos, setPalcos] = useState(0);
   const filaRef = useRef<PedidoRolagemMesa[]>([]);
@@ -130,7 +132,7 @@ function PalcoDeReserva() {
       aria-hidden="true"
       style={{ position: "fixed", inset: 0, zIndex: 900, pointerEvents: "none" }}
     >
-      <PhysicsDiceArena
+      <ArenaSobDemanda
         dice={pedido.dice}
         rollToken={pedido.token}
         accent={pedido.accent}

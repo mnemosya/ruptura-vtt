@@ -6,6 +6,7 @@ import {
   ChevronDown, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudRainWind, CloudSnow, CloudSun,
   CloudSunRain, Gem, Snowflake, Sun, Wind, Zap, type LucideIcon,
 } from "lucide-react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { lerTempoCampanhaAction, salvarTempoCampanhaAction } from "../acoes/tempoActions";
 import {
@@ -53,8 +54,9 @@ export function TempoDaCampanha({ campaignId, ehNarrador }: { campaignId: string
   const [erro, setErro] = useState<string | null>(null);
   const [marcacoes, setMarcacoes] = useState<MarcacaoCalendario[]>([]);
   const [posicao, setPosicao] = useState<{ left: number; bottom: number } | null>(null);
-  const recarregar = useCallback(async () => {
-    const resultado = await lerTempoCampanhaAction(campaignId);
+  const recarregar = useCallback(async (primeira = false) => {
+    const resultado = await (primeira ? lerDaMesa(campaignId, "tempo") : lerTempoCampanhaAction(campaignId))
+      .catch(() => ({ ok: false as const, erro: "Falha de rede ao ler o calendário." }));
     if (resultado.ok) {
       const valor = resultado.dados ?? TEMPO_VAZIO;
       setAtual(valor); setRascunho(rascunhoInicial(valor)); setErro(null);
@@ -66,7 +68,7 @@ export function TempoDaCampanha({ campaignId, ehNarrador }: { campaignId: string
     const channel = client?.channel(`campaign:${campaignId}:time`).on("postgres_changes", {
       event: "*", schema: "public", table: "vtt_campaign_time", filter: `campaign_id=eq.${campaignId}`,
     }, () => { void recarregar(); }).subscribe();
-    void recarregar();
+    void recarregar(true);
     return () => { if (client && channel) void client.removeChannel(channel); };
   }, [campaignId, recarregar]);
   // Marcações: todas as visíveis da campanha (a grade filtra o mês; a agenda usa todas).

@@ -25,7 +25,7 @@
 
 import { carregarDadosConsole, type DadosConsole } from "@/lib/console/dadosConsole";
 import { getCharacterForCampaign, updateCharacterSheetPayload } from "@/lib/character/storage";
-import { getCharacterRules } from "@/lib/content";
+import { regrasDePersonagemGuardadas } from "@/lib/console/catalogosGuardados";
 import { normalizeCharacter, purchaseItem, removeQuantityFromInventory } from "@/lib/character";
 import { ARS_CONTENT_ID, ARS_REGIOES, installEscalpo, type ArsRegiao } from "@/lib/character/escalpos";
 import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
@@ -81,7 +81,7 @@ export async function abrirConsoleAction(campaignId: string, characterId: string
   try {
     const [personagem, regrasDoc, trilha] = await Promise.all([
       getCharacterForCampaign(campaignId, characterId),
-      getCharacterRules().catch(() => null),
+      regrasDePersonagemGuardadas().catch(() => null),
       // Best-effort: sem cena, sem combate ou sem acesso à trilha, a
       // ficha simplesmente abre fora de combate — como abria antes.
       lerTrilhaDaCenaAtiva(campaignId).catch(() => null),

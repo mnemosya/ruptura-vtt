@@ -1,7 +1,7 @@
 "use server";
 
-import { getCurrentUser } from "@/lib/auth/session";
-import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { esquecerUsuarioAtual, getCurrentUser } from "@/lib/auth/session";
+import { getScopedAuthClient } from "@/lib/auth/scopedClient";
 import { removeAccountAvatar, uploadAccountAvatar } from "@/lib/account/avatarService";
 
 export type AvatarActionResult = { ok: true; avatarPath: string | null } | { ok: false; error: string };
@@ -15,12 +15,13 @@ export async function enviarAvatarConta(form: FormData): Promise<AvatarActionRes
     if (!(arquivo instanceof File)) return { ok: false, error: "Nenhuma imagem recebida." };
 
     const path = await uploadAccountAvatar(user.id, arquivo);
-    const client = await getScopedTableClient();
+    const client = await getScopedAuthClient();
     const { error } = await client.auth.updateUser({ data: { avatar_path: path } });
     if (error) {
       await removeAccountAvatar(path).catch(() => {});
       return { ok: false, error: error.message };
     }
+    await esquecerUsuarioAtual();
     if (user.avatarPath) await removeAccountAvatar(user.avatarPath).catch(() => {});
     return { ok: true, avatarPath: path };
   } catch (err) {
@@ -32,9 +33,10 @@ export async function removerAvatarConta(): Promise<AvatarActionResult> {
   try {
     const user = await getCurrentUser();
     if (!user) return { ok: false, error: "Sessão expirada. Entre de novo." };
-    const client = await getScopedTableClient();
+    const client = await getScopedAuthClient();
     const { error } = await client.auth.updateUser({ data: { avatar_path: null } });
     if (error) return { ok: false, error: error.message };
+    await esquecerUsuarioAtual();
     if (user.avatarPath) await removeAccountAvatar(user.avatarPath).catch(() => {});
     return { ok: true, avatarPath: null };
   } catch (err) {

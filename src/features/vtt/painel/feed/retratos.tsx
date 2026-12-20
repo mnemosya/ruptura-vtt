@@ -2,7 +2,7 @@
 
 /**
  * Retratos dos personagens que aparecem no feed. O `ChatTab` pede em
- * lote os ids que ainda não conhece (`lerRetratosFeedAction`) e os
+ * lote os ids que ainda não conhece (leitura `retratos`) e os
  * cards leem daqui — sem prop atravessando o dispatcher inteiro.
  *
  * O mesmo lote serve as IMAGENS anexadas às mensagens (migration
@@ -11,8 +11,8 @@
  */
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { lerRetratosFeedAction, type RetratoFeed } from "../acoes/retratosFeed";
-import { assinarImagensAction } from "@/lib/vtt/imageActions";
+import type { RetratoFeed } from "../acoes/retratosFeed";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 
 const RetratosContext = createContext<ReadonlyMap<string, RetratoFeed>>(new Map());
 const ImagensContext = createContext<ReadonlyMap<string, string>>(new Map());
@@ -55,7 +55,7 @@ export function RetratosFeedProvider({
     const novos = characterIds.filter((id) => !pedidos.current.has(id));
     if (novos.length === 0) return;
     for (const id of novos) pedidos.current.add(id);
-    lerRetratosFeedAction(campaignId, novos).then((r) => {
+    lerDaMesa(campaignId, "retratos", novos).then((r) => {
       if (!montado.current || !r.ok) return;
       setMapa((atual) => {
         const prox = new Map(atual);
@@ -71,7 +71,7 @@ export function RetratosFeedProvider({
     const novos = imagemIds.filter((id) => !imagensPedidas.current.has(id));
     if (novos.length === 0) return;
     for (const id of novos) imagensPedidas.current.add(id);
-    assinarImagensAction(campaignId, novos).then((r) => {
+    lerDaMesa(campaignId, "imagens", novos).then((r) => {
       if (!montado.current || !r.ok) return;
       setImagens((atual) => {
         const prox = new Map(atual);

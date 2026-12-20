@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import type { CargaInicial } from "../acoes/cargaCena";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -53,11 +54,12 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
     if (inicial.explorado) setExplorado(new Set(inicial.explorado.map(([q, r]) => `${q},${r}`)));
   }
 
-  const reler = useCallback(async () => {
+  /** Só a primeira leitura sai da fila de actions; as outras podem vir atrás de uma escrita. */
+  const reler = useCallback(async (primeira = false) => {
     if (!sceneId) return;
     const sequencia = ++leituraRef.current;
     try {
-      const r = await lerParedesAction({ campaignId, sceneId });
+      const r = await (primeira ? lerDaMesa(campaignId, "paredes", sceneId) : lerParedesAction({ campaignId, sceneId }));
       if (sequencia !== leituraRef.current || sceneIdRef.current !== sceneId) return;
       if (r.ok) {
         setParedes(r.dados.paredes); setAberturas(r.dados.aberturas); setVisaoLigada(r.dados.visaoLigada);
@@ -66,11 +68,11 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
     } catch { if (sequencia === leituraRef.current && sceneIdRef.current === sceneId) setErro("Falha ao carregar paredes."); }
   }, [campaignId, sceneId]);
 
-  const relerExplorado = useCallback(async () => {
+  const relerExplorado = useCallback(async (primeira = false) => {
     if (!sceneId) return;
     const sequencia = ++leituraExploradoRef.current;
     try {
-      const r = await lerExploradoAction({ campaignId, sceneId });
+      const r = await (primeira ? lerDaMesa(campaignId, "explorado", sceneId) : lerExploradoAction({ campaignId, sceneId }));
       if (sequencia !== leituraExploradoRef.current || sceneIdRef.current !== sceneId || !r.ok) return;
       setExplorado(new Set(r.dados.celulas.map(([q, rr]) => `${q},${rr}`)));
     } catch { /* fica o que já havia; a próxima reconexão relê */ }
@@ -114,8 +116,8 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
         if (primeira) primeira = false;
         else { void reler(); void relerExplorado(); } // reconexão: recupera o que passou
       });
-    void reler();
-    void relerExplorado();
+    void reler(true);
+    void relerExplorado(true);
     return () => { ++leituraRef.current; if (canal && client) void client.removeChannel(canal); };
   }, [campaignId, sceneId, reler, relerExplorado]);
 

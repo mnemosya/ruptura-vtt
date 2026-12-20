@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpenText, Eye, EyeOff, MapPinXInside, MousePointerClick } from "lucide-react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { abrirPino, mudarPino, pinosDaCena, porPino, type PinoHandout } from "@/lib/campaign/handoutMesaActions";
 import { hexParaPixel, type Hex } from "@/lib/vtt/hex";
@@ -24,10 +25,11 @@ type Tela = (mundo: { x: number; y: number }) => { x: number; y: number } | null
 export function usePinosDeHandout(campaignId: string, sceneId: string | null) {
   const [pinos, setPinos] = useState<PinoHandout[]>([]);
   const leitura = useRef(0);
-  const reler = useCallback(async () => {
+  /** Só a primeira leitura sai da fila de actions; as outras podem vir atrás de uma escrita. */
+  const reler = useCallback(async (primeira = false) => {
     if (!sceneId) return;
     const n = ++leitura.current;
-    const r = await pinosDaCena(campaignId, sceneId);
+    const r = await (primeira ? lerDaMesa(campaignId, "pinos", sceneId) : pinosDaCena(campaignId, sceneId));
     if (n === leitura.current && r.ok) setPinos(r.data);
   }, [campaignId, sceneId]);
   useEffect(() => {
@@ -41,7 +43,7 @@ export function usePinosDeHandout(campaignId: string, sceneId: string | null) {
         if (status !== "SUBSCRIBED") return;
         if (primeira) primeira = false; else void reler();
       });
-    void reler();
+    void reler(true);
     return () => { ++leitura.current; if (canal && client) void client.removeChannel(canal); };
   }, [campaignId, sceneId, reler]);
   return { pinos, reler };

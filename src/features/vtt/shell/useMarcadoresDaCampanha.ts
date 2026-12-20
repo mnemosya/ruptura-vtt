@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { ajustarPreenchidos, type MarcadorVtt, type TipoMarcador } from "../dominio/marcadores";
 import {
@@ -42,10 +43,11 @@ export function useMarcadoresDaCampanha(campaignId: string) {
     return () => { for (const s of seqs.values()) clearTimeout(s.timer); };
   }, []);
 
-  const reler = useCallback(async () => {
+  /** Só a primeira leitura sai da fila de actions; as outras podem vir atrás de uma escrita. */
+  const reler = useCallback(async (primeira = false) => {
     const sequencia = ++leituraRef.current;
     try {
-      const r = await lerMarcadoresAction(campaignId);
+      const r = await (primeira ? lerDaMesa(campaignId, "marcadores") : lerMarcadoresAction(campaignId));
       if (sequencia !== leituraRef.current) return;
       if (r.ok) { setMarcadores(r.dados); setErro(null); }
       else setErro(r.erro);
@@ -64,7 +66,7 @@ export function useMarcadoresDaCampanha(campaignId: string) {
         if (primeiraAssinatura) primeiraAssinatura = false;
         else void reler(); // reconexão: recupera eventos perdidos
       });
-    void reler();
+    void reler(true);
     return () => { ++leituraRef.current; if (canal && client) void client.removeChannel(canal); };
   }, [campaignId, reler]);
 

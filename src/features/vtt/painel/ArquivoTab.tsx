@@ -16,8 +16,9 @@ import { createPortal } from "react-dom";
 import { ChevronRight, FileText, FolderTree, MapPin, X } from "lucide-react";
 import { BuscaDiretorio } from "./Diretorio";
 import { EsqueletoLista } from "./Estados";
-import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArquivo, type TipoArquivo } from "@/lib/campaign/arquivoActions";
-import { handoutsDaMesa, meusHandouts, type MeuHandout } from "@/lib/campaign/handoutMesaActions";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
+import { lerPaginaArquivo, type LeituraPagina, type PaginaArquivo, type TipoArquivo } from "@/lib/campaign/arquivoActions";
+import type { MeuHandout } from "@/lib/campaign/handoutMesaActions";
 import { PELES } from "./janelas/organizador/handout/peles";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { urlDaImagem } from "./janelas/organizador/editor/ImagemBloco";
@@ -48,6 +49,8 @@ function areaDoMapa() {
 
 const lista = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}` : n[0] ?? "");
 
+const FALHA_REDE = { ok: false as const, error: "Falha de rede ao abrir o Arquivo." };
+
 type Linha = { id: string; nome: string; meta: string; novo: boolean; mudou: boolean; nivel: number; handout?: MeuHandout };
 
 export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos }: {
@@ -66,7 +69,10 @@ export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos }: {
   const [sel, setSel] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
-    const [p, h] = await Promise.all([arquivoDoJogador(campaignId), ehNarrador ? handoutsDaMesa(campaignId) : meusHandouts(campaignId)]);
+    const [p, h] = await Promise.all([
+      lerDaMesa(campaignId, "arquivo"),
+      lerDaMesa(campaignId, ehNarrador ? "handoutsDaMesa" : "meusHandouts"),
+    ]).catch(() => [FALHA_REDE, FALHA_REDE] as const);
     if (p.ok) setPaginas(p.data);
     if (h.ok) setHandouts(h.data);
     setErro(!p.ok ? p.error : !h.ok ? h.error : null);

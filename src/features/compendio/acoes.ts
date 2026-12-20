@@ -15,6 +15,7 @@
 
 import { after } from "next/server";
 import { getContentAdminStatus } from "@/lib/auth/contentAdmin";
+import { esquecerCatalogosOficiais } from "@/lib/console/catalogosGuardados";
 import { getContentClient } from "@/lib/content/client";
 import { sincronizarAgora, talvezSincronizar } from "@/lib/compendio/sincronizacaoAutomatica";
 import { blocosEmOrdem } from "@/lib/compendio/converter";
@@ -142,6 +143,7 @@ export async function sincronizarAgoraAction(): Promise<ResultadoPainel<ResumoSi
   try {
     const rel = await sincronizarAgora();
     if (!rel) return { ok: false, erro: "Sincronização indisponível: falta NOTION_TOKEN ou a chave de serviço no servidor." };
+    esquecerCatalogosOficiais();
     return {
       ok: true,
       dados: {

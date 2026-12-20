@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, X } from "lucide-react";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import { lerHandout, marcarHandoutsVistos, meusHandouts, type MeuHandout } from "@/lib/campaign/handoutMesaActions";
 import type { DocHandout } from "@/lib/campaign/narrativeActions";
@@ -67,9 +68,9 @@ export function HandoutsNaMesa({ campaignId, ehNarrador }: { campaignId: string;
   useEffect(() => {
     if (ehNarrador) return;
     let vivo = true;
-    void meusHandouts(campaignId).then((r) => {
+    void lerDaMesa(campaignId, "meusHandouts").then((r) => {
       if (vivo && r.ok) setFora(r.data.filter((h) => !h.visto));
-    });
+    }).catch(() => {});
     return () => { vivo = false; };
   }, [campaignId, ehNarrador]);
 

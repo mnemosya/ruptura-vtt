@@ -1,7 +1,11 @@
 /**
  * Mesa persistida do Ruptura. A autorização da campanha é resolvida no
  * servidor; cena e tokens são projetados pelas leituras restritas do
- * VTT, feitas pelo cliente.
+ * VTT.
+ *
+ * A cena de entrada começa a ser lida AQUI e vai para o cliente como
+ * promessa: a página não espera por ela, e ela não espera o JavaScript
+ * da mesa baixar. Quem decide se vale é o cliente (`VttClient`).
  *
  * Esta página já buscou regras do Console, fluxo de combate, condições
  * e talentos — quatro consultas por carga da mesa, todas só pro HUD de
@@ -9,7 +13,10 @@
  * precisa por token e sob demanda), e elas saíram com ele.
  */
 
+import { cookies } from "next/headers";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { lerCenaAction, lerCenaAtiva } from "@/features/vtt/acoes/sceneActions";
+import { cenaDoCookie, COOKIE_CENA_VISTA } from "@/features/vtt/cenas/modelo";
 import { VttClient } from "@/features/vtt/VttClient";
 // No SEGMENTO, não só no cliente: assim a folha da mesa também vale
 // para o `error.tsx` ao lado, que precisa dela justamente quando o
@@ -31,5 +38,12 @@ export default async function VttPage({ params }: PageProps) {
   if (acesso.kind !== "ok") return null; // o layout da campanha já resolve login/não encontrada/sem acesso
 
   const { id, name, regiao, cover_path } = acesso.campaign;
-  return <VttClient campaignId={campaignId} papel={acesso.role} campanha={{ id, name, regiao, cover_path }} />;
+  const lembrada = acesso.role === "narrator"
+    ? cenaDoCookie((await cookies()).get(COOKIE_CENA_VISTA)?.value, campaignId) : null;
+  const cenaInicial = (lembrada ? lerCenaAction({ campaignId, sceneId: lembrada }) : lerCenaAtiva(campaignId))
+    .catch(() => ({ ok: false }));
+  return (
+    <VttClient campaignId={campaignId} papel={acesso.role} campanha={{ id, name, regiao, cover_path }}
+      cenaInicial={cenaInicial} />
+  );
 }

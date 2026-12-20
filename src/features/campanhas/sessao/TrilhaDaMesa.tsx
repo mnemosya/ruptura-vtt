@@ -33,7 +33,8 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from "react";
-import { atualizarTrilhaAction, lerTrilhaDaMesaAction } from "@/features/vtt/acoes/sceneActions";
+import { atualizarTrilhaAction } from "@/features/vtt/acoes/sceneActions";
+import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { subscribeToTrilhaDaMesa } from "@/features/vtt/realtime/vttRealtime";
 import { trilhaDeJson, trilhaParaJson } from "@/features/vtt/turnos/serializacao";
 import { concluirTurno, type EstadoTrilha } from "@/features/vtt/turnos/modelo";
@@ -111,7 +112,7 @@ export function ProvedorTrilhaDaMesa({ campaignId, children }: { campaignId: str
     let vivo = true;
     void (async () => {
       try {
-        const r = await lerTrilhaDaMesaAction(campaignId);
+        const r = await lerDaMesa(campaignId, "trilha");
         if (!vivo) return;
         if (r.ok && r.dados) {
           setSceneId(r.dados.sceneId);

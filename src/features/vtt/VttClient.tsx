@@ -29,6 +29,7 @@ import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
+import { lerDaMesa } from "./leituras/lerDaMesa";
 import { ChartPie, CircleUserRound, Crosshair, DoorClosed, FilePlus, Hammer, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
@@ -75,10 +76,10 @@ import {
 import {
   garantirCenaSemente, lerCenaAtiva, lerCenaAction, lerCenaApresentadaAction, lerPalcoAction,
   lerMinhaCenaAction,
-  moverTokenAction, moverTokensAction, obterUsuarioAtualAction,
+  moverTokenAction, moverTokensAction,
   pintarTerrenoAction, criarMarcaAction, apagarMarcaAction, rotacionarTokenAction, apontarTokenAction,
   criarMedicaoAction, apagarMedicaoAction, limparMedicoesAction,
-  obterControleAction, criarTokenAction, editarTokenAction,
+  criarTokenAction, editarTokenAction,
   duplicarTokenAction, removerTokenAction, definirFlagsTokenAction, definirVisibilidadeTokensAction, criarFichaDoTokenAction, enviarPingAction, listarPersonagensAction,
   criarAreaAction, atualizarAreaAction, removerAreaAction, lerObjetosCenaAction,
   iniciarTrilhaAction, atualizarTrilhaAction, encerrarTrilhaAction, lerTrilhaAction,
@@ -207,6 +208,13 @@ import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
 
 type EstadoCenaVtt = Awaited<ReturnType<typeof lerCenaAtiva>>["dados"];
+type LeituraDeCena = Awaited<ReturnType<typeof lerCenaAtiva>>;
+
+/**
+ * Promessas de cena já usadas. Voltar à mesa pelo histórico do navegador
+ * reaproveita a página guardada, com a cena de quando ela foi lida.
+ */
+const cenasIniciaisUsadas = new WeakSet<object>();
 
 const COR_MARCA_HEX: Record<string, string> = {
   vermelho: "#e0455f", laranja: "#f07a1f", ambar: "#f5a200", verde: "#3ccf6e", ciano: "#35c7d8", roxo: "#8b5cf6", branco: "#eafcff",
@@ -353,11 +361,14 @@ export function VttClient({
   campaignId,
   papel,
   campanha = null,
+  cenaInicial = null,
 }: {
   campaignId: string;
   papel: "narrator" | "player";
   /** O que a cortina de entrada mostra enquanto a cena carrega (nome, região, capa). */
   campanha?: Pick<Campaign, "id" | "name" | "regiao" | "cover_path"> | null;
+  /** A cena de entrada, que o servidor começou a ler junto com a página. */
+  cenaInicial?: Promise<LeituraDeCena> | null;
 }) {
   const ehNarrador = papel === "narrator";
 
@@ -947,7 +958,7 @@ export function VttClient({
     // tratada (nada na tela, erro solto no console). Aqui a falha é
     // mesmo silenciosa — a lista fica vazia, que é o padrão seguro
     // (nenhum controle presumido) e o próximo reload tenta de novo.
-    obterControleAction(campaignId)
+    lerDaMesa(campaignId, "controle")
       .then((r) => { if (r.ok && r.dados) setControlledCharacterIds(r.dados.controlledCharacterIds); })
       .catch(() => { /* sem controle conhecido — padrão seguro */ });
   }, [campaignId]);
@@ -972,7 +983,7 @@ export function VttClient({
 
   useEffect(() => {
     let cancelado = false;
-    obterUsuarioAtualAction()
+    lerDaMesa(campaignId, "usuario")
       .then((r) => {
         if (cancelado) return;
         if (r.ok && r.dados) setUsuarioId(r.dados.id);
@@ -984,7 +995,7 @@ export function VttClient({
         if (!cancelado) setUsuarioResolvido(true);
       });
     return () => { cancelado = true; };
-  }, []);
+  }, [campaignId]);
 
   /**
    * A geração da carga de cena CORRENTE.
@@ -1016,10 +1027,20 @@ export function VttClient({
    * quando a cena sumiu, foi arquivada ou nunca foi dele — e aí a
    * memória é descartada e a mesa abre como sempre abriu.
    */
-  const carregarCenaDeEntrada = useCallback(async () => {
+  const cenaInicialRef = useRef(cenaInicial);
+  cenaInicialRef.current = cenaInicial;
+  /** Cena que veio do servidor e ainda não foi conferida (ver `conferirCenaInicial`). */
+  const conferirCenaRef = useRef<EstadoCenaVtt>(null);
+  const conferirCenaInicialRef = useRef<(sceneId: string) => void>(() => {});
+  const carregarCenaDeEntrada = useCallback(async (): Promise<LeituraDeCena> => {
+    const lembrada = ehNarrador ? lerCenaVista(campaignId) : null;
+    const doServidor = cenaInicialRef.current;
+    if (doServidor && !cenasIniciaisUsadas.has(doServidor)) {
+      const r = await Promise.resolve(doServidor).catch(() => null);
+      if (r?.ok && r.dados && (!lembrada || r.dados.cena.id === lembrada)) return r;
+    }
     if (!ehNarrador) return lerCenaAtiva(campaignId);
 
-    const lembrada = lerCenaVista(campaignId);
     if (lembrada) {
       const r = await lerCenaAction({ campaignId, sceneId: lembrada });
       if (r.ok && r.dados) return r;
@@ -1036,6 +1057,11 @@ export function VttClient({
     carregarCenaDeEntrada().then((r) => {
       if (cancelou()) return;
       if (!r.ok) { setErroCena(r.erro ?? "Falha ao carregar a cena."); setCarregandoCena(false); return; }
+      const promessa = cenaInicialRef.current;
+      if (promessa && !cenasIniciaisUsadas.has(promessa)) {
+        cenasIniciaisUsadas.add(promessa);
+        conferirCenaRef.current = r.dados ?? null;
+      }
       setEstadoCena(r.dados ?? null);
       // A trilha vem na MESMA carga (`carregarCenaAtiva`): recarregar a
       // página no meio do combate volta na rodada e janela certas, sem
@@ -1955,6 +1981,7 @@ export function VttClient({
     }
     const unsubscribe = subscribeToVttScene({
       campaignId, sceneId,
+      onStatusChange: (status) => { if (status === "conectado") conferirCenaInicialRef.current(sceneId); },
       // Devolve a MESMA referência (`c`) quando o evento não muda nada
       // de verdade — não só estilo, uma garantia real: um delete/update
       // que ecoa uma escrita que o próprio cliente já aplicou de forma
@@ -2772,7 +2799,7 @@ export function VttClient({
 
   useEffect(() => {
     if (!ehNarrador) return;
-    listarPersonagensAction(campaignId)
+    lerDaMesa(campaignId, "personagens")
       .then((r) => { if (r.ok && r.dados) setPersonagensNarrador(r.dados); })
       .catch(() => { /* lista vazia: o formulário segue utilizável sem vínculo de ficha */ });
   }, [ehNarrador, campaignId]);
@@ -3711,6 +3738,28 @@ export function VttClient({
     });
   }, [campaignId, limparReferenciasToken]);
   recarregarTokensRef.current = recarregarTokensAutorizados;
+
+  /**
+   * A cena de entrada foi lida antes de o JavaScript da mesa chegar, e o
+   * tempo real não guarda o que passou até a assinatura. Assim que o
+   * canal conecta, ela é relida UMA vez. Se nada mudou aqui desde então,
+   * a releitura substitui tudo; se já houve evento ou gesto, entram só os
+   * tokens, que sabem se mesclar por revisão.
+   */
+  const conferirCenaInicial = useCallback((sceneId: string) => {
+    const entrada = conferirCenaRef.current;
+    if (!entrada || entrada.cena.id !== sceneId) return;
+    conferirCenaRef.current = null;
+    lerDaMesa(campaignId, "cena", sceneId).then((r) => {
+      if (!montadoRef.current || !r.ok || !r.dados || estadoCenaRef.current?.cena.id !== sceneId) return;
+      const lida = r.dados;
+      if (estadoCenaRef.current !== entrada) { recarregarTokensAutorizados(); return; }
+      // `inicial` fica o da entrada: trocar as URLs assinadas baixaria o mapa de novo.
+      setEstadoCena((c) => (c === entrada ? { ...lida, inicial: entrada.inicial } : c));
+      adotarTrilha(lida.trilha ?? null);
+    }).catch(() => { /* fica a cena de entrada; os eventos seguem chegando */ });
+  }, [campaignId, recarregarTokensAutorizados, adotarTrilha]);
+  conferirCenaInicialRef.current = conferirCenaInicial;
 
   useEffect(() => {
     const sceneId = estadoCena?.cena.id;

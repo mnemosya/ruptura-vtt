@@ -27,7 +27,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PhysicsDiceArena, type PhysicsDieResult } from "./ArenaDados";
+import { ArenaSobDemanda } from "./ArenaSobDemanda";
+import type { PhysicsDieResult } from "./ArenaDados";
 import { usePedidoMesaDados } from "./ContextoMesaDados";
 
 /** Quanto tempo os dados ficam parados na mesa, legíveis, antes de sumir.
@@ -73,7 +74,7 @@ export function MesaDadosOverlay({ zoomMapa }: { zoomMapa?: number } = {}) {
 
   return createPortal(
     <div className="rv-mesa-dados-overlay" data-saindo={saindo || undefined} aria-hidden="true">
-      <PhysicsDiceArena
+      <ArenaSobDemanda
         dice={pedido.dice}
         rollToken={pedido.token}
         accent={pedido.accent}

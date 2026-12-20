@@ -10,8 +10,8 @@
 import { headers } from "next/headers";
 import { createAnonAuthClient } from "./anonClient";
 import { traduzirErroAuth } from "./mensagens";
-import { getScopedTableClient } from "./scopedClient";
-import { writeAuthTokens, clearAuthTokens, readAuthTokens } from "./session";
+import { getScopedAuthClient } from "./scopedClient";
+import { writeAuthTokens, clearAuthTokens, esquecerUsuarioAtual, readAuthTokens } from "./session";
 
 export interface AuthActionResult {
   ok: boolean;
@@ -244,10 +244,11 @@ export async function requestPasswordReset(email: string): Promise<AuthActionRes
  */
 export async function updateDisplayName(displayName: string): Promise<AuthActionResult> {
   try {
-    const client = await getScopedTableClient();
+    const client = await getScopedAuthClient();
     const trimmed = displayName.trim();
     const { error } = await client.auth.updateUser({ data: { display_name: trimmed || null } });
     if (error) return { ok: false, error: traduzirErroAuth(error, "Não foi possível atualizar o nome de exibição.") };
+    await esquecerUsuarioAtual();
     return { ok: true };
   } catch (err) {
     return { ok: false, error: traduzirErroAuth(err, err instanceof Error ? err.message : "Erro desconhecido ao atualizar nome de exibição.") };
@@ -261,11 +262,12 @@ export async function updateDisplayName(displayName: string): Promise<AuthAction
  */
 export async function updateVisualPrefs(prefs: { reduceMotion: boolean; highContrast: boolean }): Promise<AuthActionResult> {
   try {
-    const client = await getScopedTableClient();
+    const client = await getScopedAuthClient();
     const { error } = await client.auth.updateUser({
       data: { visual_prefs: { reduceMotion: !!prefs.reduceMotion, highContrast: !!prefs.highContrast } },
     });
     if (error) return { ok: false, error: traduzirErroAuth(error, "Não foi possível salvar as preferências.") };
+    await esquecerUsuarioAtual();
     return { ok: true };
   } catch (err) {
     return { ok: false, error: traduzirErroAuth(err, err instanceof Error ? err.message : "Erro desconhecido ao salvar preferências.") };
