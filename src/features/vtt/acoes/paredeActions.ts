@@ -3,6 +3,7 @@
 import "server-only";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { resolveCampaignAccess } from "@/lib/campaign/access";
+import { COLUNAS_ABERTURA, COLUNAS_PAREDE, lerExploradoDaCena, lerParedesDaCena, type ParedesLidas } from "./cargaCena";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import {
   aberturaDeLinha, type AberturaParede, arredondarPontos, ESTADOS_PORTA, type EstadoPorta, LARGURA_MIN_ABERTURA,
@@ -10,9 +11,7 @@ import {
 } from "../dominio/paredes";
 
 type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
-const COLUNAS = "id, scene_id, tipo, pontos, bloqueia_movimento, revision";
 const MUDOU = "A parede mudou em outra sessão; selecione-a de novo.";
-const COLUNAS_ABERTURA = "id, wall_id, scene_id, tipo, segmento, t, largura_m, estado, revision";
 const MUDOU_ABERTURA = "A abertura mudou em outra sessão; selecione-a de novo.";
 
 function converter(row: Record<string, unknown>): ParedeCena | null {
@@ -26,29 +25,13 @@ async function acesso(campaignId: string, narrador: boolean) {
 }
 
 /** Todo participante que vê a cena lê as paredes e aberturas: o aviso de movimento precisa delas. */
-export async function lerParedesAction(params: { campaignId: string; sceneId: string }): Promise<Resultado<{ paredes: ParedeCena[]; aberturas: AberturaParede[]; visaoLigada: boolean; paredesVisiveis: boolean }>> {
+export async function lerParedesAction(params: { campaignId: string; sceneId: string }): Promise<Resultado<ParedesLidas>> {
   if (!await acesso(params.campaignId, false)) return { ok: false, erro: "Sem acesso à campanha." };
-  const client = await getScopedTableClient();
-  const [w, a, c] = await Promise.all([
-    client.from("vtt_walls").select(COLUNAS)
-      .eq("campaign_id", params.campaignId).eq("scene_id", params.sceneId).order("created_at"),
-    client.from("vtt_wall_openings").select(COLUNAS_ABERTURA)
-      .eq("campaign_id", params.campaignId).eq("scene_id", params.sceneId).order("created_at"),
-    client.from("vtt_scenes").select("visao_ligada, paredes_visiveis")
-      .eq("campaign_id", params.campaignId).eq("id", params.sceneId).maybeSingle(),
-  ]);
-  if (w.error) return { ok: false, erro: w.error.message };
-  if (a.error) return { ok: false, erro: a.error.message };
-  if (c.error) return { ok: false, erro: c.error.message };
-  return {
-    ok: true,
-    dados: {
-      paredes: (w.data ?? []).map((r) => converter(r)).filter((p): p is ParedeCena => p !== null),
-      aberturas: (a.data ?? []).map((r) => aberturaDeLinha(r)).filter((p): p is AberturaParede => p !== null),
-      visaoLigada: c.data?.visao_ligada === true,
-      paredesVisiveis: c.data?.paredes_visiveis !== false,
-    },
-  };
+  try {
+    return { ok: true, dados: await lerParedesDaCena(params.campaignId, params.sceneId) };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar paredes." };
+  }
 }
 
 export async function criarParedeAction(params: {
@@ -62,7 +45,7 @@ export async function criarParedeAction(params: {
   const { data, error } = await client.from("vtt_walls").insert({
     scene_id: params.sceneId, campaign_id: params.campaignId, criador_id: a.user.id, tipo: params.tipo,
     pontos: arredondarPontos(params.pontos), bloqueia_movimento: params.bloqueiaMovimento,
-  }).select(COLUNAS).single();
+  }).select(COLUNAS_PAREDE).single();
   const parede = data ? converter(data) : null;
   if (error || !parede) return { ok: false, erro: error?.message ?? "Não foi possível criar a parede." };
   return { ok: true, dados: parede };
@@ -86,7 +69,7 @@ export async function atualizarParedeAction(params: {
   const client = await getScopedTableClient();
   const { data, error } = await client.from("vtt_walls").update(patch)
     .eq("campaign_id", params.campaignId).eq("scene_id", params.sceneId).eq("id", params.id)
-    .eq("revision", params.revision).select(COLUNAS).maybeSingle();
+    .eq("revision", params.revision).select(COLUNAS_PAREDE).maybeSingle();
   const parede = data ? converter(data) : null;
   if (error || !parede) return { ok: false, erro: error?.message ?? MUDOU };
   return { ok: true, dados: parede };
@@ -182,18 +165,11 @@ export async function definirParedesVisiveisAction(params: { campaignId: string;
 /** Células já vistas pelo grupo nesta cena, como [q, r]. Lidas em páginas: uma cena grande passa de mil. */
 export async function lerExploradoAction(params: { campaignId: string; sceneId: string }): Promise<Resultado<{ celulas: [number, number][] }>> {
   if (!await acesso(params.campaignId, false)) return { ok: false, erro: "Sem acesso à campanha." };
-  const client = await getScopedTableClient();
-  const celulas: [number, number][] = [];
-  const PAGINA = 1000;
-  for (let de = 0; de < 200_000; de += PAGINA) {
-    const { data, error } = await client.from("vtt_scene_explored").select("q, r")
-      .eq("campaign_id", params.campaignId).eq("scene_id", params.sceneId)
-      .order("r").order("q").range(de, de + PAGINA - 1);
-    if (error) return { ok: false, erro: error.message };
-    for (const l of data ?? []) celulas.push([l.q as number, l.r as number]);
-    if (!data || data.length < PAGINA) break;
+  try {
+    return { ok: true, dados: { celulas: await lerExploradoDaCena(params.campaignId, params.sceneId) } };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a área explorada." };
   }
-  return { ok: true, dados: { celulas } };
 }
 
 /** Soma ao explorado o que os personagens viram. O servidor só aceita com a visão ligada. */

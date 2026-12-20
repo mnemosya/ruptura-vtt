@@ -28,10 +28,8 @@ import { addLog } from "@/lib/table/storage";
 import { lerVisibilidade, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
+import { abrirCena, abrirMinhaCena, type CenaAberta } from "./cargaCena";
 import {
-  carregarCenaAtiva,
-  carregarCena,
-  carregarCenaApresentada,
   lerPalco,
   listarCenas,
   criarCena,
@@ -95,7 +93,6 @@ import {
   type PresetObjeto,
   type GrauCoberturaObjeto,
   type CategoriaObjeto,
-  type EstadoCena,
   type CartaoCena,
   type Palco,
   type ModoDuplicacao,
@@ -129,11 +126,11 @@ const ALTURA_CENA_PADRAO = 20;
  * Idempotente: se já existe cena ativa pra campanha, só devolve o
  * estado dela — nunca resemeia por cima de progresso real.
  */
-export async function garantirCenaSemente(campaignId: string): Promise<ResultadoAcao<EstadoCena>> {
+export async function garantirCenaSemente(campaignId: string): Promise<ResultadoAcao<CenaAberta>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
-  const existente = await carregarCenaAtiva(campaignId).catch(() => null);
+  const existente = await abrirMinhaCena(campaignId).catch(() => null);
   if (existente) return { ok: true, dados: existente };
 
   // RPC `SECURITY DEFINER` (migration 0068), não `INSERT` direto: a
@@ -156,7 +153,7 @@ export async function garantirCenaSemente(campaignId: string): Promise<Resultado
     .single();
   if (erroCena || !cena) return { ok: false, erro: erroCena?.message ?? "Falha ao criar a cena inicial." };
 
-  const final = await carregarCenaAtiva(campaignId);
+  const final = await abrirMinhaCena(campaignId);
   if (!final) return { ok: false, erro: "Cena criada mas não foi possível relê-la." };
   return { ok: true, dados: final };
 }
@@ -188,11 +185,11 @@ async function exigirAcesso(campaignId: string) {
   return { acesso };
 }
 
-export async function lerCenaAtiva(campaignId: string): Promise<ResultadoAcao<EstadoCena | null>> {
+export async function lerCenaAtiva(campaignId: string): Promise<ResultadoAcao<CenaAberta | null>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   try {
-    const estado = await carregarCenaAtiva(campaignId);
+    const estado = await abrirMinhaCena(campaignId);
     return { ok: true, dados: estado };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a cena." };
@@ -230,11 +227,11 @@ export async function listarCenasAction(
 export async function lerCenaAction(params: {
   campaignId: string;
   sceneId: string;
-}): Promise<ResultadoAcao<EstadoCena | null>> {
+}): Promise<ResultadoAcao<CenaAberta | null>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   try {
-    return { ok: true, dados: await carregarCena(params.sceneId) };
+    return { ok: true, dados: await abrirCena(params.campaignId, params.sceneId) };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a cena." };
   }
@@ -259,11 +256,11 @@ export async function lerPalcoAction(campaignId: string): Promise<ResultadoAcao<
 }
 
 /** A cena em que a MESA está. Ponto de entrada de quem não escolhe cena. */
-export async function lerCenaApresentadaAction(campaignId: string): Promise<ResultadoAcao<EstadoCena | null>> {
+export async function lerCenaApresentadaAction(campaignId: string): Promise<ResultadoAcao<CenaAberta | null>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   try {
-    return { ok: true, dados: await carregarCenaApresentada(campaignId) };
+    return { ok: true, dados: await abrirMinhaCena(campaignId) };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a cena." };
   }

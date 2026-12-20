@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import type { CargaInicial } from "../acoes/cargaCena";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { type AberturaParede, barreirasDasParedes, type EstadoPorta, type ParedeCena, type TipoAbertura, type TipoTraco } from "../dominio/paredes";
 import {
@@ -10,8 +11,13 @@ import {
   removerAberturaAction, removerParedeAction,
 } from "../acoes/paredeActions";
 
-/** Paredes e aberturas da cena: leitura, aviso de mudança por canal privado e escrita do narrador. */
-export function useParedesDaCena(campaignId: string, sceneId: string | null) {
+/**
+ * Paredes e aberturas da cena: leitura, aviso de mudança por canal privado e escrita do narrador.
+ *
+ * `inicial` é o que veio junto com a cena: com ele a visão já vale no
+ * primeiro quadro, e a releitura só confere o que mudou no caminho.
+ */
+export function useParedesDaCena(campaignId: string, sceneId: string | null, inicial: CargaInicial | null) {
   const [paredes, setParedes] = useState<ParedeCena[]>([]);
   const [aberturas, setAberturas] = useState<AberturaParede[]>([]);
   const [visaoLigada, setVisaoLigada] = useState(false);
@@ -32,6 +38,20 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null) {
   const aberturasRef = useRef(aberturas);
   aberturasRef.current = aberturas;
   const leituraRef = useRef(0);
+  const inicialRef = useRef(inicial);
+  inicialRef.current = inicial;
+
+  // Durante o render, não num efeito: um efeito deixaria passar um quadro no escuro.
+  const [semeado, setSemeado] = useState<CargaInicial | null>(null);
+  if (sceneId && inicial && inicial !== semeado) {
+    setSemeado(inicial);
+    if (inicial.paredes) {
+      setParedes(inicial.paredes.paredes); setAberturas(inicial.paredes.aberturas);
+      setVisaoLigada(inicial.paredes.visaoLigada); setParedesVisiveis(inicial.paredes.paredesVisiveis);
+      setCarregadoDe(sceneId); setErro(null);
+    }
+    if (inicial.explorado) setExplorado(new Set(inicial.explorado.map(([q, r]) => `${q},${r}`)));
+  }
 
   const reler = useCallback(async () => {
     if (!sceneId) return;
@@ -59,11 +79,15 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null) {
   useEffect(() => {
     ++leituraRef.current;
     ++leituraExploradoRef.current;
-    setExplorado(new Set());
-    setParedes([]);
-    setAberturas([]);
-    setVisaoLigada(false);
-    setParedesVisiveis(true);
+    const semente = sceneId ? inicialRef.current : null;
+    if (!semente?.explorado) setExplorado(new Set());
+    if (!semente?.paredes) {
+      setCarregadoDe(null); // volta a uma cena já lida sem semente: escuro até reler
+      setParedes([]);
+      setAberturas([]);
+      setVisaoLigada(false);
+      setParedesVisiveis(true);
+    }
     setErro(null);
     if (!sceneId) return;
     const client = getBrowserSupabaseClient();

@@ -664,6 +664,7 @@ export function VttClient({
     larguraCena: estadoCena?.cena.largura ?? 0,
     alturaCena: estadoCena?.cena.altura ?? 0,
     idsExtras: idsParaAssinar,
+    inicial: estadoCena?.inicial.imagens ?? null,
   });
   /** Último ponto do ponteiro sobre o mapa — escrito pelo `MapaHex`. */
   const ancoraPonteiroRef = useRef<PontoAxial | null>(null);
@@ -1284,7 +1285,7 @@ export function VttClient({
   // `vtt_tokens_select`, migration 0065: `visivel or is_campaign_owner`)
   // — uma linha oculta nem chega em `estadoCena.tokens` pra um jogador,
   // então não há filtro de visibilidade a refazer aqui.
-  const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null);
+  const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null, estadoCena?.inicial ?? null);
   const frestas = useMemo(() => acharFrestas(paredesCena.paredes), [paredesCena.paredes]);
   const frestaDaVez = frestas.length ? Math.min(frestaAtual, frestas.length - 1) : 0;
   // Fechar o Montar leva junto o Conferir: Planta e olho de teste não ficam na mesa.
