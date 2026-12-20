@@ -79,7 +79,6 @@ import {
   criarMeuPersonagemAction,
   trazerPersonagemAction,
   duplicarPersonagemPainelAction,
-  lerDiretorioPersonagensAction,
   lerResumoPersonagemAction,
   moverPersonagemParaPastaAction,
   removerPastaAction,
@@ -95,9 +94,24 @@ import {
 import { useRolagemVelada } from "../shell/useRolagemVelada";
 import { useJanelasDaMesa } from "../shell/JanelasDaMesa";
 import { comecarLeitura, dadosDoEstado, falharLeitura, type EstadoAba } from "./tipos";
+import type { ResultadoPainel } from "./acoes/comum";
 import { DialogoConfirmar, DialogoTexto } from "./ui/Dialogo";
 import { JanelaTrazerPersonagem } from "./JanelaTrazerPersonagem";
 
+
+/** Lista mais velha que isto é relida ao abrir a aba — com a antiga na tela enquanto a nova vem. */
+const VALIDADE_LISTA_MS = 60 * 1000;
+
+/** Por rota, e não por Server Action: ver `api/campaigns/[campaignId]/personagens`. */
+async function buscarDiretorio(campaignId: string, comArquivados: boolean): Promise<ResultadoPainel<DiretorioPersonagens>> {
+  try {
+    const r = await fetch(`/api/campaigns/${campaignId}/personagens${comArquivados ? "?arquivados=1" : ""}`);
+    if (!r.ok) return { ok: false, erro: "Falha ao carregar o diretório." };
+    return (await r.json()) as ResultadoPainel<DiretorioPersonagens>;
+  } catch {
+    return { ok: false, erro: "Falha de rede ao carregar o diretório." };
+  }
+}
 
 /**
  * A "imagem de arrasto" vazia — 1×1 transparente.
@@ -251,7 +265,11 @@ export function PersonagensTab({
   } | null>(null);
   const [confirmacao, setConfirmacao] = useState<{ titulo: string; mensagem: string; rotulo: string; onConfirmar: () => void } | null>(null);
   const [trazendo, setTrazendo] = useState(false);
-  const jaCarregouRef = useRef(false);
+  /** Só a leitura mais nova escreve: por rota, as respostas podem chegar fora de ordem. */
+  const leituraRef = useRef(0);
+  const emVooRef = useRef(false);
+  /** Quando a lista na tela chegou; 0 = nunca, falhou ou mudou desde então. */
+  const lidaEmRef = useRef(0);
 
   // ── Prévia do dossiê (só aparece na janela larga; ver `painel.css`) ──
   // Cache DA SESSÃO por personagem: o mesmo hover/foco que já aquece o
@@ -303,35 +321,45 @@ export function PersonagensTab({
     async (comArquivados: boolean) => {
       if (fixtureVisual) { setEstado({ fase: "pronto", dados: fixtureVisual }); return; }
       setEstado((e) => comecarLeitura(e));
-      const r = await lerDiretorioPersonagensAction(campaignId, { incluirArquivados: comArquivados });
+      const leitura = ++leituraRef.current;
+      emVooRef.current = true;
+      const r = await buscarDiretorio(campaignId, comArquivados);
+      if (leitura !== leituraRef.current) return;
+      emVooRef.current = false;
+      lidaEmRef.current = r.ok ? Date.now() : 0;
       setEstado((e) => (r.ok && r.dados ? { fase: "pronto", dados: r.dados } : falharLeitura(e, r.erro ?? "Falha ao carregar o diretório.")));
     },
     [campaignId, fixtureVisual],
   );
 
-  // Carrega SOB DEMANDA: só quando a aba fica visível pela primeira
-  // vez. O primeiro render do VTT não paga por este diretório.
+  // Adiantada: a lista (e os retratos dela) já vem quando a mesa abre,
+  // para a aba aparecer pronta no primeiro clique.
   useEffect(() => {
-    if (!visivel || jaCarregouRef.current) return;
-    jaCarregouRef.current = true;
-    carregar(incluirArquivados);
+    if (!emVooRef.current && !lidaEmRef.current) void carregar(false);
+  }, [carregar]);
+
+  useEffect(() => {
+    if (!visivel || emVooRef.current || Date.now() - lidaEmRef.current < VALIDADE_LISTA_MS) return;
+    void carregar(incluirArquivados);
   }, [visivel, carregar, incluirArquivados]);
 
   useEffect(() => {
-    if (!visivel || !jaCarregouRef.current) return;
+    if (!visivel) return;
     function aoFocar() {
-      carregar(incluirArquivados);
+      void carregar(incluirArquivados);
     }
     window.addEventListener("focus", aoFocar);
     return () => window.removeEventListener("focus", aoFocar);
   }, [visivel, carregar, incluirArquivados]);
 
+  // Mudou com a aba fechada: só marca como velha, e ela relê ao abrir.
   const revisaoAnteriorRef = useRef(revisao);
   useEffect(() => {
     if (revisaoAnteriorRef.current === revisao) return;
     revisaoAnteriorRef.current = revisao;
-    if (jaCarregouRef.current) void carregar(incluirArquivados);
-  }, [revisao, carregar, incluirArquivados]);
+    if (visivel) void carregar(incluirArquivados);
+    else { leituraRef.current++; emVooRef.current = false; lidaEmRef.current = 0; }
+  }, [revisao, visivel, carregar, incluirArquivados]);
 
   const dados = dadosDoEstado(estado);
   const arvore = useMemo<NoDiretorio | null>(

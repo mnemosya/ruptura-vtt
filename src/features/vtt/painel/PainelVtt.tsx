@@ -18,7 +18,8 @@
  *    Compêndio, pasta aberta do diretório) — e o que permite o Chat
  *    continuar contando não lidos enquanto outra aba está à frente.
  *    Cada aba recebe `visivel` e só BUSCA dado quando fica visível
- *    pela primeira vez, então "montado" não custa rede.
+ *    pela primeira vez, então "montado" não custa rede. A
+ *    exceção é Personagens, que adianta a lista ao abrir a mesa.
  *
  * 2. Cada aba tem seu próprio `LimiteErroAba`. Uma exceção de render
  *    no Bando mostra o erro DENTRO do corpo do painel, com a moldura e
