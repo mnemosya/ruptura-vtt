@@ -153,7 +153,7 @@ export interface CelulaTerreno {
 }
 
 /** O que a marcação SIGNIFICA — não confundir com `tipo`, que é a geometria. */
-export type SinalMarca = "alvo" | "perigo" | "rota" | "nota";
+export type SinalMarca = "alvo" | "perigo" | "rota" | "nota" | "local";
 /** Quanto tempo ela fica. Expiração real, no servidor (`expirar_marcas_da_cena`). */
 export type DuracaoMarca = "persistente" | "rodada" | "combate";
 

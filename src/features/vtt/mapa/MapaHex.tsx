@@ -24,7 +24,6 @@ import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./s
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ORDEM_CENA_PADRAO, type CamadaCenaId } from "../ferramentas/camadasPreferencias";
-import { GLIFO_DO_SINAL, SINAIS_MARCA } from "../dominio/sinaisDeMarca";
 import {
   type Hex,
   TAMANHOS,
@@ -54,6 +53,8 @@ import { CamadaParedesJogo } from "./CamadaParedesJogo";
 import { SetasAliados, type Aliado } from "./CamadaAliados";
 import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
+import { DesenhoMarca } from "./DesenhoMarca";
+import { PreviaMarcacao, type EscolhaDeMarca } from "./PreviaMarcacao";
 
 /**
  * Cena pronta pra este componente desenhar — `tokens`, `nome`,
@@ -91,13 +92,6 @@ import {
 } from "../dominio/pegada";
 import { elementoEhEditavel } from "../ferramentas/controlador";
 
-/** Glifo de cada tipo de sinal — a MESMA tabela de ícones que
-    `PainelMarcar` usa nos botões, para que mapa e janela nunca mostrem
-    desenhos diferentes pro mesmo sinal — agora de verdade: a tabela é
-    a mesma, importada de `_dominio/sinaisDeMarca`, e não mais uma cópia
-    ao lado da outra. */
-/** Lado do glifo em unidades do mapa (o hex tem raio `TAM`). */
-const TAM_GLIFO_SINAL = 19;
 import {
   type EstadoMedicao,
   type ModoMedicao,
@@ -129,9 +123,6 @@ function translacaoObjeto(deslocamento?: PontoAxial) {
   const { x, y } = hexParaPixel(deslocamento, TAM);
   return `translate(${x} ${y})`;
 }
-
-/** Hex da célula marcada, um pouco por dentro da grade (raio 23 de 26) pra não encostar na linha. */
-const HEX_MARCA = [0, 1, 2, 3, 4, 5].map((k) => { const a = (Math.PI / 3) * k - Math.PI / 2; return `${(23 * Math.cos(a)).toFixed(2)},${(23 * Math.sin(a)).toFixed(2)}`; }).join(" ");
 
 const AnotacaoNoMapa = memo(function AnotacaoNoMapa({ a, selecionada, delta, bloqueada, podeEditar, interativa, onPressionar }: {
   a: AnotacaoCena; selecionada: boolean; delta: { dq: number; dr: number } | null;
@@ -530,6 +521,8 @@ export interface PropsMapaHex {
    */
   marcas?: { id: string; q: number; r: number; cor: string; podeApagar: boolean; sinal: string; texto: string | null; privada?: boolean }[];
   onClicarMarca?: (id: string) => void;
+  /** O que o próximo clique de Marcar vai pôr no mapa. `null` = sem prévia. */
+  previaMarca?: EscolhaDeMarca | null;
 
   /**
    * Ping efêmero ATIVO no momento — no máximo um por autor (um ping
@@ -711,6 +704,7 @@ export function MapaHex({
   onInteragirAbertura, encaixarObjetosNaGrade = true, onMoverObjeto, presetColocacao, aberturaNaColocacao, onColocarObjeto,
   marcas,
   onClicarMarca,
+  previaMarca,
   paredes,
   conferir,
   visao,
@@ -3026,6 +3020,7 @@ export function MapaHex({
               return (
                 <g
                   key={m.id}
+                  data-marca-id={m.id}
                   transform={`translate(${p.x} ${p.y})`}
                   className="rv-marca-ping"
                   style={{ cursor: m.podeApagar && !bloqueada ? "pointer" : "default" }}
@@ -3047,37 +3042,7 @@ export function MapaHex({
                     r={12}
                     fill={ferramenta === "medir" || (m.podeApagar && !bloqueada) ? "transparent" : "none"}
                   />
-                  {/* A célula marcada como na vitrine da janela Marcar: hex
-                      com véu e contorno na cor da marca (tracejado se for
-                      privada). Fica atrás do glifo e não recebe clique. */}
-                  <polygon
-                    className="rv-marca-hex" data-privada={m.privada || undefined}
-                    points={HEX_MARCA} style={{ ["--mk" as string]: m.cor }} pointerEvents="none"
-                  />
-                  {/* Um glifo por SINAL — alvo, perigo, rota, nota. SÃO
-                      os mesmos componentes `lucide-react` que a janela
-                      Marcar mostra nos botões de tipo de sinal, e não
-                      desenhos à mão que os imitavam: um `<svg>`
-                      aninhado é SVG válido e escala com o zoom do mapa
-                      igual ao resto. Redesenhar aqui era garantir que
-                      as duas versões divergissem — e divergiram. O
-                      `color` alimenta o `stroke="currentColor"` do
-                      lucide. Não há anel em volta: na janela também não
-                      há, e o círculo só competia com o glifo. */}
-                  <g transform={`translate(${-TAM_GLIFO_SINAL / 2} ${-TAM_GLIFO_SINAL / 2})`} style={{ color: m.cor }}>
-                    {(() => {
-                      // Sinal desconhecido cai no primeiro da tabela em vez de sumir:
-                      // uma marca que existe no banco precisa aparecer no mapa.
-                      const Glifo = GLIFO_DO_SINAL[m.sinal] ?? SINAIS_MARCA[0].Icone;
-                      return <Glifo width={TAM_GLIFO_SINAL} height={TAM_GLIFO_SINAL} strokeWidth={1.7} />;
-                    })()}
-                  </g>
-                  {m.texto && (
-                    <text
-                      className="rv-marca-rotulo" textAnchor="middle" y={22} fontSize="9" fill={m.cor}
-                      paintOrder="stroke fill" stroke="#0b141c" strokeWidth="3" strokeLinejoin="round"
-                    >{m.texto}</text>
-                  )}
+                  <DesenhoMarca sinal={m.sinal} cor={m.cor} texto={m.texto} privada={m.privada} />
                 </g>
               );
             })}
@@ -3728,6 +3693,11 @@ export function MapaHex({
         {conferir && (
           <CamadaConferir {...conferir} zoom={zoom} tam={TAM} pontoMundo={pontoMundo}
             caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />
+        )}
+        {/* Em Medir o clique na marca mede; com a camada travada, não apaga. */}
+        {cVisivel("marcas") && (ferramenta === "marcar" ? previaMarca : ferramenta !== "medir" && !cBloqueada("marcas") && onClicarMarca) && (
+          <PreviaMarcacao escolha={ferramenta === "marcar" ? previaMarca ?? null : null} marcas={marcas ?? []} svgRef={svgRef} celulaDoAlvo={celulaDoAlvo}
+            zoom={zoom} pan={pan} tam={TAM} />
         )}
         {/* Distância/custo do arraste, na ponta da trilha. Última camada do
             mapa: paredes, portas, tokens e sombra nunca passam por cima.

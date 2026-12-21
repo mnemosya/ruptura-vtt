@@ -6,7 +6,8 @@ import { HexColorInput, HexColorPicker } from "react-colorful";
 import { ChevronDown, Ellipsis, Eraser, Eye, EyeOff, Pencil, Settings2, ShieldBan, Trash2, Type, X } from "lucide-react";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, type CorPredefinida } from "../dominio/anotacoes";
 import type { TipoTerreno } from "../dominio/movimento";
-import { SINAIS_MARCA } from "../dominio/sinaisDeMarca";
+import { SINAIS_MARCA, type SinalDeMarca } from "../dominio/sinaisDeMarca";
+import { useDicaPortal } from "../painel/ui/DicaPortal";
 import { CORES_MARCA, DURACOES_MARCA, type PropsPainelMarcar } from "./PainelMarcar";
 import type { PropsPainelMedir } from "./PainelMedir";
 import type { PropsPainelAnotacoes } from "./PainelAnotacoes";
@@ -239,6 +240,14 @@ export function BarraMedir(p: PropsPainelMedir) {
   </CascaBarra>;
 }
 
+function BotaoSinal({ sinal, ativo, onEscolher }: { sinal: SinalDeMarca; ativo: boolean; onEscolher: () => void }) {
+  const { alvo, dica } = useDicaPortal(sinal.rotulo);
+  return <>
+    <button type="button" className="rv-barra-contextual__opcao rv-barra-contextual__opcao--icone" aria-pressed={ativo} aria-label={sinal.rotulo} onClick={onEscolher} {...alvo}><sinal.Icone size={19} aria-hidden="true" /></button>
+    {dica}
+  </>;
+}
+
 export function BarraMarcar(p: PropsPainelMarcar) {
   return <CascaBarra nome="Marcar" acento="#c25a8c" config={<>
     <div className="jf-grupo"><span className="jf-rot">Rótulo</span><input className="jf-campo" value={p.texto} maxLength={80} placeholder="Rótulo (opcional)" aria-label="Rótulo" onChange={e => p.onTexto(e.target.value)} /></div>
@@ -247,7 +256,7 @@ export function BarraMarcar(p: PropsPainelMarcar) {
     {p.naCena > 0 && <div className="rv-barra-contextual__limpar"><span>{p.naCena} {p.naCena === 1 ? "marcação" : "marcações"} na cena</span><button type="button" className="jf-quieto is-perigo" disabled={p.limpando || p.quePodeLimpar === 0} onClick={p.onLimpar}><Eraser size={14} /> Limpar {p.quePodeLimpar === p.naCena ? "marcações" : `as minhas (${p.quePodeLimpar})`}</button></div>}
     <p className="jf-desc">Clique na célula para marcar; clique de novo para apagar.</p>
   </>}>
-    <div className="rv-barra-contextual__opcoes" role="group" aria-label="Sinal da marcação">{SINAIS_MARCA.map(s => <button key={s.valor} type="button" className="rv-barra-contextual__opcao rv-barra-contextual__opcao--icone" aria-pressed={p.sinal === s.valor} aria-label={s.rotulo} title={s.rotulo} onClick={() => p.onSinal(s.valor)}><s.Icone size={19} aria-hidden="true" /></button>)}</div>
+    <div className="rv-barra-contextual__opcoes" role="group" aria-label="Sinal da marcação">{SINAIS_MARCA.map(s => <BotaoSinal key={s.valor} sinal={s} ativo={p.sinal === s.valor} onEscolher={() => p.onSinal(s.valor)} />)}</div>
     <span className="rv-barra-contextual__sep" aria-hidden="true" />
     <div className="jf-cores rv-barra-contextual__cores" role="group" aria-label="Cor da marcação">{CORES_MARCA.map(c => <button key={c.valor} type="button" className="jf-cor" style={{ ["--jf-k" as string]: c.hex }} aria-pressed={p.cor === c.valor} aria-label={c.rotulo} title={c.rotulo} onClick={() => p.onCor(c.valor)}><span /></button>)}</div>
     {p.texto.trim() && <span className="rv-barra-contextual__rotulo">“{p.texto.trim()}”</span>}

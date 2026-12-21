@@ -7002,13 +7002,20 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
   }
 }
 
-/* Marca persistida: o hex da vitrine da janela Marcar (`.jmar-hx-on`), no mapa. */
+/* Marca no mapa (`mapa/DesenhoMarca.tsx`): o sinal manda, o contorno só
+   diz qual é a célula. */
 .rv-marca-hex {
-  fill: color-mix(in srgb, var(--mk) 14%, transparent);
-  stroke: var(--mk); stroke-width: 1.4;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mk) 45%, transparent));
+  fill: color-mix(in srgb, var(--mk) 14%, rgba(7, 15, 22, .9));
+  stroke: color-mix(in srgb, var(--mk) 75%, transparent); stroke-width: 1.1;
 }
 .rv-marca-hex[data-privada] { stroke-dasharray: 4 3; }
+.rv-marca-glifo { color: var(--mk); }
+.rv-marca-plaqueta rect { fill: rgba(7, 15, 22, .9); }
+.rv-marca-plaqueta text { fill: #eaf6ff; font-weight: 700; }
+
+/* Prévia da marca antes do clique (`mapa/PreviaMarcacao.tsx`). */
+.rv-previa-marca[data-estado="marcar"] { opacity: .55; }
+.rv-previa-marca-veu { fill: rgba(8, 16, 24, .82); }
 
 /* Os atalhos de contexto também ficam disponíveis por toque e teclado. */
 .rv-minicena { position: relative; }

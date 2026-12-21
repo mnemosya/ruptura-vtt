@@ -6266,6 +6266,9 @@ export function VttClient({
   const [textoMarca, setTextoMarca] = useState("");
   const [marcaPrivada, setMarcaPrivada] = useState(false);
   const [limpandoMarcas, setLimpandoMarcas] = useState(false);
+  const previaMarca = useMemo(() => ({
+    sinal: sinalMarca, cor: COR_MARCA_HEX[corMarca] ?? "#00d4ff", texto: textoMarca, privada: marcaPrivada,
+  }), [sinalMarca, corMarca, textoMarca, marcaPrivada]);
   const escolhasMarcaRef = useRef({ cor: corMarca, texto: textoMarca, privada: marcaPrivada, sinal: sinalMarca, duracao: duracaoMarca });
   useEffect(() => {
     escolhasMarcaRef.current = { cor: corMarca, texto: textoMarca, privada: marcaPrivada, sinal: sinalMarca, duracao: duracaoMarca };
@@ -7313,6 +7316,7 @@ export function VttClient({
             previaPincelRaio={ferramenta === "terreno" && ehNarrador ? 0 : null}
             marcas={marcasExibidas}
             onClicarMarca={onClicarMarca}
+            previaMarca={previaMarca}
             paredes={montarAtivo ? {
               paredes: paredesCena.paredes, aberturas: paredesCena.aberturas, peca: estruturaNoMapa,
               modo: modoTraco, ima: imaParede,

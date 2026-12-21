@@ -52,7 +52,7 @@ export const CORES_MARCA = [
 
 export type CorMarcaUi = (typeof CORES_MARCA)[number]["valor"];
 
-/* Os quatro sinais vivem em `_dominio/sinaisDeMarca` — mapa e janela
+/* Os cinco sinais vivem em `_dominio/sinaisDeMarca` — mapa e janela
    leem a MESMA tabela, em vez de manterem cópias que divergem. A
    reexportação mantém quem já importava daqui. */
 export { SINAIS_MARCA, type SinalMarcaUi };
@@ -66,6 +66,7 @@ const DESC_SINAL: Record<SinalMarcaUi, string> = {
   perigo: "Avisa de uma ameaça na célula",
   rota: "Indica um caminho a seguir",
   nota: "Deixa uma informação no lugar",
+  local: "Mostra um lugar do mapa",
 };
 
 /**
