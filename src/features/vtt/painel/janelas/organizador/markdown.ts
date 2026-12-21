@@ -12,6 +12,7 @@
  */
 import { Lexer, type Token, type Tokens } from "marked";
 import type { JSONContent } from "@tiptap/react";
+import { iconeDestaque } from "./editor/iconesDestaque";
 
 const ID_IMAGEM = /^imagem-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$/i;
 const WIKI = /\[\[([^\]\n]+)\]\]/g;
@@ -248,7 +249,7 @@ function exportarBloco(n: JSONContent): string {
     case "heading": return `${"#".repeat(Number(n.attrs?.level ?? 1))} ${exportarInline(n.content)}`;
     case "bulletList": case "orderedList": case "taskList": return exportarLista(n);
     case "blockquote": return (n.content ?? []).map(exportarBloco).join("\n\n").split("\n").map((l) => (l ? `> ${l}` : ">")).join("\n");
-    case "destaque": return (n.content ?? []).map(exportarBloco).join("\n\n").split("\n").map((l, i) => `> ${i === 0 ? "⚠️ " : ""}${l}`).join("\n");
+    case "destaque": return (n.content ?? []).map(exportarBloco).join("\n\n").split("\n").map((l, i) => `> ${i === 0 ? `${iconeDestaque(n.attrs?.icone).emoji} ` : ""}${l}`).join("\n");
     case "codeBlock": return `\`\`\`\n${(n.content ?? []).map((c) => c.text ?? "").join("")}\n\`\`\``;
     case "horizontalRule": return "---";
     case "imagem": {

@@ -8,12 +8,13 @@
  * A aba é a lista: Handouts, PN/PJs, Lugares e Anotações, só com o que
  * esta conta pode ler. Página abre por cima do mapa (aqui); handout abre
  * no leitor de handouts da mesa (`lerNaMesa`), o mesmo do pino e do aviso.
+ * Botão direito numa linha: o mesmo menu do Organizador (`MenuContexto`).
  * Novo: nunca aberto. Mudou: editado desde a última leitura.
  */
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, FileText, FolderTree, MapPin, X } from "lucide-react";
+import { ChevronRight, FileText, FileUser, FolderTree, MapPin, MonitorPlay, PanelRightOpen, Send, X, type LucideIcon } from "lucide-react";
 import { BuscaDiretorio } from "./Diretorio";
 import { EsqueletoLista } from "./Estados";
 import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
@@ -21,9 +22,12 @@ import { lerPaginaArquivo, type LeituraPagina, type PaginaArquivo, type TipoArqu
 import type { MeuHandout } from "@/lib/campaign/handoutMesaActions";
 import { PELES } from "./janelas/organizador/handout/peles";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import { iconeDestaque } from "./janelas/organizador/editor/iconesDestaque";
 import { urlDaImagem } from "./janelas/organizador/editor/ImagemBloco";
-import { EVENTO_ABRIR_ORGANIZADOR, EVENTO_LER_HANDOUT, fecharHandoutNaMesa, lerNaMesa } from "../handouts/mime";
+import { MenuContexto, type ItemContexto, type MenuContextoEstado } from "./janelas/organizador/MenuContexto";
+import { EVENTO_ABRIR_ORGANIZADOR, EVENTO_LER_HANDOUT, fecharHandoutNaMesa, lerNaMesa, pedirOrganizador, porNoMapa } from "../handouts/mime";
 import "../handouts/handouts-mesa.css";
+import "./janelas/organizador/organizador.css";
 import "./arquivo.css";
 
 const COR = { handout: "#22d3aa", npc: "#ff8a1f", lugar: "#00d4ff", anotacao: "#7f95b3" } as const;
@@ -53,12 +57,13 @@ const FALHA_REDE = { ok: false as const, error: "Falha de rede ao abrir o Arquiv
 
 type Linha = { id: string; nome: string; meta: string; novo: boolean; mudou: boolean; nivel: number; handout?: MeuHandout };
 
-export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos }: {
+export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos, onAbrirFicha }: {
   campaignId: string;
   ehNarrador: boolean;
   visivel: boolean;
   /** Quantos itens nunca abertos, para o selo da aba. */
   onNovos: (n: number) => void;
+  onAbrirFicha?: (id: string) => void;
 }) {
   const [paginas, setPaginas] = useState<PaginaArquivo[]>([]);
   const [handouts, setHandouts] = useState<MeuHandout[]>([]);
@@ -121,6 +126,34 @@ export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos }: {
 
   const fechar = useCallback(() => { setAberta(null); setSel(null); }, []);
 
+  const abrirLinha = (it: Linha) => {
+    if (!it.handout) { void abrirPagina(it.id); return; }
+    fechar();
+    setHandouts((hs) => hs.map((h) => (h.entryId === it.id ? { ...h, visto: true } : h)));
+    lerNaMesa(it.handout.entryId, it.handout.modo);
+  };
+
+  // ── Botão direito ───────────────────────────────────────────────
+  const [ctx, setCtx] = useState<(MenuContextoEstado & { id: string }) | null>(null);
+  const linhaCtx = useRef<HTMLElement | null>(null);
+  const fecharCtx = useCallback(() => { setCtx(null); linhaCtx.current?.focus({ preventScroll: true }); }, []);
+  const itensDaLinha = (it: Linha): ItemContexto[] => {
+    const ic = (I: LucideIcon) => <I size={16} aria-hidden="true" />;
+    const itens: ItemContexto[] = [{ rotulo: "Abrir", icone: ic(PanelRightOpen), acao: () => abrirLinha(it), testid: "arquivo-ctx-abrir" }];
+    if (!ehNarrador) return itens;
+    const menu = it.handout ? "handout" : porId.get(it.id)?.tipo;
+    const ficha = porId.get(it.id)?.fichaId;
+    if (ficha && onAbrirFicha) itens.push({ rotulo: "Abrir ficha", icone: ic(FileUser), acao: () => onAbrirFicha(ficha), testid: "arquivo-ctx-ficha" });
+    if (menu) itens.push({ rotulo: "Abrir no Organizador", icone: ic(FolderTree), acao: () => pedirOrganizador({ menu, id: it.id }), testid: "arquivo-ctx-organizador" });
+    if (it.handout) {
+      itens.push({ tipo: "sep" }, { tipo: "titulo", rotulo: "Entregar" },
+        { rotulo: "Mostrar ao grupo…", icone: ic(MonitorPlay), acao: () => pedirOrganizador({ menu: "handout", id: it.id, acao: "confirma" }), testid: "arquivo-ctx-mostrar" },
+        { rotulo: "Entregar a personagens…", icone: ic(Send), acao: () => pedirOrganizador({ menu: "handout", id: it.id, acao: "pessoas" }), testid: "arquivo-ctx-pessoas" },
+        { rotulo: "Colocar no mapa", icone: ic(MapPin), acao: () => porNoMapa(it.id, it.nome), testid: "arquivo-ctx-mapa" });
+    }
+    return itens;
+  };
+
   const grupos = useMemo(() => {
     const t = normalizar(busca);
     const casa = (titulo: string, corpo = "") => !t || normalizar(titulo).includes(t) || normalizar(corpo).includes(t);
@@ -182,15 +215,14 @@ export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos }: {
               <i />
             </div>
             {g.itens.map((it) => (
-              <button key={it.id} type="button" className={`arq-row${sel === it.id ? " on" : ""}`} aria-current={sel === it.id ? "true" : undefined}
+              <button key={it.id} type="button" className={`arq-row${sel === it.id || ctx?.id === it.id ? " on" : ""}`} aria-current={sel === it.id ? "true" : undefined}
                 style={{ paddingLeft: 12 + it.nivel * 16 }} data-testid="arquivo-item" data-id={it.id}
-                onClick={() => {
-                  if (it.handout) {
-                    fechar();
-                    setHandouts((hs) => hs.map((h) => (h.entryId === it.id ? { ...h, visto: true } : h)));
-                    lerNaMesa(it.handout.entryId, it.handout.modo);
-                  } else void abrirPagina(it.id);
-                }}>
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  linhaCtx.current = e.currentTarget;
+                  setCtx({ id: it.id, x: e.clientX, y: e.clientY, titulo: it.nome, itens: itensDaLinha(it) });
+                }}
+                onClick={() => abrirLinha(it)}>
                 <span className="arq-barra" style={{ background: COR[g.id] }} />
                 <span className="arq-row-txt">
                   <span className="arq-nome">{it.nome}</span>
@@ -205,6 +237,7 @@ export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos }: {
           </Fragment>
         ))}
       </div>
+      {ctx ? createPortal(<div className="og arq-ctx"><MenuContexto estado={ctx} onFechar={fecharCtx} /></div>, document.body) : null}
       {aberta ? (
         <LeituraArquivo key={aberta.id} pagina={ehNarrador ? { ...aberta, mudou: false } : aberta} paginas={paginas} porId={porId} campaignId={campaignId} onAbrir={(id) => void abrirPagina(id)} onFechar={fechar} />
       ) : null}
@@ -355,7 +388,10 @@ function bloco(n: No, ctx: Ctx, k: string): ReactNode {
     case "listItem": return <li>{filhos()}</li>;
     case "taskItem": return <li data-feita={n.attrs?.checked ? "" : undefined}><span className="arq-caixa" aria-label={n.attrs?.checked ? "Feito" : "Por fazer"} />{filhos()}</li>;
     case "blockquote": return <blockquote>{filhos()}</blockquote>;
-    case "destaque": return <aside className="arq-destaque">{filhos()}</aside>;
+    case "destaque": {
+      const { Icone, nome } = iconeDestaque(n.attrs?.icone);
+      return <aside className="arq-destaque"><Icone size={18} role="img" aria-label={nome} /><div>{filhos()}</div></aside>;
+    }
     case "codeBlock": return <pre><code>{(n.content ?? []).map((c) => c.text ?? "").join("")}</code></pre>;
     case "horizontalRule": return <hr />;
     case "imagem": return <ImagemLeitura campaignId={ctx.campaignId} assetId={(n.attrs?.assetId as string) ?? null} legenda={String(n.attrs?.legenda ?? "")} tamanho={String(n.attrs?.tamanho ?? "g")} />;

@@ -585,7 +585,7 @@ export function PainelVtt({
       />
     ) : null,
     arquivo: (
-      <ArquivoTab campaignId={campaignId} ehNarrador={ehNarrador} visivel={aberto && abaAtiva === "arquivo"} onNovos={setNovosArquivo} />
+      <ArquivoTab campaignId={campaignId} ehNarrador={ehNarrador} visivel={aberto && abaAtiva === "arquivo"} onNovos={setNovosArquivo} onAbrirFicha={abrirConsole} />
     ),
   };
 

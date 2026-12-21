@@ -4,6 +4,7 @@
  * e o conteúdo que o bloco cria. A Menção (`@`) entra na fase 4.
  */
 import type { JSONContent } from "@tiptap/react";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import {
   AlertTriangle, ChevronsDownUp, Code2, Heading1, Heading2, Heading3, Image as ImageIcon, List, ListChecks,
   ListOrdered, Minus, Quote, Table, Type, AtSign, type LucideIcon,
@@ -55,3 +56,43 @@ export function filtrarBlocos(consulta: string): BlocoDef[] {
 
 /** Os blocos que o menu do bloco oferece em "Transformar em…" (os de texto). */
 export const TRANSFORMAVEIS = ["texto", "h1", "h2", "h3", "lista", "numerada", "tarefas", "citacao", "codigo", "destaque"];
+
+/** Onde a consulta bate no nome (para realçar as letras), ou `null`. */
+export function trechoDoNome(nome: string, consulta: string): [number, number] | null {
+  const q = norm(consulta.trim()), n = norm(nome);
+  // Sem acento o comprimento não muda (NFD + corte); se mudar, melhor não realçar.
+  if (!q || n.length !== nome.length) return null;
+  const i = n.startsWith(q) ? 0 : n.indexOf(` ${q}`) + 1;
+  return i > 0 || n.startsWith(q) ? [i, i + q.length] : null;
+}
+
+/**
+ * O conteúdo de `no` no tipo `id`, linha a linha: negrito, link e menção
+ * continuam, e cada item de uma lista segue sendo um item (ou um bloco).
+ */
+export function converterBloco(no: PMNode, id: string): JSONContent[] {
+  if (id === "codigo") {
+    const linhas: string[] = [];
+    const ler = (n: PMNode) => linhas.push(n.textBetween(0, n.content.size, "\n", (f) => (f.type.name === "hardBreak" ? "\n" : String(f.attrs.nome ?? ""))));
+    if (no.isTextblock) ler(no); else no.descendants((n) => { if (n.isTextblock) ler(n); return !n.isTextblock; });
+    const texto = linhas.join("\n");
+    return [{ type: "codeBlock", ...(texto ? { content: [{ type: "text", text: texto }] } : {}) }];
+  }
+  const linhas: JSONContent[][] = [];
+  const ler = (n: PMNode) => {
+    if (n.type.name !== "codeBlock") { linhas.push((n.toJSON() as JSONContent).content ?? []); return; }
+    for (const t of n.textContent.split("\n")) linhas.push(t ? [{ type: "text", text: t }] : []);
+  };
+  if (no.isTextblock) ler(no); else no.descendants((n) => { if (n.isTextblock) ler(n); return !n.isTextblock; });
+  const com = (base: JSONContent, content: JSONContent[]): JSONContent => (content.length ? { ...base, content } : base);
+  const paragrafos = linhas.map((l) => com({ type: "paragraph" }, l));
+  switch (id) {
+    case "h1": case "h2": case "h3": return linhas.map((l) => com({ type: "heading", attrs: { level: Number(id[1]) } }, l));
+    case "lista": return [{ type: "bulletList", content: paragrafos.map((x) => ({ type: "listItem", content: [x] })) }];
+    case "numerada": return [{ type: "orderedList", content: paragrafos.map((x) => ({ type: "listItem", content: [x] })) }];
+    case "tarefas": return [{ type: "taskList", content: paragrafos.map((x) => ({ type: "taskItem", attrs: { checked: false }, content: [x] })) }];
+    case "citacao": return [{ type: "blockquote", content: paragrafos }];
+    case "destaque": return [{ type: "destaque", ...(no.type.name === "destaque" ? { attrs: no.attrs } : {}), content: paragrafos }];
+    default: return paragrafos;
+  }
+}

@@ -98,9 +98,9 @@ export function JanelaOrganizador({ campaignId, onFechar: fecharDeVez, onAbrirCe
   }, [fecharDeVez]);
   useEffect(() => () => { if (saida.current) clearTimeout(saida.current); }, []);
   useEffect(() => { setMontado(true); }, []);
-  // "Abrir no Organizador" do pino no mapa: vai direto à página.
+  // "Abrir no Organizador" do pino no mapa e da aba Arquivo: vai direto à página.
   useEffect(() => {
-    const ir = () => { const a = tirarPedidoOrganizador(); if (a) { setMenu(a.menu); setSel((s) => ({ ...s, [a.menu]: a.id })); } };
+    const ir = () => { const a = tirarPedidoOrganizador(); if (a) { setMenu(a.menu); setSel((s) => ({ ...s, [a.menu]: a.id })); if (a.acao) setPedido({ id: a.id, acao: a.acao }); } };
     ir();
     window.addEventListener(EVENTO_ABRIR_ORGANIZADOR, ir);
     return () => window.removeEventListener(EVENTO_ABRIR_ORGANIZADOR, ir);
