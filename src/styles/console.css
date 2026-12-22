@@ -404,6 +404,7 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
   animation: rc-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco);
 }
+.rc-window-wrap[data-sem-entrada] { animation: none; }
 @keyframes rc-in { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: none; } }
 /* MAXIMIZADA a janela cobre a viewport inteira — inclusive a faixa do
    cabeçalho de /ficha, que está em z-index 510 contra os 501 daqui. O

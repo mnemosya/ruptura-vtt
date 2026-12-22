@@ -1,5 +1,5 @@
 /**
- * As leituras que a mesa faz ao ENTRAR, servidas por
+ * As leituras que a mesa faz ao ENTRAR e ao abrir uma ficha, servidas por
  * `/api/campaigns/[campaignId]/leituras`.
  *
  * Existem como rota porque o Next despacha as Server Actions do cliente
@@ -13,7 +13,7 @@
 import "server-only";
 import { arquivoDoJogador } from "@/lib/campaign/arquivoActions";
 import { handoutsDaMesa, meusHandouts, pinosDaCena } from "@/lib/campaign/handoutMesaActions";
-import { assinarImagensAction, lerImagensCenaAction } from "@/lib/vtt/imageActions";
+import { assinarImagensAction, lerAvatarAssinadoAction, lerImagensCenaAction } from "@/lib/vtt/imageActions";
 import { lerAnotacoesAction } from "../acoes/annotationActions";
 import { lerMarcadoresAction } from "../acoes/marcadoresActions";
 import { lerExploradoAction, lerParedesAction } from "../acoes/paredeActions";
@@ -22,6 +22,7 @@ import {
 } from "../acoes/sceneActions";
 import { lerTempoCampanhaAction } from "../acoes/tempoActions";
 import { lerContextoChatAction } from "../painel/acoes/chatPainel";
+import { lerResumoPersonagemAction } from "../painel/acoes/personagensPainel";
 import { lerRetratosFeedAction } from "../painel/acoes/retratosFeed";
 import { lerTargetsAction } from "../painel/acoes/targetsPainel";
 
@@ -35,6 +36,8 @@ export const LEITURAS = {
   chat: (campaignId: string) => lerContextoChatAction(campaignId),
   retratos: (campaignId: string, ids: string[]) => lerRetratosFeedAction(campaignId, ids),
   imagens: (campaignId: string, ids: string[]) => assinarImagensAction(campaignId, ids),
+  avatar: (campaignId: string, characterId: string) => lerAvatarAssinadoAction(campaignId, characterId),
+  resumo: (campaignId: string, characterId: string) => lerResumoPersonagemAction(campaignId, characterId),
   arquivo: (campaignId: string) => arquivoDoJogador(campaignId),
   handoutsDaMesa: (campaignId: string) => handoutsDaMesa(campaignId),
   meusHandouts: (campaignId: string) => meusHandouts(campaignId),

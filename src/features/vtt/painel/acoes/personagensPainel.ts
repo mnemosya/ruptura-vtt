@@ -97,6 +97,8 @@ export interface EntradaDiretorio {
   pv?: { atual: number; max: number };
   /** PE atual/máximo — mesmo cálculo e mesma opcionalidade do `pv`. */
   pe?: { atual: number; max: number };
+  /** Slug da classe; `null` sem classe. Opcional como o `pv`. */
+  classe?: string | null;
   /** Quantas condições ATIVAS o personagem tem agora. Mesmo caso de opcionalidade do `pv`. */
   condicoes?: number;
   /**
@@ -109,19 +111,22 @@ export interface EntradaDiretorio {
    * é o mesmo desfecho de sempre.
    */
   avatarUrl?: string | null;
+  /** Qual imagem é, para a ficha saber se a que ela guardou ainda vale. */
+  avatarImageId?: string | null;
 }
 
 /** Igual ao par normalizeCharacter→computeDerivedStats→normalizeCharacter de `lerResumoPersonagemAction`, mas achatado pra rodar em lote sobre a lista inteira sem repetir a leitura de regras. */
 function resumoLeveDoPersonagem(
   c: CharacterRecord,
   regras: CharacterRulesPayload | null,
-): { pv: { atual: number; max: number }; pe: { atual: number; max: number }; condicoes: number } {
+): { pv: { atual: number; max: number }; pe: { atual: number; max: number }; classe: string | null; condicoes: number } {
   const primeiraLeitura = normalizeCharacter(c.payload);
   const derived = computeDerivedStats(primeiraLeitura.atributos, regras, primeiraLeitura.mana_bonus_ruptura ?? 0, characterDerivedFormulas(primeiraLeitura));
   const personagem = normalizeCharacter(primeiraLeitura, derived);
   return {
     pv: { atual: personagem.recursos_atuais?.pv ?? derived.pv_max, max: derived.pv_max },
     pe: { atual: personagem.recursos_atuais?.pe ?? derived.pe_max, max: derived.pe_max },
+    classe: (c.payload as { progressao?: { classe_id?: string } }).progressao?.classe_id ?? null,
     condicoes: (personagem.condicoes_ativas ?? []).filter((cond) => cond.ativa).length,
   };
 }
@@ -278,6 +283,7 @@ export async function lerDiretorioPersonagensAction(
               controladores: null,
               podeEditar: idsEditaveis.has(c.id),
               avatarUrl: (c.avatar_image_id && avatares.get(c.avatar_image_id)) || null,
+              avatarImageId: c.avatar_image_id ?? null,
               ...resumoLeveDoPersonagem(c, regras),
             })),
         },
@@ -336,6 +342,7 @@ export async function lerDiretorioPersonagensAction(
             arquivado: !!c.archived_at,
             controladores: controladoresPorPersonagem.get(c.id) ?? 0,
             avatarUrl: (c.avatar_image_id && avatares.get(c.avatar_image_id)) || null,
+            avatarImageId: c.avatar_image_id ?? null,
             ...resumoLeveDoPersonagem(c, regras),
           };
         }),

@@ -18,14 +18,14 @@
  * `cursor.css`, a mesma que `.ra-root` usa).
  */
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DockArrastavel } from "./DockArrastavel";
 import { createPortal } from "react-dom";
 import { ExternalLink, Minus, Square, Minimize2, Maximize2, X } from "lucide-react";
 import { oxanium } from "@/styles/oxanium";
 import { useConsoleWindow } from "./useConsoleWindow";
 import { ladoDoTrilho, type LadoTrilho } from "./geometry";
-import { useAbrirConsoleEmAba, useConsoleAncorado, useConsoleEmPagina, useDestinoDockConsole, usePedidoAberturaConsole } from "./ConsoleCloseContext";
+import { useAbrirConsoleEmAba, useConsoleAncorado, useConsoleEmPagina, useSubstituirCarregamento, useDestinoDockConsole, usePedidoAberturaConsole } from "./ConsoleCloseContext";
 import { Scrollbar } from "./scrollbar";
 import { HudCursor } from "@/features/campanhas/global/GlobalShell";
 import { useCamada } from "@/hooks/camadas";
@@ -64,6 +64,8 @@ export function ConsoleWindow({
   alturaInicialFallback,
   conteudoChave = "",
   abaParaAbrir,
+  aoMudarModo,
+  testId = "console-window",
   children,
 }: {
   aberto: boolean;
@@ -94,10 +96,14 @@ export function ConsoleWindow({
   conteudoChave?: string | number;
   /** Aba em que a ficha abre fora da mesa. Sem ela o botão não aparece. */
   abaParaAbrir?: string;
+  /** Avisa quando a janela minimiza ou volta. */
+  aoMudarModo?: (minimizada: boolean) => void;
+  testId?: string;
   children: ReactNode;
 }) {
   const ancorado = useConsoleAncorado();
   const pagina = useConsoleEmPagina();
+  const aoSubstituirCarregamento = useSubstituirCarregamento();
   const abrirEmAba = useAbrirConsoleEmAba();
   const pedidoAbertura = usePedidoAberturaConsole();
   const destinoDock = useDestinoDockConsole();
@@ -112,6 +118,12 @@ export function ConsoleWindow({
   const modal = !pagina && (compacta || !ancorado || win.mode === "maximized");
   const cursorHabilitado = useCursorHabilitado();
   const windowRef = useRef<HTMLDivElement>(null);
+  // Fixado na abertura: soltar o atributo depois faria a entrada tocar.
+  const [semEntrada] = useState(!!aoSubstituirCarregamento);
+  const desenhada = aberto && !!win.geo;
+  useLayoutEffect(() => {
+    if (desenhada) aoSubstituirCarregamento?.();
+  }, [desenhada, aoSubstituirCarregamento]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const tituloId = useId();
   /** Elemento que abriu o console — o foco volta para ele ao fechar. */
@@ -128,6 +140,7 @@ export function ConsoleWindow({
   }, [onClose]);
 
   const minimizada = win.mode === "minimized" && !telaCheia;
+  useEffect(() => { aoMudarModo?.(minimizada); }, [aoMudarModo, minimizada]);
 
   // Mede o tamanho NATURAL do conteúdo que não estica — coluna 1
   // (`.rc-aside`) ou a aba Personagem (`.rc-foco-personagem`) na
@@ -296,6 +309,7 @@ export function ConsoleWindow({
         data-trilho={compacta ? "embaixo" : TRILHO_NO_TOPO ? "topo" : ladoTrilho}
         data-compacta={compacta || undefined}
         data-pagina={pagina || undefined}
+        data-sem-entrada={semEntrada || undefined}
         role={pagina ? "region" : "dialog"}
         aria-modal={pagina ? undefined : !minimizada && modal}
         aria-labelledby={compacta && subtitulo ? undefined : tituloId}
@@ -307,7 +321,7 @@ export function ConsoleWindow({
         inert={minimizada || undefined}
         style={telaCheia ? undefined : { left: win.geo.x, top: win.geo.y }}
       >
-        <div className="rc-window" data-testid="console-window" style={telaCheia ? undefined : { width: win.geo.w, height: win.geo.h }}>
+        <div className="rc-window" data-testid={testId} style={telaCheia ? undefined : { width: win.geo.w, height: win.geo.h }}>
           <div
             className="rc-topbar"
             data-draggable={!telaCheia && win.podeManipular}

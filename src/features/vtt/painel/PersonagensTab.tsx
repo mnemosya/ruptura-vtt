@@ -71,6 +71,7 @@ import {
   type Ordenacao,
   type PersonagemArrastado,
 } from "./personagensModelo";
+import { lerDaMesa } from "../leituras/lerDaMesa";
 import {
   arquivarPersonagemPainelAction,
   devolverPersonagemAoJogadorAction,
@@ -79,7 +80,6 @@ import {
   criarMeuPersonagemAction,
   trazerPersonagemAction,
   duplicarPersonagemPainelAction,
-  lerResumoPersonagemAction,
   moverPersonagemParaPastaAction,
   removerPastaAction,
   renomearPastaAction,
@@ -91,6 +91,8 @@ import {
   type EntradaDiretorio,
   type ResumoPersonagem,
 } from "./acoes/personagensPainel";
+import { adiantarAvatar, conhecerAvatar } from "@/features/ficha/console/avatarEmMemoria";
+import { lembrarClasse } from "@/features/ficha/console/classeEmMemoria";
 import { useRolagemVelada } from "../shell/useRolagemVelada";
 import { useJanelasDaMesa } from "../shell/JanelasDaMesa";
 import { comecarLeitura, dadosDoEstado, falharLeitura, type EstadoAba } from "./tipos";
@@ -289,7 +291,8 @@ export function PersonagensTab({
     }
     const seq = ++previaSeqRef.current;
     setPreviaEstado((e) => comecarLeitura(e));
-    lerResumoPersonagemAction(campaignId, characterId)
+    // Pela rota: como action, passar o mouse na lista atrasava a ficha clicada.
+    lerDaMesa(campaignId, "resumo", characterId)
       .then((r) => {
         // Hover andou pra outro personagem antes desta resposta chegar —
         // uma prévia mais lenta nunca pode sobrescrever a mais recente.
@@ -327,6 +330,10 @@ export function PersonagensTab({
       if (leitura !== leituraRef.current) return;
       emVooRef.current = false;
       lidaEmRef.current = r.ok ? Date.now() : 0;
+      for (const p of r.dados?.entradas ?? []) {
+        if (p.classe !== undefined) lembrarClasse(p.characterId, p.classe);
+        conhecerAvatar(p.characterId, p.avatarImageId, p.avatarUrl);
+      }
       setEstado((e) => (r.ok && r.dados ? { fase: "pronto", dados: r.dados } : falharLeitura(e, r.erro ?? "Falha ao carregar o diretório.")));
     },
     [campaignId, fixtureVisual],
@@ -755,6 +762,7 @@ export function PersonagensTab({
                   onAbrir={() => onAbrirConsole(entrada.characterId)}
                   onAquecer={() => {
                     onPrecarregarConsole();
+                    void adiantarAvatar(entrada.characterId);
                     previsualizar(entrada.characterId);
                   }}
                   onEsfriar={encerrarPrevisualizacao}

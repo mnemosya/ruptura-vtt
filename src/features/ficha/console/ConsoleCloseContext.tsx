@@ -20,6 +20,9 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 export type PedidoAberturaConsole = { minimizado: boolean };
 
+/** Botões do topo da ficha que não são abas. */
+export type AtalhoDaFicha = "descanso" | "ajustar" | "ranking";
+
 interface Hospedeiro {
   onClose?: () => void;
   /** Abre esta ficha em outra aba do navegador, na aba do Console pedida. Só a mesa oferece. */
@@ -39,14 +42,21 @@ interface Hospedeiro {
    * consulta em interrupção.
    */
   ancorado: boolean;
+  /**
+   * Há uma janela de carregamento neste lugar: a ficha entra por cima sem
+   * animar e avisa aqui quando já está desenhada, para a outra sair.
+   */
+  aoSubstituirCarregamento?: () => void;
+  /** Botão do topo clicado enquanto a ficha carregava: ela o executa ao montar. */
+  atalhoInicial?: AtalhoDaFicha | null;
 }
 
 const ConsoleCloseContext = createContext<Hospedeiro | null>(null);
 
 export function ConsoleCloseProvider({
-  onClose, onAbrirEmAba, pagina = false, ancorado = false, pedidoAbertura, destinoDock, children,
-}: { onClose?: () => void; onAbrirEmAba?: (aba: string) => void; pagina?: boolean; ancorado?: boolean; pedidoAbertura?: PedidoAberturaConsole; destinoDock?: HTMLElement | null; children: ReactNode }) {
-  const valor = useMemo(() => ({ onClose, onAbrirEmAba, pagina, ancorado, pedidoAbertura, destinoDock }), [onClose, onAbrirEmAba, pagina, ancorado, pedidoAbertura, destinoDock]);
+  onClose, onAbrirEmAba, pagina = false, ancorado = false, pedidoAbertura, destinoDock, aoSubstituirCarregamento, atalhoInicial, children,
+}: { onClose?: () => void; onAbrirEmAba?: (aba: string) => void; pagina?: boolean; ancorado?: boolean; pedidoAbertura?: PedidoAberturaConsole; destinoDock?: HTMLElement | null; aoSubstituirCarregamento?: () => void; atalhoInicial?: AtalhoDaFicha | null; children: ReactNode }) {
+  const valor = useMemo(() => ({ onClose, onAbrirEmAba, pagina, ancorado, pedidoAbertura, destinoDock, aoSubstituirCarregamento, atalhoInicial }), [onClose, onAbrirEmAba, pagina, ancorado, pedidoAbertura, destinoDock, aoSubstituirCarregamento, atalhoInicial]);
   return <ConsoleCloseContext.Provider value={valor}>{children}</ConsoleCloseContext.Provider>;
 }
 
@@ -72,6 +82,14 @@ export function useConsoleAncorado(): boolean {
 export function useConsoleForaDaMesa(): boolean {
   const hospedeiro = useContext(ConsoleCloseContext);
   return !!hospedeiro && !hospedeiro.ancorado;
+}
+
+export function useSubstituirCarregamento(): (() => void) | undefined {
+  return useContext(ConsoleCloseContext)?.aoSubstituirCarregamento;
+}
+
+export function useAtalhoInicialConsole(): AtalhoDaFicha | null {
+  return useContext(ConsoleCloseContext)?.atalhoInicial ?? null;
 }
 
 export function usePedidoAberturaConsole(): PedidoAberturaConsole | undefined {

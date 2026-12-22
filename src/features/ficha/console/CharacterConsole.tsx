@@ -37,9 +37,9 @@ import {
   definirAvatarPersonagemAction,
   finalizarUploadAvatarAction,
   guardarImagemInteiraAction,
-  lerAvatarAssinadoAction,
   reservarUploadAction,
 } from "@/lib/vtt/imageActions";
+import { adiantarAvatar, avatarGuardado, buscarAvatar, esquecerAvatar } from "./avatarEmMemoria";
 import { JanelaRetratoToken } from "./JanelaRetratoToken";
 import { estiloTokenDe } from "@/lib/vtt/estiloToken";
 import { ConsoleWindow } from "./ConsoleWindow";
@@ -59,7 +59,7 @@ import { MinimizedDockContent } from "./panels/MinimizedDockContent";
 import { AvancoChip, CompletarCriacaoChip, DescansoChip, ModoChip, GravacaoChip } from "./panels/ModoEvolucao";
 import { useJanelasDaMesa } from "@/features/vtt/shell/JanelasDaMesa";
 import dynamic from "next/dynamic";
-import { useConsoleCloseOverride, useConsoleEmPagina } from "./ConsoleCloseContext";
+import { useAtalhoInicialConsole, useConsoleCloseOverride, useConsoleEmPagina, useSubstituirCarregamento } from "./ConsoleCloseContext";
 import type { RankingV12 } from "@/lib/rulesetV12";
 // A Forja de evolução (e o forja.css) só carregam quando alguém evolui.
 const JanelaEvolucao = dynamic(() => import("@/features/vtt/painel/janelas/JanelaEvolucao").then((m) => m.JanelaEvolucao), { ssr: false });
@@ -222,6 +222,19 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       fecharConsole();
     } else setAux({ tipo: "avanco", alvo });
   };
+  // Clicado no topo enquanto a ficha carregava: abre uma vez só, e depois
+  // de a janela de carregamento sair — as janelas auxiliares se centram
+  // na primeira `.rc-window` da página, que até lá é a dela.
+  const atalhoInicial = useAtalhoInicialConsole();
+  const atalhoFeito = useRef(false);
+  const trocandoJanela = !!useSubstituirCarregamento();
+  const { definirModo } = api;
+  useEffect(() => {
+    if (!atalhoInicial || trocandoJanela || atalhoFeito.current) return;
+    atalhoFeito.current = true;
+    if (atalhoInicial === "ajustar") definirModo("evolucao");
+    else setAux({ tipo: atalhoInicial });
+  }, [atalhoInicial, trocandoJanela, definirModo]);
   const tabpanelRef = useRef<HTMLDivElement>(null);
 
   // TROCA DE ABA — um método só, pra todas, nos limites das skills do
@@ -300,7 +313,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
    * nada mais: o arquivo pertence à CAMPANHA (é dela a quota e o caminho
    * no Storage), e um rascunho pessoal não tem campanha a que pertencer.
    */
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(() => avatarGuardado(api.mesa?.characterId ?? null));
   const [avatarErro, setAvatarErro] = useState<string | null>(null);
   /** Modal de envio aberto; `arquivo` quando a imagem já veio solta no avatar. */
   const [envioAvatar, setEnvioAvatar] = useState<{ arquivo: File | null } | null>(null);
@@ -309,8 +322,9 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
 
   // A URL assinada do avatar já gravado. O id é coluna de `characters`
   // (não vem no payload do console), então quem resolve id → assinatura
-  // é o servidor, numa ida só. Recarrega ao abrir e a cada 4 min — as
-  // URLs valem 5.
+  // é o servidor, numa ida só. O arquivo fica em memória
+  // (`avatarEmMemoria`), então reabrir mostra a imagem na hora; a
+  // consulta ao abrir e a cada 4 min só descobre se o avatar mudou.
   const campaignId = mesa?.campaignId ?? null;
   const characterId = mesa?.characterId ?? null;
   const soltoId = mesa ? null : api.personagemSoltoId ?? null;
@@ -325,10 +339,12 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     if (!aberto || !campaignId || !characterId) return;
     let vivo = true;
     const buscar = () => {
-      void lerAvatarAssinadoAction(campaignId, characterId).then((r) => {
-        if (vivo && r.ok && r.dados?.url) setAvatarUrl(r.dados.url);
+      void buscarAvatar(campaignId, characterId).then((url) => {
+        if (vivo && url !== undefined) setAvatarUrl(url);
       });
     };
+    // O da lista entra já; a consulta abaixo só o troca se tiver mudado.
+    void adiantarAvatar(characterId).then((url) => { if (vivo && url) setAvatarUrl(url); });
     buscar();
     const timer = setInterval(buscar, 4 * 60 * 1000);
     return () => { vivo = false; clearInterval(timer); };
@@ -388,8 +404,9 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         if (!r.ok) throw new Error(r.erro ?? "Não foi possível concluir o envio.");
       }
 
-      // Mostra o recorte local na hora; a URL assinada chega logo em
-      // seguida pelo efeito acima e substitui esta sem piscar.
+      // Mostra o recorte local na hora; a próxima consulta do efeito
+      // acima troca pelo arquivo gravado sem piscar.
+      esquecerAvatar(mesa.characterId);
       setAvatarUrl(preparada.previewUrl);
       reservaId = null;
       if (preparada.inteira) {
@@ -435,6 +452,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     try {
       const r = await definirAvatarPersonagemAction(mesa.campaignId, mesa.characterId, null);
       if (!r.ok) throw new Error(r.erro ?? "Não foi possível remover o avatar.");
+      esquecerAvatar(mesa.characterId);
       setAvatarUrl(null);
       return true;
     } catch (e) {

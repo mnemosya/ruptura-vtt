@@ -138,7 +138,13 @@ export function BandoTab({ campaignId, visivel }: { campaignId: string; visivel:
 
   if (!dados) {
     if (erro) return <EstadoErro mensagem={erro} onTentarDeNovo={() => void recarregar()} testId="painel-bando-erro" />;
-    return <EsqueletoLista forma="linha" rotulo="Carregando o bando" testId="painel-bando-carregando" />;
+    return (
+      <div className="bd">
+        <div className="bd-corpo">
+          <EsqueletoLista forma="linha" rotulo="Carregando o bando" testId="painel-bando-carregando" />
+        </div>
+      </div>
+    );
   }
 
   const { faixa, itens, integrantes, souNarrador } = dados;
