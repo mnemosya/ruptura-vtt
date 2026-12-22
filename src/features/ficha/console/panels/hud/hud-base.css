@@ -63,6 +63,8 @@
 .hx-ch { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .hx-ch-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
 .hx-ch-hex { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+/* A janela recebe o foco ao abrir só para prender o Tab: o anel fica nos controles de dentro, não nela. */
+.hx-modal-ficha:focus { outline: none; }
 .hx-edge {
   padding: 1px;
   background: color-mix(in srgb, var(--hx-cy) 12%, transparent);

@@ -5,6 +5,7 @@ import { Eye, Lock, Minus, Plus, Users } from "lucide-react";
 import "@/features/vtt/tema/janelas-f.css";
 import type { TableLogVisibility } from "@/lib/table";
 import { RollButton, VISIBILIDADES } from "@/features/vtt/dados3d/ResultadoRolagem";
+import { TextoComRegras } from "../../TextoComRegras";
 import { JanelaFicha } from "./JanelaFicha";
 
 const ICONE_VISIB: Record<TableLogVisibility, ReactNode> = {
@@ -162,7 +163,8 @@ export function RolagemJanela(p: {
           {p.extra}
           {p.avisos.map((a, i) => <div key={i} className="pf-aviso">{a}</div>)}
           {p.contra && <dl className="pf-def-txt"><dt>Contra</dt><dd>{p.contra.contra}</dd><dt>Crítico</dt><dd>{p.contra.critico}</dd></dl>}
-          {!p.contra && p.descricao && <p className="pf-desc">{p.descricao}</p>}
+          {/* O conteúdo separa parágrafos com uma quebra só; o texto de regra espera linha em branco. */}
+          {!p.contra && p.descricao && <div className="pf-desc"><TextoComRegras texto={p.descricao.replace(/\n+/g, "\n\n")} glossario={[]} /></div>}
           </>)}
         </>
       )}
