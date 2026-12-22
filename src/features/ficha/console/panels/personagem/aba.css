@@ -11,7 +11,7 @@
    o conteúdo — só o corpo da janela rola, nunca a coluna de leitura. */
 .rc-body:has(.pf-aba) { padding: 0; }
 .rc-foco-content:has(> .pf-aba) { height: 100%; }
-.pf-aba { position: relative; display: grid; grid-template-columns: 320px minmax(0, 1fr); flex: none; min-height: max(100%, 868px); overflow: hidden; color: var(--hx-ice); }
+.pf-aba { position: relative; display: grid; grid-template-columns: minmax(252px, 320px) minmax(512px, 1fr); flex: none; min-height: max(100%, 868px); overflow: hidden; color: var(--hx-ice); }
 .pf-aba button { transition: color 150ms var(--pf-ease), background-color 150ms var(--pf-ease), box-shadow 150ms var(--pf-ease), border-color 150ms var(--pf-ease), transform 120ms var(--pf-ease), opacity 150ms var(--pf-ease); }
 .pf-aba button:focus-visible { outline: 1px solid var(--hx-cy); outline-offset: 2px; }
 .pf-aba button:active:not(:disabled) { transform: scale(.96); }

@@ -188,8 +188,9 @@ import type { Campaign, TableLogVisibility } from "@/lib/table";
 import { aplicarComandoRpi, editarDossiePersonagem, lerCarteiraRpi, nivelDoModeloRpi, reconciliarCarteiraRpi } from "@/lib/character/identity";
 import { useCharacterRealtime } from "@/lib/realtime/useCharacterRealtime";
 import { describeRealtimeStatus } from "@/lib/realtime/tableRealtime";
-import { CharacterSheetTabs, type TabId } from "./components/CharacterSheetTabs";
+import { ABAS_DO_CONSOLE, CharacterSheetTabs, TABS, type TabId } from "./components/CharacterSheetTabs";
 import { CharacterConsole } from "@/features/ficha/console/CharacterConsole";
+import type { AbaId } from "@/features/ficha/console/tabs";
 import { ConsoleErrorBoundary } from "@/features/ficha/console/ConsoleErrorBoundary";
 import { useConsoleCloseOverride } from "@/features/ficha/console/ConsoleCloseContext";
 import { PainelAcaoToken, type OpcaoAcaoToken } from "@/features/vtt/shell/PainelAcaoToken";
@@ -319,7 +320,7 @@ interface Props {
    * `activeTab`; não é seletor de personagem nem retorno de ficha
    * (isso é Fase 5). Ignorado se não for um TabId válido.
    */
-  initialTab?: TabId;
+  initialTab?: TabId | AbaId;
   comandoAberto?: { familia: "a" | "m"; id: string; sequencia: number } | null;
 }
 
@@ -471,7 +472,7 @@ export default function CharacterSheetClient({
   const [personagens, setPersonagens] = useState<CharacterRecord[]>(personagensIniciais);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>(initialTab ?? "geral");
+  const [activeTab, setActiveTab] = useState<TabId>(TABS.find((t) => t === initialTab) ?? "geral");
   /**
    * Console do Personagem — janela flutuante sobre a ficha (aditiva).
    * Em `mode === "product"` (rota real /ficha, usada pelos cards de
@@ -3623,6 +3624,16 @@ export default function CharacterSheetClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [character, sheetMode, pendingRemoteCharacter]);
 
+  // Fechar a ficha (ou abri-la em outra aba) dentro dos 400ms acima
+  // cancelava o timer e perdia a última mudança: ao desmontar, grava já.
+  const gravarAoSairRef = useRef(() => {});
+  gravarAoSairRef.current = () => {
+    if (sheetMode === "evolucao" || pendingRemoteCharacter) return;
+    if (JSON.stringify(characterRef.current) === JSON.stringify(lastSyncedCharacterRef.current)) return;
+    void persistCharacterAuto(characterRef.current, "Mudança na ficha");
+  };
+  useEffect(() => () => gravarAoSairRef.current(), []);
+
   async function persistEvolucao(nextCharacter: Character) {
     await persistCharacterAuto(nextCharacter, "Evolução aplicada");
   }
@@ -4699,19 +4710,20 @@ export default function CharacterSheetClient({
             // "Mercado" da mesa pede a aba antiga "inventario": no Console é a Mochila (onde fica a loja provisória).
             // "acoes" vem da roda tática do token e tem o mesmo id no Console.
             abaInicial={initialTab === "inventario" ? "mochila" : initialTab === "geral" ? "personagem"
-              : (["personagem", "equipamentos", "mochila", "magias", "escalpos", "caracteristicas", "classe", "acoes", "ruptura"] as string[]).includes(initialTab ?? "")
-                ? initialTab as Parameters<typeof CharacterConsole>[0]["abaInicial"] : undefined}
+              : ABAS_DO_CONSOLE.find((a) => a === initialTab)}
           />
         </ConsoleErrorBoundary>
       )}
-      <button
-        type="button"
-        data-testid="abrir-console"
-        onClick={() => setConsoleAberto(true)}
-        style={{ ...buttonStyle, marginBottom: 12 }}
-      >
-        Abrir Console do Personagem
-      </button>
+      {!(mode === "product" && consoleAberto) && (
+        <button
+          type="button"
+          data-testid="abrir-console"
+          onClick={() => setConsoleAberto(true)}
+          style={{ ...buttonStyle, marginBottom: 12 }}
+        >
+          Abrir Console do Personagem
+        </button>
+      )}
       {/* A legenda dizia 'Edição é local até clicar em "Salvar
           personagem"'. Desde o autosave isso é falso, e o botão não
           existe mais. Só sobrou o aviso do ambiente de dev. */}

@@ -99,6 +99,7 @@
     "check:dados-ao-vivo": "tsx tests/e2e/check-dados-ao-vivo.ts",
     "check:sessao-ao-vivo": "tsx tests/e2e/check-sessao-ao-vivo.ts",
     "check:ficha-ao-vivo": "tsx tests/e2e/check-ficha-ao-vivo.ts",
+    "check:ficha-em-aba": "tsx tests/e2e/check-ficha-em-aba.ts",
     "check:cena-ao-vivo": "tsx tests/e2e/check-cena-ao-vivo.ts",
     "check:combate-ao-vivo": "tsx tests/e2e/check-combate-ao-vivo.ts",
     "check:ataque-ao-vivo": "tsx tests/e2e/check-ataque-ao-vivo.ts",

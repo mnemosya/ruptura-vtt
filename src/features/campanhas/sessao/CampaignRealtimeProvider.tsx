@@ -47,6 +47,7 @@ import { getCampaign, listLogsForViewer, listCampaignRoster, type CampaignRoster
 import { reloadControlledCharacterIds } from "@/lib/campaign/sessionActions";
 import { setBrowserSupabaseRealtimeAuth } from "@/lib/supabase/browserClient";
 import { refreshAccessToken } from "@/lib/auth/actions";
+import { decodificarExpiracaoJwt } from "@/lib/auth/jwt";
 import { useCampaignSessionRealtime, useCampaignPresence } from "@/lib/realtime/useCampaignRealtime";
 import type { RealtimeStatus } from "@/lib/realtime/tableRealtime";
 import type { Campaign, TableLogEntry } from "@/lib/table";
@@ -204,19 +205,6 @@ const MARGEM_RENOVACAO_MS = 60_000;
 const MIN_ESPERA_RENOVACAO_MS = 5_000;
 /** Espera antes de tentar de novo depois de uma falha transitória. */
 const RETENTATIVA_RENOVACAO_MS = 30_000;
-
-/** `exp` (ms desde epoch) de um JWT, ou `null` se ilegível. Nunca lança — token malformado só desativa o timer de expiração, não quebra a página. */
-function decodificarExpiracaoJwt(token: string): number | null {
-  try {
-    const payloadBase64Url = token.split(".")[1];
-    if (!payloadBase64Url) return null;
-    const payloadBase64 = payloadBase64Url.replace(/-/g, "+").replace(/_/g, "/");
-    const payload = JSON.parse(atob(payloadBase64)) as { exp?: number };
-    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
-  } catch {
-    return null;
-  }
-}
 
 export function CampaignRealtimeProvider({
   campaignId,

@@ -7,14 +7,9 @@
  * autorizado inteiramente pela RLS de `characters` (ver
  * src/lib/character/storage.ts `getCharacterForCampaign`).
  *
- * Fase 5 (aditivo §9.4/§10/§16.7): acrescenta só o CABEÇALHO ao redor
- * da ficha — campanha/papel identificáveis, retorno fácil para
- * Personagens, seletor de personagem persistente (narrador troca entre
- * qualquer ficha da campanha; jogador troca entre os que controla.
- * `CharacterSheetView`/`CharacterSheetClient` seguem intocados — a
- * ficha continua "uma interface operacional própria", não encaixada no
- * menu da campanha (por isso o cabeçalho é próprio desta rota, não o
- * CampaignShell inteiro).
+ * A ficha ocupa a página inteira, sem barra no topo: campanha e troca
+ * de personagem saíram daqui; a troca vive na barra do Console
+ * (`TrocarPersonagem`), e a barra antiga só na janela sobre Personagens.
  *
  * O conteúdo em si vive em `FichaPageContent.tsx` — reusado também
  * pela rota interceptada em `app/mesas/@modal/(...)ficha/page.tsx`
@@ -22,6 +17,9 @@
  * entradas nunca duplicarem a lógica de carregamento.
  */
 
+import type { Metadata } from "next";
+import { getCharacter } from "@/lib/character/storage";
+import { FichaEmPagina } from "@/features/ficha/FichaEmPagina";
 import { FichaPageContent, type FichaPageContentParams } from "@/features/ficha/FichaPageContent";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +28,17 @@ interface PageProps {
   searchParams: Promise<FichaPageContentParams>;
 }
 
+/** A guia leva o nome do personagem; sem acesso a ele, fica o título padrão. */
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const { characterId } = await searchParams;
+  const personagem = characterId ? await getCharacter(characterId).catch(() => null) : null;
+  return personagem?.name ? { title: personagem.name } : {};
+}
+
 export default function FichaPage({ searchParams }: PageProps) {
-  return <FichaPageContent searchParams={searchParams} />;
+  return (
+    <FichaEmPagina>
+      <FichaPageContent searchParams={searchParams} />
+    </FichaEmPagina>
+  );
 }

@@ -157,7 +157,7 @@ export function AbaPersonagem({
   useEffect(() => {
     const pai = raiz?.parentElement;
     if (!pai) return;
-    const ro = new ResizeObserver(([e]) => setEstreita(e.contentRect.width < 780));
+    const ro = new ResizeObserver(([e]) => setEstreita(e.contentRect.width < 764));
     ro.observe(pai);
     return () => ro.disconnect();
   }, [raiz]);

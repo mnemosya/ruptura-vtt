@@ -45,7 +45,7 @@ import type { TableLogVisibility } from "@/lib/table";
 import type { PhysicsDieSpec } from "@/features/vtt/dados3d/ArenaDados";
 import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import { lerContextoRolagemAction } from "@/features/vtt/painel/acoes/rolagemPainel";
-import { type ResultKey } from "@/features/vtt/dados3d/ResultadoRolagem";
+import { ACCENTS, RESULTS, type ResultKey } from "@/features/vtt/dados3d/ResultadoRolagem";
 import { CorpoTesteF, type EstadoTesteF, type RolagemF } from "@/features/vtt/dados3d/RoladorDados";
 import type { FichaRolagem } from "@/features/vtt/painel/acoes/rolagemPainel";
 import { Dices, X } from "lucide-react";
@@ -53,6 +53,7 @@ import "@/features/vtt/tema/janelas-f.css";
 import "@/features/vtt/tema/janela-dados.css";
 import type { ConsoleApi } from "../types";
 import { useCentroDoConsole } from "../useCentroDoConsole";
+import { useConsoleEmPagina, useConsoleForaDaMesa } from "../ConsoleCloseContext";
 import { DEFESAS, requisitoDaDefesa, TIPOS_DEFESA, type TipoDefesa } from "./AuxModals";
 import { COR_COLAPSO } from "./personagem/RetornoJanela";
 import { visibilidadeNoTeste, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
@@ -276,12 +277,16 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   const estiloFicha = true;
   useCamada({ aberta: compacta && !estiloFicha, fechar: onFechar, raiz: janelaRef, modal: true });
   // Na janela da ficha, a rolagem resolvida volta para a mesa (cartão
-  // no chat e dados 3D) e a janela se fecha — como na prancheta.
+  // no chat e dados 3D) e a janela se fecha — como na prancheta. A
+  // ficha em outra aba faz o mesmo: o resultado aparece na mesa. Só
+  // sobre Personagens (ou sem mesa) ela fica, mostrando o resultado.
+  const emPagina = useConsoleEmPagina();
+  const foraDaMesa = useConsoleForaDaMesa() && !(emPagina && mesa);
   useEffect(() => {
-    if (!estiloFicha || testeColapso || !resultado) return;
+    if (!estiloFicha || testeColapso || foraDaMesa || !resultado) return;
     const t = setTimeout(onFechar, 400);
     return () => clearTimeout(t);
-  }, [estiloFicha, testeColapso, resultado, onFechar]);
+  }, [estiloFicha, testeColapso, foraDaMesa, resultado, onFechar]);
 
   // Linha de modo da janela: só o teste decisivo de Colapso usa.
   const modo = "colapso · teste decisivo · maior d8";
@@ -356,6 +361,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
       : defesaTipo ? (pericia?.nome ?? "") : pericia ? "Teste de perícia" : "Teste de atributo";
     const requisito = defesaTipo ? requisitoDaDefesa(defesaTipo, api) : null;
     const maior = resultado ? resultado.dadoEscolhido : 0;
+    const faixa = resultado?.classificacaoMargem ? RESULTS[resultado.classificacaoMargem as ResultKey] : null;
     return (
       <RolagemJanela
         titulo={testeColapso ? "Teste decisivo" : acaoToken ? acaoToken.nome : prefill.tipo === "acao" && prefill.acao ? prefill.acao : defesaTipo ? nomeDefesa : pericia?.nome ?? nomeAtributo(atributoId)}
@@ -372,6 +378,10 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
           } : undefined,
         } : undefined}
         formula={testeColapso ? undefined : { partes, total: sinal(total) }}
+        resultado={resultado && !testeColapso && foraDaMesa ? {
+          dados: resultado.dados, maior, total: resultado.total,
+          cor: (faixa?.accent ?? ACCENTS.cyan).hex, texto: faixa?.label,
+        } : undefined}
         defesas={defesaTipo ? TIPOS_DEFESA.map((t) => ({
           id: t, nome: DEFESAS[t].nome, sel: defesaTipo === t,
           dica: DEFESAS[t].pericias.map((x) => pericias.find((y) => y.id === x)?.nome ?? x).join(" / "),

@@ -10,7 +10,7 @@
  * O Console NÃO foi redesenhado — é o mesmo `CharacterSheetClient`,
  * com a mesma folha `console.css` e a MESMA janela flutuante
  * (`ConsoleWindow`, que já traz cabeçalho "CONSOLE DO PERSONAGEM",
- * minimizar, maximizar e fechar). Quem se aproximou dele foi o painel.
+ * minimizar, abrir em outra aba e fechar). Quem se aproximou dele foi o painel.
  *
  * Por isso o Console pronto NÃO é embrulhado em `JanelaInterna`: ele já
  * É a janela. `JanelaInterna` só aparece enquanto carrega (o shell
@@ -243,6 +243,14 @@ export function ConsoleNoVtt({
     void carregar(characterId);
   }, [characterId, carregar, abertura]);
 
+  // A janela fecha quando a aba abre: cada ficha grava o personagem
+  // inteiro, e duas abertas editando juntas passariam uma por cima da
+  // outra. O nome da aba faz o segundo clique reaproveitar a mesma.
+  const abrirEmAba = useCallback((aba: string) => {
+    const query = new URLSearchParams({ campaignId, characterId: characterId ?? "", tab: aba });
+    if (window.open(`/ficha?${query}`, `ficha-${characterId}`)) onFechar();
+  }, [campaignId, characterId, onFechar]);
+
   if (!characterId) return null;
 
   const pronto = abertura && abertura.personagem.id === characterId && catalogos && !catalogos.erroFatal;
@@ -251,7 +259,7 @@ export function ConsoleNoVtt({
   // significado de "fechar" é redefinido.
   if (pronto) {
     return (
-      <ConsoleCloseProvider onClose={onFechar} ancorado pedidoAbertura={pedidoAbertura} destinoDock={destinoDock}>
+      <ConsoleCloseProvider onClose={onFechar} onAbrirEmAba={abrirEmAba} ancorado pedidoAbertura={pedidoAbertura} destinoDock={destinoDock}>
         {/* `data-janela-turno` diz em que janela do combate da MESA a
             ficha acredita estar — "fora" quando não há combate. Mesmo
             papel do `data-character-id` ao lado: é estado real da

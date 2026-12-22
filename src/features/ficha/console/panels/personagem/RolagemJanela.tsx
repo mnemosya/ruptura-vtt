@@ -33,6 +33,8 @@ export function RolagemJanela(p: {
   /** Teste decisivo de Colapso: pool de d8 contra o limiar. */
   colapso?: { dados: string; cd: number; descricao: string; resultado?: { dados: number[]; maior: number; ok: boolean; texto: string } };
   formula?: { partes: ParteFormula[]; total: string };
+  /** Teste já rolado, na ficha aberta sobre Personagens (sem o chat da mesa ao lado). */
+  resultado?: { dados: number[]; maior: number; total: number; cor: string; texto?: string };
   /** Botões de escolha logo acima da fórmula (tipos de defesa). */
   defesas?: { id: string; nome: string; dica: string; sel: boolean; escolher: () => void }[];
   /** Perícia do Resistir. */
@@ -64,7 +66,7 @@ export function RolagemJanela(p: {
       </div>
     </div>
   );
-  const feito = !!p.colapso?.resultado;
+  const feito = !!(p.colapso?.resultado || p.resultado);
   return (
     <JanelaFicha
       titulo={p.titulo}
@@ -121,6 +123,13 @@ export function RolagemJanela(p: {
               <div className="pf-tot"><span className="pf-tag">Total</span><span className="pf-grande" style={{ color: p.cor }}>{p.formula.total}</span></div>
             </div>
           )}
+          {p.resultado ? (
+            <div className="pf-res" role="status" data-testid="rolagem-resultado" style={{ "--r": p.resultado.cor } as CSSProperties}>
+              <span className="pf-dados">{p.resultado.dados.map((v, i) => <i key={i} data-maior={i === p.resultado!.dados.indexOf(p.resultado!.maior) ? "" : undefined}>{v}</i>)}</span>
+              {p.resultado.texto && <b>{p.resultado.texto}</b>}
+              <span className="pf-grande pf-res-total">{p.resultado.total}</span>
+            </div>
+          ) : (<>
           {p.atributos && p.atributos.length > 1 && (
             <div className="pf-escolha" role="group" aria-label="Atributo do teste">
               {p.atributos.map((o) => (
@@ -154,6 +163,7 @@ export function RolagemJanela(p: {
           {p.avisos.map((a, i) => <div key={i} className="pf-aviso">{a}</div>)}
           {p.contra && <dl className="pf-def-txt"><dt>Contra</dt><dd>{p.contra.contra}</dd><dt>Crítico</dt><dd>{p.contra.critico}</dd></dl>}
           {!p.contra && p.descricao && <p className="pf-desc">{p.descricao}</p>}
+          </>)}
         </>
       )}
       {p.erro && <p className="pf-erro" role="alert">{p.erro}</p>}

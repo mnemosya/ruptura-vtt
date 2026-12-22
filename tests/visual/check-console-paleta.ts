@@ -206,16 +206,6 @@ async function main() {
       registrar("3f (o Console usa nomes próprios, sem sombrear os do VTT)",
         !colide && !usaAlheio, `declara --cy/--am=${colide}, usa var(--cy)/var(--am)=${usaAlheio}`);
     }
-
-    // --- 4. O cabeçalho continua com a tinta do Console ---
-    {
-      const cor = await page.evaluate(() => {
-        const h = document.querySelector(".rc-fichaheader");
-        return h ? getComputedStyle(h).color : null;
-      });
-      registrar("4 (o cabeçalho usa a tinta do Console, não a do navegador)",
-        cor === "rgb(214, 228, 245)", `color=${cor}`);
-    }
   } finally {
     await b.close();
   }

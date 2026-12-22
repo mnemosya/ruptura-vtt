@@ -3,7 +3,8 @@
 /**
  * Casca da janela do Console: modal, topbar arrastável, resize pelo
  * canto inferior direito, minimizar (com item no dock), maximizar e
- * fechar.
+ * fechar. Dentro da mesa, no lugar do maximizar fica "Abrir em outra
+ * aba"; em `/ficha` (`pagina`) a ficha ocupa a tela e não é janela.
  *
  * Minimizar NÃO desmonta o conteúdo — a janela continua no DOM com
  * `visibility:hidden` + `inert`. É o que preserva aba ativa, scroll,
@@ -20,11 +21,11 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { DockArrastavel } from "./DockArrastavel";
 import { createPortal } from "react-dom";
-import { Minus, Square, Minimize2, Maximize2, X } from "lucide-react";
+import { ExternalLink, Minus, Square, Minimize2, Maximize2, X } from "lucide-react";
 import { oxanium } from "@/styles/oxanium";
 import { useConsoleWindow } from "./useConsoleWindow";
 import { ladoDoTrilho, type LadoTrilho } from "./geometry";
-import { useConsoleAncorado, useDestinoDockConsole, usePedidoAberturaConsole } from "./ConsoleCloseContext";
+import { useAbrirConsoleEmAba, useConsoleAncorado, useConsoleEmPagina, useDestinoDockConsole, usePedidoAberturaConsole } from "./ConsoleCloseContext";
 import { Scrollbar } from "./scrollbar";
 import { HudCursor } from "@/features/campanhas/global/GlobalShell";
 import { useCamada } from "@/hooks/camadas";
@@ -62,6 +63,7 @@ export function ConsoleWindow({
   larguraInicialMax,
   alturaInicialFallback,
   conteudoChave = "",
+  abaParaAbrir,
   children,
 }: {
   aberto: boolean;
@@ -90,9 +92,13 @@ export function ConsoleWindow({
   /** Muda sempre que o conteúdo medido troca de identidade (ex.: trocar
       de aba) — pra recolocar o `ResizeObserver` no elemento certo. */
   conteudoChave?: string | number;
+  /** Aba em que a ficha abre fora da mesa. Sem ela o botão não aparece. */
+  abaParaAbrir?: string;
   children: ReactNode;
 }) {
   const ancorado = useConsoleAncorado();
+  const pagina = useConsoleEmPagina();
+  const abrirEmAba = useAbrirConsoleEmAba();
   const pedidoAbertura = usePedidoAberturaConsole();
   const destinoDock = useDestinoDockConsole();
   const win = useConsoleWindow(aberto, { larguraInicialMax, alturaInicialFallback, ancorado, pedidoAbertura });
@@ -100,8 +106,10 @@ export function ConsoleWindow({
   // minimizar nem maximizar — a geometria da janela fica sem uso.
   const compacta = useFichaCompacta();
   const trilhoNoTopo = TRILHO_NO_TOPO && !compacta;
+  /** Ocupa a tela: posição e tamanho vêm do CSS, não da geometria da janela. */
+  const telaCheia = compacta || pagina;
   // Só a maximização pedida pela pessoa torna a ficha ancorada modal.
-  const modal = compacta || !ancorado || win.mode === "maximized";
+  const modal = !pagina && (compacta || !ancorado || win.mode === "maximized");
   const cursorHabilitado = useCursorHabilitado();
   const windowRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -119,7 +127,7 @@ export function ConsoleWindow({
     abridorRef.current?.focus?.();
   }, [onClose]);
 
-  const minimizada = win.mode === "minimized" && !compacta;
+  const minimizada = win.mode === "minimized" && !telaCheia;
 
   // Mede o tamanho NATURAL do conteúdo que não estica — coluna 1
   // (`.rc-aside`) ou a aba Personagem (`.rc-foco-personagem`) na
@@ -188,7 +196,7 @@ export function ConsoleWindow({
       // O dossiê de escalpos acima da ficha gerencia seu próprio foco e Escape.
       if (document.querySelector(".hs-dialog")) return;
       if (e.key === "Escape") {
-        if (!camada.ehTopo()) return;
+        if (pagina || !camada.ehTopo()) return;
         // Escape pertence primeiro a quem está aberto por cima: uma
         // edição inline ou um modal auxiliar. Só fecha a janela quando
         // não há nada mais específico para cancelar — sem isso, cancelar
@@ -223,7 +231,7 @@ export function ConsoleWindow({
     }
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [aberto, minimizada, fechar, modal, Boolean(win.geo)]);
+  }, [aberto, minimizada, fechar, modal, pagina, Boolean(win.geo)]);
 
   /**
    * LADO DO TRILHO DE ABAS. Ele é irmão da janela e fica do lado de
@@ -284,11 +292,12 @@ export function ConsoleWindow({
       <div
         ref={windowRef}
         className="rc-window-wrap"
-        data-mode={compacta ? "normal" : win.mode}
+        data-mode={telaCheia ? "normal" : win.mode}
         data-trilho={compacta ? "embaixo" : TRILHO_NO_TOPO ? "topo" : ladoTrilho}
         data-compacta={compacta || undefined}
-        role="dialog"
-        aria-modal={!minimizada && modal}
+        data-pagina={pagina || undefined}
+        role={pagina ? "region" : "dialog"}
+        aria-modal={pagina ? undefined : !minimizada && modal}
         aria-labelledby={compacta && subtitulo ? undefined : tituloId}
         aria-label={compacta && subtitulo ? `${titulo} · ${subtitulo}` : undefined}
         // `inert` enquanto minimizada: some da navegação por teclado sem
@@ -296,14 +305,14 @@ export function ConsoleWindow({
         // só em `.rc-window`) pra cobrir o trilho de abas também, que
         // agora é irmão da janela, fora do seu conteúdo interno.
         inert={minimizada || undefined}
-        style={compacta ? undefined : { left: win.geo.x, top: win.geo.y }}
+        style={telaCheia ? undefined : { left: win.geo.x, top: win.geo.y }}
       >
-        <div className="rc-window" data-testid="console-window" style={compacta ? undefined : { width: win.geo.w, height: win.geo.h }}>
+        <div className="rc-window" data-testid="console-window" style={telaCheia ? undefined : { width: win.geo.w, height: win.geo.h }}>
           <div
             className="rc-topbar"
-            data-draggable={!compacta && win.podeManipular}
+            data-draggable={!telaCheia && win.podeManipular}
             onPointerDown={(e) => {
-              if (!compacta && !ehInterativo(e.target)) win.iniciarArraste(e);
+              if (!telaCheia && !ehInterativo(e.target)) win.iniciarArraste(e);
             }}
           >
             {/* EXPERIMENTO: abas no lugar do título; o título fica só para leitor de tela. */}
@@ -313,7 +322,7 @@ export function ConsoleWindow({
             {trilhoNoTopo ? tablist : null}
             <div className="rc-topbar-right">
               {titlebarExtra}
-              <div className="rc-winbtns">
+              {!pagina && <div className="rc-winbtns">
                 {!compacta && <button
                   type="button"
                   className="rc-winbtn"
@@ -323,7 +332,17 @@ export function ConsoleWindow({
                   <Minus size={15} />
                   <span className="rc-winbtn-dica" role="tooltip">Minimizar</span>
                 </button>}
-                {!compacta && <button
+                {!compacta && abrirEmAba && abaParaAbrir && <button
+                  type="button"
+                  className="rc-winbtn"
+                  onClick={() => abrirEmAba(abaParaAbrir)}
+                  aria-label="Abrir em outra aba"
+                  data-testid="console-abrir-em-aba"
+                >
+                  <ExternalLink size={14} />
+                  <span className="rc-winbtn-dica" role="tooltip">Abrir em outra aba</span>
+                </button>}
+                {!compacta && !abrirEmAba && <button
                   type="button"
                   className="rc-winbtn"
                   onClick={win.alternarMaximizar}
@@ -345,7 +364,7 @@ export function ConsoleWindow({
                   <X size={16} />
                   <span className="rc-winbtn-dica" role="tooltip">Fechar</span>
                 </button>
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -355,7 +374,7 @@ export function ConsoleWindow({
           <Scrollbar targetRef={bodyRef} orientacao="horizontal" />
           <Scrollbar targetRef={bodyRef} orientacao="vertical" />
 
-          {!compacta && win.podeManipular && (
+          {!telaCheia && win.podeManipular && (
             <>
               <div
                 className="rc-resize rc-resize--direita"

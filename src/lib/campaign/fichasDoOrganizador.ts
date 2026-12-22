@@ -34,7 +34,7 @@ export interface Ficha {
   antecedente: string | null;
 }
 
-const CLASSES: Record<string, string> = {
+export const CLASSES: Record<string, string> = {
   ancora: "Âncora", cacador: "Caçador", combatente: "Combatente", face: "Face",
   infiltrador: "Infiltrador", tecnico: "Técnico", vanguarda: "Vanguarda",
 };

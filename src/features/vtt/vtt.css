@@ -2629,33 +2629,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 }
 .rv-dados-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
 
-/* MESA DE DADOS — os dados caem sobre o PALCO inteiro (Foundry), não
-   numa caixinha dentro do painel. z-index abaixo do HUD/trilho de
-   turnos (16) e das janelas de ferramenta (17): de propósito — os
-   dados nunca tampam um controle, só a leitura do mapa por um instante. */
-/* Confinada na faixa DIREITA do palco — a janela "Rolar Dados" (e
-   qualquer outra) abre encostada na barra de ferramentas, à ESQUERDA
-   (`ancoraPadraoJanela`, em `janelasPreferencias.ts`); sem isso um
-   dado podia assentar embaixo dela, sem jeito de ver mesmo com o
-   painel recolhido — não tinha scroll que resolvesse, porque não é
-   scroll, é sobreposição real. `clamp` porque o piso em px protege
-   telas estreitas (a janela tem até 470px de largura) e o teto em %
-   evita reservar espaço demais em telas bem largas. */
-.rv-mesa-dados-overlay {
-  /* DICE-01 — viewport inteira, acima de tudo, e atravessável.
-     A faixa à direita existia para o dado não assentar embaixo da
-     janela "Rolar Dados"; agora ele cai SOBRE ela, e a restrição
-     perdeu o motivo. `fixed` porque o overlay passou a ser filho do
-     `body` (portal), não mais do palco recortado.
-     900 fica acima do Console maximizado (520) e do cabeçalho de
-     /ficha (510). `pointer-events: none` é o que separa "cobrir por um
-     instante" de "impedir o clique": nada abaixo deixa de responder. */
-  position: fixed; inset: 0;
-  z-index: 900; pointer-events: none;
-}
-.rv-mesa-dados-overlay[data-saindo="true"] { animation: rv-dados-saida .32s ease forwards; }
-@keyframes rv-dados-saida { to { opacity: 0; } }
-
 /* Indicador de pool "esperando a mesa" — os ícones do conjunto pulsam
    em vez de rolar localmente, porque a rolagem de verdade acontece
    fora do painel. */

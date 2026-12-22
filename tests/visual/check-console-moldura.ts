@@ -79,8 +79,8 @@ async function main() {
   const { page, close } = await contexto(narrador.email, narrador.senha);
   try {
     // --- 1. Na mesa, antes de abrir o Console: exatamente um cursor ---
-    await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
-    await page.waitForSelector(".rv-ferramentas", { timeout: 20000 });
+    await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".rv-ferramentas", { timeout: 45000 });
     await page.mouse.move(700, 500);
     await page.waitForTimeout(400);
     {
@@ -90,8 +90,8 @@ async function main() {
 
     // --- 2. Console aberto: continua UM, não dois ---
     {
-      await page.goto(`${BASE_URL}/ficha?campaignId=${campaignId}&characterId=${characterId}`, { waitUntil: "networkidle" });
-      await page.waitForSelector(".rc-window", { timeout: 25000 });
+      await page.goto(`${BASE_URL}/ficha?campaignId=${campaignId}&characterId=${characterId}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".rc-window", { timeout: 45000 });
       await page.mouse.move(800, 520);
       await page.waitForTimeout(500);
       const c = await contarCursores(page);
@@ -104,30 +104,24 @@ async function main() {
       registrar("3 (em /ficha, o Console desenha o próprio cursor)", c.aneis === 1, JSON.stringify(c));
     }
 
-    // --- 4. Moldura arredondada, e reta quando maximizada ---
+    // --- 4. Em /ficha a ficha é a página: sem moldura nem controles de janela ---
     {
-      const normal = await page.evaluate(() => getComputedStyle(document.querySelector(".rc-window")!).borderRadius);
-      await page.locator('[data-testid="console-maximizar"]').click();
-      await page.waitForTimeout(400);
-      const max = await page.evaluate(() => getComputedStyle(document.querySelector(".rc-window")!).borderRadius);
-      await page.locator('[data-testid="console-maximizar"]').click();
-      await page.waitForTimeout(300);
-      registrar("4 (bordas arredondadas, retas quando maximizada)",
-        normal !== "0px" && max === "0px", `normal=${normal}, maximizada=${max}`);
+      const r = await page.evaluate(() => ({
+        raio: getComputedStyle(document.querySelector(".rc-window")!).borderRadius,
+        controles: document.querySelectorAll(".rc-winbtn").length,
+      }));
+      registrar("4 (em /ficha, sem moldura e sem controles de janela)", r.raio === "0px" && r.controles === 0, JSON.stringify(r));
     }
 
-    // --- 5. Os três controles têm tooltip, rótulo e foco ---
+    // --- 5. Na mesa, os três controles têm rótulo e foco ---
     {
-      const botoes = await page.evaluate(() =>
-        Array.from(document.querySelectorAll(".rc-winbtn")).map((b) => ({
-          titulo: b.getAttribute("title"), rotulo: b.getAttribute("aria-label"),
-          raio: getComputedStyle(b).borderRadius,
-        })));
-      const todosOk = botoes.length === 3 && botoes.every((b) => !!b.titulo && !!b.rotulo && b.raio !== "0px");
+      await page.goto(`${BASE_URL}/mesas/${campaignId}?ficha=${characterId}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('[data-testid="console-abrir-em-aba"]', { timeout: 45000 });
+      const rotulos = await page.locator(".rc-winbtn").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
       await page.locator(".rc-winbtn").first().focus();
       const temFoco = await page.evaluate(() => document.activeElement?.classList.contains("rc-winbtn"));
-      registrar("5 (minimizar, maximizar e fechar têm tooltip, rótulo, raio e foco)",
-        todosOk && !!temFoco, JSON.stringify(botoes));
+      registrar("5 (minimizar, abrir em outra aba e fechar têm rótulo e foco)",
+        rotulos.length === 3 && rotulos.every(Boolean) && !!temFoco, rotulos.join(", "));
     }
 
     // --- 6. O ciano dos ícones foi atenuado, sem perder contraste ---

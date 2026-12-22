@@ -43,6 +43,7 @@ import {
 import { JanelaRetratoToken } from "./JanelaRetratoToken";
 import { estiloTokenDe } from "@/lib/vtt/estiloToken";
 import { ConsoleWindow } from "./ConsoleWindow";
+import { TrocarPersonagem } from "./TrocarPersonagem";
 import { Scrollbar } from "./scrollbar";
 import { DecoTop } from "./deco";
 import { EquipmentPanel } from "./panels/EquipmentPanel";
@@ -58,7 +59,7 @@ import { MinimizedDockContent } from "./panels/MinimizedDockContent";
 import { AvancoChip, CompletarCriacaoChip, DescansoChip, ModoChip, GravacaoChip } from "./panels/ModoEvolucao";
 import { useJanelasDaMesa } from "@/features/vtt/shell/JanelasDaMesa";
 import dynamic from "next/dynamic";
-import { useConsoleCloseOverride } from "./ConsoleCloseContext";
+import { useConsoleCloseOverride, useConsoleEmPagina } from "./ConsoleCloseContext";
 import type { RankingV12 } from "@/lib/rulesetV12";
 // A Forja de evolução (e o forja.css) só carregam quando alguém evolui.
 const JanelaEvolucao = dynamic(() => import("@/features/vtt/painel/janelas/JanelaEvolucao").then((m) => m.JanelaEvolucao), { ssr: false });
@@ -208,6 +209,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
   const classeId = (api.character as { progressao?: { classe_id?: string } }).progressao?.classe_id;
   const temClasse = !!classeId;
   const janelas = useJanelasDaMesa();
+  const emPagina = useConsoleEmPagina();
   const fecharConsole = useConsoleCloseOverride();
   /**
    * Na mesa, a Forja de evolução é uma janela da mesa: a ficha fecha e
@@ -647,6 +649,9 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
             {!api.somenteLeitura && !criacaoPendente && rankingV12 && api.mesa && (
               <AvancoChip ranking={rankingV12} onEscolher={(alvo) => evoluir(alvo)} onAbrir={() => setAux({ tipo: "ranking" })} />
             )}
+            {emPagina && api.mesa && (
+              <TrocarPersonagem characterId={api.mesa.characterId} nome={api.character.nome} avatarUrl={avatarUrl} bloqueado={api.modo === "evolucao"} />
+            )}
           </>
         }
         dockContent={<MinimizedDockContent api={api} avatarUrl={avatarUrl} onEditarRecurso={editarRecursoComConfirmacao} />}
@@ -654,6 +659,8 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
         larguraInicialMax={LARGURA_INICIAL_MAX}
         alturaInicialFallback={ALTURA_INICIAL_FALLBACK}
         conteudoChave={aba}
+        // No Modo Evolução os passos só gravam ao confirmar: sair daqui os perderia.
+        abaParaAbrir={api.modo === "evolucao" ? undefined : aba}
       >
         <div className="rc-foco-content" ref={focoRef}>{aba === "personagem" ? renderPersonagem() : renderConteudoAba()}</div>
       </ConsoleWindow>

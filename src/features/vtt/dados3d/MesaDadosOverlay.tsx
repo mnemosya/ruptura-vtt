@@ -32,6 +32,7 @@ import type { PhysicsDieResult } from "./ArenaDados";
 import { usePedidoMesaDados } from "./ContextoMesaDados";
 import { DadosDosOutros } from "./DadosDosOutros";
 import { criarGravador, type CanalDeDados } from "./transmissao";
+import "./mesa-dados.css";
 
 /** Quanto tempo os dados ficam parados na mesa, legíveis, antes de sumir.
  *  Eram 950ms, dos quais 320 já apagando: com quatro ou cinco dados não
@@ -40,7 +41,14 @@ const TEMPO_LEITURA_MS = 1800;
 /** Janela final desse tempo em que eles se apagam, em vez de sumir seco. */
 const TEMPO_SAIDA_MS = 320;
 
-export function MesaDadosOverlay({ zoomMapa, canal }: { zoomMapa?: number; canal?: CanalDeDados } = {}) {
+export function MesaDadosOverlay({ zoomMapa, canal, assistir = true, oculto = false }: {
+  zoomMapa?: number;
+  canal?: CanalDeDados;
+  /** `false`: transmite o que rola aqui, mas não mostra o que os outros rolam. */
+  assistir?: boolean;
+  /** Rola e transmite sem desenhar aqui: os dados aparecem só na mesa. */
+  oculto?: boolean;
+} = {}) {
   const ctx = usePedidoMesaDados();
   const [saindo, setSaindo] = useState(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -83,9 +91,9 @@ export function MesaDadosOverlay({ zoomMapa, canal }: { zoomMapa?: number; canal
   };
 
   return <>
-    {canal && <DadosDosOutros canal={canal} mesaOcupada={!!pedido} leituraMs={TEMPO_LEITURA_MS} saidaMs={TEMPO_SAIDA_MS} />}
+    {canal && assistir && <DadosDosOutros canal={canal} mesaOcupada={!!pedido} leituraMs={TEMPO_LEITURA_MS} saidaMs={TEMPO_SAIDA_MS} />}
     {pedido && createPortal(
-    <div className="rv-mesa-dados-overlay" data-saindo={saindo || undefined} aria-hidden="true">
+    <div className="rv-mesa-dados-overlay" data-saindo={saindo || undefined} data-oculto={oculto || undefined} aria-hidden="true">
       <ArenaSobDemanda
         dice={pedido.dice}
         rollToken={pedido.token}
