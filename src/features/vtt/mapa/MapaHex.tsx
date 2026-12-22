@@ -2168,7 +2168,7 @@ export function MapaHex({
       // que o menu contextual já usa pra descobrir o token sob o
       // cursor. Alças de área/rotação e imagens têm gesto próprio: um
       // clique nelas não é "clique no vazio".
-      if (alvo?.closest?.(".rv-token, .rv-objeto[data-selecionavel], .rv-camada-paredes, .rv-area-alca, .rv-token-alca-rotacao, .rv-imagem-cena")) return;
+      if (alvo?.closest?.(".rv-token, .rv-objeto[data-selecionavel], .rv-camada-paredes, .rv-camada-portas, .rv-area-alca, .rv-token-alca-rotacao, .rv-imagem-cena")) return;
       origem = { x: e.clientX, y: e.clientY };
     }
     function aoSoltar(e: PointerEvent) {

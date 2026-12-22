@@ -30,7 +30,7 @@ import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, CircleUserRound, Crosshair, DoorClosed, FilePlus, Hammer, Minimize2 } from "lucide-react";
+import { ChartPie, CircleUserRound, Crosshair, DoorClosed, FilePlus, Hammer, LockKeyhole, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -167,6 +167,7 @@ import { GerenciadorCenas } from "./cenas/GerenciadorCenas";
 import { esquecerCenaVista, gravarCenaVista, lerCenaVista } from "./cenas/modelo";
 import { CartaoTokenHover } from "./shell/CartaoTokenHover";
 import { CartaoObjeto } from "./shell/CartaoObjeto";
+import { useAcessoNaMesa } from "./shell/desafio/useAcessoNaMesa";
 import { useConsoleDaMesa } from "@/features/campanhas/sessao/ConsoleDaMesa";
 import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { CortinaDaMesa } from "@/features/campanhas/global/CortinaDaMesa";
@@ -200,6 +201,7 @@ import "./tema/janelas-f.css";
 import "./tema/janela-dados.css";
 import "./tema/janela-medir-marcar.css";
 import "./tema/gaveta-montar.css";
+import "./tema/desafio-acesso.css";
 import "./tema/janela-anotacoes-areas.css";
 import "./tema/area-compacta.css";
 import "./tema/barras-contextuais.css";
@@ -1473,7 +1475,7 @@ export function VttClient({
   useEffect(() => {
     if (!verComoId) return;
     const ouvir = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || document.querySelector('[aria-modal="true"]')) return;
+      if (e.key !== "Escape" || document.querySelector('[aria-modal="true"], .da-janela, [data-testid="acesso-cartao"]')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       setVerComoId(null);
@@ -6980,6 +6982,53 @@ export function VttClient({
       || (!!token?.characterId && controlledCharacterIds.includes(token.characterId));
   }, [ehNarrador, tokenPorId, controlledCharacterIds]);
 
+  /** Usa a porta no jogo. O desfazer passa por aqui também, com as mesmas regras de quem pede. */
+  const usarPorta = async (id: string, estado: EstadoPorta): Promise<{ ok: boolean; erro?: string }> => {
+    // Longe demais se sabe aqui, sem a porta fechar e reabrir na tela.
+    const porta = portasCena.find((p) => p.abertura.id === id);
+    const lugares = (estadoCenaRef.current?.tokens ?? []).filter((t) => podeMoverToken(t.id)).map((t) => ({ q: t.q + t.offsetQ, r: t.r + t.offsetR }));
+    if (!ehNarrador && porta && !portaAoAlcance(porta, lugares)) return { ok: false, erro: "A porta está fora do alcance." };
+    // O servidor mede pela posição gravada: o movimento em curso termina antes.
+    await filaDoToken.assentar();
+    return paredesCena.usarPorta(id, estado);
+  };
+  const usarPortaRef = useRef(usarPorta);
+  usarPortaRef.current = usarPorta;
+
+  const usarPortaComHistorico = useCallback(async (id: string, estado: EstadoPorta) => {
+    const estadoAtual = () => {
+      const a = paredesCena.aberturasRef.current.find((x) => x.id === id);
+      return a ? a.estado ?? "fechada" : null;
+    };
+    const antes = estadoAtual();
+    const r = await usarPortaRef.current(id, estado);
+    if (!r.ok || !usuarioId || antes === null || antes === estado) return r;
+    const aplicar = async (valor: EstadoPorta) => {
+      const atual = estadoAtual();
+      if (atual === null || atual === valor) return;
+      const x = await usarPortaRef.current(id, valor);
+      setErroAcao(x.ok ? null : x.erro ?? "A porta não mudou.");
+    };
+    executarComando({
+      rotulo: "Usar porta",
+      autorId: usuarioId,
+      executar: () => aplicar(estado),
+      desfazer: () => aplicar(antes),
+    });
+    return r;
+  }, [paredesCena.aberturasRef, executarComando, usuarioId]);
+
+  // ── Desafio de Acesso ──────────────────────────────────────────
+  const operadoresDaPorta = useMemo(() => (verComo ? [verComo] : (estadoCena?.tokens ?? []).filter((t) => podeMoverToken(t.id)))
+    .map((t) => ({ id: t.id, sigla: t.sigla || t.nome.slice(0, 3).toUpperCase(), q: t.q + t.offsetQ, r: t.r + t.offsetR })),
+  [verComo, estadoCena?.tokens, podeMoverToken]);
+  const acesso = useAcessoNaMesa({
+    campaignId, sceneId: estadoCena?.cena.id ?? null, narrador: ehNarrador && !vistaDeJogador,
+    portas: portasMostradas, paredes: paredesCena, operadores: operadoresDaPorta, preferido: selecionadoId,
+    naTela: (centro) => mundoParaTela(axialParaMundo(centro, TAM)), assentar: () => filaDoToken.assentar(),
+    marcadores, usarPorta: usarPortaComHistorico, onErro: setErroAcao,
+  });
+
   // ── Undo/redo ──────────────────────────────────────────────────
   // `comando.desfazer()`/`executar()` são efeitos colaterais reais
   // (chamam Server Actions, que chamam `setEstadoCena`/`setErroAcao`) —
@@ -7534,16 +7583,9 @@ export function VttClient({
             } : null}
             portas={!montarAtivo ? {
               portas: portasMostradas, narrador: ehNarrador && !vistaDeJogador,
-              onUsar: async (id, estado) => {
-                // Longe demais se sabe aqui, sem a porta fechar e reabrir na tela.
-                const porta = portasCena.find((p) => p.abertura.id === id);
-                const lugares = (estadoCenaRef.current?.tokens ?? []).filter((t) => podeMoverToken(t.id)).map((t) => ({ q: t.q + t.offsetQ, r: t.r + t.offsetR }));
-                if (!ehNarrador && porta && !portaAoAlcance(porta, lugares)) return { ok: false, erro: "A porta está fora do alcance." };
-                // O servidor mede pela posição gravada: o movimento em curso termina antes.
-                await filaDoToken.assentar();
-                return paredesCena.usarPorta(id, estado);
-              },
-              onMenu: (id, x, y) => setMenuPorta({ id, x, y }),
+              desafios: acesso.desafios, onAcessar: acesso.acessar,
+              onUsar: usarPortaComHistorico,
+              onMenu: (id, x, y) => { acesso.dispensar(id); setMenuPorta({ id, x, y }); },
             } : null}
             conferir={montarAtivo ? {
               paredes: paredesCena.paredes, aberturas: paredesCena.aberturas,
@@ -8092,6 +8134,8 @@ export function VttClient({
           ) : null;
         })()}
 
+        {!montarAtivo && acesso.camada}
+
         {/* CATÁLOGO. `versaoExterna` é a revisão da cena ABERTA: quando
             ela muda, foi `set_vtt_scene_config` (renomear pela janela de
             Configurações, ou camadas) — e o cartão dela no catálogo
@@ -8217,7 +8261,7 @@ export function VttClient({
         itens={(() => {
           const ab = paredesCena.aberturas.find((a) => a.id === menuPorta?.id);
           if (!ab) return [];
-          const por = (estado: EstadoPorta) => () => { setMenuPorta(null); void paredesCena.usarPorta(ab.id, estado); };
+          const por = (estado: EstadoPorta) => () => { setMenuPorta(null); void usarPortaComHistorico(ab.id, estado).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "A porta não mudou."); }); };
           const e = ab.estado ?? "fechada";
           return [
             e === "aberta"
@@ -8226,8 +8270,10 @@ export function VttClient({
             e === "trancada"
               ? { id: "destrancar", rotulo: "Destrancar", icone: <Unlock size={14} />, onSelecionar: por("fechada"), separadorAntes: true }
               : { id: "trancar", rotulo: "Trancar", icone: <Lock size={14} />, onSelecionar: por("trancada"), separadorAntes: true },
+            { id: "desafio", rotulo: "Desafio de Acesso", icone: <LockKeyhole size={14} />, onSelecionar: () => { setMenuPorta(null); acesso.abrirNarrador(ab.id); } },
             e === "secreta"
-              ? { id: "revelar", rotulo: "Revelar aos jogadores", icone: <Eye size={14} />, onSelecionar: por("fechada") }
+              // Revelada, a porta com desafio aparece trancada: destrancada, o desafio não valeria.
+              ? { id: "revelar", rotulo: "Revelar aos jogadores", icone: <Eye size={14} />, onSelecionar: por(acesso.desafios.get(ab.id)?.superado === false ? "trancada" : "fechada") }
               : { id: "esconder", rotulo: "Esconder dos jogadores", icone: <EyeOff size={14} />, onSelecionar: por("secreta") },
           ];
         })()}

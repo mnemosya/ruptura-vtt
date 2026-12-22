@@ -16,6 +16,7 @@ import { handoutsDaMesa, meusHandouts, pinosDaCena } from "@/lib/campaign/handou
 import { assinarImagensAction, lerAvatarAssinadoAction, lerImagensCenaAction } from "@/lib/vtt/imageActions";
 import { lerAnotacoesAction } from "../acoes/annotationActions";
 import { lerMarcadoresAction } from "../acoes/marcadoresActions";
+import { lerDesafiosAction } from "../acoes/desafioActions";
 import { lerExploradoAction, lerParedesAction } from "../acoes/paredeActions";
 import {
   lerCenaAction, lerTrilhaDaMesaAction, listarPersonagensAction, obterControleAction, obterUsuarioAtualAction,
@@ -44,6 +45,7 @@ export const LEITURAS = {
   cena: (campaignId: string, sceneId: string) => lerCenaAction({ campaignId, sceneId }),
   imagensDaCena: (campaignId: string, sceneId: string) => lerImagensCenaAction(campaignId, sceneId),
   paredes: (campaignId: string, sceneId: string) => lerParedesAction({ campaignId, sceneId }),
+  desafios: (campaignId: string, sceneId: string) => lerDesafiosAction({ campaignId, sceneId }),
   explorado: (campaignId: string, sceneId: string) => lerExploradoAction({ campaignId, sceneId }),
   anotacoes: (campaignId: string, sceneId: string) => lerAnotacoesAction({ campaignId, sceneId }),
   pinos: (campaignId: string, sceneId: string) => pinosDaCena(campaignId, sceneId),

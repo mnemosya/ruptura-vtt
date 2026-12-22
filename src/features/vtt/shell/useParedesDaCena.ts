@@ -26,6 +26,8 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
   const [paredesVisiveis, setParedesVisiveis] = useState(true);
   /** Cena cuja primeira leitura já chegou. Antes disso não se sabe se a visão está ligada. */
   const [carregadoDe, setCarregadoDe] = useState<string | null>(null);
+  /** Sobe quando um desafio de acesso muda: ele usa este mesmo canal (`useDesafiosDaCena`). */
+  const [versaoDesafios, setVersaoDesafios] = useState(0);
   /** Células já vistas pelo grupo, como "q,r". */
   const [explorado, setExplorado] = useState<ReadonlySet<string>>(() => new Set());
   const exploradoRef = useRef(explorado);
@@ -96,6 +98,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
     let primeira = true;
     const canal = client?.channel(`campaign:${campaignId}:scene:${sceneId}:vtt:walls-changed`, { config: { private: true } })
       .on("broadcast", { event: "walls_changed" }, () => { void reler(); })
+      .on("broadcast", { event: "access_changed" }, () => setVersaoDesafios((v) => v + 1))
       .on("broadcast", { event: "explored_changed" }, (msg: { payload?: { esquecer?: boolean; celulas?: unknown } }) => {
         const p = msg.payload;
         if (p?.esquecer) { ++leituraExploradoRef.current; setExplorado(new Set()); return; }
@@ -114,7 +117,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
         if (primeira) primeira = false;
-        else { void reler(); void relerExplorado(); } // reconexão: recupera o que passou
+        else { void reler(); void relerExplorado(); setVersaoDesafios((v) => v + 1); } // reconexão: recupera o que passou
       });
     void reler(true);
     void relerExplorado(true);
@@ -165,6 +168,13 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
       return { ok: false as const, erro: "Falha de rede." };
     }
   }, [campaignId, sceneId]);
+
+  /** Estado de porta mudado pelo desafio de acesso. Sem `revision`, ainda falta o servidor confirmar. */
+  const aplicarPorta = useCallback((id: string, estado: EstadoPorta, revision: number | null) => {
+    ++leituraRef.current;
+    setAberturas((l) => l.map((a) => (a.id === id && (revision === null || a.revision <= revision)
+      ? { ...a, estado, revision: revision ?? a.revision } : a)));
+  }, []);
 
   const esquecerExplorado = useCallback(async () => {
     if (!sceneId) return { ok: false as const, erro: "Cena indisponível." };
@@ -297,7 +307,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
 
   return {
     paredes, paredesRef, aberturas, aberturasRef, barreiras, janelas, trechos, erro, visaoLigada, definirVisao,
-    explorado, marcarExplorado, esquecerExplorado, usarPorta, paredesVisiveis, definirParedesVisiveis,
+    explorado, marcarExplorado, esquecerExplorado, usarPorta, aplicarPorta, versaoDesafios, paredesVisiveis, definirParedesVisiveis,
     carregado: !!sceneId && carregadoDe === sceneId,
     criar, atualizar, remover, criarAbertura, atualizarAbertura, removerAbertura, reler,
   };

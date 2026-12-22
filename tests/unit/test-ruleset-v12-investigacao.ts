@@ -6,13 +6,15 @@ import {
   attemptAccessV12,
   canStartAccessAction,
   createAccessChallengeV12,
+  formatAccessCode,
+  parseAccessCode,
   endAccessActionV12,
   startAccessActionV12,
   type AccessChallengeV12,
 } from "../../src/lib/rulesetV12";
 
 /**
- * Desafio de Acesso e Arrombamento (capítulo 20) + coerência das
+ * Desafio de Acesso (livro 1.5, capítulo 19) e Arrombamento + coerência das
  * transcrições de Investigação e Conflitos Sociais. Nada é publicado.
  */
 
@@ -41,8 +43,8 @@ assert.deepEqual([0, 1, 2, 3, 4, 5].map((n) => accessAttemptsPerAction(n)), [1, 
 assert.equal(accessAttemptsPerAction(3, 1), 3, "Auxílio concede uma tentativa adicional.");
 
 // Exemplo do livro: Tecnomagia 3, 2d4 Confirmação, Tolerância 3, Código 3–1.
-const fixo = (codigo: number[], leitura: "direcional" | "confirmacao", tolerancia: number): AccessChallengeV12 => ({
-  faces: 4, codigo, leitura, tolerancia, superado: false, contramedidaDisparada: false, historico: [],
+const fixo = (codigo: number[], leitura: "direcional" | "confirmacao", tolerancia: number, impede = true): AccessChallengeV12 => ({
+  dados: codigo.map(() => 4), codigo, leitura, tolerancia, superado: false, contramedidaDisparada: false, contramedidaImpede: impede, historico: [],
 });
 let d = fixo([3, 1], "confirmacao", 3);
 let acao = startAccessActionV12(d, 3);
@@ -74,7 +76,10 @@ const fim = endAccessActionV12(parcial.desafio, parcial.acao);
 assert.equal(fim.desafio.tolerancia, 0);
 assert.equal(fim.contramedida, true);
 assert.equal(endAccessActionV12(fim.desafio, { tentativasRestantes: 1, encerrada: false }).contramedida, false, "Contramedida não repete.");
-assert.throws(() => startAccessActionV12(fim.desafio, 5), /Tolerância/);
+assert.throws(() => startAccessActionV12(fim.desafio, 5), /Contramedida/);
+const aberto = { ...fim.desafio, contramedidaImpede: false };
+assert.equal(canStartAccessAction(aberto), true, "Alarme ou sinais de violação não impedem novas tentativas.");
+assert.equal(endAccessActionV12(aberto, startAccessActionV12(aberto, 5)).desafio.tolerancia, 0, "Tolerância não passa de 0.");
 t = fixo([1, 1], "confirmacao", 3);
 assert.throws(() => attemptAccessV12(t, { tentativasRestantes: 1, encerrada: false }, [5, 1]), /entre 1 e 4/);
 assert.throws(() => attemptAccessV12(t, { tentativasRestantes: 1, encerrada: false }, [1]), /2 valores/);
@@ -82,6 +87,18 @@ assert.throws(() => attemptAccessV12(t, { tentativasRestantes: 1, encerrada: fal
 // Código secreto dentro do intervalo.
 const gerado = createAccessChallengeV12({ codigo: "3d6", leitura: "direcional", tolerancia: 4 }, () => 0.999);
 assert.deepEqual(gerado.codigo, [6, 6, 6]);
+
+// Código misto: cada posição tem o intervalo do seu dado.
+assert.deepEqual(parseAccessCode("1d4 + 1d8"), [4, 8]);
+assert.deepEqual(parseAccessCode("2d4+1d10"), [4, 4, 10]);
+assert.throws(() => parseAccessCode("1d4 + x"), /inválido/);
+assert.equal(formatAccessCode([4, 6]), "1d4 + 1d6");
+assert.equal(formatAccessCode([6, 6, 6]), "3d6");
+assert.equal(formatAccessCode([4, 8, 4]), "1d4 + 1d8 + 1d4");
+const misto = createAccessChallengeV12({ codigo: "1d4 + 1d8", leitura: "direcional", tolerancia: 1 }, () => 0.999);
+assert.deepEqual(misto.codigo, [4, 8]);
+assert.equal(attemptAccessV12(misto, startAccessActionV12(misto, 0), [3, 6]).resultado.superado, false);
+assert.throws(() => attemptAccessV12(misto, startAccessActionV12(misto, 0), [6, 3]), /1ª posição aceita valores entre 1 e 4/);
 
 // Arrombamento: 1/2/3 segmentos; falha não regride.
 let porta = { preenchidos: 0, total: 4 };
