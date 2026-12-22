@@ -5,7 +5,7 @@ import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import type { CargaInicial } from "../acoes/cargaCena";
 import type { PontoAxial } from "../dominio/escalaMapa";
-import { type AberturaParede, barreirasDasParedes, type EstadoPorta, type ParedeCena, type TipoAbertura, type TipoTraco } from "../dominio/paredes";
+import { type AberturaParede, barreirasDasParedes, passagensPorJanela, trechosFechados, type EstadoPorta, type ParedeCena, type TipoAbertura, type TipoTraco } from "../dominio/paredes";
 import {
   atualizarAberturaAction, atualizarParedeAction, criarAberturaAction, criarParedeAction, definirParedesVisiveisAction, definirVisaoAction, esquecerExploradoAction,
   lerExploradoAction, lerParedesAction, marcarExploradoAction, usarPortaAction,
@@ -292,9 +292,11 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
   }, [campaignId, sceneId, reler]);
 
   const barreiras = useMemo(() => barreirasDasParedes(paredes, aberturas), [paredes, aberturas]);
+  const janelas = useMemo(() => passagensPorJanela(paredes, aberturas), [paredes, aberturas]);
+  const trechos = useMemo(() => trechosFechados(paredes, aberturas), [paredes, aberturas]);
 
   return {
-    paredes, paredesRef, aberturas, aberturasRef, barreiras, erro, visaoLigada, definirVisao,
+    paredes, paredesRef, aberturas, aberturasRef, barreiras, janelas, trechos, erro, visaoLigada, definirVisao,
     explorado, marcarExplorado, esquecerExplorado, usarPorta, paredesVisiveis, definirParedesVisiveis,
     carregado: !!sceneId && carregadoDe === sceneId,
     criar, atualizar, remover, criarAbertura, atualizarAbertura, removerAbertura, reler,

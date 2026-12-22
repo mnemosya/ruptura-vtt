@@ -8,9 +8,11 @@
  * já têm prova unitária em `tests/unit/test-vtt-animacao.ts`; rodar os
  * dois é o par completo):
  *
- *  1/2. Movimento não salta — em progresso intermediário, o token não
- *       está nem na origem nem no destino.
- *  3.   Rota com curva (arrasto em L) segue o cotovelo, não uma reta.
+ *  1.   Token NA MÃO: a cópia segue o ponteiro, o original fica apagado
+ *       na origem e o hex de destino acende.
+ *  2.   Soltou: o token só assenta (encaixe curto), sem refazer a rota.
+ *  3.   Arrasto em L AO VIVO: quem assiste vê o token no cotovelo
+ *       enquanto a mão está lá, com a distância na ponta.
  *  4/5. Arrasto rápido (poucos `steps` de mouse) ainda produz um
  *       movimento ACEITO pelo servidor — prova indireta de que a rota
  *       enviada foi expandida e é adjacente (senão a migration 0069
@@ -18,18 +20,22 @@
  *  8.   Termina EXATAMENTE no centro do hex de destino.
  *  9.   O eco Realtime da própria ação não reinicia a animação —
  *       posição estável depois de assentar.
- *  10.  Outro cliente (que não iniciou o movimento) reproduz a MESMA
- *       animação via broadcast.
+ *  10.  Outro cliente vê o arrasto ao vivo: o token já está no destino
+ *       antes de a mão soltar, e termina exato nele.
  *  11.  Sem broadcast (mudança direta no banco via service role,
  *       simulando um evento perdido), o eco do banco ainda reconcilia
  *       o destino.
  *  12.  Rejeição do servidor (permissão revogada em pleno arrasto)
  *       devolve o token suavemente à origem, sem persistir nada.
  *  13/14. Undo percorre a rota inversa, redo percorre a original.
- *  15.  Pan continua funcionando durante a animação.
- *  16.  O token animado não inicia outro arrasto.
+ *  15.  Pan continua funcionando logo depois de soltar.
+ *  16.  O token que ainda assenta pode ser pego no ar.
  *  17.  Outro token continua interativo durante a animação do primeiro.
  *  18.  `prefers-reduced-motion` pula direto pro destino.
+ *  1a.  Apertar sem mover já ergue o token; 23. soltar sem mover o desce.
+ *  24.  Visão ligada: ao soltar longe por uma rota em zigue-zague, a luz corre
+ *       com o token sem tremer, e quem assiste só a vê sair depois de soltar.
+ *  22.  Token oculto: nem a rota nem o arrasto ao vivo saem pelo canal.
  *  19.  Uma única escrita no banco por movimento confirmado (revisão
  *       sobe exatamente 1, nunca uma sequência de intermediárias).
  *
@@ -161,6 +167,16 @@ async function limpar() {
 }
 
 /** Lê o `transform="translate(x y)"` do `<g>` do token pela SIGLA, via `page.evaluate` — sem depender de `data-testid` que não existe nesta camada. */
+/** Posição (pixels do mundo) da cópia do token NA MÃO — `null` quando nada está na mão. */
+async function lerMao(page: Page): Promise<{ x: number; y: number } | null> {
+  const t = await page.evaluate(() => {
+    const g = document.querySelector('[data-testid="vtt-token-na-mao"]');
+    return g && g.childElementCount > 0 ? g.getAttribute("transform") : null;
+  });
+  const m = t?.match(/translate\(\s*(-?[\d.e+-]+)[\s,]+(-?[\d.e+-]+)/);
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
+}
+
 async function lerTransformToken(page: Page, sigla: string): Promise<{ x: number; y: number } | null> {
   const transform: string | null = await page.evaluate((sig) => {
     const els = Array.from(document.querySelectorAll(".rv-camada-tokens .rv-token text.rv-token-sigla"));
@@ -302,6 +318,13 @@ async function main() {
   const { page: narradorPage, close: closeNarrador } = await contextoDe(narradorEmail!, narradorSenha!);
   const errosNarrador: string[] = [];
   narradorPage.on("console", (m) => { if (erroRelevante(m)) errosNarrador.push(m.text().slice(0, 400)); });
+  // Tudo o que o navegador do narrador manda pelo Realtime — o critério 22
+  // procura aqui um aviso de movimento de token oculto.
+  const enviadosNarrador: string[] = [];
+  narradorPage.on("websocket", (ws) => ws.on("framesent", (f) => {
+    // O broadcast do Supabase vai em frame binário; evento e conteúdo seguem legíveis como texto.
+    enviadosNarrador.push(typeof f.payload === "string" ? f.payload : Buffer.from(f.payload).toString("utf8"));
+  }));
 
   await narradorPage.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
   await narradorPage.waitForSelector(".rv-ferramentas", { timeout: 15000 });
@@ -479,25 +502,47 @@ async function main() {
       if (box && boxDestino) {
         await narradorPage.mouse.move(box.x, box.y);
         await narradorPage.mouse.down();
+        // APERTOU, JÁ SUBIU: sem mover nada, o token já está na mão,
+        // erguido, no lugar de onde saiu.
+        await narradorPage.waitForTimeout(200);
+        const maoParada = await lerMao(narradorPage);
+        const erguida = await narradorPage.locator('[data-testid="vtt-token-na-mao"].is-erguida').count();
+        registrar(
+          "1a (apertar sem mover: o token já sobe, no lugar)",
+          !!maoParada && perto(maoParada, pOrigemMundo, 0.5) && erguida === 1,
+          `mão=${JSON.stringify(maoParada)}, origem=${JSON.stringify(pOrigemMundo)}, erguida=${erguida}`,
+        );
         await narradorPage.mouse.move(boxDestino.x, boxDestino.y, { steps: 10 });
+        await narradorPage.waitForTimeout(120);
+
+        // TOKEN NA MÃO: a cópia segue o ponteiro guardando o ponto onde
+        // foi pega (o centro da caixa do token não é a âncora: o nome e
+        // as barras ficam embaixo), então fica a menos de meio hex do
+        // destino; o original fica apagado na origem.
+        const mao = await lerMao(narradorPage);
+        const original = await lerTransformToken(narradorPage, tokenNarrador.sigla);
+        const opacidadeOriginal = await narradorPage.evaluate((sig) => {
+          const el = Array.from(document.querySelectorAll(".rv-camada-tokens .rv-token text.rv-token-sigla")).find((e) => e.textContent === sig);
+          return el?.closest(".rv-token")?.getAttribute("opacity") ?? null;
+        }, tokenNarrador.sigla);
+        const destinoAceso = await narradorPage.locator('[data-testid="vtt-destino-arrasto"] path').count();
+        registrar(
+          "1 (na mão: a cópia do token segue o ponteiro, o original fica apagado na origem, o destino acende)",
+          !!mao && perto(mao, pDestinoMundo, TAM * 0.6) && !!original && perto(original, pOrigemMundo, 0.5) && opacidadeOriginal === "0.35" && destinoAceso > 0,
+          `mão=${JSON.stringify(mao)}, original=${JSON.stringify(original)} opacidade=${opacidadeOriginal}, destino aceso=${destinoAceso}`,
+        );
         await narradorPage.mouse.up();
 
-        // Duração esperada: 4 hexes × MS_POR_HEX(110) = 440ms. Amostra a
-        // ~34% — margem generosa dos dois lados (não tão cedo que ainda
-        // esteja perto da origem, não tão tarde que risque já ter
-        // concluído sob uma máquina/CI mais lenta).
-        await narradorPage.waitForTimeout(150);
-        const meio = await lerTransformToken(narradorPage, tokenNarrador.sigla);
-        await narradorPage.waitForTimeout(600); // além da duração + folga de assentamento
+        // ENCAIXE CURTO: quem arrastou já viu o caminho — o token só
+        // assenta dali (140 ms), nunca refaz a rota desde a origem.
+        await narradorPage.waitForTimeout(260);
         const fim = await lerTransformToken(narradorPage, tokenNarrador.sigla);
-
-        const naoEstaNaOrigem = meio && !perto(meio, pOrigemMundo, 3);
-        const naoEstaNoDestino = meio && !perto(meio, pDestinoMundo, 3);
         const terminouExato = fim && perto(fim, pDestinoMundo, 0.5);
+        const maoDepois = await lerMao(narradorPage);
         registrar(
-          "1/2 (movimento reto: posição intermediária não é nem origem nem destino)",
-          !!naoEstaNaOrigem && !!naoEstaNoDestino,
-          `meio=${JSON.stringify(meio)}, origem=${JSON.stringify(pOrigemMundo)}, destino=${JSON.stringify(pDestinoMundo)}`,
+          "2 (soltou: o token assenta no destino em menos de 260 ms e a cópia some)",
+          !!terminouExato && maoDepois === null,
+          `aos 260 ms=${JSON.stringify(fim)}, destino=${JSON.stringify(pDestinoMundo)}, mão=${JSON.stringify(maoDepois)}`,
         );
         registrar("8 (movimento termina EXATAMENTE no centro do hex de destino)", !!terminouExato, `fim=${JSON.stringify(fim)}, destinoEsperado=${JSON.stringify(pDestinoMundo)}`);
 
@@ -531,27 +576,28 @@ async function main() {
       const boxCotovelo = await boxDaCelula(narradorPage, cotovelo);
       const boxDestino3 = await boxDaCelula(narradorPage, destino);
       if (box && boxCotovelo && boxDestino3) {
+        await jogadorPage.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Interagir"]').click();
         await narradorPage.mouse.move(box.x, box.y);
         await narradorPage.mouse.down();
-        // Perna 1: reto até o cotovelo.
+        // Perna 1: reto até o cotovelo — e PARA ali, ainda na mão.
         await narradorPage.mouse.move(boxCotovelo.x, boxCotovelo.y, { steps: 8 });
+        // AO VIVO: quem assiste vê o token chegar ao cotovelo antes de a
+        // mão soltar — não fica parado na origem esperando o fim.
+        await jogadorPage.waitForTimeout(900);
+        const meio = await lerTransformToken(jogadorPage, tokenNarrador2.sigla);
+        const rotuloAlheio = await jogadorPage.locator('[data-testid="vtt-rotulo-arrasto-alheio"]').textContent().catch(() => null);
         // Perna 2: dobra e desce até o destino.
         await narradorPage.mouse.move(boxDestino3.x, boxDestino3.y, { steps: 8 });
         await narradorPage.mouse.up();
-
-        // Duração esperada: 8 hexes × 110ms = 880ms. Amostra por volta
-        // da metade do percurso (perto do cotovelo).
-        await narradorPage.waitForTimeout(420);
-        const meio = await lerTransformToken(narradorPage, tokenNarrador2.sigla);
         await narradorPage.waitForTimeout(700);
 
         const distDoCotovelo = meio ? distancia(meio, pCotoveloMundo) : Infinity;
         // Reta direta origem→destino passaria bem mais longe do cotovelo real.
         const distRetaDiretaDoCotovelo = distanciaPontoReta(pCotoveloMundo, pOrigemMundo, pDestinoMundo);
         registrar(
-          "3 (arrasto em L: posição intermediária segue o cotovelo, não a reta direta)",
-          !!meio && distDoCotovelo < TAM * 2,
-          `meio=${JSON.stringify(meio)}, dist do cotovelo=${distDoCotovelo.toFixed(1)}px (esperado < ${(TAM * 2).toFixed(0)}px), a reta direta passaria a ${distRetaDiretaDoCotovelo.toFixed(1)}px do cotovelo`,
+          "3 (arrasto em L, ao vivo: quem assiste vê o token no cotovelo enquanto a mão está lá, com a distância)",
+          !!meio && distDoCotovelo < TAM * 0.5 && rotuloAlheio === "4 m",
+          `jogador viu=${JSON.stringify(meio)}, dist do cotovelo=${distDoCotovelo.toFixed(1)}px (esperado < ${(TAM * 0.5).toFixed(0)}px; a reta direta passaria a ${distRetaDiretaDoCotovelo.toFixed(1)}px), etiqueta="${rotuloAlheio}"`,
         );
 
         const linhaFinal = await esperarNoBanco<{ q: number; r: number }>(
@@ -606,20 +652,18 @@ async function main() {
     if (box && boxDestino) {
       await narradorPage.mouse.move(box.x, box.y);
       await narradorPage.mouse.down();
-      await narradorPage.mouse.move(boxDestino.x, boxDestino.y, { steps: 10 });
+      // Devagar: um aviso por hex, e quem assiste desliza atrás deles.
+      await narradorPage.mouse.move(boxDestino.x, boxDestino.y, { steps: 40 });
+      await jogadorPage.waitForTimeout(900);
+      const naMaoJogador = await lerTransformToken(jogadorPage, tokD.sigla);
       await narradorPage.mouse.up();
-
-      // Duração esperada 550ms — amostra o cliente que NÃO iniciou o
-      // movimento no meio do percurso.
-      await narradorPage.waitForTimeout(280);
-      const meioJogador = await lerTransformToken(jogadorPage, tokD.sigla);
-      await narradorPage.waitForTimeout(600);
+      await narradorPage.waitForTimeout(700);
       const fimJogador = await lerTransformToken(jogadorPage, tokD.sigla);
 
       registrar(
-        "10 (outro cliente vê a animação em andamento via broadcast, não só o resultado final)",
-        !!meioJogador && !perto(meioJogador, pOrigemMundo, 3) && !perto(meioJogador, pDestinoMundo, 3),
-        `meio (jogador)=${JSON.stringify(meioJogador)}, origem=${JSON.stringify(pOrigemMundo)}, destino=${JSON.stringify(pDestinoMundo)}`,
+        "10 (outro cliente vê o arrasto AO VIVO: o token já está no destino antes de a mão soltar)",
+        !!naMaoJogador && perto(naMaoJogador, pDestinoMundo, TAM * 0.5),
+        `jogador com a mão ainda no ar=${JSON.stringify(naMaoJogador)}, destino=${JSON.stringify(pDestinoMundo)}, origem=${JSON.stringify(pOrigemMundo)}`,
       );
       registrar("10b (outro cliente termina no destino certo)", !!fimJogador && perto(fimJogador, pDestinoMundo, 0.5), `fim (jogador)=${JSON.stringify(fimJogador)}, destinoEsperado=${JSON.stringify(pDestinoMundo)}, origem=${JSON.stringify(pOrigemMundo)}, tokD=${JSON.stringify({ q: tokD.q, r: tokD.r })}, destinoHex=${JSON.stringify(destino)}`);
     } else {
@@ -727,7 +771,7 @@ async function main() {
       registrar("13b (undo: banco e visual voltam pra origem exata)", apUndo?.q === origem.q && apUndo?.r === origem.r && !!fimUndo && perto(fimUndo, pOrigemMundo, 0.5), `banco=(${apUndo?.q},${apUndo?.r}), visual=${JSON.stringify(fimUndo)}`);
 
       // Redo
-      await jogadorPage.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Refazer"]').click();
+      await jogadorPage.keyboard.press("Control+Shift+z");
       await jogadorPage.waitForTimeout(150); // duração esperada do redo: 4 hexes × 110ms = 440ms — margem generosa dos dois lados
       const meioRedo = await lerTransformToken(jogadorPage, siglaJogador);
       await jogadorPage.waitForTimeout(500);
@@ -745,27 +789,30 @@ async function main() {
     }
   }
 
-  // --- 15/16. Pan continua funcionando durante a animação; o token animado não inicia outro arrasto ---
+  // --- 15/16. O token que acabou de assentar pode ser pego no ar; o pan continua funcionando logo depois ---
   {
     await narradorPage.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Interagir"]').click();
-    // A esta altura o critério 13 já recarregou e mexeu no enquadramento
-    // desta sessão. Sem garantir alcance, o arrasto de tokF acontecia no
-    // vazio e o token ficava na origem — e a falha aparecia só no 16b,
-    // como "o token não chega no destino apesar da tentativa de novo
-    // arrasto", culpando a proteção contra arrasto duplo por um
-    // movimento que nunca começou.
     await garantirTokenAlcancavel(narradorPage, tokF.sigla);
     const box = await boxDoToken(narradorPage, tokF.sigla);
-    const destino = { q: tokF.q + 6 * direcaoQSegura(tokF, 6), r: tokF.r };
-    const pDestinoMundo = hexParaPixel(destino, TAM);
+    const dir = direcaoQSegura(tokF, 6);
+    const destino = { q: tokF.q + 6 * dir, r: tokF.r };
+    const destino2 = { q: destino.q - 2 * dir, r: tokF.r };
+    const pDestino2Mundo = hexParaPixel(destino2, TAM);
     const boxDestino = await boxDaCelula(narradorPage, destino);
-    if (box && boxDestino) {
+    const boxDestino2 = await boxDaCelula(narradorPage, destino2);
+    if (box && boxDestino && boxDestino2) {
       await narradorPage.mouse.move(box.x, box.y);
       await narradorPage.mouse.down();
       await narradorPage.mouse.move(boxDestino.x, boxDestino.y, { steps: 10 });
       await narradorPage.mouse.up();
+      // Na hora, ainda assentando: pega de novo e leva duas casas de volta.
+      await narradorPage.mouse.down();
+      await narradorPage.mouse.move(boxDestino2.x, boxDestino2.y, { steps: 6 });
+      const pegou = (await lerMao(narradorPage)) !== null;
+      await narradorPage.mouse.up();
+      registrar("16 (pegar no ar: o token que ainda assentava volta pra mão)", pegou, `cópia na mão durante o segundo gesto=${pegou}`);
 
-      // Mid-animação (duração esperada 660ms): pan por botão direito.
+      // Pan por botão direito logo depois de soltar.
       const gAntes = await narradorPage.locator("svg.rv-mapa > g").getAttribute("transform");
       const centro = { x: 640, y: 475 };
       await narradorPage.mouse.move(centro.x, centro.y);
@@ -774,33 +821,18 @@ async function main() {
       await narradorPage.mouse.up({ button: "right" });
       await narradorPage.waitForTimeout(50);
       const gDepois = await narradorPage.locator("svg.rv-mapa > g").getAttribute("transform");
-      registrar("15 (pan continua funcionando com uma animação de token em andamento)", gAntes !== gDepois, `antes="${gAntes}" depois="${gDepois}"`);
+      registrar("15 (pan continua funcionando logo depois de soltar um token)", gAntes !== gDepois, `antes="${gAntes}" depois="${gDepois}"`);
 
-      // Ainda em animação: tenta iniciar um NOVO arrasto no MESMO token — não deve criar preview de rota nenhum.
-      const boxAgora = await boxDoToken(narradorPage, tokF.sigla);
-      if (boxAgora) {
-        await narradorPage.mouse.move(boxAgora.x, boxAgora.y);
-        await narradorPage.mouse.down();
-        await narradorPage.mouse.move(boxAgora.x + 60, boxAgora.y + 30, { steps: 4 });
-        const temPreviewIndevido = (await narradorPage.locator(".rv-camada-rota-preview").count()) > 0;
-        await narradorPage.mouse.up();
-        registrar("16 (token animado não inicia outro arrasto — sem preview de rota novo)", !temPreviewIndevido, `preview presente=${temPreviewIndevido}`);
-      } else {
-        registrar("16 (token animado não inicia outro arrasto)", false, "token sem bounding box em voo");
-      }
-
-      const linhaFinal = await esperarNoBanco<{ q: number; r: number }>(
-        tokF.id, "q,r", (l) => l?.q === destino.q && l?.r === destino.r);
-      // Banco e tela pousam em instantes diferentes — esperar um não
-      // espera o outro. Este critério afirma sobre os dois.
-      const fimVisual = await esperarVisual(narradorPage, tokF.sigla, pDestinoMundo, 0.5);
+      const linhaFinal = await esperarNoBanco<{ q: number; r: number; revision: number }>(
+        tokF.id, "q,r,revision", (l) => l?.q === destino2.q && l?.r === destino2.r);
+      const fimVisual = await esperarVisual(narradorPage, tokF.sigla, pDestino2Mundo, 0.5);
       registrar(
-        "16b (apesar da tentativa de novo arrasto, o token chega no destino original certo)",
-        linhaFinal?.q === destino.q && linhaFinal?.r === destino.r && !!fimVisual && perto(fimVisual, pDestinoMundo, 0.5),
-        `banco=(${linhaFinal?.q},${linhaFinal?.r}) esperado=(${destino.q},${destino.r}), visual=${JSON.stringify(fimVisual)} esperadoPx=${JSON.stringify(pDestinoMundo)}`,
+        "16b (os dois gestos valem: o token fica no destino do segundo, duas escritas no banco)",
+        linhaFinal?.q === destino2.q && linhaFinal?.r === destino2.r && linhaFinal?.revision === tokF.revision + 2 && !!fimVisual && perto(fimVisual, pDestino2Mundo, 0.5),
+        `banco=(${linhaFinal?.q},${linhaFinal?.r}) rev ${tokF.revision}→${linhaFinal?.revision}, esperado=(${destino2.q},${destino2.r}), visual=${JSON.stringify(fimVisual)}`,
       );
     } else {
-      registrar("15/16 (pan + arrasto bloqueado durante animação)", false, "token/célula sem bounding box");
+      registrar("15/16 (pegar no ar + pan)", false, "token/célula sem bounding box");
     }
   }
 
@@ -1041,6 +1073,130 @@ async function main() {
     await browserReduzido.close();
   }
 
+  // --- 22. Token OCULTO: o narrador move, mas nem a rota nem o arrasto ao vivo saem pelo canal da campanha ---
+  {
+    const { data: tokCAtual } = await admin.from("vtt_tokens").select("id,sigla,q,r,revision").eq("id", tokC.id).maybeSingle();
+    await admin.from("vtt_tokens").update({ visivel: false }).eq("id", tokC.id);
+    // O eco do banco marca o token como oculto nesta tela; sem ele, a tela ainda o tem por visível.
+    await narradorPage.locator(`.rv-camada-tokens .rv-token.is-oculto[data-token-id="${tokC.id}"]`).waitFor({ state: "attached", timeout: 15000 });
+    await garantirTokenAlcancavel(narradorPage, tokCAtual!.sigla);
+    const box = await boxDoToken(narradorPage, tokCAtual!.sigla);
+    const destino = { q: tokCAtual!.q - 2, r: tokCAtual!.r };
+    const boxDestino = await boxDaCelula(narradorPage, destino);
+    if (box && boxDestino) {
+      const desde = enviadosNarrador.length;
+      await narradorPage.mouse.move(box.x, box.y);
+      await narradorPage.mouse.down();
+      await narradorPage.mouse.move(boxDestino.x, boxDestino.y, { steps: 10 });
+      await narradorPage.mouse.up();
+      const apos = await esperarNoBanco<{ q: number; r: number }>(tokC.id, "q,r", (l) => l?.q === destino.q && l?.r === destino.r);
+      await narradorPage.waitForTimeout(400);
+      const vazou = enviadosNarrador.slice(desde).filter((f) => f.includes(tokC.id) && /token_move|token_drag/.test(f));
+      // Controle: o mesmo canal ainda transmitiu movimentos de token visível nesta sessão.
+      const controle = enviadosNarrador.slice(0, desde).some((f) => f.includes("token_move"));
+      registrar(
+        "22 (token oculto: o movimento vale, mas nenhum aviso com a rota ou o arrasto sai pelo canal)",
+        apos?.q === destino.q && apos?.r === destino.r && vazou.length === 0 && controle,
+        `banco=(${apos?.q},${apos?.r}) esperado=(${destino.q},${destino.r}), avisos com o token oculto=${vazou.length}, canal transmitia antes=${controle}`,
+      );
+    } else {
+      registrar("22 (token oculto não vai pro canal)", false, "token/célula sem bounding box");
+    }
+  }
+
+  // --- 23. Clique sem mover: sobe no aperto, desce ao soltar, nada vai pro banco ---
+  {
+    await narradorPage.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Interagir"]').click();
+    const { data: antes } = await admin.from("vtt_tokens").select("q,r,revision,sigla").eq("id", tokE.id).single();
+    await garantirTokenAlcancavel(narradorPage, antes!.sigla);
+    const box = await boxDoToken(narradorPage, antes!.sigla);
+    if (box) {
+      await narradorPage.mouse.move(box.x, box.y);
+      await narradorPage.mouse.down();
+      await narradorPage.waitForTimeout(150);
+      const subiu = (await lerMao(narradorPage)) !== null;
+      await narradorPage.mouse.up();
+      await narradorPage.waitForTimeout(300);
+      const desceu = (await lerMao(narradorPage)) === null;
+      const { data: depois } = await admin.from("vtt_tokens").select("q,r,revision").eq("id", tokE.id).single();
+      await narradorPage.keyboard.press("Escape");
+      registrar(
+        "23 (clique sem mover: sobe no aperto, desce ao soltar, nada é gravado)",
+        subiu && desceu && depois?.revision === antes?.revision,
+        `subiu=${subiu}, desceu=${desceu}, revisão ${antes?.revision}→${depois?.revision}`,
+      );
+    } else {
+      registrar("23 (clique sem mover)", false, "token sem bounding box");
+    }
+  }
+
+  // --- 24. Visão ligada: a luz anda junto com o token, sem tremer ---
+  {
+    const { data: aa } = await admin.from("vtt_tokens").select("q,r,sigla").eq("id", tokenJogador.id).single();
+    // Reto na tela é zigue-zague na grade: uma luz que varresse a rota
+    // faria a sombra das paredes ir e voltar.
+    const sobe = aa!.r >= 6 ? -1 : 1;
+    const destino = { q: aa!.q - 2 * sobe, r: aa!.r + 4 * sobe };
+    const lado = (r: number, x: number) => ({ q: aa!.q - (r - aa!.r) / 2 + x, r });
+    const meio = aa!.r + 2.5 * sobe;
+    const { error: erroParede } = await admin.from("vtt_walls").insert([
+      [lado(meio, -6), lado(meio, -0.9)], [lado(meio, 0.9), lado(meio, 6)], [lado(aa!.r + sobe, 1.5), lado(aa!.r + sobe, 2)],
+    ].map((pontos) => ({ campaign_id: campaignId, scene_id: sceneId, tipo: "parede", bloqueia_movimento: false, pontos })));
+    // A parede entra pela recarga; a visão, pelo botão do narrador (a carga da cena vem do cache do servidor).
+    await narradorPage.reload({ waitUntil: "networkidle" });
+    await narradorPage.waitForSelector(".rv-ferramentas", { timeout: 15000 });
+    await narradorPage.locator('[data-testid="visao-chip"]').click();
+    await narradorPage.locator('[data-testid="visao-menu"]').getByText("Ligar a visão").click();
+    await narradorPage.waitForSelector('[data-testid="vtt-visao"] canvas', { state: "attached", timeout: 15000 });
+    await jogadorPage.reload({ waitUntil: "networkidle" });
+    await jogadorPage.waitForSelector('[data-testid="vtt-visao"] canvas', { state: "attached", timeout: 15000 });
+    await narradorPage.locator('.rv-ferramentas .rv-ferr-btn[aria-label^="Interagir"]').click();
+    await garantirTokenAlcancavel(narradorPage, aa!.sigla);
+    const box = await boxDoToken(narradorPage, aa!.sigla);
+    const boxDestino = await boxDaCelula(narradorPage, destino);
+    if (box && boxDestino && !erroParede) {
+      await narradorPage.mouse.move(box.x, box.y);
+      await narradorPage.mouse.down();
+      await narradorPage.mouse.move(boxDestino.x, boxDestino.y, { steps: 12 });
+      await narradorPage.waitForTimeout(150);
+      // Grava a luz de cada quadro nas duas telas. Como texto: o tsx embrulha
+      // funções nomeadas num `__name` que não existe na página.
+      const gravar = `(() => {
+        window.__luz = [];
+        const mini = document.createElement("canvas"); mini.width = 40; mini.height = 30;
+        const x = mini.getContext("2d", { willReadFrequently: true });
+        const quadro = () => {
+          const tela = document.querySelector('[data-testid="vtt-visao"] canvas');
+          x.clearRect(0, 0, 40, 30); x.drawImage(tela, 0, 0, 40, 30);
+          const d = x.getImageData(0, 0, 40, 30).data, escuro = [];
+          for (let i = 3; i < d.length; i += 4) escuro.push(d[i]);
+          window.__luz.push([Date.now(), escuro]);
+          requestAnimationFrame(quadro);
+        };
+        requestAnimationFrame(quadro);
+      })()`;
+      await narradorPage.evaluate(gravar);
+      await jogadorPage.evaluate(gravar);
+      await narradorPage.waitForTimeout(400); // o arrasto ao vivo já chegou no jogador
+      const solto = Date.now();
+      await narradorPage.mouse.up();
+      await narradorPage.waitForTimeout(1800);
+      for (const [quem, pagina] of [["quem move", narradorPage], ["quem assiste", jogadorPage]] as const) {
+        const quadros = (await pagina.evaluate("window.__luz")) as [number, number[]][];
+        const r = medirLuz(quadros, solto);
+        registrar(
+          `24 (visão ligada, ${quem}: a luz corre com o token, sem tremer)`,
+          r.mudou > 50 && r.tremem === 0 && r.antesDeSoltar === 0 && r.quadros >= 12 && r.metade < 350 && r.fim < 1000,
+          `${r.mudou} de ${r.pontos} pontos mudaram, ${r.tremem} tremeram, ${r.antesDeSoltar} mudaram antes de soltar, `
+            + `${r.quadros} quadros, metade em ${r.metade} ms, assentou em ${r.fim} ms`,
+        );
+      }
+    } else {
+      registrar("24 (visão ligada: a luz troca sem piscar)", false, `bbox=${!!box}/${!!boxDestino}, parede=${erroParede?.message ?? "ok"}`);
+    }
+    await admin.from("vtt_scenes").update({ visao_ligada: false }).eq("id", sceneId);
+  }
+
   registrar("21 (console limpo — narrador)", errosNarrador.length === 0, JSON.stringify(errosNarrador));
   registrar("21b (console limpo — jogador)", errosJogador.length === 0, JSON.stringify(errosJogador));
 
@@ -1050,6 +1206,39 @@ async function main() {
 
   console.log(`\n${passou} ok, ${falhou} falha(s).`);
   if (falhou > 0) process.exit(1);
+}
+
+/**
+ * O escuro (0 a 255) de cada ponto de uma malha, quadro a quadro. Passar
+ * acende e apaga um ponto uma vez; ir e voltar mais que isso é tremer.
+ */
+function medirLuz(quadros: [number, number[]][], solto: number) {
+  const n = quadros[0][1].length;
+  const r = { pontos: n, mudou: 0, tremem: 0, antesDeSoltar: 0, quadros: 0, metade: 0, fim: 0 };
+  const passos = quadros.map(() => 0);
+  for (let i = 0; i < n; i++) {
+    let base = quadros[0][1][i], sentido = 0, viradas = 0, antes = false, mudou = false;
+    for (let k = 1; k < quadros.length; k++) {
+      const v = quadros[k][1][i], d = v - base;
+      passos[k] += Math.abs(v - quadros[k - 1][1][i]);
+      if (Math.abs(d) < 25) continue; // um décimo do escuro: menos que isso não se vê
+      if (sentido && Math.sign(d) !== sentido) viradas++;
+      sentido = Math.sign(d); base = v; mudou = true;
+      if (quadros[k][0] < solto) antes = true;
+    }
+    if (mudou) r.mudou++;
+    if (viradas > 2) r.tremem++;
+    if (antes) r.antesDeSoltar++;
+  }
+  const total = passos.reduce((a, p) => a + p, 0);
+  let soma = 0;
+  passos.forEach((p, k) => {
+    if (p > total * 0.002) r.quadros++;
+    soma += p;
+    if (!r.metade && soma >= total / 2) r.metade = quadros[k][0] - solto;
+    if (!r.fim && soma >= total * 0.95) r.fim = quadros[k][0] - solto;
+  });
+  return r;
 }
 
 /**

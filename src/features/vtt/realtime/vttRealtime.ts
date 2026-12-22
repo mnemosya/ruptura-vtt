@@ -487,6 +487,59 @@ export interface EventoMovimentoToken {
   duracao: number;
 }
 
+/**
+ * ARRASTO AO VIVO — enquanto o token está na mão de alguém, um aviso a
+ * cada troca do hex de chegada (nunca por pixel), pra mesa ver o token
+ * deslizar em vez de ficar parado e depois andar o caminho todo.
+ *
+ * Efêmero como a régua: nada é gravado, e o que os outros veem é só
+ * desenho, pelo tempo do gesto. A posição continua vindo do movimento
+ * final (`token_move` + `move_vtt_token`), que é o que vale.
+ *
+ * Token oculto nunca entra aqui (quem publica filtra): o canal é da
+ * campanha inteira, jogador incluído.
+ */
+export interface EventoArrastoAoVivo {
+  v: 1;
+  campaignId: string;
+  sceneId: string;
+  /** Autodeclarado — serve pra ignorar o próprio eco e agrupar, nunca pra autorizar. */
+  autorId: string;
+  /** Tokens na mão; o primeiro é o que está sob o ponteiro (o líder). */
+  tokenIds: string[];
+  /** Ponta da trilha do líder. `null` = o gesto acabou sem mover: todos voltam pro lugar. */
+  ponta: { q: number; r: number } | null;
+  metros: number;
+  /** `Date.now()` do autor. */
+  ts: number;
+}
+
+/** Sem aviso há mais que isto, quem assiste devolve o token ao lugar (aba fechada no meio do gesto, rede caiu). */
+export const ARRASTO_VALIDADE_MS = 4000;
+
+/** Mesma disciplina da régua: nada vira desenho sem passar por aqui. */
+export function validarPayloadArrasto(bruto: unknown, esperado: { campaignId: string }): EventoArrastoAoVivo | null {
+  if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return null;
+  const p = bruto as Record<string, unknown>;
+  if (p.v !== 1) return null;
+  if (typeof p.campaignId !== "string" || p.campaignId !== esperado.campaignId) return null;
+  if (typeof p.sceneId !== "string" || !REGEX_UUID.test(p.sceneId)) return null;
+  if (typeof p.autorId !== "string" || !REGEX_UUID.test(p.autorId)) return null;
+  if (typeof p.ts !== "number" || !Number.isFinite(p.ts)) return null;
+  if (!Array.isArray(p.tokenIds) || p.tokenIds.length === 0 || p.tokenIds.length > 64) return null;
+  if (!p.tokenIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 64)) return null;
+  const metros = typeof p.metros === "number" && Number.isInteger(p.metros) && p.metros >= 0 && p.metros <= 10000 ? p.metros : null;
+  if (metros === null) return null;
+  let ponta: { q: number; r: number } | null = null;
+  if (p.ponta !== null) {
+    if (typeof p.ponta !== "object" || p.ponta === undefined) return null;
+    const h = p.ponta as Record<string, unknown>;
+    if (typeof h.q !== "number" || !Number.isInteger(h.q) || typeof h.r !== "number" || !Number.isInteger(h.r)) return null;
+    ponta = { q: h.q, r: h.r };
+  }
+  return { v: 1, campaignId: p.campaignId, sceneId: p.sceneId, autorId: p.autorId, tokenIds: p.tokenIds as string[], ponta, metros, ts: p.ts };
+}
+
 function nomeCanalMovimento(campaignId: string): string {
   return `campaign:${campaignId}:vtt:movimento`;
 }
@@ -520,9 +573,16 @@ export function subscribeToVttTokenMovement(params: {
    * cobre. Payload bruto: quem recebe valida.
    */
   onDados: (bruto: unknown) => void;
-}): { publicar: (e: EventoMovimentoToken) => void; publicarDados: (l: LoteDeDados) => void; unsubscribe: () => void } {
+  /** Arrasto ao vivo de outra pessoa — já validado. Também vai no canal do movimento: é a primeira metade dele. */
+  onArrasto?: (e: EventoArrastoAoVivo) => void;
+}): {
+  publicar: (e: EventoMovimentoToken) => void;
+  publicarDados: (l: LoteDeDados) => void;
+  publicarArrasto: (e: EventoArrastoAoVivo) => void;
+  unsubscribe: () => void;
+} {
   const client = getBrowserSupabaseClient();
-  if (!client) return { publicar: () => {}, publicarDados: () => {}, unsubscribe: () => {} };
+  if (!client) return { publicar: () => {}, publicarDados: () => {}, publicarArrasto: () => {}, unsubscribe: () => {} };
 
   const channel: RealtimeChannel = client
     .channel(nomeCanalMovimento(params.campaignId), { config: { private: true } })
@@ -530,11 +590,16 @@ export function subscribeToVttTokenMovement(params: {
       params.onMovimento(payload.payload as EventoMovimentoToken);
     })
     .on("broadcast", { event: "dados" }, (payload) => { params.onDados(payload.payload); })
+    .on("broadcast", { event: "token_drag" }, (payload) => {
+      const e = validarPayloadArrasto(payload.payload, { campaignId: params.campaignId });
+      if (e) params.onArrasto?.(e);
+    })
     .subscribe();
 
   return {
     publicar: (e) => { void channel.send({ type: "broadcast", event: "token_move", payload: e }); },
     publicarDados: (l) => { void channel.send({ type: "broadcast", event: "dados", payload: l }); },
+    publicarArrasto: (e) => { void channel.send({ type: "broadcast", event: "token_drag", payload: e }); },
     unsubscribe: () => { client.removeChannel(channel); },
   };
 }

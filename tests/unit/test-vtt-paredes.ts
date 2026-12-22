@@ -1,5 +1,5 @@
 /**
- * Paredes traçadas: geometria, ímã e passagens fechadas para o aviso de movimento.
+ * Paredes traçadas: geometria, ímã e passagens fechadas para o movimento.
  *
  * Uso: npx tsx tests/unit/test-vtt-paredes.ts
  */
@@ -8,10 +8,11 @@ import { type Hex, hexKey, hexParaPixel } from "../../src/lib/vtt/hex";
 import {
   type AberturaParede, aberturaDeLinha, aberturaSobPonto, barreirasDasParedes, chavePassagem, comprimentoMetros, distanciaMetros, endireitar,
   formatarMetros, imantar, lugarDaAbertura, paredeDeLinha, paredeSobPonto, pontasAbertura, pontosParedeValidos, quadradoSala, retanguloSala,
-  tNoTrecho, type ParedeCena,
+  tNoTrecho, type ParedeCena, ateAParede, centroNaParede, trechosFechados, oQueSegura, passagensPorJanela,
 } from "../../src/features/vtt/dominio/paredes";
-import { bloqueiosNaRota, encontrarMenorCaminhoHex } from "../../src/features/vtt/dominio/pathfindingHex";
-import { iniciarArrastoToken, moverDestino } from "../../src/features/vtt/dominio/arrastoToken";
+import { bloqueiosNaRota, encontrarMenorCaminhoHex, rotaDaPosicaoAtual } from "../../src/features/vtt/dominio/pathfindingHex";
+import { medir } from "../../src/features/vtt/dominio/movimento";
+import { cortarNaParede, iniciarArrastoToken, moverDestino, rotaDoEstadoArrasto, type ContextoArrasto } from "../../src/features/vtt/dominio/arrastoToken";
 import { pegadaPadrao } from "../../src/features/vtt/dominio/pegada";
 
 let passou = 0, falhou = 0;
@@ -75,8 +76,51 @@ const r1 = bloqueiosNaRota([a, b], pegada, terrenoVazio, barL);
 ok("arrasto que cruza a parede avisa", r1.passos[1] === true && r1.celulas.some((c) => hexKey(c) === hexKey(b)));
 const r2 = bloqueiosNaRota([a, h(-1, 1)], pegada, terrenoVazio, barL);
 ok("passo do mesmo lado não avisa", r2.passos[1] === false);
-const arr = moverDestino(iniciarArrastoToken("t", a), b, { terreno: terrenoVazio, ocupados: new Set(), largura: 20, altura: 20, barreiras: barL });
-ok("arrastar através da parede continua possível (consultivo)", arr.rota.length === 2 && arr.passosBloqueados[1] === true);
+// ── a parede segura o token
+const ctxP = (extra: Partial<ContextoArrasto> = {}): ContextoArrasto => ({ terreno: terrenoVazio, ocupados: new Set(), largura: 20, altura: 20, barreiras: barL, ...extra });
+const chaves = (r: readonly Hex[]) => r.map(hexKey).join(" ");
+const arr = moverDestino(iniciarArrastoToken("t", h(-2, 0)), h(3, 0), ctxP());
+ok("arrastar através da parede para nela", chaves(arr.rota) === chaves([h(-2, 0), h(-1, 0), a]) && arr.barrado, chaves(arr.rota));
+ok("parado no mesmo lugar, nada muda", moverDestino(arr, h(3, 0), ctxP()) === arr);
+ok("a porta abriu com a mão parada: segue", (() => { const r = moverDestino(arr, h(3, 0), ctxP({ barreiras: new Set() })); return !r.barrado && r.rota.length === 6; })());
+ok("voltar para o próprio lado solta", !moverDestino(arr, h(-1, 0), ctxP()).barrado);
+const passou1 = moverDestino(iniciarArrastoToken("t", a), h(3, 0), ctxP({ atravessaParede: true }));
+ok("narrador atravessa de propósito, com o aviso", passou1.rota.length === 4 && !passou1.barrado && passou1.passosBloqueados[1]);
+ok("porta que fechou no gesto corta a trilha nela", (() => {
+  const livre = moverDestino(iniciarArrastoToken("t", h(-1, 0)), h(3, 0), ctxP({ barreiras: new Set() }));
+  return chaves(cortarNaParede(livre, ctxP()).rota) === chaves([h(-1, 0), a]) && cortarNaParede(livre, ctxP({ barreiras: new Set() })) === livre;
+})());
+ok("o grupo para junto quando um bate na parede", (() => {
+  const g = moverDestino(iniciarArrastoToken("t", h(-3, 0)), h(3, 0), ctxP({ grupo: [{ deslocamento: h(2, 0), pegada }] }));
+  return g.barrado && chaves(g.rota) === chaves([h(-3, 0), h(-2, 0)]);
+})());
+// A ponta da parede curta: contornar dá, e o atalho da quina não pode religar a passagem.
+const volta = [h(0, 1), b].reduce((e, c) => moverDestino(e, c, ctxP({ barreiras: bar })), iniciarArrastoToken("t", a));
+ok("contorno da ponta da parede não vira atalho por dentro dela", !volta.barrado && chaves(volta.rota) === chaves([a, h(0, 1), b]), chaves(volta.rota));
+
+// Parede passando bem em cima do centro do token.
+const sobre = [parede([toAx(0, -6), toAx(0, 6)])], tSobre = trechosFechados(sobre);
+ok("quem está em cima da parede consegue sair", !moverDestino(iniciarArrastoToken("t", a), b, ctxP({ barreiras: barreirasDasParedes(sobre), sobreParede: (c) => centroNaParede(c, tSobre) })).barrado);
+ok("mas ninguém entra em cima dela", moverDestino(iniciarArrastoToken("t", b), a, ctxP({ barreiras: barreirasDasParedes(sobre), sobreParede: (c) => centroNaParede(c, tSobre) })).barrado);
+
+// ── até onde a mão vai
+const tL = trechosFechados([longa]);
+ok("a mão para na parede", Math.abs(ateAParede(pa, pb, tL) - 0.5) < 1e-9);
+const comFolga = ateAParede(pa, pb, tL, 0.5) * Math.hypot(pb.x - pa.x, pb.y - pa.y);
+ok("com folga, o corpo encosta e o centro fica antes", Math.abs(comFolga - (Math.sqrt(3) / 2 - 0.5)) < 1e-9, comFolga.toFixed(3));
+ok("a folga vale antes de cruzar, sem salto", ateAParede(pa, { x: pa.x + (mm.x - pa.x) * 0.9, y: pa.y }, tL, 0.5) < 1);
+ok("ao longo da parede a folga não segura", ateAParede(pa, { x: pa.x, y: pa.y + 3 }, tL, 0.5) === 1);
+ok("do mesmo lado a mão é livre", ateAParede(pa, hexParaPixel(h(-2, 0), 1), tL) === 1);
+ok("saindo de cima da parede a mão é livre", ateAParede(pa, pb, tSobre) === 1);
+
+// ── o token mudou de lugar durante o gesto
+const mapa = { terreno: terrenoVazio, largura: 20, altura: 20 };
+const fechada = barreirasDasParedes([parede([toAx(mm.x + 8, -50), toAx(mm.x + 8, 50)])]);
+ok("sem passagem, fica onde está", rotaDaPosicaoAtual([h(9, 2), h(10, 2)], h(1, 2), { ...mapa, barreiras: fechada }).length === 1);
+ok("rota que já atravessava segue atravessando", (() => {
+  const [x, y] = [...fechada][0].split("|").map((k) => { const [q, r] = k.split(",").map(Number); return h(q, r); });
+  return !x || !y || rotaDaPosicaoAtual([x, y], h(1, 2), { ...mapa, barreiras: fechada }).length > 1;
+})());
 
 // ── caminho automático contorna quando a parede é curta
 const cam = encontrarMenorCaminhoHex({ origem: h(0, 5), destino: h(1, 5), terreno: terrenoVazio, ocupados: new Set(), largura: 20, altura: 20, barreiras: barreirasDasParedes([parede(curta.pontos.map((p) => ({ q: p.q - 2.5, r: p.r + 5 })))]) });
@@ -115,7 +159,20 @@ ok("porta aberta deixa passar", !barreirasDasParedes([longa], [vaoLonga("aberta"
 ok("porta aberta não abre a parede toda", barreirasDasParedes([longa], [vaoLonga("aberta")]).has(chavePassagem(h(-1, 2), h(0, 2))));
 ok("porta fechada segura", barreirasDasParedes([longa], [vaoLonga("fechada")]).has(chavePassagem(a, b)));
 ok("porta trancada segura", barreirasDasParedes([longa], [vaoLonga("trancada")]).has(chavePassagem(a, b)));
-ok("janela segura o movimento", barreirasDasParedes([longa], [vaoLonga(null, "janela")]).has(chavePassagem(a, b)));
+ok("janela deixa passar", !barreirasDasParedes([longa], [vaoLonga(null, "janela")]).has(chavePassagem(a, b)));
+ok("janela não abre a parede toda", barreirasDasParedes([longa], [vaoLonga(null, "janela")]).has(chavePassagem(h(-1, 2), h(0, 2))));
+const comJanela = passagensPorJanela([longa], [vaoLonga(null, "janela")]);
+const pulo = moverDestino(iniciarArrastoToken("t", h(-1, 0)), h(2, 0), ctxP({ barreiras: barreirasDasParedes([longa], [vaoLonga(null, "janela")]) }));
+const custoDoPulo = (t: typeof terrenoVazio) => rotaDoEstadoArrasto(pulo, t, undefined, comJanela);
+ok("pular a janela conta como terreno difícil", custoDoPulo(terrenoVazio).distanciaTotal === 3 && custoDoPulo(terrenoVazio).custoTotal === 4);
+ok("janela e terreno difícil não se acumulam", custoDoPulo(new Map([[hexKey(b), "dificil"]])).custoTotal === 4);
+ok("a régua cobra o mesmo que o movimento", medir([h(-1, 0), h(2, 0)], terrenoVazio, undefined, comJanela).custo === 4);
+ok("porta aberta não encarece, nem janela em parede que não bloqueia",
+  passagensPorJanela([longa], [vaoLonga("aberta")]).size === 0 && passagensPorJanela([{ ...longa, bloqueiaMovimento: false }], [vaoLonga(null, "janela")]).size === 0);
+const nome = (ab: AberturaParede[], w = longa) => oQueSegura(a, b, trechosFechados([w], ab));
+ok("diz o que está no caminho", nome([]) === "parede" && nome([], { ...longa, tipo: "grade" }) === "grade"
+  && nome([vaoLonga("fechada")]) === "porta" && nome([vaoLonga("trancada")]) === "porta" && nome([vaoLonga("aberta")]) === null);
+ok("porta secreta segura, mas se diz parede", nome([vaoLonga("secreta")]) === "parede" && barreirasDasParedes([longa], [vaoLonga("secreta")]).has(chavePassagem(a, b)));
 // Parede vertical entre as colunas de h(3,2) e h(4,2), de y=0 a y=12; vão em y=3 (t = 0,25).
 const xMeio = (hexParaPixel(h(3, 2), 1).x + hexParaPixel(h(4, 2), 1).x) / 2;
 const corredor = parede([toAx(xMeio, 0), toAx(xMeio, 12)], true, "k");

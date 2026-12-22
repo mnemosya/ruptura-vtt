@@ -17,6 +17,8 @@ export interface FilaDoToken {
   enfileirar<T>(ids: readonly string[], fn: () => Promise<T>): Promise<T>;
   /** Há escrita deste token esperando ou em curso. */
   pendente(id: string): boolean;
+  /** Espera terminar tudo o que está na fila agora (bem ou mal). */
+  assentar(): Promise<void>;
   /** A maior revisão conhecida: a da tela ou a última que o banco devolveu aqui. */
   revisao(id: string, daTela: number): number;
   confirmarRevisao(id: string, revisao: number): void;
@@ -44,6 +46,7 @@ export function criarFilaDoToken(): FilaDoToken {
       return minha;
     },
     pendente: (id) => pendentes.has(id),
+    assentar: () => Promise.allSettled([...pendentes.values()]).then(() => {}),
     revisao: (id, daTela) => Math.max(daTela, revisoes.get(id) ?? 0),
     confirmarRevisao(id, revisao) { revisoes.set(id, Math.max(revisao, revisoes.get(id) ?? 0)); },
     lugar: (id) => lugares.get(id) ?? null,

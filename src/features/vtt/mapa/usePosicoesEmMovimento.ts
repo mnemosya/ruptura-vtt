@@ -1,17 +1,16 @@
 "use client";
 
 /**
- * Posição ao vivo dos tokens que estão andando, para a visão acompanhar a
- * caminhada. `celulas` muda só quando um token troca de célula (quem a lê
- * re-renderiza poucas vezes); `posicaoViva` dá o ponto exato do quadro.
+ * A célula por onde cada token está passando, para ele aparecer ou sumir
+ * na hora certa quando cruza a vista de alguém. Muda só quando um token
+ * troca de célula: quem a lê re-renderiza poucas vezes.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Hex, hexIguais, hexParaPixel, pixelParaHex } from "@/lib/vtt/hex";
-import type { MovimentoVisualToken } from "../dominio/animacaoToken";
+import { fimDoMovimento, type MovimentoVisualToken } from "../dominio/animacaoToken";
 import { criarRastreadorDeMovimento } from "../dominio/posicaoEmMovimento";
 
-type Ponto = { q: number; r: number };
 const NENHUMA: ReadonlyMap<string, Hex> = new Map();
 
 export function usePosicoesEmMovimento(
@@ -19,21 +18,24 @@ export function usePosicoesEmMovimento(
   ativo: boolean,
   /** Também conclui o movimento de quem não está desenhado (fora da vista não há animação que o encerre). */
   onConcluido: (tokenId: string, movementId: string, destino: Hex) => void,
+  /** Tokens sem célula própria: os que enxergam ficam onde a luz deles está (`useLugarDaLuz`). */
+  semCelula: { has(id: string): boolean },
 ) {
   const [rastreador] = useState(criarRastreadorDeMovimento);
   const [celulas, setCelulas] = useState<ReadonlyMap<string, Hex>>(NENHUMA);
-  const vivasRef = useRef(new Map<string, Ponto>());
+  const celulasRef = useRef<ReadonlyMap<string, Hex>>(NENHUMA);
   const onConcluidoRef = useRef(onConcluido);
-  useEffect(() => { onConcluidoRef.current = onConcluido; });
+  const semCelulaRef = useRef(semCelula);
+  useEffect(() => { onConcluidoRef.current = onConcluido; semCelulaRef.current = semCelula; });
 
   useEffect(() => {
+    // Compara antes de chamar: um `setState` que devolve o mesmo valor ainda
+    // redesenha a mesa uma vez.
+    const trocar = (m: ReadonlyMap<string, Hex>) => { celulasRef.current = m; setCelulas(m); };
     const andando = ativo ? movimentos : new Map<string, MovimentoVisualToken>();
     rastreador.manterSo(andando);
-    for (const id of [...vivasRef.current.keys()]) if (!andando.has(id)) vivasRef.current.delete(id);
-    setCelulas((atuais) => {
-      const ficam = [...atuais].filter(([id]) => andando.has(id));
-      return ficam.length === atuais.size ? atuais : new Map(ficam);
-    });
+    const ficam = [...celulasRef.current].filter(([id]) => andando.has(id));
+    if (ficam.length !== celulasRef.current.size) trocar(new Map(ficam));
     if (andando.size === 0) return;
 
     const semMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
@@ -42,19 +44,19 @@ export function usePosicoesEmMovimento(
       const novas = new Map<string, Hex>();
       const prontos: MovimentoVisualToken[] = [];
       for (const [id, mov] of andando) {
-        const p = semMovimento ? { ...mov.destino, concluido: true } : rastreador.posicao(mov, agora);
-        vivasRef.current.set(id, { q: p.q, r: p.r });
+        // Uma mola ao vivo nunca conclui por aqui: quem arrasta ainda não soltou.
+        const p = semMovimento ? { ...fimDoMovimento(mov), concluido: !mov.mola?.aoVivo } : rastreador.posicao(mov, agora);
+        if (p.concluido) prontos.push(mov);
+        if (semCelulaRef.current.has(id)) continue;
         const px = hexParaPixel(p as Hex, 1);
         novas.set(id, pixelParaHex(px.x, px.y, 1));
-        if (p.concluido) prontos.push(mov);
       }
-      setCelulas((atuais) => {
-        const iguais = atuais.size === novas.size && [...novas].every(([id, c]) => {
-          const a = atuais.get(id);
-          return a !== undefined && hexIguais(a, c);
-        });
-        return iguais ? atuais : novas;
+      const atuais = celulasRef.current;
+      const iguais = atuais.size === novas.size && [...novas].every(([id, c]) => {
+        const a = atuais.get(id);
+        return a !== undefined && hexIguais(a, c);
       });
+      if (!iguais) trocar(novas);
       for (const m of prontos) onConcluidoRef.current(m.tokenId, m.movementId, m.destino);
       if (prontos.length < andando.size) raf = requestAnimationFrame(quadro);
     };
@@ -62,6 +64,5 @@ export function usePosicoesEmMovimento(
     return () => cancelAnimationFrame(raf);
   }, [movimentos, ativo, rastreador]);
 
-  const posicaoViva = useCallback((id: string): Ponto | null => vivasRef.current.get(id) ?? null, []);
-  return { celulas, posicaoViva };
+  return celulas;
 }

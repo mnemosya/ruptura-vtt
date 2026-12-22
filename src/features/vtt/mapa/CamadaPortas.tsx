@@ -4,35 +4,65 @@
  * Portas no jogo: um botão redondo no meio de cada porta, com o estado no
  * ícone. Clique abre e fecha. O narrador tranca, destranca e esconde pelo
  * botão direito. Para o jogador, porta trancada balança e diz "Trancada";
- * fora de alcance, diz "Fora de alcance".
+ * fora de alcance, diz "Fora de alcance". O ícone cobre o token encostado
+ * na porta: apertar e arrastar dali leva o token, e a porta não muda.
  *
  * Só fora do Montar — lá a camada de paredes desenha as portas.
  * Tamanhos de TELA: divididos pelo zoom no mundo.
  */
 
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { DoorClosed, DoorClosedLocked, DoorOpen, EyeOff } from "lucide-react";
 import { hexParaPixel, type Hex } from "@/lib/vtt/hex";
 import type { AberturaParede, EstadoPorta } from "../dominio/paredes";
 import type { PortaNoMapa } from "../dominio/visao";
 
+/** Passou disto, em px de tela, é arrasto e não clique. */
+const LIMIAR_PX = 6;
 const CIANO = "#00d4ff";
 const AMBAR = "#ff8a1f";
 const ICONE = { aberta: DoorOpen, fechada: DoorClosed, trancada: DoorClosedLocked, secreta: EyeOff } as const;
 const ROTULO: Record<EstadoPorta, string> = { aberta: "Porta aberta", fechada: "Porta fechada", trancada: "Porta trancada", secreta: "Porta secreta" };
 
-export function CamadaPortas({ portas, narrador, zoom, tam, onUsar, onMenu }: {
+export function CamadaPortas({ portas, narrador, zoom, tam, onUsar, onMenu, onArrastar }: {
   portas: readonly PortaNoMapa[];
   narrador: boolean;
   zoom: number;
   tam: number;
   onUsar: (id: string, estado: EstadoPorta) => Promise<{ ok: boolean; erro?: string }>;
   onMenu: (id: string, clientX: number, clientY: number) => void;
+  /** Arrasto que começou no ícone: leva o token que está embaixo dele, se houver. */
+  onArrastar: (clientX: number, clientY: number, pointerId: number) => void;
 }) {
   const s = 1 / zoom;
   const [aviso, setAviso] = useState<{ id: string; texto: string; n: number } | null>(null);
   const temporizador = useRef<number | null>(null);
   useEffect(() => () => { if (temporizador.current) window.clearTimeout(temporizador.current); }, []);
+
+  const arrastou = useRef(false);
+  const largarRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => largarRef.current?.(), []);
+  const apertar = (e: ReactPointerEvent) => {
+    const { clientX: x, clientY: y, pointerId } = e;
+    largarRef.current?.();
+    arrastou.current = false;
+    const largar = () => {
+      window.removeEventListener("pointermove", mover);
+      window.removeEventListener("pointerup", largar);
+      window.removeEventListener("pointercancel", largar);
+      largarRef.current = null;
+    };
+    const mover = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId || Math.hypot(ev.clientX - x, ev.clientY - y) < LIMIAR_PX) return;
+      arrastou.current = true;
+      largar();
+      onArrastar(x, y, pointerId);
+    };
+    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointerup", largar);
+    window.addEventListener("pointercancel", largar);
+    largarRef.current = largar;
+  };
 
   const avisar = (id: string, texto: string) => {
     setAviso((a) => ({ id, texto, n: (a?.n ?? 0) + 1 }));
@@ -42,6 +72,7 @@ export function CamadaPortas({ portas, narrador, zoom, tam, onUsar, onMenu }: {
 
   const clicar = async (e: ReactMouseEvent, ab: AberturaParede) => {
     e.stopPropagation();
+    if (arrastou.current) { arrastou.current = false; return; }
     const estado = ab.estado ?? "fechada";
     if (!narrador && estado === "trancada") { avisar(ab.id, "Trancada"); return; }
     const r = await onUsar(ab.id, estado === "aberta" ? "fechada" : "aberta");
@@ -60,7 +91,10 @@ export function CamadaPortas({ portas, narrador, zoom, tam, onUsar, onMenu }: {
             <g key={balanca ? `b${aviso.n}` : "p"} className={`rv-porta${balanca ? " is-balanca" : ""}`}
               role="button" aria-label={ROTULO[estado]}
               data-testid="vtt-porta" data-estado={estado} style={{ cursor: "pointer" }}
-              onPointerDown={(e) => { if (e.button === 0 || (e.button === 2 && narrador)) e.stopPropagation(); }}
+              onPointerDown={(e) => {
+                if (e.button === 0 || (e.button === 2 && narrador)) e.stopPropagation();
+                if (e.button === 0) apertar(e);
+              }}
               onClick={(e) => { void clicar(e, ab); }}
               onContextMenu={(e) => {
                 e.preventDefault();

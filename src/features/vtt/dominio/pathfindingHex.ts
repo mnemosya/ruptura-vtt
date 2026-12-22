@@ -64,7 +64,7 @@ export interface BloqueiosNaRota {
   passos: boolean[];
 }
 /** Um passo atravessa parede quando alguma célula da pegada cruza uma passagem fechada. */
-function passoCruzaParede(de: Hex, para: Hex, pegada: Pegada, barreiras: BarreirasHex | undefined): Hex[] {
+export function passoCruzaParede(de: Hex, para: Hex, pegada: Pegada, barreiras: BarreirasHex | undefined): Hex[] {
   if (!barreiras || barreiras.size === 0) return [];
   const antes = projetarPegada(de, pegada);
   return projetarPegada(para, pegada).filter((c, i) => antes[i] && passagemFechada(barreiras, antes[i], c));
@@ -111,7 +111,7 @@ interface ParametrosCaminho {
    * TERRENO. Omitido/`false` = comportamento de sempre (não atravessa).
    */
   ignorarBloqueioTerreno?: boolean;
-  /** Passagens fechadas por paredes — tratadas como o terreno bloqueado: contorna quando dá, atravessa só no modo consultivo. */
+  /** Passagens fechadas por paredes: nunca atravessadas, nem com `ignorarBloqueioTerreno`. */
   barreiras?: BarreirasHex;
 }
 
@@ -205,7 +205,7 @@ export function encontrarMenorCaminhoHex(params: ParametrosCaminho): ResultadoCa
       // pegada nunca é atravessável, mesmo que a ÂNCORA sozinha coubesse.
       const posicao = posicaoDaPegadaValida(viz, pegada, terreno, ocupados, largura, altura, ignorarBloqueioTerreno);
       if (!posicao.valido) continue;
-      if (!ignorarBloqueioTerreno && passoCruzaParede(atual.hex, viz, pegada, barreiras).length) continue;
+      if (passoCruzaParede(atual.hex, viz, pegada, barreiras).length) continue;
 
       const gTentativo = (gScore.get(atualKey) ?? Infinity) + custoDePassoPegada(terreno, posicao.celulas);
       const gExistente = gScore.get(vizKey);
@@ -227,8 +227,10 @@ export function encontrarMenorCaminhoHex(params: ParametrosCaminho): ResultadoCa
 /**
  * Rota de um arrasto, partindo de onde o token está AGORA. Se ele mudou de
  * lugar durante o gesto, o destino escolhido continua valendo: aproveita o
- * trecho que falta quando a posição atual está na rota; senão traça outra
- * (contornando paredes e, sem caminho, em linha reta).
+ * trecho que falta quando a posição atual está na rota; senão traça outra,
+ * contornando as paredes. Com uma parede no meio e sem volta possível, fica
+ * onde está — a não ser que a rota original já atravessasse uma (o narrador
+ * passou de propósito, ou é um desfazer).
  */
 export function rotaDaPosicaoAtual(
   rota: Hex[], atual: Hex,
@@ -237,6 +239,11 @@ export function rotaDaPosicaoAtual(
   if (rota.length === 0 || hexIguais(rota[0], atual)) return rota;
   const destino = rota[rota.length - 1];
   for (let i = rota.length - 1; i >= 0; i--) if (hexIguais(rota[i], atual)) return rota.slice(i);
-  const caminho = encontrarMenorCaminhoHex({ origem: atual, destino, ocupados: new Set(), ...ctx });
-  return caminho.encontrado ? caminho.hexes : hexLinha(atual, destino);
+  for (const ignorarBloqueioTerreno of [false, true]) {
+    const caminho = encontrarMenorCaminhoHex({ origem: atual, destino, ocupados: new Set(), ...ctx, ignorarBloqueioTerreno });
+    if (caminho.encontrado) return caminho.hexes;
+  }
+  const cruza = (r: Hex[]) => r.some((h, i) => i > 0 && passagemFechada(ctx.barreiras, r[i - 1], h));
+  const reta = hexLinha(atual, destino);
+  return cruza(reta) && !cruza(rota) ? [atual] : reta;
 }

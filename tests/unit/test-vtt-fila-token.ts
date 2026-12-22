@@ -23,6 +23,15 @@ function banco() {
     ok("sem fila, o segundo gesto seguido é recusado (o erro que aparecia)", r[0].ok && !r[1].ok);
   }
   {
+    const fila = criarFilaDoToken(), feito: string[] = [];
+    void fila.enfileirar(["a"], async () => { await espera(15); feito.push("a"); });
+    void fila.enfileirar(["b"], async () => { await espera(5); throw new Error("recusado"); }).catch(() => feito.push("b"));
+    await fila.assentar();
+    ok("assentar espera todos os movimentos em curso, até o recusado", feito.includes("a") && feito.includes("b"));
+    await fila.assentar();
+    ok("assentar com a fila vazia não prende", !fila.pendente("a"));
+  }
+  {
     const escrever = banco(), fila = criarFilaDoToken();
     const gesto = () => fila.enfileirar(["a"], async () => {
       const r = await escrever("a", fila.revisao("a", 1));

@@ -25,6 +25,9 @@ export const DURACAO_MAXIMA = 900;
 export const PESO_NORMAL = 1;
 export const PESO_DIFICIL = 1.5;
 
+/** Encaixe de quem soltou o token da mão: curto o bastante para não atrasar a leitura de onde ele ficou. */
+export const DURACAO_ENCAIXE = 140;
+
 /** Curta transição de reconciliação — retração por rejeição, ou troca de rota em pleno voo (concorrência). Fora da faixa normal de propósito: nunca deveria competir com MS_POR_HEX por parecer "um movimento a mais". */
 export const DURACAO_RECONCILIACAO = 200;
 /** Fallback de eco do banco sem broadcast recebido — reta curta, nunca a duração cheia de uma rota desconhecida. */
@@ -128,7 +131,7 @@ export interface MovimentoVisualToken {
   movementId: string;
   /** Id PERSISTIDO do token (`vtt_tokens.id`), não o id demo. */
   tokenId: string;
-  /** Rota expandida, célula a célula, adjacente — a mesma mandada a `move_vtt_token`. */
+  /** Por onde o token passa na tela: célula a célula ou, sem grade, os pontos exatos do caminho. */
   rota: Hex[];
   /** Um peso por segmento — `rota.length - 1` entradas. */
   pesos: number[];
@@ -138,6 +141,29 @@ export interface MovimentoVisualToken {
   duracao: number;
   origem: Hex;
   destino: Hex;
+  /**
+   * ENCAIXE: quem arrastou já viu o caminho na mão, então o token não
+   * refaz a rota — sai de onde a mão largou (pixels do MUNDO) e assenta
+   * no destino em linha reta, em `duracao` ms. Só na tela de quem moveu.
+   */
+  de?: { x: number; y: number };
+  /** Lugar exato dentro da célula de destino: a animação termina onde o token vai ficar, não no centro do hex. */
+  offsetDestino?: { q: number; r: number };
+  /**
+   * MOLA: segue o destino a partir de onde o token está, com a
+   * velocidade que ele já tem, sem passar do ponto. É a tela de quem
+   * assiste a um arrasto ao vivo: cada aviso troca o alvo no meio do
+   * caminho. `resposta` em segundos. `aoVivo`: ao chegar, fica parado
+   * esperando o próximo aviso em vez de dar o movimento por concluído
+   * (a posição só vale quando quem arrasta soltar).
+   */
+  mola?: { resposta: number; aoVivo?: boolean };
+}
+
+/** O ponto exato em que o movimento termina. */
+export function fimDoMovimento(mov: MovimentoVisualToken): { q: number; r: number } {
+  const o = mov.offsetDestino;
+  return o ? { q: mov.destino.q + o.q, r: mov.destino.r + o.r } : mov.destino;
 }
 
 /** `agora` (mesmo relógio de `inicio`, ou seja `performance.now()`) → posição interpolada + se já terminou. */

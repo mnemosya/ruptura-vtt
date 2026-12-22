@@ -287,7 +287,19 @@
      seleção de texto nativa e pinta um highlight azul por cima,
      mesmo o texto não tendo nenhum uso de cópia/seleção aqui. */
   user-select: none; -webkit-user-select: none;
+  /* Toque: sem isto o navegador toma o dedo sobre o mapa como rolagem
+     e cancela o arrasto do token no primeiro movimento. Em peça de
+     dentro do SVG a propriedade não vale (Chrome), então fica aqui. */
+  touch-action: none;
 }
+
+/* TOKEN NA MÃO — a cópia que segue o ponteiro sobe um pouco ao ser
+   pega (escala e sombra) e desce ao assentar. A escala parte da âncora
+   do token, a origem do próprio `<g>`. */
+.rv-mao-peca { transition: transform 130ms cubic-bezier(.23, 1, .32, 1); }
+.rv-mao.is-erguida .rv-mao-peca { transform: scale(1.08); filter: drop-shadow(0 7px 6px rgb(1 6 10 / .55)); }
+.rv-mapa.is-token-na-mao, .rv-mapa.is-token-na-mao * { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .rv-mao-peca { transition: none; } }
 
 /* CENA ATIVA — alinhada ao botão Menu da mesa no topo do trilho. */
 /* CLASSE DUPLICADA — mesma armadilha do `.rv-btn` logo abaixo:

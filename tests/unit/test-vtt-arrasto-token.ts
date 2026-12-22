@@ -17,7 +17,7 @@ import { pegadaPadrao } from "../../src/features/vtt/dominio/pegada";
 import {
   type ContextoArrasto, type EstadoArrasto,
   arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual,
-  recuarAtePosicaoLivre, rotaDoEstadoArrasto, rotaExibida, semMovimento,
+  recuarAtePosicaoLivre, rotaDoEstadoArrasto, rotaExibida, semMovimento, semQuina,
 } from "../../src/features/vtt/dominio/arrastoToken";
 
 let passou = 0;
@@ -375,6 +375,32 @@ function temRepetida(hexes: readonly Hex[]): boolean {
   ok("38 (sem obstáculo, o grupo não muda nada da trilha)",
     caminho(rotaExibida(a)) === "5,5 6,5 7,5" && a.destinoAlcancavel,
     caminho(rotaExibida(a)));
+}
+
+// ── 39: na divisa de duas fileiras, arrastar reto conta a distância reta ──
+{
+  // O cursor alterna entre a fileira de cima e a de baixo a cada passo.
+  const a = arrastar(h(0, 5), [h(1, 4), h(1, 5), h(2, 4), h(2, 5), h(3, 4), h(3, 5)]);
+  const r = rotaExibida(a);
+  ok("39 (serrote na divisa vira linha reta: 3 m, não 6 m)",
+    r.length === 4 && adjacentePassoAPasso(r) && hexIguais(r[r.length - 1], h(3, 5)),
+    caminho(r));
+}
+
+// ── 40: contorno de verdade continua inteiro ──────────────────────
+{
+  const ocupado = new Set([hexKey(h(6, 5))]);
+  const a = arrastar(h(5, 5), [h(5, 4), h(6, 4), h(7, 4), h(7, 5)], ctx(VAZIO, ocupado));
+  const r = rotaExibida(a);
+  ok("40 (desviar de uma criatura não é quina: a trilha não passa por ela)",
+    adjacentePassoAPasso(r) && !r.some((c) => hexIguais(c, h(6, 5))) && hexIguais(r[r.length - 1], h(7, 5)),
+    caminho(r));
+}
+
+// ── 41: semQuina só tira, nunca inventa ───────────────────────────
+{
+  const reta = [h(0, 0), h(1, 0), h(2, 0)];
+  ok("41 (trilha já reta não muda)", caminho(semQuina(reta)) === caminho(reta), caminho(semQuina(reta)));
 }
 
 console.log(`\n${passou} ok, ${falhou} falha(s).`);

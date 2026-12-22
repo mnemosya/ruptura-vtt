@@ -55,7 +55,7 @@ try {
   await clicar(n.page, ator);
   await n.page.locator('.rv-cartao-token').waitFor({ timeout: 10000 });
   await clicar(n.page, alvo, false, "Shift");
-  assert.equal(await n.page.locator('.rv-token.is-sel').count(), 2, "Shift+esquerdo mantém seleção múltipla");
+  assert.equal(await n.page.locator('.rv-token.is-sel:not(.rv-mao *)').count(), 2, "Shift+esquerdo mantém seleção múltipla");
   await n.page.keyboard.press("Escape");
   console.log("ok - clique normal abre status; Shift+esquerdo preserva multisseleção");
   const erroOculto = await j.client.rpc("set_vtt_target", { p_scene_id: cena, p_token_id: oculto, p_selected: true });

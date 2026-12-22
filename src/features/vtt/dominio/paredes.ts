@@ -8,8 +8,8 @@
  *
  * O bloqueio de movimento vira um conjunto de PASSAGENS fechadas entre
  * células vizinhas: a reta entre os dois centros cruza alguma parede que
- * bloqueia. É consultivo como o terreno bloqueado — o arrasto avisa,
- * nunca impede.
+ * bloqueia. O token para na parede; só o narrador atravessa, de propósito
+ * (ver `arrastoToken.ts`). O terreno bloqueado continua só avisando.
  */
 
 import { type Hex, hexKey, hexParaPixel, hexVizinhos, pixelParaHex } from "@/lib/vtt/hex";
@@ -324,9 +324,9 @@ export function aberturaSobPonto(
   return melhor;
 }
 
-/** Só a porta aberta deixa passar; janela e porta fechada seguram o movimento. */
+/** Porta aberta e janela deixam passar (dá para pular a janela); porta fechada segura. */
 export function aberturaDeixaPassar(ab: Pick<AberturaParede, "tipo" | "estado">): boolean {
-  return ab.tipo === "porta" && ab.estado === "aberta";
+  return ab.tipo === "janela" || ab.estado === "aberta";
 }
 
 /** Passagens fechadas pelas paredes que bloqueiam movimento. */
@@ -346,15 +346,29 @@ export function pedacosFechados(vaos: Array<[number, number]>): Array<[number, n
   return out;
 }
 
-export function barreirasDasParedes(paredes: readonly ParedeCena[], aberturas: readonly AberturaParede[] = []): BarreirasHex {
-  const fechadas = new Set<string>();
+/** O que segura o token ali. Porta secreta conta como a parede em que está: o nome não pode entregá-la. */
+export type OQueSegura = TipoTraco | "porta";
+
+/** Pedaço reto de parede que segura o movimento, no plano do mundo com raio 1. */
+export type TrechoFechado = readonly [P, P, OQueSegura];
+
+/** As paredes que bloqueiam movimento, já sem os vãos por onde se passa. */
+export function trechosFechados(paredes: readonly ParedeCena[], aberturas: readonly AberturaParede[] = []): TrechoFechado[] {
+  const trechos: TrechoFechado[] = [];
   const vaosPorParede = new Map<string, Map<number, Array<[number, number]>>>();
+  const portas: TrechoFechado[] = [];
   const porId = new Map(paredes.map((w) => [w.id, w]));
   for (const ab of aberturas) {
     const w = porId.get(ab.paredeId);
-    if (!w || !aberturaDeixaPassar(ab)) continue;
-    const iv = intervaloAbertura(w, ab);
-    if (!iv) continue;
+    const iv = w?.bloqueiaMovimento ? intervaloAbertura(w, ab) : null;
+    if (!w || !iv) continue;
+    if (!aberturaDeixaPassar(ab)) {
+      if (ab.estado === "secreta") continue;
+      const a = mundo(w.pontos[ab.segmento]), b = mundo(w.pontos[ab.segmento + 1]);
+      const em = (t: number): P => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      portas.push([em(iv[0]), em(iv[1]), "porta"]);
+      continue;
+    }
     const porTrecho = vaosPorParede.get(w.id) ?? new Map<number, Array<[number, number]>>();
     porTrecho.set(ab.segmento, [...(porTrecho.get(ab.segmento) ?? []), iv]);
     vaosPorParede.set(w.id, porTrecho);
@@ -367,23 +381,90 @@ export function barreirasDasParedes(paredes: readonly ParedeCena[], aberturas: r
       for (const [t0, t1] of pedacosFechados(vaosPorParede.get(w.id)?.get(i - 1) ?? [])) {
         const a = { x: p0.x + (p1.x - p0.x) * t0, y: p0.y + (p1.y - p0.y) * t0 };
         const b = { x: p0.x + (p1.x - p0.x) * t1, y: p0.y + (p1.y - p0.y) * t1 };
-        // Células perto do pedaço: amostra a cada meia célula e junta as vizinhas.
-        const candidatas = new Map<string, Hex>();
-        const passos = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.5));
-        for (let s = 0; s <= passos; s++) {
-          const c = pixelParaHex(a.x + ((b.x - a.x) * s) / passos, a.y + ((b.y - a.y) * s) / passos, 1);
-          for (const h of [c, ...hexVizinhos(c)]) candidatas.set(hexKey(h), h);
-        }
-        for (const h of candidatas.values()) {
-          const ch = hexParaPixel(h, 1);
-          for (const v of hexVizinhos(h)) {
-            if (cruza(ch, hexParaPixel(v, 1), a, b)) fechadas.add(chavePassagem(h, v));
-          }
-        }
+        trechos.push([a, b, w.tipo]);
+      }
+    }
+  }
+  // A porta fechada vai por cima do próprio pedaço de parede, e na frente da lista: é o nome dela que vale.
+  return [...portas, ...trechos];
+}
+
+export function barreirasDasParedes(paredes: readonly ParedeCena[], aberturas: readonly AberturaParede[] = []): BarreirasHex {
+  return passagensQueCruzam(trechosFechados(paredes, aberturas));
+}
+
+/** Passagens por dentro de uma janela: pular conta como terreno difícil. */
+export function passagensPorJanela(paredes: readonly ParedeCena[], aberturas: readonly AberturaParede[]): BarreirasHex {
+  const porId = new Map(paredes.map((w) => [w.id, w]));
+  return passagensQueCruzam(aberturas.flatMap((ab) => {
+    const w = ab.tipo === "janela" ? porId.get(ab.paredeId) : undefined;
+    const pontas = w?.bloqueiaMovimento ? pontasAbertura(w, ab) : null;
+    return pontas ? [[mundo(pontas[0]), mundo(pontas[1])] as const] : [];
+  }));
+}
+
+function passagensQueCruzam(trechos: readonly (readonly [P, P, ...unknown[]])[]): BarreirasHex {
+  const fechadas = new Set<string>();
+  for (const [a, b] of trechos) {
+    // Células perto do pedaço: amostra a cada meia célula e junta as vizinhas.
+    const candidatas = new Map<string, Hex>();
+    const passos = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.5));
+    for (let s = 0; s <= passos; s++) {
+      const c = pixelParaHex(a.x + ((b.x - a.x) * s) / passos, a.y + ((b.y - a.y) * s) / passos, 1);
+      for (const h of [c, ...hexVizinhos(c)]) candidatas.set(hexKey(h), h);
+    }
+    for (const h of candidatas.values()) {
+      const ch = hexParaPixel(h, 1);
+      for (const v of hexVizinhos(h)) {
+        if (cruza(ch, hexParaPixel(v, 1), a, b)) fechadas.add(chavePassagem(h, v));
       }
     }
   }
   return fechadas;
+}
+
+/**
+ * Até que fração do caminho reto de `de` a `para` dá para ir antes da
+ * primeira parede; 1 = livre. Parede que passa pela própria saída não segura:
+ * quem já está em cima dela tem de poder sair. Com `folga`, para antes: é o
+ * corpo do token encostando, não o centro. De quem saiu de mais perto que
+ * isso, cobra só parte da folga, para não ficar grudado no lugar.
+ */
+export function ateAParede(de: P, para: P, trechos: readonly TrechoFechado[], folga = 0): number {
+  let livre = 1;
+  const rx = para.x - de.x, ry = para.y - de.y;
+  for (const [a, b] of trechos) {
+    const sx = b.x - a.x, sy = b.y - a.y;
+    const den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((a.x - de.x) * sy - (a.y - de.y) * sx) / den;
+    const u = ((a.x - de.x) * ry - (a.y - de.y) * rx) / den;
+    if (t <= 1e-6 || u < -1e-9 || u > 1 + 1e-9) continue;
+    const dist = t * Math.abs(den) / Math.hypot(sx, sy);
+    livre = Math.min(livre, t * (1 - Math.min(folga, dist * 0.8) / dist));
+  }
+  return livre;
+}
+
+/** O primeiro obstáculo no caminho reto de `de` a `para`, ou `null` se está livre. */
+export function oQueSegura(de: Hex, para: Hex, trechos: readonly TrechoFechado[]): OQueSegura | null {
+  const a = hexParaPixel(de, 1), b = hexParaPixel(para, 1);
+  let achado: OQueSegura | null = null, perto = 1;
+  for (const trecho of trechos) {
+    const t = ateAParede(a, b, [trecho]);
+    if (t < perto - 1e-9) { perto = t; achado = trecho[2]; }
+  }
+  return achado;
+}
+
+/** O centro da célula cai exatamente em cima de uma parede. */
+export function centroNaParede(h: Hex, trechos: readonly TrechoFechado[]): boolean {
+  const c = hexParaPixel(h, 1);
+  return trechos.some(([a, b]) => {
+    const sx = b.x - a.x, sy = b.y - a.y, l2 = sx * sx + sy * sy;
+    const t = l2 ? Math.max(0, Math.min(1, ((c.x - a.x) * sx + (c.y - a.y) * sy) / l2)) : 0;
+    return Math.hypot(c.x - a.x - sx * t, c.y - a.y - sy * t) < 1e-4;
+  });
 }
 
 export function passagemFechada(barreiras: BarreirasHex | undefined, de: Hex, para: Hex): boolean {

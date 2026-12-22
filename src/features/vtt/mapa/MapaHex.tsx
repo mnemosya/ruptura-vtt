@@ -22,7 +22,7 @@ import { NOME_VISIBILIDADE } from "@/lib/vtt/visibilidade";
 import { SeloVisibilidade } from "../shell/VisibilidadeToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ORDEM_CENA_PADRAO, type CamadaCenaId } from "../ferramentas/camadasPreferencias";
 import {
   type Hex,
@@ -45,7 +45,7 @@ import {
 import { type TokenApresentacao } from "../dominio/tokenApresentacao";
 import { ehCamadaDeFerramenta } from "../shell/PainelCamadas";
 import { type AnotacaoCena, hexDaAnotacao } from "../dominio/anotacoes";
-import type { BarreirasHex } from "../dominio/paredes";
+import { type BarreirasHex, type TrechoFechado, ateAParede, centroNaParede, oQueSegura } from "../dominio/paredes";
 import { CamadaParedes } from "./CamadaParedes";
 import { semFocoNoClique } from "./focoDoMapa";
 import { CamadaPortas } from "./CamadaPortas";
@@ -81,10 +81,10 @@ export interface CenaMapa {
   objetos: ObjetoCena[];
 }
 import { type MapaTerreno, type Rota, medirEntreCriaturas, pegadaBloqueada, terrenoComCriaturas } from "../dominio/movimento";
-import { type MovimentoVisualToken } from "../dominio/animacaoToken";
+import { DURACAO_ENCAIXE, type MovimentoVisualToken } from "../dominio/animacaoToken";
 import {
   type EstadoArrasto,
-  arrastoDoAcompanhante, iniciarArrastoToken, moverDestino, posicaoVisual, recuarAtePosicaoLivre, rotaDoEstadoArrasto, rotaExibida, semMovimento,
+  arrastoDoAcompanhante, cortarNaParede, iniciarArrastoToken, moverDestino, posicaoVisual, recuarAtePosicaoLivre, rotaDoEstadoArrasto, rotaExibida, semMovimento,
 } from "../dominio/arrastoToken";
 import {
   type Pegada,
@@ -224,6 +224,12 @@ export interface HintMapa {
 
 /** Distância mínima em pixels de tela pra distinguir "clique" de "arraste começando". */
 const LIMIAR_ARRASTO_PX = 6;
+/** Faixa da borda do mapa, em px de tela, onde o token na mão faz o mapa andar. */
+const MARGEM_BORDA_PX = 46;
+/** Velocidade do mapa com o ponteiro colado na borda, em px de tela por segundo. */
+const VEL_BORDA_PX_S = 620;
+/** Sai rápido e assenta — a mesma curva do encaixe do token (`useAnimacaoToken`). */
+const assentar = (t: number) => 1 - Math.pow(1 - t, 5);
 /**
  * Quanto tempo segurando parado até o ping acender — mesma janela que
  * Foundry/Roll20 usam (nem tão curto que dispara num clique comum, nem
@@ -338,14 +344,21 @@ export interface PropsMapaHex {
   /** Paredes no jogo (fora do Montar): o traço à vista, por baixo do escuro. */
   paredesJogo?: Omit<ComponentProps<typeof CamadaParedesJogo>, "tam"> | null;
   /** Portas no jogo (fora do Montar): ícone clicável no meio de cada porta. */
-  portas?: Omit<ComponentProps<typeof CamadaPortas>, "zoom" | "tam"> | null;
+  portas?: Omit<ComponentProps<typeof CamadaPortas>, "zoom" | "tam" | "onArrastar"> | null;
   /** Com a visão ligada: os tokens que o escuro nunca cobre (os da pessoa e os do grupo). */
   tokensAcimaDoEscuro?: ReadonlySet<string>;
   /** Outros do grupo com a visão ligada: token por cima do escuro, seta quando fora da tela. */
   aliados?: { lista: Aliado[]; onIr: (id: string) => void } | null;
   /** Conferir do Montar: frestas e olho de teste. */
   conferir?: Omit<ComponentProps<typeof CamadaConferir>, "zoom" | "tam" | "pontoMundo" | "caixa"> | null;
+  /** Passagens que as paredes fecham: o token arrastado para nelas. */
   barreirasParedes?: BarreirasHex;
+  /** As mesmas paredes como retas: seguram a cópia na mão. */
+  trechosParedes?: readonly TrechoFechado[];
+  /** Passos que pulam uma janela: custam como terreno difícil. */
+  passagensPorJanela?: BarreirasHex;
+  /** Narrador: Alt durante o arrasto passa pelas paredes. */
+  podeAtravessarParede?: boolean;
   anotacoes?: readonly AnotacaoCena[];
   anotacoesSceneId?: string | null;
   anotacaoSelecionadaId?: string | null;
@@ -436,7 +449,12 @@ export interface PropsMapaHex {
    * pousou dentro da célula final — só vem com a grade escondida, e é
    * só desenho. Ausente = encaixa no centro do hex, como sempre foi.
    */
-  onSoltarToken?: (tokenId: string, rota: Rota, offset?: { q: number; r: number }) => void;
+  /**
+   * `encaixe` (opcional): onde o token estava NA MÃO ao ser solto, em
+   * pixels do mundo. Quem arrastou já viu o caminho; o token só assenta
+   * dali até o destino, em vez de refazer a rota.
+   */
+  onSoltarToken?: (tokenId: string, rota: Rota, offset?: { q: number; r: number }, encaixe?: { x: number; y: number }) => void;
   /**
    * Arraste concluído com MAIS DE UM token selecionado — uma rota por
    * token, todas com a mesma forma (ver `arrastoDoAcompanhante`), pra
@@ -444,7 +462,16 @@ export interface PropsMapaHex {
    * desfazer). Sem esta prop o arrasto em grupo não acontece: o gesto
    * continua movendo só o token sob o cursor.
    */
-  onSoltarTokens?: (movimentos: { tokenId: string; rota: Rota }[]) => void;
+  onSoltarTokens?: (movimentos: { tokenId: string; rota: Rota; encaixe?: { x: number; y: number } }[]) => void;
+  /**
+   * Arrasto AO VIVO pra mesa: chamado quando a ponta da trilha troca de
+   * hex (nunca por pixel). `fim: "voltou"` quando o gesto acaba sem mover
+   * (soltou onde pegou, Esc, janela perdeu o foco); `fim: "soltou"` quando
+   * moveu — aí o movimento final já segue pela mesa via `onSoltarToken`.
+   */
+  onArrastoAoVivo?: (e: { tokenIds: string[]; lider: string; ponta: Hex; metros: number } | { fim: "voltou" | "soltou" }) => void;
+  /** Arrastos de OUTRAS pessoas em andamento: a distância aparece na ponta, como no arrasto de quem está aqui. */
+  arrastosAlheios?: readonly { lider: string; ponta: Hex; metros: number }[];
   /** Pintura de terreno: pressão inicial numa célula. */
   onPressCelula?: (h: Hex) => void;
   /** Pintura de terreno: entrada numa célula com o botão ainda pressionado (arrastar pintando). */
@@ -689,6 +716,8 @@ export function MapaHex({
   podeMoverToken,
   onSoltarToken,
   onSoltarTokens,
+  onArrastoAoVivo,
+  arrastosAlheios,
   onPressCelula,
   onEntrarCelulaPintando,
   onSelecionarCaixa,
@@ -713,6 +742,9 @@ export function MapaHex({
   tokensAcimaDoEscuro,
   paredesJogo,
   barreirasParedes,
+  trechosParedes,
+  passagensPorJanela,
+  podeAtravessarParede = false,
   anotacoes,
   anotacoesSceneId,
   anotacaoSelecionadaId,
@@ -858,8 +890,8 @@ export function MapaHex({
     [cena.tokens],
   );
   const medirNoMapa = useCallback(
-    (pontos: Hex[]) => medirEntreCriaturas(pontos, terrenoParaRota, celulasDasCriaturas),
-    [terrenoParaRota, celulasDasCriaturas],
+    (pontos: Hex[]) => medirEntreCriaturas(pontos, terrenoParaRota, celulasDasCriaturas, passagensPorJanela),
+    [terrenoParaRota, celulasDasCriaturas, passagensPorJanela],
   );
 
   /* Espelho de zoom/pan lido DENTRO de `pontoMundo`. Antes a função
@@ -1141,6 +1173,80 @@ export function MapaHex({
     setAcompanhantes([]);
   }, []);
 
+  // ── Token NA MÃO ─────────────────────────────────────────────────
+  // Passado o limiar de clique, uma cópia do próprio token (retrato,
+  // anel, tudo) segue o ponteiro 1:1, guardando o ponto onde foi pego,
+  // e o original fica apagado na origem. A cópia é escrita direto no
+  // DOM, uma vez por quadro, sem React; só a troca de hex (trilha,
+  // destino aceso, distância) passa pelo estado. A trilha segue o
+  // CENTRO do token, não o ponteiro: pegar pela borda não empurra a
+  // conta uma casa pra frente.
+  const [naMao, setNaMao] = useState<string[] | null>(null);
+  const maoRef = useRef<SVGGElement | null>(null);
+  const devolucaoRef = useRef(0);
+  const gestoMaoRef = useRef<{
+    pointerId: number | null;
+    /** Ponteiro em relação ao centro do token, em pixels do mundo. */
+    pega: { x: number; y: number };
+    /** Onde o token estava ao ser pego — é pra lá que ele volta se o gesto não mover nada. */
+    base: { x: number; y: number };
+    pos: { x: number; y: number };
+    cliente: { x: number; y: number };
+    inicio: { x: number; y: number };
+    naMao: boolean;
+    /** Medidas tiradas uma vez, ao passar o limiar: nenhum quadro lê layout. */
+    inversa: DOMMatrix | null;
+    escalaTela: number;
+    rect: DOMRect | null;
+    quadro: number;
+    antes: number;
+    saiuDaBorda: boolean;
+    naBordaDesde: number;
+    /** Alt apertado agora (só o narrador). */
+    atravessa: boolean;
+    /** Passou por uma parede com Alt neste gesto: soltar não desfaz. */
+    atravessou: boolean;
+    /** A parede está segurando a cópia, ou ela ainda está voltando para a mão. */
+    presa: boolean;
+  } | null>(null);
+  const paredesDoArrastoRef = useRef({ barreiras: barreirasParedes, trechos: trechosParedes ?? [], podeAtravessar: podeAtravessarParede });
+  paredesDoArrastoRef.current = { barreiras: barreirasParedes, trechos: trechosParedes ?? [], podeAtravessar: podeAtravessarParede };
+
+  // A cópia nasce quando o token vai pra mão e some quando ele assenta.
+  useLayoutEffect(() => {
+    const camada = maoRef.current;
+    if (!camada) return;
+    camada.replaceChildren();
+    camada.classList.remove("is-erguida");
+    if (!naMao) return;
+    const svg = svgRef.current;
+    const NS = "http://www.w3.org/2000/svg";
+    for (const [i, id] of naMao.entries()) {
+      const original = svg?.querySelector<SVGGElement>(`g.rv-token[data-token-id="${CSS.escape(id)}"]`);
+      if (!original) continue;
+      const copia = original.cloneNode(true) as SVGGElement;
+      for (const a of ["transform", "opacity", "tabindex", "role", "data-token-id", "aria-label"]) copia.removeAttribute(a);
+      copia.setAttribute("aria-hidden", "true");
+      // Na mão vai só o token: alça de girar, anel de seleção, halo de
+      // direção, marca de "pode agir" e nome voltam quando ele assenta.
+      copia.querySelectorAll(".rv-token-alca-rotacao, .rv-token-alca-rotacao-toque, .rv-token-anel-selecao, .rv-token-halo-frontal, .rv-token-apto, .rv-token-nome").forEach((n) => n.remove());
+      const seguidor = i === 0 ? null : acompanhantesRef.current.find((s) => s.tokenId === id);
+      const d = seguidor ? hexParaPixel(seguidor.deslocamento, TAM) : { x: 0, y: 0 };
+      const peca = document.createElementNS(NS, "g");
+      peca.setAttribute("transform", `translate(${d.x} ${d.y})`);
+      const erguer = document.createElementNS(NS, "g");
+      erguer.setAttribute("class", "rv-mao-peca");
+      erguer.append(copia);
+      peca.append(erguer);
+      camada.append(peca);
+    }
+    const g = gestoMaoRef.current;
+    if (g) camada.setAttribute("transform", `translate(${g.pos.x} ${g.pos.y})`);
+    // Um quadro depois, pra subida ter de onde sair.
+    const q = requestAnimationFrame(() => camada.classList.add("is-erguida"));
+    return () => cancelAnimationFrame(q);
+  }, [naMao]);
+
   // Todos os OUTROS tokens são obstáculo pro pathfinding — o projeto
   // não distingue token "atravessável" de "bloqueante" hoje, então
   // trata todos uniformemente (decisão explícita, não uma lacuna). É a
@@ -1193,9 +1299,27 @@ export function MapaHex({
    * alheio junto, e perder o gesto por causa disso seria pior que mover
    * só o que é seu.
    */
-  const iniciarArrasto = useCallback((tokenId: string, origem: Hex, clientX: number, clientY: number): boolean => {
+  const iniciarArrasto = useCallback((tokenId: string, origem: Hex, clientX: number, clientY: number, pointerId?: number): boolean => {
     if (ferramenta !== "interagir") return false;
     if (podeMoverToken && !podeMoverToken(tokenId)) return false;
+    // Um token voltando pra origem é largado ali na hora.
+    if (devolucaoRef.current) { cancelAnimationFrame(devolucaoRef.current); devolucaoRef.current = 0; setNaMao(null); }
+    // Onde o token está DESENHADO agora — no meio de um encaixe não é o
+    // centro do hex, e pegá-lo no ar não pode fazê-lo pular.
+    const no = svgRef.current?.querySelector<SVGGElement>(`g.rv-token[data-token-id="${CSS.escape(tokenId)}"]`);
+    const lido = no?.getAttribute("transform")?.match(/translate\(\s*(-?[\d.e+-]+)[\s,]+(-?[\d.e+-]+)/);
+    const tokDaPega = cena.tokens.find((t) => t.id === tokenId);
+    const base = lido
+      ? { x: Number(lido[1]), y: Number(lido[2]) }
+      : hexParaPixel({ q: origem.q + (tokDaPega?.offset?.q ?? 0), r: origem.r + (tokDaPega?.offset?.r ?? 0) }, TAM);
+    const mundo = pontoMundo(clientX, clientY);
+    gestoMaoRef.current = {
+      pointerId: pointerId ?? null,
+      pega: mundo ? { x: mundo.x - base.x, y: mundo.y - base.y } : { x: 0, y: 0 },
+      base, pos: base, cliente: { x: clientX, y: clientY }, inicio: { x: clientX, y: clientY },
+      naMao: false, inversa: null, escalaTela: 1, rect: null, quadro: 0, antes: 0, saiuDaBorda: false, naBordaDesde: 0,
+      atravessa: false, atravessou: false, presa: false,
+    };
     const emGrupo = onSoltarTokens && (idsSelecionados?.includes(tokenId) ?? false)
       ? cena.tokens.filter((t) => t.id !== tokenId
           && (idsSelecionados?.includes(t.id) ?? false)
@@ -1212,8 +1336,25 @@ export function MapaHex({
     acompanhantesRef.current = seguidores;
     setAcompanhantes(seguidores);
     setArrasto(inicial);
+    // Apertou, já subiu: o token vai pra mão no aperto, antes de andar.
+    // Soltar sem mover o devolve ao lugar (`devolver`).
+    setNaMao([tokenId, ...seguidores.map((s) => s.tokenId)]);
     return true;
-  }, [ferramenta, podeMoverToken, onSoltarTokens, idsSelecionados, cena.tokens]);
+  }, [ferramenta, podeMoverToken, onSoltarTokens, idsSelecionados, cena.tokens, pontoMundo]);
+
+  /** O ícone da porta cobre o token encostado nela: o arrasto que começa ali é do token. */
+  const arrastarTokenSobPorta = (clientX: number, clientY: number, pointerId: number) => {
+    if (cBloqueada("tokens")) return;
+    for (const el of document.elementsFromPoint(clientX, clientY)) {
+      const id = el.closest<SVGGElement>(".rv-token[data-token-id]")?.dataset.tokenId;
+      const t = id ? cena.tokens.find((x) => x.id === id) : undefined;
+      const mov = t && movimentosVisuais?.get(t.id);
+      if (!t || (mov && !mov.de)) continue;
+      if (!iniciarArrasto(t.id, t.pos, clientX, clientY, pointerId)) continue;
+      if (!idsSelecionados?.includes(t.id)) onSelecionarToken(t.id, false);
+      return;
+    }
+  };
 
   // ── Alça de rotação (arrastar no mapa) ────────────────────────────
   // Estado LOCAL a este componente, mesmo espírito de `arrasto`: a
@@ -1632,84 +1773,226 @@ export function MapaHex({
 
   useEffect(() => {
     if (!arrasto) return;
+    // Paredes lidas na hora: uma porta pode abrir ou fechar no meio do gesto.
+    const ctxRota = () => ({
+      barreiras: paredesDoArrastoRef.current.barreiras,
+      sobreParede: (h: Hex) => centroNaParede(h, paredesDoArrastoRef.current.trechos),
+      atravessaParede: gestoMaoRef.current?.atravessa ?? false,
+      terreno: terrenoParaRota, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota,
+    });
+    type Gesto = NonNullable<typeof gestoMaoRef.current>;
+
+    /** Ponto do MUNDO sob o ponteiro, com a matriz medida ao passar o limiar. */
+    function mundoDe(g: Gesto): { x: number; y: number } | null {
+      if (!g.inversa) return pontoMundo(g.cliente.x, g.cliente.y);
+      const p = new DOMPoint(g.cliente.x, g.cliente.y).matrixTransform(g.inversa);
+      const { zoom: z, pan: pa } = zoomPanAtualRef.current;
+      return { x: (p.x - pa.x) / z, y: (p.y - pa.y) / z };
+    }
+
+    /** Estende a trilha até `hex` e avisa a mesa quando a ponta troca de casa. */
+    function irPara(hex: Hex) {
+      const a = arrastoRef.current;
+      if (!a) return;
+      // `pegada` garante que CADA posição candidata valida a pegada
+      // inteira, não só a âncora.
+      const novo = moverDestino(a, hex, ctxRota());
+      if (novo === a) return;
+      const g = gestoMaoRef.current;
+      if (g?.atravessa && novo.passosBloqueados.some(Boolean)) g.atravessou = true;
+      // Síncrono: `soltar()` sempre lê o valor mais recente, mesmo numa
+      // rajada de movimentos no mesmo laço de eventos.
+      arrastoRef.current = novo;
+      setArrasto(novo);
+      const antes = posicaoVisual(a), depois = posicaoVisual(novo);
+      if (onArrastoAoVivo && (!hexIguais(antes, depois) || a.rota.length !== novo.rota.length)) {
+        onArrastoAoVivo({
+          tokenIds: [novo.tokenId, ...acompanhantesRef.current.map((s) => s.tokenId)],
+          lider: novo.tokenId, ponta: depois, metros: novo.rota.length - 1,
+        });
+      }
+    }
+
+    /**
+     * O mapa anda quando a mão encosta na borda — devagar na entrada da
+     * faixa, mais rápido colado nela. Só depois que a mão FOI até lá:
+     * pegar um token que já está perto da borda não sai arrastando o mapa.
+     */
+    function andarNaBorda(g: Gesto, agora: number, dt: number): boolean {
+      if (!onPan || !g.rect) return false;
+      const r = g.rect;
+      const dentro = (d: number) => Math.min(1, Math.max(0, (MARGEM_BORDA_PX - d) / MARGEM_BORDA_PX));
+      const vx = dentro(g.cliente.x - r.left) - dentro(r.right - g.cliente.x);
+      const vy = dentro(g.cliente.y - r.top) - dentro(r.bottom - g.cliente.y);
+      if (!vx && !vy) { g.saiuDaBorda = true; g.naBordaDesde = 0; return false; }
+      const foiAteLa = g.saiuDaBorda
+        || (g.cliente.x - g.inicio.x) * -Math.sign(vx) > 28
+        || (g.cliente.y - g.inicio.y) * -Math.sign(vy) > 28;
+      if (!foiAteLa) return false;
+      if (!g.naBordaDesde) g.naBordaDesde = agora;
+      const partida = Math.min(1, (agora - g.naBordaDesde) / 320);
+      // `onPan` recebe unidades do viewBox; `escalaTela` é px de tela por unidade.
+      const passo = (v: number) => (Math.sign(v) * v * v * VEL_BORDA_PX_S * partida * dt) / (g.escalaTela || 1);
+      onPan(passo(vx), passo(vy));
+      return true;
+    }
+
+    /** Até onde a parede deixa a mão ir, saindo do centro da ponta da trilha. */
+    function segurarNaParede(g: Gesto, mao: { x: number; y: number }): { x: number; y: number } {
+      const a = arrastoRef.current;
+      const { trechos } = paredesDoArrastoRef.current;
+      if (!a || g.atravessa || trechos.length === 0) return mao;
+      const c = hexParaPixel(posicaoVisual(a), TAM);
+      const t = ateAParede({ x: c.x / TAM, y: c.y / TAM }, { x: mao.x / TAM, y: mao.y / TAM }, trechos, 0.62);
+      return t >= 1 ? mao : { x: c.x + (mao.x - c.x) * t, y: c.y + (mao.y - c.y) * t };
+    }
+
+    /** `dt` em segundos. Devolve `true` enquanto a cópia ainda não alcançou o lugar dela. */
+    function pousar(g: Gesto, dt: number): boolean {
+      const p = mundoDe(g);
+      if (!p) return false;
+      const mao = { x: p.x - g.pega.x, y: p.y - g.pega.y };
+      // Onde o token está DE VERDADE, sem arredondar. Com a grade
+      // escondida é isso que decide onde ele para; com a grade à vista
+      // é ignorado. Num ref, não no estado: nada aqui muda o desenho.
+      pontoExatoRef.current = pixelParaHexExato(mao.x, mao.y, TAM);
+      irPara(pixelParaHex(mao.x, mao.y, TAM));
+      // Livre, a cópia é a mão, sem atraso nenhum. Só ao encostar numa
+      // parede e ao se soltar dela é que ela corre atrás, para não pular.
+      const alvo = segurarNaParede(g, mao);
+      if (alvo !== mao) g.presa = true;
+      if (g.presa) {
+        const k = 1 - Math.exp(-dt * 32);
+        g.pos = { x: g.pos.x + (alvo.x - g.pos.x) * k, y: g.pos.y + (alvo.y - g.pos.y) * k };
+        if (Math.hypot(alvo.x - g.pos.x, alvo.y - g.pos.y) < 0.4) { g.pos = alvo; g.presa = alvo !== mao; }
+      } else g.pos = alvo;
+      maoRef.current?.setAttribute("transform", `translate(${g.pos.x} ${g.pos.y})`);
+      return g.pos !== alvo;
+    }
+
+    function quadro(agora: number) {
+      const g = gestoMaoRef.current;
+      if (!g) return;
+      g.quadro = 0;
+      const dt = Math.min(0.05, Math.max(0, (agora - g.antes) / 1000));
+      g.antes = agora;
+      const andou = andarNaBorda(g, agora, dt);
+      const atrasada = pousar(g, dt);
+      if (andou || atrasada) pedirQuadro(g); else g.antes = 0;
+    }
+    function pedirQuadro(g: Gesto) {
+      if (g.quadro) return;
+      if (!g.antes) g.antes = performance.now();
+      g.quadro = requestAnimationFrame(quadro);
+    }
 
     function mover(e: PointerEvent) {
-      const inicioTela = inicioArrastoTelaRef.current;
-      if (inicioTela && !inicioTela.cartaoFechado
-        && Math.hypot(e.clientX - inicioTela.x, e.clientY - inicioTela.y) >= LIMIAR_ARRASTO_PX) {
-        inicioTela.cartaoFechado = true;
-        onFecharCartaoToken();
+      const g = gestoMaoRef.current;
+      if (!g) return;
+      if (g.pointerId === null) g.pointerId = e.pointerId;
+      if (e.pointerId !== g.pointerId) return;
+      g.cliente = { x: e.clientX, y: e.clientY };
+      g.atravessa = e.altKey && paredesDoArrastoRef.current.podeAtravessar;
+      if (!g.naMao) {
+        if (Math.hypot(e.clientX - g.inicio.x, e.clientY - g.inicio.y) < LIMIAR_ARRASTO_PX) return;
+        const svg = svgRef.current;
+        const ctm = svg?.getScreenCTM();
+        const a = arrastoRef.current;
+        if (!svg || !ctm || !a) return;
+        g.naMao = true;
+        g.inversa = ctm.inverse();
+        g.escalaTela = ctm.a;
+        g.rect = svg.getBoundingClientRect();
+        const inicioTela = inicioArrastoTelaRef.current;
+        if (inicioTela && !inicioTela.cartaoFechado) { inicioTela.cartaoFechado = true; onFecharCartaoToken(); }
+        // Com o token na mão, nada embaixo do ponteiro acende nem abre balão.
+        try { svg.setPointerCapture(e.pointerId); } catch { /* segue sem captura */ }
       }
-      const p = pontoMundo(e.clientX, e.clientY);
-      if (!p) return;
-      const hex = pixelParaHex(p.x, p.y, TAM);
-      // Onde o ponteiro está DE VERDADE, sem arredondar. Com a grade
-      // escondida é isso que decide onde o token para; com a grade à
-      // vista é ignorado. Fica num ref, não no estado: nada aqui muda
-      // o que se desenha durante o gesto (a animação é que manda), e
-      // um setState por pointermove seria só custo.
-      pontoExatoRef.current = pixelParaHexExato(p.x, p.y, TAM);
-      setArrasto((a) => {
-        if (!a) return a;
-        // Pathfinding só entre a ponta de `rotaConfirmada` e este hex
-        // — nunca da origem (ver doc de `moverDestino`). `pegada`
-        // garante que CADA posição candidata valida a pegada inteira,
-        // não só a âncora.
-        const novo = moverDestino(a, hex, { terreno: terrenoParaRota, barreiras: barreirasParedes, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota });
-        // Síncrono, dentro do próprio handler — não esperar o efeito
-        // de espelho (que só reflete depois do commit) garante que
-        // `soltar()` sempre leia o valor mais recente, mesmo numa
-        // rajada de pointermove no mesmo laço de eventos.
-        if (novo !== a) arrastoRef.current = novo;
-        return novo;
-      });
+      pedirQuadro(g);
     }
-    function soltar() {
+
+    /** Sem movimento: a cópia desce e volta pra onde o token estava, e então some. */
+    function devolver() {
+      const g = gestoMaoRef.current;
+      gestoMaoRef.current = null;
+      if (g?.quadro) cancelAnimationFrame(g.quadro);
+      const camada = maoRef.current;
+      if (!g || !camada || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) { setNaMao(null); return; }
+      camada.classList.remove("is-erguida");
+      const de = g.pos, para = g.base, t0 = performance.now();
+      const passo = (agora: number) => {
+        const t = Math.min(1, (agora - t0) / DURACAO_ENCAIXE), k = assentar(t);
+        camada.setAttribute("transform", `translate(${de.x + (para.x - de.x) * k} ${de.y + (para.y - de.y) * k})`);
+        if (t < 1) { devolucaoRef.current = requestAnimationFrame(passo); return; }
+        devolucaoRef.current = 0;
+        setNaMao(null);
+      };
+      devolucaoRef.current = requestAnimationFrame(passo);
+    }
+
+    function soltar(e: PointerEvent) {
+      const g = gestoMaoRef.current;
+      if (g && g.pointerId !== null && e.pointerId !== g.pointerId) return;
+      if (g?.quadro) { cancelAnimationFrame(g.quadro); g.quadro = 0; }
+      // O último movimento pode ainda estar esperando o quadro.
+      if (g?.naMao) { g.cliente = { x: e.clientX, y: e.clientY }; pousar(g, 0); }
       const gesto = arrastoRef.current;
       // Gesto que não andou = CLIQUE. É aqui que o clique num token já
       // selecionado dentro de uma seleção múltipla finalmente colapsa
       // a seleção nele — o `pointerdown` adiou essa decisão de
       // propósito, pra não desfazer o grupo antes de saber se era
       // clique ou arrasto.
-      if (gesto && semMovimento(gesto) && acompanhantesRef.current.length > 0) onSelecionarToken(gesto.tokenId, false);
+      if (gesto && !gesto.barrado && semMovimento(gesto) && acompanhantesRef.current.length > 0) onSelecionarToken(gesto.tokenId, false);
       // Soltou em cima de uma criatura: para na última célula livre.
-      const a = gesto && recuarAtePosicaoLivre(gesto, { terreno: terrenoParaRota, barreiras: barreirasParedes, ocupados, largura: cena.largura, altura: cena.altura, pegada: pegadaEmArrasto, grupo: grupoParaRota });
+      const a = gesto && recuarAtePosicaoLivre(g?.atravessou ? gesto : cortarNaParede(gesto, ctxRota()), ctxRota());
       if (a && !semMovimento(a)) {
-        // `rotaDoEstadoArrasto` só lê `a.rota` — dado puro do ESTADO,
-        // sem recalcular nada e sem depender de nenhum valor derivado
-        // de render — então não há a classe de bug de "ref
-        // desatualizado" que existia quando o envio dependia de um
-        // `useMemo` só atualizado no próximo commit. UMA persistência
-        // por gesto: nada é gravado durante o arraste.
-        const rota = rotaDoEstadoArrasto(a, terrenoDoArrasto, pegadaEmArrasto);
-        // Deslocamento sub-célula: a diferença entre onde o ponteiro
-        // largou e o centro da célula onde o token efetivamente parou.
+        // `rotaDoEstadoArrasto` só lê `a.rota` — dado puro do ESTADO.
+        // UMA persistência por gesto: nada é gravado durante o arraste.
+        const rota = rotaDoEstadoArrasto(a, terrenoDoArrasto, pegadaEmArrasto, passagensPorJanela);
+        // Deslocamento sub-célula: a diferença entre onde o token foi
+        // largado e o centro da célula onde ele efetivamente parou.
         // Só quando a GRADE está escondida — com ela à vista, encaixar
         // no hex é o comportamento certo, e é o que a mesa espera.
         const destino = rota.pontos[rota.pontos.length - 1];
         const exato = pontoExatoRef.current;
         const semGrade = (camadas?.grade?.visivel ?? true) === false;
-        const offset = semGrade && a === gesto && exato && destino
+        // Na mesma célula, mas do outro lado da parede: fica no centro.
+        const semParede = () => g?.atravessou || g?.atravessa
+          || ateAParede(hexParaPixel(destino, 1), hexParaPixel(exato!, 1), paredesDoArrastoRef.current.trechos) >= 1;
+        const offset = semGrade && a === gesto && !a.barrado && exato && destino && semParede()
           ? { q: exato.q - destino.q, r: exato.r - destino.r }
           : undefined;
+        const encaixe = g?.naMao ? g.pos : undefined;
         const seguidores = acompanhantesRef.current;
+        onArrastoAoVivo?.({ fim: "soltou" });
         if (seguidores.length > 0 && onSoltarTokens) {
           // Grupo: UMA chamada com todas as rotas, pra quem chama
           // persistir tudo como uma operação só (um item de desfazer,
           // não N). O deslocamento sub-célula fica de fora de
-          // propósito — ele nasce de "onde ESTE ponteiro largou", e não
-          // existe resposta pra isso pros outros tokens do grupo; o
-          // bloco inteiro encaixa na célula.
+          // propósito — ele nasce de "onde ESTE token foi largado", e
+          // não existe resposta pra isso pros outros do grupo; o bloco
+          // inteiro encaixa na célula.
           onSoltarTokens([
-            { tokenId: a.tokenId, rota },
-            ...seguidores.map((seg) => ({
-              tokenId: seg.tokenId,
-              rota: rotaDoEstadoArrasto(arrastoDoAcompanhante(a, seg.tokenId, seg.deslocamento), terrenoDoArrasto, seg.pegada),
-            })),
+            { tokenId: a.tokenId, rota, encaixe },
+            ...seguidores.map((seg) => {
+              const d = hexParaPixel(seg.deslocamento, TAM);
+              return {
+                tokenId: seg.tokenId,
+                rota: rotaDoEstadoArrasto(arrastoDoAcompanhante(a, seg.tokenId, seg.deslocamento), terrenoDoArrasto, seg.pegada, passagensPorJanela),
+                encaixe: encaixe && { x: encaixe.x + d.x, y: encaixe.y + d.y },
+              };
+            }),
           ]);
         } else {
-          onSoltarToken?.(a.tokenId, rota, offset);
+          onSoltarToken?.(a.tokenId, rota, offset, encaixe);
         }
+        // O token de verdade assenta a partir de onde a cópia estava
+        // (`movimentoVisual.de`), no mesmo commit em que ela some.
+        gestoMaoRef.current = null;
+        setNaMao(null);
+      } else {
+        if (g?.naMao) onArrastoAoVivo?.({ fim: "voltou" });
+        devolver();
       }
       encerrarArrasto();
     }
@@ -1719,25 +2002,39 @@ export function MapaHex({
     // ficaria preso: o `pointerup` correspondente nunca chega, e o
     // token seguiria "em arraste" depois do gesto ter morrido.
     function cancelar() {
+      if (gestoMaoRef.current?.naMao) onArrastoAoVivo?.({ fim: "voltou" });
+      devolver();
       encerrarArrasto();
     }
     function tecla(e: KeyboardEvent) {
       if (document.querySelector('[aria-modal="true"]')) return;
       if (elementoEhEditavel(document.activeElement as HTMLElement | null)) return;
-      if (e.key === "Escape") encerrarArrasto();
+      if (e.key === "Escape") cancelar();
+      if (e.key === "Alt") alt(e, true);
     }
+    /** Alt vale na hora, mesmo com a mão parada. */
+    function alt(e: KeyboardEvent, apertado: boolean) {
+      const g = gestoMaoRef.current;
+      if (!g || !paredesDoArrastoRef.current.podeAtravessar) return;
+      e.preventDefault(); // no Windows, Alt sozinho leva o foco ao menu do navegador
+      g.atravessa = apertado;
+      if (g.naMao) pedirQuadro(g);
+    }
+    function soltarTecla(e: KeyboardEvent) { if (e.key === "Alt") alt(e, false); }
 
     window.addEventListener("pointermove", mover);
     window.addEventListener("pointerup", soltar);
     window.addEventListener("pointercancel", cancelar);
     window.addEventListener("blur", cancelar);
     window.addEventListener("keydown", tecla);
+    window.addEventListener("keyup", soltarTecla);
     return () => {
       window.removeEventListener("pointermove", mover);
       window.removeEventListener("pointerup", soltar);
       window.removeEventListener("pointercancel", cancelar);
       window.removeEventListener("blur", cancelar);
       window.removeEventListener("keydown", tecla);
+      window.removeEventListener("keyup", soltarTecla);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!arrasto]);
@@ -1748,7 +2045,7 @@ export function MapaHex({
   // exatamente os mesmos campos do MESMO `arrasto`, garantindo que
   // nunca divergem sem precisar cachear nada entre os dois.
   const hexesPreview = arrasto ? rotaExibida(arrasto) : null;
-  const rotaPreview = arrasto ? rotaDoEstadoArrasto(arrasto, terrenoDoArrasto) : null;
+  const rotaPreview = arrasto ? rotaDoEstadoArrasto(arrasto, terrenoDoArrasto, undefined, passagensPorJanela) : null;
   // Realce por célula: a pegada INTEIRA (não só a âncora) projetada em
   // CADA passo da rota — o "varrido" de área que o token multicelular
   // realmente ocupa ao longo do caminho, não uma linha fina de 1 célula.
@@ -2272,7 +2569,8 @@ export function MapaHex({
     if (ferramenta === "medir") return;
     const atual = estadoMedicaoRef.current;
     if (atual.fase === "medindo") tentarPersistirPontos(pontosDaMedicao(atual));
-    setEstadoMedicao({ fase: "ociosa" });
+    // Já ociosa: um objeto novo aqui redesenharia o mapa a cada token que se move.
+    if (atual.fase !== "ociosa") setEstadoMedicao({ fase: "ociosa" });
   }, [ferramenta, tentarPersistirPontos]);
 
   // ── Prévia do pincel de terreno ──────────────────────────────────
@@ -2607,12 +2905,9 @@ export function MapaHex({
   const acima = tokensAcimaDoEscuro ?? SEM_TOKENS;
   const desenharToken = (t: (typeof cena.tokens)[number]) => {
     const est = estadoVisual(t, estadoPorToken, selecionadoId, hoverId, alvoIds);
-    // Token sendo arrastado fica visualmente na origem, opaco
-    // reduzido — o fantasma na posição atual é desenhado à
-    // parte, e é ele que se move de verdade com o cursor.
-    // O grupo inteiro em arrasto fica apagado na origem: quem
-    // se move de verdade é o fantasma de cada um.
-    const emArrasto = arrasto?.tokenId === t.id || acompanhantes.some((seg) => seg.tokenId === t.id);
+    // Token na mão fica apagado na origem — quem se move de verdade
+    // é a cópia dele na camada `maoRef`. O grupo inteiro também.
+    const emArrasto = naMao?.includes(t.id) ?? false;
     const tokensBloqueados = cBloqueada("tokens");
     const movimentoDesteToken = movimentosVisuais?.get(t.id);
     // Elegibilidade da ALÇA DE ROTAÇÃO — todas as condições do
@@ -2640,7 +2935,7 @@ export function MapaHex({
         onAtivarCartao={onAtivarCartaoToken}
         onAlternarAlvo={onAlternarAlvo}
         onFecharCartao={onFecharCartaoToken}
-        onIniciarArrasto={tokensBloqueados ? undefined : (clientX, clientY) => iniciarArrasto(t.id, t.pos, clientX, clientY)}
+        onIniciarArrasto={tokensBloqueados ? undefined : (clientX, clientY, pointerId) => iniciarArrasto(t.id, t.pos, clientX, clientY, pointerId)}
         onIniciarMedicao={(clientX, clientY) => iniciarMedicao(t.pos, clientX, clientY, 0)}
         movimentoVisual={movimentoDesteToken}
         onAnimacaoConcluida={onAnimacaoConcluida}
@@ -2655,80 +2950,33 @@ export function MapaHex({
     );
   };
 
-  const fantasmasDoArrasto = <>
-    {/* Fantasma do token em arrasto — fica na PONTA DA TRILHA
-        (última célula legal), não no hex cru sob o cursor: é
-        onde o token de fato vai parar se soltar agora, então ele
-        nunca aparece dentro de um obstáculo nem fora do mapa.
-        A pegada inteira (não só um círculo na âncora) projetada
-        ali — mesma forma que o token real vai ocupar.
-        `transition` no transform: o encaixe de uma célula pra
-        outra vira um deslize curto em vez de um salto seco. 90ms
-        é curto o bastante pra não atrasar a leitura da posição
-        (o rótulo e a linha já mudaram) e longo o bastante pra
-        tirar o serrilhado de célula a célula num arrasto rápido. */}
-    {/* Um fantasma por acompanhante, na MESMA ponta da trilha
-        transladada pelo vetor dele — o grupo inteiro aparece na
-        posição em que vai pousar, não só o token sob o cursor.
-        Mesma cor do líder (verde/vermelho): a validade é do
-        GRUPO, então mostrar um membro "ok" ao lado de um membro
-        "barrado" seria mentira — quando um não cabe, nenhum anda. */}
-    {arrasto && acompanhantes.map((seg) => {
-      const tok = cena.tokens.find((t) => t.id === seg.tokenId);
-      if (!tok) return null;
-      const ponta = posicaoVisual(arrasto);
-      const p = hexParaPixel({ q: ponta.q + seg.deslocamento.q, r: ponta.r + seg.deslocamento.r }, TAM);
-      const raio = TAM * 0.82 * TAMANHOS[tok.tamanho].escala;
-      const cor = arrasto.destinoAlcancavel ? "#22d3aa" : "#ff5f74";
-      const origemLocal = hexParaPixel(origemMecanica(seg.pegada), TAM);
-      return (
-        <g key={seg.tokenId} transform={`translate(${p.x} ${p.y})`} pointerEvents="none" opacity={0.72}
-          style={{ transition: "transform 90ms linear" }}>
-          {seg.pegada.length > 1 && seg.pegada.map((offset, i) => {
-            const lp = hexParaPixel(offset, TAM);
-            return <path key={i} d={hexPath(TAM - 1.5)} transform={`translate(${lp.x} ${lp.y})`} fill={`${cor}1f`} stroke={cor} strokeWidth="1.2" strokeDasharray="4 3" />;
-          })}
-          <g transform={`translate(${origemLocal.x} ${origemLocal.y})`}>
-            <circle r={raio} fill="#0d141b" stroke={cor} strokeWidth="2.5" strokeDasharray="4 3" />
-            <text textAnchor="middle" y={raio * 0.16} style={{ fontSize: raio * 0.62, fontFamily: "monospace", fontWeight: 700, fill: "#eafcff" }}>
-              {tok.sigla}
-            </text>
-          </g>
-        </g>
-      );
-    })}
-    {arrasto && (() => {
-      const tok = cena.tokens.find((t) => t.id === arrasto.tokenId);
-      if (!tok) return null;
-      const pegada = pegadaEmArrasto ?? [{ q: 0, r: 0 }];
-      const p = hexParaPixel(posicaoVisual(arrasto), TAM);
-      const raio = TAM * 0.82 * TAMANHOS[tok.tamanho].escala;
-      const cor = arrasto.destinoAlcancavel ? "#22d3aa" : "#ff5f74";
-      const origemLocal = hexParaPixel(origemMecanica(pegada), TAM);
-      return (
-        <g transform={`translate(${p.x} ${p.y})`} pointerEvents="none" opacity={0.72}
-          style={{ transition: "transform 90ms linear" }}>
-          {pegada.length > 1 && pegada.map((offset, i) => {
-            const lp = hexParaPixel(offset, TAM);
-            return <path key={i} d={hexPath(TAM - 1.5)} transform={`translate(${lp.x} ${lp.y})`} fill={`${cor}1f`} stroke={cor} strokeWidth="1.2" strokeDasharray="4 3" />;
-          })}
-          <g transform={`translate(${origemLocal.x} ${origemLocal.y})`}>
-            <circle r={raio} fill="#0d141b" stroke={cor} strokeWidth="2.5" strokeDasharray="4 3" />
-            <text textAnchor="middle" y={raio * 0.16} style={{ fontSize: raio * 0.62, fontFamily: "monospace", fontWeight: 700, fill: "#eafcff" }}>
-              {tok.sigla}
-            </text>
-          </g>
-        </g>
-      );
-    })()}
-  </>;
+  // Onde o grupo vai PARAR se soltar agora: o hex da ponta da trilha
+  // aceso, com a pegada inteira de cada token. Mesma cor pro grupo todo
+  // (verde/vermelho): a validade é do GRUPO — quando um não cabe,
+  // nenhum anda. O token em si vai na mão (camada `maoRef`).
+  const fantasmasDoArrasto = arrasto && naMao && arrasto.rota.length > 1 ? (() => {
+    const ponta = posicaoVisual(arrasto);
+    const cor = arrasto.destinoAlcancavel ? "#22d3aa" : "#ff5f74";
+    const membros = [
+      { tokenId: arrasto.tokenId, deslocamento: { q: 0, r: 0 }, pegada: pegadaEmArrasto ?? [{ q: 0, r: 0 }] },
+      ...acompanhantes,
+    ];
+    return (
+      <g className="rv-destino-arrasto" data-testid="vtt-destino-arrasto" pointerEvents="none">
+        {membros.flatMap((m) => projetarPegada({ q: ponta.q + m.deslocamento.q, r: ponta.r + m.deslocamento.r }, m.pegada).map((c) => {
+          const p = hexParaPixel(c, TAM);
+          return <path key={`${m.tokenId}:${c.q},${c.r}`} d={hexPath(TAM - 1.5)} transform={`translate(${p.x} ${p.y})`}
+            fill={cor} fillOpacity={0.2} stroke={cor} strokeWidth={2} />;
+        }))}
+      </g>
+    );
+  })() : null;
 
   return (
     <>
     <svg
       ref={svgRef}
-      className="rv-mapa"
-      style={ferramenta === "objetos" ? { touchAction: "none" } : undefined}
+      className={naMao ? "rv-mapa is-token-na-mao" : "rv-mapa"}
       viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
@@ -3434,7 +3682,7 @@ export function MapaHex({
             {fantasmasDoArrasto}
           </g>
         )}
-        {portas && portas.portas.length > 0 && <CamadaPortas {...portas} zoom={zoom} tam={TAM} />}
+        {portas && portas.portas.length > 0 && <CamadaPortas {...portas} zoom={zoom} tam={TAM} onArrastar={arrastarTokenSobPorta} />}
         {/* ── Medições PERMANENTES (persistidas, de todos) ─────────
             Desenhadas ANTES da régua ativa: a que você está fazendo
             agora tem que ficar por cima das que já estavam lá. Traço
@@ -3702,17 +3950,38 @@ export function MapaHex({
         {/* Distância/custo do arraste, na ponta da trilha. Última camada do
             mapa: paredes, portas, tokens e sombra nunca passam por cima.
             Tamanho de tela fixo (o `scale` desfaz o zoom). */}
-        {arrasto && rotaPreview && (() => {
+        {/* Token NA MÃO: a cópia que segue o ponteiro, por cima de tudo
+            (é o que a pessoa está segurando). Preenchida e movida fora
+            do React — ver `naMao`. */}
+        <g ref={maoRef} className="rv-mao" data-testid="vtt-token-na-mao" pointerEvents="none" aria-hidden="true" />
+        {/* Arrasto de OUTRA pessoa: a distância na ponta, como no próprio. */}
+        {arrastosAlheios?.map((a) => {
+          const p = hexParaPixel(a.ponta, TAM);
+          return (
+            <g key={a.lider} className="rv-rotulo-arrasto" data-testid="vtt-rotulo-arrasto-alheio" pointerEvents="none"
+              transform={`translate(${p.x} ${p.y - TAM}) scale(${1 / zoom})`}>
+              <foreignObject x={-200} y={-38} width={400} height={40} overflow="visible">
+                <div className="rv-mt rv-mt-naTela is-centro"><span className="rv-mt-medida">{a.metros} m</span></div>
+              </foreignObject>
+            </g>
+          );
+        })}
+        {arrasto && naMao && rotaPreview && (() => {
           const ponta = hexParaPixel(arrasto.rota[arrasto.rota.length - 1], TAM);
           const bloqueado = arrasto.celulasBloqueadas.length > 0;
           const distancia = `${rotaPreview.distanciaTotal} m`;
+          const obstaculo = arrasto.barrado
+            ? { parede: "Parede", grade: "Grade", porta: "Porta fechada" }[oQueSegura(posicaoVisual(arrasto), arrasto.destinoAtual, trechosParedes ?? []) ?? "parede"]
+            : null;
           return (
             <g className="rv-rotulo-arrasto" data-testid="vtt-rotulo-arrasto" pointerEvents="none"
               transform={`translate(${ponta.x} ${ponta.y - TAM}) scale(${1 / zoom})`}>
               <foreignObject x={-200} y={-38} width={400} height={40} overflow="visible">
                 <div className="rv-mt rv-mt-naTela is-centro">
-                  <span className={`rv-mt-medida${!arrasto.destinoAlcancavel ? " is-ocupado" : bloqueado ? " is-ambar" : ""}`}>
-                    {!arrasto.destinoAlcancavel
+                  <span className={`rv-mt-medida${arrasto.barrado || !arrasto.destinoAlcancavel ? " is-ocupado" : bloqueado ? " is-ambar" : ""}`}>
+                    {arrasto.barrado
+                      ? <>{distancia} · <b>{obstaculo}{podeAtravessarParede ? " · Alt passa" : obstaculo === "Porta fechada" ? "" : " no caminho"}</b></>
+                      : !arrasto.destinoAlcancavel
                       ? <>{distancia} · <b>Espaço ocupado</b></>
                       : bloqueado
                         ? <>{distancia} · <b>Caminho bloqueado</b></>
@@ -3835,7 +4104,7 @@ function Token({
   onAlternarAlvo?: (tokenId: string) => void;
   onFecharCartao: () => void;
   /** Devolve SE o arrasto começou — o `pointerdown` precisa disso pra saber se pode adiar a decisão sobre a seleção (ver o handler). */
-  onIniciarArrasto?: (clientX: number, clientY: number) => boolean;
+  onIniciarArrasto?: (clientX: number, clientY: number, pointerId?: number) => boolean;
   onIniciarMedicao?: (clientX: number, clientY: number) => void;
   movimentoVisual?: MovimentoVisualToken;
   onAnimacaoConcluida?: (tokenId: string, movementId: string, destino?: Hex) => void;
@@ -3984,7 +4253,9 @@ function Token({
         // pro fim do gesto: soltar SEM ter andado colapsa a seleção
         // neste token (ver `soltar()`), soltar depois de andar move o
         // grupo. Shift continua sendo alternância, sempre.
-        const comecouArrasto = !movimentoVisual && (onIniciarArrasto?.(e.clientX, e.clientY) ?? false);
+        // Exceção: o ENCAIXE curto de quem acabou de soltar pode ser
+        // pego no ar — o token para onde está e volta pra mão.
+        const comecouArrasto = (!movimentoVisual || !!movimentoVisual.de) && (onIniciarArrasto?.(e.clientX, e.clientY, e.pointerId) ?? false);
         if (estado.selecionado && !e.shiftKey && comecouArrasto) return;
         onSelecionar(token.id, e.shiftKey);
       }}

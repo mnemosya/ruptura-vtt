@@ -6,7 +6,7 @@
 
 import type { AberturaParede, ParedeCena } from "../../src/features/vtt/dominio/paredes";
 import {
-  acharFrestas, aberturaDeixaVer, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, dentroDoPoligono, portasNoMapa, portasVistas, type Caixa, FRESTA_MAX_M, paraAxial, paraMundo, poligonoVisivel, seVe, segmentosQueTapam,
+  acharFrestas, aberturaDeixaVer, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, dentroDoPoligono, portaAoAlcance, portasNoMapa, portasVistas, type Caixa, FRESTA_MAX_M, paraAxial, paraMundo, poligonoVisivel, seVe, segmentosQueTapam,
   unirFresta,
 } from "../../src/features/vtt/dominio/visao";
 
@@ -132,6 +132,11 @@ const porta = (estado: AberturaParede["estado"]): AberturaParede =>
   ({ id: "p1", sceneId: "s", paredeId: "mp", tipo: "porta", segmento: 0, t: 0.5, larguraM: 1.5, estado, revision: 1 });
 const janelaNoMuro: AberturaParede = { id: "j1", sceneId: "s", paredeId: "mp", tipo: "janela", segmento: 0, t: 0.2, larguraM: 1, estado: null, revision: 1 };
 const noMapa = portasNoMapa([muroPorta], [porta("fechada"), janelaNoMuro]);
+{
+  const c = noMapa[0].centro, a1 = { q: c.q + 1.99, r: c.r }, a2 = { q: c.q + 2.01, r: c.r };
+  ok("porta ao alcance até 2 m do meio dela", portaAoAlcance(noMapa[0], [a1]) && !portaAoAlcance(noMapa[0], [a2]));
+  ok("basta um token perto; sem token, não alcança", portaAoAlcance(noMapa[0], [a2, a1]) && !portaAoAlcance(noMapa[0], []));
+}
 ok("só porta ganha ícone, janela não", noMapa.length === 1 && noMapa[0].abertura.id === "p1");
 ok("o meio da porta fica no meio do trecho", Math.abs(noMapa[0].centro.q - 7) < 1e-6 && Math.abs(noMapa[0].centro.r - 4) < 1e-6,
   JSON.stringify(noMapa[0].centro));

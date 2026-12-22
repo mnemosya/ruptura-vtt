@@ -59,13 +59,14 @@ import {
 import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota } from "./dominio/movimento";
 import { rotaDaPosicaoAtual } from "./dominio/pathfindingHex";
 import { criarFilaDoToken } from "./dominio/filaDoToken";
+import { useLugarDaLuz } from "./mapa/useLugarDaLuz";
 import { usePosicoesEmMovimento } from "./mapa/usePosicoesEmMovimento";
 import { type ObjetoTatico, montarMapaTatico } from "./dominio/mapaTatico";
 import { PRESETS_OBJETO, valoresIniciaisDoPreset } from "./dominio/presetsObjeto";
 import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "@/lib/vtt/sceneStorage";
 import {
   type MovimentoVisualToken,
-  DURACAO_FALLBACK_SEM_BROADCAST, DURACAO_RECONCILIACAO, DISTANCIA_MAXIMA_FALLBACK_RETO,
+  DURACAO_ENCAIXE, DURACAO_FALLBACK_SEM_BROADCAST, DURACAO_RECONCILIACAO, DISTANCIA_MAXIMA_FALLBACK_RETO,
   calcularDuracao, pesosDaRota,
 } from "./dominio/animacaoToken";
 import {
@@ -130,7 +131,7 @@ import {
   type AberturaParede, comprimentoTrecho, type EstadoPorta, LARGURA_PADRAO_ABERTURA, type TipoTraco,
 } from "./dominio/paredes";
 import {
-  acharFrestas, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, paraMundo, portasNoMapa, portasVistas,
+  acharFrestas, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, paraMundo, portaAoAlcance, portasNoMapa, portasVistas,
   segmentosQueTapam, unirFresta,
 } from "./dominio/visao";
 import { ColocarImagem } from "./shell/ColocarImagem";
@@ -153,6 +154,7 @@ import { type TokenApresentacao, tokenApresentacaoDe } from "./dominio/tokenApre
 import {
   type EventoMovimentoToken, type EventoPing, type EventoRegua, REGUA_VALIDADE_MS,
   subscribeToVttScene, subscribeToVttTokenMovement, subscribeToVttPing, subscribeToVttRegua, subscribeToVttTokensChanged,
+  ARRASTO_VALIDADE_MS, type EventoArrastoAoVivo,
   subscribeToVttAreasChanged, subscribeToCamadasDaCena, subscribeToVttPalco,
   subscribeToVttAtribuicoes } from "./realtime/vttRealtime";
 import { useCampaignCharacterControllersRealtime } from "@/lib/realtime/useCampaignRealtime";
@@ -357,6 +359,9 @@ function validarPosicaoToken(params: {
 
 /** Balão único da barra de ferramentas e das abas do painel: espera + aquecimento. */
 const ESPERA_DICA_FERR = esperaDeDica();
+
+/** Lista fixa: um `[]` novo a cada render refaria a conta da luz sem motivo. */
+const SEM_FONTES: never[] = [];
 
 export function VttClient({
   campaignId,
@@ -1350,28 +1355,35 @@ export function VttClient({
     return todos.filter((t) => t.podeControlar === true || (!!t.characterId && controlledCharacterIds.includes(t.characterId)));
   }, [visaoAtiva, estadoCena?.tokens, verComo, ehNarrador, controlledCharacterIds]);
   /** O que a conta da visão usa: nada enquanto se espera a leitura. */
-  const fontesCalculo = aguardandoVisao ? [] : fontesVisao;
-  const { celulas: celulasEmMovimento, posicaoViva } = usePosicoesEmMovimento(
-    movimentosVisuais, visaoAtiva, (id, movementId, destino) => onAnimacaoConcluidaRef.current(id, movementId, destino),
+  const fontesCalculo = aguardandoVisao ? SEM_FONTES : fontesVisao;
+  const lugaresDaLuz = useLugarDaLuz(fontesCalculo, movimentosVisuais);
+  const celulasEmMovimento = usePosicoesEmMovimento(
+    movimentosVisuais, visaoAtiva, (id, movementId, destino) => onAnimacaoConcluidaRef.current(id, movementId, destino), lugaresDaLuz,
   );
-  /** De onde o token vê (e é visto) agora: a célula por onde está passando, ou a posição salva. */
+  /** De onde o token vê (e é visto) agora: onde está a luz dele, a célula por onde passa, ou a posição salva. */
   const lugarNaVisao = useCallback((t: { id: string; q: number; r: number; offsetQ: number; offsetR: number }) => {
+    const luz = lugaresDaLuz.get(t.id);
+    if (luz) return luz;
     const mov = movimentosVisuais.get(t.id);
     return mov ? celulasEmMovimento.get(t.id) ?? mov.rota[0] : { q: t.q + t.offsetQ, r: t.r + t.offsetR };
-  }, [movimentosVisuais, celulasEmMovimento]);
+  }, [lugaresDaLuz, movimentosVisuais, celulasEmMovimento]);
   const tokensVistos = useMemo(() => {
     if (!vistaDeJogador || !fontesVisao) return null;
     if (aguardandoVisao) return new Set(fontesVisao.map((t) => t.id));
     const comCentro = (t: { id: string; q: number; r: number; offsetQ: number; offsetR: number }) =>
       ({ id: t.id, centro: paraMundo(lugarNaVisao(t)) });
-    return alvosVistos(fontesVisao.map(comCentro), (estadoCena?.tokens ?? []).map(comCentro), segmentosVisao);
-  }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao]);
+    const fontes = fontesVisao.flatMap((t) => {
+      const de = lugaresDaLuz.get(t.id)?.saindoDe;
+      return de ? [comCentro(t), { id: t.id, centro: paraMundo(de) }] : [comCentro(t)];
+    });
+    return alvosVistos(fontes, (estadoCena?.tokens ?? []).map(comCentro), segmentosVisao);
+  }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao, lugaresDaLuz]);
   // Ver como some junto com a visão ou com o token.
   useEffect(() => {
     if (verComoId && !verComo) setVerComoId(null);
   }, [verComoId, verComo]);
   // Área explorada: o que as fontes veem entra para o grupo, inclusive o
-  // que só se viu de passagem. Manda em lotes, no máximo um a cada 300 ms.
+  // que só se viu de passagem. Manda em lotes, no máximo um a cada 800 ms.
   const larguraCena = estadoCena?.cena.largura ?? 0;
   const alturaCena = estadoCena?.cena.altura ?? 0;
   const celulasCena = useMemo(() => celulasDaCena(larguraCena, alturaCena), [larguraCena, alturaCena]);
@@ -1390,23 +1402,46 @@ export function VttClient({
   const marcarExplorado = paredesCena.marcarExplorado;
   // Depois de "esquecer", o que os personagens veem agora volta na hora.
   const exploradoVazio = paredesCena.explorado.size === 0;
-  const aExplorarRef = useRef({ celulas: new Set<string>(), espera: 0 });
+  const aExplorarRef = useRef({ celulas: new Set<string>(), passagem: [] as Hex[], espera: 0 });
   useEffect(() => () => {
     window.clearTimeout(aExplorarRef.current.espera);
-    aExplorarRef.current = { celulas: new Set(), espera: 0 };
+    aExplorarRef.current = { celulas: new Set(), passagem: [], espera: 0 };
   }, [marcarExplorado]);
-  useEffect(() => {
-    if (!celulasVistasAgora) return;
+  const mandarExplorado = useCallback(() => {
     const lote = aExplorarRef.current;
-    for (const k of celulasVistasAgora) lote.celulas.add(k);
     if (lote.espera) return;
     lote.espera = window.setTimeout(() => {
       lote.espera = 0;
-      const celulas = [...lote.celulas];
+      const celulas = new Set(lote.celulas);
+      if (lote.passagem.length) {
+        for (const k of celulasVistas(lote.passagem.map(paraMundo), celulasCena, segmentosVisao, caixaCena)) celulas.add(k);
+      }
       lote.celulas.clear();
-      void marcarExplorado(celulas);
-    }, 300);
-  }, [celulasVistasAgora, marcarExplorado, exploradoVazio]);
+      lote.passagem = [];
+      void marcarExplorado([...celulas]);
+    }, 800); // depois de a luz assentar: até lá, o rastro dela segura o que se viu
+  }, [marcarExplorado, celulasCena, segmentosVisao, caixaCena]);
+  useEffect(() => {
+    if (!celulasVistasAgora) return;
+    for (const k of celulasVistasAgora) aExplorarRef.current.celulas.add(k);
+    mandarExplorado();
+  }, [celulasVistasAgora, mandarExplorado, exploradoVazio]);
+  // A luz corre até o destino sem parar em cada célula; o que se viu do
+  // caminho entra no explorado.
+  // Só de movimento feito: um token ainda na mão não conta.
+  const passagensRef = useRef(new Map<string, string>());
+  useEffect(() => {
+    const vistas = passagensRef.current;
+    for (const id of [...vistas.keys()]) if (!movimentosVisuais.has(id)) vistas.delete(id);
+    for (const { id } of fontesCalculo ?? []) {
+      const mov = movimentosVisuais.get(id);
+      if (!mov || mov.mola?.aoVivo || vistas.get(id) === mov.movementId) continue;
+      vistas.set(id, mov.movementId);
+      if (mov.rota.length < 3) continue;
+      aExplorarRef.current.passagem.push(...mov.rota.slice(1, -1));
+      mandarExplorado();
+    }
+  }, [movimentosVisuais, fontesCalculo, mandarExplorado]);
 
   // Portas no jogo: o jogador só vê as que alguém do grupo vê ou já viu,
   // e nunca as secretas. O narrador vê todas.
@@ -1729,9 +1764,17 @@ export function VttClient({
     // `ProtecaoMovimentoVisual.iniciadoEm`). Omitido = `Date.now()`
     // (retrações/fallbacks locais, sem broadcast correspondente).
     iniciadoEmOrigem?: number;
-  }): MovimentoVisualToken => {
+    /** Onde o token estava NA MÃO ao ser solto (pixels do mundo): aqui ele só assenta, sem refazer a rota. */
+    encaixeDe?: { x: number; y: number };
+    /** Deslocamento sub-célula do destino, pro encaixe terminar onde o token vai ficar. */
+    offsetDestino?: { q: number; r: number };
+  }): MovimentoVisualToken & { duracaoMesa: number } => {
     const pesos = pesosDaRota(params.rotaExpandida, terrenoRealRef.current);
-    const duracao = params.duracaoOverride ?? calcularDuracao(pesos);
+    // Quem assiste sem ter visto o arrasto ao vivo anima a rota inteira:
+    // a duração que vai pra mesa é sempre a da rota, mesmo quando aqui o
+    // token só assenta.
+    const duracaoMesa = params.duracaoOverride ?? calcularDuracao(pesos);
+    const duracao = params.encaixeDe ? Math.min(DURACAO_ENCAIXE, duracaoMesa) : duracaoMesa;
     const iniciadoEmOrigem = params.iniciadoEmOrigem ?? Date.now();
     const mov: MovimentoVisualToken = {
       movementId: params.movementId,
@@ -1742,6 +1785,7 @@ export function VttClient({
       duracao,
       origem: params.rotaExpandida[0],
       destino: params.rotaExpandida[params.rotaExpandida.length - 1],
+      ...(params.encaixeDe ? { de: params.encaixeDe, offsetDestino: params.offsetDestino } : {}),
     };
     // MESMA decisão usada pra broadcasts remotos (`receberMovimentoRemoto`)
     // — nunca ordem de chegada, sempre origem real do movimento
@@ -1796,7 +1840,7 @@ export function VttClient({
     // visualmente o token. Nos dois casos, `mov` ainda é devolvido —
     // quem chama (`onSoltarToken`) usa `mov.duracao` pra publicar o
     // broadcast independente do resultado da arbitragem local.
-    return mov;
+    return { ...mov, duracaoMesa };
   }, [aplicarMovimentosVisuais, reagendarExpiracaoProtecao]);
 
   const onAnimacaoConcluida = useCallback((tokenId: string, movementId: string, destino?: Hex) => {
@@ -1837,6 +1881,120 @@ export function VttClient({
     aplicarMovimentosVisuais(novo);
   }, [aplicarMovimentosVisuais]);
   useEffect(() => { onAnimacaoConcluidaRef.current = onAnimacaoConcluida; }, [onAnimacaoConcluida]);
+
+  // ── Arrasto AO VIVO ─────────────────────────────────────────────
+  // Enquanto alguém segura um token, a mesa recebe um aviso por hex
+  // trocado e o token desliza atrás deles numa mola que acompanha o
+  // ritmo dos avisos (arrasto lento não vira anda-e-para). É só
+  // desenho: a posição continua vindo do movimento final.
+  /** Taxa máxima de avisos do arrasto ao vivo. */
+  const INTERVALO_ARRASTO_MS = 60;
+  /** Mola curta de quem assiste ao assentar (soltou ou voltou). */
+  const RESPOSTA_ASSENTAR_S = 0.24;
+  const publicarArrastoRef = useRef<(e: EventoArrastoAoVivo) => void>(() => {});
+  const envioArrastoRef = useRef<{ ultimo: number; pendente: ReturnType<typeof setTimeout> | null; ids: string[] | null }>({ ultimo: 0, pendente: null, ids: null });
+  const aoArrastoAoVivo = useCallback((e: { tokenIds: string[]; lider: string; ponta: Hex; metros: number } | { fim: "voltou" | "soltou" }) => {
+    const env = envioArrastoRef.current;
+    if (env.pendente) { clearTimeout(env.pendente); env.pendente = null; }
+    const sceneId = estadoCenaRef.current?.cena.id;
+    if (!sceneId) return;
+    const base = { v: 1 as const, campaignId, sceneId, autorId: usuarioIdRef.current ?? "" };
+    if ("fim" in e) {
+      // "soltou": o movimento final já vai pela mesa (`token_move`).
+      if (e.fim === "voltou" && env.ids) publicarArrastoRef.current({ ...base, tokenIds: env.ids, ponta: null, metros: 0, ts: Date.now() });
+      env.ids = null; env.ultimo = 0;
+      return;
+    }
+    // Token oculto nunca vai pro canal: ele é da campanha inteira.
+    const tokens = estadoCenaRef.current?.tokens ?? [];
+    const visivel = (id: string) => tokens.find((t) => t.id === id)?.visivel !== false;
+    if (!visivel(e.lider)) return;
+    const tokenIds = [e.lider, ...e.tokenIds.filter((id) => id !== e.lider && visivel(id))];
+    const enviar = () => {
+      env.ultimo = Date.now(); env.ids = tokenIds;
+      publicarArrastoRef.current({ ...base, tokenIds, ponta: { q: e.ponta.q, r: e.ponta.r }, metros: e.metros, ts: env.ultimo });
+    };
+    // Limite de taxa: um arrasto rápido troca de hex mais de dez vezes
+    // por segundo. Nunca descarta o último: agenda o resto do intervalo.
+    const desde = Date.now() - env.ultimo;
+    if (desde >= INTERVALO_ARRASTO_MS) enviar();
+    else env.pendente = setTimeout(() => { env.pendente = null; enviar(); }, INTERVALO_ARRASTO_MS - desde);
+  }, [campaignId]);
+
+  // Quem assiste: um arrasto por pessoa, com a distância pra etiqueta.
+  const [arrastosAlheios, setArrastosAlheios] = useState<Map<string, { lider: string; tokenIds: string[]; ponta: Hex; metros: number; recebidoEm: number }>>(new Map());
+  const arrastosAlheiosRef = useRef(arrastosAlheios);
+  const mudarArrastosAlheios = useCallback((f: (m: Map<string, { lider: string; tokenIds: string[]; ponta: Hex; metros: number; recebidoEm: number }>) => void) => {
+    const novo = new Map(arrastosAlheiosRef.current);
+    f(novo);
+    arrastosAlheiosRef.current = novo;
+    setArrastosAlheios(novo);
+  }, []);
+  /** O gesto daquela pessoa acabou: quem ainda está ao vivo volta pro lugar. */
+  const encerrarArrastoAlheio = useCallback((autorId: string) => {
+    const vivo = arrastosAlheiosRef.current.get(autorId);
+    if (!vivo) return;
+    mudarArrastosAlheios((m) => { m.delete(autorId); });
+    const tokens = estadoCenaRef.current?.tokens ?? [];
+    let novo: Map<string, MovimentoVisualToken> | null = null;
+    for (const id of vivo.tokenIds) {
+      const atual = (novo ?? movimentosVisuaisRef.current).get(id);
+      const t = tokens.find((x) => x.id === id);
+      if (!atual?.mola?.aoVivo || !t) continue;
+      novo ??= new Map(movimentosVisuaisRef.current);
+      const lugar = { q: t.q, r: t.r };
+      novo.set(id, { ...atual, movementId: `${atual.movementId}:volta`, rota: [lugar], pesos: [], destino: lugar, mola: { resposta: RESPOSTA_ASSENTAR_S } });
+    }
+    if (novo) aplicarMovimentosVisuais(novo);
+  }, [aplicarMovimentosVisuais, mudarArrastosAlheios]);
+  const receberArrastoRemoto = useCallback((e: EventoArrastoAoVivo) => {
+    if (e.autorId === usuarioIdRef.current) return;
+    if (e.sceneId !== estadoCenaRef.current?.cena.id) return;
+    if (!e.ponta) { encerrarArrastoAlheio(e.autorId); return; }
+    const tokens = estadoCenaRef.current?.tokens ?? [];
+    const lider = tokens.find((t) => t.id === e.tokenIds[0]);
+    if (!lider) return;
+    const anterior = arrastosAlheiosRef.current.get(e.autorId);
+    const agora = performance.now();
+    // O passo da mola acompanha o intervalo entre avisos.
+    const intervalo = anterior ? (agora - anterior.recebidoEm) / 1000 : 0.12;
+    const resposta = Math.max(0.2, Math.min(0.9, intervalo * 2.4));
+    const dq = e.ponta.q - lider.q, dr = e.ponta.r - lider.r;
+    const novo = new Map(movimentosVisuaisRef.current);
+    const ids: string[] = [];
+    for (const id of e.tokenIds) {
+      const t = tokens.find((x) => x.id === id);
+      if (!t) continue;
+      // Um movimento de verdade ainda em andamento tem a palavra.
+      const atual = novo.get(id);
+      if (atual && !atual.mola?.aoVivo) continue;
+      const lugar = { q: t.q, r: t.r }, alvo = { q: t.q + dq, r: t.r + dr };
+      novo.set(id, {
+        movementId: `vivo:${e.autorId}:${id}`, tokenId: id, rota: [lugar, alvo], pesos: [1],
+        inicio: agora, duracao: 0, origem: lugar, destino: alvo, mola: { resposta, aoVivo: true },
+      });
+      ids.push(id);
+    }
+    if (ids.length === 0) return;
+    aplicarMovimentosVisuais(novo);
+    mudarArrastosAlheios((m) => { m.set(e.autorId, { lider: lider.id, tokenIds: ids, ponta: e.ponta!, metros: e.metros, recebidoEm: agora }); });
+  }, [aplicarMovimentosVisuais, encerrarArrastoAlheio, mudarArrastosAlheios]);
+
+  // Rede de segurança: sem aviso há algum tempo (aba fechada no meio do
+  // gesto, rede caiu, o movimento final se perdeu), o token volta pro
+  // lugar em vez de ficar parado no meio do caminho na tela dos outros.
+  useEffect(() => {
+    if (arrastosAlheios.size === 0) return;
+    const timer = setInterval(() => {
+      const limite = performance.now() - ARRASTO_VALIDADE_MS;
+      for (const [autorId, a] of arrastosAlheiosRef.current) if (a.recebidoEm < limite) encerrarArrastoAlheio(autorId);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [arrastosAlheios.size, encerrarArrastoAlheio]);
+  const arrastosAlheiosParaMapa = useMemo(
+    () => [...arrastosAlheios.values()].map(({ lider, ponta, metros }) => ({ lider, ponta, metros })),
+    [arrastosAlheios],
+  );
 
   // Recebido de OUTRO cliente via broadcast — nunca do próprio autor
   // (o canal não usa `self: true`); a checagem de `autorId` abaixo é
@@ -1883,6 +2041,9 @@ export function VttClient({
     // quadro a quadro, mas dentro da folga normal de latência.
     const atrasoRede = Math.max(0, Date.now() - e.iniciadoEm);
     const novo = new Map(movimentosVisuaisRef.current);
+    // Já vinha deslizando ao vivo atrás da mão de quem moveu: não refaz o
+    // caminho desde a origem, só assenta de onde está.
+    const vinhaAoVivo = !!novo.get(e.tokenId)?.mola?.aoVivo;
     novo.set(e.tokenId, {
       movementId: e.movementId,
       tokenId: e.tokenId,
@@ -1892,8 +2053,10 @@ export function VttClient({
       duracao: e.duracao,
       origem: rota[0],
       destino,
+      ...(vinhaAoVivo ? { mola: { resposta: RESPOSTA_ASSENTAR_S } } : {}),
     });
     aplicarMovimentosVisuais(novo);
+    if (vinhaAoVivo) encerrarArrastoAlheio(e.autorId);
     const entrada = criarProtecaoMovimento({
       tokenId: e.tokenId, movementId: e.movementId, destino,
       iniciadoEm: e.iniciadoEm, agora: Date.now(), janelaMs: e.duracao + JANELA_PROTECAO_POSICAO_MS,
@@ -1901,18 +2064,24 @@ export function VttClient({
     protecoesPosicaoRef.current.set(e.tokenId, entrada);
     ultimosMovimentosRef.current.set(e.tokenId, entrada);
     reagendarExpiracaoProtecao();
-  }, [aplicarMovimentosVisuais, reagendarExpiracaoProtecao]);
+  }, [aplicarMovimentosVisuais, reagendarExpiracaoProtecao, encerrarArrastoAlheio]);
 
   // Dados 3D da mesa: o overlay liga o `receber`; o canal abaixo, o `publicar`.
   const canalDeDados = useMemo<CanalDeDados>(() => ({ campaignId, publicar: () => {}, receber: () => {} }), [campaignId]);
   useEffect(() => {
-    const { publicar, publicarDados, unsubscribe } = subscribeToVttTokenMovement({
-      campaignId, onMovimento: receberMovimentoRemoto, onDados: (bruto) => canalDeDados.receber(bruto),
+    const { publicar, publicarDados, publicarArrasto, unsubscribe } = subscribeToVttTokenMovement({
+      campaignId, onMovimento: receberMovimentoRemoto, onDados: (bruto) => canalDeDados.receber(bruto), onArrasto: receberArrastoRemoto,
     });
     publicarMovimentoRef.current = publicar;
+    publicarArrastoRef.current = publicarArrasto;
     canalDeDados.publicar = publicarDados;
-    return () => { unsubscribe(); publicarMovimentoRef.current = () => {}; canalDeDados.publicar = () => {}; };
-  }, [campaignId, receberMovimentoRemoto, canalDeDados]);
+    return () => {
+      unsubscribe();
+      publicarMovimentoRef.current = () => {};
+      publicarArrastoRef.current = () => {};
+      canalDeDados.publicar = () => {};
+    };
+  }, [campaignId, receberMovimentoRemoto, receberArrastoRemoto, canalDeDados]);
 
   /**
    * Aplica uma linha de ÁREA no estado local. Idempotente por REVISÃO:
@@ -2243,7 +2412,7 @@ export function VttClient({
    * `null` = nada a fazer (token ainda carregando, ou soltou onde
    * pegou); quem chama simplesmente ignora esse.
    */
-  const prepararMovimentoDeToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }): { rotulo: string; executar: () => Promise<void>; desfazer: () => Promise<void> } | null => {
+  const prepararMovimentoDeToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }): { rotulo: string; executar: (encaixeDe?: { x: number; y: number }) => Promise<void>; desfazer: () => Promise<void> } | null => {
     const token = tokenPorId.get(tokenId);
     if (!token) { setErroAcao("Este token ainda não terminou de carregar — tente de novo em um instante."); return null; }
     // Regra consultiva: `!rota.valida` significa "atravessa terreno
@@ -2283,7 +2452,7 @@ export function VttClient({
     // Desfazer e refazer recentralizam de propósito: eles restauram a
     // CÉLULA, e um deslocamento sub-célula ressuscitado de um gesto
     // anterior seria posição que ninguém pediu.
-    async function moverEAnimar(pontos: Hex[], offsetDoGesto?: { q: number; r: number }): Promise<boolean> {
+    async function moverEAnimar(pontos: Hex[], offsetDoGesto?: { q: number; r: number }, encaixeDe?: { x: number; y: number }): Promise<boolean> {
       const movementId = crypto.randomUUID();
       const atual = estadoCenaRef.current?.tokens.find((t) => t.id === tokenId);
       const revision = atual?.revision ?? token!.revision;
@@ -2317,13 +2486,16 @@ export function VttClient({
       // broadcast (recebido por OUTRO cliente) e qualquer coisa que
       // aconteça com este token nesse ínterim.
       const iniciadoEmOrigem = Date.now();
-      const mov = iniciarMovimentoVisual({ tokenId, rotaExpandida: pontos, movementId, iniciadoEmOrigem });
-      if (sceneId) {
+      const mov = iniciarMovimentoVisual({ tokenId, rotaExpandida: pontos, movementId, iniciadoEmOrigem, encaixeDe, offsetDestino: offsetDoGesto });
+      // Token oculto não vai pro canal: ele é da campanha inteira, e a
+      // rota diria ao navegador do jogador por onde o token andou. As
+      // outras telas do narrador recebem a posição pelo banco.
+      if (sceneId && atual?.visivel !== false) {
         publicarMovimentoRef.current({
           movementId, campaignId, sceneId, tokenId,
           rota: pontos.map((h) => ({ q: h.q, r: h.r })),
           revisionEsperada: revision, autorId: usuarioId ?? "",
-          iniciadoEm: iniciadoEmOrigem, duracao: mov.duracao,
+          iniciadoEm: iniciadoEmOrigem, duracao: mov.duracaoMesa,
         });
       }
 
@@ -2341,7 +2513,11 @@ export function VttClient({
         // O movimento anterior da fila pode ter sido recusado: parte de onde
         // o banco deixou o token, com o mesmo destino.
         const rotaEnviada = rotaDeAgora(tokenId, pontos, filaDoToken.lugar(tokenId) ?? origemGesto);
-        if (rotaEnviada.length < 2) return { ok: true as const, dados: undefined, erro: undefined };
+        if (rotaEnviada.length < 2) {
+          return rotaEnviada[0].q === destinoGesto.q && rotaEnviada[0].r === destinoGesto.r
+            ? { ok: true as const, dados: undefined, erro: undefined }
+            : { ok: false as const, dados: undefined, erro: "Há uma parede no caminho.", origem: rotaEnviada[0] };
+        }
         const resposta = await escreverToken(
           tokenId,
           (revisionEsperada) => moverTokenAction({ campaignId, tokenId, rota: rotaEnviada, revisionEsperada, offset: offsetDoGesto }),
@@ -2382,17 +2558,18 @@ export function VttClient({
 
     return {
       rotulo: `mover ${token.nome}`,
-      executar: () => moverEAnimar(rotaExpandida, offset).then(() => {}),
+      // `encaixeDe` só no gesto: refazer pelo histórico anima a rota.
+      executar: (encaixeDe?: { x: number; y: number }) => moverEAnimar(rotaExpandida, offset, encaixeDe).then(() => {}),
       desfazer: () => moverEAnimar(rotaExpandidaInvertida).then(() => {}),
     };
   }, [campaignId, escreverToken, filaDoToken, iniciarMovimentoVisual, rotaDeAgora, tokenPorId, usuarioId]);
 
-  const onSoltarToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }) => {
+  const onSoltarToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, encaixe?: { x: number; y: number }) => {
     const mov = prepararMovimentoDeToken(tokenId, rota, offset);
     if (!mov) return;
     // Dispara na hora — otimista, sem esperar o servidor.
-    void mov.executar();
-    executarComando({ rotulo: mov.rotulo, autorId: usuarioId ?? "", executar: mov.executar, desfazer: mov.desfazer });
+    void mov.executar(encaixe);
+    executarComando({ rotulo: mov.rotulo, autorId: usuarioId ?? "", executar: () => mov.executar(), desfazer: mov.desfazer });
   }, [executarComando, prepararMovimentoDeToken, usuarioId]);
 
   /**
@@ -2409,7 +2586,7 @@ export function VttClient({
    * como uma operação só — os membros não são obstáculo entre si
    * durante o percurso, e ou todos se movem ou nenhum.
    */
-  const moverGrupoEAnimar = useCallback(async (movimentos: { tokenId: string; pontos: Hex[] }[]): Promise<boolean> => {
+  const moverGrupoEAnimar = useCallback(async (movimentos: { tokenId: string; pontos: Hex[]; encaixe?: { x: number; y: number } }[]): Promise<boolean> => {
     const sceneId = estadoCenaRef.current?.cena.id;
     // UM instante pro gesto inteiro: proteção local e broadcast de
     // TODOS os membros precisam do mesmo `iniciadoEm` — o grupo se move
@@ -2433,13 +2610,14 @@ export function VttClient({
     }
 
     for (const m of preparados) {
-      const mov = iniciarMovimentoVisual({ tokenId: m.tokenId, rotaExpandida: m.pontos, movementId: m.movementId, iniciadoEmOrigem });
-      if (sceneId) {
+      const mov = iniciarMovimentoVisual({ tokenId: m.tokenId, rotaExpandida: m.pontos, movementId: m.movementId, iniciadoEmOrigem, encaixeDe: m.encaixe });
+      // Mesmo filtro do movimento único: token oculto não vai pro canal.
+      if (sceneId && m.atual?.visivel !== false) {
         publicarMovimentoRef.current({
           movementId: m.movementId, campaignId, sceneId, tokenId: m.tokenId,
           rota: m.pontos.map((h) => ({ q: h.q, r: h.r })),
           revisionEsperada: m.revision, autorId: usuarioId ?? "",
-          iniciadoEm: iniciadoEmOrigem, duracao: mov.duracao,
+          iniciadoEm: iniciadoEmOrigem, duracao: mov.duracaoMesa,
         });
       }
     }
@@ -2493,7 +2671,7 @@ export function VttClient({
     return false;
   }, [campaignId, filaDoToken, iniciarMovimentoVisual, usuarioId]);
 
-  const onSoltarTokens = useCallback((movimentos: { tokenId: string; rota: ReturnType<typeof montarRota> }[]) => {
+  const onSoltarTokens = useCallback((movimentos: { tokenId: string; rota: ReturnType<typeof montarRota>; encaixe?: { x: number; y: number } }[]) => {
     // Mesma guarda do movimento único, aplicada membro a membro: quem
     // soltou exatamente onde pegou não entra no lote (não gasta revisão
     // nem entra no histórico). Sobrando um só, o caminho é o de sempre.
@@ -2503,14 +2681,15 @@ export function VttClient({
       return !!token && !!destino && !(destino.q === token.pos.q && destino.r === token.pos.r);
     });
     if (uteis.length === 0) return;
-    if (uteis.length === 1) { onSoltarToken(uteis[0].tokenId, uteis[0].rota); return; }
+    if (uteis.length === 1) { onSoltarToken(uteis[0].tokenId, uteis[0].rota, undefined, uteis[0].encaixe); return; }
 
     const pontos = uteis.map((m) => ({ tokenId: m.tokenId, pontos: rotaDeAgora(m.tokenId, expandirRota(m.rota.pontos)) }))
       .filter((m) => m.pontos.length > 1);
     if (pontos.length === 0) return;
     const invertidos = pontos.map((m) => ({ tokenId: m.tokenId, pontos: [...m.pontos].reverse() }));
+    const encaixes = new Map(uteis.map((m) => [m.tokenId, m.encaixe]));
 
-    void moverGrupoEAnimar(pontos);
+    void moverGrupoEAnimar(pontos.map((m) => ({ ...m, encaixe: encaixes.get(m.tokenId) })));
     executarComando({
       rotulo: `mover ${pontos.length} tokens`,
       autorId: usuarioId ?? "",
@@ -2728,7 +2907,9 @@ export function VttClient({
   const definirAlvosNoMapa = consoleDaMesa?.definirAlvosNoMapa;
   const fecharAcaoToken = consoleDaMesa?.fecharAcaoToken;
   useEffect(() => () => { fecharAcaoToken?.(); definirAlvosNoMapa?.([]); }, [estadoCena?.cena.id, fecharAcaoToken, definirAlvosNoMapa]);
-  useEffect(() => { definirAlvosNoMapa?.(meusAlvos); }, [definirAlvosNoMapa, meusAlvos]);
+  // Em texto pelo mesmo motivo da visibilidade, logo abaixo.
+  const chaveMeusAlvos = JSON.stringify(meusAlvos);
+  useEffect(() => { definirAlvosNoMapa?.(JSON.parse(chaveMeusAlvos) as typeof meusAlvos); }, [definirAlvosNoMapa, chaveMeusAlvos]);
   // A ficha sugere na rolagem a visibilidade do token do personagem. A
   // chave em texto evita redesenhar a ficha a cada passo de token no mapa.
   const definirVisibilidadeNoMapa = consoleDaMesa?.definirVisibilidadeNoMapa;
@@ -7291,6 +7472,8 @@ export function VttClient({
             podeMoverToken={podeMoverToken}
             onSoltarToken={onSoltarToken}
             onSoltarTokens={onSoltarTokens}
+            onArrastoAoVivo={aoArrastoAoVivo}
+            arrastosAlheios={arrastosAlheiosParaMapa}
             onPressCelula={pintarCelulaTerreno}
             onEntrarCelulaPintando={pintarCelulaTerreno}
             onClicarCelula={onClicarCelula}
@@ -7334,8 +7517,7 @@ export function VttClient({
               onAjustarAbertura: (id, patch) => { void editarAberturaComHistorico(id, patch); },
             } : null}
             visao={fontesCalculo ? {
-              fontes: fontesCalculo.map((t) => ({ id: t.id, ...lugarNaVisao(t) })),
-              andando: fontesCalculo.some((t) => movimentosVisuais.has(t.id)), posicaoViva,
+              cenaId: estadoCena?.cena.id, fontes: fontesCalculo.map((t) => ({ id: t.id, viagem: null, ...lugarNaVisao(t) })),
               segmentos: segmentosVisao, opaco: vistaDeJogador, explorado: paredesCena.explorado,
             } : null}
             tokensAcimaDoEscuro={tokensAcimaDoEscuro}
@@ -7352,7 +7534,15 @@ export function VttClient({
             } : null}
             portas={!montarAtivo ? {
               portas: portasMostradas, narrador: ehNarrador && !vistaDeJogador,
-              onUsar: paredesCena.usarPorta,
+              onUsar: async (id, estado) => {
+                // Longe demais se sabe aqui, sem a porta fechar e reabrir na tela.
+                const porta = portasCena.find((p) => p.abertura.id === id);
+                const lugares = (estadoCenaRef.current?.tokens ?? []).filter((t) => podeMoverToken(t.id)).map((t) => ({ q: t.q + t.offsetQ, r: t.r + t.offsetR }));
+                if (!ehNarrador && porta && !portaAoAlcance(porta, lugares)) return { ok: false, erro: "A porta está fora do alcance." };
+                // O servidor mede pela posição gravada: o movimento em curso termina antes.
+                await filaDoToken.assentar();
+                return paredesCena.usarPorta(id, estado);
+              },
               onMenu: (id, x, y) => setMenuPorta({ id, x, y }),
             } : null}
             conferir={montarAtivo ? {
@@ -7363,6 +7553,9 @@ export function VttClient({
               onOlho: setOlhoTeste, onFresta: setFrestaAtual,
             } : null}
             barreirasParedes={paredesCena.barreiras}
+            trechosParedes={paredesCena.trechos}
+            passagensPorJanela={paredesCena.janelas}
+            podeAtravessarParede={ehNarrador}
             anotacoes={anotacoesCena.anotacoes}
             anotacoesSceneId={estadoCena?.cena.id}
             anotacaoSelecionadaId={anotacaoSelecionadaId}
