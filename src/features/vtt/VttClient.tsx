@@ -93,6 +93,7 @@ import {
   type ParametrosArea, type RegiaoArea, type TipoArea,
   HEX_COR_AREA, ancoraDaRegiao, origemDeAura, regiaoDaArea, resolverArea, validarParametros,
 } from "./dominio/areaEfeito";
+import { normalizarDirecao } from "./dominio/direcao";
 import { type PontoAxial, axialParaMundo } from "./dominio/escalaMapa";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, limitarTraco, type AnotacaoCena, type CorAnotacao, type CorPredefinida } from "./dominio/anotacoes";
 import { useAnotacoesDaCena } from "./shell/useAnotacoesDaCena";
@@ -2884,7 +2885,7 @@ export function VttClient({
         const r = await filaDoToken.enfileirar([tokenId], () => escreverToken(tokenId,
           (revisionEsperada) => apontarTokenAction({ campaignId, tokenId, direcao: para, revisionEsperada })));
         if (r.ok && r.dados) {
-          setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => t.id === tokenId ? { ...t, direcao: para, revision: Math.max(t.revision, r.dados!.revision) } : t) } : c);
+          setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => t.id === tokenId ? { ...t, direcao: r.dados!.direcao, revision: Math.max(t.revision, r.dados!.revision) } : t) } : c);
           setErroAcao(null);
           return true;
         }
@@ -2960,7 +2961,7 @@ export function VttClient({
     // Base = a última orientação PEDIDA, se houver uma em voo/na fila.
     // Segurar E gira seis vezes e volta ao início, em vez de girar uma
     // vez só porque as outras cinco partiram todas da mesma base velha.
-    const novaOrientacao = ((orientacaoBase(tokenId, token.direcao) + direcao) % 6 + 6) % 6;
+    const novaOrientacao = normalizarDirecao(orientacaoBase(tokenId, token.direcao) + direcao);
     aplicarRotacaoAbsoluta(tokenId, novaOrientacao);
   }, [tokenPorId, orientacaoBase, aplicarRotacaoAbsoluta]);
 

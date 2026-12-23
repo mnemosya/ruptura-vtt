@@ -54,6 +54,7 @@ import { SetasAliados, type Aliado } from "./CamadaAliados";
 import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
 import { corpoDoToken } from "../dominio/semGrade";
+import { direcaoDoVetor, grausDaDirecao, normalizarDirecao } from "../dominio/direcao";
 import { CamadaIluminacao, type PropsIluminacao } from "./luz/CamadaIluminacao";
 import { FocosDaLuz, SalasDaLuz, type TokenAlvo } from "./luz/ControlesDaLuz";
 import type { Iluminador } from "./luz/pintorDaIluminacao";
@@ -826,6 +827,7 @@ export function MapaHex({
   onRotacionarImagem,
   onEscalarImagem,
 }: PropsMapaHex) {
+  const usaGrade = camadas?.grade?.visivel !== false;
   /** Última posição axial EXATA do ponteiro num arrasto — ver `soltar()`. */
   const pontoExatoRef = useRef<{ q: number; r: number } | null>(null);
   const ignorarBlurTextoRef = useRef(false);
@@ -1421,26 +1423,6 @@ export function MapaHex({
   const [rotacaoAlca, setRotacaoAlca] = useState<EstadoRotacaoAlca | null>(null);
   const rotacaoAlcaRef = useRef<EstadoRotacaoAlca | null>(null);
 
-  /**
-   * Vetor cursor→âncora convertido pra uma das 6 orientações canônicas
-   * — reusa `hexRotacionar`+`hexParaPixel` (a MESMA rotação de
-   * `_dominio/pegada.ts`) pra gerar os 6 candidatos, nunca uma
-   * trigonometria/convenção de ângulo própria: a orientação vencedora
-   * é sempre uma das 6 que o domínio já sabe produzir.
-   */
-  const anguloParaOrientacao = useCallback((dx: number, dy: number): number => {
-    const anguloCursor = Math.atan2(dy, dx);
-    let melhor = 0, menorDist = Infinity;
-    for (let o = 0; o < 6; o++) {
-      const dir = hexParaPixel(hexRotacionar({ q: 1, r: 0 }, o), 1);
-      const ang = Math.atan2(dir.y, dir.x);
-      let dist = Math.abs(anguloCursor - ang);
-      if (dist > Math.PI) dist = 2 * Math.PI - dist;
-      if (dist < menorDist) { menorDist = dist; melhor = o; }
-    }
-    return melhor;
-  }, []);
-
   /* SEM VALIDAÇÃO AQUI (0135). A alça virou o OLHAR, e olhar não ocupa
      célula nenhuma: não há terreno pra bloquear nem token pra
      atropelar, e por isso nenhuma direção pode ser recusada. Girar a
@@ -1489,11 +1471,11 @@ export function MapaHex({
     // um tremor de poucos pixels não deve "escolher" uma direção
     // ainda; é exatamente o que permite distinguir clique de arrasto
     // no soltar (ver `soltarRotacaoAlca`).
-    const novaOrientacao = moveuSignificativamente ? anguloParaOrientacao(dx, dy) : atual.orientacaoAtual;
+    const novaOrientacao = moveuSignificativamente ? direcaoDoVetor(dx, dy, !usaGrade) : atual.orientacaoAtual;
     const novo: EstadoRotacaoAlca = { ...atual, orientacaoAtual: novaOrientacao, valida: true, moveuSignificativamente };
     rotacaoAlcaRef.current = novo;
     setRotacaoAlca(novo);
-  }, [cena.tokens, pontoMundo, anguloParaOrientacao]);
+  }, [cena.tokens, pontoMundo, usaGrade]);
 
   const finalizarRotacaoAlca = useCallback((confirmar: boolean) => {
     const atual = rotacaoAlcaRef.current;
@@ -1507,7 +1489,7 @@ export function MapaHex({
     // ainda é igual à inicial — o passo de 60° é aplicado por cima
     // dela aqui, não durante o movimento.
     if (!atual.moveuSignificativamente) {
-      const passoClique = ((atual.orientacaoInicial + 1) % 6 + 6) % 6;
+      const passoClique = normalizarDirecao(atual.orientacaoInicial + 1);
       onRotacaoAlcaSolta?.(atual.tokenId, passoClique);
       return;
     }
@@ -2981,6 +2963,7 @@ export function MapaHex({
         onAlternarAlvo={onAlternarAlvo}
         onFecharCartao={onFecharCartaoToken}
         onIniciarArrasto={tokensBloqueados ? undefined : (clientX, clientY, pointerId) => iniciarArrasto(t.id, t.pos, clientX, clientY, pointerId)}
+        semGrade={!usaGrade}
         onIniciarMedicao={(clientX, clientY) => iniciarMedicao(t.pos, clientX, clientY, 0)}
         movimentoVisual={movimentoDesteToken}
         onAnimacaoConcluida={onAnimacaoConcluida}
@@ -4142,7 +4125,7 @@ function estadoVisual(
 function Token({
   token,
   estado,
-  opacoReduzido,
+  opacoReduzido, semGrade,
   ferramenta,
   onSelecionar,
   onHover,
@@ -4183,6 +4166,8 @@ function Token({
   movimentoVisual?: MovimentoVisualToken;
   onAnimacaoConcluida?: (tokenId: string, movementId: string, destino?: Hex) => void;
   /** Já considera ferramenta/posicionamento/animação/seleção-única/autorização — só falta a checagem de SIMETRIA, que este componente já sabe fazer da própria pegada. */
+  /** Cena sem grade: olha para qualquer ângulo. */
+  semGrade?: boolean;
   elegívelParaAlcaRotacao?: boolean;
   /** Não-nulo só enquanto ESTE token específico está sendo arrastado pela alça. */
   estadoAlcaRotacao?: { emGesto: boolean; orientacaoAtual: number; valida: boolean } | null;
@@ -4473,14 +4458,6 @@ function Token({
           token virado pro sul não pode ter a cunha ou a alça cobrindo
           a fileira de condições. */}
       {(() => {
-        // A direção canônica em pixels — `hexRotacionar({q:1,r:0}, d)` é
-        // a MESMA rotação que o domínio usa pra pegada e pro movimento
-        // entre vizinhos, então as 6 direções do indicador são
-        // exatamente as 6 dos hexes adjacentes.
-        const direcaoBruta = hexParaPixel(hexRotacionar({ q: 1, r: 0 }, orientacaoExibida), TAM);
-        const normaBruta = Math.hypot(direcaoBruta.x, direcaoBruta.y) || 1;
-        const angBruto = Math.atan2(direcaoBruta.y / normaBruta, direcaoBruta.x / normaBruta);
-
         /* A DIREÇÃO GIRA AO REDOR DO DISCO, não do contorno da pegada.
            Isto antes se ancorava numa QUINA REAL da pegada
            (`ancoraFrontalDaPegada`), e fazia sentido enquanto girar
@@ -4496,9 +4473,9 @@ function Token({
              desenhado em volta do disco. Os dois diziam direções
              diferentes ao mesmo tempo.
 
-           Com o ângulo canônico, farpa, halo e alça saem do mesmo
-           ponto e cobrem as 6 direções de hexes vizinhos. */
-        const ang = angBruto;
+           Com o ângulo do olhar, farpa, halo e alça saem do mesmo
+           ponto: as 6 direções vizinhas com grade, qualquer uma sem. */
+        const ang = grausDaDirecao(orientacaoExibida) * Math.PI / 180;
         const ux = Math.cos(ang), uy = Math.sin(ang);
         const perpX = Math.cos(ang + Math.PI / 2) * 3.5, perpY = Math.sin(ang + Math.PI / 2) * 3.5;
         // Ponto médio da aresta frontal, convertido pro referencial
@@ -4611,8 +4588,8 @@ function Token({
                   role="slider"
                   tabIndex={0}
                   aria-label={`Rotacionar ${token.nome}`}
-                  aria-valuemin={0} aria-valuemax={5} aria-valuenow={orientacaoExibida}
-                  aria-valuetext={`Orientação ${orientacaoExibida + 1} de 6`}
+                  aria-valuemin={0} aria-valuemax={semGrade ? 359 : 5} aria-valuenow={semGrade ? Math.round(orientacaoExibida * 60) % 360 : orientacaoExibida}
+                  aria-valuetext={semGrade ? `${Math.round(orientacaoExibida * 60) % 360} graus` : `Orientação ${Math.round(orientacaoExibida) % 6 + 1} de 6`}
                   style={{ cursor: emGestoDeRotacao ? "grabbing" : "grab" }}
                   onMouseDown={semFocoNoClique}
                   onPointerDown={(e) => {

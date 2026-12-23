@@ -48,7 +48,7 @@ export interface TokenApresentacao {
    */
   offset: Hex;
   orientacao: number;
-  /** Para onde ele OLHA (0–5) — livre, não muda as células ocupadas. */
+  /** Para onde ele OLHA (`direcao.ts`) — livre, não muda as células ocupadas. */
   direcao: number;
   pegadaPersonalizada: Hex[] | null;
   retrato: string | null;
@@ -129,7 +129,7 @@ export function tokenApresentacaoDe(t: {
   offsetQ?: number;
   offsetR?: number;
   orientacao: number;
-  /** Para onde ele OLHA (0–5) — livre, não muda as células ocupadas. */
+  /** Para onde ele OLHA (`direcao.ts`) — livre, não muda as células ocupadas. */
   direcao: number;
   pegadaPersonalizada: Hex[] | null;
   retratoUrl: string | null;

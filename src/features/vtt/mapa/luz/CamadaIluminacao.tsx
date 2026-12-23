@@ -6,7 +6,8 @@
  */
 
 import { type RefObject, useLayoutEffect, useMemo, useRef } from "react";
-import { grausDoToken, iluminar } from "../../dominio/luz";
+import { grausDaDirecao } from "../../dominio/direcao";
+import { iluminar } from "../../dominio/luz";
 import type { Caixa, P, Segmento } from "../../dominio/visao";
 import { type LuzNaMesa, useLuzAoVivo } from "../../shell/luz/useLuzDaCena";
 import { criarPintorDaIluminacao, ESCURO, type Iluminador } from "./pintorDaIluminacao";
@@ -36,7 +37,7 @@ function Iluminacao({ luz, segmentos, escuro, comVisao, caixa, tam, iluminador, 
   const tinta = useRef<HTMLCanvasElement>(null), brilho = useRef<HTMLCanvasElement>(null), noite = useRef<HTMLCanvasElement>(null);
   const { valor, planta, tokensNaLuz, lugares } = luz, l = useLuzAoVivo(luz.rascunho, valor);
   const parada = useMemo(() => l === valor ? luz.il : iluminar(l, planta, tokensNaLuz), [l, valor, luz.il, planta, tokensNaLuz]);
-  const quemGira = girando?.token, graus = girando && grausDoToken(girando.direcao);
+  const quemGira = girando?.token, graus = girando && grausDaDirecao(girando.direcao);
   const il = useMemo(() => graus === null || !parada.luzes.some((x) => x.token === quemGira) ? parada
     : { ...parada, luzes: parada.luzes.map((x) => x.token === quemGira ? { ...x, direcao: graus * Math.PI / 180 } : x) }, [parada, quemGira, graus]);
   const inicio = useRef({ acesaAntes, naMao });

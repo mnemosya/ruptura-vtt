@@ -85,7 +85,7 @@ export interface TokenVtt {
   /** Rotação em passos de 60°, 0-5. Presets padrão são rotacionados a partir disto no domínio — nunca persistidos já rotacionados. */
   orientacao: number;
   /**
-   * Para onde o token OLHA (0–5). Separada de `orientacao` (0135): a
+   * Para onde o token OLHA: 0 a 6, com casas decimais na cena sem grade (`dominio/direcao.ts`). Separada de `orientacao` (0135): a
    * pegada é regra — muda o que ele ocupa e pode ser recusada —, o
    * olhar é ficção, livre e sem colisão.
    */
@@ -1233,11 +1233,14 @@ export async function apontarToken(params: {
   revisionEsperada: number;
 }): Promise<ResultadoEscritaToken> {
   const client = await getScopedTableClient();
-  const { data, error } = await client.rpc("apontar_vtt_token", {
+  const chamar = (direcao: number) => client.rpc("apontar_vtt_token", {
     p_token_id: params.tokenId,
-    p_direcao: params.direcao,
+    p_direcao: direcao,
     p_expected_revision: params.revisionEsperada,
   }).single();
+  let { data, error } = await chamar(params.direcao);
+  // Banco que ainda só aceita os seis lados (22P02): o token vira para o mais perto.
+  if (error?.code === "22P02" && !Number.isInteger(params.direcao)) ({ data, error } = await chamar(Math.round(params.direcao) % 6));
   if (error) return { ok: false, erro: error.message };
   if (!data) return { ok: false, erro: "Giro recusado pelo servidor." };
   const token = linhaParaTokenVtt(data as Record<string, unknown>);

@@ -315,8 +315,6 @@ export function plantaDaLuz(salas: readonly Sala[], paredes: readonly ParedeCena
 // ── A luz agora ─────────────────────────────────────────────────────
 
 export interface TokenNaLuz { id: string; centro: P; /** Para onde olha, em graus. */ direcao: number; visivel: boolean }
-/** Os graus da direção do token (0 a 5), no sentido da alça de girar: cada passo é 60° anti-horário na tela. */
-export const grausDoToken = (direcao: number | null | undefined): number => (360 - (direcao ?? 0) * 60) % 360;
 /** Foco ou lanterna no lugar em que está, já com o que a energia faz com ele. */
 export interface LuzNoLugar {
   id: string;

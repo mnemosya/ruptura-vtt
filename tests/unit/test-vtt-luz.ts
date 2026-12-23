@@ -1,10 +1,11 @@
+import { direcaoDoVetor, grausDaDirecao, normalizarDirecao } from "../../src/features/vtt/dominio/direcao";
 import { hexParaPixel, hexRotacionar } from "../../src/lib/vtt/hex";
 import assert from "node:assert/strict";
 import { ATMOSFERA_PADRAO, atmosferaDeJson } from "../../src/features/vtt/dominio/atmosfera";
 import { mundoParaAxial } from "../../src/features/vtt/dominio/escalaMapa";
 import {
   comCopiaDoToken, comFormato, comNivel, corDaLuz, estaClaro, FOCO_NOVO, FORA, iluminar, ligarOuDesligar, LUZ_PADRAO, luzDaSala, luzDeixaVer, luzDeJson, luzEmUso, lugarMexido,
-  interruptoresDaLuz, grausDoToken, levaLuz, levarDosJogadores, pontoDaSala, usarInterruptor, mudarSalas, plantaDaLuz, pontosDoTraco, quantaLuz, salaDoPonto, semToken, type Foco, type LuzDaCena, type TokenNaLuz,
+  interruptoresDaLuz, levaLuz, levarDosJogadores, pontoDaSala, usarInterruptor, mudarSalas, plantaDaLuz, pontosDoTraco, quantaLuz, salaDoPonto, semToken, type Foco, type LuzDaCena, type TokenNaLuz,
 } from "../../src/features/vtt/dominio/luz";
 import type { AberturaParede, ParedeCena } from "../../src/features/vtt/dominio/paredes";
 import { meioDaSala, salasFechadas } from "../../src/features/vtt/dominio/salas";
@@ -186,8 +187,17 @@ teste("desfazer do narrador não mexe no que o jogador acendeu depois", () => {
 });
 teste("a luz do token aponta para onde a alça de girar está", () => {
   for (let d = 0; d < 6; d++) {
-    const alca = hexParaPixel(hexRotacionar({ q: 1, r: 0 }, d), 1), a = grausDoToken(d) * Math.PI / 180, m = Math.hypot(alca.x, alca.y);
+    const alca = hexParaPixel(hexRotacionar({ q: 1, r: 0 }, d), 1), a = grausDaDirecao(d) * Math.PI / 180, m = Math.hypot(alca.x, alca.y);
     assert.ok(Math.hypot(Math.cos(a) - alca.x / m, Math.sin(a) - alca.y / m) < 1e-9, `direção ${d}`);
   }
+});
+teste("sem grade o token olha para qualquer ângulo; com grade, para o lado mais perto", () => {
+  for (const g of [0, 17, 95.5, 181, 300, 359.99]) {
+    const x = Math.cos(g * Math.PI / 180), y = Math.sin(g * Math.PI / 180), volta = Math.abs(grausDaDirecao(direcaoDoVetor(x, y, true)) - g);
+    assert.ok(Math.min(volta, 360 - volta) < 0.05, `${g}`);
+    const lado = direcaoDoVetor(x, y, false), falta = Math.abs(grausDaDirecao(lado) - g);
+    assert.ok(Number.isInteger(lado) && lado >= 0 && lado < 6 && Math.min(falta, 360 - falta) <= 30);
+  }
+  assert.deepEqual([normalizarDirecao(-1), normalizarDirecao(5.9999), normalizarDirecao(6.25)], [5, 0, 0.25]);
 });
 console.log(`\n${n} testes da luz`);

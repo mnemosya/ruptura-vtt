@@ -746,13 +746,13 @@ export async function apontarTokenAction(params: {
   tokenId: string;
   direcao: number;
   revisionEsperada: number;
-}): Promise<ResultadoAcao<{ revision: number }>> {
+}): Promise<ResultadoAcao<{ revision: number; direcao: number }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
   const r = await apontarToken({ tokenId: params.tokenId, direcao: params.direcao, revisionEsperada: params.revisionEsperada });
   if (!r.ok) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { revision: r.revision! } };
+  return { ok: true, dados: { revision: r.revision!, direcao: r.token!.direcao } };
 }
 
 export async function rotacionarTokenAction(params: {

@@ -10,9 +10,10 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { grausDaDirecao } from "../../dominio/direcao";
 import type { MovimentoVisualToken } from "../../dominio/animacaoToken";
 import type { PontoAxial } from "../../dominio/escalaMapa";
-import { type Foco, iluminar, type LuzDaCena, luzEmUso, grausDoToken, levarDosJogadores, mudarSalas, type LuzDeSala, type Planta, plantaDaLuz, type TokenNaLuz } from "../../dominio/luz";
+import { type Foco, iluminar, type LuzDaCena, luzEmUso, levarDosJogadores, mudarSalas, type LuzDeSala, type Planta, plantaDaLuz, type TokenNaLuz } from "../../dominio/luz";
 import type { AberturaParede, ParedeCena } from "../../dominio/paredes";
 import { dentroDaSala, meioDaSala, type Sala, salasFechadas } from "../../dominio/salas";
 import { type P, paraMundo } from "../../dominio/visao";
@@ -100,7 +101,7 @@ export function useLuzDaCena({ cenaId, valor, paredes, aberturas, tokens = SEM_T
   }, [valor, tokens]);
   const lugares = useLugarDaLuz(comLuz, movimentos);
   const tokensNaLuz = useMemo<TokenNaLuz[]>(() => comPlanta ? tokens.map((t) => ({
-    id: t.id, centro: paraMundo(lugares.get(t.id) ?? { q: t.q + t.offsetQ, r: t.r + t.offsetR }), direcao: grausDoToken(t.direcao), visivel: t.visivel,
+    id: t.id, centro: paraMundo(lugares.get(t.id) ?? { q: t.q + t.offsetQ, r: t.r + t.offsetR }), direcao: grausDaDirecao(t.direcao), visivel: t.visivel,
   })) : [], [comPlanta, tokens, lugares]);
   const il = useMemo(() => iluminar(valor, planta, tokensNaLuz), [valor, planta, tokensNaLuz]);
 

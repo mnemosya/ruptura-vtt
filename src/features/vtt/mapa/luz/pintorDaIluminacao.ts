@@ -360,7 +360,9 @@ export function criarPintorDaIluminacao(telas: Record<"tinta" | "brilho" | "escu
       }
       const mesmoDono = l.alvo.token === alvo.token, falta = Math.hypot(destino.x - l.destino.x, destino.y - l.destino.y);
       if (alvo.direcao !== l.alvo.direcao) {
-        if (alvo.token && mesmoDono) l.giro = { de: l.direcao, para: alvo.direcao, t0: agora };
+        // Giro livre: a luz fica colada na mão. O salto de um lado para outro é suave.
+        const salto = Math.abs(Math.atan2(Math.sin(alvo.direcao - l.direcao), Math.cos(alvo.direcao - l.direcao)));
+        if (alvo.token && mesmoDono && salto > 0.35) l.giro = { de: l.direcao, para: alvo.direcao, t0: agora };
         else { l.giro = null; l.direcao = alvo.direcao; }
       }
       l.alvo = alvo;
