@@ -1,9 +1,10 @@
+import { hexParaPixel, hexRotacionar } from "../../src/lib/vtt/hex";
 import assert from "node:assert/strict";
 import { ATMOSFERA_PADRAO, atmosferaDeJson } from "../../src/features/vtt/dominio/atmosfera";
 import { mundoParaAxial } from "../../src/features/vtt/dominio/escalaMapa";
 import {
   comCopiaDoToken, comFormato, comNivel, corDaLuz, estaClaro, FOCO_NOVO, FORA, iluminar, ligarOuDesligar, LUZ_PADRAO, luzDaSala, luzDeixaVer, luzDeJson, luzEmUso, lugarMexido,
-  interruptoresDaLuz, levaLuz, levarDosJogadores, pontoDaSala, usarInterruptor, mudarSalas, plantaDaLuz, pontosDoTraco, quantaLuz, salaDoPonto, semToken, type Foco, type LuzDaCena, type TokenNaLuz,
+  interruptoresDaLuz, grausDoToken, levaLuz, levarDosJogadores, pontoDaSala, usarInterruptor, mudarSalas, plantaDaLuz, pontosDoTraco, quantaLuz, salaDoPonto, semToken, type Foco, type LuzDaCena, type TokenNaLuz,
 } from "../../src/features/vtt/dominio/luz";
 import type { AberturaParede, ParedeCena } from "../../src/features/vtt/dominio/paredes";
 import { meioDaSala, salasFechadas } from "../../src/features/vtt/dominio/salas";
@@ -182,5 +183,11 @@ teste("desfazer do narrador não mexe no que o jogador acendeu depois", () => {
   const r = levarDosJogadores(apagada, vermelha, depois).salas[0];
   assert.deepEqual([r.nivel, r.cor], [2, "branca"]);
   assert.equal(levarDosJogadores(LUZ_PADRAO, apagada, apagada).salas.length, 0);
+});
+teste("a luz do token aponta para onde a alça de girar está", () => {
+  for (let d = 0; d < 6; d++) {
+    const alca = hexParaPixel(hexRotacionar({ q: 1, r: 0 }, d), 1), a = grausDoToken(d) * Math.PI / 180, m = Math.hypot(alca.x, alca.y);
+    assert.ok(Math.hypot(Math.cos(a) - alca.x / m, Math.sin(a) - alca.y / m) < 1e-9, `direção ${d}`);
+  }
 });
 console.log(`\n${n} testes da luz`);

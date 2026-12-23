@@ -3597,6 +3597,7 @@ export function MapaHex({
         {clima && <CamadaClima {...clima} luz={luzDoClimaRef} objetos={cena.objetos} pan={pan} zoom={zoom}
           minX={minX} minY={minY} maxX={maxX} maxY={maxY} />}
         {luz && <CamadaIluminacao luz={luz.luz} segmentos={luz.segmentos} escuro={luz.escuro} comVisao={luz.comVisao} tam={TAM} iluminador={iluminadorRef} naMao={pontoNaMao}
+          girando={rotacaoAlca && { token: rotacaoAlca.tokenId, direcao: rotacaoAlca.orientacaoAtual }}
           caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />}
         {luz?.controles && <SalasDaLuz luz={luz.luz} tam={TAM} />}
         {/* ── Tokens ───────────────────────────────────────────── */}

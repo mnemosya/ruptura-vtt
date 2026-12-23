@@ -6,7 +6,7 @@
  */
 
 import { type RefObject, useLayoutEffect, useMemo, useRef } from "react";
-import { iluminar } from "../../dominio/luz";
+import { grausDoToken, iluminar } from "../../dominio/luz";
 import type { Caixa, P, Segmento } from "../../dominio/visao";
 import { type LuzNaMesa, useLuzAoVivo } from "../../shell/luz/useLuzDaCena";
 import { criarPintorDaIluminacao, ESCURO, type Iluminador } from "./pintorDaIluminacao";
@@ -24,16 +24,21 @@ export type PropsIluminacao = {
   iluminador: RefObject<Iluminador | null>;
   /** Onde está o token que se tem na mão, no mundo; `null` fora do gesto. */
   naMao: (token: string) => P | null;
+  /** O token que se está girando pela alça: a luz dele vira junto. */
+  girando: { token: string; direcao: number } | null;
 };
 
 export function CamadaIluminacao(props: PropsIluminacao) {
   return props.luz.montada && <Iluminacao key={props.luz.montada.cena} {...props} acesaAntes={props.luz.montada.acesaAntes} />;
 }
 
-function Iluminacao({ luz, segmentos, escuro, comVisao, caixa, tam, iluminador, naMao, acesaAntes }: PropsIluminacao & { acesaAntes: boolean }) {
+function Iluminacao({ luz, segmentos, escuro, comVisao, caixa, tam, iluminador, naMao, girando, acesaAntes }: PropsIluminacao & { acesaAntes: boolean }) {
   const tinta = useRef<HTMLCanvasElement>(null), brilho = useRef<HTMLCanvasElement>(null), noite = useRef<HTMLCanvasElement>(null);
   const { valor, planta, tokensNaLuz, lugares } = luz, l = useLuzAoVivo(luz.rascunho, valor);
-  const il = useMemo(() => l === valor ? luz.il : iluminar(l, planta, tokensNaLuz), [l, valor, luz.il, planta, tokensNaLuz]);
+  const parada = useMemo(() => l === valor ? luz.il : iluminar(l, planta, tokensNaLuz), [l, valor, luz.il, planta, tokensNaLuz]);
+  const quemGira = girando?.token, graus = girando && grausDoToken(girando.direcao);
+  const il = useMemo(() => graus === null || !parada.luzes.some((x) => x.token === quemGira) ? parada
+    : { ...parada, luzes: parada.luzes.map((x) => x.token === quemGira ? { ...x, direcao: graus * Math.PI / 180 } : x) }, [parada, quemGira, graus]);
   const inicio = useRef({ acesaAntes, naMao });
   useLayoutEffect(() => {
     const pintor = criarPintorDaIluminacao({ tinta: tinta.current!, brilho: brilho.current!, escuro: noite.current! }, inicio.current.naMao, inicio.current.acesaAntes);
