@@ -1468,10 +1468,10 @@ export function VttClient({
     return { ids, parciais, sumidos };
   }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao, lugaresDaLuz, ar.temFumaca, ar.temBancos, ar.olharDe, luzNaVista, veNoEscuro]);
   // Quem vê quem: só o narrador vendo tudo, com Selecionar na mão. Lembrado neste navegador.
-  const [quemVeLigado, setQuemVeLigado] = useState(true);
+  const [quemVeLigado, setQuemVeLigado] = useState(false);
   const [apontadoNoMenu, setApontadoNoMenu] = useState<string | null>(null);
   useEffect(() => {
-    try { setQuemVeLigado(window.localStorage.getItem(CHAVE_QUEM_VE) !== "desligado"); } catch { /* sem storage: começa ligado */ }
+    try { setQuemVeLigado(window.localStorage.getItem(CHAVE_QUEM_VE) === "ligado"); } catch { /* sem storage: começa desligado */ }
   }, []);
   const alternarQuemVe = () => {
     setQuemVeLigado(!quemVeLigado);
