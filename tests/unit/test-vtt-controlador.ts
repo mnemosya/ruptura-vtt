@@ -36,6 +36,8 @@ ok("2d (jogador não vê Objetos)", !ferramentasParaPapel(false).includes("objet
 ok("2e (narrador vê Objetos)", ferramentasParaPapel(true).includes("objetos"), JSON.stringify(ferramentasParaPapel(true)));
 ok("2g (Ambiente é só do narrador, na tecla B)", ferramentasParaPapel(true).includes("ambiente") && !ferramentasParaPapel(false).includes("ambiente")
   && interpretarAtalho({ key: "b", ctrlKey: false, metaKey: false, shiftKey: false, alvoEhEditavel: false }, ferramentasParaPapel(true))?.tipo === "ferramenta", "ambiente");
+ok("2h (Luz é só do narrador, na tecla U)", ferramentasParaPapel(true).includes("luz") && !ferramentasParaPapel(false).includes("luz")
+  && interpretarAtalho({ key: "u", ctrlKey: false, metaKey: false, shiftKey: false, alvoEhEditavel: false }, ferramentasParaPapel(true))?.tipo === "ferramenta", "luz");
 ok("2f (todos veem Rolar Dados)", ferramentasParaPapel(false).includes("dados") && ferramentasParaPapel(true).includes("dados"), JSON.stringify(ferramentasParaPapel(false)));
 ok("2g (todos podem desenhar e escrever no mapa)",
   [false, true].every((papel) => ferramentasParaPapel(papel).includes("desenhar") && ferramentasParaPapel(papel).includes("texto")),

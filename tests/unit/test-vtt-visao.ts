@@ -133,8 +133,8 @@ const porta = (estado: AberturaParede["estado"]): AberturaParede =>
 const janelaNoMuro: AberturaParede = { id: "j1", sceneId: "s", paredeId: "mp", tipo: "janela", segmento: 0, t: 0.2, larguraM: 1, estado: null, revision: 1 };
 const noMapa = portasNoMapa([muroPorta], [porta("fechada"), janelaNoMuro]);
 {
-  const c = noMapa[0].centro, a1 = { q: c.q + 1.99, r: c.r }, a2 = { q: c.q + 2.01, r: c.r };
-  ok("porta ao alcance até 2 m do meio dela", portaAoAlcance(noMapa[0], [a1]) && !portaAoAlcance(noMapa[0], [a2]));
+  const c = noMapa[0].centro, a1 = { q: c.q + 2.49, r: c.r }, a2 = { q: c.q + 2.51, r: c.r };
+  ok("porta ao alcance até 2,5 m do meio dela", portaAoAlcance(noMapa[0], [a1]) && !portaAoAlcance(noMapa[0], [a2]));
   ok("basta um token perto; sem token, não alcança", portaAoAlcance(noMapa[0], [a2, a1]) && !portaAoAlcance(noMapa[0], []));
 }
 ok("só porta ganha ícone, janela não", noMapa.length === 1 && noMapa[0].abertura.id === "p1");

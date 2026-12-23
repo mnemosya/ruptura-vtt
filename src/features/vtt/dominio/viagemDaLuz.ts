@@ -134,7 +134,17 @@ export function prepararCampo(segmentos: readonly Segmento[], caixa: Caixa): Cam
   const c = [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }];
   const todos: Segmento[] = [...segmentos, ...c.map((a, i) => ({ a, b: c[(i + 1) % 4] }))];
   const pontas = new Map<string, P>(), objetos = [...new Set(segmentos.flatMap((s) => s.bloco ? [s.bloco] : []))];
-  for (const s of todos) for (const p of [s.a, s.b]) pontas.set(`${p.x.toFixed(6)},${p.y.toFixed(6)}`, p);
+  const ponta = (p: P) => pontas.set(`${p.x.toFixed(6)},${p.y.toFixed(6)}`, p);
+  for (const s of todos) { ponta(s.a); ponta(s.b); }
+  // Onde duas paredes se cruzam, ou uma sai da caixa, há um canto sem ponta: sem ele a vista corta caminho.
+  for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++) {
+    const s = todos[i], u = todos[j];
+    if (s.bloco && u.bloco) continue;
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, ex = u.b.x - u.a.x, ey = u.b.y - u.a.y, den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const fx = u.a.x - s.a.x, fy = u.a.y - s.a.y, t = (fx * ey - fy * ex) / den, w = (fx * dy - fy * dx) / den;
+    if (t > 0 && t < 1 && w > 0 && w < 1) ponta({ x: s.a.x + dx * t, y: s.a.y + dy * t });
+  }
   return {
     caixa,
     objetos,

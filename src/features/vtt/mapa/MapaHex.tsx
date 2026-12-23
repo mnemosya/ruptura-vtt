@@ -54,6 +54,9 @@ import { SetasAliados, type Aliado } from "./CamadaAliados";
 import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
 import { corpoDoToken } from "../dominio/semGrade";
+import { CamadaIluminacao, type PropsIluminacao } from "./luz/CamadaIluminacao";
+import { FocosDaLuz, SalasDaLuz, type TokenAlvo } from "./luz/ControlesDaLuz";
+import type { Iluminador } from "./luz/pintorDaIluminacao";
 import { CamadaClima, LuzDoClima } from "./clima/CamadaClima";
 import { CamadaNevoa, contorno, type NevoaNoMapa } from "./nevoa/CamadaNevoa";
 import { CamadaSalas } from "./clima/CamadaSalas";
@@ -344,7 +347,9 @@ export interface PropsMapaHex {
   /** Paredes, grades e vãos do Montar; a câmera (zoom, tamanho, ponto) vem do mapa. */
   paredes?: Omit<ComponentProps<typeof CamadaParedes>, "zoom" | "tam" | "pontoMundo"> | null;
   /** Visão ligada na cena: o escuro fora do que as fontes enxergam. */
-  visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa"> | null;
+  visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa" | "iluminador"> | null;
+  /** Salas, focos e energia, por baixo dos tokens. `controles`: a ferramenta Luz está aberta. */
+  luz?: Pick<PropsIluminacao, "luz" | "segmentos" | "escuro" | "comVisao"> & { controles: { tokens: readonly TokenAlvo[] } | null; /** A luz vai na mão junto com o token. */ segueMao: boolean } | null;
   /** Chuva, tempestade arcana e nevoeiro sobre a cena, por baixo dos tokens. */
   clima?: Pick<ComponentProps<typeof CamadaClima>, "cenaId" | "clima" | "cobertas" | "vista"> | null;
   /** Fumaça e névoa das áreas, por cima dos objetos e por baixo dos tokens. */
@@ -751,6 +756,7 @@ export function MapaHex({
   paredes,
   conferir,
   visao,
+  luz,
   clima,
   nevoa,
   contornoOpaco,
@@ -1270,6 +1276,20 @@ export function MapaHex({
     const q = requestAnimationFrame(() => camada.classList.add("is-erguida"));
     return () => cancelAnimationFrame(q);
   }, [naMao]);
+
+  // A luz de um token vai na mão junto com ele: o pintor pergunta, a cada quadro, onde a cópia está.
+  const iluminadorRef = useRef<Iluminador | null>(null);
+  const luzNaMaoRef = useRef<string[] | null>(null);
+  useLayoutEffect(() => {
+    luzNaMaoRef.current = luz?.segueMao ? naMao : null;
+    if (luzNaMaoRef.current) iluminadorRef.current?.pedir();
+  }, [naMao, luz?.segueMao]);
+  const pontoNaMao = useCallback((id: string) => {
+    const i = luzNaMaoRef.current?.indexOf(id) ?? -1, camada = maoRef.current;
+    if (i < 0 || !camada) return null;
+    const [a, b] = [camada, camada.children[i]].map((el) => /translate\((\S+) (\S+)\)/.exec(el?.getAttribute("transform") ?? ""));
+    return a && b ? { x: (Number(a[1]) + Number(b[1])) / TAM, y: (Number(a[2]) + Number(b[2])) / TAM } : null;
+  }, []);
 
   // Todos os OUTROS tokens são obstáculo pro pathfinding — o projeto
   // não distingue token "atravessável" de "bloqueante" hoje, então
@@ -3576,6 +3596,9 @@ export function MapaHex({
         {nevoa && <CamadaNevoa {...nevoa} pan={pan} zoom={zoom} minX={minX} minY={minY} maxX={maxX} maxY={maxY} />}
         {clima && <CamadaClima {...clima} luz={luzDoClimaRef} objetos={cena.objetos} pan={pan} zoom={zoom}
           minX={minX} minY={minY} maxX={maxX} maxY={maxY} />}
+        {luz && <CamadaIluminacao luz={luz.luz} segmentos={luz.segmentos} escuro={luz.escuro} comVisao={luz.comVisao} tam={TAM} iluminador={iluminadorRef} naMao={pontoNaMao}
+          caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />}
+        {luz?.controles && <SalasDaLuz luz={luz.luz} tam={TAM} />}
         {/* ── Tokens ───────────────────────────────────────────── */}
         {/* Terreno e Objetos trabalham no CHÃO: um token em pé numa
             célula não pode impedir de pintar aquela célula nem de
@@ -3695,7 +3718,7 @@ export function MapaHex({
         {/* Visão: depois dos tokens, antes de régua e medições — as ferramentas ficam por cima do escuro. */}
         {paredesJogo && <CamadaParedesJogo {...paredesJogo} tam={TAM} />}
         {visao && (
-          <CamadaVisao {...visao} tam={TAM}
+          <CamadaVisao {...visao} tam={TAM} iluminador={iluminadorRef}
             caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />
         )}
         {/* Ping no escuro: por cima da sombra. O do narrador é ruído — ondas claras, sem o ponto. */}
@@ -3732,6 +3755,7 @@ export function MapaHex({
         {clima && <LuzDoClima tela={luzDoClimaRef} />}
         {portas && portas.portas.length > 0 && <CamadaPortas {...portas} zoom={zoom} tam={TAM} onArrastar={arrastarTokenSobPorta} />}
         {salas && <CamadaSalas {...salas} zoom={zoom} tam={TAM} />}
+        {luz?.controles && <FocosDaLuz luz={luz.luz} tokens={luz.controles.tokens} zoom={zoom} tam={TAM} pontoMundo={pontoMundo} caixa={{ x: minX, y: minY, l: maxX - minX, a: maxY - minY }} />}
         {/* ── Medições PERMANENTES (persistidas, de todos) ─────────
             Desenhadas ANTES da régua ativa: a que você está fazendo
             agora tem que ficar por cima das que já estavam lá. Traço

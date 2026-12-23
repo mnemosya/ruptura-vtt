@@ -31,7 +31,7 @@
 :is(.rv-dica, .rv-menu-item-dica):is(.rv-dica, .rv-menu-item-dica) kbd { color: var(--dica-cor, #ff8a1f); }
 
 /* ── Balões com texto corrido: mesma caixa, o texto fica como está ── */
-:is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica) {
+:is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica, .rv-dica-frase):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica, .rv-dica-frase):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-rodadas-modo-dica, .rv-tooltip-terreno, .rv-mk-dica, .rv-dica-frase) {
   border: 0; border-radius: 0; clip-path: none;
   background: #0c1c26; backdrop-filter: none;
   box-shadow: inset 0 0 0 1px #1c3645, inset 2px 0 0 var(--dica-cor, #ff8a1f), 0 14px 30px rgba(0, 0, 0, .55);

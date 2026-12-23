@@ -22,6 +22,8 @@ import { useCamada } from "@/hooks/camadas";
 export interface ItemMenuContextual {
   id: string;
   rotulo: string;
+  /** Um dado curto depois do rótulo, mais apagado (ex.: o alcance). */
+  detalhe?: string;
   onSelecionar: () => void;
   /** Ação destrutiva (ex.: remover) — estilo visual distinto, nunca só cor (ver `vtt.css`). */
   perigoso?: boolean;
@@ -146,6 +148,7 @@ export function MenuContextual({
           >
             <span className="rv-menu-item-icone" aria-hidden="true">{item.icone}</span>
             {item.rotulo}
+            {item.detalhe && <em className="rv-menu-item-detalhe">{item.detalhe}</em>}
             {item.marcado && <Check className="rv-menu-item-visto" size={13} strokeWidth={2.5} aria-hidden="true" />}
             {/* O atalho não disputa espaço com o rótulo: aparece só no
                 hover/foco, na dica padrão da mesa (a mesma da barra de

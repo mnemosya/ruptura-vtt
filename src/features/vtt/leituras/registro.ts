@@ -17,6 +17,7 @@ import { assinarImagensAction, lerAvatarAssinadoAction, lerImagensCenaAction } f
 import { lerAnotacoesAction } from "../acoes/annotationActions";
 import { lerMarcadoresAction } from "../acoes/marcadoresActions";
 import { lerDesafiosAction } from "../acoes/desafioActions";
+import { lerLanternasAction } from "../acoes/luzActions";
 import { lerExploradoAction, lerParedesAction } from "../acoes/paredeActions";
 import {
   lerCenaAction, lerTrilhaDaMesaAction, listarPersonagensAction, obterControleAction, obterUsuarioAtualAction,
@@ -36,6 +37,7 @@ export const LEITURAS = {
   marcadores: (campaignId: string) => lerMarcadoresAction(campaignId),
   chat: (campaignId: string) => lerContextoChatAction(campaignId),
   retratos: (campaignId: string, ids: string[]) => lerRetratosFeedAction(campaignId, ids),
+  lanternas: (campaignId: string, ids: string[]) => lerLanternasAction(campaignId, ids),
   imagens: (campaignId: string, ids: string[]) => assinarImagensAction(campaignId, ids),
   avatar: (campaignId: string, characterId: string) => lerAvatarAssinadoAction(campaignId, characterId),
   resumo: (campaignId: string, characterId: string) => lerResumoPersonagemAction(campaignId, characterId),

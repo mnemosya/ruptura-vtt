@@ -39,7 +39,7 @@ export function descreverAlvo(el: HTMLElement, texto: ReactNode, id: string): ((
   };
 }
 
-export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abaixo" | "direita" } = {}): {
+export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abaixo" | "direita"; /** Uma frase, e não uma etiqueta em caixa alta. */ frase?: boolean } = {}): {
   alvo: {
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => void;
     onMouseLeave: () => void;
@@ -93,7 +93,7 @@ export function useDicaPortal(texto: ReactNode, opcoes: { lado?: "acima" | "abai
       ? createPortal(
           <span className="rv-dica-portal">
             <span
-              className="rv-dica rv-dica--portal"
+              className={opcoes.frase ? "rv-dica-frase" : "rv-dica rv-dica--portal"}
               data-lado={lado}
               role="tooltip"
               id={id}

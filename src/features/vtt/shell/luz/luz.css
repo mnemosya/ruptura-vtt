@@ -1,0 +1,80 @@
+/* Ferramenta Luz. Copiado das pranchetas do quadro "Escuridão"; a base das barras é a de Ambiente. */
+.rv-luz__cima { max-width: 100%; transition: opacity 120ms ease-out; }
+/* Enquanto se arrasta no mapa, a barra sai da frente. */
+.rv-luz__cima.is-longe { opacity: 0; pointer-events: none; }
+/* Quebrando em duas linhas, as chaves ficam juntas à esquerda e as ações no canto. */
+.rv-luz .rv-ambiente__grupo--chave, .rv-luz .rv-luz__presa { flex-grow: 0; }
+.rv-luz .rv-ambiente__barra .rv-luz__acoes { margin-left: auto; }
+/* As chaves da sala descem juntas quando a barra não cabe numa linha. */
+.rv-luz__chaves { flex: 1 0 auto; display: flex; margin-top: -1px; border-top: 1px solid #1a3a4b; }
+.rv-luz .rv-luz__chaves > * { margin-top: 0; border-top: 0; height: 55px; }
+.rv-luz .rv-ambiente__clima > .rv-fp-switch { flex: 1 0 auto; justify-content: flex-start; gap: 9px; padding: 0 12px 0 9px; color: #8fa8c0; transition: background 120ms, color 120ms; }
+.rv-luz .rv-ambiente__clima > .rv-fp-switch .rv-fp-switch-txt > span { font-weight: 700; letter-spacing: .05em; }
+.rv-luz .rv-ambiente__clima.is-on > .rv-fp-switch, .rv-luz .rv-ambiente__clima > .rv-fp-switch:hover { color: #eaf6ff; }
+.rv-luz__dica { align-self: center; margin: 0; padding: 0 11px 0 9px; color: #b8d8e8; font: 13px/1 var(--font-corpo), sans-serif; }
+.rv-luz .rv-ambiente__pincel { flex: none; }
+
+.rv-luz .jf-cores { margin-left: 6px; }
+.rv-luz .jf-cores > span { display: flex; }
+.rv-luz .jf-cor { display: grid; place-items: center; width: 30px; height: 32px; padding: 0; }
+.rv-luz .rv-luz__pers > span { background: conic-gradient(#e0455f, #f5a200, #3ccf6e, #35c7d8, #8b5cf6, #e0455f); }
+.rv-luz .rv-luz__pers[aria-pressed="true"] > span { display: grid; place-items: center; width: 18px; height: 18px; box-shadow: none; }
+.rv-luz .rv-luz__pers[aria-pressed="true"] > span::after { content: ""; width: 11px; height: 11px; background: var(--jf-k); box-shadow: 0 0 0 2px #071621; }
+.rv-luz .rv-luz__pers[aria-pressed="true"]:hover > span { box-shadow: none; transform: rotate(45deg) scale(1.1); }
+.rv-luz ~ .sc-pop { z-index: 60; }
+
+.rv-luz .rv-graus.rv-luz__regua { width: 132px; max-width: none; margin-right: 16px; }
+.rv-luz .rv-luz__botoes { flex: none; gap: 4px; padding: 0 10px; }
+.rv-luz .rv-luz__botoes > span { display: flex; }
+.rv-luz .rv-luz__botao { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: #8fa8c0; transition: background 120ms, color 120ms; }
+.rv-luz .rv-luz__botao:is(:hover, [aria-pressed="true"]) { background: #143044; color: #eaf6ff; }
+.rv-luz .rv-luz__botao[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #00d4ff; }
+.rv-luz .rv-luz__botao.is-tira:hover { color: #ff8294; }
+.rv-luz .rv-luz__presa { gap: 9px; padding-right: 10px; color: #b8d8e8; font: 13px/1 var(--font-corpo), sans-serif; }
+.rv-luz .rv-luz__presa > svg { color: #00d4ff; }
+.rv-luz .rv-luz__presa > span > b { font: 700 13px/1 var(--font-corpo), sans-serif; }
+.rv-luz .rv-luz__fim button { display: flex; align-items: center; height: 30px; padding: 0 14px; box-shadow: inset 0 0 0 1px #1a3a4b; color: #b8d8e8; font: 700 10.5px var(--font-oxanium), sans-serif; letter-spacing: .14em; text-transform: uppercase; transition: background 120ms, color 120ms; }
+.rv-luz .rv-luz__fim button:hover { background: #143044; color: #eaf6ff; }
+
+/* ── no mapa: a luz ────────────────────────────────────────────── */
+.rv-luz-tinta { mix-blend-mode: multiply; }
+.rv-luz-brilho { mix-blend-mode: screen; }
+.rv-luz-borda { transition: opacity 200ms ease-out; }
+
+/* ── no mapa: salas ────────────────────────────────────────────── */
+.rv-sala.rv-sala--luz { stroke: transparent; }
+.rv-sala.rv-sala--luz.is-escolhida { stroke: #00d4ff; stroke-width: 1.5px; }
+.rv-sala.rv-sala--luz:hover { fill: rgba(0, 212, 255, .07); stroke: #00d4ff; }
+.rv-sala.rv-sala--luz:focus-visible { stroke: #eaf6ff; stroke-width: 2px; }
+.rv-luz-placa { box-sizing: border-box; display: flex; gap: 1px; width: max-content; height: 34px; margin: 0 auto; background: #1a3a4b; box-shadow: 0 0 0 1px #1a3a4b, 0 8px 22px rgba(0, 0, 0, .35); }
+.rv-luz-placa button { box-sizing: border-box; display: flex; align-items: center; justify-content: center; height: 34px; margin: 0; padding: 0; border: 0; background: #0c1f2b; cursor: pointer; transition: background 120ms, color 120ms, box-shadow 120ms; }
+.rv-luz-placa button:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
+.rv-luz-placa .is-lampada { width: 36px; color: var(--k); }
+.rv-luz-placa .is-lampada svg { fill: color-mix(in srgb, var(--k) 30%, transparent); }
+.rv-luz-placa .is-nome { gap: 8px; padding: 0 10px 0 11px; color: #eaf6ff; font: 700 12px var(--font-oxanium), sans-serif; letter-spacing: .04em; white-space: nowrap; }
+.rv-luz-placa .is-nome svg { color: #6f8aa3; transition: transform 160ms cubic-bezier(.2, .8, .2, 1), color 120ms; }
+.rv-luz-placa .is-nome > span { position: relative; top: 1.5px; }
+.rv-luz-placa.is-apagada .is-lampada { color: #8fa8c0; }
+.rv-luz-placa.is-apagada .is-lampada svg { fill: none; }
+.rv-luz-placa.is-apagada .is-nome { color: #8fa8c0; }
+.rv-luz-placa button:hover, .rv-luz-placa .is-nome[aria-expanded="true"] { background: #143044; box-shadow: inset 0 0 0 1px #00d4ff; }
+.rv-luz-placa .is-nome:is(:hover, [aria-expanded="true"]), .rv-luz-placa .is-nome:is(:hover, [aria-expanded="true"]) svg { color: #eaf6ff; }
+.rv-luz-placa.is-apagada .is-lampada:hover { color: #eaf6ff; }
+.rv-luz-placa .is-nome[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* ── no mapa: focos ────────────────────────────────────────────── */
+.rv-foco__ponto { cursor: grab; outline: none; }
+.rv-foco.is-na-mao .rv-foco__ponto { cursor: grabbing; }
+.rv-foco__aro { fill: #06121c; stroke: #2c566b; stroke-width: 1.5; transition: stroke 120ms, fill 120ms; }
+.rv-foco__miolo { fill: none; stroke: #8fa8c0; stroke-width: 1.5; }
+.rv-foco.is-aceso .rv-foco__miolo { fill: var(--k); stroke: var(--k); }
+.rv-foco__ponto:is(:hover, :focus-visible) .rv-foco__aro, .rv-foco.is-escolhido .rv-foco__aro { fill: #143044; stroke: #00d4ff; }
+.rv-foco__alcance { fill: none; stroke: #00d4ff; stroke-opacity: .75; stroke-width: 1.5; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.rv-foco__traco { fill: none; stroke: #00d4ff; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.rv-foco__alca { cursor: ew-resize; }
+.rv-foco__alca.is-livre { cursor: move; }
+.rv-foco__alca rect { fill: #eaf6ff; stroke: #00d4ff; stroke-width: 1.5; }
+.rv-foco__metros { box-sizing: border-box; display: grid; place-items: center; height: 24px; background: #0c1f2b; box-shadow: inset 0 0 0 1px #1a3a4b; color: #eaf6ff; font: 700 12px/1 var(--font-oxanium), sans-serif; }
+.rv-foco__token { fill: rgba(0, 212, 255, .10); stroke: #00d4ff; stroke-width: 2.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.rv-foco__captura { cursor: crosshair; }
+@media (prefers-reduced-motion: reduce) { .rv-luz *, .rv-luz-placa *, .rv-luz-borda { transition: none; } }

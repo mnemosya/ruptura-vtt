@@ -1,6 +1,6 @@
 /**
- * O ar desta cena: chuva, tempestade arcana, nevoeiro iridescente, fumaça e
- * névoa. Cada um liga e desliga sozinho, e todos podem estar juntos. Nada aqui
+ * O ar desta cena: chuva, tempestade arcana, nevoeiro iridescente, fumaça,
+ * névoa e luz. Cada um liga e desliga sozinho, e todos podem estar juntos. Nada aqui
  * depende da condição do tempo da campanha (`tempoCampanha`).
  *
  * Das áreas, o que cada uma é além da forma: fumaça ou névoa, e rodadas.
@@ -9,6 +9,7 @@
  */
 
 import type { PontoAxial } from "./escalaMapa";
+import { LUZ_PADRAO, type LuzDaCena, luzDeJson } from "./luz";
 
 export interface ClimaDaCena {
   chuva: boolean;
@@ -50,13 +51,15 @@ export interface Atmosfera {
   veFumaca: string[];
   /** Objetos que tapam a vista. */
   opacos: string[];
+  /** Salas, focos e energia (`luz.ts`). */
+  luz: LuzDaCena;
 }
 
 export const CLIMA_PADRAO: ClimaDaCena = {
   chuva: false, nivelDaChuva: 2, pocas: true, quantasPocas: 2, tempestade: false, nivelArcano: 2, vento: 0, claroes: true,
   nevoeiro: false, densidade: 1, cobertas: [],
 };
-export const ATMOSFERA_PADRAO: Atmosfera = { clima: CLIMA_PADRAO, efeitos: {}, nevoaDaCena: null, veFumaca: [], opacos: [] };
+export const ATMOSFERA_PADRAO: Atmosfera = { clima: CLIMA_PADRAO, efeitos: {}, nevoaDaCena: null, veFumaca: [], opacos: [], luz: LUZ_PADRAO };
 export const MAX_COBERTAS = 200;
 const MAX_IDS = 500;
 export const MAX_RODADAS = 99;
@@ -97,6 +100,7 @@ export function atmosferaDeJson(camadas: unknown): Atmosfera {
     nevoaDaCena: eObjeto(a.nevoaDaCena) ? { visivel: chave(a.nevoaDaCena.visivel, true), ...prazo(a.nevoaDaCena) } : null,
     veFumaca: ids(a.veFumaca),
     opacos: ids(a.opacos),
+    luz: luzDeJson(a.luz),
   };
 }
 

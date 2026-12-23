@@ -343,8 +343,8 @@ export function portasNoMapa(paredes: readonly ParedeCena[], aberturas: readonly
   return out;
 }
 
-/** Metros do centro do token ao meio da porta. O mesmo limite e a mesma conta de `vtt_usar_porta`. */
-export const ALCANCE_PORTA_M = 2;
+/** Metros do centro do token ao meio da porta. O mesmo limite e a mesma conta de `vtt_usar_porta`. Vale também para o interruptor. */
+export const ALCANCE_PORTA_M = 2.5;
 export function portaAoAlcance(porta: Pick<PortaNoMapa, "centro">, lugares: readonly PontoAxial[]): boolean {
   const p = paraMundo(porta.centro);
   return lugares.some((l) => { const c = paraMundo(l); return Math.hypot(c.x - p.x, c.y - p.y) / Math.sqrt(3) <= ALCANCE_PORTA_M; });

@@ -29,7 +29,7 @@ const ARCANA = [
   { nome: "Crise ambiental", cd: 13, cada: "1 rodada" }, { nome: "Colapso ambiental", cd: 15, cada: "1 rodada" },
 ];
 
-function Graus({ rotulo, nomes, valor, aoMudar }: { rotulo: string; nomes: readonly string[]; valor: number; aoMudar: (v: number) => void }) {
+export function Graus({ rotulo, nomes, valor, aoMudar }: { rotulo: string; nomes: readonly string[]; valor: number; aoMudar: (v: number) => void }) {
   const max = nomes.length - 1;
   return (
     <div className="rv-graus" data-graus={nomes.length}>

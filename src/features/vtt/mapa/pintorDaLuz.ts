@@ -11,20 +11,18 @@ import { type Caixa, type P, paraMundo, type Segmento } from "../dominio/visao";
 import {
   type CampoDeVisao, criarTrajeto, type LugarDaLuz, pontoDoTrajeto, prepararCampo, type Trajeto, vistasMacias,
 } from "../dominio/viagemDaLuz";
+import { ESCURO, escalaDaTela, type Iluminador, VEU } from "./luz/pintorDaIluminacao";
 
-export const ESCURO = "#04080c";
-/** Quanto do escuro sai de cima do já explorado: o mapa aparece apagado. */
-const VEU = 0.38;
 /** Porta que abre, parede nova, outra pessoa enxergando: troca curta entre as duas vistas. */
 const DURACAO_TROCA = 200;
 /** O rastro do que a luz mostrou de passagem fica até o explorado chegar. */
 const ESPERA_RASTRO = 700, SAIDA_RASTRO = 400;
 /** Mais que isso entre dois quadros é engasgo, em ms. */
 const QUADRO_MAX = 34;
-/** Lado maior do canvas, em pixels, e o máximo por unidade do mundo. */
-const LADO_MAX = 1600, PX_MAX = 40;
+/** Só uma luz falhando: 30 quadros por segundo bastam. */
+const QUADRO_FALHANDO = 33;
 
-export type FonteDeLuz = LugarDaLuz & { id: string };
+export type FonteDeLuz = LugarDaLuz & { id: string; noEscuro?: boolean };
 export interface CenaDeLuz {
   fontes: readonly FonteDeLuz[];
   segmentos: readonly Segmento[];
@@ -32,17 +30,18 @@ export interface CenaDeLuz {
   explorado?: ReadonlySet<string>;
   caixa: Caixa;
 }
-interface Luz { ponto: P; destino: P; trajeto: Trajeto | null; vistas: Float64Array[] | null }
+interface Luz { ponto: P; destino: P; trajeto: Trajeto | null; vistas: Float64Array[] | null; noEscuro: boolean }
 type Folha = { c: HTMLCanvasElement; x: CanvasRenderingContext2D };
 
-export function criarPintorDaLuz(tela: HTMLCanvasElement) {
+/** `iluminador`: a luz da cena, que só aparece onde os olhos alcançam. */
+export function criarPintorDaLuz(tela: HTMLCanvasElement, iluminador: () => Iluminador | null = () => null) {
   const folha = (c = document.createElement("canvas")): Folha => ({ c, x: c.getContext("2d")! });
-  const saida = folha(tela), luz = folha(), separada = folha(), antiga = folha(), veu = folha(), veuAntigo = folha(), rastro = folha();
+  const saida = folha(tela), luz = folha(), separada = folha(), antiga = folha(), veu = folha(), veuAntigo = folha(), rastro = folha(), noEscuro = folha();
   const luzes = new Map<string, Luz>();
   let cena: CenaDeLuz | null = null;
   let campo: CampoDeVisao | null = null;
   let px = 0, raf = 0, ultimo = 0;
-  let troca = -Infinity, trocaVeu = -Infinity, fimDaViagem = -Infinity, temRastro = false;
+  let troca = -Infinity, trocaVeu = -Infinity, fimDaViagem = -Infinity, temRastro = false, soFalhando = false;
 
   const limpar = (f: Folha) => {
     f.x.setTransform(1, 0, 0, 1, 0, 0);
@@ -82,6 +81,7 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement) {
     uma.x.globalAlpha = 1;
     uma.x.globalCompositeOperation = "source-over";
     if (uma === separada) colar(uma, luz, 1);
+    if (l.noEscuro) colar(uma, noEscuro, 1);
   }
 
   function pintarVeu() {
@@ -105,11 +105,14 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement) {
   function quadro(agora: number) {
     raf = 0;
     if (!cena || !campo) return;
+    if (soFalhando && agora - ultimo < QUADRO_FALHANDO) { raf = requestAnimationFrame(quadro); return; }
+    soFalhando = false;
     let vivo = false, viajando = false;
     // Um engasgo da mesa atrasa a luz; nunca vira um salto dela.
     const engasgo = ultimo ? Math.max(0, agora - ultimo - QUADRO_MAX) : 0;
     ultimo = agora;
     limpar(luz);
+    limpar(noEscuro);
     for (const l of luzes.values()) {
       if (l.trajeto) {
         if (!l.trajeto.andando) l.trajeto.inicio += engasgo;
@@ -133,6 +136,7 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement) {
 
     const x = saida.x;
     limpar(saida);
+    let piscando = false;
     x.globalAlpha = cena.opaco ? 1 : 0.5;
     x.fillStyle = ESCURO;
     x.fillRect(0, 0, tela.width, tela.height);
@@ -148,11 +152,21 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement) {
       if (temRastro && fr <= 0) { limpar(rastro); temRastro = false; }
       if (fv < 1 || temRastro) vivo = true;
       colar(separada, saida, VEU, "destination-out");
+      const lampadas = iluminador();
+      if (lampadas) {
+        const estado = lampadas.atualizar(agora), quem = [...luzes.values()];
+        lampadas.compor({ vista: luz.c, noEscuro: quem.some((l) => l.noEscuro) ? noEscuro.c : null, veu: separada.c, olhos: quem });
+        if (estado === 2) vivo = true;
+        piscando = estado === 1;
+      }
     }
     colar(luz, saida, 1, "destination-out");
-    if (vivo || viajando) pedir(); else ultimo = 0;
+    if (vivo || viajando) pedir();
+    else if (piscando) { soFalhando = true; raf = requestAnimationFrame(quadro); }
+    else ultimo = 0;
   }
   const pedir = () => {
+    soFalhando = false;
     if (raf) return;
     if (!ultimo) ultimo = performance.now();
     raf = requestAnimationFrame(quadro);
@@ -165,8 +179,8 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement) {
     const outraCaixa = !a || a.minX !== c.minX || a.minY !== c.minY || a.maxX !== c.maxX || a.maxY !== c.maxY;
     if (outraCaixa) {
       const larg = c.maxX - c.minX, alt = c.maxY - c.minY;
-      px = Math.min(PX_MAX, LADO_MAX / Math.max(larg, alt));
-      for (const f of [saida, luz, separada, antiga, veu, veuAntigo, rastro]) { f.c.width = Math.ceil(larg * px); f.c.height = Math.ceil(alt * px); }
+      px = escalaDaTela(c);
+      for (const f of [saida, luz, separada, antiga, veu, veuAntigo, rastro, noEscuro]) { f.c.width = Math.ceil(larg * px); f.c.height = Math.ceil(alt * px); }
       temRastro = false;
     }
     const outrasParedes = outraCaixa || antes?.segmentos !== nova.segmentos;
@@ -178,9 +192,11 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement) {
     for (const id of [...luzes.keys()]) if (!ids.has(id)) { luzes.delete(id); trocou = true; }
     const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
     let mexeu = trocou;
+    iluminador()?.ligarVista(nova.opaco ? pedir : null);
     for (const f of nova.fontes) {
       const destino = paraMundo(f), l = luzes.get(f.id);
-      if (!l) { luzes.set(f.id, { ponto: destino, destino, trajeto: null, vistas: null }); trocou = mexeu = true; continue; }
+      if (!l) { luzes.set(f.id, { ponto: destino, destino, trajeto: null, vistas: null, noEscuro: !!f.noEscuro }); trocou = mexeu = true; continue; }
+      if (l.noEscuro !== !!f.noEscuro) { l.noEscuro = !!f.noEscuro; mexeu = true; }
       if (outrasParedes) l.vistas = null;
       const falta = Math.hypot(destino.x - l.destino.x, destino.y - l.destino.y);
       if (falta < 1e-9) continue;
@@ -211,5 +227,5 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement) {
     if (!antes) quadro(agora); else if (mexeu) pedir();
   }
 
-  return { receber, parar: () => { cancelAnimationFrame(raf); raf = 0; } };
+  return { receber, parar: () => { cancelAnimationFrame(raf); raf = 0; iluminador()?.ligarVista(null); } };
 }

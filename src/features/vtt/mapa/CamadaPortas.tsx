@@ -11,16 +11,21 @@
  * volta do botão; o clique do jogador abre o desafio, e o do narrador
  * abre o menu (abrir a porta por engano pularia o desafio).
  *
+ * Interruptor: perto da porta, a lâmpada da sala sai de trás do botão. Em
+ * contorno, apagada; cheia, na cor da luz, acesa.
+ *
  * Só fora do Montar — lá a camada de paredes desenha as portas.
  * Tamanhos de TELA: divididos pelo zoom no mundo.
  */
 
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { DoorClosed, DoorClosedLocked, DoorOpen, EyeOff } from "lucide-react";
+import { DoorClosed, DoorClosedLocked, DoorOpen, EyeOff, Lightbulb } from "lucide-react";
 import { hexParaPixel, type Hex } from "@/lib/vtt/hex";
 import { arcosDeTolerancia, type DesafioAcesso } from "../dominio/desafioAcesso";
+import { corDaLuz, type Interruptor } from "../dominio/luz";
 import type { AberturaParede, EstadoPorta } from "../dominio/paredes";
 import type { PortaNoMapa } from "../dominio/visao";
+import { useDicaPortal } from "../painel/ui/DicaPortal";
 
 /** Passou disto, em px de tela, é arrasto e não clique. */
 const LIMIAR_PX = 6;
@@ -32,13 +37,33 @@ const RAIO_ARCOS = 16.5;
 const ICONE = { aberta: DoorOpen, fechada: DoorClosed, trancada: DoorClosedLocked, secreta: EyeOff } as const;
 const ROTULO: Record<EstadoPorta, string> = { aberta: "Porta aberta", fechada: "Porta fechada", trancada: "Porta trancada", secreta: "Porta secreta" };
 
-export function CamadaPortas({ portas, narrador, zoom, tam, desafios, onUsar, onMenu, onAcessar, onArrastar }: {
+function Lampada({ ligada, cor, balanca, aoApertar, aoClicar }: { ligada: boolean; cor: string; balanca: boolean; aoApertar: (e: ReactPointerEvent) => void; aoClicar: (e: ReactMouseEvent) => void }) {
+  const texto = ligada ? "Apagar a luz" : "Acender a luz";
+  const { alvo, dica } = useDicaPortal(texto, { lado: "direita", frase: true });
+  return (
+    <foreignObject x={0} y={-12} width={38} height={24} overflow="visible" pointerEvents="none">
+      <button type="button" className={`rv-interruptor${ligada ? " is-ligada" : ""}${balanca ? " is-balanca" : ""}`} aria-label={texto} data-testid="vtt-interruptor" data-luz=""
+        style={{ "--k": corDaLuz(cor).amostra } as React.CSSProperties} {...alvo}
+        onPointerDown={(e) => { alvo.onPointerDown(); if (e.button === 0) { e.stopPropagation(); aoApertar(e); } }}
+        onClick={aoClicar} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+        <Lightbulb size={15} strokeWidth={1.9} fill={ligada ? "currentColor" : "none"} aria-hidden />
+      </button>
+      {!balanca && dica}
+    </foreignObject>
+  );
+}
+
+export function CamadaPortas({ portas, narrador, zoom, tam, desafios, interruptores, onInterruptor, onUsar, onMenu, onAcessar, onArrastar }: {
   portas: readonly PortaNoMapa[];
   narrador: boolean;
   zoom: number;
   tam: number;
   /** Desafios de Acesso da cena, por porta. */
   desafios?: ReadonlyMap<string, DesafioAcesso>;
+  /** A lâmpada ao lado de cada porta que tem uma agora. */
+  interruptores?: ReadonlyMap<string, Interruptor>;
+  /** Devolve o aviso quando a luz não muda. */
+  onInterruptor?: (id: string) => Promise<string | null>;
   onUsar: (id: string, estado: EstadoPorta) => Promise<{ ok: boolean; erro?: string }>;
   onMenu: (id: string, clientX: number, clientY: number) => void;
   /** Jogador numa porta trancada com desafio. Devolve o aviso quando não abre nada. */
@@ -47,7 +72,7 @@ export function CamadaPortas({ portas, narrador, zoom, tam, desafios, onUsar, on
   onArrastar: (clientX: number, clientY: number, pointerId: number) => void;
 }) {
   const s = 1 / zoom;
-  const [aviso, setAviso] = useState<{ id: string; texto: string; n: number } | null>(null);
+  const [aviso, setAviso] = useState<{ id: string; texto: string; n: number; daLuz: boolean } | null>(null);
   const temporizador = useRef<number | null>(null);
   useEffect(() => () => { if (temporizador.current) window.clearTimeout(temporizador.current); }, []);
 
@@ -76,8 +101,8 @@ export function CamadaPortas({ portas, narrador, zoom, tam, desafios, onUsar, on
     largarRef.current = largar;
   };
 
-  const avisar = (id: string, texto: string) => {
-    setAviso((a) => ({ id, texto, n: (a?.n ?? 0) + 1 }));
+  const avisar = (id: string, texto: string, daLuz = false) => {
+    setAviso((a) => ({ id, texto, daLuz, n: (a?.n ?? 0) + 1 }));
     if (temporizador.current) window.clearTimeout(temporizador.current);
     temporizador.current = window.setTimeout(() => setAviso(null), 1400);
   };
@@ -97,18 +122,29 @@ export function CamadaPortas({ portas, narrador, zoom, tam, desafios, onUsar, on
     if (!r.ok) avisar(ab.id, r.erro?.includes("alcance") ? "Fora de alcance" : r.erro?.includes("Trancada") ? "Trancada" : "Não abriu");
   };
 
+  const usarLampada = async (e: ReactMouseEvent, id: string) => {
+    e.stopPropagation();
+    if (arrastou.current) { arrastou.current = false; return; }
+    const texto = await onInterruptor?.(id);
+    if (texto) avisar(id, texto, true);
+  };
+
   return (
     <g className="rv-camada-portas" data-testid="vtt-portas">
       {portas.map(({ abertura: ab, centro }) => {
         const estado = ab.estado ?? "fechada";
         const c = hexParaPixel(centro as Hex, tam);
         const Icone = ICONE[estado];
-        const balanca = aviso?.id === ab.id;
+        const avisando = aviso?.id === ab.id, balanca = avisando && !aviso.daLuz, lampada = interruptores?.get(ab.id);
         const desafio = estado === "trancada" ? desafios?.get(ab.id) : undefined;
         const disparou = desafio?.tolerancia === 0;
         const cor = estado === "trancada" ? (disparou ? VERMELHO : AMBAR) : estado === "secreta" ? "#7f95b3" : CIANO;
         return (
           <g key={ab.id} transform={`translate(${c.x} ${c.y}) scale(${s})`}>
+            {lampada && (
+              <Lampada key={avisando && aviso.daLuz ? `l${aviso.n}` : "l"} ligada={lampada.ligada} cor={lampada.cor} balanca={avisando && aviso.daLuz}
+                aoApertar={apertar} aoClicar={(e) => { void usarLampada(e, ab.id); }} />
+            )}
             <g key={balanca ? `b${aviso.n}` : "p"} className={`rv-porta${balanca ? " is-balanca" : ""}`}
               role="button" aria-label={desafio ? `${ROTULO[estado]}, Tolerância ${desafio.tolerancia} de ${desafio.toleranciaMax}` : ROTULO[estado]}
               data-testid="vtt-porta" data-estado={estado} style={{ cursor: "pointer" }}
@@ -133,8 +169,8 @@ export function CamadaPortas({ portas, narrador, zoom, tam, desafios, onUsar, on
               <Icone x={-7.5} y={-7.5} width={15} height={15} strokeWidth={1.9}
                 color={cor} aria-hidden />
             </g>
-            {balanca && (
-              <foreignObject x={desafio ? 23 : 18} y={-14} width={200} height={28} overflow="visible" pointerEvents="none">
+            {avisando && (
+              <foreignObject x={lampada ? 48 : desafio ? 23 : 18} y={-14} width={200} height={28} overflow="visible" pointerEvents="none">
                 <div className="rv-mt rv-mt-naTela"><span className="rv-mt-dica is-ambar">{aviso.texto}</span></div>
               </foreignObject>
             )}

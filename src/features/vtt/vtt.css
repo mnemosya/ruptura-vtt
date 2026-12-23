@@ -1248,6 +1248,7 @@
 /* Opção ligada: mesma tinta do item mirado, com o visto à direita. */
 .rv-menu-item[aria-checked="true"], .rv-menu-item[aria-checked="true"] .rv-menu-item-icone { color: var(--jf-acento); }
 .rv-menu-item-visto { flex: none; margin-left: auto; }
+.rv-menu-item-detalhe { margin-left: -4px; font-style: normal; font-weight: 500; opacity: .72; }
 .rv-menu-item:disabled { opacity: .4; cursor: not-allowed; background: transparent; border-color: transparent; }
 .rv-menu-item:disabled:hover { background: transparent; border-color: transparent; color: var(--rv-ink-dim, var(--txt)); }
 .rv-menu-item--perigoso { color: #ff8a97; }
@@ -6665,6 +6666,14 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 .rv-dica--portal[data-lado="abaixo"] { transform: translate(-50%, 8px); }
 /* À direita do alvo, centrada na altura (o "quem vê" do Rolar Dados). */
 .rv-dica--portal[data-lado="direita"] { transform: translate(8px, -50%); }
+/* A mesma dica com uma frase dentro: texto corrido, que quebra linha. A caixa vem de `dica.css`. */
+.rv-dica-frase {
+  position: fixed; z-index: 600; box-sizing: border-box; width: max-content; max-width: 236px; padding: 9px 12px; pointer-events: none;
+  color: #d5e6f0; font: 500 12px/1.45 var(--font-corpo), sans-serif; text-wrap: pretty;
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.rv-dica-frase[data-lado="abaixo"] { transform: translate(-50%, 8px); }
+.rv-dica-frase[data-lado="direita"] { transform: translate(8px, -50%); }
 
 /* Atalho do item do menu de contexto: a `.rv-dica` de sempre, ao lado
    do menu, só no hover/foco do item. */

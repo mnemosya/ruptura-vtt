@@ -7,7 +7,7 @@
 O sistema existe para a experiência de mesa: **quem joga não sabe o que tem à frente** até o personagem enxergar. É suspense e descoberta. Regra e configuração de token vêm como complemento.
 
 - **É um modo do narrador.** Ele liga a visão numa cena quando ela pede e desliga depois. Desligado, o mapa fica como hoje: todo mundo vê tudo.
-- **As paredes escondem.** Com a visão ligada, o personagem enxerga tudo até uma parede ou porta fechada. Não existe escuro nem luz da cena, e o narrador nunca precisa colocar lâmpada.
+- **As paredes escondem.** Com a visão ligada, o personagem enxerga tudo até uma parede ou porta fechada. Desde 23/12/2026 a cena também pode ter luz e escuro (seção "Luz da cena"), mas o narrador nunca precisa colocar lâmpada.
 - **Nada bloqueia só por existir.** Um muro-objeto não esconde o que está atrás. Só bloqueia o que o narrador desenhou ou marcou para bloquear.
 - **As paredes de visão se desenham com traço**, como a caneta do Roll20, sem precisar de objetos.
 
@@ -20,13 +20,30 @@ Comparativo com outros VTTs e diferenciais propostos: [ESTUDO_VISAO_REFERENCIAS.
 | 1 | Quem vê o quê | Cada jogador vê pelos tokens que controla. Inimigos fora da visão somem para ele. |
 | 2 | Área explorada | O que qualquer personagem viu fica lembrado para o grupo: esmaecido, sem tokens, por cena e entre sessões. O narrador pode zerar. |
 | 3 | Quando funciona | Só quando o narrador liga o modo na cena. |
-| 4 | O que esconde | Só paredes e portas fechadas. O personagem enxerga tudo até elas; não há escuro, luz da cena nem lâmpada para colocar. |
+| 4 | O que esconde | Paredes e portas fechadas. Desde 23/12/2026, também o escuro, quando o narrador apaga alguma luz. Sem mexer na luz, a cena está toda acesa. |
 | 5 | O que bloqueia | Só o que foi desenhado ou marcado. Muro-objeto não bloqueia sozinho. |
 | 6 | Como construir | Ferramenta de traço, como a caneta do Roll20, sem objetos. Atalhos que melhorem a experiência são bem-vindos, mas o traço sozinho tem que bastar. |
 | 7 | Traço e movimento | Cada traço tem a opção "impede passagem"; o narrador liga ou desliga. |
 | 8 | Complementos no token | O –1 sugerido na rolagem e outras configurações de regra podem existir, à mão, no token. Nada trava e nada muda o que o jogador vê. |
+| 9 | Luz da cena | Ferramenta Luz, só do narrador: cada sala fechada acende e apaga com um clique. Focos soltos são opcionais e ficam em qualquer lugar. |
+| 10 | Lanternas | Apontam para onde o token está virado: a rúnica é um cone de 10 m, a tática um feixe de 15 m. |
 
 **Consequência no código.** O cabeçalho de [CamadaImagens.tsx](../../src/features/vtt/mapa/CamadaImagens.tsx) diz que "parede é objeto". Isso continua valendo para movimento e cobertura dos objetos, mas não para a visão: a parede de visão é um traço próprio.
+
+### Luz da cena
+
+Ferramenta Luz (tecla U), no VTT desde 23/12/2026. Regras em [luz.ts](../../src/features/vtt/dominio/luz.ts), desenho em `src/features/vtt/mapa/luz/`, barras em `src/features/vtt/shell/luz/`.
+
+- **Salas:** três níveis (Apagada, Baixa, Acesa), cor, Falhando e Sensor. A luz passa por porta aberta e janela.
+- **Energia:** cortada, todas as salas apagam e voltam como estavam. Luz de emergência é opcional.
+- **Focos:** Redondo, Cone ou Linha, com raio de 1 a 20 m. Podem ser presos a um token e andam com ele.
+- **Elétrico:** o foco apaga quando a energia cai. Desligado, continua aceso (fogueira, vela, magia).
+- **Quem enxerga:** com a visão ligada, no escuro só aparece quem está iluminado, quem carrega luz e quem está a até 1,5 m. "Vê no escuro" é uma marca no menu do token. Com a visão desligada, a luz é só aparência.
+- **Não está no livro:** luz de emergência conta como iluminação baixa; o 1,5 m; a abertura das lanternas (90° e 55°).
+- **Lanternas no menu do token:** aparecem em qualquer cena, para o narrador e para quem controla o token, e só se a ficha tiver o item ([lanternas.ts](../../src/lib/character/lanternas.ts)). A tática é reconhecida pelo nome, porque ainda não é item do Mercado.
+- **Lanterna do jogador:** o banco confere o token e o item (`20261223150000_vtt_lanterna_do_jogador.sql`, aplicada em 23/12/2026).
+- **Interruptor na porta:** com o token dentro da sala e a até 2,5 m da porta, a lâmpada sai de trás do botão da porta. Acende e apaga no nível de antes. Sem energia, balança e avisa. Vale para toda sala; corredor só se o narrador ligar a chave "Interruptor". O narrador vê a lâmpada nas portas da sala escolhida na ferramenta Luz.
+- **No banco:** `20261223170000_vtt_interruptor_na_porta.sql` (aplicada em 23/12/2026) grava o clique do jogador e leva para 2,5 m a distância de abrir a porta e do Desafio de Acesso. O banco não calcula salas: confere o token, a porta, a distância e a energia, mas aceita o ponto da sala que a tela manda.
 
 ## 3. Como fica na mesa
 

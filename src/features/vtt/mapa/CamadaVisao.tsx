@@ -12,27 +12,30 @@
  * repintam nada. Fora da borda da cena é tudo escuro.
  */
 
-import { useLayoutEffect, useRef } from "react";
-import { type CenaDeLuz, criarPintorDaLuz, ESCURO } from "./pintorDaLuz";
+import { type RefObject, useLayoutEffect, useRef } from "react";
+import { ESCURO, type Iluminador } from "./luz/pintorDaIluminacao";
+import { type CenaDeLuz, criarPintorDaLuz } from "./pintorDaLuz";
 
 type PropsVisao = CenaDeLuz & {
   /** Trocar de cena troca a camada inteira: a luz de uma nunca some aos poucos sobre a outra. */
   cenaId: string | undefined;
   tam: number;
+  /** A luz da cena, pintada por baixo dos tokens. */
+  iluminador?: RefObject<Iluminador | null>;
 };
 
 export function CamadaVisao(props: PropsVisao) {
   return <Visao key={props.cenaId} {...props} />;
 }
 
-function Visao({ fontes, segmentos, opaco, explorado, caixa, tam }: PropsVisao) {
+function Visao({ fontes, segmentos, opaco, explorado, caixa, tam, iluminador }: PropsVisao) {
   const telaRef = useRef<HTMLCanvasElement>(null);
   const pintorRef = useRef<ReturnType<typeof criarPintorDaLuz> | null>(null);
   useLayoutEffect(() => {
-    const pintor = criarPintorDaLuz(telaRef.current!);
+    const pintor = criarPintorDaLuz(telaRef.current!, () => iluminador?.current ?? null);
     pintorRef.current = pintor;
     return () => { pintor.parar(); pintorRef.current = null; };
-  }, []);
+  }, [iluminador]);
   // O pintor compara com o que já tinha: render sem novidade não repinta.
   useLayoutEffect(() => { pintorRef.current?.receber({ fontes, segmentos, opaco, explorado, caixa }); });
   const x = caixa.minX * tam, y = caixa.minY * tam, l = (caixa.maxX - caixa.minX) * tam, a = (caixa.maxY - caixa.minY) * tam;

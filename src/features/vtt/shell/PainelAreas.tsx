@@ -44,7 +44,7 @@ const NOME_COR_AREA: Record<CorArea, string> = {
   verde: "Biótica", ciano: "Sináptica", roxo: "Cognitiva", branco: "Branco",
 };
 
-function IconeTipo({ tipo }: { tipo: TipoArea }) {
+export function IconeTipo({ tipo }: { tipo: TipoArea }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
