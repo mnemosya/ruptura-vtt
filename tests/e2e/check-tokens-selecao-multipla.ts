@@ -162,7 +162,7 @@ async function main() {
     {
       await selecionar(pn, ["AU", "BD", "GT"]);
       await abrirMenuEm(pn, "BD");
-      await pn.locator(".rv-menu-item", { hasText: "Ocultar" }).click();
+      await pn.locator(".rv-menu-item", { hasText: "Mover para a camada do narrador" }).click();
       const data = await esperarNoBanco(
         async () => (await admin.from("vtt_tokens").select("visivel").eq("campaign_id", campaignId)).data ?? [],
         (linhas) => linhas.length > 0 && linhas.every((d) => d.visivel === false));
@@ -170,7 +170,7 @@ async function main() {
         data.every((d) => d.visivel === false), JSON.stringify(data.map((d) => d.visivel)));
     }
 
-    // --- 6. Com todos ocultos, o verbo vira Revelar ---
+    // --- 6. Com todos ocultos, o menu oferece a camada de tokens ---
     {
       await pn.reload({ waitUntil: "networkidle" });
       await pn.waitForSelector(".rv-camada-tokens .rv-token", { timeout: 20000 });
@@ -179,7 +179,7 @@ async function main() {
       const rotulos = (await pn.locator(".rv-menu-item").allTextContents()).map((r) => r.trim());
       await pn.keyboard.press("Escape");
       registrar("6 (o rótulo diz o que vai acontecer, não o estado atual)",
-        rotulos.some((r) => r.startsWith("Revelar (")), JSON.stringify(rotulos.filter((r) => /Revelar|Ocultar/.test(r))));
+        rotulos.some((r) => r.startsWith("Mover para a camada de tokens (")), JSON.stringify(rotulos.filter((r) => /camada/.test(r))));
     }
 
     // --- 7. Remover em lote confirma e NOMEIA quem sai ---

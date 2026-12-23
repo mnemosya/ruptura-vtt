@@ -77,6 +77,8 @@
     "test:vtt-imagens": "tsx tests/unit/test-vtt-imagens.ts",
     "test:vtt-presets-objeto": "tsx tests/unit/test-vtt-presets-objeto.ts",
     "test:vtt-desafio-acesso": "tsx tests/unit/test-vtt-desafio-acesso.ts",
+    "test:vtt-atmosfera": "tsx tests/unit/test-vtt-atmosfera.ts",
+    "test:vtt-nevoa": "tsx tests/unit/test-vtt-nevoa.ts",
     "check:vtt-imagens-servidor": "tsx tests/integration/check-vtt-imagens-servidor.ts",
     "check:vtt-coleta-confirmacao": "tsx --conditions=react-server tests/integration/check-vtt-coleta-confirmacao.ts",
     "check:vtt-reconciliacao-token": "tsx tests/integration/check-reconciliacao-posicao-token.ts",

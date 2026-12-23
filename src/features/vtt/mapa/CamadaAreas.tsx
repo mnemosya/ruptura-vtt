@@ -34,6 +34,8 @@ import { type PontoAxial, axialParaMundo, metrosParaMundo, mundoParaAxial } from
 export type EstadoVisualArea = "persistida" | "previa" | "selecionada" | "editando" | "oculta" | "erro";
 
 export interface AreaDesenhavel {
+  /** Fumaça ou névoa: só o contorno do que ela ocupa, já parado nas paredes. */
+  noAr?: string;
   /** `vtt_areas.id`, ou a chave sintética da prévia local. */
   id: string;
   tipo: TipoArea;
@@ -92,6 +94,13 @@ function ancoraDoRotulo(regiao: RegiaoArea): { x: number; y: number } {
 }
 
 function Forma({ area, contorno }: { area: AreaDesenhavel; contorno: boolean }) {
+  if (area.noAr !== undefined && area.estado !== "erro") {
+    const viva = area.estado !== "persistida" && area.estado !== "oculta";
+    return contorno ? (
+      <path d={area.noAr} fill="none" stroke={viva ? "#c9b8ff" : "#d6e8f0"} strokeOpacity={viva ? 1 : area.estado === "oculta" ? 0.35 : 0.5}
+        strokeWidth={viva ? 1.8 : 1.3} strokeDasharray={viva ? undefined : "5 5"} />
+    ) : null;
+  }
   const t = TRACO[area.estado];
   const d = caminhoDaRegiao(area.regiao);
   const corTraco = area.estado === "erro" ? "#ff5f74" : area.cor;
@@ -195,7 +204,7 @@ export function CamadaAreas({ areas, tamanhoCelula, mostrarCelulas, mostrarHalos
             </g>
           ))}
 
-          {(area.rotulo || area.estado === "oculta" || area.estado === "erro") && (() => {
+          {(area.rotulo || (area.estado === "oculta" && area.noAr === undefined) || area.estado === "erro") && (() => {
             const ancora = ancoraDoRotulo(area.regiao);
             const texto = area.estado === "erro"
               ? `${area.rotulo ?? "Área"} — não salva`

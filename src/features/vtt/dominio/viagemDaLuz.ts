@@ -11,7 +11,7 @@
 
 import type { Hex } from "@/lib/vtt/hex";
 import { type MovimentoVisualToken, progressoComEasing } from "./animacaoToken";
-import { type Caixa, type P, seVe, type Segmento } from "./visao";
+import { type Caixa, dentroDoPoligono, type P, seVe, type Segmento } from "./visao";
 
 type Ponto = { q: number; r: number };
 
@@ -124,16 +124,21 @@ export interface CampoDeVisao {
   caixa: Caixa;
   /** ax, ay, ex, ey de cada parede (a borda da cena inclusive). */
   paredes: Float64Array;
+  /** De que objeto é cada trecho (0: parede). A vista só para ao sair do objeto. */
+  donos: Uint16Array;
+  objetos: (readonly (readonly P[])[])[];
   pontas: Float64Array;
 }
 export function prepararCampo(segmentos: readonly Segmento[], caixa: Caixa): CampoDeVisao {
   const { minX, minY, maxX, maxY } = caixa;
   const c = [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }];
-  const todos = [...segmentos, ...c.map((a, i) => ({ a, b: c[(i + 1) % 4] }))];
-  const pontas = new Map<string, P>();
+  const todos: Segmento[] = [...segmentos, ...c.map((a, i) => ({ a, b: c[(i + 1) % 4] }))];
+  const pontas = new Map<string, P>(), objetos = [...new Set(segmentos.flatMap((s) => s.bloco ? [s.bloco] : []))];
   for (const s of todos) for (const p of [s.a, s.b]) pontas.set(`${p.x.toFixed(6)},${p.y.toFixed(6)}`, p);
   return {
     caixa,
+    objetos,
+    donos: Uint16Array.from(todos.map((s) => s.bloco ? objetos.indexOf(s.bloco) + 1 : 0)),
     paredes: Float64Array.from(todos.flatMap(({ a, b }) => [a.x, a.y, b.x - a.x, b.y - a.y])),
     pontas: Float64Array.from([...pontas.values()].flatMap((p) => [p.x, p.y])),
   };
@@ -141,7 +146,7 @@ export function prepararCampo(segmentos: readonly Segmento[], caixa: Caixa): Cam
 
 /** x, y de cada canto do que se vê de `o`, em ordem de ângulo; vazio fora da cena. */
 export function verDe(campo: CampoDeVisao, o: P): Float64Array {
-  const { caixa, paredes, pontas } = campo;
+  const { caixa, paredes, pontas, donos } = campo;
   if (o.x <= caixa.minX || o.x >= caixa.maxX || o.y <= caixa.minY || o.y >= caixa.maxY) return new Float64Array(0);
   const n = pontas.length / 2, angulos = new Float64Array(n * 2);
   for (let i = 0; i < n; i++) {
@@ -150,6 +155,7 @@ export function verDe(campo: CampoDeVisao, o: P): Float64Array {
     angulos[i * 2 + 1] = a + 1e-5;
   }
   angulos.sort();
+  const emVolta = campo.objetos.map((b) => b.some((c) => dentroDoPoligono(o, c)));
   const out = new Float64Array(angulos.length * 2);
   let k = 0;
   for (const ang of angulos) {
@@ -158,6 +164,8 @@ export function verDe(campo: CampoDeVisao, o: P): Float64Array {
     for (let i = 0; i < paredes.length; i += 4) {
       const ex = paredes[i + 2], ey = paredes[i + 3], den = dx * ey - dy * ex;
       if (den < 1e-12 && den > -1e-12) continue;
+      const dono = donos[i >> 2];
+      if (dono && (den < 0 || emVolta[dono - 1])) continue;
       const fx = paredes[i] - o.x, fy = paredes[i + 1] - o.y, t = (fx * ey - fy * ex) / den;
       if (t < 0 || t >= perto) continue;
       const u = (fx * dy - fy * dx) / den;

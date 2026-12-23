@@ -33,8 +33,11 @@ const condition: ActiveCondition = {
   ativa: true,
 };
 const added = applyConsoleMutation(initial, { type: "condition_add", condition }, context);
-assert.equal(added.character.condicoes_ativas?.at(-1)?.id, condition.id);
-const removed = applyConsoleMutation(added.character, { type: "condition_remove", conditionId: condition.id, nowIso: "2026-08-25T12:01:00.000Z" }, context);
+// Condição da Biblioteca segue a regra do narrador, que cria o próprio id.
+const aplicada = added.character.condicoes_ativas?.at(-1);
+assert.equal(aplicada?.conditionId, condition.conditionId);
+assert.equal(aplicada?.ativa, true);
+const removed = applyConsoleMutation(added.character, { type: "condition_remove", conditionId: aplicada!.id, nowIso: "2026-08-25T12:01:00.000Z" }, context);
 assert.equal(removed.character.condicoes_ativas?.at(-1)?.ativa, false);
 
 const vttClient = readFileSync("src/features/vtt/VttClient.tsx", "utf8");

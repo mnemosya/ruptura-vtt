@@ -1,6 +1,6 @@
 # Visão e Construir: próximos passos
 
-O que ainda vamos fazer, em ordem sugerida. Atualizado em 22/12/2026.
+O que ainda vamos fazer, em ordem sugerida. Atualizado em 23/12/2026.
 
 **Já pronto:** visão por cena, paredes, portas e janelas, área explorada, "ver como", ping de ruído, visibilidade no token, gaveta Construir e cartão de PD do objeto.
 
@@ -11,8 +11,8 @@ O que ainda vamos fazer, em ordem sugerida. Atualizado em 22/12/2026.
 | 1 | Consertos pequenos | Pronto |
 | 2 | Conferir na mesa | A autora faz depois |
 | 3 | Desafio de Acesso na porta | Pronto para usar |
-| 4 | Câmeras e portas pela Malha | Falta desenhar |
-| 5 | Fumaça e objeto que bloqueia a visão | Falta desenhar |
+| 4 | Câmeras e portas pela Malha | Em espera: depende da ferramenta de Trama |
+| 5 | Fumaça e objeto que bloqueia a visão | Pronto no VTT, falta conferir com jogador |
 | 6 | Mais controle para o narrador | Ideias do estudo |
 | 7 | Preparar mapas mais rápido | Ideias do estudo |
 
@@ -44,22 +44,45 @@ O jogador abre uma porta trancada montando a combinação da fechadura.
 
 ## 4. Câmeras e portas pela Malha
 
-O grupo controla um Nó e passa a ver pela câmera ou a operar a porta.
+**Em espera desde 22/12/2026.** Antes vem a ferramenta de Trama: Controlar Sistema é um Comando usado dentro de uma Sessão ([capítulo 20 do livro 1.5](https://app.notion.com/p/4310a136355281b69bc6dec835b0ddb9)).
 
-- [ ] Pranchetas da câmera no mapa e do controle pelo grupo.
-- [ ] Narrador coloca câmeras no mapa.
-- [ ] Narrador diz quais câmeras e portas cada Nó comanda.
-- [ ] Com o Nó controlado, a visão da câmera aparece para o grupo.
-- [ ] Abrir uma porta pela Malha muda a visão de todos.
+### Primeiro, a ferramenta de Trama
 
-No livro, isso é Controlar Sistema (*Tecendo a Malha*): dura 1 minuto e cobre câmeras, portas, detectores e alarmes. Quem controla o Nó da fechadura não faz o Desafio de Acesso local.
+- [ ] Estudo: onde a Trama aparece enquanto a cena física continua, nas mesmas rodadas.
+- [ ] Narrador monta a Trama: níveis, espaços, Nós, Bloqueios, defesas e Pontos de Acesso.
+- [ ] Tecelão entra, move o avatar, usa Protocolos e Comandos e acompanha RAM, Detecção e Rastro.
+- [ ] Corrigir a Detecção na aba Ações: falha limitada +1, padrão +2, crítica +3.
 
-**A decidir:** a câmera enxerga em volta toda ou só para onde aponta?
+### Depois, as câmeras e portas
+
+- [x] [Primeiras pranchetas](https://claude.ai/artifact/KVVC8icVWjCBupm5w4Evsk). Servem de base, mas precisam ser refeitas.
+- [ ] Narrador coloca câmeras no mapa. A câmera enxerga só para onde aponta, com direção e abertura ajustáveis, até 360°.
+- [ ] Ligar câmeras e portas a um Nó da Trama, em vez de criar o Nó no Construir.
+- [ ] Ver pela câmera e operar portas como resultado de Controlar Sistema.
+- [ ] Durante a Sessão, o tecelão não percebe o mundo físico. As pranchetas atuais mostram o contrário.
+
+**A decidir quando voltar:** a direção do jogador (A, no mapa, ou B, janela) e quanto dura a ordem de ver por uma câmera.
 
 ## 5. Fumaça e objeto que bloqueia a visão
 
-- [ ] Narrador marca uma área que bloqueia a visão, como fumaça.
-- [ ] Narrador marca um objeto para bloquear a visão. Nenhum objeto bloqueia só por existir.
+- [x] [Pranchetas](https://claude.ai/artifact/MCYVJNz8trdHH3dRb332wk).
+- [x] Pranchetas aprovadas.
+- [x] **Fumaça:** botão na ferramenta Áreas, que vale para qualquer formato. Para na parede, na porta fechada e no vidro.
+- [x] **Dentro da fumaça:** cada um enxerga 1,5 m em volta, e de cada token aparece só a parte que está dentro desse vão. O livro não dá essa distância: é decisão da mesa virtual.
+- [x] **Duração:** o narrador vê as rodadas que faltam. A fumaça só sai quando ele tira.
+- [x] **Token:** opção "Enxerga na fumaça e na névoa", ligada pelo narrador.
+- [x] **Objeto:** "Bloqueia a visão" no menu e na janela, desligado por padrão. Acompanha o objeto quando ele muda de lugar.
+- [x] **Névoa espessa e Nevoeiro iridescente:** na mesma faixa. A névoa também cobre a cena inteira.
+- [x] **Clima no mapa:** chuva com poças, tempestade arcana e nevoeiro iridescente, cada um com a própria chave. As áreas cobertas ficam secas.
+- [x] **Ferramenta Ambiente (B):** clima, fumaça, névoa espessa e áreas cobertas num lugar só, para o narrador. Fumaça e névoa usam os formatos e o gesto das Áreas.
+- [x] Testado na mesa com dados inventados (`/dev/vtt`): narrador, jogador, combate, desfazer e gravação recusada.
+- [ ] Conferir na campanha de teste, com narrador e jogador ao mesmo tempo, e no Safari.
+
+O que é da cena fica em `vtt_scenes.camadas`, na chave `atmosfera`, sem coluna nova. A condição e o vento são da campanha. Com a visão desligada, fumaça e névoa são só desenho.
+
+Regra do livro (Arsenal 1.5): a granada de fumaça preenche 5 m de raio e bloqueia a visão através da área e dentro dela por 1 minuto, ou 6 rodadas.
+
+A decidir: a lanterna rúnica abre 10 m de visão dentro da fumaça para todo mundo.
 
 ## 6. Mais controle para o narrador
 

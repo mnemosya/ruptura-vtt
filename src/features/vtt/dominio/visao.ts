@@ -21,7 +21,12 @@ import {
 
 const RAIZ3 = Math.sqrt(3);
 export type P = { x: number; y: number };
-export type Segmento = { a: P; b: P };
+/**
+ * Um trecho que tapa a vista. Com `bloco`, é a borda de um objeto: a vista só
+ * para ao SAIR dele, então o próprio objeto aparece inteiro, e quem está
+ * dentro enxerga para fora. Os lados vão em sentido horário na tela.
+ */
+export type Segmento = { a: P; b: P; bloco?: readonly (readonly P[])[] };
 
 export const paraMundo = (p: PontoAxial): P => hexParaPixel(p as Hex, 1);
 export const paraAxial = (p: P): PontoAxial => ({ q: (RAIZ3 / 3) * p.x - p.y / 3, r: (2 / 3) * p.y });
@@ -31,13 +36,18 @@ export function aberturaDeixaVer(ab: Pick<AberturaParede, "tipo" | "estado">): b
   return ab.tipo === "janela" || (ab.tipo === "porta" && ab.estado === "aberta");
 }
 
+/** A abertura deixa passar FUMAÇA? Só porta aberta: o vidro segura. */
+export const aberturaDeixaFumaca = (ab: Pick<AberturaParede, "tipo" | "estado">): boolean => ab.tipo === "porta" && ab.estado === "aberta";
+
 /** Os pedaços de parede que tapam a vista, já sem janelas e portas abertas. Grade não tapa. */
-export function segmentosQueTapam(paredes: readonly ParedeCena[], aberturas: readonly AberturaParede[] = []): Segmento[] {
+export function segmentosQueTapam(
+  paredes: readonly ParedeCena[], aberturas: readonly AberturaParede[] = [], livre: typeof aberturaDeixaVer = aberturaDeixaVer,
+): Segmento[] {
   const vaos = new Map<string, Array<[number, number]>>();
   const porId = new Map(paredes.map((w) => [w.id, w]));
   for (const ab of aberturas) {
     const w = porId.get(ab.paredeId);
-    if (!w || !aberturaDeixaVer(ab)) continue;
+    if (!w || !livre(ab)) continue;
     const iv = intervaloAbertura(w, ab);
     if (!iv) continue;
     const k = `${w.id}:${ab.segmento}`;
@@ -66,7 +76,7 @@ export function segmentosQueTapam(paredes: readonly ParedeCena[], aberturas: rea
 function raioNoSegmento(o: P, dx: number, dy: number, s: Segmento): number | null {
   const ex = s.b.x - s.a.x, ey = s.b.y - s.a.y;
   const den = dx * ey - dy * ex;
-  if (Math.abs(den) < 1e-12) return null;
+  if (Math.abs(den) < 1e-12 || (s.bloco && den < 0)) return null;
   const fx = s.a.x - o.x, fy = s.a.y - o.y;
   const t = (fx * ey - fy * ex) / den;
   const u = (fx * dy - fy * dx) / den;
@@ -74,13 +84,21 @@ function raioNoSegmento(o: P, dx: number, dy: number, s: Segmento): number | nul
   return t;
 }
 
+/** Quem está dentro de um objeto não é tapado por ele. */
+const semOsEmVolta = (o: P, segmentos: readonly Segmento[]): readonly Segmento[] => {
+  let fora: Set<unknown> | null = null;
+  for (const { bloco } of segmentos) if (bloco && !fora?.has(bloco) && bloco.some((c) => dentroDoPoligono(o, c))) (fora ??= new Set()).add(bloco);
+  return fora ? segmentos.filter((s) => !fora.has(s.bloco)) : segmentos;
+};
+
 export type Caixa = { minX: number; minY: number; maxX: number; maxY: number };
 
 /**
  * Polígono do que se vê de `origem`, preso à `caixa` (a borda da cena).
- * Pontos em ordem de ângulo; vazio se a origem cai fora da caixa.
+ * Pontos em ordem de ângulo; vazio se a origem cai fora da caixa. `teto`
+ * limita a distância em cada direção (névoa).
  */
-export function poligonoVisivel(origem: P, segmentos: readonly Segmento[], caixa: Caixa): P[] {
+export function poligonoVisivel(origem: P, segmentos: readonly Segmento[], caixa: Caixa, teto?: (dx: number, dy: number) => number): P[] {
   const { minX, minY, maxX, maxY } = caixa;
   if (origem.x <= minX || origem.x >= maxX || origem.y <= minY || origem.y >= maxY) return [];
   const borda: Segmento[] = [
@@ -90,8 +108,9 @@ export function poligonoVisivel(origem: P, segmentos: readonly Segmento[], caixa
     { a: { x: minX, y: maxY }, b: { x: minX, y: minY } },
   ];
   // Só o que está dentro da caixa conta; um segmento que cruza a borda continua valendo.
-  const todos = [...segmentos, ...borda];
+  const todos = [...semOsEmVolta(origem, segmentos), ...borda];
   const angulos: number[] = [];
+  if (teto) for (let i = 0; i < 220; i++) angulos.push(-Math.PI + ((i + 0.37) * Math.PI) / 110);
   const EPS = 1e-5;
   for (const s of todos) {
     for (const p of [s.a, s.b]) {
@@ -112,6 +131,7 @@ export function poligonoVisivel(origem: P, segmentos: readonly Segmento[], caixa
       if (t !== null && t < melhor) melhor = t;
     }
     if (!Number.isFinite(melhor)) continue;
+    if (teto) melhor = Math.min(melhor, teto(dx, dy));
     out.push({ x: origem.x + dx * melhor, y: origem.y + dy * melhor, ang });
   }
   return out.map(({ x, y }) => ({ x, y }));
@@ -122,7 +142,7 @@ export function seVe(origem: P, alvo: P, segmentos: readonly Segmento[]): boolea
   const dx = alvo.x - origem.x, dy = alvo.y - origem.y;
   const d = Math.hypot(dx, dy);
   if (d < 1e-9) return true;
-  for (const s of segmentos) {
+  for (const s of semOsEmVolta(origem, segmentos)) {
     const t = raioNoSegmento(origem, dx / d, dy / d, s);
     if (t !== null && t < d - 1e-6) return false;
   }
@@ -274,10 +294,13 @@ export function caixaDasCelulas(celulas: readonly Hex[]): Caixa {
 }
 
 /** Células cujo centro alguma fonte enxerga, como "q,r". */
-export function celulasVistas(fontes: readonly P[], celulas: readonly Hex[], segmentos: readonly Segmento[], caixa: Caixa): string[] {
+export function celulasVistas(
+  fontes: readonly P[], celulas: readonly Hex[], segmentos: readonly Segmento[], caixa: Caixa,
+  teto?: (fonte: P, dx: number, dy: number) => number,
+): string[] {
   const vistas = new Set<string>();
   for (const f of fontes) {
-    const poli = poligonoVisivel(f, segmentos, caixa);
+    const poli = poligonoVisivel(f, segmentos, caixa, teto && ((dx, dy) => teto(f, dx, dy)));
     if (poli.length < 3) continue;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of poli) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
@@ -330,12 +353,13 @@ export function portaAoAlcance(porta: Pick<PortaNoMapa, "centro">, lugares: read
 /** Portas que alguma fonte vê agora ou que o grupo já explorou. */
 export function portasVistas(
   fontes: readonly P[], portas: readonly PortaNoMapa[], segmentos: readonly Segmento[], explorado?: ReadonlySet<string>,
+  alcanca: (fonte: P, alvo: P) => boolean = () => true,
 ): PortaNoMapa[] {
   return portas.filter((p) => p.lados.some((lado) => {
     if (explorado?.size) {
       const h = pixelParaHex(lado.x, lado.y, 1);
       if (explorado.has(`${h.q},${h.r}`)) return true;
     }
-    return fontes.some((f) => seVe(f, lado, segmentos));
+    return fontes.some((f) => seVe(f, lado, segmentos) && alcanca(f, lado));
   }));
 }

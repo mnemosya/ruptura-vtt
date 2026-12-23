@@ -21,7 +21,10 @@
 
 import { assertDevRouteAllowed } from "@/lib/dev/guard";
 import { VttClient } from "@/features/vtt/VttClient";
-import { ProvedorMesaDados } from "@/features/vtt/dados3d/ContextoMesaDados";
+import { CampaignRealtimeProvider } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
+import { CampaignShell } from "@/features/campanhas/sessao/CampaignShell";
+import type { Campaign } from "@/lib/table/types";
+import "@/features/vtt/vtt.css";
 
 export const dynamic = "force-dynamic";
 
@@ -41,15 +44,18 @@ export default async function DevVttPage({ searchParams }: PageProps) {
       </div>
     );
   }
+  const role = papel === "player" ? "player" : "narrator";
+  const campanha: Campaign = {
+    id: campaignId, name: "Mesa de teste", owner_id: null, created_at: "", updated_at: "",
+    current_round: 1, current_scene: 1, turn_track: {} as Campaign["turn_track"], turn_track_version: 1,
+  };
   return (
-    // `ProvedorMesaDados` mora na casca da campanha (`CampaignShell`),
-    // que este harness não monta — sem ele o rolador não teria mesa
-    // pra jogar os dados e o botão de rolar ficaria desabilitado.
-    <ProvedorMesaDados>
-    <VttClient
-      campaignId={campaignId}
-      papel={papel === "player" ? "player" : "narrator"}
-    />
-    </ProvedorMesaDados>
+    // A casca da campanha, como no layout da mesa: sem ela, a mesa não monta.
+    <CampaignRealtimeProvider campaignId={campaignId} role={role} viewer={{ userId: "", controlledCharacterIds: [] }}
+      initialCampaign={campanha} initialLogs={[]} initialRoster={[]} initialErrors={{}} realtimeAccessToken={null}>
+      <CampaignShell campaignId={campaignId}>
+        <VttClient campaignId={campaignId} papel={role} />
+      </CampaignShell>
+    </CampaignRealtimeProvider>
   );
 }

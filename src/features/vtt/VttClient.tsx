@@ -24,13 +24,13 @@
 
 import { esperaDeDica } from "@/components/ui/dicaQuente";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette } from "lucide-react";
+import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette, ScanEye } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, CircleUserRound, Crosshair, DoorClosed, FilePlus, Hammer, LockKeyhole, Minimize2 } from "lucide-react";
+import { ChartPie, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Hammer, LockKeyhole, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -88,6 +88,7 @@ import {
   type AtualizarObjetoParams, definirCamadasCenaAction, salvarConfigCenaAction } from "./acoes/sceneActions";
 import { refreshAccessToken } from "@/lib/auth/actions";
 import { pegadaEfetiva, projetarPegada, pegadasSobrepoem, origemMecanica } from "./dominio/pegada";
+import { corpoDoToken } from "./dominio/semGrade";
 import {
   type ParametrosArea, type RegiaoArea, type TipoArea,
   HEX_COR_AREA, ancoraDaRegiao, origemDeAura, regiaoDaArea, resolverArea, validarParametros,
@@ -105,6 +106,17 @@ import { FaixaMarcadores } from "./shell/FaixaMarcadores";
 import { PainelMarcadores } from "./shell/PainelMarcadores";
 import { JanelaFerramenta } from "./shell/JanelaFerramenta";
 import { TempoDaCampanha } from "./shell/TempoDaCampanha";
+import { FerramentaAmbiente, type PainelDoAmbiente } from "./shell/ambiente/FerramentaAmbiente";
+import { useClimaDaCena } from "./shell/ambiente/useClimaDaCena";
+import { ATMOSFERA_PADRAO, atmosferaDeJson, rodadasQueFaltam, type Atmosfera, type ClimaDaCena, type TipoEfeito } from "./dominio/atmosfera";
+import { alcancaNaNevoa } from "./dominio/nevoa";
+import { bordaDoObjeto } from "./dominio/objetosOpacos";
+import { quantoSeVeDeCada, tetoDaNevoa, useNevoaDaCena, useNevoaNoMapa } from "./mapa/nevoa/useNevoaDaCena";
+import { contorno as contornoDaNevoa } from "./mapa/nevoa/CamadaNevoa";
+import { BarraDoEfeito } from "./shell/areas/BarraDoEfeito";
+import { EtiquetasDosEfeitos, type EtiquetaDeEfeito } from "./shell/areas/EtiquetasDosEfeitos";
+import { CENA_INTEIRA, pararPrazos, pegadaDoBruto, useAreasNoAr, useEfeitosDasAreas } from "./shell/areas/useEfeitosDasAreas";
+import { andarMedida, medidaDaArea } from "./ferramentas/medidaDaArea";
 import { type ImagemBiblioteca, type ImagemCena, alturaEfetivaM, caixaDaGrade, gradeParaMapa } from "@/lib/vtt/imagemCena";
 import type { AbaId } from "./painel/tipos";
 import { camposDeParametros, corValida, parametrosDaAreaPersistida } from "./dominio/areaPersistida";
@@ -228,7 +240,7 @@ const COR_MARCA_HEX: Record<string, string> = {
 const ICONE_FERRAMENTA: Record<FerramentaId, typeof MousePointer2> = {
   interagir: MousePointer2, dados: Dices, medir: Ruler, marcar: MapPin, terreno: PaintBucket, objetos: Box,
   imagens: Images, areas: Hexagon, rodadas: Swords,
-  desenhar: Pencil, texto: Type, marcadores: ChartPie,
+  desenhar: Pencil, texto: Type, marcadores: ChartPie, ambiente: CloudRainWind,
 };
 const ICONES_TRILHA_COMPACTA = new Set<FerramentaId>([
   "interagir", "dados", "medir", "marcar", "desenhar", "terreno",
@@ -364,6 +376,8 @@ const ESPERA_DICA_FERR = esperaDeDica();
 
 /** Lista fixa: um `[]` novo a cada render refaria a conta da luz sem motivo. */
 const SEM_FONTES: never[] = [];
+const SEM_IDS: ReadonlySet<string> = new Set();
+const contornoNaTela = (partes: readonly (readonly { x: number; y: number }[])[]) => contornoDaNevoa(partes.map((c) => c.map((p) => ({ x: p.x * TAM, y: p.y * TAM }))));
 
 export function VttClient({
   campaignId,
@@ -382,6 +396,8 @@ export function VttClient({
 
   useTemaVtt();
   const [ferramenta, setFerramenta] = useState<FerramentaId>("interagir");
+  /** Na ferramenta Ambiente: os controles de um clima ou a escolha das salas cobertas. */
+  const [painelAmbiente, setPainelAmbiente] = useState<PainelDoAmbiente | null>(null);
   /* A aba do painel à vista. Com a aba IMAGENS aberta, o narrador edita
      as imagens do mapa (selecionar, arrastar, escalar) — o que antes
      pedia a ferramenta Imagens da barra. Vale só sob "Interagir": outra
@@ -592,6 +608,8 @@ export function VttClient({
   const [objetoSelecionadoId, setObjetoSelecionadoId] = useState<string | null>(null);
   const [excluindoObjeto, setExcluindoObjeto] = useState(false);
   const [movendoObjeto, setMovendoObjeto] = useState(false);
+  /** "Bloqueia a visão" na janela do objeto: grava junto com o resto. */
+  const [opacoEmEdicao, setOpacoEmEdicao] = useState(false);
   const [rascunhoEdicaoObjeto, setRascunhoEdicaoObjeto] = useState<{
     nome: string;
     bloqueiaMovimento: boolean;
@@ -609,6 +627,13 @@ export function VttClient({
 
   // ── Estado persistido (banco) ────────────────────────────────────
   const [estadoCena, setEstadoCena] = useState<EstadoCenaVtt>(null);
+  const [camadas, setCamadas] = useState<EstadoCamadas>(CAMADAS_PADRAO);
+  const camadasRef = useRef(camadas);
+  // Clima e fumaça da cena moram junto das camadas (`dominio/atmosfera.ts`) e gravam pela mesma fila.
+  const [atmosfera, setAtmosfera] = useState<Atmosfera>(ATMOSFERA_PADRAO);
+  const atmosferaRef = useRef(atmosfera);
+  const atmosferaConfirmadaRef = useRef(atmosfera);
+  const gravarAtmosferaRef = useRef<(nova: Atmosfera) => Promise<boolean>>(async () => false);
   // O cartão é uma sobreposição do modo de interação e de uma cena
   // específica. Trocar qualquer um dos dois invalida tanto o conteúdo
   // quanto a posição usada como âncora, inclusive quando a troca vem
@@ -1320,6 +1345,12 @@ export function VttClient({
   // — uma linha oculta nem chega em `estadoCena.tokens` pra um jogador,
   // então não há filtro de visibilidade a refazer aqui.
   const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null, estadoCena?.inicial ?? null);
+  const mudarClima = useCallback((campos: Partial<ClimaDaCena>) => {
+    const a = atmosferaRef.current;
+    void gravarAtmosferaRef.current({ ...a, clima: { ...a.clima, ...campos } }).then((ok) => { if (!ok) setErroAcao("Não foi possível salvar o clima da cena."); });
+  }, []);
+  const cobrindoSalas = ferramenta === "ambiente" && painelAmbiente === "cobertas";
+  const climaCena = useClimaDaCena({ valor: atmosfera.clima, paredes: paredesCena.paredes, cobrindo: cobrindoSalas, mudar: mudarClima });
   const frestas = useMemo(() => acharFrestas(paredesCena.paredes), [paredesCena.paredes]);
   const frestaDaVez = frestas.length ? Math.min(frestaAtual, frestas.length - 1) : 0;
   // Fechar o Montar leva junto o Conferir: Planta e olho de teste não ficam na mesa.
@@ -1338,10 +1369,23 @@ export function VttClient({
   const [verComoId, setVerComoId] = useState<string | null>(null);
   const [chipVisao, setChipVisao] = useState<HTMLButtonElement | null>(null);
   const [menuVisaoAberto, setMenuVisaoAberto] = useState(false);
-  const segmentosVisao = useMemo(
-    () => segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas),
-    [paredesCena.paredes, paredesCena.aberturas],
+  /** Objetos que o narrador marcou como "Bloqueia a visão". Porta e janela abertas deixam ver; escondido, o jogador nem sabe dele. */
+  const bordasOpacas = useMemo(
+    () => (estadoCena?.objetos ?? [])
+      .filter((o) => atmosfera.opacos.includes(o.id) && o.visivel && !((o.preset === "porta" || o.preset === "janela") && !o.bloqueiaMovimento))
+      .flatMap((o) => bordaDoObjeto(o.celulas, o.deslocamento)),
+    [estadoCena?.objetos, atmosfera.opacos],
   );
+  const segmentosVisao = useMemo(
+    () => [...segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas), ...bordasOpacas],
+    [paredesCena.paredes, paredesCena.aberturas, bordasOpacas],
+  );
+  // Fumaça e névoa: o que está no ar e quanto cada token enxerga nelas.
+  const areasNoAr = useAreasNoAr(estadoCena?.areas, estadoCena?.tokens, atmosfera.efeitos, true);
+  const ar = useNevoaDaCena({
+    areas: areasNoAr, atmosfera, clima: climaCena.clima, cobertas: climaCena.cobertas,
+    paredes: paredesCena.paredes, aberturas: paredesCena.aberturas,
+  });
   const verComo = paredesCena.visaoLigada && ehNarrador && verComoId
     ? (estadoCena?.tokens ?? []).find((t) => t.id === verComoId) ?? null : null;
   // Jogador: até a primeira leitura das paredes chegar, não se sabe se a
@@ -1371,15 +1415,28 @@ export function VttClient({
   }, [lugaresDaLuz, movimentosVisuais, celulasEmMovimento]);
   const tokensVistos = useMemo(() => {
     if (!vistaDeJogador || !fontesVisao) return null;
-    if (aguardandoVisao) return new Set(fontesVisao.map((t) => t.id));
+    if (aguardandoVisao) return { ids: new Set(fontesVisao.map((t) => t.id)), parciais: SEM_IDS, sumidos: SEM_IDS };
     const comCentro = (t: { id: string; q: number; r: number; offsetQ: number; offsetR: number }) =>
       ({ id: t.id, centro: paraMundo(lugarNaVisao(t)) });
     const fontes = fontesVisao.flatMap((t) => {
       const de = lugaresDaLuz.get(t.id)?.saindoDe;
       return de ? [comCentro(t), { id: t.id, centro: paraMundo(de) }] : [comCentro(t)];
     });
-    return alvosVistos(fontes, (estadoCena?.tokens ?? []).map(comCentro), segmentosVisao);
-  }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao, lugaresDaLuz]);
+    const ids = alvosVistos(fontes, (estadoCena?.tokens ?? []).map(comCentro), segmentosVisao);
+    if (!ar.temFumaca && !ar.temBancos) return { ids, parciais: SEM_IDS, sumidos: SEM_IDS };
+    // O que as paredes deixam ver ainda passa pela fumaça e pela névoa.
+    const proprios = new Set(fontesVisao.map((t) => t.id)), parciais = new Set<string>(), sumidos = new Set<string>();
+    const quanto = quantoSeVeDeCada(fontes.map((f) => ar.olharDe({ id: f.id, de: f.centro })), (estadoCena?.tokens ?? []).filter((t) => ids.has(t.id) && !proprios.has(t.id)).map((t) => {
+      const corpo = corpoDoToken(lugarNaVisao(t), pegadaDoBruto(t));
+      return { ...comCentro(t), disco: paraMundo(corpo.centro), raioM: corpo.raio };
+    }), segmentosVisao);
+    for (const [id, q] of quanto) {
+      if (q === 2) continue;
+      (q ? parciais : sumidos).add(id);
+      if (!q) ids.delete(id);
+    }
+    return { ids, parciais, sumidos };
+  }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao, lugaresDaLuz, ar.temFumaca, ar.temBancos, ar.olharDe]);
   // Ver como some junto com a visão ou com o token.
   useEffect(() => {
     if (verComoId && !verComo) setVerComoId(null);
@@ -1390,21 +1447,22 @@ export function VttClient({
   const alturaCena = estadoCena?.cena.altura ?? 0;
   const celulasCena = useMemo(() => celulasDaCena(larguraCena, alturaCena), [larguraCena, alturaCena]);
   const caixaCena = useMemo(() => caixaDasCelulas(celulasCena), [celulasCena]);
-  const chaveFontes = (fontesCalculo ?? []).map((t) => { const l = lugarNaVisao(t); return `${l.q},${l.r}`; }).join(";");
+  const chaveFontes = (fontesCalculo ?? []).map((t) => { const l = lugarNaVisao(t); return `${l.q},${l.r},${t.id}`; }).join(";");
+  const fontesNoMundo = useMemo(() => chaveFontes ? chaveFontes.split(";").map((k) => {
+    const [q, r, id] = k.split(",");
+    return { id, de: paraMundo({ q: Number(q), r: Number(r) }) };
+  }) : [], [chaveFontes]);
   /** O que as fontes veem agora, como "q,r" — para o ruído; o explorado usa a mesma conta. */
   const celulasVistasAgora = useMemo(() => {
-    if (!chaveFontes || !celulasCena.length) return null;
-    const fontes = chaveFontes.split(";").map((k) => {
-      const [q, r] = k.split(",").map(Number);
-      return paraMundo({ q, r });
-    });
-    return new Set(celulasVistas(fontes, celulasCena, segmentosVisao, caixaCena));
-  }, [chaveFontes, celulasCena, caixaCena, segmentosVisao]);
+    if (!fontesNoMundo.length || !celulasCena.length) return null;
+    const teto = tetoDaNevoa(new Map(fontesNoMundo.map((f) => [f.de, ar.olharDe(f)])));
+    return new Set(celulasVistas(fontesNoMundo.map((f) => f.de), celulasCena, segmentosVisao, caixaCena, teto));
+  }, [fontesNoMundo, celulasCena, caixaCena, segmentosVisao, ar.olharDe]);
   const pingsNoEscuro = vistaDeJogador ? celulasVistasAgora : null;
   const marcarExplorado = paredesCena.marcarExplorado;
   // Depois de "esquecer", o que os personagens veem agora volta na hora.
   const exploradoVazio = paredesCena.explorado.size === 0;
-  const aExplorarRef = useRef({ celulas: new Set<string>(), passagem: [] as Hex[], espera: 0 });
+  const aExplorarRef = useRef({ celulas: new Set<string>(), passagem: [] as { id: string; hex: Hex }[], espera: 0 });
   useEffect(() => () => {
     window.clearTimeout(aExplorarRef.current.espera);
     aExplorarRef.current = { celulas: new Set(), passagem: [], espera: 0 };
@@ -1416,13 +1474,14 @@ export function VttClient({
       lote.espera = 0;
       const celulas = new Set(lote.celulas);
       if (lote.passagem.length) {
-        for (const k of celulasVistas(lote.passagem.map(paraMundo), celulasCena, segmentosVisao, caixaCena)) celulas.add(k);
+        const olhares = new Map(lote.passagem.map(({ id, hex }) => { const de = paraMundo(hex); return [de, ar.olharDe({ id, de })] as const; }));
+        for (const k of celulasVistas([...olhares.keys()], celulasCena, segmentosVisao, caixaCena, tetoDaNevoa(olhares))) celulas.add(k);
       }
       lote.celulas.clear();
       lote.passagem = [];
       void marcarExplorado([...celulas]);
     }, 800); // depois de a luz assentar: até lá, o rastro dela segura o que se viu
-  }, [marcarExplorado, celulasCena, segmentosVisao, caixaCena]);
+  }, [marcarExplorado, celulasCena, segmentosVisao, caixaCena, ar.olharDe]);
   useEffect(() => {
     if (!celulasVistasAgora) return;
     for (const k of celulasVistasAgora) aExplorarRef.current.celulas.add(k);
@@ -1440,7 +1499,7 @@ export function VttClient({
       if (!mov || mov.mola?.aoVivo || vistas.get(id) === mov.movementId) continue;
       vistas.set(id, mov.movementId);
       if (mov.rota.length < 3) continue;
-      aExplorarRef.current.passagem.push(...mov.rota.slice(1, -1));
+      aExplorarRef.current.passagem.push(...mov.rota.slice(1, -1).map((hex) => ({ id, hex })));
       mandarExplorado();
     }
   }, [movimentosVisuais, fontesCalculo, mandarExplorado]);
@@ -1451,9 +1510,10 @@ export function VttClient({
   const portasMostradas = useMemo(() => {
     const semSecretas = vistaDeJogador || !ehNarrador ? portasCena.filter((p) => p.abertura.estado !== "secreta") : portasCena;
     if (!fontesCalculo || !vistaDeJogador) return semSecretas;
-    const fontes = fontesCalculo.map((t) => paraMundo(lugarNaVisao(t)));
-    return portasVistas(fontes, semSecretas, segmentosVisao, paredesCena.explorado);
-  }, [portasCena, vistaDeJogador, ehNarrador, fontesCalculo, segmentosVisao, paredesCena.explorado, lugarNaVisao]);
+    const olhares = new Map(fontesNoMundo.map((f) => [f.de, ar.olharDe(f)]));
+    return portasVistas(fontesNoMundo.map((f) => f.de), semSecretas, segmentosVisao, paredesCena.explorado,
+      ar.temBancos ? (de, alvo) => alcancaNaNevoa(de, alvo, olhares.get(de)?.bancos ?? []) : undefined);
+  }, [portasCena, vistaDeJogador, ehNarrador, fontesCalculo, segmentosVisao, paredesCena.explorado, fontesNoMundo, ar.temBancos, ar.olharDe]);
   // Grupo nunca se perde: os outros PJs aparecem mesmo fora da vista.
   const aliadosVisao = useMemo(() => {
     if (!fontesVisao || !vistaDeJogador) return null;
@@ -1468,6 +1528,15 @@ export function VttClient({
   const tokensAcimaDoEscuro = useMemo(
     () => new Set([...(vistaDeJogador ? fontesVisao ?? [] : []), ...(aliadosVisao ?? [])].map((t) => t.id)),
     [vistaDeJogador, fontesVisao, aliadosVisao],
+  );
+  const cobertasNoMapa = useMemo(
+    () => climaCena.cobertas.flatMap((s) => [s.contorno, ...s.furos]).map((c) => c.map((p) => ({ x: p.x * TAM, y: p.y * TAM }))),
+    [climaCena.cobertas],
+  );
+  const cenaDoClima = estadoCena?.cena.id;
+  const climaNoMapaHex = useMemo(
+    () => cenaDoClima ? { cenaId: cenaDoClima, clima: climaCena.clima, cobertas: cobertasNoMapa, vista: null } : null,
+    [cenaDoClima, climaCena.clima, cobertasNoMapa],
   );
   const [menuPorta, setMenuPorta] = useState<{ id: string; x: number; y: number } | null>(null);
 
@@ -1489,7 +1558,7 @@ export function VttClient({
     // entregaria o ÍNDICE do `map` no segundo parâmetro, que agora é o
     // mapa de URLs assinadas.
     () => (estadoCena?.tokens ?? [])
-      .filter((t) => !tokensVistos || tokensVistos.has(t.id) || t.lado === "pj")
+      .filter((t) => !tokensVistos || tokensVistos.ids.has(t.id) || t.lado === "pj")
       .map((t) => tokenApresentacaoDe(t, imgs.urls)),
     [estadoCena, imgs.urls, tokensVistos],
   );
@@ -1704,15 +1773,21 @@ export function VttClient({
     if (!sceneId) return;
     setErroTrilha(null);
     setTrilhaOcupada(true);
+    const rodadaFinal = trilha?.rodada;
     void encerrarTrilhaAction({ campaignId, sceneId })
       .then((r) => {
         // Encerrar limpa o estado transitório da rodada junto: sem
         // trilha não há revisão, e a próxima começa da estaca zero.
-        if (r.ok) { adotarTrilha(null); return; }
+        if (r.ok) {
+          const a = atmosferaRef.current;
+          if (rodadaFinal !== undefined && (a.nevoaDaCena?.rodadas != null || Object.values(a.efeitos).some((e) => e.rodadas !== null))) void gravarAtmosferaRef.current(pararPrazos(a, rodadaFinal));
+          adotarTrilha(null);
+          return;
+        }
         setErroTrilha(r.erro ?? "Falha ao encerrar as rodadas.");
       })
       .finally(() => setTrilhaOcupada(false));
-  }, [campaignId, adotarTrilha]);
+  }, [campaignId, adotarTrilha, trilha?.rodada]);
 
   // `estadoPorToken` propriamente dito é declarado mais abaixo (perto
   // dos outros derivados de `estadoAreas`) — precisa de
@@ -4177,6 +4252,19 @@ export function VttClient({
   const estadoAreasRef = useRef(estadoAreas);
   useEffect(() => { estadoAreasRef.current = estadoAreas; }, [estadoAreas]);
 
+  // Fumaça e névoa das áreas: o que está escolhido e a gravação.
+  const efeitos = useEfeitosDasAreas({
+    atmosfera, rodada: trilha?.rodada ?? null,
+    mudar: useCallback((mudanca) => gravarAtmosferaRef.current(mudanca(atmosferaRef.current)), []),
+    idsDasAreas: useCallback(() => new Set((estadoCenaRef.current?.areas ?? []).map((a) => a.id)), []),
+    aoFalhar: useCallback(() => setErroAcao("Não foi possível salvar a fumaça ou a névoa."), []),
+  });
+  const { guardarArea: guardarEfeito, esquecerArea: esquecerEfeito, abrirArea: abrirEfeito, recomecar: recomecarEfeito, largar: largarEfeitos, fecharCena: fecharNevoaDaCena } = efeitos;
+  const comEfeito = efeitos.escolhido !== null;
+  /** Fumaça e névoa se desenham com o mesmo gesto das áreas: a ferramenta Ambiente só liga o efeito. */
+  const desenhandoEfeito = ferramenta === "ambiente" && efeitos.pincel !== null;
+  const modoDeArea = ferramenta === "areas" ? "area" : ferramenta === "ambiente" && comEfeito ? "efeito" : null;
+
   const ajustarConfigAreas = useCallback((patch: Partial<ConfigAreas>) => {
     setConfigAreas((c) => ({ ...c, ...patch }));
     // A largura da Faixa altera a prévia e a área aberta para edição.
@@ -4302,11 +4390,47 @@ export function VttClient({
 
   const idAreaEmEdicao = estadoAreas.fase === "editando" ? estadoAreas.areaId : null;
 
+  // ── Fumaça e névoa no mapa ───────────────────────────────────────
+  const rascunhoDeEfeito = useMemo(
+    () => efeitos.escolhido && paramsAreaCorrente && !efeitos.cena
+      ? { id: idAreaEmEdicao ?? "rascunho", params: paramsAreaCorrente, efeito: efeitos.escolhido, visivel: configAreas.visivel } : null,
+    [efeitos.escolhido, efeitos.cena, paramsAreaCorrente, idAreaEmEdicao, configAreas.visivel],
+  );
+  const atmosferaNaTela = useMemo(
+    () => efeitos.cena ? { nevoaDaCena: { visivel: efeitos.cena.visivel, rodadas: null, desde: null } } : atmosfera,
+    [efeitos.cena, atmosfera],
+  );
+  const veContornos = ehNarrador && !vistaDeJogador;
+  const { nevoa: nevoaNoMapa, vista: vistaNaNevoa, recorte: recorteNaNevoa, rascunhoNoAr } = useNevoaNoMapa({
+    ar, cenaId: estadoCena?.cena.id, rascunho: rascunhoDeEfeito, emEdicao: idAreaEmEdicao, fontes: vistaDeJogador ? fontesNoMundo : null,
+    narrador: veContornos, segmentos: segmentosVisao, caixa: caixaCena, tam: TAM, atmosfera: atmosferaNaTela,
+  });
+  const climaComVista = useMemo(() => climaNoMapaHex && { ...climaNoMapaHex, vista: vistaNaNevoa }, [climaNoMapaHex, vistaNaNevoa]);
+  const naNevoa = useMemo(
+    () => tokensVistos && (tokensVistos.parciais.size || tokensVistos.sumidos.size) ? { ...tokensVistos, recorte: recorteNaNevoa ?? [] } : null,
+    [tokensVistos, recorteNaNevoa],
+  );
+  const contornoOpaco = useMemo(
+    () => veContornos && bordasOpacas.length ? bordasOpacas.map(({ a, b }) => `M${a.x * TAM} ${a.y * TAM}L${b.x * TAM} ${b.y * TAM}`).join("") : null,
+    [veContornos, bordasOpacas],
+  );
+  const noArPorId = useMemo(() => new Map(ar.noAr.map((a) => [a.id, contornoNaTela(a.nuvem.partes)])), [ar.noAr]);
+  const rascunhoContorno = useMemo(() => rascunhoNoAr ? contornoNaTela(rascunhoNoAr.nuvem.partes) : undefined, [rascunhoNoAr]);
+
   /** O que o mapa desenha: persistidas (menos a que está em edição, substituída pela versão ao vivo) + a prévia local. */
   const areasDesenhaveis = useMemo<AreaDesenhavel[]>(() => {
     const out: AreaDesenhavel[] = [];
     for (const a of areasResolvidas) {
       if (a.id === idAreaEmEdicao) continue;
+      const fumaca = noArPorId.get(a.id);
+      if (fumaca) {
+        // Fumaça e névoa têm desenho próprio; o contorno é só para o narrador.
+        if (veContornos) out.push({
+          id: a.id, tipo: a.tipo, regiao: a.regiao, cor: "#d6e8f0", opacidade: 0, rotulo: null, noAr: fumaca,
+          estado: areaSelecionadaId === a.id ? "selecionada" : a.visivel ? "persistida" : "oculta", celulasAfetadas: [], pegadasAfetadas: [],
+        });
+        continue;
+      }
       const estado: EstadoVisualArea = !a.visivel ? "oculta" : areaSelecionadaId === a.id ? "selecionada" : "persistida";
       out.push({
         id: a.id, tipo: a.tipo, regiao: a.regiao, cor: HEX_COR_AREA[a.corSlug], opacidade: a.opacidade,
@@ -4322,14 +4446,15 @@ export function VttClient({
         regiao: previaResolvida.regiao,
         cor: HEX_COR_AREA[configAreas.cor],
         opacidade: configAreas.opacidade,
-        rotulo: configAreas.rotulo.trim() || null,
+        rotulo: rascunhoContorno === undefined ? configAreas.rotulo.trim() || null : null,
         estado,
-        celulasAfetadas: previaResolvida.celulas,
-        pegadasAfetadas: previaResolvida.pegadasAfetadas,
+        noAr: rascunhoContorno,
+        celulasAfetadas: rascunhoContorno === undefined ? previaResolvida.celulas : [],
+        pegadasAfetadas: rascunhoContorno === undefined ? previaResolvida.pegadasAfetadas : [],
       });
     }
     return out;
-  }, [areasResolvidas, areaSelecionadaId, idAreaEmEdicao, previaResolvida, paramsAreaCorrente, estadoAreas.fase, configAreas.cor, configAreas.opacidade, configAreas.rotulo]);
+  }, [areasResolvidas, areaSelecionadaId, idAreaEmEdicao, previaResolvida, paramsAreaCorrente, estadoAreas.fase, configAreas.cor, configAreas.opacidade, configAreas.rotulo, noArPorId, veContornos, rascunhoContorno]);
 
   const alcasAreas = useMemo<AlcaArea[]>(() => {
     // Também na área recém-desenhada (antes de "Manter na mesa"): dá pra
@@ -4339,8 +4464,8 @@ export function VttClient({
   }, [estadoAreas]);
 
   const contornosSelecionaveis = useMemo(
-    () => (estadoAreas.fase === "ociosa"
-      ? areasResolvidas.map((a) => ({
+    () => (estadoAreas.fase === "ociosa" && modoDeArea !== "efeito"
+      ? areasResolvidas.filter((a) => !noArPorId.has(a.id)).map((a) => ({
           id: a.id, regiao: a.regiao,
           // Alvo de clique generoso (nunca o miolo, só a borda): 14px
           // do mundo cobre mouse e toque sem transformar a área inteira
@@ -4348,7 +4473,7 @@ export function VttClient({
           larguraTraco: a.regiao.forma === "corredor" ? a.regiao.largura + 14 : 14,
         }))
       : []),
-    [estadoAreas.fase, areasResolvidas],
+    [estadoAreas.fase, modoDeArea, areasResolvidas, noArPorId],
   );
 
   // ── Snap da origem em token ─────────────────────────────────────
@@ -4559,8 +4684,9 @@ export function VttClient({
     // depois não duplica nem reverte nada.
     mesclarAreaNoEstado(r.dados.area);
     setEstadoAreas(concluirPersistencia());
-    setAreaSelecionadaId(r.dados.area.id);
-  }, [campaignId, configAreas, areaPorId]);
+    if (ehNarrador) guardarEfeito(r.dados.area.id);
+    setAreaSelecionadaId(comEfeito ? null : r.dados.area.id);
+  }, [campaignId, configAreas, areaPorId, ehNarrador, guardarEfeito, comEfeito]);
 
   const descartarArea = useCallback(() => {
     setErroAreas(null);
@@ -4588,8 +4714,9 @@ export function VttClient({
       ...(a.params.tipo === "faixa" ? { larguraFaixaM: a.params.larguraM } : {}),
       ...(a.params.tipo === "aura" ? { raioAuraM: a.params.raioM, tokenAuraId: a.params.tokenId } : {}),
     }));
+    abrirEfeito(id);
     setEstadoAreas(comecarEdicao(id, a.revision, a.params));
-  }, [areaPorId]);
+  }, [areaPorId, abrirEfeito]);
 
   /**
    * Atalho de edição rápida — o botão que aparece direto no mapa,
@@ -4609,13 +4736,33 @@ export function VttClient({
     // nunca deixa o mapa mostrando uma edição abandonada.
     setEstadoAreas((e) => (e.fase === "editando" ? AREAS_OCIOSA : cancelarAreas(e)));
     setErroAreas(null);
-  }, []);
+    if (comEfeito) setAreaSelecionadaId(null);
+  }, [comEfeito]);
 
   const excluirAreaHandler = useCallback(async (id: string) => {
     const r = await removerAreaAction({ campaignId, areaId: id });
     if (!r.ok) { setErroAreas(r.erro ?? "Falha ao remover."); return; }
     removerAreaDoEstado(id);
-  }, [campaignId]);
+    if (ehNarrador) esquecerEfeito(id);
+  }, [campaignId, ehNarrador, esquecerEfeito]);
+
+  // Trocar de ferramenta cancela criação incompleta e limpa a prévia —
+  // nunca deixa uma geometria órfã desenhada por baixo de outra
+  // ferramenta. Uma RPC em voo não é interrompida (o resultado dela
+  // ainda vai chegar e mesclar), só a prévia local some. Fica a edição
+  // que acabou de abrir no próprio modo: a etiqueta da fumaça troca
+  // para Ambiente e já abre o ajuste.
+  useEffect(() => {
+    setEstadoAreas((e) => (e.fase === "ociosa" || (modoDeArea && e.fase === "editando" && (e.areaId in atmosferaRef.current.efeitos) === (modoDeArea === "efeito")) ? e : AREAS_OCIOSA));
+    if (modoDeArea === "area") return;
+    setAreaSelecionadaId(null);
+    setCandidatoSnapId(null);
+    setHoverAreaId(null);
+  }, [ferramenta, modoDeArea]);
+  // Fumaça e controles abertos não passam para outra ferramenta nem para outra cena.
+  const largarAmbiente = useCallback(() => { largarEfeitos(); setPainelAmbiente(null); }, [largarEfeitos]);
+  useEffect(() => { if (ferramenta !== "ambiente") largarAmbiente(); }, [ferramenta, largarAmbiente]);
+  useEffect(() => largarAmbiente(), [estadoCena?.cena.id, largarAmbiente]);
 
   /**
    * Escolher o tipo AURA já coloca a ferramenta esperando um token —
@@ -4623,24 +4770,19 @@ export function VttClient({
    * limpa esse estado.
    */
   useEffect(() => {
-    if (ferramenta !== "areas") return;
+    if (!modoDeArea) return;
     setEstadoAreas((e) => {
       if (configAreas.tipo === "aura") return e.fase === "ociosa" ? comecarEscolhaDeTokenDaAura() : e;
       return e.fase === "escolhendo_token_da_aura" || e.fase === "definindo_raio_da_aura" ? AREAS_OCIOSA : e;
     });
-  }, [configAreas.tipo, ferramenta]);
+  }, [configAreas.tipo, modoDeArea]);
 
-  // Trocar de ferramenta cancela criação incompleta e limpa a prévia —
-  // nunca deixa uma geometria órfã desenhada por baixo de outra
-  // ferramenta. Uma RPC em voo não é interrompida (o resultado dela
-  // ainda vai chegar e mesclar), só a prévia local some.
+  // Desenhar larga o ajuste da cena inteira; ao terminar, a próxima fumaça volta ao padrão.
+  const semAreaAberta = estadoAreas.fase === "ociosa";
   useEffect(() => {
-    if (ferramenta === "areas") return;
-    setEstadoAreas((e) => (e.fase === "ociosa" ? e : AREAS_OCIOSA));
-    setAreaSelecionadaId(null);
-    setCandidatoSnapId(null);
-    setHoverAreaId(null);
-  }, [ferramenta]);
+    if (!semAreaAberta) { fecharNevoaDaCena(); return; }
+    if (recomecarEfeito()) setConfigAreas((c) => (c.visivel ? c : { ...c, visivel: true }));
+  }, [semAreaAberta, fecharNevoaDaCena, recomecarEfeito]);
 
   // Troca de cena limpa prévia, seleção e referências — o mesmo
   // princípio das proteções de posição de token.
@@ -4664,13 +4806,15 @@ export function VttClient({
   // segunda condição uma edição começada pelo Interagir ficaria sem
   // Esc e sem Delete, já que o efeito nem chegava a ser registrado.
   useEffect(() => {
-    if (ferramenta !== "areas" && estadoAreas.fase !== "editando") return;
+    if (!modoDeArea && estadoAreas.fase !== "editando") return;
     function aoTeclar(e: KeyboardEvent) {
       if (document.querySelector('[aria-modal="true"]')) return;
       if (elementoEhEditavel(document.activeElement as HTMLElement | null)) return;
       if (e.key === "Escape") {
         const atualAgora = estadoAreasRef.current;
         if (!areaEmAndamento(atualAgora) && areaSelecionadaId === null) return;
+        // Nada desenhado ainda: quem larga a fumaça é a ferramenta Ambiente.
+        if (modoDeArea === "efeito" && atualAgora.fase === "escolhendo_token_da_aura") return;
         e.preventDefault();
         // AURA tem regra própria: depois de escolher o token (mas
         // antes de concluir), Esc volta pra ESCOLHA DE TOKEN em vez de
@@ -4719,7 +4863,7 @@ export function VttClient({
     }
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
-  }, [ferramenta, estadoAreas.fase, areaSelecionadaId, configAreas.tipo, areaPorId, ehNarrador, usuarioId, excluirAreaHandler]);
+  }, [modoDeArea, estadoAreas.fase, areaSelecionadaId, configAreas.tipo, areaPorId, ehNarrador, usuarioId, excluirAreaHandler]);
 
   /**
    * Remover imagem PELO HISTÓRICO — os dois caminhos (lixeira do painel
@@ -4996,6 +5140,21 @@ export function VttClient({
       return { x: tela.x, y: tela.y };
     };
   }, [zoom, pan]);
+  const rodadaAgora = trilha?.rodada ?? null;
+  const etiquetasDosEfeitos = useMemo<EtiquetaDeEfeito[]>(() => {
+    if (!veContornos || (ferramenta !== "ambiente" && ferramenta !== "interagir" && ferramenta !== "rodadas") || cobrindoSalas || estadoAreas.fase === "pressionada" || estadoAreas.fase === "arrastando" || estadoAreas.fase === "pontos") return [];
+    const out: EtiquetaDeEfeito[] = [];
+    for (const a of ar.noAr) {
+      if (a.id === idAreaEmEdicao) continue;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity;
+      for (const p of a.nuvem.partes.flat()) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); }
+      const em = Number.isFinite(minY) ? mundoParaTela({ x: (minX + maxX) / 2 * TAM, y: minY * TAM }) : null;
+      out.push({ id: a.id, tipo: a.efeito.tipo, faltam: rodadasQueFaltam(a.efeito, rodadaAgora), visivel: !a.escondida, em: em && { x: em.x, y: em.y + 30 } });
+    }
+    const n = atmosfera.nevoaDaCena;
+    if (n && !efeitos.cena) out.push({ id: CENA_INTEIRA, tipo: "nevoa", faltam: rodadasQueFaltam(n, rodadaAgora), visivel: n.visivel, em: "alto" });
+    return out;
+  }, [veContornos, ferramenta, cobrindoSalas, estadoAreas.fase, ar.noAr, idAreaEmEdicao, mundoParaTela, rodadaAgora, atmosfera.nevoaDaCena, efeitos.cena]);
   const ancoraAcoesTela = useMemo(
     () => (ancoraAcoesArea ? mundoParaTela(ancoraAcoesArea) : null),
     [ancoraAcoesArea, mundoParaTela],
@@ -5008,8 +5167,9 @@ export function VttClient({
   const [hoverAreaId, setHoverAreaId] = useState<string | null>(null);
 
   const areasParaHover = useMemo(
-    () => areasResolvidas.filter((a) => a.visivel).map((a) => ({ id: a.id, regiao: a.regiao })),
-    [areasResolvidas],
+    // Fumaça e névoa não têm lápis: a etiqueta delas já abre o ajuste.
+    () => areasResolvidas.filter((a) => a.visivel && !noArPorId.has(a.id)).map((a) => ({ id: a.id, regiao: a.regiao })),
+    [areasResolvidas, noArPorId],
   );
 
   // Editando (alças ativas) esconde TODOS os lápis, sem exceção — a
@@ -5018,8 +5178,8 @@ export function VttClient({
   const estaEditando = estadoAreas.fase === "editando";
   const ferramentaCompativelComEdicaoRapida = ferramenta === "areas" || ferramenta === "interagir";
   const podeEditarArea = useCallback(
-    (a: { criadorId: string | null }) => ehNarrador || a.criadorId === usuarioId,
-    [ehNarrador, usuarioId],
+    (a: { id: string; criadorId: string | null }) => !noArPorId.has(a.id) && (ehNarrador || a.criadorId === usuarioId),
+    [ehNarrador, usuarioId, noArPorId],
   );
 
   /**
@@ -5144,7 +5304,6 @@ export function VttClient({
   // sobre o que se desenha.
   const botaoCamadasRef = useRef<HTMLButtonElement>(null);
   const [painelCamadasAberto, setPainelCamadasAberto] = useState(false);
-  const [camadas, setCamadas] = useState<EstadoCamadas>(CAMADAS_PADRAO);
   // Ordem de empilhamento do conteúdo da cena: preferência local de cada pessoa.
   const [ordemCamadas, definirOrdemCamadas] = useOrdemCamadas(usuarioId, campaignId);
   const [erroCamadas, setErroCamadas] = useState<string | null>(null);
@@ -5153,7 +5312,7 @@ export function VttClient({
   // mesma rajada (clique programático rápido, StrictMode, duplo-clique
   // humano) leriam o MESMO valor velho pelo closure e a segunda
   // sobrescreveria a primeira.
-  const camadasRef = useRef(camadas);
+  // (`camadasRef`, declarado junto de `camadas` lá em cima.)
   // A revisão da cena que a última escrita conhece. A RPC recusa quem
   // manda revisão velha, e cada ajuste incrementa: sem guardar a que
   // voltou, o SEGUNDO clique seguido seria sempre recusado.
@@ -5171,6 +5330,17 @@ export function VttClient({
   const camadasDesejadasRef = useRef<EstadoCamadas | null>(null);
   /** Último estado que o SERVIDOR confirmou — o único destino honesto de um rollback. */
   const camadasConfirmadasRef = useRef<EstadoCamadas>(CAMADAS_PADRAO);
+  /** Quantas escritas o servidor recusou: diz a quem pegou carona se a dela passou. */
+  const recusasDeCamadasRef = useRef(0);
+
+  /** O que o servidor mandou vira o que vale; igual ao que já está, nada muda de identidade. */
+  const adotarAtmosfera = useCallback((bruto: unknown) => {
+    const lida = atmosferaDeJson(bruto);
+    atmosferaConfirmadaRef.current = lida;
+    if (JSON.stringify(lida) === JSON.stringify(atmosferaRef.current)) return;
+    atmosferaRef.current = lida;
+    setAtmosfera(lida);
+  }, []);
 
   useEffect(() => {
     if (!estadoCena) return;
@@ -5179,6 +5349,7 @@ export function VttClient({
     camadasConfirmadasRef.current = lido;
     revisaoCenaRef.current = estadoCena.cena.revision;
     setCamadas(lido);
+    adotarAtmosfera(estadoCena.cena.camadas);
   }, [estadoCena?.cena.id, estadoCena?.cena.camadas, estadoCena?.cena.revision]);
 
   // Chegou de outro participante (ou de outra aba minha).
@@ -5194,7 +5365,9 @@ export function VttClient({
         // Um ajuste MEU ainda em voo é mais novo que este eco — adotar
         // o eco aqui faria o botão que a pessoa acabou de clicar voltar
         // sozinho por um instante.
+        atmosferaConfirmadaRef.current = atmosferaDeJson(bruto);
         if (escritaCamadasEmVooRef.current || camadasDesejadasRef.current) return;
+        adotarAtmosfera(bruto);
         camadasRef.current = lido;
         setCamadas(lido);
       },
@@ -5229,7 +5402,7 @@ export function VttClient({
         try {
           r = await definirCamadasCenaAction({
             campaignId, sceneId,
-            camadas: alvo as unknown as Record<string, unknown>,
+            camadas: { ...alvo, atmosfera: atmosferaRef.current },
             revisionEsperada: revisaoCenaRef.current,
           });
         } catch {
@@ -5242,21 +5415,35 @@ export function VttClient({
           // Só adota o confirmado se ninguém pediu outra coisa enquanto
           // esta chamada estava em voo — senão o clique mais novo
           // piscaria de volta pro estado anterior.
-          if (!camadasDesejadasRef.current) { camadasRef.current = confirmado; setCamadas(confirmado); }
+          atmosferaConfirmadaRef.current = atmosferaDeJson(r.dados.camadas);
+          if (!camadasDesejadasRef.current) { camadasRef.current = confirmado; setCamadas(confirmado); adotarAtmosfera(r.dados.camadas); }
           continue;
         }
         // Recusado: a tela volta pro último estado que o SERVIDOR
         // confirmou, e a rajada inteira é descartada — insistir com os
         // passos seguintes só empilharia recusas.
+        recusasDeCamadasRef.current += 1;
         camadasDesejadasRef.current = null;
         camadasRef.current = camadasConfirmadasRef.current;
         setCamadas(camadasConfirmadasRef.current);
+        atmosferaRef.current = atmosferaConfirmadaRef.current;
+        setAtmosfera(atmosferaConfirmadaRef.current);
         setErroCamadas(r.erro ?? "Não foi possível ajustar as camadas.");
       }
     } finally {
       escritaCamadasEmVooRef.current = false;
     }
-  }, [campaignId, estadoCena?.cena.id]);
+  }, [campaignId, estadoCena?.cena.id, adotarAtmosfera]);
+  /** Grava clima e fumaça sem tocar nas camadas. `false` quando o servidor recusou. */
+  gravarAtmosferaRef.current = async (nova) => {
+    const recusas = recusasDeCamadasRef.current;
+    atmosferaRef.current = nova;
+    setAtmosfera(nova);
+    await aplicarCamadas(camadasRef.current);
+    // Entrou na carona de uma escrita que já corria: espera ela levar este valor.
+    while (escritaCamadasEmVooRef.current) await new Promise((pronto) => window.setTimeout(pronto, 60));
+    return recusasDeCamadasRef.current === recusas;
+  };
 
   const alternarVisivelCamada = useCallback((id: keyof EstadoCamadas) => {
     const atual = camadasRef.current;
@@ -5815,6 +6002,17 @@ export function VttClient({
     setMenuContextual(info);
   }, [fluxoToken, tokenPorId, consoleDaMesa]);
 
+  /** Põe ou tira da lista, com volta no desfazer. */
+  const alternarNaAtmosfera = useCallback((campo: "opacos" | "veFumaca", ids: readonly string[], ligar: boolean, rotulo: string) => {
+    const aplicar = async (por: boolean) => {
+      const a = atmosferaRef.current, existem = new Set((campo === "opacos" ? estadoCenaRef.current?.objetos : estadoCenaRef.current?.tokens)?.map((x) => x.id));
+      const fora = a[campo].filter((id) => !ids.includes(id) && existem.has(id));
+      if (!await gravarAtmosferaRef.current({ ...a, [campo]: por ? [...fora, ...ids] : fora })) setErroAcao("Não foi possível salvar.");
+    };
+    void aplicar(ligar);
+    executarComando({ rotulo, autorId: usuarioId ?? "", executar: () => aplicar(ligar), desfazer: () => aplicar(!ligar) });
+  }, [executarComando, usuarioId]);
+
   function itensMenuContextual(): ItemMenuContextual[] {
     if (!menuContextual) return [];
     const { tokenId, objetoId, hex } = menuContextual;
@@ -5842,6 +6040,8 @@ export function VttClient({
               iniciarEdicaoObjetoSelecionado(obj.id);
               objetoAbertoPeloMenu.current = true;
             } },
+          { id: "opaco-objeto", rotulo: "Bloqueia a visão", icone: <EyeOff size={14} />, marcado: atmosfera.opacos.includes(obj.id),
+            onSelecionar: () => { const ligar = !atmosferaRef.current.opacos.includes(obj.id); alternarNaAtmosfera("opacos", [obj.id], ligar, `${ligar ? "bloquear" : "liberar"} a visão · ${obj.nome}`); } },
           { id: "travar-objeto", rotulo: obj.travado ? "Destravar objeto" : "Travar objeto", icone: obj.travado ? <Unlock size={14} /> : <Lock size={14} />,
             desabilitado: salvandoEdicaoObjeto, onSelecionar: () => alternarTravamentoObjetoSelecionado(obj.id) },
           { id: "remover-objeto", rotulo: "Remover", icone: <Trash2 size={14} />, perigoso: true, separadorAntes: true,
@@ -5907,6 +6107,13 @@ export function VttClient({
         marcado: alvos.every((a) => a.visibilidade?.includes(marca)),
         onSelecionar: () => alternarVisibilidade(alvos.map((a) => a.id), marca),
       })) : [];
+    const itemVeFumaca = (alvos: TokenApresentacao[], sufixo = ""): ItemMenuContextual => {
+      const ids = alvos.map((a) => a.id), todos = (lista: readonly string[]) => ids.every((id) => lista.includes(id));
+      return {
+        id: "ve-na-fumaca", rotulo: `Enxerga na fumaça e na névoa${sufixo}`, icone: <ScanEye size={14} />, marcado: todos(atmosfera.veFumaca),
+        onSelecionar: () => { const ligar = !todos(atmosferaRef.current.veFumaca); alternarNaAtmosfera("veFumaca", ids, ligar, `${ligar ? "enxergar" : "não enxergar"} na fumaça · ${alvos.length === 1 ? alvos[0].nome : `${alvos.length} tokens`}`); },
+      };
+    };
     const doLote = ehNarrador && selecionadosIds.has(tokenId) && selecionadosIds.size > 1;
     if (doLote) {
       const alvos = [...selecionadosIds].map((id) => tokenPorId.get(id)).filter((x): x is TokenApresentacao => !!x);
@@ -5938,6 +6145,7 @@ export function VttClient({
       };
       const itensLote: ItemMenuContextual[] = [
         ...itensVisibilidade(alvos, ` (${n})`),
+        itemVeFumaca(alvos, ` (${n})`),
       ];
       if (ehNarrador) {
         itensLote.push(
@@ -6029,7 +6237,7 @@ export function VttClient({
         itemVerRetrato,
         { id: "duplicar", rotulo: "Duplicar", icone: <Copy size={14} />, onSelecionar: () => duplicarTokenHandler(tokenId) },
         ...itensForma,
-        ...itensVisibilidade([t]).map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
+        ...[...itensVisibilidade([t]), itemVeFumaca([t])].map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
         { id: "ocultar", rotulo: t.visivel ? "Mover para a camada do narrador" : "Mover para a camada de tokens", icone: t.visivel ? <EyeOff size={14} /> : <Eye size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "visivel"), separadorAntes: true },
         { id: "bloquear", rotulo: t.bloqueado ? "Desbloquear" : "Bloquear", icone: t.bloqueado ? <Unlock size={14} /> : <Lock size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "bloqueado") },
         { id: "remover", rotulo: "Remover", icone: <Trash2 size={14} />, perigoso: true, onSelecionar: () => setConfirmandoRemocao(t), separadorAntes: true },
@@ -6774,6 +6982,7 @@ export function VttClient({
       grauCobertura: obj.grauCobertura, categoria: obj.categoria, pd: obj.pd, pdMax: obj.pdMax,
       visivel: obj.visivel, travado: obj.travado,
     });
+    setOpacoEmEdicao(atmosferaRef.current.opacos.includes(id));
   }, [objetoSelecionadoId, estadoCena]);
 
   const cancelarEdicaoObjeto = useCallback(() => setRascunhoEdicaoObjeto(null), []);
@@ -6786,6 +6995,7 @@ export function VttClient({
     const nome = obj.nome;
     const original = payloadDeObjeto(obj, {});
     const novo = { ...rascunhoEdicaoObjeto };
+    if (opacoEmEdicao !== atmosferaRef.current.opacos.includes(objectId)) alternarNaAtmosfera("opacos", [objectId], opacoEmEdicao, `${opacoEmEdicao ? "bloquear" : "liberar"} a visão · ${nome}`);
 
     async function aplicar(campos: typeof original): Promise<boolean> {
       const atual = objetoDoHistorico(objectId);
@@ -6809,7 +7019,7 @@ export function VttClient({
         desfazer: () => aplicar(original).then(() => {}),
       });
     });
-  }, [campaignId, estadoCena, objetoSelecionadoId, rascunhoEdicaoObjeto, salvandoEdicaoObjeto, executarComando]);
+  }, [campaignId, estadoCena, objetoSelecionadoId, rascunhoEdicaoObjeto, salvandoEdicaoObjeto, executarComando, opacoEmEdicao, alternarNaAtmosfera]);
 
   // Alterna só `travado` (cinto de segurança) sem abrir o formulário
   // inteiro — mesmos valores atuais do objeto, um campo só muda.
@@ -7148,6 +7358,15 @@ export function VttClient({
           trocarFerramenta("interagir");
           return;
         }
+        // Ambiente fecha por partes: o que está aberto, a fumaça escolhida, a ferramenta.
+        if (ferramenta === "ambiente") {
+          const { fase } = estadoAreasRef.current;
+          if (fase !== "ociosa" && fase !== "escolhendo_token_da_aura") return;
+          if (painelAmbiente) setPainelAmbiente(null);
+          else if (desenhandoEfeito) largarAmbiente();
+          else trocarFerramenta("interagir");
+          return;
+        }
         // A medição em andamento é cancelada pelo listener do MapaHex.
         setSelecionadosIds(new Set());
         setSelecionadoId(null);
@@ -7178,7 +7397,7 @@ export function VttClient({
     }
     window.addEventListener("keydown", ouvir);
     return () => window.removeEventListener("keydown", ouvir);
-  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, objetoSelecionadoId, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, enquadrarMapa]);
+  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, painelAmbiente, desenhandoEfeito, largarAmbiente, objetoSelecionadoId, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, enquadrarMapa]);
 
   // Ferramenta ativa some da barra (ex.: papel mudou) — nunca fica presa numa ferramenta invisível. Passa por `trocarFerramenta` como qualquer outra troca — nunca um `setFerramenta` divergente.
   useEffect(() => { if (!ferramentasDisponiveis.includes(ferramenta)) trocarFerramenta("interagir"); }, [ferramentasDisponiveis, ferramenta, trocarFerramenta]);
@@ -7263,7 +7482,7 @@ export function VttClient({
   }
 
   const ferramentasDeTodos = ferramentasDisponiveis.filter((id) =>
-    !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas"].includes(id));
+    !["texto", "terreno", "objetos", "imagens", "marcadores", "rodadas", "ambiente"].includes(id));
   const ferramentasDoNarrador = (["marcadores"] as FerramentaId[])
     .filter((id) => ferramentasDisponiveis.includes(id));
   // MONTAR: um botão só para Terreno e Objetos. As duas continuam sendo
@@ -7345,6 +7564,53 @@ export function VttClient({
       </button>
     );
   };
+
+  /** Ajuste da fumaça ou da névoa, na ferramenta Ambiente. */
+  const areaDecidindo = estadoAreas.fase === "concluida_local" || estadoAreas.fase === "editando" || estadoAreas.fase === "persistindo" || estadoAreas.fase === "erro";
+  const barraDoEfeito = !ehNarrador ? null : efeitos.cena ? (
+    <BarraDoEfeito cenaInteira efeito={efeitos.cena.efeito} medida={null} visivel={efeitos.cena.visivel} editando={!efeitos.cena.novo} persistindo={false}
+      onEfeito={(efeito) => efeitos.setCena((c) => c && { ...c, efeito })} onMedida={() => {}}
+      onVisivel={(visivel) => efeitos.setCena((c) => c && { ...c, visivel })}
+      onExcluir={efeitos.tirarDaCena} onCancelar={efeitos.fecharCena} onManter={efeitos.guardarCena} />
+  ) : efeitos.escolhido && areaDecidindo && paramsAreaCorrente ? (
+    <BarraDoEfeito efeito={efeitos.escolhido} medida={medidaDaArea(paramsAreaCorrente)} visivel={configAreas.visivel}
+      editando={idAreaEmEdicao !== null} persistindo={estadoAreas.fase === "persistindo"}
+      onEfeito={(e) => efeitos.ajustar(e, idAreaEmEdicao !== null)}
+      onMedida={(passo) => setEstadoAreas((e) => { const p = paramsDaFase(e); return p ? alterarParametros(e, andarMedida(p, passo)) : e; })}
+      onVisivel={(visivel) => ajustarConfigAreas({ visivel })}
+      onExcluir={idAreaEmEdicao ? () => { void excluirAreaHandler(idAreaEmEdicao); } : undefined}
+      onCancelar={idAreaEmEdicao ? cancelarEdicaoArea : descartarArea} onManter={() => { void manterAreaNaMesa(); }} />
+  ) : null;
+  const abrirNoAmbiente = (painel: PainelDoAmbiente | null) => {
+    if (painel) efeitos.largar();
+    setPainelAmbiente(painel);
+  };
+  const escolherPincel = (tipo: TipoEfeito | null) => {
+    setPainelAmbiente(null);
+    setErroAreas(null);
+    setEstadoAreas(AREAS_OCIOSA);
+    efeitos.escolher(tipo);
+    ajustarConfigAreas({ visivel: true, rotulo: "" });
+  };
+  const abrirPelaEtiqueta = (id: string) => {
+    if (ferramenta !== "ambiente") trocarFerramenta("ambiente");
+    setPainelAmbiente(null);
+    if (id === CENA_INTEIRA) { efeitos.largar(); setEstadoAreas(AREAS_OCIOSA); efeitos.abrirCena(); }
+    else editarArea(id);
+  };
+  const faixaDeAreas = (
+    <PainelAreas
+      config={configAreas}
+      onConfig={ajustarConfigAreas}
+      estado={estadoAreas}
+      onDescartar={descartarArea}
+      onConcluirPontos={concluirPontosArea}
+      onDesfazerPonto={desfazerPontoArea}
+      motivoNaoConclui={estadoAreas.fase === "pontos" ? (podeConcluirPontos(estadoAreas).motivo ?? null) : null}
+      erro={erroAreas}
+      efeito={ferramenta === "ambiente" ? { onCenaInteira: efeitos.pincel === "nevoa" ? efeitos.abrirCena : undefined } : undefined}
+    />
+  );
 
   return (
     // `ProvedorMesaDados` subiu pra `CampaignShell`: o Console também
@@ -7442,6 +7708,7 @@ export function VttClient({
                 <span className="rv-dica">Construir<kbd>O</kbd></span>
               </button>
             )}
+            {ferramentasDisponiveis.includes("ambiente") && botaoDeFerramenta("ambiente")}
             {ferramentasDoNarrador.map(botaoDeFerramenta)}
             {/* Camada do narrador (TOK-03): um MODO, não uma janela nem
                 uma ferramenta de ponteiro — dá para selecionar, arrastar
@@ -7517,7 +7784,7 @@ export function VttClient({
             terrenoReal={terrenoReal}
             terrenoPintado={terrenoPintado}
             objetoSelecionadoId={objetoSelecionadoId}
-            ferramenta={ferramentaDoMapa}
+            ferramenta={desenhandoEfeito ? "areas" : ferramentaDoMapa === "ambiente" ? "interagir" : ferramentaDoMapa}
             podeMoverToken={podeMoverToken}
             onSoltarToken={onSoltarToken}
             onSoltarTokens={onSoltarTokens}
@@ -7570,6 +7837,11 @@ export function VttClient({
               segmentos: segmentosVisao, opaco: vistaDeJogador, explorado: paredesCena.explorado,
             } : null}
             tokensAcimaDoEscuro={tokensAcimaDoEscuro}
+            clima={climaComVista}
+            nevoa={nevoaNoMapa}
+            naNevoa={naNevoa}
+            contornoOpaco={contornoOpaco}
+            salas={cobrindoSalas ? { salas: climaCena.salas, cobertas: climaCena.cobertas, onAlternar: climaCena.alternarSala } : null}
             aliados={aliadosVisao?.length ? {
               lista: aliadosVisao,
               onIr: (id) => {
@@ -7640,7 +7912,7 @@ export function VttClient({
             onConversorHexDaTela={guardarConversorHex}
             areasParaHover={areasParaHover}
             onHoverAreaEditavel={setHoverAreaId}
-            areasInteracao={ferramenta === "areas" ? {
+            areasInteracao={ferramenta === "areas" || desenhandoEfeito ? {
               ativa: true,
               contornosSelecionaveis,
               onPressionar: areaPressionar,
@@ -7851,6 +8123,7 @@ export function VttClient({
             onDesmarcar={() => setObjetoSelecionadoId(null)}
             rascunho={rascunhoEdicaoObjeto}
             onRascunho={(patch) => setRascunhoEdicaoObjeto((r) => (r ? patch(r) : r))}
+            opaco={opacoEmEdicao} onOpaco={setOpacoEmEdicao}
             salvandoEdicao={salvandoEdicaoObjeto}
             onIniciarEdicao={() => iniciarEdicaoObjetoSelecionado()}
             onSalvarEdicao={salvarEdicaoObjeto}
@@ -7935,18 +8208,21 @@ export function VttClient({
             onFechar={() => trocarFerramenta("interagir")}
           />
         )}
-        {ferramenta === "areas" && (
-          <PainelAreas
-            config={configAreas}
-            onConfig={ajustarConfigAreas}
-            estado={estadoAreas}
-            onDescartar={descartarArea}
-            onConcluirPontos={concluirPontosArea}
-            onDesfazerPonto={desfazerPontoArea}
-            motivoNaoConclui={estadoAreas.fase === "pontos" ? (podeConcluirPontos(estadoAreas).motivo ?? null) : null}
-            erro={erroAreas}
-          />
+        {ferramenta === "areas" && faixaDeAreas}
+        {ferramenta === "ambiente" && ehNarrador && (
+          <FerramentaAmbiente clima={atmosfera.clima} aberto={painelAmbiente} pincel={efeitos.pincel} temSalas={climaCena.salas.length > 0}
+            aoMudar={mudarClima} aoAbrir={abrirNoAmbiente} aoPincel={escolherPincel}>
+            {barraDoEfeito ? (
+              <div className="rv-area-compacta rv-area-compacta--efeito">
+                {barraDoEfeito}
+                {erroAreas && <p className="rv-area-compacta__erro" role="alert">{erroAreas}</p>}
+              </div>
+            ) : desenhandoEfeito && faixaDeAreas}
+          </FerramentaAmbiente>
         )}
+        <EtiquetasDosEfeitos etiquetas={etiquetasDosEfeitos}
+          onAbrir={abrirPelaEtiqueta}
+          onTirar={(id) => { if (id === CENA_INTEIRA) efeitos.tirarDaCena(); else void excluirAreaHandler(id); }} />
 
         {/* Botões CONTEXTUAIS ao lado da própria geometria — o caminho
             principal de confirmar/descartar. MESMO comportamento
@@ -7966,7 +8242,7 @@ export function VttClient({
             onColocar={colocarHandoutEm} onCancelar={cancelarColocarHandout} />
         ) : null}
         <HandoutsNaMesa campaignId={campaignId} ehNarrador={ehNarrador} />
-        {(ferramenta === "areas" || estadoAreas.fase === "editando") && (
+        {(ferramenta === "areas" || estadoAreas.fase === "editando") && !barraDoEfeito && (
           <AcoesAreaFlutuantes
             ancoraTela={ancoraAcoesTela}
             onManter={() => { void manterAreaNaMesa(); }}

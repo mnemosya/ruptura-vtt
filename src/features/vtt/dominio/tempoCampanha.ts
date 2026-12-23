@@ -10,7 +10,7 @@ export const CONDICOES_CLIMATICAS = [
   { id: "chuva_forte", nome: "Chuva forte" }, { id: "tempestade", nome: "Tempestade" },
   { id: "neve_leve", nome: "Neve leve" }, { id: "neve", nome: "Neve" },
   { id: "nevasca", nome: "Nevasca" }, { id: "chuva_iridescente", nome: "Chuva iridescente" },
-  { id: "nevoeiro_cristalino", nome: "Nevoeiro cristalino" }, { id: "tempestade_arcana", nome: "Tempestade arcana" },
+  { id: "nevoeiro_cristalino", nome: "Nevoeiro iridescente" }, { id: "tempestade_arcana", nome: "Tempestade arcana" },
 ] as const;
 export type Regiao = typeof REGIOES[number];
 export type Vento = typeof VENTOS[number];

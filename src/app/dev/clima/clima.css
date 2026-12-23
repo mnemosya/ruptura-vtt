@@ -1,0 +1,4 @@
+/* Harness de /dev/clima: o mapa ocupa a janela inteira. */
+.cl-raiz.rv-mesa { position: fixed; inset: 0; display: block; width: auto; height: auto; min-height: 0; grid-template-columns: none; grid-template-rows: none; overflow: hidden; background: #060c11; }
+.cl-raiz .rv-palco { position: absolute; inset: 0; }
+.cl-raiz svg.rv-mapa { display: block; width: 100%; height: 100%; }

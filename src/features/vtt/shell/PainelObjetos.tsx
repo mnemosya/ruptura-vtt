@@ -77,6 +77,9 @@ export interface PropsPainelObjetos {
 
   rascunho: RascunhoEdicaoObjeto | null;
   onRascunho: (patch: (r: RascunhoEdicaoObjeto) => RascunhoEdicaoObjeto) => void;
+  /** Tapa a vista de quem está atrás. */
+  opaco: boolean;
+  onOpaco: (v: boolean) => void;
   salvandoEdicao: boolean;
   onIniciarEdicao: () => void;
   onSalvarEdicao: () => void;
@@ -338,7 +341,8 @@ export function PainelObjetos(p: PropsPainelObjetos) {
               </div>
 
               <div className="rv-fp-grupo jf-grupo">
-                <span className="rv-fp-rotulo jf-rot">Visibilidade</span>
+                <span className="rv-fp-rotulo jf-rot">Visão</span>
+                <Switch checked={p.opaco} disabled={p.salvandoEdicao} onChange={p.onOpaco} rotulo="Bloqueia a visão" sub="Quem está atrás dele não aparece" />
                 <Switch
                   checked={rascunho.visivel} disabled={p.salvandoEdicao}
                   onChange={(v) => p.onRascunho((r) => ({ ...r, visivel: v }))}

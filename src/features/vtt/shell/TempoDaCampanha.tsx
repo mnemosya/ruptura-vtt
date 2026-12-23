@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import {
   ChevronDown, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudRainWind, CloudSnow, CloudSun,
-  CloudSunRain, Gem, Snowflake, Sun, Wind, Zap, type LucideIcon,
+  CloudSunRain, Snowflake, Sun, Wind, Zap, type LucideIcon,
 } from "lucide-react";
 import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
@@ -30,7 +30,7 @@ const ICONES_CONDICAO: Record<Condicao, LucideIcon> = {
   neve: CloudSnow,
   nevasca: Wind,
   chuva_iridescente: CloudSunRain,
-  nevoeiro_cristalino: Gem,
+  nevoeiro_cristalino: CloudFog,
   tempestade_arcana: Zap,
 };
 function dataPronta(t: TempoCampanha) { return minutoImperial(t) !== null; }

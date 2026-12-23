@@ -34,6 +34,8 @@ ok("2b (jogador vê Áreas — criação é aberta a qualquer participante)", fe
 ok("2c (narrador vê Áreas)", ferramentasParaPapel(true).includes("areas"), JSON.stringify(ferramentasParaPapel(true)));
 ok("2d (jogador não vê Objetos)", !ferramentasParaPapel(false).includes("objetos"), JSON.stringify(ferramentasParaPapel(false)));
 ok("2e (narrador vê Objetos)", ferramentasParaPapel(true).includes("objetos"), JSON.stringify(ferramentasParaPapel(true)));
+ok("2g (Ambiente é só do narrador, na tecla B)", ferramentasParaPapel(true).includes("ambiente") && !ferramentasParaPapel(false).includes("ambiente")
+  && interpretarAtalho({ key: "b", ctrlKey: false, metaKey: false, shiftKey: false, alvoEhEditavel: false }, ferramentasParaPapel(true))?.tipo === "ferramenta", "ambiente");
 ok("2f (todos veem Rolar Dados)", ferramentasParaPapel(false).includes("dados") && ferramentasParaPapel(true).includes("dados"), JSON.stringify(ferramentasParaPapel(false)));
 ok("2g (todos podem desenhar e escrever no mapa)",
   [false, true].every((papel) => ferramentasParaPapel(papel).includes("desenhar") && ferramentasParaPapel(papel).includes("texto")),

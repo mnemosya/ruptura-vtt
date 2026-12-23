@@ -53,6 +53,10 @@ import { CamadaParedesJogo } from "./CamadaParedesJogo";
 import { SetasAliados, type Aliado } from "./CamadaAliados";
 import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
+import { corpoDoToken } from "../dominio/semGrade";
+import { CamadaClima, LuzDoClima } from "./clima/CamadaClima";
+import { CamadaNevoa, contorno, type NevoaNoMapa } from "./nevoa/CamadaNevoa";
+import { CamadaSalas } from "./clima/CamadaSalas";
 import { DesenhoMarca } from "./DesenhoMarca";
 import { PreviaMarcacao, type EscolhaDeMarca } from "./PreviaMarcacao";
 
@@ -341,6 +345,16 @@ export interface PropsMapaHex {
   paredes?: Omit<ComponentProps<typeof CamadaParedes>, "zoom" | "tam" | "pontoMundo"> | null;
   /** Visão ligada na cena: o escuro fora do que as fontes enxergam. */
   visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa"> | null;
+  /** Chuva, tempestade arcana e nevoeiro sobre a cena, por baixo dos tokens. */
+  clima?: Pick<ComponentProps<typeof CamadaClima>, "cenaId" | "clima" | "cobertas" | "vista"> | null;
+  /** Fumaça e névoa das áreas, por cima dos objetos e por baixo dos tokens. */
+  nevoa?: NevoaNoMapa | null;
+  /** Tokens que a fumaça ou a névoa esconde em parte (só o que cai no `recorte` aparece) e aliados que ela esconde inteiros. */
+  /** Contorno dos objetos que tapam a vista, só para o narrador. */
+  contornoOpaco?: string | null;
+  naNevoa?: { parciais: ReadonlySet<string>; sumidos: ReadonlySet<string>; recorte: readonly (readonly { x: number; y: number }[])[] } | null;
+  /** Modo "Áreas cobertas": as salas fechadas viram botões por cima de tudo. */
+  salas?: Omit<ComponentProps<typeof CamadaSalas>, "zoom" | "tam"> | null;
   /** Paredes no jogo (fora do Montar): o traço à vista, por baixo do escuro. */
   paredesJogo?: Omit<ComponentProps<typeof CamadaParedesJogo>, "tam"> | null;
   /** Portas no jogo (fora do Montar): ícone clicável no meio de cada porta. */
@@ -737,6 +751,11 @@ export function MapaHex({
   paredes,
   conferir,
   visao,
+  clima,
+  nevoa,
+  contornoOpaco,
+  naNevoa,
+  salas,
   portas,
   aliados,
   tokensAcimaDoEscuro,
@@ -873,6 +892,7 @@ export function MapaHex({
   // corta o excedente. Não há pathfinding nenhum aqui — nada pra
   // "mudar de ideia" e redesenhar a linha por conta própria.
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const luzDoClimaRef = useRef<HTMLCanvasElement | null>(null);
   const [arrasto, setArrasto] = useState<EstadoArrasto | null>(null);
   const [pintando, setPintando] = useState(false);
   /* `useMemo` e não `terrenoReal ?? new Map()` solto: sem cena de
@@ -889,6 +909,10 @@ export function MapaHex({
     ).map(hexKey)),
     [cena.tokens],
   );
+  const corposNoMapa = useMemo(() => new Map(cena.tokens.map((t) => [t.id, corpoDoToken(
+    { q: t.pos.q + (t.offset?.q ?? 0), r: t.pos.r + (t.offset?.r ?? 0) },
+    pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada }),
+  )])), [cena.tokens]);
   const medirNoMapa = useCallback(
     (pontos: Hex[]) => medirEntreCriaturas(pontos, terrenoParaRota, celulasDasCriaturas, passagensPorJanela),
     [terrenoParaRota, celulasDasCriaturas, passagensPorJanela],
@@ -2923,9 +2947,10 @@ export function MapaHex({
     const estadoAlcaDesteToken = rotacaoAlca?.tokenId === t.id
       ? { emGesto: true, orientacaoAtual: rotacaoAlca.orientacaoAtual, valida: rotacaoAlca.valida }
       : null;
+    // Escondido pela fumaça ou pela névoa: só o pedaço à vista. O aliado que some deixa um anel.
     return (
+      <g key={t.id} mask={naNevoa?.parciais.has(t.id) ? "url(#rv-na-nevoa)" : undefined} display={naNevoa?.sumidos.has(t.id) ? "none" : undefined}>
       <Token
-        key={t.id}
         token={t}
         estado={est}
         opacoReduzido={emArrasto}
@@ -2947,8 +2972,19 @@ export function MapaHex({
         onCancelarAlcaRotacao={onRotacaoAlcaSolta ? cancelarRotacaoAlca : undefined}
         onTeclaAlcaRotacao={onRotacaoAlcaSolta ? (e) => tecladoRotacaoAlca(t, e) : undefined}
       />
+      </g>
     );
   };
+
+  const aneisNaNevoa = naNevoa && cena.tokens.filter((t) => t.lado === "pj" && acima.has(t.id) && (naNevoa.sumidos.has(t.id) || naNevoa.parciais.has(t.id))).map((t) => {
+    const c = corposNoMapa.get(t.id), p = hexParaPixel(c?.centro ?? t.pos, TAM);
+    return (
+      <g key={t.id} className="rv-anel-aliado" transform={`translate(${p.x} ${p.y})`} pointerEvents="none" data-testid="vtt-anel-aliado">
+        <circle r={TAM * 0.82 * TAMANHOS[t.tamanho].escala} />
+        <text y={4} textAnchor="middle">{t.sigla}</text>
+      </g>
+    );
+  });
 
   // Onde o grupo vai PARAR se soltar agora: o hex da ponta da trilha
   // aceso, com a pegada inteira de cada token. Mesma cor pro grupo todo
@@ -3028,6 +3064,12 @@ export function MapaHex({
           <rect width="8" height="8" fill="rgba(255,95,116,0.14)" />
           <line x1="0" y1="0" x2="0" y2="8" stroke="#ff5f74" strokeWidth="2" opacity="0.75" />
         </pattern>
+        {naNevoa && naNevoa.parciais.size > 0 && (
+          <mask id="rv-na-nevoa" maskUnits="userSpaceOnUse" x={minX} y={minY} width={maxX - minX} height={maxY - minY}>
+            <g filter="url(#rv-na-nevoa-borda)">{naNevoa.recorte.map((c, i) => <path key={i} d={contorno([c])} fill="#fff" />)}</g>
+            <filter id="rv-na-nevoa-borda" filterUnits="userSpaceOnUse" x={minX} y={minY} width={maxX - minX} height={maxY - minY}><feGaussianBlur stdDeviation="4" /></filter>
+          </mask>
+        )}
       </defs>
 
       <g data-camera-grupo transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
@@ -3530,6 +3572,10 @@ export function MapaHex({
 
           </>),
           tokens: (<>
+        {contornoOpaco && cVisivel("objetos") && <path className="rv-contorno-opaco" d={contornoOpaco} pointerEvents="none" />}
+        {nevoa && <CamadaNevoa {...nevoa} pan={pan} zoom={zoom} minX={minX} minY={minY} maxX={maxX} maxY={maxY} />}
+        {clima && <CamadaClima {...clima} luz={luzDoClimaRef} objetos={cena.objetos} pan={pan} zoom={zoom}
+          minX={minX} minY={minY} maxX={maxX} maxY={maxY} />}
         {/* ── Tokens ───────────────────────────────────────────── */}
         {/* Terreno e Objetos trabalham no CHÃO: um token em pé numa
             célula não pode impedir de pintar aquela célula nem de
@@ -3678,11 +3724,14 @@ export function MapaHex({
               opacity: cAtenuacao("tokens"),
               pointerEvents: ferramenta === "terreno" || ferramenta === "objetos" ? "none" : undefined,
             }}>
+            {aneisNaNevoa}
             {cena.tokens.filter((t) => acima.has(t.id)).map(desenharToken)}
             {fantasmasDoArrasto}
           </g>
         )}
+        {clima && <LuzDoClima tela={luzDoClimaRef} />}
         {portas && portas.portas.length > 0 && <CamadaPortas {...portas} zoom={zoom} tam={TAM} onArrastar={arrastarTokenSobPorta} />}
+        {salas && <CamadaSalas {...salas} zoom={zoom} tam={TAM} />}
         {/* ── Medições PERMANENTES (persistidas, de todos) ─────────
             Desenhadas ANTES da régua ativa: a que você está fazendo
             agora tem que ficar por cima das que já estavam lá. Traço

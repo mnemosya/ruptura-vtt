@@ -17,7 +17,7 @@
  * simples, sem tentar mesclar histórias concorrentes).
  */
 
-export type FerramentaId = "interagir" | "dados" | "medir" | "marcar" | "desenhar" | "texto" | "terreno" | "objetos" | "imagens" | "areas" | "rodadas" | "marcadores";
+export type FerramentaId = "interagir" | "dados" | "medir" | "marcar" | "desenhar" | "texto" | "terreno" | "objetos" | "imagens" | "areas" | "rodadas" | "marcadores" | "ambiente";
 
 export const ROTULO_FERRAMENTA: Record<FerramentaId, string> = {
   interagir: "Interagir",
@@ -32,6 +32,7 @@ export const ROTULO_FERRAMENTA: Record<FerramentaId, string> = {
   areas: "Áreas",
   rodadas: "Combate",
   marcadores: "Marcadores",
+  ambiente: "Ambiente",
 };
 
 export const ATALHO_FERRAMENTA: Record<FerramentaId, string> = {
@@ -52,9 +53,10 @@ export const ATALHO_FERRAMENTA: Record<FerramentaId, string> = {
   rodadas: "L",
   // K estava livre (M já é Medir, D é Marcar).
   marcadores: "K",
+  ambiente: "B",
 };
 
-const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r: "dados", m: "medir", d: "marcar", f: "desenhar", x: "texto", t: "terreno", o: "objetos", i: "imagens", a: "areas", l: "rodadas", k: "marcadores" };
+const TECLA_PARA_FERRAMENTA: Record<string, FerramentaId> = { v: "interagir", r: "dados", m: "medir", d: "marcar", f: "desenhar", x: "texto", t: "terreno", o: "objetos", i: "imagens", a: "areas", l: "rodadas", k: "marcadores", b: "ambiente" };
 
 /**
  * Ferramentas visíveis pro papel — Terreno e Rodadas são do narrador;
@@ -79,7 +81,8 @@ export function ferramentasParaPapel(ehNarrador: boolean): FerramentaId[] {
   // Marcadores: o jogador VÊ a faixa no mapa, mas criar e avançar é do
   // narrador (RLS de `vtt_markers`) — a ferramenta não tem o que oferecer
   // a quem não pode escrever.
-  return ehNarrador ? [...base, "rodadas", "terreno", "objetos", "imagens", "marcadores"] : base;
+  // Ambiente (clima, fumaça e névoa da cena) também é montagem de mesa.
+  return ehNarrador ? [...base, "rodadas", "terreno", "objetos", "imagens", "marcadores", "ambiente"] : base;
 }
 
 /**

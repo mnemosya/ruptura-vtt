@@ -327,6 +327,9 @@
 
 /* ── Aliado fora da tela ───────────────────────────────────────────
    Disco com a sigla preso à borda; a ponta gira para onde ele está. */
+.rv-contorno-opaco { fill: none; stroke: #00d4ff; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(0, 212, 255, .55)); }
+.rv-anel-aliado circle { fill: rgba(53, 199, 216, .06); stroke: #35c7d8; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.rv-anel-aliado text { fill: #8fd8ea; font: 700 11px var(--rv-title), sans-serif; letter-spacing: .5px; }
 .rv-seta-aliado {
   position: fixed; z-index: 30; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0;
   display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;

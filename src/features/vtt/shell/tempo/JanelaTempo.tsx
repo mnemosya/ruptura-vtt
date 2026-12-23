@@ -18,7 +18,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudRainWind, CloudSnow, CloudSun, CloudSunRain,
-  CalendarSearch, Gem, Maximize2, Minimize2, Pencil, Trash2, Snowflake, Sun, Wind, Zap, type LucideIcon,
+  CalendarSearch, Maximize2, Minimize2, Pencil, Trash2, Snowflake, Sun, Wind, Zap, type LucideIcon,
 } from "lucide-react";
 import {
   MESES_IMPERIAIS, REGIOES, VENTOS, NOMES_VENTO, condicaoEspecial, diaDaSemanaImperial, estacaoDoMes,
@@ -65,8 +65,9 @@ const dotBorda = (t: TipoMarcacao) => (t === "memoria" ? `1px solid ${APAGADO}` 
 const ICONE: Record<Condicao, LucideIcon> = {
   ceu_limpo: Sun, parcialmente_nublado: CloudSun, nublado: Cloud, neblina: CloudFog, chuva_leve: CloudDrizzle,
   chuva: CloudRain, chuva_forte: CloudRainWind, tempestade: CloudLightning, neve_leve: Snowflake, neve: CloudSnow,
-  nevasca: Wind, chuva_iridescente: CloudSunRain, nevoeiro_cristalino: Gem, tempestade_arcana: Zap,
+  nevasca: Wind, chuva_iridescente: CloudSunRain, nevoeiro_cristalino: CloudFog, tempestade_arcana: Zap,
 };
+const nomeEstacao = (mes: number) => estacaoDoMes(mes).replace("verao", "verão").toUpperCase();
 const MIN_MAX = 10000 * 360 * 1440 - 1;
 type Data = { ano: number; mes: number; dia: number };
 type Aba = "calendario" | "clima" | "agenda";
@@ -192,16 +193,16 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   const duracao = t.climaAteMinuto === null || !temData ? "" : Math.max(0, Math.round((t.climaAteMinuto - minutoImperial(t)!) / 60));
   const mud = p.temMudancas;
   const avisoClima = !p.existeEstado ? ""
-    : t.condicao === "tempestade_arcana" ? "Saturação atmosférica · criaturas expostas ficam Saturado"
+    : t.condicao === "tempestade_arcana" ? "Criaturas expostas ficam Saturado"
     : t.aurora ? "Aurora visível no céu"
-    : esp ? "Condição anômala · fenômeno arcano no clima" : "";
+    : esp && t.condicao !== "nevoeiro_cristalino" ? "Condição anômala · fenômeno arcano no clima" : "";
   const eventos = p.marcacoes
     .map((m) => ({ m, dias: diasEntre(hoje, { ano: m.ano, mes: m.mes, dia: m.dia }) }))
     .sort((a, b) => { const fa = a.dias < 0 ? 1 : 0, fb = b.dias < 0 ? 1 : 0; return fa !== fb ? fa - fb : Math.abs(a.dias) - Math.abs(b.dias); });
   const proximo = eventos.find((e) => e.dias >= 0) ?? null;
   const IconeCond = ICONE[t.condicao];
   const heroBg = esp ? "linear-gradient(135deg,rgba(0,212,255,.06),rgba(196,139,255,.1)),#06121c" : "#06121c";
-  const tag = esp ? "◇ ANÔMALA" : estacaoDoMes(t.mes ?? 1).toUpperCase();
+  const tag = esp ? "◇ ANÔMALA" : nomeEstacao(t.mes ?? 1);
   const tagCor = esp ? ROXO : APAGADO;
   const condCor = esp ? ROXO : CY;
   const condBorda = esp ? "rgba(196,139,255,.3)" : "rgba(0,212,255,.25)";
@@ -271,7 +272,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
       <div style={css("flex:none;display:flex;align-items:flex-end;justify-content:space-between")}>
         <div style={css("display:flex;flex-direction:column;gap:2px")}>
           <span style={css("display:flex;align-items:baseline;gap:8px")}><span style={css("font-family:Teko,sans-serif;font-weight:600;font-size:30px;line-height:.8;color:var(--gelo);letter-spacing:.02em")}>{MESES_IMPERIAIS[mes - 1].toUpperCase()}</span><span style={css("font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--cy)")}>({String(mes).padStart(2, "0")})</span></span>
-          <span className="idlab" style={css("color:var(--apagado)")}>{ano} CI · {estacaoDoMes(mes).toUpperCase()}</span>
+          <span className="idlab" style={css("color:var(--apagado)")}>{ano} CI · {nomeEstacao(mes)}</span>
         </div>
         <div style={css("display:flex;align-items:center;gap:6px")}>
           {foraDoMes && <button type="button" className="u hojeb" onClick={() => setMesNav(null)} style={css("cursor:pointer")}>HOJE</button>}
@@ -397,7 +398,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
       </div>
 
       {/* COMPACTO */}
-      {!completo && <div style={css("position:relative;padding:12px;display:flex;flex-direction:column;gap:10px")}>
+      {!completo && <div className="colD-rol" style={css("position:relative;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px")}>
         {hero(false)}
         {aviso}
         <div style={css("display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0")}>
@@ -414,7 +415,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
           <button type="button" className="rv-btn tb-acao" onClick={() => abrir("calendario")}>Calendário</button>
         </div>
       </div>}
-      {!completo && ehNarrador && <div style={css("position:relative")}>{barraPublicar}</div>}
+      {!completo && ehNarrador && <div style={css("position:relative;flex:none")}>{barraPublicar}</div>}
 
       {/* COMPLETO · abas */}
       {completo && <>
