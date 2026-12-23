@@ -83,8 +83,8 @@ teste("narrador: vale a marca mais nova, e nenhuma enquanto alguém o vê", () =
   assert.deepEqual(marcasDaMesa([sai(4, 2), sai(6, 9), sai(8, 5)]).map((m) => m.quando), [9]);
   assert.deepEqual(marcasDaMesa([sai(4, 2), anda([[5, 0]])]), []);
 });
-teste("a opção da cena começa ligada", () => {
-  assert.equal(atmosferaDeJson({}).ultimaPosicao, true);
-  assert.equal(atmosferaDeJson({ atmosfera: { ultimaPosicao: false } }).ultimaPosicao, false);
+teste("a opção da cena começa desligada", () => {
+  assert.equal(atmosferaDeJson({}).ultimaPosicao, false);
+  assert.equal(atmosferaDeJson({ atmosfera: { ultimaPosicao: true } }).ultimaPosicao, true);
 });
 console.log(n, "ok");

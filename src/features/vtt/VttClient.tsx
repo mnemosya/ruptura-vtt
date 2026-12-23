@@ -8281,12 +8281,15 @@ export function VttClient({
                   {
                     id: "ligar", rotulo: paredesCena.visaoLigada ? "Desligar a visão" : "Ligar a visão",
                     icone: paredesCena.visaoLigada ? <EyeOff size={14} /> : <Eye size={14} />,
+                    dica: paredesCena.visaoLigada ? "Os jogadores voltam a ver o mapa inteiro." : "Cada jogador vê só o que os próprios personagens enxergam.",
                     onSelecionar: () => { setVerComoId(null); void paredesCena.definirVisao(!paredesCena.visaoLigada); },
                   },
                   // Ver como só existe com a visão ligada.
                   ...(paredesCena.visaoLigada ? [
-                    { id: "quem-ve", rotulo: "Quem vê quem", icone: <ScanEye size={14} />, ligado: quemVeLigado, onSelecionar: alternarQuemVe },
-                    { id: "ultima-posicao", rotulo: "Última posição", icone: <Footprints size={14} />, ligado: atmosfera.ultimaPosicao, onSelecionar: alternarUltimaPosicao },
+                    { id: "quem-ve", rotulo: "Quem vê quem", icone: <ScanEye size={14} />, ligado: quemVeLigado, onSelecionar: alternarQuemVe,
+                      dica: "Passe o mouse num inimigo para ver quem o enxerga, ou num personagem para ver o que ele enxerga. Só você vê." },
+                    { id: "ultima-posicao", rotulo: "Última posição", icone: <Footprints size={14} />, ligado: atmosfera.ultimaPosicao, onSelecionar: alternarUltimaPosicao,
+                      dica: "Quando um inimigo sai de vista, os jogadores veem uma marca onde ele foi visto pela última vez." },
                     { id: "tudo", rotulo: "Narrador", grupoAntes: "Ver como", selecionado: !verComoId, onSelecionar: () => setVerComoId(null) },
                     ...(estadoCena.tokens ?? []).filter((t) => t.lado === "pj").map((t) => ({
                       id: t.id, rotulo: t.nome, selecionado: verComoId === t.id, onSelecionar: () => setVerComoId(t.id),
@@ -8295,6 +8298,7 @@ export function VttClient({
                     ...(paredesCena.explorado.size ? [{
                       id: "esquecer", rotulo: "Esquecer o explorado", grupoAntes: "Explorado",
                       icone: <RotateCcw size={14} />, onSelecionar: () => { void paredesCena.esquecerExplorado(); },
+                      dica: `O que os jogadores já exploraram volta a ficar escuro${atmosfera.ultimaPosicao ? ", e as marcas de última posição somem" : ""}. Não dá para desfazer.`,
                     }] : []),
                   ] : []),
                   // Mapa já desenhado na imagem: os traços só mecanizam, sem aparecer.

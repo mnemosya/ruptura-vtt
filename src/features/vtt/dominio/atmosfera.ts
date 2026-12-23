@@ -61,7 +61,7 @@ export const CLIMA_PADRAO: ClimaDaCena = {
   chuva: false, nivelDaChuva: 2, pocas: true, quantasPocas: 2, tempestade: false, nivelArcano: 2, vento: 0, claroes: true,
   nevoeiro: false, densidade: 1, cobertas: [],
 };
-export const ATMOSFERA_PADRAO: Atmosfera = { clima: CLIMA_PADRAO, efeitos: {}, nevoaDaCena: null, veFumaca: [], opacos: [], ultimaPosicao: true, luz: LUZ_PADRAO };
+export const ATMOSFERA_PADRAO: Atmosfera = { clima: CLIMA_PADRAO, efeitos: {}, nevoaDaCena: null, veFumaca: [], opacos: [], ultimaPosicao: false, luz: LUZ_PADRAO };
 export const MAX_COBERTAS = 200;
 const MAX_IDS = 500;
 export const MAX_RODADAS = 99;
@@ -102,7 +102,7 @@ export function atmosferaDeJson(camadas: unknown): Atmosfera {
     nevoaDaCena: eObjeto(a.nevoaDaCena) ? { visivel: chave(a.nevoaDaCena.visivel, true), ...prazo(a.nevoaDaCena) } : null,
     veFumaca: ids(a.veFumaca),
     opacos: ids(a.opacos),
-    ultimaPosicao: chave(a.ultimaPosicao, true),
+    ultimaPosicao: chave(a.ultimaPosicao, false),
     luz: luzDeJson(a.luz),
   };
 }

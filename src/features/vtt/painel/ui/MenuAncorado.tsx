@@ -17,15 +17,18 @@
  * que impede o salto de rolagem que a spec manda corrigir.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
+import { useDicaPortal } from "./DicaPortal";
 
 export interface ItemMenu {
   id: string;
   rotulo: string;
   descricao?: string;
+  /** O que a opção faz, numa frase ao lado do menu com o mouse parado em cima. */
+  dica?: string;
   icone?: ReactNode;
   selecionado?: boolean;
   desabilitado?: boolean;
@@ -41,6 +44,23 @@ export interface ItemMenu {
 }
 
 const MARGEM = 8;
+
+/** O botão de um item, com a dica dele quando tem. */
+function BotaoDoItem({ dica: texto, onApontar, ...props }: Omit<ComponentProps<"button">, "onMouseEnter" | "onMouseLeave" | "onPointerDown"> & Pick<ItemMenu, "dica" | "onApontar">) {
+  const { alvo, dica } = useDicaPortal(texto, { lado: "direita", frase: true });
+  return (
+    <>
+      <button
+        type="button"
+        {...props}
+        onMouseEnter={(e) => { onApontar?.(true); if (texto) alvo.onMouseEnter(e); }}
+        onMouseLeave={() => { onApontar?.(false); alvo.onMouseLeave(); }}
+        onPointerDown={alvo.onPointerDown}
+      />
+      {dica}
+    </>
+  );
+}
 
 export function MenuAncorado({
   ancora,
@@ -212,12 +232,11 @@ export function MenuAncorado({
       {itens.map((item) => (
         <div key={item.id}>
           {item.grupoAntes && <div className="pn-menu-cap">{item.grupoAntes}</div>}
-          <button
-            type="button"
+          <BotaoDoItem
+            dica={item.dica}
+            onApontar={item.onApontar}
             role={item.ligado === undefined ? "menuitemradio" : "menuitemcheckbox"}
             aria-checked={item.ligado ?? !!item.selecionado}
-            onMouseEnter={item.onApontar && (() => item.onApontar!(true))}
-            onMouseLeave={item.onApontar && (() => item.onApontar!(false))}
             className={`pn-menu-item${variante ? " pn-menu-item--composer" : ""}`}
             style={variante ? { ["--pn-menu-item-accent" as string]: item.acento ?? "#7f95b3" } : undefined}
             disabled={item.desabilitado}
@@ -248,7 +267,7 @@ export function MenuAncorado({
               </span>
             ) : item.rotulo}
             {item.ligado && <Check className="pn-menu-visto" strokeWidth={2.4} aria-hidden="true" />}</>}
-          </button>
+          </BotaoDoItem>
         </div>
       ))}
     </div>,
