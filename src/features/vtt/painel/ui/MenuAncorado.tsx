@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Check } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
 
 export interface ItemMenu {
@@ -32,6 +33,10 @@ export interface ItemMenu {
   grupoAntes?: string;
   /** Cor do símbolo no menu do compositor. */
   acento?: string;
+  /** Item que liga e desliga: mostra o visto quando ligado. */
+  ligado?: boolean;
+  /** O mouse entrou ou saiu do item. */
+  onApontar?: (dentro: boolean) => void;
   onSelecionar: () => void;
 }
 
@@ -209,8 +214,10 @@ export function MenuAncorado({
           {item.grupoAntes && <div className="pn-menu-cap">{item.grupoAntes}</div>}
           <button
             type="button"
-            role="menuitemradio"
-            aria-checked={!!item.selecionado}
+            role={item.ligado === undefined ? "menuitemradio" : "menuitemcheckbox"}
+            aria-checked={item.ligado ?? !!item.selecionado}
+            onMouseEnter={item.onApontar && (() => item.onApontar!(true))}
+            onMouseLeave={item.onApontar && (() => item.onApontar!(false))}
             className={`pn-menu-item${variante ? " pn-menu-item--composer" : ""}`}
             style={variante ? { ["--pn-menu-item-accent" as string]: item.acento ?? "#7f95b3" } : undefined}
             disabled={item.desabilitado}
@@ -239,7 +246,8 @@ export function MenuAncorado({
                 <span className="pn-menu-item-rotulo">{item.rotulo}</span>
                 <span className="pn-menu-item-desc">{item.descricao}</span>
               </span>
-            ) : item.rotulo}</>}
+            ) : item.rotulo}
+            {item.ligado && <Check className="pn-menu-visto" strokeWidth={2.4} aria-hidden="true" />}</>}
           </button>
         </div>
       ))}

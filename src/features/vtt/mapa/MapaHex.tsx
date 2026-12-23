@@ -53,6 +53,7 @@ import { CamadaParedesJogo } from "./CamadaParedesJogo";
 import { SetasAliados, type Aliado } from "./CamadaAliados";
 import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
+import { CamadaQuemVe, type PropsQuemVe } from "./CamadaQuemVe";
 import { corpoDoToken } from "../dominio/semGrade";
 import { direcaoDoVetor, grausDaDirecao, normalizarDirecao } from "../dominio/direcao";
 import { CamadaIluminacao, type PropsIluminacao } from "./luz/CamadaIluminacao";
@@ -349,6 +350,8 @@ export interface PropsMapaHex {
   paredes?: Omit<ComponentProps<typeof CamadaParedes>, "zoom" | "tam" | "pontoMundo"> | null;
   /** Visão ligada na cena: o escuro fora do que as fontes enxergam. */
   visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa" | "iluminador"> | null;
+  /** Narrador com a visão ligada: quem vê o token sob o mouse, ou o que ele vê. */
+  quemVe?: PropsQuemVe | null;
   /** Salas, focos e energia, por baixo dos tokens. `controles`: a ferramenta Luz está aberta. */
   luz?: Pick<PropsIluminacao, "luz" | "segmentos" | "escuro" | "comVisao"> & { controles: { tokens: readonly TokenAlvo[] } | null; /** A luz vai na mão junto com o token. */ segueMao: boolean } | null;
   /** Chuva, tempestade arcana e nevoeiro sobre a cena, por baixo dos tokens. */
@@ -757,6 +760,7 @@ export function MapaHex({
   paredes,
   conferir,
   visao,
+  quemVe,
   luz,
   clima,
   nevoa,
@@ -3705,6 +3709,11 @@ export function MapaHex({
           <CamadaVisao {...visao} tam={TAM} iluminador={iluminadorRef}
             caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />
         )}
+        {quemVe && (() => {
+          const foco = naMao?.[0] ?? quemVe.apontado ?? hoverId;
+          return foco && <CamadaQuemVe tokens={quemVe.tokens} cena={quemVe.cena} foco={foco} tam={TAM} zoom={zoom} naMao={naMao} maoRef={maoRef} iluminador={iluminadorRef} svgRef={svgRef}
+            caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />;
+        })()}
         {/* Ping no escuro: por cima da sombra. O do narrador é ruído — ondas claras, sem o ponto. */}
         {pingsExibidos && pingsExibidos.some((pg) => pg.escuro) && cVisivel("pings") && (
           <g className="rv-camada-pings rv-camada-pings--escuro" pointerEvents="none">

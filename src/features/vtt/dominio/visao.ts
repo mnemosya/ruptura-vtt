@@ -149,6 +149,18 @@ export function seVe(origem: P, alvo: P, segmentos: readonly Segmento[]): boolea
   return true;
 }
 
+/** Onde a reta até o alvo bate primeiro; `null` se nada tapa. */
+export function ondeAVistaPara(origem: P, alvo: P, segmentos: readonly Segmento[]): { ponto: P; segmento: Segmento } | null {
+  const dx = alvo.x - origem.x, dy = alvo.y - origem.y, d = Math.hypot(dx, dy);
+  if (d < 1e-9) return null;
+  let perto = d - 1e-6, segmento: Segmento | null = null;
+  for (const s of semOsEmVolta(origem, segmentos)) {
+    const t = raioNoSegmento(origem, dx / d, dy / d, s);
+    if (t !== null && t < perto) { perto = t; segmento = s; }
+  }
+  return segmento && { ponto: { x: origem.x + (dx / d) * perto, y: origem.y + (dy / d) * perto }, segmento };
+}
+
 // ── Frestas ─────────────────────────────────────────────────────────
 
 /** Abaixo disso a vista vaza; acima já é um vão que alguém quis deixar. */

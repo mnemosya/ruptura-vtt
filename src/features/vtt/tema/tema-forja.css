@@ -357,3 +357,23 @@
   color: #cfeff4; white-space: nowrap; pointer-events: none; visibility: hidden;
 }
 .rv-seta-aliado:hover .rv-seta-aliado__dica, .rv-seta-aliado:focus-visible .rv-seta-aliado__dica { visibility: visible; }
+
+/* Quem vê quem: o cartão ao lado do token sob o mouse. */
+.rv-camada-visao, .rv-mapa .rv-token { transition: opacity .14s; }
+.rv-quem-ve { animation: rv-qv-entra .14s ease-out; }
+.rv-qv {
+  position: absolute; left: 0; top: 0; z-index: 3; box-sizing: border-box; width: max-content; min-width: 208px; max-width: 272px; padding: 0 0 6px; pointer-events: none;
+  background: #0c1f2b; box-shadow: 0 0 0 1px #1a3a4b, 0 14px 30px rgba(0, 0, 0, .5);
+  font-family: var(--font-corpo), "Exo 2", sans-serif; animation: rv-qv-entra .14s ease-out;
+}
+.rv-qv > b { display: block; padding: 11px 12px 10px; color: #eaf6ff; font: 700 12px/16px var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .03em; }
+.rv-qv__linha { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 12px; color: #8fa8c0; font-size: 13px; line-height: 1; }
+.rv-qv__linha > i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #33566b; color: #a9c2d6; font: 700 8.5px/1 var(--font-oxanium), "Oxanium", sans-serif; }
+.rv-qv__linha > span { flex: 1; min-width: 0; overflow: hidden; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.rv-qv__linha > em { flex: none; font-style: normal; white-space: nowrap; }
+.rv-qv__linha > svg { flex: none; color: #7f95b3; }
+.rv-qv__linha[data-ve] { color: #eaf6ff; }
+.rv-qv__linha[data-ve] > i { box-shadow: inset 0 0 0 1.5px #00d4ff; color: #eaf6ff; }
+.rv-qv__linha[data-ve] > svg { color: #00d4ff; }
+@keyframes rv-qv-entra { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rv-quem-ve, .rv-qv { animation: none; } }

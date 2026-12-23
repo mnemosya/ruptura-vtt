@@ -382,6 +382,8 @@ export function criarPintorDaIluminacao(telas: Record<"tinta" | "brilho" | "escu
 
   return {
     receber, atualizar, compor, pedir,
+    /** Quanto cada ponto da cena está claro agora, no alfa; `null` antes da primeira pintura. */
+    claridade: () => (cena && px ? luz.c : null),
     /** Com a visão ligada, quem marca os quadros é o pintor dela. */
     ligarVista: (f: (() => void) | null) => { if (pedirVista === f) return; pedirVista = f; if (f) { cancelAnimationFrame(raf); raf = 0; } sujo = true; pedir(); },
     parar: () => { cancelAnimationFrame(raf); raf = 0; },

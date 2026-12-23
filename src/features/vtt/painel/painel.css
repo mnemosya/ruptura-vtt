@@ -1292,6 +1292,7 @@
 .pn-menu-item[aria-checked="true"] { color: var(--rv-cy); }
 .pn-menu-item:disabled { opacity: .4; cursor: not-allowed; }
 .pn-menu-item svg { flex: none; width: 13px; height: 13px; }
+.pn-menu-item .pn-menu-visto { margin-left: auto; }
 /* Item com descrição (`MenuAncorado comDescricao`): rótulo em cima,
    o que a opção faz embaixo — o ícone alinha com a PRIMEIRA linha. */
 .pn-menu-item[data-com-descricao="true"] { align-items: flex-start; padding: 7px 9px; }

@@ -149,6 +149,7 @@ import type { ModoTraco, PecaEstrutura } from "./mapa/CamadaParedes";
 import {
   type AberturaParede, comprimentoTrecho, type EstadoPorta, LARGURA_PADRAO_ABERTURA, type TipoTraco,
 } from "./dominio/paredes";
+import { portasFechadas } from "./dominio/quemVe";
 import {
   acharFrestas, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, paraMundo, portaAoAlcance, portasNoMapa, portasVistas,
   segmentosQueTapam, unirFresta,
@@ -385,6 +386,7 @@ const ESPERA_DICA_FERR = esperaDeDica();
 const SEM_FONTES: never[] = [];
 const SEM_IDS: ReadonlySet<string> = new Set();
 const CHAVE_FERRAMENTAS_NARRADOR = "rv-ferramentas-narrador";
+const CHAVE_QUEM_VE = "rv-quem-ve-quem";
 const contornoNaTela = (partes: readonly (readonly { x: number; y: number }[])[]) => contornoDaNevoa(partes.map((c) => c.map((p) => ({ x: p.x * TAM, y: p.y * TAM }))));
 
 export function VttClient({
@@ -1465,6 +1467,25 @@ export function VttClient({
     }
     return { ids, parciais, sumidos };
   }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao, lugaresDaLuz, ar.temFumaca, ar.temBancos, ar.olharDe, luzNaVista, veNoEscuro]);
+  // Quem vê quem: só o narrador vendo tudo, com Selecionar na mão. Lembrado neste navegador.
+  const [quemVeLigado, setQuemVeLigado] = useState(true);
+  const [apontadoNoMenu, setApontadoNoMenu] = useState<string | null>(null);
+  useEffect(() => {
+    try { setQuemVeLigado(window.localStorage.getItem(CHAVE_QUEM_VE) !== "desligado"); } catch { /* sem storage: começa ligado */ }
+  }, []);
+  const alternarQuemVe = () => {
+    setQuemVeLigado(!quemVeLigado);
+    try { window.localStorage.setItem(CHAVE_QUEM_VE, quemVeLigado ? "desligado" : "ligado"); } catch { /* sem storage: vale até recarregar */ }
+  };
+  const quemVeAtivo = quemVeLigado && ehNarrador && paredesCena.visaoLigada && !verComo && ferramentaDoMapa === "interagir";
+  const cenaDeQuemVe = useMemo(() => !quemVeAtivo ? null : {
+    segmentos: segmentosVisao, portas: portasFechadas(paredesCena.paredes, paredesCena.aberturas),
+    il: luzCena.il.emUso ? luzCena.il : null, veNoEscuro, olharDe: ar.olharDe,
+  }, [quemVeAtivo, segmentosVisao, paredesCena.paredes, paredesCena.aberturas, luzCena.il, veNoEscuro, ar.olharDe]);
+  const tokensDeQuemVe = useMemo(() => !quemVeAtivo ? [] : (estadoCena?.tokens ?? []).map((t) => {
+    const lugar = lugarNaVisao(t), corpo = corpoDoToken(lugar, pegadaDoBruto(t));
+    return { id: t.id, nome: t.nome, sigla: t.sigla, pj: t.lado === "pj", oculto: !t.visivel, centro: paraMundo(lugar), disco: paraMundo(corpo.centro), raioM: corpo.raio };
+  }), [quemVeAtivo, estadoCena?.tokens, lugarNaVisao]);
   // Ver como some junto com a visão ou com o token.
   useEffect(() => {
     if (verComoId && !verComo) setVerComoId(null);
@@ -8015,6 +8036,7 @@ export function VttClient({
               cenaId: estadoCena?.cena.id, fontes: fontesCalculo.map((t) => ({ id: t.id, viagem: null, ...lugarNaVisao(t), noEscuro: veNoEscuro.includes(t.id) })),
               segmentos: segmentosVisao, opaco: vistaDeJogador, explorado: paredesCena.explorado,
             } : null}
+            quemVe={cenaDeQuemVe && !cartaoHover ? { cena: cenaDeQuemVe, tokens: tokensDeQuemVe, apontado: apontadoNoMenu } : null}
             tokensAcimaDoEscuro={tokensAcimaDoEscuro}
             luz={luzCena.montada && !aguardandoVisao ? {
               luz: luzCena, segmentos: segmentosVisao, comVisao: vistaDeJogador, segueMao: ehNarrador,
@@ -8197,7 +8219,7 @@ export function VttClient({
                 {paredesCena.visaoLigada ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
                 Visão
               </button>
-              <MenuAncorado ancora={chipVisao} aberto={menuVisaoAberto} onFechar={() => setMenuVisaoAberto(false)}
+              <MenuAncorado ancora={chipVisao} aberto={menuVisaoAberto} onFechar={() => { setMenuVisaoAberto(false); setApontadoNoMenu(null); }}
                 rotulo="Visão da cena" testId="visao-menu"
                 itens={[
                   {
@@ -8207,9 +8229,11 @@ export function VttClient({
                   },
                   // Ver como só existe com a visão ligada.
                   ...(paredesCena.visaoLigada ? [
+                    { id: "quem-ve", rotulo: "Quem vê quem", icone: <ScanEye size={14} />, ligado: quemVeLigado, onSelecionar: alternarQuemVe },
                     { id: "tudo", rotulo: "Narrador", grupoAntes: "Ver como", selecionado: !verComoId, onSelecionar: () => setVerComoId(null) },
                     ...(estadoCena.tokens ?? []).filter((t) => t.lado === "pj").map((t) => ({
                       id: t.id, rotulo: t.nome, selecionado: verComoId === t.id, onSelecionar: () => setVerComoId(t.id),
+                      onApontar: (dentro: boolean) => setApontadoNoMenu(dentro ? t.id : null),
                     })),
                     ...(paredesCena.explorado.size ? [{
                       id: "esquecer", rotulo: "Esquecer o explorado", grupoAntes: "Explorado",
