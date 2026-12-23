@@ -30,7 +30,7 @@ import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Hammer, Lightbulb, LockKeyhole, Minimize2 } from "lucide-react";
+import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Hammer, Lightbulb, LockKeyhole, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -149,7 +149,8 @@ import type { ModoTraco, PecaEstrutura } from "./mapa/CamadaParedes";
 import {
   type AberturaParede, comprimentoTrecho, type EstadoPorta, LARGURA_PADRAO_ABERTURA, type TipoTraco,
 } from "./dominio/paredes";
-import { portasFechadas } from "./dominio/quemVe";
+import { type CenaDaVista, comoVe, portasFechadas } from "./dominio/quemVe";
+import { type AlvoNaCena, type CenaObservada, type Observador, useUltimaPosicao } from "./mapa/useUltimaPosicao";
 import {
   acharFrestas, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, paraMundo, portaAoAlcance, portasNoMapa, portasVistas,
   segmentosQueTapam, unirFresta,
@@ -644,6 +645,9 @@ export function VttClient({
   const atmosferaRef = useRef(atmosfera);
   const atmosferaConfirmadaRef = useRef(atmosfera);
   const gravarAtmosferaRef = useRef<(nova: Atmosfera) => Promise<boolean>>(async () => false);
+  const usaGrade = camadas.grade?.visivel !== false;
+  const usaGradeRef = useRef(usaGrade);
+  usaGradeRef.current = usaGrade;
   // O cartão é uma sobreposição do modo de interação e de uma cena
   // específica. Trocar qualquer um dos dois invalida tanto o conteúdo
   // quanto a posição usada como âncora, inclusive quando a troca vem
@@ -1427,8 +1431,9 @@ export function VttClient({
   /** O que a conta da visão usa: nada enquanto se espera a leitura. */
   const fontesCalculo = aguardandoVisao ? SEM_FONTES : fontesVisao;
   const lugaresDaLuz = useLugarDaLuz(fontesCalculo, movimentosVisuais);
+  const lugaresExatosRef = useRef<ReadonlyMap<string, Hex>>(new Map());
   const celulasEmMovimento = usePosicoesEmMovimento(
-    movimentosVisuais, visaoAtiva, (id, movementId, destino) => onAnimacaoConcluidaRef.current(id, movementId, destino), lugaresDaLuz,
+    movimentosVisuais, visaoAtiva, (id, movementId, destino) => onAnimacaoConcluidaRef.current(id, movementId, destino), lugaresDaLuz, lugaresExatosRef,
   );
   /** De onde o token vê (e é visto) agora: onde está a luz dele, a célula por onde passa, ou a posição salva. */
   const lugarNaVisao = useCallback((t: { id: string; q: number; r: number; offsetQ: number; offsetR: number }) => {
@@ -1486,6 +1491,47 @@ export function VttClient({
     const lugar = lugarNaVisao(t), corpo = corpoDoToken(lugar, pegadaDoBruto(t));
     return { id: t.id, nome: t.nome, sigla: t.sigla, pj: t.lado === "pj", oculto: !t.visivel, centro: paraMundo(lugar), disco: paraMundo(corpo.centro), raioM: corpo.raio };
   }), [quemVeAtivo, estadoCena?.tokens, lugarNaVisao]);
+  // Última posição: o inimigo que sai de vista deixa uma marca. Cada jogador
+  // guarda a do que os próprios personagens viram; o narrador, a de cada personagem.
+  const cenaObservada = useMemo((): CenaObservada | null => {
+    if (!paredesCena.visaoLigada || !paredesCena.carregado || !fontesVisao) return null;
+    const todos = estadoCena?.tokens ?? [], meus = new Set(ehNarrador ? [] : fontesVisao.map((t) => t.id));
+    const vista: CenaDaVista = { segmentos: segmentosVisao, portas: [], il: luzCena.il.emUso ? luzCena.il : null, veNoEscuro, olharDe: ar.olharDe };
+    const veDe = (quem: typeof todos) => {
+      const olhos = quem.flatMap((t) => {
+        const de = lugaresDaLuz.get(t.id)?.saindoDe;
+        return [lugarNaVisao(t), ...(de ? [de] : [])].map((l) => ({ id: t.id, centro: paraMundo(l) }));
+      });
+      return (a: { id: string; oculto: boolean; centro: { x: number; y: number }; disco: { x: number; y: number }; raioM: number }) => olhos.some((o) => comoVe(o, a, vista).motivo === "ve");
+    };
+    const vePonto = (ve: ReturnType<typeof veDe>) => (p: { x: number; y: number }) => ve({ id: "", oculto: false, centro: p, disco: p, raioM: 0.5 });
+    const escondidos = new Set(todos.filter((t) => !t.visivel).map((t) => t.id));
+    const observadores: Observador[] = ehNarrador
+      ? todos.filter((t) => t.lado === "pj").map((t) => { const ve = veDe([t]); return { id: t.id, veToken: (a) => ve({ ...a, oculto: escondidos.has(a.id) }), vePonto: vePonto(ve) }; })
+      : [{ id: "eu", veToken: (a) => !!tokensVistos?.ids.has(a.id), vePonto: vePonto(veDe(fontesVisao)) }];
+    const alvos: AlvoNaCena[] = todos.filter((t) => t.lado !== "pj" && !meus.has(t.id)).map((t) => {
+      const lugar = lugarNaVisao(t), corpo = corpoDoToken(!usaGrade && movimentosVisuais.has(t.id) ? lugaresExatosRef.current.get(t.id) ?? lugar : lugar, pegadaDoBruto(t));
+      return { id: t.id, nome: t.nome, sigla: t.sigla || t.nome.slice(0, 2).toUpperCase(), centro: paraMundo(lugar), disco: paraMundo(corpo.centro), raioM: corpo.raio };
+    });
+    // Porta secreta fica de fora: a marca longe dela entregaria onde está.
+    const portas = portasNoMapa(paredesCena.paredes, paredesCena.aberturas).filter((p) => p.abertura.estado !== "secreta").map((p) => paraMundo(p.centro));
+    return { observadores, alvos, portas };
+  }, [paredesCena.visaoLigada, paredesCena.carregado, paredesCena.paredes, paredesCena.aberturas, fontesVisao, estadoCena?.tokens, ehNarrador, segmentosVisao, luzCena.il, veNoEscuro, ar.olharDe, lugaresDaLuz, lugarNaVisao, tokensVistos, usaGrade, movimentosVisuais]);
+  const ultimaPosicao = useUltimaPosicao(
+    usuarioId && estadoCena ? `rv-ultima-posicao:${estadoCena.cena.id}:${usuarioId}` : null, cenaObservada, paredesCena.versaoEsquecida,
+  );
+  const maoNaUltimaPosicao = ultimaPosicao.naMao;
+  const marcasUltimaPosicao = !atmosfera.ultimaPosicao || !cenaObservada ? null
+    : !ehNarrador ? ultimaPosicao.porOlhar.get("eu") : verComo ? ultimaPosicao.porOlhar.get(verComo.id) : ferramentaDoMapa === "interagir" ? ultimaPosicao.daMesa : null;
+  const ultimaPosicaoNoMapa = useMemo(() => {
+    if (!marcasUltimaPosicao?.length) return null;
+    const porId = new Map((estadoCena?.tokens ?? []).map((t) => [t.id, t]));
+    return { soComMouse: !vistaDeJogador, marcas: marcasUltimaPosicao.map((m) => { const t = porId.get(m.id); return { ...m, retrato: t ? tokenApresentacaoDe(t, imgs.urls).retrato ?? null : null }; }) };
+  }, [marcasUltimaPosicao, vistaDeJogador, estadoCena?.tokens, imgs.urls]);
+  const alternarUltimaPosicao = () => {
+    const a = atmosferaRef.current;
+    void gravarAtmosferaRef.current({ ...a, ultimaPosicao: !a.ultimaPosicao }).then((ok) => { if (!ok) setErroAcao("Não foi possível salvar a última posição."); });
+  };
   // Ver como some junto com a visão ou com o token.
   useEffect(() => {
     if (verComoId && !verComo) setVerComoId(null);
@@ -2036,6 +2082,15 @@ export function VttClient({
   const aoArrastoAoVivo = useCallback((e: { tokenIds: string[]; lider: string; ponta: Hex; metros: number } | { fim: "voltou" | "soltou" }) => {
     const env = envioArrastoRef.current;
     if (env.pendente) { clearTimeout(env.pendente); env.pendente = null; }
+    if ("fim" in e) maoNaUltimaPosicao(e.fim);
+    else {
+      const daCena = estadoCenaRef.current?.tokens ?? [], lider = daCena.find((t) => t.id === e.lider), livre = !usaGradeRef.current;
+      if (lider) {
+        const dq = e.ponta.q - lider.q - (livre ? lider.offsetQ : 0), dr = e.ponta.r - lider.r - (livre ? lider.offsetR : 0);
+        maoNaUltimaPosicao({ lugares: new Map(daCena.filter((t) => t.id === e.lider || e.tokenIds.includes(t.id))
+          .map((t) => [t.id, paraMundo({ q: t.q + dq + (livre ? t.offsetQ : 0), r: t.r + dr + (livre ? t.offsetR : 0) })])) });
+      }
+    }
     const sceneId = estadoCenaRef.current?.cena.id;
     if (!sceneId) return;
     const base = { v: 1 as const, campaignId, sceneId, autorId: usuarioIdRef.current ?? "" };
@@ -2059,7 +2114,7 @@ export function VttClient({
     const desde = Date.now() - env.ultimo;
     if (desde >= INTERVALO_ARRASTO_MS) enviar();
     else env.pendente = setTimeout(() => { env.pendente = null; enviar(); }, INTERVALO_ARRASTO_MS - desde);
-  }, [campaignId]);
+  }, [campaignId, maoNaUltimaPosicao]);
 
   // Quem assiste: um arrasto por pessoa, com a distância pra etiqueta.
   const [arrastosAlheios, setArrastosAlheios] = useState<Map<string, { lider: string; tokenIds: string[]; ponta: Hex; metros: number; recebidoEm: number }>>(new Map());
@@ -8037,6 +8092,7 @@ export function VttClient({
               segmentos: segmentosVisao, opaco: vistaDeJogador, explorado: paredesCena.explorado,
             } : null}
             quemVe={cenaDeQuemVe && !cartaoHover ? { cena: cenaDeQuemVe, tokens: tokensDeQuemVe, apontado: apontadoNoMenu } : null}
+            ultimaPosicao={ultimaPosicaoNoMapa}
             tokensAcimaDoEscuro={tokensAcimaDoEscuro}
             luz={luzCena.montada && !aguardandoVisao ? {
               luz: luzCena, segmentos: segmentosVisao, comVisao: vistaDeJogador, segueMao: ehNarrador,
@@ -8230,6 +8286,7 @@ export function VttClient({
                   // Ver como só existe com a visão ligada.
                   ...(paredesCena.visaoLigada ? [
                     { id: "quem-ve", rotulo: "Quem vê quem", icone: <ScanEye size={14} />, ligado: quemVeLigado, onSelecionar: alternarQuemVe },
+                    { id: "ultima-posicao", rotulo: "Última posição", icone: <Footprints size={14} />, ligado: atmosfera.ultimaPosicao, onSelecionar: alternarUltimaPosicao },
                     { id: "tudo", rotulo: "Narrador", grupoAntes: "Ver como", selecionado: !verComoId, onSelecionar: () => setVerComoId(null) },
                     ...(estadoCena.tokens ?? []).filter((t) => t.lado === "pj").map((t) => ({
                       id: t.id, rotulo: t.nome, selecionado: verComoId === t.id, onSelecionar: () => setVerComoId(t.id),

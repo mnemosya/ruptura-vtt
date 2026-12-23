@@ -53,6 +53,8 @@ import { CamadaParedesJogo } from "./CamadaParedesJogo";
 import { SetasAliados, type Aliado } from "./CamadaAliados";
 import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
+import { paraMundo } from "../dominio/visao";
+import { CamadaUltimaPosicao, type PropsUltimaPosicao } from "./CamadaUltimaPosicao";
 import { CamadaQuemVe, type PropsQuemVe } from "./CamadaQuemVe";
 import { corpoDoToken } from "../dominio/semGrade";
 import { direcaoDoVetor, grausDaDirecao, normalizarDirecao } from "../dominio/direcao";
@@ -352,6 +354,8 @@ export interface PropsMapaHex {
   visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa" | "iluminador"> | null;
   /** Narrador com a visão ligada: quem vê o token sob o mouse, ou o que ele vê. */
   quemVe?: PropsQuemVe | null;
+  /** Onde os inimigos fora de vista foram vistos pela última vez. */
+  ultimaPosicao?: PropsUltimaPosicao | null;
   /** Salas, focos e energia, por baixo dos tokens. `controles`: a ferramenta Luz está aberta. */
   luz?: Pick<PropsIluminacao, "luz" | "segmentos" | "escuro" | "comVisao"> & { controles: { tokens: readonly TokenAlvo[] } | null; /** A luz vai na mão junto com o token. */ segueMao: boolean } | null;
   /** Chuva, tempestade arcana e nevoeiro sobre a cena, por baixo dos tokens. */
@@ -761,6 +765,7 @@ export function MapaHex({
   conferir,
   visao,
   quemVe,
+  ultimaPosicao,
   luz,
   clima,
   nevoa,
@@ -3713,6 +3718,11 @@ export function MapaHex({
           const foco = naMao?.[0] ?? quemVe.apontado ?? hoverId;
           return foco && <CamadaQuemVe tokens={quemVe.tokens} cena={quemVe.cena} foco={foco} tam={TAM} zoom={zoom} naMao={naMao} maoRef={maoRef} iluminador={iluminadorRef} svgRef={svgRef}
             caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />;
+        })()}
+        {ultimaPosicao && cVisivel("tokens") && (() => {
+          const foco = ultimaPosicao.soComMouse && !naMao ? hoverId : null, corpo = foco ? corposNoMapa.get(foco) : null;
+          return <CamadaUltimaPosicao marcas={ultimaPosicao.soComMouse ? ultimaPosicao.marcas.filter((m) => m.id === foco) : ultimaPosicao.marcas}
+            foco={foco} de={corpo ? paraMundo(corpo.centro) : null} tam={TAM} svgRef={svgRef} />;
         })()}
         {/* Ping no escuro: por cima da sombra. O do narrador é ruído — ondas claras, sem o ponto. */}
         {pingsExibidos && pingsExibidos.some((pg) => pg.escuro) && cVisivel("pings") && (

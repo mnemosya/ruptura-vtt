@@ -375,5 +375,12 @@
 .rv-qv__linha[data-ve] { color: #eaf6ff; }
 .rv-qv__linha[data-ve] > i { box-shadow: inset 0 0 0 1.5px #00d4ff; color: #eaf6ff; }
 .rv-qv__linha[data-ve] > svg { color: #00d4ff; }
+/* Última posição: a silhueta de quem saiu de vista. */
+.rv-ultima__marca { animation: rv-qv-entra .16s ease-out; }
+.rv-ultima__marca.is-saindo { opacity: 0; animation: rv-ultima-sai .18s ease-out; }
+.rv-ultima__retrato { filter: grayscale(1) brightness(.85); opacity: .55; }
+.rv-ultima__nome { opacity: 0; fill: #cfeff4; font: 700 9px var(--font-mono), monospace; letter-spacing: .12em; paint-order: stroke; stroke: rgba(0, 0, 0, .8); stroke-width: 2px; transition: opacity .14s ease; }
+.rv-ultima__nome.is-perto { opacity: 1; }
+@keyframes rv-ultima-sai { from { opacity: 1; } }
 @keyframes rv-qv-entra { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .rv-quem-ve, .rv-qv { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-quem-ve, .rv-qv, .rv-ultima__marca { animation: none; } }

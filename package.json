@@ -81,6 +81,7 @@
     "test:vtt-nevoa": "tsx tests/unit/test-vtt-nevoa.ts",
     "test:vtt-luz": "tsx tests/unit/test-vtt-luz.ts",
     "test:vtt-quem-ve": "tsx tests/unit/test-vtt-quem-ve.ts",
+    "test:vtt-ultima-posicao": "tsx tests/unit/test-vtt-ultima-posicao.ts",
     "check:vtt-imagens-servidor": "tsx tests/integration/check-vtt-imagens-servidor.ts",
     "check:vtt-coleta-confirmacao": "tsx --conditions=react-server tests/integration/check-vtt-coleta-confirmacao.ts",
     "check:vtt-reconciliacao-token": "tsx tests/integration/check-reconciliacao-posicao-token.ts",

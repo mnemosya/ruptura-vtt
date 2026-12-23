@@ -28,6 +28,8 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
   const [carregadoDe, setCarregadoDe] = useState<string | null>(null);
   /** Sobe quando um desafio de acesso muda: ele usa este mesmo canal (`useDesafiosDaCena`). */
   const [versaoDesafios, setVersaoDesafios] = useState(0);
+  /** Sobe quando o narrador esquece o explorado: a última posição dos inimigos vai junto. */
+  const [versaoEsquecida, setVersaoEsquecida] = useState(0);
   /** Células já vistas pelo grupo, como "q,r". */
   const [explorado, setExplorado] = useState<ReadonlySet<string>>(() => new Set());
   const exploradoRef = useRef(explorado);
@@ -101,7 +103,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
       .on("broadcast", { event: "access_changed" }, () => setVersaoDesafios((v) => v + 1))
       .on("broadcast", { event: "explored_changed" }, (msg: { payload?: { esquecer?: boolean; celulas?: unknown } }) => {
         const p = msg.payload;
-        if (p?.esquecer) { ++leituraExploradoRef.current; setExplorado(new Set()); return; }
+        if (p?.esquecer) { ++leituraExploradoRef.current; setExplorado(new Set()); setVersaoEsquecida((v) => v + 1); return; }
         if (!Array.isArray(p?.celulas)) return;
         const novas = (p.celulas as unknown[]).filter((c): c is [number, number] =>
           Array.isArray(c) && c.length === 2 && Number.isInteger(c[0]) && Number.isInteger(c[1]));
@@ -182,7 +184,8 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
     setExplorado(new Set());
     try {
       const r = await esquecerExploradoAction({ campaignId, sceneId });
-      if (!r.ok) { setErro(r.erro); void relerExplorado(); }
+      if (r.ok) setVersaoEsquecida((v) => v + 1);
+      else { setErro(r.erro); void relerExplorado(); }
       return r;
     } catch { setErro("Falha de rede ao esquecer o explorado."); void relerExplorado(); return { ok: false as const, erro: "Falha de rede." }; }
   }, [campaignId, sceneId, relerExplorado]);
@@ -307,7 +310,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
 
   return {
     paredes, paredesRef, aberturas, aberturasRef, barreiras, janelas, trechos, erro, visaoLigada, definirVisao,
-    explorado, marcarExplorado, esquecerExplorado, usarPorta, aplicarPorta, versaoDesafios, paredesVisiveis, definirParedesVisiveis,
+    explorado, marcarExplorado, esquecerExplorado, versaoEsquecida, usarPorta, aplicarPorta, versaoDesafios, paredesVisiveis, definirParedesVisiveis,
     carregado: !!sceneId && carregadoDe === sceneId,
     criar, atualizar, remover, criarAbertura, atualizarAbertura, removerAbertura, reler,
   };
