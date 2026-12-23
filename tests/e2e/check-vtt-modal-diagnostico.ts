@@ -49,6 +49,7 @@ import type { ConsoleMessage } from "playwright";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
 import { continuarParaPosicionar } from "../../scripts/dev/gerenciadorDeToken";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
@@ -173,6 +174,7 @@ async function main() {
   await page.waitForSelector(".rv-ferramentas", { timeout: 15000 });
 
   async function abrirPorBotaoBarra() {
+    await abrirFerramentasNarrador(page);
     await page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]').click();
     await page.waitForSelector(".rv-gerenciador-token", { timeout: 5000 });
   }
@@ -425,6 +427,7 @@ async function main() {
 
   // --- I: duplo clique no botão da barra ---
   {
+    await abrirFerramentasNarrador(page);
     const botaoAbrir = page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]');
     await botaoAbrir.evaluate((el) => { (el as HTMLButtonElement).click(); (el as HTMLButtonElement).click(); });
     await page.waitForSelector(".rv-gerenciador-token", { timeout: 5000 });

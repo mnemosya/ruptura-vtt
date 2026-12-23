@@ -45,6 +45,7 @@ import { aceitarDialogos } from "../../scripts/dev/rascunhoDeEdicao";
 
 
 import { personagemV12 } from "../fixtures/personagemV12";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
   const v = process.env[nome];
@@ -939,6 +940,7 @@ async function main() {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".rv-gerenciador-token", { state: "detached", timeout: 3000 }).catch(() => {});
 
+    await abrirFerramentasNarrador(page);
     const botaoAbrir = page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]');
     await botaoAbrir.focus();
     await botaoAbrir.click();

@@ -2,7 +2,12 @@
    Janelas do MAPA: Camadas e Imagens. */
 
 /* ── CAMADAS ───────────────────────────────────────────────────────── */
+/* Baixa: a janela inteira cabe acima da barra num notebook. */
+.rv-fp--f.rv-fp--gestao .jf-camadas { gap: 12px; padding-bottom: 14px; }
+.jf-camadas .jf-grupo { gap: 5px; }
+.jf-camadas .jf-atalhos { padding-top: 10px; }
 .jf-cam-hero { display: flex; align-items: center; gap: 18px; }
+.jf-cam-hero > svg { flex: none; }
 .jf-placa {
   fill: transparent; stroke: #1a3a4b; stroke-width: 1; stroke-dasharray: 3 3;
   transition: fill 140ms ease-out, stroke 140ms ease-out;
@@ -10,19 +15,20 @@
 .jf-placa.is-vis { fill: color-mix(in srgb, var(--jf-acento) 6%, #05101a); stroke: color-mix(in srgb, var(--jf-acento) 55%, transparent); stroke-dasharray: none; }
 .jf-placa.is-foco { fill: color-mix(in srgb, var(--jf-acento) 24%, #05101a); stroke: #eaf6ff; stroke-dasharray: none; }
 .jf-placa.is-foco.is-oculta { fill: transparent; stroke: #7f95b3; stroke-dasharray: 3 3; }
-.jf-cam-stats { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.jf-cam-stats { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.jf-cam-stats .jf-leg { grid-column: 1 / -1; }
 .jf-cam-stat { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid #122a38; }
 .jf-cam-stat .jf-l { font: 600 9.5px var(--rv-display), sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #4f7086; }
 .jf-cam-stat b { font: 700 20px/.8 var(--rv-display), sans-serif; color: #eaf6ff; }
 .jf-cam-stat small { font: 700 12px var(--rv-display), sans-serif; color: #4f7086; }
 
-.jf-cam-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.jf-cam-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 /* Especificidade dobrada (`.rv-fp--f`) de propósito: as linhas mantêm
    `rv-camadas-item`/`-nome`/`-btn` como gancho dos roteiros de
    verificação, e o desenho antigo dessas classes em `vtt.css` não
    pode vazar pra cá. */
 .rv-fp--f .jf-cam {
-  position: relative; display: flex; align-items: center; gap: 12px; height: 40px;
+  position: relative; display: flex; align-items: center; gap: 12px; height: 32px;
   padding: 0 5px 0 10px; border: 0; border-radius: 0; background: rgba(5, 16, 26, .55);
   transition: background 120ms ease-out, opacity 120ms ease-out;
 }
@@ -38,7 +44,7 @@
 }
 .rv-fp--f .jf-cam[data-oculta] .jf-cam-nome { color: #4f7086; }
 .rv-fp--f .jf-cam[data-oculta] .jf-cam-sigla { color: #4f7086; box-shadow: inset 0 0 0 1px #1a3a4b; }
-.rv-fp--f .jf-cam-btn { width: 30px; height: 30px; border: 0; border-radius: 0; color: #4f7086; }
+.rv-fp--f .jf-cam-btn { width: 30px; height: 28px; border: 0; border-radius: 0; color: #4f7086; }
 .rv-fp--f .jf-cam-btn.is-on { color: var(--jf-acento); }
 .rv-fp--f .jf-cam-btn:hover { color: #eaf6ff; }
 .jf-cam-vago { flex: none; width: 30px; }
@@ -57,7 +63,7 @@
 .jf-cam.is-alvo-acima::before { top: -2px; }
 .jf-cam.is-alvo-abaixo::after { bottom: -2px; }
 .jf-cam-pontas { font: 600 8.5px var(--font-mono), monospace; letter-spacing: .12em; color: #2f4f62; }
-.jf-cam-pontas--fim { align-self: flex-end; margin-top: -4px; }
+.jf-cam-pontas--fim { align-self: flex-end; height: 0; }
 
 /* ── IMAGENS ───────────────────────────────────────────────────────── */
 .jf-img-solta {

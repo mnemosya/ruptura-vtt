@@ -21,6 +21,7 @@ import { garantirTokenAlcancavel, garantirAlcancavel } from "../../scripts/dev/p
 import { continuarParaPosicionar, escolherTamanhoDoToken } from "../../scripts/dev/gerenciadorDeToken";
 
 import { personagemV12 } from "../fixtures/personagemV12";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
   const v = process.env[nome];
@@ -514,6 +515,7 @@ async function main() {
   // mesa esconde pra mesa. O narrador segue vendo o que escondeu, só
   // atenuado — ele precisa saber o que está lá; o jogador não vê.
   {
+    await abrirFerramentasNarrador(narradorPage);
     await narradorPage.locator('.rv-ferr-btn[aria-label^="Camadas do mapa"]').click();
     await narradorPage.evaluate(() => {
       const b = [...document.querySelectorAll(".rv-camadas-item")].find((li) => li.querySelector(".rv-camadas-nome")?.textContent === "Tokens")?.querySelector('button[aria-label^="Ocultar"], button[aria-label^="Mostrar"]') as HTMLButtonElement | undefined;

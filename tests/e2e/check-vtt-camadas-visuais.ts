@@ -30,6 +30,7 @@ import { hexParaPixel } from "../../src/lib/vtt/hex";
 // bem longe do token de verdade (achado real, diagnosticado com
 // `document.elementFromPoint`: o clique caía no painel lateral).
 import { TAM } from "../../src/features/vtt/mapa/MapaHex";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
@@ -382,6 +383,7 @@ async function main() {
     const nar = await contextoDe(narradorEmail!, narradorSenha!);
     await nar.page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
     await nar.page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 20000 });
+    await abrirFerramentasNarrador(nar.page);
     await nar.page.locator('button[aria-label^="Camadas do mapa"]').click();
     await nar.page.waitForSelector('section[aria-label^="Camadas do mapa"]', { timeout: 10000 });
     await nar.page.locator('button[aria-label="Ocultar camada Tokens"]').click();

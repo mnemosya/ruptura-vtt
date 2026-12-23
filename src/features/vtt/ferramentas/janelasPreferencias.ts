@@ -91,7 +91,23 @@ export function salvarPosicaoJanela(usuarioId: string | null, campaignId: string
   memoria.set(chave, { ...lerTudo(chave), [id]: pos });
 }
 
-/** Abre junto do comando que chamou a janela, conforme a orientação da barra. */
+/** Janelas que nascem no meio do mapa; as outras nascem junto do botão que as abriu. */
+const JANELAS_NO_MEIO: ReadonlySet<JanelaId> = new Set<JanelaId>(["rodadas", "marcadores", "camadas", "token"]);
+
+/** Meio do mapa à vista, em coordenadas da tela, sem cobrir a barra quando a janela cabe acima dela. */
+export function centroDoMapa(largura: number, altura: number): { x: number; y: number } {
+  const area = areaUtilDoMapa();
+  const palco = document.querySelector(".rv-palco")?.getBoundingClientRect();
+  // Recolhido, o painel é só a fileira de abas no canto: não tira largura do mapa.
+  const recolhido = document.querySelector('.rv-painel[data-aberto="false"]') !== null;
+  const direita = recolhido ? palco?.right ?? window.innerWidth : area.direita;
+  const topo = (palco?.top ?? 0) + MARGEM_BORDA;
+  const meio = topo + ((palco?.bottom ?? window.innerHeight) - topo - altura) / 2;
+  const y = topo + altura <= area.base ? Math.min(meio, area.base - altura) : meio;
+  return { x: Math.round((area.esquerda + direita - largura) / 2), y: Math.round(Math.max(topo, y)) };
+}
+
+/** Abre no meio do mapa ou junto do comando que chamou a janela, conforme a orientação da barra. */
 export function ancoraPadraoJanela(id: JanelaId, janela: HTMLElement | null): { x: number; y: number } {
   if (typeof document === "undefined") return { x: GAP_LATERAL, y: MARGEM_TOPO };
   const palco = document.querySelector(".rv-palco")?.getBoundingClientRect();
@@ -101,6 +117,10 @@ export function ancoraPadraoJanela(id: JanelaId, janela: HTMLElement | null): { 
   const alvo = botao?.getBoundingClientRect() ?? barra;
   const largura = janela?.offsetWidth ?? 420;
   const altura = janela?.offsetHeight ?? 320;
+  if (JANELAS_NO_MEIO.has(id)) {
+    const centro = centroDoMapa(largura, altura);
+    return { x: centro.x - palco.left, y: centro.y - palco.top };
+  }
   if (barra.width > barra.height * 2) {
     return {
       x: alvo.left + alvo.width / 2 - palco.left - largura / 2,

@@ -14,6 +14,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 
 loadDotenv({ path: ".env.local" });
 
@@ -62,6 +63,7 @@ async function capturar(page: Page, j: { nome: string; tecla: string; rotulo: st
   // "Adicionar token (N)"). O sufixo é apresentação — o teste quer o
   // botão, não a tecla que o aciona — e exigir igualdade fazia o
   // seletor não casar com nada.
+  if (j.botao) await abrirFerramentasNarrador(page);
   if (j.botao) await page.locator(`button[aria-label^="${j.botao}"]`).click();
   else await page.keyboard.press(j.tecla);
   const janela = j.seletor ? page.locator(j.seletor) : page.locator(`section[aria-label="${j.rotulo}"]`);

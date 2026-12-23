@@ -23,6 +23,7 @@ import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
 import { escolherTamanhoDoToken } from "../../scripts/dev/gerenciadorDeToken";
+import { abrirFerramentasNarrador } from "../fixtures/ferramentasNarrador";
 
 loadDotenv({ path: ".env.local" });
 function requireEnv(nome: string): string {
@@ -121,6 +122,7 @@ async function abrirCriarConfigurando(page: Page, indiceCelula = 40) {
     // o menu do hex vazio deixa de ser uma porta possível. O botão da
     // barra é a outra porta real, e é a que o cenário precisa — ele
     // testa o LAYOUT do formulário, não por onde ele foi aberto.
+    await abrirFerramentasNarrador(page);
     await page.locator('.rv-ferr-btn[aria-label^="Adicionar token"]').click();
   }
   await page.waitForSelector(".rv-gerenciador-token", { timeout: 5000 });

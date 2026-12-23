@@ -333,7 +333,7 @@ export function PainelCamadas({
     >
       <div className="jf-corpo jf-camadas">
         <div className="jf-hero jf-cam-hero">
-          <svg width="150" height="124" viewBox="0 0 140 116" aria-hidden="true">
+          <svg width="94" height="78" viewBox="0 0 140 116" aria-hidden="true">
             {placas.map((d, i) => (
               <path
                 key={d.id}

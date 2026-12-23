@@ -40,7 +40,7 @@ function CascaBarra({ nome, acento, children, config, onAbrirConfig, ancora }: {
       const centroX = Math.max(barra.left, Math.min(barra.right, alvo.left + alvo.width / 2));
       const centroY = Math.max(barra.top, Math.min(barra.bottom, alvo.top + alvo.height / 2));
       const x = horizontal ? centroX - largura / 2 : barra.right + 12;
-      const y = horizontal ? alvo.top - altura - 12 : centroY - altura / 2;
+      const y = horizontal ? Math.min(alvo.top, barra.top + 6) - altura - 12 : centroY - altura / 2;
       faixa.style.left = `${Math.max(6, Math.min(x - base.left - palco.clientLeft, palco.clientWidth - painel - largura - 6))}px`;
       faixa.style.top = `${Math.max(6, Math.min(y - base.top - palco.clientTop, palco.clientHeight - altura - 6))}px`;
     };

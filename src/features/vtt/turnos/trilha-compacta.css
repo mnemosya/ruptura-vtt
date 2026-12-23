@@ -250,11 +250,11 @@
 
 /* Acabamento do board: as ferramentas existentes mantêm seus comandos,
    atalhos e ordem de papel, mas usam a tecla e a placa do protótipo. */
-:root[data-tema="forja"] .rv-mesa > .rv-ferramentas { bottom: 22px; gap: 4px; padding: 6px; border: 0; background: transparent; box-shadow: none; height: 60px; max-height: 60px; }
+:root[data-tema="forja"] .rv-mesa > .rv-ferramentas { bottom: 22px; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 6px; border: 0; background: transparent; box-shadow: none; height: auto; max-height: none; overflow: visible; }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn {
-  position: relative; width: 46px; height: 46px; flex: none;
+  position: relative; width: 46px; min-width: 30px; height: 46px; flex: 0 1 46px;
   clip-path: polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%);
-  background: rgba(12,31,43,.85); color: #b8d8e8;
+  background: #0f2430; color: #b8d8e8;
   transition: color .15s ease,background .15s ease,transform .15s ease,scale 160ms var(--mo-ease-out, cubic-bezier(.16, 1, .3, 1));
 }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn svg { width: 24px; height: 24px; }
@@ -263,7 +263,24 @@
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn:hover { color: #cfeff4; background: rgba(0,212,255,.16); transform: translateY(-2px); }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn[aria-pressed="true"] { color: #06121c; background: #00d4ff; box-shadow: 0 0 18px rgba(0,212,255,.5); }
 :root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn[data-ativo="true"]:not([aria-pressed="true"]) { color: #f5a200; background: rgba(245,162,0,.11); }
-.rv-mesa > .rv-ferramentas .rv-menu-cena { width: 46px; height: 46px; }
+.rv-mesa > .rv-ferramentas .rv-menu-cena { display: flex; flex: 0 1 46px; width: 46px; min-width: 30px; height: 46px; }
+/* Duas fileiras: a de todos embaixo e, por cima, a do narrador, que o chevron abre e recolhe. */
+.rv-ferr-linha { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
+@media (max-width: 1180px) { .rv-ferr-linha { gap: 4px; } }
+.rv-ferr-linha--narrador { animation: rv-ferr-abre 180ms cubic-bezier(.16,1,.3,1); }
+.rv-ferr-linha--narrador[data-recolhida] { align-items: flex-start; height: 0; margin-bottom: -10px; visibility: hidden; animation: none; }
+/* `clip-path`, e não `translate`: as janelas medem os botões enquanto a fileira abre. */
+@keyframes rv-ferr-abre { from { opacity: 0; clip-path: inset(100% -20px -20px); } to { opacity: 1; clip-path: inset(-20px); } }
+/* O chevron do painel, girado: para cima abre, para baixo recolhe. */
+:root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-btn.rv-ferr-chevron svg { width: 20px; height: 20px; }
+.rv-ferr-chevron svg { rotate: -90deg; transition: rotate 180ms cubic-bezier(.16,1,.3,1); }
+.rv-ferr-chevron[aria-expanded="true"] svg { rotate: 90deg; }
+:root[data-tema="forja"] .rv-mesa > .rv-ferramentas .rv-ferr-chevron[data-em-uso] { color: #00d4ff; background: rgba(0,212,255,.16); }
+/* O que fica logo acima da barra sobe uma fileira junto com ela. */
+.rv-mesa:has(.rv-ferr-linha--narrador:not([data-recolhida])) :is(.rv-ambiente,.rv-palco > .rv-area-compacta,.rv-barra-contextual:not([data-ancorada]),.rv-erro-acao,.rv-aviso-palco,.rv-mk-faixa) { translate: 0 -56px; }
+.rv-ambiente,.rv-area-compacta,.rv-barra-contextual { transition: translate 180ms cubic-bezier(.16,1,.3,1); }
+.rv-mesa:has(.rv-ferr-linha--narrador[data-recolhida]) .rv-mt-seta { display: none; }
+@media (prefers-reduced-motion: reduce) { .rv-ferr-linha--narrador { animation: none; } .rv-ferr-chevron svg,.rv-ambiente,.rv-area-compacta,.rv-barra-contextual { transition: none; } }
 .rv-ferr-tecla { position: absolute; right: 3px; bottom: 2px; color: #7f95b3; font: 700 9px var(--font-mono),monospace; line-height: 1; pointer-events: none; }
 .rv-ferr-btn[aria-pressed="true"] .rv-ferr-tecla { color: #06121c; }
 

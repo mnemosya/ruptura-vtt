@@ -48,6 +48,7 @@ import { GAP_LATERAL } from "../ferramentas/janelasPreferencias";
 import { prepararRetrato, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { ehEnter } from "@/components/ui/teclado";
+import { centroDoMapa } from "../ferramentas/janelasPreferencias";
 
 export interface ValoresFormularioToken {
   nome: string;
@@ -272,6 +273,7 @@ function limitarPosicaoJanela(
  */
 function usePosicaoJanelaFlutuante(aberto: boolean) {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const arrastouRef = useRef(false);
   const painelRef = useRef<HTMLDivElement>(null);
 
   // Posição inicial: colada na barra de ferramentas, MESMA folga
@@ -295,17 +297,11 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
   // montada (resize, ou o próprio conteúdo crescendo).
   useEffect(() => {
     if (!aberto || pos) return;
-    // CENTRO DA TELA. Esta janela não é uma ferramenta de gesto (as
-    // outras nascem coladas na barra porque a mão fica no mapa): é um
-    // formulário longo que se preenche do começo ao fim, e o lugar
-    // dele é o meio. Encostada na barra ela ficava alta demais, com o
-    // rodapé (Continuar/Cancelar) caindo fora da vista.
-    const largura = Math.min(LARGURA_JANELA_PADRAO, window.innerWidth - 32);
-    const altura = Math.min(window.innerHeight - 32, 680);
-    setPos({
-      x: Math.max(GAP_LATERAL, Math.round((window.innerWidth - largura) / 2)),
-      y: Math.max(GAP_LATERAL, Math.round((window.innerHeight - altura) / 2)),
-    });
+    // No MEIO DO MAPA: é um formulário longo que se preenche do começo
+    // ao fim. A altura aqui é estimada; o observer abaixo recentraliza
+    // com a real enquanto ninguém arrastar a janela.
+    arrastouRef.current = false;
+    setPos(centroDoMapa(Math.min(LARGURA_JANELA_PADRAO, window.innerWidth - 32), Math.min(window.innerHeight - 32, 680)));
   }, [aberto, pos]);
 
   // Fechou — libera a posição, pra próxima abertura recalcular do zero.
@@ -320,7 +316,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
       const el = painelRef.current;
       setPos((atual) => {
         if (!atual || !el) return atual;
-        return limitarPosicaoJanela(atual, { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
+        return limitarPosicaoJanela(arrastouRef.current ? atual : centroDoMapa(el.offsetWidth, el.offsetHeight), { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
       });
     }
     window.addEventListener("resize", aoRedimensionar);
@@ -344,7 +340,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
     const obs = new ResizeObserver(() => {
       setPos((atual) => {
         if (!atual) return atual;
-        return limitarPosicaoJanela(atual, { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
+        return limitarPosicaoJanela(arrastouRef.current ? atual : centroDoMapa(el.offsetWidth, el.offsetHeight), { w: el.offsetWidth, h: el.offsetHeight }, { w: window.innerWidth, h: window.innerHeight });
       });
     });
     obs.observe(el);
@@ -373,6 +369,7 @@ function usePosicaoJanelaFlutuante(aberto: boolean) {
     const offsetY = e.clientY - pos.y;
 
     function mover(ev: PointerEvent) {
+      arrastouRef.current = true;
       const tamanho = { w: el!.offsetWidth, h: el!.offsetHeight };
       setPos(limitarPosicaoJanela({ x: ev.clientX - offsetX, y: ev.clientY - offsetY }, tamanho, { w: window.innerWidth, h: window.innerHeight }));
     }

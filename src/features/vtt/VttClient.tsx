@@ -30,7 +30,7 @@ import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Hammer, LockKeyhole, Minimize2 } from "lucide-react";
+import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Hammer, LockKeyhole, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -377,6 +377,7 @@ const ESPERA_DICA_FERR = esperaDeDica();
 /** Lista fixa: um `[]` novo a cada render refaria a conta da luz sem motivo. */
 const SEM_FONTES: never[] = [];
 const SEM_IDS: ReadonlySet<string> = new Set();
+const CHAVE_FERRAMENTAS_NARRADOR = "rv-ferramentas-narrador";
 const contornoNaTela = (partes: readonly (readonly { x: number; y: number }[])[]) => contornoDaNevoa(partes.map((c) => c.map((p) => ({ x: p.x * TAM, y: p.y * TAM }))));
 
 export function VttClient({
@@ -4126,6 +4127,19 @@ export function VttClient({
    */
   const ferramentasRef = useRef<HTMLElement | null>(null);
   const botaoMontarRef = useRef<HTMLButtonElement>(null);
+  /** Fileira do narrador acima da barra: aberta ou recolhida, lembrada neste navegador. */
+  const [narradorAberta, setNarradorAberta] = useState(false);
+  useEffect(() => {
+    try { setNarradorAberta(window.localStorage.getItem(CHAVE_FERRAMENTAS_NARRADOR) === "aberta"); } catch { /* sem storage: começa recolhida */ }
+  }, []);
+  const alternarNarradorAberta = () => {
+    // Com uma faixa no lugar da fileira, o chevron larga a ferramenta e traz a fileira de volta.
+    const nova = faixaAcima || !narradorAberta;
+    if (faixaAcima) trocarFerramenta("interagir");
+    posicionarDicaFerramenta(null);
+    setNarradorAberta(nova);
+    try { window.localStorage.setItem(CHAVE_FERRAMENTAS_NARRADOR, nova ? "aberta" : "recolhida"); } catch { /* sem storage: vale até recarregar */ }
+  };
   useEffect(() => {
     const barra = ferramentasRef.current;
     const mesa = barra?.closest<HTMLElement>(".rv-mesa");
@@ -4188,7 +4202,8 @@ export function VttClient({
     return { left: r.left, width: r.width, top: r.top - subida, bottom: r.bottom - subida };
   };
   const posicionarDicaFerramenta = (alvo: HTMLElement | null) => {
-    const botao = alvo?.closest(".rv-ferr-btn"), dica = dicaFerramentaRef.current;
+    // Aberta a fileira do narrador, o balão do chevron cairia em cima dela.
+    const botao = alvo?.closest('.rv-ferr-btn:not(.rv-ferr-chevron[aria-expanded="true"])'), dica = dicaFerramentaRef.current;
     if (!dica) return;
     if (!botao) { if (!dica.dataset.lado) ESPERA_DICA_FERR.fechar(() => { dica.hidden = true; }); return; }
     // Espera na primeira dica; aquecida, a do vizinho abre na hora (`@/components/ui/dicaQuente`).
@@ -7534,6 +7549,12 @@ export function VttClient({
     const mascara = `url(/vtt/trilha-compacta/${arquivo}.svg)`;
     return <span className="rv-ferr-icone-design" aria-hidden="true" style={{ maskImage: mascara, WebkitMaskImage: mascara }} />;
   };
+  /** Ferramentas de todos que abrem uma faixa ou janela logo acima da barra: enquanto estão em uso, ela toma o lugar da fileira do narrador. As do narrador abrem por cima da própria fileira ou no meio do mapa. */
+  const faixaAcima = ["dados", "areas", "medir", "marcar", "desenhar", "texto"].includes(ferramenta);
+  const fileiraVisivel = narradorAberta && !faixaAcima;
+  /** Com a fileira recolhida, o chevron acende se algo dela está ligado. */
+  const narradorEmUso = montarAtivo || ferramenta === "ambiente" || ferramenta === "rodadas" || ferramentasDoNarrador.includes(ferramenta)
+    || painelCamadasAberto || camadaNarrador || (fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar");
   const botaoDeFerramenta = (id: FerramentaId) => {
     const Icone = ICONE_FERRAMENTA[id];
     const anotarAtivo = id === "desenhar" && (ferramenta === "desenhar" || ferramenta === "texto");
@@ -7635,44 +7656,14 @@ export function VttClient({
     >
       {/* ═══ ESQUERDA — quatro seções, divididas por PAPEL ═══ */}
       <aside ref={ferramentasRef} className="rv-ferramentas" aria-label="Ferramentas do mapa"
-        onWheel={(e) => {
-          const barra = e.currentTarget;
-          if (barra.scrollWidth <= barra.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-          e.preventDefault();
-          e.stopPropagation();
-          barra.scrollLeft += e.deltaY;
-        }}
         onPointerOver={(e) => posicionarDicaFerramenta(e.target as HTMLElement)}
-        onPointerLeave={() => posicionarDicaFerramenta(null)}
-        onScroll={() => posicionarDicaFerramenta(ferramentasRef.current?.querySelector(".rv-ferr-btn:hover, .rv-ferr-btn:focus-visible") ?? null)}>
-        {/* 1. A MESA. Ainda sem função definida — o lugar dela é este,
-               longe das ferramentas, porque o que ela vai fazer (sair
-               pra "Minhas campanhas", voltar pro início) não age sobre
-               o mapa. */}
-        <div className="rv-menu-cena">
-          <button
-            ref={botaoMenuMesaRef}
-            type="button" className="rv-ferr-btn rv-ferr-menu" data-janela-id="menu"
-            aria-label="Menu da mesa" aria-haspopup="menu" aria-expanded={menuMesa !== null}
-            data-testid="vtt-menu-mesa-btn"
-            onClick={() => {
-              if (!menuMesa && fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar") fecharGerenciador();
-              setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botaoMenuMesaRef.current)));
-            }}
-          >
-            <Menu size={17} />
-            <span className="rv-dica">Menu da mesa</span>
-          </button>
-        </div>
-        <span className="rv-ferr-sep" />
-
-        {/* Ferramentas comuns na sequência original da barra. */}
-        {ferramentasDeTodos.map(botaoDeFerramenta)}
-
-        {/* 3. Utilidades extras do narrador, sem equivalente no HTML. */}
+        onPointerLeave={() => posicionarDicaFerramenta(null)}>
+        {/* Do narrador: uma fileira por cima, que o chevron abre e recolhe.
+            Recolhida ela continua no lugar, sem altura: as janelas abertas
+            pelo teclado ainda se apoiam no botão de cada uma. */}
         {ehNarrador && (
-          <>
-            <span className="rv-ferr-sep" />
+          <div className="rv-ferr-linha rv-ferr-linha--narrador" id="rv-ferramentas-narrador" role="group" aria-label="Ferramentas do narrador"
+            data-recolhida={!fileiraVisivel || undefined}>
             {botaoDeFerramenta("rodadas")}
             <button type="button" className="rv-ferr-btn" data-janela-id="token" aria-label="Adicionar token (N)"
               aria-pressed={fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar"} onClick={alternarCriarToken}>
@@ -7724,8 +7715,46 @@ export function VttClient({
               <span className="rv-ferr-tecla" aria-hidden="true">G</span>
               <span className="rv-dica">{camadaNarrador ? "Camada do narrador (ligada)" : "Camada do narrador"}<kbd>G</kbd></span>
             </button>
+          </div>
+        )}
+        <div className="rv-ferr-linha">
+        {/* 1. A MESA. Ainda sem função definida — o lugar dela é este,
+               longe das ferramentas, porque o que ela vai fazer (sair
+               pra "Minhas campanhas", voltar pro início) não age sobre
+               o mapa. */}
+        <div className="rv-menu-cena">
+          <button
+            ref={botaoMenuMesaRef}
+            type="button" className="rv-ferr-btn rv-ferr-menu" data-janela-id="menu"
+            aria-label="Menu da mesa" aria-haspopup="menu" aria-expanded={menuMesa !== null}
+            data-testid="vtt-menu-mesa-btn"
+            onClick={() => {
+              if (!menuMesa && fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar") fecharGerenciador();
+              setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botaoMenuMesaRef.current)));
+            }}
+          >
+            <Menu size={17} />
+            <span className="rv-dica">Menu da mesa</span>
+          </button>
+        </div>
+        <span className="rv-ferr-sep" />
+
+        {/* Ferramentas comuns na sequência original da barra. */}
+        {ferramentasDeTodos.map(botaoDeFerramenta)}
+
+        {ehNarrador && (
+          <>
+            <span className="rv-ferr-sep" />
+            <button type="button" className="rv-ferr-btn rv-ferr-chevron" data-testid="vtt-ferramentas-narrador"
+              aria-expanded={fileiraVisivel} aria-controls="rv-ferramentas-narrador"
+              aria-label={fileiraVisivel ? "Recolher ferramentas do narrador" : "Ferramentas do narrador"}
+              data-em-uso={!fileiraVisivel && narradorEmUso || undefined} onClick={alternarNarradorAberta}>
+              <ChevronRight size={17} strokeWidth={3} aria-hidden="true" />
+              <span className="rv-dica">Ferramentas do narrador</span>
+            </button>
           </>
         )}
+        </div>
 
         {/* CENAS e CONFIGURAÇÕES DA CENA saíram daqui. Nenhuma das duas
             é uma ferramenta do ponteiro, e as duas já tinham porta
