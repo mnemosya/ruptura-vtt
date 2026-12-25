@@ -159,7 +159,7 @@ export function areaLivre() {
 }
 /** A janela nasce ao lado da fila do narrador e abaixo dos ícones do painel. */
 function encosto(a: ReturnType<typeof areaUtilDoMapa>) {
-  const pn = document.querySelector(".rv-faccao--pn")?.getBoundingClientRect();
+  const pn = document.querySelector(".cbt .tr.pn")?.getBoundingClientRect();
   return pn && pn.width > 0 && pn.right > a.direita - 40 ? pn.left - 16 : a.direita - 18;
 }
 export function JanelaTrama({ rotulo, largura, canto = "direita", topo = 92, cabeca, children, className = "", testId }: {

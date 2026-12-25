@@ -3,23 +3,9 @@
 /**
  * Mesa de Ruptura.
  *
- * Composição (corrigida contra a referência visual): o MAPA ocupa a
- * tela inteira e todo o resto FLUTUA por cima dele — cabeçalho de cena
- * sobreposto no canto, ferramentas numa coluna estreita à esquerda,
- * painel do Foundry à direita, e no rodapé apenas DOIS componentes,
- * separados por respiro: a trilha de turnos e o HUD do personagem.
- *
- * A versão anterior empilhava faixas de largura total (cabeçalho +
- * submenu + trilha em tabela + ficha), o que espremia o mapa e fazia o
- * rodapé parecer uma pilha de tabelas. Aqui o mapa é o fundo, não uma
- * linha de grid.
- *
- * A trilha tem DOIS GRUPOS PERMANENTES lado a lado — Rápidos (ciano) e
- * Lentos (âmbar), mesmo peso visual, nenhum desabilitado. Não são abas:
- * o jogador declara em qualquer um dos dois a qualquer momento, mesmo
- * enquanto o outro é resolvido. O card do personagem vive DENTRO do
- * grupo declarado e se MOVE (arrastando ou pelo menu) quando a
- * declaração muda — nunca é duplicado.
+ * O MAPA ocupa a tela inteira e todo o resto FLUTUA por cima dele:
+ * cena no canto, ferramentas, painel à direita e, em combate, os turnos
+ * nas laterais com a barra de quem age no rodapé (`./combate`).
  */
 
 import { esperaDeDica } from "@/components/ui/dicaQuente";
@@ -36,21 +22,14 @@ import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
 import { type Hex, type TamanhoCriatura, hexDistancia, hexKey, hexNoRaio, hexIguais, hexParaPixel, centroDaGrade, panParaCentralizar } from "@/lib/vtt/hex";
 import { type ObjetoCena } from "./dados/cenaDemo";
-import {
-  type EstadoTrilha, type Janela, type Lado, type ModoCena,
-  assumirTurno, avancarParaLentos, cancelarTurno, concluirTurno, declarar, elegibilidade,
-  encerrarParticipacao, proximaRodada, retirarDeclaracao,
-} from "./turnos/modelo";
-import {
-  adicionarParticipantes, definirIncapaz, estadoInicialTrilha, removerParticipante,
-  trilhaDeJson, trilhaParaJson,
-} from "./turnos/serializacao";
-import { TrilhaFaccoes } from "./turnos/TrilhaFaccoes";
-import { PainelRodadas } from "./turnos/PainelRodadas";
-import {
-  type PreferenciasRodadas, PREFERENCIAS_RODADAS_PADRAO,
-  carregarPreferenciasRodadas, chavePreferenciasRodadas, salvarPreferenciasRodadas,
-} from "./turnos/rodadasPreferencias";
+import { buscarCatalogos } from "./painel/janelas/ConsoleNoVtt";
+import { trilhaDeJson } from "./combate/serializacao";
+import { JanelaDoCombate } from "./combate/JanelaDoCombate";
+import { criarFilaDoCombate } from "./combate/fila";
+import { planejarCaminho } from "./combate/caminho";
+import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
+import { type EstadoTrilha, type FormaDeMover, custoDeMover, saldoDePa } from "./combate/modelo";
+import { guardarUltimoCombate, ultimoCombate, useCombate } from "./combate/useCombate";
 import {
   type Comando, type EstadoHistorico, type FerramentaId,
   ATALHO_FERRAMENTA, HISTORICO_VAZIO, ROTULO_FERRAMENTA,
@@ -83,7 +62,7 @@ import {
   criarTokenAction, editarTokenAction,
   duplicarTokenAction, removerTokenAction, definirFlagsTokenAction, definirVisibilidadeTokensAction, criarFichaDoTokenAction, enviarPingAction, listarPersonagensAction,
   criarAreaAction, atualizarAreaAction, removerAreaAction, lerObjetosCenaAction,
-  iniciarTrilhaAction, atualizarTrilhaAction, encerrarTrilhaAction, lerTrilhaAction,
+  encerrarTrilhaAction, lerTrilhaAction,
   interagirAberturaAction, criarObjetoAction, removerObjetoAction, atualizarObjetoAction, moverObjetoAction, danificarObjetoAction,
   type AtualizarObjetoParams, definirCamadasCenaAction, salvarConfigCenaAction } from "./acoes/sceneActions";
 import { refreshAccessToken } from "@/lib/auth/actions";
@@ -221,7 +200,7 @@ import type { CharacterRulesPayload, ReactionRules } from "@/lib/character";
 import "@/styles/console.css";
 import "./vtt.css";
 import "./tema/tema-forja.css";
-import "./turnos/trilha-compacta.css";
+import "./shell/barra-compacta.css";
 import "./tema/janelas-f.css";
 import "./tema/janela-dados.css";
 import "./tema/janela-medir-marcar.css";
@@ -233,7 +212,7 @@ import "./tema/area-compacta.css";
 import "./tema/barras-contextuais.css";
 import "./tema/janela-mapa.css";
 import "./tema/janela-objetos-token.css";
-import "./tema/janela-combate.css";
+import "./combate/combate.css";
 import { useTemaVtt } from "./tema/useTemaVtt";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
@@ -803,55 +782,12 @@ export function VttClient({
     setPan(panParaCentralizar(alvo, z, cena.largura, cena.altura, TAM));
   }, []);
 
-  // ── RODADAS (trilha de turnos persistida, migration 0088) ────────
-  //
-  // A trilha deixou de ser estado local: `null` significa "não há
-  // combate nesta cena", e o elenco é uma ESCOLHA do narrador na
-  // ferramenta Rodadas, não mais "todo token que existe no mapa". A
-  // versão anterior sincronizava participantes com a lista de tokens
-  // automaticamente — o que era a única opção enquanto não havia onde
-  // guardar um elenco, e que agora seria o contrário do pedido: um
-  // token novo entraria no combate sozinho, sem ninguém decidir.
+  // ── Combate (`combate/`) ─────────────────────────────────────────
+  // `null` = não há combate nesta cena. Quem entra é escolha do narrador.
   const [trilha, setTrilha] = useState<EstadoTrilha | null>(null);
-  const [revisaoTrilha, setRevisaoTrilha] = useState<number>(0);
   const [trilhaOcupada, setTrilhaOcupada] = useState(false);
-  const [erroTrilha, setErroTrilha] = useState<string | null>(null);
-  // Preferências LOCAIS da ferramenta (posição da janela + trilha
-  // oculta pra mim). Nunca estado de combate — ver
-  // `_turnos/rodadasPreferencias.ts`.
-  const [prefsRodadas, setPrefsRodadas] = useState<PreferenciasRodadas>(PREFERENCIAS_RODADAS_PADRAO);
-  const trilhaOculta = prefsRodadas.trilhaOculta;
-  const trilhaRef = useRef<{ estado: EstadoTrilha | null; revisao: number }>({ estado: null, revisao: 0 });
-  useEffect(() => { trilhaRef.current = { estado: trilha, revisao: revisaoTrilha }; }, [trilha, revisaoTrilha]);
-
-  // Lida UMA vez, quando o usuário já é conhecido — a chave é por
-  // usuário e campanha, então ler antes disso pegaria a preferência do
-  // "anon" e depois trocaria debaixo da pessoa.
-  const prefsRodadasCarregadasRef = useRef(false);
-  useEffect(() => {
-    if (prefsRodadasCarregadasRef.current || !usuarioId) return;
-    prefsRodadasCarregadasRef.current = true;
-    setPrefsRodadas(carregarPreferenciasRodadas(chavePreferenciasRodadas(usuarioId, campaignId)));
-  }, [usuarioId, campaignId]);
-
-  const usuarioIdRodadasRef = useRef<string | null>(null);
-  useEffect(() => { usuarioIdRodadasRef.current = usuarioId; }, [usuarioId]);
-
-  const atualizarPrefsRodadas = useCallback((patch: Partial<PreferenciasRodadas>) => {
-    setPrefsRodadas((atual) => {
-      const novo = { ...atual, ...patch };
-      salvarPreferenciasRodadas(chavePreferenciasRodadas(usuarioIdRodadasRef.current, campaignId), novo);
-      return novo;
-    });
-  }, [campaignId]);
-
-  const alternarTrilhaOculta = useCallback(() => {
-    setPrefsRodadas((atual) => {
-      const novo = { ...atual, trilhaOculta: !atual.trilhaOculta };
-      salvarPreferenciasRodadas(chavePreferenciasRodadas(usuarioIdRodadasRef.current, campaignId), novo);
-      return novo;
-    });
-  }, [campaignId]);
+  const trilhaRef = useRef<EstadoTrilha | null>(null);
+  trilhaRef.current = trilha;
 
   /**
    * Adota o que o servidor devolveu/transmitiu. `null` = encerrada.
@@ -859,12 +795,18 @@ export function VttClient({
    * confiável que uma linha lida, e um estado ilegível nunca vira
    * trilha meio montada na tela.
    */
-  const adotarTrilha = useCallback((persistida: { estado: unknown; revision: number } | null) => {
-    if (!persistida) { setTrilha(null); setRevisaoTrilha(0); return; }
-    const lido = trilhaDeJson(persistida.estado);
-    setTrilha(lido);
-    setRevisaoTrilha(lido ? persistida.revision : 0);
-  }, []);
+  const [filaCombate] = useState(() => criarFilaDoCombate({
+    mostrar: (g) => setTrilha(g.estado),
+    falhou: (erro) => setErroAcao(erro),
+    reler: async () => {
+      const id = estadoCenaRef.current?.cena.id;
+      const r = id ? await lerTrilhaAction(campaignId, id) : null;
+      return r?.ok ? { estado: r.dados ? trilhaDeJson(r.dados.estado) : null, revisao: r.dados?.revision ?? 0 } : null;
+    },
+  }));
+  const adotarTrilha = useCallback((persistida: { estado: unknown; revision: number } | null, outraCena = false) => {
+    filaCombate.receber({ estado: persistida ? trilhaDeJson(persistida.estado) : null, revisao: persistida?.revision ?? 0 }, outraCena);
+  }, [filaCombate]);
 
 
   // Ids de token com uma rotação em voo — guarda contra clique
@@ -1128,7 +1070,7 @@ export function VttClient({
       // A trilha vem na MESMA carga (`carregarCenaAtiva`): recarregar a
       // página no meio do combate volta na rodada e janela certas, sem
       // um piscar de "sem combate" antes.
-      adotarTrilha(r.dados?.trilha ?? null);
+      adotarTrilha(r.dados?.trilha ?? null, true);
       setErroCena(null);
       setCarregandoCena(false);
     }).catch((e) => {
@@ -1175,7 +1117,7 @@ export function VttClient({
         return;
       }
       setEstadoCena(r.dados);
-      adotarTrilha(r.dados.trilha ?? null);
+      adotarTrilha(r.dados.trilha ?? null, true);
       if (opcoes.lembrar) gravarCenaVista(campaignId, sceneId);
       setCarregandoCena(false);
     }).catch((e) => {
@@ -1309,7 +1251,7 @@ export function VttClient({
     void lerCenaApresentadaAction(campaignId).then((r) => {
       if (r.ok && r.dados) {
         setEstadoCena(r.dados);
-        adotarTrilha(r.dados.trilha ?? null);
+        adotarTrilha(r.dados.trilha ?? null, true);
       }
     }).catch(() => { /* a mensagem de erro da própria escrita já está na janela */ });
   }, [campaignId, trocarParaCena, adotarTrilha]);
@@ -1840,102 +1782,25 @@ export function VttClient({
     [tokenSelecionado],
   );
 
-  /**
-   * Aplica uma transição na trilha: otimista na tela, autoritativa no
-   * servidor.
-   *
-   * O otimismo é o que faz clicar "Agir" responder na hora, mas ele
-   * NUNCA é a verdade — se a revisão não bater (outra sessão avançou
-   * primeiro), a resposta do servidor é reaplicada por cima e o
-   * usuário vê a mensagem. Mesmo padrão de concorrência de token e
-   * área: revisão esperada na escrita, releitura no conflito, nunca
-   * `force`.
-   */
-  const mutarTrilha = useCallback((transicao: (t: EstadoTrilha) => EstadoTrilha) => {
-    const sceneId = estadoCenaRef.current?.cena.id;
-    const atual = trilhaRef.current;
-    if (!sceneId || !atual.estado) return;
-
-    const proximo = transicao(atual.estado);
-    if (proximo === atual.estado) return; // transição recusada pelo modelo: nada a gravar
-    setTrilha(proximo);
-    setErroTrilha(null);
-    setTrilhaOcupada(true);
-
-    void atualizarTrilhaAction({
-      campaignId, sceneId, estado: trilhaParaJson(proximo), revisionEsperada: atual.revisao,
-    }).then(async (r) => {
-      if (r.ok) { adotarTrilha(r.dados ?? null); return; }
-      setErroTrilha(r.erro ?? "Falha ao atualizar as rodadas.");
-      // Conflito ou recusa: a tela volta pro que o servidor tem, nunca
-      // fica com a jogada otimista que não foi aceita.
-      const releitura = await lerTrilhaAction(campaignId, sceneId).catch(() => null);
-      if (releitura?.ok) adotarTrilha(releitura.dados ?? null);
-    }).finally(() => setTrilhaOcupada(false));
-  }, [campaignId, adotarTrilha]);
-
-  /**
-   * Reconciliação de FANTASMA: participante cujo token sumiu do mapa.
-   *
-   * Só o NARRADOR escreve. Se todo cliente reconciliasse, cada token
-   * removido viraria uma corrida de escritas concorrentes com o mesmo
-   * resultado — todas menos a primeira falhando por revisão. Um
-   * escritor só, e os outros recebem pelo realtime.
-   */
-  useEffect(() => {
-    if (!ehNarrador || !trilha || trilhaOcupada) return;
-    const idsAtuais = new Set(tokensApresentacao.map((t) => t.id));
-    if (trilha.participantes.every((p) => idsAtuais.has(p.id))) return;
-    // Elenco vazio depois da poda não pode virar trilha vazia (o banco
-    // recusa, e com razão): o narrador encerra explicitamente.
-    if (!trilha.participantes.some((p) => idsAtuais.has(p.id))) return;
-    mutarTrilha((t) => ({
-      ...t,
-      agindoId: t.agindoId && idsAtuais.has(t.agindoId) ? t.agindoId : null,
-      participantes: t.participantes.filter((p) => idsAtuais.has(p.id)),
-    }));
-  }, [ehNarrador, trilha, trilhaOcupada, tokensApresentacao, mutarTrilha]);
-
-  const iniciarRodadas = useCallback((params: { tokenIds: string[]; modo: ModoCena; ladoSurpresa: Lado | null }) => {
+  const encerrarCombate = useCallback(() => {
     const sceneId = estadoCenaRef.current?.cena.id;
     if (!sceneId) return;
-    const escolhidos = tokensApresentacao.filter((t) => params.tokenIds.includes(t.id));
-    if (escolhidos.length === 0) return;
-    setErroTrilha(null);
     setTrilhaOcupada(true);
-    const estado = estadoInicialTrilha({ tokens: escolhidos, modo: params.modo, ladoSurpresa: params.ladoSurpresa });
-    void iniciarTrilhaAction({ campaignId, sceneId, estado: trilhaParaJson(estado) })
-      .then((r) => {
-        if (r.ok) {
-          adotarTrilha(r.dados ?? null);
-          setFerramenta((atual) => atual === "rodadas" ? "interagir" : atual);
-          return;
-        }
-        setErroTrilha(r.erro ?? "Falha ao iniciar as rodadas.");
-      })
-      .finally(() => setTrilhaOcupada(false));
-  }, [campaignId, adotarTrilha, tokensApresentacao]);
-
-  const encerrarRodadas = useCallback(() => {
-    const sceneId = estadoCenaRef.current?.cena.id;
-    if (!sceneId) return;
-    setErroTrilha(null);
-    setTrilhaOcupada(true);
-    const rodadaFinal = trilha?.rodada;
+    // Guardado no clique: o aviso do encerramento pode chegar antes da resposta e já ter esvaziado a mesa.
+    const encerrado = trilhaRef.current, rodadaFinal = encerrado?.rodada;
     void encerrarTrilhaAction({ campaignId, sceneId })
       .then((r) => {
-        // Encerrar limpa o estado transitório da rodada junto: sem
-        // trilha não há revisão, e a próxima começa da estaca zero.
         if (r.ok) {
+          guardarUltimoCombate(sceneId, encerrado);
           const a = atmosferaRef.current;
           if (rodadaFinal !== undefined && (a.nevoaDaCena?.rodadas != null || Object.values(a.efeitos).some((e) => e.rodadas !== null))) void gravarAtmosferaRef.current(pararPrazos(a, rodadaFinal));
           adotarTrilha(null);
           return;
         }
-        setErroTrilha(r.erro ?? "Falha ao encerrar as rodadas.");
+        setErroAcao(r.erro ?? "Falha ao encerrar o combate.");
       })
       .finally(() => setTrilhaOcupada(false));
-  }, [campaignId, adotarTrilha, trilha?.rodada]);
+  }, [campaignId, adotarTrilha]);
 
   // `estadoPorToken` propriamente dito é declarado mais abaixo (perto
   // dos outros derivados de `estadoAreas`) — precisa de
@@ -1970,6 +1835,19 @@ export function VttClient({
     setHistorico((h) => registrarComando(h, cmd));
   }, []);
   executarComandoRef.current = executarComando;
+
+  // ── Combate: comandos ──────────────────────────────────
+  const podeMoverTokenRef = useRef<(id: string) => boolean>(() => false);
+  const combate = useCombate({
+    campaignId, sceneId: estadoCena?.cena.id ?? null, trilha, fila: filaCombate, narrador: ehNarrador, usuarioId, tokenPorId,
+    carregada: !carregandoCena, podeComandar: (id) => podeMoverTokenRef.current(id), registrar: executarComando, onErro: setErroAcao,
+  });
+  const { fazer: fazerNoCombate } = combate;
+  const naJanelaDoCombate = async (pedido: () => Promise<string | null>) => {
+    setTrilhaOcupada(true);
+    const erro = await pedido().catch(() => "Falha de rede: o combate não mudou.").finally(() => setTrilhaOcupada(false));
+    if (erro) setErroAcao(erro); else setFerramenta((atual) => (atual === "rodadas" ? "interagir" : atual));
+  };
 
   // Constrói e registra UMA animação — usado tanto pro movimento
   // "de verdade" (rota completa, duração calculada pelo peso do
@@ -2681,7 +2559,7 @@ export function VttClient({
    * `null` = nada a fazer (token ainda carregando, ou soltou onde
    * pegou); quem chama simplesmente ignora esse.
    */
-  const prepararMovimentoDeToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, trajeto?: { q: number; r: number }[]): { rotulo: string; executar: (encaixeDe?: { x: number; y: number }) => Promise<void>; desfazer: () => Promise<void> } | null => {
+  const prepararMovimentoDeToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, trajeto?: { q: number; r: number }[]): { rotulo: string; executar: (encaixeDe?: { x: number; y: number }) => Promise<boolean>; desfazer: () => Promise<void> } | null => {
     const token = tokenPorId.get(tokenId);
     if (!token) { setErroAcao("Este token ainda não terminou de carregar — tente de novo em um instante."); return null; }
     // Regra consultiva: `!rota.valida` significa "atravessa terreno
@@ -2837,18 +2715,25 @@ export function VttClient({
     return {
       rotulo: `mover ${token.nome}`,
       // `encaixeDe` só no gesto: refazer pelo histórico anima a rota.
-      executar: (encaixeDe?: { x: number; y: number }) => moverEAnimar(rotaExpandida, offset, trajeto, encaixeDe).then(() => {}),
+      executar: (encaixeDe?: { x: number; y: number }) => moverEAnimar(rotaExpandida, offset, trajeto, encaixeDe),
       desfazer: () => moverEAnimar(rotaExpandidaInvertida, { ...token.offset }, trajeto && [...trajeto].reverse()).then(() => {}),
     };
   }, [campaignId, escreverToken, filaDoToken, iniciarMovimentoVisual, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
 
-  const onSoltarToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, encaixe?: { x: number; y: number }, trajeto?: { q: number; r: number }[]) => {
+  const onSoltarToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, encaixe?: { x: number; y: number }, trajeto?: { q: number; r: number }[], forma?: FormaDeMover) => {
     const mov = prepararMovimentoDeToken(tokenId, rota, offset, trajeto);
     if (!mov) return;
+    // No combate, andar gasta PA junto. Recusado, os PA voltam.
+    const metros = forma === "manobrar" || forma === "saltar" ? rota.distanciaTotal : rota.custoTotal;
+    const gasto = fazerNoCombate({ t: "mover", id: tokenId, metros, forma });
     // Dispara na hora — otimista, sem esperar o servidor.
-    void mov.executar(encaixe);
-    executarComando({ rotulo: mov.rotulo, autorId: usuarioId ?? "", executar: () => mov.executar(), desfazer: mov.desfazer });
-  }, [executarComando, prepararMovimentoDeToken, usuarioId]);
+    void mov.executar(encaixe).then((ok) => { if (!ok) void gasto?.desfazer(); });
+    executarComando({
+      rotulo: mov.rotulo, autorId: usuarioId ?? "",
+      executar: async () => { void gasto?.executar(); await mov.executar(); },
+      desfazer: async () => { void gasto?.desfazer(); await mov.desfazer(); },
+    });
+  }, [executarComando, fazerNoCombate, prepararMovimentoDeToken, usuarioId]);
 
   /**
    * Arrasto em GRUPO (`MapaHex` → `onSoltarTokens`): uma rota por
@@ -2979,14 +2864,16 @@ export function VttClient({
     }));
     const encaixes = new Map(uteis.map((m) => [m.tokenId, m.encaixe]));
 
-    void moverGrupoEAnimar(pontos.map((m) => ({ ...m, encaixe: encaixes.get(m.tokenId) })));
+    const gastos = uteis.flatMap((m) => fazerNoCombate({ t: "mover", id: m.tokenId, metros: m.rota.custoTotal }) ?? []);
+    const devolver = () => { for (const g of [...gastos].reverse()) void g.desfazer(); };
+    void moverGrupoEAnimar(pontos.map((m) => ({ ...m, encaixe: encaixes.get(m.tokenId) }))).then((ok) => { if (!ok) devolver(); });
     executarComando({
       rotulo: `mover ${pontos.length} tokens`,
       autorId: usuarioId ?? "",
-      executar: () => moverGrupoEAnimar(pontos).then(() => {}),
-      desfazer: () => moverGrupoEAnimar(invertidos).then(() => {}),
+      executar: async () => { for (const g of gastos) void g.executar(); await moverGrupoEAnimar(pontos); },
+      desfazer: async () => { devolver(); await moverGrupoEAnimar(invertidos); },
     });
-  }, [executarComando, moverGrupoEAnimar, onSoltarToken, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
+  }, [executarComando, fazerNoCombate, moverGrupoEAnimar, onSoltarToken, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
 
   // ── Rotação ────────────────────────────────────────────────────
   // A orientação NUNCA muda durante um deslocamento (preserva o
@@ -5326,20 +5213,10 @@ export function VttClient({
   }, [onSelecionarToken, origemLogicaDoToken, centralizarCameraEmPonto]);
 
   const estadoPorToken = useCallback((t: TokenApresentacao): EstadoVisualToken => {
-    // Sem combate aberto, nenhum token carrega marca de turno: os anéis
-    // de "pode agir"/"já agiu" no mapa são leitura da trilha, e sem
-    // trilha eles seriam uma afirmação sobre uma rodada que não existe.
     const p = trilha?.participantes.find((x) => x.id === t.id);
     return {
-      selecionado: selecionadosIds.has(t.id), sobCursor: false, alvo: false,
-      turnoAtual: !!trilha && trilha.agindoId === t.id,
-      // Anel "pode agir" segue a REGRA de turno (quem ainda deve agir
-      // nesta janela), não o botão Agir — que ficou liberado até pra
-      // quem já agiu e faria o anel girar em todo token.
-      podeAgir: !!p && !!trilha && elegibilidade(p, trilha, { ignorarAlternancia: true }).apto,
-      jaAgiu: !!p && !!trilha && p.agiuEm.includes(trilha.janela) && p.fragmentouEm !== trilha.janela,
-      fragmentado: !!p && p.fragmentouEm !== null,
-      origemDeAura: t.id === tokenOrigemAuraId,
+      selecionado: selecionadosIds.has(t.id), sobCursor: false, alvo: false, origemDeAura: t.id === tokenOrigemAuraId,
+      turnoAtual: !!p?.aberto, podeAgir: false, jaAgiu: !!p?.encerrou && !p.aberto, fragmentado: false,
     };
   }, [trilha, selecionadosIds, tokenOrigemAuraId]);
 
@@ -6269,6 +6146,8 @@ export function VttClient({
   // ninguém vê opção que não pode executar (a autorização de verdade é
   // sempre do servidor — isto é só não OFERECER o que vai ser recusado).
   const fecharMenuContextual = useCallback(() => setMenuContextual(null), []);
+  /** No combate o botão direito abre as ações; `false` = o menu de sempre. */
+  const abrirMenuDoCombateRef = useRef<(info: NonNullable<typeof menuContextual>) => boolean>(() => false);
   const onAbrirMenuContextual = useCallback((info: { clientX: number; clientY: number; tokenId: string | null; objetoId?: string; hex: Hex }) => {
     // Nunca durante o posicionamento de um token novo — evita abrir
     // "Adicionar token" recursivamente ou editar outro token no meio
@@ -6280,6 +6159,7 @@ export function VttClient({
     // `AbrirFicha` faz no hover dos outros quatro pontos de entrada.
     const t = info.tokenId ? tokenPorId.get(info.tokenId) : null;
     if (t?.characterId && t.podeControlar) { consoleDaMesa?.aquecer(); relerLanternas(); }
+    if (abrirMenuDoCombateRef.current(info)) return;
     setMenuContextual(info);
   }, [fluxoToken, tokenPorId, consoleDaMesa, relerLanternas]);
 
@@ -7025,7 +6905,7 @@ export function VttClient({
       sinal: escolhas.sinal, duracao: escolhas.duracao,
       // A rodada de NASCIMENTO é o que faz "esta rodada" vencer. Fora
       // de combate vai `null`, e aí só "persistente" faz sentido.
-      rodadaCriada: trilhaRef.current.estado?.rodada ?? null,
+      rodadaCriada: trilhaRef.current?.rodada ?? null,
     }).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "Marcação recusada."); });
   }, [campaignId, estadoCena, ehNarrador, usuarioId, apagarMarca, usaGrade]);
 
@@ -7613,6 +7493,53 @@ export function VttClient({
   });
   const alternarTrama = tramaNaMesa.alternar;
 
+  // ── Combate: quem age, o menu e o custo do arrasto ─────────
+  const [alvoDoMenu, setAlvoDoMenu] = useState<AlvoDoMenu | null>(null);
+  const [ferramentasNoTurno, setFerramentasNoTurno] = useState(false);
+  podeMoverTokenRef.current = podeMoverToken;
+  const emAcao = (() => {
+    if (!trilha) return null;
+    const do_ = (id: string | null) => trilha.participantes.find((x) => x.id === id && tokenPorId.has(x.id) && podeMoverToken(x.id)) ?? null;
+    return do_(selecionadoId) ?? (ehNarrador ? null : trilha.participantes.find((x) => tokenPorId.has(x.id) && podeMoverToken(x.id)) ?? null);
+  })();
+  const barraDoTurno = emAcao !== null;
+  // Botão direito de novo no mesmo lugar abre o menu de sempre (ficha, camada, apagar).
+  const cartaoFechadoRef = useRef<{ alvo: AlvoDoMenu; em: number } | null>(null);
+  const trocarAlvoDoMenu = useCallback((a: AlvoDoMenu | null, direito = false) => setAlvoDoMenu((atual) => {
+    cartaoFechadoRef.current = !a && atual && direito ? { alvo: atual, em: performance.now() } : null;
+    return a;
+  }), []);
+  abrirMenuDoCombateRef.current = (info) => {
+    const lote = selecionadosIds.size > 1 && !!info.tokenId && selecionadosIds.has(info.tokenId);
+    if (!emAcao || info.objetoId || lote) return false;
+    const corpo = info.tokenId ? lugarDoToken(info.tokenId) : null;
+    const ponto = corpo?.centro ?? (usaGrade ? info.hex : paraHex(info.clientX, info.clientY) ?? info.hex);
+    const antes = cartaoFechadoRef.current;
+    if (antes && performance.now() - antes.em < 700 && antes.alvo.tokenId === info.tokenId
+      && Math.hypot(antes.alvo.toque.x - info.clientX, antes.alvo.toque.y - info.clientY) < 8) return false;
+    setMenuContextual(null);
+    setAlvoDoMenu({ toque: { x: info.clientX, y: info.clientY }, tokenId: info.tokenId, ponto, tela: (info.tokenId || usaGrade ? mundoParaTela(axialParaMundo(ponto, TAM)) : null) ?? { x: info.clientX, y: info.clientY } });
+    return true;
+  };
+  const lugarDoToken = (id: string) => { const t = tokenPorId.get(id); return t ? corpoDe(t) : null; };
+  const planejarNoCombate = (id: string, destino: PontoAxial) => {
+    const t = tokenPorId.get(id), cena = estadoCena?.cena;
+    if (!t || !cena) return null;
+    return planejarCaminho({
+      tokenId: id, celula: t.pos, exato: corpoDe(t).centro, pegada: pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada }),
+      destino, usaGrade, ocupados: ocupadosExcluindo(id), alheios: tokensApresentacao.filter((x) => x.id !== id).map(corpoDe),
+      terreno: terrenoReal, largura: cena.largura, altura: cena.altura,
+      barreiras: paredesCena.barreiras, trechos: paredesCena.trechos, janelas: paredesCena.janelas,
+    });
+  };
+  /** Quanto custa arrastar até ali; `null` = fora do combate, a etiqueta é a de sempre. */
+  const custoDoArrasto = useCallback((id: string, metros: number) => {
+    const p = trilha && trilha.modo !== "tregua" ? trilha.participantes.find((x) => x.id === id) : null;
+    if (!p) return null;
+    const c = custoDeMover(p, metros);
+    return { ...c, id, falta: c.pa > saldoDePa(trilha!, p) };
+  }, [trilha]);
+
   // ── Undo/redo ──────────────────────────────────────────────────
   // `comando.desfazer()`/`executar()` são efeitos colaterais reais
   // (chamam Server Actions, que chamam `setEstadoCena`/`setErroAcao`) —
@@ -8031,6 +7958,7 @@ export function VttClient({
         acima dos três. */}
     <div
       className="rv-mesa"
+      data-barra-do-turno={barraDoTurno ? (ferramentasNoTurno && !faixaAcima ? "aberta" : "fechada") : undefined}
       data-enquadrando={cenaVisivelId !== cenaIdCamera}
       /* A aparência da GRADE é da cena (0122) e chega ao SVG por
          variável: `.rv-celula` é desenhada por `MapaHex` num loop de
@@ -8218,6 +8146,7 @@ export function VttClient({
             podeMoverToken={podeMoverToken}
             onSoltarToken={onSoltarToken}
             onSoltarTokens={onSoltarTokens}
+            custoDoArrasto={custoDoArrasto}
             onArrastoAoVivo={aoArrastoAoVivo}
             arrastosAlheios={arrastosAlheiosParaMapa}
             onPressCelula={pintarCelulaTerreno}
@@ -8757,16 +8686,12 @@ export function VttClient({
             (direita). */}
         <AvisoSincronizacao />
 
-        {/* ── TRILHA — núcleo no topo + trilhos das duas facções nas
-            laterais (ver `_turnos/TrilhaFaccoes.tsx`). Só existe com
-            combate aberto; `trilhaOculta` é escolha LOCAL de quem está
-            vendo e não encerra nada. ── */}
         {/* Marcadores da campanha: a faixa desce para a base quando o
             HUD de rodadas ocupa o topo. */}
         <FaixaMarcadores
           marcadores={marcadores.marcadores}
           ehNarrador={ehNarrador}
-          emCombate={trilha !== null && !trilhaOculta}
+          emCombate={trilha !== null}
           onAjustar={marcadores.ajustar}
           onRemover={marcadores.remover}
           removido={marcadores.removido}
@@ -8779,41 +8704,29 @@ export function VttClient({
           />
         )}
 
-        {trilha && !trilhaOculta && (
-          <TrilhaFaccoes
-            trilha={trilha} ehNarrador={ehNarrador} tokenPorId={tokenPorId} selecionadoId={selecionadoId} naTrama={tramaNaMesa.emSessao}
-            podeComandar={podeMoverToken}
-            onDeclarar={(id, janela) => mutarTrilha((t) => declarar(t, id, janela))}
-            onAssumir={(id) => mutarTrilha((t) => assumirTurno(t, id))}
-            onConcluir={(pa) => mutarTrilha((t) => concluirTurno(t, pa))}
-            onCancelar={() => mutarTrilha(cancelarTurno)}
-            onEncerrar={(id) => mutarTrilha((t) => encerrarParticipacao(t, id))}
-            onAvancarJanela={() => mutarTrilha((t) => avancarParaLentos(t))}
-            onProximaRodada={() => mutarTrilha((t) => proximaRodada(t))}
-            onFocar={focarToken}
-          />
+        {trilha && (
+          <MesaDeCombate campaignId={campaignId} trilha={trilha} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao}
+            alvo={alvoDoMenu} onAlvo={trocarAlvoDoMenu} buscarCatalogos={buscarCatalogos}
+            ferramentas={ferramentasNoTurno} onFerramentas={() => setFerramentasNoTurno((v) => !v)} onMenu={abrirMenuPor}
+            comandar={combate.comandar} voltarPara={combate.voltarPara}
+            onUsar={(id, o, alvoId) => {
+              const t = tokenPorId.get(id);
+              if (alvoId && !targets.meus.includes(alvoId)) void targets.alternar(alvoId);
+              if (t?.characterId) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: id, categoria: o.categoria, opcaoId: o.opcaoId });
+            }}
+            onFocar={focarToken} onMenuDoToken={(id, clientX, clientY) => { const t = tokenPorId.get(id); if (t) setMenuContextual({ clientX, clientY, tokenId: id, hex: t.pos }); }} onErro={setErroAcao}
+            naTela={(p) => mundoParaTela(axialParaMundo(p, TAM))} paraPonto={paraHex} lugarDe={lugarDoToken} metrosAte={metrosDoToken}
+            planejar={planejarNoCombate} mover={(id, c, forma) => onSoltarToken(id, c.rota, c.offset, undefined, c.trajeto, forma)} />
         )}
 
         {ferramenta === "rodadas" && ehNarrador && (
-          <PainelRodadas
-            ehNarrador={ehNarrador}
-            tokens={tokensApresentacao}
-            trilha={trilha}
-            oculta={trilhaOculta}
-            ocupado={trilhaOcupada}
-            erro={erroTrilha}
-            onIniciar={iniciarRodadas}
-            onEncerrar={encerrarRodadas}
-            onAdicionar={(ids) => mutarTrilha((t) => adicionarParticipantes(t, tokensApresentacao.filter((tok) => ids.includes(tok.id))))}
-            onRemover={(id) => mutarTrilha((t) => removerParticipante(t, id))}
-            onAlternarIncapaz={(id, incapaz) => mutarTrilha((t) => definirIncapaz(t, id, incapaz ? "Marcado como incapaz pelo narrador" : null))}
-            onEncerrarParticipacao={(id) => mutarTrilha((t) => encerrarParticipacao(t, id))}
-            onAlternarOculta={alternarTrilhaOculta}
-            onLocalizar={focarToken}
-            podeComandar={podeMoverToken}
-            onDeclarar={(id, janela) => mutarTrilha((t) => (janela ? declarar(t, id, janela) : retirarDeclaracao(t, id)))}
-            onFechar={() => trocarFerramenta("interagir")}
-          />
+          <JanelaDoCombate tokens={tokensApresentacao} trilha={trilha} ocupado={trilhaOcupada}
+            retomavel={trilha ? null : ultimoCombate(estadoCena?.cena.id ?? null)?.rodada ?? null}
+            onComecar={(ids, surpreende) => void naJanelaDoCombate(() => combate.comecar(ids, surpreende))}
+            onRetomar={() => void naJanelaDoCombate(combate.retomarEncerrado)}
+            onElenco={(id, entra) => combate.mudarElenco(entra ? { entram: [id] } : { saem: [id] })}
+            onTregua={(ligar) => combate.comandar({ t: ligar ? "tregua" : "retomar" })}
+            onEncerrar={encerrarCombate} onFechar={() => trocarFerramenta("interagir")} />
         )}
 
         {vendoRetratoDe && (() => {

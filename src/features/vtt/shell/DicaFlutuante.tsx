@@ -12,9 +12,7 @@
  * desta mesa.
  *
  * Esta versão é `position: fixed` com a posição MEDIDA do alvo na hora
- * de abrir — a mesma receita que `BotaoDeclarar` (`_turnos`) já usava
- * pro trilho de facções, aqui separada pra ser reusada em vez de
- * copiada.
+ * de abrir.
  *
  * Sem `title` em quem usa isto: o balão nativo apareceria por cima
  * deste, com outro atraso e outro estilo. O texto continua no

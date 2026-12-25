@@ -1,0 +1,163 @@
+/**
+ * O que o personagem tem à mão: armas, magias e itens da ficha, prontos
+ * para a barra e para os cartões. Puro — não gasta nem rola nada.
+ */
+
+import {
+  canonicalVertenteId, getActionCost, getAttackWeaponCandidates, getSpellDamageEffect, getSpellHealEffect, getVertenteLevel, isSpellLearned,
+  municaoParaAtaque, resolveAttackDetails, resolveSpellResistance, type Character, type ItemContent, type SpellContent,
+} from "@/lib/character";
+import { deriveItemUseKind, getItemUsePaCost } from "@/lib/character/itemUse";
+import { weaponRangeAt } from "@/lib/character/weaponRange";
+import type { DadosConsole } from "@/lib/console/dadosConsole";
+import type { CategoriaAcaoToken } from "../dominio/targets";
+
+export type Catalogos = Pick<DadosConsole, "items" | "spells" | "combatActions" | "regras">;
+
+export interface Opcao {
+  /** Chave única entre armas, magias e itens. */
+  chave: string;
+  categoria: CategoriaAcaoToken;
+  /** O que o painel de ação espera: arma do inventário, magia ou item. */
+  opcaoId: string;
+  nome: string;
+  pa: number | null;
+  mana: number | null;
+  /** "30/60 m", "Adjacente", "10 m". */
+  alcance: string;
+  /** Perícia e bônus, ou como o alvo resiste. */
+  teste: string | null;
+  dano: string | null;
+  municao: { atual: number; max: number } | null;
+  tipo: string | null;
+  /** Para escolher o desenho. */
+  icone: { arma?: string; desarmado?: true; magia?: string; vertente?: string; item?: { nome: string; categoria: string } };
+  /** Ajuda quem recebe: aparece no cartão do aliado. */
+  apoio: boolean;
+  /** Só em si mesmo. */
+  pessoal: boolean;
+  corpoACorpo: boolean;
+  /** Cura, em texto curto. */
+  efeito: string | null;
+  cabeA: (metros: number) => boolean;
+}
+export interface Arsenal { armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string }
+
+const MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "a", "o"]);
+/** As magias são gravadas em caixa alta. */
+export function nomeProprio(nome: string): string {
+  if (nome !== nome.toUpperCase()) return nome;
+  return nome.toLowerCase().split(" ").map((p, i) => (i && MINUSCULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(" ");
+}
+
+/** "10 metros (1 criatura)" → "10 m"; "Toque (…)" → "Toque". */
+export function alcanceCurto(texto: string | null | undefined): string {
+  const t = (texto ?? "").replace(/\s*[(,].*$/, "").trim();
+  return t.replace(/(\d+)\s*metros?/gi, "$1 m");
+}
+const metrosDoTexto = (curto: string): number | null => {
+  if (/^(toque|adjacente)$/i.test(curto)) return 1;
+  const n = [...curto.matchAll(/(\d+) m/g)].map((m) => Number(m[1]));
+  return n.length ? Math.max(...n) : null;
+};
+
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const recupera = (e: { dado?: string; valor?: number; recurso?: unknown } | null) =>
+  e && (e.dado ?? e.valor) != null ? `Recupera ${e.dado ?? e.valor} ${e.recurso === "pe" ? "PE" : "PV"}` : null;
+
+function curaDoItem(item: ItemContent): string | null {
+  const efeitos = (item.payloadAutomacao as { efeitos?: unknown } | null | undefined)?.efeitos;
+  const cura = Array.isArray(efeitos) ? efeitos.find((e) => (e as { tipo?: string })?.tipo === "cura") as { dado?: string; valor?: number; recurso?: string } | undefined : undefined;
+  return recupera(cura ?? null);
+}
+
+export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
+  const atacar = cat.combatActions.find((a) => a.slug === "atacar" || a.id === "atacar");
+  const custoDoAtaque = (atacar && getActionCost(atacar).pa) ?? 2;
+  const pericia = (id: string | null) => {
+    if (!id) return null;
+    const def = cat.regras?.pericias.find((p) => p.id === id);
+    const atributo = (def?.atributo_primario ?? "corpo") as keyof Character["atributos"];
+    const total = (c.atributos[atributo] ?? 0) + (c.pericias?.[id] ?? 0);
+    return `${def?.nome ?? maiuscula(id)} ${total < 0 ? "–" : "+"}${Math.abs(total)}`;
+  };
+
+  const ataques = getAttackWeaponCandidates(c, cat.items).map((x): Opcao => {
+    const modelo = cat.items.find((i) => i.slug === x.itemSlug) ?? null;
+    const inst = c.inventario?.find((i) => i.id === x.instanceId);
+    const modo = inst?.modoAtaqueEscolhido;
+    const r = atacar ? resolveAttackDetails(c, atacar, modelo, modo) : null;
+    const a = modelo?.alcance;
+    const perto = !modelo || modo === "corpo_a_corpo" || a?.tipo === "adjacente";
+    const tiros = x.instanceId && modelo?.usesAmmunition ? municaoParaAtaque(c, cat.items, x.instanceId) : null;
+    return {
+      chave: `arma:${x.instanceId ?? "desarmado"}`, categoria: "atacar", opcaoId: x.instanceId ?? "__desarmado__",
+      nome: modelo ? x.nome : "Desarmado", pa: custoDoAtaque, mana: null,
+      alcance: perto ? (a?.estendidoM && a.estendidoM > 1 ? `${a.estendidoM} m` : "Adjacente")
+        : [a?.eficazM, a?.maxM].filter((n, i, l) => n != null && l.indexOf(n) === i).join("/") + (a?.eficazM ?? a?.maxM ? " m" : ""),
+      teste: pericia(r?.skill ?? null), dano: r?.danoBase ?? null,
+      municao: tiros !== null && modelo?.municaoMax ? { atual: tiros, max: modelo.municaoMax } : null,
+      tipo: null, icone: modelo ? { arma: x.nome } : { desarmado: true }, apoio: false, pessoal: false, corpoACorpo: perto, efeito: null,
+      cabeA: (m) => (modelo ? weaponRangeAt(modelo, m, modo).allowed : m <= 1),
+    };
+  });
+
+  const magias = cat.spells.filter((s) => s.status === "published" && isSpellLearned(c, s.slug)).map((s: SpellContent): Opcao => {
+    const e = s.estatisticas, curto = alcanceCurto(e.alcanceTexto), max = metrosDoTexto(curto);
+    const nivel = getVertenteLevel(c, s.vertente), cd = resolveSpellResistance(s, nivel)?.cd ?? null;
+    const dano = getSpellDamageEffect(s), cura = recupera(getSpellHealEffect(s));
+    const pessoal = /^pessoal$/i.test(curto);
+    return {
+      chave: `magia:${s.slug}`, categoria: "conjurar", opcaoId: s.slug, nome: nomeProprio(s.nome), pa: e.custo_pa, mana: e.custo_mana, alcance: curto,
+      teste: cd !== null ? `Resistir, CD ${cd}` : e.periciaTeste ? pericia(e.periciaTeste) : null,
+      dano: dano ? String(dano.dado ?? dano.valor) : null, municao: null, tipo: e.tipo_magia ? maiuscula(e.tipo_magia.toLowerCase()) : null,
+      icone: { magia: s.slug, vertente: canonicalVertenteId(s.vertente) },
+      apoio: !pessoal && (!!cura || /suporte/i.test(e.tipo_magia)), pessoal, corpoACorpo: max === 1, efeito: cura,
+      cabeA: (m) => max === null || m <= max,
+    };
+  });
+
+  const itens = (c.inventario ?? []).flatMap((i): (Opcao & { rapido: boolean })[] => {
+    const m = cat.items.find((x) => x.slug === i.itemSlug), uso = m && deriveItemUseKind(m);
+    if (!m || !uso || i.quantidade <= 0 || i.estado === "abrigo") return [];
+    const max = m.alcanceArremessoMetros ?? 1, nome = i.itemNome || m.nome;
+    return [{
+      chave: `item:${i.id}`, categoria: "item", opcaoId: i.id, nome, pa: getItemUsePaCost(m), mana: null,
+      alcance: m.alcanceArremessoMetros != null ? `${m.alcanceArremessoMetros} m` : "Adjacente", teste: null, dano: null, municao: null,
+      tipo: i.quantidade > 1 ? `${i.quantidade} un.` : null, icone: { item: { nome, categoria: m.categoria } }, apoio: uso === "pharmacy", pessoal: false,
+      corpoACorpo: max <= 1, efeito: curaDoItem(m), cabeA: (d) => d <= max, rapido: i.estado !== "mochila",
+    }];
+  });
+
+  const nomes = [...new Set(magias.map((x) => x.icone.vertente!))].map((id) => {
+    const rotulo = cat.spells.find((s) => canonicalVertenteId(s.vertente) === id)?.vertente_label ?? maiuscula(id), n = getVertenteLevel(c, id);
+    return n === null ? rotulo : `${rotulo} ${n}`;
+  });
+  return {
+    armas: ataques.filter((x) => !x.icone.desarmado), desarmado: ataques.find((x) => x.icone.desarmado)!, magias,
+    acessoRapido: itens.filter((x) => x.rapido), mochila: itens.filter((x) => !x.rapido), vertentes: nomes.length <= 2 ? nomes.join(" · ") : "",
+  };
+}
+
+export const VAGAS = 6;
+/** Os seis atalhos: até três armas, duas magias e um item; o que sobrar de um vai para os outros, nesta ordem. */
+export function atalhosDaBarra(a: Arsenal): Opcao[] {
+  const grupos = [a.armas, a.magias, a.acessoRapido], cota = [3, 2, 1].map((n, i) => Math.min(n, grupos[i].length));
+  for (let i = 0; i < grupos.length; i++) {
+    const livre = VAGAS - cota.reduce((s, n) => s + n, 0);
+    cota[i] += Math.min(livre, grupos[i].length - cota[i]);
+  }
+  return grupos.flatMap((g, i) => g.slice(0, cota[i]));
+}
+
+/** Contra um alvo: o que alcança vem antes; ao lado, o corpo a corpo primeiro. */
+export function opcoesContra(a: Arsenal, metros: number): { opcao: Opcao; fora: boolean }[] {
+  const perto = metros <= 1;
+  const todas = [...a.armas, a.desarmado, ...a.magias.filter((m) => !m.pessoal && !m.apoio), ...a.acessoRapido.filter((i) => !i.apoio)]
+    .map((opcao, i) => ({ opcao, fora: !opcao.cabeA(metros), i, frente: opcao.categoria === "atacar" ? (perto === opcao.corpoACorpo ? 0 : 1) : 2 }));
+  return todas.sort((x, y) => Number(x.fora) - Number(y.fora) || x.frente - y.frente || x.i - y.i).map(({ opcao, fora }) => ({ opcao, fora }));
+}
+/** Para um aliado: só o que ajuda e alcança. */
+export const opcoesDeApoio = (a: Arsenal, metros: number): Opcao[] => [...a.magias, ...a.acessoRapido].filter((o) => o.apoio && o.cabeA(metros));
+/** Em si mesmo, no cartão do personagem. */
+export const opcoesEmSi = (a: Arsenal): Opcao[] => [...a.acessoRapido.filter((o) => o.apoio), ...a.magias.filter((m) => m.pessoal)];

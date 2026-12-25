@@ -3,8 +3,7 @@
  *
  * Cada critério aqui trava uma coisa que morria de um lado só: uma
  * rolagem feita no Console que a mesa nunca via, um PV que o mapa
- * mostrava diferente da ficha, uma janela de turno que a ficha nunca
- * recebia. São propriedades de PRODUTO, não de componente — por isso
+ * mostrava diferente da ficha. São propriedades de PRODUTO, não de componente — por isso
  * a verificação olha o banco (o que a mesa toda vê), e não só a tela.
  *
  * Uso: npx tsx tests/e2e/check-ficha-mesa-integracao.ts
@@ -270,42 +269,6 @@ async function main() {
       await admin.from("vtt_tokens").delete().eq("id", tokenId);
     } else {
       ok("D1/D2 (projeção do token vinculado)", false, "nenhuma cena na campanha — fixture insuficiente");
-    }
-    // ─── B. A janela de turno da MESA chega à ficha ───
-    // A ficha tem regras que dependem da janela — o teto de 2 PA em
-    // Rápidos (`isActionAllowedInWindow`). O valor vinha de
-    // `campaigns.turn_track`, o sistema ANTIGO de trilha, e em modo
-    // product era SEMPRE `null`: com o combate rolando no VTT (que usa
-    // `vtt_turn_tracks`, por cena), a ficha achava que estava fora de
-    // combate e a regra nunca disparava.
-    if (cena.data?.id) {
-      await admin.from("vtt_turn_tracks").upsert({
-        scene_id: cena.data.id,
-        campaign_id: campaignId,
-        // A trilha exige pelo menos 1 participante (constraint da 0088).
-        estado: {
-          modo: "iniciativa_por_lado", janela: "rapidos", rodada: 1, ultimoLado: null, agindoId: null,
-          participantes: [{ id: p1, lado: "pj", paGastos: 0, agiuEm: [], encerrou: false, incapaz: false }],
-        },
-      }, { onConflict: "scene_id" });
-
-      await abrirConsole(page, campaignId, p1);
-      const emCombate = await page.locator('[data-testid="painel-console"]').getAttribute("data-janela-turno");
-      ok(
-        "B1 (com combate na mesa, a ficha abre sabendo a janela — traduzida de vtt_turn_tracks)",
-        emCombate === "rapida",
-        `data-janela-turno="${emCombate}" (esperado "rapida", vindo de janela="rapidos" na trilha da cena)`,
-      );
-
-      // E o contrário: sem combate, a ficha não pode inventar uma janela.
-      await admin.from("vtt_turn_tracks").delete().eq("scene_id", cena.data.id);
-      await abrirConsole(page, campaignId, p1);
-      const foraDeCombate = await page.locator('[data-testid="painel-console"]').getAttribute("data-janela-turno");
-      ok(
-        "B2 (sem combate, a ficha abre fora de janela — não inventa uma)",
-        foraDeCombate === "fora",
-        `data-janela-turno="${foraDeCombate}" (esperado "fora")`,
-      );
     }
     // ─── C. Da ficha pro tabuleiro ───
     // Consultar a ficha de alguém e não ter como achar essa pessoa no

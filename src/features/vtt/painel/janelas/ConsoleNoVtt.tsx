@@ -280,14 +280,9 @@ export function ConsoleNoVtt({
   // significado de "fechar" é redefinido.
   const ficha = pronto ? (
     <ConsoleCloseProvider onClose={onFechar} onAbrirEmAba={abrirEmAba} ancorado pedidoAbertura={pedidoDaFicha} destinoDock={destinoDock} aoSubstituirCarregamento={comCasca ? tirarCasca : undefined} atalhoInicial={abertura.podeEditar ? escolhida?.atalho : null}>
-      {/* `data-janela-turno` diz em que janela do combate da MESA a
-          ficha acredita estar — "fora" quando não há combate. Mesmo
-          papel do `data-character-id` ao lado: é estado real da
-          integração, exposto onde dá pra conferir. */}
       <div
         data-testid="painel-console"
         data-character-id={characterId}
-        data-janela-turno={abertura.janelaDeTurno ?? "fora"}
       >
         <CharacterSheetClient
           key={characterId}
@@ -320,7 +315,6 @@ export function ConsoleNoVtt({
           comandoAberto={comandoAberto}
           initialCampaignId={campaignId}
           initialCharacterId={characterId}
-          janelaDeTurno={abertura.janelaDeTurno}
           mode="product"
         />
       </div>

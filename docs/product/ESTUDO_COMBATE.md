@@ -1,6 +1,6 @@
 # Estudo: o combate na mesa
 
-24/12/2026, com as magias de nível 1 em 25/12/2026. Só estudo: nada mudou no VTT nem no banco.
+24/12/2026, com as magias de nível 1 em 25/12/2026. A primeira das quatro partes (PA, turnos nas laterais, cartão de recursos, menu no botão direito e deslocamento) foi para o VTT em 25/12/2026, no lugar do combate antigo e sem mudar o banco. Faltam o ataque, as magias e o resto.
 
 Regras usadas, todas do livro 1.5: [21. Combate](https://app.notion.com/p/4310a136355281fcb479dc4d6f54bf7b), [11. Rolando os Dados](https://app.notion.com/p/4310a13635528164b0f9ce9c773f6746), [14. Dano, Proteção e Recuperação](https://app.notion.com/p/4310a136355281a384a5eec8b5dbe35b), [17. Conflitos Sociais](https://app.notion.com/p/4310a13635528142bd52e4259c2d951a), [18. Investigação](https://app.notion.com/p/4310a1363552811b8dc5e8d78d991e54), [06. Magia e Vertentes](https://app.notion.com/p/4310a136355281328f2bf0554d3d2e79), [23. Arsenal](https://app.notion.com/p/4310a13635528151b7b0ec84b7d59a5e) e [28. Farmácia e Vertinas](https://app.notion.com/p/4310a136355281378b4acdc4c701bdf5).
 

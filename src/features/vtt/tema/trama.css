@@ -428,4 +428,3 @@ span.tm-selo { position: absolute; right: 3px; top: 3px; z-index: 1; display: gr
 span.tm-selo svg { position: relative; }
 span.tm-selo .hxs { position: absolute; inset: 0; width: 20px; height: 20px; }
 span.tm-selo .hxs polygon { fill: #00d4ff; stroke: #06121c; stroke-width: 2; }
-.rv-ator-condicoes:has(+ span.tm-selo), .rv-palco .rv-ator-condicoes:has(+ span.tm-selo) { right: 25px; }

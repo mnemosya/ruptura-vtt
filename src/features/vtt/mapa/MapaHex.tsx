@@ -69,6 +69,9 @@ import { CamadaClima, LuzDoClima } from "./clima/CamadaClima";
 import { CamadaNevoa, contorno, type NevoaNoMapa } from "./nevoa/CamadaNevoa";
 import { CamadaSalas } from "./clima/CamadaSalas";
 import { type AlcaArrastoLivre, ArrastoLivre } from "./ArrastoLivre";
+import { EtiquetaNoMapa, LinhaDoCaminho, LugarDeChegada, corDaChegada, suavizar, type PlanoDoArrasto } from "../combate/Deslocamento";
+import { acumuladoNaGrade } from "../combate/caminho";
+import { useReservar } from "../combate/reserva";
 import { DesenhoMarca } from "./DesenhoMarca";
 import { PreviaMarcacao, type EscolhaDeMarca } from "./PreviaMarcacao";
 
@@ -104,8 +107,7 @@ import {
 } from "../dominio/arrastoToken";
 import {
   type Pegada,
-  origemMecanica, pegadaEfetiva, pegadasSobrepoem, projetarPegada,
-} from "../dominio/pegada";
+  origemMecanica, pegadaEfetiva, pegadasSobrepoem, projetarPegada, pegadaPadrao } from "../dominio/pegada";
 import { elementoEhEditavel } from "../ferramentas/controlador";
 
 import {
@@ -505,6 +507,8 @@ export interface PropsMapaHex {
    * moveu — aí o movimento final já segue pela mesa via `onSoltarToken`.
    */
   onArrastoAoVivo?: (e: { tokenIds: string[]; lider: string; ponta: Hex; metros: number } | { fim: "voltou" | "soltou" }) => void;
+  /** Combate novo: quanto custa em PA arrastar este token por tantos metros. `null` = etiqueta de sempre. */
+  custoDoArrasto?: (tokenId: string, metros: number) => PlanoDoArrasto | null;
   /** Arrastos de OUTRAS pessoas em andamento: a distância aparece na ponta, como no arrasto de quem está aqui. */
   arrastosAlheios?: readonly { lider: string; ponta: Hex; metros: number }[];
   /** Pintura de terreno: pressão inicial numa célula. */
@@ -754,6 +758,7 @@ export function MapaHex({
   onSoltarToken,
   onSoltarTokens,
   onArrastoAoVivo,
+  custoDoArrasto,
   arrastosAlheios,
   onPressCelula,
   onEntrarCelulaPintando,
@@ -895,6 +900,9 @@ export function MapaHex({
 
   // Limites do mundo, pra centralizar o viewBox.
   const { minX, minY, maxX, maxY } = useMemo(() => {
+    // Ao abrir, a mesa existe por um instante sem célula nenhuma. Sem isto o
+    // tamanho sairia infinito, e as camadas pintadas (visão, luz) quebrariam a mesa.
+    if (celulas.length === 0) return { minX: -TAM * 2, minY: -TAM * 2, maxX: TAM * 2, maxY: TAM * 2 };
     let esquerda = Infinity, topo = Infinity, direita = -Infinity, base = -Infinity;
     for (const celula of celulas) {
       const { x, y } = hexParaPixel(celula, TAM);
@@ -2153,16 +2161,21 @@ export function MapaHex({
   // nunca divergem sem precisar cachear nada entre os dois.
   const hexesPreview = arrasto ? rotaExibida(arrasto) : null;
   const rotaPreview = arrasto ? rotaDoEstadoArrasto(arrasto, terrenoDoArrasto, undefined, passagensPorJanela) : null;
+  const planoDoArrasto = arrasto && rotaPreview && custoDoArrasto ? custoDoArrasto(arrasto.tokenId, rotaPreview.custoTotal) : null;
+  useReservar(usaGrade ? planoDoArrasto?.id : undefined, planoDoArrasto?.pa ?? 0);
+  // Em combate a linha conta o caminho sozinha: sem ziguezague e sem células acesas.
+  const linhaDoArrasto = planoDoArrasto && hexesPreview ? suavizar(hexesPreview.map((h) => hexParaPixel(h, TAM))) : null;
   // Realce por célula: a pegada INTEIRA (não só a âncora) projetada em
   // CADA passo da rota — o "varrido" de área que o token multicelular
   // realmente ocupa ao longo do caminho, não uma linha fina de 1 célula.
+  const emCombate = !!planoDoArrasto;
   const celulasPreview = useMemo(() => {
-    if (!hexesPreview || !usaGrade) return null;
+    if (!hexesPreview || !usaGrade || emCombate) return null;
     const pegada = pegadaEmArrasto ?? [{ q: 0, r: 0 }];
     const s = new Set<string>();
     for (const ancora of hexesPreview) for (const c of projetarPegada(ancora, pegada)) s.add(hexKey(c));
     return s;
-  }, [hexesPreview, pegadaEmArrasto, usaGrade]);
+  }, [hexesPreview, pegadaEmArrasto, usaGrade, emCombate]);
 
   // Pintura de terreno: pressão + entrada com botão preso.
   useEffect(() => {
@@ -3121,7 +3134,12 @@ export function MapaHex({
     ];
     return (
       <g className="rv-destino-arrasto" data-testid="vtt-destino-arrasto" pointerEvents="none">
-        {membros.flatMap((m) => projetarPegada({ q: ponta.q + m.deslocamento.q, r: ponta.r + m.deslocamento.r }, m.pegada).map((c) => {
+        {planoDoArrasto && rotaPreview ? membros.map((m) => {
+          const celulas = projetarPegada({ q: ponta.q + m.deslocamento.q, r: ponta.r + m.deslocamento.r }, m.pegada).map((c) => hexParaPixel(c, TAM));
+          const x = celulas.reduce((s, c) => s + c.x, 0) / celulas.length, y = celulas.reduce((s, c) => s + c.y, 0) / celulas.length;
+          return <LugarDeChegada key={m.tokenId} x={x} y={y} metro={Math.sqrt(3) * TAM} cor={arrasto.destinoAlcancavel ? corDaChegada(planoDoArrasto, rotaPreview.custoTotal) : cor}
+            raio={corposNoMapa.get(m.tokenId)?.raio ?? 0.5} />;
+        }) : membros.flatMap((m) => projetarPegada({ q: ponta.q + m.deslocamento.q, r: ponta.r + m.deslocamento.r }, m.pegada).map((c) => {
           const p = hexParaPixel(c, TAM);
           return <path key={`${m.tokenId}:${c.q},${c.r}`} d={hexPath(TAM - 1.5)} transform={`translate(${p.x} ${p.y})`}
             fill={cor} fillOpacity={0.2} stroke={cor} strokeWidth={2} />;
@@ -3559,7 +3577,11 @@ export function MapaHex({
             bloqueio. Nunca impede montar/confirmar a rota, só avisa. */}
         {arrasto && hexesPreview && rotaPreview && (
           <g className="rv-camada-rota-preview" pointerEvents="none">
-            {hexesPreview.map((h, i) => {
+            {planoDoArrasto && linhaDoArrasto && (
+              <LinhaDoCaminho pontos={linhaDoArrasto} ateAndar={planoDoArrasto.ateAndar}
+                acumulado={acumuladoNaGrade(hexesPreview, terrenoDoArrasto, pegadaEmArrasto ?? pegadaPadrao("medio"), passagensPorJanela)} />
+            )}
+            {!planoDoArrasto && hexesPreview.map((h, i) => {
               if (i === 0) return null;
               const a = hexParaPixel(hexesPreview[i - 1], TAM);
               const b = hexParaPixel(h, TAM);
@@ -4157,7 +4179,7 @@ export function MapaHex({
         {/* Token NA MÃO: a cópia que segue o ponteiro, por cima de tudo
             (é o que a pessoa está segurando). Preenchida e movida fora
             do React — ver `naMao`. */}
-        {!usaGrade && <ArrastoLivre ref={arrastoLivreRef} tam={TAM} zoom={zoom} />}
+        {!usaGrade && <ArrastoLivre ref={arrastoLivreRef} tam={TAM} zoom={zoom} custo={arrasto && custoDoArrasto ? (m) => custoDoArrasto(arrasto.tokenId, m) : undefined} />}
         <g ref={maoRef} className="rv-mao" data-testid="vtt-token-na-mao" pointerEvents="none" aria-hidden="true" />
         {/* Arrasto de OUTRA pessoa: a distância na ponta, como no próprio. */}
         {arrastosAlheios?.map((a) => {
@@ -4175,6 +4197,10 @@ export function MapaHex({
           const ponta = hexParaPixel(arrasto.rota[arrasto.rota.length - 1], TAM);
           const bloqueado = arrasto.celulasBloqueadas.length > 0;
           const distancia = `${rotaPreview.distanciaTotal} m`;
+          if (planoDoArrasto && linhaDoArrasto && rotaPreview.distanciaTotal > 0) {
+            const segura = arrasto.barrado ? "Parede no caminho" : !arrasto.destinoAlcancavel ? "Espaço ocupado" : bloqueado ? "Caminho bloqueado" : null;
+            return <EtiquetaNoMapa pontos={linhaDoArrasto} metro={Math.sqrt(3) * TAM} zoom={zoom} metros={rotaPreview.distanciaTotal} custo={rotaPreview.custoTotal} plano={planoDoArrasto} obstaculo={segura} />;
+          }
           const obstaculo = arrasto.barrado
             ? { parede: "Parede", grade: "Grade", porta: "Porta fechada" }[oQueSegura(posicaoVisual(arrasto), arrasto.destinoAtual, trechosParedes ?? []) ?? "parede"]
             : null;

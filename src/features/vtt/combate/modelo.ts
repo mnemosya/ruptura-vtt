@@ -1,0 +1,350 @@
+/**
+ * Combate — regras de turno, PA e deslocamento. Puro: sem React, sem
+ * rede. O cliente aplica o comando na hora e o servidor aplica o MESMO
+ * comando sobre o estado gravado; por isso tudo passa por
+ * `aplicarComando`.
+ *
+ * Decisões: `docs/product/ESTUDO_COMBATE.md`. As que mandam aqui:
+ *  · Ninguém declara. Gastar o 3º PA é o que faz o turno ser lento, e
+ *    nada é travado: a mesa pode sempre gastar, devolver e desfazer.
+ *  · Vários turnos abertos ao mesmo tempo. Agir abre o próprio turno e
+ *    não fecha o de ninguém; passar a janela ou a rodada fecha todos.
+ *  · Depois de encerrar, confirmar outra ação reabre.
+ */
+
+export type Lado = "pj" | "pn";
+export type Janela = "rapidos" | "lentos";
+export type ModoCena = "combate" | "emboscada" | "tregua";
+
+/** Um token no combate. O `id` é o do token. */
+export interface Participante {
+  id: string;
+  nome: string;
+  lado: Lado;
+  /** PA da rodada e quantos já foram gastos nela. */
+  paTotal: number;
+  paGasto: number;
+  /**
+   * Janelas em que já fechou um turno. O gatilho
+   * `vtt_expire_compromised_region` do banco lê este campo para saber
+   * que o turno de alguém acabou.
+   */
+  agiuEm: Janela[];
+  /** Guardou PA para voltar depois: só uma vez por rodada. */
+  fragmentouEm: Janela | null;
+  encerrou: boolean;
+  /** Inconsciente, fora da cena… */
+  incapaz?: { motivo: string } | null;
+  /** Turno aberto. Vários podem estar ao mesmo tempo. */
+  aberto: boolean;
+  reacoesTotal: number;
+  reacoesGastas: number;
+  /** Metros de um Andar (10 + Corpo). */
+  desloc: number;
+  mov: Deslocamento | null;
+  /** Correu neste turno: –1 em ataques à distância. */
+  correu: boolean;
+}
+
+export interface EstadoTrilha {
+  modo: ModoCena;
+  rodada: number;
+  janela: Janela;
+  /** Quem agiu por último e segue com o turno aberto. O banco também lê. */
+  agindoId: string | null;
+  /** Na emboscada, qual lado surpreendeu; a trégua guarda, para voltar a ela. */
+  ladoSurpresa: Lado | null;
+  participantes: Participante[];
+}
+
+export type FormaDeMover = "andar" | "correr" | "manobrar" | "saltar" | "esconder";
+
+/** Deslocamento usado neste turno. `null`/ausente = ainda não se deslocou. */
+export interface Deslocamento {
+  /** Quantas vezes já se deslocou no turno: cada repetição custa +1 PA. */
+  vezes: number;
+  /** Metros que sobraram do último, para usar sem gastar PA. */
+  sobra: number;
+  /** Metros que o último dava — só para desenhar a barrinha. */
+  total: number;
+  forma: "andar" | "correr";
+}
+
+/** Sem ficha ligada: o valor do livro para Corpo 0. */
+export const DESLOC_PADRAO = 10;
+/** Salto horizontal com impulso, por Corpo (cap. 16). */
+const SALTO = [1, 2, 3, 4, 5, 6];
+/** Teto de PA de quem age em turno rápido, fragmentou ou está na emboscada. */
+export const PA_RAPIDO = 2;
+
+export type ComandoCombate =
+  | { t: "pa"; id: string; gasto: number }
+  | { t: "reacoes"; id: string; gastas: number }
+  | { t: "acao"; id: string; pa: number }
+  | { t: "mover"; id: string; metros: number; forma?: FormaDeMover }
+  | { t: "encerrar"; id: string }
+  | { t: "fragmentar"; id: string }
+  | { t: "lentos" } | { t: "rapidos" } | { t: "rodada" } | { t: "tregua" } | { t: "retomar" }
+  /** Desfazer de um participante: volta exatamente ao que era. */
+  | { t: "restaurar"; rodada: number; participante: Participante };
+
+/** Comandos que mexem no relógio da mesa — só do narrador. */
+export function ehDoNarrador(c: ComandoCombate): boolean {
+  return c.t === "lentos" || c.t === "rapidos" || c.t === "rodada" || c.t === "tregua" || c.t === "retomar";
+}
+export function alvoDoComando(c: ComandoCombate): string | null {
+  return c.t === "restaurar" ? c.participante.id : "id" in c ? c.id : null;
+}
+
+const limitar = (v: number, max: number) => Math.min(max, Math.max(0, Math.trunc(Number.isFinite(v) ? v : 0)));
+
+// ── Leitura ─────────────────────────────────────────────────────────
+
+/** Na emboscada, quem foi surpreendido não age na primeira rodada. */
+export function surpreso(e: EstadoTrilha, p: Participante): boolean {
+  return e.modo === "emboscada" && !!e.ladoSurpresa && p.lado !== e.ladoSurpresa;
+}
+
+/** PA que valem agora: 2 na emboscada e para quem fragmentou nos rápidos. */
+export function tetoDePa(e: EstadoTrilha, p: Participante): number {
+  if (surpreso(e, p)) return 0;
+  return e.modo === "emboscada" || p.fragmentouEm === "rapidos" ? Math.min(PA_RAPIDO, p.paTotal) : p.paTotal;
+}
+export function saldoDePa(e: EstadoTrilha, p: Participante): number {
+  return Math.max(0, tetoDePa(e, p) - p.paGasto);
+}
+
+export const encerrouTurno = (p: Participante): boolean => !p.aberto && p.encerrou;
+
+/** Um traço por PA na placa; `true` = já gasto (ou fora do teto). */
+export function segmentosDaPlaca(e: EstadoTrilha, p: Participante): boolean[] {
+  const mostra = e.modo === "emboscada" ? Math.min(PA_RAPIDO, p.paTotal) : p.paTotal;
+  const teto = tetoDePa(e, p);
+  return Array.from({ length: mostra }, (_, i) => i < p.paGasto || i >= teto);
+}
+
+export function reacoesRestantes(p: Participante): number {
+  return Math.max(0, p.reacoesTotal - p.reacoesGastas);
+}
+
+// ── Deslocamento ────────────────────────────────────────────────────
+
+export interface CustoDeMover {
+  nome: string;
+  pa: number;
+  /** Quantos deslocamentos novos este movimento consome (0 = só a sobra). */
+  usos: number;
+  sobra: number;
+  corre: boolean;
+  /** Até que metro do caminho é a sobra, e até onde ainda é Andar (daí em diante, Correr). */
+  ateSobra: number;
+  ateAndar: number;
+  aviso?: string;
+}
+
+export const AVISO_CORRER = "–1 em ataques à distância neste turno";
+
+/** Arrastar o token: anda até onde dá, depois corre. A sobra do último deslocamento vem primeiro. */
+export function custoDeMover(p: Participante, metros: number): CustoDeMover {
+  const n = Math.max(0, Math.round(metros));
+  const a = p.desloc;
+  const sobra = p.mov?.sobra ?? 0;
+  const pa = 1 + (p.mov?.vezes ?? 0);
+  const falta = n - sobra;
+  const marcos = { ateSobra: sobra, ateAndar: sobra + a };
+  if (falta <= 0) {
+    return { nome: p.mov?.forma === "correr" ? "Correr" : "Andar", pa: 0, usos: 0, sobra: -falta, corre: false, ateSobra: sobra, ateAndar: Infinity };
+  }
+  if (falta <= a) return { nome: "Andar", pa, usos: 1, sobra: a - falta, corre: false, ...marcos };
+  if (falta <= 2 * a) return { nome: "Correr", pa, usos: 1, sobra: 2 * a - falta, corre: true, ...marcos, aviso: AVISO_CORRER };
+  return { nome: "Deslocar-se 2 vezes", pa: 2 * pa + 1, usos: 2, sobra: 0, corre: true, ...marcos, aviso: "A segunda vez custa 1 PA a mais" };
+}
+
+export interface OpcaoDeMover {
+  forma: FormaDeMover;
+  nome: string;
+  sub: string;
+  pa: number;
+  /** Longe demais para este jeito de se mover. */
+  longe: boolean;
+}
+
+/** As linhas do menu do chão, para um ponto a `metros` de distância. */
+export function opcoesDeMover(p: Participante, metros: number): OpcaoDeMover[] {
+  const n = Math.round(metros);
+  const a = p.desloc;
+  const sobra = p.mov?.sobra ?? 0;
+  const pa = 1 + (p.mov?.vezes ?? 0);
+  const salto = SALTO[Math.min(SALTO.length - 1, Math.max(0, a - 10))];
+  const livre = sobra > 0 && n <= sobra;
+  const op = (forma: FormaDeMover, nome: string, sub: string, custo: number, cabe: boolean): OpcaoDeMover =>
+    ({ forma, nome, sub, pa: custo, longe: !cabe || n < 1 });
+  return [
+    op("andar", "Andar", livre ? `Restam ${sobra} m do último` : `Até ${a} m`, livre ? 0 : pa, n <= a + sobra),
+    n > 2 * a + sobra
+      ? op("correr", "Correr 2 vezes", "A segunda custa 1 PA a mais", 2 * pa + 1, n <= 4 * a + sobra)
+      : op("correr", "Correr", `Até ${2 * a} m, –1 nos tiros do turno`, pa, true),
+    op("manobrar", "Manobrar", `Até ${a} m, ignora terreno difícil`, pa, n <= a),
+    op("saltar", "Saltar", n === salto + 1 ? "Um metro além, com teste de Mobilidade" : `Até ${salto} m com impulso, metade parado`, pa, n <= salto + 1),
+    op("esconder", "Esconder-se", `Até ${Math.floor(a / 2)} m, fora da vista`, 1, n <= Math.floor(a / 2)),
+  ];
+}
+
+/** O que muda no participante ao se mover deste jeito. */
+function deslocar(p: Participante, metros: number, forma?: FormaDeMover): { pa: number; mov: Deslocamento | null; correu: boolean } {
+  const a = p.desloc;
+  const vezes = p.mov?.vezes ?? 0;
+  const sobraAntes = p.mov?.sobra ?? 0;
+  if (forma === "manobrar" || forma === "saltar") return { pa: 1 + vezes, mov: { vezes: vezes + 1, sobra: 0, total: a, forma: "andar" }, correu: false };
+  if (forma === "esconder") return { pa: 1, mov: p.mov, correu: false };
+  const c = custoDeMover(p, metros);
+  // Escolher Correr no menu para um trecho que caberia em Andar.
+  if (forma === "correr" && c.usos === 1 && !c.corre) {
+    const n = Math.max(0, Math.round(metros));
+    return { pa: c.pa, mov: { vezes: vezes + 1, sobra: 2 * a + sobraAntes - n, total: 2 * a, forma: "correr" }, correu: true };
+  }
+  if (c.usos === 0) return { pa: 0, mov: { ...p.mov!, sobra: c.sobra }, correu: false };
+  return {
+    pa: c.pa,
+    mov: { vezes: vezes + c.usos, sobra: c.sobra, total: c.corre ? 2 * a : a, forma: c.corre ? "correr" : "andar" },
+    correu: c.corre,
+  };
+}
+
+// ── Transições ──────────────────────────────────────────────────────
+
+const LIMPO_NA_RODADA = { paGasto: 0, fragmentouEm: null, encerrou: false, aberto: false, reacoesGastas: 0, mov: null, correu: false } as const;
+
+function trocar(e: EstadoTrilha, id: string, f: (p: Participante) => Participante): EstadoTrilha {
+  return { ...e, participantes: e.participantes.map((p) => (p.id === id ? f(p) : p)) };
+}
+
+/** Ação confirmada: o turno abre (ou reabre), sem fechar o de ninguém. */
+function abrir(e: EstadoTrilha, id: string): EstadoTrilha {
+  return { ...trocar(e, id, (p) => ({ ...p, aberto: true, encerrou: false })), agindoId: id };
+}
+
+function fechar(e: EstadoTrilha, id: string, fragmenta = false): EstadoTrilha {
+  const p = e.participantes.find((x) => x.id === id);
+  if (!p) return e;
+  const janela: Janela = p.paGasto > PA_RAPIDO ? "lentos" : "rapidos";
+  const n = trocar(e, id, (x) => ({
+    ...x, aberto: false, encerrou: !fragmenta,
+    fragmentouEm: fragmenta ? janela : x.fragmentouEm,
+    agiuEm: x.agiuEm.includes(janela) ? x.agiuEm : [...x.agiuEm, janela],
+    // Voltar depois de fragmentar é outro turno: o deslocamento recomeça.
+    // Só encerrado, a pessoa ainda pode reabrir o MESMO turno.
+    ...(fragmenta ? { mov: null, correu: false } : {}),
+  }));
+  const abertos = n.participantes.filter((x) => x.aberto);
+  return { ...n, agindoId: n.agindoId === id ? abertos[abertos.length - 1]?.id ?? null : n.agindoId };
+}
+
+function fecharTodos(e: EstadoTrilha): EstadoTrilha {
+  return e.participantes.filter((p) => p.aberto).reduce((s, p) => fechar(s, p.id), e);
+}
+
+/** Aplica um comando. Comando sem efeito devolve o MESMO objeto. */
+export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
+  if (c.t === "lentos") return e.janela === "lentos" ? e : { ...fecharTodos(e), janela: "lentos", agindoId: null };
+  if (c.t === "rapidos") return e.janela === "rapidos" ? e : { ...e, janela: "rapidos" };
+  if (c.t === "rodada") {
+    return {
+      ...e, modo: e.modo === "emboscada" ? "combate" : e.modo, ladoSurpresa: null,
+      rodada: e.rodada + 1, janela: "rapidos", agindoId: null,
+      participantes: e.participantes.map((p) => ({ ...p, ...LIMPO_NA_RODADA, agiuEm: [] })),
+    };
+  }
+  if (c.t === "tregua") return e.modo === "tregua" ? e : { ...e, modo: "tregua" };
+  if (c.t === "retomar") return e.modo === "tregua" ? { ...e, modo: e.ladoSurpresa ? "emboscada" : "combate" } : e;
+
+  const id = alvoDoComando(c)!;
+  const p = e.participantes.find((x) => x.id === id);
+  if (!p) return e;
+  if (c.t === "restaurar") {
+    if (c.rodada !== e.rodada) return e;
+    const n = trocar(e, id, (x) => ({ ...c.participante, nome: x.nome, lado: x.lado, incapaz: x.incapaz }));
+    const agindo = c.participante.aberto ? id : e.agindoId === id ? null : e.agindoId;
+    return { ...n, agindoId: agindo ?? n.participantes.filter((x) => x.aberto).pop()?.id ?? null };
+  }
+  if (c.t === "reacoes") return trocar(e, id, (x) => ({ ...x, reacoesGastas: limitar(c.gastas, x.reacoesTotal) }));
+  // Na trégua ninguém tem turno: andar e agir não gastam nada.
+  if (e.modo === "tregua") return e;
+  if (c.t === "encerrar") return fechar(e, id);
+  if (c.t === "fragmentar") return p.fragmentouEm ? fechar(e, id) : fechar(e, id, true);
+  if (c.t === "pa") {
+    const gasto = limitar(c.gasto, p.paTotal);
+    const n = trocar(e, id, (x) => ({ ...x, paGasto: gasto }));
+    return gasto > p.paGasto ? abrir(n, id) : n;
+  }
+  if (c.t === "acao") return abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + c.pa, x.paTotal) })), id);
+  const d = deslocar(p, c.metros, c.forma);
+  return abrir(trocar(e, id, (x) => ({
+    ...x, paGasto: limitar(x.paGasto + d.pa, x.paTotal), mov: d.mov, correu: x.correu || d.correu,
+  })), id);
+}
+
+// ── Começo ──────────────────────────────────────────────────────────
+
+export interface QuemEntra {
+  id: string;
+  nome: string;
+  lado: "pj" | "pn" | "neutro";
+  incapaz?: { motivo: string } | null;
+  paTotal?: number;
+  paGasto?: number;
+  reacoesTotal?: number;
+  desloc?: number;
+}
+
+export function participanteNovo(t: QuemEntra): Participante {
+  return {
+    id: t.id, nome: t.nome, lado: t.lado === "pj" ? "pj" : "pn",
+    paTotal: Math.max(0, Math.trunc(t.paTotal ?? 3)), paGasto: Math.max(0, Math.trunc(t.paGasto ?? 0)),
+    agiuEm: [], fragmentouEm: null, encerrou: false, incapaz: t.incapaz ?? null,
+    aberto: false, reacoesTotal: Math.max(0, Math.trunc(t.reacoesTotal ?? 1)), reacoesGastas: 0,
+    desloc: Math.max(0, Math.trunc(t.desloc ?? DESLOC_PADRAO)), mov: null, correu: false,
+  };
+}
+
+export function comecarCombate(quem: readonly QuemEntra[], surpreende: Lado | null): EstadoTrilha {
+  return {
+    modo: surpreende ? "emboscada" : "combate", rodada: 1, janela: "rapidos",
+    agindoId: null, ladoSurpresa: surpreende, participantes: quem.map(participanteNovo),
+  };
+}
+
+// ── Ficha ⇄ trilha ──────────────────────────────────────────────────
+
+/**
+ * A ficha conta PA gastos e aceita negativo (o crédito do Caçador entra
+ * como PA extra). A trilha não tem negativo: o crédito aumenta o total.
+ */
+export function paDaFicha(paMax: number, paGastos: number): { paTotal: number; paGasto: number } {
+  const extra = Math.max(0, -Math.trunc(paGastos));
+  const paTotal = Math.max(0, Math.trunc(paMax)) + extra;
+  return { paTotal, paGasto: Math.min(paTotal, Math.max(0, Math.trunc(paGastos) + extra)) };
+}
+/** Volta: o total da trilha menos o PA do Ranking é o crédito. */
+export function gastosParaFicha(paMax: number, p: Pick<Participante, "paTotal" | "paGasto">): number {
+  return p.paGasto - Math.max(0, p.paTotal - Math.max(0, Math.trunc(paMax)));
+}
+
+/**
+ * A ficha mudou por fora da mesa (Console, ataque, chat): leva PA e
+ * Reações para a trilha. Gastar a mais abre o turno, como qualquer ação
+ * — menos na renovação da rodada (`abre: false`).
+ */
+export function receberDaFicha(
+  e: EstadoTrilha, id: string,
+  ficha: { paTotal: number; paGasto: number; reacoesTotal: number; reacoesGastas: number; desloc: number },
+  abre: boolean,
+): EstadoTrilha {
+  const p = e.participantes.find((x) => x.id === id);
+  if (!p) return e;
+  const reacoesGastas = limitar(ficha.reacoesGastas, ficha.reacoesTotal);
+  if (p.paTotal === ficha.paTotal && p.paGasto === ficha.paGasto && p.reacoesTotal === ficha.reacoesTotal
+    && p.reacoesGastas === reacoesGastas && p.desloc === ficha.desloc) return e;
+  const n = trocar(e, id, (x) => ({ ...x, paTotal: ficha.paTotal, paGasto: ficha.paGasto, reacoesTotal: ficha.reacoesTotal, reacoesGastas, desloc: ficha.desloc }));
+  return abre && ficha.paGasto > p.paGasto && e.modo !== "tregua" ? abrir(n, id) : n;
+}

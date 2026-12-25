@@ -32,40 +32,12 @@ import { catalogWithMarketEscalpos } from "@/lib/character/marketEscalpos";
 import { addLog } from "@/lib/table/storage";
 import type { CharacterRecord, CharacterRulesPayload } from "@/lib/character";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
-import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
-import type { TurnWindow } from "@/lib/table/turnTrack";
 
 export interface AberturaConsole {
   personagem: CharacterRecord;
   regras: CharacterRulesPayload | null;
   /** `true` quando a conta pode EDITAR a ficha (narrador dono ou controlador). */
   podeEditar: boolean;
-  /**
-   * Janela de turno do combate que a MESA está rodando agora, ou `null`
-   * fora de combate.
-   *
-   * A ficha tem regras que dependem disso — o teto de PA em Rápidos é a
-   * principal — e o valor vinha de `campaigns.turn_track`, o sistema
-   * ANTIGO de trilha (o próprio código chama assim em
-   * `_painel/feed/eventosCombate.ts`). O combate de verdade do VTT vive
-   * em `vtt_turn_tracks`, por cena. Resultado: com o combate rolando na
-   * mesa, a ficha lia `null` e as regras de janela nunca disparavam.
-   *
-   * Aqui a trilha da CENA é traduzida para o vocabulário que a ficha já
-   * entende ("rapidos" → "rapida"). Nenhum dos dois modelos é
-   * reescrito: esta é a ponte, e ela tem UM sentido só — a mesa manda,
-   * a ficha obedece.
-   */
-  janelaDeTurno: TurnWindow | null;
-}
-
-/** `vtt_turn_tracks` fala "rapidos/lentos"; a ficha fala "rapida/lenta". */
-function janelaDaTrilha(estado: unknown): TurnWindow | null {
-  if (!estado || typeof estado !== "object") return null;
-  const bruto = (estado as { janela?: unknown; modo?: unknown }).janela;
-  if (bruto === "rapidos") return "rapida";
-  if (bruto === "lentos") return "lenta";
-  return null;
 }
 
 /**
@@ -79,12 +51,9 @@ export async function abrirConsoleAction(campaignId: string, characterId: string
   const v = await exigirAcessoPainel(campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
   try {
-    const [personagem, regrasDoc, trilha] = await Promise.all([
+    const [personagem, regrasDoc] = await Promise.all([
       getCharacterForCampaign(campaignId, characterId),
       regrasDePersonagemGuardadas().catch(() => null),
-      // Best-effort: sem cena, sem combate ou sem acesso à trilha, a
-      // ficha simplesmente abre fora de combate — como abria antes.
-      lerTrilhaDaCenaAtiva(campaignId).catch(() => null),
     ]);
     if (!personagem) return { ok: false, erro: "Personagem não encontrado ou fora do seu acesso." };
     return {
@@ -96,7 +65,6 @@ export async function abrirConsoleAction(campaignId: string, characterId: string
         // personagem que controla (a RLS já garantiu a leitura), e a
         // escrita dele continua passando pela RPC restrita por coluna.
         podeEditar: true,
-        janelaDeTurno: janelaDaTrilha(trilha),
       },
     };
   } catch (e) {

@@ -46,5 +46,3 @@
 .rv-etiqueta .rv-etiqueta__tirar:hover { background: rgba(255, 138, 31, .3); color: #fff; }
 /* A névoa da cena inteira: no topo da mesa, abaixo do que já mora ali. */
 .rv-etiqueta.is-alto { position: absolute; left: calc((100% - var(--rv-painel-aberto-ocupa, 0px)) / 2); top: 38px; }
-/* Em combate, o relógio da rodada ocupa o centro do topo. */
-.rv-palco:has(.rv-rodadas) .rv-etiqueta.is-alto { top: 138px; }

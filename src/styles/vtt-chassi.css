@@ -213,8 +213,8 @@
   .rc-picker-fechar,
   .rc-arma-swap,
   .rc-arma-fechar,
-  .rv-ator-retrato,
-  .rv-ator-declara button,
+  /* Combate: canto reto em tudo; o que é chanfrado tem corte próprio (combate.css). */
+  .cbt *,
   /* O campo INTERNO da busca: a moldura é da caixa em volta
      (`.rv-pn-busca`). Chanfrado, o corte do canto inferior esquerdo
      recortava o pé do cursor de digitação, que parecia "subir". */
@@ -222,7 +222,7 @@
   /* Marcadores (`vtt.css`): o anel é redondo, e os controles da
      criação têm a geometria própria do desenho — só "Criar" é
      chanfrado, com corte proporcional à altura dele. */
-  /* Abas do painel: peças da barra de ferramentas, chanfro só no canto (trilha-compacta.css). */
+  /* Abas do painel: peças da barra de ferramentas, chanfro só no canto (barra-compacta.css). */
   .rv-aba,
   .rv-mk-anel,
   .rv-mk-tipo,
@@ -259,9 +259,7 @@
   --rv-notch: 7px;
 }
 
-.rv-rodadas-etapa { --rv-notch: 4px; }   /* 14px de altura */
 .pn-cartao-expandir { --rv-notch: 5px; } /* 21px */
-.rv-ator-agir { --rv-notch: 6px; }       /* 24px */
 .pn-chipbtn { --rv-notch: 6px; }         /* 26px */
 .rv-cena-chip { --rv-notch: 8px; }       /* 33px */
 .rv-gaveta .rv-btn { --rv-notch: 7px; }  /* 28–29px — Nova cena, Arquivo, Reagrupar */
@@ -290,12 +288,7 @@
 /* Caixas compostas só por ícone são exceção deliberada. O pictograma
    já concentra toda a leitura dentro de uma área pequena; chanfrar a
    caixa em volta reduz área útil e cria ruído. Inclui os dois trilhos,
-   controles de janela e ações quadradas de fechar/trocar.
-   O retrato do trilho de facção (`.rv-ator-retrato`) também fica fora
-   da regra acima, mas não entra aqui: ele é CIRCULAR (`vtt.css`). O
-   mesmo vale pros botõezinhos de declarar janela (`.rv-ator-declara`):
-   18px de altura, o chanfro comia o próprio glifo — ficam no raio
-   simples do `vtt.css`. */
+   controles de janela e ações quadradas de fechar/trocar. */
 .rv-ferr-btn,
 .rc-tabrail-btn,
 .rc-winbtn,

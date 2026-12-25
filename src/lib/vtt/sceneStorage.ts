@@ -288,8 +288,8 @@ export function linhaParaObjeto(o: Record<string, unknown>): ObjetoVtt {
  * Trilha de turnos persistida da cena (migration 0088), CRUA.
  *
  * `estado` fica `unknown` de propósito: as regras de combate moram em
- * `_turnos/modelo.ts` e a validação da forma em
- * `_turnos/serializacao.ts`, ambos do lado do app. Tipar aqui exigiria
+ * `features/vtt/combate/modelo.ts` e a validação da forma em
+ * `features/vtt/combate/serializacao.ts`, ambos do lado do app. Tipar aqui exigiria
  * esta camada (que é `server-only`) importar o modelo de combate de
  * dentro de `src/app/` — dependência invertida, e uma segunda cópia da
  * definição do estado só pra agradar o compilador. Storage transporta;
@@ -2106,9 +2106,8 @@ export async function removerArea(areaId: string): Promise<ResultadoEscrita> {
 /**
  * A trilha da cena ATIVA da campanha, sem carregar a cena inteira.
  *
- * Existe para o Console do Personagem: ele precisa saber em que janela
- * de turno a mesa está (o teto de PA em Rápidos depende disso) e é
- * caro demais ler tokens, terreno, marcas e áreas só para isso.
+ * Ataque e dano precisam só da rodada e de quem age; ler tokens,
+ * terreno, marcas e áreas para isso seria caro demais.
  * Devolve `null` quando não há cena, não há combate ou a RLS filtrou.
  */
 export async function lerTrilhaDaCenaAtiva(campaignId: string): Promise<unknown | null> {
@@ -2149,61 +2148,6 @@ export async function tokenDoPersonagemNaCenaAtiva(campaignId: string, character
   const linhas = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
   const alvo = linhas.find((t) => t.character_id === characterId);
   return (alvo?.id as string | undefined) ?? null;
-}
-
-/**
- * Trilha da cena ativa + quais tokens do elenco são de quem pergunta.
- *
- * Serve o dock da casca, que só tem `campaignId`. `pode_controlar` sai
- * da MESMA projeção que o mapa usa (`read_vtt_scene_tokens`) — quem
- * decide o que é "meu" continua sendo o servidor, em um lugar só.
- */
-export async function lerTrilhaDaMesa(campaignId: string): Promise<
-  {
-    sceneId: string;
-    estado: unknown;
-    revision: number;
-    tokensQueControlo: string[];
-    /** tokenId → characterId, só dos tokens que esta pessoa controla. */
-    personagemDoToken: Record<string, string>;
-  } | null
-> {
-  const client = await getScopedTableClient();
-  // O palco, não "a cena mais antiga": esta leitura é da MESA, e a mesa
-  // está onde o narrador a colocou (0111). Antes do catálogo as duas
-  // respostas coincidiam; hoje a mais antiga pode ser uma cena que
-  // ninguém está jogando.
-  const sceneIdPalco = await idDaCenaDoUsuario(campaignId);
-  if (!sceneIdPalco) return null;
-  const sceneId = sceneIdPalco;
-
-  const [trilhaRes, tokensRes] = await Promise.all([
-    client.from("vtt_turn_tracks").select("estado, revision").eq("scene_id", sceneId).maybeSingle(),
-    client.rpc("read_vtt_scene_tokens", { p_scene_id: sceneId }),
-  ]);
-
-  const meus = (Array.isArray(tokensRes.data) ? (tokensRes.data as Record<string, unknown>[]) : [])
-    .filter((t) => t.pode_controlar === true);
-  const tokensQueControlo = meus.map((t) => t.id as string);
-  // O elenco do combate é feito de TOKENS, mas os cards da Mesa são de
-  // PERSONAGENS. Esta ponte evita que cada tela refaça a tradução — e
-  // ela só existe para os tokens de quem pergunta, porque a projeção
-  // só devolve `character_id` a quem controla.
-  const personagemDoToken: Record<string, string> = {};
-  for (const t of meus) {
-    if (typeof t.character_id === "string") personagemDoToken[t.id as string] = t.character_id;
-  }
-
-  // Sem combate a cena ainda existe — e o dock precisa saber disso pra
-  // oferecer "Iniciar rodada" em vez de sumir.
-  if (!trilhaRes.data) return { sceneId, estado: null, revision: 0, tokensQueControlo, personagemDoToken };
-  return {
-    sceneId,
-    estado: trilhaRes.data.estado as unknown,
-    revision: trilhaRes.data.revision as number,
-    tokensQueControlo,
-    personagemDoToken,
-  };
 }
 
 /**

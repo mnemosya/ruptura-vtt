@@ -66,7 +66,7 @@ export function aggregateRealtimeStatus(statuses: RealtimeStatus[]): RealtimeSta
   return "connecting";
 }
 
-/** Canais de SESSÃO: a campanha e o log da mesa. (A trilha de turnos tem canal próprio — `subscribeToTrilhaDaMesa`.) */
+/** Canais de SESSÃO: a campanha e o log da mesa. */
 export function useCampaignSessionRealtime(
   campaignId: string | null,
   callbacks: CampaignSessionRealtimeCallbacks,

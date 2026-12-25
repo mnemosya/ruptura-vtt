@@ -26,7 +26,6 @@ import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { listCharactersForNarratorCampaign } from "@/lib/character/storage";
 import { addLog } from "@/lib/table/storage";
 import { lerVisibilidade, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
-import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
 import { abrirCena, abrirMinhaCena, type CenaAberta } from "./cargaCena";
 import {
@@ -54,8 +53,6 @@ import {
   moverCenaParaPasta,
   carregarObjetosDaCena,
   carregarTrilha,
-  iniciarTrilha,
-  atualizarTrilha,
   encerrarTrilha,
   criarObjeto,
   removerObjeto,
@@ -104,7 +101,6 @@ import {
   type TipoMarca,
   type TipoTerreno,
   type TokenVtt,
-  lerTrilhaDaMesa,
   definirCamadasDaCena,
   definirConfigDaCena,
   type CenaVtt,
@@ -1205,45 +1201,8 @@ export async function removerAreaAction(params: { campaignId: string; areaId: st
 }
 
 // ─────────────────────────────────────────────────────────────────
-// Rodadas (trilha de turnos) — migration 0088
-//
-// Estas quatro actions transportam o estado sem interpretá-lo: o
-// `estado` é `unknown` de ponta a ponta, validado por
-// `_turnos/serializacao.ts` no cliente e autorizado pelas RPCs no
-// servidor. Nenhuma regra de combate atravessa esta fronteira.
+// Combate — ler e encerrar. As jogadas gravam em `combateActions.ts`.
 // ─────────────────────────────────────────────────────────────────
-
-/**
- * A trilha da mesa para quem está FORA do VTT.
- *
- * O dock da casca vive em toda rota da campanha e não tem cena, nem
- * tokens, nem `sceneId` — só o `campaignId`. Esta ação resolve a cena
- * ativa, devolve a trilha e, junto, quais tokens do elenco são DESTA
- * pessoa (`pode_controlar`, decidido pelo servidor na projeção). É o
- * que permite o dock dizer "sua vez" sem reimplementar autorização no
- * cliente.
- *
- * Uma ação só porque as três coisas são inúteis separadas: trilha sem
- * cena não abre, e trilha sem controle não sabe de quem é a vez.
- */
-export async function lerTrilhaDaMesaAction(campaignId: string): Promise<
-  ResultadoAcao<{
-    sceneId: string;
-    estado: unknown;
-    revision: number;
-    tokensQueControlo: string[];
-    personagemDoToken: Record<string, string>;
-  } | null>
-> {
-  const v = await exigirAcesso(campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  try {
-    const dados = await lerTrilhaDaMesa(campaignId);
-    return { ok: true, dados };
-  } catch (e) {
-    return { ok: false, erro: e instanceof Error ? e.message : "Falha ao ler as rodadas." };
-  }
-}
 
 export async function lerTrilhaAction(
   campaignId: string,
@@ -1277,110 +1236,6 @@ async function registrarEventosDaTrilha(campaignId: string, antes: unknown, depo
     for (const evento of eventos) {
       await addLog({ campaignId, type: "combate_vtt", visibility: "public", payload: payloadDoEvento(evento) });
     }
-  } catch {
-    // Ver a nota acima.
-  }
-}
-
-export async function iniciarTrilhaAction(params: {
-  campaignId: string;
-  sceneId: string;
-  estado: unknown;
-}): Promise<ResultadoAcao<TrilhaPersistida | null>> {
-  const v = await exigirAcesso(params.campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  const anterior = await carregarTrilha(params.sceneId).catch(() => null);
-  const r = await iniciarTrilha({ sceneId: params.sceneId, estado: params.estado });
-  if (r.ok) {
-    await registrarEventosDaTrilha(params.campaignId, anterior?.estado ?? null, params.estado);
-    // A primeira rodada do combate começa com PA e Reações cheios na ficha.
-    await renovarFichasDaTrilha(params.campaignId, params.sceneId, params.estado);
-  }
-  return r.ok ? { ok: true, dados: r.trilha ?? null } : { ok: false, erro: r.erro };
-}
-
-export async function atualizarTrilhaAction(params: {
-  campaignId: string;
-  sceneId: string;
-  estado: unknown;
-  revisionEsperada: number;
-}): Promise<ResultadoAcao<TrilhaPersistida | null>> {
-  const v = await exigirAcesso(params.campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  // Lê o estado ANTERIOR antes de gravar — é a única forma de saber o
-  // que MUDOU e emitir evento semântico em vez de despejar a trilha.
-  const anterior = await carregarTrilha(params.sceneId).catch(() => null);
-  // CONDUZIR a rodada (trocar de janela, avançar de rodada) é do
-  // narrador. O jogador grava a trilha também — agir e declarar pelos
-  // próprios personagens são escritas dele —, então a recusa não pode
-  // ser "jogador não escreve": é "jogador não mexe no relógio".
-  if (v.acesso?.role !== "narrator" && anterior?.estado) {
-    const antes = anterior.estado as { rodada?: unknown; janela?: unknown };
-    const depois = (params.estado ?? {}) as { rodada?: unknown; janela?: unknown };
-    if (antes.rodada !== depois.rodada || antes.janela !== depois.janela) {
-      return { ok: false, erro: "Só o narrador pode avançar a janela ou a rodada." };
-    }
-    // ATIVAÇÃO: abrir (Agir) ou fechar (Concluir/Passar/Cancelar) o turno
-    // de alguém só vale pra token de personagem que ele EDITA. Sem isto,
-    // o jogador cancelava o Agir de qualquer um — inclusive do narrador.
-    const agindoAntes = (anterior.estado as { agindoId?: string | null }).agindoId ?? null;
-    const agindoDepois = (params.estado as { agindoId?: string | null } | null)?.agindoId ?? null;
-    if (agindoAntes !== agindoDepois) {
-      const tocados = [agindoAntes, agindoDepois].filter((id): id is string => !!id);
-      const meus = await tokensQueControlo(params.campaignId, params.sceneId);
-      if (tocados.some((id) => !meus.has(id))) {
-        return { ok: false, erro: "Você só pode agir pelos personagens que controla." };
-      }
-    }
-  }
-  const r = await atualizarTrilha({
-    sceneId: params.sceneId, estado: params.estado, revisionEsperada: params.revisionEsperada,
-  });
-  if (r.ok) {
-    await registrarEventosDaTrilha(params.campaignId, anterior?.estado ?? null, params.estado);
-    // Marcações com prazo vencem AQUI, no servidor, junto da transição
-    // que as vence — assim somem no mesmo instante pra mesa inteira.
-    // Best-effort: a trilha já foi persistida, e falhar a limpeza não
-    // pode desfazer o avanço da rodada.
-    const rodada = rodadaDaTrilha(params.estado);
-    if (rodada !== null && rodada !== rodadaDaTrilha(anterior?.estado ?? null)) {
-      await expirarMarcasDaCena({ sceneId: params.sceneId, rodadaAtual: rodada, combateEncerrado: false }).catch(() => 0);
-    }
-    // Rodada nova: o PA da ficha renova junto. Só pra frente — voltar
-    // a rodada (correção do narrador) não devolve PA a ninguém.
-    const rodadaAnterior = rodadaDaTrilha(anterior?.estado ?? null);
-    if (rodada !== null && rodadaAnterior !== null && rodada > rodadaAnterior) {
-      await renovarFichasDaTrilha(params.campaignId, params.sceneId, params.estado);
-    }
-  }
-  return r.ok ? { ok: true, dados: r.trilha ?? null } : { ok: false, erro: r.erro };
-}
-
-/** Ids dos tokens da cena ligados a personagens que a conta logada EDITA (o id do participante da trilha é o do token). */
-async function tokensQueControlo(campaignId: string, sceneId: string): Promise<Set<string>> {
-  const personagens = await fetchControlledCharacterIdsStrict(campaignId);
-  if (personagens.length === 0) return new Set();
-  const client = await getScopedTableClient();
-  const { data } = await client.from("vtt_tokens").select("id").eq("scene_id", sceneId).in("character_id", personagens);
-  return new Set(((data as { id: string }[] | null) ?? []).map((t) => t.id));
-}
-
-/**
- * Renova PA/Reações nas fichas dos personagens da trilha (os ids dos
- * participantes são ids de token). Best-effort: a trilha já foi gravada.
- */
-async function renovarFichasDaTrilha(campaignId: string, sceneId: string, estado: unknown): Promise<void> {
-  try {
-    const rodada = rodadaDaTrilha(estado);
-    const participantes = (estado as { participantes?: { id?: unknown }[] } | null)?.participantes ?? [];
-    const tokenIds = participantes.map((p) => p.id).filter((id): id is string => typeof id === "string");
-    if (rodada === null || tokenIds.length === 0) return;
-    const client = await getScopedTableClient();
-    const { data } = await client.from("vtt_tokens").select("character_id").eq("scene_id", sceneId).in("id", tokenIds);
-    const characterIds = ((data as { character_id: string | null }[] | null) ?? [])
-      .map((t) => t.character_id)
-      .filter((id): id is string => !!id);
-    await renovarRecursosDaRodadaVtt({ campaignId, characterIds, rodada });
   } catch {
     // Ver a nota acima.
   }

@@ -249,7 +249,7 @@ export function resolverPosicaoEdicaoRapida(
 
 /** Seletores dos elementos reais que o lápis nunca pode cobrir — lidos ao vivo do DOM a cada reposicionamento. Os OUTROS botões de edição rápida entram à parte (ver `resolverPosicoesEdicaoRapidas`): cada um é obstáculo dos demais, nunca de si mesmo. */
 const SELETORES_OBSTACULO_PRIORITARIO = [".rv-area-acoes-flutuantes"];
-const SELETORES_OBSTACULO_SECUNDARIO = [".rv-painel", ".rv-flutuante", ".rv-rodadas", ".rv-faccao", ".rv-ferramentas", ".rv-area-compacta", ".rv-area-compacta__config"];
+const SELETORES_OBSTACULO_SECUNDARIO = [".rv-painel", ".rv-flutuante", ".cbt .lnv", ".cbt .tr", ".rv-ferramentas", ".rv-area-compacta", ".rv-area-compacta__config"];
 
 function coletarObstaculosDoAmbiente(): RetanguloObstaculo[] {
   const obstaculos: RetanguloObstaculo[] = [];

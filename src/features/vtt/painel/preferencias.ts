@@ -3,7 +3,7 @@
  * está aberto ou recolhido, e a largura escolhida.
  *
  * Mesmo padrão (e mesmas garantias) de
- * `_ferramentas/areasPreferencias.ts` e `_turnos/rodadasPreferencias.ts`:
+ * `ferramentas/areasPreferencias.ts`:
  * `localStorage`, chave versionada por USUÁRIO e CAMPANHA, leitura
  * tolerante campo a campo, escrita que nunca derruba a mesa se o
  * storage estiver cheio ou desabilitado (aba anônima).

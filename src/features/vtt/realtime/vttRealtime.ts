@@ -58,7 +58,7 @@ export type EventoArea =
  * Trilha de turnos iniciada/avançada/encerrada (migration 0088).
  *
  * O `estado` viaja CRU (`unknown`): quem recebe valida com
- * `_turnos/serializacao.ts`, o mesmo validador da leitura persistida —
+ * `combate/serializacao.ts`, o mesmo validador da leitura persistida —
  * um payload de realtime não é mais confiável que uma linha lida, e
  * ter duas portas de entrada com validações diferentes é como estados
  * impossíveis nascem. `encerrada` é o DELETE: os trilhos somem pra
@@ -967,51 +967,6 @@ export function subscribeToVttAreasChanged(params: {
     .subscribe();
 
   return () => { client.removeChannel(channel); };
-}
-
-/**
- * Assinatura SÓ da trilha de turnos — para quem está fora do VTT.
- *
- * O dock da casca precisa do combate ao vivo em qualquer rota da
- * campanha, e `subscribeToVttScene` não serve: ela exige os sete
- * manipuladores da cena inteira e usa o canal `:vtt`, que o VTT já
- * ocupa. Duas inscrições no MESMO canal, do mesmo cliente, é onde
- * supabase-js começa a devolver evento pra um e não pro outro — por
- * isso esta tem canal próprio.
- *
- * Mesma disciplina da irmã: o `estado` viaja CRU e quem recebe valida
- * com `_turnos/serializacao.ts`. Um payload de realtime não é mais
- * confiável que uma linha lida.
- */
-export function subscribeToTrilhaDaMesa(params: {
-  campaignId: string;
-  sceneId: string;
-  onTrilha: (e: EventoTrilha) => void;
-}): () => void {
-  const client = getBrowserSupabaseClient();
-  if (!client) return () => {};
-
-  const channel: RealtimeChannel = client
-    .channel(`campaign:${params.campaignId}:trilha`)
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "vtt_turn_tracks", filter: `campaign_id=eq.${params.campaignId}` },
-      (payload) => {
-        const novo = payload.new as Record<string, unknown> | null;
-        const velho = payload.old as Record<string, unknown> | null;
-        if (payload.eventType === "DELETE") {
-          // `replica identity full` (0088) é o que traz `scene_id` no "old".
-          if (velho?.scene_id === params.sceneId) params.onTrilha({ tipo: "encerrada" });
-          return;
-        }
-        if (novo && novo.scene_id === params.sceneId) {
-          params.onTrilha({ tipo: "estado", estado: novo.estado as unknown, revision: novo.revision as number });
-        }
-      },
-    )
-    .subscribe();
-
-  return () => { void client.removeChannel(channel); };
 }
 
 /**

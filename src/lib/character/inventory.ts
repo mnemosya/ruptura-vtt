@@ -218,6 +218,19 @@ function usosDoItem(raw: Record<string, unknown>, estatisticas: Record<string, u
   return raw.categoria === "explosivo" || raw.categoria === "vertina" ? 1 : null;
 }
 
+/** Os explosivos trazem o PA só na tabela do livro, como texto ("2"). */
+function paDaTabela(estatisticas: Record<string, unknown> | null | undefined): number | null {
+  const pa = asRecord(estatisticas?.campos_tabela)?.PA;
+  return typeof pa === "string" && /^\d+$/.test(pa.trim()) ? Number(pa) : null;
+}
+
+/** Nas granadas o alcance do arremesso está só na descrição: "**Alcance:** 10 metros". */
+function arremessoDaDescricao(raw: Record<string, unknown>): number | null {
+  if (raw.categoria !== "explosivo") return null;
+  const n = /\bAlcance:\**\s*(\d+)\s*(?:m\b|metros)/i.exec([raw.descricao_longa, raw.descricao_curta].filter((t) => typeof t === "string").join("\n"));
+  return n ? Number(n[1]) : null;
+}
+
 export function normalizeItemContent(raw: Record<string, unknown>): ItemContent {
   raw = normalizeMarketTechnicalFields(raw).raw;
   const estatisticas = asRecord(raw.estatisticas);
@@ -277,10 +290,10 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
     subtiposDanoPossiveis: asStringArray(estatisticas?.subtipos_dano_possiveis),
     periciaAtaque: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
     atributoAtaque: typeof estatisticas?.soma_atributo === "string" ? estatisticas.soma_atributo : null,
-    custoPaUso: typeof estatisticas?.custo_pa === "number" ? estatisticas.custo_pa : null,
+    custoPaUso: typeof estatisticas?.custo_pa === "number" ? estatisticas.custo_pa : paDaTabela(estatisticas),
     custoPaUsoTexto: typeof estatisticas?.custo_pa === "string" ? estatisticas.custo_pa : null,
     areaMetros: typeof estatisticas?.area_m === "number" ? estatisticas.area_m : null,
-    alcanceArremessoMetros: typeof estatisticas?.alcance_arremesso_m === "number" ? estatisticas.alcance_arremesso_m : null,
+    alcanceArremessoMetros: typeof estatisticas?.alcance_arremesso_m === "number" ? estatisticas.alcance_arremesso_m : arremessoDaDescricao(raw),
     alcance: (() => {
       const bruto = estatisticas?.alcance as Record<string, unknown> | undefined;
       if (!bruto || typeof bruto !== "object" || typeof bruto.tipo !== "string") return null;

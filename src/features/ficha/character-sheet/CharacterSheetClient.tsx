@@ -305,13 +305,6 @@ interface Props {
   initialCampaignId: string | null;
   initialCharacterId: string | null;
   /**
-   * Janela de turno do combate que a MESA está rodando, quando a ficha
-   * é aberta de dentro dela. `undefined` fora da mesa (rota `/ficha`
-   * direta, `/dev/character-sheet`), onde o valor antigo — vindo de
-   * `campaigns.turn_track` — continua valendo.
-   */
-  janelaDeTurno?: TurnWindow | null;
-  /**
    * "dev" (`/dev/character-sheet`) mantém todo o comportamento de
    * diagnóstico (lista global de personagens, seletor livre de mesa, aba
    * Debug). "product" (`/ficha`) exige que `initialCampaignId`/
@@ -390,7 +383,6 @@ export default function CharacterSheetClient({
   companionModelsError,
   initialCampaignId,
   initialCharacterId,
-  janelaDeTurno,
   mode,
   initialTab,
   comandoAberto,
@@ -713,16 +705,6 @@ export default function CharacterSheetClient({
     const d = computeDerivedStats(aliado.atributos, regras, aliado.mana_bonus_ruptura ?? 0, characterDerivedFormulas(aliado));
     return { pvMax: d.pv_max, peMax: d.pe_max };
   };
-  // Janela atual da trilha de turnos (checkpoint pós-v0.94, fase 1;
-  // achado da rodada de consolidação — sem isto, `buildActionConsoleItems`/
-  // `executeActionOnCharacter` nunca recebiam a janela real, então o
-  // bloqueio de PA>2 em Rápidos nunca disparava de verdade na ficha).
-  // Janela de turno: fonte ÚNICA, `vtt_turn_tracks`, entregue por quem
-  // abriu a ficha (`janelaDeTurno`). A leitura antiga era
-  // `campaigns.turn_track` via `mesas` — outro sistema de combate, que
-  // o VTT nunca escreveu e que em modo product era sempre `[]`: as
-  // regras de janela (teto de PA em Rápidos) nunca disparavam.
-  const currentTurnWindow = janelaDeTurno ?? null;
   const reactionAvailability = useMemo(
     () => getReactionAvailability(character, derivados.reacoes_por_rodada, reactionRules),
     [character, derivados.reacoes_por_rodada, reactionRules],
@@ -744,7 +726,7 @@ export default function CharacterSheetClient({
         regras?.pericias.map((pericia) => pericia.id) ?? [],
         reactionRules,
         { items: itemsIniciais, properties: propertiesIniciais, runes: runesIniciais },
-        currentTurnWindow,
+        null,
         false,
         activeEffects,
       ),
@@ -760,7 +742,6 @@ export default function CharacterSheetClient({
       propertiesIniciais,
       runesIniciais,
       activeEffects,
-      currentTurnWindow,
     ],
   );
 
@@ -3698,7 +3679,7 @@ export default function CharacterSheetClient({
       regras?.pericias.map((pericia) => pericia.id) ?? [],
       reactionRules,
       { items: itemsIniciais, properties: propertiesIniciais, runes: runesIniciais },
-      currentTurnWindow,
+      null,
       false,
       activeEffects,
     );
@@ -3754,7 +3735,7 @@ export default function CharacterSheetClient({
       derivados.reacoes_por_rodada,
       nowIso,
       reactionRules,
-      currentTurnWindow,
+      null,
       false,
       activeEffects,
       opcaoInteracao,

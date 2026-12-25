@@ -20,7 +20,7 @@ import { lerDesafiosAction } from "../acoes/desafioActions";
 import { lerLanternasAction } from "../acoes/luzActions";
 import { lerExploradoAction, lerParedesAction } from "../acoes/paredeActions";
 import {
-  lerCenaAction, lerTrilhaDaMesaAction, listarPersonagensAction, obterControleAction, obterUsuarioAtualAction,
+  lerCenaAction, listarPersonagensAction, obterControleAction, obterUsuarioAtualAction,
 } from "../acoes/sceneActions";
 import { lerTempoCampanhaAction } from "../acoes/tempoActions";
 import { lerTramasAction } from "../acoes/tramaActions";
@@ -33,7 +33,6 @@ export const LEITURAS = {
   usuario: () => obterUsuarioAtualAction(),
   controle: (campaignId: string) => obterControleAction(campaignId),
   personagens: (campaignId: string) => listarPersonagensAction(campaignId),
-  trilha: (campaignId: string) => lerTrilhaDaMesaAction(campaignId),
   tempo: (campaignId: string) => lerTempoCampanhaAction(campaignId),
   marcadores: (campaignId: string) => lerMarcadoresAction(campaignId),
   chat: (campaignId: string) => lerContextoChatAction(campaignId),

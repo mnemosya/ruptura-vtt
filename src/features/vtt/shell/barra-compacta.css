@@ -4,140 +4,9 @@
 :root[data-tema="forja"] .rv-mesa > .rv-palco {
   background: radial-gradient(circle,rgba(0,212,255,.07) 1px,transparent 1.5px) 0 0 / 22px 22px,#0a151e;
 }
-.rv-palco .rv-rodadas,
-:root[data-tema="forja"] .rv-palco .rv-rodadas {
-  left: calc((100% - var(--rv-painel-aberto-ocupa,0px)) / 2); top: 14px; width: auto; max-width: calc(100% - var(--rv-painel-aberto-ocupa,0px) - 420px);
-  min-height: 62px; padding: 0; border: 0; border-radius: 0;
-  background: transparent;
-  clip-path: polygon(14px 0,calc(100% - 14px) 0,100% 100%,0 100%);
-  box-shadow: none; text-align: left;
-}
-.rv-palco .rv-rodadas::before { display: none; }
-.rv-palco .rv-rodadas-nucleo { flex-direction: row; align-items: stretch; width: auto; gap: 0; }
-.rv-palco .rv-rodadas-rodada {
-  min-width: 80px; padding: 6px 22px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 0;
-  color: #7f95b3; font: 400 8px var(--font-mono),monospace;
-  letter-spacing: .2em;
-}
-.rv-palco .rv-rodadas-rodada strong {
-  color: #cfeff4; font: 600 34px/.85 var(--font-teko),sans-serif;
-  letter-spacing: 0;
-}
-.rv-palco .rv-rodadas-modo { font-size: 7px; letter-spacing: .05em; white-space: nowrap; }
-.rv-palco .rv-rodadas-trilha {
-  width: auto; margin: 0; padding: 0 14px; display: flex; align-items: center;
-  gap: 4px; border-left: 1px solid rgba(0,212,255,.2);
-}
-.rv-palco .rv-rodadas-etapa {
-  display: grid; place-items: center; width: auto; height: 26px;
-  padding: 6px 12px; border: 1px solid rgba(127,149,179,.3);
-  background: transparent; color: #7f95b3;
-  font: 800 11px/1 var(--font-oxanium),sans-serif;
-  letter-spacing: .16em; white-space: nowrap;
-  transition: background .25s ease,color .25s ease,border-color .25s ease;
-}
-.rv-palco .rv-rodadas-etapa::after { display: none; }
-.rv-palco .rv-rodadas-etapa[data-destino="rapidos"] { border-color: #00d4ff; color: #00d4ff; }
-.rv-palco .rv-rodadas-etapa[data-destino="lentos"] { border-color: #f5a200; color: #f5a200; }
-.rv-palco .rv-rodadas-etapa[aria-current="step"][data-destino="rapidos"] { background: #00d4ff; color: #06121c; }
-.rv-palco .rv-rodadas-etapa[aria-current="step"][data-destino="lentos"] { background: #f5a200; color: #06121c; }
-.rv-palco .rv-rodadas-etapa:not([aria-current]):hover { filter: brightness(1.15); background: rgba(127,149,179,.1); }
-.rv-palco .rv-rodadas-teto {
-  min-width: 70px; padding: 0 16px; display: flex; flex-direction: column;
-  justify-content: center; border-left: 1px solid rgba(0,212,255,.2);
-  color: #7f95b3; font: 400 8px var(--font-mono),monospace;
-  letter-spacing: .2em;
-}
-.rv-palco .rv-rodadas-teto strong { color: #cfeff4; font: 600 24px/.9 var(--font-teko),sans-serif; letter-spacing: 0; }
-
-.rv-palco .rv-faccao,
-:root[data-tema="forja"] .rv-palco .rv-faccao {
-  top: 96px; bottom: 85px; width: 58px; min-width: 58px; max-width: 58px;
-  gap: 5px; align-items: stretch;
-}
-.rv-palco .rv-faccao--pj,
-:root[data-tema="forja"] .rv-palco .rv-faccao--pj { left: 14px; }
-.rv-palco .rv-faccao--pn { right: 14px; translate: calc(-1 * var(--rv-painel-aberto-ocupa,0px)) 0; }
-.rv-palco .rv-faccao-cab { min-height: 11px; padding: 0; gap: 4px; justify-content: flex-start; }
-.rv-palco .rv-faccao--pn .rv-faccao-cab { flex-direction: row; justify-content: flex-end; }
-.rv-palco .rv-faccao-nome {
-  color: #00d4ff; font: 700 9px var(--font-mono),monospace;
-  letter-spacing: .2em; white-space: nowrap;
-}
-.rv-palco .rv-faccao--pn .rv-faccao-nome { color: #ff6b7d; }
-.rv-palco .rv-faccao-vez {
-  position: absolute; left: 0; top: -2px; transform: translateX(calc(-100% - 6px));
-  padding: 1px 4px; background: #00d4ff; color: #06121c;
-  font: 700 7px var(--font-mono),monospace; white-space: nowrap;
-}
-.rv-palco .rv-faccao--pn .rv-faccao-vez { left: auto; right: 0; transform: translateX(calc(100% + 6px)); background: #ff6b7d; }
-.rv-palco .rv-faccao-conta,.rv-palco .rv-faccao-espinha { display: none; }
-.rv-palco .rv-faccao-lista,.rv-palco .rv-faccao--pn .rv-faccao-lista {
-  width: 58px; box-sizing: content-box; gap: 5px; align-items: stretch;
-  overflow-x: hidden; overflow-y: auto;
-}
-.rv-palco .rv-faccao--pj .rv-faccao-lista { margin: -4px -6px 0 -10px; padding: 6px 6px 0 10px; }
-.rv-palco .rv-faccao--pn .rv-faccao-lista { margin: -4px -10px 0 -6px; padding: 6px 10px 0 6px; }
-.rv-palco .rv-ator,.rv-palco .rv-faccao--pn .rv-ator {
-  display: flex; flex-direction: column; align-items: stretch; gap: 0;
-  width: 58px; padding: 0; border-radius: 0; direction: ltr;
-  transition: opacity .3s ease,transform .2s ease,filter .2s ease;
-}
 /* Hover só clareia. A trilha é varrida pelo cursor o tempo todo; o
    retrato escorregando 3px a cada passada lia como atraso, não como
    resposta. */
-.rv-palco .rv-ator:hover { filter: brightness(1.12); }
-.rv-palco .rv-ator[data-situacao="agindo"] { box-shadow: 0 0 10px rgba(0,212,255,.35); }
-.rv-palco .rv-faccao--pn .rv-ator[data-situacao="agindo"] { box-shadow: 0 0 10px rgba(255,107,125,.35); }
-.rv-palco .rv-ator-retrato-caixa { width: 58px; height: 58px; }
-.rv-palco .rv-ator .rv-ator-retrato {
-  position: relative; width: 58px; height: 58px; overflow: hidden;
-  display: block; border: 0; border-left: 3px solid var(--rv-vertente-cor,#6b7f8c);
-  border-radius: 0 !important; corner-shape: round !important;
-  background: #06121c; box-shadow: none; transform: none;
-}
-.rv-palco .rv-faccao--pn .rv-ator .rv-ator-retrato { border-left: 0; border-right: 3px solid var(--rv-vertente-cor,#6b7f8c); }
-.rv-palco .rv-ator .rv-ator-retrato img { width: 100%; height: 100%; border-radius: 0; object-fit: cover; }
-.rv-palco .rv-ator-sigla { position: absolute; inset: 0; display: grid; place-items: center; }
-.rv-palco .rv-ator-retrato-sombra { position: absolute; inset: 0; background: linear-gradient(0deg,rgba(6,18,28,.95),transparent 55%); pointer-events: none; }
-.rv-palco .rv-ator-condicoes { position: absolute; right: 2px; top: 2px; display: flex; gap: 2px; }
-.rv-palco .rv-ator-condicoes span { width: 13px; height: 13px; display: grid; place-items: center; background: rgba(6,18,28,.9); border: 1px solid #ff6b7d; color: #ff6b7d; font: 700 7px var(--font-mono),monospace; }
-.rv-palco .rv-ator-pa { position: absolute; left: 4px; bottom: 9px; color: #cfeff4; font: 700 10px var(--font-mono),monospace; }
-.rv-palco .rv-faccao--pn .rv-ator-pa { left: auto; right: 4px; }
-.rv-palco .rv-ator-vitais { position: absolute; left: 3px; right: 3px; bottom: 3px; display: flex; flex-direction: column; gap: 2px; }
-.rv-palco .rv-ator-vital { height: 2px; background: rgba(127,149,179,.25); }
-.rv-palco .rv-ator-vital span { display: block; height: 100%; background: #22d3aa; }
-.rv-palco .rv-ator-vital--pe span { background: #c48bff; }
-.rv-palco .rv-ator[data-sel="true"] .rv-ator-retrato { outline: 1px solid rgba(207,239,244,.55); outline-offset: -2px; }
-.rv-palco .rv-ator-marca { left: auto; right: 2px; top: 2px; width: 13px; height: 13px; border-radius: 0; box-shadow: none; }
-.rv-palco .rv-ator-frag { right: 1px; top: 1px; bottom: auto; width: 13px; min-width: 13px; height: 13px; padding: 0; border-radius: 0; box-shadow: none; font-size: 7px; }
-.rv-palco .rv-ator-retrato-caixa .rv-ator-cancelar { top: 1px; left: 1px; width: 13px; height: 13px; border-radius: 0 !important; box-shadow: none; }
-.rv-palco .rv-ator-acoes { width: 58px; gap: 2px; }
-.rv-palco .rv-ator .rv-ator-agir {
-  width: 58px; min-height: 16px; margin-top: 2px; padding: 2px 0;
-  border: 1px solid #00d4ff; border-radius: 0;
-  background: #00d4ff; color: #06121c;
-  font: 800 10px/1 var(--font-oxanium),sans-serif; letter-spacing: .12em;
-}
-.rv-palco .rv-faccao--pn .rv-ator .rv-ator-agir { border-color: #ff6b7d; background: #ff6b7d; color: #06121c; }
-.rv-palco .rv-ator .rv-ator-agir:disabled { background: rgba(6,18,28,.9); color: #7f95b3; opacity: .55; }
-.rv-palco .rv-ator-declara { gap: 2px; }
-.rv-palco .rv-ator-declara button { height: 15px; padding: 0; border-radius: 0; font: 700 9px var(--font-mono),monospace; }
-.rv-palco .rv-ator-resolucao { flex-direction: column; gap: 2px; }
-.rv-palco .rv-faccao--pn .rv-ator-resolucao { flex-direction: column; }
-.rv-palco .rv-ator-passar { min-height: 15px; padding: 0; border-radius: 0; font: 700 9px var(--font-oxanium),sans-serif; }
-@media (max-width: 800px) {
-  :root[data-tema="forja"] .rv-palco .rv-rodadas { top: 8px; max-width: calc(100% - var(--rv-painel-aberto-ocupa,0px) - 140px); min-height: 48px; }
-  .rv-palco .rv-rodadas-rodada { min-width: 48px; padding: 4px 8px; }
-  .rv-palco .rv-rodadas-trilha { padding: 0 5px; }
-  .rv-palco .rv-rodadas-etapa { padding: 5px 4px; font-size: 8px; }
-  .rv-palco .rv-rodadas-teto { min-width: 44px; padding: 0 5px; }
-  .rv-palco .rv-faccao,:root[data-tema="forja"] .rv-palco .rv-faccao { top: 70px; bottom: 130px; }
-  .rv-palco .rv-faccao--pj,:root[data-tema="forja"] .rv-palco .rv-faccao--pj { left: 5px; }
-  .rv-palco .rv-faccao--pn { right: 5px; }
-}
-@media (prefers-reduced-motion: reduce) { .rv-palco .rv-ator { transition: none; } }
 
 /* Cena no topo esquerdo, como no board. A cena continua abrindo o
    catálogo pelo mesmo botão do VTT. */
@@ -150,7 +19,6 @@
   color: #00d4ff; font: 700 10px var(--font-mono),monospace;
   letter-spacing: .22em;
 }
-:root[data-tema="forja"] .rv-palco:has(.rv-rodadas) .rv-contexto { max-width: min(360px,calc(50% - 220px)); }
 :root[data-tema="forja"] .rv-palco .rv-contexto-modo[data-combate="true"] { color: #ff6b7d; }
 :root[data-tema="forja"] .rv-palco .rv-contexto .rv-tempo-chip.rv-tempo-chip {
   margin-top: 0; min-height: 32px; padding: 5px 8px 7px; border: 0;
@@ -208,7 +76,6 @@
 }
 @media (max-width: 800px) {
   :root[data-tema="forja"] .rv-palco .rv-contexto { left: 8px; top: 65px; max-width: calc(100% - 80px); }
-  :root[data-tema="forja"] .rv-palco:has(.rv-rodadas) .rv-contexto { max-width: calc(100% - var(--rv-painel-aberto-ocupa,0px) - 80px); }
   :root[data-tema="forja"] .rv-palco .rv-contexto-cena__nome { font-size: 25px; }
   .rv-palco .rv-mk-faixa,.rv-palco .rv-mk-faixa[data-combate] { left: 8px; bottom: 140px; max-width: calc(100% - 16px); overflow-x: auto; }
 }
