@@ -1,12 +1,12 @@
 # Estudo: o combate na mesa
 
-24/12/2026. Só estudo: nada mudou no VTT nem no banco.
+24/12/2026, com as magias de nível 1 em 25/12/2026. Só estudo: nada mudou no VTT nem no banco.
 
 Regras usadas, todas do livro 1.5: [21. Combate](https://app.notion.com/p/4310a136355281fcb479dc4d6f54bf7b), [11. Rolando os Dados](https://app.notion.com/p/4310a13635528164b0f9ce9c773f6746), [14. Dano, Proteção e Recuperação](https://app.notion.com/p/4310a136355281a384a5eec8b5dbe35b), [17. Conflitos Sociais](https://app.notion.com/p/4310a13635528142bd52e4259c2d951a), [18. Investigação](https://app.notion.com/p/4310a1363552811b8dc5e8d78d991e54), [06. Magia e Vertentes](https://app.notion.com/p/4310a136355281328f2bf0554d3d2e79), [23. Arsenal](https://app.notion.com/p/4310a13635528151b7b0ec84b7d59a5e) e [28. Farmácia e Vertinas](https://app.notion.com/p/4310a136355281378b4acdc4c701bdf5).
 
 O combate que já existe no VTT ficou fora do estudo, como a autora pediu.
 
-**Pranchetas:** [Combate na mesa](https://claude.ai/artifact/8HPP2V9koMKnVRwhNay1KP), com 83 telas clicáveis. A direção D foi escolhida e revista em 24/12/2026; A, B e C ficaram como estavam.
+**Pranchetas:** [Combate na mesa](https://claude.ai/artifact/8HPP2V9koMKnVRwhNay1KP), com 103 telas clicáveis. A direção D foi escolhida e revista em 24/12/2026; A, B e C ficaram como estavam.
 
 ## 1. A pergunta e a resposta curta
 
@@ -294,6 +294,33 @@ Tudo o que está aqui pode ser clicado nas [pranchetas](https://claude.ai/artifa
 - **Telecinese.** Cada nível é uma linha, com o peso, os metros e a Mana.
 - **Saltar.** O menu mostra a distância com impulso e avisa que parado é a metade.
 
+**Magias de nível 1** (telas MA1 a MA8, MB1 a MB6 e VT1 a VT6).
+
+São 50 publicadas. 47 estão nas telas e funcionam ao clicar, com custo, alcance e duração da ficha. Âncora, Fôlego e Mergulho são da [Trama](ESTUDO_TRAMA.md). Nas telas VT1 a VT6, cada Vertente tem a lista inteira aberta.
+
+- **Em uma pessoa.** A magia aparece no menu dela, como um ataque. Se houver escolha, como o efeito ou o nível, ela aparece embaixo do nome. Sem escolha, clicar na pessoa já conjura.
+- **No mapa ou em um objeto.** Abre um painel no lugar da troca, com as escolhas, o que cada uma faz e o custo. Um clique no mapa posiciona, e Conjurar manda para o narrador.
+- **O que se fala não se digita.** O foco do Túnel Atencional ou a condição do Gatilho são ditos à mesa. O painel só lembra o que dizer.
+- **O narrador vê o que contar.** Em magias de informação, como Sonda, Anamnese e Condensação, a faixa dele diz o que responder antes de liberar.
+- **Testes que não são defesa.** Lógica, Vontade, Vigor e Mobilidade não gastam Reação.
+- **Reações.** Prumo, Sobressalto e Contravetor aparecem na troca de outra pessoa, na hora em que valem, com o custo e o efeito no botão. Contravetor também fica na lista, para quedas.
+- **O que fica valendo** vira uma ficha no cartão e um ícone no token, com a duração no balão. Em rodadas, acaba no fim da mesma janela, rápida ou lenta, em que começou, como manda o capítulo 21. O que dá para fazer com o efeito, como Romper o túnel ou repetir o teste, fica no menu da própria pessoa.
+- **O que fica no mapa** tem um marcador. O menu dele mostra a duração e encerra a magia.
+
+Como ficaram as que pediram algo novo:
+
+| Magia | Na mesa |
+|---|---|
+| Ruído Mental | Quem falha perde 1 PA na hora. Se já gastou todos, começa a próxima rodada com 1 a menos. Conta uma vez por rodada |
+| Prumo | Soma +1 no ataque e ignora a cobertura parcial. Fica disponível até o narrador liberar |
+| Esferas de Impacto | Funcionam como uma arma. A conjuração dispara uma; as outras custam 1 PA cada, com o mesmo contador da Rajada. Um teste só por turno |
+| Barreira | Parede ou domo. O primeiro clique fixa a parede e o mouse gira. Barra passagem e visão, com a Durabilidade no menu |
+| Sonda | A Varredura mostra os dispositivos em 15 m, o que fazem e para onde mandam dados. Eles ficam clicáveis para as outras magias da Sináptica |
+| Arranque | Clicar em um inimigo termina o avanço ao lado dele, que esquiva ou bloqueia. Nos turnos seguintes custa 1 PA, sem Mana |
+| Revestimento | O menu da pessoa pergunta a arma e o tipo. Superfície é um botão do painel |
+| Armadilha | Fica no mapa até alguém pisar. O teste abre sozinho, e o narrador também pode ativar pelo menu dela |
+| Sobressalto | Se o teste passar, a pessoa escolhe para onde sair, até 3 m. Se ainda estiver ao alcance, a defesa segue |
+
 **Números das telas.** Armas, magias e itens seguem o livro 1.5. São exemplos meus: os atributos, PV e proteção dos personagens, a Durabilidade do caixote e as CDs de investigação e de conversa.
 
 **O que as telas não mostram:**
@@ -379,9 +406,15 @@ As telas seguem os itens 15 a 19, menos o fim do turno, que ainda mostra Reabrir
 30. A Defesa automática é uma rolagem só. O narrador vê o dado cair na hora; a mesa vê esse mesmo lançamento quando ele libera.
 31. **PN em 0 PV cai Inconsciente e não faz os testes de Colapso.** O narrador liga o Marcador de Colapso só em quem importa.
 
+### Decididas em 25/12/2026
+
+32. **Todas as magias de nível 1 ficam desenhadas antes de o combate ir para o VTT.**
+33. **Âncora e Fôlego ficam na Trama.**
+34. **O PN rola sozinho os testes que uma magia pede, como Lógica e Vontade.** O narrador confere e libera, como na defesa automática. Resistir continua parando nele.
+
 ### Falta decidir
 
-A primeira é do combate. As outras são de conflito social e esperam essa etapa.
+As de número 1 e 5 são do combate. As outras são de conflito social e esperam essa etapa.
 
 | # | Decisão | Sugestão, já desenhada assim |
 |---|---|---|
@@ -389,6 +422,7 @@ A primeira é do combate. As outras são de conflito social e esperam essa etapa
 | 2 | Quanto custa uma abordagem em conflito social? | 1 PA, como Usar Perícia, só quando houver rodadas. Na trégua, nada |
 | 3 | O interlocutor também age em conflito social? | Sim, quando houver rodadas: ele pode pressionar, mentir ou encerrar a conversa |
 | 4 | Conflito social tem um limite para acabar? | Um Marcador, com o tamanho que o narrador escolher |
+| 5 | Com a Liberação automática ligada, a troca espera quem pode usar uma Reação? | Sim, até a pessoa usar ou passar, com o mesmo limite de 15 segundos do Dado de Sobrecarga. As telas ainda não têm esse limite |
 
 ## 10. Para corrigir
 
@@ -399,5 +433,8 @@ A primeira é do combate. As outras são de conflito social e esperam essa etapa
 - O capítulo 21 não dá números para a CD de Mirar.
 - O capítulo 14 não diz se o Colapso vale para todo PN.
 - A ficha de Defletir Projétil não diz o que acontece quando o teste falha.
+- Há dois capítulos publicados com CDs diferentes para a Vertente: o da versão 1.2 diz 6 + nível, e o da 1.5 diz 6 + 2 × nível. As telas usam o da 1.5.
+- O impacto do Arranque causa 1 de dano a cada 10 metros, no máximo 2 com o avanço de 28 metros de Kestrel. Qualquer proteção de 2 ou mais anula tudo.
+- Modulação diz "Área afetada: 1 metro", sem dizer se é raio ou lado. As telas usam raio.
 
 **No catálogo de itens do projeto, versão 1.2:** a Granada explosiva aparece com dois danos, 1d6 + 1d6 no resumo e 1d10 + 1d6 no texto. O livro 1.5 usa 1d10 contundente + 1d6 ígneo. Não conferi qual deles o VTT mostra hoje.
