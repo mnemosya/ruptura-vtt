@@ -1,6 +1,6 @@
 # Visão e Construir: próximos passos
 
-O que ainda vamos fazer, em ordem sugerida. Atualizado em 23/12/2026.
+Plano dado como finalizado pela autora em 23/12/2026. O que não está marcado ficou para depois, sem data. A Trama segue em sessão própria.
 
 **Já pronto:** visão por cena, paredes, portas e janelas, área explorada, "ver como", ping de ruído, visibilidade no token, gaveta Construir e cartão de PD do objeto.
 
@@ -13,8 +13,8 @@ O que ainda vamos fazer, em ordem sugerida. Atualizado em 23/12/2026.
 | 3 | Desafio de Acesso na porta | Pronto para usar |
 | 4 | Câmeras e portas pela Malha | Em espera: depende da ferramenta de Trama |
 | 5 | Fumaça e objeto que bloqueia a visão | Pronto no VTT, falta conferir com jogador |
-| 6 | Mais controle para o narrador | Ideias do estudo |
-| 7 | Preparar mapas mais rápido | Ideias do estudo |
+| 6 | Mais controle para o narrador | Pronto, menos Cômodos |
+| 7 | Preparar mapas mais rápido | Fica para depois |
 
 ## 1. Consertos pequenos
 
@@ -86,9 +86,10 @@ A decidir: a lanterna rúnica abre 10 m de visão dentro da fumaça para todo mu
 
 ## 6. Mais controle para o narrador
 
-- [ ] **Última posição conhecida:** o inimigo que sai de vista deixa um fantasma onde foi visto.
+- [x] **Luz:** salas que acendem e apagam, focos, lanternas em cone e interruptor na porta. Falta conferir com duas contas.
+- [x] **Última posição conhecida:** o inimigo que sai de vista deixa uma silhueta com rastro. Desligada por padrão, no menu Visão. [Pranchetas](https://claude.ai/artifact/4aRxjh5SgZE37S32SXLiQQ).
 - [ ] **Cômodos:** revelar ou esconder uma sala inteira com um clique.
-- [ ] **O que cada um vê:** contorno da visão de cada jogador, só para o narrador.
+- [x] **O que cada um vê:** "Quem vê quem", no menu Visão, só para o narrador. Desligado por padrão. [Pranchetas](https://claude.ai/artifact/QhNF2fHMVRNbHUXvwUYazD).
 
 ## 7. Preparar mapas mais rápido
 
