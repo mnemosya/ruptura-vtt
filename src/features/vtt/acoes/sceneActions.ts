@@ -730,7 +730,7 @@ export async function moverTokenAction(params: {
 
 export async function moverTokensAction(params: {
   campaignId: string;
-  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number }[];
+  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number; offset?: { q: number; r: number } }[];
 }): Promise<ResultadoAcao<{ revisoes: { id: string; revision: number }[] }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
@@ -918,7 +918,11 @@ export async function listarPersonagensAction(campaignId: string): Promise<Resul
   }
 }
 
+/** Onde o token fica de verdade na cena sem grade, e a rota que o banco exige para chegar lá. */
+export interface PousoExato { rota: { q: number; r: number }[]; offset: { q: number; r: number } }
+
 export interface CriarTokenParams {
+  pouso?: PousoExato;
   campaignId: string;
   sceneId: string;
   nome: string;
@@ -944,6 +948,17 @@ export interface CriarTokenParams {
   condicoes: string[];
 }
 
+/**
+ * Cena sem grade: o token nasce na célula (é o que `create_vtt_token`
+ * aceita) e vai na mesma ação para o ponto escolhido. Se o ajuste for
+ * recusado o token fica no centro da célula, e é isso que volta.
+ */
+async function noPontoExato(token: TokenVtt, pouso: PousoExato | undefined): Promise<TokenVtt> {
+  if (!pouso) return token;
+  const m = await moverToken({ tokenId: token.id, rota: pouso.rota, offset: pouso.offset, revisionEsperada: token.revision });
+  return m.ok ? { ...token, offsetQ: pouso.offset.q, offsetR: pouso.offset.r, revision: m.revision! } : token;
+}
+
 export async function criarTokenAction(params: CriarTokenParams): Promise<ResultadoAcao<{ token: TokenVtt }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
@@ -957,7 +972,7 @@ export async function criarTokenAction(params: CriarTokenParams): Promise<Result
 
   const r = await criarToken(params);
   if (!r.ok || !r.token) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { token: r.token } };
+  return { ok: true, dados: { token: await noPontoExato(r.token, params.pouso) } };
 }
 
 export interface AtualizarTokenParams {
@@ -1042,6 +1057,7 @@ export async function duplicarTokenAction(params: {
   tokenId: string;
   q: number;
   r: number;
+  pouso?: PousoExato;
 }): Promise<ResultadoAcao<{ token: TokenVtt }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
@@ -1049,7 +1065,7 @@ export async function duplicarTokenAction(params: {
 
   const r = await duplicarToken(params);
   if (!r.ok || !r.token) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { token: r.token } };
+  return { ok: true, dados: { token: await noPontoExato(r.token, params.pouso) } };
 }
 
 export async function removerTokenAction(params: { campaignId: string; tokenId: string }): Promise<ResultadoAcao> {

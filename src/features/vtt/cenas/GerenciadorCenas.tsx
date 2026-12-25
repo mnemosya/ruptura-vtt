@@ -42,7 +42,7 @@ import { MIME_JOGADOR, TrilhoJogadores } from "./TrilhoJogadores";
 import { ParametrosCena, type ValoresParametros } from "./ParametrosCena";
 import {
   apresentarCenaAction, arquivarCenaAction, criarCenaAction, criarPastaAction,
-  duplicarCenaAction, excluirCenaAction, excluirPastaAction, listarCenasAction,
+  definirCamadasCenaAction, duplicarCenaAction, excluirCenaAction, excluirPastaAction, listarCenasAction,
   arquivarPastaAction, desarquivarPastaAction, listarPastasAction, listarPosicoesJogadoresAction, moverCenaParaPastaAction, moverPastaAction,
   moverJogadoresAction, reagruparJogadoresAction, renomearPastaAction,
   reordenarCenasAction, restaurarCenaAction, salvarConfigCenaAction,
@@ -59,6 +59,8 @@ import { NovaCena, type ValoresNovaCena } from "./NovaCena";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { caixaDaGrade } from "@/lib/vtt/imagemCena";
 import { GavetaCasca } from "./GavetaCasca";
+import { atmosferaDeJson } from "../dominio/atmosfera";
+import { camadasDeJson } from "../shell/PainelCamadas";
 import { LinhaPasta } from "./LinhaPasta";
 import { ehEnter } from "@/components/ui/teclado";
 import type {
@@ -685,18 +687,39 @@ export function GerenciadorCenas(p: PropsGerenciadorCenas) {
         void recarregar();
         return;
       }
-      const g = r.dados.cena;
+      let g = r.dados.cena;
+      // A grade ligada/desligada é uma CAMADA da cena, com RPC própria.
+      // Vai depois da config, sobre as camadas e a revisão que ela devolveu.
+      let usarGrade = cena.usarGrade;
+      let erroGrade: string | null = null;
+      if (v.usarGrade !== cena.usarGrade) {
+        const camadas = camadasDeJson(g.camadas);
+        const rc = await definirCamadasCenaAction({
+          campaignId: p.campaignId,
+          sceneId: cena.id,
+          // O clima e as fumaças da cena moram junto das camadas: sem isto, sumiriam.
+          camadas: { ...camadas, grade: { ...camadas.grade, visivel: v.usarGrade }, atmosfera: atmosferaDeJson(g.camadas) },
+          revisionEsperada: g.revision,
+        }).catch(() => null);
+        if (rc?.ok && rc.dados) {
+          g = { ...g, camadas: rc.dados.camadas, revision: rc.dados.revision };
+          usarGrade = v.usarGrade;
+        } else {
+          erroGrade = rc?.erro ?? "Não foi possível ajustar a grade.";
+        }
+      }
       setCenas((c) => (c ?? []).map((x) => (
         x.id === cena.id
           ? {
               ...x, nome: g.nome, local: g.local, resumo: g.resumo,
               largura: g.largura, altura: g.altura,
               gradeCor: g.gradeCor, gradeOpacidade: g.gradeOpacidade, celulaPx: g.celulaPx,
-              mostrarNome: g.mostrarNome, revision: g.revision,
+              mostrarNome: g.mostrarNome, usarGrade, revision: g.revision,
             }
           : x
       )));
-      setConfigurandoId(null);
+      if (erroGrade) anotarErro(cena.id, erroGrade);
+      else setConfigurandoId(null);
       // O mapa desenha a partir do `estadoCena` do `VttClient`: entregar
       // a linha que a RPC devolveu é o que faz a grade nova aparecer
       // sem uma segunda leitura.

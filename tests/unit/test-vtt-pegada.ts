@@ -69,15 +69,15 @@ function conectado(pegada: readonly Hex[]): boolean {
   ok("4c (enorme = âncora + anel de raio 1 completo)", mesmasCelulas(e, [h(0, 0), ...anelHexParaTestes(1)]), "confirmado");
 }
 
-// ── 5. Colossal ocupa exatamente 12 hexes no template canônico ─────
+// ── 5. Colossal é a estrela de 13: âncora, anel 1 e as 6 pontas do anel 2 (0135) ──
 {
   const c = pegadaPadrao("colossal");
-  ok("5 (colossal ocupa exatamente 12 hexes)", c.length === 12, `${JSON.stringify(c)}`);
+  ok("5 (colossal ocupa exatamente 13 hexes)", c.length === 13, `${JSON.stringify(c)}`);
   ok("5b (colossal é conectado, sem buraco)", conectado(c), "confirmado");
   const chaves = c.map(hexKey);
-  ok("5c (12 células únicas, sem duplicata)", new Set(chaves).size === 12, "confirmado");
+  ok("5c (13 células únicas, sem duplicata)", new Set(chaves).size === 13, "confirmado");
   ok("5d (colossal inclui a âncora e o anel de raio 1 inteiro — sem buraco no centro)", mesmasCelulas([h(0, 0), ...anelHexParaTestes(1)], c.slice(0, 7)) || [h(0, 0), ...anelHexParaTestes(1)].every((cel) => c.some((x) => hexIguais(x, cel))), "confirmado");
-  ok("5e (construído por código — anel de raio 2 tem exatamente 12 células no total, o preset usa 5 delas)", anelHexParaTestes(2).length === 12, `anel2=${anelHexParaTestes(2).length}`);
+  ok("5e (construído por código — anel de raio 2 tem exatamente 12 células no total, o preset usa as 6 pontas)", anelHexParaTestes(2).length === 12, `anel2=${anelHexParaTestes(2).length}`);
 }
 
 // ── 6. Rotacionar seis vezes restaura a pegada original ─────────────
@@ -99,14 +99,14 @@ function conectado(pegada: readonly Hex[]): boolean {
   }
   ok("7 (enorme: rotação em qualquer passo não muda a ocupação — simétrico)", todasIguais, "confirmado 1..5 passos");
 }
-// Contraprova: grande e colossal MUDAM de ocupação ao rotacionar (exceto passo 0/6).
+// Contraprova: só o grande MUDA de ocupação ao rotacionar (exceto passo 0/6).
 {
   const g = pegadaPadrao("grande");
   const g1 = rotacionarPegada(g, 1);
   ok("7b (contraprova: grande MUDA de ocupação ao rotacionar 1 passo)", !mesmasCelulas(g, g1), `${JSON.stringify(g1)}`);
   const col = pegadaPadrao("colossal");
-  const col1 = rotacionarPegada(col, 1);
-  ok("7c (contraprova: colossal MUDA de ocupação ao rotacionar 1 passo)", !mesmasCelulas(col, col1), "confirmado");
+  ok("7c (colossal: rotação em qualquer passo não muda a ocupação — simétrico)",
+    [1, 2, 3, 4, 5].every((passo) => mesmasCelulas(col, rotacionarPegada(col, passo))), "confirmado 1..5 passos");
 }
 
 // ── 8. Pegadas personalizadas desconectadas são rejeitadas ──────────

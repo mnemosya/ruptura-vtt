@@ -174,6 +174,11 @@ export function pegadasAdjacentes(a: readonly Hex[], b: readonly Hex[]): boolean
   return a.some((ca) => b.some((cb) => hexDistancia(ca, cb) === 1));
 }
 
+/** Metros entre duas pegadas absolutas: das células mais próximas. */
+export function distanciaEntrePegadas(a: readonly Hex[], b: readonly Hex[]): number {
+  return Math.min(...a.flatMap((p) => b.map((q) => hexDistancia(p, q))));
+}
+
 /** `true` se `celula` pertence à pegada já projetada em absoluto. */
 export function celulaNaPegada(celula: Hex, pegadaAbsoluta: readonly Hex[]): boolean {
   return pegadaAbsoluta.some((c) => hexIguais(c, celula));

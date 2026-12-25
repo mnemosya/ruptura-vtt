@@ -509,6 +509,11 @@
   stroke: var(--cy); stroke-width: 1.6; stroke-dasharray: 3 2.4;
 }
 
+/* Cena sem grade: o pincel é um disco e o objeto escolhido brilha no
+   próprio contorno. */
+.rv-pincel-livre { fill: var(--rv-cy-soft); }
+.rv-objeto-contorno { filter: drop-shadow(0 0 1px #61e2e5) drop-shadow(0 0 2px #61e2e5); }
+
 .rv-token { cursor: pointer; }
 /* O quadrado de seleção "antigo" nunca foi um `<rect>` nem uma classe
    nossa — é o outline PADRÃO do navegador ao redor da bounding box do

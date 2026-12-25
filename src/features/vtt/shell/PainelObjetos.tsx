@@ -267,7 +267,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                   checked={temAbertura(obj.preset) ? !rascunho.bloqueiaMovimento : rascunho.bloqueiaMovimento} disabled={p.salvandoEdicao || obj.trancada}
                   onChange={(v) => p.onRascunho((r) => ({ ...r, bloqueiaMovimento: temAbertura(obj.preset) ? !v : v }))}
                   rotulo={temAbertura(obj.preset) ? "Aberta" : "Bloqueia movimento"}
-                  sub={temAbertura(obj.preset) ? "Permite atravessar enquanto aberta" : "Impede atravessar as células do objeto"}
+                  sub={temAbertura(obj.preset) ? "Permite atravessar enquanto aberta" : "Impede atravessar o objeto"}
                 />
                 <Switch
                   checked={rascunho.terrenoProjetado === "dificil"} disabled={p.salvandoEdicao}
@@ -368,7 +368,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
                 {obj.categoria && <span className="rv-fp-tag">{ROTULO_CATEGORIA[obj.categoria].rotulo}</span>}
                 {!obj.visivel && <span className="rv-fp-tag rv-fp-tag--am">Oculto</span>}
                 {obj.travado && <span className="rv-fp-tag rv-fp-tag--am">Travado</span>}
-                <span className="rv-fp-tag">{obj.celulas.length} célula{obj.celulas.length === 1 ? "" : "s"}</span>
+                {p.onEncaixarNaGrade && <span className="rv-fp-tag">{obj.celulas.length} célula{obj.celulas.length === 1 ? "" : "s"}</span>}
               </div>
               {obj.pd !== null && obj.pdMax !== null && <BarraPd pd={obj.pd} pdMax={obj.pdMax} />}
             </div>
@@ -572,7 +572,7 @@ export function PainelObjetos(p: PropsPainelObjetos) {
             </>
           )}
           {estado === "criando" && (
-            <p className="jf-nota">Clique para colocar uma peça. Arraste para ocupar várias células.</p>
+            <p className="jf-nota">Clique para colocar uma peça. Arraste para aumentar.</p>
           )}
         </div>
       )}

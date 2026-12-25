@@ -12,6 +12,8 @@ import { SwitchVtt } from "@/features/campanhas/global/SwitchVtt";
 import "@/styles/botao-ajuste.css";
 
 interface PropsPainelAreas {
+  /** Cena sem grade: não oferece encaixe em célula. */
+  semGrade?: boolean;
   config: ConfigAreas;
   onConfig: (patch: Partial<ConfigAreas>) => void;
   estado: EstadoAreas;
@@ -127,7 +129,7 @@ function CampoLarguraFaixa({ ancora, valor, desabilitado, onValor }: {
   );
 }
 
-export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesfazerPonto, onDescartar, motivoNaoConclui, erro, efeito }: PropsPainelAreas) {
+export function PainelAreas({ config, semGrade, onConfig, estado, onConcluirPontos, onDesfazerPonto, onDescartar, motivoNaoConclui, erro, efeito }: PropsPainelAreas) {
   const [configAberta, setConfigAberta] = useState(false);
   const raizRef = useRef<HTMLElement>(null);
   const botaoFaixaRef = useRef<HTMLButtonElement>(null);
@@ -215,10 +217,10 @@ export function PainelAreas({ config, onConfig, estado, onConcluirPontos, onDesf
               <p className="rv-area-compacta__nota">A Aura fica presa ao token escolhido no mapa.</p>
             ) : (
               <>
-                <SwitchVtt quadrado rotulo="Centro da célula" sub="Fixa a origem no hexágono"
+                {!semGrade && <SwitchVtt quadrado rotulo="Centro da célula" sub="Fixa a origem no hexágono"
                   checked={config.snapOrigemCelula} testId="area-campo-snap-celula"
-                  onChange={(snapOrigemCelula) => onConfig({ snapOrigemCelula })} />
-                <SwitchVtt quadrado rotulo="Token mais próximo" sub="Prioridade sobre a célula"
+                  onChange={(snapOrigemCelula) => onConfig({ snapOrigemCelula })} />}
+                <SwitchVtt quadrado rotulo="Token mais próximo" sub={semGrade ? "Fixa a origem no token" : "Prioridade sobre a célula"}
                   checked={config.snapOrigemToken} testId="area-campo-snap-token"
                   onChange={(snapOrigemToken) => onConfig({ snapOrigemToken })} />
               </>

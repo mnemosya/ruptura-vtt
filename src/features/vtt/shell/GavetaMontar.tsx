@@ -102,7 +102,8 @@ export interface ControleObjeto {
   categoria: CategoriaObjeto | null;
   onPd: (pd: number | null) => void;
   encaixar: boolean;
-  onEncaixar: (v: boolean) => void;
+  /** Ausente na cena sem grade: não há onde encaixar. */
+  onEncaixar?: (v: boolean) => void;
 }
 
 /** O que o Conferir precisa da mesa. */
@@ -224,7 +225,7 @@ function FitaDaPeca({ peca, parede, objeto: o, conferir }: { peca: PecaMontar; p
       <Passo valor={o.pd === null ? "Sem" : String(o.pd)} noMinimo={o.pd === null}
         onMenos={() => o.onPd(o.pd === null || o.pd <= 1 ? null : o.pd - 1)}
         onMais={() => o.onPd(Math.min(99, (o.pd ?? 0) + 1))} />
-      <Divisoria /><Chave rotulo="Na grade" ligada={o.encaixar} onClick={() => o.onEncaixar(!o.encaixar)} />
+      {o.onEncaixar && <><Divisoria /><Chave rotulo="Na grade" ligada={o.encaixar} onClick={() => o.onEncaixar?.(!o.encaixar)} /></>}
     </Fita>
   );
 }

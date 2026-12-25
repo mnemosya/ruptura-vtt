@@ -13,7 +13,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Eraser } from "lucide-react";
 import { hexParaPixel, type Hex } from "@/lib/vtt/hex";
-import { DesenhoMarca, HEX_MARCA, TAM_GLIFO } from "./DesenhoMarca";
+import { distanciaMetros } from "../dominio/paredes";
+import { DesenhoMarca, HEX_MARCA, RAIO_MARCA, TAM_GLIFO } from "./DesenhoMarca";
 
 export interface EscolhaDeMarca {
   sinal: string;
@@ -27,12 +28,14 @@ interface MarcaNoMapa { id: string; q: number; r: number; podeApagar: boolean }
 const COR_APAGAR = "#ff5f74";
 const mesmaCelula = (a: Hex | null, b: Hex | null) => a !== null && b !== null && a.q === b.q && a.r === b.r;
 
-export function PreviaMarcacao({ escolha, marcas, svgRef, celulaDoAlvo, zoom, pan, tam }: {
+export function PreviaMarcacao({ escolha, marcas, svgRef, celulaDoAlvo, pontoLivre, zoom, pan, tam }: {
   /** `null` fora de Marcar: só a borracha. */
   escolha: EscolhaDeMarca | null;
   marcas: readonly MarcaNoMapa[];
   svgRef: RefObject<SVGSVGElement | null>;
   celulaDoAlvo: (alvo: EventTarget) => Hex | null;
+  /** Cena sem grade: a marca vai no ponto exato, não na célula. */
+  pontoLivre?: (e: { clientX: number; clientY: number }) => Hex | null;
   zoom: number;
   pan: { x: number; y: number };
   tam: number;
@@ -43,19 +46,23 @@ export function PreviaMarcacao({ escolha, marcas, svgRef, celulaDoAlvo, zoom, pa
   const [clicada, setClicada] = useState<{ celula: Hex; acao: "marcar" | "apagar" } | null>(null);
   const ultimaTela = useRef<{ x: number; y: number } | null>(null);
 
+  /** O mesmo lugar: a mesma célula ou, sem grade, a menos de meio metro. */
+  const mesmoLugar = (a: Hex | null, b: Hex | null) => pontoLivre ? a !== null && b !== null && distanciaMetros(a, b) < 0.5 : mesmaCelula(a, b);
+
   const ler = (alvo: EventTarget | null) => {
     const marcaId = alvo instanceof Element ? alvo.closest<SVGGElement>("[data-marca-id]")?.dataset.marcaId : undefined;
     const marca = marcaId ? marcas.find((m) => m.id === marcaId) : undefined;
-    const celula = marca ? { q: marca.q, r: marca.r } : alvo && escolha ? celulaDoAlvo(alvo) : null;
+    const celula = marca ? { q: marca.q, r: marca.r } : alvo && escolha && celulaDoAlvo(alvo)
+      ? (pontoLivre && ultimaTela.current ? pontoLivre({ clientX: ultimaTela.current.x, clientY: ultimaTela.current.y }) : celulaDoAlvo(alvo)) : null;
     setCelulaAtual((atual) => (mesmaCelula(atual, celula) ? atual : celula));
-    setClicada((c) => (c && !mesmaCelula(c.celula, celula) ? null : c));
+    setClicada((c) => (c && !mesmoLugar(c.celula, celula) ? null : c));
     return { celula, marca };
   };
   const emMarcar = escolha !== null;
   const lerRef = useRef(ler);
   useLayoutEffect(() => { lerRef.current = ler; });
 
-  const marcaEm = (c: Hex) => marcas.find((m) => m.q === c.q && m.r === c.r);
+  const marcaEm = (c: Hex) => marcas.find((m) => mesmoLugar(m, c));
   const marcaEmRef = useRef(marcaEm);
   useLayoutEffect(() => { marcaEmRef.current = marcaEm; });
 
@@ -102,7 +109,7 @@ export function PreviaMarcacao({ escolha, marcas, svgRef, celulaDoAlvo, zoom, pa
   }, [zoom, pan.x, pan.y]);
 
   const existente = celulaAtual ? marcaEm(celulaAtual) : undefined;
-  const naClicada = mesmaCelula(clicada?.celula ?? null, celulaAtual) ? clicada : null;
+  const naClicada = mesmoLugar(clicada?.celula ?? null, celulaAtual) ? clicada : null;
   const pousada = naClicada?.acao === "marcar" && !existente;
   const estado: "marcar" | "apagar" | "pousada" | null = !celulaAtual ? null
     : pousada ? "pousada"
@@ -111,21 +118,21 @@ export function PreviaMarcacao({ escolha, marcas, svgRef, celulaDoAlvo, zoom, pa
     : escolha ? "marcar" : null;
 
   if (!celulaAtual || !estado) return null;
-  const centro = hexParaPixel(celulaAtual, tam);
+  const centro = hexParaPixel(existente ?? naClicada?.celula ?? celulaAtual, tam);
 
   return (
     <g className="rv-previa-marca" data-estado={estado} pointerEvents="none" aria-hidden="true"
       transform={`translate(${centro.x} ${centro.y})`}>
       {estado === "apagar" ? (
         <g style={{ ["--mk" as string]: COR_APAGAR, color: COR_APAGAR }}>
-          <polygon points={HEX_MARCA} className="rv-previa-marca-veu" />
-          <polygon points={HEX_MARCA} className="rv-marca-hex" />
+          {pontoLivre ? <><circle r={RAIO_MARCA} className="rv-previa-marca-veu" /><circle r={RAIO_MARCA} className="rv-marca-hex" /></>
+            : <><polygon points={HEX_MARCA} className="rv-previa-marca-veu" /><polygon points={HEX_MARCA} className="rv-marca-hex" /></>}
           <g transform={`translate(${-TAM_GLIFO / 2} ${-TAM_GLIFO / 2})`}>
             <Eraser width={TAM_GLIFO} height={TAM_GLIFO} strokeWidth={1.9} />
           </g>
         </g>
       ) : escolha && (
-        <DesenhoMarca sinal={escolha.sinal} cor={escolha.cor} texto={escolha.texto.trim() || null} privada={escolha.privada} />
+        <DesenhoMarca sinal={escolha.sinal} cor={escolha.cor} texto={escolha.texto.trim() || null} privada={escolha.privada} redonda={!!pontoLivre} />
       )}
     </g>
   );

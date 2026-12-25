@@ -19,6 +19,7 @@ import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
 import type { LoteDeDados } from "../dados3d/transmissao";
 import type { AreaVtt, CelulaTerreno, MarcaVtt, MedicaoVtt, TokenVtt } from "@/lib/vtt/sceneStorage";
 import { dentroDoMapa } from "../dominio/movimento";
+import { celulaDe } from "../dominio/semGrade";
 
 export type EventoToken =
   | { tipo: "insert" | "update"; token: TokenVtt }
@@ -479,6 +480,10 @@ export interface EventoMovimentoToken {
   tokenId: string;
   /** Rota expandida, célula a célula, adjacente — a mesma mandada a `move_vtt_token`. */
   rota: { q: number; r: number }[];
+  /** Lugar exato dentro da célula final. */
+  offset?: { q: number; r: number };
+  /** Cena sem grade: o caminho de verdade, em pontos exatos. */
+  trajeto?: { q: number; r: number }[];
   revisionEsperada: number;
   autorId: string;
   /** `Date.now()` de quando o autor iniciou — quem recebe usa isto pra compensar o atraso de rede e sincronizar o relógio da própria animação. */
@@ -517,6 +522,23 @@ export interface EventoArrastoAoVivo {
 /** Sem aviso há mais que isto, quem assiste devolve o token ao lugar (aba fechada no meio do gesto, rede caiu). */
 export const ARRASTO_VALIDADE_MS = 4000;
 
+/** Ponto do mapa vindo da rede: exato (cena sem grade) ou o centro de uma célula. */
+function pontoDaRede(bruto: unknown): { q: number; r: number } | null {
+  if (typeof bruto !== "object" || bruto === null) return null;
+  const { q, r } = bruto as Record<string, unknown>;
+  return typeof q === "number" && typeof r === "number" && Math.abs(q) <= 10000 && Math.abs(r) <= 10000 ? { q, r } : null;
+}
+
+/** O lugar exato e o caminho livre de um movimento: o que não presta é descartado, e vale a rota. */
+export function lugarExatoDoMovimento(e: { offset?: unknown; trajeto?: unknown }): Pick<EventoMovimentoToken, "offset" | "trajeto"> {
+  const offset = pontoDaRede(e.offset);
+  const trajeto = Array.isArray(e.trajeto) && e.trajeto.length > 1 && e.trajeto.length <= 4096 ? e.trajeto.map(pontoDaRede) : null;
+  return {
+    ...(offset && Math.abs(offset.q) <= 1 && Math.abs(offset.r) <= 1 ? { offset } : {}),
+    ...(trajeto && trajeto.every((p) => p !== null) ? { trajeto: trajeto as { q: number; r: number }[] } : {}),
+  };
+}
+
 /** Mesma disciplina da régua: nada vira desenho sem passar por aqui. */
 export function validarPayloadArrasto(bruto: unknown, esperado: { campaignId: string }): EventoArrastoAoVivo | null {
   if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return null;
@@ -528,14 +550,12 @@ export function validarPayloadArrasto(bruto: unknown, esperado: { campaignId: st
   if (typeof p.ts !== "number" || !Number.isFinite(p.ts)) return null;
   if (!Array.isArray(p.tokenIds) || p.tokenIds.length === 0 || p.tokenIds.length > 64) return null;
   if (!p.tokenIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 64)) return null;
-  const metros = typeof p.metros === "number" && Number.isInteger(p.metros) && p.metros >= 0 && p.metros <= 10000 ? p.metros : null;
+  const metros = typeof p.metros === "number" && p.metros >= 0 && p.metros <= 10000 ? p.metros : null;
   if (metros === null) return null;
   let ponta: { q: number; r: number } | null = null;
   if (p.ponta !== null) {
-    if (typeof p.ponta !== "object" || p.ponta === undefined) return null;
-    const h = p.ponta as Record<string, unknown>;
-    if (typeof h.q !== "number" || !Number.isInteger(h.q) || typeof h.r !== "number" || !Number.isInteger(h.r)) return null;
-    ponta = { q: h.q, r: h.r };
+    ponta = pontoDaRede(p.ponta);
+    if (!ponta) return null;
   }
   return { v: 1, campaignId: p.campaignId, sceneId: p.sceneId, autorId: p.autorId, tokenIds: p.tokenIds as string[], ponta, metros, ts: p.ts };
 }
@@ -669,11 +689,9 @@ export function validarPayloadRegua(bruto: unknown, esperado: { campaignId: stri
 
   const pontos: { q: number; r: number }[] = [];
   for (const bruto of p.pontos) {
-    if (typeof bruto !== "object" || bruto === null) return null;
-    const ponto = bruto as Record<string, unknown>;
-    if (typeof ponto.q !== "number" || !Number.isInteger(ponto.q)) return null;
-    if (typeof ponto.r !== "number" || !Number.isInteger(ponto.r)) return null;
-    pontos.push({ q: ponto.q, r: ponto.r });
+    const ponto = pontoDaRede(bruto);
+    if (!ponto) return null;
+    pontos.push(ponto);
   }
   // Sem checagem de `dentroDoMapa`: desde a 0127 um token pode estar
   // fora da grade, e medir até ele é legítimo.
@@ -774,11 +792,12 @@ export function validarPayloadPing(bruto: unknown, esperado: { campaignId: strin
   if (typeof p.autorId !== "string" || !REGEX_UUID.test(p.autorId)) return null;
   if (typeof p.campaignId !== "string" || p.campaignId !== esperado.campaignId) return null;
   if (typeof p.sceneId !== "string" || p.sceneId !== esperado.sceneId) return null;
-  if (typeof p.q !== "number" || !Number.isInteger(p.q)) return null;
-  if (typeof p.r !== "number" || !Number.isInteger(p.r)) return null;
+  // Fração é legítima: sem grade, o ping cai no ponto exato.
+  if (typeof p.q !== "number" || !Number.isFinite(p.q)) return null;
+  if (typeof p.r !== "number" || !Number.isFinite(p.r)) return null;
   if (typeof p.largura !== "number" || !Number.isInteger(p.largura) || p.largura <= 0) return null;
   if (typeof p.altura !== "number" || !Number.isInteger(p.altura) || p.altura <= 0) return null;
-  if (!dentroDoMapa({ q: p.q, r: p.r }, p.largura, p.altura)) return null;
+  if (!dentroDoMapa(celulaDe({ q: p.q, r: p.r }), p.largura, p.altura)) return null;
   if (typeof p.ts !== "number" || !Number.isFinite(p.ts)) return null;
 
   const agora = Date.now();

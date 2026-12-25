@@ -30,6 +30,7 @@ import { type Hex, hexKey, hexParaPixel, hexPath } from "@/lib/vtt/hex";
 import { semFocoNoClique } from "./focoDoMapa";
 import { type RegiaoArea, type TipoArea, caminhoDaRegiao } from "../dominio/areaEfeito";
 import { type PontoAxial, axialParaMundo, metrosParaMundo, mundoParaAxial } from "../dominio/escalaMapa";
+import type { Corpo } from "../dominio/semGrade";
 
 export type EstadoVisualArea = "persistida" | "previa" | "selecionada" | "editando" | "oculta" | "erro";
 
@@ -48,6 +49,8 @@ export interface AreaDesenhavel {
   celulasAfetadas: readonly Hex[];
   /** Pegada (células absolutas) de cada token que cumpre a regra dos 50% — nunca a lista de "tokens numa célula afetada". */
   pegadasAfetadas: readonly (readonly Hex[])[];
+  /** Cena sem grade: o círculo de cada atingido, no lugar das células. */
+  corposAfetados?: readonly Corpo[];
 }
 
 interface PropsCamadaAreas {
@@ -146,6 +149,15 @@ export function ContornoAtingidos({ areas, tamanhoCelula }: { areas: readonly Ar
   const d = hexPath(tamanhoCelula - 1);
   return (
     <g className="rv-camada-atingidos" pointerEvents="none">
+      {areas.flatMap((area) => (area.corposAfetados ?? []).map((c, i) => {
+        const p = axialParaMundo(c.centro, tamanhoCelula), r = c.raio * Math.sqrt(3) * tamanhoCelula;
+        return (
+          <g key={`${area.id}-${i}`} transform={`translate(${p.x} ${p.y})`}>
+            <circle r={r} fill="none" stroke="#04070b" strokeWidth={5} strokeOpacity={0.7} />
+            <circle r={r} fill="none" stroke={area.cor} strokeWidth={2.4} />
+          </g>
+        );
+      }))}
       {areas.flatMap((area) => area.pegadasAfetadas.flatMap((pegada, i) => pegada.map((c) => {
         const p = hexParaPixel(c, tamanhoCelula);
         return (
@@ -170,7 +182,7 @@ export function CamadaAreas({ areas, tamanhoCelula, mostrarCelulas, mostrarHalos
     <g className="rv-camada-areas" pointerEvents="none">
       {areas.map((area) => (
         <g key={area.id} className={`rv-area rv-area--${area.estado}`} data-area-id={area.id} data-area-tipo={area.tipo}
-          data-celulas-afetadas={area.celulasAfetadas.length} data-tokens-afetados={area.pegadasAfetadas.length}>
+          data-celulas-afetadas={area.celulasAfetadas.length} data-tokens-afetados={area.corposAfetados?.length ?? area.pegadasAfetadas.length}>
           <Forma area={area} contorno={false} />
 
           {/* Hexes que cumprem a regra dos 50% — destaque SECUNDÁRIO:
@@ -192,6 +204,11 @@ export function CamadaAreas({ areas, tamanhoCelula, mostrarCelulas, mostrarHalos
               da camada de tokens (esta camada inteira está abaixo dela),
               então nunca cobre retrato, sigla, PV, condições, orientação
               nem alça de rotação. */}
+          {mostrarHalos && area.corposAfetados?.map((c, i) => {
+            const p = axialParaMundo(c.centro, tamanhoCelula);
+            return <circle key={`${area.id}-c-${i}`} className="rv-area-halo-token" cx={p.x} cy={p.y} r={c.raio * Math.sqrt(3) * tamanhoCelula}
+              fill={area.cor} fillOpacity={0.14} stroke={area.cor} strokeWidth={2.2} strokeOpacity={0.9} />;
+          })}
           {mostrarHalos && area.pegadasAfetadas.map((pegada, i) => (
             <g key={`${area.id}-h-${i}`} className="rv-area-halo-token">
               {pegada.map((c) => {

@@ -22,6 +22,7 @@ import { estiloTokenDe, type EstiloToken } from "./estiloToken";
 import "server-only";
 import { getScopedTableClient } from "../auth/scopedClient";
 import { getCurrentUser } from "../auth/session";
+import { hexParaPixel, pixelParaHex } from "./hex";
 import { lerVisibilidade, type MarcaVisibilidade } from "./visibilidade";
 
 export type TipoTerreno = "dificil" | "bloqueado";
@@ -554,6 +555,8 @@ export interface CartaoCena {
   celulaPx: number;
   /** Se os jogadores veem o nome — ver `CenaVtt.mostrarNome`. */
   mostrarNome: boolean;
+  /** A camada Grade da cena (0093): desligada, a linha some e o token para onde foi solto. */
+  usarGrade: boolean;
   ordem: number;
   revision: number;
   arquivadaEm: string | null;
@@ -567,6 +570,11 @@ export interface CartaoCena {
   atualizadaEm: string;
 }
 
+/** Cena sem a entrada gravada usa grade, como em `camadasDeJson`. */
+function gradeLigada(camadas: unknown): boolean {
+  return (camadas as { grade?: { visivel?: unknown } } | null | undefined)?.grade?.visivel !== false;
+}
+
 /**
  * O catálogo de cenas da campanha.
  *
@@ -575,11 +583,19 @@ export interface CartaoCena {
  */
 export async function listarCenas(campaignId: string, incluirArquivadas = false): Promise<CartaoCena[]> {
   const client = await getScopedTableClient();
-  const { data, error } = await client.rpc("list_vtt_scenes", {
-    p_campaign_id: campaignId,
-    p_incluir_arquivadas: incluirArquivadas,
-  });
+  // `list_vtt_scenes` não devolve as camadas; elas vêm da própria tabela.
+  const [{ data, error }, camadasRes] = await Promise.all([
+    client.rpc("list_vtt_scenes", {
+      p_campaign_id: campaignId,
+      p_incluir_arquivadas: incluirArquivadas,
+    }),
+    client.from("vtt_scenes").select("id, camadas").eq("campaign_id", campaignId),
+  ]);
   if (error) throw new VttStorageError(`Falha ao listar as cenas: ${error.message}`, error);
+  if (camadasRes.error) {
+    throw new VttStorageError(`Falha ao ler as camadas das cenas: ${camadasRes.error.message}`, camadasRes.error);
+  }
+  const camadasPorCena = new Map((camadasRes.data ?? []).map((c) => [c.id as string, c.camadas as unknown]));
 
   return (Array.isArray(data) ? (data as Record<string, unknown>[]) : []).map((c) => ({
     id: c.id as string,
@@ -593,6 +609,7 @@ export async function listarCenas(campaignId: string, incluirArquivadas = false)
     gradeOpacidade: Number(c.grade_opacidade ?? GRADE_OPACIDADE_PADRAO),
     celulaPx: Number(c.celula_px ?? CELULA_PX_PADRAO),
     mostrarNome: c.mostrar_nome !== false,
+    usarGrade: gradeLigada(camadasPorCena.get(c.id as string)),
     ordem: c.ordem as number,
     revision: c.revision as number,
     arquivadaEm: (c.arquivada_em as string | null) ?? null,
@@ -670,6 +687,7 @@ function cartaoDeLinhaDeCena(linha: Record<string, unknown>): CartaoCena {
     gradeOpacidade: Number(linha.grade_opacidade ?? GRADE_OPACIDADE_PADRAO),
     celulaPx: Number(linha.celula_px ?? CELULA_PX_PADRAO),
     mostrarNome: linha.mostrar_nome !== false,
+    usarGrade: gradeLigada(linha.camadas),
     ordem: linha.ordem as number,
     revision: linha.revision as number,
     arquivadaEm: (linha.archived_at as string | null) ?? null,
@@ -1197,7 +1215,7 @@ export async function moverToken(params: {
  * e tudo acontece numa transação: ou todos se movem, ou nenhum.
  */
 export async function moverTokens(params: {
-  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number }[];
+  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number; offset?: { q: number; r: number } }[];
 }): Promise<{ ok: boolean; erro?: string; revisoes?: { id: string; revision: number }[] }> {
   const client = await getScopedTableClient();
   const { data, error } = await client.rpc("move_vtt_tokens", {
@@ -1205,6 +1223,8 @@ export async function moverTokens(params: {
       token_id: m.tokenId,
       rota: m.rota,
       expected_revision: m.revisionEsperada,
+      offset_q: m.offset?.q ?? 0,
+      offset_r: m.offset?.r ?? 0,
     })),
   });
 
@@ -1650,13 +1670,20 @@ export async function enviarPing(params: {
   foco?: boolean;
 }): Promise<{ ok: boolean; enviado: boolean; erro?: string }> {
   const client = await getScopedTableClient();
-  const { data, error } = await client.rpc("vtt_ping", {
+  const chamar = (q: number, r: number) => client.rpc("vtt_ping", {
     p_campaign_id: params.campaignId,
     p_scene_id: params.sceneId,
-    p_q: params.q,
-    p_r: params.r,
+    p_q: q,
+    p_r: r,
     p_foco: params.foco ?? false,
   });
+  let { data, error } = await chamar(params.q, params.r);
+  // Ponto exato (cena sem grade) num banco cuja função ainda só aceita
+  // inteiro (22P02): o ping sai na célula, em vez de não sair.
+  if (error?.code === "22P02" && !(Number.isInteger(params.q) && Number.isInteger(params.r))) {
+    const m = hexParaPixel(params, 1), c = pixelParaHex(m.x, m.y, 1);
+    ({ data, error } = await chamar(c.q, c.r));
+  }
   if (error) return { ok: false, enviado: false, erro: error.message };
   return { ok: true, enviado: data === true };
 }

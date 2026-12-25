@@ -71,7 +71,7 @@ import {
 } from "./dominio/animacaoToken";
 import {
   type ProtecaoMovimentoVisual,
-  criarProtecaoMovimento, reconciliarPosicaoOnToken, limparProtecaoToken, limparTodasAsProtecoes,
+  criarProtecaoMovimento, reconciliarPosicaoOnToken, limparProtecaoToken, limparTodasAsProtecoes, mesmoOffset,
   decidirNovoMovimento, proximaExpiracao, removerProtecoesExpiradas,
 } from "./dominio/reconciliacaoPosicao";
 import {
@@ -87,14 +87,16 @@ import {
   interagirAberturaAction, criarObjetoAction, removerObjetoAction, atualizarObjetoAction, moverObjetoAction, danificarObjetoAction,
   type AtualizarObjetoParams, definirCamadasCenaAction, salvarConfigCenaAction } from "./acoes/sceneActions";
 import { refreshAccessToken } from "@/lib/auth/actions";
-import { pegadaEfetiva, projetarPegada, pegadasSobrepoem, origemMecanica } from "./dominio/pegada";
-import { corpoDoToken } from "./dominio/semGrade";
+import { distanciaEntrePegadas, pegadaEfetiva, projetarPegada, pegadasSobrepoem, origemMecanica } from "./dominio/pegada";
+import {
+  type Corpo, ancorar, arredondar, celulaDe, corpoDoToken, corpoNaArea, corposSobrepostos, distanciaEntreCorpos, pesosDoTrajeto, rotaLogica, usaGradeNasCamadas,
+} from "./dominio/semGrade";
 import {
   type ParametrosArea, type RegiaoArea, type TipoArea,
   HEX_COR_AREA, ancoraDaRegiao, origemDeAura, regiaoDaArea, resolverArea, validarParametros,
 } from "./dominio/areaEfeito";
 import { normalizarDirecao } from "./dominio/direcao";
-import { type PontoAxial, axialParaMundo } from "./dominio/escalaMapa";
+import { type PontoAxial, axialParaMundo, mundoParaAxial } from "./dominio/escalaMapa";
 import { CORES_ANOTACAO, corAnotacaoValida, hexDaAnotacao, limitarTraco, type AnotacaoCena, type CorAnotacao, type CorPredefinida } from "./dominio/anotacoes";
 import { useAnotacoesDaCena } from "./shell/useAnotacoesDaCena";
 import { PinosDeHandout, usePinosDeHandout } from "./handouts/PinosDeHandout";
@@ -147,7 +149,7 @@ import { GavetaMontar, categoriaDaPeca, primeiraPeca, type CategoriaMontar, type
 import { useParedesDaCena } from "./shell/useParedesDaCena";
 import type { ModoTraco, PecaEstrutura } from "./mapa/CamadaParedes";
 import {
-  type AberturaParede, comprimentoTrecho, type EstadoPorta, LARGURA_PADRAO_ABERTURA, type TipoTraco,
+  type AberturaParede, comprimentoTrecho, distanciaMetros, type EstadoPorta, LARGURA_PADRAO_ABERTURA, type TipoTraco,
 } from "./dominio/paredes";
 import { type CenaDaVista, comoVe, portasFechadas } from "./dominio/quemVe";
 import { type AlvoNaCena, type CenaObservada, type Observador, useUltimaPosicao } from "./mapa/useUltimaPosicao";
@@ -177,7 +179,7 @@ import {
   subscribeToVttScene, subscribeToVttTokenMovement, subscribeToVttPing, subscribeToVttRegua, subscribeToVttTokensChanged,
   ARRASTO_VALIDADE_MS, type EventoArrastoAoVivo,
   subscribeToVttAreasChanged, subscribeToCamadasDaCena, subscribeToVttPalco,
-  subscribeToVttAtribuicoes } from "./realtime/vttRealtime";
+  subscribeToVttAtribuicoes, lugarExatoDoMovimento } from "./realtime/vttRealtime";
 import { useCampaignCharacterControllersRealtime } from "@/lib/realtime/useCampaignRealtime";
 import { GerenciadorToken, type ValoresFormularioToken, sugerirSigla, tamanhoTemOrientacaoVariavel } from "./shell/GerenciadorToken";
 import { MenuContextual, type ItemMenuContextual } from "./shell/MenuContextual";
@@ -379,6 +381,13 @@ function validarPosicaoToken(params: {
   }
   return { valida: true, motivo: null, celulas };
 }
+
+type ComLugar = Pick<TokenApresentacao, "pos" | "offset" | "tamanho" | "orientacao" | "pegadaPersonalizada">;
+/** O círculo que o token ocupa na cena sem grade. */
+const corpoDe = (t: ComLugar): Corpo => corpoDoToken(
+  { q: t.pos.q + (t.offset?.q ?? 0), r: t.pos.r + (t.offset?.r ?? 0) },
+  pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada }),
+);
 
 /** Balão único da barra de ferramentas e das abas do painel: espera + aquecimento. */
 const ESPERA_DICA_FERR = esperaDeDica();
@@ -645,7 +654,8 @@ export function VttClient({
   const atmosferaRef = useRef(atmosfera);
   const atmosferaConfirmadaRef = useRef(atmosfera);
   const gravarAtmosferaRef = useRef<(nova: Atmosfera) => Promise<boolean>>(async () => false);
-  const usaGrade = camadas.grade?.visivel !== false;
+  /** Sem grade, nada se prende a célula: lugar, distância e caminho são exatos (`dominio/semGrade.ts`). */
+  const usaGrade = usaGradeNasCamadas(camadas);
   const usaGradeRef = useRef(usaGrade);
   usaGradeRef.current = usaGrade;
   // O cartão é uma sobreposição do modo de interação e de uma cena
@@ -927,7 +937,7 @@ export function VttClient({
   // (`onToken`, abaixo) decide "isto eu já sei animar, não reanima"
   // sem precisar que a linha do banco carregue `movementId` nenhum: a
   // correlação é por token + destino + uma janela curta de tempo.
-  const movimentosConhecidosRef = useRef<Map<string, { destino: Hex; ateQuando: number }>>(new Map());
+  const movimentosConhecidosRef = useRef<Map<string, { destino: Hex; offset?: { q: number; r: number }; ateQuando: number }>>(new Map());
   const publicarMovimentoRef = useRef<(e: EventoMovimentoToken) => void>(() => {});
   // Proteção da posição DECLARATIVA contra eventos `onToken`
   // (postgres_changes) intermediários/atrasados de um movimento SUPERADO
@@ -1396,7 +1406,7 @@ export function VttClient({
     [paredesCena.paredes, paredesCena.aberturas, bordasOpacas],
   );
   // Fumaça e névoa: o que está no ar e quanto cada token enxerga nelas.
-  const areasNoAr = useAreasNoAr(estadoCena?.areas, estadoCena?.tokens, atmosfera.efeitos, true);
+  const areasNoAr = useAreasNoAr(estadoCena?.areas, estadoCena?.tokens, atmosfera.efeitos, usaGrade);
   const ar = useNevoaDaCena({
     areas: areasNoAr, atmosfera, clima: climaCena.clima, cobertas: climaCena.cobertas,
     paredes: paredesCena.paredes, aberturas: paredesCena.aberturas,
@@ -1675,8 +1685,12 @@ export function VttClient({
   const targets = useTargets(campaignId, estadoCena?.cena.id ?? null, usuarioId, idsTargetsVisiveis);
   const meusAlvos = useMemo(() => targets.meus.flatMap(id => {
     const t = tokenPorId.get(id);
-    return t ? [{ tokenId: id, characterId: t.characterId ?? null, nome: t.nome, lado: t.lado, retrato: t.retrato ?? null, sigla: t.sigla }] : [];
-  }), [targets.meus, tokenPorId]);
+    if (!t) return [];
+    const celulas = (x: typeof t) => projetarPegada(x.pos, pegadaEfetiva({ categoria: x.tamanho, orientacao: x.orientacao, pegadaPersonalizada: x.pegadaPersonalizada }));
+    const distancias = Object.fromEntries(tokensApresentacao.filter((x) => x.podeControlar && x.characterId && x.id !== id)
+      .map((x) => [x.id, usaGrade ? distanciaEntrePegadas(celulas(x), celulas(t)) : distanciaEntreCorpos(corpoDe(x), corpoDe(t))]));
+    return [{ tokenId: id, characterId: t.characterId ?? null, nome: t.nome, lado: t.lado, retrato: t.retrato ?? null, sigla: t.sigla, distancias }];
+  }), [targets.meus, tokenPorId, tokensApresentacao, usaGrade]);
   // Realtime pode remover/ocultar um token enquanto o cartão dele está
   // aberto. Sem esta guarda, sobrava um cartão órfão ancorado onde o
   // token existia antes.
@@ -1952,10 +1966,13 @@ export function VttClient({
     iniciadoEmOrigem?: number;
     /** Onde o token estava NA MÃO ao ser solto (pixels do mundo): aqui ele só assenta, sem refazer a rota. */
     encaixeDe?: { x: number; y: number };
-    /** Deslocamento sub-célula do destino, pro encaixe terminar onde o token vai ficar. */
+    /** Lugar exato dentro da célula de destino. */
     offsetDestino?: { q: number; r: number };
+    /** Cena sem grade: o caminho desenhado, em pontos exatos. A rota de células só serve ao banco. */
+    trajeto?: { q: number; r: number }[];
   }): MovimentoVisualToken & { duracaoMesa: number } => {
-    const pesos = pesosDaRota(params.rotaExpandida, terrenoRealRef.current);
+    const rota = params.trajeto ?? params.rotaExpandida;
+    const pesos = params.trajeto ? pesosDoTrajeto(params.trajeto) : pesosDaRota(rota, terrenoRealRef.current);
     // Quem assiste sem ter visto o arrasto ao vivo anima a rota inteira:
     // a duração que vai pra mesa é sempre a da rota, mesmo quando aqui o
     // token só assenta.
@@ -1965,13 +1982,14 @@ export function VttClient({
     const mov: MovimentoVisualToken = {
       movementId: params.movementId,
       tokenId: params.tokenId,
-      rota: params.rotaExpandida,
+      rota,
       pesos,
       inicio: performance.now(),
       duracao,
-      origem: params.rotaExpandida[0],
+      origem: rota[0],
       destino: params.rotaExpandida[params.rotaExpandida.length - 1],
-      ...(params.encaixeDe ? { de: params.encaixeDe, offsetDestino: params.offsetDestino } : {}),
+      offsetDestino: params.offsetDestino ?? { q: 0, r: 0 },
+      ...(params.encaixeDe ? { de: params.encaixeDe } : {}),
     };
     // MESMA decisão usada pra broadcasts remotos (`receberMovimentoRemoto`)
     // — nunca ordem de chegada, sempre origem real do movimento
@@ -1999,7 +2017,7 @@ export function VttClient({
     // deixaria de bater com o que este dedupe "acha" que já sabe,
     // disparando uma animação de fallback espúria e redundante.
     if (decisao !== "ignorar") {
-      movimentosConhecidosRef.current.set(params.tokenId, { destino: mov.destino, ateQuando: Date.now() + duracao + 1500 });
+      movimentosConhecidosRef.current.set(params.tokenId, { destino: mov.destino, offset: mov.offsetDestino, ateQuando: Date.now() + duracao + 1500 });
     }
 
     if (decisao === "aplicar") {
@@ -2007,7 +2025,7 @@ export function VttClient({
       novo.set(params.tokenId, mov);
       aplicarMovimentosVisuais(novo);
       const entrada = criarProtecaoMovimento({
-        tokenId: params.tokenId, movementId: params.movementId, destino: mov.destino,
+        tokenId: params.tokenId, movementId: params.movementId, destino: mov.destino, offset: mov.offsetDestino,
         iniciadoEm: iniciadoEmOrigem, agora: Date.now(), janelaMs: duracao + JANELA_PROTECAO_POSICAO_MS,
       });
       // Proteção de `q/r`: sobrevive à conclusão da ANIMAÇÃO, mas é
@@ -2060,7 +2078,10 @@ export function VttClient({
     // elas) garante que nunca existe um frame em que `movimentoVisual`
     // já sumiu e `token.pos` ainda não reflete o destino.
     if (destino) {
-      setEstadoCena((c) => (c ? { ...c, tokens: c.tokens.map((t) => (t.id === tokenId ? { ...t, q: destino.q, r: destino.r } : t)) } : c));
+      setEstadoCena((c) => (c ? { ...c, tokens: c.tokens.map((t) => (t.id === tokenId ? {
+        ...t, q: destino.q, r: destino.r,
+        ...(atual.offsetDestino ? { offsetQ: atual.offsetDestino.q, offsetR: atual.offsetDestino.r } : {}),
+      } : t)) } : c));
     }
     const novo = new Map(movimentosVisuaisRef.current);
     novo.delete(tokenId);
@@ -2137,8 +2158,8 @@ export function VttClient({
       const t = tokens.find((x) => x.id === id);
       if (!atual?.mola?.aoVivo || !t) continue;
       novo ??= new Map(movimentosVisuaisRef.current);
-      const lugar = { q: t.q, r: t.r };
-      novo.set(id, { ...atual, movementId: `${atual.movementId}:volta`, rota: [lugar], pesos: [], destino: lugar, mola: { resposta: RESPOSTA_ASSENTAR_S } });
+      const lugar = { q: t.q + t.offsetQ, r: t.r + t.offsetR };
+      novo.set(id, { ...atual, movementId: `${atual.movementId}:volta`, rota: [lugar], pesos: [], destino: { q: t.q, r: t.r }, offsetDestino: { q: t.offsetQ, r: t.offsetR }, mola: { resposta: RESPOSTA_ASSENTAR_S } });
     }
     if (novo) aplicarMovimentosVisuais(novo);
   }, [aplicarMovimentosVisuais, mudarArrastosAlheios]);
@@ -2154,7 +2175,10 @@ export function VttClient({
     // O passo da mola acompanha o intervalo entre avisos.
     const intervalo = anterior ? (agora - anterior.recebidoEm) / 1000 : 0.12;
     const resposta = Math.max(0.2, Math.min(0.9, intervalo * 2.4));
-    const dq = e.ponta.q - lider.q, dr = e.ponta.r - lider.r;
+    // Com grade a ponta é uma célula e todos assentam no centro; sem grade é
+    // o ponto exato da mão, e a distância entre os tokens é a de verdade.
+    const comGrade = usaGradeRef.current;
+    const dq = e.ponta.q - lider.q - (comGrade ? 0 : lider.offsetQ), dr = e.ponta.r - lider.r - (comGrade ? 0 : lider.offsetR);
     const novo = new Map(movimentosVisuaisRef.current);
     const ids: string[] = [];
     for (const id of e.tokenIds) {
@@ -2163,7 +2187,8 @@ export function VttClient({
       // Um movimento de verdade ainda em andamento tem a palavra.
       const atual = novo.get(id);
       if (atual && !atual.mola?.aoVivo) continue;
-      const lugar = { q: t.q, r: t.r }, alvo = { q: t.q + dq, r: t.r + dr };
+      const lugar = { q: t.q + t.offsetQ, r: t.r + t.offsetR };
+      const alvo = comGrade ? { q: t.q + dq, r: t.r + dr } : { q: lugar.q + dq, r: lugar.r + dr };
       novo.set(id, {
         movementId: `vivo:${e.autorId}:${id}`, tokenId: id, rota: [lugar, alvo], pesos: [1],
         inicio: agora, duracao: 0, origem: lugar, destino: alvo, mola: { resposta, aoVivo: true },
@@ -2199,6 +2224,7 @@ export function VttClient({
     const rota = e.rota.map((p) => ({ q: p.q, r: p.r }));
     if (rota.length < 2) return;
     const destino = rota[rota.length - 1];
+    const { offset, trajeto } = lugarExatoDoMovimento(e);
 
     // A ordem que decide se este broadcast SUBSTITUI o que já é
     // conhecido pra este token é a ORIGEM real do movimento
@@ -2226,7 +2252,7 @@ export function VttClient({
     // com o destino certo) deixar de bater com o que este dedupe "acha"
     // que já sabe, disparando um fallback espúrio e redundante.
     if (decisao !== "ignorar") {
-      movimentosConhecidosRef.current.set(e.tokenId, { destino, ateQuando: e.iniciadoEm + e.duracao + 1500 });
+      movimentosConhecidosRef.current.set(e.tokenId, { destino, offset, ateQuando: e.iniciadoEm + e.duracao + 1500 });
     }
     if (decisao !== "aplicar") return;
 
@@ -2242,18 +2268,19 @@ export function VttClient({
     novo.set(e.tokenId, {
       movementId: e.movementId,
       tokenId: e.tokenId,
-      rota,
-      pesos: pesosDaRota(rota, terrenoRealRef.current),
+      rota: trajeto ?? rota,
+      pesos: trajeto ? pesosDoTrajeto(trajeto) : pesosDaRota(rota, terrenoRealRef.current),
       inicio: performance.now() - atrasoRede,
       duracao: e.duracao,
-      origem: rota[0],
+      origem: (trajeto ?? rota)[0],
       destino,
+      ...(offset ? { offsetDestino: offset } : {}),
       ...(vinhaAoVivo ? { mola: { resposta: RESPOSTA_ASSENTAR_S } } : {}),
     });
     aplicarMovimentosVisuais(novo);
     if (vinhaAoVivo) encerrarArrastoAlheio(e.autorId);
     const entrada = criarProtecaoMovimento({
-      tokenId: e.tokenId, movementId: e.movementId, destino,
+      tokenId: e.tokenId, movementId: e.movementId, destino, offset,
       iniciadoEm: e.iniciadoEm, agora: Date.now(), janelaMs: e.duracao + JANELA_PROTECAO_POSICAO_MS,
     });
     protecoesPosicaoRef.current.set(e.tokenId, entrada);
@@ -2422,7 +2449,7 @@ export function VttClient({
         if (protecao) {
           const decisao = reconciliarPosicaoOnToken({
             protecao, eventoTokenId: e.token.id,
-            eventoPosicao: { q: e.token.q, r: e.token.r }, agora: Date.now(),
+            eventoPosicao: { q: e.token.q, r: e.token.r }, eventoOffset: { q: e.token.offsetQ, r: e.token.offsetR }, agora: Date.now(),
           });
           if (decisao.limparProtecao) {
             // Só `protecoesPosicaoRef` — NUNCA `ultimosMovimentosRef`
@@ -2437,8 +2464,10 @@ export function VttClient({
             protecoesPosicaoRef.current = limparProtecaoToken(protecoesPosicaoRef.current, e.token.id);
             reagendarExpiracaoProtecao();
           }
-          if (!jaAplicado && (decisao.posicao.q !== e.token.q || decisao.posicao.r !== e.token.r)) {
-            tokenParaAplicar = { ...e.token, q: decisao.posicao.q, r: decisao.posicao.r };
+          const lugarExato = decisao.offset ?? { q: e.token.offsetQ, r: e.token.offsetR };
+          if (!jaAplicado && (decisao.posicao.q !== e.token.q || decisao.posicao.r !== e.token.r
+            || !mesmoOffset(lugarExato, { q: e.token.offsetQ, r: e.token.offsetR }))) {
+            tokenParaAplicar = { ...e.token, q: decisao.posicao.q, r: decisao.posicao.r, offsetQ: lugarExato.q, offsetR: lugarExato.r };
           }
         }
         // Só relevante pra decidir se o fallback abaixo dispara — nunca
@@ -2472,7 +2501,8 @@ export function VttClient({
         // eco de um broadcast já recebido).
         const destino = { q: e.token.q, r: e.token.r };
         const conhecido = movimentosConhecidosRef.current.get(e.token.id);
-        const dentroDaJanela = !!conhecido && Date.now() < conhecido.ateQuando && conhecido.destino.q === destino.q && conhecido.destino.r === destino.r;
+        const dentroDaJanela = !!conhecido && Date.now() < conhecido.ateQuando && conhecido.destino.q === destino.q && conhecido.destino.r === destino.r
+          && mesmoOffset(conhecido.offset, { q: e.token.offsetQ, r: e.token.offsetR });
         if (dentroDaJanela) return;
 
         // Sem broadcast recebido pra este movimento — fallback: reta
@@ -2483,12 +2513,16 @@ export function VttClient({
         // conhecida (token novo pra este cliente).
         if (!anterior) return;
         const origem = { q: anterior.q, r: anterior.r };
-        const distancia = hexDistancia(origem, destino);
-        if (distancia === 0 || distancia > DISTANCIA_MAXIMA_FALLBACK_RETO) return;
+        const deExato = { q: anterior.q + anterior.offsetQ, r: anterior.r + anterior.offsetR };
+        const ateExato = { q: destino.q + e.token.offsetQ, r: destino.r + e.token.offsetR };
+        const distancia = distanciaMetros(deExato, ateExato);
+        if (distancia < 0.01 || distancia > DISTANCIA_MAXIMA_FALLBACK_RETO) return;
 
         iniciarMovimentoVisual({
           tokenId: e.token.id,
           rotaExpandida: [origem, destino],
+          trajeto: [deExato, ateExato],
+          offsetDestino: { q: e.token.offsetQ, r: e.token.offsetR },
           movementId: `fallback:${e.token.id}:${e.token.revision}`,
           duracaoOverride: DURACAO_FALLBACK_SEM_BROADCAST,
         });
@@ -2594,6 +2628,20 @@ export function VttClient({
   }, []);
 
   /**
+   * A rota de células que o banco exige por baixo de um movimento sem grade,
+   * desviando de quem não está em `juntos`. `null` = cercado.
+   */
+  const rotaLivreDeAgora = useCallback((tokenId: string, pontos: Hex[], juntos: readonly string[], lugar?: Hex | null): Hex[] | null => {
+    const tokens = estadoCenaRef.current?.tokens ?? [];
+    const t = tokens.find((x) => x.id === tokenId);
+    const de = lugar ?? t;
+    if (!t || !de || (de.q === pontos[0].q && de.r === pontos[0].r)) return pontos;
+    const pegadaDe = (x: typeof t) => pegadaEfetiva({ categoria: x.tamanho, orientacao: x.orientacao, pegadaPersonalizada: x.pegadaPersonalizada });
+    const ocupados = new Set(tokens.filter((x) => !juntos.includes(x.id)).flatMap((x) => projetarPegada({ q: x.q, r: x.r }, pegadaDe(x)).map(hexKey)));
+    return rotaLogica({ q: de.q, r: de.r }, pontos[pontos.length - 1], pegadaDe(t), ocupados);
+  }, []);
+
+  /**
    * Monta — sem disparar nada — o movimento de UM token: a rota
    * expandida, a inversa, e o par executar/desfazer que tanto o gesto
    * quanto o histórico usam.
@@ -2607,7 +2655,7 @@ export function VttClient({
    * `null` = nada a fazer (token ainda carregando, ou soltou onde
    * pegou); quem chama simplesmente ignora esse.
    */
-  const prepararMovimentoDeToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }): { rotulo: string; executar: (encaixeDe?: { x: number; y: number }) => Promise<void>; desfazer: () => Promise<void> } | null => {
+  const prepararMovimentoDeToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, trajeto?: { q: number; r: number }[]): { rotulo: string; executar: (encaixeDe?: { x: number; y: number }) => Promise<void>; desfazer: () => Promise<void> } | null => {
     const token = tokenPorId.get(tokenId);
     if (!token) { setErroAcao("Este token ainda não terminou de carregar — tente de novo em um instante."); return null; }
     // Regra consultiva: `!rota.valida` significa "atravessa terreno
@@ -2625,7 +2673,8 @@ export function VttClient({
     // PRÓXIMA escrita concorrente ser recusada) e ainda entrava no
     // histórico como um "movimento" que não moveu nada. Mesma regra que
     // a rotação já aplicava ao soltar na orientação em que já estava.
-    const daqui = rotaDeAgora(tokenId, expandirRota(rota.pontos));
+    const daqui = trajeto ? rotaLivreDeAgora(tokenId, rota.pontos, [tokenId]) : rotaDeAgora(tokenId, expandirRota(rota.pontos));
+    if (!daqui) { setErroAcao("Não há espaço livre até lá."); return null; }
     const destino = daqui[daqui.length - 1];
     const offsetIgual = (offset?.q ?? 0) === token.offset.q && (offset?.r ?? 0) === token.offset.r;
     if (daqui.length < 2 || (destino.q === daqui[0].q && destino.r === daqui[0].r && offsetIgual)) return null;
@@ -2643,16 +2692,15 @@ export function VttClient({
     // inversa, pelo mesmo motivo.
     const rotaExpandidaInvertida = [...rotaExpandida].reverse();
 
-    // `offsetDoGesto` só acompanha o movimento que a pessoa fez agora.
-    // Desfazer e refazer recentralizam de propósito: eles restauram a
-    // CÉLULA, e um deslocamento sub-célula ressuscitado de um gesto
-    // anterior seria posição que ninguém pediu.
-    async function moverEAnimar(pontos: Hex[], offsetDoGesto?: { q: number; r: number }, encaixeDe?: { x: number; y: number }): Promise<boolean> {
+    // Desfazer devolve o token ao lugar EXATO de onde ele saiu, e refazer
+    // ao lugar exato em que foi solto.
+    async function moverEAnimar(pontos: Hex[], offsetDoGesto?: { q: number; r: number }, caminho?: { q: number; r: number }[], encaixeDe?: { x: number; y: number }): Promise<boolean> {
       const movementId = crypto.randomUUID();
       const atual = estadoCenaRef.current?.tokens.find((t) => t.id === tokenId);
       const revision = atual?.revision ?? token!.revision;
       const sceneId = estadoCenaRef.current?.cena.id;
       const origemGesto = pontos[0];
+      const offsetAntes = { q: atual?.offsetQ ?? 0, r: atual?.offsetR ?? 0 };
       // ROTA VELHA, TOKEN JÁ SAIU DALI — recusa ANTES de animar.
       //
       // Desfazer/refazer replayam uma rota GRAVADA. Se o token mudou de
@@ -2681,7 +2729,7 @@ export function VttClient({
       // broadcast (recebido por OUTRO cliente) e qualquer coisa que
       // aconteça com este token nesse ínterim.
       const iniciadoEmOrigem = Date.now();
-      const mov = iniciarMovimentoVisual({ tokenId, rotaExpandida: pontos, movementId, iniciadoEmOrigem, encaixeDe, offsetDestino: offsetDoGesto });
+      const mov = iniciarMovimentoVisual({ tokenId, rotaExpandida: pontos, movementId, iniciadoEmOrigem, encaixeDe, offsetDestino: offsetDoGesto, trajeto: caminho });
       // Token oculto não vai pro canal: ele é da campanha inteira, e a
       // rota diria ao navegador do jogador por onde o token andou. As
       // outras telas do narrador recebem a posição pelo banco.
@@ -2689,6 +2737,7 @@ export function VttClient({
         publicarMovimentoRef.current({
           movementId, campaignId, sceneId, tokenId,
           rota: pontos.map((h) => ({ q: h.q, r: h.r })),
+          offset: offsetDoGesto ?? { q: 0, r: 0 }, trajeto: caminho,
           revisionEsperada: revision, autorId: usuarioId ?? "",
           iniciadoEm: iniciadoEmOrigem, duracao: mov.duracaoMesa,
         });
@@ -2707,7 +2756,9 @@ export function VttClient({
       const r = await filaDoToken.enfileirar([tokenId], async () => {
         // O movimento anterior da fila pode ter sido recusado: parte de onde
         // o banco deixou o token, com o mesmo destino.
-        const rotaEnviada = rotaDeAgora(tokenId, pontos, filaDoToken.lugar(tokenId) ?? origemGesto);
+        const saida = filaDoToken.lugar(tokenId) ?? origemGesto;
+        const rotaEnviada = caminho ? rotaLivreDeAgora(tokenId, pontos, [tokenId], saida) : rotaDeAgora(tokenId, pontos, saida);
+        if (!rotaEnviada) return { ok: false as const, dados: undefined, erro: "Não há espaço livre até lá.", origem: saida };
         if (rotaEnviada.length < 2) {
           return rotaEnviada[0].q === destinoGesto.q && rotaEnviada[0].r === destinoGesto.r
             ? { ok: true as const, dados: undefined, erro: undefined }
@@ -2726,7 +2777,7 @@ export function VttClient({
         // Posição e revisão juntas: uma releitura no meio da escrita pode ter
         // devolvido a origem. Só não toca se já há um movimento mais novo.
         setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => t.id === tokenId && t.revision <= r.dados!.revision
-          ? { ...t, ...(aindaVale ? { q: destinoGesto.q, r: destinoGesto.r } : {}), revision: r.dados!.revision }
+          ? { ...t, ...(aindaVale ? { q: destinoGesto.q, r: destinoGesto.r, offsetQ: offsetDoGesto?.q ?? 0, offsetR: offsetDoGesto?.r ?? 0 } : {}), revision: r.dados!.revision }
           : t) } : c);
         setErroAcao(null);
       } else if (!r.ok && aindaVale) {
@@ -2736,10 +2787,16 @@ export function VttClient({
         // pleno voo e desliza a partir de onde o token visualmente
         // estava, não de onde a rota nova "deveria" começar.
         const volta = ("origem" in r && r.origem) || origemGesto;
-        setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => t.id === tokenId ? { ...t, q: volta.q, r: volta.r } : t) } : c);
+        const offsetVolta = volta.q === origemGesto.q && volta.r === origemGesto.r ? offsetAntes : { q: 0, r: 0 };
+        setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => t.id === tokenId ? { ...t, q: volta.q, r: volta.r, offsetQ: offsetVolta.q, offsetR: offsetVolta.r } : t) } : c);
         iniciarMovimentoVisual({
           tokenId,
           rotaExpandida: [destinoGesto, volta],
+          trajeto: [
+            { q: destinoGesto.q + (offsetDoGesto?.q ?? 0), r: destinoGesto.r + (offsetDoGesto?.r ?? 0) },
+            { q: volta.q + offsetVolta.q, r: volta.r + offsetVolta.r },
+          ],
+          offsetDestino: offsetVolta,
           movementId: `${movementId}:retreat`,
           duracaoOverride: DURACAO_RECONCILIACAO,
         });
@@ -2754,13 +2811,13 @@ export function VttClient({
     return {
       rotulo: `mover ${token.nome}`,
       // `encaixeDe` só no gesto: refazer pelo histórico anima a rota.
-      executar: (encaixeDe?: { x: number; y: number }) => moverEAnimar(rotaExpandida, offset, encaixeDe).then(() => {}),
-      desfazer: () => moverEAnimar(rotaExpandidaInvertida).then(() => {}),
+      executar: (encaixeDe?: { x: number; y: number }) => moverEAnimar(rotaExpandida, offset, trajeto, encaixeDe).then(() => {}),
+      desfazer: () => moverEAnimar(rotaExpandidaInvertida, { ...token.offset }, trajeto && [...trajeto].reverse()).then(() => {}),
     };
-  }, [campaignId, escreverToken, filaDoToken, iniciarMovimentoVisual, rotaDeAgora, tokenPorId, usuarioId]);
+  }, [campaignId, escreverToken, filaDoToken, iniciarMovimentoVisual, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
 
-  const onSoltarToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, encaixe?: { x: number; y: number }) => {
-    const mov = prepararMovimentoDeToken(tokenId, rota, offset);
+  const onSoltarToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, encaixe?: { x: number; y: number }, trajeto?: { q: number; r: number }[]) => {
+    const mov = prepararMovimentoDeToken(tokenId, rota, offset, trajeto);
     if (!mov) return;
     // Dispara na hora — otimista, sem esperar o servidor.
     void mov.executar(encaixe);
@@ -2781,7 +2838,7 @@ export function VttClient({
    * como uma operação só — os membros não são obstáculo entre si
    * durante o percurso, e ou todos se movem ou nenhum.
    */
-  const moverGrupoEAnimar = useCallback(async (movimentos: { tokenId: string; pontos: Hex[]; encaixe?: { x: number; y: number } }[]): Promise<boolean> => {
+  const moverGrupoEAnimar = useCallback(async (movimentos: { tokenId: string; pontos: Hex[]; offset?: { q: number; r: number }; trajeto?: { q: number; r: number }[]; encaixe?: { x: number; y: number } }[]): Promise<boolean> => {
     const sceneId = estadoCenaRef.current?.cena.id;
     // UM instante pro gesto inteiro: proteção local e broadcast de
     // TODOS os membros precisam do mesmo `iniciadoEm` — o grupo se move
@@ -2805,12 +2862,13 @@ export function VttClient({
     }
 
     for (const m of preparados) {
-      const mov = iniciarMovimentoVisual({ tokenId: m.tokenId, rotaExpandida: m.pontos, movementId: m.movementId, iniciadoEmOrigem, encaixeDe: m.encaixe });
+      const mov = iniciarMovimentoVisual({ tokenId: m.tokenId, rotaExpandida: m.pontos, movementId: m.movementId, iniciadoEmOrigem, encaixeDe: m.encaixe, offsetDestino: m.offset, trajeto: m.trajeto });
       // Mesmo filtro do movimento único: token oculto não vai pro canal.
       if (sceneId && m.atual?.visivel !== false) {
         publicarMovimentoRef.current({
           movementId: m.movementId, campaignId, sceneId, tokenId: m.tokenId,
           rota: m.pontos.map((h) => ({ q: h.q, r: h.r })),
+          offset: m.offset ?? { q: 0, r: 0 }, trajeto: m.trajeto,
           revisionEsperada: m.revision, autorId: usuarioId ?? "",
           iniciadoEm: iniciadoEmOrigem, duracao: mov.duracaoMesa,
         });
@@ -2819,17 +2877,17 @@ export function VttClient({
 
     // Otimista pro grupo inteiro numa atualização só — nunca N
     // atualizações de estado que renderizariam o grupo meio movido.
-    const destinos = new Map(preparados.map((m) => [m.tokenId, m.pontos[m.pontos.length - 1]]));
+    const destinos = new Map(preparados.map((m) => [m.tokenId, { ...m.pontos[m.pontos.length - 1], offset: m.offset }]));
     setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => {
       const d = destinos.get(t.id);
-      return d ? { ...t, q: d.q, r: d.r, offsetQ: 0, offsetR: 0 } : t;
+      return d ? { ...t, q: d.q, r: d.r, offsetQ: d.offset?.q ?? 0, offsetR: d.offset?.r ?? 0 } : t;
     }) } : c);
 
     for (const m of preparados) gestoVigenteRef.current.set(m.tokenId, m.movementId);
     const r = await filaDoToken.enfileirar(preparados.map((m) => m.tokenId), async () => {
       const resposta = await moverTokensAction({
         campaignId,
-        movimentos: preparados.map((m) => ({ tokenId: m.tokenId, rota: m.pontos, revisionEsperada: filaDoToken.revisao(m.tokenId, m.revision) })),
+        movimentos: preparados.map((m) => ({ tokenId: m.tokenId, rota: m.pontos, offset: m.offset, revisionEsperada: filaDoToken.revisao(m.tokenId, m.revision) })),
       });
       if (resposta.ok) for (const x of resposta.dados?.revisoes ?? []) filaDoToken.confirmarRevisao(x.id, x.revision);
       for (const m of preparados) filaDoToken.confirmarLugar(m.tokenId, resposta.ok ? m.pontos[m.pontos.length - 1] : m.pontos[0]);
@@ -2849,15 +2907,20 @@ export function VttClient({
     // Recusado: o servidor é tudo-ou-nada, então a reversão também é —
     // o grupo inteiro volta pra origem deste gesto, cada um retraindo
     // de onde estava visualmente (mesma mecânica do movimento único).
-    const origens = new Map(preparados.map((m) => [m.tokenId, m.pontos[0]]));
+    const origens = new Map(preparados.map((m) => [m.tokenId, { ...m.pontos[0], offsetQ: m.atual!.offsetQ, offsetR: m.atual!.offsetR }]));
     setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => {
       const o = origens.get(t.id);
-      return o ? { ...t, q: o.q, r: o.r } : t;
+      return o ? { ...t, ...o } : t;
     }) } : c);
     for (const m of preparados) {
       iniciarMovimentoVisual({
         tokenId: m.tokenId,
         rotaExpandida: [m.pontos[m.pontos.length - 1], m.pontos[0]],
+        trajeto: [
+          { q: m.pontos[m.pontos.length - 1].q + (m.offset?.q ?? 0), r: m.pontos[m.pontos.length - 1].r + (m.offset?.r ?? 0) },
+          { q: m.pontos[0].q + m.atual!.offsetQ, r: m.pontos[0].r + m.atual!.offsetR },
+        ],
+        offsetDestino: { q: m.atual!.offsetQ, r: m.atual!.offsetR },
         movementId: `${m.movementId}:retreat`,
         duracaoOverride: DURACAO_RECONCILIACAO,
       });
@@ -2866,22 +2929,28 @@ export function VttClient({
     return false;
   }, [campaignId, filaDoToken, iniciarMovimentoVisual, usuarioId]);
 
-  const onSoltarTokens = useCallback((movimentos: { tokenId: string; rota: ReturnType<typeof montarRota>; encaixe?: { x: number; y: number } }[]) => {
+  const onSoltarTokens = useCallback((movimentos: { tokenId: string; rota: ReturnType<typeof montarRota>; offset?: { q: number; r: number }; trajeto?: { q: number; r: number }[]; encaixe?: { x: number; y: number } }[]) => {
     // Mesma guarda do movimento único, aplicada membro a membro: quem
     // soltou exatamente onde pegou não entra no lote (não gasta revisão
     // nem entra no histórico). Sobrando um só, o caminho é o de sempre.
     const uteis = movimentos.filter((m) => {
       const token = tokenPorId.get(m.tokenId);
       const destino = m.rota.pontos[m.rota.pontos.length - 1];
-      return !!token && !!destino && !(destino.q === token.pos.q && destino.r === token.pos.r);
+      return !!token && !!destino && (!!m.trajeto || !(destino.q === token.pos.q && destino.r === token.pos.r));
     });
     if (uteis.length === 0) return;
-    if (uteis.length === 1) { onSoltarToken(uteis[0].tokenId, uteis[0].rota, undefined, uteis[0].encaixe); return; }
+    if (uteis.length === 1) { onSoltarToken(uteis[0].tokenId, uteis[0].rota, uteis[0].offset, uteis[0].encaixe, uteis[0].trajeto); return; }
 
-    const pontos = uteis.map((m) => ({ tokenId: m.tokenId, pontos: rotaDeAgora(m.tokenId, expandirRota(m.rota.pontos)) }))
-      .filter((m) => m.pontos.length > 1);
+    const juntos = uteis.map((m) => m.tokenId);
+    const pontos = uteis.map((m) => ({
+      tokenId: m.tokenId, offset: m.offset, trajeto: m.trajeto,
+      pontos: (m.trajeto ? rotaLivreDeAgora(m.tokenId, m.rota.pontos, juntos) : rotaDeAgora(m.tokenId, expandirRota(m.rota.pontos))) ?? [],
+    })).filter((m) => m.pontos.length > 1);
     if (pontos.length === 0) return;
-    const invertidos = pontos.map((m) => ({ tokenId: m.tokenId, pontos: [...m.pontos].reverse() }));
+    const invertidos = pontos.map((m) => ({
+      tokenId: m.tokenId, pontos: [...m.pontos].reverse(),
+      offset: { ...tokenPorId.get(m.tokenId)!.offset }, trajeto: m.trajeto && [...m.trajeto].reverse(),
+    }));
     const encaixes = new Map(uteis.map((m) => [m.tokenId, m.encaixe]));
 
     void moverGrupoEAnimar(pontos.map((m) => ({ ...m, encaixe: encaixes.get(m.tokenId) })));
@@ -2891,7 +2960,7 @@ export function VttClient({
       executar: () => moverGrupoEAnimar(pontos).then(() => {}),
       desfazer: () => moverGrupoEAnimar(invertidos).then(() => {}),
     });
-  }, [executarComando, moverGrupoEAnimar, onSoltarToken, rotaDeAgora, tokenPorId, usuarioId]);
+  }, [executarComando, moverGrupoEAnimar, onSoltarToken, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
 
   // ── Rotação ────────────────────────────────────────────────────
   // A orientação NUNCA muda durante um deslocamento (preserva o
@@ -3278,6 +3347,19 @@ export function VttClient({
     return s;
   }, [tokensApresentacao]);
 
+  /** Cena sem grade: cabe um token neste ponto exato? Devolve também como o banco registra o lugar. */
+  const lugarLivre = useCallback((exato: PontoAxial, pegada: ReturnType<typeof pegadaEfetiva>) => {
+    const corpo = corpoDoToken(exato, pegada);
+    const cena = estadoCena?.cena;
+    const ocupados = ocupadosExcluindo(null);
+    const cabe = !!cena && dentroDoMapa(celulaDe(exato), cena.largura, cena.altura)
+      && !pegadaBloqueada(terrenoReal, [celulaDe(corpo.centro)])
+      && !tokensApresentacao.some((t) => corposSobrepostos(corpo, corpoDe(t)));
+    const lugar = cabe ? ancorar(exato, pegada, ocupados) : null;
+    const rota = lugar && rotaLogica(lugar.ancora, lugar.ancora, pegada, ocupados);
+    return { corpo, pouso: lugar && rota ? { ...lugar, rota } : null };
+  }, [estadoCena?.cena, ocupadosExcluindo, terrenoReal, tokensApresentacao]);
+
   // Referência ESTÁVEL entre renders (nunca um `Set` novo por chamada
   // inline em JSX/useMemo — loop de update infinito já visto nesta
   // base de código antes). Editar exclui o próprio token; criar/
@@ -3630,12 +3712,14 @@ export function VttClient({
     if (!estadoCena) return;
     if (confirmandoPosicaoRef.current) return;
 
-    const v = validarPosicaoToken({
+    const pouso = usaGrade ? null
+      : lugarLivre(hex, pegadaEfetiva({ categoria: f.rascunho.tamanho, orientacao: f.orientacao, pegadaPersonalizada: null })).pouso;
+    // Posição inválida — nunca chama a RPC.
+    if (usaGrade ? !validarPosicaoToken({
       tamanho: f.rascunho.tamanho, orientacao: f.orientacao, ancora: hex,
       largura: estadoCena.cena.largura, altura: estadoCena.cena.altura,
       terreno: terrenoReal, ocupadosPorOutros: ocupadosExcluindo(null),
-    });
-    if (!v.valida) return; // posição inválida — nunca chama a RPC
+    }).valida : !pouso) return;
 
     confirmandoPosicaoRef.current = true;
     setFluxoToken({ fase: "enviando", rascunho: f.rascunho, ancora: hex, orientacao: f.orientacao });
@@ -3650,7 +3734,8 @@ export function VttClient({
       // relação ao fantasma que a pessoa acabou de mirar.
       direcao: f.orientacao,
       pegadaPersonalizada: null,
-      q: hex.q, r: hex.r, characterId: f.rascunho.characterId,
+      q: pouso?.ancora.q ?? hex.q, r: pouso?.ancora.r ?? hex.r, pouso: pouso ? { rota: pouso.rota, offset: pouso.offset } : undefined,
+      characterId: f.rascunho.characterId,
       visivel: f.rascunho.visivel, bloqueado: f.rascunho.bloqueado, retratoUrl: f.rascunho.retratoUrl,
       pvAtual: f.rascunho.pvAtual, pvMax: f.rascunho.pvMax,
       peAtual: f.rascunho.peAtual, peMax: f.rascunho.peMax,
@@ -3697,7 +3782,7 @@ export function VttClient({
       confirmandoPosicaoRef.current = false;
       setFluxoToken({ fase: "erro", rascunho: f.rascunho, ancora: hex, orientacao: f.orientacao, mensagem: e instanceof Error ? `Falha de rede: ${e.message}` : "Falha de rede ao criar o token. Tente novamente." });
     });
-  }, [campaignId, estadoCena, terrenoReal, ocupadosExcluindo, mesclarTokenNoEstado]);
+  }, [campaignId, estadoCena, terrenoReal, ocupadosExcluindo, mesclarTokenNoEstado, usaGrade, lugarLivre]);
 
   const aoSoltarNoMapa = useCallback((e: React.DragEvent) => {
     setArrastandoPersonagem(false);
@@ -3809,6 +3894,13 @@ export function VttClient({
     if (!fluxoToken.ancora) {
       return { ativo: true, ancora: null, celulas: [], valida: false, orientacao: fluxoToken.orientacao, podeGirar, sigla: fluxoToken.rascunho.sigla, imagemUrl: imagemDoFantasma };
     }
+    if (!usaGrade) {
+      const { corpo, pouso } = lugarLivre(fluxoToken.ancora, pegadaEfetiva({ categoria: fluxoToken.rascunho.tamanho, orientacao: fluxoToken.orientacao, pegadaPersonalizada: null }));
+      return {
+        ativo: true, ancora: fluxoToken.ancora, celulas: [], corpo, valida: !!pouso, orientacao: fluxoToken.orientacao, podeGirar,
+        sigla: fluxoToken.rascunho.sigla, imagemUrl: imagemDoFantasma,
+      };
+    }
     const v = validarPosicaoToken({
       tamanho: fluxoToken.rascunho.tamanho, orientacao: fluxoToken.orientacao, ancora: fluxoToken.ancora,
       largura: estadoCena.cena.largura, altura: estadoCena.cena.altura, terreno: terrenoReal, ocupadosPorOutros,
@@ -3817,7 +3909,7 @@ export function VttClient({
       ativo: true, ancora: fluxoToken.ancora, celulas: v.celulas, valida: v.valida, orientacao: fluxoToken.orientacao, podeGirar,
       sigla: fluxoToken.rascunho.sigla, imagemUrl: imagemDoFantasma,
     };
-  }, [fluxoToken, estadoCena, terrenoReal, ocupadosPorOutros, imagemDoFantasma]);
+  }, [fluxoToken, estadoCena, terrenoReal, ocupadosPorOutros, imagemDoFantasma, usaGrade, lugarLivre]);
 
   // ── Duplicar — busca DETERMINÍSTICA de posição livre por anéis
   // hexagonais crescentes a partir da âncora original (`hexNoRaio`), a
@@ -3833,7 +3925,18 @@ export function VttClient({
     const ocupados = ocupadosExcluindo(tokenId);
     const RAIO_MAXIMO = 6;
     let alvo: Hex | null = null;
-    for (let raio = 1; raio <= RAIO_MAXIMO && !alvo; raio++) {
+    let pouso: ReturnType<typeof lugarLivre>["pouso"] = null;
+    if (!usaGrade) {
+      // Ao lado, encostado; sem espaço, um passo mais longe, em volta.
+      const { raio } = corpoDe(t);
+      const m = axialParaMundo({ q: t.pos.q + (t.offset?.q ?? 0), r: t.pos.r + (t.offset?.r ?? 0) }, 1);
+      for (let d = raio * 2 + 0.1; d <= raio * 2 + RAIO_MAXIMO && !pouso; d += 0.5) for (let i = 0; i < 12 && !pouso; i++) {
+        const a = (Math.PI / 6) * i;
+        pouso = lugarLivre(arredondar(mundoParaAxial(m.x + Math.cos(a) * d * Math.sqrt(3), m.y + Math.sin(a) * d * Math.sqrt(3), 1)), pegada).pouso;
+      }
+      alvo = pouso?.ancora ?? null;
+    }
+    for (let raio = 1; usaGrade && raio <= RAIO_MAXIMO && !alvo; raio++) {
       for (const candidato of hexNoRaio(t.pos, raio)) {
         if (hexIguais(candidato, t.pos)) continue;
         const celulas = projetarPegada(candidato, pegada);
@@ -3844,9 +3947,9 @@ export function VttClient({
         break;
       }
     }
-    if (!alvo) { setErroAcao(`Sem espaço livre perto de ${t.nome} pra duplicar (raio de ${RAIO_MAXIMO} células).`); return; }
+    if (!alvo) { setErroAcao(`Sem espaço livre perto de ${t.nome} pra duplicar (raio de ${RAIO_MAXIMO} m).`); return; }
 
-    const r = await duplicarTokenAction({ campaignId, tokenId, q: alvo.q, r: alvo.r });
+    const r = await duplicarTokenAction({ campaignId, tokenId, q: alvo.q, r: alvo.r, pouso: pouso ? { rota: pouso.rota, offset: pouso.offset } : undefined });
     if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Duplicação recusada pelo servidor."); return; }
     mesclarTokenNoEstado(r.dados.token);
     setErroAcao(null);
@@ -3854,7 +3957,7 @@ export function VttClient({
     if (ehNarrador && luz !== atmosferaRef.current.luz) void gravarLuz(luz);
     // Duplicação NÃO entra em undo/redo — mesmo motivo de criação: id
     // novo a cada chamada, redo não restauraria a MESMA cópia.
-  }, [campaignId, tokenPorId, estadoCena, terrenoReal, ocupadosExcluindo, mesclarTokenNoEstado, ehNarrador, gravarLuz]);
+  }, [campaignId, tokenPorId, estadoCena, terrenoReal, ocupadosExcluindo, mesclarTokenNoEstado, usaGrade, lugarLivre, ehNarrador, gravarLuz]);
 
   /**
    * TOK-01 — "Criar ficha" de um token avulso. Um fluxo só, chamado pelo
@@ -4432,9 +4535,10 @@ export function VttClient({
   const origemLogicaDoToken = useCallback((tokenId: string): PontoAxial | null => {
     const t = tokenPorId.get(tokenId);
     if (!t) return null;
+    if (!usaGrade) return corpoDe(t).centro;
     const pegada = pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada });
     return origemDeAura(t.pos, origemMecanica(pegada));
-  }, [tokenPorId]);
+  }, [tokenPorId, usaGrade]);
 
   /** Pegada ABSOLUTA de cada token — entrada da regra dos 50% da pegada; reaproveitada, nunca recalculada por área. */
   const tokensParaArea = useMemo(
@@ -4443,6 +4547,11 @@ export function VttClient({
       celulas: projetarPegada(t.pos, pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada })),
     })),
     [tokensApresentacao],
+  );
+  /** Quem uma área pega na cena sem grade: metade do círculo do token, no lugar exato. */
+  const corposNaRegiao = useCallback(
+    (regiao: RegiaoArea) => usaGrade ? undefined : tokensApresentacao.map(corpoDe).filter((c) => corpoNaArea(c, regiao, TAM)),
+    [usaGrade, tokensApresentacao],
   );
   const pegadaPorToken = useMemo(() => new Map(tokensParaArea.map((t) => [t.id, t.celulas])), [tokensParaArea]);
 
@@ -4464,6 +4573,7 @@ export function VttClient({
     revision: number;
     celulas: Hex[];
     pegadasAfetadas: Hex[][];
+    corposAfetados?: Corpo[];
   }
 
   /**
@@ -4488,11 +4598,12 @@ export function VttClient({
         corSlug: corValida(a.cor), opacidade: a.opacidade, rotulo: a.rotulo, visivel: a.visivel,
         criadorId: a.criadorId, revision: a.revision,
         celulas: r.celulas,
-        pegadasAfetadas: r.tokens.filter((t) => t.afetado).map((t) => [...(pegadaPorToken.get(t.id) ?? [])]),
+        pegadasAfetadas: usaGrade ? r.tokens.filter((t) => t.afetado).map((t) => [...(pegadaPorToken.get(t.id) ?? [])]) : [],
+        corposAfetados: corposNaRegiao(regiao),
       });
     }
     return out;
-  }, [estadoCena?.areas, origemLogicaDoToken, ctxArea, tokensParaArea, pegadaPorToken]);
+  }, [estadoCena?.areas, origemLogicaDoToken, ctxArea, tokensParaArea, pegadaPorToken, usaGrade, corposNaRegiao]);
 
   const areaPorId = useMemo(() => new Map(areasResolvidas.map((a) => [a.id, a])), [areasResolvidas]);
 
@@ -4520,9 +4631,10 @@ export function VttClient({
     return {
       regiao,
       celulas: r.celulas,
-      pegadasAfetadas: r.tokens.filter((t) => t.afetado).map((t) => [...(pegadaPorToken.get(t.id) ?? [])]),
+      pegadasAfetadas: usaGrade ? r.tokens.filter((t) => t.afetado).map((t) => [...(pegadaPorToken.get(t.id) ?? [])]) : [],
+      corposAfetados: corposNaRegiao(regiao),
     };
-  }, [paramsAreaCorrente, ctxArea, tokensParaArea, pegadaPorToken]);
+  }, [paramsAreaCorrente, ctxArea, tokensParaArea, pegadaPorToken, usaGrade, corposNaRegiao]);
 
   const idAreaEmEdicao = estadoAreas.fase === "editando" ? estadoAreas.areaId : null;
 
@@ -4570,7 +4682,7 @@ export function VttClient({
       const estado: EstadoVisualArea = !a.visivel ? "oculta" : areaSelecionadaId === a.id ? "selecionada" : "persistida";
       out.push({
         id: a.id, tipo: a.tipo, regiao: a.regiao, cor: HEX_COR_AREA[a.corSlug], opacidade: a.opacidade,
-        rotulo: a.rotulo, estado, celulasAfetadas: a.celulas, pegadasAfetadas: a.pegadasAfetadas,
+        rotulo: a.rotulo, estado, celulasAfetadas: a.celulas, pegadasAfetadas: a.pegadasAfetadas, corposAfetados: a.corposAfetados,
       });
     }
     if (previaResolvida && paramsAreaCorrente) {
@@ -4587,6 +4699,7 @@ export function VttClient({
         noAr: rascunhoContorno,
         celulasAfetadas: rascunhoContorno === undefined ? previaResolvida.celulas : [],
         pegadasAfetadas: rascunhoContorno === undefined ? previaResolvida.pegadasAfetadas : [],
+        corposAfetados: rascunhoContorno === undefined ? previaResolvida.corposAfetados : undefined,
       });
     }
     return out;
@@ -4626,10 +4739,11 @@ export function VttClient({
   const tokensParaSnap = useMemo<TokenParaSnap[]>(
     () => tokensApresentacao.map((t) => ({
       id: t.id,
-      origem: origemDeAura(t.pos, origemMecanica(pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada }))),
+      origem: !usaGrade ? corpoDe(t).centro
+        : origemDeAura(t.pos, origemMecanica(pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada }))),
       elegivel: t.visivel,
     })),
-    [tokensApresentacao],
+    [tokensApresentacao, usaGrade],
   );
 
   /** Token que o snap capturaria se o gesto começasse agora — só pra realçar. */
@@ -4683,7 +4797,7 @@ export function VttClient({
     // centro da célula quando ligado; sem nenhum dos dois, o ponto
     // livre exatamente como clicado (nunca falha a criação).
     const capturado = resolverOrigemArea({
-      ponto, tokens: tokensParaSnap, snapToken: configAreas.snapOrigemToken, snapCelula: configAreas.snapOrigemCelula, tamanhoCelula: TAM,
+      ponto, tokens: tokensParaSnap, snapToken: configAreas.snapOrigemToken, snapCelula: configAreas.snapOrigemCelula && usaGradeRef.current, tamanhoCelula: TAM,
     });
     setEstadoAreas(pressionarAreas({
       config: configAreas,
@@ -6104,7 +6218,7 @@ export function VttClient({
   // Na vista de jogador, ping fora do que se vê agora fica por cima do
   // escuro; o do narrador vira ruído — ondas sem o ponto.
   const pingsExibidos = useMemo(() => [...pingsAtivos.values()].map((p) => {
-    const escuro = !!pingsNoEscuro && !pingsNoEscuro.has(`${p.q},${p.r}`);
+    const escuro = !!pingsNoEscuro && !pingsNoEscuro.has(hexKey(celulaDe(p)));
     return {
       id: p.id, q: p.q, r: p.r, cor: p.autorId === usuarioId ? "#00d4ff" : "#f5a200", proprio: p.autorId === usuarioId,
       escuro, ruido: escuro && p.narrador,
@@ -6871,7 +6985,8 @@ export function VttClient({
     // de clique da célula inteira é maior e mais confiável do que o
     // ping de 10px sozinho (ver `onClicarMarca`, que continua
     // existindo como atalho direto no próprio marcador).
-    const existente = estadoCena.marcas.find((m) => m.pontos[0]?.q === h.q && m.pontos[0]?.r === h.r);
+    // Sem grade o alvo é a própria marca: a meio metro dela.
+    const existente = estadoCena.marcas.find((m) => m.pontos[0] && (usaGrade ? hexIguais(m.pontos[0], h) : distanciaMetros(m.pontos[0], h) < 0.5));
     if (existente && (ehNarrador || existente.autorId === usuarioId)) { apagarMarca(existente.id); return; }
     if (existente) return; // marca de outra pessoa: nem cria em cima, nem apaga
     // Lê do ref, não do closure: a cor/rótulo podem ter mudado no
@@ -6886,7 +7001,7 @@ export function VttClient({
       // de combate vai `null`, e aí só "persistente" faz sentido.
       rodadaCriada: trilhaRef.current.estado?.rodada ?? null,
     }).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "Marcação recusada."); });
-  }, [campaignId, estadoCena, ehNarrador, usuarioId, apagarMarca]);
+  }, [campaignId, estadoCena, ehNarrador, usuarioId, apagarMarca, usaGrade]);
 
   const onClicarCelula = useCallback((h: Hex) => {
     if (ferramenta === "marcar") marcarCelula(h);
@@ -7579,7 +7694,7 @@ export function VttClient({
     function ouvir(e: KeyboardEvent) {
       if (e.defaultPrevented) return;
       if (document.querySelector('[aria-modal="true"]')) return;
-      if (e.key === "Escape" && document.querySelector('.rv-token-actions')) return;
+      if (e.key === "Escape" && document.querySelector('.rv-token-actions, .rv-mao > *')) return;
       if (ferramenta === "luz" && teclarLuzRef.current(e)) { e.preventDefault(); return; }
       const acao = interpretarAtalho(
         { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, alvoEhEditavel: elementoEhEditavel(document.activeElement as HTMLElement | null) },
@@ -7842,6 +7957,7 @@ export function VttClient({
   const faixaDeAreas = (
     <PainelAreas
       config={configAreas}
+      semGrade={!usaGrade}
       onConfig={ajustarConfigAreas}
       estado={estadoAreas}
       onDescartar={descartarArea}
@@ -8356,7 +8472,7 @@ export function VttClient({
               categoria: ajusteDoGesto ? ajusteDoGesto.categoria : PRESETS_OBJETO[presetObjeto].categoria,
               // De volta ao PD do preset, a categoria também é a dele.
               onPd: (pd) => setAjusteDoGesto(pd === PRESETS_OBJETO[presetObjeto].pd ? undefined : { pd, categoria: categoriaDoPd(pd) }),
-              encaixar: encaixarObjetosNaGrade, onEncaixar: setEncaixarObjetosNaGrade,
+              encaixar: encaixarObjetosNaGrade, onEncaixar: usaGrade ? setEncaixarObjetosNaGrade : undefined,
             }}
             conferir={{
               frestas, atual: frestaDaVez, onAtual: (i) => {
@@ -8383,7 +8499,7 @@ export function VttClient({
             presetObjeto={presetObjeto}
             onPresetObjeto={setPresetObjeto}
             encaixarNaGrade={encaixarObjetosNaGrade}
-            onEncaixarNaGrade={setEncaixarObjetosNaGrade}
+            onEncaixarNaGrade={usaGrade ? setEncaixarObjetosNaGrade : undefined}
             onAjusteDoGesto={setAjusteDoGesto}
             onFechadura={() => {
               const obj = estadoCena?.objetos.find(o => o.id === objetoSelecionadoId);
