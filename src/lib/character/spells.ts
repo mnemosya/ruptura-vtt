@@ -830,12 +830,27 @@ export interface LearnedSpell {
   id: string;
   spellSlug: string;
   aprendidaEm: string;
+  /** Aprendida pela magia adicional do Ranking, e não pelo nível da Vertente (ver `escolhasMagia.ts`). */
+  escolha?: "ranking";
 }
 
-export function learnSpell(character: Character, spellSlug: string, nowIso: string): Character {
+/** Magias que vêm sozinhas com a Vertente: não ocupam vaga nem precisam ser escolhidas. */
+export const MAGIAS_AUTOMATICAS = [{ slug: "sinaptica_mergulho", vertente: "sinaptica", nivel: 1 }] as const;
+
+type FichaComMagias = Pick<Character, "magias_aprendidas"> & Partial<Pick<Character, "niveis_vertente">>;
+
+/** As magias gravadas na ficha mais as automáticas das Vertentes que ela tem. Nada é gravado. */
+export function getLearnedSpells(character: FichaComMagias): LearnedSpell[] {
+  const gravadas = character.magias_aprendidas ?? [];
+  const automaticas = MAGIAS_AUTOMATICAS.filter((m) => !gravadas.some((g) => g.spellSlug === m.slug)
+    && (getVertenteLevel({ niveis_vertente: character.niveis_vertente }, m.vertente) ?? 0) >= m.nivel);
+  return automaticas.length ? [...gravadas, ...automaticas.map((m) => ({ id: `automatica:${m.slug}`, spellSlug: m.slug, aprendidaEm: "" }))] : gravadas;
+}
+
+export function learnSpell(character: Character, spellSlug: string, nowIso: string, escolha?: LearnedSpell["escolha"]): Character {
   const atuais = character.magias_aprendidas ?? [];
   if (atuais.some((m) => m.spellSlug === spellSlug)) return character;
-  const nova: LearnedSpell = { id: crypto.randomUUID(), spellSlug, aprendidaEm: nowIso };
+  const nova: LearnedSpell = { id: crypto.randomUUID(), spellSlug, aprendidaEm: nowIso, ...(escolha ? { escolha } : {}) };
   return { ...character, magias_aprendidas: [...atuais, nova] };
 }
 
@@ -846,8 +861,8 @@ export function forgetSpell(character: Character, learnedId: string): Character 
   return { ...character, magias_aprendidas: next };
 }
 
-export function isSpellLearned(character: Pick<Character, "magias_aprendidas">, spellSlug: string): boolean {
-  return (character.magias_aprendidas ?? []).some((m) => m.spellSlug === spellSlug);
+export function isSpellLearned(character: FichaComMagias, spellSlug: string): boolean {
+  return getLearnedSpells(character).some((m) => m.spellSlug === spellSlug);
 }
 
 /**

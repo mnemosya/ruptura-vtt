@@ -21,23 +21,15 @@ import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
 import { createPortal } from "react-dom";
 import { ArrowRight, Dices, Eye, HeartPulse, MessageSquare, Trash2, Zap } from "lucide-react";
 import { oxanium } from "@/styles/oxanium";
-import { IconeVertente } from "@/components/icons/IconeVertente";
 import { CartaoListaHud } from "./CartaoListaHud";
 import { BarraCatalogoHud } from "./BarraCatalogoHud";
 import { EstadoVazioHud } from "./EstadoVazioHud";
+import { daVertente as escolhasDaVertente, faltam, FaixaMagias, Selo, VazioPendente, type EscolhasHud } from "./EscolhaMagias";
+import { Glifo, VERT, VERTENTES_HUD, type VertDef } from "./vertentesHud";
 import "./hud-base.css";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
 
-export const VERTENTES_HUD = [
-  { id: "cinetica", nome: "Cinética", c: "#e0455f", s: "CIN" },
-  { id: "energetica", nome: "Energética", c: "#f07a1f", s: "ENE" },
-  { id: "material", nome: "Material", c: "#f5a200", s: "MAT" },
-  { id: "biotica", nome: "Biótica", c: "#3ccf6e", s: "BIO" },
-  { id: "sinaptica", nome: "Sináptica", c: "#35c7d8", s: "SIN" },
-  { id: "cognitiva", nome: "Cognitiva", c: "#8b5cf6", s: "COG" },
-] as const;
-type VertDef = (typeof VERTENTES_HUD)[number];
-const VERT = (id: string): VertDef => VERTENTES_HUD.find((v) => v.id === id) ?? VERTENTES_HUD[0];
+export { Glifo, VERTENTES_HUD };
 /** Os quatro tipos de magia de Ruptura. */
 const COR_TIPO: Record<string, string> = { ataque: "#ff5f74", controle: "#f5a200", movimento: "#6ff0ff", suporte: "#22d3aa" };
 export const corTipo = (t: string) => COR_TIPO[t.toLowerCase()] ?? "#7f95b3";
@@ -119,6 +111,8 @@ export interface PropsMagiasHud {
   onRolarDano: (slug: string) => void;
   onRolarCura?: (slug: string) => void;
   onAbrirCatalogo?: () => void;
+  /** Magias a aprender (`escolhasDeMagia`). Ausente ou completo = sem aviso nenhum. */
+  aprender?: EscolhasHud & { onEscolher: (chave: string) => void };
   /** "Enviar ao chat" no menu do card (só na mesa). Devolve erro para avisar. */
   onEnviarAoChat?: (slug: string) => Promise<{ ok: boolean; erro?: string }>;
   /** "Esquecer magia" no menu do card (Modo Evolução). */
@@ -135,10 +129,6 @@ export interface PropsMagiasHud {
 const cdDe = (n: number | null | undefined) => (n == null ? null : 6 + n);
 
 /* ── primitivas ── */
-/** Ícone da vertente — os do Códex (`IconeVertente`); `traco` fica por compatibilidade. */
-export function Glifo({ v, tam = 20, cor }: { v: VertDef; tam?: number; traco?: number; cor?: string }) {
-  return <IconeVertente vertente={v.id} tam={tam} cor={cor ?? v.c} />;
-}
 const Pips = ({ n, c, max = 5 }: { n: number; c: string; max?: number }) => (
   <span style={{ display: "inline-flex", gap: 2 }}>
     {Array.from({ length: max }, (_, i) => <span key={i} style={{ width: 5, height: 7, transform: "skewX(-20deg)", background: i < n ? c : "rgba(0,212,255,.08)" }} />)}
@@ -581,6 +571,14 @@ export function MagiasHud(props: PropsMagiasHud) {
   const lista = (q ? magias : daVertente).filter((m) => sem(m.nome).includes(sem(q))).sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome, "pt-BR"));
   const nivelMax = Math.max(5, ...lista.map((m) => m.nivel));
   const magiaAberta = magias.find((m) => m.slug === aberta) ?? null;
+  /* o anel acompanha a escolha: ao voltar do catálogo, o grimório mostra as magias recém-aprendidas */
+  const aprender = props.aprender && { ...props.aprender, onEscolher: (chave: string) => {
+    const alvo = props.aprender!.escolhas.find((e) => e.chave === chave);
+    if (alvo?.vertente) setVid(alvo.vertente);
+    props.aprender!.onEscolher(chave);
+  } };
+  /* grimório da vertente vazio com magias a escolher nela: o convite ocupa o lugar do estado vazio e da faixa */
+  const convite = !!aprender && !q && !lista.length && escolhasDaVertente(aprender.escolhas, vid).length > 0;
   /* custo escolhido (nível da tabela / valor); começa na opção mais barata liberada */
   const opcoes = magiaAberta?.escolha ? opcoesDeCusto(magiaAberta.escolha, mana.atual) : [];
   const opcao = opcoes.find((o) => o.chave === escolhido) ?? opcoes[0] ?? null;
@@ -614,8 +612,9 @@ export function MagiasHud(props: PropsMagiasHud) {
             {VERTENTES_HUD.map((x, i) => {
               const a = (i / 6) * Math.PI * 2 - Math.PI / 2, on = x.id === vid, n = magias.filter((m) => m.vertente === x.id).length;
               const lado = on ? HEX_ON : HEX_OFF, prim = x.id === props.primaria;
+              const pend = aprender ? faltam(escolhasDaVertente(aprender.escolhas, x.id)) : 0;
               return (
-                <button key={x.id} type="button" className="hx-anel-vert" onClick={() => setVid(x.id)} aria-pressed={on} aria-label={`${x.nome}${prim ? " (primária)" : ""}: ${n} magia${n === 1 ? "" : "s"}`}
+                <button key={x.id} type="button" className="hx-anel-vert" onClick={() => setVid(x.id)} aria-pressed={on} aria-label={`${x.nome}${prim ? " (primária)" : ""}: ${n} magia${n === 1 ? "" : "s"}${pend ? `, ${pend} para aprender` : ""}`}
                   style={{ position: "absolute", left: C + Math.cos(a) * R, top: C + Math.sin(a) * R, transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: ROTULO_GAP }}>
                   {/* primária = moldura hexagonal dupla */}
                   <span className="hx-ch-hex hx-anel-hex" data-on={on || undefined} style={{ display: "grid", placeItems: "center", width: lado.w, height: lado.h, background: prim ? x.c : "transparent", padding: prim ? 2 : 0 }}>
@@ -625,6 +624,7 @@ export function MagiasHud(props: PropsMagiasHud) {
                       </span>
                     </span>
                   </span>
+                  {pend > 0 && <span style={{ position: "absolute", left: `calc(50% + ${lado.w / 2 - 17}px)`, top: -5 }}><Selo n={pend} c={x.c} /></span>}
                   <span className="hx-mono" style={{ height: ROTULO_H, lineHeight: `${ROTULO_H}px`, fontSize: 10, letterSpacing: ".16em", color: on ? x.c : niveis[x.id] ? "var(--hx-dim)" : "#46647a" }}>{x.s} <span className="hx-dim">{n}</span></span>
                 </button>
               );
@@ -667,6 +667,7 @@ export function MagiasHud(props: PropsMagiasHud) {
         {/* grimório */}
         <div style={{ display: "flex", minHeight: 0, flexDirection: "column", padding: compacta ? "20px 12px 0" : "24px 24px 0" }}>
           <BarraCatalogoHud rotuloBusca="Buscar magia" busca={q} onBuscar={setQ} onAbrirCatalogo={props.onAbrirCatalogo} />
+          {aprender && !convite && <FaixaMagias {...aprender} />}
           <div className="hx-semsb" style={{ marginTop: 8, minHeight: 0, flex: 1, overflowY: compacta ? "visible" : "auto", paddingBottom: 20 }}>
             {Array.from({ length: nivelMax }, (_, i) => i + 1).map((n) => {
               const linha = lista.filter((m) => m.nivel === n);
@@ -692,7 +693,8 @@ export function MagiasHud(props: PropsMagiasHud) {
                 </Secao>
               );
             })}
-            {!lista.length && (
+            {convite && <VazioPendente escolhas={aprender!.escolhas} vertente={vid} onEscolher={aprender!.onEscolher} />}
+            {!lista.length && !convite && (
               <EstadoVazioHud icone={<Glifo v={v} />} cor={c}
                 titulo={q ? "Nada encontrado" : magias.length && !nv ? "Vertente adormecida" : "Grimório vazio"}
                 descricao={q ? <>Nenhuma magia do grimório corresponde a “{q}”.</>

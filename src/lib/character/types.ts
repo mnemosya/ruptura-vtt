@@ -974,6 +974,8 @@ export interface Character {
     id: string;
     spellSlug: string;
     aprendidaEm: string;
+    /** Veio da magia adicional do Ranking (ver `escolhasMagia.ts`). */
+    escolha?: "ranking";
   }[];
   /**
    * Nível investido por vertente (checkpoint pós-v0.69) — chave é o

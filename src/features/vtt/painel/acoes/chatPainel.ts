@@ -30,7 +30,7 @@ import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comu
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { listCombatActions, getCharacterRules } from "@/lib/content";
 import type { CharacterRulesPayload } from "@/lib/character";
-import { getSpellCostChoice, getVertenteLevel, normalizeCharacter, normalizeSpellContent } from "@/lib/character";
+import { getLearnedSpells, getSpellCostChoice, getVertenteLevel, normalizeCharacter, normalizeSpellContent } from "@/lib/character";
 import { listSpellsEffective } from "@/lib/campaignContent";
 import { catalogoAcoesPublicadas, montarAbaAcoes, type CatalogoAcoesV12 } from "@/lib/character/abaAcoes";
 import type { EtapaComando, OpcaoComando } from "../feed/comandoConteudo";
@@ -93,7 +93,7 @@ export async function lerOpcoesComandoChatV2Action(campaignId: string, character
     const docsAcoes = await listCombatActions();
     const catalogo = catalogoAcoesPublicadas(docsAcoes.map(doc => normalizeCombatActionContent(doc.payload as Record<string, unknown>)));
     const aba = montarAbaAcoes(catalogo, ficha, { paMax: 0, reacoesPorRodada: 0 });
-    const aprendidas = new Set((ficha.magias_aprendidas ?? []).map((m) => m.spellSlug));
+    const aprendidas = new Set(getLearnedSpells(ficha).map((m) => m.spellSlug));
     const docs = await listSpellsEffective(campaignId).catch(() => []);
     return { ok: true, dados: {
       versao: 2,

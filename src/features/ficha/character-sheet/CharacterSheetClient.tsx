@@ -137,6 +137,8 @@ import {
   learnSpell,
   forgetSpell,
   isSpellLearned,
+  getLearnedSpells,
+  faltaPreRequisito,
   getVertenteLevel,
   getVertenteCd,
   checkSpellVertenteLevel,
@@ -2874,10 +2876,16 @@ export default function CharacterSheetClient({
    * separadamente antes de poder ser conjurada (mesmo padrão de
    * Talentos, v0.48).
    */
-  function handleLearnSpell(slug: string) {
+  function handleLearnSpell(slug: string, escolha?: "ranking") {
     if (spellsIniciais.find(s => s.slug === slug)?.disponivelCatalogo === false) return;
     const current = characterRef.current;
-    const next = learnSpell(current, slug, new Date().toISOString());
+    // v1.2: sem a Perícia do pré-requisito não se aprende. Magias além das vagas seguem livres (o narrador pode conceder).
+    const alvo = spellsIniciais.find(s => s.slug === slug);
+    if ((current as { schema_version?: number }).schema_version === 2 && !isSpellLearned(current, slug) && faltaPreRequisito(alvo?.estatisticas.preRequisito, current.pericias)) {
+      addLogEntry("condicao", `${alvo?.nome ?? slug} exige ${alvo?.estatisticas.preRequisito}.`);
+      return;
+    }
+    const next = learnSpell(current, slug, new Date().toISOString(), escolha);
     if (next === current) return;
     characterRef.current = next;
     setCharacter(next);
@@ -4111,7 +4119,7 @@ export default function CharacterSheetClient({
     magias: {
       spells: spellsIniciais,
       catalogError: spellsError,
-      magiasAprendidas: character.magias_aprendidas ?? [],
+      magiasAprendidas: getLearnedSpells(character),
       niveisVertente: character.niveis_vertente ?? {},
       sheetMode,
       onLearn: handleLearnSpell,

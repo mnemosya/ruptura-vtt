@@ -19,6 +19,7 @@ export * from "./rupturaV12";
 export * from "./attack";
 export * from "./inventory";
 export * from "./spells";
+export * from "./escolhasMagia";
 export * from "./escalpos";
 export * from "./arsDefense";
 export * from "./technicalEffects";

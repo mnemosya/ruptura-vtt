@@ -50,7 +50,7 @@ export function SpellsTab({
   /** Nível investido por vertente (checkpoint pós-v0.69) — chave = slug da vertente, ausente = nível desconhecido (nunca 0 implícito). */
   niveisVertente: Record<string, number>;
   sheetMode: "jogo" | "evolucao";
-  onLearn: (slug: string) => void;
+  onLearn: (slug: string, escolha?: "ranking") => void;
   onForget: (learnedId: string) => void;
   /** `custoManaEscolhido`: custo escolhido no Console (nível da tabela, valor no intervalo). */
   onCast: (slug: string, custoManaEscolhido?: number, escolhas?: Record<string, string>) => void;

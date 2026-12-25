@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { SURTO_DE_ENERGIA, canonicalVertenteId, checkSpellVertenteLevel, describeSpellManualEffects, getSpellAttackProfile, getSpellCostChoice, getSpellDamageEffect, getSpellHealEffect, separarTabelaDeNiveis, getVertenteCd, getVertenteLevel, resolveSpellResistance, type SpellContent } from "@/lib/character";
+import { SURTO_DE_ENERGIA, canonicalVertenteId, checkSpellVertenteLevel, escolhasDeMagia, vertentesConhecidas, describeSpellManualEffects, getSpellAttackProfile, getSpellCostChoice, getSpellDamageEffect, getSpellHealEffect, separarTabelaDeNiveis, getVertenteCd, getVertenteLevel, resolveSpellResistance, type SpellContent } from "@/lib/character";
 import type { ConsoleApi } from "../types";
 import { TextoComRegras } from "../TextoComRegras";
 import { enviarMagiaAoChatAction } from "@/features/vtt/acoes/magiaChatActions";
@@ -53,7 +53,8 @@ export function MagiasPanel({ api, magiaInicial }: { api: ConsoleApi; magiaInici
 
 function MagiasEmJogo({ api, magiaInicial }: { api: ConsoleApi; magiaInicial?: string | null }) {
   const m = api.magias;
-  const [catalogoAberto, setCatalogoAberto] = useState(false);
+  /* `chave`: a escolha que abriu o catálogo; `null` = botão Catálogo. */
+  const [catalogoAberto, setCatalogoAberto] = useState<{ chave: string | null } | null>(null);
   const aprendidas = m.spells.filter((s) => s.status === "published" && m.magiasAprendidas.some((a) => a.spellSlug === s.slug));
   const nivelDe = (vertente: string) => getVertenteLevel({ niveis_vertente: m.niveisVertente }, vertente);
   const paraHud = (s: SpellContent): MagiaHud => {
@@ -109,6 +110,9 @@ function MagiasEmJogo({ api, magiaInicial }: { api: ConsoleApi; magiaInicial?: s
   const mana = { atual: (recursos?.mana ?? 0) + (recursos?.mana_temporaria ?? 0), max: api.derivados.mana_max ?? 0 };
   const vp = (api.character as { magia?: { vertente_primaria?: string } }).magia?.vertente_primaria;
   const primaria = vp ? canonicalVertenteId(vp) : null;
+  const escolhas = api.somenteLeitura ? [] : escolhasDeMagia(api.character, m.spells);
+  const conhecidas = vertentesConhecidas({ niveis_vertente: m.niveisVertente }, VERTENTES.map(([id]) => id));
+  const desfazer = (slug: string) => { const a = m.magiasAprendidas.find((x) => x.spellSlug === slug); if (a) m.onForget(a.id); };
   return <section className="rc-eq-outer" aria-label="Magias">
     <div className="rc-eq-card-outer rc-inv-moldura">
       <CabecalhoModulo id="ID://MAGIAS" mod="MOD.SPELLS // 07" />
@@ -123,19 +127,21 @@ function MagiasEmJogo({ api, magiaInicial }: { api: ConsoleApi; magiaInicial?: s
           onConjurar={m.onCast}
           onRolarDano={m.onRollDamage}
           onRolarCura={m.onRollHeal}
-          onAbrirCatalogo={() => setCatalogoAberto(true)}
+          onAbrirCatalogo={() => setCatalogoAberto({ chave: null })}
+          aprender={{ escolhas, conhecidas, onEscolher: (chave) => setCatalogoAberto({ chave }) }}
           onAjustarNivel={m.sheetMode === "evolucao" && !api.somenteLeitura ? m.onSetVertenteLevel : undefined}
           onEnviarAoChat={api.mesa ? (slug) => enviarMagiaAoChatAction(api.mesa!.campaignId, slug, api.mesa!.characterId) : undefined}
-          onEsquecer={m.sheetMode === "evolucao" && !api.somenteLeitura ? (slug) => { const a = m.magiasAprendidas.find((x) => x.spellSlug === slug); if (a) m.onForget(a.id); } : undefined}
+          onEsquecer={m.sheetMode === "evolucao" && !api.somenteLeitura ? desfazer : undefined}
           onSurtoDeEnergia={api.podeUsarSobrecarga ? () => api.usarSobrecarga(SURTO_DE_ENERGIA) : undefined}
           vazio="Nenhuma magia aprendida. Abra o catálogo para aprender magias."
         />
       </div>
     </div>
-    {catalogoAberto && <JanelaMercado titulo="Catálogo de magias" onFechar={() => setCatalogoAberto(false)}>
+    {catalogoAberto && <JanelaMercado titulo="Catálogo de magias" onFechar={() => setCatalogoAberto(null)}>
       {fechar => <CatalogoMagiasHud magias={catalogo} aprendidas={new Set(m.magiasAprendidas.map(a => a.spellSlug))}
         niveis={niveis} mana={mana}
-        somenteLeitura={api.somenteLeitura} onAprender={m.onLearn} onFechar={fechar} />}
+        somenteLeitura={api.somenteLeitura} aprender={{ escolhas, conhecidas, chaveInicial: catalogoAberto.chave, pericias: api.character.pericias }}
+        onAprender={m.onLearn} onDesfazer={desfazer} onFechar={fechar} />}
     </JanelaMercado>}
   </section>;
 }

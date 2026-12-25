@@ -86,7 +86,7 @@ import type { FonteRecarga } from "@/lib/character/reloadSources";
 import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import type { ConsoleApi, ConsolePin } from "./types";
 import { GlossarioDoConsole } from "./TextoComRegras";
-import { parseTerceiroSegmentoThreshold, pisoPeNegativo, type CharacterAttributes, type InventoryItemInstance, type ItemContent } from "@/lib/character";
+import { escolhasDeMagia, faltamNaEscolha, parseTerceiroSegmentoThreshold, pisoPeNegativo, type CharacterAttributes, type InventoryItemInstance, type ItemContent } from "@/lib/character";
 
 /** Estado do modal auxiliar aberto no momento (um por vez). */
 type Aux =
@@ -463,6 +463,11 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     }
   }
 
+  /* Ponto laranja na aba Magias enquanto houver magia a escolher. */
+  const magiasParaAprender = useMemo(
+    () => !api.somenteLeitura && escolhasDeMagia(api.character, api.magias.spells).some((e) => faltamNaEscolha(e) > 0),
+    [api.character, api.magias.spells, api.somenteLeitura],
+  );
   const inventario = useMemo(() => api.character.inventario ?? [], [api.character.inventario]);
   const projecao = useMemo(
     () => projectBodySlots(inventario as InventoryItemInstance[], api.catalogo),
@@ -673,7 +678,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           </>
         }
         dockContent={<MinimizedDockContent api={api} avatarUrl={avatarUrl} onEditarRecurso={editarRecursoComConfirmacao} />}
-        tablist={<TabRail aba={aba} onChangeAba={escolherAba} temClasse={temClasse} classeId={classeId} alertas={{ ruptura: api.character.ruptura_pendente === true }} />}
+        tablist={<TabRail aba={aba} onChangeAba={escolherAba} temClasse={temClasse} classeId={classeId} alertas={{ ruptura: api.character.ruptura_pendente === true, magias: magiasParaAprender }} />}
         larguraInicialMax={LARGURA_INICIAL_MAX}
         alturaInicialFallback={ALTURA_INICIAL_FALLBACK}
         conteudoChave={aba}
