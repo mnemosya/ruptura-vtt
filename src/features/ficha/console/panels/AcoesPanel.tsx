@@ -35,6 +35,7 @@ import {
 } from "@/lib/character/abaAcoes";
 import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
 import { oxanium } from "@/styles/oxanium";
+import { useSessaoDaTrama } from "../sessaoDaTrama";
 import { TextoComRegras } from "../TextoComRegras";
 import type { ConsoleApi } from "../types";
 import { CabecalhoModulo } from "./CabecalhoModulo";
@@ -65,7 +66,7 @@ const CHAVE_CENA = "ruptura:acoes:cena";
 const CHAVE_VISAO = "ruptura:acoes:visao-v2";
 type Visao = "cartao" | "lista";
 
-type AcoesApi = Pick<ConsoleApi, "acoesPublicadas" | "character" | "derivados" | "catalogo" | "glossario" | "regras" | "somenteLeitura" | "ajustarPa" | "ajustarReacoes" | "adicionarCondicao" | "removerCondicao">;
+type AcoesApi = Pick<ConsoleApi, "acoesPublicadas" | "character" | "derivados" | "catalogo" | "glossario" | "regras" | "somenteLeitura" | "ajustarPa" | "ajustarReacoes" | "adicionarCondicao" | "removerCondicao"> & Partial<Pick<ConsoleApi, "mesa">>;
 
 function lerLocal<T>(chave: string, padrao: T): T {
   try {
@@ -171,13 +172,15 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
   }, [api.regras]);
 
   const ataques = useMemo(() => ataquesDaFicha(api, nomePericia), [api, nomePericia]);
+  const trama = useSessaoDaTrama(api.mesa?.characterId);
   const aba = useMemo(() => montarAbaAcoes(catalogoAcoesPublicadas(api.acoesPublicadas), api.character, {
     paMax: api.derivados.pa_max,
     reacoesPorRodada: api.derivados.reacoes_por_rodada,
     ataques,
     fixadas,
     ultimaCena,
-  }), [api, ataques, fixadas, ultimaCena]);
+    trama,
+  }), [api, ataques, fixadas, ultimaCena, trama]);
   const comandoTratadoRef = useRef<string | null>(null);
   const [autoExecutarComando, setAutoExecutarComando] = useState<string | null>(null);
   useEffect(() => {

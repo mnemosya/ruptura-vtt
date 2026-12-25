@@ -30,7 +30,7 @@ import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Hammer, Lightbulb, LockKeyhole, Minimize2 } from "lucide-react";
+import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Hammer, Lightbulb, LockKeyhole, Minimize2, Network } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -155,7 +155,7 @@ import { type CenaDaVista, comoVe, portasFechadas } from "./dominio/quemVe";
 import { type AlvoNaCena, type CenaObservada, type Observador, useUltimaPosicao } from "./mapa/useUltimaPosicao";
 import {
   acharFrestas, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, paraMundo, portaAoAlcance, portasNoMapa, portasVistas,
-  segmentosQueTapam, unirFresta,
+  segmentosQueTapam, unirFresta, seVe,
 } from "./dominio/visao";
 import { ColocarImagem } from "./shell/ColocarImagem";
 import { useImagensDaCena } from "./shell/useImagensDaCena";
@@ -191,6 +191,8 @@ import { esquecerCenaVista, gravarCenaVista, lerCenaVista } from "./cenas/modelo
 import { CartaoTokenHover } from "./shell/CartaoTokenHover";
 import { CartaoObjeto } from "./shell/CartaoObjeto";
 import { useAcessoNaMesa } from "./shell/desafio/useAcessoNaMesa";
+import { ALCANCE_CAMERA_M, CONE_CAMERA, metrosAteOPonto, naCamera, type OlharDaTrama } from "./dominio/tramaNoMapa";
+import { useTramaNaMesa } from "./shell/trama/useTramaNaMesa";
 import { useConsoleDaMesa } from "@/features/campanhas/sessao/ConsoleDaMesa";
 import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { CortinaDaMesa } from "@/features/campanhas/global/CortinaDaMesa";
@@ -225,6 +227,7 @@ import "./tema/janela-dados.css";
 import "./tema/janela-medir-marcar.css";
 import "./tema/gaveta-montar.css";
 import "./tema/desafio-acesso.css";
+import "./tema/trama.css";
 import "./tema/janela-anotacoes-areas.css";
 import "./tema/area-compacta.css";
 import "./tema/barras-contextuais.css";
@@ -772,6 +775,8 @@ export function VttClient({
    * porta pra tudo que não é o mapa — inclusive pra fora da mesa.
    */
   const [menuMesa, setMenuMesa] = useState<PosicaoMenuMesa | null>(null);
+  /** O botão que abriu o menu: o da barra ou o da tela da Trama. */
+  const disparadorMenuRef = useRef<HTMLElement | null>(null);
   const botaoMenuMesaRef = useRef<HTMLButtonElement | null>(null);
 
   // A cena inteira, sempre fresca — lida por comandos de undo/redo/
@@ -1418,13 +1423,16 @@ export function VttClient({
   const aguardandoVisao = !ehNarrador && !paredesCena.carregado;
   const visaoAtiva = paredesCena.visaoLigada || aguardandoVisao;
   const vistaDeJogador = visaoAtiva && (!ehNarrador || verComo !== null);
+  /** Em Sessão na Trama, o operador vê o que o resto do grupo vê, mais a câmera que controla. */
+  const [olharDaTrama, setOlharDaTrama] = useState<OlharDaTrama | null>(null);
   const fontesVisao = useMemo(() => {
     if (!visaoAtiva) return null;
     const todos = estadoCena?.tokens ?? [];
     if (verComo) return [verComo];
     if (ehNarrador) return todos.filter((t) => t.lado === "pj");
+    if (olharDaTrama?.conectados.length) return todos.filter((t) => t.lado === "pj" && !olharDaTrama.conectados.includes(t.id));
     return todos.filter((t) => t.podeControlar === true || (!!t.characterId && controlledCharacterIds.includes(t.characterId)));
-  }, [visaoAtiva, estadoCena?.tokens, verComo, ehNarrador, controlledCharacterIds]);
+  }, [visaoAtiva, estadoCena?.tokens, verComo, ehNarrador, controlledCharacterIds, olharDaTrama]);
   // ── Luz (por cena) ───────────────────────────────────────────────
   const gravarLuz = useCallback(async (luz: LuzDaCena) => {
     if (!await gravarAtmosferaRef.current({ ...atmosferaRef.current, luz })) setErroAcao("Não foi possível salvar a luz da cena.");
@@ -1452,7 +1460,11 @@ export function VttClient({
     const mov = movimentosVisuais.get(t.id);
     return mov ? celulasEmMovimento.get(t.id) ?? mov.rota[0] : { q: t.q + t.offsetQ, r: t.r + t.offsetR };
   }, [lugaresDaLuz, movimentosVisuais, celulasEmMovimento]);
-  const tokensVistos = useMemo(() => {
+  const camerasVistas = useMemo(() => (vistaDeJogador && !aguardandoVisao ? olharDaTrama?.cameras ?? [] : []).map((c) => ({ ...c, de: paraMundo(c.p) })), [vistaDeJogador, aguardandoVisao, olharDaTrama]);
+  /** Este ponto do mundo aparece em alguma câmera? */
+  const vePelaCamera = useCallback((p: { x: number; y: number }, comLuzPropria = false) => camerasVistas.some((c) => naCamera(c.de, c.dir, p) && seVe(c.de, p, segmentosVisao)
+    && (comLuzPropria || !luzNaVista || luzDeixaVer(luzNaVista, [{ de: c.de, veNoEscuro: false }], p, segmentosVisao))), [camerasVistas, segmentosVisao, luzNaVista]);
+  const tokensVistosDePerto = useMemo(() => {
     if (!vistaDeJogador || !fontesVisao) return null;
     if (aguardandoVisao) return { ids: new Set(fontesVisao.map((t) => t.id)), parciais: SEM_IDS, sumidos: SEM_IDS };
     const comCentro = (t: { id: string; q: number; r: number; offsetQ: number; offsetR: number }) =>
@@ -1482,6 +1494,13 @@ export function VttClient({
     }
     return { ids, parciais, sumidos };
   }, [vistaDeJogador, fontesVisao, aguardandoVisao, estadoCena?.tokens, segmentosVisao, lugarNaVisao, lugaresDaLuz, ar.temFumaca, ar.temBancos, ar.olharDe, luzNaVista, veNoEscuro]);
+  const tokensVistos = useMemo(() => {
+    if (!tokensVistosDePerto || !camerasVistas.length) return tokensVistosDePerto;
+    const filmados = (estadoCena?.tokens ?? []).filter((t) => vePelaCamera(paraMundo(lugarNaVisao(t)), !!luzNaVista && levaLuz(luzNaVista, t.id))).map((t) => t.id);
+    if (!filmados.length) return tokensVistosDePerto;
+    const { ids, parciais, sumidos } = tokensVistosDePerto, sem = (s: ReadonlySet<string>) => new Set([...s].filter((id) => !filmados.includes(id)));
+    return { ids: new Set([...ids, ...filmados]), parciais: sem(parciais), sumidos: sem(sumidos) };
+  }, [tokensVistosDePerto, camerasVistas, estadoCena?.tokens, vePelaCamera, lugarNaVisao, luzNaVista]);
   // Quem vê quem: só o narrador vendo tudo, com Selecionar na mão. Lembrado neste navegador.
   const [quemVeLigado, setQuemVeLigado] = useState(false);
   const [apontadoNoMenu, setApontadoNoMenu] = useState<string | null>(null);
@@ -1618,14 +1637,21 @@ export function VttClient({
   // Portas no jogo: o jogador só vê as que alguém do grupo vê ou já viu,
   // e nunca as secretas. O narrador vê todas.
   const portasCena = useMemo(() => portasNoMapa(paredesCena.paredes, paredesCena.aberturas), [paredesCena.paredes, paredesCena.aberturas]);
+  /** O que está à vista agora ou já foi visto, entre portas e outros lugares do mapa. */
+  const soVistos = useMemo(() => {
+    if (!fontesCalculo || !vistaDeJogador) return null;
+    const olhares = new Map(fontesNoMundo.map((f) => [f.de, { ...ar.olharDe(f), noEscuro: veNoEscuro.includes(f.id) }]));
+    return <T extends { lados: readonly { x: number; y: number }[] }>(lugares: readonly T[]) => {
+      const deles = new Set(portasVistas(fontesNoMundo.map((f) => f.de), lugares, segmentosVisao, paredesCena.explorado,
+        ar.temBancos || luzNaVista ? (de, alvo) => (!ar.temBancos || alcancaNaNevoa(de, alvo, olhares.get(de)?.bancos ?? []))
+          && (!luzNaVista || luzDeixaVer(luzNaVista, [{ de, veNoEscuro: !!olhares.get(de)?.noEscuro }], alvo, segmentosVisao)) : undefined));
+      return lugares.filter((l) => deles.has(l) || l.lados.some((p) => vePelaCamera(p)));
+    };
+  }, [vistaDeJogador, fontesCalculo, segmentosVisao, paredesCena.explorado, fontesNoMundo, ar.temBancos, ar.olharDe, luzNaVista, veNoEscuro, vePelaCamera]);
   const portasMostradas = useMemo(() => {
     const semSecretas = vistaDeJogador || !ehNarrador ? portasCena.filter((p) => p.abertura.estado !== "secreta") : portasCena;
-    if (!fontesCalculo || !vistaDeJogador) return semSecretas;
-    const olhares = new Map(fontesNoMundo.map((f) => [f.de, { ...ar.olharDe(f), noEscuro: veNoEscuro.includes(f.id) }]));
-    return portasVistas(fontesNoMundo.map((f) => f.de), semSecretas, segmentosVisao, paredesCena.explorado,
-      ar.temBancos || luzNaVista ? (de, alvo) => (!ar.temBancos || alcancaNaNevoa(de, alvo, olhares.get(de)?.bancos ?? []))
-        && (!luzNaVista || luzDeixaVer(luzNaVista, [{ de, veNoEscuro: !!olhares.get(de)?.noEscuro }], alvo, segmentosVisao)) : undefined);
-  }, [portasCena, vistaDeJogador, ehNarrador, fontesCalculo, segmentosVisao, paredesCena.explorado, fontesNoMundo, ar.temBancos, ar.olharDe, luzNaVista, veNoEscuro]);
+    return soVistos ? soVistos(semSecretas) : semSecretas;
+  }, [portasCena, vistaDeJogador, ehNarrador, soVistos]);
   // Grupo nunca se perde: os outros PJs aparecem mesmo fora da vista.
   const aliadosVisao = useMemo(() => {
     if (!fontesVisao || !vistaDeJogador) return null;
@@ -7563,6 +7589,30 @@ export function VttClient({
     marcadores, usarPorta: usarPortaComHistorico, onErro: setErroAcao,
   });
 
+  // ── Trama ──────────────────────────────────────────────────────
+  const meusTokens = useMemo(() => operadoresDaPorta.map((t) => t.id), [operadoresDaPorta]);
+  /** Um terminal pode estar encostado na parede: basta ver um dos lados dele. */
+  const veLugarNoMapa = useCallback((p: { q: number; r: number }) => {
+    if (!soVistos) return true;
+    const m = paraMundo(p), f = METRO * .3;
+    return soVistos([{ lados: [m, { x: m.x + f, y: m.y }, { x: m.x - f, y: m.y }, { x: m.x, y: m.y + f }, { x: m.x, y: m.y - f }] }]).length > 0;
+  }, [soVistos]);
+  const metrosDoToken = (id: string, p: { q: number; r: number }) => {
+    const t = estadoCena?.tokens.find((x) => x.id === id);
+    return t ? metrosAteOPonto(t, pegadaDoBruto(t), p, usaGrade) : Infinity;
+  };
+  const abrirMenuPor = (botao: HTMLElement) => { disparadorMenuRef.current = botao; setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botao))); };
+  const tramaNaMesa = useTramaNaMesa({
+    campaignId, sceneId: estadoCena?.cena.id ?? null, dono: ehNarrador, narrador: ehNarrador && !vistaDeJogador,
+    versao: paredesCena.versaoTrama, rodada: rodadaAgora, tokens: tokensApresentacao, portas: portasCena,
+    paredes: paredesCena.paredes, aberturas: paredesCena.aberturas, luz: atmosfera.luz, mexerLuz: luzCena.mexer,
+    naTela: (p) => mundoParaTela(axialParaMundo(p, TAM)), paraHex, usarPorta: (id, estado) => usarPortaRef.current(id, estado), onErro: setErroAcao,
+    meus: meusTokens, selecionado: selecionadoId, veLugar: veLugarNoMapa, metrosAte: metrosDoToken,
+    assentar: () => filaDoToken.assentar(), abrirMenu: abrirMenuPor, voltarANarrar: () => setVerComoId(null),
+    segmentos: segmentosVisao, tam: TAM, aoOlhar: setOlharDaTrama,
+  });
+  const alternarTrama = tramaNaMesa.alternar;
+
   // ── Undo/redo ──────────────────────────────────────────────────
   // `comando.desfazer()`/`executar()` são efeitos colaterais reais
   // (chamam Server Actions, que chamam `setEstadoCena`/`setErroAcao`) —
@@ -7743,11 +7793,12 @@ export function VttClient({
       else if (acao.tipo === "adicionar-token") { if (ehNarrador) alternarCriarToken(); }
       else if (acao.tipo === "camadas") { if (ehNarrador) alternarCamadas(); }
       else if (acao.tipo === "camada-narrador") { if (ehNarrador) alternarCamadaNarrador(); }
+      else if (acao.tipo === "trama") { if (ehNarrador) alternarTrama(); }
       else if (acao.tipo === "enquadrar") enquadrarMapa();
     }
     window.addEventListener("keydown", ouvir);
     return () => window.removeEventListener("keydown", ouvir);
-  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, painelAmbiente, desenhandoEfeito, largarAmbiente, objetoSelecionadoId, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, enquadrarMapa]);
+  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, painelAmbiente, desenhandoEfeito, largarAmbiente, objetoSelecionadoId, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, alternarTrama, enquadrarMapa]);
 
   // Ferramenta ativa some da barra (ex.: papel mudou) — nunca fica presa numa ferramenta invisível. Passa por `trocarFerramenta` como qualquer outra troca — nunca um `setFerramenta` divergente.
   useEffect(() => { if (!ferramentasDisponiveis.includes(ferramenta)) trocarFerramenta("interagir"); }, [ferramentasDisponiveis, ferramenta, trocarFerramenta]);
@@ -7889,7 +7940,7 @@ export function VttClient({
   const fileiraVisivel = narradorAberta && !faixaAcima;
   /** Com a fileira recolhida, o chevron acende se algo dela está ligado. */
   const narradorEmUso = montarAtivo || ferramenta === "ambiente" || ferramenta === "luz" || ferramenta === "rodadas" || ferramentasDoNarrador.includes(ferramenta)
-    || painelCamadasAberto || camadaNarrador || (fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar");
+    || painelCamadasAberto || camadaNarrador || tramaNaMesa.aberta || (fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar");
   const botaoDeFerramenta = (id: FerramentaId) => {
     const Icone = ICONE_FERRAMENTA[id];
     const anotarAtivo = id === "desenhar" && (ferramenta === "desenhar" || ferramenta === "texto");
@@ -8037,6 +8088,14 @@ export function VttClient({
             )}
             {ferramentasDisponiveis.includes("ambiente") && botaoDeFerramenta("ambiente")}
             {ferramentasDisponiveis.includes("luz") && botaoDeFerramenta("luz")}
+            <button
+              type="button" className="rv-ferr-btn" data-tipo="janela" data-testid="vtt-trama"
+              aria-pressed={tramaNaMesa.aberta} aria-label="Trama (H)" onClick={alternarTrama}
+            >
+              <Network size={17} strokeWidth={1.6} aria-hidden="true" />
+              <span className="rv-ferr-tecla" aria-hidden="true">H</span>
+              <span className="rv-dica">Trama<kbd>H</kbd></span>
+            </button>
             {ferramentasDoNarrador.map(botaoDeFerramenta)}
             {/* Camada do narrador (TOK-03): um MODO, não uma janela nem
                 uma ferramenta de ponteiro — dá para selecionar, arrastar
@@ -8067,6 +8126,7 @@ export function VttClient({
             data-testid="vtt-menu-mesa-btn"
             onClick={() => {
               if (!menuMesa && fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar") fecharGerenciador();
+              disparadorMenuRef.current = botaoMenuMesaRef.current;
               setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botaoMenuMesaRef.current)));
             }}
           >
@@ -8100,7 +8160,7 @@ export function VttClient({
             cena abrem pelo "Configurar" do cartão dela, dentro do
             catálogo. O trilho volta a ser só o que age sobre o mapa. */}
       </aside>
-      {menuMesa && <MenuDaMesa posicao={menuMesa} onFechar={() => setMenuMesa(null)} disparadorRef={botaoMenuMesaRef} />}
+      {menuMesa && <MenuDaMesa posicao={menuMesa} onFechar={() => setMenuMesa(null)} disparadorRef={disparadorMenuRef} />}
       <div ref={dicaFerramentaRef} className="rv-ferr-tooltip" hidden aria-hidden="true" />
 
       {/* ═══ PALCO — mapa em tela cheia, tudo flutua por cima ═══ */}
@@ -8204,12 +8264,16 @@ export function VttClient({
             } : null}
             // Com a Luz aberta, o narrador vê o escuro da luz, não a sombra de quem enxerga.
             visao={fontesCalculo && (vistaDeJogador || ferramenta !== "luz") ? {
-              cenaId: estadoCena?.cena.id, fontes: fontesCalculo.map((t) => ({ id: t.id, viagem: null, ...lugarNaVisao(t), noEscuro: veNoEscuro.includes(t.id) })),
+              cenaId: estadoCena?.cena.id, fontes: [
+                ...fontesCalculo.map((t) => ({ id: t.id, viagem: null, ...lugarNaVisao(t), noEscuro: veNoEscuro.includes(t.id) })),
+                ...camerasVistas.map((c) => ({ id: `camera:${c.id}`, viagem: null, ...c.p, cone: { dir: c.dir, abertura: CONE_CAMERA, alcance: ALCANCE_CAMERA_M * METRO } })),
+              ],
               segmentos: segmentosVisao, opaco: vistaDeJogador, explorado: paredesCena.explorado,
             } : null}
             quemVe={cenaDeQuemVe && !cartaoHover ? { cena: cenaDeQuemVe, tokens: tokensDeQuemVe, apontado: apontadoNoMenu } : null}
             ultimaPosicao={ultimaPosicaoNoMapa}
             tokensAcimaDoEscuro={tokensAcimaDoEscuro}
+            tokensNaTrama={tramaNaMesa.emSessao}
             luz={luzCena.montada && !aguardandoVisao ? {
               luz: luzCena, segmentos: segmentosVisao, comVisao: vistaDeJogador, segueMao: ehNarrador,
               escuro: visaoAtiva && !vistaDeJogador && ferramenta !== "luz" ? 0.55 : 0.7,
@@ -8717,7 +8781,7 @@ export function VttClient({
 
         {trilha && !trilhaOculta && (
           <TrilhaFaccoes
-            trilha={trilha} ehNarrador={ehNarrador} tokenPorId={tokenPorId} selecionadoId={selecionadoId}
+            trilha={trilha} ehNarrador={ehNarrador} tokenPorId={tokenPorId} selecionadoId={selecionadoId} naTrama={tramaNaMesa.emSessao}
             podeComandar={podeMoverToken}
             onDeclarar={(id, janela) => mutarTrilha((t) => declarar(t, id, janela))}
             onAssumir={(id) => mutarTrilha((t) => assumirTurno(t, id))}
@@ -8800,6 +8864,7 @@ export function VttClient({
         })()}
 
         {!montarAtivo && acesso.camada}
+        {!montarAtivo && tramaNaMesa.camada}
 
         {/* CATÁLOGO. `versaoExterna` é a revisão da cena ABERTA: quando
             ela muda, foi `set_vtt_scene_config` (renomear pela janela de

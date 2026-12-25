@@ -28,6 +28,8 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
   const [carregadoDe, setCarregadoDe] = useState<string | null>(null);
   /** Sobe quando um desafio de acesso muda: ele usa este mesmo canal (`useDesafiosDaCena`). */
   const [versaoDesafios, setVersaoDesafios] = useState(0);
+  /** Sobe quando uma Trama da cena, ou um pedido nela, muda: mesmo canal (`useTramaDaCena`). */
+  const [versaoTrama, setVersaoTrama] = useState(0);
   /** Sobe quando o narrador esquece o explorado: a última posição dos inimigos vai junto. */
   const [versaoEsquecida, setVersaoEsquecida] = useState(0);
   /** Células já vistas pelo grupo, como "q,r". */
@@ -101,6 +103,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
     const canal = client?.channel(`campaign:${campaignId}:scene:${sceneId}:vtt:walls-changed`, { config: { private: true } })
       .on("broadcast", { event: "walls_changed" }, () => { void reler(); })
       .on("broadcast", { event: "access_changed" }, () => setVersaoDesafios((v) => v + 1))
+      .on("broadcast", { event: "trama_changed" }, () => setVersaoTrama((v) => v + 1))
       .on("broadcast", { event: "explored_changed" }, (msg: { payload?: { esquecer?: boolean; celulas?: unknown } }) => {
         const p = msg.payload;
         if (p?.esquecer) { ++leituraExploradoRef.current; setExplorado(new Set()); setVersaoEsquecida((v) => v + 1); return; }
@@ -119,7 +122,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
         if (primeira) primeira = false;
-        else { void reler(); void relerExplorado(); setVersaoDesafios((v) => v + 1); } // reconexão: recupera o que passou
+        else { void reler(); void relerExplorado(); setVersaoDesafios((v) => v + 1); setVersaoTrama((v) => v + 1); } // reconexão: recupera o que passou
       });
     void reler(true);
     void relerExplorado(true);
@@ -310,7 +313,7 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
 
   return {
     paredes, paredesRef, aberturas, aberturasRef, barreiras, janelas, trechos, erro, visaoLigada, definirVisao,
-    explorado, marcarExplorado, esquecerExplorado, versaoEsquecida, usarPorta, aplicarPorta, versaoDesafios, paredesVisiveis, definirParedesVisiveis,
+    explorado, marcarExplorado, esquecerExplorado, versaoEsquecida, usarPorta, aplicarPorta, versaoDesafios, versaoTrama, paredesVisiveis, definirParedesVisiveis,
     carregado: !!sceneId && carregadoDe === sceneId,
     criar, atualizar, remover, criarAbertura, atualizarAbertura, removerAbertura, reler,
   };

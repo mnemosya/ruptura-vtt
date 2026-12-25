@@ -83,6 +83,7 @@
     "test:vtt-atmosfera": "tsx tests/unit/test-vtt-atmosfera.ts",
     "test:vtt-nevoa": "tsx tests/unit/test-vtt-nevoa.ts",
     "test:vtt-luz": "tsx tests/unit/test-vtt-luz.ts",
+    "test:vtt-trama": "tsx tests/unit/test-vtt-trama.ts",
     "test:vtt-quem-ve": "tsx tests/unit/test-vtt-quem-ve.ts",
     "test:vtt-ultima-posicao": "tsx tests/unit/test-vtt-ultima-posicao.ts",
     "check:vtt-imagens-servidor": "tsx tests/integration/check-vtt-imagens-servidor.ts",

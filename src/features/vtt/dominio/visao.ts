@@ -363,10 +363,10 @@ export function portaAoAlcance(porta: Pick<PortaNoMapa, "centro">, lugares: read
 }
 
 /** Portas que alguma fonte vê agora ou que o grupo já explorou. */
-export function portasVistas(
-  fontes: readonly P[], portas: readonly PortaNoMapa[], segmentos: readonly Segmento[], explorado?: ReadonlySet<string>,
+export function portasVistas<T extends { lados: readonly P[] }>(
+  fontes: readonly P[], portas: readonly T[], segmentos: readonly Segmento[], explorado?: ReadonlySet<string>,
   alcanca: (fonte: P, alvo: P) => boolean = () => true,
-): PortaNoMapa[] {
+): T[] {
   return portas.filter((p) => p.lados.some((lado) => {
     if (explorado?.size) {
       const h = pixelParaHex(lado.x, lado.y, 1);

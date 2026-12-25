@@ -3,6 +3,7 @@
 import { Check, X } from "lucide-react";
 import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
 import { useDicaPortal } from "../painel/ui/DicaPortal";
+import { SeloDaRedeNoRetrato } from "../shell/trama/pecas";
 
 /**
  * Trilha de turnos — direção visual "Facções em confronto".
@@ -60,6 +61,8 @@ export interface TrilhaFaccoesProps {
   trilha: EstadoTrilha;
   ehNarrador: boolean;
   tokenPorId: Map<string, TokenApresentacao>;
+  /** Quem está em Sessão na Trama. */
+  naTrama?: ReadonlySet<string>;
   /** Token selecionado no mapa — o retrato correspondente fica marcado. */
   selecionadoId: string | null;
   /**
@@ -192,6 +195,7 @@ export function TrilhaFaccoes(props: TrilhaFaccoesProps) {
           trilha={trilha}
           tokenPorId={tokenPorId}
           selecionadoId={selecionadoId}
+          naTrama={props.naTrama}
           ehNarrador={ehNarrador}
           podeComandar={props.podeComandar}
           agindo={agindo}
@@ -208,11 +212,11 @@ export function TrilhaFaccoes(props: TrilhaFaccoesProps) {
 }
 
 function Faccao({
-  lado, ativa, prontos, participantes, trilha, tokenPorId, selecionadoId, ehNarrador, podeComandar, agindo,
+  lado, ativa, prontos, participantes, trilha, tokenPorId, selecionadoId, naTrama, ehNarrador, podeComandar, agindo,
   onDeclarar, onAssumir, onConcluir, onCancelar, onEncerrar, onFocar,
 }: {
   lado: Lado; ativa: boolean; prontos: number; participantes: Participante[];
-  trilha: EstadoTrilha; tokenPorId: Map<string, TokenApresentacao>; selecionadoId: string | null;
+  trilha: EstadoTrilha; tokenPorId: Map<string, TokenApresentacao>; selecionadoId: string | null; naTrama?: ReadonlySet<string>;
   ehNarrador: boolean; podeComandar: (id: string) => boolean; agindo: Participante | null;
   onDeclarar: (id: string, j: Janela) => void; onAssumir: (id: string) => void;
   onConcluir: (pa: number) => void; onCancelar: () => void; onEncerrar: (id: string) => void; onFocar: (id: string) => void;
@@ -233,6 +237,7 @@ function Faccao({
             token={tokenPorId.get(p.id)}
             trilha={trilha}
             selecionado={selecionadoId === p.id}
+            naTrama={!!naTrama?.has(p.id)}
             podeComandar={ehNarrador || podeComandar(p.id)}
             outroAgindo={agindo !== null && agindo.id !== p.id ? agindo : null}
             onDeclarar={onDeclarar}
@@ -250,11 +255,11 @@ function Faccao({
 }
 
 function Ator({
-  p, token, trilha, selecionado, podeComandar, outroAgindo,
+  p, token, trilha, selecionado, naTrama, podeComandar, outroAgindo,
   onDeclarar, onAssumir, onConcluir, onCancelar, onEncerrar, onFocar,
 }: {
   p: Participante; token: TokenApresentacao | undefined; trilha: EstadoTrilha;
-  selecionado: boolean; podeComandar: boolean; outroAgindo: Participante | null;
+  selecionado: boolean; naTrama: boolean; podeComandar: boolean; outroAgindo: Participante | null;
   onDeclarar: (id: string, j: Janela) => void; onAssumir: (id: string) => void;
   onConcluir: (pa: number) => void; onCancelar: () => void; onEncerrar: (id: string) => void; onFocar: (id: string) => void;
 }) {
@@ -300,6 +305,7 @@ function Ator({
               return <IndicadorCondicao key={condicao} condicao={condicao} lado={p.lado} />;
             })}
           </span>}
+          {naTrama && <SeloDaRedeNoRetrato />}
           <span className="rv-ator-pa">{restante}/{p.paTotal}</span>
           {(pv !== null || pe !== null) && <span className="rv-ator-vitais" aria-hidden="true">
             {pv !== null && <span className="rv-ator-vital"><span style={{ width: pv, background: corPv }} /></span>}

@@ -22,7 +22,11 @@ const QUADRO_MAX = 34;
 /** Só uma luz falhando: 30 quadros por segundo bastam. */
 const QUADRO_FALHANDO = 33;
 
-export type FonteDeLuz = LugarDaLuz & { id: string; noEscuro?: boolean };
+export type FonteDeLuz = LugarDaLuz & {
+  id: string; noEscuro?: boolean;
+  /** Uma câmera só vê para um lado. `alcance` em unidades do mundo; ângulos em graus. */
+  cone?: { dir: number; abertura: number; alcance: number };
+};
 export interface CenaDeLuz {
   fontes: readonly FonteDeLuz[];
   segmentos: readonly Segmento[];
@@ -30,7 +34,7 @@ export interface CenaDeLuz {
   explorado?: ReadonlySet<string>;
   caixa: Caixa;
 }
-interface Luz { ponto: P; destino: P; trajeto: Trajeto | null; vistas: Float64Array[] | null; noEscuro: boolean }
+interface Luz { ponto: P; destino: P; trajeto: Trajeto | null; vistas: Float64Array[] | null; noEscuro: boolean; cone?: FonteDeLuz["cone"] }
 type Folha = { c: HTMLCanvasElement; x: CanvasRenderingContext2D };
 
 /** `iluminador`: a luz da cena, que só aparece onde os olhos alcançam. */
@@ -67,6 +71,14 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement, iluminador: () => Ilum
     const uma = luzes.size === 1 ? luz : separada;
     if (uma === separada) limpar(uma);
     noMundo(uma);
+    uma.x.save();
+    if (l.cone) {
+      const { dir, abertura, alcance } = l.cone, g = Math.PI / 180;
+      uma.x.beginPath();
+      uma.x.moveTo(l.ponto.x, l.ponto.y);
+      uma.x.arc(l.ponto.x, l.ponto.y, alcance, (dir - abertura / 2) * g, (dir + abertura / 2) * g);
+      uma.x.clip();
+    }
     uma.x.globalCompositeOperation = "lighter";
     uma.x.fillStyle = "#fff";
     // Uma folga na soma: cada parte arredonda, e onde todas veem tem de dar cheio.
@@ -78,8 +90,7 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement, iluminador: () => Ilum
       for (let i = 2; i < v.length; i += 2) uma.x.lineTo(v[i], v[i + 1]);
       uma.x.fill();
     }
-    uma.x.globalAlpha = 1;
-    uma.x.globalCompositeOperation = "source-over";
+    uma.x.restore();
     if (uma === separada) colar(uma, luz, 1);
     if (l.noEscuro) colar(uma, noEscuro, 1);
   }
@@ -195,8 +206,9 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement, iluminador: () => Ilum
     iluminador()?.ligarVista(nova.opaco ? pedir : null);
     for (const f of nova.fontes) {
       const destino = paraMundo(f), l = luzes.get(f.id);
-      if (!l) { luzes.set(f.id, { ponto: destino, destino, trajeto: null, vistas: null, noEscuro: !!f.noEscuro }); trocou = mexeu = true; continue; }
+      if (!l) { luzes.set(f.id, { ponto: destino, destino, trajeto: null, vistas: null, noEscuro: !!f.noEscuro, cone: f.cone }); trocou = mexeu = true; continue; }
       if (l.noEscuro !== !!f.noEscuro) { l.noEscuro = !!f.noEscuro; mexeu = true; }
+      if (l.cone?.dir !== f.cone?.dir) { l.cone = f.cone; trocou = mexeu = true; }
       if (outrasParedes) l.vistas = null;
       const falta = Math.hypot(destino.x - l.destino.x, destino.y - l.destino.y);
       if (falta < 1e-9) continue;

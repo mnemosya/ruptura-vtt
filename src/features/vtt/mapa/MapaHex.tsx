@@ -19,6 +19,7 @@
 import { RetratoMoldurado } from "./RetratoMoldurado";
 import { corDoEstilo } from "@/lib/vtt/estiloToken";
 import { NOME_VISIBILIDADE } from "@/lib/vtt/visibilidade";
+import { SeloDaRede } from "../shell/trama/pecas";
 import { SeloVisibilidade } from "../shell/VisibilidadeToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
@@ -378,6 +379,8 @@ export interface PropsMapaHex {
   portas?: Omit<ComponentProps<typeof CamadaPortas>, "zoom" | "tam" | "onArrastar"> | null;
   /** Com a visão ligada: os tokens que o escuro nunca cobre (os da pessoa e os do grupo). */
   tokensAcimaDoEscuro?: ReadonlySet<string>;
+  /** Quem está em Sessão na Trama: leva o selo de rede. */
+  tokensNaTrama?: ReadonlySet<string>;
   /** Outros do grupo com a visão ligada: token por cima do escuro, seta quando fora da tela. */
   aliados?: { lista: Aliado[]; onIr: (id: string) => void } | null;
   /** Conferir do Montar: frestas e olho de teste. */
@@ -782,6 +785,7 @@ export function MapaHex({
   portas,
   aliados,
   tokensAcimaDoEscuro,
+  tokensNaTrama,
   paredesJogo,
   barreirasParedes,
   trechosParedes,
@@ -3051,6 +3055,7 @@ export function MapaHex({
         estado={est}
         semGrade={!usaGrade}
         opacoReduzido={emArrasto}
+        naTrama={tokensNaTrama?.has(t.id)}
         ferramenta={ferramenta}
         onSelecionar={tokensBloqueados ? () => {} : onSelecionarToken}
         onHover={onHoverToken}
@@ -4870,6 +4875,7 @@ function Token({
         </g>
       )}
       {!!token.visibilidade?.length && <SeloVisibilidade marcas={token.visibilidade} raio={raio} />}
+      {naTrama && <SeloDaRede raio={raio} />}
 
       </g>
       </g>

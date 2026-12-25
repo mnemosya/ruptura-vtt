@@ -23,6 +23,7 @@ import {
   lerCenaAction, lerTrilhaDaMesaAction, listarPersonagensAction, obterControleAction, obterUsuarioAtualAction,
 } from "../acoes/sceneActions";
 import { lerTempoCampanhaAction } from "../acoes/tempoActions";
+import { lerTramasAction } from "../acoes/tramaActions";
 import { lerContextoChatAction } from "../painel/acoes/chatPainel";
 import { lerResumoPersonagemAction } from "../painel/acoes/personagensPainel";
 import { lerRetratosFeedAction } from "../painel/acoes/retratosFeed";
@@ -48,6 +49,7 @@ export const LEITURAS = {
   imagensDaCena: (campaignId: string, sceneId: string) => lerImagensCenaAction(campaignId, sceneId),
   paredes: (campaignId: string, sceneId: string) => lerParedesAction({ campaignId, sceneId }),
   desafios: (campaignId: string, sceneId: string) => lerDesafiosAction({ campaignId, sceneId }),
+  tramas: (campaignId: string, sceneId: string) => lerTramasAction({ campaignId, sceneId }),
   explorado: (campaignId: string, sceneId: string) => lerExploradoAction({ campaignId, sceneId }),
   anotacoes: (campaignId: string, sceneId: string) => lerAnotacoesAction({ campaignId, sceneId }),
   pinos: (campaignId: string, sceneId: string) => pinosDaCena(campaignId, sceneId),

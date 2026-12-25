@@ -215,7 +215,9 @@ export type AcaoAtalho =
    * centralizado). Tecla 1, livre como as outras simples: nenhum atalho
    * da mesa usa números.
    */
-  | { tipo: "enquadrar" };
+  | { tipo: "enquadrar" }
+  /** Abre e fecha a janela da Trama (narrador). Fica aberta com qualquer ferramenta. */
+  | { tipo: "trama" };
 
 /**
  * Interpreta um evento de teclado em uma ação, ou `null` se não for
@@ -244,6 +246,7 @@ export function interpretarAtalho(evento: {
     if (tecla === "n") return { tipo: "adicionar-token" };
     if (tecla === "c") return { tipo: "camadas" };
     if (tecla === "g") return { tipo: "camada-narrador" };
+    if (tecla === "h") return { tipo: "trama" };
     if (tecla === "1") return { tipo: "enquadrar" };
     const ferramenta = TECLA_PARA_FERRAMENTA[tecla];
     if (ferramenta && ferramentasDisponiveis.includes(ferramenta)) return { tipo: "ferramenta", id: ferramenta };
