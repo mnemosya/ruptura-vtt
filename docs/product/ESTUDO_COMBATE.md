@@ -223,6 +223,7 @@ Tudo o que está aqui pode ser clicado nas [pranchetas](https://claude.ai/artifa
 - **Metros que sobram.** Se a pessoa andou 6 de 13 m, a barra mostra 7 metros ao lado dos PA. Usá-los no mesmo turno não gasta outro PA.
 - **PA e Reações à mão.** Clicar em um losango gasta ou devolve o PA a qualquer momento. O mesmo vale para as Reações.
 - **Atacar.** A lista mostra cada arma e magia com o dano em destaque, e Desarmado está sempre nela. O botão Atacar só aparece depois da escolha. Com mais de seis opções, a lista se divide em Armas, Magias e Fora do alcance, e rola quando não cabe.
+- **Desarmado.** Causa Corpo, sem dado. No sucesso crítico, soma 1d4, que cai na mesa como qualquer outro (decisão de 25/12/2026).
 - **Rajada.** Aparece na arma que tem Rajada. A pessoa escolhe de 1 até o máximo de disparos e pode dividi-los com quem está ao lado do alvo. O cartão mostra o dano, o –1 e a munição.
 - **Ajustar a rolagem.** Um botão ao lado de Atacar abre atributo, Perícia e modificador. A defesa tem o mesmo botão, só com o modificador.
 - **Interagir.** Está no menu do chão, do próprio token e dos objetos. Serve também para o que não está desenhado no mapa. Gasta 1 PA, e o resto se conta na mesa.
@@ -274,7 +275,9 @@ Tudo o que está aqui pode ser clicado nas [pranchetas](https://claude.ai/artifa
 
 - **Condições na conta.** Contundido, Caído, Agarrado, Oculto e as outras entram sozinhas na soma, com o nome e o valor à vista, dos dois lados.
 - **Cobertura.** Quando há um objeto do cenário entre os dois, a defesa já vem com Parcial marcada. Quem defende ou o narrador troca para Nenhuma ou Maior no botão de ajuste. Só o narrador marca Total, que segura o ataque.
-- **O objeto apanha.** Em uma falha limitada, o tiro pega na cobertura e tira a Durabilidade dela.
+- **O objeto apanha.** Em uma falha limitada, o tiro pega na cobertura e tira a Durabilidade dela. Em uma falha padrão, só pega se ela for Grande, Enorme ou Colossal. Em uma falha crítica, não pega em nada (cap. 21, 25/12/2026).
+- **Criatura como cobertura.** Uma criatura no caminho, de tamanho parecido com o do alvo, dá cobertura Parcial, mesmo sem querer. Se for atingida, defende contra o resultado original do ataque. Se falhar ou não se defender, sofre o dano. O ataque não volta ao alvo (cap. 21, 25/12/2026).
+- **Ponto cego.** Atacar pelas costas, ou sem que o alvo perceba, dá +1. Se Oculto ou Cego derem vantagem pelo mesmo motivo, vale só a maior (cap. 21, 25/12/2026).
 
 **Defesa automática** (telas DA1 a DA5).
 

@@ -83,7 +83,7 @@ async function esperarAte(cond: () => Promise<boolean>, tetoMs = 10000): Promise
   return null;
 }
 
-interface Sessao { page: Page; errosDeCanal: string[]; fechar: () => Promise<void> }
+interface Sessao { page: Page; errosDeCanal: string[]; /** Joga fora o que o servidor conta do combate, como numa rede ruim. */ surda: (sim: boolean) => void; perdidos: () => number; fechar: () => Promise<void> }
 
 async function abrirSessao(browser: Browser, email: string, campaignId: string): Promise<Sessao> {
   const { data, error } = await anon.auth.signInWithPassword({ email, password: SENHA });
@@ -98,6 +98,14 @@ async function abrirSessao(browser: Browser, email: string, campaignId: string):
   const page = await contexto.newPage();
 
   const errosDeCanal: string[] = [];
+  let surda = false, perdidos = 0;
+  await page.routeWebSocket(/supabase/, (ws) => {
+    const servidor = ws.connectToServer();
+    servidor.onMessage((m) => {
+      if (surda && texto(m).includes("vtt_turn_tracks")) { perdidos++; return; }
+      ws.send(m);
+    });
+  });
   const texto = (p: string | Buffer) => (typeof p === "string" ? p : Buffer.from(p).toString("utf8"));
   page.on("websocket", (ws) => {
     if (!ws.url().includes("supabase")) return;
@@ -109,7 +117,7 @@ async function abrirSessao(browser: Browser, email: string, campaignId: string):
 
   await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
   await page.waitForSelector(".rv-ferramentas", { timeout: 30000 });
-  return { page, errosDeCanal, fechar: () => contexto.close() };
+  return { page, errosDeCanal, surda: (sim) => { surda = sim; }, perdidos: () => perdidos, fechar: () => contexto.close() };
 }
 
 /** O que a rodada diz, do jeito que a pessoa lê. */
@@ -213,6 +221,15 @@ async function main(): Promise<void> {
           ? `${ms}ms — jogador via "${antes.rodada}", agora vê "${depois.rodada}"`
           : `não chegou em 10s — jogador continua em "${depois.rodada}"`,
       );
+    }
+
+    // ── 4b. O aviso do servidor se perde ─────────────────────────
+    {
+      sessaoJ.surda(true);
+      await sessaoN.page.locator('[data-testid="combate-avancar"]').click();
+      const ms = await esperarAte(async () => (await leituraDaRodada(sessaoJ!.page)).janela.includes("Lentos"));
+      registrar("4b (sem o aviso do servidor, o jogador ainda alcança a mesa)", ms !== null && sessaoJ.perdidos() > 0, `${ms}ms, ${sessaoJ.perdidos()} aviso(s) perdido(s)`);
+      sessaoJ.surda(false);
     }
 
     // ── 5. Os dois leem a MESMA coisa ────────────────────────────

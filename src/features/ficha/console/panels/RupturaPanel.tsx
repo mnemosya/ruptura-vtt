@@ -440,7 +440,7 @@ export function RupturaPanel({ api }: { api: ConsoleApi }) {
         {erro && <p className="rp-erro" role="alert">{erro}</p>}
         <div className="rp-acoes rp-acoes-rodape">
           <button type="button" className="rp-btn-sec" onClick={() => setPasso("marca")}>Voltar</button>
-          <button type="button" className="rp-btn" disabled={!traco || leitura} onClick={concluir} data-testid="ruptura-concluir">Concluir Ruptura {romano(previa.numero)}</button>
+          <button type="button" className="rp-btn" data-rola="" disabled={!traco || leitura} onClick={concluir} data-testid="ruptura-concluir">Concluir Ruptura {romano(previa.numero)}</button>
         </div>
       </div></Moldura>
     );

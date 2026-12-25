@@ -26,6 +26,7 @@ import { buscarCatalogos } from "./painel/janelas/ConsoleNoVtt";
 import { trilhaDeJson } from "./combate/serializacao";
 import { JanelaDoCombate } from "./combate/JanelaDoCombate";
 import { criarFilaDoCombate } from "./combate/fila";
+import type { CanalDaTroca } from "./combate/useTroca";
 import { planejarCaminho } from "./combate/caminho";
 import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
 import { type EstadoTrilha, type FormaDeMover, custoDeMover, saldoDePa } from "./combate/modelo";
@@ -155,7 +156,7 @@ import {
 import { type TokenApresentacao, tokenApresentacaoDe } from "./dominio/tokenApresentacao";
 import {
   type EventoMovimentoToken, type EventoPing, type EventoRegua, REGUA_VALIDADE_MS,
-  subscribeToVttScene, subscribeToVttTokenMovement, subscribeToVttPing, subscribeToVttRegua, subscribeToVttTokensChanged,
+  subscribeToVttScene, subscribeToVttTokenMovement, subscribeToVttPing, subscribeToVttRegua, subscribeToVttTokensChanged, type AvisoDoCombate,
   ARRASTO_VALIDADE_MS, type EventoArrastoAoVivo,
   subscribeToVttAreasChanged, subscribeToCamadasDaCena, subscribeToVttPalco,
   subscribeToVttAtribuicoes, lugarExatoDoMovimento } from "./realtime/vttRealtime";
@@ -795,9 +796,13 @@ export function VttClient({
    * confiável que uma linha lida, e um estado ilegível nunca vira
    * trilha meio montada na tela.
    */
+  const avisarCombateRef = useRef<(troca: boolean) => void>(() => {});
+  /** Quando o servidor contou a última mudança do combate. */
+  const trilhaChegouRef = useRef(0);
   const [filaCombate] = useState(() => criarFilaDoCombate({
     mostrar: (g) => setTrilha(g.estado),
     falhou: (erro) => setErroAcao(erro),
+    confirmou: () => avisarCombateRef.current(false),
     reler: async () => {
       const id = estadoCenaRef.current?.cena.id;
       const r = id ? await lerTrilhaAction(campaignId, id) : null;
@@ -1795,6 +1800,7 @@ export function VttClient({
           const a = atmosferaRef.current;
           if (rodadaFinal !== undefined && (a.nevoaDaCena?.rodadas != null || Object.values(a.efeitos).some((e) => e.rodadas !== null))) void gravarAtmosferaRef.current(pararPrazos(a, rodadaFinal));
           adotarTrilha(null);
+          avisarCombateRef.current(false);
           return;
         }
         setErroAcao(r.erro ?? "Falha ao encerrar o combate.");
@@ -2194,20 +2200,46 @@ export function VttClient({
 
   // Dados 3D da mesa: o overlay liga o `receber`; o canal abaixo, o `publicar`.
   const canalDeDados = useMemo<CanalDeDados>(() => ({ campaignId, publicar: () => {}, receber: () => {} }), [campaignId]);
+  /**
+   * O combate chega pelo servidor (`onTrilha`), que às vezes atrasa ou perde o aviso. Quem mudou
+   * também avisa direto as outras telas; se em seguida o servidor não contou nada, a tela relê.
+   */
+  const canalDaTroca = useMemo<CanalDaTroca>(() => ({ avisar: () => avisarCombateRef.current(true), conferir: () => {} }), []);
+  const conferencias = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const conferirCombate = useCallback((e: AvisoDoCombate) => {
+    const desde = Date.now() - 1000;
+    const t = setTimeout(() => {
+      conferencias.current.delete(t);
+      if (estadoCenaRef.current?.cena.id !== e.sceneId) return;
+      if (trilhaChegouRef.current < desde) void filaCombate.conferir();
+      if (e.troca) canalDaTroca.conferir();
+    }, 700);
+    conferencias.current.add(t);
+  }, [filaCombate, canalDaTroca]);
+  useEffect(() => { const c = conferencias.current; return () => { for (const t of c) clearTimeout(t); c.clear(); }; }, []);
   useEffect(() => {
-    const { publicar, publicarDados, publicarArrasto, unsubscribe } = subscribeToVttTokenMovement({
+    const { publicar, publicarCombate, publicarDados, publicarArrasto, unsubscribe } = subscribeToVttTokenMovement({
+      onCombate: conferirCombate,
       campaignId, onMovimento: receberMovimentoRemoto, onDados: (bruto) => canalDeDados.receber(bruto), onArrasto: receberArrastoRemoto,
     });
     publicarMovimentoRef.current = publicar;
     publicarArrastoRef.current = publicarArrasto;
     canalDeDados.publicar = publicarDados;
+    avisarCombateRef.current = (troca) => {
+      const sceneId = estadoCenaRef.current?.cena.id;
+      if (!sceneId) return;
+      publicarCombate({ sceneId, troca });
+      // Um ataque gasta PA no servidor: quem atacou também confere.
+      if (troca) conferirCombate({ sceneId, troca: false });
+    };
     return () => {
       unsubscribe();
       publicarMovimentoRef.current = () => {};
       publicarArrastoRef.current = () => {};
       canalDeDados.publicar = () => {};
+      avisarCombateRef.current = () => {};
     };
-  }, [campaignId, receberMovimentoRemoto, receberArrastoRemoto, canalDeDados]);
+  }, [campaignId, receberMovimentoRemoto, receberArrastoRemoto, canalDeDados, conferirCombate]);
 
   /**
    * Aplica uma linha de ÁREA no estado local. Idempotente por REVISÃO:
@@ -2469,6 +2501,7 @@ export function VttClient({
       // canal. O eco da própria escrita é inofensivo: o estado é
       // completo (não incremental), então reaplicar é idempotente.
       onTrilha: (e) => {
+        trilhaChegouRef.current = Date.now();
         if (e.tipo === "encerrada") { adotarTrilha(null); return; }
         adotarTrilha({ estado: e.estado, revision: e.revision });
       },
@@ -3095,6 +3128,8 @@ export function VttClient({
   useEffect(() => { definirVisibilidadeNoMapa?.(JSON.parse(visibilidadeDosMeus) as VisibilidadeNoMapa[]); }, [definirVisibilidadeNoMapa, visibilidadeDosMeus]);
   useEffect(() => () => definirVisibilidadeNoMapa?.([]), [definirVisibilidadeNoMapa]);
   useEffect(() => { setRadialTokenId(null); }, [estadoCena?.cena.id]);
+  const [pedidoDeAtaque, setPedidoDeAtaque] = useState(0);
+  const atacarNoCombateRef = useRef<(tokenId: string) => boolean>(() => false);
   const abrirRadial = useCallback((id: string) => {
     const t = tokenPorId.get(id);
     if (!t?.characterId || !t.podeControlar || !consoleDaMesa) return;
@@ -3105,7 +3140,7 @@ export function VttClient({
   }, [tokenPorId, consoleDaMesa, fecharCartaoToken]);
   const escolherAcaoToken = (categoria: CategoriaAcaoToken) => {
     const t = radialTokenId ? tokenPorId.get(radialTokenId) : null;
-    if (t?.characterId && t.podeControlar) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: t.id, categoria });
+    if (t?.characterId && t.podeControlar && !(categoria === "atacar" && atacarNoCombateRef.current(t.id))) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: t.id, categoria });
     fecharRadial();
   };
   const abrirAbaAcoesDoToken = () => {
@@ -3140,6 +3175,8 @@ export function VttClient({
       fecharCartaoToken();
       setMenuContextual(null);
       fecharRadial();
+      // No combate, atacar é pelo cartão do alvo.
+      if (categoria === "atacar" && atacarNoCombateRef.current(token.id)) return;
       consoleDaMesa.aquecer();
       consoleDaMesa.abrirAcaoToken(token.characterId, { tokenId: token.id, categoria });
     };
@@ -7503,6 +7540,11 @@ export function VttClient({
     return do_(selecionadoId) ?? (ehNarrador ? null : trilha.participantes.find((x) => tokenPorId.has(x.id) && podeMoverToken(x.id)) ?? null);
   })();
   const barraDoTurno = emAcao !== null;
+  atacarNoCombateRef.current = (id) => {
+    if (emAcao?.id !== id) return false;
+    setPedidoDeAtaque((n) => n + 1);
+    return true;
+  };
   // Botão direito de novo no mesmo lugar abre o menu de sempre (ficha, camada, apagar).
   const cartaoFechadoRef = useRef<{ alvo: AlvoDoMenu; em: number } | null>(null);
   const trocarAlvoDoMenu = useCallback((a: AlvoDoMenu | null, direito = false) => setAlvoDoMenu((atual) => {
@@ -7522,6 +7564,13 @@ export function VttClient({
     return true;
   };
   const lugarDoToken = (id: string) => { const t = tokenPorId.get(id); return t ? corpoDe(t) : null; };
+  /** Onde o token está na janela: em combate, os dados na mão giram em volta dele. */
+  const ondeNaTela = (id: string) => {
+    const t = tokenPorId.get(id);
+    if (!t) return null;
+    const { centro, raio } = corpoDe(t), c = mundoParaTela(axialParaMundo(centro, TAM)), b = mundoParaTela(axialParaMundo({ q: centro.q + raio, r: centro.r }, TAM));
+    return c && b ? { x: c.x, y: c.y, raio: Math.hypot(b.x - c.x, b.y - c.y), ...(t.visivel === false ? { oculto: true } : {}) } : null;
+  };
   const planejarNoCombate = (id: string, destino: PontoAxial) => {
     const t = tokenPorId.get(id), cena = estadoCena?.cena;
     if (!t || !cena) return null;
@@ -8705,7 +8754,7 @@ export function VttClient({
         )}
 
         {trilha && (
-          <MesaDeCombate campaignId={campaignId} trilha={trilha} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao}
+          <MesaDeCombate canal={canalDaTroca} campaignId={campaignId} sceneId={estadoCena?.cena.id ?? null} podeComandar={podeMoverToken} pedidoDeAtaque={pedidoDeAtaque} marcado={targets.meus.length === 1 ? targets.meus[0] : null} trilha={trilha} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao}
             alvo={alvoDoMenu} onAlvo={trocarAlvoDoMenu} buscarCatalogos={buscarCatalogos}
             ferramentas={ferramentasNoTurno} onFerramentas={() => setFerramentasNoTurno((v) => !v)} onMenu={abrirMenuPor}
             comandar={combate.comandar} voltarPara={combate.voltarPara}
@@ -8726,6 +8775,7 @@ export function VttClient({
             onRetomar={() => void naJanelaDoCombate(combate.retomarEncerrado)}
             onElenco={(id, entra) => combate.mudarElenco(entra ? { entram: [id] } : { saem: [id] })}
             onTregua={(ligar) => combate.comandar({ t: ligar ? "tregua" : "retomar" })}
+            onChave={(qual, ligada) => combate.comandar({ t: "chave", qual, ligada })}
             onEncerrar={encerrarCombate} onFechar={() => trocarFerramenta("interagir")} />
         )}
 
@@ -8834,7 +8884,7 @@ export function VttClient({
             `.rv-palco` já é `position: relative; overflow: hidden`, o
             recorte natural pro overlay: nunca vaza por cima da barra de
             ferramentas nem do painel lateral. */}
-        <MesaDadosOverlay zoomMapa={zoom} canal={canalDeDados} />
+        <MesaDadosOverlay zoomMapa={zoom} canal={canalDeDados} onde={trilha ? ondeNaTela : undefined} />
       </main>
 
       {/* ═══ DIREITA — painel da sessão (Chat/Personagens/Participantes/

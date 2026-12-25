@@ -3,7 +3,7 @@ import { arsDaRegiao, setArsMitAtual, type ArsRegiao } from "./escalpos";
 import { resolveDamageWithMitPd } from "./defense";
 import { armaduraDaRegiao, setItemMitAtual, setItemPdAtual, type EquippedDefenseProfile } from "./inventory";
 
-/** Resolve a camada externa antes da ARS; cada uma perde MIT apenas se absorver dano. */
+/** Resolve a camada externa antes da ARS; o desgaste de cada uma segue o cap. 14. */
 export function resolveLayeredDefense(params: {
   character: Character;
   damageAmount: number;
@@ -25,8 +25,8 @@ export function resolveLayeredDefense(params: {
     shield: escudo ? { atual: escudo.pdAtual, max: escudo.pdMax, tipoProtecao: escudo.tipoProtecao } : undefined,
   });
   let next = character;
-  if (armadura && externa.mitigatedByMit > 0) next = setItemMitAtual(next, armadura.instance.id, externa.mitAfter ?? armadura.mitAtual, armadura.mitMax, armadura.regiao);
-  if (escudo && externa.mitigatedByPd > 0) next = setItemPdAtual(next, escudo.instance.id, externa.pdAfter ?? escudo.pdAtual, escudo.pdMax);
+  if (armadura && externa.mitAfter !== null && externa.mitAfter !== armadura.mitAtual) next = setItemMitAtual(next, armadura.instance.id, externa.mitAfter, armadura.mitMax, armadura.regiao);
+  if (escudo && externa.pdAfter !== null && externa.pdAfter !== escudo.pdAtual) next = setItemPdAtual(next, escudo.instance.id, externa.pdAfter, escudo.pdMax);
 
   // Bloquear já escolheu PD; a ARS cobre apenas dano físico de ataques não bloqueados.
   const ars = !wasBlocked && region && params.damageType === "fisico" ? arsDaRegiao(next, region) : null;

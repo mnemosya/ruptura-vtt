@@ -105,15 +105,16 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
    * Rola N Dados de Manobra na mesa 3D: a face que parar é o resultado. Fora da
    * mesa, sorteio. A tela trava até os dados pararem (`null` = já havia rolagem).
    */
-  const rolarManobra = async (n: number): Promise<number[] | null> => {
+  const rolarManobra = (n: number) => rolarNaTela(n, faces);
+  const rolarNaTela = async (n: number, lados: number): Promise<number[] | null> => {
     if (locked || rolandoRef.current) return null;
-    if (!rolarNaMesa) return Array.from({ length: n }, () => rolarDado(faces));
+    if (!rolarNaMesa) return Array.from({ length: n }, () => rolarDado(lados));
     rolandoRef.current = true;
     setRolando(true);
     try {
-      const pedido = Array.from({ length: n }, (_, i) => ({ id: `manobra-${i}`, sides: faces }));
+      const pedido = Array.from({ length: n }, (_, i) => ({ id: `manobra-${i}`, sides: lados as typeof faces }));
       const fisicos = await rolarNaMesa(pedido, "#ff5f74");
-      return pedido.map(d => fisicos.find(f => f.id === d.id)?.value ?? rolarDado(faces));
+      return pedido.map(d => fisicos.find(f => f.id === d.id)?.value ?? rolarDado(lados));
     } finally {
       rolandoRef.current = false;
       setRolando(false);
@@ -189,7 +190,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
     const p = ponto(g), estaGasto = gasto.includes(i), recente = recentes.includes(i) && estaGasto, v = valores[i];
     const uso = st.gastos?.filter(x => x.idx === i).at(-1);
     const aria = estaGasto ? `Dado de manobra ${i + 1}: gasto${uso ? (uso.valor == null ? ", marcado à mão" : ` em ${uso.nome}, resultado ${uso.valor}`) : ""}; clicar para restaurar` : `Dado de manobra ${i + 1}: d${faces} pronto; clicar para gastar e rolar`;
-    return <button key={i} type="button" className="ca-dado" data-pronto={!estaGasto} aria-pressed={estaGasto} aria-label={aria} disabled={locked}
+    return <button key={i} type="button" className="ca-dado" data-rola={estaGasto ? undefined : ""} data-pronto={!estaGasto} aria-pressed={estaGasto} aria-label={aria} disabled={locked}
       style={{ left: p.x - 31, top: p.y - 32, color: recente ? "var(--ca-claro)" : estaGasto ? "#3a5566" : "var(--ca)", filter: recente ? "drop-shadow(0 0 10px var(--ca-halo))" : estaGasto ? "none" : "drop-shadow(0 0 6px var(--ca-halo))" }}
       onMouseEnter={() => setDadoEmFoco(i)} onMouseLeave={() => setDadoEmFoco(null)} onFocus={() => setDadoEmFoco(i)} onBlur={() => setDadoEmFoco(null)}
       onClick={async () => {
@@ -228,7 +229,8 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
   const aplicar = async (id: "mao" | "forcar" | "explodir", i: number) => {
     const d = dano[i]; if (!d) return;
     if (id === "mao") {
-      const novo = rolarDado(arma.faces);
+      const novo = (await rolarNaTela(1, arma.faces))?.[0];
+      if (novo == null) return;
       guardarPasso("Mão Pesada", "Mão Pesada");
       enviar({ type: "marcarUso", chave: "round:maoPesada", valor: true, passo: "Mão Pesada" });
       setDano(dano.map((x, j) => j === i ? (novo > x.v ? { v: novo, era: x.v } : { ...x, saiu: novo }) : x));
@@ -241,12 +243,14 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
       setRecentes(livres.slice(0, 1));
       enviar({ type: "gastarManobra", itens: [{ nome: "Forçar o Limite", valor: v, texto: `d${arma.faces} de ${d.v} para ${novo}${novo === arma.faces ? " · explodiu" : ""}` }], uso: "round:forcar", passo: "Forçar o Limite" });
       setDano(dano.map((x, j) => j === i ? { v: novo, era: x.v } : x));
-      if (novo === arma.faces) setExtras([...extras, rolarDado(arma.faces)]);
+      if (novo === arma.faces) { const mais = await rolarNaTela(1, arma.faces); if (mais) setExtras([...extras, ...mais]); }
     } else {
       if (d.v !== arma.faces) return;
+      const mais = await rolarNaTela(1, arma.faces);
+      if (!mais) return;
       guardarPasso("Dano Explosivo", "Dano Explosivo");
       enviar({ type: "marcarUso", chave: "round:explosivo", valor: true, passo: "Dano Explosivo" });
-      setExtras([...extras, rolarDado(arma.faces)]);
+      setExtras([...extras, ...mais]);
     }
     setFerramenta(null);
   };
@@ -293,7 +297,7 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
     </> : <>
       <span className="ca-centro-rotulo">ATÉ {maxMods} · MESMO DADO</span>
       <span style={{ maxWidth: 148, font: "600 15px/1.3 var(--ar-oxa)", color: mods.length ? "#eef4f7" : "#8fa6b4" }}>{mods.length ? MODULACOES.filter(x => mods.includes(x.id)).map(x => x.nome).join(" + ") : "Toque no anel"}</span>
-      <button type="button" className="ca-primario" style={{ width: 148, minHeight: 40, marginTop: 4 }} disabled={locked || !mods.length || !prontos} onClick={modular}>{!prontos ? "SEM DADOS" : mods.length ? `MODULAR · 1 DADO` : "ESCOLHA UMA"}</button>
+      <button type="button" className="ca-primario" style={{ width: 148, minHeight: 40, marginTop: 4 }} data-rola="" disabled={locked || !mods.length || !prontos} onClick={modular}>{!prontos ? "SEM DADOS" : mods.length ? `MODULAR · 1 DADO` : "ESCOLHA UMA"}</button>
     </>;
   } else if (modo === "dano") {
     centro = !dano.length ? <>
@@ -304,13 +308,13 @@ export function CombatenteAnel({ api, rank, subclassId }: { api: Api; rank: stri
         <button type="button" className="ca-passo" style={{ width: 32, height: 32 }} aria-label="Mais um dado" disabled={locked} onClick={() => enviar({ type: "select", key: "armaDano", value: `${Math.min(4, arma.qtd + 1)}d${arma.faces}` })}>+</button>
       </span>
       <button type="button" className="ca-link" data-tom="neutro" disabled={locked} onClick={() => { const fs = [4, 6, 8, 10, 12]; enviar({ type: "select", key: "armaDano", value: `${arma.qtd}d${fs[(fs.indexOf(arma.faces) + 1) % fs.length]}` }); }}>TROCAR DADO · D{arma.faces}</button>
-      <button type="button" className="ca-primario" style={{ width: 150, minHeight: 40 }} disabled={locked} onClick={() => { guardarPasso("Rolagem"); setDano(Array.from({ length: arma.qtd }, () => ({ v: rolarDado(arma.faces) }))); setExtras([]); }}>ROLAR</button>
+      <button type="button" className="ca-primario" style={{ width: 150, minHeight: 40 }} data-rola="" disabled={locked || rolando} onClick={async () => { const caiu = await rolarNaTela(arma.qtd, arma.faces); if (!caiu) return; guardarPasso("Rolagem"); setDano(caiu.map(v => ({ v }))); setExtras([]); }}>ROLAR</button>
     </> : <div style={{ position: "relative", width: 240, height: 220, flex: "none" }}>
       <span style={{ position: "absolute", left: 0, right: 0, top: 4, display: "flex", justifyContent: "center", alignItems: "baseline", gap: 10 }}><span className="ca-centro-rotulo">{arma.qtd}D{arma.faces}</span><span style={{ font: "800 34px/1 var(--ar-oxa)", color: "var(--ca-claro)" }}>{totalDano}</span></span>
       <span style={{ position: "absolute", left: 0, right: 0, top: 40, display: "flex", justifyContent: "center", alignItems: "flex-start", gap: 8 }}>
         {dano.map((x, i) => {
           const eleg = !!ferramenta && podeEm(ferramenta, x.v), max = x.v === arma.faces;
-          return <button key={i} type="button" className="ca-ddado" data-max={max} data-eleg={eleg} data-apagado={!!ferramenta && !eleg} disabled={locked} aria-label={`Dado de dano ${i + 1}: ${x.v} de ${arma.faces}${eleg ? ". Tocar para aplicar" : ""}`} onClick={() => { if (ferramenta && eleg) void aplicar(ferramenta, i); }}>
+          return <button key={i} type="button" className="ca-ddado" data-rola={eleg ? "" : undefined} data-max={max} data-eleg={eleg} data-apagado={!!ferramenta && !eleg} disabled={locked} aria-label={`Dado de dano ${i + 1}: ${x.v} de ${arma.faces}${eleg ? ". Tocar para aplicar" : ""}`} onClick={() => { if (ferramenta && eleg) void aplicar(ferramenta, i); }}>
             <span>{x.v}</span><small>{x.era != null ? `ERA ${x.era}` : x.saiu != null ? `SAIU ${x.saiu}` : max ? "MÁX" : ""}</small>
           </button>;
         })}
@@ -562,7 +566,7 @@ function FolhaPonto({ alvos, alvo, marcas, locked, podeComprometer, prontos, tro
     </div>
     <div className="ca-folha-fim">
       <span>{rodape}</span>
-      <button type="button" className="ca-primario" disabled={!podeComp} onClick={comprometer}>{marca?.comp && reg ? reg.comp.toUpperCase() : `COMPROMETER${reg ? " " + reg.nome : ""} · 1 DADO`}</button>
+      <button type="button" className="ca-primario" data-rola="" disabled={!podeComp} onClick={comprometer}>{marca?.comp && reg ? reg.comp.toUpperCase() : `COMPROMETER${reg ? " " + reg.nome : ""} · 1 DADO`}</button>
     </div>
   </>;
 }

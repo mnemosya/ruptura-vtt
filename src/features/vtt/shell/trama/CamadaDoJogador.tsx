@@ -99,9 +99,10 @@ export function CamadaDoJogador({ mesa, dados, estadoDe }: { mesa: MesaDaTrama; 
     try {
       const acao = a.acao in ACOES_TRAMA ? (a.acao as AcaoTramaId) : null, pedir: AcaoDoOperador = { ...a };
       if (acao && ACOES_TRAMA[acao].pericia) {
-        const caiu = rolar ? await rolar([{ id: "trama-d10", sides: 10 }], CIANO) : null;
+        if (!rolar) { onErro("A mesa de dados não está aberta nesta tela."); return; }
+        const [caiu] = await rolar([{ id: "trama-d10", sides: 10 }], CIANO);
         const t = ol ? testeDe(ol, acao, a.alvo) : { cd: CLASSES_TRAMA[v.classe].cd, vantagem: 0 };
-        Object.assign(pedir, { dado: caiu?.[0]?.value ?? 1 + Math.floor(Math.random() * 10), ...t });
+        Object.assign(pedir, { dado: caiu.value, ...t });
       }
       if (a.via) await assentar();
       const r = await dados.pedir(v.id, token, pedir);

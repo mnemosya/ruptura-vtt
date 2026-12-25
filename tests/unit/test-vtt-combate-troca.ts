@@ -1,0 +1,95 @@
+/**
+ * A troca de ataque e defesa: contas (cap. 21 e 14) e leitura do registro.
+ * Uso: npx tsx tests/unit/test-vtt-combate-troca.ts
+ */
+import type { TableLogEntry } from "../../src/lib/table";
+import {
+  ajustesDaDefesa, ajustesDoAtaque, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, repartir,
+} from "../../src/features/vtt/combate/troca";
+import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
+import { consumeAttackAmmo, devolverMunicaoDoAtaque } from "../../src/lib/character/ammunition";
+import { damageDice } from "../../src/lib/character/attack";
+import { normalizeCharacter } from "../../src/lib/character";
+
+let falhas = 0, total = 0;
+function igual(oQue: string, veio: unknown, esperado: unknown) {
+  total++;
+  const a = JSON.stringify(veio), b = JSON.stringify(esperado);
+  if (a === b) console.log(`ok - ${oQue}`); else { falhas++; console.error(`FALHOU - ${oQue}: veio ${a}, esperado ${b}`); }
+}
+const curto = (d: ReturnType<typeof desfecho>) => [d.margem, d.acertou, d.bloqueou, d.regioes.length];
+
+// ── Contas
+igual("dano com dado; o do crítico entra a mais", [damageDice("2d6+3", false), damageDice("2d6 + 3", true)], [{ quantidade: 2, lados: 6, mod: 3 }, { quantidade: 3, lados: 6, mod: 3 }]);
+igual("desarmado não rola, e no crítico rola 1d4", [damageDice("3", false), damageDice("3", true), damageDice(null, true)], [null, { quantidade: 1, lados: 4, mod: 3 }, null]);
+igual("empate é de quem ataca", curto(desfecho(12, { tipo: "esquivar", total: 12 })), [0, true, false, 1]);
+igual("empate no Bloquear é do escudo", curto(desfecho(12, { tipo: "bloquear", total: 12 })), [0, false, true, 0]);
+igual("aparou", curto(desfecho(12, { tipo: "aparar", total: 13 })), [-1, false, false, 0]);
+igual("bloquear vencido acerta", curto(desfecho(12, { tipo: "bloquear", total: 9 })), [3, true, false, 3]);
+igual("sem defesa conta contra 9", curto(desfecho(16, null)), [7, true, false, 4]);
+igual("sem defesa nunca erra", curto(desfecho(4, null)), [0, true, false, 1]);
+igual("mínimo no dado: esquivar passa, bloquear empata", [minimoNoDado(13, "esquivar", 5, true), minimoNoDado(13, "bloquear", 5, true)], [9, 8]);
+igual("sem Reação são sempre 2 a mais", minimoNoDado(12, "esquivar", 5, false), 10);
+igual("nem o 10 alcança", minimoNoDado(16, "esquivar", 5, true), null);
+igual("sem Reação: –2, uma vez só", ajustesDaDefesa({ reacao: false, ajuste: 1 }), [{ nome: "Ajuste", valor: 1 }, { nome: "Sem Reação", valor: -2 }]);
+igual("Correr só pesa à distância", [ajustesDoAtaque({ corpoACorpo: true, correu: true, distancia: 0, rajada: 0, ajuste: 0 }).length, ajustesDoAtaque({ corpoACorpo: false, correu: true, distancia: -2, rajada: -1, ajuste: 0 }).map((x) => x.valor)], [0, [-1, -2, -1]]);
+igual("nomes da margem", [7, 3, 0, -2, -6, -7].map((m) => nomeDaMargem(m, false).nome), ["Sucesso crítico", "Sucesso padrão", "Sucesso limitado", "Falha limitada", "Falha padrão", "Falha crítica"]);
+
+const guarda = { corpo: 2, reflexos: 3, luta: 1, pdDoEscudo: 5, armaDeAparar: true, incapaz: false };
+igual("corpo a corpo: as três defesas", defesasPossiveis(guarda, true).map((o) => [o.tipo, o.bonus]), [["aparar", 3], ["bloquear", 5], ["esquivar", 5]]);
+igual("tiro não se apara", defesasPossiveis(guarda, false).map((o) => o.tipo), ["bloquear", "esquivar"]);
+igual("escudo quebrado e sem arma de aparar", defesasPossiveis({ ...guarda, pdDoEscudo: 0, armaDeAparar: false }, true).map((o) => o.tipo), ["esquivar"]);
+igual("Inconsciente não se defende", defesasPossiveis({ ...guarda, incapaz: true }, true), []);
+igual("preferida que não cabe vira Esquivar", defesaAutomaticaDe("aparar", defesasPossiveis(guarda, false))?.tipo, "esquivar");
+igual("Eu escolho para no narrador", defesaAutomaticaDe("escolho", defesasPossiveis(guarda, true)), null);
+
+igual("repartir tira do outro", repartir({ a: 3 }, "b", 1, 3), { a: 2, b: 1 });
+igual("repartir: zero sai da lista", repartir({ a: 2, b: 1 }, "b", 0, 3), { a: 2 });
+igual("repartir sem passar do X", repartir({ a: 1, b: 1 }, "a", 9, 3), { a: 3 });
+
+// ── Sobrecarga e munição: o que sai volta igual
+const ficha = normalizeCharacter({ nome: "T", atributos: { corpo: 2, mente: 2, animo: 2 }, sobrecarga_usada_dia: 3, recursos_atuais: { pv: 10, pe: 10, mana: 5, integridade: 9 }, ruptura_desde_descanso: true } as never);
+const c = cobrarSobrecarga(ficha, 3, [2]);
+igual("além do limite cobra Integridade", [c.cobranca.faixa, c.cobranca.titulo, c.character.recursos_atuais?.integridade], ["ultrapassa", "1d4 (2)", 7]);
+const v = devolverSobrecarga(c.character, lerCobranca(JSON.parse(JSON.stringify(c.cobranca)))!)!;
+igual("devolver volta à ficha de antes", [v.sobrecarga_usada_dia, v.recursos_atuais?.integridade, v.perdas_sobrecarga ?? []], [3, 9, ficha.perdas_sobrecarga ?? []]);
+const armado = { ...ficha, inventario: [{ id: "p", itemSlug: "pistola", itemNome: "Pistola", quantidade: 1, estado: "empunhado", municaoAtual: 6 }] } as typeof ficha;
+const tiro = consumeAttackAmmo(armado, [{ slug: "pistola", subtipo: "ARMAS DE FOGO", usesAmmunition: true, municaoMax: 12, municaoCompativelSlug: "mun_pistola" }], { weaponInstanceId: "p", quantidade: 2 });
+igual("munição gasta e devolvida", [tiro.character.inventario?.[0].municaoAtual, devolverMunicaoDoAtaque(tiro.character, { instanceId: tiro.consumedFromInstanceId!, flechaSlug: tiro.consumedFlechaSlug, quantidade: 2 }).inventario?.[0].municaoAtual], [4, 6]);
+
+// ── Registro
+let n = 0;
+const log = (type: string, payload: Record<string, unknown>): TableLogEntry =>
+  ({ id: `l${++n}`, campaign_id: "c", character_id: null, type, visibility: "public", payload, created_at: new Date(1_000_000 + n * 1000).toISOString() } as TableLogEntry);
+const mara = { tokenId: "m", characterId: "cm", nome: "Mara", pn: false }, vosek = { tokenId: "v", characterId: "cv", nome: "Vosek", pn: true }, ilo = { tokenId: "i", characterId: "ci", nome: "Ilo", pn: false };
+const base = {
+  troca: true, sceneId: "s", workflowId: "w1", grupoId: "g1", grupoIndice: 0, grupoTamanho: 1, atacante: mara, alvoOriginal: vosek, armaNome: "Katana", corpoACorpo: true,
+  dadosAtaque: [8], dadoNormal: 8, parcelasAtaque: [{ nome: "Corpo", valor: 3 }], ajustesAtaque: [], totalAtaque: 11, dadoSobrecarga: 5, sobrecarga: "pendente", disparos: 1, danoFormula: "1d8+3", paGasto: 2,
+};
+const linha: TableLogEntry[] = [];
+const passo = (type: string, payload: Record<string, unknown>) => { linha.unshift(log(type, payload)); return lerTrocas(linha, "s")[0]; };
+igual("nasce esperando a Sobrecarga", passo("attack_declared", base)?.fase, "sobrecarga");
+igual("decidida, espera a defesa", passo("attack_declared", { ...base, sobrecarga: "normal" })?.fase, "defesa");
+igual("a proposta aparece para o narrador", passo("attack_defense_proposed", { workflowId: "w1", defesa: "esquivar", dado: 4, reacao: true })?.alvos[0].proposta, { tipo: "esquivar", dado: 4, reacao: true });
+const def = { ...base, sobrecarga: "normal", defesaTipo: "esquivar", defesaNome: "Esquivar", dadosDefesa: [4], totalDefesa: 6, margem: 5, acertou: true, bloqueou: false, regioesPermitidas: ["tronco", "bracos", "pernas"], usouReacao: true };
+const acertou = passo("attack_defended", def);
+igual("acertou, escolhe a Região", [acertou.fase, acertou.alvos[0].regioes.length, acertou.alvos[0].defesa?.total, acertou.alvos[0].proposta], ["regiao", 3, 6, null]);
+igual("dano rolado", (({ fase, alvos }) => [fase, alvos[0].dano])(passo("attack_resolved", { ...def, regiao: "tronco", dano: 9 })), ["dano", 9]);
+passo("attack_damage_applied", { ...def, regiao: "tronco", dano: 6, danoBruto: 9, mitigado: 3, danoAplicado: true });
+igual("na tela do jogador o PN não mostra PV", (({ fase, alvos }) => [fase, alvos[0].dano, alvos[0].aplicado?.final, alvos[0].aplicado?.pvDepois])(lerTrocas(linha, "s")[0]), ["fim", 9, 6, null]);
+igual("o narrador vê", passo("attack_damage_snapshot", { workflowId: "w1", pvAntes: 20, pvDepois: 14, protecao: { tipo: "mit", antes: 3, depois: 2 } }).alvos[0].aplicado?.pvDepois, 14);
+igual("desfeito", passo("attack_damage_undone", { workflowId: "w1", desfeito: true }).alvos[0].aplicado?.desfeito, true);
+igual("outra cena não aparece", lerTrocas(linha, "outra"), []);
+
+const duplo = { ...base, sobrecarga: null, dadoSobrecarga: null, grupoId: "g2", grupoTamanho: 2 };
+const meia = [log("attack_declared", { ...duplo, workflowId: "a" })];
+igual("grupo pela metade espera", lerTrocas(meia, "s"), []);
+const dois = [log("attack_declared", { ...duplo, workflowId: "b", grupoIndice: 1, alvoOriginal: ilo }), ...meia];
+igual("dois alvos, um teste", lerTrocas(dois, "s").map((t) => [t.fase, t.alvos.map((a) => a.alvo.nome)]), [["defesa", ["Vosek", "Ilo"]]]);
+dois.unshift(log("attack_defended", { ...def, ...duplo, workflowId: "a", acertou: false, margem: -2 }));
+igual("um escapou, o outro ainda defende", lerTrocas(dois, "s")[0].alvos.map((a) => a.fase), ["fim", "defesa"]);
+igual("bloqueio falho volta ao alvo", (() => { const l = [log("attack_declared", { ...base, sobrecarga: null, bloqueioFalhou: ilo })]; const t = lerTrocas(l, "s")[0]; return [t.fase, t.alvos[0].bloqueioFalhou?.nome]; })(), ["defesa", "Ilo"]);
+igual("cancelado", lerTrocas([log("attack_cancelled", base)], "s")[0].fase, "cancelada");
+
+console.log(falhas ? `\n${falhas} de ${total} falharam` : `\n${total} de ${total} ok`);
+process.exit(falhas ? 1 : 0);

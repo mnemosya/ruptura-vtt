@@ -3,13 +3,14 @@
 import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
 import { listCombatActions, getCharacterRules } from "@/lib/content";
 import { listSpellsEffective } from "@/lib/campaignContent";
-import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
+import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, dadosDoSurto, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import { catalogoAcoesPublicadas, montarAbaAcoes, type ItemAbaAcao } from "@/lib/character/abaAcoes";
 import { somarPaGastos } from "@/lib/character/paGastos";
 import { addLog } from "@/lib/table/storage";
 import type { TableLogVisibility } from "@/lib/table";
 import { normalizeCombatActionContent } from "@/lib/character/actionConsole";
+import { dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import { registrarRolagemPericiaAction } from "./rolagemPainel";
 import { ehCuraHabilidade } from "@/lib/character/classAbilityLog";
@@ -20,7 +21,7 @@ type TesteAcao = { periciaId: string; atributoId: string; atributoValor: number;
 const visibilidadeSegura = (v: TableLogVisibility, narrador: boolean): TableLogVisibility =>
   v === "public" || v === "private" ? v : v === "gm" ? (narrador ? "gm" : "private") : "public";
 
-export async function usarSobrecargaChatAction(pedido: { campaignId: string; characterId: string; nome: string; pontos: number; visibilidade: TableLogVisibility; d4Integridade?: number[] }): Promise<ResultadoPainel & { precisaD4?: number }> {
+export async function usarSobrecargaChatAction(pedido: { campaignId: string; characterId: string; nome: string; pontos: number; visibilidade: TableLogVisibility; faces?: number[]; d4Integridade?: number[] }): Promise<ResultadoPainel & { precisaD4?: number; precisaDados?: number[] }> {
   try {
     const acesso = await personagemPermitido(pedido.campaignId, pedido.characterId);
     if ("erro" in acesso) return { ok: false, erro: acesso.erro };
@@ -31,9 +32,12 @@ export async function usarSobrecargaChatAction(pedido: { campaignId: string; cha
     const ficha = normalizeCharacter(acesso.record.payload);
     const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
     const limite = limiteSobrecarga(ficha, regras?.sobrecarga);
-    // Os d4 de Integridade rolam na tela: a primeira chamada só diz quantos.
+    // Os dados rolam na tela: a primeira chamada só diz quais.
+    const lados = Array.from({ length: pedido.pontos }, () => dadosDoSurto(surto.nome, regras?.sobrecarga).flatMap(dadosDaFormula)).flat();
     const precisaD4 = d4DeExcesso(ficha.sobrecarga_usada_dia ?? 0, limite, pedido.pontos);
-    if (precisaD4 && !pedido.d4Integridade) return { ok: false, erro: "Role os dados de Integridade.", precisaD4 };
+    if (!pedido.faces || (precisaD4 && !pedido.d4Integridade)) return { ok: false, erro: "Role os dados do Surto na mesa.", precisaDados: lados, precisaD4 };
+    if (pedido.faces.length !== lados.length || pedido.faces.some((f, i) => !Number.isInteger(f) || f < 1 || f > lados[i])) return { ok: false, erro: "Os dados do Surto não conferem." };
+    const sorte = rngDeFaces(pedido.faces.map((value, i) => ({ value, sides: lados[i] })));
     let usadosD4 = 0;
     let atual = ficha;
     let dano = 0;
@@ -41,7 +45,7 @@ export async function usarSobrecargaChatAction(pedido: { campaignId: string; cha
     const antes = ficha.sobrecarga_usada_dia ?? 0;
     for (let i = 0; i < pedido.pontos; i++) {
       const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, limite);
-      const resultado = useOverloadSurge(atual, surto.nome, new Date().toISOString(), Math.random, regras?.sobrecarga, limite, undefined, pedido.d4Integridade?.slice(usadosD4, usadosD4 + n));
+      const resultado = useOverloadSurge(atual, surto.nome, new Date().toISOString(), sorte, regras?.sobrecarga, limite, undefined, pedido.d4Integridade?.slice(usadosD4, usadosD4 + n));
       usadosD4 += n;
       if (!resultado.surge) return { ok: false, erro: resultado.warnings[0] ?? "Surto indisponível." };
       atual = resultado.character;

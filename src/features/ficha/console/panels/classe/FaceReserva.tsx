@@ -1,5 +1,6 @@
 "use client";
 
+import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import { useClassePublicada } from "@/features/ficha/console/useClassePublicada";
 
 import { useState } from "react";
@@ -57,7 +58,6 @@ const TEXTO_COMPRA: Record<ResultadoNegociacao, string> = {
   critico: "Encontrou, e com condição favorável: entrega discreta, prazo menor, procedência confiável ou alternativa melhor pelo mesmo preço.",
 };
 const aretz = (v: number) => `Ⱥ ${v.toLocaleString("pt-BR")}`;
-const rolarD8 = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 8);
 
 type Persona = { imagem: string; meio: string; espera: string };
 const lerPersona = (texto?: string): Persona => { try { return { imagem: "", meio: "", espera: "", ...JSON.parse(texto ?? "{}") }; } catch { return { imagem: "", meio: "", espera: "" }; } };
@@ -142,7 +142,16 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
   const vendido = st.uses["operation:vendido"] ?? 0;
   const compraFeita = !!st.uses["operation:compra"], vendaHoje = !!st.uses["day:venda"];
   const nDados = Math.min(prepNeg.horas, mente);
-  const abrirNeg = () => { setResultadoNeg(null); setValorNeg(""); enviar({ type: "negociacao", op: "abrir", tipo: prepNeg.tipo, horas: prepNeg.horas, dados: Array.from({ length: nDados }, rolarD8) }); };
+  const rolarNaMesa = useRolarNaMesa(), [rolando, setRolando] = useState(false);
+  const abrirNeg = async () => {
+    if (locked || rolando || !rolarNaMesa) return;
+    setRolando(true);
+    try {
+      const caidos = await rolarNaMesa(Array.from({ length: nDados }, (_, i) => ({ id: `reserva-${i}`, sides: 8 })), "#c578d9");
+      setResultadoNeg(null); setValorNeg("");
+      enviar({ type: "negociacao", op: "abrir", tipo: prepNeg.tipo, horas: prepNeg.horas, dados: caidos.map((d) => d.value) });
+    } finally { setRolando(false); }
+  };
   const concluirNeg = () => {
     if (!resultadoNeg) return;
     enviar({ type: "negociacao", op: "concluir", resultado: resultadoNeg, valor: Number(valorNeg) || undefined });
@@ -221,7 +230,7 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
       <div className="fr-horas">
         <span>HORAS</span>
         {horasNeg}
-        <button type="button" className="fr-primario" disabled={locked} onClick={abrirNeg}>{rolarTexto}</button>
+        <button type="button" className="fr-primario" data-rola="" disabled={locked || rolando} onClick={() => void abrirNeg()}>{rolarTexto}</button>
       </div>
       <span className="fr-nota">{notaHoras}</span>
     </>}
@@ -308,7 +317,7 @@ export function FaceReserva({ api, rank, subclassId }: { api: Api; rank: string;
           {tiposNeg}
           <span className="fr-rotulo-sec">HORAS COM SEUS CONTATOS</span>
           <div className="fr-horas">{horasNeg}<small>{notaHoras}</small></div>
-          <button type="button" className="fr-primario" data-rolar="true" disabled={locked} onClick={abrirNeg}>{rolarTexto}</button>
+          <button type="button" className="fr-primario" data-rolar="true" data-rola="" disabled={locked || rolando} onClick={() => void abrirNeg()}>{rolarTexto}</button>
         </>}
       </div>
     </Painel>}

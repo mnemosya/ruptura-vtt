@@ -15,63 +15,20 @@
 
 import "server-only";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
-import { resolveCampaignAccess } from "@/lib/campaign/access";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
-import { characterDerivedFormulas, computeDerivedStats, normalizeCharacter, type CharacterRulesPayload } from "@/lib/character";
-import { getCharacterRules } from "@/lib/content";
-import { addLog } from "@/lib/table/storage";
 import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
-import { readSelectedTokenHud, updateLinkedSelectedTokenCharacter } from "@/lib/vtt/hudStorage";
-import { atualizarTrilha, carregarTrilha, expirarMarcasDaCena, iniciarTrilha, type TrilhaPersistida } from "@/lib/vtt/sceneStorage";
+import { readSelectedTokenHud } from "@/lib/vtt/hudStorage";
+import { carregarTrilha, expirarMarcasDaCena, iniciarTrilha, type TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import {
-  alvoDoComando, aplicarComando, comecarCombate, ehDoNarrador, gastosParaFicha, paDaFicha, participanteNovo, receberDaFicha,
+  DEFESAS_PREFERIDAS, alvoDoComando, aplicarComando, comecarCombate, ehDoNarrador, participanteNovo, receberDaFicha,
   type ComandoCombate, type QuemEntra,
 } from "../combate/modelo";
 import type { EstadoTrilha, Lado } from "../combate/modelo";
 import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
-import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
+import { cenaEhDaCampanha, espelharNasFichas, gravar, papel, recursosDaFicha, registrar, regras, tokensDaCena, type LinhaToken } from "./combateServidor";
 
 type Resultado = { ok: true; dados: TrilhaPersistida | null } | { ok: false; erro: string };
 const falha = (erro: string): Resultado => ({ ok: false, erro });
-const TENTATIVAS = 4;
-
-interface LinhaToken { id: string; nome: string; lado: "pj" | "pn" | "neutro"; character_id: string | null; condicoes: string[] | null }
-
-async function papel(campaignId: string): Promise<"narrator" | "player" | null> {
-  const acesso = await resolveCampaignAccess(campaignId);
-  return acesso.kind === "ok" ? (acesso.role === "narrator" ? "narrator" : "player") : null;
-}
-
-/**
- * Pela projeção da mesa: `vtt_tokens` não tem leitura direta, e
- * `character_id` só vem para quem controla o token. Quem chama já
- * conferiu que a cena é da campanha.
- */
-async function tokensDaCena(sceneId: string, ids?: readonly string[]): Promise<LinhaToken[]> {
-  const client = await getScopedTableClient();
-  const { data, error } = await client.rpc("read_vtt_scene_tokens", { p_scene_id: sceneId });
-  if (error) throw new Error("Falha ao ler os tokens da cena.");
-  const linhas = (data as LinhaToken[] | null) ?? [];
-  return ids ? linhas.filter((t) => ids.includes(t.id)) : linhas;
-}
-
-async function regras(): Promise<CharacterRulesPayload | null> {
-  const doc = await getCharacterRules().catch(() => null);
-  return (doc?.payload as CharacterRulesPayload | undefined) ?? null;
-}
-
-/** O que a ficha diz de PA, Reações e deslocamento. */
-function recursosDaFicha(payload: unknown, r: CharacterRulesPayload | null) {
-  const c = normalizeCharacter(payload);
-  const d = computeDerivedStats(c.atributos, r, c.mana_bonus_ruptura ?? 0, characterDerivedFormulas(c));
-  return {
-    character: c, derived: d,
-    trilha: {
-      ...paDaFicha(d.pa_max, c.estado_jogo?.pa_gastos ?? 0),
-      reacoesTotal: d.reacoes_por_rodada, reacoesGastas: c.estado_jogo?.reacoes_usadas ?? 0, desloc: d.andar_m,
-    },
-  };
-}
 
 async function quemEntra(tokens: readonly LinhaToken[]): Promise<QuemEntra[]> {
   const ids = [...new Set(tokens.map((t) => t.character_id).filter((id): id is string => !!id))];
@@ -94,77 +51,6 @@ async function quemEntra(tokens: readonly LinhaToken[]): Promise<QuemEntra[]> {
       return { ...base, paTotal: f.paTotal, paGasto: f.paGasto, reacoesTotal: f.reacoesTotal, desloc: f.desloc };
     } catch { return base; }
   });
-}
-
-/** Best-effort: a jogada já foi gravada, o registro não pode desfazê-la. */
-async function registrar(campaignId: string, antes: unknown, depois: unknown): Promise<void> {
-  try {
-    for (const e of diffTrilha(paraComparavel(antes), paraComparavel(depois))) {
-      await addLog({ campaignId, type: "combate_vtt", visibility: "public", payload: payloadDoEvento(e) });
-    }
-  } catch { /* ver acima */ }
-}
-
-/** Leva PA e Reações da trilha para a ficha de quem mudou. */
-async function espelharNasFichas(campaignId: string, antes: EstadoTrilha, depois: EstadoTrilha): Promise<void> {
-  const velho = new Map(antes.participantes.map((p) => [p.id, p]));
-  const mudou = depois.participantes.filter((p) => {
-    const v = velho.get(p.id);
-    return v && (v.paGasto !== p.paGasto || v.paTotal !== p.paTotal || (v.reacoesGastas ?? 0) !== (p.reacoesGastas ?? 0));
-  });
-  if (mudou.length === 0) return;
-  const r = await regras();
-  await Promise.all(mudou.map(async (p) => {
-    for (let i = 0; i < 3; i++) {
-      try {
-        const hud = await readSelectedTokenHud(p.id);
-        if (!hud || String(hud.campaignId) !== campaignId || !hud.character || !hud.characterUpdatedAt || hud.canControl !== true) return;
-        const { character, derived } = recursosDaFicha(hud.character, r);
-        const jogo = character.estado_jogo ?? {};
-        const pa = gastosParaFicha(derived.pa_max, p);
-        const reacoes = p.reacoesGastas ?? 0;
-        if ((jogo.pa_gastos ?? 0) === pa && (jogo.reacoes_usadas ?? 0) === reacoes) return;
-        await updateLinkedSelectedTokenCharacter({
-          tokenId: p.id, expectedUpdatedAt: hud.characterUpdatedAt,
-          payload: normalizeCharacter({
-            ...character,
-            estado_jogo: {
-              ...jogo, pa_gastos: pa, reacoes_usadas: reacoes,
-              // Mesma limpeza do Console ao devolver uma Reação.
-              ...(reacoes < (jogo.reacoes_usadas ?? 0) && (jogo.defesas_sem_reacao ?? 0) > 0 ? { defesas_sem_reacao: 0 } : {}),
-            },
-          }, derived),
-        });
-        return;
-      } catch { /* a ficha mudou no meio: relê e tenta de novo */ }
-    }
-  }));
-}
-
-/** Lê, transforma e grava, repetindo se outra pessoa gravou no meio. */
-async function gravar(sceneId: string, transicao: (e: EstadoTrilha) => EstadoTrilha): Promise<
-  { ok: true; trilha: TrilhaPersistida; antes: EstadoTrilha; depois: EstadoTrilha } | { ok: false; erro: string }
-> {
-  let erro = "Outra pessoa mexeu no combate ao mesmo tempo. Tente de novo.";
-  for (let i = 0; i < TENTATIVAS; i++) {
-    const atual = await carregarTrilha(sceneId);
-    const antes = trilhaDeJson(atual?.estado);
-    if (!atual || !antes) return { ok: false, erro: "Não há combate nesta cena." };
-    const depois = transicao(antes);
-    if (depois === antes) return { ok: true, trilha: atual, antes, depois };
-    const r = await atualizarTrilha({ sceneId, estado: trilhaParaJson(depois), revisionEsperada: atual.revision });
-    if (r.ok && r.trilha) return { ok: true, trilha: r.trilha, antes, depois };
-    const nova = await carregarTrilha(sceneId).catch(() => null);
-    // Mesma revisão = não foi corrida, foi recusa: repetir não adianta.
-    if (nova?.revision === atual.revision) { erro = r.erro ?? erro; break; }
-  }
-  return { ok: false, erro };
-}
-
-async function cenaEhDaCampanha(campaignId: string, sceneId: string): Promise<boolean> {
-  const client = await getScopedTableClient();
-  const { data } = await client.from("vtt_scenes").select("id").eq("id", sceneId).eq("campaign_id", campaignId).maybeSingle();
-  return !!data;
 }
 
 /** Zera a ficha de todos para a rodada e traz de volta o que ela disser (crédito do Caçador, condições que tiram PA). */
@@ -218,6 +104,11 @@ function comandoValido(c: unknown): ComandoCombate | null {
       return id && num(b.metros) ? { t: "mover", id: b.id as string, metros: b.metros as number, forma: formas.find((f) => f === b.forma) } : null;
     }
     case "encerrar": case "fragmentar": return id ? { t: b.t, id: b.id as string } : null;
+    case "chave": return (b.qual === "defesa" || b.qual === "liberacao") && typeof b.ligada === "boolean" ? { t: "chave", qual: b.qual, ligada: b.ligada } : null;
+    case "preferida": {
+      const defesa = DEFESAS_PREFERIDAS.find((d) => d === b.defesa);
+      return id && defesa ? { t: "preferida", id: b.id as string, defesa } : null;
+    }
     case "lentos": case "rapidos": case "rodada": case "tregua": case "retomar": return { t: b.t };
     case "restaurar": {
       const participante = participanteDeJson(b.participante);

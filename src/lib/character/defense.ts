@@ -21,7 +21,7 @@
  *     lado a lado com "cortante"/"contundente" — ambos SUBTIPOS de
  *     dano físico, não categorias de proteção próprias): "perfurante"
  *     ignora 1 MIT NESTE golpe (`Perfuração ignora 1 MIT`); "acido"
- *     dobra a redução de MIT (em vez de descer 1 ponto, desce 2)
+ *     dobra o desgaste da MIT (em vez de descer 1 ponto, desce 2)
  *     (`Ácido corrói MIT com penalidade dobrada`) — só quando o tipo
  *     de proteção já absorveria o dano físico (não se aplica se a
  *     armadura for só "energetica").
@@ -120,10 +120,15 @@ export function resolveDamageWithMitPd(params: ResolveDamageWithMitPdParams): Re
         summary: "Bloqueio sem escudo/proteção equipado — dano passa integralmente.",
       };
     }
+    // Cap. 14, Escudos e Bloquear. Ácido dobra o que os PD perdem, não o que passa.
     const matches = protectionMatchesDamageType(shield.tipoProtecao, damageType);
-    const pdAbsorbed = matches ? Math.min(shield.atual, damageAmount) : 0;
-    const pdAfter = Math.max(0, shield.atual - pdAbsorbed);
-    const finalDamage = damageAmount - pdAbsorbed;
+    const meiaProtecao = shield.tipoProtecao === "fisica" && damageType === "energetico";
+    const peso = damageSubtype === "acido" ? 2 : 1;
+    const perdaPd = matches || meiaProtecao ? Math.min(shield.atual, damageAmount * peso) : 0;
+    const excedente = damageAmount - Math.floor(perdaPd / peso);
+    const finalDamage = meiaProtecao ? Math.max(Math.floor(damageAmount / 2), excedente) : excedente;
+    const pdAbsorbed = damageAmount - finalDamage;
+    const pdAfter = shield.atual - perdaPd;
     return {
       damageAmount,
       wasBlocked,
@@ -134,7 +139,7 @@ export function resolveDamageWithMitPd(params: ResolveDamageWithMitPdParams): Re
       pdBefore: shield.atual,
       pdAfter,
       finalDamage,
-      summary: matches
+      summary: perdaPd > 0
         ? `Bloqueio: PD absorveu ${pdAbsorbed} (PD ${shield.atual} → ${pdAfter}); ${finalDamage} de dano passou ao defensor.`
         : `Bloqueio: proteção não cobre o tipo de dano — PD não absorveu; ${finalDamage} de dano passou ao defensor.`,
     };
@@ -157,8 +162,10 @@ export function resolveDamageWithMitPd(params: ResolveDamageWithMitPdParams): Re
   const acido = matches && damageSubtype === "acido";
   const mitEfetivo = matches ? Math.max(0, armor.atual - (perfurante ? 1 : 0)) : 0;
   const mitAbsorbed = matches ? Math.min(mitEfetivo, damageAmount) : 0;
-  const acidoMultiplier = acido ? 2 : 1;
-  const mitAfter = Math.max(0, armor.atual - mitAbsorbed * acidoMultiplier);
+  // Cap. 14, Aplicando MIT: cada impacto gasta 1 de MIT (2 no ácido), nunca o
+  // quanto segurou. Físico ou energético que a armadura não cobre também gasta 1.
+  const incompativel = !matches && !!armor.tipoProtecao && (damageType === "fisico" || damageType === "energetico");
+  const mitAfter = Math.max(0, armor.atual - (mitAbsorbed > 0 ? (acido ? 2 : 1) : incompativel ? 1 : 0));
   const finalDamage = damageAmount - mitAbsorbed;
 
   const detalhes = [

@@ -16,6 +16,7 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getBrowserSupabaseClient } from "@/lib/supabase/browserClient";
+import type { AvisoDaMao } from "../dados3d/maoDeDados";
 import type { LoteDeDados } from "../dados3d/transmissao";
 import type { AreaVtt, CelulaTerreno, MarcaVtt, MedicaoVtt, TokenVtt } from "@/lib/vtt/sceneStorage";
 import { dentroDoMapa } from "../dominio/movimento";
@@ -560,6 +561,9 @@ export function validarPayloadArrasto(bruto: unknown, esperado: { campaignId: st
   return { v: 1, campaignId: p.campaignId, sceneId: p.sceneId, autorId: p.autorId, tokenIds: p.tokenIds as string[], ponta, metros, ts: p.ts };
 }
 
+/** `troca`: mudou um ataque em andamento, que mora nos registros da mesa e não na trilha. */
+export interface AvisoDoCombate { sceneId: string; troca: boolean }
+
 function nomeCanalMovimento(campaignId: string): string {
   return `campaign:${campaignId}:vtt:movimento`;
 }
@@ -595,14 +599,17 @@ export function subscribeToVttTokenMovement(params: {
   onDados: (bruto: unknown) => void;
   /** Arrasto ao vivo de outra pessoa — já validado. Também vai no canal do movimento: é a primeira metade dele. */
   onArrasto?: (e: EventoArrastoAoVivo) => void;
+  /** Alguém mudou o combate desta cena. Só avisa: quem recebe confere com o servidor. */
+  onCombate?: (e: AvisoDoCombate) => void;
 }): {
   publicar: (e: EventoMovimentoToken) => void;
-  publicarDados: (l: LoteDeDados) => void;
+  publicarCombate: (e: AvisoDoCombate) => void;
+  publicarDados: (l: LoteDeDados | AvisoDaMao) => void;
   publicarArrasto: (e: EventoArrastoAoVivo) => void;
   unsubscribe: () => void;
 } {
   const client = getBrowserSupabaseClient();
-  if (!client) return { publicar: () => {}, publicarDados: () => {}, publicarArrasto: () => {}, unsubscribe: () => {} };
+  if (!client) return { publicar: () => {}, publicarCombate: () => {}, publicarDados: () => {}, publicarArrasto: () => {}, unsubscribe: () => {} };
 
   const channel: RealtimeChannel = client
     .channel(nomeCanalMovimento(params.campaignId), { config: { private: true } })
@@ -614,10 +621,15 @@ export function subscribeToVttTokenMovement(params: {
       const e = validarPayloadArrasto(payload.payload, { campaignId: params.campaignId });
       if (e) params.onArrasto?.(e);
     })
+    .on("broadcast", { event: "combate" }, (payload) => {
+      const e = payload.payload as Partial<AvisoDoCombate> | null;
+      if (typeof e?.sceneId === "string") params.onCombate?.({ sceneId: e.sceneId, troca: e.troca === true });
+    })
     .subscribe();
 
   return {
     publicar: (e) => { void channel.send({ type: "broadcast", event: "token_move", payload: e }); },
+    publicarCombate: (e) => { void channel.send({ type: "broadcast", event: "combate", payload: e }); },
     publicarDados: (l) => { void channel.send({ type: "broadcast", event: "dados", payload: l }); },
     publicarArrasto: (e) => { void channel.send({ type: "broadcast", event: "token_drag", payload: e }); },
     unsubscribe: () => { client.removeChannel(channel); },

@@ -1,0 +1,353 @@
+"use client";
+
+/** A troca de ataque e defesa, igual para a mesa toda; os botões só aparecem para quem decide. */
+
+import { type ReactNode, useEffect, useState } from "react";
+import { ChevronDown, ChevronUp, Minus, Plus, Shield, SlidersHorizontal, Swords, Undo2, Wind, type LucideIcon } from "lucide-react";
+import { limiteSobrecarga } from "@/lib/character";
+import { type BodyRegion, damageDice } from "@/lib/character/attack";
+import type { TokenApresentacao } from "../dominio/tokenApresentacao";
+import { useRecursosDoToken } from "./CartaoDeRecursos";
+import { BotaoDeRolar } from "./mao";
+import { type EstadoTrilha, reacoesRestantes } from "./modelo";
+import { Retrato, corDoLado, estiloVar } from "./pecas";
+import {
+  type AlvoDaTroca, type DefesaFeita, type Lutador, type OpcaoDeDefesa, type Parcela, type TipoDeDefesa, type Troca,
+  NOME_DA_DEFESA, ajustesDaDefesa, desfecho, minimoNoDado, nomeDaMargem, somar,
+} from "./troca";
+import { useLugarDaFaixa } from "./useLugarDaFaixa";
+import type { Resposta, TrocaNaTela } from "./useTroca";
+
+const ICONE: Record<TipoDeDefesa, LucideIcon> = { esquivar: Wind, bloquear: Shield, aparar: Swords };
+const REGIAO: Record<BodyRegion, [string, string]> = { cabeca: ["Cabeça", "na Cabeça"], tronco: ["Tronco", "no Tronco"], bracos: ["Braços", "nos Braços"], pernas: ["Pernas", "nas Pernas"] };
+const COR_DO_DADO = { defesa: "#9fb4c7", dano: "#ff5f74" };
+export const sinal = (n: number) => (n < 0 ? `–${-n}` : `+${n}`);
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const lista = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
+
+/** Um token pode ter saído do mapa: a sigla sai do nome gravado no ataque. */
+function Rosto({ l, tokens }: { l: Lutador; tokens: ReadonlyMap<string, TokenApresentacao> }) {
+  const token = tokens.get(l.tokenId) ?? { sigla: l.nome.slice(0, 2).toUpperCase() } as TokenApresentacao;
+  return <span className="av"><Retrato token={token} lado={l.pn ? "pn" : "pj"} /></span>;
+}
+const corDe = (l: Lutador) => estiloVar({ "--k": corDoLado(l.pn ? "pn" : "pj") });
+
+function Lado({ l, sub, dado, sobrecarga, parcelas, total, forte, direita, tokens }: {
+  l: Lutador; sub: string; dado: number | null; sobrecarga?: boolean; parcelas: Parcela[]; total: string; forte: boolean; direita?: boolean; tokens: ReadonlyMap<string, TokenApresentacao>;
+}) {
+  const numero = <span className={forte ? "tt v" : "tt"}>{total}</span>, rosto = <Rosto l={l} tokens={tokens} />;
+  return (
+    <div className={direita ? "fl d" : "fl"} style={corDe(l)}>
+      {direita ? numero : rosto}
+      <span>
+        <b>{l.nome}</b><small>{sub}</small>
+        {dado !== null && (
+          <span className="co">
+            <span className={sobrecarga ? "sb" : ""}>d10 <b>{dado}</b></span>
+            {parcelas.map((p, i) => <span key={i}>{p.valor < 0 ? "" : "+ "}{p.nome} <b>{p.valor < 0 ? `–${-p.valor}` : p.valor}</b></span>)}
+          </span>
+        )}
+      </span>
+      {direita ? rosto : numero}
+    </div>
+  );
+}
+
+function Passo({ valor, rotulo, tam = 13, onMudar }: { valor: string | number; rotulo: string; tam?: number; onMudar: (d: 1 | -1) => void }) {
+  return (
+    <span className="stp">
+      <button type="button" className="u" aria-label={`Diminuir ${rotulo}`} onClick={() => onMudar(-1)}><Minus size={tam} strokeWidth={2.2} /></button>
+      <b>{valor}</b>
+      <button type="button" className="u" aria-label={`Aumentar ${rotulo}`} onClick={() => onMudar(1)}><Plus size={tam} strokeWidth={2.2} /></button>
+    </span>
+  );
+}
+export { Passo };
+
+const Espera = ({ children }: { children: ReactNode }) => <span className="agu2"><i />{children}</span>;
+const Vao = () => <span className="vao" />;
+const BAIXO = { height: 34 };
+
+/** O que a defesa daria com estas escolhas: é o que o narrador vê antes de liberar. */
+interface Leitura { defesa: DefesaFeita | null; margem: number | null; acertou: boolean; bloqueou: boolean; regioes: BodyRegion[] }
+
+export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, recolhida, onRecolher, onErro }: {
+  tela: TrocaNaTela; troca: Troca; trilha: EstadoTrilha; narrador: boolean; tokens: ReadonlyMap<string, TokenApresentacao>; campaignId: string;
+  recolhida: boolean; onRecolher: () => void; onErro: (e: string) => void;
+}) {
+  const [respondendo, setRespondendo] = useState(false);
+  const [reacao, setReacao] = useState(true);
+  const [ajuste, setAjuste] = useState(0);
+  const [ajustando, setAjustando] = useState(false);
+  const [trocadas, setTrocadas] = useState<Record<string, { defesa?: TipoDeDefesa; reacao?: boolean }>>({});
+  const [regioes, setRegioes] = useState<Record<string, BodyRegion>>({});
+  const lugar = useLugarDaFaixa();
+  const { fase } = t, varios = t.alvos.length > 1, a = t.alvos[0], minhaVez = tela.meu(t.atacante), decide = minhaVez || (narrador && respondendo);
+  useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); setAjustando(false); }, [t.grupoId, fase]);
+  const fichaDe = fase === "sobrecarga" && (minhaVez || narrador) ? t.atacante.tokenId : null;
+  const ficha = useRecursosDoToken(campaignId, fichaDe, 0, onErro).dados?.character;
+
+  // ── Leitura ───────────────────────────────────────────────────────
+  const conta = (l: Lutador) => { const p = trilha.participantes.find((x) => x.id === l.tokenId); return p ? { total: p.reacoesTotal, livres: reacoesRestantes(p) } : { total: 1, livres: 1 }; };
+  const opcoesDe = (x: AlvoDaTroca): OpcaoDeDefesa[] => tela.opcoes(x)?.alvo?.opcoes ?? [];
+  /** Narrador: a defesa automática espera ser liberada. */
+  const automatica = (x: AlvoDaTroca) => narrador && x.fase === "defesa" && x.alvo.pn && !!tela.opcoes(x)?.alvo && (!!x.proposta || (trilha.defesaAutomatica && opcoesDe(x).length === 0));
+  /** O PN rola a própria defesa: enquanto os dados não param, ninguém escolhe por ele. */
+  const sozinho = (x: AlvoDaTroca) => narrador && x.alvo.pn && x.fase === "defesa" && trilha.defesaAutomatica && trilha.participantes.find((q) => q.id === x.alvo.tokenId)?.defesaPreferida !== "escolho";
+  const respostaDe = (x: AlvoDaTroca): Resposta => {
+    const e = trocadas[x.workflowId] ?? {};
+    return { defesa: x.proposta ? e.defesa ?? x.proposta.tipo : null, reacao: !!x.proposta && (e.reacao ?? x.proposta.reacao) && conta(x.alvo).livres > 0, ajuste: varios ? 0 : ajuste };
+  };
+  const ler = (x: AlvoDaTroca): Leitura => {
+    if (!automatica(x)) return { defesa: x.defesa, margem: x.margem, acertou: x.acertou, bloqueou: x.bloqueou, regioes: x.regioes };
+    const r = respostaDe(x), op = opcoesDe(x).find((o) => o.tipo === r.defesa);
+    if (!x.proposta || !op) { const d = desfecho(t.total, null); return { ...d, defesa: { tipo: null, nome: "Sem defesa", dado: null, parcelas: [], total: null, reacao: false, por: null } }; }
+    const parcelas = [...op.parcelas, ...ajustesDaDefesa(r)], total = x.proposta.dado + somar(parcelas);
+    return { ...desfecho(t.total, { tipo: op.tipo, total }), defesa: { tipo: op.tipo, nome: NOME_DA_DEFESA[op.tipo], dado: x.proposta.dado, parcelas, total, reacao: r.reacao, por: null } };
+  };
+  const l = ler(a), vence = l.margem === null ? null : !l.bloqueou && l.margem >= 0;
+  const inconsciente = (x: Lutador) => !!tokens.get(x.tokenId)?.condicoes?.includes("inconsciente");
+  const disparos = t.alvos.reduce((s, x) => s + x.disparos, 0);
+  const ver = (x: Lutador) => narrador || !x.pn;
+
+  // ── Peças da linha de baixo ───────────────────────────────────────
+  const botaoRecusar = (baixo?: boolean) => <button type="button" className="u bt" style={baixo ? BAIXO : undefined} disabled={tela.ocupada} onClick={() => void tela.cancelar(t)}>Recusar</button>;
+  const chaveDaReacao = (quem: Lutador, usa: boolean, onTrocar: () => void) => {
+    const { total, livres } = conta(quem);
+    return (
+      <button type="button" className="u sw2" aria-pressed={usa} disabled={livres < 1} onClick={onTrocar} data-testid="troca-reacao">
+        <i /><span className="x">Reação<span className="rq">{Array.from({ length: total }, (_, i) => <i key={i} className={i < livres - (usa ? 1 : 0) ? "c" : i < livres ? "p" : ""} />)}</span></span>
+      </button>
+    );
+  };
+  const botaoAjuste = <button type="button" className="u ajb" aria-label="Ajustar rolagem" aria-expanded={ajustando} onClick={() => setAjustando((v) => !v)}><SlidersHorizontal size={20} strokeWidth={1.8} /></button>;
+  const linhaDoAjuste = ajustando && (
+    <div className="inf p" style={{ justifyContent: "flex-end", paddingRight: 14 }}>
+      <span className="rot2">Modificador</span><Passo valor={ajuste ? sinal(ajuste) : "0"} rotulo="modificador" onMudar={(d) => setAjuste((v) => Math.max(-20, Math.min(20, v + d)))} />
+    </div>
+  );
+  const minimo = (o: OpcaoDeDefesa, usa: boolean, mais = 0) => {
+    const n = minimoNoDado(t.total, o.tipo, o.bonus + mais, usa);
+    return n === null ? "" : n >= 10 ? "10" : `${n}+`;
+  };
+  const maoDaDefesa = (tokenId: string) => ({ tokenId, dados: [{ lados: 10, cor: COR_DO_DADO.defesa }] });
+  const doAliado = (x: AlvoDaTroca) => tela.opcoes(x)?.aliados.map((q) => {
+    const min = minimo(q.opcoes[0], true);
+    return (
+      <BotaoDeRolar key={q.tokenId} className="u opc t pj" disabled={tela.ocupada} mao={maoDaDefesa(q.tokenId)} data-testid="troca-proteger"
+        onRolar={(f) => void tela.defender(t, [{ alvo: x, resposta: { defesa: "bloquear", reacao: true, ajuste: 0, porTokenId: q.tokenId } }], f)}>
+        <Shield size={19} strokeWidth={1.7} />Bloquear por {x.alvo.nome}<em>{min}</em><small>{min ? "no dado" : "Não alcança"}</small>
+      </BotaoDeRolar>
+    );
+  }) ?? [];
+
+  const escolherDefesa = (x: AlvoDaTroca) => {
+    const usa = reacao && conta(x.alvo).livres > 0, aliados = narrador ? [] : doAliado(x);
+    const responder = (defesa: TipoDeDefesa | null, f: number) => void tela.defender(t, [{ alvo: x, resposta: { defesa, reacao: defesa !== null && usa, ajuste } }], f);
+    return (
+      <>
+        {aliados.length > 0 && <div className="inf"><Vao />{aliados}</div>}
+        <div className="inf">
+          {chaveDaReacao(x.alvo, usa, () => setReacao((v) => !v))}
+          {opcoesDe(x).map((o) => {
+            const Icone = ICONE[o.tipo], min = minimo(o, usa, ajuste);
+            return (
+              <BotaoDeRolar key={o.tipo} className="u opc t" disabled={tela.ocupada} mao={maoDaDefesa(x.alvo.tokenId)} onRolar={(f) => responder(o.tipo, f)} data-testid={`troca-${o.tipo}`}>
+                <Icone size={19} strokeWidth={1.7} />{NOME_DA_DEFESA[o.tipo]}<em>{min}</em><small>{min ? "no dado" : "Não alcança"}</small>
+              </BotaoDeRolar>
+            );
+          })}
+          <button type="button" className="u opc n" disabled={tela.ocupada} onClick={() => responder(null, 0)} data-testid="troca-nao-defender">Não defender</button>
+          {botaoAjuste}
+        </div>
+        {linhaDoAjuste}
+      </>
+    );
+  };
+
+  const conferir = (x: AlvoDaTroca) => {
+    const r = respostaDe(x), mudar = (m: { defesa?: TipoDeDefesa; reacao?: boolean }) => setTrocadas((e) => ({ ...e, [x.workflowId]: { ...e[x.workflowId], ...m } }));
+    return (
+      <>
+        <div className="inf">
+          {x.proposta && chaveDaReacao(x.alvo, r.reacao, () => mudar({ reacao: !r.reacao }))}
+          {x.proposta && opcoesDe(x).map((o) => {
+            const Icone = ICONE[o.tipo];
+            return (
+              <button key={o.tipo} type="button" className="u opc t t2o" aria-pressed={o.tipo === r.defesa} onClick={() => mudar({ defesa: o.tipo })} data-testid={`troca-conferir-${o.tipo}`}>
+                <Icone size={19} strokeWidth={1.7} />{NOME_DA_DEFESA[o.tipo]}<em>{x.proposta!.dado + o.bonus + somar(ajustesDaDefesa(r))}</em>
+              </button>
+            );
+          })}
+          {x.proposta && botaoAjuste}
+          <Vao />
+          {botaoRecusar()}
+          <button type="button" className="u prim" disabled={tela.ocupada} onClick={() => void tela.liberar(t, [{ alvo: x, resposta: r }])} data-testid="troca-liberar">Liberar</button>
+        </div>
+        {x.proposta && linhaDoAjuste}
+      </>
+    );
+  };
+
+  const golpear = (golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], conteudo: ReactNode, classe: string, id: string) => {
+    const dados = golpes.flatMap((g) => { const d = damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7); return d ? Array.from({ length: d.quantidade }, () => ({ lados: d.lados, cor: COR_DO_DADO.dano })) : []; });
+    return (
+      <BotaoDeRolar key={id} className={classe} style={classe === "u bt" ? BAIXO : undefined} disabled={tela.ocupada} mao={dados.length ? { tokenId: t.atacante.tokenId, dados } : undefined}
+        onRolar={(f) => void tela.dano(t, golpes, f)} data-testid={`troca-${id}`}>{conteudo}</BotaoDeRolar>
+    );
+  };
+  const dadoDoCritico = (x: AlvoDaTroca) => { const d = (x.margem ?? 0) >= 7 ? damageDice(x.danoFormula, true) : null; return d ? ` + 1d${d.lados}` : ""; };
+  const regiaoDe = (x: AlvoDaTroca) => (x.bloqueou ? null : regioes[x.workflowId] ?? (x.regioes.includes("tronco") ? "tronco" : x.regioes[0]));
+
+  const gasto = <><span>Gasta <em>{t.pa} PA</em></span>{t.municao > 0 && <span>e <em>{plural(t.municao, "munição", "munições")}</em></span>}</>;
+  const resultado = () => {
+    if (varios) {
+      const nomes = t.alvos.filter((x) => { const y = ler(x); return y.acertou || y.bloqueou; }).map((x) => (ler(x).defesa?.por ?? x.alvo).nome);
+      return <span className="dnn"><span><b>{nomes.length ? `${lista(nomes)} ${nomes.length > 1 ? "atingidos" : "atingido"}` : "Ninguém foi atingido"}</b><small>{gasto}</small></span></span>;
+    }
+    const quem = l.defesa?.por ?? a.alvo;
+    if (!l.acertou && !l.bloqueou) {
+      const fez = l.defesa?.tipo === "aparar" ? "aparou" : l.defesa?.tipo === "bloquear" ? "bloqueou" : "esquivou";
+      return <span className="dnn"><b className="z">0</b><span><b>{quem.nome} {fez}</b><small>{gasto}</small></span></span>;
+    }
+    const ap = a.aplicado, prot = ap?.protecao;
+    if (ap?.desfeito) return <span className="dnn"><b className="z">0</b><span><b>Dano desfeito</b><small><span>{quem.nome}</span></small></span></span>;
+    if (a.bloqueou) {
+      return (
+        <span className="dnn"><b>{a.dano}</b><span><b>de dano no escudo{l.defesa?.por ? ` de ${quem.nome}` : ""}</b><small>
+          {ver(quem) && prot?.tipo === "pd" ? <><span>Durabilidade <em>{prot.antes} → {prot.depois}</em></span>{ap!.final > 0 && <span>· Atravessa <em>{ap!.final}</em></span>}</> : <span>{quem.nome}</span>}
+        </small></span></span>
+      );
+    }
+    const caiu = ap && (ap.pvDepois !== null ? ap.pvDepois < 1 : inconsciente(quem));
+    return (
+      <span className="dnn"><b>{ap && ver(quem) ? ap.final : a.dano}</b><span><b>de dano {a.regiao ? REGIAO[a.regiao][1] : ""}</b><small>
+        {ver(quem) ? <>
+          <span>Rolagem <em>{a.dano}</em></span>
+          {!!ap?.mitigado && <span>· MIT <em>–{ap.mitigado}</em></span>}
+          {ap?.pvAntes != null && ap.pvDepois !== null && <span>· PV <em>{ap.pvAntes} → {ap.pvDepois}</em></span>}
+        </> : <span>{quem.nome}</span>}
+        {caiu && <span>· {quem.pn ? "Fica Inconsciente" : "Entra em Colapso"}</span>}
+      </small></span></span>
+    );
+  };
+
+  // ── Linha de baixo, conforme a fase e quem olha ───────────────────
+  const soEspera = (texto: string): ReactNode => (minhaVez && fase === "defesa" && t.alvos.every((x) => x.fase === "defesa")
+    ? <div className="inf p" style={{ justifyContent: "space-between", paddingLeft: 24 }}><Espera>{texto}</Espera><button type="button" className="u bt" style={BAIXO} disabled={tela.ocupada} onClick={() => void tela.cancelar(t)} data-testid="troca-cancelar">Cancelar</button></div>
+    : <div className="inf p"><Espera>{texto}</Espera></div>);
+  const responderPor = (texto: string, quem: string, recusa: boolean) => (
+    <div className="inf p" style={{ justifyContent: "flex-start", paddingLeft: 24 }}><Espera>{texto}</Espera><Vao />
+      <button type="button" className="u bt" style={BAIXO} onClick={() => setRespondendo(true)} data-testid="troca-responder">Responder por {quem}</button>{recusa && botaoRecusar(true)}</div>
+  );
+  let baixo: ReactNode = null, espera = false;
+  const esperar = (texto: string) => { espera = !minhaVez; return soEspera(texto); };
+
+  if (fase === "fim" || fase === "dano") {
+    const desfaz = narrador ? t.alvos.filter((x) => x.aplicado?.podeDesfazer) : [], desfeito = desfaz.length > 0 && desfaz.every((x) => x.aplicado!.desfeito);
+    baixo = (
+      <div className="inf">{resultado()}<Vao />
+        {desfaz.length > 0 && <button type="button" className="u bt" disabled={tela.ocupada} data-testid="troca-desfazer"
+          onClick={() => void (async () => { for (const x of desfaz) await tela.desfazer(x, desfeito ? "refazer" : "desfazer"); })()}><Undo2 size={15} strokeWidth={2} />{desfeito ? "Refazer" : "Desfazer"}</button>}
+      </div>
+    );
+  } else if (fase === "sobrecarga") {
+    const texto = `${t.atacante.nome} decide sobre o Dado de Sobrecarga`, so = t.sobrecarga!;
+    if (decide) {
+      const usada = ficha?.sobrecarga_usada_dia ?? 0, limite = ficha ? limiteSobrecarga(ficha) : 0, proximo = usada + 1;
+      const aviso = !ficha ? "" : proximo === limite ? "Ruptura" : proximo > limite ? `–${proximo - limite}d4 de Integridade` : "";
+      baixo = (
+        <div className="inf">
+          <button type="button" className="u opc" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, false, 0)} data-testid="troca-ficar">Ficar com {t.total}</button>
+          <button type="button" className="u opc so sbn" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, true, 0)} data-testid="troca-sobrecarga">
+            <i className="lo1" />Usar o Dado de Sobrecarga<em>{t.total - t.dado + so.dado}</em>
+            {ficha && <><span className="dv" /><span className="lz2" role="img" aria-label={`Sobrecarga vai de ${usada} para ${proximo}`}>
+              {Array.from({ length: Math.max(limite, proximo) }, (_, i) => <span key={i} className={`ce1${i < usada ? " c" : i < proximo ? " p" : ""}${i >= limite ? " x" : ""}`} />)}
+            </span></>}
+            {aviso && <small className="rpt">{aviso}</small>}
+          </button>
+        </div>
+      );
+    } else baixo = narrador ? responderPor(texto, t.atacante.nome, true) : esperar(texto);
+  } else if (fase === "defesa" && !varios) {
+    const { alvo } = a, texto = alvo.pn && !narrador ? "Aguardando o narrador" : `${alvo.nome} escolhe a defesa`;
+    const aliados = narrador ? [] : doAliado(a);
+    if (automatica(a)) baixo = conferir(a);
+    else if (sozinho(a)) baixo = esperar(`${alvo.nome} rola a defesa`);
+    else if (tela.meu(alvo) || (narrador && respondendo)) baixo = escolherDefesa(a);
+    else if (narrador) baixo = responderPor(texto, alvo.nome, true);
+    else if (aliados.length) baixo = <div className="inf"><Espera>{texto}</Espera><Vao />{aliados}</div>;
+    else baixo = esperar(texto);
+  } else if (fase === "defesa") {
+    const conferidos = t.alvos.filter(automatica), intocado = t.alvos.every((x) => x.fase === "defesa");
+    const faltam = t.alvos.filter((x) => x.fase === "defesa" && !automatica(x)), meus = faltam.filter((x) => !sozinho(x) && (tela.meu(x.alvo) || (narrador && respondendo)));
+    const pj = faltam.find((x) => !x.alvo.pn), pns = meus.filter((x) => x.alvo.pn && opcoesDe(x).some((o) => o.tipo === "esquivar"));
+    if (conferidos.length) {
+      baixo = <div className="inf">{resultado()}<Vao />{intocado && botaoRecusar()}
+        <button type="button" className="u prim" disabled={tela.ocupada} onClick={() => void tela.liberar(t, conferidos.map((x) => ({ alvo: x, resposta: respostaDe(x) })))} data-testid="troca-liberar">Liberar</button></div>;
+    } else if (narrador && pns.length > 1) {
+      baixo = <div className="inf p" style={{ justifyContent: "flex-end" }}>
+        <BotaoDeRolar className="u bt" style={BAIXO} disabled={tela.ocupada} onRolar={(f) => void tela.defender(t, pns.map((x) => ({ alvo: x, resposta: { defesa: "esquivar", reacao: conta(x.alvo).livres > 0, ajuste: 0 } })), f)}>Todos esquivam</BotaoDeRolar></div>;
+    } else if (!meus.length) {
+      const texto = pj ? `${pj.alvo.nome} escolhe a defesa` : narrador ? "Os PN rolam a defesa" : "Aguardando o narrador";
+      baixo = narrador && pj ? responderPor(texto, pj.alvo.nome, intocado) : esperar(texto);
+    }
+  } else if (fase === "regiao") {
+    const texto = `${t.atacante.nome} escolhe a Região`, abertos = t.alvos.filter((x) => x.fase === "regiao");
+    if (!decide) baixo = narrador ? responderPor(texto, t.atacante.nome, false) : esperar(texto);
+    else if (varios || a.bloqueou) baixo = <div className="inf p" style={{ justifyContent: "flex-end" }}>{golpear(abertos.map((x) => ({ alvo: x, regiao: regiaoDe(x) })), "Rolar o dano", "u bt", "rolar-dano")}</div>;
+    else baixo = (
+      <div className="inf"><span className="rot2">Onde acertou</span>
+        {a.regioes.map((r) => golpear([{ alvo: a, regiao: r }], REGIAO[r][0], "u opc", `regiao-${r}`))}
+        <span className="rot2" style={{ margin: "0 6px 0 10px" }}>Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{a.danoFormula}{dadoDoCritico(a)}</b></span>
+      </div>
+    );
+  }
+
+  const linhaDeAlvo = (x: AlvoDaTroca) => {
+    const y = ler(x), quem = y.defesa?.por ?? x.alvo, auto = automatica(x), r = auto ? respostaDe(x) : null;
+    const decidir = fase === "defesa" && x.fase === "defesa" && !auto && (tela.meu(x.alvo) || (narrador && respondendo)) && !sozinho(x);
+    const usa = conta(x.alvo).livres > 0, golpe = fase === "regiao" && x.fase === "regiao" && decide && !x.bloqueou ? regiaoDe(x) : null;
+    // Um botão só por alvo: cada clique passa para a próxima defesa, com e sem Reação.
+    const voltas = r ? opcoesDe(x).flatMap((o) => (usa ? [true, false] : [false]).map((re) => ({ defesa: o.tipo, reacao: re }))) : [];
+    const proxima = voltas[(voltas.findIndex((v) => v.defesa === r?.defesa && v.reacao === r?.reacao) + 1) % Math.max(1, voltas.length)];
+    const dano = x.aplicado ? (x.aplicado.desfeito ? 0 : ver(quem) ? x.aplicado.final : x.dano) : x.dano;
+    return (
+      <div key={x.workflowId} className="mrw" style={corDe(x.alvo)}>
+        <Rosto l={x.alvo} tokens={tokens} /><b>{x.alvo.nome}</b>
+        <small>{y.defesa ? (auto && r!.defesa ? "" : `${y.defesa.nome}${y.defesa.por ? ` · ${y.defesa.por.nome}` : ""}`) : decidir ? "" : plural(x.disparos, "disparo", "disparos")}</small>
+        <span className="vao" />
+        {auto && r!.defesa && <button type="button" className="u opc" aria-label="Trocar a defesa" onClick={() => setTrocadas((e) => ({ ...e, [x.workflowId]: proxima }))}>{NOME_DA_DEFESA[r!.defesa]}{r!.reacao ? "" : " –2"}</button>}
+        {golpe && <button type="button" className="u opc" aria-label="Trocar a região" onClick={() => setRegioes((e) => ({ ...e, [x.workflowId]: x.regioes[(x.regioes.indexOf(golpe) + 1) % x.regioes.length] }))}>{REGIAO[golpe][0]}</button>}
+        {y.defesa && <><span className={y.acertou ? "vv" : "vv ok"}>{y.acertou ? "Atingido" : y.bloqueou ? "Bloqueou" : "Escapou"}</span><span className="t2">{y.defesa.total ?? "–"}</span></>}
+        {y.defesa && (dano !== null || (!y.acertou && !y.bloqueou)) && <span className="d2">{dano ? `–${dano}` : "0"}<small>dano</small></span>}
+        {decidir && opcoesDe(x).map((o) => (
+          <BotaoDeRolar key={o.tipo} className="u opc" disabled={tela.ocupada} mao={maoDaDefesa(x.alvo.tokenId)} onRolar={(f) => void tela.defender(t, [{ alvo: x, resposta: { defesa: o.tipo, reacao: usa, ajuste: 0 } }], f)}>{NOME_DA_DEFESA[o.tipo]}<em>{minimo(o, usa)}</em></BotaoDeRolar>
+        ))}
+        {decidir && <button type="button" className="u opc" disabled={tela.ocupada} onClick={() => void tela.defender(t, [{ alvo: x, resposta: { defesa: null, reacao: false, ajuste: 0 } }], 0)}>Nada</button>}
+      </div>
+    );
+  };
+
+  const margem = !varios && l.margem !== null ? { ...nomeDaMargem(l.margem, l.bloqueou), n: sinal(l.margem) } : null;
+  const recolher = espera && recolhida;
+  return (
+    <div {...lugar} className={recolher ? "fa mn" : "fa"} role="status" data-testid="combate-troca" data-fase={fase} onPointerEnter={() => tela.segurar(true)} onPointerLeave={() => tela.segurar(false)}>
+      {espera && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
+      <div className="jb"><div className="ji">
+        <div className={varios ? "duo vs" : "duo"}>
+          <Lado l={t.atacante} sub={disparos > 1 ? `${t.arma} · ${disparos} disparos` : t.arma} dado={t.dado} sobrecarga={t.sobrecarga?.estado === "usada"} parcelas={t.parcelas} total={String(t.total)} forte={varios || vence !== false} tokens={tokens} />
+          {varios ? <div className="mts">{t.alvos.map(linhaDeAlvo)}</div> : (
+            <>
+              <div className="cen" style={estiloVar({ "--ac": margem?.cor ?? "#54758a" })}>{margem ? <><b>{margem.n}</b><span>{margem.nome}</span></> : <Swords size={26} strokeWidth={1.6} aria-hidden="true" />}</div>
+              <Lado direita l={l.defesa?.por ?? a.alvo} dado={l.defesa?.dado ?? null} parcelas={l.defesa?.parcelas ?? []} forte={vence === false} tokens={tokens}
+                sub={l.defesa ? l.defesa.nome + (l.defesa.por ? ` por ${a.alvo.nome}` : "") : a.bloqueioFalhou ? `${a.bloqueioFalhou.nome} não conseguiu bloquear` : inconsciente(a.alvo) ? "Inconsciente" : "Ainda sem defesa"}
+                total={l.defesa ? (l.defesa.total === null ? "–" : String(l.defesa.total)) : ""} />
+            </>
+          )}
+        </div>
+        {baixo}
+      </div></div>
+    </div>
+  );
+}

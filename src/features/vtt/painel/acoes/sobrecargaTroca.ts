@@ -19,7 +19,7 @@
 
 import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
 import { normalizeCharacter, type CharacterRulesPayload } from "@/lib/character";
-import { d4DeExcesso, receberSobrecarga } from "@/lib/character/overload";
+import { cobrarSobrecarga, d4DoProximoPonto, devolverSobrecarga, lerCobranca } from "@/lib/character/sobrecargaCobranca";
 import { limiteSobrecarga } from "@/lib/character/rupturaV12";
 import { getCharacterRules } from "@/lib/content";
 import { FACES_DO_TESTE, ROTULO_MARGEM, resolverPericia } from "@/lib/dice";
@@ -81,38 +81,11 @@ export async function usarSobrecargaRolagemAction(pedido: { campaignId: string; 
     const regras = (regrasDoc?.payload as CharacterRulesPayload | undefined) ?? null;
     const ficha = normalizeCharacter(record.payload);
     const limite = limiteSobrecarga(ficha, regras?.sobrecarga);
-    const antes = {
-      sobrecarga: ficha.sobrecarga_usada_dia ?? 0,
-      integridade: ficha.recursos_atuais?.integridade ?? 0,
-      rupturaPendente: ficha.ruptura_pendente === true,
-      rupturaNivelPendente: ficha.ruptura_nivel_pendente ?? 0,
-      ultimaVontadePendente: ficha.ultima_vontade_pendente === true,
-      rupturaDesdeDescanso: ficha.ruptura_desde_descanso === true,
-      rupturaIntegridade: ficha.ruptura_integridade ?? null,
-    };
-    const precisaD4 = d4DeExcesso(antes.sobrecarga, limite);
+    const precisaD4 = d4DoProximoPonto(ficha, limite);
     if (precisaD4 && !pedido.d4Integridade) return { ok: false, erro: "Role os dados de Integridade.", precisaD4 };
-    const ponto = receberSobrecarga(ficha, limite, Math.random, pedido.d4Integridade);
-    const depoisPontos = ponto.ponto;
-    const dadosD4 = ponto.dados;
-    const integridade = ficha.recursos_atuais ? ponto.integridadeDepois : antes.integridade;
-    let faixa: "abaixo" | "alcanca" | "ultrapassa" = "abaixo";
-    let titulo = "+1 Sobrecarga";
-    let detalhe = `${depoisPontos} de ${limite}`;
-    let ruptura = 0;
-    if (ponto.numeroRuptura) {
-      faixa = "alcanca";
-      ruptura = ponto.numeroRuptura;
-      titulo = `${ruptura}ª Ruptura`;
-      detalhe = `Integridade ${antes.integridade} → ${integridade}`;
-    } else if (depoisPontos > limite) {
-      faixa = "ultrapassa";
-      titulo = `${dadosD4.length}d4 (${dadosD4.join(" + ")})`;
-      detalhe = `Integridade ${antes.integridade} → ${integridade}`;
-    }
-    if (ponto.ultimaVontade) detalhe += " · Última Vontade";
+    const { character, cobranca } = cobrarSobrecarga(ficha, limite, pedido.d4Integridade);
 
-    const salvarFicha = updateCharacterSheetPayload(characterId, ponto.character);
+    const salvarFicha = updateCharacterSheetPayload(characterId, character);
 
     // O teste refeito com o Dado de Sobrecarga, sobre os números gravados.
     const oponenteResultado = num(p, "oponenteResultado");
@@ -128,8 +101,7 @@ export async function usarSobrecargaRolagemAction(pedido: { campaignId: string; 
       campaignId: pedido.campaignId, characterId, type: "sobrecarga_troca", visibility: rolagem.visibility,
       payload: {
         rolagemId: pedido.logId, acao: "usar", characterId, characterNome: record.name,
-        faixa, titulo, detalhe, limite, d4: dadosD4, ruptura,
-        antes, depois: { sobrecarga: depoisPontos, integridade },
+        ...cobranca,
         dadoSobrecarga: sobrecarga, total: res.total, margem: res.margem ?? null, sucesso: res.sucesso ?? null,
         empate: res.empate ?? null, classificacaoMargem: res.classificacaoMargem ?? null,
         margemImpacto: res.classificacaoMargem ? ROTULO_MARGEM[res.classificacaoMargem] : null,
@@ -158,25 +130,12 @@ export async function desfazerSobrecargaRolagemAction(pedido: { campaignId: stri
     if (!pode) return { ok: false, erro: "Você não pode agir por este personagem." };
     if (!record || record.archived_at) return { ok: false, erro: "Personagem indisponível." };
     const ficha = normalizeCharacter(record.payload);
-    if (t.faixa === "alcanca" && ficha.ruptura_pendente !== true) return { ok: false, erro: "A Ruptura já se consolidou." };
-    const antes = (t.antes ?? {}) as P;
-    const depois = (t.depois ?? {}) as P;
+    const cobranca = lerCobranca(t);
+    if (!cobranca) return { ok: false, erro: "Não há troca para desfazer." };
     // Devolve só o que ESTA troca cobrou, sobre a ficha de agora.
-    const perdaIntegridade = Math.max(0, (num(antes, "integridade") ?? 0) - (num(depois, "integridade") ?? 0));
-    const integridadeAgora = ficha.recursos_atuais?.integridade ?? 0;
-    const salvarFicha = updateCharacterSheetPayload(characterId, {
-      ...ficha,
-      sobrecarga_usada_dia: Math.max(0, (ficha.sobrecarga_usada_dia ?? 0) - 1),
-      perdas_sobrecarga: (ficha.perdas_sobrecarga ?? []).filter((p) => p.ponto !== num(depois, "sobrecarga")),
-      recursos_atuais: ficha.recursos_atuais ? { ...ficha.recursos_atuais, integridade: integridadeAgora + perdaIntegridade } : ficha.recursos_atuais,
-      ...(t.faixa === "alcanca" ? {
-        ruptura_pendente: antes.rupturaPendente === true,
-        ruptura_nivel_pendente: num(antes, "rupturaNivelPendente") ?? 0,
-        ruptura_desde_descanso: antes.rupturaDesdeDescanso === true,
-        ruptura_integridade: (antes.rupturaIntegridade as { antes: number; depois: number } | null | undefined) ?? null,
-      } : {}),
-      ...(perdaIntegridade > 0 ? { ultima_vontade_pendente: antes.ultimaVontadePendente === true } : {}),
-    });
+    const devolvida = devolverSobrecarga(ficha, cobranca);
+    if (!devolvida) return { ok: false, erro: "A Ruptura já se consolidou." };
+    const salvarFicha = updateCharacterSheetPayload(characterId, devolvida);
     const gravarLog = addLog({
       campaignId: pedido.campaignId, characterId, type: "sobrecarga_troca", visibility: troca.visibility,
       payload: { rolagemId: pedido.logId, acao: "desfazer", characterId, characterNome: record.name, trocaId: troca.id },

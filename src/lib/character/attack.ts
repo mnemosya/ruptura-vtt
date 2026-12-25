@@ -203,6 +203,21 @@ export function resolveMarginBand(margin: number): MarginBandRules {
   return { band: "critical", allowedRegions: [...BODY_REGIONS], modifierType: "extraDie", flatModifier: 0 };
 }
 
+/** Dado que o sucesso crítico acrescenta a um dano fixo, como o do ataque desarmado (Corpo). */
+export const DADO_DO_CRITICO_FIXO = 4;
+
+/**
+ * Os dados que o dano pede: `NdM±K` rola N dados de M lados, e o crítico
+ * soma mais um do mesmo tipo, sempre por último. Dano fixo só rola no
+ * crítico: 1d4. `null` = nada a rolar.
+ */
+export function damageDice(formula: string | null | undefined, critico: boolean): { quantidade: number; lados: number; mod: number } | null {
+  const f = (formula ?? "").replace(/\s+/g, "");
+  if (/^\d+$/.test(f)) return critico ? { quantidade: 1, lados: DADO_DO_CRITICO_FIXO, mod: Number(f) } : null;
+  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(f);
+  return m ? { quantidade: Number(m[1]) + (critico ? 1 : 0), lados: Number(m[2]), mod: m[3] ? Number(m[3]) : 0 } : null;
+}
+
 /** Rola +1 dado do mesmo tipo da fórmula-base ("1d6" → +1d6) — null quando a fórmula não é um dado simples (ex.: dano não estruturado ou fixo). */
 export function rollExtraMarginDie(formula: string, rng: () => number = Math.random): number | null {
   const match = /^(\d+)d(\d+)/.exec(formula.trim().replace(/\s+/g, ""));

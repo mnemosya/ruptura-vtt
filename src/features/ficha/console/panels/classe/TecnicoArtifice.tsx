@@ -13,6 +13,7 @@ import { MercadoHud } from "../hud/MercadoHud";
 import { produtoDoModelo } from "../InventarioPanel";
 import { Painel } from "./painelClasse";
 import type { ChipSub, ModSub } from "./tecnicoSub";
+import { rolarD100, useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import "./tecnicoArtifice.css";
 
 const Svg = ({ d, tam = 24, traco = 1.8 }: { d: string; tam?: number; traco?: number }) =>
@@ -38,7 +39,6 @@ const CATS_PROJETO = ["arma", "armadura", "escudo", "ferramenta", "dispositivo"]
 /** CD e Progresso pela raridade (tabela de Projetos). */
 const TABELA: Record<string, [number, number]> = { muito_comum: [5, 100], comum: [5, 100], incomum: [7, 300], raro: [9, 600] };
 const chaveRar = (r?: string | null) => (r ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, "_");
-const d100 = (n: number) => Array.from({ length: n }, () => 1 + Math.floor(Math.random() * 100));
 
 type Equip = { nome: string; categoria: string; tipo: string; cor: string; modelo?: ItemContent };
 
@@ -131,12 +131,19 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
   const nSuc = t.res ? ({ limitado: 1, padrao: 2, critico: 3 } as Record<string, number>)[t.res] : undefined;
   const consOpcoes = t.res && !nSuc && gF >= 0 ? [{ id: "horas", nome: `+${[1, 2, 4][gF]} H DE TRABALHO` }, { id: "perder", nome: `PERDER ${gF + 1}D100` }, ...(gF > 0 ? [{ id: "materiais", nome: `PERDER ${[0, 10, 20][gF]}% DOS MATERIAIS` }] : [])] : [];
   const trabTexto = !t.res ? "" : nSuc ? `Rola ${nSuc + (t.ritmo === "acelerado" ? 1 : 0)}d100 de Progresso.` : gF < 0 ? "Cauteloso: a falha limitada não tem consequência." : (t.ritmo === "acelerado" ? "Acelerado: a falha conta um grau mais grave. " : t.ritmo === "cauteloso" ? "Cauteloso: a falha conta um grau menos grave. " : "") + "Escolha a consequência.";
-  const registrarTrabalho = () => {
-    if (!prj || !t.res) return;
+  const rolarNaMesa = useRolarNaMesa(), [rolando, setRolando] = useState(false);
+  const registrarTrabalho = async () => {
+    if (!prj || !t.res || rolando) return;
+    const rola = !!nSuc || t.cons === "perder";
+    if (rola && !rolarNaMesa) return;
+    const d100 = async (n: number) => {
+      setRolando(true);
+      try { return await rolarD100(rolarNaMesa!, n, "#22d3aa"); } finally { setRolando(false); }
+    };
     let delta = 0, ultimo: string;
-    if (nSuc) { const dados = d100(nSuc + (t.ritmo === "acelerado" ? 1 : 0)), soma = dados.reduce((a, b) => a + b, 0); delta = soma; ultimo = `ÚLTIMO PERÍODO · +${soma} (${dados.join(" + ")})`; }
+    if (nSuc) { const dados = await d100(nSuc + (t.ritmo === "acelerado" ? 1 : 0)), soma = dados.reduce((a, b) => a + b, 0); delta = soma; ultimo = `ÚLTIMO PERÍODO · +${soma} (${dados.join(" + ")})`; }
     else if (gF < 0) ultimo = "ÚLTIMO PERÍODO · FALHA SEM CONSEQUÊNCIA";
-    else if (t.cons === "perder") { const dados = d100(gF + 1), soma = dados.reduce((a, b) => a + b, 0); delta = -soma; ultimo = `ÚLTIMO PERÍODO · −${soma} (${dados.join(" + ")})`; }
+    else if (t.cons === "perder") { const dados = await d100(gF + 1), soma = dados.reduce((a, b) => a + b, 0); delta = -soma; ultimo = `ÚLTIMO PERÍODO · −${soma} (${dados.join(" + ")})`; }
     else ultimo = t.cons === "horas" ? `ÚLTIMO PERÍODO · +${[1, 2, 4][gF]} H DE TRABALHO` : `ÚLTIMO PERÍODO · −${[0, 10, 20][gF]}% DOS MATERIAIS`;
     salvarProjetos(projetos.map((p, k) => k === t.p ? { ...p, prog: Math.max(0, Math.min(p.alvo, p.prog + delta)), ultimo } : p), `${prj.nome}: ${delta >= 0 ? "+" : ""}${delta}`);
     setPainel("oficina");
@@ -216,7 +223,7 @@ export function useArtifice({ api, st, rank, acao, marcar, locked, subclasse }: 
           <div className="af-linha">{consOpcoes.map(o => <button key={o.id} type="button" className="af-opcao af-resultado" aria-pressed={t.cons === o.id} onClick={() => setTrab({ ...t, cons: o.id })}>{o.nome}</button>)}</div>
         </>}
         <p className="af-trab-texto">{trabTexto}</p>
-        <button type="button" className="te-primario" disabled={locked || !t.res || (consOpcoes.length > 0 && !t.cons)} onClick={registrarTrabalho}>REGISTRAR PERÍODO</button>
+        <button type="button" className="te-primario" data-rola={nSuc || t.cons === "perder" ? "" : undefined} disabled={locked || rolando || !t.res || (consOpcoes.length > 0 && !t.cons)} onClick={registrarTrabalho}>REGISTRAR PERÍODO</button>
       </div>
     </Painel>}
     {mercado && <JanelaMercado onFechar={() => { setMercado(false); setPainel("oficina"); }}>

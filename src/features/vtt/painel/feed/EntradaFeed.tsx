@@ -139,9 +139,9 @@ export function EntradaFeed({
           onDesfazerDano={acoes.onDesfazerDano ? () => acoes.onDesfazerDano!(cartao) : undefined}
           decisao={acoes.montarDecisao?.(cartao)}
           habilidade={acoes.montarHabilidades?.(cartao)}
-          podeDefender={!!acoes.ehNarrador || (!!cartao.alvoCharacterId && !!acoes.meusPersonagens?.includes(cartao.alvoCharacterId))}
-          podeInformarDefesa={!!acoes.ehNarrador}
-          podeEscolherRegiao={!!acoes.ehNarrador || (!!cartao.atacanteCharacterId && !!acoes.meusPersonagens?.includes(cartao.atacanteCharacterId))}
+          podeDefender={!cartao.naMesa && (!!acoes.ehNarrador || (!!cartao.alvoCharacterId && !!acoes.meusPersonagens?.includes(cartao.alvoCharacterId)))}
+          podeInformarDefesa={!cartao.naMesa && !!acoes.ehNarrador}
+          podeEscolherRegiao={!cartao.naMesa && (!!acoes.ehNarrador || (!!cartao.atacanteCharacterId && !!acoes.meusPersonagens?.includes(cartao.atacanteCharacterId)))}
           onDefender={(escolha, forca) => acoes.onDefender?.(cartao.id, escolha, cartao, forca)}
           onEscolherRegiao={(regiao, forca) => acoes.onEscolherRegiao?.(cartao, regiao, forca)}
           onPreverDano={acoes.onPreverDano ? () => acoes.onPreverDano!(cartao.id) : undefined}

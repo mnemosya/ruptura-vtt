@@ -7,6 +7,7 @@ import { estadoEscalpo, funcaoDaRodada, type Melhoria, type TecnicoAcao } from "
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import { Painel } from "./painelClasse";
 import type { ModSub } from "./tecnicoSub";
+import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import "./tecnicoBiomecanico.css";
 
 const Svg = ({ d, tam = 24, traco = 1.8 }: { d: string; tam?: number; traco?: number }) =>
@@ -27,7 +28,6 @@ const ICONES = {
 };
 const DICA_FORCAR = "Uma vez por cena, potencialize um escalpo em você, numa criatura ao seu alcance ou numa criatura com uma Unidade sua acoplada. Declare antes da ativação ou de resolver o efeito; não custa PA e pode ser fora do seu turno. Toque num escalpo para escolher a melhoria.";
 const DICA_ZONA = "Uma vez por cena, ao usar Forçar Limites, leve o escalpo à Zona Vermelha: a melhoria fica mais forte e o escalpo ignora impedimentos técnicos temporários até o fim da cena. Ao fim da cena ele fica inativo até 10 minutos de procedimento técnico. Toque para ligar ou desligar antes de forçar.";
-const rolarD6 = () => 1 + Math.floor(Math.random() * 6);
 
 type Escalpo = { id: string; nome: string; cat: string; desc: string; categoria: string };
 
@@ -43,6 +43,12 @@ export function useBiomecanico({ api, st, rank, j, acao, locked }: {
   api: Pick<ConsoleApi, "character"> & Partial<Pick<ConsoleApi, "escalpos">>; st: ClassPlayState; rank: (r: string) => boolean; j: number;
   acao: (a: TecnicoAcao, passo: string, pa?: number) => void; locked: boolean;
 }): ModSub {
+  const rolarNaMesa = useRolarNaMesa(), [rolando, setRolando] = useState(false);
+  const rolarD6 = async () => {
+    if (!rolarNaMesa || rolando) return null;
+    setRolando(true);
+    try { return (await rolarNaMesa([{ id: "mit", sides: 6 }], "#22d3aa"))[0].value; } finally { setRolando(false); }
+  };
   const [painel, setPainel] = useState<null | "escalpos" | "escalpo">(null);
   const [sel, setSel] = useState<string | null>(null);
   const [melRasc, setMelRasc] = useState<Melhoria | null>(null);
@@ -98,9 +104,9 @@ export function useBiomecanico({ api, st, rank, j, acao, locked }: {
       {rank("C") && <>
         <span className="te-rotulo">MANUTENÇÃO · FUNÇÃO DA UNIDADE</span>
         <div className="tc-opcoes" data-col="2">
-          <button type="button" className="te-resposta" aria-pressed={!!e.mit} disabled={locked} onClick={() => {
+          <button type="button" className="te-resposta" aria-pressed={!!e.mit} data-rola={e.mit ? undefined : ""} disabled={locked || rolando} onClick={async () => {
             if (e.mit) acao({ op: "escalpo", id: x.id, mit: null, funcao: fn === "manutencao" ? { unidade: j, funcao: null } : undefined }, passo("MIT desmarcado"), fn === "manutencao" ? -1 : 0);
-            else { const v = rolarD6(); acao({ op: "escalpo", id: x.id, mit: v, funcao: { unidade: j, funcao: "manutencao" } }, passo(`+${v} MIT`), fn === "manutencao" ? 0 : 1); } }}>
+            else { const v = await rolarD6(); if (v) acao({ op: "escalpo", id: x.id, mit: v, funcao: { unidade: j, funcao: "manutencao" } }, passo(`+${v} MIT`), fn === "manutencao" ? 0 : 1); } }}>
             <span><svg width="38" height="42" viewBox="0 0 58 64" aria-hidden="true"><path d="M29 2 55 17v30L29 62 3 47V17Z" strokeWidth="2.4" /></svg><Svg d={ICONES.mit} tam={17} traco={2} /></span>
             <span><strong>{e.mit ? `+${e.mit} MIT` : "Recuperar 1d6 MIT"}</strong><small>{e.mit ? "RECUPERADA NA CENA" : "1× POR CENA NESTE ESCALPO"}</small></span>
           </button>

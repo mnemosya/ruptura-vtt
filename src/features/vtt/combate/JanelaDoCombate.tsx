@@ -18,10 +18,12 @@ export interface JanelaDoCombateProps {
   onRetomar: () => void;
   onElenco: (id: string, entra: boolean) => void;
   onTregua: (ligar: boolean) => void;
+  onChave: (qual: "defesa" | "liberacao", ligada: boolean) => void;
   onEncerrar: () => void;
   onFechar: () => void;
 }
 
+const CHAVES = [["defesa", "Defesa automática", "Os PN rolam a defesa na hora"], ["liberacao", "Liberação automática", "O resultado vai direto para a mesa"]] as const;
 const LADOS = [["pj", "PJ"], ["pn", "PN"]] as const;
 
 export function JanelaDoCombate(p: JanelaDoCombateProps) {
@@ -60,6 +62,14 @@ export function JanelaDoCombate(p: JanelaDoCombateProps) {
                     ))}
                   </div>
                 </div>
+              );
+            })}
+            {trilha && CHAVES.map(([qual, nome, sub]) => {
+              const ligada = qual === "defesa" ? trilha.defesaAutomatica : trilha.liberacaoAutomatica;
+              return (
+                <button key={qual} type="button" className="u emb" aria-pressed={ligada} onClick={() => p.onChave(qual, !ligada)} data-testid={`combate-chave-${qual}`}>
+                  <span><b>{nome}</b><small>{sub}</small></span><span className="swv" aria-pressed={ligada}><i /></span>
+                </button>
               );
             })}
             {trilha ? (

@@ -7,7 +7,7 @@
  * invalida o combate inteiro (meio elenco mentiria na mesa).
  */
 
-import { DESLOC_PADRAO, type EstadoTrilha, type Janela, type Lado, type ModoCena, type Participante } from "./modelo";
+import { DEFESAS_PREFERIDAS, DESLOC_PADRAO, type DefesaPreferida, type EstadoTrilha, type Janela, type Lado, type ModoCena, type Participante } from "./modelo";
 
 const LADOS: readonly string[] = ["pj", "pn"];
 const JANELAS: readonly string[] = ["rapidos", "lentos"];
@@ -34,6 +34,7 @@ export function participanteDeJson(bruto: unknown, agindoId: string | null = nul
     aberto: typeof bruto.aberto === "boolean" ? bruto.aberto : id === agindoId,
     reacoesTotal: inteiro(bruto.reacoesTotal) ?? 1,
     reacoesGastas: inteiro(bruto.reacoesGastas) ?? 0,
+    defesaPreferida: umDe<DefesaPreferida>(bruto.defesaPreferida, DEFESAS_PREFERIDAS) ?? "esquivar",
     desloc: inteiro(bruto.desloc) ?? DESLOC_PADRAO,
     mov: ehObjeto(m) ? {
       vezes: inteiro(m.vezes) ?? 0, sobra: inteiro(m.sobra) ?? 0, total: inteiro(m.total) ?? 0, forma: m.forma === "correr" ? "correr" : "andar",
@@ -61,6 +62,8 @@ export function trilhaDeJson(bruto: unknown): EstadoTrilha | null {
     modo, rodada, janela, participantes,
     agindoId: participantes.some((p) => p.id === agindo) ? agindo : null,
     ladoSurpresa: modo === "combate" ? null : umDe<Lado>(bruto.ladoSurpresa, LADOS),
+    defesaAutomatica: bruto.defesaAutomatica !== false,
+    liberacaoAutomatica: bruto.liberacaoAutomatica === true,
   };
 }
 
@@ -68,10 +71,12 @@ export function trilhaDeJson(bruto: unknown): EstadoTrilha | null {
 export function trilhaParaJson(e: EstadoTrilha): Record<string, unknown> {
   return {
     modo: e.modo, rodada: e.rodada, janela: e.janela, agindoId: e.agindoId, ladoSurpresa: e.ladoSurpresa,
+    defesaAutomatica: e.defesaAutomatica, liberacaoAutomatica: e.liberacaoAutomatica,
     participantes: e.participantes.map((p) => ({
       id: p.id, nome: p.nome, lado: p.lado, paTotal: p.paTotal, paGasto: p.paGasto,
       agiuEm: [...p.agiuEm], fragmentouEm: p.fragmentouEm, encerrou: p.encerrou, incapaz: p.incapaz ? { motivo: p.incapaz.motivo } : null,
-      aberto: p.aberto, reacoesTotal: p.reacoesTotal, reacoesGastas: p.reacoesGastas, desloc: p.desloc,
+      aberto: p.aberto, reacoesTotal: p.reacoesTotal, reacoesGastas: p.reacoesGastas,
+      defesaPreferida: p.defesaPreferida, desloc: p.desloc,
       mov: p.mov && { vezes: p.mov.vezes, sobra: p.mov.sobra, total: p.mov.total, forma: p.mov.forma }, correu: p.correu,
     })),
   };

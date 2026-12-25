@@ -4,15 +4,35 @@
  */
 
 import {
-  canonicalVertenteId, getActionCost, getAttackWeaponCandidates, getSpellDamageEffect, getSpellHealEffect, getVertenteLevel, isSpellLearned,
+  canonicalVertenteId, getActionCost, getEquippedDefenseProfile, getAttackWeaponCandidates, getSpellDamageEffect, getSpellHealEffect, getVertenteLevel, isSpellLearned,
   municaoParaAtaque, resolveAttackDetails, resolveSpellResistance, type Character, type ItemContent, type SpellContent,
 } from "@/lib/character";
 import { deriveItemUseKind, getItemUsePaCost } from "@/lib/character/itemUse";
+import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
+import { disparosPossiveis, efeitoDaRajada, municaoPorDisparo, perfilDaRajada, type EfeitoRajada } from "@/lib/character/rajada";
 import { weaponRangeAt } from "@/lib/character/weaponRange";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import type { CategoriaAcaoToken } from "../dominio/targets";
 
 export type Catalogos = Pick<DadosConsole, "items" | "spells" | "combatActions" | "regras">;
+
+export type AtributoId = keyof Character["atributos"];
+/** O que o cartão precisa para montar a conta de um ataque. */
+export interface Golpe {
+  /** `null` = desarmado. */
+  armaInstanceId: string | null;
+  atributo: AtributoId;
+  pericia: string | null;
+  corpoACorpo: boolean;
+  /** Disparos que a munição paga; 1 = sem Rajada. `temRajada` diz se a arma tem a propriedade. */
+  temRajada: boolean;
+  disparosMax: number;
+  municaoPorDisparo: number;
+  rajada: (disparos: number, metros: number) => EfeitoRajada;
+  dano: (disparos: number, metros: number, noGrupo?: number) => string | null;
+  /** Penalidade da distância. */
+  distancia: (metros: number) => number;
+}
 
 export interface Opcao {
   /** Chave única entre armas, magias e itens. */
@@ -40,8 +60,16 @@ export interface Opcao {
   /** Cura, em texto curto. */
   efeito: string | null;
   cabeA: (metros: number) => boolean;
+  /** Só armas e Desarmado. */
+  golpe?: Golpe;
 }
-export interface Arsenal { armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string }
+export interface Valor { id: string; nome: string; valor: number }
+export interface Arsenal { atributos: (Valor & { id: AtributoId })[]; pericias: Valor[]; magista: boolean; /** Além de Esquivar: pede escudo inteiro ou arma de aparar na mão. */ defesas: ("bloquear" | "aparar")[]; armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string }
+
+const ATRIBUTOS: [AtributoId, string][] = [["corpo", "Corpo"], ["mente", "Mente"], ["animo", "Ânimo"]];
+/** Quem tem Vertente rola também o Dado de Sobrecarga. */
+export const ehMagista = (c: Pick<Character, "niveis_vertente" | "magias_aprendidas">) =>
+  Object.values(c.niveis_vertente ?? {}).some((n) => typeof n === "number" && n > 0) || (c.magias_aprendidas?.length ?? 0) > 0;
 
 const MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "a", "o"]);
 /** As magias são gravadas em caixa alta. */
@@ -90,6 +118,7 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
     const a = modelo?.alcance;
     const perto = !modelo || modo === "corpo_a_corpo" || a?.tipo === "adjacente";
     const tiros = x.instanceId && modelo?.usesAmmunition ? municaoParaAtaque(c, cat.items, x.instanceId) : null;
+    const perfil = perfilDaRajada(modelo, modo), porDisparo = municaoPorDisparo(modelo);
     return {
       chave: `arma:${x.instanceId ?? "desarmado"}`, categoria: "atacar", opcaoId: x.instanceId ?? "__desarmado__",
       nome: modelo ? x.nome : "Desarmado", pa: custoDoAtaque, mana: null,
@@ -99,6 +128,13 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
       municao: tiros !== null && modelo?.municaoMax ? { atual: tiros, max: modelo.municaoMax } : null,
       tipo: null, icone: modelo ? { arma: x.nome } : { desarmado: true }, apoio: false, pessoal: false, corpoACorpo: perto, efeito: null,
       cabeA: (m) => (modelo ? weaponRangeAt(modelo, m, modo).allowed : m <= 1),
+      golpe: {
+        armaInstanceId: modelo ? x.instanceId ?? null : null, atributo: (r?.attribute ?? "corpo") as AtributoId, pericia: r?.skill ?? null,
+        corpoACorpo: !modelo || ataqueCorpoACorpo(modelo, modo), temRajada: !!perfil, disparosMax: disparosPossiveis(perfil?.max ?? 1, tiros, porDisparo), municaoPorDisparo: porDisparo,
+        rajada: (n, m) => efeitoDaRajada(perfil, n, m),
+        dano: (n, m, noGrupo = n) => (atacar ? resolveAttackDetails(c, atacar, modelo, modo, { disparos: n, bonusPorDisparo: efeitoDaRajada(perfil, noGrupo, m).bonusPorDisparo }).danoBase : null),
+        distancia: (m) => (modelo ? weaponRangeAt(modelo, m, modo).penalty : 0),
+      },
     };
   });
 
@@ -134,6 +170,13 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
     return n === null ? rotulo : `${rotulo} ${n}`;
   });
   return {
+    atributos: ATRIBUTOS.map(([id, nome]) => ({ id, nome, valor: Math.trunc(c.atributos[id] ?? 0) })),
+    pericias: (cat.regras?.pericias ?? []).map((p) => ({ id: p.id, nome: p.nome, valor: Math.trunc(c.pericias?.[p.id] ?? 0) })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    magista: ehMagista(c),
+    defesas: [
+      ...((getEquippedDefenseProfile(c, cat.items).escudo?.pdAtual ?? 0) > 0 ? ["bloquear" as const] : []),
+      ...((c.inventario ?? []).some((i) => i.estado === "empunhado" && cat.items.find((x) => x.slug === i.itemSlug)?.propertySlugs.includes("aparar")) ? ["aparar" as const] : []),
+    ],
     armas: ataques.filter((x) => !x.icone.desarmado), desarmado: ataques.find((x) => x.icone.desarmado)!, magias,
     acessoRapido: itens.filter((x) => x.rapido), mochila: itens.filter((x) => !x.rapido), vertentes: nomes.length <= 2 ? nomes.join(" · ") : "",
   };

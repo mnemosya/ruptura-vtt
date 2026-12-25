@@ -167,7 +167,7 @@ export function RodaTracos({
           <span className={`rp-dado ${parado ? "rp-surge" : "rp-pisca"}`}>{parado && valor ? valor.tipo : "?"}</span>
           <span className={`rp-dado ${parado ? "rp-surge" : "rp-pisca"}`}>{parado && valor ? valor.numero : "?"}</span>
         </div>
-        <button type="button" className="rp-girar" onClick={() => void girar()} disabled={!parado || desabilitado} data-testid="ruptura-girar">
+        <button type="button" className="rp-girar" data-rola="" onClick={() => void girar()} disabled={!parado || desabilitado} data-testid="ruptura-girar">
           {rotulo}
         </button>
       </div>

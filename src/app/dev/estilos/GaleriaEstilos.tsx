@@ -126,7 +126,7 @@ function JanelaCombate() {
       </div>
       <div className="gal-palco gal-palco--alto">
         <JanelaDoCombate key={String(emCurso)} tokens={TOKENS} trilha={emCurso ? EM_CURSO : null} ocupado={false} retomavel={2}
-          onComecar={SEM_EFEITO} onRetomar={SEM_EFEITO} onElenco={SEM_EFEITO} onTregua={SEM_EFEITO} onEncerrar={SEM_EFEITO} onFechar={SEM_EFEITO} />
+          onComecar={SEM_EFEITO} onRetomar={SEM_EFEITO} onElenco={SEM_EFEITO} onTregua={SEM_EFEITO} onChave={SEM_EFEITO} onEncerrar={SEM_EFEITO} onFechar={SEM_EFEITO} />
       </div>
     </Secao>
   );

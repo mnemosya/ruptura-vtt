@@ -14,6 +14,9 @@
 
 export type Lado = "pj" | "pn";
 export type Janela = "rapidos" | "lentos";
+/** O que o PN faz sozinho quando é atacado; "escolho" sempre para no narrador. */
+export type DefesaPreferida = "esquivar" | "bloquear" | "aparar" | "escolho";
+export const DEFESAS_PREFERIDAS: readonly DefesaPreferida[] = ["esquivar", "bloquear", "aparar", "escolho"];
 export type ModoCena = "combate" | "emboscada" | "tregua";
 
 /** Um token no combate. O `id` é o do token. */
@@ -39,6 +42,7 @@ export interface Participante {
   aberto: boolean;
   reacoesTotal: number;
   reacoesGastas: number;
+  defesaPreferida: DefesaPreferida;
   /** Metros de um Andar (10 + Corpo). */
   desloc: number;
   mov: Deslocamento | null;
@@ -54,6 +58,10 @@ export interface EstadoTrilha {
   agindoId: string | null;
   /** Na emboscada, qual lado surpreendeu; a trégua guarda, para voltar a ela. */
   ladoSurpresa: Lado | null;
+  /** Os PN rolam a própria defesa na hora. */
+  defesaAutomatica: boolean;
+  /** O resultado vai direto para a mesa, sem passar pelo narrador. */
+  liberacaoAutomatica: boolean;
   participantes: Participante[];
 }
 
@@ -85,12 +93,18 @@ export type ComandoCombate =
   | { t: "encerrar"; id: string }
   | { t: "fragmentar"; id: string }
   | { t: "lentos" } | { t: "rapidos" } | { t: "rodada" } | { t: "tregua" } | { t: "retomar" }
+  | { t: "chave"; qual: "defesa" | "liberacao"; ligada: boolean }
+  | { t: "preferida"; id: string; defesa: DefesaPreferida }
+  /** Só o servidor manda estes dois, junto do ataque a que pertencem. */
+  | { t: "reagir"; id: string }
+  | { t: "devolverAcao"; id: string; pa: number; fecha: boolean }
   /** Desfazer de um participante: volta exatamente ao que era. */
   | { t: "restaurar"; rodada: number; participante: Participante };
 
-/** Comandos que mexem no relógio da mesa — só do narrador. */
+/** Comandos que mexem no relógio da mesa ou nos PN — só do narrador. */
 export function ehDoNarrador(c: ComandoCombate): boolean {
-  return c.t === "lentos" || c.t === "rapidos" || c.t === "rodada" || c.t === "tregua" || c.t === "retomar";
+  return c.t === "lentos" || c.t === "rapidos" || c.t === "rodada" || c.t === "tregua" || c.t === "retomar"
+    || c.t === "chave" || c.t === "preferida";
 }
 export function alvoDoComando(c: ComandoCombate): string | null {
   return c.t === "restaurar" ? c.participante.id : "id" in c ? c.id : null;
@@ -126,6 +140,9 @@ export function segmentosDaPlaca(e: EstadoTrilha, p: Participante): boolean[] {
 export function reacoesRestantes(p: Participante): number {
   return Math.max(0, p.reacoesTotal - p.reacoesGastas);
 }
+
+/** Toda defesa feita sem gastar Reação (cap. 21, Defesa sem Reação). Não acumula. */
+export const SEM_REACAO = -2;
 
 // ── Deslocamento ────────────────────────────────────────────────────
 
@@ -258,6 +275,11 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
   if (c.t === "tregua") return e.modo === "tregua" ? e : { ...e, modo: "tregua" };
   if (c.t === "retomar") return e.modo === "tregua" ? { ...e, modo: e.ladoSurpresa ? "emboscada" : "combate" } : e;
 
+  if (c.t === "chave") {
+    const campo = c.qual === "defesa" ? "defesaAutomatica" : "liberacaoAutomatica";
+    return e[campo] === c.ligada ? e : { ...e, [campo]: c.ligada };
+  }
+
   const id = alvoDoComando(c)!;
   const p = e.participantes.find((x) => x.id === id);
   if (!p) return e;
@@ -267,9 +289,15 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     const agindo = c.participante.aberto ? id : e.agindoId === id ? null : e.agindoId;
     return { ...n, agindoId: agindo ?? n.participantes.filter((x) => x.aberto).pop()?.id ?? null };
   }
+  if (c.t === "preferida") return p.defesaPreferida === c.defesa ? e : trocar(e, id, (x) => ({ ...x, defesaPreferida: c.defesa }));
   if (c.t === "reacoes") return trocar(e, id, (x) => ({ ...x, reacoesGastas: limitar(c.gastas, x.reacoesTotal) }));
   // Na trégua ninguém tem turno: andar e agir não gastam nada.
   if (e.modo === "tregua") return e;
+  if (c.t === "reagir") return reacoesRestantes(p) > 0 ? trocar(e, id, (x) => ({ ...x, reacoesGastas: x.reacoesGastas + 1 })) : e;
+  if (c.t === "devolverAcao") {
+    const n = trocar(e, id, (x) => ({ ...x, paGasto: Math.max(0, x.paGasto - Math.max(0, Math.trunc(c.pa))), ...(c.fecha ? { aberto: false } : {}) }));
+    return c.fecha && n.agindoId === id ? { ...n, agindoId: n.participantes.filter((x) => x.aberto).pop()?.id ?? null } : n;
+  }
   if (c.t === "encerrar") return fechar(e, id);
   if (c.t === "fragmentar") return p.fragmentouEm ? fechar(e, id) : fechar(e, id, true);
   if (c.t === "pa") {
@@ -303,6 +331,7 @@ export function participanteNovo(t: QuemEntra): Participante {
     paTotal: Math.max(0, Math.trunc(t.paTotal ?? 3)), paGasto: Math.max(0, Math.trunc(t.paGasto ?? 0)),
     agiuEm: [], fragmentouEm: null, encerrou: false, incapaz: t.incapaz ?? null,
     aberto: false, reacoesTotal: Math.max(0, Math.trunc(t.reacoesTotal ?? 1)), reacoesGastas: 0,
+    defesaPreferida: "esquivar",
     desloc: Math.max(0, Math.trunc(t.desloc ?? DESLOC_PADRAO)), mov: null, correu: false,
   };
 }
@@ -310,7 +339,8 @@ export function participanteNovo(t: QuemEntra): Participante {
 export function comecarCombate(quem: readonly QuemEntra[], surpreende: Lado | null): EstadoTrilha {
   return {
     modo: surpreende ? "emboscada" : "combate", rodada: 1, janela: "rapidos",
-    agindoId: null, ladoSurpresa: surpreende, participantes: quem.map(participanteNovo),
+    agindoId: null, ladoSurpresa: surpreende,
+    defesaAutomatica: true, liberacaoAutomatica: false, participantes: quem.map(participanteNovo),
   };
 }
 

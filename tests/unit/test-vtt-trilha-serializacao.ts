@@ -15,16 +15,16 @@ function igual(oQue: string, veio: unknown, esperado: unknown) {
 const idaEVolta = (e: EstadoTrilha) => trilhaDeJson(JSON.parse(JSON.stringify(trilhaParaJson(e))));
 
 const original: EstadoTrilha = {
-  modo: "emboscada", rodada: 4, janela: "lentos", agindoId: "b", ladoSurpresa: "pn",
+  modo: "emboscada", rodada: 4, janela: "lentos", agindoId: "b", ladoSurpresa: "pn", defesaAutomatica: false, liberacaoAutomatica: true,
   participantes: [
     { id: "a", nome: "Mara", lado: "pj", paTotal: 3, paGasto: 1, agiuEm: ["rapidos"], fragmentouEm: "rapidos", encerrou: false, incapaz: null,
-      aberto: false, reacoesTotal: 3, reacoesGastas: 1, desloc: 13, mov: { vezes: 1, sobra: 4, total: 13, forma: "andar" }, correu: true },
+      aberto: false, reacoesTotal: 3, reacoesGastas: 1, defesaPreferida: "bloquear", desloc: 13, mov: { vezes: 1, sobra: 4, total: 13, forma: "andar" }, correu: true },
     { id: "b", nome: "Vosek", lado: "pn", paTotal: 5, paGasto: 0, agiuEm: [], fragmentouEm: null, encerrou: false, incapaz: { motivo: "Imobilizado" },
-      aberto: true, reacoesTotal: 1, reacoesGastas: 0, desloc: 10, mov: null, correu: false },
+      aberto: true, reacoesTotal: 1, reacoesGastas: 0, defesaPreferida: "bloquear", desloc: 10, mov: null, correu: false },
   ],
 };
 const volta = idaEVolta(original)!;
-igual("ida e volta: a mesa", [volta.modo, volta.rodada, volta.janela, volta.agindoId, volta.ladoSurpresa], ["emboscada", 4, "lentos", "b", "pn"]);
+igual("ida e volta: a mesa", [volta.modo, volta.rodada, volta.janela, volta.agindoId, volta.ladoSurpresa, volta.defesaAutomatica, volta.liberacaoAutomatica], ["emboscada", 4, "lentos", "b", "pn", false, true]);
 const chaves = Object.keys(original.participantes[0]) as (keyof EstadoTrilha["participantes"][number])[];
 igual("ida e volta: cada participante", volta.participantes.map((p) => chaves.map((k) => p[k])), original.participantes.map((p) => chaves.map((k) => p[k])));
 
@@ -43,6 +43,7 @@ igual("quem age e não está no elenco é ignorado", torto.agindoId, null);
 igual("lado surpresa só vale na emboscada", torto.ladoSurpresa, null);
 igual("janela desconhecida em agiuEm é filtrada", torto.participantes[0].agiuEm, ["rapidos"]);
 igual("sem nome, vale o id", torto.participantes[0].nome, "a");
+igual("combate gravado antes das chaves: defesa automática ligada, liberação desligada", [torto.defesaAutomatica, torto.liberacaoAutomatica, torto.participantes[0].defesaPreferida], [true, false, "esquivar"]);
 
 // Combate gravado pela versão anterior: declaração, sem reações, sem `aberto`.
 const antigo = {

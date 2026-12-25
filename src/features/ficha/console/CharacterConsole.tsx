@@ -83,7 +83,6 @@ import { AvisoRecarga, JanelaRecarga } from "./panels/JanelaRecarga";
 import { JanelaBancada } from "./panels/JanelaBancada";
 import type { Bancada } from "@/lib/character/supportLoadout";
 import type { FonteRecarga } from "@/lib/character/reloadSources";
-import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
 import type { ConsoleApi, ConsolePin } from "./types";
 import { GlossarioDoConsole } from "./TextoComRegras";
 import { escolhasDeMagia, faltamNaEscolha, parseTerceiroSegmentoThreshold, pisoPeNegativo, type CharacterAttributes, type InventoryItemInstance, type ItemContent } from "@/lib/character";
@@ -176,24 +175,6 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
     const modelo = api.catalogo.get(instancia.itemSlug);
     setAux({ tipo: "recarga", instancia, fontes: info.fontes,
       municao: { atual: instancia.municaoAtual ?? 0, max: modelo?.municaoMax ?? 0 } });
-  }
-  const rolarNaMesa = useRolarNaMesa();
-  /**
-   * O dano psíquico do surto rola nos dados 3D da mesa (cor do PE): as
-   * faces que pararem SÃO o dano. Sem mesa (fora do VTT) ou com fórmula
-   * que não for NdS(+M), cai no sorteio de sempre.
-   */
-  async function rolarSurto(tipo: string, pontos = 1) {
-    const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(api.dadoDoSurto.replace(/\s+/g, ""));
-    if (!rolarNaMesa || !m) { api.usarSobrecarga(tipo, undefined, pontos); return; }
-    // Todos os pontos rolam juntos (3 pontos de 1d4 → 3d4 de uma vez).
-    const porSurto = Number(m[1]);
-    const pedido = Array.from({ length: porSurto * pontos }, (_, i) => ({ id: `surto-${i}`, sides: Number(m[2]) }));
-    const fisicos = await rolarNaMesa(pedido, "#8d62e8");
-    const mod = m[3] ? Number(m[3]) : 0;
-    const danos = Array.from({ length: pontos }, (_, i) =>
-      Math.max(0, fisicos.slice(i * porSurto, (i + 1) * porSurto).reduce((soma, d) => soma + d.value, 0) + mod));
-    api.usarSobrecarga(tipo, danos, pontos);
   }
   /**
    * Personagem RUPTURA v1.2: o avanço de Ranking é o caminho da progressão;
@@ -740,7 +721,7 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           onEscolher={(t, pontos) => {
             setAux(null);
             // Cada ponto é um surto na trilha (cap. 18); os dados rolam juntos, num card só.
-            void rolarSurto(t, pontos);
+            api.usarSobrecarga(t, pontos);
           }}
           onFechar={() => setAux(null)}
         />

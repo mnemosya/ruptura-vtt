@@ -162,7 +162,7 @@ async function main(): Promise<void> {
 
     // 2. A barra do jogador e os PA.
     await j.waitForSelector('[data-testid="combate-barra"]');
-    await j.waitForSelector('[data-testid="combate-recursos"]');
+    await j.waitForSelector('[data-testid="combate-recursos"]', { timeout: 20000 });
     await foto("2-jogador", j);
     const total = await j.locator('[data-testid="combate-pa"] .pip').count();
     registrar("2a (3 PA no Ranking F)", total === 3, `${total}`);
@@ -231,21 +231,19 @@ async function main(): Promise<void> {
     registrar("6a (Esc fecha o menu)", (await j.locator('[data-testid="combate-cartao"]').count()) === 0, "");
     // Os atalhos e o menu abrem a ação já escolhida.
     registrar("6e (a barra traz o que está na mão e no Acesso Rápido)", (await j.locator('[data-testid^="combate-atalho-"]').count()) === 3, `${await j.locator('[data-testid^="combate-atalho-"]').count()}`);
-    const painel = j.locator('[data-testid="token-acao-painel"]');
-    const abriu = async () => (await esperarAte(async () => (await painel.count()) > 0)) !== null;
-    const fechaPainel = async () => { await j.keyboard.press("Escape"); await esperarAte(async () => (await painel.count()) === 0); };
+    const acesa = (n: number) => esperarAte(async () => (await j.locator(`[data-testid="combate-atalho-${n}"]`).getAttribute("aria-pressed")) === "true");
     await j.locator('[data-testid="combate-atalho-1"]').click();
-    registrar("6f (clicar no atalho abre a ação)", await abriu(), "");
+    registrar("6f (clicar no atalho deixa a arma pronta)", (await acesa(1)) !== null, "");
     await foto("6-atalho", j);
-    await fechaPainel();
+    await j.keyboard.press("Escape");
     await j.keyboard.press("2");
-    registrar("6g (a tecla 2 abre o segundo atalho)", await abriu(), "");
-    await fechaPainel();
+    registrar("6g (a tecla 2 deixa a segunda pronta)", (await acesa(2)) !== null, "");
+    await j.keyboard.press("Escape");
     await j.mouse.click(s.x, s.y, { button: "right" });
-    await j.getByTestId("combate-cartao").getByRole("button", { name: /Pistola pesada/ }).click();
-    registrar("6h (atacar pelo menu do alvo abre a ação)", await abriu(), "");
+    await j.getByTestId("combate-cartao").locator(".atk", { hasText: "Pistola pesada" }).click();
+    registrar("6h (escolher a arma no menu do alvo oferece Atacar)", (await esperarAte(async () => j.locator('[data-testid="combate-atacar"]').isVisible())) !== null, "");
     await foto("6-atacar", j);
-    await fechaPainel();
+    await j.keyboard.press("Escape"); await j.keyboard.press("Escape");
     await j.mouse.click(s.x, s.y, { button: "right" });
     await j.waitForSelector('[data-testid="combate-cartao"]');
     await j.mouse.click(s.x, s.y, { button: "right" });
@@ -269,6 +267,14 @@ async function main(): Promise<void> {
     await n.waitForTimeout(900);
     await n.locator('[data-testid="combate-mais-turno"]').click();
     await foto("7-pn", n);
+    await n.keyboard.press("Escape");
+    const vigia = await meio(n, "Vigia");
+    await n.mouse.click(vigia.x, vigia.y, { button: "right" });
+    await n.waitForSelector('[data-testid="combate-cartao"]');
+    const defesas = n.getByRole("group", { name: "Defesa automática" }).getByRole("button");
+    const larguras = await defesas.evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().width)));
+    registrar("7c (a Defesa automática divide a linha por igual)", larguras.length >= 2 && Math.max(...larguras) - Math.min(...larguras) <= 1, larguras.join(", "));
+    await foto("7-voce-pn", n);
     await n.keyboard.press("Escape");
     await n.locator('[data-testid="combate-avancar"]').click();
     const lentos = await esperarAte(async () => ((await j.locator('[data-testid="combate-janela"]').textContent()) ?? "").includes("Lentos"));

@@ -11,6 +11,19 @@ import {
 } from "@/lib/character";
 import { getItem } from "@/lib/content";
 
+export interface DanoCalculado {
+  personagem: ReturnType<typeof normalizeCharacter>;
+  danoFinal: number;
+  mitigado: number;
+  resumoDefesa: string | null;
+  armaduraNome: string | null;
+  regiao: BodyRegion | null;
+  bloqueou: boolean;
+  protecao: { tipo: "mit" | "pd"; antes: number; depois: number; max: number } | null;
+  camadas: { nome: string; antes: number; depois: number }[];
+  efeitoClasse: ReturnType<typeof reduzirPerdaPvDaClasse>["efeito"];
+}
+
 const REGIOES: readonly BodyRegion[] = ["cabeca", "tronco", "bracos", "pernas"];
 
 /**
@@ -20,7 +33,7 @@ const REGIOES: readonly BodyRegion[] = ["cabeca", "tronco", "bracos", "pernas"];
  * com o tipo de dano). Devolve o personagem com o desgaste de MIT/PD já
  * aplicado — quem chama decide se grava (aplicar) ou só mostra (prévia).
  */
-export async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharacter>, p: Record<string, unknown>, dano: number, escopo: { cena: number; rodada: number }) {
+export async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharacter>, p: Record<string, unknown>, dano: number, escopo: { cena: number; rodada: number }): Promise<DanoCalculado> {
   let personagem = personagemInicial;
   const regiaoBruta = typeof p.regiao === "string" ? p.regiao : null;
   const regiao = regiaoBruta && (REGIOES as readonly string[]).includes(regiaoBruta) ? (regiaoBruta as BodyRegion) : null;
@@ -59,6 +72,16 @@ export async function calcularDano(personagemInicial: ReturnType<typeof normaliz
       if (escudo) camadas.push({ nome: escudo.instance.itemNome, antes: escudo.pdAtual, depois: r.externa.pdAfter ?? escudo.pdAtual });
       if (r.ars) camadas.push({ nome: "ARS", antes: r.ars.before, depois: r.ars.after });
     }
+  }
+  // O que atravessa o bloqueio atinge quem bloqueou, com a armadura dele. Sem
+  // Região escolhida, vale o Tronco, a referência do cap. 14.
+  if (bloqueou && protecao?.tipo === "pd" && danoFinal > 0) {
+    const resto = await calcularDano(personagem, { ...p, bloqueou: false, regiao: "tronco", reducaoClasse: undefined }, danoFinal, escopo);
+    personagem = resto.personagem;
+    danoFinal = resto.danoFinal;
+    mitigado += resto.mitigado;
+    camadas.push(...resto.camadas);
+    resumoDefesa = [resumoDefesa, resto.resumoDefesa].filter(Boolean).join(" · ") || null;
   }
   const reducao = reduzirPerdaPvDaClasse(personagem, danoFinal, p.reducaoClasse, escopo);
   if (reducao.efeito) {

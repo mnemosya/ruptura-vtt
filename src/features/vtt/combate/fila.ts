@@ -19,6 +19,8 @@ const ECO_MS = 3000;
 
 export function criarFilaDoCombate(saida: {
   mostrar: (g: Guardada) => void; falhou: (erro: string) => void; reler: () => Promise<Guardada | null>; agora?: () => number;
+  /** O servidor aceitou uma mudança feita aqui: hora de avisar as outras telas. */
+  confirmou?: () => void;
 }) {
   const agora = saida.agora ?? Date.now;
   let guardada: Guardada = { estado: null, revisao: 0 };
@@ -63,6 +65,7 @@ export function criarFilaDoCombate(saida: {
           confirmadoEm = agora();
           adotar(r.guardada);
           if (!guardada.estado) { geracao++; pendentes = []; }
+          saida.confirmou?.();
         } else {
           const lida = await saida.reler().catch(() => null);
           if (geracao !== minha) return;
@@ -73,6 +76,13 @@ export function criarFilaDoCombate(saida: {
         mostrar();
       });
       return true;
+    },
+    avisar: () => saida.confirmou?.(),
+    /** O aviso do servidor não chegou: lê de novo, a menos que haja pedido em voo (a resposta dele já traz tudo). */
+    async conferir() {
+      if (pendentes.length) return;
+      const minha = geracao, antes = guardada, lida = await saida.reler().catch(() => null);
+      if (lida && geracao === minha && guardada === antes && !pendentes.length) { guardada = lida; mostrar(); }
     },
     assentar: () => fila,
   };

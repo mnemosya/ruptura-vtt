@@ -19,6 +19,7 @@
  * nunca aparece e um ataque evolui dentro do mesmo card.
  */
 
+import { damageDice } from "@/lib/character/attack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronsDown, ImagePlus, Pin } from "lucide-react";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
@@ -629,7 +630,14 @@ function ChatTabImpl({
       setErroEnvio(null);
       try {
         const characterId = identidade.characterId;
-        const r = await comD4DeIntegridade((d4Integridade) => usarSobrecargaChatAction({ campaignId, characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade, d4Integridade }), visibilidade);
+        const pedir = (faces?: number[], d4Integridade?: number[]) => usarSobrecargaChatAction({ campaignId, characterId, nome: sobrecarga.nome, pontos: sobrecarga.pontos, visibilidade, faces, d4Integridade });
+        let r = await pedir();
+        if (!r.ok && r.precisaDados) {
+          if (!rolarNaMesa) { setErroEnvio("A mesa de dados não está aberta nesta tela."); return; }
+          const corpos = r.precisaDados.map((sides, i) => ({ id: `surto-${i}`, sides })), precisaD4 = r.precisaD4;
+          const caidos = await rolarNaMesa(corpos, "#8d62e8", undefined, visibilidade), faces = corpos.map((c) => caidos.find((d) => d.id === c.id)!.value);
+          r = precisaD4 ? await comD4DeIntegridade((d4) => (d4 ? pedir(faces, d4) : Promise.resolve({ ok: false, erro: "", precisaD4 })), visibilidade) : await pedir(faces);
+        }
         if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao usar Sobrecarga."); return; }
         ultimaEnviadaRef.current = conteudo;
         setTexto("");
@@ -820,11 +828,10 @@ function ChatTabImpl({
      extra do crítico vai por último). */
   const escolherRegiao = useCallback(
     (cartao: CartaoAtaque, regiao: string, forca: number) => passoDoAtaque(cartao.id, async () => {
-      const m = cartao.danoFormula ? /^(\d+)d(\d+)/.exec(cartao.danoFormula.replace(/\s+/g, "")) : null;
+      const pedido = damageDice(cartao.danoFormula, cartao.faixaMargem === "critical");
       let dados: number[] | undefined;
-      if (rolarNaMesa && m) {
-        const n = Number(m[1]) + (cartao.faixaMargem === "critical" ? 1 : 0), lados = Number(m[2]);
-        const fisicos = await rolarNaMesa(Array.from({ length: n }, (_, i) => ({ id: `dano-${i}`, sides: lados })), "#ff5f74", forca, cartao.visibilidade);
+      if (rolarNaMesa && pedido) {
+        const fisicos = await rolarNaMesa(Array.from({ length: pedido.quantidade }, (_, i) => ({ id: `dano-${i}`, sides: pedido.lados })), "#ff5f74", forca, cartao.visibilidade);
         dados = fisicos.map((d) => d.value);
       }
       return resolverDanoAction({ campaignId, logId: cartao.id, regiao: regiao as "cabeca" | "tronco" | "bracos" | "pernas", dados });

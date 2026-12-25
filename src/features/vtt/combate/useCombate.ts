@@ -97,6 +97,7 @@ export function useCombate(p: {
     if (!r.ok) return r.erro;
     guardarUltimoCombate(sceneId, null);
     fila.receber(r.guardada);
+    fila.avisar();
     return null;
   }, [campaignId, fila]);
 
@@ -108,6 +109,7 @@ export function useCombate(p: {
     if (!r.ok) return r.erro;
     guardarUltimoCombate(sceneId, null);
     fila.receber(r.guardada);
+    fila.avisar();
     return null;
   }, [campaignId, fila]);
 

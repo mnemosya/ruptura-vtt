@@ -15,6 +15,8 @@
  * Módulo PURO: sem `three`, sem DOM, sem rede.
  */
 
+import type { AvisoDaMao } from "./maoDeDados";
+
 export interface DadoTransmitido {
   sides: number;
   accent?: string;
@@ -28,6 +30,10 @@ export interface MesaTransmitida {
   /** Meia largura/profundidade da arena de quem rolou, em unidades da física. */
   meiaX: number;
   meiaZ: number;
+  /** Os dados esperam quem rolou escolher um deles. */
+  escolha?: true;
+  /** Token de cuja mão os dados saíram: em cada tela eles partem dele. */
+  mao?: string;
 }
 
 /** `[ms desde o lançamento, (x, y, z, qx, qy, qz, qw) de cada dado…]`, tudo inteiro em milésimos. */
@@ -103,7 +109,7 @@ export function validarLote(bruto: unknown, campaignId: string): LoteDeDados | n
 
   return {
     v: 1, id: p.id, campaignId,
-    mesa: { dados, accent: m.accent, estilo: m.estilo, meiaX: m.meiaX, meiaZ: m.meiaZ },
+    mesa: { dados, accent: m.accent, estilo: m.estilo, meiaX: m.meiaX, meiaZ: m.meiaZ, ...(m.escolha === true ? { escolha: true as const } : {}), ...(typeof m.mao === "string" && UUID.test(m.mao) ? { mao: m.mao } : {}) },
     quadros: p.quadros as QuadroTransmitido[],
     ...(p.fim ? { fim: p.fim as number[] } : {}),
   };
@@ -134,6 +140,14 @@ export function criarGravador(
       soltar(faces);
     },
   };
+}
+
+/** Uma rolagem guardada vai de uma vez: poucos lotes cheios, para não afogar o canal. */
+export function juntarLotes(lotes: LoteDeDados[]): LoteDeDados[] {
+  if (!lotes.length) return [];
+  const quadros = lotes.flatMap((l) => l.quadros), fim = lotes.find((l) => l.fim)?.fim, { v, id, campaignId, mesa } = lotes[0];
+  const partes = Array.from({ length: Math.max(1, Math.ceil(quadros.length / MAX_QUADROS_POR_LOTE)) }, (_, i) => quadros.slice(i * MAX_QUADROS_POR_LOTE, (i + 1) * MAX_QUADROS_POR_LOTE));
+  return partes.map((q, i) => ({ v, id, campaignId, mesa, quadros: q, ...(fim && i === partes.length - 1 ? { fim } : {}) }));
 }
 
 /** Do lado de quem assiste: guarda o que chegou e diz onde cada dado está. */
@@ -213,6 +227,6 @@ function interpolar(a: number[], b: number[], o: number, t: number): Pose {
  */
 export interface CanalDeDados {
   campaignId: string;
-  publicar: (l: LoteDeDados) => void;
+  publicar: (l: LoteDeDados | AvisoDaMao) => void;
   receber: (bruto: unknown) => void;
 }

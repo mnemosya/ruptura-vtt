@@ -274,6 +274,8 @@ export interface CartaoAtaque extends CartaoComum {
   defesaNome: string | null;
   /** O ataque é do fluxo CONTESTADO da mesa (tem passos de defesa e região). */
   contestado: boolean;
+  /** Resolvido na faixa do combate: aqui o cartão é só o registro. */
+  naMesa: boolean;
   /** Faces de cada rolagem do ataque contestado, para o cartão mostrar os dados. */
   dadosAtaque: number[];
   dadosDefesa: number[];
@@ -607,6 +609,8 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   attack_class_effect: "habilidade usada depois do dano — atualiza o card do ataque",
   attack_damage_snapshot: "o que o dano mudou na ficha, para o Desfazer — só do narrador",
   attack_damage_undone: "dano desfeito ou reaplicado — atualiza o card do ataque",
+  attack_defense_proposed: "defesa automática ainda não liberada — só do narrador, aparece na faixa do combate",
+  attack_cancelled: "ataque cancelado antes da defesa — tira o card do feed",
 };
 
 /** O que cada um desses eventos muda no card do ataque a que pertence. */
@@ -991,7 +995,8 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
   const totalDefesa = num(p, "totalDefesa", "defensorTotal");
   const estado: EstadoAtaque =
     pvDepois != null || p.danoAplicado === true ? "resolvido"
-      : acertou === false ? "errou"
+      // Bloqueado não é erro: o dano vai para o escudo.
+      : acertou === false && !(p.bloqueou === true && dano != null) ? "errou"
         // Sem ficha não há PV para descontar: o ataque termina no dano rolado.
         : dano != null ? (contestado && p.danoDireto !== true && !txt(p, "alvoCharacterId") ? "resolvido" : "aguardando_aplicacao")
           : contestado && totalDefesa == null ? "aguardando_defesa"
@@ -1019,6 +1024,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     regioesPermitidas: Array.isArray(p.regioesPermitidas) ? (p.regioesPermitidas as unknown[]).filter((x): x is string => typeof x === "string") : [],
     defesaNome: txt(p, "defesaNome"),
     contestado,
+    naMesa: p.troca === true,
     dadosAtaque: numeros(p, "dadosAtaque", "atacanteDados"),
     dadosDefesa: numeros(p, "dadosDefesa", "defensorDados"),
     dadosDano: numeros(p, "dadosDano"),
@@ -1464,7 +1470,13 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
   /** id da rolagem → índice em `cartoes` (para a troca de Sobrecarga). */
   const porRolagem = new Map<string, number>();
 
+  const cancelados = new Set<string>();
+
   for (const entry of logsCronologicos) {
+    if (entry.type === "attack_cancelled") {
+      cancelados.add(txt(entry.payload as P, "workflowId") ?? "");
+      continue;
+    }
     /* A troca pelo Dado de Sobrecarga não vira card: muda o da rolagem. */
     if (entry.type === "sobrecarga_troca") {
       const t = entry.payload as P;
@@ -1536,7 +1548,7 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
     }
     cartoes.push(cartao);
   }
-  return cartoes;
+  return cancelados.size ? cartoes.filter((c) => c.kind !== "ataque" || !cancelados.has(c.workflowId)) : cartoes;
 }
 
 /** Intervalo, em ms, dentro do qual mensagens do mesmo autor compartilham cabeçalho. */

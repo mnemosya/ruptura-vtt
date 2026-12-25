@@ -24,6 +24,7 @@
  * cliques rápidos aplicam uma vez só.
  */
 
+import { damageDice } from "@/lib/character/attack";
 import { useEffect, useState } from "react";
 import { Dices, Loader2, Swords } from "lucide-react";
 import { CartaoBase } from "../ui/CartaoBase";
@@ -164,7 +165,7 @@ export function AttackWorkflowCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aguardandoAplicacao, cartao.id]);
   const critico = cartao.faixaMargem === "critical";
-  const formulaDano = cartao.danoFormula ? `${cartao.danoFormula}${critico ? ` +1d${/d(\d+)/.exec(cartao.danoFormula)?.[1] ?? ""}` : ""}` : null;
+  const formulaDano = cartao.danoFormula ? `${cartao.danoFormula}${critico ? ` +1d${damageDice(cartao.danoFormula, true)?.lados ?? ""}` : ""}` : null;
   const acento: AcentoCartao = cartao.magica ? "mana" : cartao.acertou === false ? "perigo" : cartao.desfeito ? "neutro" : cartao.estado === "resolvido" ? "ok" : "am";
   const resolvido = cartao.estado === "resolvido";
   const errou = cartao.acertou === false;

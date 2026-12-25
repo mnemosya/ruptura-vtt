@@ -59,9 +59,10 @@ function MagiasEItens({ arsenal, atalhos, onUsar }: { arsenal: Arsenal; atalhos:
   );
 }
 
-export function BarraDoTurno({ trilha, p, token, narrador, arsenal, ferramentas, onComando, onUsar, onMenu, onFerramentas }: {
+export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, ferramentas, onComando, onUsar, onMenu, onFerramentas }: {
   trilha: EstadoTrilha; p: Participante; token: TokenApresentacao | undefined; narrador: boolean;
   /** `null` = sem ficha ligada, ou de outra pessoa. */ arsenal: Arsenal | null;
+  /** Chave da arma já escolhida, à espera do alvo ou no cartão. */ escolhida: string | null;
   ferramentas: boolean;
   onComando: (c: ComandoCombate) => void; onUsar: (o: Opcao) => void;
   onMenu: (botao: HTMLElement) => void; onFerramentas: () => void;
@@ -135,7 +136,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, ferramentas,
           <div className="sls">
             {atalhos.map((o, i) => (
               <div key={o.chave} className="cd slt">
-                <button type="button" className="u fb" aria-label={o.nome} onClick={() => onUsar(o)} data-testid={`combate-atalho-${i + 1}`}>
+                <button type="button" className={o.chave === escolhida ? "u fb on" : "u fb"} aria-label={o.nome} aria-pressed={o.golpe ? o.chave === escolhida : undefined} onClick={() => onUsar(o)} data-testid={`combate-atalho-${i + 1}`}>
                   <IconeDaOpcao o={o} tam={22} tamArma={23} traco={1.7} /><kbd>{i + 1}</kbd>
                   {o.municao && <span className="mub"><i style={{ width: `${Math.min(100, (o.municao.atual / Math.max(1, o.municao.max)) * 100)}%` }} /></span>}
                 </button>

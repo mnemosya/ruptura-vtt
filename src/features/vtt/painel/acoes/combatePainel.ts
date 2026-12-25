@@ -173,7 +173,7 @@ export async function aplicarDanoDoAtaqueAction(params: {
         p_result: {
           characterNome: alvo.name, alvoNome: alvo.name, alvoCharacterId: alvoId, dano: danoFinal, danoBruto: dano,
           regiao, armadura: armaduraNome, mitigado, resumoDefesa, efeitosClasse: efeitos,
-          ...(ehPn ? {} : { pvAntes: resultado.before, pvDepois: resultado.after }),
+          ...(ehPn ? {} : { pvAntes: resultado.before, pvDepois: resultado.after, protecao: calc.protecao }),
           source: "vtt_painel_combate",
         },
       });
@@ -187,6 +187,7 @@ export async function aplicarDanoDoAtaqueAction(params: {
       await addLog({
         campaignId: params.campaignId, characterId: alvoId, type: "attack_damage_snapshot", visibility: "gm",
         payload: { workflowId: typeof p.workflowId === "string" ? p.workflowId : entrada.id, alvoCharacterId: alvoId,
+          pvAntes: resultado.before, pvDepois: resultado.after, protecao: calc.protecao,
           mudancas: mudancasDaFicha(normalizeCharacter(alvo.payload), resultado.character) },
       }).catch(() => null);
       return { ok: true, dados: {

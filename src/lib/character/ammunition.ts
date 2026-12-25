@@ -996,6 +996,21 @@ export function consumeAttackAmmo(
   return nenhuma;
 }
 
+/** Devolve o que `consumeAttackAmmo` tirou: à própria arma, ou à Aljava de onde saiu. */
+export function devolverMunicaoDoAtaque(
+  character: Character, gasto: { instanceId: string; flechaSlug: string | null; flechaNome?: string; quantidade: number },
+): Character {
+  return {
+    ...character,
+    inventario: character.inventario?.map((i) => {
+      if (i.id !== gasto.instanceId) return i;
+      return i.aljava && gasto.flechaSlug
+        ? { ...i, aljava: addFletchasToAljava(i.aljava, gasto.flechaSlug, gasto.flechaNome ?? gasto.flechaSlug, gasto.quantidade).aljava }
+        : { ...i, municaoAtual: (i.municaoAtual ?? 0) + gasto.quantidade };
+    }),
+  };
+}
+
 /**
  * Ajusta a quantidade de um stack específico em UMA Aljava.
  * Wrapper de conveniência sobre setFlechaQuantidadeInAljava + updateAljavaInstance.

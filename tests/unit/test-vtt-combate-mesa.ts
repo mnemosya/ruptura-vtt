@@ -19,6 +19,7 @@ const o = (chave: string, x: Partial<Opcao> = {}): Opcao => ({
   icone: {}, apoio: false, pessoal: false, corpoACorpo: false, efeito: null, cabeA: () => true, ...x,
 });
 const cheio = (armas: number, magias: number, itens: number): Arsenal => ({
+  atributos: [], pericias: [], magista: false, defesas: [],
   armas: Array.from({ length: armas }, (_, i) => o(`a${i}`)), desarmado: o("mao", { corpoACorpo: true, cabeA: (m) => m <= 1 }),
   magias: Array.from({ length: magias }, (_, i) => o(`m${i}`, { categoria: "conjurar" })),
   acessoRapido: Array.from({ length: itens }, (_, i) => o(`i${i}`, { categoria: "item" })), mochila: [], vertentes: "",
@@ -87,6 +88,10 @@ async function fila() {
   f.pedir(gastar, async () => { throw new Error("rede"); });
   await f.assentar();
   igual("sem rede, o PA também volta", gasto(tela), 2);
+  // O aviso do servidor se perdeu: conferir traz a mudança dos outros.
+  servidor = { estado: gastar(servidor.estado!), revisao: servidor.revisao + 1 };
+  await f.conferir();
+  igual("conferir alcança o servidor", gasto(tela), 3);
   let chegou = false;
   f.pedir(gastar, async () => { chegou = true; return { ok: true, guardada: servidor }; });
   f.receber({ estado: null, revisao: 9 });

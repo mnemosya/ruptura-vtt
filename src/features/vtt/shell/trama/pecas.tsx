@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { corDoEstilo } from "@/lib/vtt/estiloToken";
 import type { MargemClassificacao } from "@/lib/dice/types";
-import type { ClasseTramaV12 } from "@/lib/rulesetV12/trama";
+import { ACOES_TRAMA, type AcaoTramaId, type ClasseTramaV12 } from "@/lib/rulesetV12/trama";
 import type { LigacaoMapa, ModeloTrama, TipoElemento } from "../../dominio/trama";
 import type { AcaoPedida, CustoTrama, EfeitoTrama } from "../../dominio/tramaSessao";
 import type { TokenApresentacao } from "../../dominio/tokenApresentacao";
@@ -50,7 +50,8 @@ export { RotateCw as IconeGirar, Crosshair as IconeAlvo };
 // ── básicos ─────────────────────────────────────────────────────────
 /** Todo botão da Trama: `rv-mt-tm` é o que o chassi da mesa deixa sem chanfro. */
 export function Botao({ className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" {...p} className={`rv-mt-tm u ${className}`} />;
+  const acao = (p as { "data-acao"?: string })["data-acao"];
+  return <button type="button" data-rola={acao && acao in ACOES_TRAMA && ACOES_TRAMA[acao as AcaoTramaId].pericia ? "" : undefined} {...p} className={`rv-mt-tm u ${className}`} />;
 }
 export const Hexagono = () => <svg className="hxs" viewBox="0 0 48 48" aria-hidden="true"><polygon points="24,2 43,13 43,35 24,46 5,35 5,13" /></svg>;
 /** Em Sessão na Trama: o selo do token no mapa, no canto oposto ao das marcas de visibilidade. */

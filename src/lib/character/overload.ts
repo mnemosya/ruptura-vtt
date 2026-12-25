@@ -40,6 +40,11 @@ export function getOverloadSurgeDamageDie(rules: OverloadRulesPayload | null | u
   return typeof dado === "string" && dado.trim() ? dado : DEFAULT_SURGE_DAMAGE_DIE;
 }
 
+/** O que um ponto de Surto rola, na ordem em que `useOverloadSurge` consome: o dano psíquico e, na Proteção, os PV temporários. */
+export function dadosDoSurto(tipo: string, rules: OverloadRulesPayload | null | undefined): string[] {
+  return [getOverloadSurgeDamageDie(rules), ...(tipo === "Surto de Proteção" ? ["1d8"] : [])];
+}
+
 export interface OverloadSurgeSummary {
   tipo: string;
   indice: number;
@@ -117,7 +122,7 @@ export function useOverloadSurge(
   rules?: OverloadRulesPayload | null,
   /** Override do limite diário por talento (Mago › Ascensão → 5). Só vale quando > limite canônico. Ruptura acompanha o novo limite. */
   maxPerDayOverride?: number | null,
-  /** Total já rolado fora daqui (os dados 3D da mesa). Sem ele, rola com `rng`. */
+  /** Total já decidido fora daqui. Sem ele, rola com `rng`; os dados da mesa entram por `rngDeFaces`. */
   danoRolado?: number | null,
   /** d4 de Integridade deste ponto, já rolados na mesa. */
   d4Rolados?: readonly number[],

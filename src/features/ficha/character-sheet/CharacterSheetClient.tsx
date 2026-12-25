@@ -5,7 +5,7 @@ import { applyWorkshop } from "@/lib/character/workshop";
 import { applyClassCommand, guardDefenseBonus, progression, resetRoundPaWithClass } from "@/lib/character/classManagement";
 import { ehCuraHabilidade, montarRegistroHabilidade, montarRegistrosManobra, type CuraHabilidadeId } from "@/lib/character/classAbilityLog";
 import { somarPaGastos } from "@/lib/character/paGastos";
-import { d4DeExcesso, receberSobrecarga } from "@/lib/character/overload";
+import { d4DeExcesso, dadosDoSurto, receberSobrecarga } from "@/lib/character/overload";
 import { limiteSobrecarga, removerUltimoSurto, resolverRupturaV12, type EscolhaRuptura } from "@/lib/character/rupturaV12";
 import { marcaPorId, tracoPorDados } from "@/lib/rulesetV12/ruptura";
 import { reorderInventoryItem } from "@/lib/character/inventoryOrder";
@@ -1419,13 +1419,15 @@ export default function CharacterSheetClient({
   /**
    * `pontos` surtos de uma vez (Surto de Urgência): cada um entra na
    * trilha com o próprio dado, mas o dano psíquico sai somado num só
-   * desconto de PE e num só card. `danosRolados[i]` é o dado do i-ésimo.
+   * desconto de PE e num só card. Os dados de todos caem juntos na mesa.
    */
-  async function handleUseOverloadSurge(tipo: string, danosRolados?: number[], pontos = 1) {
+  async function handleUseOverloadSurge(tipo: string, pontos = 1) {
     const nowIso = new Date().toISOString();
     const sobrecargaAntes = character.sobrecarga_usada_dia ?? 0;
     const overloadRules = regras?.sobrecarga;
     const maxSurtos = limiteSobrecarga(characterRef.current, overloadRules);
+    const faces = await facesNaMesa(Array.from({ length: pontos }, () => dadosDoSurto(tipo, overloadRules)).flat(), "#8d62e8");
+    const sorte = faces ? rngDeFaces(faces) : undefined;
     const d4 = await rolarD4DeIntegridade(pontos);
     let usadosD4 = 0;
     let atual = characterRef.current;
@@ -1435,7 +1437,7 @@ export default function CharacterSheetClient({
     const warnings: string[] = [];
     for (let i = 0; i < pontos; i++) {
       const n = d4DeExcesso(atual.sobrecarga_usada_dia ?? 0, maxSurtos);
-      const r = useOverloadSurge(atual, tipo, nowIso, undefined, overloadRules, maxSurtos, danosRolados?.[i], d4.slice(usadosD4, usadosD4 + n));
+      const r = useOverloadSurge(atual, tipo, nowIso, sorte, overloadRules, maxSurtos, undefined, d4.slice(usadosD4, usadosD4 + n));
       usadosD4 += n;
       if (!r.surge) { if (!ultimo) warnings.push(...r.warnings); break; }
       ultimo = r;
@@ -4420,7 +4422,7 @@ export default function CharacterSheetClient({
     ajustarPa: (delta) => ajustarPaConsole(delta),
     ajustarReacoes: (delta) => ajustarReacoesConsole(delta),
 
-    usarSobrecarga: (tipo, danosRolados, pontos) => void handleUseOverloadSurge(tipo, danosRolados, pontos),
+    usarSobrecarga: (tipo, pontos) => void handleUseOverloadSurge(tipo, pontos),
     dadoDoSurto: getOverloadSurgeDamageDie(regras?.sobrecarga),
     removerSobrecarga: () => void handleRemoveOverloadSurge(),
     adicionarSobrecarga: () => void handleAddOverload(),

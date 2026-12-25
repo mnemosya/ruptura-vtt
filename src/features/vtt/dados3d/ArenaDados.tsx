@@ -9,13 +9,14 @@
  */
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { aoDecidirDado } from "./escolhaDeDados";
 import * as CANNON from "cannon-es";
 import { parametrosDeLancamento } from "./lancamento";
 import type { Pose, Reproducao } from "./transmissao";
 import { criarHalo, criarVisualEstilizado, lerEstiloDado, montarCenarioEstilizado, type EstiloDado } from "./estilosDado";
 
 /* ---- triangles per face (non-indexed geometry) ------------------- */
-const TRIS_PER_FACE: Record<number, number> = {
+export const TRIS_PER_FACE: Record<number, number> = {
   4: 1,   // tetrahedron: 4 tri faces
   6: 2,   // box: 2 tris per quad face
   8: 1,   // octahedron: 8 tri faces
@@ -324,7 +325,7 @@ export type PhysicsDieResult = PhysicsDieSpec & {
   value: number;
 };
 
-type DieModel = {
+export type DieModel = {
   geo: THREE.BufferGeometry;
   faces: FaceInfo[];
   shape: CANNON.ConvexPolyhedron;
@@ -405,6 +406,14 @@ export function buildDieModel(sides: number, escala = 1): DieModel {
     faces,
     shape: new CANNON.ConvexPolyhedron({ vertices, faces: physicsFaces }),
   };
+}
+
+/** O Dado de Sobrecarga pende um pouco para 8, 9 e 10: o sólido fica deslocado para o lado deles. */
+export function centroDoDadoDeSobrecarga(model: DieModel, escala: number): CANNON.Vec3 {
+  const direcao = new THREE.Vector3();
+  for (const face of model.faces) if (face.value >= 8) direcao.add(face.normal);
+  direcao.normalize().multiplyScalar(0.02 * CIRCUNRAIO_ALVO * escala);
+  return new CANNON.Vec3(direcao.x, direcao.y, direcao.z);
 }
 
 export function topFaceValue(faces: FaceInfo[], quaternion: CANNON.Quaternion, sides?: number) {
@@ -495,6 +504,7 @@ export function PhysicsDiceArena({
   forca,
   estilo,
   gravar,
+  escolha,
   reproducao,
 }: {
   dice: PhysicsDieSpec[];
@@ -518,6 +528,8 @@ export function PhysicsDiceArena({
   /** Chamado uma vez por rolagem: devolve quem recebe o movimento, para a
    *  mesa transmitir aos outros participantes. */
   gravar?: (meiaX: number, meiaZ: number, estilo: EstiloDado) => GravadorDaArena | null;
+  /** Depois de parados, os dados esperam a escolha: o que não valeu apaga. */
+  escolha?: boolean;
   /** Rolagem de OUTRA pessoa: em vez de simular, repete o movimento recebido. */
   reproducao?: Reproducao;
   /** Compatibilidade com o chamador. O overlay tem escala própria em
@@ -749,12 +761,7 @@ export function PhysicsDiceArena({
       // para o lado de 8–10 deixa o centro de massa do lado oposto.
       const centroDaForma = new CANNON.Vec3();
       if (die.sobrecarga && die.sides === 10) {
-        const direcao = new THREE.Vector3();
-        for (const face of model.faces) {
-          if (face.value >= 8) direcao.add(face.normal);
-        }
-        direcao.normalize().multiplyScalar(0.02 * CIRCUNRAIO_ALVO * escala);
-        centroDaForma.set(direcao.x, direcao.y, direcao.z);
+        centroDaForma.copy(centroDoDadoDeSobrecarga(model, escala));
       }
       body.addShape(model.shape, centroDaForma);
       const column = index % columns;
@@ -907,7 +914,33 @@ export function PhysicsDiceArena({
     };
     raf = requestAnimationFrame(loop);
 
+    // Escolhido um dado, os outros quase somem; o laço da física já parou.
+    let rafApaga = 0;
+    const pararDeOuvir = escolha ? aoDecidirDado((escolhido) => {
+      if (escolhido === null) return;
+      const apagam = physicalDice.filter((_, i) => i !== escolhido).flatMap(({ group, halo }) => {
+        const ms: THREE.Material[] = [];
+        for (const o of [group, ...(halo ? [halo.mesh] : [])]) o.traverse((x) => {
+          const m = (x as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+          if (m) ms.push(...(Array.isArray(m) ? m : [m]));
+        });
+        return ms.map((m) => ({ m, de: m.opacity }));
+      });
+      for (const { m } of apagam) { m.transparent = true; m.needsUpdate = true; }
+      const comeco = performance.now();
+      const apagar = () => {
+        const t = Math.min(1, (performance.now() - comeco) / 260);
+        for (const { m, de } of apagam) m.opacity = de * (1 - 0.86 * t);
+        if (reported) renderer.render(scene, camera);
+        if (t < 1) rafApaga = requestAnimationFrame(apagar);
+      };
+      cancelAnimationFrame(rafApaga);
+      apagar();
+    }) : null;
+
     return () => {
+      pararDeOuvir?.();
+      cancelAnimationFrame(rafApaga);
       cancelAnimationFrame(raf);
       observer.disconnect();
       cenario?.descartar();
