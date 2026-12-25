@@ -58,8 +58,6 @@
 /* ── Índice ────────────────────────────────────────────── */
 @media (min-width: 768px) {
   .fj-livro .fj-codex__grade { grid-template-columns: 310px minmax(0, 1fr); }
-  .fj-livro .fj-livro-grade--indice-recolhido { grid-template-columns: minmax(0, 1fr); }
-  .fj-livro-grade--indice-recolhido .fj-livro-indice { display: none; }
   .fj-livro .fj-livro-indice {
     /* Inclui o pixel da moldura no recorte da área rolável. */
     --fj-parte-sobreposicao: 1px;

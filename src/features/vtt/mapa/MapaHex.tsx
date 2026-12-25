@@ -4392,7 +4392,8 @@ function Token({
           retrato, PV, condições…) continua aqui dentro, intocado. */}
       <g transform={`translate(${origemLocal.x} ${origemLocal.y})`}>
       <g className="rv-token-avatar">
-      {estado.selecionado && <circle className="rv-token-anel-selecao" r={raio + 12} fill="none" stroke={token.lado === "pj" ? "#00d4ff" : token.lado === "pn" ? "#ff6b7d" : cor} strokeWidth="2" strokeDasharray="10 8" pointerEvents="none" />}
+      {/* Na mira, o retículo do alvo faz as vezes deste anel (e gira): um aro só. */}
+      {estado.selecionado && !estado.alvo && <circle className="rv-token-anel-selecao" r={raio + 12} fill="none" stroke={token.lado === "pj" ? "#00d4ff" : token.lado === "pn" ? "#ff6b7d" : cor} strokeWidth="2" strokeDasharray="10 8" pointerEvents="none" />}
       {/* sombra de contato */}
       <ellipse cx={0} cy={raio * 0.72} rx={raio * 0.78} ry={raio * 0.26} fill="#04070b" opacity="0.6" />
 

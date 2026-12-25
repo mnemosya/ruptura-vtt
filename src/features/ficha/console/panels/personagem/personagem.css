@@ -183,7 +183,7 @@
 @media (prefers-reduced-motion: reduce) { .pf-trilha-sx > span:first-child > i[data-estado="novo"] { animation: none; } }
 
 /* ── Condições: adicionar (medalhas por família) ───────────────────── */
-.pf-add-cond .pf-j-corpo { max-height: calc(100vh - 220px); gap: 14px; padding: 14px 18px; }
+.pf-add-cond .pf-j-corpo { max-height: calc(100vh - 220px); gap: 22px; padding: 14px 18px; }
 .pf-add-cond .pf-j-corpo::-webkit-scrollbar { width: 4px; }
 .pf-add-cond .pf-j-corpo::-webkit-scrollbar-track { background: transparent; }
 .pf-add-cond .pf-j-corpo::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--hx-cy) 35%, transparent); }

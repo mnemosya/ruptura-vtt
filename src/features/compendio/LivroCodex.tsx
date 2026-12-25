@@ -7,7 +7,7 @@
  * Ver docs/product/PLANO_COMPENDIO_NOTION.md, Fase 2.
  */
 
-import { ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, TableOfContents, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, TableOfContents, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { VERSAO_ATUAL_COMPENDIO, type BlocoCompendio, type CapituloCompendio } from "@/lib/compendio/tipos";
@@ -96,7 +96,6 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
   const vendoSumario = livroV15 && pedido === null;
   const nomeCapa = vendoSumario ? "Sumário" : "Introdução";
   const grupos = useMemo(() => agruparPorSecao(linhas ?? []), [linhas]);
-  const [indiceRecolhido, setIndiceRecolhido] = useState(false);
   const [parteAberta, setParteAberta] = useState<string | null>(null);
   const idPartes = useId();
   const [secoesExpandidas, setSecoesExpandidas] = useState<Map<string, boolean>>(() => new Map());
@@ -470,18 +469,6 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           >
             {buscaAberta ? <IconeFechar /> : <IconeBusca />}
           </button>
-          <button
-            type="button"
-            className="fj-livro-icone fj-livro-so-desktop"
-            aria-label={indiceRecolhido ? "Mostrar índice" : "Esconder índice"}
-            title={indiceRecolhido ? "Mostrar índice" : "Esconder índice"}
-            aria-expanded={!indiceRecolhido}
-            aria-controls="compendio-indice"
-            onClick={() => setIndiceRecolhido(recolhido => !recolhido)}
-            data-testid="compendio-alternar-indice"
-          >
-            {indiceRecolhido ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-          </button>
           {onClose && (
             <button type="button" onClick={onClose} className="fj-fechar fj-livro-fechar" aria-label="Fechar o livro">
               <span className="fj-livro-so-desktop"><Key k="ESC" /> Fechar</span>
@@ -490,7 +477,7 @@ function Livro({ campaignId, inicial, buscaInicial, versao, abrirMochilaNoMercad
           )}
         </CabecalhoCodex>
 
-        <div className={`fj-codex__grade ${indiceAberto ? "fj-livro-grade--indice" : ""} ${indiceRecolhido ? "fj-livro-grade--indice-recolhido" : ""}`}>
+        <div className={`fj-codex__grade ${indiceAberto ? "fj-livro-grade--indice" : ""}`}>
           <button type="button" className="fj-livro-indice-veu" aria-label="Fechar índice" tabIndex={-1} onClick={() => setIndiceAberto(false)} />
           <nav
             ref={indiceRef}

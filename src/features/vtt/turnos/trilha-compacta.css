@@ -311,8 +311,10 @@
 /* O token NÃO cresce no hover: o mapa é a superfície mais varrida do
    VTT, e o nome que acende acima já diz "é este". */
 .rv-token-anel-selecao { transform-box: fill-box; transform-origin: center; animation: rv-token-anel-giro 9s linear infinite; }
+/* Alvo selecionado: o retículo da mira assume o lugar do anel de seleção e gira como ele. */
+.rv-token.is-sel .rv-token-alvo { transform-box: fill-box; transform-origin: center; animation: rv-pulso 1.3s ease-in-out infinite,rv-token-anel-giro 9s linear infinite; }
 @keyframes rv-token-anel-giro { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .rv-token-anel-selecao { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-token-anel-selecao,.rv-token.is-sel .rv-token-alvo { animation: none; } }
 
 /* Composer: fundo, chips e campo copiam a linguagem de superfícies do
    board; envio, visibilidade e anexo continuam os controles existentes. */

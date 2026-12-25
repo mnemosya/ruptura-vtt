@@ -14,7 +14,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, FileText, FileUser, FolderTree, MapPin, MonitorPlay, PanelRightOpen, Send, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, FileUser, FolderOpen, FolderTree, MapPin, MonitorPlay, PanelRightOpen, Search, Send, X, type LucideIcon } from "lucide-react";
 import { BuscaDiretorio } from "./Diretorio";
 import { EsqueletoLista } from "./Estados";
 import { lerDaMesa } from "@/features/vtt/leituras/lerDaMesa";
@@ -205,8 +205,14 @@ export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos, onAbrirFi
       <div className="arq-lista">
         {!carregou ? <EsqueletoLista forma="linha" rotulo="Carregando o arquivo" testId="arquivo-carregando" /> : null}
         {erro ? <p className="arq-aviso" role="alert">{erro}</p> : null}
-        {vazio ? <p className="arq-aviso">{ehNarrador ? "Nada com os jogadores ainda. O que você mostrar, entregar ou tornar público aparece nesta aba." : "Nada por aqui ainda. O que o narrador mostrar, entregar ou tornar público aparece nesta aba."}</p> : null}
-        {carregou && !vazio && busca && !grupos.length ? <p className="arq-aviso">Nada encontrado para “{busca}”.</p> : null}
+        {vazio && !erro ? (
+          <VazioArquivo icone={FolderOpen} titulo={ehNarrador ? "Nada com os jogadores" : "Arquivo vazio"} testId="arquivo-vazio">
+            {ehNarrador ? "O que você mostrar, entregar ou tornar público aparece aqui." : "O que o narrador mostrar, entregar ou tornar público aparece aqui."}
+          </VazioArquivo>
+        ) : null}
+        {carregou && !vazio && busca && !grupos.length ? (
+          <VazioArquivo icone={Search} titulo="Nenhum resultado" testId="arquivo-sem-resultado">Tente buscar por outro nome.</VazioArquivo>
+        ) : null}
         {grupos.map((g) => (
           <Fragment key={g.id}>
             <div className="arq-grupo">
@@ -241,6 +247,21 @@ export function ArquivoTab({ campaignId, ehNarrador, visivel, onNovos, onAbrirFi
       {aberta ? (
         <LeituraArquivo key={aberta.id} pagina={ehNarrador ? { ...aberta, mudou: false } : aberta} paginas={paginas} porId={porId} campaignId={campaignId} onAbrir={(id) => void abrirPagina(id)} onFechar={fechar} />
       ) : null}
+    </div>
+  );
+}
+
+/** O mesmo vazio da aba Personagens (`.rv-pn-personagens-vazio`, em painel.css). */
+function VazioArquivo({ icone: Icone, titulo, testId, children }: { icone: LucideIcon; titulo: string; testId: string; children: ReactNode }) {
+  return (
+    <div className="rv-pn-personagens-vazio" data-testid={testId}>
+      <div className="rv-pn-personagens-vazio-texto" role="status">
+        <span className="rv-pn-personagens-vazio-icone" aria-hidden="true">
+          <Icone size={22} strokeWidth={1.5} />
+        </span>
+        <strong>{titulo}</strong>
+        <p>{children}</p>
+      </div>
     </div>
   );
 }

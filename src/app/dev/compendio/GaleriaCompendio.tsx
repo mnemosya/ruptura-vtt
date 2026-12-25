@@ -6,7 +6,7 @@
  * busca, herói, vizinhos, menu, barra) não é exportada pelo LivroCodex:
  * aqui ela é a marcação dele espelhada, com as mesmas classes.
  */
-import { ChevronLeft, ChevronRight, PanelLeftClose, Search, TableOfContents, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, TableOfContents, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import cidadeVosek from "@content/v12/capas/sylvain-sarrailh-g2-esports.jpg";
 import { oxanium } from "@/styles/oxanium";
@@ -201,7 +201,6 @@ function Cabecalho({ voltar = false, avisoEnvio }: { voltar?: boolean; avisoEnvi
       {avisoEnvio && <span className="fj-mono fj-mono--pequeno fj-mono--am fj-livro-aviso-envio">{avisoEnvio}</span>}
       <input type="search" className={`fj-livro-busca ${aberta ? "fj-livro-busca--aberta" : ""}`} placeholder="Buscar no livro…" aria-label="Buscar no livro" value={busca} onChange={(e) => setBusca(e.target.value)} />
       <button type="button" className="fj-livro-icone fj-livro-so-celular" aria-label="Buscar no livro" onClick={() => setAberta((v) => !v)}>{aberta ? <X /> : <Search />}</button>
-      <button type="button" className="fj-livro-icone fj-livro-so-desktop" aria-label="Esconder índice"><PanelLeftClose /></button>
       <button type="button" className="fj-fechar fj-livro-fechar" aria-label="Fechar o livro">
         <span className="fj-livro-so-desktop"><Key k="ESC" /> Fechar</span>
         <span className="fj-livro-so-celular" aria-hidden="true"><X /></span>

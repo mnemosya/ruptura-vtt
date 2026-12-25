@@ -1832,13 +1832,6 @@
   font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pn-dim);
 }
 
-/* Esqueleto — geometria próxima do conteúdo final, nunca um spinner
-   central solitário. */
-.pn-skel { background: var(--rv-raise); border-radius: var(--rv-r-sm); }
-.pn-skel[data-brilho="true"] { animation: pn-skel 1.2s ease-in-out infinite; }
-@keyframes pn-skel { 0%, 100% { opacity: .5; } 50% { opacity: .85; } }
-@media (prefers-reduced-motion: reduce) { .pn-skel[data-brilho="true"] { animation: none; } }
-
 /* ═══════════════════════ DETALHE ═══════════════════════ */
 
 .rv-pn-detalhe-cab { flex: none; padding: 6px 8px 4px; }
@@ -2635,6 +2628,11 @@ textarea.rv-pn-input.rv-pn-input {
 @media (prefers-reduced-motion: reduce) { .rv-pn-esqueleto-cartao::after { animation: none; } }
 /* Forma "linha" (compêndio): só o texto, faixas mais baixas. */
 .rv-pn-esqueleto[data-forma="linha"] .rv-pn-esqueleto-cartao { height: 34px; padding-left: 14px; }
+/* Cinco faixas em vez de três: o apagar segue até a última. */
+.rv-pn-esqueleto[data-forma="linha"] .rv-pn-esqueleto-cartao:nth-child(2) { opacity: .8; }
+.rv-pn-esqueleto[data-forma="linha"] .rv-pn-esqueleto-cartao:nth-child(3) { opacity: .62; }
+.rv-pn-esqueleto[data-forma="linha"] .rv-pn-esqueleto-cartao:nth-child(4) { opacity: .45; }
+.rv-pn-esqueleto[data-forma="linha"] .rv-pn-esqueleto-cartao:nth-child(5) { opacity: .3; }
 
 /* =====================================================================
    CARD DE MARCADOR (`feed/MarcadorCard.tsx`) — avançou, recuou,

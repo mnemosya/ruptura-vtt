@@ -321,7 +321,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
             <div className="ha-ferr">
               <BuscaHud rotulo="Buscar ação" placeholder="Buscar ação nas três cenas…" busca={busca} onBuscar={setBusca} inputRef={buscaRef} atalho="/" />
               <div className="ha-visao" role="group" aria-label="Visualização">
-                {([["cartao", LayoutGrid, "Cartões"], ["lista", List, "Lista"]] as const).map(([v, Ic, rotulo]) => (
+                {([["lista", List, "Lista"], ["cartao", LayoutGrid, "Cartões"]] as const).map(([v, Ic, rotulo]) => (
                   <button key={v} type="button" aria-pressed={visao === v} aria-label={rotulo} title={rotulo} onClick={() => { setVisao(v); gravarLocal(CHAVE_VISAO, v); }}><Ic size={15} /></button>
                 ))}
               </div>
