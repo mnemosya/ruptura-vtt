@@ -320,6 +320,19 @@ export const GRUPOS_CARDS: Grupo[] = [
           }, { id: "wf3-b" }),
         ],
       },
+      {
+        chave: "contestado",
+        titulo: "Ataque da mesa, com a conta aberta",
+        nota: "O dano entrou sozinho. Em [ + ], a rolagem do ataque e a da defesa.",
+        entradas: [
+          log("attack_damage_applied", {
+            workflowId: "wf-4", danoDireto: true, armaNome: "Cutelo", atacanteNome: "Gravenight", alvoNome: "Natsu", alvoCharacterId: "p9",
+            dadosAtaque: [4], parcelasAtaque: [{ nome: "Corpo", valor: 1 }, { nome: "Balística", valor: 3 }], modificadorAtaque: -1, totalAtaque: 7,
+            defesaNome: "Esquivar", dadosDefesa: [3], parcelasDefesa: [{ nome: "Corpo", valor: 1 }, { nome: "Reflexos", valor: 1 }], modificadorDefesa: 0, totalDefesa: 5,
+            acertou: true, margem: 2, dano: 5, danoTipo: "cortante", regiao: "cabeca", danoAplicado: true, pvAntes: 18, pvDepois: 13,
+          }),
+        ],
+      },
     ],
   },
   {

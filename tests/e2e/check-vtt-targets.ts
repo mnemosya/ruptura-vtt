@@ -103,8 +103,7 @@ try {
   console.log("ok - janela não bloqueia mapa; target marcado com janela aberta habilita confirmar");
   await painel.getByRole("button", { name: "Confirmar ataque" }).click();
   await painel.waitFor({ state: "detached", timeout: 15000 });
-  await n.page.getByTestId("console-painel-rolagem").waitFor({ timeout: 15000 });
-  console.log("ok - confirmação fecha a janela de ação e deixa apenas a rolagem");
+  console.log("ok - confirmação fecha a janela de ação e já rola");
   await esperar(async () => {
     const r = await admin.from("table_logs").select("payload").eq("campaign_id", campanha).eq("type", "action_used");
     return r.data?.some(t => t.payload.alvoTokenId === alvo && t.payload.actorTokenId === ator) ?? false;

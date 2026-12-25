@@ -544,7 +544,6 @@ export function PainelVtt({
       <ChatTab
         visivel={aberto && abaAtiva === "chat"}
         personagemDoTokenSelecionado={personagemDoTokenSelecionado}
-        onFocarToken={onFocarToken}
         onAbrirFicha={abrirConsole}
         imagemParaAnexar={imagemParaAnexar}
         fixtureVisual={fixtureVisual?.chat}

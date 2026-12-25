@@ -244,7 +244,10 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
         ? raw.ocultavel
         : undefined,
     usesAmmunition: typeof estatisticas?.municao_max === "number",
-    municaoMax: typeof estatisticas?.municao_max === "number" ? estatisticas.municao_max : null,
+    // Arco de Rajada comporta uma flecha pronta por disparo ("1 flecha por disparo" chega como 1).
+    municaoMax: typeof estatisticas?.municao_max !== "number" ? null
+      : estatisticas.municao_compativel === "flecha_simples" && typeof estatisticas.rajada_x === "number" ? Math.max(estatisticas.municao_max, estatisticas.rajada_x)
+      : estatisticas.municao_max,
     municaoCompativelSlug: typeof estatisticas?.municao_compativel === "string" ? estatisticas.municao_compativel : null,
     slotsRunaMax: typeof estatisticas?.slots_runa_max === "number" ? estatisticas.slots_runa_max : null,
     mitMax: typeof estatisticas?.mit_base === "number" ? estatisticas.mit_base : null,

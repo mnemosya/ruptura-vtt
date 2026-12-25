@@ -6,6 +6,8 @@ export interface AlvoAcaoToken {
   /** Rosto do cartão do alvo: o retrato do token, ou a sigla sem ele. */
   retrato?: string | null;
   sigla?: string;
+  /** Metros de cada token que eu controlo até este alvo, pelo id do token. */
+  distancias?: Record<string, number>;
 }
 export type CategoriaAcaoToken = "atacar" | "conjurar" | "item";
 export interface PedidoAcaoToken {

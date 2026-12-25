@@ -90,6 +90,12 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     nome: string;
     visibilidade: "public" | "gm";
     penalidadeAlcance?: number;
+    /** –1 da Rajada, quando a distância ou a arma não dispensa. */
+    penalidadeRajada?: number;
+    /** Rola sozinha com esta força (0–1), sem abrir a janela: o Confirmar já foi o gesto de rolar. */
+    forca?: number;
+    /** Janela aberta pelo ajuste: cobra PA e munição na hora de rolar. Lançar erro cancela a rolagem. */
+    antesDeRolar?: () => Promise<void>;
     /** Disparo ou arremesso (névoa pesa); `false` = corpo a corpo. */
     aDistancia?: boolean;
     /**
@@ -180,12 +186,22 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
   );
   const modVisibilidade = linhasVisibilidade.reduce((s, l) => s + (semMarca.has(l.marca) ? 0 : l.valor ?? 0), 0);
 
+  const penalidadeDoAtaque = (acaoToken?.penalidadeAlcance ?? 0) + (acaoToken?.penalidadeRajada ?? 0);
+
   const doRoll = useCallback(async (forca: number) => {
     if (rolando || !rolarNaMesa || (acaoToken && resultado)) return;
     setRolando(true);
     setLanded(false);
     setResultado(null);
     setErroRolagem(null);
+    if (acaoToken?.antesDeRolar) {
+      try { await acaoToken.antesDeRolar(); }
+      catch (e) {
+        setErroRolagem(e instanceof Error ? e.message : "Não foi possível executar a ação.");
+        setRolando(false);
+        return;
+      }
+    }
 
     // A física primeiro: as faces do teste são as que os corpos
     // mostrarem quando pararem — nunca sorteadas antes.
@@ -226,7 +242,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const pedidoTeste: Parameters<ConsoleApi["rolarTeste"]>[0] = {
       atributoId: atributoId as keyof CharacterAttributes,
       periciaId: periciaId === SEM_PERICIA ? null : periciaId,
-      modificador: mods + modVisibilidade + (info?.penalidade ?? 0) + (acaoToken?.penalidadeAlcance ?? 0),
+      modificador: mods + modVisibilidade + (info?.penalidade ?? 0) + penalidadeDoAtaque,
       cd: cdNum != null && Number.isFinite(cdNum) ? cdNum : null,
       dados,
       dadoSobrecarga,
@@ -262,7 +278,16 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     setRolando(false);
     setLanded(true);
     setTimeout(() => setLanded(false), 500);
-  }, [api, atributoId, brecha, cdInput, facesDoTeste, mods, modVisibilidade, periciaId, podeBrecha, prefill, quantidadeDados, rolando, rolarNaMesa, testeColapso, visibilidade, acaoToken, resultado, nomeDefesa, rolaSobrecarga]);
+  }, [api, atributoId, brecha, cdInput, facesDoTeste, mods, modVisibilidade, periciaId, podeBrecha, prefill, quantidadeDados, rolando, rolarNaMesa, testeColapso, visibilidade, acaoToken, penalidadeDoAtaque, resultado, nomeDefesa, rolaSobrecarga]);
+
+  // Sem mesa para os dados caírem, a janela aparece como sempre.
+  const automatica = acaoToken?.forca != null && !!rolarNaMesa;
+  const jaRolou = useRef(false);
+  useEffect(() => {
+    if (!automatica || jaRolou.current) return;
+    jaRolou.current = true;
+    void doRoll(acaoToken!.forca!);
+  }, [automatica, acaoToken, doRoll]);
 
   /* Rolagem de uma AÇÃO DO TOKEN (depois de confirmar o ataque) fecha
      só pelo X: fechar no clique fora derrubava a rolagem quando a pessoa
@@ -287,6 +312,8 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const t = setTimeout(onFechar, 400);
     return () => clearTimeout(t);
   }, [estiloFicha, testeColapso, foraDaMesa, resultado, onFechar]);
+
+  if (automatica) return null;
 
   // Linha de modo da janela: só o teste decisivo de Colapso usa.
   const modo = "colapso · teste decisivo · maior d8";
@@ -334,7 +361,7 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
     const reacoesMax = api.derivados.reacoes_por_rodada ?? 0;
     const restantes = Math.max(0, reacoesMax - (api.character.estado_jogo?.reacoes_usadas ?? 0));
     const penalidade = defesaTipo && restantes === 0 ? (api.character.estado_jogo?.defesas_sem_reacao ?? 0) + 1 : 0;
-    const total = valorAtributo + valorPericia + modVisibilidade + mods - penalidade;
+    const total = valorAtributo + valorPericia + modVisibilidade + mods + penalidadeDoAtaque - penalidade;
     const cdNum = cdInput.trim() === "" ? null : Number.parseInt(cdInput, 10);
     const cd = cdNum != null && Number.isFinite(cdNum) && cdNum > 0 ? cdNum : null;
     const corColapso = api.character.colapso?.tipo === "pe" || atributoId === "mente" ? "pe" : "pv";
@@ -351,6 +378,8 @@ export function PainelRolagem({ api, prefill, onFechar, acaoToken }: {
       ...(pericia ? [{ rotulo: pericia.nome, valor: sinal(valorPericia) }] : []),
       ...(penalidade ? [{ rotulo: "Sem reação", valor: String(penalidade), cor: "var(--hx-perigo)", menos: true }] : []),
       ...(modVisibilidade ? [{ rotulo: "Visibilidade", valor: String(Math.abs(modVisibilidade)), menos: modVisibilidade < 0 }] : []),
+      ...(acaoToken?.penalidadeAlcance ? [{ rotulo: "Alcance", valor: String(Math.abs(acaoToken.penalidadeAlcance)), menos: true }] : []),
+      ...(acaoToken?.penalidadeRajada ? [{ rotulo: "Rajada", valor: String(Math.abs(acaoToken.penalidadeRajada)), menos: true }] : []),
       ...(mods ? [{ rotulo: "Mod.", valor: String(Math.abs(mods)), menos: mods < 0 }] : []),
     ];
     // Atributos que valem para a perícia: o principal e os alternativos da regra.

@@ -56,6 +56,8 @@ export interface CartaoBaseProps {
   /** Conteúdo recolhível. Quando ausente, o controle de expandir não aparece. */
   detalhes?: ReactNode;
   rotuloDetalhes?: string;
+  /** O card desenha o próprio `[ + ]` (no ataque, ao lado do resultado). */
+  botaoProprio?: boolean;
   expandido?: boolean;
   onAlternarExpandido?: () => void;
   /** Entrada ainda não confirmada pelo servidor. */
@@ -102,6 +104,7 @@ export function CartaoBase({
   acoes,
   detalhes,
   rotuloDetalhes = "Detalhes",
+  botaoProprio = false,
   expandido,
   onAlternarExpandido,
   pendente,
@@ -161,10 +164,10 @@ export function CartaoBase({
             <div className="pn-cartao-detalhes" data-testid="painel-cartao-detalhes">{detalhes}</div>
           )}
 
-          {(acoes || temDetalhes) && (
+          {(acoes || (temDetalhes && !botaoProprio)) && (
             <div className="pn-cartao-acoes">
               {acoes}
-              {temDetalhes && (
+              {temDetalhes && !botaoProprio && (
                 <button
                   type="button"
                   className="pn-cartao-expandir"

@@ -125,6 +125,11 @@ import {
   ALJAVA_ITEM_SLUG,
   getAttackWeaponCandidates,
   resolveAttackDetails,
+  disparosPossiveis,
+  efeitoDaRajada,
+  municaoParaAtaque,
+  municaoPorDisparo,
+  perfilDaRajada,
   castSpell,
   rollSpellDamage,
   getSpellDamageEffect,
@@ -3428,6 +3433,10 @@ export default function CharacterSheetClient({
           // servidor); o que não pode é ela reescrever a tela.
           if (selo !== seloGravacaoRef.current || gravacaoPendenteRef.current) continue;
           lastSyncedCharacterRef.current = record.payload;
+          // A ficha mudou enquanto esta gravação ia e voltava, e o autosave
+          // dessa mudança ainda está nos 400ms de espera: repor o que foi
+          // enviado apagaria a mudança. O timer dela continua valendo.
+          if (characterRef.current !== alvo.personagem && JSON.stringify(characterRef.current) !== JSON.stringify(alvo.personagem)) continue;
           characterRef.current = record.payload;
           setCharacter(record.payload);
           setSaveState("saved");
@@ -3664,7 +3673,7 @@ export default function CharacterSheetClient({
     if (saindoDaEvolucao) void persistEvolucao(characterRef.current);
   }
 
-  async function handleUseAction(actionId: string, armaId?: string | null, contexto?: ContextoAcaoToken, opcaoInteracao?: string) {
+  async function handleUseAction(actionId: string, armaId?: string | null, contexto?: ContextoAcaoToken, opcaoInteracao?: string, disparos = 1) {
     const nowMs = Date.now();
     const lastExecution = lastActionExecutionRef.current;
     if (
@@ -3702,7 +3711,7 @@ export default function CharacterSheetClient({
 
     // Fase 4 (v0.59) / checkpoint pós-v0.50 (Atacar ligado às armas):
     // detecta pelo efeito "resolver_ataque" no payload da ação — sem
-    // automatizar Rajada/Dispersão, alvo, distância, MIT/PD ou crítico.
+    // automatizar Dispersão, MIT/PD ou crítico.
     const temEfeitoAtaque = Array.isArray(
       (actionContent.payload_automacao as Record<string, unknown> | undefined)?.efeitos,
     ) && ((actionContent.payload_automacao as Record<string, unknown>).efeitos as unknown[]).some(
@@ -3718,11 +3727,12 @@ export default function CharacterSheetClient({
     const attackWeaponModel: ItemContent | null = attackWeaponInstance
       ? itemsIniciais.find((m) => m.slug === attackWeaponInstance.itemSlug) ?? null
       : null;
+    const municaoDoAtaque = disparos * municaoPorDisparo(attackWeaponModel);
 
     if (temEfeitoAtaque && attackWeaponModel?.usesAmmunition && attackWeaponInstanceId) {
-      const bloqueio = checkAttackAmmoBlock(currentCharacter, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId });
+      const bloqueio = checkAttackAmmoBlock(currentCharacter, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId, quantidade: municaoDoAtaque });
       const bloqueioMensagem: Record<string, string> = {
-        sem_municao: "Arma sem munição. Recarregue antes de atacar.",
+        sem_municao: "Munição insuficiente. Recarregue antes de atacar.",
         aljava_nao_selecionada: "Selecione qual Aljava este arco usa antes de atacar.",
         flecha_nao_selecionada: "Selecione o tipo de flecha na aljava antes de atacar.",
         flecha_sem_estoque: "Flecha selecionada sem estoque na aljava. Escolha outra ou recarregue.",
@@ -3755,7 +3765,8 @@ export default function CharacterSheetClient({
 
     let attackLogFields: Record<string, unknown> = {};
     if (temEfeitoAtaque) {
-      const resolved = resolveAttackDetails(characterRef.current, actionContent, attackWeaponModel, attackWeaponInstance?.modoAtaqueEscolhido);
+      const rajada = efeitoDaRajada(perfilDaRajada(attackWeaponModel, attackWeaponInstance?.modoAtaqueEscolhido), disparos, contexto?.distanciaMetros);
+      const resolved = resolveAttackDetails(characterRef.current, actionContent, attackWeaponModel, attackWeaponInstance?.modoAtaqueEscolhido, { disparos, bonusPorDisparo: rajada.bonusPorDisparo });
 
       let ammoConsumed = false;
       let ammoBefore: number | null = null;
@@ -3765,7 +3776,7 @@ export default function CharacterSheetClient({
       let arrowType: string | null = null;
 
       if (attackWeaponModel?.usesAmmunition && attackWeaponInstanceId) {
-        const afterAttack = consumeAttackAmmo(characterRef.current, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId });
+        const afterAttack = consumeAttackAmmo(characterRef.current, itemsIniciais, { weaponInstanceId: attackWeaponInstanceId, quantidade: municaoDoAtaque });
         if (afterAttack.consumedFromInstanceId) {
           const beforeInst = (currentCharacter.inventario ?? []).find((i) => i.id === afterAttack.consumedFromInstanceId);
           characterRef.current = afterAttack.character;
@@ -3802,6 +3813,7 @@ export default function CharacterSheetClient({
         damageType: resolved.tipoDano,
         damageSubtype: resolved.subtipoDano,
         damageStructured: resolved.danoEstruturado,
+        disparos,
         ammoConsumed,
         ammoBefore,
         ammoAfter,
@@ -3855,7 +3867,7 @@ export default function CharacterSheetClient({
         : "";
       addLogEntry(
         "acao_combate",
-        `Ataque: ${attackLogFields.weaponName} — perícia ${attackLogFields.attackSkill ?? "?"}, dano-base ${danoTexto}${municaoTexto}.`,
+        `Ataque: ${attackLogFields.weaponName}${disparos > 1 ? ` (rajada de ${disparos})` : ""} — perícia ${attackLogFields.attackSkill ?? "?"}, dano-base ${danoTexto}${municaoTexto}.`,
       );
     }
 
@@ -4072,6 +4084,11 @@ export default function CharacterSheetClient({
     nome: string;
     visibilidade: "public" | "gm";
     penalidadeAlcance?: number;
+    penalidadeRajada?: number;
+    forca?: number;
+    antesDeRolar?: () => Promise<void>;
+    /** Ajuste fechado antes de rolar não gastou nada: volta para a janela Atacar. */
+    recibo: { pago: boolean };
     aDistancia?: boolean;
     onRolado?: (entrada: { atributoId: string; periciaId: string | null; modificador: number; dados: number[] }) => void;
   } | null>(null);
@@ -4582,8 +4599,12 @@ export default function CharacterSheetClient({
       const acao = actionConsoleItems.find(a => a.id === attackActionContent.id);
       opcoes = attackWeaponCandidates.map(c => {
         const modelo = itemsIniciais.find(i => i.slug === c.itemSlug) ?? null;
-        const resolucao = resolveAttackDetails(character, attackActionContent, modelo, character.inventario?.find(i => i.id === c.instanceId)?.modoAtaqueEscolhido);
-        const municao = c.instanceId && modelo?.usesAmmunition ? checkAttackAmmoBlock(character, itemsIniciais, { weaponInstanceId: c.instanceId }) : null;
+        const instancia = character.inventario?.find(i => i.id === c.instanceId);
+        const resolucao = resolveAttackDetails(character, attackActionContent, modelo, instancia?.modoAtaqueEscolhido);
+        const porDisparo = municaoPorDisparo(modelo);
+        const municao = c.instanceId && modelo?.usesAmmunition ? checkAttackAmmoBlock(character, itemsIniciais, { weaponInstanceId: c.instanceId, quantidade: porDisparo }) : null;
+        const perfilRajada = perfilDaRajada(modelo, instancia?.modoAtaqueEscolhido);
+        const municaoAtual = c.instanceId && modelo?.usesAmmunition ? municaoParaAtaque(character, itemsIniciais, c.instanceId) : null;
         return { id: c.instanceId ?? "__desarmado__", nome: c.nome, custo: acao?.custoLabel ?? "Custo indisponível", aviso: acao?.warning, alvo: "obrigatorio", pericia: resolucao.skill,
           fatos: [{ rotulo: "Dano-base", valor: resolucao.danoBase ?? "—" }, { rotulo: "Perícia", valor: regras?.pericias.find(p => p.id === resolucao.skill)?.nome ?? resolucao.skill ?? "—" }],
           recarga: (() => {
@@ -4595,8 +4616,15 @@ export default function CharacterSheetClient({
           visual: { tipo: "arma", nome: c.nome, categoria: modelo?.categoria ?? "arma", dano: resolucao.danoBase ?? null,
             pericia: regras?.pericias.find(p => p.id === resolucao.skill)?.nome ?? resolucao.skill ?? null,
             pa: ((n) => Number.isNaN(n) ? null : n)(Number.parseInt(acao?.custoLabel ?? "", 10)) },
-          detalhe: "Após confirmar, abre a rolagem. Com alvo, o ataque segue no chat: o alvo defende, você escolhe a região pela margem e o narrador aplica o dano.",
-          bloqueio: !acao?.enabled ? acao?.disabledReason ?? "Ação indisponível." : municao === "sem_municao" ? "Arma descarregada. Recarregue antes de atacar." : municao ? "Munição indisponível; confira arma e aljava na ficha." : !resolucao.skill ? "Perícia de ataque não definida no catálogo." : null };
+          rajada: perfilRajada ? {
+            max: perfilRajada.max, possiveis: disparosPossiveis(perfilRajada.max, municaoAtual, porDisparo), municao: municaoAtual, porDisparo,
+            resolver: (disparos, distancia) => {
+              const efeito = efeitoDaRajada(perfilRajada, disparos, distancia);
+              return { ...efeito, dano: resolveAttackDetails(character, attackActionContent, modelo, instancia?.modoAtaqueEscolhido, { disparos, bonusPorDisparo: efeito.bonusPorDisparo }).danoBase };
+            },
+          } : undefined,
+          detalhe: "Confirmar já rola o ataque. Com alvo, o ataque segue no chat: o alvo defende, você escolhe a região pela margem e o narrador aplica o dano.",
+          bloqueio: !acao?.enabled ? acao?.disabledReason ?? "Ação indisponível." : municao === "sem_municao" ? (municaoAtual ? "Munição insuficiente para um disparo." : "Arma descarregada. Recarregue antes de atacar.") : municao ? "Munição indisponível; confira arma e aljava na ficha." : !resolucao.skill ? "Perícia de ataque não definida no catálogo." : null };
       });
     } else if (acaoToken.categoria === "conjurar") {
       opcoes = spellsIniciais.filter(s => s.status === "published" && isSpellLearned(character, s.slug)).map(s => {
@@ -4625,7 +4653,7 @@ export default function CharacterSheetClient({
           bloqueio: i.quantidade <= 0 ? "Sem estoque." : preview.blockedReason } satisfies OpcaoAcaoToken];
       });
     }
-    const executar = async (opcao: OpcaoAcaoToken, alvoId: string | null) => {
+    const executar = async (opcao: OpcaoAcaoToken, alvoId: string | null, disparos = 1, rolagem: { forca: number } | "ajustar" = "ajustar") => {
       const r = await contextoAcaoTokenAction(acaoToken.tokenId, alvoId);
       if (!r.ok || !r.dados) throw new Error(r.erro ?? "Contexto indisponível.");
       if (r.dados.actorCharacterId !== characterId || r.dados.campaignId !== selectedCampaignId) throw new Error("O personagem mudou. Reabra as ações do token.");
@@ -4636,15 +4664,24 @@ export default function CharacterSheetClient({
         const arma=weaponInst ? catalogoItens.get(weaponInst.itemSlug) ?? null : null;
         const range=r.dados.distanciaMetros != null ? weaponRangeAt(arma,r.dados.distanciaMetros,weaponInst?.modoAtaqueEscolhido) : null;
         if(range && !range.allowed) throw new Error(`Alvo fora do alcance (${range.maximum} m).`);
-        const ok = await handleUseAction(attackActionContent.id, opcao.id === "__desarmado__" ? null : opcao.id, r.dados);
-        if (!ok) throw new Error("Ataque bloqueado. Confira PA, condições e munição.");
         const ctx = r.dados;
+        const recibo = { pago: false };
+        // PA e munição saem uma vez só, junto da rolagem que pagam.
+        const pagar = async () => {
+          if (recibo.pago) return;
+          if (!await handleUseAction(attackActionContent.id, opcao.id === "__desarmado__" ? null : opcao.id, ctx, undefined, disparos)) throw new Error("Ataque bloqueado. Confira PA, condições e munição.");
+          recibo.pago = true;
+        };
+        if (rolagem !== "ajustar") await pagar();
         const desarmado = opcao.id === "__desarmado__" ? resolveAttackDetails(antes, attackActionContent, null) : null;
         if (opcao.pericia) setRolagemToken({
           pericia: opcao.pericia,
+          recibo,
+          ...(rolagem === "ajustar" ? { antesDeRolar: pagar } : { forca: rolagem.forca }),
           penalidadeAlcance: range?.penalty ?? 0,
+          penalidadeRajada: efeitoDaRajada(perfilDaRajada(arma, weaponInst?.modoAtaqueEscolhido), disparos, r.dados.distanciaMetros).penalidade,
           aDistancia: !!arma && !ataqueCorpoACorpo(arma, weaponInst?.modoAtaqueEscolhido),
-          nome: `Atacar · ${opcao.nome}${ctx.alvoNome ? ` → ${ctx.alvoNome}` : ""}`,
+          nome: `${disparos > 1 ? `Rajada de ${disparos}` : "Atacar"} · ${opcao.nome}${ctx.alvoNome ? ` → ${ctx.alvoNome}` : ""}`,
           visibilidade: ctx.logVisibility,
           // Com alvo, a rolagem abre o ATAQUE CONTESTADO no chat: a
           // defesa, a região (pela margem) e o dano seguem no cartão.
@@ -4655,11 +4692,13 @@ export default function CharacterSheetClient({
               alvoTokenId: ctx.alvoTokenId!,
               armaInstanceId: opcao.id === "__desarmado__" ? null : opcao.id,
               armaNome: opcao.nome,
+              disparos,
               ...entrada,
               desarmado: desarmado ? { danoFormula: desarmado.danoBase, tipoDano: desarmado.tipoDano, subtipoDano: desarmado.subtipoDano } : null,
             }).then((d) => { if (!d.ok) addLogEntry("recurso", `Ataque não registrado na mesa: ${d.erro ?? "erro desconhecido"}.`); });
           } : undefined,
         });
+        return;
       } else if (acaoToken.categoria === "conjurar") await handleCastSpell(opcao.id, r.dados);
       else if (r.dados.alvoCharacterId && r.dados.alvoCharacterId !== characterId && r.dados.alvoTokenId) {
         // O jogador não grava a ficha de outro: o banco aplica no aliado e consome aqui.
@@ -4691,11 +4730,11 @@ export default function CharacterSheetClient({
     return <>
       <PainelAcaoToken key={`${acaoToken.tokenId}:${acaoToken.categoria}`} pedido={acaoToken} nome={character.nome} opcoes={opcoes} alvos={alvosNoMapa}
         erroCatalogo={acaoToken.categoria === "atacar" ? combatActionsError : acaoToken.categoria === "conjurar" ? spellsError : itemsError}
-        erroGravacao={consoleApi.erro} onExecutar={executar}
+        erroGravacao={consoleApi.erro} onExecutar={executar} oculto={!!rolagemToken}
         onRecarregar={acaoToken.categoria === "atacar" ? (opcaoId, fonteId) => recarregarDaFonteEscolhida(opcaoId, fonteId) : undefined}
         onConcluir={() => { if (acaoToken.categoria !== "atacar") consoleCloseOverride?.(); }}
         onFechar={() => { setRolagemToken(null); consoleCloseOverride?.(); }} />
-      {rolagemToken && <PainelRolagem api={consoleApi} prefill={{ tipo: "pericia", periciaId: rolagemToken.pericia }} acaoToken={rolagemToken} onFechar={() => { setRolagemToken(null); consoleCloseOverride?.(); }} />}
+      {rolagemToken && <PainelRolagem api={consoleApi} prefill={{ tipo: "pericia", periciaId: rolagemToken.pericia }} acaoToken={rolagemToken} onFechar={() => { setRolagemToken(null); if (rolagemToken.recibo.pago) consoleCloseOverride?.(); }} />}
     </>;
   }
 

@@ -45,9 +45,9 @@ export interface AcoesFeed {
   /** Aplicação de dano de um ataque — server-side e idempotente. */
   onAplicarDano: (cartaoId: string) => void;
   aplicandoId: string | null;
+  /** Ataques cujo dano está entrando sozinho agora. */
+  avancandoIds?: ReadonlySet<string>;
   errosPorCartao: Record<string, string>;
-  /** Ação EXPLÍCITA de centralizar a câmera num token (a única exceção ao invariante de não mexer na cena). */
-  onFocarToken?: (tokenId: string) => void;
   podeAplicarDano: boolean;
   onAbrirBandeja?: () => void;
   /** Ataque contestado — defesa (quem controla o alvo ou o narrador) e região (quem atacou). */
@@ -58,6 +58,10 @@ export interface AcoesFeed {
   /** Personagens que esta conta controla — decide quem vê cada passo. */
   meusPersonagens?: readonly string[];
   ehNarrador?: boolean;
+  /** Narrador: devolver o dano aplicado, ou aplicá-lo de novo. */
+  onDesfazerDano?: (cartao: import("./contratos").CartaoAtaque) => void;
+  /** Decisão de classe dentro do ataque (a vez de quem reage, ou Marcar Ponto Fraco). */
+  montarDecisao?: (cartao: import("./contratos").CartaoAtaque) => React.ReactNode;
   montarHabilidades?: (cartao: CartaoFeed) => React.ReactNode;
   /** Troca pelo Dado de Sobrecarga num card de rolagem. */
   onUsarSobrecarga?: (cartaoId: string) => void;
@@ -129,11 +133,12 @@ export function EntradaFeed({
           onAlternar={alternar}
           visibilidade={vis}
           podeAplicar={acoes.podeAplicarDano}
-          aplicando={acoes.aplicandoId === cartao.id}
+          aplicando={acoes.aplicandoId === cartao.id || !!acoes.avancandoIds?.has(cartao.id)}
           erro={acoes.errosPorCartao[cartao.id] ?? null}
           onAplicarDano={() => acoes.onAplicarDano(cartao.id)}
+          onDesfazerDano={acoes.onDesfazerDano ? () => acoes.onDesfazerDano!(cartao) : undefined}
+          decisao={acoes.montarDecisao?.(cartao)}
           habilidade={acoes.montarHabilidades?.(cartao)}
-          onFocarAlvo={acoes.onFocarToken}
           podeDefender={!!acoes.ehNarrador || (!!cartao.alvoCharacterId && !!acoes.meusPersonagens?.includes(cartao.alvoCharacterId))}
           podeInformarDefesa={!!acoes.ehNarrador}
           podeEscolherRegiao={!!acoes.ehNarrador || (!!cartao.atacanteCharacterId && !!acoes.meusPersonagens?.includes(cartao.atacanteCharacterId))}

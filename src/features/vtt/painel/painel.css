@@ -1206,7 +1206,6 @@
 /* Passo do ataque e aviso de erro são blocos inteiros: lado a lado, um espremia o outro. */
 .rv-pn-chat .pn-cartao-acoes:has(> .pn-ataque-passo) { flex-direction:column; }
 .rv-pn-chat .pn-cartao-acoes:has(> .pn-ataque-passo) > * { flex:none; }
-.rv-pn-chat .pn-cartao-acoes:has(> .pn-ataque-passo) > .pn-cartao-expandir { align-self:flex-end; }
 .rv-pn-chat .pn-cartao-expandir { width:auto; height:auto; padding:4px 2px; border:0; color:var(--rv-ink-faint); font:10px var(--font-mono),monospace; transform:none!important; }
 /* Largura/estilo em LONGHAND: `border-top: 1px solid` é atalho, e
    atalho sem cor devolve `border-*-color` pro `currentColor`, apagando
@@ -2803,7 +2802,53 @@ textarea.rv-pn-input.rv-pn-input {
 .rv-pn-chat .pn-chat-ataque-resultado small { color: #7f95b3; font: 10px var(--font-mono), monospace; }
 .rv-pn-chat .pn-cartao[data-kind="ataque"]:is([data-estado="aguardando_defesa"],[data-estado="aguardando_alvo"]) .pn-chat-ataque-resultado > strong { color: #ff6b7d; }
 .rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-chat-ataque-dano { display: none; }
-.rv-pn-chat .pn-chat-focar { align-self: flex-start; border: 0; padding: 0; background: transparent; color: #00d4ff; font: 700 10px var(--font-oxanium), Oxanium, sans-serif; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+/* Ataque: o card pede decisão no meio da luta, então o texto é maior, os
+   botões são altos e de canto reto, e o resultado respira antes da ação. */
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-cartao-corpo { gap: 14px; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-cartao-acoes:not(:empty) { margin-top: 12px; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-ataque-passo { gap: 12px; }
+.rv-pn-chat .pn-chat-ataque-resultado > span { gap: 6px; }
+.rv-pn-chat .pn-chat-ataque-abrir { position: relative; flex: none; align-self: flex-start; margin-left: auto; padding: 0; color: #7f95b3; font-size: 12px; line-height: 18px; white-space: nowrap; }
+/* Área de toque maior que o texto, sem empurrar a linha. */
+.rv-pn-chat .pn-chat-ataque-abrir::after { content: ""; position: absolute; inset: -10px -8px; }
+.rv-pn-chat .pn-chat-ataque-resultado b { font-size: 14px; }
+.rv-pn-chat .pn-chat-ataque-resultado small { font-size: 12px; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-classe-efeitos { padding-inline-start: 12px; font-size: 12.5px; line-height: 1.55; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-btn { min-height: 44px; padding: 0 18px; border-radius: 0; clip-path: none; font-size: 13px; letter-spacing: .06em; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-btn:not([data-primario]) { color: #a9bdd3; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-faixa { align-items: center; min-height: 48px; padding: 10px 16px; gap: 10px; }
+/* Número à esquerda, o que aconteceu à direita. `text-box` centraliza pela
+   altura das maiúsculas: as duas fontes têm respiros diferentes na linha. */
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-faixa-valor { font-size: 18px; text-box: trim-both cap alphabetic; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-faixa-antes { color: #7f95b3; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-faixa-rotulo { overflow: visible; font-size: 12px; line-height: 1; text-align: right; text-box: trim-both cap alphabetic; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-ataque-passo-rot { font-size: 12px; letter-spacing: .08em; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-ataque-regiao { min-height: 42px; font-size: 14px; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-ataque-previa > div { align-items: center; padding: 10px 0; font-size: 15px; }
+.rv-pn-chat .pn-cartao[data-kind="ataque"] .pn-ataque-previa dt { font-size: 12px; letter-spacing: .06em; }
+/* A conta por trás do resultado: ataque e defesa na mesma grade. */
+.pn-ataque-conta { display: flex; flex-direction: column; margin: 0; }
+.pn-ataque-conta > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 12px; padding: 9px 0; }
+.pn-ataque-conta > div + div { border-top: 1px solid var(--pn-line-hair); }
+.pn-ataque-conta dt { color: #7f95b3; font: 12px var(--font-mono), monospace; letter-spacing: .06em; text-transform: uppercase; }
+.pn-ataque-conta dd { margin: 0; }
+.pn-ataque-conta-partes > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pn-ataque-conta-partes svg { width: 15px; height: 15px; }
+.pn-ataque-conta-partes { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; color: #7f95b3; font: 14px var(--font-corpo), sans-serif; }
+.pn-ataque-conta-partes b { color: #cfeff4; font-weight: 600; }
+.pn-ataque-conta dt { grid-column: 1; }
+.pn-ataque-conta > div:has(.pn-ataque-conta-partes) { grid-template-rows: auto auto; }
+.pn-ataque-conta-total { grid-area: 1 / 2 / -1 / 3; color: #cfeff4; font: 700 16px/1 var(--font-corpo), sans-serif; font-variant-numeric: tabular-nums; }
+.pn-ataque-decisao { display: flex; flex-direction: column; gap: 12px; }
+.pn-ataque-decisao-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pn-ataque-decisao-cab strong { color: var(--rv-cy); font: 700 14px var(--font-oxanium), Oxanium, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.pn-ataque-decisao-cab span { color: #7f95b3; font: 12px var(--font-mono), monospace; white-space: nowrap; }
+.pn-ataque-decisao-texto { margin: 0; color: #cfeff4; font: 15px/1.5 var(--font-corpo), sans-serif; }
+.pn-ataque-previa-usando dd { color: var(--rv-cy); font-weight: 700; }
+.pn-ataque-botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+/* O secundário só cresce quando cai sozinho para a linha de baixo. */
+.pn-ataque-botoes .pn-btn { flex: 1 0 auto; width: auto; white-space: nowrap; }
+.pn-ataque-botoes .pn-btn[data-primario="true"] { flex: 999 1 0; }
 .rv-pn-chat .pn-chat-ataque-etapas { display: flex; gap: 3px; }
 .rv-pn-chat .pn-chat-ataque-etapas > span { flex: 1; height: 2px; background: rgba(127,149,179,.3); }
 .rv-pn-chat .pn-chat-ataque-etapas > span[data-ativo="true"] { background: var(--pn-a); }

@@ -917,7 +917,8 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
    * deste botão divergiria no primeiro ajuste de comportamento.
    */
   /** "ficha" = pele da janela de rolagem da aba Personagem (`.pf-rolar`). */
-  variante?: "classica" | "f" | "ficha";
+  /** "acao" = o Confirmar da janela de ação do token (`.pa-confirmar`). */
+  variante?: "classica" | "f" | "ficha" | "acao";
 }) {
   const [carga, setCarga] = useState(0);
   const [carregando, setCarregando] = useState(false);
@@ -1069,7 +1070,7 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         ? { color: "#08111c", background: sobre ? "#cfeff4" : fundoOcioso, border: `1px solid ${sobre ? "#cfeff4" : ACCENTS.cyan.hex}` }
         : { color: ACCENTS.cyan.hex, background: fundoOcioso, border: `1px solid ${ACCENTS.cyan.hex}88` };
   const rotulo = carregando ? "Solte para lançar!" : label;
-  const ehF = variante === "f" || variante === "ficha";
+  const ehF = variante !== "classica";
   // Pele F: o idle/hover/desabilitado vêm da folha (`jf-prim`); inline
   // só o que é dinâmico — a cor e o brilho da carga.
   const estiloBotao: CSSProperties = ehF
@@ -1093,8 +1094,8 @@ export function RollButton({ label, solid = true, disabled = false, onRoll, onCh
         // Chanfro maior que o padrão dos controles (7px): é o botão principal.
         ["--rv-notch" as string]: "12px",
       };
-  const classeBotao = variante === "ficha"
-    ? `pf-rolar${noMaximo ? " rup-charge-shake" : ""}`
+  const classeBotao = variante === "ficha" || variante === "acao"
+    ? `${variante === "ficha" ? "pf-rolar" : "pa-confirmar"}${noMaximo ? " rup-charge-shake" : ""}`
     : ehF
     ? `jf-prim${carregando ? " is-carga" : ""}${noMaximo ? " rup-charge-shake" : ""}`
     : noMaximo ? "rv-botao-rolar rup-charge-shake" : "rv-botao-rolar";

@@ -33,8 +33,9 @@ import {
 } from "./chatModelo";
 import { projetarFeed, type CartaoFeed } from "./feed/contratos";
 import { EntradaFeed, type AcoesFeed } from "./feed/EntradaFeed";
-import { ClassEffectPicker } from "./feed/ClassEffects";
-import { lerHabilidadesDosCardsAction, type OpcaoHabilidadeClasse } from "./acoes/habilidadesClasse";
+import { ClassEffectPicker, DecisaoNoAtaque } from "./feed/ClassEffects";
+import { lerHabilidadesDosCardsAction } from "./acoes/habilidadesClasse";
+import type { OpcaoHabilidadeClasse } from "./acoes/decisaoDano";
 import { RetratosFeedProvider } from "./feed/retratos";
 import { Composer } from "./feed/Composer";
 import { BandejaDados } from "../dados3d/RoladorDados";
@@ -53,7 +54,7 @@ import { lerComandoFicha } from "./feed/comandoFicha";
 import { executarAcaoChatAction, conjurarMagiaChatAction, usarSobrecargaChatAction } from "./acoes/comandosChat";
 import { useRolarNaMesa } from "../dados3d/ContextoMesaDados";
 import type { PhysicsDieSpec } from "../dados3d/ArenaDados";
-import { aplicarDanoDoAtaqueAction, preverDanoAction } from "./acoes/combatePainel";
+import { aplicarDanoDoAtaqueAction, avancarDanoAction, desfazerDanoAction, preverDanoAction } from "./acoes/combatePainel";
 import { registrarDefesaAction, resolverDanoAction } from "./acoes/ataquePainel";
 import { desfazerSobrecargaRolagemAction, usarSobrecargaRolagemAction } from "./acoes/sobrecargaTroca";
 import { DEFESAS_CARTAO, type EscolhaDefesa } from "./feed/AttackWorkflowCard";
@@ -82,7 +83,6 @@ type AnexoChat = { arquivo?: File; nome: string; previewUrl: string; existente?:
 function ChatTabImpl({
   visivel,
   personagemDoTokenSelecionado,
-  onFocarToken,
   onAbrirFicha,
   imagemParaAnexar,
   fixtureVisual,
@@ -96,8 +96,6 @@ function ChatTabImpl({
   imagemParaAnexar?: AnexoExistente | null;
   /** Personagem do token selecionado no mapa, só quando a conta pode controlá-lo. Nunca autoriza nada sozinho. */
   personagemDoTokenSelecionado: { id: string; nome: string } | null;
-  /** Ação EXPLÍCITA de centralizar a câmera — a única exceção ao invariante de não mexer na cena. */
-  onFocarToken?: (tokenId: string) => void;
   /** "Abrir ficha" do menu do card — abre o Console do personagem que agiu. */
   onAbrirFicha?: (characterId: string, aba?: string) => void;
   /**
@@ -749,6 +747,28 @@ function ChatTabImpl({
     [aplicandoId, campaignId, reloadLogs],
   );
 
+  /* O dano rolado entra pela mesa do narrador, sem clique: uma tentativa
+     por versão do ataque. Se falhar, o cartão mostra o erro e o botão. */
+  const avancados = useRef(new Set<string>());
+  const [avancandoIds, setAvancandoIds] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (role !== "narrator" || fixtureVisual) return;
+    for (const c of cartoes) {
+      if (c.kind !== "ataque" || !c.danoDireto || c.estado !== "aguardando_aplicacao" || c.vez) continue;
+      const chave = `${c.id}:${c.dispensas}`;
+      if (avancados.current.has(chave)) continue;
+      avancados.current.add(chave);
+      setAvancandoIds((s) => new Set(s).add(c.id));
+      void avancarDanoAction({ campaignId, logId: c.id })
+        .catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Falha de rede." }))
+        .then(async (r) => {
+          if (!r.ok) setErrosPorCartao((er) => ({ ...er, [c.id]: r.erro ?? "Falha ao aplicar o dano." }));
+          else await reloadLogs();
+        })
+        .finally(() => setAvancandoIds((s) => { const p = new Set(s); p.delete(c.id); return p; }));
+    }
+  }, [role, fixtureVisual, cartoes, campaignId, reloadLogs]);
+
   const alternarExpandido = useCallback((id: string) => {
     setExpandidos((s) => {
       const p = new Set(s);
@@ -848,34 +868,66 @@ function ChatTabImpl({
     [enfileirarSobrecarga, campaignId],
   );
 
+  const desfazerDano = useCallback(
+    (cartao: CartaoAtaque) => void passoDoAtaque(cartao.id, () =>
+      desfazerDanoAction({ campaignId, workflowId: cartao.workflowId, sentido: cartao.desfeito ? "refazer" : "desfazer" })),
+    [passoDoAtaque, campaignId],
+  );
+
   const personagemHabilidades = identidade.characterId;
+  /** De quem são os botões de classe neste ataque: da vez aberta, ou do atacante que ainda pode marcar a região. */
+  const quemDecide = useCallback((cartao: CartaoAtaque): string | null => {
+    if (!cartao.danoDireto) return null;
+    const id = cartao.vez?.characterId ?? (cartao.estado === "resolvido" && cartao.alvoCharacterId ? cartao.atacanteCharacterId : null);
+    if (!id) return null;
+    const meu = role === "narrator" ? cartao.vez?.ehPn ?? cartao.atacanteEhPn : viewer.controlledCharacterIds.includes(id);
+    return meu ? id : null;
+  }, [role, viewer.controlledCharacterIds]);
+  /** Pares "ficha:cartão" cujas habilidades esta tela precisa conhecer. */
   const chaveCardsDeClasse = useMemo(() => {
-    if (!visivel || fixtureVisual || !personagemHabilidades) return "";
-    return cartoes.slice(-limiteVisivel).filter((cartao) => {
-      if (cartao.kind === "rolagem") return cartao.teste?.faces === 10 && cartao.autoria.characterId && !cartao.teste.troca;
-      return cartao.kind === "ataque" && cartao.contestado && cartao.estado === "aguardando_aplicacao" &&
-        (cartao.atacanteCharacterId === personagemHabilidades || cartao.alvoCharacterId === personagemHabilidades);
-    }).map((cartao) => cartao.id).join(",");
-  }, [visivel, fixtureVisual, personagemHabilidades, cartoes, limiteVisivel]);
-  const chaveHabilidades = `${campaignId}:${personagemHabilidades}:${chaveCardsDeClasse}`;
+    if (!visivel || fixtureVisual) return "";
+    return cartoes.slice(-limiteVisivel).flatMap((cartao) => {
+      if (cartao.kind === "ataque" && cartao.danoDireto) {
+        const id = quemDecide(cartao);
+        return id ? [`${id}:${cartao.id}`] : [];
+      }
+      const serve = !!personagemHabilidades && (cartao.kind === "rolagem"
+        ? cartao.teste?.faces === 10 && !!cartao.autoria.characterId && !cartao.teste.troca
+        : cartao.kind === "ataque" && cartao.contestado && cartao.estado === "aguardando_aplicacao" &&
+          (cartao.atacanteCharacterId === personagemHabilidades || cartao.alvoCharacterId === personagemHabilidades));
+      return serve ? [`${personagemHabilidades}:${cartao.id}`] : [];
+    }).join(",");
+  }, [visivel, fixtureVisual, personagemHabilidades, cartoes, limiteVisivel, quemDecide]);
+  const chaveHabilidades = `${campaignId}:${chaveCardsDeClasse}`;
   const [habilidades, setHabilidades] = useState<{ chave: string; porCard: Record<string, OpcaoHabilidadeClasse[]> }>();
   useEffect(() => {
-    if (!personagemHabilidades || !chaveCardsDeClasse) return;
+    if (!chaveCardsDeClasse) return;
     let vigente = true;
-    void lerHabilidadesDosCardsAction({ campaignId, characterId: personagemHabilidades, logIds: chaveCardsDeClasse.split(",") })
-      .then((resultado) => {
-        if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: resultado.ok ? resultado.dados ?? {} : {} });
-      })
-      .catch(() => { if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: {} }); });
+    const porFicha = new Map<string, string[]>();
+    for (const par of chaveCardsDeClasse.split(",")) {
+      const [characterId, logId] = par.split(":");
+      porFicha.set(characterId, [...(porFicha.get(characterId) ?? []), logId]);
+    }
+    void Promise.all([...porFicha].map(([characterId, logIds]) =>
+      lerHabilidadesDosCardsAction({ campaignId, characterId, logIds }).then((r) => (r.ok ? r.dados ?? {} : {})).catch(() => ({}))))
+      .then((partes) => { if (vigente) setHabilidades({ chave: chaveHabilidades, porCard: Object.assign({}, ...partes) }); });
     return () => { vigente = false; };
-  }, [campaignId, personagemHabilidades, chaveCardsDeClasse, chaveHabilidades, logs]);
+  }, [campaignId, chaveCardsDeClasse, chaveHabilidades, logs]);
+
+  // O último cartão pode CRESCER depois de chegar (os botões da habilidade
+  // vêm numa segunda leitura). Quem estava no fim continua no fim, senão os
+  // botões ficam atrás da bandeja de dados.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (visivel && el && noFimRef.current) el.scrollTop = el.scrollHeight;
+  }, [visivel, cartoes, habilidades]);
 
   const acoes: AcoesFeed = useMemo(
     () => ({
       onAplicarDano: aplicarDano,
       aplicandoId,
+      avancandoIds,
       errosPorCartao,
-      onFocarToken,
       podeAplicarDano: role === "narrator",
       onAbrirBandeja: () => setAbrirBandejaSinal((n) => n + 1),
       onDefender: defender,
@@ -883,7 +935,18 @@ function ChatTabImpl({
       onPreverDano: role === "narrator" ? preverDano : undefined,
       meusPersonagens: viewer.controlledCharacterIds,
       ehNarrador: role === "narrator",
+      onDesfazerDano: role === "narrator" ? desfazerDano : undefined,
+      montarDecisao: (cartao) => {
+        const characterId = quemDecide(cartao);
+        if (!characterId || habilidades?.chave !== chaveHabilidades) return null;
+        const opcoes = habilidades.porCard[cartao.id] ?? [];
+        // Fora da vez, só há o que mostrar se a marca ainda estiver disponível.
+        if (!cartao.vez && !opcoes.length) return null;
+        return <DecisaoNoAtaque key={`${cartao.id}:${characterId}`} campaignId={campaignId} characterId={characterId} logId={cartao.id}
+          opcoes={opcoes} dispensavel={!!cartao.vez} onFeito={reloadLogs} />;
+      },
       montarHabilidades: (cartao) => {
+        if (cartao.kind === "ataque" && cartao.danoDireto) return null;
         const opcoes = habilidades?.chave === chaveHabilidades ? habilidades.porCard[cartao.id] : undefined;
         return personagemHabilidades && opcoes?.length ? <ClassEffectPicker key={`${cartao.id}:${personagemHabilidades}`} campaignId={campaignId}
           characterId={personagemHabilidades} logId={cartao.id} opcoes={opcoes} onAplicada={reloadLogs} /> : null;
@@ -891,8 +954,8 @@ function ChatTabImpl({
       onUsarSobrecarga: usarSobrecarga,
       onDesfazerSobrecarga: desfazerSobrecarga,
     }),
-    [aplicarDano, aplicandoId, errosPorCartao, onFocarToken, role, defender, escolherRegiao, preverDano, viewer.controlledCharacterIds, usarSobrecarga, desfazerSobrecarga,
-      campaignId, personagemHabilidades, chaveHabilidades, habilidades, reloadLogs],
+    [aplicarDano, aplicandoId, errosPorCartao, role, defender, escolherRegiao, preverDano, viewer.controlledCharacterIds, usarSobrecarga, desfazerSobrecarga,
+      campaignId, personagemHabilidades, chaveHabilidades, habilidades, reloadLogs, desfazerDano, quemDecide, avancandoIds],
   );
 
   /** Bolhas otimistas viram cartões de mensagem com o mesmo contrato — sem um caminho de render paralelo. */

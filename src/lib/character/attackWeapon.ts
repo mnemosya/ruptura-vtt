@@ -12,6 +12,7 @@
 import type { Character } from "./types";
 import type { ItemContent } from "./inventory";
 import type { CombatActionContent } from "./actionConsole";
+import { danoDosDisparos } from "./rajada";
 
 export interface AttackWeaponCandidate {
   /** id da instância de inventário, ou null para "Ataque desarmado". */
@@ -67,6 +68,8 @@ export function resolveAttackDetails(
   action: CombatActionContent,
   weaponItem: ItemContent | null,
   modeId?: string,
+  /** Rajada: soma o dano base de cada disparo antes do Corpo. */
+  rajada?: { disparos: number; bonusPorDisparo: number },
 ): AttackResolution {
   if (!weaponItem) {
     const desarmado = findModoDesarmado(action);
@@ -91,7 +94,10 @@ export function resolveAttackDetails(
 
   const mode = weaponItem.modosAtaque?.find(m => m.id === modeId) ?? weaponItem.modosAtaque?.[0];
   // Patch 1.1.0: corpo a corpo soma Corpo no dano (mesma regra do painel de ataque da mesa).
-  const comCorpo = (f: string | null) => (f && ataqueCorpoACorpo(weaponItem, modeId) ? somarCorpoNoDano(f, character.atributos.corpo ?? 0) : f);
+  const comCorpo = (base: string | null) => {
+    const f = base && rajada ? danoDosDisparos(base, rajada.disparos, rajada.bonusPorDisparo) : base;
+    return f && ataqueCorpoACorpo(weaponItem, modeId) ? somarCorpoNoDano(f, character.atributos.corpo ?? 0) : f;
+  };
   if (mode) return {skill: mode.pericia_teste, attribute:mode.soma_atributo, danoBase:comCorpo(mode.dado_dano),tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
 
   const skill =

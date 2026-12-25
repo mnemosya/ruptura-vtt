@@ -325,6 +325,38 @@ ok(
   ok("T5 (ataque que errou não fica em 'aguardando dano')", errou.estado === "errou", errou.estado);
 }
 
+// ── Dano que entra sozinho: vez, dispensa, marca e Desfazer ──
+{
+  const wf = { workflowId: "wf-d", source: "vtt_ataque_contestado", acertou: true, danoDireto: true, dano: 5, totalDefesa: 7, alvoCharacterId: "p9" };
+  const vez = (ataqueLogId: string) => log("attack_damage_waiting", { workflowId: "wf-d", ataqueLogId, vez: { characterId: "p9", nome: "Natsu", papel: "alvo", ehPn: false } });
+  const rolado = log("attack_resolved", wf, { id: "d1" });
+  const um = (...l: Parameters<typeof projetarFeed>[0][number][]) => { const f = projetarFeed(l); return f.length === 1 ? f[0] as CartaoAtaque : null; };
+  const esperando = um(rolado, vez("d1"));
+  ok("T6 (a vez aparece no card do ataque, sem criar outro)", esperando?.vez?.nome === "Natsu" && esperando.id === "d1", JSON.stringify(esperando?.vez));
+  const revisto = um(rolado, vez("d1"), log("attack_resolved", { ...wf, dano: 8 }, { id: "d2" }));
+  ok("T7 (habilidade usada: a vez antiga deixa de valer)", revisto?.vez === null && revisto.dano === 8, JSON.stringify(revisto?.vez));
+  const dispensou = um(rolado, vez("d1"), log("attack_ability_declined", { workflowId: "wf-d", ataqueLogId: "d1" }));
+  ok("T8 (\"Não usar\" libera o dano)", dispensou?.vez === null && dispensou.dispensas === 1, String(dispensou?.dispensas));
+  const aplicado = log("attack_damage_applied", { ...wf, danoAplicado: true, pvAntes: 18, pvDepois: 13 }, { id: "d3" });
+  const foto = log("attack_damage_snapshot", { workflowId: "wf-d" });
+  const efeito = log("attack_class_effect", { workflowId: "wf-d", efeito: { id: "marcar_ponto_fraco", nome: "Marcar Ponto Fraco", autor: "Siv", detalhe: "Região marcada até o fim da cena" } });
+  const marcado = um(rolado, aplicado, foto, efeito);
+  ok("T9 (marca depois do dano entra no card; o narrador pode desfazer)", marcado?.estado === "resolvido" && marcado.podeDesfazer && marcado.efeitosClasse?.length === 1, String(marcado?.efeitosClasse?.length));
+  ok("T9b (gravar o dano troca a origem, mas o card continua sendo da mesa)", um(rolado, log("attack_damage_applied", { ...wf, danoAplicado: true, source: "vtt_painel_combate" }))?.contestado === true, "");
+  const autor = um(rolado, log("attack_damage_applied", { ...wf, danoAplicado: true, atacanteNome: "Siv", characterNome: "Natsu" }))?.autoria.nome;
+  ok("T9c (o card resolvido continua sendo de quem atacou)", autor === "Siv", String(autor));
+  const desfeito = log("attack_damage_undone", { workflowId: "wf-d", desfeito: true });
+  ok("T10 (desfazer e aplicar de novo)", um(rolado, aplicado, foto, desfeito)?.desfeito === true &&
+    um(rolado, aplicado, foto, desfeito, log("attack_damage_undone", { workflowId: "wf-d", desfeito: false }))?.desfeito === false, "");
+  const conta = (extra: object) => um(log("attack_resolved", { ...wf, ...extra }))?.modulosAtaque.map((m) => `${m.rotulo} ${m.valor}`).join(", ");
+  const antiga = conta({ dadosAtaque: [4], modificadorAtaque: 0, totalAtaque: 7 });
+  ok("T9d (a conta fecha com o total, mesmo em ataque antigo)", antiga === "dado 4, atributo e perícia +3", String(antiga));
+  const nova = conta({ dadosAtaque: [4], parcelasAtaque: [{ nome: "Corpo", valor: 1 }, { nome: "Balística", valor: 3 }], modificadorAtaque: -1, totalAtaque: 7 });
+  ok("T9e (cada parcela com o próprio nome)", nova === "dado 4, Corpo +1, Balística +3, mod -1", String(nova));
+  const semFicha = um(log("attack_resolved", { ...wf, danoDireto: undefined, alvoCharacterId: null }));
+  ok("T11 (alvo sem ficha não fica preso em aguardando aplicação)", semFicha?.estado === "resolvido", String(semFicha?.estado));
+}
+
 // ═════════════════ MAGIA ═════════════════
 
 {
