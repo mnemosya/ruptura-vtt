@@ -253,6 +253,17 @@ async function main(): Promise<void> {
     await foto("6-ferramentas", j);
     registrar("6b (Ferramentas abre a barra de sempre)", await j.locator(".rv-ferramentas").isVisible(), "");
     await j.locator('[data-testid="combate-ferramentas"]').click();
+    const faixaDeAreas = j.locator('[data-testid="painel-areas"]');
+    for (const [saida, fechar] of [
+      ["o botão Ferramentas", () => j.locator('[data-testid="combate-ferramentas"]').click()],
+      ["Esc", () => j.keyboard.press("Escape")],
+    ] as const) {
+      await j.keyboard.press("a");
+      const abriu = (await esperarAte(async () => faixaDeAreas.isVisible(), 3000)) !== null;
+      await fechar();
+      const fechou = (await esperarAte(async () => (await faixaDeAreas.count()) === 0, 3000)) !== null;
+      registrar(`6j (${saida} fecha a faixa de Áreas)`, abriu && fechou, `abriu ${abriu}, fechou ${fechou}`);
+    }
     await j.locator('[data-testid="combate-reacoes"] .rea').first().click();
     const re = await esperarAte(async () => (await no("Corvo"))?.reacoesGastas === 1);
     registrar("6c (gastar Reação)", re !== null, `${re}ms`);

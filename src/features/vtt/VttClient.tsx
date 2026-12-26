@@ -5033,8 +5033,8 @@ export function VttClient({
       if (e.key === "Escape") {
         const atualAgora = estadoAreasRef.current;
         if (!areaEmAndamento(atualAgora) && areaSelecionadaId === null) return;
-        // Nada desenhado ainda: quem larga a fumaça é a ferramenta Ambiente.
-        if (modoDeArea === "efeito" && atualAgora.fase === "escolhendo_token_da_aura") return;
+        // Nada desenhado ainda: quem larga a ferramenta é o atalho geral.
+        if (modoDeArea && areaSelecionadaId === null && atualAgora.fase === "escolhendo_token_da_aura") return;
         e.preventDefault();
         // AURA tem regra própria: depois de escolher o token (mas
         // antes de concluir), Esc volta pra ESCOLHA DE TOKEN em vez de
@@ -7763,6 +7763,12 @@ export function VttClient({
           return;
         }
         if (ferramenta === "luz") { trocarFerramenta("interagir"); return; }
+        // Áreas: o primeiro Esc cancela o desenho ou a seleção; sem nada em andamento, fecha a faixa.
+        if (ferramenta === "areas") {
+          const { fase } = estadoAreasRef.current;
+          if (areaSelecionadaId === null && (fase === "ociosa" || fase === "escolhendo_token_da_aura")) trocarFerramenta("interagir");
+          return;
+        }
         // A medição em andamento é cancelada pelo listener do MapaHex.
         setSelecionadosIds(new Set());
         setSelecionadoId(null);
@@ -7794,7 +7800,7 @@ export function VttClient({
     }
     window.addEventListener("keydown", ouvir);
     return () => window.removeEventListener("keydown", ouvir);
-  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, painelAmbiente, desenhandoEfeito, largarAmbiente, objetoSelecionadoId, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, alternarTrama, enquadrarMapa]);
+  }, [ferramentasDisponiveis, desfazer, refazer, trocarFerramenta, ehNarrador, ferramenta, areaSelecionadaId, painelAmbiente, desenhandoEfeito, largarAmbiente, objetoSelecionadoId, selecionadosIds, selecionadoId, tokenPorId, alternarCriarToken, alternarCamadas, alternarCamadaNarrador, alternarTrama, enquadrarMapa]);
 
   // Ferramenta ativa some da barra (ex.: papel mudou) — nunca fica presa numa ferramenta invisível. Passa por `trocarFerramenta` como qualquer outra troca — nunca um `setFerramenta` divergente.
   useEffect(() => { if (!ferramentasDisponiveis.includes(ferramenta)) trocarFerramenta("interagir"); }, [ferramentasDisponiveis, ferramenta, trocarFerramenta]);
@@ -8808,7 +8814,9 @@ export function VttClient({
         {trilha && (
           <MesaDeCombate canal={canalDaTroca} campaignId={campaignId} sceneId={estadoCena?.cena.id ?? null} podeComandar={podeMoverToken} pedidoDeAtaque={pedidoDeAtaque} marcado={targets.meus.length === 1 ? targets.meus[0] : null} trilha={trilha} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao}
             alvo={alvoDoMenu} onAlvo={trocarAlvoDoMenu} buscarCatalogos={buscarCatalogos}
-            ferramentas={ferramentasNoTurno} onFerramentas={() => setFerramentasNoTurno((v) => !v)} onMenu={abrirMenuPor}
+            ferramentas={ferramentasNoTurno || faixaAcima}
+            // Com uma faixa aberta a fileira fica escondida: o botão larga a ferramenta e fecha tudo.
+            onFerramentas={() => { if (faixaAcima) trocarFerramenta("interagir"); setFerramentasNoTurno(!(ferramentasNoTurno || faixaAcima)); }} onMenu={abrirMenuPor}
             comandar={combate.comandar} pelaFicha={combate.pelaFicha} voltarPara={combate.voltarPara}
             onUsar={(id, o, alvoId) => {
               const t = tokenPorId.get(id);
