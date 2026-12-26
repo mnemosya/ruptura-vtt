@@ -17,11 +17,9 @@
  *     "energetico"); "hibrida" absorve os dois. Sem dado de tipo (nem
  *     do dano nem da proteção), NÃO aplica — nunca inventa uma
  *     correspondência.
- *   - `subtipo_dano` (mesmo enum que já lista "perfurante"/"acido"
- *     lado a lado com "cortante"/"contundente" — ambos SUBTIPOS de
- *     dano físico, não categorias de proteção próprias): "perfurante"
- *     ignora 1 MIT NESTE golpe (`Perfuração ignora 1 MIT`); "acido"
- *     dobra o desgaste da MIT (em vez de descer 1 ponto, desce 2)
+ *   - A propriedade Perfuração da ARMA ignora 1 MIT neste golpe, seja
+ *     qual for o tipo de dano (cap. 23); dano perfurante sem ela não.
+ *   - `subtipo_dano` "acido" dobra o desgaste da MIT (em vez de descer 1 ponto, desce 2)
  *     (`Ácido corrói MIT com penalidade dobrada`) — só quando o tipo
  *     de proteção já absorveria o dano físico (não se aplica se a
  *     armadura for só "energetica").
@@ -45,8 +43,10 @@ export interface ResolveDamageWithMitPdParams {
   damageAmount: number;
   /** `tipo_dano` do ataque (ex.: "fisico"/"energetico") — ausente = MIT/PD não é aplicado (sem dado para confirmar o tipo). */
   damageType?: string;
-  /** `subtipo_dano` do ataque (ex.: "perfurante"/"acido"/"cortante") — usado só para os modificadores de MIT do PRD 13.5. */
+  /** `subtipo_dano` do ataque (ex.: "acido"/"cortante"): o ácido gasta 2 de MIT. */
   damageSubtype?: string;
+  /** A arma tem a propriedade Perfuração: ignora 1 de MIT. */
+  perfuracao?: boolean;
   /** true quando o defensor usou a reação Bloquear (PRD 8.6) — nesse caso resolve contra PD, nunca MIT. */
   wasBlocked: boolean;
   /** Armadura equipada (fonte de MIT) — ausente = sem armadura ativa. */
@@ -158,9 +158,9 @@ export function resolveDamageWithMitPd(params: ResolveDamageWithMitPdParams): Re
     };
   }
   const matches = protectionMatchesDamageType(armor.tipoProtecao, damageType);
-  const perfurante = matches && damageSubtype === "perfurante";
+  const perfura = matches && params.perfuracao === true;
   const acido = matches && damageSubtype === "acido";
-  const mitEfetivo = matches ? Math.max(0, armor.atual - (perfurante ? 1 : 0)) : 0;
+  const mitEfetivo = matches ? Math.max(0, armor.atual - (perfura ? 1 : 0)) : 0;
   const mitAbsorbed = matches ? Math.min(mitEfetivo, damageAmount) : 0;
   // Cap. 14, Aplicando MIT: cada impacto gasta 1 de MIT (2 no ácido), nunca o
   // quanto segurou. Físico ou energético que a armadura não cobre também gasta 1.
@@ -169,7 +169,7 @@ export function resolveDamageWithMitPd(params: ResolveDamageWithMitPdParams): Re
   const finalDamage = damageAmount - mitAbsorbed;
 
   const detalhes = [
-    perfurante && "perfuração ignora 1 MIT neste golpe",
+    perfura && "perfuração ignora 1 MIT neste golpe",
     acido && "ácido dobra a redução de MIT",
   ].filter((d): d is string => Boolean(d));
 
@@ -185,6 +185,58 @@ export function resolveDamageWithMitPd(params: ResolveDamageWithMitPdParams): Re
     finalDamage,
     summary: matches
       ? `MIT absorveu ${mitAbsorbed} (MIT ${armor.atual} → ${mitAfter}${detalhes.length > 0 ? `, ${detalhes.join(", ")}` : ""}); ${finalDamage} de dano passou ao defensor.`
+      : `Armadura não cobre o tipo de dano — MIT não absorveu; ${finalDamage} de dano passou ao defensor.`,
+  };
+}
+
+/** Uma parte do dano de um mesmo impacto: 6 cortante, 4 ígneo. */
+export interface ComponenteDoDano { valor: number; tipo?: string; subtipo?: string }
+
+/**
+ * Um impacto com mais de um tipo de dano (cap. 14). A MIT entra e se
+ * desgasta uma vez só, reduzindo apenas as partes que a armadura cobre. No
+ * bloqueio, o escudo recebe a parte física primeiro e o resto com os PD que
+ * sobraram. `restantes` é o que passou, na ordem recebida.
+ */
+export function resolveMixedDamage(params: { componentes: readonly ComponenteDoDano[]; perfuracao?: boolean; wasBlocked: boolean; armor?: DefenseSourceInput; shield?: DefenseSourceInput }): ResolveDamageWithMitPdResult & { restantes: ComponenteDoDano[] } {
+  const { wasBlocked, armor, shield } = params, partes = params.componentes.filter((x) => x.valor > 0), total = partes.reduce((s, x) => s + x.valor, 0);
+  if (partes.length < 2) {
+    const [x] = partes, r = resolveDamageWithMitPd({ damageAmount: total, damageType: x?.tipo, damageSubtype: x?.subtipo, perfuracao: params.perfuracao, wasBlocked, armor, shield });
+    return { ...r, restantes: x ? [{ ...x, valor: r.finalDamage }] : [] };
+  }
+  const restantes = partes.map((x) => ({ ...x }));
+  const fim = () => restantes.reduce((s, x) => s + x.valor, 0);
+
+  if (wasBlocked) {
+    let atual = shield?.atual ?? 0;
+    for (const x of [...restantes].sort((a, b) => Number(b.tipo === "fisico") - Number(a.tipo === "fisico"))) {
+      const r = resolveDamageWithMitPd({ damageAmount: x.valor, damageType: x.tipo, damageSubtype: x.subtipo, wasBlocked, armor, shield: shield && { ...shield, atual } });
+      x.valor = r.finalDamage;
+      atual = r.pdAfter ?? atual;
+    }
+    const finalDamage = fim();
+    return {
+      damageAmount: total, wasBlocked, mitigatedByMit: 0, mitigatedByPd: total - finalDamage, ...emptyMitPd(armor, shield), pdAfter: shield ? atual : null, finalDamage, restantes,
+      summary: shield ? `Bloqueio: PD absorveu ${total - finalDamage} (PD ${shield.atual} → ${atual}); ${finalDamage} de dano passou ao defensor.` : "Bloqueio sem escudo/proteção equipado — dano passa integralmente.",
+    };
+  }
+  if (!armor) return { damageAmount: total, wasBlocked, mitigatedByMit: 0, mitigatedByPd: 0, ...emptyMitPd(armor, shield), finalDamage: total, summary: "Sem armadura equipada — dano passa integralmente.", restantes };
+
+  const cobertas = restantes.filter((x) => protectionMatchesDamageType(armor.tipoProtecao, x.tipo));
+  let mit = Math.max(0, armor.atual - (params.perfuracao ? 1 : 0)), acido = false;
+  for (const x of cobertas) {
+    const segura = Math.min(mit, x.valor);
+    if (segura > 0 && x.subtipo === "acido") acido = true;
+    mit -= segura;
+    x.valor -= segura;
+  }
+  const finalDamage = fim(), absorvido = total - finalDamage;
+  const incompativel = !!armor.tipoProtecao && restantes.some((x) => !cobertas.includes(x) && (x.tipo === "fisico" || x.tipo === "energetico"));
+  const mitAfter = Math.max(0, armor.atual - (absorvido > 0 ? (acido ? 2 : 1) : incompativel ? 1 : 0));
+  return {
+    damageAmount: total, wasBlocked, mitigatedByMit: absorvido, mitigatedByPd: 0, ...emptyMitPd(armor, shield), mitAfter, finalDamage, restantes,
+    summary: cobertas.length
+      ? `MIT absorveu ${absorvido} (MIT ${armor.atual} → ${mitAfter}); ${finalDamage} de dano passou ao defensor.`
       : `Armadura não cobre o tipo de dano — MIT não absorveu; ${finalDamage} de dano passou ao defensor.`,
   };
 }

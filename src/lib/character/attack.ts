@@ -389,8 +389,10 @@ export function applyAttackDamage(params: {
   character: Character;
   formula: string;
   damageType: string;
-  /** `subtipo_dano` do golpe (ex.: "perfurante"/"acido") — usado só pelos modificadores de MIT do PRD 13.5. */
+  /** `subtipo_dano` do golpe: o ácido gasta 2 de MIT. */
   damageSubtype?: string;
+  /** A arma tem a propriedade Perfuração. */
+  perfuracao?: boolean;
   /** true quando o defensor usou a reação Bloquear (PRD 8.6) — resolve contra PD em vez de MIT. */
   wasBlocked?: boolean;
   /** Perfil defensivo ATIVO do alvo (`getEquippedDefenseProfile`, `inventory.ts`) — ausente = sem MIT/PD, comportamento antigo. */
@@ -414,6 +416,7 @@ export function applyAttackDamage(params: {
     damageAmount: rollResult,
     damageType: params.damageType,
     damageSubtype: params.damageSubtype,
+    perfuracao: params.perfuracao,
     wasBlocked: params.wasBlocked ?? false,
     defense: params.defense,
     region: params.region,
