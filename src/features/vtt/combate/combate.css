@@ -43,10 +43,13 @@
 .cbt .cd .di2 { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); z-index: 40; padding: 7px 10px 7px 11px; background: #0b1c29; box-shadow: #1c2b45 0 0 0 1px inset, #00d4ff 2px 0 0 inset, rgba(0, 0, 0, .55) 0 14px 34px; color: #eaf6ff; font: 600 10px / 1 var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .cbt .cd .di2.ac { top: auto; bottom: calc(100% + 8px); }
 .cbt .cd:hover .di2, .cbt .cd:focus-visible .di2 { opacity: 1; }
-.cbt .seg { display: flex; box-shadow: #1a3a4b 0 0 0 1px inset; }
-.cbt .seg .u { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; color: #7f95b3; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; transition: background 120ms, color 120ms; }
-.cbt .seg .u:hover { background: #0f2735; color: #eaf6ff; }
-.cbt .seg .u[aria-pressed="true"] { background: #05212b; color: #eaf6ff; box-shadow: #00d4ff 0 0 0 1px inset; }
+/* Borda de verdade em cada opção: sombra sumia sob o fundo do hover e borrava em fração de pixel. */
+.cbt .seg { display: flex; }
+.cbt .seg .u { position: relative; border: 1px solid #1a3a4b; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; color: #7f95b3; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; transition: background 120ms, color 120ms, border-color 120ms; }
+.cbt .seg .u + .u { margin-left: -1px; }
+.cbt .seg .u:hover { z-index: 1; border-color: #00d4ff; background: #0f2735; color: #eaf6ff; }
+.cbt .seg .u[aria-pressed="true"] { z-index: 1; border-color: #00d4ff; background: #05212b; color: #eaf6ff; }
+.cbt .seg .u:focus-visible { z-index: 2; }
 .cbt .ctz .seg .u { flex: 1 1 0; min-width: 0; padding-inline: 4px; justify-content: center; }
 .cbt .swv { display: inline-flex; align-items: center; gap: 9px; height: 32px; padding: 0 4px; color: #b8d8e8; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
 .cbt .swv i { position: relative; flex: 0 0 auto; width: 34px; height: 19px; background: rgba(255, 255, 255, .12); transition: background .14s; }
@@ -669,7 +672,7 @@
 .cbt .mog .seg { width: fit-content }
 .cbt .mog .seg .u { flex: none; height: 36px; min-width: 64px; padding: 0 14px; letter-spacing: .05em }
 .cbt .mog .seg.q4, .cbt .mgc .seg.q4 { display: grid; width: auto; grid-template-columns: repeat(4, 1fr); gap: 2px }
-.cbt .mog .seg.q4 .u, .cbt .mgc .seg.q4 .u { min-width: 0; padding: 0 4px; font-size: 10px; letter-spacing: .02em }
+.cbt .mog .seg.q4 .u, .cbt .mgc .seg.q4 .u { min-width: 0; margin-left: 0; padding: 0 4px; font-size: 10px; letter-spacing: .02em }
 .cbt .mot { margin: 0; font: 500 14.5px/1.4 var(--font-corpo), sans-serif; color: #cfe3ef; text-wrap: pretty }
 .cbt .mgx { display: flex; flex-direction: column; gap: 12px }
 .cbt .mgx:empty { display: none }
