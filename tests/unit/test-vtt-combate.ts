@@ -65,7 +65,7 @@ igual("rodada nova zera tudo", [r2.rodada, r2.janela, quem(r2, "k").paGasto, que
 
 // emboscada e trégua
 const emb = inicio("pn");
-igual("surpreendido não tem PA", [saldoDePa(emb, quem(emb, "k")), saldoDePa(emb, quem(emb, "v")), segmentosDaPlaca(emb, quem(emb, "k"))], [0, 2, [true, true]]);
+igual("surpreendido não tem PA", [saldoDePa(emb, quem(emb, "k")), saldoDePa(emb, quem(emb, "v")), segmentosDaPlaca(emb, quem(emb, "k"))], [0, 2, ["gasto", "gasto"]]);
 igual("trégua volta à emboscada", [faz(emb, { t: "tregua" }).modo, faz(emb, { t: "tregua" }, { t: "retomar" }).modo], ["tregua", "emboscada"]);
 igual("a emboscada dura uma rodada", faz(emb, { t: "rodada" }).modo, "combate");
 igual("na trégua andar não gasta", quem(faz(e0, { t: "tregua" }, { t: "mover", id: "k", metros: 9 }), "k").paGasto, 0);

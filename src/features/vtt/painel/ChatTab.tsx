@@ -52,6 +52,7 @@ import { lerComandoPericia, type ComandoPericia } from "./feed/comandoPericia";
 import { lerComandoConteudo } from "./feed/comandoConteudo";
 import { lerComandoSobrecarga } from "./feed/comandoSobrecarga";
 import { lerComandoFicha } from "./feed/comandoFicha";
+import { COR_DOS_DADOS_DA_MAGIA } from "../dados3d/coresDosDados";
 import { executarAcaoChatAction, conjurarMagiaChatAction, usarSobrecargaChatAction } from "./acoes/comandosChat";
 import { useRolarNaMesa } from "../dados3d/ContextoMesaDados";
 import type { PhysicsDieSpec } from "../dados3d/ArenaDados";
@@ -672,7 +673,13 @@ function ChatTabImpl({
       try {
         const pedido = { campaignId, characterId: identidade.characterId, id: conteudoComando.id, argumento: conteudoComando.argumento, visibilidade };
         if (conteudoComando.familia === "m") {
-          const r = await conjurarMagiaChatAction(pedido);
+          let r = await conjurarMagiaChatAction(pedido);
+          if (!r.ok && r.precisaDados) {
+            if (!rolarNaMesa) { setErroEnvio("A mesa de dados não está aberta nesta tela."); return; }
+            const corpos = r.precisaDados.map((d, i) => ({ id: `magia-${i}`, sides: d.lados, accent: COR_DOS_DADOS_DA_MAGIA[d.tipo] }));
+            const caidos = await rolarNaMesa(corpos, corpos[0].accent, undefined, visibilidade);
+            r = await conjurarMagiaChatAction({ ...pedido, faces: corpos.map((c) => caidos.find((d) => d.id === c.id)!.value) });
+          }
           if (!r.ok) { setErroEnvio(r.erro ?? "Falha ao conjurar."); return; }
         } else {
           const previa = await prepararAcaoChatAction(pedido);

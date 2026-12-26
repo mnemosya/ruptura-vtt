@@ -196,16 +196,16 @@ async function main(): Promise<void> {
 
     // 4. O menu do chão.
     const c = await meio(j, "Corvo");
-    await j.mouse.click(c.x + m * 3, c.y, { button: "right" });
+    await j.mouse.click(c.x + m * 2, c.y, { button: "right" });
     await j.waitForSelector('[data-testid="combate-cartao"]');
     await foto("4-chao", j);
     await j.getByTestId("combate-cartao").getByRole("button", { name: /^Correr/ }).hover();
     await foto("4-correr", j);
-    await j.getByTestId("combate-cartao").getByRole("button", { name: /^Manobrar/ }).click();
-    const manobrou = await esperarAte(async () => { const p = await no("Corvo"); return p?.paGasto === 1 && p.mov?.sobra === 0; });
-    registrar("4a (Manobrar pelo menu gasta e não deixa sobra)", manobrou !== null, JSON.stringify(await no("Corvo")));
+    await j.getByTestId("combate-cartao").getByRole("button", { name: /^Saltar/ }).click();
+    const saltou = await esperarAte(async () => { const p = await no("Corvo"); return p?.paGasto === 1 && p.mov?.sobra === 0; });
+    registrar("4a (Saltar curto, pelo menu, gasta e não deixa sobra)", saltou !== null, JSON.stringify(await no("Corvo")));
     await j.waitForTimeout(1300);
-    registrar("4b (o token chegou)", (await lugar("Corvo")).q === 8, JSON.stringify(await lugar("Corvo")));
+    registrar("4b (o token chegou)", (await lugar("Corvo")).q === 7, JSON.stringify(await lugar("Corvo")));
 
     // 5. O menu do próprio token, com Enter, e o movimento armado.
     await j.mouse.click(c.x, c.y - m * 3);

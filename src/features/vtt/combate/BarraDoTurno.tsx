@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ChevronUp, Ellipsis, Menu, Pause, PencilRuler } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Arsenal, type Opcao, atalhosDaBarra } from "./arsenal";
+import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
 import { IconeDaOpcao } from "./icones";
 import type { EstadoTrilha, Participante } from "./modelo";
 import { type ComandoCombate, encerrouTurno, saldoDePa, surpreso, tetoDePa } from "./modelo";
@@ -43,7 +44,7 @@ function MagiasEItens({ arsenal, atalhos, onUsar }: { arsenal: Arsenal; atalhos:
     <button key={o.chave} type="button" className="u lg um" role="menuitem" onClick={() => { setAberto(false); onUsar(o); }}>
       <IconeDaOpcao o={o} tam={18} traco={1.7} />
       <span><b>{o.nome}</b><small>{[o.tipo, o.alcance].filter(Boolean).join(" · ")}</small></span>
-      <Custo pa={o.pa} mana={o.mana} /><kbd>{atalhos.includes(o) ? atalhos.indexOf(o) + 1 : ""}</kbd>
+      <Custo pa={o.pa} mana={o.mana} reacao={o.magia?.uso === "reacao"} /><kbd>{atalhos.includes(o) ? atalhos.indexOf(o) + 1 : ""}</kbd>
     </button>
   );
   return (
@@ -74,7 +75,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, f
   const saldo = saldoDePa(trilha, p), teto = tetoDePa(trilha, p), reserva = Math.min(useReserva(p.id), Math.max(0, saldo));
   const reacoes = p.reacoesTotal ?? 0, reacoesLivres = Math.max(0, reacoes - (p.reacoesGastas ?? 0));
   const sobra = p.mov?.sobra ?? 0;
-  const encerrado = encerrouTurno(p);
+  const encerrado = encerrouTurno(p), fora = estaForaDeAcao(p.estado), guardou = !fora && !tregua ? p.estado.preparado : null;
   return (
     <div className="bs m d" role="group" aria-label={`Turno de ${p.nome}`} data-testid="combate-barra">
       <button type="button" className="u fb" aria-label="Menu da mesa" onClick={(e) => onMenu(e.currentTarget)} data-testid="combate-menu"><Menu size={24} strokeWidth={2} /></button>
@@ -84,7 +85,8 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, f
           <span className="quem" style={estiloVar({ "--k": corDoLado(p.lado) })}><span className="ps"><Retrato token={token} lado={p.lado} /></span><span className="qn">{p.nome}</span></span>
         </>
       )}
-      {!tregua && !surpreso(trilha, p) && (
+      {fora && <EstadoNaBarra e={p.estado} />}
+      {!fora && !tregua && guardou === null && !surpreso(trilha, p) && (
         <div className="rec" aria-label={`${saldo} PA`} data-testid="combate-pa">
           <b>{saldo - reserva}</b>
           <span>PA
@@ -106,14 +108,14 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, f
           </span>
         </div>
       )}
-      {surpreso(trilha, p) && <div className="rec"><span>Surpreso</span></div>}
-      {sobra > 0 && !tregua && (
+      {!fora && surpreso(trilha, p) && <div className="rec"><span>Surpreso</span></div>}
+      {!fora && guardou === null && sobra > 0 && !tregua && (
         <div className="rec lvm cd" data-testid="combate-metros">
           <b>{sobra}</b><span>Metros<span className="lvb"><i style={{ width: `${Math.min(100, (sobra / Math.max(1, p.mov!.total)) * 100)}%` }} /></span></span>
           <span className="di2 ac">Do último {p.mov!.forma === "correr" ? "Correr" : "Andar"}, sem gastar PA</span>
         </div>
       )}
-      {reacoes > 0 && (
+      {!fora && reacoes > 0 && (
         <div className="rec" style={{ padding: "0 4px 0 12px" }} aria-label={`${reacoesLivres} de ${reacoes} Reações`} data-testid="combate-reacoes">
           <b>{reacoesLivres}</b><span>Reações
             <span className="lz">
@@ -130,7 +132,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, f
           </span>
         </div>
       )}
-      {arsenal && (temMais || atalhos.length > 0) && (
+      {!fora && guardou === null && arsenal && (temMais || atalhos.length > 0) && (
         <>
           <span className="fs" />
           <div className="sls">
@@ -140,14 +142,20 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, f
                   <IconeDaOpcao o={o} tam={22} tamArma={23} traco={1.7} /><kbd>{i + 1}</kbd>
                   {o.municao && <span className="mub"><i style={{ width: `${Math.min(100, (o.municao.atual / Math.max(1, o.municao.max)) * 100)}%` }} /></span>}
                 </button>
-                <span className="di2 ac">{o.nome}<span className="r2">{o.alcance}</span><Custo pa={o.pa} mana={o.mana} /></span>
+                <span className="di2 ac">{o.nome}<span className="r2">{o.alcance}</span><Custo pa={o.pa} mana={o.mana} reacao={o.magia?.uso === "reacao"} /></span>
               </div>
             ))}
             {temMais && <MagiasEItens arsenal={arsenal} atalhos={atalhos} onUsar={onUsar} />}
           </div>
         </>
       )}
-      {!tregua && (
+      {guardou !== null && (
+        <>
+          <span className="fs" />
+          <button type="button" className="u ba gat" disabled={reacoesLivres < 1} onClick={() => onComando({ t: "gatilho", id: p.id })} data-testid="combate-agir-agora">Agir agora<small>{guardou} PA</small><small>1 Reação</small></button>
+        </>
+      )}
+      {!fora && !tregua && guardou === null && (
         <>
           <span className="fs" />
           <div className="par" style={{ position: "relative" }} ref={caixa}>

@@ -3,6 +3,7 @@
  * quebradas e combates guardados antes de o formato mudar.
  * Uso: npx tsx tests/unit/test-vtt-trilha-serializacao.ts
  */
+import { ESTADO_LIMPO } from "../../src/features/vtt/combate/estado";
 import { DESLOC_PADRAO, aplicarComando, comecarCombate, type EstadoTrilha } from "../../src/features/vtt/combate/modelo";
 import { trilhaDeJson, trilhaParaJson } from "../../src/features/vtt/combate/serializacao";
 
@@ -18,10 +19,11 @@ const original: EstadoTrilha = {
   modo: "emboscada", rodada: 4, janela: "lentos", agindoId: "b", ladoSurpresa: "pn", defesaAutomatica: false, liberacaoAutomatica: true,
   participantes: [
     { id: "a", nome: "Mara", lado: "pj", paTotal: 3, paGasto: 1, agiuEm: ["rapidos"], fragmentouEm: "rapidos", encerrou: false, incapaz: null,
-      aberto: false, reacoesTotal: 3, reacoesGastas: 1, defesaPreferida: "bloquear", desloc: 13, mov: { vezes: 1, sobra: 4, total: 13, forma: "andar" }, correu: true },
+      aberto: false, reacoesTotal: 3, reacoesGastas: 1, defesaPreferida: "bloquear", desloc: 13, mov: { vezes: 1, sobra: 4, total: 13, forma: "andar" }, correu: true, andou: 0, estado: ESTADO_LIMPO },
     { id: "b", nome: "Vosek", lado: "pn", paTotal: 5, paGasto: 0, agiuEm: [], fragmentouEm: null, encerrou: false, incapaz: { motivo: "Imobilizado" },
-      aberto: true, reacoesTotal: 1, reacoesGastas: 0, defesaPreferida: "bloquear", desloc: 10, mov: null, correu: false },
+      aberto: true, reacoesTotal: 1, reacoesGastas: 0, defesaPreferida: "bloquear", desloc: 10, mov: null, correu: false, andou: 0, estado: ESTADO_LIMPO },
   ],
+  efeitos: [], fim: null,
 };
 const volta = idaEVolta(original)!;
 igual("ida e volta: a mesa", [volta.modo, volta.rodada, volta.janela, volta.agindoId, volta.ladoSurpresa, volta.defesaAutomatica, volta.liberacaoAutomatica], ["emboscada", 4, "lentos", "b", "pn", false, true]);

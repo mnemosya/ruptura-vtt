@@ -1,0 +1,352 @@
+/**
+ * O que cada um carrega no combate além do turno: condições, Colapso,
+ * Ferimentos, Postura, turno preparado e o que está guardado para o próximo
+ * teste. Puro — sem React, sem rede.
+ *
+ * Condições, Colapso e Ferimentos moram na ficha; aqui fica o espelho que a
+ * mesa inteira pode ler. O resto só existe durante o combate.
+ */
+
+import type { Character } from "@/lib/character";
+
+export type Postura = "defensiva" | "ofensiva";
+export type Parte = "braco" | "perna" | "cabeca";
+export type LadoDoCorpo = "esquerdo" | "direito";
+export type TipoDeFerimento = "ferido" | "decepado" | "cegueira" | "surdez";
+export interface Ferimento { id: string; parte: Parte; lado: LadoDoCorpo | null; tipo: TipoDeFerimento }
+
+/** Colapso, ou a inconsciência de um PN a 0 PV (`marcador: false`). */
+export interface Queda {
+  dim: "corpo" | "mente";
+  seg: number;
+  estavel: boolean;
+  /** Corpo ou Mente, somado ao dado. */
+  bonus: number;
+  /** O narrador pode ligar o marcador num PN. */
+  marcador: boolean;
+  /** Quando começou na ficha: diz se quem voltou foi curado ou se o dano foi desfeito. */
+  inicio: string;
+  /** Rodada em que caiu, e se foi já no fim dela. */
+  desde: number;
+  noFim: boolean;
+  teste: TesteDeQueda | null;
+  /** Passou no último teste: só rola de novo no fim da próxima rodada. */
+  resistiu: boolean;
+  fim: "morte" | "coma" | null;
+}
+export interface TesteDeQueda { rodada: number; dado: number; total: number; passou: boolean; ultimo: boolean }
+
+/** Onde uma marca vale. */
+export type OndeVale = "ataque" | "perto" | "longe" | "defesa" | "teste" | "escapar" | "tudo";
+/** +1 da Mira, –1 de um Desequilibrar… Usada, some. */
+export interface Marca {
+  id: string;
+  nome: string;
+  valor: number;
+  onde: OndeVale;
+  /** Só contra esta pessoa. */
+  contra: string | null;
+  /** Só com este Atributo. */
+  atributo: string | null;
+  /** Dano a mais no golpe, fixo ou um 1d4. */
+  dano: number;
+  d4: boolean;
+  /** Quem se defende dela gasta 2 Reações. */
+  duas: boolean;
+  /** Última rodada em que vale, e se acaba antes, com o turno. */
+  ate: number;
+  noTurno: boolean;
+  /** Vale em todos os testes até acabar, em vez de um só. */
+  fica: boolean;
+}
+
+export interface EstadoDoCorpo {
+  /** PE em 0 ou menos: –2 em todos os testes. */
+  semPe: boolean;
+  /** Condição → nível. */
+  cond: Record<string, number>;
+  /** Condição → rodada em que apareceu. */
+  condEm: Record<string, number>;
+  queda: Queda | null;
+  ferimentos: Ferimento[];
+  postura: Postura | null;
+  /** PA guardados para o gatilho. */
+  preparado: number | null;
+  /** Só pode gastar até aqui nesta rodada: acabou de acordar ou agiu pelo gatilho. */
+  limite: number | null;
+  marcas: Marca[];
+  /** Quem não sabe onde este está. */
+  oculto: string[];
+  agarra: string | null;
+  /** Atacou com uma arma leve: em quem o Ataque Secundário ainda cabe. */
+  leve: { arma: string; alvos: string[] } | null;
+  secundario: boolean;
+  /** Armas que caíram no chão. A ficha não muda; aqui elas só não estão na mão. */
+  caidas: string[];
+  /** Itens já sacados: usar não paga o saque de novo. */
+  naMao: string[];
+  /** Rodada em que alguém conteve o sangramento. */
+  contido: number | null;
+  /** O que outra pessoa fez por este e só a mesa do narrador escreve na ficha. */
+  pedidos: Pedido[];
+}
+export interface Pedido { id: string; faz: "estabilizar" | "reduzir"; slug: string | null }
+/** Fim da rodada: o que já foi resolvido em cada um. */
+export interface ResultadoDoFim { id: string; slug: string; valor: number | null; nivel: number; /** Teste de quem está Envenenado. */ total: number | null }
+
+export const ESTADO_LIMPO: EstadoDoCorpo = {
+  semPe: false, cond: {}, condEm: {}, queda: null, ferimentos: [], postura: null, preparado: null, limite: null, marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], naMao: [], contido: null, pedidos: [],
+};
+export type MudancaDeEstado = Partial<Pick<EstadoDoCorpo, "marcas" | "oculto" | "agarra" | "leve" | "secundario" | "caidas" | "naMao" | "contido">>;
+
+export const marcaNova = (m: Pick<Marca, "id" | "nome" | "valor" | "onde" | "ate"> & Partial<Marca>): Marca =>
+  ({ contra: null, atributo: null, dano: 0, d4: false, duas: false, noTurno: false, fica: false, ...m });
+
+// ── Ficha → espelho ─────────────────────────────────────────────────
+
+/** As que o combate conhece. */
+export const CONDICOES_DO_COMBATE = ["agarrado", "atordoado", "caido", "cego", "contundido", "envenenado", "imobilizado", "inconsciente", "insaturado", "lento", "ofuscado", "queimando", "sangrando", "saturado", "sufocando", "surdo"] as const;
+const CONHECIDAS = new Set<string>(CONDICOES_DO_COMBATE);
+
+export interface Espelho {
+  cond: Record<string, number>;
+  semPe: boolean;
+  queda: Pick<Queda, "dim" | "seg" | "estavel" | "bonus" | "inicio" | "fim"> | null;
+  /** O último Colapso acabou porque a pessoa foi curada. */
+  curado: string | null;
+  ferimentos: Ferimento[];
+}
+
+const emOrdem = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+export function espelhoDaFicha(c: Pick<Character, "condicoes_ativas" | "colapso" | "atributos" | "recursos_atuais">, peMax = 1): Espelho {
+  const ativas = (c.condicoes_ativas ?? []).filter((x) => x.ativa !== false), cond: Record<string, number> = {};
+  for (const x of ativas) if (x.conditionId && CONHECIDAS.has(x.conditionId)) cond[x.conditionId] = Math.max(cond[x.conditionId] ?? 0, 1, Math.trunc(x.nivel ?? 1));
+  const q = c.colapso, inicio = q?.iniciadoEm ?? "";
+  return {
+    cond: emOrdem(cond), semPe: peMax > 0 && (c.recursos_atuais?.pe ?? peMax) <= 0,
+    queda: q?.ativo || q?.desfecho ? { dim: q.tipo === "pe" ? "mente" : "corpo", seg: Math.max(0, Math.min(3, Math.trunc(q.segmentos ?? 0))), estavel: q.estabilizado === true, bonus: Math.trunc(c.atributos?.[q.tipo === "pe" ? "mente" : "corpo"] ?? 0), inicio, fim: q.desfecho ?? null } : null,
+    curado: q && !q.ativo && !q.desfecho && q.ultimoEvento === "encerrado_cura" ? inicio : null,
+    ferimentos: ativas.flatMap((x) => (x.ferimento ? [{ id: x.id, ...x.ferimento }] : [])),
+  };
+}
+/** Sem ficha, valem as condições do token. */
+export const espelhoDoToken = (condicoes: readonly string[] | null | undefined): Espelho =>
+  ({ cond: emOrdem(Object.fromEntries((condicoes ?? []).filter((s) => CONHECIDAS.has(s)).map((s) => [s, 1]))), semPe: false, queda: null, curado: null, ferimentos: [] });
+
+/** O espelho já está em dia com a ficha? */
+export function mesmoEspelho(e: EstadoDoCorpo, x: Espelho): boolean {
+  const q = e.queda;
+  return JSON.stringify(emOrdem(e.cond)) === JSON.stringify(x.cond) && JSON.stringify(e.ferimentos) === JSON.stringify(x.ferimentos)
+    && e.semPe === x.semPe && (q ? !!x.queda && q.dim === x.queda.dim && q.seg === x.queda.seg && q.estavel === x.queda.estavel && q.inicio === x.queda.inicio && q.fim === x.queda.fim : !x.queda);
+}
+
+/** Leva o espelho para o estado. `acordou`: saiu do Colapso porque recuperou PV ou PE. */
+export function espelhar(e: EstadoDoCorpo, x: Espelho, pj: boolean, rodada: number, noFim: boolean): { estado: EstadoDoCorpo; acordou: boolean; caiu: boolean } {
+  const q = e.queda, novo = x.queda, mesma = !!q && !!novo && q.inicio === novo.inicio;
+  // Mais dano com o marcador cheio pede outro último teste na hora.
+  const queda: Queda | null = !novo ? null : mesma ? { ...q, ...novo, resistiu: q.resistiu && novo.seg === q.seg && novo.estavel === q.estavel }
+    : { ...novo, marcador: pj, desde: rodada, noFim, teste: null, resistiu: false };
+  const condEm = Object.fromEntries(Object.keys(x.cond).map((s) => [s, e.condEm[s] ?? rodada]));
+  const caiu = !!queda && !q;
+  return {
+    acordou: !!q && !novo && x.curado === q.inicio, caiu,
+    estado: { ...e, semPe: x.semPe, cond: x.cond, condEm, queda, ferimentos: x.ferimentos, ...(caiu ? { oculto: [], preparado: null, agarra: null, marcas: [], leve: null, postura: null } : {}) },
+  };
+}
+
+// ── Colapso ─────────────────────────────────────────────────────────
+
+/** Resultado 8 ou mais, somando o Atributo. */
+export const CD_DO_COLAPSO = 8;
+export const cheio = (q: Queda): boolean => q.seg >= 3;
+/** Está testando a própria vida: marcador ligado, sem estabilizar e sem desfecho. */
+export const emColapso = (q: Queda | null | undefined): q is Queda => !!q && q.marcador && !q.estavel && !q.fim;
+/** O marcador encheu: o último teste é na hora. */
+export const ultimoTeste = (q: Queda | null | undefined): boolean => emColapso(q) && cheio(q) && !q.resistiu;
+/** Testa no fim desta rodada? Quem caiu já no fim só testa na próxima. */
+export const testaNoFim = (q: Queda | null | undefined, rodada: number): boolean =>
+  emColapso(q) && q.teste?.rodada !== rodada && !(q.noFim && q.desde === rodada);
+/** O menor número no dado. Com o marcador cheio, só o 10. */
+export const minimoDoColapso = (q: Queda): number => (cheio(q) ? 10 : Math.max(1, CD_DO_COLAPSO - q.bonus));
+
+export function testarQueda(q: Queda, dado: number, rodada: number): Queda {
+  const ultimo = cheio(q), total = ultimo ? dado : dado + q.bonus, passou = ultimo ? dado === 10 : total >= CD_DO_COLAPSO;
+  return {
+    ...q, seg: passou || ultimo ? q.seg : q.seg + 1, resistiu: ultimo && passou,
+    fim: ultimo && !passou ? (q.dim === "mente" ? "coma" : "morte") : null, teste: { rodada, dado, total, passou, ultimo },
+  };
+}
+
+/** Dano da mesma dimensão em quem já caiu: avança 1 segmento; estabilizado, recomeça o marcador. */
+export function golpeEmQuemCaiu(antes: Character, depois: Character, recurso: "pv" | "pe", final: number): Character {
+  const a = antes.colapso, q = depois.colapso;
+  if (!a?.ativo || !q?.ativo || a.tipo !== recurso || final <= 0) return depois;
+  return { ...depois, colapso: a.estabilizado ? { ...q, estabilizado: false, segmentos: 0 } : { ...q, segmentos: Math.min(3, (q.segmentos ?? 0) + 1) } };
+}
+
+// ── Fim da rodada ───────────────────────────────────────────────────
+
+export type EfeitoDoFim = "sangrando" | "queimando" | "envenenado";
+export const EFEITOS_DO_FIM: readonly EfeitoDoFim[] = ["sangrando", "queimando", "envenenado"];
+const DADO_DO_FIM: Record<EfeitoDoFim, readonly number[]> = { sangrando: [6, 8, 10], queimando: [6, 8, 12], envenenado: [4, 6, 8] };
+export const dadoDoFim = (slug: EfeitoDoFim, nivelAtual: number): number => DADO_DO_FIM[slug][Math.max(1, Math.min(3, nivelAtual)) - 1];
+/** Corpo + Vigor contra o veneno. */
+export const CD_DO_VENENO = 9;
+
+/** O que falta resolver antes de a rodada virar. */
+export function pendenteNoFim(quem: readonly { id: string; estado: EstadoDoCorpo }[], rodada: number, feitos: readonly ResultadoDoFim[]): { efeitos: { id: string; slug: EfeitoDoFim; nivel: number }[]; testes: string[] } {
+  return {
+    efeitos: quem.flatMap((p) => (p.estado.queda?.fim ? [] : EFEITOS_DO_FIM.filter((s) => p.estado.cond[s] && !feitos.some((f) => f.id === p.id && f.slug === s)).map((slug) => ({ id: p.id, slug, nivel: p.estado.cond[slug] })))),
+    testes: quem.filter((p) => testaNoFim(p.estado.queda, rodada)).map((p) => p.id),
+  };
+}
+
+// ── O que cada coisa faz nas contas ─────────────────────────────────
+
+export interface Ajuste { nome: string; valor: number }
+const com = (l: Ajuste[]) => l.filter((x) => x.valor !== 0);
+const nivel = (e: EstadoDoCorpo, s: string) => e.cond[s] ?? 0;
+const DO_CORPO = new Set(["luta", "mobilidade", "reflexos"]);
+const DA_PERNA = new Set(["mobilidade", "reflexos"]);
+
+function daPericia(e: EstadoDoCorpo, pericia: string | null): Ajuste[] {
+  const p = pericia ?? "";
+  return [
+    { nome: `Contundido ${nivel(e, "contundido")}`, valor: DO_CORPO.has(p) ? -nivel(e, "contundido") : 0 },
+    { nome: `Lento ${nivel(e, "lento")}`, valor: DA_PERNA.has(p) ? -nivel(e, "lento") : 0 },
+    { nome: "Perna ferida", valor: DA_PERNA.has(p) && e.ferimentos.some((f) => f.parte === "perna") ? -1 : 0 },
+  ];
+}
+const presos = (e: EstadoDoCorpo): Ajuste[] => [{ nome: "Agarrado", valor: nivel(e, "agarrado") ? -1 : 0 }, { nome: "Agarrando", valor: e.agarra ? -1 : 0 }];
+/** O Dano Massivo que cega vale como a condição. */
+const cego = (e: EstadoDoCorpo) => nivel(e, "cego") > 0 || e.ferimentos.some((f) => f.tipo === "cegueira");
+const daVista = (e: EstadoDoCorpo): Ajuste => (cego(e) ? { nome: "Cego", valor: -2 } : { nome: `Ofuscado ${nivel(e, "ofuscado")}`, valor: -nivel(e, "ofuscado") });
+const semFolego = (e: EstadoDoCorpo): Ajuste => ({ nome: "0 PE", valor: e.semPe ? -2 : 0 });
+
+export type Uso = { onde: "ataque"; perto: boolean; contra: string } | { onde: "defesa"; contra: string } | { onde: "teste"; contra: string | null };
+/** As marcas que entram neste teste. */
+export function marcasDe(e: EstadoDoCorpo, uso: Uso, rodada: number, atributo: string | null = "corpo"): Marca[] {
+  return e.marcas.filter((m) => m.ate >= rodada && (!m.contra || m.contra === uso.contra) && (!m.atributo || m.atributo === atributo)
+    && (m.onde === "tudo" || m.onde === uso.onde || (uso.onde === "ataque" && m.onde === (uso.perto ? "perto" : "longe"))));
+}
+/** Usadas: some o que valia para um teste só. */
+export const semMarcas = (e: EstadoDoCorpo, usadas: readonly Marca[]): Marca[] => e.marcas.filter((m) => m.fica || !usadas.some((u) => u.id === m.id));
+
+/** Quem ataca. `alvo`: o que facilita vir contra ele. */
+export function ajustesDeQuemAtaca(e: EstadoDoCorpo, alvo: EstadoDoCorpo, x: { pericia: string | null; perto: boolean; quemId: string; alvoId: string; rodada: number; pontoCego?: boolean; atributo?: string | null }): Ajuste[] {
+  // Oculto, pelas costas e alvo Cego são a mesma falta de percepção: vale a maior.
+  const semVer = cego(alvo) ? { nome: "Alvo Cego", valor: 2 } : x.pontoCego || e.oculto.includes(x.alvoId) ? { nome: "Ponto cego", valor: 1 } : { nome: "", valor: 0 };
+  return com([
+    ...marcasDe(e, { onde: "ataque", perto: x.perto, contra: x.alvoId }, x.rodada, x.atributo).map((m) => ({ nome: m.nome, valor: m.valor })),
+    { nome: "Postura", valor: e.postura === "ofensiva" ? 1 : e.postura === "defensiva" ? -1 : 0 },
+    ...presos(e), { nome: "Caído", valor: nivel(e, "caido") ? -1 : 0 }, daVista(e), ...daPericia(e, x.pericia), semFolego(e),
+    { nome: "Alvo Caído", valor: nivel(alvo, "caido") || nivel(alvo, "inconsciente") ? 1 : 0 }, semVer,
+  ]);
+}
+/** Um teste só contra vários: vale o que vale contra todos. */
+export function ajustesDoGolpe(e: EstadoDoCorpo, alvos: readonly { id: string; estado: EstadoDoCorpo }[], x: { pericia: string | null; perto: boolean; quemId: string; rodada: number; pontoCego?: boolean; atributo?: string | null }): { ajustes: Ajuste[]; marcas: Marca[] } {
+  const [primeiro, ...outros] = alvos.map((a) => ajustesDeQuemAtaca(e, a.estado, { ...x, alvoId: a.id }));
+  const marcas = alvos.length ? marcasDe(e, { onde: "ataque", perto: x.perto, contra: alvos[0].id }, x.rodada, x.atributo).filter((m) => alvos.every((a) => !m.contra || m.contra === a.id)) : [];
+  return { ajustes: (primeiro ?? []).filter((a) => outros.every((l) => l.some((b) => b.nome === a.nome))), marcas };
+}
+export function ajustesDeQuemDefende(e: EstadoDoCorpo, x: { pericia: string; contra: string; rodada: number }): Ajuste[] {
+  return com([
+    { nome: "Postura", valor: e.postura === "defensiva" ? 1 : e.postura === "ofensiva" ? -1 : 0 },
+    ...presos(e), daVista(e), ...daPericia(e, x.pericia), semFolego(e),
+    ...marcasDe(e, { onde: "defesa", contra: x.contra }, x.rodada).map((m) => ({ nome: m.nome, valor: m.valor })),
+  ]);
+}
+/** Testes que não são ataque nem defesa. */
+export function ajustesDoTeste(e: EstadoDoCorpo, x: { pericia: string | null; atributo?: string | null; contra?: string | null; rodada: number }): Ajuste[] {
+  return com([
+    ...(x.pericia === "percepcao" ? [daVista(e)] : []), ...daPericia(e, x.pericia), semFolego(e),
+    ...marcasDe(e, { onde: "teste", contra: x.contra ?? null }, x.rodada, x.atributo ?? "corpo").map((m) => ({ nome: m.nome, valor: m.valor })),
+  ]);
+}
+
+/** Por que não pode agir, atacar ou reagir. `null` = pode. */
+export const semAgir = (e: EstadoDoCorpo): string | null => (e.queda || nivel(e, "inconsciente") ? "Inconsciente" : nivel(e, "atordoado") ? "Atordoado" : null);
+export const semLutar = (e: EstadoDoCorpo): string | null => semAgir(e) ?? (nivel(e, "imobilizado") ? "Imobilizado" : null);
+
+/** Metros de um Andar agora: as reduções multiplicam. */
+export function deslocamento(e: EstadoDoCorpo, metros: number): number {
+  const pernas = e.ferimentos.filter((f) => f.parte === "perna");
+  if (nivel(e, "agarrado") || nivel(e, "imobilizado") || nivel(e, "inconsciente") || nivel(e, "lento") > 1 || new Set(pernas.map((f) => f.lado)).size > 1) return 0;
+  const metades = [nivel(e, "caido") > 0, !!e.agarra, nivel(e, "lento") === 1, pernas.length > 0].filter(Boolean).length;
+  return Math.floor(metros / 2 ** metades);
+}
+
+// ── Ferimentos ──────────────────────────────────────────────────────
+
+export function nomeDoFerimento(f: Pick<Ferimento, "parte" | "lado" | "tipo">): string {
+  if (f.tipo === "cegueira") return "Cegueira Permanente";
+  if (f.tipo === "surdez") return "Surdez Permanente";
+  const perna = f.parte === "perna", fim = perna ? "a" : "o";
+  return `${perna ? "Perna" : "Braço"} ${f.lado === "direito" ? "direit" : "esquerd"}${fim} ${f.tipo === "decepado" ? "decepad" : "ferid"}${fim}`;
+}
+export const ROTULO_DO_FERIMENTO: Record<TipoDeFerimento, string> = { ferido: "Membro Ferido", decepado: "Membro Decepado", cegueira: "Cegueira Permanente", surdez: "Surdez Permanente" };
+
+/** O que um Dano Massivo pode deixar nesta Região, com este tipo de dano. */
+export function ferimentosPossiveis(regiao: string | null, tipo: string | null): { parte: Parte; tipos: TipoDeFerimento[] } | null {
+  const t = (tipo ?? "").toLowerCase();
+  if (regiao === "bracos" || regiao === "pernas") {
+    const tipos: TipoDeFerimento[] = t === "cortante" ? ["ferido", "decepado"] : t === "contundente" || t === "perfurante" ? ["ferido"] : [];
+    return tipos.length ? { parte: regiao === "bracos" ? "braco" : "perna", tipos } : null;
+  }
+  if (regiao !== "cabeca") return null;
+  const tipos: TipoDeFerimento[] = [...(t === "cortante" || t === "perfurante" ? ["cegueira" as const] : []), ...(t === "contundente" || t === "perfurante" ? ["surdez" as const] : [])];
+  return tipos.length ? { parte: "cabeca", tipos } : null;
+}
+/** Crítico, na Região certa, e metade dos PV de antes ou mais num golpe só. */
+export const ehMassivo = (x: { margem: number | null; final: number; pvAntes: number }) => (x.margem ?? 0) >= 7 && x.pvAntes > 0 && x.final >= Math.ceil(x.pvAntes / 2);
+
+// ── Leitura do banco ────────────────────────────────────────────────
+
+const ehObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const texto = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : null);
+const contagem = (v: unknown): Record<string, number> => (ehObjeto(v) ? Object.fromEntries(Object.entries(v).flatMap(([k, n]) => (typeof n === "number" && n > 0 ? [[k, Math.trunc(n)]] : []))) : {});
+const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 60) : []);
+const umDe = <T extends string>(v: unknown, l: readonly T[]): T | null => l.find((x) => x === v) ?? null;
+
+function ferimentoDeJson(v: unknown): Ferimento[] {
+  if (!ehObjeto(v)) return [];
+  const id = texto(v.id), parte = umDe(v.parte, ["braco", "perna", "cabeca"] as const), tipo = umDe(v.tipo, ["ferido", "decepado", "cegueira", "surdez"] as const);
+  return id && parte && tipo ? [{ id, parte, lado: umDe(v.lado, ["esquerdo", "direito"] as const), tipo }] : [];
+}
+export function marcaDeJson(v: unknown): Marca[] {
+  if (!ehObjeto(v)) return [];
+  const id = texto(v.id), nome = texto(v.nome), valor = inteiro(v.valor), ate = inteiro(v.ate), onde = umDe(v.onde, ["ataque", "perto", "longe", "defesa", "teste", "escapar", "tudo"] as const);
+  if (!id || !nome || valor === null || ate === null || !onde || Math.abs(valor) > 9) return [];
+  return [{ id, nome, valor, ate, onde, contra: texto(v.contra), atributo: texto(v.atributo), dano: inteiro(v.dano) ?? 0, d4: v.d4 === true, duas: v.duas === true, noTurno: v.noTurno === true, fica: v.fica === true }];
+}
+function quedaDeJson(v: unknown): Queda | null {
+  if (!ehObjeto(v)) return null;
+  const t = ehObjeto(v.teste) ? v.teste : null;
+  return {
+    dim: v.dim === "mente" ? "mente" : "corpo", seg: Math.max(0, Math.min(3, inteiro(v.seg) ?? 0)), estavel: v.estavel === true, bonus: inteiro(v.bonus) ?? 0, marcador: v.marcador === true,
+    inicio: texto(v.inicio) ?? "", desde: inteiro(v.desde) ?? 0, noFim: v.noFim === true, resistiu: v.resistiu === true, fim: umDe(v.fim, ["morte", "coma"] as const),
+    teste: t ? { rodada: inteiro(t.rodada) ?? 0, dado: inteiro(t.dado) ?? 0, total: inteiro(t.total) ?? 0, passou: t.passou === true, ultimo: t.ultimo === true } : null,
+  };
+}
+export function pedidoDeJson(v: unknown): Pedido[] {
+  if (!ehObjeto(v)) return [];
+  const id = texto(v.id), faz = umDe(v.faz, ["estabilizar", "reduzir"] as const);
+  return id && faz ? [{ id, faz, slug: texto(v.slug) }] : [];
+}
+export function resultadoDeJson(v: unknown): ResultadoDoFim[] {
+  if (!ehObjeto(v)) return [];
+  const id = texto(v.id), slug = texto(v.slug);
+  return id && slug ? [{ id, slug, valor: inteiro(v.valor), nivel: inteiro(v.nivel) ?? 1, total: inteiro(v.total) }] : [];
+}
+export function estadoDeJson(v: unknown): EstadoDoCorpo {
+  if (!ehObjeto(v)) return ESTADO_LIMPO;
+  const leve = ehObjeto(v.leve) && texto(v.leve.arma) ? { arma: v.leve.arma as string, alvos: textos(v.leve.alvos) } : null;
+  return {
+    semPe: v.semPe === true, cond: emOrdem(contagem(v.cond)), condEm: contagem(v.condEm), queda: quedaDeJson(v.queda), ferimentos: (Array.isArray(v.ferimentos) ? v.ferimentos : []).flatMap(ferimentoDeJson),
+    postura: umDe(v.postura, ["defensiva", "ofensiva"] as const), preparado: inteiro(v.preparado), limite: inteiro(v.limite),
+    marcas: (Array.isArray(v.marcas) ? v.marcas : []).slice(0, 40).flatMap(marcaDeJson), oculto: textos(v.oculto), agarra: texto(v.agarra), leve, secundario: v.secundario === true, caidas: textos(v.caidas), naMao: textos(v.naMao), contido: inteiro(v.contido),
+    pedidos: (Array.isArray(v.pedidos) ? v.pedidos : []).slice(0, 20).flatMap(pedidoDeJson),
+  };
+}

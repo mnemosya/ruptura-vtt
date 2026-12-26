@@ -1,6 +1,6 @@
 # Estudo: o combate na mesa
 
-24/12/2026, com as magias de nível 1 em 25/12/2026. A primeira das quatro partes (PA, turnos nas laterais, cartão de recursos, menu no botão direito e deslocamento) foi para o VTT em 25/12/2026, no lugar do combate antigo e sem mudar o banco. Faltam o ataque, as magias e o resto.
+24/12/2026, com as magias de nível 1 em 25/12/2026. A primeira das quatro partes (PA, turnos nas laterais, cartão de recursos, menu no botão direito e deslocamento) foi para o VTT em 25/12/2026, no lugar do combate antigo e sem mudar o banco. O ataque foi em seguida, e depois as magias de nível 1. Por último, em 26/12/2026, cair em combate, condições e cobertura na conta, preparar turno e ações menores: as quatro partes estão na mesa.
 
 Regras usadas, todas do livro 1.5: [21. Combate](https://app.notion.com/p/4310a136355281fcb479dc4d6f54bf7b), [11. Rolando os Dados](https://app.notion.com/p/4310a13635528164b0f9ce9c773f6746), [14. Dano, Proteção e Recuperação](https://app.notion.com/p/4310a136355281a384a5eec8b5dbe35b), [17. Conflitos Sociais](https://app.notion.com/p/4310a13635528142bd52e4259c2d951a), [18. Investigação](https://app.notion.com/p/4310a1363552811b8dc5e8d78d991e54), [06. Magia e Vertentes](https://app.notion.com/p/4310a136355281328f2bf0554d3d2e79), [23. Arsenal](https://app.notion.com/p/4310a13635528151b7b0ec84b7d59a5e) e [28. Farmácia e Vertinas](https://app.notion.com/p/4310a136355281378b4acdc4c701bdf5).
 
@@ -436,7 +436,7 @@ As de número 1 e 5 são do combate. As outras são de conflito social e esperam
 - O capítulo 21 não dá números para a CD de Mirar.
 - O capítulo 14 não diz se o Colapso vale para todo PN.
 - A ficha de Defletir Projétil não diz o que acontece quando o teste falha.
-- Há dois capítulos publicados com CDs diferentes para a Vertente: o da versão 1.2 diz 6 + nível, e o da 1.5 diz 6 + 2 × nível. As telas usam o da 1.5.
+- Há dois capítulos publicados com CDs diferentes para a Vertente: o da versão 1.2 diz 6 + nível, e o da 1.5 diz 6 + 2 × nível. As telas, a ficha, a Forja e o combate usam o da 1.5.
 - O impacto do Arranque causa 1 de dano a cada 10 metros, no máximo 2 com o avanço de 28 metros de Kestrel. Qualquer proteção de 2 ou mais anula tudo.
 - Modulação diz "Área afetada: 1 metro", sem dizer se é raio ou lado. As telas usam raio.
 

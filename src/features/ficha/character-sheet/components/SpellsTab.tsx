@@ -180,9 +180,9 @@ export function SpellsTab({
                         <p data-testid={`magia-resistencia-${spell.slug}`} style={{ color: "#f5a623", margin: "4px 0" }}>
                           Resistência do alvo: {resistencia.acoes.join("/")}{" "}
                           {resistencia.cd != null
-                            ? `CD ${resistencia.cd} (6 + nível ${nivelVertente})`
+                            ? `CD ${resistencia.cd} (6 + 2 × nível ${nivelVertente})`
                             : resistencia.usesVertenteLevel
-                              ? "CD depende do nível da vertente (6 + nível) — defina o nível acima"
+                              ? "CD depende do nível da vertente (6 + 2 × nível) — defina o nível acima"
                               : "CD não estruturada"}
                           {resistencia.condicional ? " (condicional)" : ""} (resolução manual — conjurar gera o cartão).
                         </p>

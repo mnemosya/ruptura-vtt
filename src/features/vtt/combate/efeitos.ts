@@ -1,0 +1,156 @@
+/**
+ * O que uma magia deixa valendo: em alguém, numa arma ou no mapa. Mora
+ * dentro da trilha do combate e acaba junto com ela. Puro.
+ *
+ * Um efeito termina no fim da mesma janela, rápida ou lenta, em que
+ * começou. A Barreira fica: só perde a sustentação arcana.
+ */
+
+import { deMetros, emMetros, type PM } from "./area";
+import type { PontoAxial } from "../dominio/escalaMapa";
+import type { Janela } from "./modelo";
+import { BARREIRA, magiaDoCombate } from "./magias";
+
+export type FormaDoLugar = "circulo" | "quadrado" | "parede" | "domo" | "ponto";
+/** Um lugar do mapa. `tam`: raio, lado ou comprimento em metros. `a` e `b`: as pontas da parede. */
+export interface Lugar { c: PontoAxial; forma: FormaDoLugar; tam: number; a?: PontoAxial; b?: PontoAxial }
+export type TipoDeDispositivo = "camera" | "terminal" | "trava" | "luz" | "runa";
+/** O que a Varredura da Sonda mostrou, do jeito que estava. */
+export interface Dispositivo { id: string; tipo: TipoDeDispositivo; nome: string; estado: string; c: PontoAxial; sensor: boolean }
+
+export interface Efeito {
+  id: string;
+  magia: string;
+  escolha: number;
+  /** Nível empregado na magia e nível de quem conjurou na Vertente. */
+  nivel: number;
+  vertente: number;
+  /** Token de quem conjurou e de quem recebeu; `null` = está no mapa. */
+  de: string;
+  em: string | null;
+  ate: { rodada: number; janela: Janela } | null;
+  /** Duração que não se conta em rodadas. */
+  texto: string | null;
+  lugar: Lugar | null;
+  pd: number | null;
+  pdMax: number | null;
+  esferas: number | null;
+  /** O teste das Esferas neste turno: vale para todas as que saírem nele. */
+  teste: { rodada: number; dado: number; sobrecarga: boolean } | null;
+  arma: { id: string; nome: string } | null;
+  /** Rodada em que já foi usado: Arranque, Carga Muscular, Febre… */
+  usadoEm: number | null;
+  /** A Armadilha já disparou: o terreno fica. */
+  feito: boolean;
+  /** O nome do dispositivo ou objeto. */
+  alvo: string | null;
+  dispositivos: Dispositivo[];
+}
+
+export type MudancaDeEfeito = Partial<Pick<Efeito, "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate">>;
+
+export function efeitoNovo(e: Pick<Efeito, "id" | "magia" | "de"> & Partial<Efeito>): Efeito {
+  return { escolha: 0, nivel: 1, vertente: 1, em: null, ate: null, texto: null, lugar: null, pd: null, pdMax: null, esferas: null, teste: null, arma: null, usadoEm: null, feito: false, alvo: null, dispositivos: [], ...e };
+}
+
+/** Quanto a magia dura, a contar de agora. */
+export function prazoDe(slug: string, agora: { rodada: number; janela: Janela }): Pick<Efeito, "ate" | "texto"> {
+  const d = magiaDoCombate(slug)?.dura;
+  if (!d) return { ate: null, texto: null };
+  return "rodadas" in d ? { ate: { rodada: agora.rodada + d.rodadas, janela: agora.janela }, texto: null } : { ate: null, texto: d.texto };
+}
+
+export function duracaoDe(e: Efeito, rodada: number): string {
+  if (!e.ate) return e.texto ?? "";
+  const faltam = e.ate.rodada - rodada;
+  if (faltam > 0) return `mais ${faltam} ${faltam > 1 ? "rodadas" : "rodada"}`;
+  return e.ate.janela === "lentos" ? "até o fim dos turnos lentos" : "até o fim dos turnos rápidos";
+}
+/** "Túnel Atencional", "Revestimento ígneo", "Esferas de Impacto 3". */
+export function nomeDoEfeito(e: Efeito): string {
+  const m = magiaDoCombate(e.magia), op = m?.escolhas?.[e.escolha]?.nome;
+  return `${m?.nome ?? "Magia"}${e.esferas !== null ? ` ${e.esferas}` : op ? ` ${op.toLowerCase()}` : ""}`;
+}
+
+export const SEM_SUSTENTO = "Sem sustentação arcana";
+/** `fimDos`: a janela que acabou; `"lentos"` é o fim da rodada. */
+export function vencer(efeitos: readonly Efeito[], rodada: number, fimDos: Janela): Efeito[] {
+  const venceu = (e: Efeito) => !!e.ate && (e.ate.rodada < rodada || (e.ate.rodada === rodada && (fimDos === "lentos" || e.ate.janela === "rapidos")));
+  return efeitos.flatMap((e) => (!venceu(e) ? [e] : e.magia === BARREIRA ? [{ ...e, ate: null, texto: SEM_SUSTENTO }] : []));
+}
+
+/** Magias de que só vale uma por pessoa, ou uma por alvo. */
+export function por(efeitos: readonly Efeito[], novo: Efeito): Efeito[] {
+  const m = magiaDoCombate(novo.magia);
+  const sai = (e: Efeito) => e.id === novo.id || (e.magia === novo.magia && (
+    novo.em ? e.em === novo.em && (novo.arma === null || e.arma?.id === novo.arma.id)
+      : (!!m?.unica && e.de === novo.de) || (m?.onde === "dispositivo" && !!novo.alvo && e.alvo === novo.alvo && mesmoLugar(e.lugar, novo.lugar))));
+  return [...efeitos.filter((e) => !sai(e)), novo];
+}
+const mesmoLugar = (a: Lugar | null, b: Lugar | null) => !!a && !!b && a.c.q === b.c.q && a.c.r === b.c.r;
+
+export const emQuem = (efeitos: readonly Efeito[], tokenId: string) => efeitos.filter((e) => e.em === tokenId);
+export const valeEm = (efeitos: readonly Efeito[], tokenId: string, magia: string) => efeitos.find((e) => e.em === tokenId && e.magia === magia) ?? null;
+export const noMapa = (efeitos: readonly Efeito[]) => efeitos.filter((e) => e.lugar && !e.em);
+
+// ── Lugares ─────────────────────────────────────────────────────────
+
+/** O contorno de um lugar, em metros. */
+export function contorno(l: Lugar): PM[] {
+  const c = emMetros(l.c);
+  if (l.forma === "quadrado") { const h = l.tam / 2; return [{ x: c.x - h, y: c.y - h }, { x: c.x + h, y: c.y - h }, { x: c.x + h, y: c.y + h }, { x: c.x - h, y: c.y + h }]; }
+  if (l.forma === "parede" && l.a && l.b) {
+    const a = emMetros(l.a), b = emMetros(l.b), n = Math.hypot(b.x - a.x, b.y - a.y) || 1, w = { x: (-(b.y - a.y) / n) * 0.2, y: ((b.x - a.x) / n) * 0.2 };
+    return [{ x: a.x + w.x, y: a.y + w.y }, { x: b.x + w.x, y: b.y + w.y }, { x: b.x - w.x, y: b.y - w.y }, { x: a.x - w.x, y: a.y - w.y }];
+  }
+  const r = l.forma === "ponto" ? Math.max(0.5, l.tam) : l.tam, lados = l.forma === "domo" ? 32 : l.tam > 4 ? 120 : 48;
+  return Array.from({ length: lados }, (_, i) => ({ x: c.x + r * Math.cos((2 * Math.PI * i) / lados), y: c.y + r * Math.sin((2 * Math.PI * i) / lados) }));
+}
+
+export function dentroDoLugar(p: PontoAxial, l: Lugar): boolean {
+  const q = emMetros(p), c = emMetros(l.c);
+  if (l.forma === "quadrado") return Math.abs(q.x - c.x) <= l.tam / 2 && Math.abs(q.y - c.y) <= l.tam / 2;
+  return l.forma !== "parede" && Math.hypot(q.x - c.x, q.y - c.y) <= l.tam;
+}
+
+/** As linhas que a Barreira põe no mapa, para o movimento e a visão. */
+export function linhasDaBarreira(l: Lugar): PontoAxial[] {
+  if (l.forma === "parede") return l.a && l.b ? [l.a, l.b] : [];
+  const pol = contorno(l).map(deMetros);
+  return l.forma === "domo" ? [...pol, pol[0]] : [];
+}
+
+// ── jsonb ⇄ ─────────────────────────────────────────────────────────
+
+type O = Record<string, unknown>;
+const obj = (v: unknown): O | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as O) : null);
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const txt = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v.slice(0, 200) : null);
+const ponto = (v: unknown): PontoAxial | null => { const p = obj(v), q = num(p?.q), r = num(p?.r); return q !== null && r !== null ? { q, r } : null; };
+const FORMAS: readonly string[] = ["circulo", "quadrado", "parede", "domo", "ponto"], TIPOS: readonly string[] = ["camera", "terminal", "trava", "luz", "runa"];
+
+export function lugarDeJson(v: unknown): Lugar | null {
+  const l = obj(v), c = ponto(l?.c), tam = num(l?.tam);
+  if (!l || !c || tam === null || tam < 0 || tam > 200 || !FORMAS.includes(l.forma as string)) return null;
+  const a = ponto(l.a), b = ponto(l.b);
+  if (l.forma === "parede" && (!a || !b)) return null;
+  return { c, forma: l.forma as FormaDoLugar, tam, ...(a && b ? { a, b } : {}) };
+}
+export function dispositivosDeJson(v: unknown): Dispositivo[] {
+  return (Array.isArray(v) ? v : []).slice(0, 60).flatMap((x) => {
+    const d = obj(x), id = txt(d?.id), c = ponto(d?.c);
+    return d && id && c && TIPOS.includes(d.tipo as string) ? [{ id, c, tipo: d.tipo as TipoDeDispositivo, nome: txt(d.nome) ?? "Dispositivo", estado: txt(d.estado) ?? "", sensor: d.sensor === true }] : [];
+  });
+}
+export function efeitoDeJson(v: unknown): Efeito | null {
+  const e = obj(v), id = txt(e?.id), magia = txt(e?.magia), de = txt(e?.de);
+  if (!e || !id || !magia || !de || !magiaDoCombate(magia)) return null;
+  const ate = obj(e.ate), rodada = num(ate?.rodada), teste = obj(e.teste), arma = obj(e.arma), armaId = txt(arma?.id);
+  return {
+    id, magia, de, em: txt(e.em), escolha: num(e.escolha) ?? 0, nivel: num(e.nivel) ?? 1, vertente: num(e.vertente) ?? 1,
+    ate: rodada !== null ? { rodada, janela: ate!.janela === "lentos" ? "lentos" : "rapidos" } : null, texto: txt(e.texto),
+    lugar: lugarDeJson(e.lugar), pd: num(e.pd), pdMax: num(e.pdMax), esferas: num(e.esferas),
+    teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
+    arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), dispositivos: dispositivosDeJson(e.dispositivos),
+  };
+}

@@ -135,6 +135,7 @@ import {
   getSpellDamageEffect,
   getSpellHealEffect,
   aplicarEscolhasDeConjuracao,
+  formulasDaConjuracao,
   rollDamageFormula,
   rollSpellHeal,
   prepareSpellCastResolution,
@@ -211,6 +212,7 @@ import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
 import { useRolarNaMesa } from "@/features/vtt/dados3d/ContextoMesaDados";
+import { COR_DOS_DADOS_DA_MAGIA } from "@/features/vtt/dados3d/coresDosDados";
 import { registrarRolagemPericiaAction } from "@/features/vtt/painel/acoes/rolagemPainel";
 import { fazerManutencaoClasseAction } from "@/features/vtt/painel/acoes/habilidadesClasse";
 import type { TurnWindow } from "@/lib/table/turnTrack";
@@ -393,10 +395,11 @@ export default function CharacterSheetClient({
    * resultado. Fora da mesa (/dev), `null` e o sorteio de sempre.
    */
   const rolarNaMesa = useRolarNaMesa();
-  async function facesNaMesa(formulas: string[], cor: string, corpo?: "brasa", visibilidade?: TableLogVisibility): Promise<{ value: number; sides: number }[] | null> {
-    const pedido = formulas.flatMap((f, i) => dadosDaFormula(f).map((sides, j) => ({ id: `efeito-${i}-${j}`, sides, corpo })));
+  async function facesNaMesa(formulas: string[], cor: string | string[], corpo?: "brasa", visibilidade?: TableLogVisibility): Promise<{ value: number; sides: number }[] | null> {
+    const cores = Array.isArray(cor) ? cor : null;
+    const pedido = formulas.flatMap((f, i) => dadosDaFormula(f).map((sides, j) => ({ id: `efeito-${i}-${j}`, sides, corpo, ...(cores ? { accent: cores[i] } : {}) })));
     if (!rolarNaMesa || !pedido.length) return null;
-    const fisicos = await rolarNaMesa(pedido, cor, undefined, visibilidade);
+    const fisicos = await rolarNaMesa(pedido, cores ? cores[0] : (cor as string), undefined, visibilidade);
     // A física devolve na ordem em que os corpos pararam: volta à ordem do pedido.
     return pedido.map((d) => ({ value: fisicos.find((f) => f.id === d.id)?.value ?? 1, sides: d.sides }));
   }
@@ -2888,7 +2891,7 @@ export default function CharacterSheetClient({
   /**
    * Define o nível investido numa vertente (checkpoint pós-v0.69) —
    * usado para calcular a CD de resistência das magias dessa vertente
-   * (regra do VTT: `6 + nível`, nunca `5 + nível`). Só editável em Modo
+   * (regra do VTT: `6 + 2 × nível`). Só editável em Modo
    * Evolução (mesmo padrão de atributos/perícias).
    */
   function handleSetVertenteLevel(vertente: string, value: number) {
@@ -3027,7 +3030,13 @@ export default function CharacterSheetClient({
     // Chegou aqui só se castSpell aprovou — nível de vertente já foi validado
     // DENTRO de castSpell (checkpoint pós-v0.70, bloqueio real, não só aviso).
     const vertenteLevel = getVertenteLevel(current, spell.vertente);
-    const resolution = prepareSpellCastResolution(spell, undefined, vertenteLevel);
+    // Conjurar muda estado real (PA/Mana): grava antes de os dados rolarem.
+    await persistAutomatedActionExecution(result.character);
+    const pedidos = formulasDaConjuracao(spell, escolhaAplicada.rolagens, vertenteLevel);
+    const faces = await facesNaMesa(pedidos.map((p) => p.formula), pedidos.map((p) => COR_DOS_DADOS_DA_MAGIA[p.tipo]), undefined, contexto?.logVisibility);
+    const sorte = faces ? rngDeFaces(faces) : undefined;
+    const resolution = prepareSpellCastResolution(spell, sorte, vertenteLevel);
+    const avulsas = escolhaAplicada.rolagens.map((r) => `${r.rotulo}: ${rollDamageFormula(r.formula, sorte)} (${r.formula})`);
     const temporariaConsumida = (result.manaTemporariaBefore ?? 0) - (result.manaTemporariaAfter ?? 0);
     // Custo variável (escolha de nível, tempo etc.): registra a conjuração e deixa o gasto para a mesa.
     const manaTexto = result.manaCostUnknown
@@ -3036,7 +3045,7 @@ export default function CharacterSheetClient({
     const partes: string[] = [`PA ${result.paBefore} → ${result.paAfter}`, manaTexto];
     if (spell.estatisticas.conjuracaoTexto && spell.estatisticas.custo_pa === 0) partes.unshift(`conjuração: ${spell.estatisticas.conjuracaoTexto.toLowerCase()}`);
     partes.unshift(...escolhaAplicada.rotulos);
-    for (const r of escolhaAplicada.rolagens) partes.push(`${r.rotulo}: ${rollDamageFormula(r.formula)} (${r.formula})`);
+    partes.push(...avulsas);
     if (resolution.damage) {
       partes.push(
         `dano ${resolution.damage.fixo ? "fixo" : "rolado"} ${resolution.damage.result} (${resolution.damage.formula}/${resolution.damage.tipoDano}${resolution.damage.subtipoDano ? `/${resolution.damage.subtipoDano}` : ""})`,
@@ -3051,7 +3060,7 @@ export default function CharacterSheetClient({
     // Ataque mágico (checkpoint pós-v0.70) — só rola quando o payload estrutura
     // perícia+atributo de acerto (atributoAtaque "vertente"); nunca inventa fallback.
     const attackRoll = resolution.attackProfile.isAttack
-      ? rollSpellAttack({ spell, character: current, vertenteLevel })
+      ? rollSpellAttack({ spell, character: current, vertenteLevel, dado: pedidos.at(-1)?.tipo === "ataque" ? faces?.at(-1)?.value : undefined })
       : null;
     if (resolution.attackProfile.isAttack) {
       if (attackRoll) {
@@ -3063,9 +3072,6 @@ export default function CharacterSheetClient({
         addLogEntry("recurso", `Ataque mágico — ${resolution.attackProfile.notRollableReason}`);
       }
     }
-
-    // Conjurar muda estado real (PA/Mana) — persiste automaticamente quando conectado, mesmo padrão de item/talento.
-    await persistAutomatedActionExecution(result.character);
 
     if (selectedCampaignId) {
       try {
@@ -3095,7 +3101,7 @@ export default function CharacterSheetClient({
             duracao: spell.estatisticas.duracaoTexto ?? null,
             preRequisito: spell.estatisticas.preRequisito ?? null,
             conjuracaoTexto: spell.estatisticas.custo_pa === 0 ? spell.estatisticas.conjuracaoTexto ?? null : null,
-            escolhas: escolhaAplicada.rotulos,
+            escolhas: [...escolhaAplicada.rotulos, ...avulsas],
             manaPaga: result.manaCostUnknown ? null : (custoManaEscolhido ?? spell.estatisticas.custo_mana ?? null),
             resolucao: resolution.resolucao,
             usaReacao: spell.estatisticas.usa_reacao,
@@ -3163,22 +3169,24 @@ export default function CharacterSheetClient({
   }
 
   /** "Rolar dano" (aba Magias, checkpoint v0.50) — atalho de rolagem para magias com efeito de dano. */
-  function handleRollSpellDamage(slug: string) {
+  async function handleRollSpellDamage(slug: string) {
     const spell = spellsIniciais.find((s) => s.slug === slug);
     if (!spell) return;
     const dano = getSpellDamageEffect(spell);
     if (!dano) return;
-    const resultado = rollSpellDamage(spell);
+    const faces = await facesNaMesa(dano.dado ? [dano.dado] : [], COR_DOS_DADOS_DA_MAGIA.dano);
+    const resultado = rollSpellDamage(spell, faces ? rngDeFaces(faces) : undefined);
     if (resultado == null) return;
     addLogEntry("recurso", `${spell.nome}: ${resultado} de dano ${dano.tipo_dano}${dano.subtipo_dano ? ` (${dano.subtipo_dano})` : ""} (${dano.dado ?? `fixo ${dano.valor}`}).`);
   }
 
   /** "Rolar cura" (aba Magias) — só registra o resultado; quem aplica no alvo é a mesa. */
-  function handleRollSpellHeal(slug: string) {
+  async function handleRollSpellHeal(slug: string) {
     const spell = spellsIniciais.find((s) => s.slug === slug);
     if (!spell) return;
     const cura = getSpellHealEffect(spell);
-    const resultado = rollSpellHeal(spell);
+    const faces = await facesNaMesa(cura?.dado ? [cura.dado] : [], "#22d3aa");
+    const resultado = rollSpellHeal(spell, faces ? rngDeFaces(faces) : undefined);
     if (!cura || resultado == null) return;
     addLogEntry("recurso", `${spell.nome}: cura ${resultado} de ${cura.recurso === "pe" ? "PE" : "PV"} (${cura.dado ?? `fixo ${cura.valor}`}).`);
   }
@@ -4125,8 +4133,8 @@ export default function CharacterSheetClient({
       onLearn: handleLearnSpell,
       onForget: handleForgetSpell,
       onCast: (slug, custoManaEscolhido, escolhas) => void handleCastSpell(slug, undefined, custoManaEscolhido, escolhas),
-      onRollDamage: handleRollSpellDamage,
-      onRollHeal: handleRollSpellHeal,
+      onRollDamage: (slug) => void handleRollSpellDamage(slug),
+      onRollHeal: (slug) => void handleRollSpellHeal(slug),
       onSetVertenteLevel: handleSetVertenteLevel,
     },
     gravacao: { estado: saveState, erro: errorMessage },
@@ -5029,8 +5037,8 @@ export default function CharacterSheetClient({
           onLearn={handleLearnSpell}
           onForget={handleForgetSpell}
           onCast={(slug) => void handleCastSpell(slug)}
-          onRollDamage={handleRollSpellDamage}
-          onRollHeal={handleRollSpellHeal}
+          onRollDamage={(slug) => void handleRollSpellDamage(slug)}
+          onRollHeal={(slug) => void handleRollSpellHeal(slug)}
           onSetVertenteLevel={handleSetVertenteLevel}
         />
       )}

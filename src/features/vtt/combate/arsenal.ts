@@ -3,16 +3,19 @@
  * para a barra e para os cartões. Puro — não gasta nem rola nada.
  */
 
+import { type MagiaDoCombate, ESFERAS, cdDaVertente, magiaDoCombate, noNivel, pedePainel, serveAoAliado } from "./magias";
 import {
   canonicalVertenteId, getActionCost, getEquippedDefenseProfile, getAttackWeaponCandidates, getSpellDamageEffect, getSpellHealEffect, getVertenteLevel, isSpellLearned,
   municaoParaAtaque, resolveAttackDetails, resolveSpellResistance, type Character, type ItemContent, type SpellContent,
 } from "@/lib/character";
-import { deriveItemUseKind, getItemUsePaCost } from "@/lib/character/itemUse";
+import { deriveItemUseKind, getItemUseEffects, getItemUsePaCost } from "@/lib/character/itemUse";
 import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { disparosPossiveis, efeitoDaRajada, municaoPorDisparo, perfilDaRajada, type EfeitoRajada } from "@/lib/character/rajada";
 import { weaponRangeAt } from "@/lib/character/weaponRange";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import type { CategoriaAcaoToken } from "../dominio/targets";
+import { ehLeve, paDeSacar, perfisDeMunicao, recarregar, trocaDeMao } from "./bolsa";
+import type { EstadoDoCorpo } from "./estado";
 
 export type Catalogos = Pick<DadosConsole, "items" | "spells" | "combatActions" | "regras">;
 
@@ -30,8 +33,13 @@ export interface Golpe {
   municaoPorDisparo: number;
   rajada: (disparos: number, metros: number) => EfeitoRajada;
   dano: (disparos: number, metros: number, noGrupo?: number) => string | null;
+  /** No Ataque Secundário o Corpo não entra no dano. */
+  danoSemCorpo: string | null;
+  leve: boolean;
   /** Penalidade da distância. */
   distancia: (metros: number) => number;
+  /** As Esferas suspensas: a Vertente entra no lugar do atributo e cada uma custa 1 PA. */
+  esferas?: { efeitoId: string; vertente: number };
 }
 
 export interface Opcao {
@@ -59,12 +67,22 @@ export interface Opcao {
   corpoACorpo: boolean;
   /** Cura, em texto curto. */
   efeito: string | null;
+  /** PA de sacar, já somado em `pa`: paga antes de abrir o uso. */
+  saque?: number;
+  /** Para o Marcador de Colapso deste tipo. */
+  estabiliza?: "corpo" | "mente";
   cabeA: (metros: number) => boolean;
   /** Só armas e Desarmado. */
   golpe?: Golpe;
+  /** Magia que o combate conduz, com o nível de quem conjura na Vertente. */
+  magia?: MagiaDoCombate & { naVertente: number };
 }
 export interface Valor { id: string; nome: string; valor: number }
-export interface Arsenal { atributos: (Valor & { id: AtributoId })[]; pericias: Valor[]; magista: boolean; /** Além de Esquivar: pede escudo inteiro ou arma de aparar na mão. */ defesas: ("bloquear" | "aparar")[]; armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string }
+export interface Arsenal { atributos: (Valor & { id: AtributoId })[]; pericias: Valor[]; magista: boolean; /** Além de Esquivar: pede escudo inteiro ou arma de aparar na mão. */ defesas: ("bloquear" | "aparar")[]; armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string;
+  /** Armas que caíram. */ noChao: { id: string; nome: string }[]; paraSacar: Record<"rapido" | "mochila", NaBolsa[]>; /** Armas que não estão cheias e têm munição. */ recargas: Recarga[] }
+/** Uma linha de Sacar ou trocar. */
+export interface NaBolsa { id: string; nome: string; icone: Opcao["icone"]; pa: number; faz: "troca" | "mao" | "usar"; /** O uso que vem junto. */ opcao: Opcao | null }
+export interface Recarga { id: string; nome: string; atual: number; max: number; pa: number; icone: Opcao["icone"] }
 
 const ATRIBUTOS: [AtributoId, string][] = [["corpo", "Corpo"], ["mente", "Mente"], ["animo", "Ânimo"]];
 /** Quem tem Vertente rola também o Dado de Sobrecarga. */
@@ -99,7 +117,8 @@ function curaDoItem(item: ItemContent): string | null {
   return recupera(cura ?? null);
 }
 
-export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
+export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoDoCorpo, "caidas" | "naMao">): Arsenal {
+  const caidas = corpo?.caidas ?? [], naMao = corpo?.naMao ?? [], porSlug = new Map(cat.items.map((i) => [i.slug, i]));
   const atacar = cat.combatActions.find((a) => a.slug === "atacar" || a.id === "atacar");
   const custoDoAtaque = (atacar && getActionCost(atacar).pa) ?? 2;
   const pericia = (id: string | null) => {
@@ -110,7 +129,7 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
     return `${def?.nome ?? maiuscula(id)} ${total < 0 ? "–" : "+"}${Math.abs(total)}`;
   };
 
-  const ataques = getAttackWeaponCandidates(c, cat.items).map((x): Opcao => {
+  const ataques = getAttackWeaponCandidates(c, cat.items).filter((x) => !x.instanceId || !caidas.includes(x.instanceId)).map((x): Opcao => {
     const modelo = cat.items.find((i) => i.slug === x.itemSlug) ?? null;
     const inst = c.inventario?.find((i) => i.id === x.instanceId);
     const modo = inst?.modoAtaqueEscolhido;
@@ -133,7 +152,8 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
         corpoACorpo: !modelo || ataqueCorpoACorpo(modelo, modo), temRajada: !!perfil, disparosMax: disparosPossiveis(perfil?.max ?? 1, tiros, porDisparo), municaoPorDisparo: porDisparo,
         rajada: (n, m) => efeitoDaRajada(perfil, n, m),
         dano: (n, m, noGrupo = n) => (atacar ? resolveAttackDetails(c, atacar, modelo, modo, { disparos: n, bonusPorDisparo: efeitoDaRajada(perfil, noGrupo, m).bonusPorDisparo }).danoBase : null),
-        distancia: (m) => (modelo ? weaponRangeAt(modelo, m, modo).penalty : 0),
+        distancia: (m) => (modelo ? weaponRangeAt(modelo, m, modo).penalty : 0), leve: ehLeve(modelo),
+        danoSemCorpo: atacar ? resolveAttackDetails({ atributos: { ...c.atributos, corpo: 0 } }, atacar, modelo, modo).danoBase : null,
       },
     };
   });
@@ -142,7 +162,17 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
     const e = s.estatisticas, curto = alcanceCurto(e.alcanceTexto), max = metrosDoTexto(curto);
     const nivel = getVertenteLevel(c, s.vertente), cd = resolveSpellResistance(s, nivel)?.cd ?? null;
     const dano = getSpellDamageEffect(s), cura = recupera(getSpellHealEffect(s));
-    const pessoal = /^pessoal$/i.test(curto);
+    const m = magiaDoCombate(s.slug), pessoal = m ? m.uso === "movimento" : /^pessoal$/i.test(curto);
+    if (m) {
+      const linha = noNivel(m, 1);
+      return {
+        chave: `magia:${s.slug}`, categoria: "conjurar", opcaoId: s.slug, nome: m.nome, pa: m.pa, mana: linha.mana, alcance: m.niveis ? `até ${noNivel(m, Math.min(m.niveis.length, Math.max(1, nivel ?? 1))).alcance} m` : curto, magia: { ...m, naVertente: Math.max(1, nivel ?? 1) },
+        teste: m.teste ? `${m.teste}, CD ${cdDaVertente(nivel ?? 1)}` : null, dano: m.dano ? `${m.dano}+${nivel ?? 1}` : null, municao: null, tipo: e.tipo_magia ? maiuscula(e.tipo_magia.toLowerCase()) : null,
+        icone: { magia: s.slug, vertente: canonicalVertenteId(s.vertente) }, apoio: m.uso === "apoio", pessoal, corpoACorpo: m.alcance === 1, efeito: m.resumo ?? null,
+        // O nível mais alto que dá para empregar é o que chega mais longe.
+        cabeA: (d) => d <= Math.max(1, noNivel(m, Math.max(1, nivel ?? 1)).alcance),
+      };
+    }
     return {
       chave: `magia:${s.slug}`, categoria: "conjurar", opcaoId: s.slug, nome: nomeProprio(s.nome), pa: e.custo_pa, mana: e.custo_mana, alcance: curto,
       teste: cd !== null ? `Resistir, CD ${cd}` : e.periciaTeste ? pericia(e.periciaTeste) : null,
@@ -156,13 +186,26 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
   const itens = (c.inventario ?? []).flatMap((i): (Opcao & { rapido: boolean })[] => {
     const m = cat.items.find((x) => x.slug === i.itemSlug), uso = m && deriveItemUseKind(m);
     if (!m || !uso || i.quantidade <= 0 || i.estado === "abrigo") return [];
-    const max = m.alcanceArremessoMetros ?? 1, nome = i.itemNome || m.nome;
+    const max = m.alcanceArremessoMetros ?? 1, nome = i.itemNome || m.nome, sacado = naMao.includes(i.id), uso1 = getItemUsePaCost(m);
+    // Sacar e usar é uma ação só quando o uso custa 1 PA; acima disso, os custos se somam.
+    const saque = sacado || i.estado === "mochila" || (uso1 ?? 1) < 2 ? 0 : 1;
     return [{
-      chave: `item:${i.id}`, categoria: "item", opcaoId: i.id, nome, pa: getItemUsePaCost(m), mana: null,
+      chave: `item:${i.id}`, categoria: "item", opcaoId: i.id, nome, pa: uso1 === null ? null : uso1 + saque, mana: null, saque,
       alcance: m.alcanceArremessoMetros != null ? `${m.alcanceArremessoMetros} m` : "Adjacente", teste: null, dano: null, municao: null,
       tipo: i.quantidade > 1 ? `${i.quantidade} un.` : null, icone: { item: { nome, categoria: m.categoria } }, apoio: uso === "pharmacy", pessoal: false,
-      corpoACorpo: max <= 1, efeito: curaDoItem(m), cabeA: (d) => d <= max, rapido: i.estado !== "mochila",
+      corpoACorpo: max <= 1, efeito: curaDoItem(m), estabiliza: queEstabiliza(m), cabeA: (d) => d <= max, rapido: sacado || i.estado !== "mochila",
     }];
+  });
+
+  const paraSacar = (de: "acesso_rapido" | "mochila"): NaBolsa[] => (c.inventario ?? []).flatMap((i): (NaBolsa & { ordem: number })[] => {
+    const m = porSlug.get(i.itemSlug), mao = m?.categoria === "arma" || m?.categoria === "escudo", opcao = itens.find((x) => x.opcaoId === i.id) ?? null;
+    if (i.estado !== de || !m || i.quantidade <= 0 || naMao.includes(i.id) || !(mao || opcao)) return [];
+    const nome = i.itemNome || m.nome, emSi = !mao && opcao!.apoio && opcao!.pa === 1 && !opcao!.estabiliza;
+    return [{ id: i.id, nome, icone: m.categoria === "arma" ? { arma: nome } : { item: { nome, categoria: m.categoria } }, pa: paDeSacar(de), faz: mao ? (trocaDeMao(c, i.id, porSlug) ? "troca" : "mao") : emSi ? "usar" : "mao", opcao: emSi ? opcao : null, ordem: mao ? 0 : 1 }];
+  }).sort((a, b) => a.ordem - b.ordem).map(({ ordem: _ordem, ...x }) => x);
+  const perfis = perfisDeMunicao(cat.items), recargas = ataques.flatMap((o): Recarga[] => {
+    const inst = c.inventario?.find((i) => i.id === o.opcaoId), m = inst && porSlug.get(inst.itemSlug), r = inst && m ? recarregar(c, inst.id, m, perfis) : null;
+    return r ? [{ id: inst!.id, nome: o.nome, atual: inst!.municaoAtual ?? 0, max: m!.municaoMax!, pa: r.pa, icone: o.icone }] : [];
   });
 
   const nomes = [...new Set(magias.map((x) => x.icone.vertente!))].map((id) => {
@@ -175,17 +218,25 @@ export function montarArsenal(c: Character, cat: Catalogos): Arsenal {
     magista: ehMagista(c),
     defesas: [
       ...((getEquippedDefenseProfile(c, cat.items).escudo?.pdAtual ?? 0) > 0 ? ["bloquear" as const] : []),
-      ...((c.inventario ?? []).some((i) => i.estado === "empunhado" && cat.items.find((x) => x.slug === i.itemSlug)?.propertySlugs.includes("aparar")) ? ["aparar" as const] : []),
+      ...((c.inventario ?? []).some((i) => i.estado === "empunhado" && !caidas.includes(i.id) && cat.items.find((x) => x.slug === i.itemSlug)?.propertySlugs.includes("aparar")) ? ["aparar" as const] : []),
     ],
     armas: ataques.filter((x) => !x.icone.desarmado), desarmado: ataques.find((x) => x.icone.desarmado)!, magias,
     acessoRapido: itens.filter((x) => x.rapido), mochila: itens.filter((x) => !x.rapido), vertentes: nomes.length <= 2 ? nomes.join(" · ") : "",
+    noChao: (c.inventario ?? []).filter((i) => caidas.includes(i.id) && i.estado === "empunhado").map((i) => ({ id: i.id, nome: i.itemNome })),
+    paraSacar: { rapido: paraSacar("acesso_rapido"), mochila: paraSacar("mochila") }, recargas,
   };
+}
+
+/** O Kit de Estabilização diz qual marcador ele para. */
+function queEstabiliza(m: ItemContent): "corpo" | "mente" | undefined {
+  const x = getItemUseEffects(m).find((e) => e.tipo === "estabilizar")?.pausa_marcador;
+  return typeof x !== "string" ? undefined : x.includes("fisico") ? "corpo" : x.includes("mental") ? "mente" : undefined;
 }
 
 export const VAGAS = 6;
 /** Os seis atalhos: até três armas, duas magias e um item; o que sobrar de um vai para os outros, nesta ordem. */
 export function atalhosDaBarra(a: Arsenal): Opcao[] {
-  const grupos = [a.armas, a.magias, a.acessoRapido], cota = [3, 2, 1].map((n, i) => Math.min(n, grupos[i].length));
+  const grupos = [a.armas, a.magias.filter((m) => m.magia?.uso !== "reacao"), a.acessoRapido], cota = [3, 2, 1].map((n, i) => Math.min(n, grupos[i].length));
   for (let i = 0; i < grupos.length; i++) {
     const livre = VAGAS - cota.reduce((s, n) => s + n, 0);
     cota[i] += Math.min(livre, grupos[i].length - cota[i]);
@@ -196,11 +247,23 @@ export function atalhosDaBarra(a: Arsenal): Opcao[] {
 /** Contra um alvo: o que alcança vem antes; ao lado, o corpo a corpo primeiro. */
 export function opcoesContra(a: Arsenal, metros: number): { opcao: Opcao; fora: boolean }[] {
   const perto = metros <= 1;
-  const todas = [...a.armas, a.desarmado, ...a.magias.filter((m) => !m.pessoal && !m.apoio), ...a.acessoRapido.filter((i) => !i.apoio)]
+  const todas = [...a.armas, a.desarmado, ...a.magias.filter((m) => (m.magia ? m.magia.uso === "alvo" : !m.pessoal && !m.apoio)), ...a.acessoRapido.filter((i) => !i.apoio)]
     .map((opcao, i) => ({ opcao, fora: !opcao.cabeA(metros), i, frente: opcao.categoria === "atacar" ? (perto === opcao.corpoACorpo ? 0 : 1) : 2 }));
   return todas.sort((x, y) => Number(x.fora) - Number(y.fora) || x.frente - y.frente || x.i - y.i).map(({ opcao, fora }) => ({ opcao, fora }));
 }
 /** Para um aliado: só o que ajuda e alcança. */
-export const opcoesDeApoio = (a: Arsenal, metros: number): Opcao[] => [...a.magias, ...a.acessoRapido].filter((o) => o.apoio && o.cabeA(metros));
+export const opcoesDeApoio = (a: Arsenal, metros: number): Opcao[] => [...a.magias, ...a.acessoRapido].filter((o) => (o.magia ? serveAoAliado(o.magia) : o.apoio) && o.cabeA(metros));
 /** Em si mesmo, no cartão do personagem. */
-export const opcoesEmSi = (a: Arsenal): Opcao[] => [...a.acessoRapido.filter((o) => o.apoio), ...a.magias.filter((m) => m.pessoal)];
+export const opcoesEmSi = (a: Arsenal): Opcao[] => [...a.acessoRapido.filter((o) => o.apoio), ...a.magias.filter((m) => m.pessoal && !m.magia)];
+/** As magias no cartão de quem conjura: o que vai para o mapa, para um objeto ou para si. */
+export const magiasNoCartao = (a: Arsenal): Opcao[] => a.magias.filter((o) => o.magia && (o.magia.uso === "apoio" || o.magia.uso === "movimento" || pedePainel(o.magia)));
+
+/** As Esferas de Impacto que ainda pairam em volta de quem conjurou. */
+export const esferasSuspensas = (efeitoId: string, quantas: number, vertente: number): Opcao => ({
+  chave: "esferas", categoria: "conjurar", opcaoId: ESFERAS, nome: "Esferas de Impacto", pa: 1, mana: null, alcance: "12 m", teste: `${quantas} ${quantas > 1 ? "suspensas" : "suspensa"}`, dano: `1d4+${vertente}`, municao: null, tipo: null,
+  icone: { magia: ESFERAS, vertente: "cinetica" }, apoio: false, pessoal: false, corpoACorpo: false, efeito: null, cabeA: (d) => d <= 12,
+  golpe: {
+    armaInstanceId: null, atributo: "corpo", pericia: "precisao", corpoACorpo: false, temRajada: quantas > 1, disparosMax: quantas, municaoPorDisparo: 1, distancia: () => 0, danoSemCorpo: null, leve: false,
+    rajada: () => ({ penalidade: 0, dispensa: "Ignora cobertura parcial", regra: null, bonusPorDisparo: 0 }), dano: (n) => `${n}d4+${vertente}`, esferas: { efeitoId, vertente },
+  },
+});

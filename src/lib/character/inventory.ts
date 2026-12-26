@@ -224,6 +224,12 @@ function paDaTabela(estatisticas: Record<string, unknown> | null | undefined): n
   return typeof pa === "string" && /^\d+$/.test(pa.trim()) ? Number(pa) : null;
 }
 
+/** Na farmácia o custo está só na descrição: "**Uso:** **`2 PA`**". */
+function paDaDescricao(raw: Record<string, unknown>): number | null {
+  const n = typeof raw.descricao_longa === "string" ? /\b(?:Uso|PA para uso):\**\s*[*`]*(\d)\b(?:\s*PA\b)?/i.exec(raw.descricao_longa) : null;
+  return n ? Number(n[1]) : null;
+}
+
 /** Nas granadas o alcance do arremesso está só na descrição: "**Alcance:** 10 metros". */
 function arremessoDaDescricao(raw: Record<string, unknown>): number | null {
   if (raw.categoria !== "explosivo") return null;
@@ -290,7 +296,7 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
     subtiposDanoPossiveis: asStringArray(estatisticas?.subtipos_dano_possiveis),
     periciaAtaque: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
     atributoAtaque: typeof estatisticas?.soma_atributo === "string" ? estatisticas.soma_atributo : null,
-    custoPaUso: typeof estatisticas?.custo_pa === "number" ? estatisticas.custo_pa : paDaTabela(estatisticas),
+    custoPaUso: typeof estatisticas?.custo_pa === "number" ? estatisticas.custo_pa : paDaTabela(estatisticas) ?? paDaDescricao(raw),
     custoPaUsoTexto: typeof estatisticas?.custo_pa === "string" ? estatisticas.custo_pa : null,
     areaMetros: typeof estatisticas?.area_m === "number" ? estatisticas.area_m : null,
     alcanceArremessoMetros: typeof estatisticas?.alcance_arremesso_m === "number" ? estatisticas.alcance_arremesso_m : arremessoDaDescricao(raw),

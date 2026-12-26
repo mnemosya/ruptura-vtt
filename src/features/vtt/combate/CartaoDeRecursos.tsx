@@ -6,13 +6,18 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Minus, Plus, X } from "lucide-react";
+import { Bandage, Minus, Plus, X } from "lucide-react";
+import { type Etiqueta, IconeDaEtiqueta } from "./etiquetas";
 import { limiteSobrecarga } from "@/lib/character";
 import { subscribeToCharacterRealtime } from "@/lib/realtime/tableRealtime";
 import type { HudMutationInput, HudResourceId, SelectedTokenHudData } from "@/lib/vtt/hudTypes";
 import { mutateSelectedTokenHudAction, readSelectedTokenHudAction } from "../acoes/hudActions";
 import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
+import { MarcadorNoCartao } from "./Colapso";
+import { type EstadoDoCorpo, nomeDoFerimento } from "./estado";
+import { type Efeito, duracaoDe, nomeDoEfeito } from "./efeitos";
+import { IconeDaCondicao, IconeDaMagia } from "./icones";
 import { corDoLado, estiloVar, fundo } from "./pecas";
 
 /** Recursos de um token, em dia com a ficha; escreve em fila para dois cliques rápidos somarem. */
@@ -102,7 +107,10 @@ function Numero({ id, atual, max, editavel, onMudar }: { id: HudResourceId; atua
   );
 }
 
-export function CartaoDeRecursos({ token, dados, onMudar }: { token: TokenApresentacao; dados: SelectedTokenHudData; onMudar: (m: HudMutationInput) => void }) {
+export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtiqueta, efeitos, rodada, onSegmento, onTirarFerimento, onEncerrar, onMudar }: {
+  corpo: EstadoDoCorpo | null; /** Turno preparado, Postura, Oculto, Mira… */ etiquetas: readonly Etiqueta[]; onTirarEtiqueta: (e: Etiqueta) => void; onSegmento: (seg: number) => void; onTirarFerimento: (id: string) => void;
+  token: TokenApresentacao; dados: SelectedTokenHudData; /** Magias que valem nele. */ efeitos: readonly Efeito[]; rodada: number; onEncerrar: (e: Efeito) => void; onMudar: (m: HudMutationInput) => void;
+}) {
   const editavel = dados.canControl;
   const c = dados.character;
   const usada = c?.sobrecarga_usada_dia ?? 0;
@@ -117,9 +125,10 @@ export function CartaoDeRecursos({ token, dados, onMudar }: { token: TokenAprese
       ? <div className="z pv">{numero}<span className="br">{barra}</span></div>
       : <div className={`z ${id}`}><span className="f">{barra}</span>{numero}</div>;
   };
+  const queda = corpo?.queda ?? null, ferimentos = corpo?.ferimentos ?? [];
   const ativas = (c?.condicoes_ativas ?? []).filter((x) => x.ativa !== false);
   return (
-    <div className="cr ra" role="group" aria-label={`Recursos de ${token.nome}`} data-testid="combate-recursos" style={estiloVar({ "--k": corDoLado(token.lado) })}>
+    <div className={`cr ra so${queda ? " caiu" : ""}`} role="group" aria-label={`Recursos de ${token.nome}`} data-testid="combate-recursos" style={estiloVar({ "--k": corDoLado(token.lado) })}>
       {recurso("pv")}
       <span className={token.retrato ? "ros" : "ros x"}>
         <span style={token.retrato ? fundo(token.retrato) : undefined} />
@@ -135,16 +144,30 @@ export function CartaoDeRecursos({ token, dados, onMudar }: { token: TokenAprese
           <span className="bl3">Sobrecarga: {usada} de {limite}</span>
         </div>
       )}
-      {token.condicoes.length > 0 && (
+      {(token.condicoes.length + efeitos.length + ferimentos.length + etiquetas.length > 0 || queda) && (
         <div className="chs">
+          {queda && <MarcadorNoCartao q={queda} onMudar={editavel ? onSegmento : undefined} />}
           {token.condicoes.map((slug: CondicaoSlug) => {
             const naFicha = ativas.find((x) => x.conditionId === slug || x.id === slug);
             const tirar = editavel && (!c || naFicha)
               ? () => onMudar({ type: "condition_remove", conditionId: naFicha?.id ?? slug, tokenConditionSlug: slug }) : undefined;
-            const nome = CONDICOES[slug]?.rotulo ?? slug;
+            const nivel = corpo?.cond[slug] ?? 1, nome = `${CONDICOES[slug]?.rotulo ?? slug}${nivel > 1 ? ` ${nivel}` : ""}`;
             return tirar
-              ? <button key={slug} type="button" className="u ch" onClick={tirar} aria-label={`Tirar ${nome}`}><span aria-hidden="true">{CONDICOES[slug]?.glifo}</span>{nome}<X size={11} strokeWidth={2.6} aria-hidden="true" /></button>
-              : <span key={slug} className="ch"><span aria-hidden="true">{CONDICOES[slug]?.glifo}</span>{nome}</span>;
+              ? <button key={slug} type="button" className="u ch" onClick={tirar} aria-label={`Tirar ${nome}`}><IconeDaCondicao slug={slug} tam={13} />{nome}<X size={11} strokeWidth={2.6} aria-hidden="true" /></button>
+              : <span key={slug} className="ch"><IconeDaCondicao slug={slug} tam={13} />{nome}</span>;
+          })}
+          {etiquetas.map((e) => {
+            const dentro = <><IconeDaEtiqueta e={e} tam={13} />{e.nome}{e.sobre && <span className="bal">{e.sobre}</span>}</>;
+            return editavel && e.tira
+              ? <button key={e.id} type="button" className="u ch mg" onClick={() => onTirarEtiqueta(e)} aria-label={`Tirar ${e.nome}`}>{dentro}<X size={11} strokeWidth={2.6} aria-hidden="true" /></button>
+              : <span key={e.id} className="ch mg">{dentro}</span>;
+          })}
+          {ferimentos.map((f) => (editavel
+            ? <button key={f.id} type="button" className="u ch fe" onClick={() => onTirarFerimento(f.id)} aria-label={`Tirar ${nomeDoFerimento(f)}`}><Bandage size={13} strokeWidth={2} aria-hidden="true" />{nomeDoFerimento(f)}<X size={11} strokeWidth={2.6} aria-hidden="true" /></button>
+            : <span key={f.id} className="ch fe"><Bandage size={13} strokeWidth={2} aria-hidden="true" />{nomeDoFerimento(f)}</span>))}
+          {efeitos.map((e) => {
+            const nome = nomeDoEfeito(e), dura = duracaoDe(e, rodada), dentro = <><IconeDaMagia magia={e.magia} tam={14} traco={1.9} />{nome}{editavel && <X size={11} strokeWidth={2.6} aria-hidden="true" />}{dura && <span className="bal">{dura}</span>}</>;
+            return editavel ? <button key={e.id} type="button" className="u ch mg" onClick={() => onEncerrar(e)} aria-label={`Encerrar ${nome}`}>{dentro}</button> : <span key={e.id} className="ch mg">{dentro}</span>;
           })}
         </div>
       )}

@@ -10,11 +10,35 @@ import type { EstadoTrilha, Participante } from "./modelo";
 import type { CaminhoPlanejado } from "./caminho";
 import { BarraDoTurno } from "./BarraDoTurno";
 import { CartaoDeRecursos, useRecursosDoToken } from "./CartaoDeRecursos";
-import { type Arsenal, type Catalogos, type Opcao, atalhosDaBarra, montarArsenal } from "./arsenal";
+import { metrosEntre, adiante } from "./area";
+import { type Arsenal, type Catalogos, type Opcao, atalhosDaBarra, esferasSuspensas, montarArsenal } from "./arsenal";
+import { alcanceDoEmpurrao, faseDe, funcionou } from "./conjuracao";
+import { type Dispositivo, type Efeito, dentroDoLugar, emQuem, valeEm } from "./efeitos";
+import { FaixaDaConjuracao, LinhaDeReacoes, PainelDaMagia, type ReacaoMagica } from "./FaixaDaMagia";
+import { ARRANQUE, CONTRAVETOR, ESFERAS, PRUMO, SOBRESSALTO, BARREIRA, magiaDoCombate, noNivel, serveAoAliado } from "./magias";
+import { CartaoDoDispositivo, CartaoDoEfeito, MagiasNoMapa, type Marcado, pertoDe } from "./MagiasNoMapa";
+import { type Preparo, destinoDoEmpurrao, mirar, ondeMirar, pararNaParede, pedeClique, preparoInicial } from "./mira";
+import { type PedidoDaMagia, useConjuracao } from "./useConjuracao";
+import type { EstadoPorta } from "../dominio/paredes";
+import { type PortaNoMapa, type Segmento, paraMundo, seVe } from "../dominio/visao";
 import { type AcoesDoCartao, CartaoDoAliado, CartaoDoAlvo, CartaoDoChao, CartaoDoPersonagem } from "./CartaoDeAcao";
+import { FaixaDaProva } from "./FaixaDaProva";
 import { FaixaDaTroca } from "./FaixaDaTroca";
+import { type AcaoDaProva, conseguiu, faseDaProva, margemContra, metrosDaFalha, pontoEm } from "./prova";
+import { useProva } from "./useProva";
+import { enviarMagiaAoChatAction } from "../acoes/magiaChatActions";
+import { recarregarAction, sacarAction } from "../acoes/bolsaActions";
 import { CaminhoNoPalco, EtiquetaDeMover, MiraDoMovimento } from "./Deslocamento";
-import { type ComandoCombate, type FormaDeMover, custoDeMover, opcoesDeMover, saldoDePa } from "./modelo";
+import { readSelectedTokenHudAction } from "../acoes/hudActions";
+import { condicaoAction, estabilizarAction, ferimentoAction, mudarColapsoAction, resolverFimAction, testarColapsoAction } from "../acoes/corpoActions";
+import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
+import { CartaoDoCaido, FimDaRodada, estaForaDeAcao } from "./Colapso";
+import { type ObjetoDaCena, objetoEntre } from "./cobertura";
+import { CD_DO_VENENO, ESTADO_LIMPO, ajustesDoTeste, dadoDoFim, pendenteNoFim, ultimoTeste } from "./estado";
+import { IconeDaCondicao } from "./icones";
+import { type Etiqueta, IconeDaEtiqueta, etiquetasDe } from "./etiquetas";
+import type { RespostaDoServidor } from "./useCombate";
+import { type ComandoCombate, type FormaDeMover, andarDe, custoDeMover, opcoesDeMover, reacoesRestantes, saldoDePa } from "./modelo";
 import { useReservar } from "./reserva";
 import { Retrato, corDoLado, corDosTracos, estiloVar } from "./pecas";
 import { type CanalDaTroca, type PedidoDaTela, useTroca } from "./useTroca";
@@ -23,10 +47,14 @@ import { ColunasDeTurno, LinhaDaRodada } from "./TurnosNoPalco";
 /** Onde o menu foi aberto: num token ou num ponto do chão. */
 export interface AlvoDoMenu { tokenId: string | null; ponto: PontoAxial; tela: { x: number; y: number }; /** Onde a mão clicou. */ toque: { x: number; y: number } }
 
-interface Movimento { forma: FormaDeMover; caminho: CaminhoPlanejado | null }
+interface Movimento { forma: FormaDeMover; caminho: CaminhoPlanejado | null; /** Arranque ou Propulsão, e em quem o Arranque termina. */ magia?: Opcao; contra?: string | null }
+/** Uma magia sendo preparada no painel. */
+interface Feitico { o: Opcao; x: Preparo; centro: PontoAxial | null; rumo: PontoAxial | null; /** Quantos cliques já valeram. */ cliques: number; /** Quando começou a preparar. */ em: number; disp: Dispositivo | null; porta: { id: string; abrir: boolean } | null }
+/** Do ponteiro à porta que a Mão Invisível abre, em metros. */
+const PERTO_DA_PORTA = 1.5;
 
 /** Os metros que contam: Manobrar e Saltar passam por cima do terreno difícil. */
-export const metrosDaForma = (c: { custo: number; metros: number }, f?: FormaDeMover) => (f === "manobrar" || f === "saltar" ? c.metros : c.custo);
+export const metrosDaForma = (c: { custo: number; metros: number }, f?: FormaDeMover) => (f === "manobrar" || f === "saltar" || f === "magia" ? c.metros : c.custo);
 
 export function MesaDeCombate(p: {
   campaignId: string; sceneId: string | null; trilha: EstadoTrilha; podeComandar: (tokenId: string) => boolean;
@@ -34,7 +62,7 @@ export function MesaDeCombate(p: {
   /** Quem a barra e o menu comandam. */ emAcao: Participante | null;
   alvo: AlvoDoMenu | null; onAlvo: (a: AlvoDoMenu | null, direito?: boolean) => void;
   ferramentas: boolean; onFerramentas: () => void; onMenu: (botao: HTMLElement) => void;
-  comandar: (c: ComandoCombate) => void; voltarPara: (e: EstadoTrilha) => void;
+  comandar: (c: ComandoCombate) => void; pelaFicha: (enviar: (onde: { campaignId: string; sceneId: string }) => Promise<RespostaDoServidor>) => Promise<void>; voltarPara: (e: EstadoTrilha) => void;
   /** Abre a arma, magia ou item já escolhido; com alvo, marca o alvo antes. */ onUsar: (tokenId: string, o: Opcao, alvoId?: string) => void;
   buscarCatalogos: (campaignId: string) => Promise<Catalogos | null>; onFocar: (id: string) => void; onMenuDoToken: (id: string, x: number, y: number) => void; onErro: (e: string) => void;
   canal: CanalDaTroca;
@@ -42,6 +70,10 @@ export function MesaDeCombate(p: {
   lugarDe: (id: string) => { centro: PontoAxial; raio: number } | null; metrosAte: (id: string, p: PontoAxial) => number;
   planejar: (id: string, destino: PontoAxial) => CaminhoPlanejado | null;
   mover: (id: string, c: CaminhoPlanejado, forma: FormaDeMover) => void;
+  /** Movimento forçado: não gasta PA nem conta como andar. */ empurrar: (id: string, c: CaminhoPlanejado) => void;
+  /** O que pode ficar entre quem ataca e o alvo. */ objetos: readonly ObjetoDaCena[];
+  segmentos: readonly Segmento[]; portas: readonly PortaNoMapa[]; usarPorta: (id: string, estado: EstadoPorta) => void;
+  /** Só na tela do narrador. */ dispositivos: readonly Dispositivo[]; onAviso: (texto: string) => void;
 }) {
   const { trilha, emAcao, alvo, onAlvo, planejar } = p;
   const token = emAcao ? p.tokenPorId.get(emAcao.id) : undefined;
@@ -49,13 +81,60 @@ export function MesaDeCombate(p: {
 
   // ── Armas, magias e itens de quem age ─────────────────────────────
   const [catalogos, setCatalogos] = useState<Catalogos | null>(null);
-  const { campaignId, buscarCatalogos } = p;
+  const { campaignId, buscarCatalogos, onErro } = p;
   useEffect(() => { let vale = true; void buscarCatalogos(campaignId).then((c) => { if (vale) setCatalogos(c); }); return () => { vale = false; }; }, [campaignId, buscarCatalogos]);
   const personagem = recursos.dados?.canControl && token?.characterId ? recursos.dados.character : undefined;
-  const arsenal: Arsenal | null = useMemo(() => (personagem && catalogos ? montarArsenal(personagem, catalogos) : null), [personagem, catalogos]);
+  const { caidas, naMao } = emAcao?.estado ?? ESTADO_LIMPO;
+  const arsenal: Arsenal | null = useMemo(() => (personagem && catalogos ? montarArsenal(personagem, catalogos, { caidas, naMao }) : null), [personagem, catalogos, caidas, naMao]);
 
   // ── Ataque e defesa ──────────────────────────────────────────────
-  const tela = useTroca({ campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, podeComandar: p.podeComandar, onErro: p.onErro, canal: p.canal });
+  const tela = useTroca({ campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, podeComandar: p.podeComandar, onErro: p.onErro, canal: p.canal,
+    noMeio: (deId, ateId) => {
+      const de = p.lugarDe(deId)?.centro, ate = p.lugarDe(ateId)?.centro, o = de && ate ? objetoEntre(de, ate, p.objetos) : null;
+      return o ? { grau: o.grau, objeto: { id: o.id, nome: o.nome, grande: o.grande } } : { grau: 0, objeto: null };
+    } });
+  const { tokenPorId, lugarDe, segmentos, dispositivos, onAviso } = p;
+  const centroDe = (id: string) => lugarDe(id)?.centro ?? null;
+  const daqui = useRef(p);
+  daqui.current = p;
+  /** Leva alguém até um ponto, parando na parede. */
+  const levar = (id: string, destino: PontoAxial, max: number) => {
+    const de = daqui.current.lugarDe(id)?.centro, fim = de && pararNaParede(de, destino, max, daqui.current.segmentos), c = fim && fim.metros > 0 ? daqui.current.planejar(id, fim.ponto) : null;
+    if (c) daqui.current.empurrar(id, c);
+  };
+  const conj = useConjuracao({
+    campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, mesa: tela.mesa, meu: tela.meu, tokenPorId, lugarDe, onErro: p.onErro, onAviso,
+    dispositivosPerto: (c, raio) => dispositivos.filter((d) => pertoDe(d.c, c, raio)),
+    valer: (c) => {
+      if (!funcionou(c)) return;
+      if (c.porta) daqui.current.usarPorta(c.porta.id, c.porta.abrir ? "aberta" : "fechada");
+      const metros = c.fim?.metros ?? 0, de = daqui.current.lugarDe(c.de.tokenId)?.centro, alvo = c.para && daqui.current.lugarDe(c.para.tokenId)?.centro;
+      if (!c.para || !metros || !alvo) return;
+      if (c.destino) levar(c.para.tokenId, c.destino, metros);
+      else if (de) levar(c.para.tokenId, destinoDoEmpurrao(alvo, de, metros, c.escolha === 1), metros);
+    },
+  });
+  /** Leva alguém a um ponto pelo caminho livre, sem gastar nada. */
+  const pousar = (id: string, destino: PontoAxial) => { const c = daqui.current.planejar(id, destino); if (c && c.metros > 0) daqui.current.empurrar(id, c); };
+  /** De onde saiu quem foi empurrado, para poder voltar. */
+  const antesDoEmpurrao = useRef(new Map<string, PontoAxial>());
+  const prova = useProva({
+    campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, mesa: tela.mesa, meu: tela.meu, onErro: p.onErro,
+    valer: (x) => {
+      const c = x.caminho, volta = x.para && antesDoEmpurrao.current.get(x.id);
+      if (x.desfeita || x.cancelada) {
+        if (c && (x.acao === "esconder" || x.fim)) pousar(x.de.tokenId, c.origem);
+        if (volta) pousar(x.para!.tokenId, volta);
+        return;
+      }
+      if (c && x.acao !== "esconder") pousar(x.de.tokenId, conseguiu(x) ? c.destino : c.metade);
+      const metros = x.fim?.metros ?? 0, de = daqui.current.lugarDe(x.de.tokenId)?.centro, alvo = x.para && daqui.current.lugarDe(x.para.tokenId)?.centro;
+      if (!metros || !de || !alvo) return;
+      antesDoEmpurrao.current.set(x.id, alvo);
+      levar(x.para!.tokenId, destinoDoEmpurrao(alvo, de, metros, false), metros);
+    },
+  });
+  const [feitico, setFeitico] = useState<Feitico | null>(null), [marcado, setMarcado] = useState<Marcado | null>(null), [trazido, setTrazido] = useState<AcoesDoCartao["trazido"]>(null);
   const [recolhida, setRecolhida] = useState<string | null>(null);
   /** Arma escolhida pelo atalho, à espera do alvo; `""` = o alvo primeiro, a arma depois. */
   const [comArma, setComArma] = useState<string | null>(null);
@@ -64,26 +143,73 @@ export function MesaDeCombate(p: {
   // ── Relógio do narrador ───────────────────────────────────────────
   const [anterior, setAnterior] = useState<EstadoTrilha | null>(null);
   const avancar = () => {
-    if (trilha.janela === "lentos" || trilha.modo === "emboscada") { setAnterior(trilha); p.comandar({ t: "rodada" }); }
+    if (trilha.janela === "lentos" || trilha.modo === "emboscada") {
+      const falta = pendenteNoFim(trilha.participantes, trilha.rodada, []);
+      if (!trilha.fim && falta.efeitos.length + falta.testes.length > 0) { p.comandar({ t: "abrirFim" }); return; }
+      setAnterior(trilha); p.comandar({ t: "rodada" }); }
     else p.comandar({ t: "lentos" });
   };
   const daParaVoltar = anterior && anterior.rodada === trilha.rodada - 1 ? anterior : null;
-  const voltar = trilha.janela === "lentos" ? () => p.comandar({ t: "rapidos" })
+  const voltar = trilha.fim ? () => p.comandar({ t: "fecharFim" }) : trilha.janela === "lentos" ? () => p.comandar({ t: "rapidos" })
     : daParaVoltar ? () => { p.voltarPara(daParaVoltar); setAnterior(null); } : undefined;
+
+  // ── Colapso e fim da rodada ───────────────────────────────────────
+  const [resolvendo, setResolvendo] = useState(false);
+  useEffect(() => setResolvendo(false), [p.sceneId]);
+  const { lancar } = tela.mesa, corDoDano = "#ff5f74";
+  const testarColapso = async (q: Participante, forca: number) => {
+    if (resolvendo) return;
+    setResolvendo(true);
+    try {
+      const [dado] = await lancar([{ lados: 10 }], corDoDano, forca, "public", { mao: q.id });
+      await p.pelaFicha((onde) => testarColapsoAction({ ...onde, tokenId: q.id, dado }));
+    } finally { setResolvendo(false); }
+  };
+  /** Todos os dados do fim da rodada de uma vez; quem falha no teste do veneno rola o dano em seguida. */
+  const resolverFim = async () => {
+    if (resolvendo) return;
+    setResolvendo(true);
+    try {
+      const { efeitos } = pendenteNoFim(trilha.participantes, trilha.rodada, trilha.fim ?? []), venenos = efeitos.filter((x) => x.slug === "envenenado"), outros = efeitos.filter((x) => x.slug !== "envenenado");
+      const bonus = await Promise.all(venenos.map(async (x) => {
+        const c = (await readSelectedTokenHudAction({ campaignId, tokenId: x.id }).catch(() => null))?.data?.character, e = trilha.participantes.find((q) => q.id === x.id)!.estado;
+        return Math.trunc(c?.atributos.corpo ?? 0) + Math.trunc(c?.pericias.vigor ?? 0) + ajustesDoTeste(e, { pericia: "vigor", rodada: trilha.rodada }).reduce((s, a) => s + a.valor, 0);
+      }));
+      const primeira = await lancar([...venenos.map(() => ({ lados: 10, cor: "#9fb4c7" })), ...outros.map((x) => ({ lados: dadoDoFim(x.slug, x.nivel) }))], corDoDano, 0.4);
+      const falhou = venenos.filter((_, i) => primeira[i] + bonus[i] < CD_DO_VENENO), segunda = falhou.length ? await lancar(falhou.map((x) => ({ lados: dadoDoFim("envenenado", x.nivel) })), corDoDano, 0.4) : [];
+      const rolagens = [
+        ...venenos.map((x, i) => ({ id: x.id, slug: x.slug, teste: primeira[i], dado: segunda[falhou.indexOf(x)] ?? null })),
+        ...outros.map((x, i) => ({ id: x.id, slug: x.slug, teste: null, dado: primeira[venenos.length + i] })),
+      ];
+      await p.pelaFicha((onde) => resolverFimAction({ ...onde, rolagens }));
+    } finally { setResolvendo(false); }
+  };
+  const corpoDe = (id: string) => trilha.participantes.find((q) => q.id === id)?.estado ?? null;
+  const etiquetasEm = (id: string): Etiqueta[] => { const e = corpoDe(id); return e ? etiquetasDe(id, e, trilha.rodada, (x) => p.tokenPorId.get(x)?.nome ?? null) : []; };
+  const sinaisDe = (id: string) => {
+    const e = corpoDe(id), t = p.tokenPorId.get(id), slugs = e ? Object.keys(e.cond) : [...(t?.condicoes ?? [])];
+    return [...slugs.map((s) => ({ chave: s, icone: <IconeDaCondicao slug={s} tam={11} traco={2.3} />, nome: `${CONDICOES[s as CondicaoSlug]?.rotulo ?? s}${(e?.cond[s] ?? 1) > 1 ? ` ${e!.cond[s]}` : ""}` })),
+      ...etiquetasEm(id).map((x) => ({ chave: x.id, icone: <IconeDaEtiqueta e={x} tam={11} traco={2.3} />, nome: x.nome }))];
+  };
+  const quedaDe = (id: string) => { const q = corpoDe(id)?.queda; return q?.marcador && !q.fim ? q : null; };
 
   // ── Menu e movimento armado ───────────────────────────────────────
   const [previa, setPrevia] = useState<FormaDeMover>("andar");
   const [armado, setArmado] = useState<Movimento | null>(null);
   const [ponteiro, setPonteiro] = useState<{ x: number; y: number } | null>(null);
   const idEmAcao = emAcao?.id ?? null;
-  useEffect(() => { setArmado(null); setPonteiro(null); setComArma(null); setApontado(null); }, [idEmAcao]);
+  useEffect(() => { setArmado(null); setPonteiro(null); setComArma(null); setApontado(null); setFeitico(null); setMarcado(null); }, [idEmAcao]);
+  const caido = !!emAcao && estaForaDeAcao(emAcao.estado);
   const noChao = !!alvo && !alvo.tokenId;
   // Só recalcula quando o menu abre em outro ponto ou quem age muda de lugar.
   const [caminho, setCaminho] = useState<CaminhoPlanejado | null>(null);
+  /** Manobrar, Esconder-se ou Saltar armados, que chegaram ao ponto e pedem o teste. */
+  const [formaNoChao, setFormaNoChao] = useState<FormaDeMover | null>(null), armadaRef = useRef(formaNoChao);
+  armadaRef.current = formaNoChao;
   const planejarRef = useRef(planejar);
   planejarRef.current = planejar;
   useEffect(() => {
-    setPrevia("andar");
+    setPrevia(armadaRef.current ?? "andar");
     setCaminho(noChao && idEmAcao ? planejarRef.current(idEmAcao, alvo!.ponto) : null);
   }, [alvo, noChao, idEmAcao]);
 
@@ -97,14 +223,21 @@ export function MesaDeCombate(p: {
     if (l && tela) onAlvo({ tokenId: id, ponto: l.centro, tela, toque: tela });
   }, [p, onAlvo]);
   const doOutroLado = (id: string) => { const t = p.tokenPorId.get(id); return !!t && !!emAcao && id !== emAcao.id && (t.lado === "pj") !== (emAcao.lado === "pj"); };
+  /** Quem esta opção pode ter como alvo: magia de apoio serve em si e no próprio lado. */
+  const opcaoDe = (chave: string | null) => (chave ? arsenal?.magias.find((o) => o.chave === chave) ?? null : null);
+  const podeReceber = (chave: string | null, id: string) => {
+    const m = opcaoDe(chave)?.magia;
+    if (!m) return doOutroLado(id);
+    return !!emAcao && p.tokenPorId.has(id) && (m.uso === "apoio" || (m.uso === "alvo" && (id !== idEmAcao || serveAoAliado(m))));
+  };
   /** Ataque pelo atalho ou pela barra: com alvo, abre nele; sem, espera a pessoa apontar. */
   const [arma, setArma] = useState<string | null>(null);
   const prepararAtaque = (chave: string) => {
-    const id = [alvo?.tokenId, p.marcado].find((x): x is string => !!x && doOutroLado(x));
+    const id = [alvo?.tokenId, p.marcado].find((x): x is string => !!x && podeReceber(chave, x));
     setArma(chave || null); setArmado(null); setPonteiro(null);
     if (id) { setComArma(null); if (alvo?.tokenId !== id) abrirNoToken(id); } else { fechar(); setComArma(chave); }
   };
-  const largarArma = useCallback(() => { setComArma(null); setApontado(null); setArma(null); }, []);
+  const largarArma = useCallback(() => { setComArma(null); setApontado(null); setArma(null); setFeitico(null); }, []);
   const tokenEm = (x: number, y: number): string | null => {
     const q = p.paraPonto(x, y);
     if (!q) return null;
@@ -122,11 +255,31 @@ export function MesaDeCombate(p: {
   const pedidoVisto = useRef(p.pedidoDeAtaque), prepararRef = useRef(prepararAtaque);
   prepararRef.current = prepararAtaque;
   useEffect(() => { if (pedidoVisto.current !== p.pedidoDeAtaque) { pedidoVisto.current = p.pedidoDeAtaque; prepararRef.current(""); } }, [p.pedidoDeAtaque]);
-  const usar = (o: Opcao, alvoId?: string) => { if (o.golpe) prepararAtaque(o.chave); else { fechar(); p.onUsar(emAcao!.id, o, alvoId); } };
+  const meuLutador = emAcao ? { tokenId: emAcao.id, characterId: token?.characterId ?? null, nome: emAcao.nome, pn: emAcao.lado === "pn" } : null;
+  const usarMagia = (o: Opcao, alvoId?: string, disp?: Dispositivo) => {
+    const m = o.magia!;
+    setTrazido(null); setMarcado(null); setArmado(null); setPonteiro(null); setComArma(null); setArma(null); setFeitico(null);
+    if (m.uso === "movimento") { fechar(); setArmado({ forma: "magia", caminho: null, magia: o }); return; }
+    if (m.uso === "reacao" && m.slug !== CONTRAVETOR) { fechar(); onAviso(`${m.nome} aparece na faixa do ataque`); return; }
+    const novo: Feitico = { o, x: { ...preparoInicial(m, m.naVertente), ...(disp && m.onde === "sonda" ? { escolha: 1 } : {}) }, centro: disp?.c ?? null, rumo: null, cliques: disp ? 1 : 0, em: Date.now(), disp: disp ?? null, porta: null };
+    if (m.uso !== "alvo" && m.uso !== "apoio") { fechar(); setFeitico(novo); return; }
+    if (alvoId && podeReceber(o.chave, alvoId)) { setArma(o.chave); if (alvo?.tokenId !== alvoId) abrirNoToken(alvoId); return; }
+    // Aberto no próprio token, uma magia contra os outros ainda espera o alvo.
+    const jaMarcado = [alvo?.tokenId !== idEmAcao ? alvo?.tokenId : null, p.marcado].find((x): x is string => !!x && podeReceber(o.chave, x));
+    if (jaMarcado) { setArma(o.chave); if (alvo?.tokenId !== jaMarcado) abrirNoToken(jaMarcado); return; }
+    fechar(); setFeitico(novo); setComArma(o.chave); setArma(o.chave);
+  };
+  const usar = (o: Opcao, alvoId?: string) => {
+    if (o.magia) { usarMagia(o, alvoId); return; }
+    if (o.golpe) { prepararAtaque(o.chave); return; }
+    fechar();
+    if (o.saque) p.pelaFicha((onde) => sacarAction({ ...onde, tokenId: emAcao!.id, itemId: o.opcaoId }));
+    p.onUsar(emAcao!.id, o, alvoId);
+  };
 
   const abrirRef = useRef(abrirNoToken);
   abrirRef.current = abrirNoToken;
-  const ocupado = !!alvo || !!armado || comArma !== null;
+  const ocupado = !!alvo || !!armado || comArma !== null || !!feitico || !!marcado;
   useEffect(() => {
     if (!idEmAcao || ocupado) return;
     const tecla = (e: KeyboardEvent) => {
@@ -140,23 +293,55 @@ export function MesaDeCombate(p: {
     return () => document.removeEventListener("keydown", tecla);
   }, [idEmAcao, ocupado]);
 
+  // ── Conjurar ──────────────────────────────────────────────────────
+  const conjurar = (o: Opcao, x: Preparo, forca: number, mais: Partial<PedidoDaMagia> = {}) => conj.conjurar({
+    deTokenId: emAcao!.id, magia: o.magia!.slug, escolha: x.escolha, nivel: x.nivel, esferas: o.magia!.slug === ESFERAS ? x.esferas : null, arma: x.arma, emObjeto: x.noObjeto && o.magia!.slug !== ESFERAS, protegido: x.protegido, ...mais,
+  }, forca);
+  const orbe = emAcao ? valeEm(trilha.efeitos, emAcao.id, ESFERAS) : null;
+
   const acoes: AcoesDoCartao | null = emAcao && {
+    ocupada: tela.ocupada, trazido, efeitos: emQuem(trilha.efeitos, emAcao.id), rodada: trilha.rodada,
+    esferas: orbe?.esferas ? esferasSuspensas(orbe.id, orbe.esferas, orbe.vertente) : null,
+    onConjurar: (o, x, alvoId, forca) => {
+      fechar(); setArma(null);
+      if (o.magia!.slug !== ESFERAS) { void conjurar(o, x, forca, { paraTokenId: alvoId }); return; }
+      // A primeira esfera sai junto com a conjuração.
+      void conjurar(o, x, 0).then((id) => { if (id) void tela.atacar({ atacanteTokenId: emAcao.id, alvos: [{ tokenId: alvoId, disparos: 1 }], armaInstanceId: null, ajuste: 0, magista: arsenal?.magista ?? false, esferas: { efeitoId: id, gratis: true } }, forca); });
+    },
+    onEfeito: (e, pa, fim) => {
+      fechar();
+      if (pa) p.comandar({ t: "acao", id: emAcao.id, pa });
+      if (fim === "tirar") p.comandar({ t: "tirarEfeito", efeitoId: e.id });
+      if (fim === "marcar") p.comandar({ t: "mudarEfeito", efeitoId: e.id, mudar: { usadoEm: trilha.rodada } });
+    },
+    onRepetir: (e) => { fechar(); void conj.repetir(e.id, emAcao.id); },
     arsenal,
     onUsar: usar,
     onAtacar: (pedido, forca) => { fechar(); void tela.atacar({ ...pedido, atacanteTokenId: emAcao.id } satisfies PedidoDaTela, forca); },
     onPreferir: p.narrador && emAcao.lado === "pn" ? (defesa) => p.comandar({ t: "preferida", id: emAcao.id, defesa }) : undefined,
-    onRecarregar: () => {
+    onRecarregar: (r) => { fechar(); p.pelaFicha((onde) => recarregarAction({ ...onde, tokenId: emAcao.id, armaId: r.id })); },
+    onSacar: (i) => {
       fechar();
-      const vazia = arsenal?.armas.find((a) => a.municao && a.municao.atual < a.municao.max);
-      if (vazia) p.onUsar(emAcao.id, vazia); else p.comandar({ t: "acao", id: emAcao.id, pa: 1 });
+      // Do Acesso Rápido, sacar já vem no custo do uso.
+      if (i.faz !== "usar" || i.pa > 1) p.pelaFicha((onde) => sacarAction({ ...onde, tokenId: emAcao.id, itemId: i.id, usar: i.faz === "usar" }));
+      if (i.opcao) p.onUsar(emAcao.id, i.opcao);
     },
+    onPegar: (id) => { fechar(); p.comandar({ t: "acao", id: emAcao.id, pa: 1 }); p.comandar({ t: "mudarEstado", id: emAcao.id, mudar: { caidas: emAcao.estado.caidas.filter((x) => x !== id) } }); },
+    onTentar: (pedido, forca) => { fechar(); void prova.tentar(pedido, forca); },
+    presoPor: (() => { const q = trilha.participantes.find((x) => x.estado.agarra === emAcao.id); return q ? { id: q.id, nome: q.nome } : null; })(),
+    onComando: (c) => { fechar(); p.comandar(c); },
     onGastar: (pa) => { fechar(); p.comandar({ t: "acao", id: emAcao.id, pa }); },
     onLevantar: token?.condicoes.includes("caido") ? () => {
       fechar();
-      const naFicha = recursos.dados?.character?.condicoes_ativas?.find((c) => c.ativa !== false && (c.conditionId === "caido" || c.id === "caido"));
-      recursos.mudar({ type: "condition_remove", conditionId: naFicha?.id ?? "caido", tokenConditionSlug: "caido" });
       p.comandar({ t: "acao", id: emAcao.id, pa: 1 });
+      p.pelaFicha((onde) => condicaoAction({ ...onde, tokenId: emAcao.id, slug: "caido", por: false }));
     } : undefined,
+    estadoDe: (id) => corpoDe(id) ?? ESTADO_LIMPO,
+    onSocorrer: (alvoId, slug) => {
+      fechar();
+      p.comandar(slug === "sangrando" ? { t: "conter", id: emAcao.id, alvo: alvoId, pa: 1 } : { t: "pedir", id: emAcao.id, alvo: alvoId, pa: 1, pedido: { id: crypto.randomUUID(), faz: "reduzir", slug } });
+    },
+    onEstabilizar: (o, alvoId) => { fechar(); p.pelaFicha((onde) => estabilizarAction({ ...onde, deTokenId: emAcao.id, alvoTokenId: alvoId, itemId: o.opcaoId })); },
     onFechar: (direito) => onAlvo(null, direito),
   };
 
@@ -212,8 +397,14 @@ export function MesaDeCombate(p: {
     return l && p.metrosAte(id, l.centro) <= 1 ? [{ token: t, metros: p.metrosAte(emAcao!.id, l.centro) }] : [];
   });
 
-  const planoDe = (c: CaminhoPlanejado, f: FormaDeMover) => {
+  const avancoDe = (o: Opcao) => (emAcao ? valeEm(trilha.efeitos, emAcao.id, o.magia!.slug) : null);
+  const limiteDoAvanco = (o: Opcao) => (o.magia!.slug === ARRANQUE ? 15 + (emAcao?.desloc ?? 10) : 10);
+  const planoDe = (c: CaminhoPlanejado, f: FormaDeMover, magia?: Opcao) => {
     const metros = metrosDaForma(c, f);
+    if (magia) {
+      const pa = avancoDe(magia) ? 1 : magia.pa ?? 1, limite = limiteDoAvanco(magia), barrado = !seVe(paraMundo(c.pontos[0]), paraMundo(c.pontos[c.pontos.length - 1]), segmentos), longe = barrado || metros > limite;
+      return { nome: magia.nome, pa: livre ? 0 : pa, usos: 0, sobra: 0, corre: false, ateSobra: 0, ateAndar: Infinity, falta: !livre && pa > saldo, longe, aviso: barrado ? "Caminho bloqueado" : longe ? "Longe demais" : `Até ${limite} m` };
+    }
     if (f === "andar") { const m = custoDeMover(emAcao!, metros); return { ...m, pa: livre ? 0 : m.pa, falta: !livre && m.pa > saldo, longe: false }; }
     const o = opcoesDeMover(emAcao!, metros).find((x) => x.forma === f)!;
     return { nome: o.nome, pa: livre ? 0 : o.pa, usos: 1, sobra: 0, corre: f === "correr", ateSobra: 0, ateAndar: f === "correr" ? 0 : Infinity,
@@ -222,20 +413,195 @@ export function MesaDeCombate(p: {
   const apontar = (x: number, y: number) => {
     const ponto = p.paraPonto(x, y);
     setPonteiro({ x, y });
-    if (ponto && idEmAcao) setArmado((a) => a && { ...a, caminho: planejar(idEmAcao, ponto) });
+    if (ponto && idEmAcao) setArmado((a) => a && { ...a, ...rumoDe(a, x, y, ponto) });
+  };
+  /** Arranque e Propulsão vão em linha reta. */
+  const reto = (a: Movimento, c: CaminhoPlanejado | null): CaminhoPlanejado | null => {
+    if (!a.magia || !c) return c;
+    const pontos = [c.pontos[0], c.pontos[c.pontos.length - 1]], metros = Math.round(metrosEntre(pontos[0], pontos[1]));
+    return { ...c, pontos, acumulado: [0, metros], metros, custo: metros };
+  };
+  /** O Arranque pode terminar encostado em alguém do outro lado. */
+  const rumoDe = (a: Movimento, x: number, y: number, ponto: PontoAxial): Pick<Movimento, "caminho" | "contra"> => {
+    const id = a.magia?.magia?.slug === ARRANQUE ? tokenEm(x, y) : null, alvo = id && doOutroLado(id) ? p.lugarDe(id) : null, eu = p.lugarDe(idEmAcao!);
+    if (!alvo || !eu) return { caminho: reto(a, planejar(idEmAcao!, ponto)), contra: null };
+    return { caminho: reto(a, planejar(idEmAcao!, adiante(alvo.centro, eu.centro, Math.max(1, alvo.raio + eu.raio)))), contra: id };
+  };
+  /** Manobrar e Esconder-se sempre pedem um teste; Saltar, só além do limite. */
+  const pedeTeste = (f: FormaDeMover, metros: number): AcaoDaProva | null => (f === "manobrar" || f === "esconder" ? f : f === "saltar" && opcoesDeMover(emAcao!, metros).find((o) => o.forma === "saltar")?.sub.startsWith("Um metro") ? f : null);
+  useEffect(() => { if (!alvo) setFormaNoChao(null); }, [alvo]);
+  const testarMovimento = async (c: CaminhoPlanejado, acao: AcaoDaProva, escolha: { atributoId: string; periciaId: string; ajuste: number }, forca: number) => {
+    const id = emAcao!.id, origem = c.pontos[0], destino = c.pontos[c.pontos.length - 1], ate = metrosDaFalha(acao, c.metros, andarDe(emAcao!));
+    // Quem poderia notar: todos do outro lado que ainda estão de pé.
+    const rivais = acao === "esconder" ? trilha.participantes.filter((q) => doOutroLado(q.id) && !estaForaDeAcao(q.estado)).map((q) => q.id) : undefined;
+    const saiu = await prova.tentar({ deTokenId: id, acao, ...escolha, ...(rivais ? { rivais } : {}), caminho: { origem, destino, metade: ate ? pontoEm(c.pontos, ate) : origem, metros: c.metros, ate } }, forca);
+    if (saiu && acao === "esconder") daqui.current.mover(id, c, "magia");
   };
   const confirmar = (x: number, y: number) => {
-    const ponto = p.paraPonto(x, y), c = ponto && idEmAcao && planejar(idEmAcao, ponto);
-    if (!c || !armado || planoDe(c, armado.forma).longe) return;
+    const ponto = p.paraPonto(x, y), r = ponto && idEmAcao && armado ? rumoDe(armado, x, y, ponto) : null, c = r?.caminho;
+    if (!c || !armado || planoDe(c, armado.forma, armado.magia).longe) return;
     largar();
+    const { magia } = armado, fim = c.pontos[c.pontos.length - 1];
+    if (magia) {
+      const metros = Math.round(metrosEntre(c.pontos[0], fim)), efeito = avancoDe(magia);
+      void conjurar(magia, preparoInicial(magia.magia!, 1), 0, { metros, paraTokenId: r?.contra ?? null, efeitoId: efeito?.id ?? null }).then((id) => { if (id) daqui.current.mover(idEmAcao!, c, "magia"); });
+      return;
+    }
+    if (pedeTeste(armado.forma, metrosDaForma(c, armado.forma))) {
+      const onde = p.naTela(fim);
+      if (onde) { setFormaNoChao(armado.forma); onAlvo({ tokenId: null, ponto: fim, tela: onde, toque: onde }); }
+      return;
+    }
     p.mover(idEmAcao!, c, armado.forma);
   };
 
+  /** Uma magia de apoio em quem a conjura. */
+  const emSi = alvo?.tokenId === idEmAcao && opcaoDe(arma)?.magia?.uso === "apoio";
   const alvoToken = alvo?.tokenId ? p.tokenPorId.get(alvo.tokenId) : undefined;
   /** Quem já monta o próximo ataque não precisa mais do resultado do último. */
   const preparando = comArma !== null || (!!alvo?.tokenId && doOutroLado(alvo.tokenId));
-  const planoArmado = armado?.caminho && emAcao ? planoDe(armado.caminho, armado.forma) : null;
+  const planoArmado = armado?.caminho && emAcao ? planoDe(armado.caminho, armado.forma, armado.magia) : null;
   useReservar(planoArmado ? emAcao?.id : undefined, planoArmado?.pa ?? 0);
+
+  // ── A magia que vai para o mapa ───────────────────────────────────
+  const noMapa = feitico && comArma === null && !alvo ? feitico : null, eu = lugarEmAcao?.centro ?? null, magiaNoMapa = noMapa?.o.magia ?? null;
+  const onde = noMapa ? ondeMirar(magiaNoMapa!, noMapa.x) : "nada";
+  const corpos = noMapa && magiaNoMapa!.slug === BARREIRA ? [...tokenPorId.keys()].flatMap((id) => { const c = centroDe(id); return c ? [{ c }] : []; }) : [];
+  const mirada = noMapa && eu && onde !== "nada" ? mirar(magiaNoMapa!, noMapa.x, eu, noMapa.centro, noMapa.rumo, corpos, segmentos) : null;
+  const giraParede = magiaNoMapa?.slug === BARREIRA && noMapa?.x.forma === "parede";
+  const portaEm = (q: PontoAxial) => p.portas.map((x) => ({ x, d: metrosEntre(x.centro, q) })).filter((x) => x.d <= PERTO_DA_PORTA).sort((a, b) => a.d - b.d)[0]?.x ?? null;
+  const apontarMagia = (x: number, y: number) => {
+    const q = p.paraPonto(x, y);
+    if (q) setFeitico((f) => (!f || onde === "porta" ? f : f.cliques === 0 ? { ...f, centro: q } : giraParede && f.cliques === 1 ? { ...f, rumo: q } : f));
+  };
+  const clicarMagia = (x: number, y: number) => {
+    const q = p.paraPonto(x, y);
+    if (!q) return;
+    if (onde === "porta") {
+      const porta = portaEm(q), estado = porta?.abertura.estado ?? "fechada";
+      setFeitico((f) => f && { ...f, porta: porta && estado !== "trancada" ? { id: porta.abertura.id, abrir: estado !== "aberta" } : null, centro: porta?.centro ?? null });
+      if (porta && estado === "trancada") onAviso("A porta está trancada");
+      return;
+    }
+    const d = onde === "dispositivo" ? vistos.find((v) => pertoDe(v.c, q, 0.8)) ?? null : null;
+    setFeitico((f) => f && (giraParede && f.cliques === 1 ? { ...f, rumo: q, cliques: 2 } : { ...f, centro: d?.c ?? q, rumo: null, cliques: 1, disp: d }));
+  };
+  const largarFeitico = useCallback(() => { setFeitico(null); setComArma(null); setApontado(null); setArma(null); }, []);
+  const foraDaPorta = !!noMapa?.porta && !!eu && !!noMapa.centro && metrosEntre(eu, noMapa.centro) > 8.5;
+  const avisoDoPainel = !noMapa ? null : comArma !== null ? null
+    : foraDaPorta || (mirada?.fora && noMapa.cliques > 0) ? "Fora do alcance" : mirada?.ocupado && noMapa.cliques > 0 ? "Espaço ocupado"
+      : onde === "porta" ? (noMapa.porta ? (noMapa.porta.abrir ? "Abrir a porta" : "Fechar a porta") : null)
+        : onde === "dispositivo" && !noMapa.cliques ? "Clique em um dispositivo" : pedeClique(magiaNoMapa!, noMapa.x) && !noMapa.cliques ? "Clique no mapa" : giraParede && noMapa.cliques === 1 ? "Mova o mouse para girar" : null;
+  const prontoNoMapa = !!noMapa && !foraDaPorta && (onde === "nada" || onde === "aura" || onde === "porta" || (noMapa.cliques > 0 && !mirada?.fora && !mirada?.ocupado));
+  const conjurarNoMapa = (forca: number) => {
+    if (!noMapa) return;
+    const { o, x, disp, porta } = noMapa;
+    largarFeitico();
+    void conjurar(o, x, forca, { lugar: mirada?.lugar ?? null, alvo: disp?.nome ?? null, porta });
+  };
+
+  // ── Reações com magia, na faixa de outra pessoa ───────────────────
+  const reagem = conj.reagem.filter((q) => tela.meu({ tokenId: q.tokenId, characterId: tokenPorId.get(q.tokenId)?.characterId ?? null, nome: q.nome, pn: q.pn })
+    && (trilha.participantes.find((x) => x.id === q.tokenId) ? reacoesRestantes(trilha.participantes.find((x) => x.id === q.tokenId)!) > 0 : false));
+  const pertoDoToken = (a: string, b: string) => { const x = centroDe(a), y = centroDe(b); return a === b || (!!x && !!y && metrosEntre(x, y) <= 10.5); };
+  const de = (nome: string, quem: string, varios: boolean) => (varios ? `${nome} de ${quem}` : nome);
+  const { troca } = tela, magicaAtual = conj.atual, faseMagica = magicaAtual ? faseDe(magicaAtual) : null;
+  const trocaAberta = !!troca && troca.fase !== "fim", magicaAberta = !!magicaAtual && faseMagica !== "fim";
+  /** Com um ataque e uma magia abertos, aparece primeiro o que espera por quem está olhando. */
+  const trocaPede = trocaAberta && (troca!.fase === "defesa" ? p.narrador || troca!.alvos.some((a) => a.fase === "defesa" && tela.meu(a.alvo)) : tela.meu(troca!.atacante));
+  const magiaPede = magicaAberta && (faseMagica === "teste" || faseMagica === "liberar" ? p.narrador
+    : faseMagica === "resposta" ? !!magicaAtual!.para && tela.meu(magicaAtual!.para)
+      : faseMagica === "saida" ? (!!magicaAtual!.para && tela.meu(magicaAtual!.para)) || (!!magicaAtual!.sobressalto && tela.meu(magicaAtual!.sobressalto.por))
+        : (faseMagica === "dano" || faseMagica === "destino") && tela.meu(magicaAtual!.de));
+  const magiaNaFrente = magiaPede && !trocaPede;
+  const provaAtual = prova.atual, faseProva = provaAtual ? faseDaProva(provaAtual) : null, provaAberta = !!provaAtual && faseProva !== "fim";
+  const provaPede = provaAberta && (faseProva === "cd" || faseProva === "liberar" ? p.narrador : faseProva === "resposta" ? provaAtual!.rivais.some((r) => !r.respondeu && tela.meu(r.quem)) : faseProva === "dano" && tela.meu(provaAtual!.de));
+  const mostraProva = !!provaAtual && (provaAberta ? (provaPede && !trocaPede && !magiaPede) || (!trocaAberta && !magicaAberta) : !trocaAberta && !magicaAberta && !preparando && provaAtual.em > Math.max(troca?.em ?? 0, magicaAtual?.em ?? 0));
+  // Esquivou com folga de 7 ou mais: pode dar um passo.
+  const [ficaram, setFicaram] = useState<readonly string[]>([]);
+  const passo = (() => {
+    const a = !mostraProva && !magicaAberta ? troca?.alvos.find((x) => x.defesa?.tipo === "esquivar" && x.fase === "fim" && (x.margem ?? 0) <= -7 && tela.meu(x.alvo)) : null;
+    const r = mostraProva && faseProva === "fim" && !provaAtual!.desfeita ? provaAtual!.rivais.find((x) => x.resposta === "esquivar" && x.total !== null && margemContra(provaAtual!, x) <= -7 && tela.meu(x.quem)) : null;
+    const x = a ? { chave: a.workflowId, id: a.alvo.tokenId } : r ? { chave: provaAtual!.id, id: r.quem.tokenId } : null;
+    return x && !ficaram.includes(x.chave) ? x : null;
+  })();
+  const minhaSaida = troca?.alvos.find((a) => a.sobressalto?.aberto && (tela.meu(a.alvo) || tela.meu(a.sobressalto.por))) ?? null;
+  const saidaMagica = !minhaSaida && faseMagica === "saida" && magicaAtual!.para && (tela.meu(magicaAtual!.para) || tela.meu(magicaAtual!.sobressalto!.por)) ? magicaAtual : null;
+  const minhaCarga = !minhaSaida && faseMagica === "destino" && tela.meu(magicaAtual!.de) ? magicaAtual : null;
+  const reacoesDaTroca: ReacaoMagica[] = !troca || troca.fase !== "defesa" ? [] : reagem.flatMap((q) => [
+    ...(q.magias.includes(PRUMO) && troca.projetil && q.pn === troca.atacante.pn && !troca.parcelas.some((x) => x.nome === "Prumo") && pertoDoToken(q.tokenId, troca.atacante.tokenId)
+      ? [{ chave: "prumo", magia: PRUMO, nome: de("Prumo", q.nome, p.narrador), valor: "+1", nota: "no ataque", mana: 2, tokenId: q.tokenId, usar: () => void tela.prumo(troca, q.tokenId) }] : []),
+    ...(q.magias.includes(SOBRESSALTO) ? troca.alvos.filter((a) => a.fase === "defesa" && !a.sobressalto && a.alvo.pn === q.pn && pertoDoToken(q.tokenId, a.alvo.tokenId)).map((a): ReacaoMagica => {
+      const n = Math.max(1, troca.total + 1 - q.bonus);
+      return { chave: "sobressalto", magia: SOBRESSALTO, nome: a.alvo.tokenId === q.tokenId ? "Sobressalto" : `Sobressalto em ${a.alvo.nome}`, valor: n > 10 ? "–" : n === 10 ? "10" : `${n}+`, nota: n > 10 ? "Não alcança" : "no dado", mana: 3, dado: true, tokenId: q.tokenId, usar: (f) => void tela.sobressalto(a, q.tokenId, f) };
+    }) : []),
+  ]);
+  const reacoesDaMagia: ReacaoMagica[] = !magicaAtual?.para ? [] : reagem.filter((q) => q.pn === magicaAtual.para!.pn && pertoDoToken(q.tokenId, magicaAtual.para!.tokenId)).flatMap((q) => [
+    ...(q.magias.includes(CONTRAVETOR) && (faseMagica === "liberar" || faseMagica === "destino") && funcionou(magicaAtual) && !magicaAtual.freio && alcanceDoEmpurrao(magicaAtual) > 0
+      ? [{ chave: "contravetor", magia: CONTRAVETOR, nome: de("Contravetor", q.nome, p.narrador), valor: `–${Math.min(5, alcanceDoEmpurrao(magicaAtual))} m`, nota: "no recuo", mana: 2, tokenId: q.tokenId, usar: () => void conj.frear(magicaAtual, q.tokenId) }] : []),
+    ...(q.magias.includes(SOBRESSALTO) && (faseMagica === "teste" || faseMagica === "resposta") && !magicaAtual.sobressalto && magicaAtual.tipo !== "repetir" ? [((): ReacaoMagica => {
+      const n = Math.max(1, magicaAtual.cd - q.bonus);
+      return { chave: "sobressalto", magia: SOBRESSALTO, nome: magicaAtual.para!.tokenId === q.tokenId ? "Sobressalto" : `Sobressalto em ${magicaAtual.para!.nome}`, valor: n > 10 ? "–" : n === 10 ? "10" : `${n}+`, nota: n > 10 ? "Não alcança" : "no dado", mana: 3, dado: true, tokenId: q.tokenId, usar: (f) => void conj.sobressalto(magicaAtual, q.tokenId, f) };
+    })()] : []),
+  ]);
+  const SAIR = "Clique para onde sair, até 3 m";
+
+  // Escolher um ponto: sair com o Sobressalto ou levar com a Telecinese.
+  const ficar = () => setFicaram((l) => [...l, passo!.chave]), linhaDoPasso = passo && <LinhaDeReacoes texto="Clique para onde ir, até 1 m" itens={[]} ocupada={tela.ocupada} ficar={ficar} />;
+  const quemSai = minhaSaida ? minhaSaida.alvo.tokenId : saidaMagica ? saidaMagica.para!.tokenId : minhaCarga ? minhaCarga.para!.tokenId : passo?.id ?? null;
+  const ateOnde = minhaCarga && !minhaSaida && !saidaMagica ? alcanceDoEmpurrao(minhaCarga) : passo && !minhaSaida && !saidaMagica ? 1 : 3;
+  const [indo, setIndo] = useState<PontoAxial | null>(null);
+  useEffect(() => setIndo(null), [quemSai]);
+  /** A faixa sai de cima de onde a pessoa vai clicar. */
+  const espacoDaSaida = (() => {
+    const c = quemSai ? centroDe(quemSai) : null, q = c && p.naTela(c), perto = Math.min(3, ateOnde), b = c && p.naTela({ q: c.q + perto, r: c.r });
+    return q && b ? { x: q.x, y: q.y, raio: Math.hypot(b.x - q.x, b.y - q.y) } : null;
+  })();
+  const chegada = (x: number, y: number) => {
+    const q = p.paraPonto(x, y), c = quemSai ? centroDe(quemSai) : null, fim = q && c ? pararNaParede(c, q, ateOnde, segmentos) : null, plano = fim && quemSai ? planejar(quemSai, fim.ponto) : null;
+    return fim && plano ? { ponto: plano.pontos[plano.pontos.length - 1], metros: Math.min(ateOnde, Math.round(metrosEntre(c!, plano.pontos[plano.pontos.length - 1]))) } : null;
+  };
+  const escolherChegada = (x: number, y: number) => {
+    const fim = chegada(x, y), c = quemSai ? centroDe(quemSai) : null;
+    if (!fim || !c || fim.metros < 1) return;
+    const semLinha = (de: PontoAxial | null) => !!de && !seVe(paraMundo(de), paraMundo(fim.ponto), segmentos);
+    if (minhaSaida && troca) {
+      const at = centroDe(troca.atacante.tokenId);
+      void tela.sair(minhaSaida, fim.ponto, !!at && (semLinha(at) || (troca.corpoACorpo && metrosEntre(at, fim.ponto) > Math.max(1.5, metrosEntre(at, c)))));
+    } else if (saidaMagica) {
+      const m = magiaDoCombate(saidaMagica.magia)!, area = trilha.efeitos.find((e) => e.id === saidaMagica.origem)?.lugar, at = centroDe(saidaMagica.de.tokenId);
+      const livre = saidaMagica.tipo === "pisar" ? !!area && !dentroDoLugar(fim.ponto, area)
+        : !!at && (semLinha(at) || metrosEntre(at, fim.ponto) > Math.max(m.slug === ARRANQUE ? 1.5 : noNivel(m, saidaMagica.nivel).alcance + 0.3, m.slug === ARRANQUE ? metrosEntre(at, c) : 0));
+      void conj.sair(saidaMagica, fim.ponto, livre);
+    } else if (minhaCarga) void conj.levar(minhaCarga, fim.ponto, fim.metros);
+    else if (passo) { ficar(); levar(passo.id, fim.ponto, 1.4); }
+  };
+  // A mesa do narrador move quem saiu com o Sobressalto.
+  const saltos = useRef(new Set<string>());
+  useEffect(() => {
+    if (!p.narrador) return;
+    const saiu = [...(troca?.alvos ?? []).map((a) => ({ chave: a.workflowId, id: a.alvo.tokenId, s: a.sobressalto, em: troca!.mudou })), ...(magicaAtual?.para ? [{ chave: magicaAtual.id, id: magicaAtual.para.tokenId, s: magicaAtual.sobressalto, em: magicaAtual.mudou }] : [])];
+    for (const q of saiu) {
+      if (!q.s?.destino || saltos.current.has(q.chave)) continue;
+      saltos.current.add(q.chave);
+      if (Date.now() - q.em < 12_000) levar(q.id, q.s.destino, 3.4);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [troca, magicaAtual, p.narrador]);
+
+  // ── O que as magias deixaram no mapa ──────────────────────────────
+  const donoDoEfeito = (e: Efeito) => p.narrador || p.podeComandar(e.de);
+  const vistos = trilha.efeitos.filter((e) => e.magia === "sinaptica_sonda" && donoDoEfeito(e)).flatMap((e) => e.dispositivos);
+  const efeitoMarcado = marcado?.efeitoId ? trilha.efeitos.find((e) => e.id === marcado.efeitoId) ?? null : null, dispMarcado = marcado?.dispositivoId ? vistos.find((d) => d.id === marcado.dispositivoId) ?? null : null;
+  const pontoMarcado = efeitoMarcado?.lugar?.c ?? dispMarcado?.c ?? null, telaMarcada = pontoMarcado && p.naTela(pontoMarcado);
+  const desmarcar = useCallback(() => setMarcado(null), []);
+  // Só o que começou depois do preparo passa na frente dele.
+  const interrompe = !!feitico && ((trocaAberta && troca!.em > feitico.em) || (magicaAberta && magicaAtual!.em > feitico.em) || (provaAberta && provaAtual!.em > feitico.em));
+  const mostraPainel = !!feitico && !alvo && !!meuLutador && !interrompe, magiaDoPainel = feitico?.o.magia;
+  const alternativa = !feitico || feitico.x.noObjeto ? undefined : magiaDoPainel!.slug === ESFERAS ? { nome: "Manter suspensas", onClick: () => { const { o, x } = feitico; largarFeitico(); void conjurar(o, x, 0); } }
+    : magiaDoPainel!.noObjeto ? { nome: magiaDoPainel!.noObjeto.nome, onClick: () => { setComArma(null); setApontado(null); setArma(null); setFeitico({ ...feitico, x: { ...feitico.x, noObjeto: true } }); } } : undefined;
+  /** O fim da rodada, ou um último teste na hora, toma o lugar da faixa quando nada mais espera resposta. */
+  const mostraFim = !trocaAberta && !magicaAberta && !provaAberta && !mostraPainel && (!!trilha.fim || trilha.participantes.some((q) => ultimoTeste(q.estado.queda)));
   const cantoDoPalco = palco.current?.getBoundingClientRect();
   return (
     <>
@@ -243,29 +609,67 @@ export function MesaDeCombate(p: {
         <div className="smb t" /><div className="smb l" /><div className="smb r" />
         <LinhaDaRodada trilha={trilha} narrador={p.narrador} onAvancar={avancar} onVoltar={voltar} />
         <ColunasDeTurno trilha={trilha} tokenPorId={p.tokenPorId} onFocar={p.onFocar} onMenu={p.onMenuDoToken} />
-        {token && recursos.dados && <CartaoDeRecursos token={token} dados={recursos.dados} onMudar={recursos.mudar} />}
+        {token && recursos.dados && <CartaoDeRecursos token={token} dados={recursos.dados} corpo={corpoDe(token.id)} etiquetas={etiquetasEm(token.id)} onTirarEtiqueta={(e) => { if (e.tira) p.comandar(e.tira); }}
+          onSegmento={(seg) => p.pelaFicha((onde) => mudarColapsoAction({ ...onde, tokenId: token.id, mudar: { seg } }))} onTirarFerimento={(tirar) => p.pelaFicha((onde) => ferimentoAction({ ...onde, tokenId: token.id, tirar }))} efeitos={emQuem(trilha.efeitos, token.id)} rodada={trilha.rodada} onEncerrar={(e) => p.comandar({ t: "tirarEfeito", efeitoId: e.id })} onMudar={recursos.mudar} />}
         {emAcao && (
           <BarraDoTurno trilha={trilha} p={emAcao} token={token} narrador={p.narrador} arsenal={arsenal}
-            ferramentas={p.ferramentas} onComando={p.comandar} onUsar={(o) => usar(o)} escolhida={comArma ?? (alvoAberto ? arma : null)} onMenu={p.onMenu} onFerramentas={p.onFerramentas} />
+            ferramentas={p.ferramentas} onComando={p.comandar} onUsar={(o) => usar(o)} escolhida={armado?.magia?.chave ?? feitico?.o.chave ?? comArma ?? (alvoAberto ? arma : null)} onMenu={p.onMenu} onFerramentas={p.onFerramentas} />
         )}
-        {tela.troca && !(preparando && tela.troca.fase === "fim") && (
-          <FaixaDaTroca key={tela.troca.grupoId} tela={tela} troca={tela.troca} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} campaignId={campaignId}
-            recolhida={recolhida === tela.troca.grupoId} onRecolher={() => setRecolhida((g) => (g === tela.troca!.grupoId ? null : tela.troca!.grupoId))} onErro={p.onErro} />
+        {mostraFim ? (
+          <FimDaRodada trilha={trilha} tokens={p.tokenPorId} narrador={p.narrador} ocupada={resolvendo || tela.ocupada} podeRolar={(id) => p.narrador || p.podeComandar(id)}
+            onTestar={(q, f) => void testarColapso(q, f)} onResolver={() => void resolverFim()} onPassar={avancar} />
+        ) : !mostraPainel && mostraProva ? (
+          <FaixaDaProva key={provaAtual!.id} livre={espacoDaSaida} tela={prova} p={provaAtual!} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} ocupada={tela.ocupada} sair={linhaDoPasso ?? undefined}
+            adversarios={(x) => { const fim = x.caminho?.destino; return !fim ? [] : trilha.participantes.flatMap((q) => { const c = (q.lado === "pj") !== !x.de.pn ? centroDe(q.id) : null; return c && metrosEntre(c, fim) <= 1.6 ? [{ tokenId: q.id, characterId: tokenPorId.get(q.id)?.characterId ?? null, nome: q.nome, pn: q.lado === "pn" }] : []; }); }} />
+        ) : !mostraPainel && troca && !magiaNaFrente && (trocaAberta || (!preparando && !magicaAberta && !(magicaAtual && magicaAtual.em > troca.em))) ? (
+          <FaixaDaTroca key={troca.grupoId} livre={espacoDaSaida} tela={tela} troca={troca} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} campaignId={campaignId}
+            magicas={minhaSaida ? <LinhaDeReacoes texto={SAIR} itens={[]} ocupada={tela.ocupada} ficar={() => void tela.sair(minhaSaida, null, false)} />
+              : reacoesDaTroca.length > 0 ? <LinhaDeReacoes texto={`${troca.atacante.nome} ataca ${troca.alvos.length > 1 ? "vocês" : troca.alvos[0].alvo.nome}`} itens={reacoesDaTroca} ocupada={tela.ocupada} /> : linhaDoPasso ?? undefined}
+            recolhida={recolhida === troca.grupoId} onRecolher={() => setRecolhida((g) => (g === troca.grupoId ? null : troca.grupoId))} onErro={p.onErro} />
+        ) : !mostraPainel && magicaAtual && (magicaAberta || !preparando) ? (
+          <FaixaDaConjuracao key={magicaAtual.id} livre={espacoDaSaida} tela={conj} c={magicaAtual} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} ocupada={tela.ocupada}
+            magicas={saidaMagica ? <LinhaDeReacoes texto={SAIR} itens={[]} ocupada={tela.ocupada} ficar={() => void conj.sair(saidaMagica, null, false)} />
+              : reacoesDaMagia.length > 0 ? <LinhaDeReacoes texto={reacoesDaMagia[0].chave === "contravetor" ? `${magicaAtual.para!.nome} vai recuar ${alcanceDoEmpurrao(magicaAtual)} m` : `${magicaAtual.de.nome} conjura em ${magicaAtual.para!.nome}`} itens={reacoesDaMagia} ocupada={tela.ocupada} /> : undefined} />
+        ) : mostraPainel && (
+          <PainelDaMagia quem={meuLutador!} tokens={p.tokenPorId} m={magiaDoPainel!} x={feitico!.x} aviso={comArma !== null ? "Clique em quem vai receber" : avisoDoPainel} pronto={prontoNoMapa}
+            alternativa={alternativa} livre={livre} falta={!livre && magiaDoPainel!.pa > saldo} ocupada={tela.ocupada}
+            onMudar={(x) => setFeitico((f) => f && { ...f, x, ...(f.x.escolha !== x.escolha && magiaDoPainel!.onde === "sonda" ? { centro: null, cliques: 0, disp: null } : {}) })}
+            onConjurar={comArma !== null ? null : conjurarNoMapa} onCancelar={largarFeitico} />
         )}
       </div>
       {comArma !== null && emAcao && (
-        <MiraDoMovimento onApontar={(x, y) => { const id = tokenEm(x, y); setApontado(id && doOutroLado(id) ? id : null); }} onLargar={largarArma}
-          onConfirmar={(x, y) => { const id = tokenEm(x, y); if (!id || !doOutroLado(id)) return; setComArma(null); setApontado(null); abrirNoToken(id); }} />
+        <MiraDoMovimento onApontar={(x, y) => { const id = tokenEm(x, y); setApontado(id && podeReceber(comArma, id) ? id : null); }} onLargar={largarArma}
+          onConfirmar={(x, y) => { const id = tokenEm(x, y); if (!id || !podeReceber(comArma, id)) return; setTrazido(feitico && { chave: feitico.o.chave, x: feitico.x }); setComArma(null); setFeitico(null); setArma(comArma || null); setApontado(null); abrirNoToken(id); }} />
       )}
       {armado && <MiraDoMovimento onApontar={apontar} onConfirmar={confirmar} onLargar={largar} />}
+      {noMapa && mostraPainel && (onde === "porta" || pedeClique(magiaNoMapa!, noMapa.x)) && <MiraDoMovimento onApontar={apontarMagia} onConfirmar={clicarMagia} onLargar={largarFeitico} />}
+      {quemSai && <MiraDoMovimento onApontar={(x, y) => setIndo(chegada(x, y)?.ponto ?? null)} onConfirmar={escolherChegada} onLargar={() => setIndo(null)} />}
       <div className="cbt cbt-frente" ref={palco}>
+        <div className="cbt-sob">
+          <MagiasNoMapa efeitos={trilha.efeitos} dispositivos={vistos} donoDe={donoDoEfeito} ve={(id) => p.tokenPorId.has(id)} naTela={noPalco} lugarDe={p.lugarDe} nomesDos={[...p.tokenPorId.keys()]} sinaisDe={sinaisDe} quedaDe={quedaDe} rodada={trilha.rodada}
+          mirando={noMapa ? (onde === "dispositivo" ? "dispositivo" : "outro") : armado || comArma !== null || quemSai ? "outro" : null} mirada={mirada} escolhido={noMapa?.disp?.id ?? null}
+          circulo={quemSai && centroDe(quemSai) ? { c: centroDe(quemSai)!, metros: ateOnde } : null} marcado={marcado} onMarcar={(m) => { fechar(); setMarcado(m); }}
+          onDispositivo={(d) => setFeitico((f) => f && { ...f, centro: d.c, cliques: 1, disp: d })} />
+        </div>
+        {indo && (() => { const q = noPalco(indo); return q && quemSai && <span className="cbt-alvo ver" style={{ left: q.x - folgaDe(quemSai), top: q.y - folgaDe(quemSai), width: folgaDe(quemSai) * 2, height: folgaDe(quemSai) * 2 }} aria-hidden="true" />; })()}
+        {efeitoMarcado && telaMarcada && (
+          <CartaoDoEfeito key={efeitoMarcado.id} ancora={telaMarcada} e={efeitoMarcado} rodada={trilha.rodada} narrador={p.narrador} meu={donoDoEfeito(efeitoMarcado)}
+            perto={[...tokenPorId.values()].filter((t) => { const c = centroDe(t.id); return c && efeitoMarcado.lugar && pertoDe(c, efeitoMarcado.lugar.c, 3.2); }).map((t) => ({ id: t.id, nome: t.nome }))}
+            onPd={(pd) => { p.comandar({ t: "mudarEfeito", efeitoId: efeitoMarcado.id, mudar: { pd: Math.max(0, pd) } }); if (pd < 1) desmarcar(); }}
+            onAtivar={(id) => { desmarcar(); void conj.ativar(efeitoMarcado.id, id); }} onEncerrar={() => { desmarcar(); p.comandar({ t: "tirarEfeito", efeitoId: efeitoMarcado.id }); }} onFechar={desmarcar} />
+        )}
+        {dispMarcado && telaMarcada && (
+          <CartaoDoDispositivo key={dispMarcado.id} ancora={telaMarcada} d={dispMarcado} metros={eu ? metrosEntre(eu, dispMarcado.c) : null} arsenal={arsenal} bolso={bolso}
+            onUsar={(o) => usarMagia(o, undefined, dispMarcado)} onGastar={() => { desmarcar(); if (emAcao) p.comandar({ t: "acao", id: emAcao.id, pa: 1 }); }} onFechar={desmarcar} />
+        )}
+        {magicaAberta && magicaAtual!.para && magicaAtual!.para.tokenId !== magicaAtual!.de.tokenId && (!trocaAberta || magiaNaFrente) && <LinhasDaTroca de={lugarNoPalco(magicaAtual!.de.tokenId)} cor="#5cc8ff" ate={[lugarNoPalco(magicaAtual!.para.tokenId)]} />}
         {tela.troca && tela.troca.fase !== "fim" && <LinhasDaTroca de={lugarNoPalco(tela.troca.atacante.tokenId)} cor={corDosTracos(tela.troca.atacante.pn ? "pn" : "pj")}
           ate={tela.troca.alvos.map((a) => lugarNoPalco((a.defesa?.por ?? a.alvo).tokenId))} />}
         {comArma !== null && apontado && emAcao && lugarEmAcao && (() => {
           const l = p.lugarDe(apontado);
-          return l && <AlvoEscolhido de={noPalco(lugarEmAcao.centro)} ate={noPalco(l.centro)} raio={folgaDe(apontado)} metros={p.metrosAte(emAcao.id, l.centro)} papel="al" cor={corDosTracos(emAcao.lado)} />;
+          return l && <AlvoEscolhido de={noPalco(lugarEmAcao.centro)} ate={noPalco(l.centro)} raio={folgaDe(apontado)} metros={p.metrosAte(emAcao.id, l.centro)} papel={doOutroLado(apontado) ? "al" : "ver"} cor={corDosTracos(emAcao.lado)} />;
         })()}
-        {noChao && caminho && emAcao && (
+        {noChao && caminho && emAcao && !caido && (
           <CaminhoNoPalco caminho={caminho} forma={previa} ateAndar={previa === "andar" ? custoDeMover(emAcao, caminho.custo).ateAndar : undefined} naTela={noPalco} raio={raio} retrato={vulto} />
         )}
         {armado?.caminho && planoArmado && (
@@ -280,18 +684,23 @@ export function MesaDeCombate(p: {
           <AlvoEscolhido de={alvo.tokenId === emAcao.id ? null : noPalco(lugarEmAcao.centro)} ate={noPalco(alvo.ponto)} raio={folgaDe(alvo.tokenId)} metros={p.metrosAte(emAcao.id, alvo.ponto)}
             papel={alvo.tokenId === emAcao.id ? "am" : (alvoToken?.lado === "pj") === (emAcao.lado === "pj") ? "ver" : "al"} cor={corDosTracos(emAcao.lado)} />
         )}
-        {alvo && emAcao && acoes && noChao && (
+        {alvo && emAcao && alvo.tokenId === emAcao.id && caido && (
+          <CartaoDoCaido ancora={alvo.tela} folga={folgaDe(emAcao.id)} nome={emAcao.nome} e={emAcao.estado} onFechar={(direito) => onAlvo(null, direito)}
+            onUsarMarcador={p.narrador && emAcao.estado.queda && !emAcao.estado.queda.marcador ? () => { fechar(); p.pelaFicha((onde) => mudarColapsoAction({ ...onde, tokenId: emAcao.id, mudar: { marcador: true } })); } : undefined} />
+        )}
+        {alvo && emAcao && acoes && noChao && !caido && (
           <CartaoDoChao key={`${alvo.tela.x},${alvo.tela.y}`} ancora={alvo.tela} p={emAcao} metros={caminho?.custo ?? p.metrosAte(emAcao.id, alvo.ponto)} bolso={bolso}
-            semCaminho={!caminho} acoes={acoes} onPrever={setPrevia}
+            semCaminho={!caminho} acoes={acoes} onPrever={setPrevia} inicial={formaNoChao} pedeTeste={(f) => pedeTeste(f, caminho ? metrosDaForma(caminho, f) : 0)}
+            onTestar={(_f, acao, escolha, forca) => { fechar(); if (caminho) void testarMovimento(caminho, acao, escolha, forca); }}
             onMover={(o) => { fechar(); if (caminho) p.mover(emAcao.id, caminho, o.forma); }} />
         )}
-        {alvo && emAcao && acoes && alvo.tokenId === emAcao.id && (
+        {alvo && emAcao && acoes && alvo.tokenId === emAcao.id && !emSi && !caido && (
           <CartaoDoPersonagem key={alvo.tokenId} ancora={alvo.tela} folga={folgaDe(alvo.tokenId)} p={emAcao} bolso={bolso} acoes={acoes}
             onArmar={(forma) => { fechar(); setArmado({ forma, caminho: null }); }} />
         )}
-        {alvo && emAcao && acoes && alvoToken && alvo.tokenId !== emAcao.id && (() => {
+        {alvo && emAcao && acoes && alvoToken && !caido && (alvo.tokenId !== emAcao.id || emSi) && (() => {
           const comum = { ancora: alvo.tela, folga: folgaDe(alvoToken.id), alvoId: alvoToken.id, nome: alvoToken.nome, metros: p.metrosAte(emAcao.id, alvo.ponto), bolso, acoes };
-          return (alvoToken.lado === "pj") === (emAcao.lado === "pj") ? <CartaoDoAliado key={alvoToken.id} {...comum} pv={alvoToken.pv !== null && alvoToken.pvMax ? { atual: alvoToken.pv, max: alvoToken.pvMax } : null} /> : <CartaoDoAlvo key={alvoToken.id} {...comum} token={alvoToken} quem={emAcao} vizinhos={vizinhosDe(alvoToken.id)} inicial={arma} onEscolher={setArma} />;
+          return (alvoToken.lado === "pj") === (emAcao.lado === "pj") ? <CartaoDoAliado key={alvoToken.id} {...comum} quem={emAcao} corpo={corpoDe(alvoToken.id)} inicial={arma} onEscolher={setArma} pv={alvoToken.pv !== null && alvoToken.pvMax ? { atual: alvoToken.pv, max: alvoToken.pvMax } : null} /> : <CartaoDoAlvo key={alvoToken.id} {...comum} token={alvoToken} quem={emAcao} vizinhos={vizinhosDe(alvoToken.id)} inicial={arma} onEscolher={setArma} />;
         })()}
       </div>
     </>

@@ -19,7 +19,12 @@ function lembrar(d: Desvio) {
 const entre = (v: number, a: number, b: number) => Math.max(a, Math.min(v, Math.max(a, b)));
 const noBotao = (e: { target: EventTarget }) => !!(e.target as Element).closest("button, input, a");
 
-export function useLugarDaFaixa() {
+/** Onde a pessoa precisa clicar no mapa agora, em pontos da janela. */
+export interface Livre { x: number; y: number; raio: number }
+/** Abaixo do cartão de recursos; sem espaço, abaixo da linha da rodada. */
+const ALTOS = [146, 72];
+
+export function useLugarDaFaixa(livre: Livre | null = null) {
   const ref = useRef<HTMLDivElement>(null);
   /** O lugar escolhido; na tela ele aparece ajustado ao espaço que há. */
   const escolhido = useRef<Desvio>(CENTRO);
@@ -34,7 +39,17 @@ export function useLugarDaFaixa() {
     const x0 = (pai.clientWidth - el.offsetWidth) / 2, y0 = el.offsetTop;
     return { x: entre(d.x, MARGEM - x0, pai.clientWidth - MARGEM - el.offsetWidth - x0), y: entre(d.y, MARGEM - y0, pai.clientHeight - MARGEM - el.offsetHeight - y0) };
   }, []);
-  const por = useCallback((d: Desvio) => { const c = caber(d); setDesvio((a) => (a.x === c.x && a.y === c.y ? a : c)); return c; }, [caber]);
+  const { x: lx, y: ly, raio } = livre ?? { x: 0, y: 0, raio: 0 };
+  /** Por cima de onde se vai clicar, a faixa sobe; depois volta ao lugar escolhido. */
+  const desviar = useCallback((d: Desvio): Desvio => {
+    const el = ref.current, pai = el?.offsetParent;
+    if (!el || !pai || !raio) return d;
+    const r = pai.getBoundingClientRect(), x = r.left + (pai.clientWidth - el.offsetWidth) / 2 + d.x, y = r.top + el.offsetTop + d.y;
+    const cobre = (topo: number) => lx + raio > x && lx - raio < x + el.offsetWidth && ly + raio > topo && ly - raio < topo + el.offsetHeight;
+    const alto = cobre(y) ? ALTOS.find((a) => !cobre(r.top + a)) : undefined;
+    return alto === undefined ? d : { x: d.x, y: alto - el.offsetTop };
+  }, [lx, ly, raio]);
+  const por = useCallback((d: Desvio, naMao = false) => { const c = naMao ? caber(d) : desviar(caber(d)); setDesvio((a) => (a.x === c.x && a.y === c.y ? a : c)); return c; }, [caber, desviar]);
 
   useLayoutEffect(() => { escolhido.current = lembrado(); por(escolhido.current); }, [por]);
   useEffect(() => {
@@ -56,7 +71,7 @@ export function useLugarDaFaixa() {
     },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
       const g = pega.current;
-      if (g) escolhido.current = por({ x: g.de.x + e.clientX - g.px, y: g.de.y + e.clientY - g.py });
+      if (g) escolhido.current = por({ x: g.de.x + e.clientX - g.px, y: g.de.y + e.clientY - g.py }, true);
     },
     onPointerUp: soltar, onPointerCancel: soltar, onLostPointerCapture: soltar,
     onDoubleClick: (e: MouseEvent<HTMLDivElement>) => { if (noBotao(e)) return; escolhido.current = CENTRO; por(CENTRO); lembrar(CENTRO); },

@@ -9,6 +9,8 @@
 
 import { resolveMarginBand, type BodyRegion } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
+import { ajusteDaCobertura, type Grau } from "./cobertura";
+import type { Ferimento, Parte, TipoDeFerimento } from "./estado";
 import { SEM_REACAO, type DefesaPreferida } from "./modelo";
 
 export type TipoDeDefesa = "esquivar" | "bloquear" | "aparar";
@@ -26,18 +28,19 @@ export const PA_DO_ATAQUE = 2;
 export const somar = (l: readonly Parcela[]) => l.reduce((s, x) => s + x.valor, 0);
 
 /** O que entra no ataque além de Atributo e Perícia, na ordem em que a faixa mostra. */
-export function ajustesDoAtaque(a: { corpoACorpo: boolean; correu: boolean; distancia: number; rajada: number; ajuste: number }): Parcela[] {
+export function ajustesDoAtaque(a: { corpoACorpo: boolean; correu: boolean; distancia: number; rajada: number; ajuste: number; /** Condições, Postura, Mira e o que mais a pessoa carrega. */ corpo?: readonly Parcela[] }): Parcela[] {
   return [
     { nome: "Correr", valor: a.correu && !a.corpoACorpo ? CORREU : 0 },
     { nome: "Distância", valor: a.distancia },
     { nome: "Rajada", valor: a.rajada },
+    ...(a.corpo ?? []),
     { nome: "Ajuste", valor: a.ajuste },
   ].filter((x) => x.valor !== 0);
 }
 
 /** O que entra na defesa além de Atributo e Perícia. */
-export function ajustesDaDefesa(a: { reacao: boolean; ajuste: number }): Parcela[] {
-  return [{ nome: "Ajuste", valor: a.ajuste }, { nome: "Sem Reação", valor: a.reacao ? 0 : SEM_REACAO }].filter((x) => x.valor !== 0);
+export function ajustesDaDefesa(a: { reacao: boolean; ajuste: number; cobertura?: Grau; escudo?: 0 | 1 | 2; /** Prumo. */ ignoraParcial?: boolean }): Parcela[] {
+  return [...ajusteDaCobertura(a.cobertura ?? 0, a.escudo ?? 0, a.ignoraParcial === true), { nome: "Ajuste", valor: a.ajuste }, { nome: "Sem Reação", valor: a.reacao ? 0 : SEM_REACAO }].filter((x) => x.valor !== 0);
 }
 
 export interface Desfecho { margem: number; acertou: boolean; bloqueou: boolean; faixa: ReturnType<typeof resolveMarginBand>["band"]; regioes: BodyRegion[] }
@@ -87,6 +90,13 @@ export function nomeDaMargem(margem: number, bloqueou: boolean): { nome: string;
   return { nome, cor };
 }
 
+/** Soma um valor fixo a uma fórmula de dano. */
+export function maisNoDano(formula: string, n: number): string {
+  if (!n) return formula;
+  const f = formula.replace(/\s/g, ""), m = /([+-]\d+)$/.exec(f), total = (m ? Number(m[1]) : 0) + n, base = m ? f.slice(0, m.index) : f;
+  return /^\d+$/.test(f) ? String(Number(f) + n) : total ? `${base}${total > 0 ? "+" : ""}${total}` : base;
+}
+
 /** Divide os disparos: mexer num alvo tira do outro quando o total passa do que a arma dá. */
 export function repartir(atual: Readonly<Record<string, number>>, id: string, quantos: number, maximo: number): Record<string, number> {
   const novo: Record<string, number> = { ...atual, [id]: Math.max(0, Math.min(maximo, Math.trunc(quantos))) };
@@ -103,7 +113,7 @@ export function repartir(atual: Readonly<Record<string, number>>, id: string, qu
 // ── Leitura do registro ─────────────────────────────────────────────
 
 export interface Lutador { tokenId: string; characterId: string | null; nome: string; pn: boolean }
-export type FaseDaTroca = "sobrecarga" | "defesa" | "regiao" | "dano" | "fim" | "cancelada";
+export type FaseDaTroca = "sobrecarga" | "defesa" | "regiao" | "dano" | "ferimento" | "fim" | "cancelada";
 
 export interface DefesaFeita {
   /** `null` = não se defendeu. */
@@ -116,15 +126,25 @@ export interface DefesaFeita {
   /** Quem bloqueou no lugar do alvo. */
   por: Lutador | null;
 }
+/** Cobertura Total: o ataque não passa, e ninguém rola. */
+export const COBERTURA_TOTAL = "Cobertura Total";
+/** O que segurou o golpe que errou por pouco. `id: null` = o escudo de quem se defendeu. */
+export interface NaCobertura { id: string | null; nome: string }
 export interface DanoAplicado {
   final: number;
   mitigado: number;
   protecao: { tipo: "mit" | "pd"; antes: number; depois: number } | null;
   pvAntes: number | null;
   pvDepois: number | null;
+  /** Perdeu os últimos PV neste golpe. */
+  caiu: boolean;
   desfeito: boolean;
   podeDesfazer: boolean;
 }
+/** 1d4 que soma ou tira do dano do golpe. */
+export interface DadoExtra { nome: string; sinal: 1 | -1; mod: number; efeitoId: string | null }
+/** `aberto`: passou no teste e ainda não disse para onde sai. */
+export interface Sobressalto { por: Lutador; dado: number; total: number; passou: boolean; aberto: boolean; destino: { q: number; r: number } | null }
 export interface AlvoDaTroca {
   workflowId: string;
   logId: string;
@@ -145,7 +165,17 @@ export interface AlvoDaTroca {
   regiao: BodyRegion | null;
   /** Rolado, já com o ajuste da margem. */
   dano: number | null;
+  /** Dados a mais ou a menos que as magias põem no dano. */
+  extras: DadoExtra[];
+  sobressalto: Sobressalto | null;
   aplicado: DanoAplicado | null;
+  /** O golpe foi nela, e não em quem se protegia. */
+  naCobertura: NaCobertura | null;
+  /** Defender deste golpe pede 2 Reações. */
+  duas: boolean;
+  /** Dano Massivo: o que ele pode deixar, e o que foi escolhido (`false` = Sem Ferimento). */
+  massivo: { parte: Parte; tipos: TipoDeFerimento[] } | null;
+  ferimento: Omit<Ferimento, "id"> | false | null;
 }
 export interface Troca {
   grupoId: string;
@@ -157,6 +187,8 @@ export interface Troca {
   atacante: Lutador;
   arma: string;
   corpoACorpo: boolean;
+  /** Bala, flecha ou arma arremessada: o que o Prumo corrige. */
+  projetil: boolean;
   dado: number;
   parcelas: Parcela[];
   total: number;
@@ -187,9 +219,29 @@ const tipoDeDefesa = (v: unknown): TipoDeDefesa | null => (v === "esquivar" || v
 const REGIOES: readonly string[] = ["cabeca", "tronco", "bracos", "pernas"];
 const ehRegiao = (v: unknown): v is BodyRegion => typeof v === "string" && REGIOES.includes(v);
 
+export const extrasDe = (p: P): DadoExtra[] => (Array.isArray(p.extras) ? p.extras : []).flatMap((x) => {
+  const e = (x ?? {}) as P, nome = txt(e, "nome");
+  return nome ? [{ nome, sinal: e.sinal === -1 ? -1 as const : 1 as const, mod: num(e, "mod") ?? 0, efeitoId: txt(e, "efeitoId") }] : [];
+});
+function sobressaltoDe(v: unknown): Sobressalto | null {
+  const p = (v ?? {}) as P, por = lutador(p.por), dado = num(p, "dado"), total = num(p, "total"), d = (p.destino ?? {}) as P, q = num(d, "q"), r = num(d, "r");
+  return por && dado !== null && total !== null ? { por, dado, total, passou: p.passou === true, aberto: p.aberto === true, destino: q !== null && r !== null ? { q, r } : null } : null;
+}
+
 /** Do passo mais novo para o mais velho: o estado do ataque é o do primeiro que existir. */
 const PASSOS = ["attack_cancelled", "attack_damage_applied", "attack_resolved", "attack_defended", "attack_declared"] as const;
-const FORA_DOS_PASSOS = ["attack_defense_proposed", "attack_damage_snapshot", "attack_damage_undone"];
+const FORA_DOS_PASSOS = ["attack_defense_proposed", "attack_damage_snapshot", "attack_damage_undone", "attack_wound"];
+
+const PARTES: readonly Parte[] = ["braco", "perna", "cabeca"], TIPOS: readonly TipoDeFerimento[] = ["ferido", "decepado", "cegueira", "surdez"];
+export function massivoDe(v: unknown): AlvoDaTroca["massivo"] {
+  const p = (v ?? {}) as P, parte = PARTES.find((x) => x === p.parte), tipos = TIPOS.filter((t) => Array.isArray(p.tipos) && p.tipos.includes(t));
+  return parte && tipos.length ? { parte, tipos } : null;
+}
+function ferimentoDe(l: TableLogEntry | undefined): AlvoDaTroca["ferimento"] {
+  if (!l) return null;
+  const f = (l.payload as P).ferimento as P | null, parte = PARTES.find((x) => x === f?.parte), tipo = TIPOS.find((x) => x === f?.tipo);
+  return f && parte && tipo ? { parte, tipo, lado: f.lado === "esquerdo" || f.lado === "direito" ? f.lado : null } : false;
+}
 
 function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: number; mudou: number } | null {
   // `logs` vem do mais novo para o mais velho.
@@ -201,10 +253,11 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
   if (!alvo) return null;
   const margem = num(p, "margem"), acertou = p.acertou === true, bloqueou = p.bloqueou === true;
   const dano = num(p, "danoBruto") ?? num(p, "dano");
-  const aplicado = p.danoAplicado === true;
-  const fase: FaseDaTroca = atual.type === "attack_cancelled" ? "cancelada" : aplicado ? "fim"
+  const aplicado = p.danoAplicado === true, cob = p.naCobertura as P | null | undefined, naCobertura = cob && txt(cob, "nome") ? { id: txt(cob, "id"), nome: txt(cob, "nome")! } : null;
+  const desfeito = logs.find((l) => l.type === "attack_damage_undone")?.payload.desfeito === true, massivo = aplicado ? massivoDe(p.massivo) : null, ferimento = ferimentoDe(logs.find((l) => l.type === "attack_wound"));
+  const fase: FaseDaTroca = atual.type === "attack_cancelled" ? "cancelada" : aplicado ? (massivo && ferimento === null && !desfeito ? "ferimento" : "fim")
     : p.sobrecarga === "pendente" ? "sobrecarga" : margem === null ? "defesa"
-      : !acertou && !bloqueou ? "fim" : dano === null ? "regiao" : "dano";
+      : !acertou && !bloqueou && !naCobertura ? "fim" : dano === null ? "regiao" : "dano";
   const proposto = fase === "defesa" ? logs.find((l) => l.type === "attack_defense_proposed")?.payload as P | undefined : undefined;
   const guardado = logs.find((l) => l.type === "attack_damage_snapshot")?.payload as P | undefined;
   const fonte = guardado ?? p, prot = fonte.protecao as P | undefined;
@@ -222,11 +275,13 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       },
       margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
+      naCobertura, duas: p.duas === true, massivo, ferimento,
+      extras: extrasDe(p), sobressalto: sobressaltoDe(p.sobressalto),
       aplicado: aplicado ? {
         final: num(p, "dano") ?? 0, mitigado: num(p, "mitigado") ?? 0,
         protecao: prot && num(prot, "antes") !== null ? { tipo: prot.tipo === "pd" ? "pd" : "mit", antes: num(prot, "antes")!, depois: num(prot, "depois") ?? 0 } : null,
         pvAntes: num(fonte, "pvAntes"), pvDepois: num(fonte, "pvDepois"),
-        desfeito: logs.find((l) => l.type === "attack_damage_undone")?.payload.desfeito === true, podeDesfazer: !!guardado,
+        caiu: p.caiu === true, desfeito, podeDesfazer: !!guardado,
       } : null,
     },
   };
@@ -255,11 +310,11 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     const so = num(p, "dadoSobrecarga"), estado = p.sobrecarga;
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
-      atacante, arma: txt(p, "armaNome") ?? "Ataque", corpoACorpo: p.corpoACorpo === true, dado,
+      atacante, arma: txt(p, "armaNome") ?? "Ataque", corpoACorpo: p.corpoACorpo === true, projetil: p.corpoACorpo !== true && !!txt(p, "armaInstanceId"), dado,
       parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)], total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,
-      alvos, fase: (["cancelada", "sobrecarga", "defesa", "regiao", "dano"] as const).find(tem) ?? "fim",
+      alvos, fase: (["cancelada", "sobrecarga", "defesa", "regiao", "dano", "ferimento"] as const).find(tem) ?? "fim",
     }];
   });
   return trocas.sort((a, b) => b.em - a.em);

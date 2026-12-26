@@ -30,6 +30,7 @@ import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { getCharacter } from "@/lib/character/storage";
 import { mudancasDaFicha, reverterMudancas, type MudancaFicha } from "@/lib/character/desfazerDano";
 import { applyGmDamage, normalizeCharacter } from "@/lib/character";
+import { ehMassivo, ferimentosPossiveis, golpeEmQuemCaiu } from "../../combate/estado";
 import type { TableLogEntry } from "@/lib/table";
 import { addLog } from "@/lib/table/storage";
 import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
@@ -157,7 +158,10 @@ export async function aplicarDanoDoAtaqueAction(params: {
         rodada: (trilha as { rodada?: number } | null)?.rodada ?? Math.max(v.acesso.campaign.current_round, alvo.payload.current_round ?? 1),
       });
       const { danoFinal, mitigado, resumoDefesa, armaduraNome, regiao, efeitoClasse } = calc;
-      const resultado = applyGmDamage(calc.personagem, "pv", danoFinal, agoraIso);
+      const golpe = applyGmDamage(calc.personagem, "pv", danoFinal, agoraIso), pvTemporario = calc.personagem.recursos_atuais?.pv_temporario ?? 0;
+      const resultado = { ...golpe, character: golpeEmQuemCaiu(calc.personagem, golpe.character, "pv", danoFinal) };
+      const possiveis = p.bloqueou === true || !ehMassivo({ margem: typeof p.margem === "number" ? p.margem : null, final: danoFinal, pvAntes: golpe.before + pvTemporario }) ? null
+        : ferimentosPossiveis(regiao, typeof p.subtipoDano === "string" ? p.subtipoDano : null);
       const ehPn = alvo.payload.metadados?.tipo_personagem === "pn";
       const efeitos = Array.isArray(p.efeitosClasse) ? p.efeitosClasse.filter(
         (efeito) => efeito?.id !== p.reducaoClasse,
@@ -172,7 +176,8 @@ export async function aplicarDanoDoAtaqueAction(params: {
         p_expected: alvo.updated_at, p_character: resultado.character,
         p_result: {
           characterNome: alvo.name, alvoNome: alvo.name, alvoCharacterId: alvoId, dano: danoFinal, danoBruto: dano,
-          regiao, armadura: armaduraNome, mitigado, resumoDefesa, efeitosClasse: efeitos,
+          regiao, armadura: armaduraNome, mitigado, resumoDefesa, efeitosClasse: efeitos, ...(possiveis ? { massivo: possiveis } : {}),
+          caiu: golpe.before > 0 && golpe.after <= 0,
           ...(ehPn ? {} : { pvAntes: resultado.before, pvDepois: resultado.after, protecao: calc.protecao }),
           source: "vtt_painel_combate",
         },

@@ -693,7 +693,7 @@ function formatSystemLog(type: string, payload: Record<string, unknown>): string
     const resistance = typeof payload.resistance === "object" && payload.resistance !== null ? (payload.resistance as Record<string, unknown>) : null;
     if (resistance) {
       const acoes = names(resistance.acoes);
-      // CD numérica calculada (regra do VTT: 6 + nível da vertente) — nunca a fórmula bruta do conteúdo.
+      // CD numérica calculada (regra do VTT: 6 + 2 × nível da vertente) — nunca a fórmula bruta do conteúdo.
       const cd = typeof resistance.cd === "number" ? String(resistance.cd) : "nível da vertente não definido";
       partes.push(`resistência ${acoes.join("/") || "?"} CD ${cd}`);
     }

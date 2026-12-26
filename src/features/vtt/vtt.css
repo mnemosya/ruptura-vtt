@@ -525,6 +525,9 @@
 .rv-token:focus { outline: none; }
 .rv-token:focus-visible circle:nth-of-type(1) { stroke: #fff; stroke-width: 3.5; }
 .rv-token-sigla { font-family: var(--font-mono), monospace; font-weight: 700; fill: #eef7fc; pointer-events: none; }
+.rv-token.is-incapaz .rv-token-avatar > :is(circle, g[clip-path], .rv-token-sigla) { filter: grayscale(1) brightness(.55); }
+/* No combate os ícones das condições ficam em cima do token. */
+.rv-mesa[data-em-combate] .rv-token-condicao-resumo { display: none; }
 .rv-token-condicao-badge {
   fill: var(--am);
   stroke: var(--fj-fundo-3, #0d141b);

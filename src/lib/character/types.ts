@@ -160,6 +160,8 @@ export interface ActiveCondition {
   /** ISO timestamp de quando foi removida — null enquanto ativa. */
   removidaEm?: string | null;
   ativa: boolean;
+  /** Ferimento de um Dano Massivo (cap. 14): fica até a pessoa receber tratamento. */
+  ferimento?: { parte: "braco" | "perna" | "cabeca"; lado: "esquerdo" | "direito" | null; tipo: "ferido" | "decepado" | "cegueira" | "surdez" };
   /** Nível atual das condições cumulativas v1.2. Ausente equivale a 1 para compatibilidade. */
   nivel?: number;
   /** Limite canônico copiado na aplicação para permitir renderização sem buscar o catálogo. */

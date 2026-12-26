@@ -257,9 +257,11 @@ async function main(): Promise<void> {
       registrar("4a (o dano entra sozinho)", (await espera(j, "fim", 20000)) !== null, "");
       await foto("4-fim", j); await foto("4-fim-narrador", n);
       const depois = await pv(sentinelaId);
-      registrar("4b (o PV caiu)", depois < antes, `${antes} → ${depois}`);
+      // A proteção pode zerar um golpe fraco: aí o PV fica e não há o que desfazer.
+      const nada = /(^|\D)0de dano/.test((await faixa(j).textContent()) ?? "");
+      registrar("4b (o PV caiu)", nada ? depois === antes : depois < antes, `${antes} → ${depois}`);
       registrar("4c (o jogador não vê o PV do PN)", !((await faixa(j).textContent()) ?? "").includes("PV"), (await faixa(j).textContent()) ?? "");
-      await t(n, "troca-desfazer").click();
+      if (!nada) await t(n, "troca-desfazer").click();
       registrar("4d (o narrador desfaz)", (await esperarAte(async () => (await pv(sentinelaId)) === antes)) !== null, `${await pv(sentinelaId)}`);
     } else console.log("(o PN escapou: sem Região desta vez)");
 

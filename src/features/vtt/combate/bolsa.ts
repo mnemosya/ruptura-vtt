@@ -1,0 +1,55 @@
+/**
+ * O que está na mão, no Acesso Rápido e na Mochila durante o combate
+ * (cap. 21, Sacar, guardar ou trocar e Recarregar; cap. 23, armas leves).
+ * Regra pura: a tela mostra o custo e o servidor refaz a mesma conta.
+ */
+
+import type { Character } from "@/lib/character";
+import type { AmmoItemProfile } from "@/lib/character/ammunition";
+import { reloadMagazineWeapon } from "@/lib/character/ammunition";
+import { occupiedEquipmentPositions } from "@/lib/character/equipmentPositions";
+import { setItemEmEncaixe, setItemLoadoutState, type EncaixeEscolhido, type ItemContent } from "@/lib/character/inventory";
+import { ehCelulaDeEnergia, fonteDoPadrao, listarFontesRecarga, recarregarDaFonte } from "@/lib/character/reloadSources";
+
+/** As tabelas de armas leves do livro. O porte da ficha do item manda, quando existe. */
+const LEVES = new Set([
+  "armas_corpo_a_corpo_faca", "armas_de_arremesso_e_disparo_faca", "adaga", "fl_1_razor_adaga", "soco_ingles", "tonfa", "rv_4_shiv_faca", "facas_de_arremesso", "shuriken", "rv_12_razorstar_shuriken",
+  "pistola_de_bolso", "revolver", "pistola_pesada", "sw_9_ghostline_pistola_pesada", "as_10_overdrive_pistola_pesada", "dl_8_cry_havoc_pistola_automatica", "pistola_voltaica", "ofuscador",
+].map((s) => `armas_${s}`));
+export const ehLeve = (m: Pick<ItemContent, "slug" | "classePorte"> | null | undefined): boolean => !!m && (m.classePorte ? m.classePorte === "leve" : LEVES.has(m.slug));
+
+/** Do Acesso Rápido 1 PA; da Mochila 2. */
+export const paDeSacar = (estado: string): 1 | 2 => (estado === "mochila" ? 2 : 1);
+const NA_MAO = ["arma_primaria", "arma_secundaria"];
+const vaiNaMao = (m: ItemContent | undefined) => m?.categoria === "arma" || m?.categoria === "escudo";
+
+/** Arma e escudo ocupam a mão livre; sem ela, trocam com o que estava lá. O resto só fica marcado na trilha. */
+export function sacarNaFicha(c: Character, id: string, itens: ReadonlyMap<string, ItemContent>): Character {
+  const inst = c.inventario?.find((i) => i.id === id), m = inst && itens.get(inst.itemSlug), cat = itens as Map<string, ItemContent>;
+  if (!inst || !m || !vaiNaMao(m)) return c;
+  const naMao = (c.inventario ?? []).filter((i) => i.id !== id && i.estado === "empunhado"), ocupadas = naMao.flatMap((i) => occupiedEquipmentPositions(i, itens.get(i.itemSlug)));
+  const encaixe: EncaixeEscolhido = m.categoria === "escudo" || (m.maos !== 2 && ocupadas.includes("arma_primaria") && !ocupadas.includes("arma_secundaria")) ? "arma_secundaria" : "arma_primaria";
+  const novo = m.categoria === "escudo" ? setItemLoadoutState(c, id, "empunhado", cat) : setItemEmEncaixe(c, id, encaixe, cat);
+  if (novo === c || inst.estado !== "acesso_rapido") return novo;
+  // O que saiu da mão entra no lugar que ficou vago, se couber.
+  const saiu = naMao.find((i) => novo.inventario?.some((x) => x.id === i.id && x.estado === "mochila"));
+  return saiu ? setItemEmEncaixe(novo, saiu.id, inst.encaixeEscolhido ?? "acesso_rapido_1", cat) : novo;
+}
+/** Há mão livre para esta arma? */
+export function trocaDeMao(c: Character, id: string, itens: ReadonlyMap<string, ItemContent>): boolean {
+  const inst = c.inventario?.find((i) => i.id === id), m = inst && itens.get(inst.itemSlug);
+  const ocupadas = (c.inventario ?? []).filter((i) => i.id !== id && i.estado === "empunhado").flatMap((i) => occupiedEquipmentPositions(i, itens.get(i.itemSlug)));
+  return m?.categoria === "escudo" ? ocupadas.includes("arma_secundaria") : m?.maos === 2 ? NA_MAO.some((x) => ocupadas.includes(x)) : NA_MAO.every((x) => ocupadas.includes(x));
+}
+
+export const perfisDeMunicao = (itens: Iterable<ItemContent>): AmmoItemProfile[] =>
+  [...itens].filter((i) => i.categoria === "municao").map((i) => ({ slug: i.slug, nome: i.nome, familia: i.ammoFamilia, armasCompativeis: i.ammoArmasCompativeis, kitQuantidade: null }));
+
+/** Recarregar esta arma agora: da fonte padrão dela ou da mais barata. `null`: cheia ou sem munição. */
+export function recarregar(c: Character, armaId: string, m: ItemContent, perfis: AmmoItemProfile[]): { pa: 1 | 2; ficha: Character } | null {
+  const inst = c.inventario?.find((i) => i.id === armaId);
+  if (!inst || !m.municaoMax || (inst.municaoAtual ?? 0) >= m.municaoMax) return null;
+  const fontes = ehCelulaDeEnergia(m) ? [] : listarFontesRecarga(c, armaId, m, perfis), fonte = fonteDoPadrao(fontes, inst.fonteRecargaPadrao) ?? fontes[0];
+  const r = ehCelulaDeEnergia(m) ? reloadMagazineWeapon(c, armaId, m, perfis) : fonte ? recarregarDaFonte(c, armaId, m, fonte) : null;
+  return r && !r.motivoFalha ? { pa: r.custoPa ?? 1, ficha: r.character } : null;
+}

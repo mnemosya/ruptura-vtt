@@ -153,7 +153,7 @@ function CodexVertente({ id, d: rascunho, set, onClose }: { id: VertenteId; d: D
                     ))}
                   </ol>
                   <div className="fj-vertente-regra">
-                    <span className="fj-vertente-regra__formula"><span>CD</span><b>6 + nível</b></span>
+                    <span className="fj-vertente-regra__formula"><span>CD</span><b>6 + 2 × nível</b></span>
                     <p>Na criação, a Vertente Primária começa no <strong>nível 1</strong>.</p>
                   </div>
                 </div>

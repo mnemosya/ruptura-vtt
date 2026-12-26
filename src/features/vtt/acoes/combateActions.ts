@@ -17,14 +17,16 @@ import "server-only";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
-import { readSelectedTokenHud } from "@/lib/vtt/hudStorage";
 import { carregarTrilha, expirarMarcasDaCena, iniciarTrilha, type TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import {
-  DEFESAS_PREFERIDAS, alvoDoComando, aplicarComando, comecarCombate, ehDoNarrador, participanteNovo, receberDaFicha,
+  DEFESAS_PREFERIDAS, alvoDoComando, aplicarComando, comecarCombate, ehDeEfeito, ehDoNarrador, participanteNovo, receberDaFicha,
   type ComandoCombate, type QuemEntra,
 } from "../combate/modelo";
 import type { EstadoTrilha, Lado } from "../combate/modelo";
+import { efeitoDeJson } from "../combate/efeitos";
+import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken, estadoDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
 import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
+import { trazerDaFicha } from "./corpoServidor";
 import { cenaEhDaCampanha, espelharNasFichas, gravar, papel, recursosDaFicha, registrar, regras, tokensDaCena, type LinhaToken } from "./combateServidor";
 
 type Resultado = { ok: true; dados: TrilhaPersistida | null } | { ok: false; erro: string };
@@ -42,13 +44,13 @@ async function quemEntra(tokens: readonly LinhaToken[]): Promise<QuemEntra[]> {
   return tokens.map((t) => {
     const base: QuemEntra = {
       id: t.id, nome: t.nome, lado: t.lado,
-      incapaz: t.condicoes?.includes("inconsciente") ? { motivo: "Inconsciente" } : null,
+      incapaz: t.condicoes?.includes("inconsciente") ? { motivo: "Inconsciente" } : null, estado: espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 1, false).estado,
     };
     const payload = t.character_id ? fichas.get(t.character_id) : undefined;
     if (!payload) return base;
     try {
-      const f = recursosDaFicha(payload, r).trilha;
-      return { ...base, paTotal: f.paTotal, paGasto: f.paGasto, reacoesTotal: f.reacoesTotal, desloc: f.desloc };
+      const x = recursosDaFicha(payload, r), f = x.trilha, estado = espelhar(ESTADO_LIMPO, espelhoDaFicha(x.character, x.derived.pe_max), t.lado === "pj", 1, false).estado;
+      return { ...base, estado, incapaz: estado.queda || estado.cond.inconsciente ? { motivo: "Inconsciente" } : base.incapaz, paTotal: f.paTotal, paGasto: f.paGasto, reacoesTotal: f.reacoesTotal, desloc: f.desloc };
     } catch { return base; }
   });
 }
@@ -60,11 +62,17 @@ async function virarRodadaNasFichas(campaignId: string, sceneId: string, estado:
   if (characterIds.length === 0) return null;
   await renovarRecursosDaRodadaVtt({ campaignId, characterIds, rodada: estado.rodada });
   const fichas = new Map((await quemEntra(tokens)).map((q) => [q.id, q]));
-  const r = await gravar(sceneId, (e) => tokens.filter((t) => t.character_id).reduce((s, t) => {
+  // Ruído Mental em quem já tinha gastado tudo: a rodada começa com 1 PA a menos.
+  const atrasados = (e: EstadoTrilha) => e.efeitos.filter((x) => x.magia === "cognitiva_ruido_mental" && x.em).reduce((s, x) => {
+    const p = s.participantes.find((y) => y.id === x.em), y = aplicarComando(s, { t: "tirarEfeito", efeitoId: x.id });
+    return p ? aplicarComando(y, { t: "pa", id: p.id, gasto: p.paGasto + 1 }) : y;
+  }, e);
+  const r = await gravar(sceneId, (e) => atrasados(tokens.filter((t) => t.character_id).reduce((s, t) => {
     const q = fichas.get(t.id);
     if (!q || q.paTotal === undefined) return s;
     return receberDaFicha(s, t.id, { paTotal: q.paTotal, paGasto: q.paGasto ?? 0, reacoesTotal: q.reacoesTotal ?? 0, reacoesGastas: 0, desloc: q.desloc ?? 10 }, false);
-  }, e));
+  }, e)));
+  if (r.ok && r.antes.efeitos.length !== r.depois.efeitos.length) await espelharNasFichas(campaignId, r.antes, r.depois).catch(() => undefined);
   return r.ok ? r.trilha : null;
 }
 
@@ -100,16 +108,38 @@ function comandoValido(c: unknown): ComandoCombate | null {
     case "reacoes": return id && num(b.gastas) ? { t: "reacoes", id: b.id as string, gastas: b.gastas as number } : null;
     case "acao": return id && num(b.pa) && (b.pa as number) >= 0 ? { t: "acao", id: b.id as string, pa: Math.trunc(b.pa as number) } : null;
     case "mover": {
-      const formas = ["andar", "correr", "manobrar", "saltar", "esconder"] as const;
+      const formas = ["andar", "correr", "manobrar", "saltar", "esconder", "magia"] as const;
       return id && num(b.metros) ? { t: "mover", id: b.id as string, metros: b.metros as number, forma: formas.find((f) => f === b.forma) } : null;
     }
-    case "encerrar": case "fragmentar": return id ? { t: b.t, id: b.id as string } : null;
+    case "postura": return id && (b.qual === null || b.qual === "defensiva" || b.qual === "ofensiva") ? { t: "postura", id: b.id as string, qual: b.qual } : null;
+    case "preparar": return id && num(b.pa) ? { t: "preparar", id: b.id as string, pa: Math.trunc(b.pa as number) } : null;
+    case "marca": { const [marca] = marcaDeJson(b.marca); return id && marca ? { t: "marca", id: b.id as string, marca } : null; }
+    case "tirarMarca": return id && typeof b.marcaId === "string" ? { t: "tirarMarca", id: b.id as string, marcaId: b.marcaId } : null;
+    case "mudarEstado": {
+      const m = b.mudar && typeof b.mudar === "object" ? b.mudar as Record<string, unknown> : null;
+      if (!id || !m) return null;
+      const x = estadoDeJson(m);
+      return { t: "mudarEstado", id: b.id as string, mudar: { ...("oculto" in m ? { oculto: x.oculto } : {}), ...("agarra" in m ? { agarra: x.agarra } : {}), ...("secundario" in m ? { secundario: x.secundario } : {}), ...("caidas" in m ? { caidas: x.caidas } : {}) } };
+    }
+    case "pedir": { const [pedido] = pedidoDeJson(b.pedido); return id && typeof b.alvo === "string" && num(b.pa) && pedido?.faz === "reduzir" ? { t: "pedir", id: b.id as string, alvo: b.alvo, pa: Math.max(0, Math.trunc(b.pa as number)), pedido } : null; }
+    case "conter": return id && typeof b.alvo === "string" && num(b.pa) ? { t: "conter", id: b.id as string, alvo: b.alvo, pa: Math.max(0, Math.trunc(b.pa as number)) } : null;
+    case "abrirFim": case "fecharFim": return { t: b.t };
+    case "gatilho": case "encerrar": case "fragmentar": return id ? { t: b.t, id: b.id as string } : null;
     case "chave": return (b.qual === "defesa" || b.qual === "liberacao") && typeof b.ligada === "boolean" ? { t: "chave", qual: b.qual, ligada: b.ligada } : null;
     case "preferida": {
       const defesa = DEFESAS_PREFERIDAS.find((d) => d === b.defesa);
       return id && defesa ? { t: "preferida", id: b.id as string, defesa } : null;
     }
     case "lentos": case "rapidos": case "rodada": case "tregua": case "retomar": return { t: b.t };
+    // Só para desfazer: devolve o efeito que a pessoa acabou de tirar.
+    case "porEfeito": { const efeito = efeitoDeJson(b.efeito); return efeito ? { t: "porEfeito", efeito } : null; }
+    case "tirarEfeito": return typeof b.efeitoId === "string" ? { t: "tirarEfeito", efeitoId: b.efeitoId } : null;
+    case "mudarEfeito": {
+      const m = b.mudar && typeof b.mudar === "object" ? b.mudar as Record<string, unknown> : null, conta = (v: unknown) => num(v) && (v as number) >= 0 && (v as number) <= 999;
+      // Da tela só vêm a Durabilidade e o "já usei nesta rodada"; o resto é do servidor.
+      return typeof b.efeitoId === "string" && m && (conta(m.pd) || conta(m.usadoEm) || m.usadoEm === null)
+        ? { t: "mudarEfeito", efeitoId: b.efeitoId, mudar: { ...(conta(m.pd) ? { pd: Math.trunc(m.pd as number) } : {}), ...(conta(m.usadoEm) || m.usadoEm === null ? { usadoEm: m.usadoEm as number | null } : {}) } } : null;
+    }
     case "restaurar": {
       const participante = participanteDeJson(b.participante);
       return participante && num(b.rodada) ? { t: "restaurar", rodada: b.rodada as number, participante } : null;
@@ -130,8 +160,13 @@ export async function aplicarNoCombateAction(params: {
     if (quem !== "narrator") {
       if (ehDoNarrador(comando)) return falha("Só o narrador passa a rodada.");
       const meus = await fetchControlledCharacterIdsStrict(params.campaignId);
-      const [token] = await tokensDaCena(params.sceneId, [alvoDoComando(comando)!]);
-      if (!token?.character_id || !meus.includes(token.character_id)) return falha("Você só pode agir pelos personagens que controla.");
+      let ids = [alvoDoComando(comando)].filter((x): x is string => !!x);
+      if (ehDeEfeito(comando)) {
+        const e = comando.t === "porEfeito" ? comando.efeito : trilhaDeJson((await carregarTrilha(params.sceneId))?.estado)?.efeitos.find((x) => x.id === comando.efeitoId);
+        ids = e ? [e.de, ...(e.em ? [e.em] : [])] : [];
+      }
+      const tokens = ids.length ? await tokensDaCena(params.sceneId, ids) : [];
+      if (!tokens.some((t) => t.character_id && meus.includes(t.character_id))) return falha("Você só pode agir pelos personagens que controla.");
     }
     const r = await gravar(params.sceneId, (e) => aplicarComando(e, comando));
     if (!r.ok) return falha(r.erro);
@@ -208,12 +243,7 @@ export async function sincronizarCombateAction(params: {
 }): Promise<Resultado> {
   if (!(await papel(params.campaignId))) return falha("Você não tem acesso a esta campanha.");
   try {
-    const [hud, r] = await Promise.all([readSelectedTokenHud(params.tokenId), regras()]);
-    if (!hud || String(hud.campaignId) !== params.campaignId || String(hud.sceneId) !== params.sceneId || hud.canControl !== true || !hud.character) {
-      return falha("Token indisponível.");
-    }
-    const f = recursosDaFicha(hud.character, r).trilha;
-    const g = await gravar(params.sceneId, (e) => receberDaFicha(e, params.tokenId, f, true));
+    const g = await trazerDaFicha(params.campaignId, params.sceneId, params.tokenId);
     return g.ok ? { ok: true, dados: g.trilha } : falha(g.erro);
   } catch (e) {
     return falha(e instanceof Error ? e.message : "Falha ao ler a ficha.");

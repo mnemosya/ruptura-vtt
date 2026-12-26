@@ -1,0 +1,481 @@
+/**
+ * O CORPO no combate, com narrador e jogador ao mesmo tempo: Colapso, fim da
+ * rodada, condições, Ferimentos, cobertura, turno preparado e ações menores.
+ *
+ * Uso: npx tsx tests/e2e/check-vtt-corpo.ts   (FOTOS=<pasta>, PARTES=col,fim…)
+ */
+
+import { randomUUID } from "node:crypto";
+import { config as loadDotenv } from "dotenv";
+import { createClient } from "@supabase/supabase-js";
+import { chromium, type Browser, type Page } from "playwright";
+import { BASE_URL } from "../../scripts/dev/authSession";
+import { recolherPainelDaSessao } from "../../scripts/dev/painelDaSessao";
+
+import type { EstadoDoCorpo } from "../../src/features/vtt/combate/estado";
+import { personagemV12 } from "../fixtures/personagemV12";
+loadDotenv({ path: ".env.local" });
+
+function exigirEnv(nome: string): string {
+  const v = process.env[nome];
+  if (!v) throw new Error(`${nome} ausente no .env.local`);
+  return v;
+}
+
+const admin = createClient(exigirEnv("SUPABASE_URL"), exigirEnv("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+const anon = createClient(exigirEnv("SUPABASE_URL"), exigirEnv("SUPABASE_ANON_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
+const SENHA = "Fixture#12345";
+const PREFIXO = "zz_e2e_ao_vivo";
+
+let passou = 0;
+let falhou = 0;
+function registrar(criterio: string, ok: boolean, detalhe: string) {
+  if (ok) { passou++; console.log(`ok - ${criterio}: ${detalhe}`); }
+  else { falhou++; console.error(`FALHA - ${criterio}: ${detalhe}`); }
+}
+
+const criados = { usuarios: [] as string[], campanhas: [] as string[] };
+
+async function criarConta(papel: string): Promise<{ id: string; email: string }> {
+  const email = `${PREFIXO}-${papel}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@ruptura.dev`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email, password: SENHA, email_confirm: true, user_metadata: { display_name: papel },
+  });
+  if (error || !data.user) throw new Error(`Falha ao criar ${papel}: ${error?.message}`);
+  criados.usuarios.push(data.user.id);
+  return { id: data.user.id, email };
+}
+
+async function esperarAte(cond: () => Promise<boolean>, tetoMs = 10000): Promise<number | null> {
+  const t0 = Date.now();
+  while (Date.now() - t0 < tetoMs) {
+    if (await cond()) return Date.now() - t0;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return null;
+}
+
+interface Sessao { page: Page; errosDeCanal: string[]; fechar: () => Promise<void> }
+
+async function abrirSessao(browser: Browser, email: string, campaignId: string): Promise<Sessao> {
+  const { data, error } = await anon.auth.signInWithPassword({ email, password: SENHA });
+  if (error || !data.session) throw new Error(`Falha ao logar ${email}: ${error?.message}`);
+  const contexto = await browser.newContext({ viewport: { width: 1600, height: 950 }, ...(process.env.CALMO ? { reducedMotion: "reduce" as const } : {}) });
+  await contexto.addCookies([{
+    name: "ruptura_auth",
+    value: JSON.stringify({ access_token: data.session.access_token, refresh_token: data.session.refresh_token }),
+    domain: "localhost", path: "/", httpOnly: true, secure: false, sameSite: "Lax",
+    expires: Math.floor(Date.now() / 1000) + 604800,
+  }]);
+  const page = await contexto.newPage();
+
+  const errosDeCanal: string[] = [];
+  const texto = (p: string | Buffer) => (typeof p === "string" ? p : Buffer.from(p).toString("utf8"));
+  page.on("websocket", (ws) => {
+    if (!ws.url().includes("supabase")) return;
+    ws.on("framereceived", (f) => {
+      const t = texto(f.payload);
+      if (t.includes("Unable to subscribe") || t.includes('"status":"error"')) errosDeCanal.push(t.slice(0, 300));
+    });
+  });
+
+  await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".rv-ferramentas", { timeout: 40000 }).catch(async (e) => { console.log((await page.locator("body").innerText()).slice(0, 600)); throw e; });
+  return { page, errosDeCanal, fechar: () => contexto.close() };
+}
+
+async function limpar(): Promise<void> {
+  // Confere o delete: antes ele falhava em silêncio e deixava a campanha
+  // (e o personagem) no banco, apesar do "L (limpeza)" aprovado.
+  for (const id of criados.campanhas) {
+    await admin.from("characters").delete().eq("campaign_id", id);
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      const { error } = await admin.from("campaigns").delete().eq("id", id);
+      if (!error) break;
+      if (tentativa === 3) console.log(`AVISO: campanha ${id} não foi apagada: ${error.message}`);
+      else await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  for (const id of criados.usuarios) await admin.auth.admin.deleteUser(id).catch(() => {});
+}
+
+
+async function main(): Promise<void> {
+  const fotos = process.env.FOTOS;
+  const [narrador, jogador] = await Promise.all([criarConta("narrador"), criarConta("jogador")]);
+  const campaignId = randomUUID();
+  await admin.from("campaigns").insert({ id: campaignId, name: `${PREFIXO}_corpo`, owner_id: narrador.id });
+  criados.campanhas.push(campaignId);
+  await admin.from("campaign_members").insert({ campaign_id: campaignId, user_id: jogador.id, role: "player", status: "active" });
+  const { data: cena } = await admin.from("vtt_scenes").insert({ campaign_id: campaignId, nome: "Doca 9", largura: 30, altura: 20 }).select("id").single();
+  const sceneId = cena!.id as string;
+  await admin.from("vtt_scene_presentation").insert({ campaign_id: campaignId, presented_scene_id: sceneId, updated_by: narrador.id });
+  const ficha = async (nome: string, dono: string, extra: Record<string, unknown>) => {
+    const id = randomUUID();
+    const { error } = await admin.from("characters").insert({ id, campaign_id: campaignId, owner_id: dono, name: nome, payload: personagemV12(nome, extra) });
+    if (error) throw new Error(error.message);
+    if (dono === jogador.id) await admin.from("character_controllers").insert({ character_id: id, campaign_id: campaignId, user_id: dono });
+    return id;
+  };
+  const item = (itemSlug: string, itemNome: string, categoria: string, extra: object = {}) => ({ id: randomUUID(), itemSlug, itemNome, categoria, quantidade: 1, estado: "empunhado", adquiridoEm: "2026-12-01T00:00:00Z", ...extra });
+  const kestrelId = await ficha("Kestrel", jogador.id, { atributos: { corpo: 3, mente: 1 }, pericias: { luta: 2, reflexos: 1, balistica: 2, percepcao: 2, furtividade: 3 }, recursos_atuais: { pv: 13 }, inventario: [
+    item("armas_armas_corpo_a_corpo_faca", "Faca", "arma"), item("armas_pistola_pesada", "Pistola pesada", "arma", { municaoAtual: 6 }), item("armas_espada_longa", "Espada longa", "arma", { estado: "mochila" }), item("armas_pistola", "Munição de pistola", "municao", { estado: "mochila", quantidade: 20 })] });
+  const vesperaId = await ficha("Véspera", jogador.id, { atributos: { corpo: 1 }, pericias: { reflexos: 2 }, inventario: [
+    item("farmacia_kit_de_estabilizacao_pv", "Kit de Estabilização", "farmacia", { estado: "acesso_rapido" }), item("farmacia_injetor_nanocurativo", "Injetor nanocurativo", "farmacia", { estado: "acesso_rapido" })] });
+  const capatazId = await ficha("Capataz", narrador.id, { atributos: { corpo: 2 }, pericias: { luta: 3, reflexos: 1 }, inventario: [item("armas_espada_longa", "Espada longa", "arma")] });
+  const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
+  const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
+    { ...comum, character_id: kestrelId, nome: "Kestrel", sigla: "KE", lado: "pj", q: 9, r: 9 },
+    { ...comum, character_id: vesperaId, nome: "Véspera", sigla: "VE", lado: "pj", q: 8, r: 9 },
+    { ...comum, character_id: capatazId, nome: "Capataz", sigla: "CA", lado: "pn", q: 10, r: 9 },
+    { ...comum, character_id: null, nome: "Vigia", sigla: "VI", lado: "pn", q: 13, r: 7, pv_atual: 10, pv_max: 10 },
+  ]).select("id, nome");
+  if (e2) throw new Error(e2.message);
+  const id = (nome: string) => tokens!.find((t) => t.nome === nome)!.id as string;
+  type P = { id: string; paGasto: number; reacoesGastas: number; estado: EstadoDoCorpo };
+  type Trilha = { rodada: number; janela: string; fim: unknown[] | null; participantes: P[] };
+  const trilha = async () => (await admin.from("vtt_turn_tracks").select("estado").eq("scene_id", sceneId).maybeSingle()).data?.estado as Trilha | undefined;
+  const de = async (nome: string) => (await trilha())!.participantes.find((x) => x.id === id(nome))!;
+  const fichaDe = async (charId: string) => (await admin.from("characters").select("payload").eq("id", charId).single()).data!.payload as Record<string, any>;
+
+  const browser = await chromium.launch({ headless: true, channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
+  let N: Sessao | null = null, J: Sessao | null = null;
+  const errosDePagina: string[] = [];
+  try {
+    [N, J] = await Promise.all([abrirSessao(browser, narrador.email, campaignId), abrirSessao(browser, jogador.email, campaignId)]);
+    const n = N.page, j = J.page;
+    n.setDefaultTimeout(9000); j.setDefaultTimeout(9000);
+    for (const [quem, p] of [["narrador", n], ["jogador", j]] as const) {
+      p.on("framenavigated", (f) => { if (f === p.mainFrame()) console.log(`   ${quem}: a página recarregou`); });
+      p.on("pageerror", (e) => errosDePagina.push(`${quem}: ${e.message}`));
+      p.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load/.test(m.text())) errosDePagina.push(`${quem}: ${m.text().slice(0, 300)}`); });
+      if (process.env.REDE) {
+        const desde = new Map<object, number>(), t0 = Date.now();
+        p.on("request", (r) => { if (r.headers()["next-action"]) { desde.set(r, Date.now()); console.log(`   > ${quem} ${Date.now() - t0} ${r.postData()?.slice(0, 160)}`); } });
+        p.on("requestfinished", (r) => { const d = desde.get(r); if (d) console.log(`   < ${quem} ${Date.now() - d}ms`); });
+        p.on("requestfailed", (r) => { const d = desde.get(r); if (d) console.log(`   x ${quem} ${Date.now() - d}ms ${r.failure()?.errorText}`); });
+      }
+      p.on("response", (r) => { if (r.request().headers()["next-action"]) void r.text().then((x) => { const erro = /"ok":false[^}]*/.exec(x); if (erro) console.log(`   ${quem}: ${erro[0].slice(0, 200)}`); }).catch(() => {}); });
+    }
+    const foto = async (nome: string, p: Page) => { if (fotos) { await p.waitForTimeout(350); await p.screenshot({ path: `${fotos}/${nome}.png` }); } };
+    await Promise.all([recolherPainelDaSessao(n), recolherPainelDaSessao(j)]);
+    await n.waitForTimeout(2500);
+    const t = (p: Page, qual: string) => p.locator(`[data-testid="${qual}"]`);
+    const meio = async (p: Page, nome: string) => { const b = (await p.locator(`.rv-token[data-token-id="${id(nome)}"]`).first().boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const rolar = async (p: Page, alvo: ReturnType<Page["locator"]>, ms = 60) => {
+      await alvo.waitFor(); await p.waitForTimeout(250);
+      const b = (await alvo.boundingBox())!;
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up();
+    };
+    const cartao = (p: Page) => t(p, "combate-cartao");
+    const abrir = async (p: Page, nome: string) => {
+      // Um clique que chega atrasado abre o cartão de outro por cima: confere o nome.
+      for (let i = 0; i < 4; i++) {
+        await p.waitForTimeout(300); if (await cartao(p).count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(250); }
+        const c = await meio(p, nome); await p.mouse.click(c.x, c.y, { button: "right" }); await cartao(p).waitFor(); await p.waitForTimeout(250);
+        if ((await cartao(p).innerText()).toLowerCase().includes(nome.toLowerCase())) return;
+        console.log(`   (pediu ${nome} em ${Math.round(c.x)},${Math.round(c.y)} e veio ${(await cartao(p).innerText()).slice(0, 20).replace(/\s+/g, " ")}; no ponto: ${await p.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 3).map((e) => `${e.tagName}.${e.getAttribute("class")?.slice(0, 40)}`).join(" > "), [c.x, c.y])})`);
+      }
+    };
+    /** Escolhe quem age: um clique no token já escolhido solta, então tenta até a barra ser dele. */
+    const agir = async (p: Page, nome: string) => {
+      const dele = p.getByRole("group", { name: `Turno de ${nome}`, exact: true });
+      for (let i = 0; i < 5; i++) {
+        if (await cartao(p).count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(200); }
+        if (await dele.count()) return;
+        const c = await meio(p, nome); await p.mouse.click(c.x, c.y);
+        await dele.waitFor({ timeout: 2500 }).catch(() => {});
+      }
+      if (!(await dele.count())) throw new Error(`${nome} não ficou em ação`);
+    };
+    const naLista = (p: Page, nome: string) => cartao(p).locator("button", { hasText: new RegExp(nome, "i") }).first();
+    /** Mexe direto na trilha, para montar a situação. */
+    const montar = async (f: (e: Trilha) => void) => { const e = (await trilha())!; f(e); await admin.from("vtt_turn_tracks").update({ estado: e }).eq("scene_id", sceneId); await n.waitForTimeout(700); };
+    const porPv = async (charId: string, mudar: (c: Record<string, any>) => Record<string, any>) => { const c = await fichaDe(charId); await admin.from("characters").update({ payload: mudar(c) }).eq("id", charId); };
+    const fichaCheia = (c: Record<string, any>) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 13 }, colapso: null, condicoes_ativas: [] });
+    const derruba = (seg = 0) => (c: Record<string, any>) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 0 }, colapso: { ativo: true, tipo: "pv", segmentos: seg, estabilizado: false, iniciadoEm: new Date().toISOString() },
+      condicoes_ativas: [{ id: randomUUID(), conditionId: "inconsciente", nome: "Inconsciente", ativa: true, aplicadaEm: new Date().toISOString() }] });
+    const parte = (k: string) => !process.env.PARTES || process.env.PARTES.split(",").includes(k);
+
+    await n.keyboard.press("l");
+    await t(n, "combate-comecar").click();
+    await j.waitForSelector('[data-testid="combate-barra"]');
+    await n.waitForTimeout(800);
+
+    if (parte("col")) {
+      await agir(j, "Kestrel");
+      await porPv(kestrelId, derruba());
+      registrar("col1 (a ficha cai e o combate acompanha)", (await esperarAte(async () => !!(await de("Kestrel")).estado.queda?.marcador, 9000)) !== null, JSON.stringify((await de("Kestrel")).estado.queda));
+      registrar("col2 (barra e marcador na tela de quem caiu)", (await esperarAte(async () => (await t(j, "combate-caido").count()) === 1 && (await t(j, "combate-marcador").count()) === 1)) !== null, await t(j, "combate-caido").innerText().catch(() => ""));
+      await foto("col2-caido-j", j); await foto("col2-caido-n", n);
+      await agir(j, "Véspera"); await abrir(j, "Kestrel"); await naLista(j, "Kit de Estab").waitFor().catch(() => {}); await foto("col3-aliado", j);
+      registrar("col3 (o menu do aliado traz o Kit)", await naLista(j, "Kit de Estab").isVisible(), (await cartao(j).innerText()).replace(/\s+/g, " "));
+      await j.keyboard.press("Escape");
+      await t(n, "combate-avancar").click(); await esperarAte(async () => (await trilha())?.janela === "lentos"); await n.waitForTimeout(700);
+      await montar((e) => { e.participantes.find((x) => x.id === id("Kestrel"))!.estado.queda!.noFim = false; });
+      await t(n, "combate-avancar").click();
+      registrar("col4 (passar a rodada abre o fim da rodada)", (await esperarAte(async () => (await t(j, "combate-fim").count()) === 1 && (await t(n, "combate-fim").count()) === 1)) !== null, "");
+      await agir(j, "Kestrel"); await foto("col4-fim-j", j); await foto("col4-fim-n", n);
+      await rolar(j, t(j, "combate-colapso-rolar"));
+      const testou = await esperarAte(async () => !!(await de("Kestrel")).estado.queda?.teste, 15000), q = (await de("Kestrel")).estado.queda;
+      await n.waitForTimeout(600); await foto("col5-testou-j", j);
+      registrar("col5 (o próprio jogador rola, e o marcador segue a regra)", testou !== null && q!.teste!.passou === (q!.teste!.dado + 3 >= 8) && q!.seg === (q!.teste!.passou ? 0 : 1), JSON.stringify(q?.teste));
+      await t(n, "combate-fim-botao").click();
+      registrar("col6 (começa a rodada 2)", (await esperarAte(async () => (await trilha())?.rodada === 2)) !== null, "");
+      // Marcador vazio também para.
+      await porPv(kestrelId, (c) => ({ ...c, colapso: { ...c.colapso, segmentos: 0 } }));
+      await esperarAte(async () => (await de("Kestrel")).estado.queda?.seg === 0); await n.waitForTimeout(1500);
+      await agir(j, "Véspera"); await abrir(j, "Kestrel"); await naLista(j, "Kit de Estab").click();
+      registrar("col7 (o Kit para o marcador: 1 PA de sacar e 2 de usar)", (await esperarAte(async () => (await de("Kestrel")).estado.queda?.estavel === true && (await fichaDe(kestrelId)).colapso?.estabilizado === true, 12000)) !== null && (await de("Véspera")).paGasto === 3, `${(await de("Véspera")).paGasto} PA ${JSON.stringify([(await de("Kestrel")).estado.queda, (await de("Kestrel")).estado.pedidos, (await fichaDe(kestrelId)).colapso])}`);
+      await agir(j, "Kestrel"); await foto("col7-parado", j);
+      // Cura: volta Caído, com 1 PA.
+      await porPv(kestrelId, (c) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 4 }, colapso: { ...c.colapso, ativo: false, ultimoEvento: "encerrado_cura" }, condicoes_ativas: [] }));
+      registrar("col8 (curado, acorda Caído e com 1 PA)", (await esperarAte(async () => { const x = await de("Kestrel"); return !x.estado.queda && !!x.estado.cond.caido && x.estado.limite !== null; }, 9000)) !== null, JSON.stringify((await de("Kestrel")).estado));
+      await foto("col8-acordou", j);
+      // O último teste é na hora em que o marcador enche.
+      await porPv(kestrelId, derruba(3));
+      registrar("col9 (marcador cheio pede o último teste na hora)", (await esperarAte(async () => (await t(j, "combate-fim").count()) === 1, 9000)) !== null, await t(j, "combate-fim").innerText().catch(() => ""));
+      await foto("col9-ultimo", j);
+      await porPv(kestrelId, fichaCheia); await n.waitForTimeout(2500);
+    }
+
+    if (parte("fim")) {
+      const cond = (slug: string, nivel: number) => ({ id: randomUUID(), conditionId: slug, nome: slug, ativa: true, nivel, aplicadaEm: new Date().toISOString() });
+      await porPv(capatazId, (c) => ({ ...fichaCheia(c), condicoes_ativas: [cond("sangrando", 1), cond("envenenado", 1)] }));
+      await esperarAte(async () => !!(await de("Capataz")).estado.cond.sangrando);
+      // Um token sem ficha a 0 PV cai sozinho.
+      await admin.from("vtt_tokens").update({ pv_atual: 0 }).eq("id", id("Vigia"));
+      registrar("fim1 (PN sem ficha a 0 PV cai sem marcador)", (await esperarAte(async () => { const q = (await de("Vigia")).estado.queda; return !!q && !q.marcador; }, 9000)) !== null, JSON.stringify((await de("Vigia")).estado.queda));
+      await foto("fim1", n);
+      if ((await trilha())!.janela === "rapidos") { await t(n, "combate-avancar").click(); await esperarAte(async () => (await trilha())?.janela === "lentos"); await n.waitForTimeout(500); }
+      const rodada = (await trilha())!.rodada;
+      await t(n, "combate-avancar").click(); await t(n, "combate-fim").waitFor(); await foto("fim2-aberto", n);
+      await t(n, "combate-fim-botao").click();
+      registrar("fim2 (um botão resolve os dois efeitos)", (await esperarAte(async () => ((await trilha())?.fim ?? []).length === 2, 25000)) !== null, JSON.stringify((await trilha())?.fim));
+      await foto("fim3-resolvido", n); await foto("fim3-resolvido-j", j);
+      await t(n, "combate-fim-botao").click();
+      registrar("fim3 (e a rodada vira)", (await esperarAte(async () => (await trilha())?.rodada === rodada + 1)) !== null, "");
+      await porPv(capatazId, fichaCheia);
+    }
+    /** Ataque com o cartão aberto, já com o Modificador somado. */
+    const atacar = async (p: Page, alvo: string, arma: string, mais: number, olhar?: () => Promise<void>) => {
+      await abrir(p, alvo); await naLista(p, arma).waitFor({ timeout: 20000 }); await naLista(p, arma).click(); await t(p, "combate-ajustar").click();
+      for (let i = 0; i < Math.abs(mais); i++) await cartao(p).getByRole("button", { name: mais > 0 ? /Aumentar.*modificador/i : /Diminuir.*modificador/i }).click();
+      await olhar?.();
+      await rolar(p, t(p, "combate-atacar"));
+    };
+    const sobrecarga = async (p: Page) => { await t(p, "troca-ficar").click({ timeout: 25000 }).catch(() => {}); };
+    const faixa = (p: Page) => t(p, "combate-troca").innerText().then((x) => x.replace(/\s+/g, " ")).catch(() => "");
+    const abrirTurno = async (nome: string) => montar((e) => { const x = e.participantes.find((q) => q.id === id(nome))! as any; Object.assign(x, { paGasto: 0, encerrou: false, reacoesGastas: 0, aberto: true, agiuEm: [] }); });
+
+    if (parte("cob")) {
+      await porPv(kestrelId, (c) => ({ ...fichaCheia(c), inventario: c.inventario.map((i: any) => (i.itemNome === "Pistola pesada" ? { ...i, estado: "empunhado" } : i)),
+        condicoes_ativas: [{ id: randomUUID(), conditionId: "contundido", nome: "Contundido", ativa: true, nivel: 1, aplicadaEm: new Date().toISOString() }] }));
+      const objeto = randomUUID();
+      const { error } = await admin.from("vtt_objects").insert({ id: objeto, scene_id: sceneId, campaign_id: campaignId, nome: "Caixote", preset: "caixa", bloqueia_movimento: false, visivel: true, criador_id: narrador.id, grau_cobertura: "parcial", categoria: "fragil", pd: 30, pd_max: 30 });
+      if (error) throw new Error(error.message);
+      await admin.from("vtt_object_cells").insert([{ object_id: objeto, scene_id: sceneId, q: 11, r: 8 }]);
+      await admin.from("vtt_tokens").update({ pv_atual: 10 }).eq("id", id("Vigia"));
+      const pd = async () => (await admin.from("vtt_objects").select("pd").eq("id", objeto).single()).data!.pd as number;
+      await esperarAte(async () => !!(await de("Kestrel")).estado.cond.contundido); await n.waitForTimeout(1500);
+      await abrirTurno("Kestrel"); await agir(j, "Kestrel");
+      await abrir(j, "Capataz"); await naLista(j, "Faca").waitFor({ timeout: 20000 }); await naLista(j, "Faca").click(); await foto("cob0-cond", j);
+      registrar("cob0 (a condição entra na conta com nome)", /Contundido 1/.test(await cartao(j).innerText()), (await cartao(j).innerText()).replace(/\s+/g, " "));
+      await atacar(j, "Vigia", "Pistola", 0, async () => {
+        await t(j, "combate-ponto-cego").click(); await foto("cob1-ajuste", j);
+        registrar("cob1 (Ponto cego soma +1)", /Ponto cego[^a-z]*1/i.test((await cartao(j).innerText()).replace(/\s+/g, " ")), (await cartao(j).innerText()).replace(/\s+/g, " "));
+        await t(j, "combate-ponto-cego").click();
+      });
+      await sobrecarga(j);
+      await t(n, "troca-liberar").waitFor({ timeout: 25000 });
+      registrar("cob2 (o caixote no meio já vem como Cobertura)", /Cobertura/i.test(await faixa(n)), await faixa(n));
+      await t(n, "combate-troca").getByRole("button", { name: /ajust/i }).first().click(); await foto("cob2-conferir", n);
+      registrar("cob3 (Parcial marcada, Total só na mesa do narrador)", (await t(n, "troca-cobertura-1").getAttribute("aria-pressed")) === "true" && (await t(n, "troca-cobertura-3").count()) === 1, "");
+      // Leva a margem a –1 pelo Modificador: errou por pouco.
+      for (let i = 0; i < 30; i++) {
+        const m = /([+–-]?\d+)\s*(Sucesso|Falha)/i.exec(await faixa(n)), v = m ? Number(m[1].replace("–", "-")) : NaN;
+        if (v === -1 || Number.isNaN(v)) break;
+        await t(n, "combate-troca").getByRole("button", { name: v > -1 ? /Aumentar/ : /Diminuir/ }).first().click(); await n.waitForTimeout(60);
+      }
+      const antes = await pd(); await t(n, "troca-liberar").click();
+      const rolarDano = t(j, "troca-rolar-dano"); await rolarDano.waitFor({ timeout: 15000 }); await foto("cob4-dano", j); await rolar(j, rolarDano);
+      registrar("cob4 (o dano fica no caixote)", (await esperarAte(async () => (await pd()) < antes, 20000)) !== null && (await admin.from("vtt_tokens").select("pv_atual").eq("id", id("Vigia")).single()).data!.pv_atual === 10, `${antes} → ${await pd()}`);
+      await n.waitForTimeout(700); await foto("cob5-fim-j", j); await foto("cob5-fim-n", n);
+      registrar("cob5 (a faixa diz onde ficou)", /Caixote/i.test(await faixa(j)), await faixa(j));
+      // Total: o ataque para.
+      await n.waitForTimeout(9000); await abrirTurno("Kestrel"); await atacar(j, "Vigia", "Pistola", 0); await sobrecarga(j);
+      await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "combate-troca").getByRole("button", { name: /ajust/i }).first().click();
+      await t(n, "troca-cobertura-3").click(); await foto("cob6-total", n); await t(n, "troca-liberar").click();
+      registrar("cob6 (Cobertura Total segura o ataque)", (await esperarAte(async () => /A cobertura segurou/i.test(await faixa(j)), 9000)) !== null, await faixa(j));
+      await foto("cob6-total-j", j);
+      await admin.from("vtt_objects").delete().eq("id", objeto); await n.waitForTimeout(9000);
+    }
+
+    if (parte("mas")) {
+      await porPv(capatazId, (c) => ({ ...fichaCheia(c), recursos_atuais: { ...c.recursos_atuais, pv: 6 } }));
+      await porPv(kestrelId, fichaCheia); await n.waitForTimeout(1500); await abrirTurno("Kestrel"); await agir(j, "Kestrel");
+      await atacar(j, "Capataz", "Faca", 20); await sobrecarga(j);
+      await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click();
+      await t(j, "troca-regiao-bracos").waitFor({ timeout: 15000 }); await rolar(j, t(j, "troca-regiao-bracos"));
+      const veio = await esperarAte(async () => (await t(j, "troca-massivo").count()) === 1, 20000);
+      registrar("mas1 (metade dos PV num crítico abre o Dano Massivo)", veio !== null, `${await faixa(j)} PV ${(await fichaDe(capatazId)).recursos_atuais.pv}`);
+      await foto("mas1-j", j); await foto("mas1-n", n);
+      if (veio !== null) {
+        await t(j, "troca-massivo").getByRole("button", { name: "Esquerdo" }).click(); await t(j, "troca-ferimento-ferido").click();
+        registrar("mas2 (o Ferimento vai para o alvo)", (await esperarAte(async () => (await de("Capataz")).estado.ferimentos.some((f) => f.parte === "braco" && f.lado === "esquerdo"), 12000)) !== null, JSON.stringify((await de("Capataz")).estado.ferimentos));
+        await foto("mas2-j", j); await foto("mas2-n", n);
+        await t(n, "troca-desfazer").click();
+        registrar("mas3 (desfazer o dano leva o Ferimento junto)", (await esperarAte(async () => !(await de("Capataz")).estado.ferimentos.length, 12000)) !== null, "");
+      }
+      await porPv(capatazId, fichaCheia); await n.waitForTimeout(9000);
+    }
+
+    if (parte("pre")) {
+      await porPv(kestrelId, fichaCheia); await n.waitForTimeout(1200); await abrirTurno("Kestrel"); await agir(j, "Kestrel");
+      await abrir(j, "Kestrel"); await foto("pre0-cartao", j); await naLista(j, "Preparar turno").click(); await j.waitForTimeout(200); await foto("pre1-preparar", j);
+      await t(j, "combate-preparar").click();
+      registrar("pre1 (guarda 2 PA e fecha o turno)", (await esperarAte(async () => (await de("Kestrel")).estado.preparado === 2 && (await de("Kestrel")).paGasto === 2)) !== null, "");
+      await agir(j, "Kestrel"); await foto("pre2-j", j); await foto("pre2-n", n);
+      registrar("pre2 (a barra vira Agir agora)", /2 PA\s*1 Reação/i.test(await t(j, "combate-agir-agora").innerText()) && (await t(j, "combate-recursos").innerText().catch(() => j.locator(".chs").innerText())).includes("Turno preparado"), await t(j, "combate-agir-agora").innerText());
+      await j.getByRole("button", { name: "Tirar Turno preparado" }).click();
+      registrar("pre3 (o × desiste e devolve os PA)", (await esperarAte(async () => (await de("Kestrel")).estado.preparado === null && (await de("Kestrel")).paGasto === 0)) !== null, "");
+      await agir(j, "Kestrel"); await abrir(j, "Kestrel"); await naLista(j, "Preparar turno").click(); await t(j, "combate-guardar-1").click(); await t(j, "combate-preparar").click();
+      await esperarAte(async () => (await de("Kestrel")).estado.preparado === 1); await agir(j, "Kestrel"); await t(j, "combate-agir-agora").click();
+      registrar("pre4 (o gatilho gasta 1 Reação e abre só com o que guardou)", (await esperarAte(async () => { const x = await de("Kestrel"); return x.reacoesGastas === 1 && x.estado.limite === 1 && x.estado.preparado === null; })) !== null, JSON.stringify((await de("Kestrel")).estado.limite));
+      await foto("pre4-j", j);
+      await abrirTurno("Kestrel"); await montar((e) => { e.participantes.find((x) => x.id === id("Kestrel"))!.estado.limite = null; }); await agir(j, "Kestrel");
+      await abrir(j, "Kestrel"); await naLista(j, "Postura defensiva").click();
+      registrar("pre5 (a Postura entra e custa 1 PA)", (await esperarAte(async () => (await de("Kestrel")).estado.postura === "defensiva" && (await de("Kestrel")).paGasto === 1)) !== null, "");
+      await abrir(j, "Kestrel"); await foto("pre5-postura", j); await naLista(j, "Postura defensiva").click();
+      registrar("pre6 (clicar de novo encerra a Postura)", (await esperarAte(async () => (await de("Kestrel")).estado.postura === null)) !== null, "");
+    }
+
+    // ── Ações menores ──
+    const prova = (p: Page) => t(p, "combate-prova"), fase = async (p: Page) => (await prova(p).getAttribute("data-fase", { timeout: 300 }).catch(() => null));
+    const texto = (p: Page) => prova(p).innerText({ timeout: 1500 }).then((x) => x.replace(/\s+/g, " ")).catch(() => "");
+    const somar = async (p: Page, mais: number) => { if (!mais) return; await t(p, "combate-ajustar").click(); for (let i = 0; i < Math.abs(mais); i++) await cartao(p).getByRole("button", { name: mais > 0 ? /Aumentar.*modificador/i : /Diminuir.*modificador/i }).click(); };
+    const some = async () => { await esperarAte(async () => (await prova(n).count()) + (await prova(j).count()) === 0, 14000); };
+    const novoTurno = async (nome: string) => { await abrirTurno(nome); await montar((e) => { for (const x of e.participantes) { x.reacoesGastas = 0; x.estado.limite = null; } }); await agir(j, nome); };
+    const limparEstado = async () => montar((e) => { for (const x of e.participantes) Object.assign(x.estado, { marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], naMao: [] }); });
+    if (parte("mir")) {
+      await porPv(kestrelId, fichaCheia); await limparEstado(); await novoTurno("Kestrel");
+      await abrir(j, "Vigia"); await foto("mir0-cartao", j); await naLista(j, "Mirar").click(); await j.waitForTimeout(250); await foto("mir1-teste", j);
+      registrar("mir1 (Mirar mostra a conta)", /Mente\s*\+1\s*Percepção\s*\+2/i.test((await cartao(j).innerText()).replace(/\s+/g, " ")), (await cartao(j).innerText()).replace(/\s+/g, " "));
+      await rolar(j, t(j, "combate-tentar"));
+      registrar("mir2 (o narrador recebe as dificuldades)", (await esperarAte(async () => (await t(n, "prova-cds").count()) === 1, 15000)) !== null, await texto(n));
+      await foto("mir2-cd-n", n); await foto("mir2-cd-j", j);
+      const total = Number((await prova(n).locator(".tt").first().innerText()).trim());
+      await t(n, "prova-cd-4").click(); await foto("mir3-escolhida", n); await t(n, "prova-liberar").click();
+      const marca = await esperarAte(async () => (await de("Kestrel")).estado.marcas.some((m) => m.nome === "Mira"));
+      registrar("mir3 (a Mira fica guardada e custou 1 PA)", total >= 4 ? marca !== null && (await de("Kestrel")).paGasto === 1 && (await de("Kestrel")).estado.marcas[0].valor === (total >= 11 ? 2 : 1) : marca === null, `${total} ${JSON.stringify((await de("Kestrel")).estado.marcas)}`);
+      await foto("mir4-j", j); await foto("mir4-n", n);
+      await t(n, "prova-desfazer").click();
+      registrar("mir4 (desfazer tira a Mira e devolve o PA)", (await esperarAte(async () => { const x = await de("Kestrel"); return !x.estado.marcas.length && x.paGasto === 0; })) !== null, "");
+      await some(); await agir(j, "Kestrel"); await abrir(j, "Capataz"); await naLista(j, "Usar Perícia").click(); await j.waitForTimeout(250); await foto("mir5-pericia", j);
+      registrar("mir5 (Usar Perícia espera a escolha)", await t(j, "combate-tentar").isDisabled(), "");
+      await cartao(j).locator(".pgr button").first().click(); await somar(j, 0); await cartao(j).getByRole("button", { name: /Aumentar.*modificador/i }).click();
+      for (let i = 0; i < 9; i++) await cartao(j).getByRole("button", { name: /Aumentar.*modificador/i }).click();
+      await rolar(j, t(j, "combate-tentar")); await t(n, "prova-cd-10").click({ timeout: 15000 }); await prova(n).getByRole("button", { name: /–1 para Capataz/ }).click(); await foto("mir6-muda", n); await t(n, "prova-liberar").click();
+      registrar("mir6 (–1 para o Capataz no próximo teste)", (await esperarAte(async () => (await de("Capataz")).estado.marcas.some((m) => m.valor === -1))) !== null, JSON.stringify((await de("Capataz")).estado.marcas));
+      await foto("mir7-j", j); await some(); await limparEstado();
+    }
+    if (parte("man")) {
+      await porPv(kestrelId, fichaCheia); await porPv(capatazId, fichaCheia); await limparEstado(); await novoTurno("Kestrel");
+      await abrir(j, "Capataz"); await foto("man0-cartao", j); await t(j, "combate-manobra-agarrar").click(); await somar(j, 15); await foto("man1-agarrar", j); await rolar(j, t(j, "combate-tentar"));
+      registrar("man1 (o Capataz se esquiva sozinho e o narrador confere)", (await esperarAte(async () => (await fase(n)) === "liberar", 20000)) !== null, `${await fase(n)} ${await texto(n)}`);
+      await foto("man1-n", n); await foto("man1-j", j); await t(n, "prova-liberar").click();
+      registrar("man2 (margem alta: Imobilizado, e Kestrel segura)", (await esperarAte(async () => (await de("Kestrel")).estado.agarra === id("Capataz") && !!(await de("Capataz")).estado.cond.imobilizado, 12000)) !== null, JSON.stringify([(await de("Kestrel")).estado.agarra, (await de("Capataz")).estado.cond]));
+      await foto("man2-j", j); await some(); await novoTurno("Kestrel");
+      await abrir(j, "Capataz"); await t(j, "combate-manobra-estrangular").click(); await j.waitForTimeout(250); await foto("man3-estrangular", j);
+      const vinha = (await j.locator("[data-testid=combate-cartao] .pf").innerText()).replace(/\s+/g, " "); registrar("man3 (Estrangular aparece só com quem está preso)", /Corpo/.test(vinha), vinha);
+      await j.keyboard.press("Escape"); await agir(j, "Kestrel");
+      await j.getByRole("button", { name: /Tirar Agarrando/ }).click();
+      registrar("man4 (soltar no × livra o Capataz)", (await esperarAte(async () => !(await de("Kestrel")).estado.agarra && !(await de("Capataz")).estado.cond.imobilizado, 12000)) !== null, JSON.stringify((await de("Capataz")).estado.cond));
+      await abrir(j, "Capataz"); await t(j, "combate-manobra-desarmar").click(); await somar(j, 15); await rolar(j, t(j, "combate-tentar")); await esperarAte(async () => (await fase(n)) === "liberar", 20000); await t(n, "prova-liberar").click();
+      registrar("man5 (a espada do Capataz cai)", (await esperarAte(async () => (await de("Capataz")).estado.caidas.length === 1, 12000)) !== null, "");
+      await foto("man5-n", n); await some(); await abrirTurno("Capataz"); await agir(n, "Capataz"); await abrir(n, "Capataz"); await foto("man6-chao", n); await naLista(n, "Pegar Espada longa").click();
+      registrar("man6 (pegar do chão custa 1 PA)", (await esperarAte(async () => { const x = await de("Capataz"); return !x.estado.caidas.length && x.paGasto === 1; })) !== null, "");
+      await novoTurno("Kestrel"); await abrir(j, "Capataz"); await t(j, "combate-manobra-empurrar").click(); await somar(j, 15); await rolar(j, t(j, "combate-tentar")); await esperarAte(async () => (await fase(n)) === "liberar", 20000);
+      const onde = async (nome: string) => (await admin.from("vtt_tokens").select("q,r").eq("id", id(nome)).single()).data!, antes = await onde("Capataz");
+      await t(n, "prova-liberar").click();
+      registrar("man7 (empurrar move o token)", (await esperarAte(async () => { const x = await onde("Capataz"); return x.q !== antes.q || x.r !== antes.r; }, 12000)) !== null, JSON.stringify([antes, await onde("Capataz")]));
+      await foto("man7-n", n); await t(n, "prova-desfazer").click();
+      registrar("man8 (e desfazer traz de volta)", (await esperarAte(async () => { const x = await onde("Capataz"); return x.q === antes.q && x.r === antes.r; }, 12000)) !== null, JSON.stringify(await onde("Capataz")));
+      await some(); await porPv(capatazId, fichaCheia); await limparEstado(); await n.waitForTimeout(1500);
+      // Preso: Escapar.
+      await montar((e) => { e.participantes.find((x) => x.id === id("Capataz"))!.estado.agarra = id("Kestrel"); }); await porPv(kestrelId, (c) => ({ ...fichaCheia(c), condicoes_ativas: [{ id: randomUUID(), conditionId: "agarrado", nome: "Agarrado", ativa: true, aplicadaEm: new Date().toISOString() }] }));
+      await esperarAte(async () => !!(await de("Kestrel")).estado.cond.agarrado); await novoTurno("Kestrel"); await abrir(j, "Kestrel"); await foto("man9-preso", j); await naLista(j, "Escapar").click(); await somar(j, 15); await foto("man9-escapar", j); await rolar(j, t(j, "combate-tentar"));
+      await t(n, "prova-resposta-vigor").waitFor({ timeout: 15000 }); await foto("man9-resposta", n); await rolar(n, t(n, "prova-resposta-vigor")); await t(n, "prova-liberar").click({ timeout: 15000 });
+      registrar("man9 (escapou e ninguém mais segura)", (await esperarAte(async () => !(await de("Capataz")).estado.agarra && !(await de("Kestrel")).estado.cond.agarrado, 12000)) !== null, await texto(n));
+      await some();
+    }
+    if (parte("mov")) {
+      await porPv(kestrelId, fichaCheia); await limparEstado(); await novoTurno("Kestrel");
+      const onde = async () => (await admin.from("vtt_tokens").select("q,r").eq("id", id("Kestrel")).single()).data!, inicio = await onde();
+      const c = await meio(j, "Kestrel"), v = await meio(j, "Véspera"), casa = Math.abs(c.x - v.x), alvo = { x: c.x + casa * 0.5, y: c.y + casa * 2.6 };
+      await j.mouse.click(alvo.x, alvo.y, { button: "right" }); await cartao(j).waitFor(); await j.waitForTimeout(300); await naLista(j, "Esconder-se").click(); await somar(j, 15); await foto("mov1-esconder", j); await rolar(j, t(j, "combate-tentar"));
+      registrar("mov1 (esconder-se já leva o token)", (await esperarAte(async () => { const x = await onde(); return x.q !== inicio.q || x.r !== inicio.r; }, 15000)) !== null, JSON.stringify([inicio, await onde()]));
+      await t(n, "prova-resposta-percepcao").waitFor({ timeout: 15000 }); await foto("mov1-n", n); await rolar(n, t(n, "prova-resposta-percepcao")); await t(n, "prova-liberar").waitFor({ timeout: 15000 }); await foto("mov2-n", n); await t(n, "prova-liberar").click();
+      registrar("mov2 (Oculto para os dois)", (await esperarAte(async () => (await de("Kestrel")).estado.oculto.length === 2)) !== null, JSON.stringify((await de("Kestrel")).estado.oculto));
+      await foto("mov2-j", j); await t(n, "prova-desfazer").click();
+      registrar("mov3 (desfazer volta o token e o PA)", (await esperarAte(async () => { const x = await onde(), y = await de("Kestrel"); return x.q === inicio.q && x.r === inicio.r && y.paGasto === 0 && !y.estado.oculto.length; }, 12000)) !== null, JSON.stringify([await onde(), (await de("Kestrel")).paGasto]));
+      await some(); await novoTurno("Kestrel"); await abrir(j, "Kestrel"); await naLista(j, "Manobrar").click(); await j.mouse.move(alvo.x, alvo.y, { steps: 4 }); await j.waitForTimeout(300); await j.mouse.click(alvo.x, alvo.y);
+      await t(j, "combate-tentar").waitFor(); await foto("mov4-manobrar", j); await somar(j, -15); await rolar(j, t(j, "combate-tentar")); await t(n, "prova-cd-9").click({ timeout: 15000 }); await foto("mov4-n", n);
+      registrar("mov4 (a falha ainda avança)", /Avança só \d m/.test(await texto(n)), await texto(n));
+      await t(n, "prova-liberar").click(); registrar("mov5 (o token anda quando o narrador libera)", (await esperarAte(async () => { const x = await onde(); return x.q !== inicio.q || x.r !== inicio.r; }, 12000)) !== null, JSON.stringify(await onde()));
+      await t(n, "prova-desfazer").click(); await esperarAte(async () => { const x = await onde(); return x.q === inicio.q && x.r === inicio.r; }, 12000); await some();
+    }
+    if (parte("bol")) {
+      const inv = (c: Record<string, any>, nome: string) => c.inventario.find((i: any) => i.itemNome === nome);
+      await porPv(kestrelId, fichaCheia); await limparEstado(); await n.waitForTimeout(1200); await novoTurno("Kestrel");
+      await atacar(j, "Capataz", "Faca", 0); await sobrecarga(j); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await n.waitForTimeout(1500);
+      registrar("bol1 (a Faca abre o Ataque Secundário)", (await de("Kestrel")).estado.leve?.alvos[0] === id("Capataz"), JSON.stringify((await de("Kestrel")).estado.leve));
+      const regiao = j.locator('[data-testid^="troca-regiao-"]').first();
+      /** Escolhe a região, se acertou, e espera a faixa sair. */
+      const resolver = async () => { if ((await esperarAte(async () => (await regiao.count()) > 0, 6000)) !== null) await rolar(j, regiao); await n.waitForTimeout(1500); await esperarAte(async () => (await t(j, "combate-troca").count()) === 0, 25000); };
+      await resolver();
+      await abrir(j, "Capataz"); await j.waitForTimeout(300); await foto("bol1-secundario", j); await naLista(j, "Ataque Secundário").click(); await j.waitForTimeout(250); await foto("bol2-escolhido", j);
+      registrar("bol2 (–2 no teste entra na conta)", /Secundário\s*–2/.test((await cartao(j).innerText()).replace(/\s+/g, " ")), (await cartao(j).innerText()).replace(/\s+/g, " "));
+      const gasto = (await de("Kestrel")).paGasto; await rolar(j, t(j, "combate-atacar")); await sobrecarga(j);
+      registrar("bol3 (custa 1 PA e se fecha)", (await esperarAte(async () => { const x = await de("Kestrel"); return x.paGasto === gasto + 1 && !x.estado.leve && x.estado.secundario; })) !== null, JSON.stringify([gasto, (await de("Kestrel")).paGasto]));
+      await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await resolver();
+      await porPv(kestrelId, fichaCheia); await n.waitForTimeout(3500); await novoTurno("Kestrel"); await abrir(j, "Kestrel"); await foto("bol4-cartao", j); const antesDe = (await de("Kestrel")).paGasto; if (antesDe) console.log(`   (começou com ${antesDe} PA gastos)`); await naLista(j, "Recarregar").click();
+      registrar("bol4 (Recarregar da Mochila: 2 PA e a pistola cheia)", (await esperarAte(async () => (await de("Kestrel")).paGasto === 2 && inv(await fichaDe(kestrelId), "Pistola pesada").municaoAtual > 6, 12000)) !== null, JSON.stringify([(await de("Kestrel")).paGasto, inv(await fichaDe(kestrelId), "Pistola pesada")]));
+      await n.waitForTimeout(2500); await novoTurno("Kestrel"); await n.waitForTimeout(800); await abrir(j, "Kestrel"); await naLista(j, "Sacar ou trocar").click(); await j.waitForTimeout(250); await foto("bol5-sacar", j); await naLista(j, "Espada longa").click();
+      registrar("bol5 (sacar da Mochila: 2 PA, e a espada vai para a mão)", (await esperarAte(async () => (await de("Kestrel")).paGasto === 2 && inv(await fichaDe(kestrelId), "Espada longa").estado === "empunhado", 12000)) !== null, JSON.stringify([(await de("Kestrel")).paGasto, ((await fichaDe(kestrelId)).inventario as any[]).map((i) => [i.itemNome, i.estado])]));
+      await agir(j, "Véspera"); await abrir(j, "Véspera"); await naLista(j, "Sacar ou trocar").click(); await j.waitForTimeout(250); await foto("bol6-vespera", j); await j.keyboard.press("Escape");
+    }
+    if (parte("def")) {
+      await porPv(kestrelId, (c) => ({ ...fichaCheia(c), inventario: c.inventario.map((i: any) => (/Faca|Pistola/.test(i.itemNome) ? { ...i, estado: "empunhado" } : { ...i, estado: "mochila" })) })); await porPv(capatazId, fichaCheia); await n.waitForTimeout(2500); await limparEstado(); await novoTurno("Kestrel");
+      const onde = async () => (await admin.from("vtt_tokens").select("q,r").eq("id", id("Capataz")).single()).data!, antes = await onde();
+      await atacar(j, "Capataz", "Faca", -15); await sobrecarga(j); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click();
+      const convite = n.getByText("Clique para onde ir, até 1 m"); await convite.waitFor({ timeout: 12000 }).catch(() => {}); await foto("def1-passo", n);
+      registrar("def1 (Esquivar com folga oferece o passo só a quem se esquivou)", (await convite.count()) === 1 && (await j.getByText("Clique para onde ir, até 1 m").count()) === 0, "");
+      const c = await meio(n, "Capataz"), k = await meio(n, "Kestrel"), casa = Math.abs(c.x - k.x); await n.mouse.move(c.x + casa * 0.9, c.y, { steps: 5 }); await n.waitForTimeout(300); await foto("def2-mira", n); await n.mouse.click(c.x + casa * 0.9, c.y);
+      registrar("def2 (o passo leva 1 m)", (await esperarAte(async () => { const x = await onde(); return x.q === antes.q + 1 && x.r === antes.r; }, 12000)) !== null, JSON.stringify([antes, await onde()]));
+      await admin.from("vtt_tokens").update(antes).eq("id", id("Capataz")); await n.waitForTimeout(9000);
+      await montar((e) => { (e.participantes.find((x) => x.id === id("Capataz")) as any).defesaPreferida = "aparar"; }); await novoTurno("Kestrel");
+      await atacar(j, "Capataz", "Faca", -15); await sobrecarga(j); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await foto("def3-aparar", n); await t(n, "troca-liberar").click();
+      registrar("def3 (Aparar com folga: Contragolpe de um lado, Aparado do outro)", (await esperarAte(async () => (await de("Capataz")).estado.marcas.some((m) => m.d4) && (await de("Kestrel")).estado.marcas.some((m) => m.onde === "defesa" && m.valor === -1), 9000)) !== null, JSON.stringify([(await de("Capataz")).estado.marcas, (await de("Kestrel")).estado.marcas]));
+      await foto("def3-j", j); await n.waitForTimeout(9000);
+    }
+//MAIS
+    registrar("Z (sem erro nas páginas)", errosDePagina.length === 0 && N.errosDeCanal.length + J.errosDeCanal.length === 0, [...errosDePagina, ...N.errosDeCanal, ...J.errosDeCanal].slice(0, 5).join(" | "));
+  } catch (e) {
+    if (fotos) { await N?.page.screenshot({ path: `${fotos}/erro-n.png` }).catch(() => {}); await J?.page.screenshot({ path: `${fotos}/erro-j.png` }).catch(() => {}); }
+    throw e;
+  } finally {
+    await N?.fechar();
+    await J?.fechar();
+    await browser.close();
+    await limpar();
+  }
+  console.log(`\n${passou} ok, ${falhou} falha(s).`);
+  process.exit(falhou > 0 ? 1 : 0);
+}
+
+main().catch(async (e) => {
+  console.error("\ncheck-vtt-corpo FALHOU:\n", e instanceof Error ? e.message : e);
+  await limpar().catch(() => {});
+  process.exit(1);
+});

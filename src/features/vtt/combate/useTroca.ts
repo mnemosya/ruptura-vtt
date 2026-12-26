@@ -13,13 +13,17 @@ import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtime
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  atacarAction, cancelarAtaqueAction, decidirSobrecargaAction, defenderAction, opcoesDeDefesaAction, proporDefesaAction,
+  atacarAction, cancelarAtaqueAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
+import type { PontoAxial } from "../dominio/escalaMapa";
 import { type OpcoesDaRolagem, useRolarNaMesa } from "../dados3d/ContextoMesaDados";
 import { decidirDado } from "../dados3d/escolhaDeDados";
 import { resolverDanoAction } from "../painel/acoes/ataquePainel";
 import { avancarDanoAction, desfazerDanoAction } from "../painel/acoes/combatePainel";
+import { ferimentoAction } from "../acoes/corpoActions";
+import type { Grau } from "./cobertura";
+import type { Ferimento, LadoDoCorpo, TipoDeFerimento } from "./estado";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { type AlvoDaTroca, type Lutador, type TipoDeDefesa, type Troca, defesaAutomaticaDe, lerTrocas } from "./troca";
 
@@ -29,7 +33,9 @@ const COR = { ataque: "#00d4ff", ataquePn: "#ff6b7d", sobrecarga: "#ff8a1f", def
 
 export type OpcoesDoAtaque = { alvo: DefesaDisponivel | null; aliados: DefesaDisponivel[] };
 export type PedidoDaTela = Omit<PedidoDeAtaque, "campaignId" | "sceneId" | "dado" | "dadoSobrecarga"> & { magista: boolean };
-export interface Resposta { defesa: TipoDeDefesa | null; reacao: boolean; ajuste: number; porTokenId?: string }
+export interface Resposta { defesa: TipoDeDefesa | null; reacao: boolean; ajuste: number; porTokenId?: string; cobertura?: Grau }
+/** O que há entre quem ataca e quem se defende, visto do mapa. */
+export interface NoMeio { grau: Grau; objeto: { id: string; nome: string; grande: boolean } | null }
 
 export interface TrocaNaTela {
   troca: Troca | null;
@@ -44,8 +50,22 @@ export interface TrocaNaTela {
   dano: (t: Troca, golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], forca: number) => Promise<void>;
   cancelar: (t: Troca) => Promise<void>;
   desfazer: (a: AlvoDaTroca, sentido: "desfazer" | "refazer") => Promise<void>;
+  prumo: (t: Troca, tokenId: string) => Promise<void>;
+  sobressalto: (a: AlvoDaTroca, tokenId: string, forca: number) => Promise<void>;
+  /** Para onde o Sobressalto leva; `null` = fica no lugar. */
+  sair: (a: AlvoDaTroca, destino: PontoAxial | null, livre: boolean) => Promise<void>;
+  /** Dano Massivo: `null` = Sem Ferimento. */
+  ferir: (a: AlvoDaTroca, f: { tipo: TipoDeFerimento; lado: LadoDoCorpo | null } | null) => Promise<void>;
+  noMeio: (t: Troca, a: AlvoDaTroca) => NoMeio;
   /** Enquanto o ponteiro está em cima, o resultado não sai. */
   segurar: (sim: boolean) => void;
+  /** O que a conjuração usa também: o registro, os dados na mesa e uma decisão por vez. */
+  mesa: MesaDaTela;
+}
+export type Fazer = (passo: () => Promise<string | null>) => Promise<void>;
+export interface MesaDaTela {
+  registro: readonly TableLogEntry[]; receber: (novos: (TableLogEntry | null)[]) => void; reler: () => Promise<unknown>; fazer: Fazer;
+  lancar: (dados: { lados: number; cor?: string; brasa?: true }[], cor: string, forca: number, visibilidade?: "public" | "gm", opcoes?: OpcoesDaRolagem) => Promise<number[]>;
 }
 
 const juntar = (extras: readonly TableLogEntry[], logs: readonly TableLogEntry[]): TableLogEntry[] => {
@@ -62,6 +82,7 @@ export function useTroca(p: {
   campaignId: string; sceneId: string | null; trilha: EstadoTrilha; narrador: boolean;
   podeComandar: (tokenId: string) => boolean; onErro: (e: string) => void;
   canal: CanalDaTroca;
+  noMeio: (deId: string, ateId: string) => NoMeio;
 }): TrocaNaTela {
   const { campaignId, sceneId, narrador, trilha } = p;
   const { logs, reloadLogs } = useCampaignSession();
@@ -78,7 +99,8 @@ export function useTroca(p: {
     setExtras((e) => [...l, ...e].slice(0, 60));
     ref.current.canal.avisar();
   }, []);
-  const trocas = useMemo(() => (sceneId ? lerTrocas(juntar(extras, logs), sceneId) : []), [extras, logs, sceneId]);
+  const registro = useMemo(() => juntar(extras, logs), [extras, logs]);
+  const trocas = useMemo(() => (sceneId ? lerTrocas(registro, sceneId) : []), [registro, sceneId]);
   const trocasRef = useRef(trocas);
   trocasRef.current = trocas;
 
@@ -112,7 +134,7 @@ export function useTroca(p: {
   }, [agora]);
 
   const troca = useMemo(() => {
-    const pede = (t: Troca) => (t.fase === "sobrecarga" || t.fase === "regiao" ? meu(t.atacante) : t.alvos.some((a) => a.fase === "defesa" && meu(a.alvo)));
+    const pede = (t: Troca) => (t.fase === "sobrecarga" || t.fase === "regiao" || t.fase === "ferimento" ? meu(t.atacante) : t.alvos.some((a) => a.fase === "defesa" && (meu(a.alvo) || (!!a.sobressalto?.aberto && meu(a.sobressalto.por)))));
     // Um ataque deixado para trás há mais de uma rodada não prende a faixa.
     const abertas = trocas.filter((t) => !passou(t) && t.fase !== "cancelada" && (t.rodada === null || (t.rodada <= trilha.rodada && t.rodada >= trilha.rodada - 1)));
     const minha = abertas.filter(pede);
@@ -172,7 +194,9 @@ export function useTroca(p: {
     if (!sceneId) return "Cena indisponível.";
     const { magista, ...resto } = pedido;
     const pn = !!ref.current.trilha.participantes.find((x) => x.id === pedido.atacanteTokenId && x.lado === "pn");
-    const [dado, sobrecarga] = await lancar([{ lados: 10 }, ...(magista ? [{ lados: 10, brasa: true as const }] : [])], pn ? COR.ataquePn : COR.ataque, forca, "public",
+    // As Esferas têm um teste por turno: as seguintes usam o mesmo.
+    const orbe = pedido.esferas ? ref.current.trilha.efeitos.find((e) => e.id === pedido.esferas!.efeitoId) : null, feito = orbe?.teste?.rodada === ref.current.trilha.rodada ? orbe.teste : null;
+    const [dado, sobrecarga] = feito ? [feito.dado] : await lancar([{ lados: 10 }, ...(magista ? [{ lados: 10, brasa: true as const }] : [])], pn ? COR.ataquePn : COR.ataque, forca, "public",
       { mao: pedido.atacanteTokenId, ...(magista ? { escolha: true } : {}) });
     const r = await atacarAction({ ...resto, campaignId, sceneId, dado, dadoSobrecarga: sobrecarga ?? null });
     if (!r.ok) { decidirDado(null); return erroDe(r); }
@@ -191,14 +215,16 @@ export function useTroca(p: {
     return null;
   }), [campaignId, fazer, lancar, receber]);
 
+  const noMeio = useCallback((t: Troca, a: AlvoDaTroca): NoMeio => (t.corpoACorpo ? { grau: 0, objeto: null } : ref.current.noMeio(t.atacante.tokenId, a.alvo.tokenId)), []);
   const mandar = useCallback(async (respostas: { alvo: AlvoDaTroca; resposta: Resposta; dado: number | null }[]) => {
     let erro: string | null = null;
     for (const { alvo, resposta, dado } of respostas) {
-      const r = await defenderAction({ campaignId, workflowId: alvo.workflowId, defesa: resposta.defesa, porTokenId: resposta.porTokenId ?? null, reacao: resposta.reacao, ajuste: resposta.ajuste, dado });
+      const t = trocasRef.current.find((x) => x.alvos.some((a) => a.workflowId === alvo.workflowId)), meio = t ? noMeio(t, alvo) : null, cobertura = resposta.cobertura ?? meio?.grau ?? 0;
+      const r = await defenderAction({ campaignId, workflowId: alvo.workflowId, defesa: resposta.defesa, porTokenId: resposta.porTokenId ?? null, reacao: resposta.reacao, ajuste: resposta.ajuste, dado, cobertura, objeto: cobertura ? meio?.objeto ?? null : null });
       if (r.ok) receber([r.dados ?? null]); else erro = erroDe(r);
     }
     return erro;
-  }, [campaignId, receber]);
+  }, [campaignId, receber, noMeio]);
 
   const defender = useCallback((t: Troca, respostas: { alvo: AlvoDaTroca; resposta: Resposta }[], forca: number) => fazer(async () => {
     const rolam = respostas.filter((x) => x.resposta.defesa), mao = respostas.length === 1 ? respostas[0].resposta.porTokenId ?? respostas[0].alvo.alvo.tokenId : undefined;
@@ -216,13 +242,13 @@ export function useTroca(p: {
 
   const dano = useCallback((t: Troca, golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], forca: number) => fazer(async () => {
     const pedidos = golpes.map((g) => ({ ...g, dados: damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7) }));
-    const todos = pedidos.flatMap((g) => (g.dados ? Array.from({ length: g.dados.quantidade }, () => ({ lados: g.dados!.lados })) : []));
+    const todos = pedidos.flatMap((g) => [...(g.dados ? Array.from({ length: g.dados.quantidade }, () => ({ lados: g.dados!.lados })) : []), ...g.alvo.extras.map(() => ({ lados: 4 }))]);
     const faces = todos.length ? await lancar(todos, COR.dano, forca, "public", { mao: t.atacante.tokenId }) : [];
     let i = 0, erro: string | null = null;
     for (const g of pedidos) {
-      const n = g.dados?.quantidade ?? 0;
-      const r = await resolverDanoAction({ campaignId, logId: g.alvo.logId, regiao: g.regiao, ...(n ? { dados: faces.slice(i, i + n) } : {}) });
-      i += n;
+      const n = g.dados?.quantidade ?? 0, mais = g.alvo.extras.length;
+      const r = await resolverDanoAction({ campaignId, logId: g.alvo.logId, regiao: g.regiao, ...(n ? { dados: faces.slice(i, i + n) } : {}), ...(mais ? { extras: faces.slice(i + n, i + n + mais) } : {}) });
+      i += n + mais;
       if (r.ok) receber([r.dados ?? null]); else erro = erroDe(r);
     }
     return erro;
@@ -243,6 +269,34 @@ export function useTroca(p: {
     return null;
   }), [campaignId, fazer, reloadLogs]);
 
+  const ferir = useCallback((a: AlvoDaTroca, ferimento: { tipo: TipoDeFerimento; lado: LadoDoCorpo | null } | null) => fazer(async () => {
+    const r = await escolherFerimentoAction({ campaignId, workflowId: a.workflowId, ferimento });
+    if (!r.ok) return erroDe(r);
+    receber([r.dados ?? null]);
+    return null;
+  }), [campaignId, fazer, receber]);
+
+  // ── Reações mágicas ───────────────────────────────────────────────
+  const prumo = useCallback((t: Troca, tokenId: string) => fazer(async () => {
+    const r = await prumoAction({ campaignId, grupoId: t.grupoId, tokenId });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, receber]);
+  const sobressalto = useCallback((a: AlvoDaTroca, tokenId: string, forca: number) => fazer(async () => {
+    const [dado] = await lancar([{ lados: 10 }], COR.defesa, forca, "public", { mao: tokenId });
+    const r = await sobressaltoAction({ campaignId, workflowId: a.workflowId, tokenId, dado });
+    if (!r.ok) return erroDe(r);
+    receber([r.dados ?? null]);
+    return null;
+  }), [campaignId, fazer, lancar, receber]);
+  const sair = useCallback((a: AlvoDaTroca, destino: PontoAxial | null, livre: boolean) => fazer(async () => {
+    const r = await sairAction({ campaignId, workflowId: a.workflowId, destino, livre });
+    if (!r.ok) return erroDe(r);
+    receber([r.dados ?? null]);
+    return null;
+  }), [campaignId, fazer, receber]);
+
   // ── O dado escolhido fica aceso, o outro sai ──────────────────────
   const pendentes = useRef(new Set<string>());
   useEffect(() => {
@@ -262,10 +316,27 @@ export function useTroca(p: {
       const chave = `${a.logId}:${logs.filter((l) => l.payload.workflowId === a.workflowId || l.payload.ataqueLogId === a.logId).length}`;
       if (avancados.current.has(chave)) continue;
       avancados.current.add(chave);
-      void avancarDanoAction({ campaignId, logId: a.logId }).then(
+      void (a.naCobertura ? danoNaCoberturaAction({ campaignId, workflowId: a.workflowId }) : avancarDanoAction({ campaignId, logId: a.logId })).then(
         (r) => (r.ok ? reloadLogs() : ref.current.onErro(erroDe(r))), () => { avancados.current.delete(chave); });
     }
   }, [narrador, trocas, logs, campaignId, reloadLogs]);
+
+  // O Ferimento escolhido vai para a ficha; desfazer o dano leva ele junto.
+  const feridos = useRef(new Map<string, boolean>());
+  useEffect(() => {
+    if (!narrador || !sceneId) return;
+    for (const a of trocas.flatMap((t) => t.alvos)) {
+      if (!a.ferimento || !a.aplicado) continue;
+      const f = a.ferimento, quem = a.defesa?.por ?? a.alvo, estado = ref.current.trilha.participantes.find((x) => x.id === quem.tokenId)?.estado;
+      const igual = (x: Ferimento) => x.parte === f.parte && x.lado === f.lado && x.tipo === f.tipo, tem = estado?.ferimentos.find(igual), quer = !a.aplicado.desfeito, antes = feridos.current.get(a.workflowId);
+      if (antes === quer) continue;
+      feridos.current.set(a.workflowId, quer);
+      // Ao abrir a tela, o que já foi resolvido não se repete.
+      if (antes === undefined && (!quer || Date.now() - trocas.find((t) => t.alvos.includes(a))!.mudou > 60_000)) continue;
+      if (quer === !!tem) continue;
+      void ferimentoAction({ campaignId, sceneId, tokenId: quem.tokenId, ...(quer ? { por: f } : { tirar: tem!.id }) }).then((r) => { if (!r.ok) ref.current.onErro(erroDe(r)); }, () => { feridos.current.delete(a.workflowId); });
+    }
+  }, [narrador, trocas, campaignId, sceneId]);
 
   // Os PN rolam a própria defesa: uma rolagem só, que o narrador vê antes.
   const automaticas = useRef(new Set<string>());
@@ -281,7 +352,7 @@ export function useTroca(p: {
         const quem = (a: AlvoDaTroca) => ref.current.trilha.participantes.find((x) => x.id === a.alvo.tokenId);
         const lista = await Promise.all(faltam.map(async (a) => {
           const o = await lerOpcoes(a), q = quem(a);
-          return { a, sem: o?.alvo?.opcoes.length === 0, defesa: o?.alvo ? defesaAutomaticaDe(q?.defesaPreferida ?? "esquivar", o.alvo.opcoes) : null, reacao: q ? reacoesRestantes(q) > 0 : true };
+          return { a, sem: o?.alvo?.opcoes.length === 0, defesa: o?.alvo ? defesaAutomaticaDe(q?.defesaPreferida ?? "esquivar", o.alvo.opcoes) : null, reacao: q ? reacoesRestantes(q) >= (a.duas ? 2 : 1) : true };
         }));
         const rolam = lista.filter((x) => x.defesa), direto = ref.current.trilha.liberacaoAutomatica;
         if (rolam.length) {
@@ -297,5 +368,6 @@ export function useTroca(p: {
     }
   }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber]);
 
-  return { troca, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, dano, cancelar, desfazer, segurar };
+  const mesa = useMemo<MesaDaTela>(() => ({ registro, receber, reler: reloadLogs, fazer, lancar }), [registro, receber, reloadLogs, fazer, lancar]);
+  return { troca, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, dano, cancelar, desfazer, prumo, sobressalto, sair, ferir, noMeio, segurar, mesa };
 }

@@ -12,13 +12,16 @@ import {
   removerAberturaAction, removerParedeAction,
 } from "../acoes/paredeActions";
 
+const SEM_PAREDES: readonly ParedeCena[] = [];
+
 /**
  * Paredes e aberturas da cena: leitura, aviso de mudança por canal privado e escrita do narrador.
  *
  * `inicial` é o que veio junto com a cena: com ele a visão já vale no
  * primeiro quadro, e a releitura só confere o que mudou no caminho.
+ * `magicas` barram o movimento sem fazer parte da planta: não se editam.
  */
-export function useParedesDaCena(campaignId: string, sceneId: string | null, inicial: CargaInicial | null) {
+export function useParedesDaCena(campaignId: string, sceneId: string | null, inicial: CargaInicial | null, magicas: readonly ParedeCena[] = SEM_PAREDES) {
   const [paredes, setParedes] = useState<ParedeCena[]>([]);
   const [aberturas, setAberturas] = useState<AberturaParede[]>([]);
   const [visaoLigada, setVisaoLigada] = useState(false);
@@ -307,9 +310,10 @@ export function useParedesDaCena(campaignId: string, sceneId: string | null, ini
     } catch { setErro("Falha de rede ao mudar as paredes."); void reler(); return { ok: false as const, erro: "Falha de rede." }; }
   }, [campaignId, sceneId, reler]);
 
-  const barreiras = useMemo(() => barreirasDasParedes(paredes, aberturas), [paredes, aberturas]);
+  const todas = useMemo(() => (magicas.length ? [...paredes, ...magicas] : paredes), [paredes, magicas]);
+  const barreiras = useMemo(() => barreirasDasParedes(todas, aberturas), [todas, aberturas]);
   const janelas = useMemo(() => passagensPorJanela(paredes, aberturas), [paredes, aberturas]);
-  const trechos = useMemo(() => trechosFechados(paredes, aberturas), [paredes, aberturas]);
+  const trechos = useMemo(() => trechosFechados(todas, aberturas), [todas, aberturas]);
 
   return {
     paredes, paredesRef, aberturas, aberturasRef, barreiras, janelas, trechos, erro, visaoLigada, definirVisao,

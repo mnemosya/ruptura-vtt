@@ -2478,7 +2478,9 @@ export function MapaHex({
       // era um CLIQUE, não um pan: abre o menu contextual no que
       // estiver sob o cursor (token ou célula vazia).
       if (e.button===2 && panOrigemRef.current && panDistanciaRef.current < LIMIAR_ARRASTO_PX) {
-        const alvo = document.elementFromPoint(e.clientX, e.clientY);
+        // A alça de girar cai em cima do vizinho da frente: o clique é dele.
+        const noPonto = document.elementsFromPoint(e.clientX, e.clientY), topo = noPonto[0];
+        const alvo = topo?.closest(".rv-token-alca-rotacao") ? noPonto.find((x) => x.closest(".rv-token") && !x.closest(".rv-token-alca-rotacao")) ?? topo : topo;
         const tokenId = alvo?.closest(".rv-token")?.getAttribute("data-token-id") ?? null;
         const objetoId = !tokenId ? alvo?.closest("[data-objeto-id]")?.getAttribute("data-objeto-id") ?? undefined : undefined;
         const p = pontoMundoRef.current(e.clientX, e.clientY);
@@ -4884,13 +4886,6 @@ function Token({
         </g>
       )}
 
-      {/* incapaz */}
-      {incapaz && (
-        <g stroke="#ff5f74" strokeWidth="2.6" opacity="0.95">
-          <line x1={-raio * 0.6} y1={-raio * 0.6} x2={raio * 0.6} y2={raio * 0.6} />
-          <line x1={raio * 0.6} y1={-raio * 0.6} x2={-raio * 0.6} y2={raio * 0.6} />
-        </g>
-      )}
 
       {/* O mapa mostra só o resumo. A lista detalhada vive no cartão
           HTML de hover do token, fora do SVG, e portanto não encolhe

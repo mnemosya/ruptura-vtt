@@ -3,7 +3,7 @@
 import { getCharacterForCampaign, listControlledCharacters, updateCharacterSheetPayload } from "@/lib/character/storage";
 import { listCombatActions, getCharacterRules } from "@/lib/content";
 import { listSpellsEffective } from "@/lib/campaignContent";
-import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, dadosDoSurto, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
+import { aplicarEscolhasDeConjuracao, applyConsoleMutation, castSpell, characterDerivedFormulas, computeDerivedStats, d4DeExcesso, dadosDoSurto, formulasDaConjuracao, getOverloadSurgeDamageDie, getSpellCostChoice, getVertenteLevel, isSpellLearned, limiteSobrecarga, normalizeCharacter, normalizeSpellContent, pisoPeNegativo, prepareSpellCastResolution, rollDamageFormula, rollSpellAttack, useOverloadSurge, type CharacterRulesPayload } from "@/lib/character";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import { catalogoAcoesPublicadas, montarAbaAcoes, type ItemAbaAcao } from "@/lib/character/abaAcoes";
 import { somarPaGastos } from "@/lib/character/paGastos";
@@ -181,7 +181,7 @@ export async function executarAcaoChatAction(pedido: Pedido & { dados?: number[]
 }
 
 /** Conjura sem Console: valida aprendizado, custo, recursos e publica o mesmo card da ficha. */
-export async function conjurarMagiaChatAction(pedido: Pedido): Promise<ResultadoPainel> {
+export async function conjurarMagiaChatAction(pedido: Pedido & { faces?: number[] }): Promise<ResultadoPainel & { precisaDados?: { lados: number; tipo: "dano" | "avulsa" | "ataque" }[] }> {
   try {
     const acesso = await personagemPermitido(pedido.campaignId, pedido.characterId);
     if ("erro" in acesso) return { ok: false, erro: acesso.erro };
@@ -231,8 +231,15 @@ export async function conjurarMagiaChatAction(pedido: Pedido): Promise<Resultado
     const derivados = computeDerivedStats(ficha.atributos, regras, ficha.mana_bonus_ruptura ?? 0, characterDerivedFormulas(ficha));
     const cast = castSpell({ character: ficha, spell: magiaResolvida, paMax: derivados.pa_max, manaMax: derivados.mana_max, custoManaEscolhido });
     if (!cast.ok) return { ok: false, erro: cast.reason ?? "Conjuração não realizada." };
-    const resolution = prepareSpellCastResolution(magiaResolvida, undefined, vertenteLevel);
-    const attackRoll = resolution.attackProfile.isAttack ? rollSpellAttack({ spell: magiaResolvida, character: ficha, vertenteLevel }) : null;
+    // Os dados rolam na tela: a primeira chamada só diz quais.
+    const precisaDados = formulasDaConjuracao(magiaResolvida, escolhaAplicada.rolagens, vertenteLevel).flatMap((f) => dadosDaFormula(f.formula).map((lados) => ({ lados, tipo: f.tipo })));
+    if (precisaDados.length && !pedido.faces) return { ok: false, erro: "Role os dados da magia na mesa.", precisaDados };
+    const faces = pedido.faces ?? [];
+    if (faces.length !== precisaDados.length || faces.some((f, i) => !Number.isInteger(f) || f < 1 || f > precisaDados[i].lados)) return { ok: false, erro: "Os dados da magia não conferem." };
+    const sorte = rngDeFaces(faces.map((value, i) => ({ value, sides: precisaDados[i].lados })));
+    const resolution = prepareSpellCastResolution(magiaResolvida, sorte, vertenteLevel);
+    const avulsas = escolhaAplicada.rolagens.map((r) => `${r.rotulo}: ${rollDamageFormula(r.formula, sorte)} (${r.formula})`);
+    const attackRoll = resolution.attackProfile.isAttack ? rollSpellAttack({ spell: magiaResolvida, character: ficha, vertenteLevel, dado: precisaDados.at(-1)?.tipo === "ataque" ? faces.at(-1) : undefined }) : null;
     await updateCharacterSheetPayload(pedido.characterId, cast.character);
     const temporariaConsumida = (cast.manaTemporariaBefore ?? 0) - (cast.manaTemporariaAfter ?? 0);
     const longa = spell.descricao_longa?.trim() ?? "";
@@ -245,7 +252,7 @@ export async function conjurarMagiaChatAction(pedido: Pedido): Promise<Resultado
         alcance: spell.estatisticas.alcanceTexto ?? null, area: spell.estatisticas.areaTexto ?? null,
         duracao: spell.estatisticas.duracaoTexto ?? null, preRequisito: spell.estatisticas.preRequisito ?? null,
         conjuracaoTexto: spell.estatisticas.custo_pa === 0 ? spell.estatisticas.conjuracaoTexto ?? null : null,
-        escolhas: escolhaAplicada.rotulos, manaPaga: custoManaEscolhido ?? spell.estatisticas.custo_mana, resolucao: resolution.resolucao,
+        escolhas: [...escolhaAplicada.rotulos, ...avulsas], manaPaga: custoManaEscolhido ?? spell.estatisticas.custo_mana, resolucao: resolution.resolucao,
         usaReacao: spell.estatisticas.usa_reacao, paCost: spell.estatisticas.custo_pa, paBefore: cast.paBefore,
         paAfter: cast.paAfter, manaCost: custoManaEscolhido ?? spell.estatisticas.custo_mana, manaCostUnknown: false,
         manaBefore: cast.manaBefore ?? null, manaAfter: cast.manaAfter ?? null, manaTemporariaConsumida: temporariaConsumida,

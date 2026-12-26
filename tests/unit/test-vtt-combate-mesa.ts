@@ -22,7 +22,7 @@ const cheio = (armas: number, magias: number, itens: number): Arsenal => ({
   atributos: [], pericias: [], magista: false, defesas: [],
   armas: Array.from({ length: armas }, (_, i) => o(`a${i}`)), desarmado: o("mao", { corpoACorpo: true, cabeA: (m) => m <= 1 }),
   magias: Array.from({ length: magias }, (_, i) => o(`m${i}`, { categoria: "conjurar" })),
-  acessoRapido: Array.from({ length: itens }, (_, i) => o(`i${i}`, { categoria: "item" })), mochila: [], vertentes: "",
+  acessoRapido: Array.from({ length: itens }, (_, i) => o(`i${i}`, { categoria: "item" })), mochila: [], vertentes: "", noChao: [], paraSacar: { rapido: [], mochila: [] }, recargas: [],
 });
 const nomes = (l: readonly Opcao[]) => l.map((x) => x.chave).join(" ");
 igual("três armas, duas magias e um item", nomes(atalhosDaBarra(cheio(5, 5, 5))), "a0 a1 a2 m0 m1 i0");
@@ -52,7 +52,7 @@ const inst = (id: string, estado: string, quantidade = 1) => ({ id, itemSlug: "g
 const ficha = { ...createInitialCharacter(null, "Teste"), inventario: [inst("x", "acesso_rapido", 2), inst("y", "mochila"), inst("z", "abrigo"), inst("w", "acesso_rapido", 0)] } as unknown as Character;
 const deFicha = montarArsenal(ficha, { items: [granada], spells: [], combatActions: [], regras: null } as unknown as Catalogos);
 igual("Acesso Rápido e Mochila separados, sem o Abrigo nem o que acabou", [nomes(deFicha.acessoRapido), nomes(deFicha.mochila)], ["item:x", "item:y"]);
-igual("a granada mostra custo e alcance", [deFicha.acessoRapido[0].pa, deFicha.acessoRapido[0].alcance, deFicha.acessoRapido[0].cabeA(10), deFicha.acessoRapido[0].cabeA(11)], [2, "10 m", true, false]);
+igual("a granada soma o saque ao uso e mostra o alcance", [deFicha.acessoRapido[0].pa, deFicha.acessoRapido[0].alcance, deFicha.acessoRapido[0].cabeA(10), deFicha.acessoRapido[0].cabeA(11)], [3, "10 m", true, false]);
 igual("sem arma, sobra o ataque desarmado", [deFicha.armas.length, deFicha.desarmado.nome], [0, "Desarmado"]);
 
 // ── Linha do caminho ──
@@ -92,6 +92,7 @@ async function fila() {
   servidor = { estado: gastar(servidor.estado!), revisao: servidor.revisao + 1 };
   await f.conferir();
   igual("conferir alcança o servidor", gasto(tela), 3);
+  igual("a revisão diz até onde a tela foi", f.revisao() > 0, true);
   let chegou = false;
   f.pedir(gastar, async () => { chegou = true; return { ok: true, guardada: servidor }; });
   f.receber({ estado: null, revisao: 9 });

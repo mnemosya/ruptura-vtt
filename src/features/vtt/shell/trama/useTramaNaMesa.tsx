@@ -22,6 +22,7 @@ import type { LigacaoMapa, PontoDoMapa } from "../../dominio/trama";
 import { naoEspera, precisaDoNarrador } from "../../dominio/tramaSessao";
 import type { OlharDaTrama } from "../../dominio/tramaNoMapa";
 import { paraMundo, type PortaNoMapa, type Segmento } from "../../dominio/visao";
+import { type Dispositivo } from "../../combate/efeitos";
 import { CamadaDoJogador } from "./CamadaDoJogador";
 import { CamadaDoNarrador } from "./CamadaDoNarrador";
 import { FaixaDaTarefa, type CoisaDoMapa } from "./NoMapa";
@@ -73,7 +74,7 @@ export function meioDoToken(t: Pick<TokenApresentacao, "pos" | "offset" | "taman
   return { q: t.pos.q + t.offset.q + c.q, r: t.pos.r + t.offset.r + c.r };
 }
 
-export function useTramaNaMesa(m: Omit<MesaDaTrama, "rosto">): { camada: ReactNode; aberta: boolean; alternar: () => void; emSessao: ReadonlySet<string> } {
+export function useTramaNaMesa(m: Omit<MesaDaTrama, "rosto">): { camada: ReactNode; aberta: boolean; alternar: () => void; emSessao: ReadonlySet<string>; /** O que a Trama liga no mapa, para a Sonda achar. Só na tela do narrador. */ dispositivos: readonly Dispositivo[] } {
   const { tokens, onErro, dono, narrador } = m;
   const porId = useMemo(() => new Map(tokens.map((t) => [t.id, t])), [tokens]);
   const rosto = useCallback<MesaDaTrama["rosto"]>((token, s) => {
@@ -161,6 +162,22 @@ export function useTramaNaMesa(m: Omit<MesaDaTrama, "rosto">): { camada: ReactNo
     return l.k === "camera" ? { ponto: l.p } : null;
   }, [m.portas, luz, planta]);
 
+  const { tramas } = dados;
+  const dispositivos = useMemo<Dispositivo[]>(() => {
+    const por = new Map<string, Dispositivo>(), luz = (acesa?: boolean) => (acesa ? "acesa" : "apagada");
+    for (const t of tramas) for (const [id, e] of Object.entries(t.malha.els)) {
+      if (e.t === "ent" && e.ponto) por.set(`${t.id}:${id}`, { id: `${t.id}:${id}`, tipo: "terminal", nome: e.n || "Terminal", estado: "ligado", c: e.ponto, sensor: false });
+      for (const l of e.liga ?? []) {
+        const s = estadoDe(l), chave = chaveDaLigacao(l);
+        if (!s || l.k === "token") continue;
+        por.set(chave, l.k === "camera" ? { id: chave, tipo: "camera", nome: l.n || "Câmera", estado: "gravando", c: s.ponto, sensor: true }
+          : l.k === "porta" ? { id: chave, tipo: "trava", nome: "Trava da porta", estado: s.porta === "secreta" ? "fechada" : s.porta ?? "fechada", c: s.ponto, sensor: false }
+            : { id: chave, tipo: "luz", nome: "Luz", estado: luz(s.acesa), c: s.ponto, sensor: false });
+      }
+    }
+    return [...por.values()];
+  }, [tramas, estadoDe, chaveDaLigacao]);
+
   const camada = !m.sceneId ? null : (
     <div className="tm" data-camada-trama="">
       {narrador && (
@@ -183,5 +200,5 @@ export function useTramaNaMesa(m: Omit<MesaDaTrama, "rosto">): { camada: ReactNo
   }))));
   useEffect(() => { publicarSessoesDaTrama(JSON.parse(naFicha)); }, [naFicha]);
   useEffect(() => () => publicarSessoesDaTrama({}), []);
-  return { camada, aberta: aberta && narrador, alternar, emSessao };
+  return { camada, aberta: aberta && narrador, alternar, emSessao, dispositivos };
 }

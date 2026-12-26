@@ -562,7 +562,7 @@ export function validarPayloadArrasto(bruto: unknown, esperado: { campaignId: st
 }
 
 /** `troca`: mudou um ataque em andamento, que mora nos registros da mesa e não na trilha. */
-export interface AvisoDoCombate { sceneId: string; troca: boolean }
+export interface AvisoDoCombate { sceneId: string; troca: boolean; /** Até onde o combate de quem avisou já foi. */ revisao?: number }
 
 function nomeCanalMovimento(campaignId: string): string {
   return `campaign:${campaignId}:vtt:movimento`;
@@ -623,7 +623,7 @@ export function subscribeToVttTokenMovement(params: {
     })
     .on("broadcast", { event: "combate" }, (payload) => {
       const e = payload.payload as Partial<AvisoDoCombate> | null;
-      if (typeof e?.sceneId === "string") params.onCombate?.({ sceneId: e.sceneId, troca: e.troca === true });
+      if (typeof e?.sceneId === "string") params.onCombate?.({ sceneId: e.sceneId, troca: e.troca === true, revisao: typeof e.revisao === "number" ? e.revisao : undefined });
     })
     .subscribe();
 

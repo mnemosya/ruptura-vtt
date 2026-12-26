@@ -26,6 +26,9 @@
  * do que o cliente manda é confiado sem reconferir.
  */
 
+import { gravar } from "../../acoes/combateServidor";
+import { aplicarComando } from "../../combate/modelo";
+import { extrasDe } from "../../combate/troca";
 import { distanciaTokens } from "./distanciaTokens";
 import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import { danoDosDisparos, efeitoDaRajada, perfilDaRajada } from "@/lib/character/rajada";
@@ -269,6 +272,8 @@ export async function resolverDanoAction(params: {
   regiao: BodyRegion | null;
   /** Faces roladas na mesa 3D pelo atacante (já com o dado extra do crítico). */
   dados?: number[];
+  /** O d4 de cada magia que mexe no dano deste golpe. */
+  extras?: number[];
 }): Promise<ResultadoPainel<TableLogEntry>> {
   const v = await exigirAcessoPainel(params.campaignId);
   if (!v.ok) return { ok: false, erro: v.erro };
@@ -285,8 +290,8 @@ export async function resolverDanoAction(params: {
     if (margem == null) return { ok: false, erro: "A defesa ainda não foi registrada." };
     const faixa = resolveMarginBand(margem);
     const { regiao } = params;
-    const noEscudo = p.troca === true && p.bloqueou === true;
-    if (noEscudo ? regiao !== null : faixa.band === "miss") return { ok: false, erro: noEscudo ? "O escudo segurou este ataque." : "O ataque errou." };
+    const naCobertura = p.troca === true && !!p.naCobertura, noEscudo = p.troca === true && (p.bloqueou === true || naCobertura);
+    if (noEscudo ? regiao !== null : faixa.band === "miss") return { ok: false, erro: naCobertura ? "A cobertura segurou este ataque." : noEscudo ? "O escudo segurou este ataque." : "O ataque errou." };
     if (!noEscudo && (!regiao || !faixa.allowedRegions.includes(regiao))) {
       return { ok: false, erro: regiao ? `A margem ${margem} não libera ${BODY_REGION_LABELS[regiao]}.` : "Escolha a Região." };
     }
@@ -316,6 +321,9 @@ export async function resolverDanoAction(params: {
       bruto = fixo ?? rollDamageFormula(formula);
       ajuste = critico ? rollExtraMarginDie(formula) ?? 0 : fixoDaMargem;
     }
+    const extras = extrasDe(p), facesExtras = extras.map((_, i) => Math.trunc(params.extras?.[i] ?? 0));
+    if (facesExtras.some((d) => !(d >= 1 && d <= 4))) return { ok: false, erro: `Role ${extras.length}d4 de ${extras.map((x) => x.nome).join(" e ")} na mesa.` };
+    bruto = Math.max(0, bruto + extras.reduce((t, x, i) => t + x.sinal * facesExtras[i] + x.mod, 0));
     const dano = Math.max(0, bruto + ajuste);
 
     const [atacante, trilha] = await Promise.all([
@@ -325,6 +333,9 @@ export async function resolverDanoAction(params: {
     if (!(await travarPasso(params.campaignId, workflowId, "dano_rolado", entrada.id, { dano, regiao }))) {
       return { ok: false, erro: "O dano já foi rolado." };
     }
+    // Uma vez por rodada: o Revestimento já deu o que tinha a dar.
+    const usados = extras.flatMap((x) => (x.efeitoId ? [x.efeitoId] : [])), cena = txt(p, "sceneId");
+    if (usados.length && cena) await gravar(cena, (e) => usados.reduce((x, efeitoId) => aplicarComando(x, { t: "mudarEfeito", efeitoId, mudar: { usadoEm: x.rodada } }), e)).catch(() => null);
     const nova = await addLog({
       campaignId: params.campaignId,
       characterId: txt(p, "atacanteCharacterId") ?? undefined,
@@ -336,6 +347,7 @@ export async function resolverDanoAction(params: {
         ...(regiao ? { regiao, regiaoRotulo: BODY_REGION_LABELS[regiao] } : {}),
         danoBrutoRolado: bruto,
         dadosDano: facesDano,
+        ...(extras.length ? { dadosExtras: facesExtras } : {}),
         ajusteMargem: ajuste,
         dano,
         danoTipo: txt(p, "subtipoDano") ?? txt(p, "tipoDano"),

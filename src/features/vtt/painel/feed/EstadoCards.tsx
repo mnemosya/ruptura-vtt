@@ -31,6 +31,7 @@ import { cabecalhoDe } from "./CabecalhoPersonagem";
 const ROTULO_FASE: Record<FaseColapso, string> = {
   iniciado: "Colapso iniciado",
   avancado: "Colapso avançando",
+  resistiu: "Teste de Colapso",
   estabilizado: "Colapso estabilizado",
   retomado: "Colapso retomado",
   encerrado: "Colapso encerrado",
@@ -40,6 +41,7 @@ const ROTULO_FASE: Record<FaseColapso, string> = {
 const ESTADO_FASE: Record<FaseColapso, string> = {
   iniciado: "Em queda",
   avancado: "Em queda",
+  resistiu: "Resistiu",
   estabilizado: "Estabilizado",
   retomado: "Em queda",
   encerrado: "Encerrado",

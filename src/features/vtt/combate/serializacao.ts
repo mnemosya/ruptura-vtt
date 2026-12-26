@@ -7,6 +7,8 @@
  * invalida o combate inteiro (meio elenco mentiria na mesa).
  */
 
+import { estadoDeJson, resultadoDeJson } from "./estado";
+import { efeitoDeJson, type Efeito } from "./efeitos";
 import { DEFESAS_PREFERIDAS, DESLOC_PADRAO, type DefesaPreferida, type EstadoTrilha, type Janela, type Lado, type ModoCena, type Participante } from "./modelo";
 
 const LADOS: readonly string[] = ["pj", "pn"];
@@ -39,7 +41,7 @@ export function participanteDeJson(bruto: unknown, agindoId: string | null = nul
     mov: ehObjeto(m) ? {
       vezes: inteiro(m.vezes) ?? 0, sobra: inteiro(m.sobra) ?? 0, total: inteiro(m.total) ?? 0, forma: m.forma === "correr" ? "correr" : "andar",
     } : null,
-    correu: bruto.correu === true,
+    correu: bruto.correu === true, andou: inteiro(bruto.andou) ?? 0, estado: estadoDeJson(bruto.estado),
   };
 }
 
@@ -64,6 +66,8 @@ export function trilhaDeJson(bruto: unknown): EstadoTrilha | null {
     ladoSurpresa: modo === "combate" ? null : umDe<Lado>(bruto.ladoSurpresa, LADOS),
     defesaAutomatica: bruto.defesaAutomatica !== false,
     liberacaoAutomatica: bruto.liberacaoAutomatica === true,
+    efeitos: (Array.isArray(bruto.efeitos) ? bruto.efeitos : []).map(efeitoDeJson).filter((e): e is Efeito => !!e),
+    fim: Array.isArray(bruto.fim) ? bruto.fim.flatMap(resultadoDeJson) : null,
   };
 }
 
@@ -77,7 +81,8 @@ export function trilhaParaJson(e: EstadoTrilha): Record<string, unknown> {
       agiuEm: [...p.agiuEm], fragmentouEm: p.fragmentouEm, encerrou: p.encerrou, incapaz: p.incapaz ? { motivo: p.incapaz.motivo } : null,
       aberto: p.aberto, reacoesTotal: p.reacoesTotal, reacoesGastas: p.reacoesGastas,
       defesaPreferida: p.defesaPreferida, desloc: p.desloc,
-      mov: p.mov && { vezes: p.mov.vezes, sobra: p.mov.sobra, total: p.mov.total, forma: p.mov.forma }, correu: p.correu,
+      mov: p.mov && { vezes: p.mov.vezes, sobra: p.mov.sobra, total: p.mov.total, forma: p.mov.forma }, correu: p.correu, andou: p.andou, estado: { ...p.estado },
     })),
+    efeitos: e.efeitos.map((x) => ({ ...x })), fim: e.fim && e.fim.map((x) => ({ ...x })),
   };
 }

@@ -15,10 +15,10 @@ export const estiloVar = (v: Record<`--${string}`, string>) => v as CSSPropertie
 export const fundo = (url: string): CSSProperties => ({ backgroundImage: `url(${JSON.stringify(url)})` });
 
 /** Custo: um losango por PA e a Mana ao lado. Zero vira "Livre"; `null` = custa outra coisa. */
-export function Custo({ pa, mana, falta }: { pa: number | null; mana?: number | null; falta?: boolean }) {
+export function Custo({ pa, mana, falta, reacao }: { pa: number | null; mana?: number | null; falta?: boolean; reacao?: boolean }) {
   return (
     <span className={falta ? "ct fal" : "ct"}>
-      {pa !== null && (pa > 0 ? <>{Array.from({ length: pa }, (_, i) => <i key={i} />)}<em>PA</em></> : <em>Livre</em>)}
+      {reacao ? <em>1 Reação</em> : pa !== null && (pa > 0 ? <>{Array.from({ length: pa }, (_, i) => <i key={i} />)}<em>PA</em></> : <em>Livre</em>)}
       {!!mana && <span className="r mnc">{mana} <em>Mana</em></span>}
     </span>
   );

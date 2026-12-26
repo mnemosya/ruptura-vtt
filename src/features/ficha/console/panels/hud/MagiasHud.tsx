@@ -16,6 +16,7 @@
  * Cor de vertente = a paleta canônica do VTT, não a do protótipo.
  */
 
+import { getVertenteCd } from "@/lib/character";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
 import { createPortal } from "react-dom";
@@ -125,8 +126,8 @@ export interface PropsMagiasHud {
   vazio?: string;
 }
 
-/** CD = 6 + nível — nunca 5 + nível (regra do VTT, `getVertenteCd`). */
-const cdDe = (n: number | null | undefined) => (n == null ? null : 6 + n);
+/** CD = 6 + 2 × nível (`getVertenteCd`). */
+const cdDe = (n: number | null | undefined) => (n == null ? null : getVertenteCd(n));
 
 /* ── primitivas ── */
 const Pips = ({ n, c, max = 5 }: { n: number; c: string; max?: number }) => (

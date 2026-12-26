@@ -37,7 +37,7 @@ export async function lerEntrada(campaignId: string, logId: string): Promise<Tab
 }
 
 /** Trava do passo. `false` = já resolvido por outra chamada. */
-export async function travarPasso(campaignId: string, workflowId: string, passo: string, logId: string, resultado: P): Promise<boolean> {
+export async function travarPasso(campaignId: string, workflowId: string, passo: string, logId: string | null, resultado: P): Promise<boolean> {
   const client = await getScopedTableClient();
   const usuario = await getCurrentUser();
   const { error } = await client.from(TABELA_PASSOS).insert({
@@ -48,7 +48,7 @@ export async function travarPasso(campaignId: string, workflowId: string, passo:
   throw new Error(error.message);
 }
 
-const PERICIA_COM_ACENTO: Record<string, string> = { balistica: "Balística", precisao: "Precisão" };
+const PERICIA_COM_ACENTO: Record<string, string> = { balistica: "Balística", precisao: "Precisão", percepcao: "Percepção", logica: "Lógica", robotica: "Robótica", influencia: "Influência", intimidacao: "Intimidação" };
 export const nomePericia = (id: string) => PERICIA_COM_ACENTO[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 
 /** O que soma ao dado, para o cartão mostrar a conta inteira. */

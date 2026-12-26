@@ -383,7 +383,7 @@ export interface CartaoEfeito extends CartaoComum {
  * mostra em que segmento ela está. Antes todos caíam em `CartaoEfeito`
  * com `acao: "dano"` forçado, e os cinco saíam com a mesma cara.
  */
-export type FaseColapso = "iniciado" | "avancado" | "estabilizado" | "retomado" | "encerrado" | "desfecho";
+export type FaseColapso = "iniciado" | "avancado" | "resistiu" | "estabilizado" | "retomado" | "encerrado" | "desfecho";
 
 export interface CartaoColapso extends CartaoComum {
   kind: "colapso";
@@ -610,6 +610,11 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   attack_damage_snapshot: "o que o dano mudou na ficha, para o Desfazer — só do narrador",
   attack_damage_undone: "dano desfeito ou reaplicado — atualiza o card do ataque",
   attack_defense_proposed: "defesa automática ainda não liberada — só do narrador, aparece na faixa do combate",
+  attack_wound: "Ferimento escolhido num Dano Massivo — a faixa do combate mostra e a ficha guarda",
+  magia_passo: "andamento de uma conjuração — a faixa do combate mostra; o cartão é o spell_cast",
+  prova_passo: "andamento de um teste do combate — a faixa do combate mostra",
+  prova_snapshot: "o que a ação mudou na ficha, para o Desfazer — só do narrador",
+  magia_snapshot: "o que a magia mudou na ficha, para o Desfazer — só do narrador",
   attack_cancelled: "ataque cancelado antes da defesa — tira o card do feed",
 };
 
@@ -1158,6 +1163,7 @@ function projetarEfeito(entry: TableLogEntry): CartaoFeed {
 const FASE_COLAPSO: Record<string, FaseColapso> = {
   collapse_started: "iniciado",
   collapse_advanced: "avancado",
+  collapse_held: "resistiu",
   collapse_stabilized: "estabilizado",
   collapse_resumed: "retomado",
   collapse_ended: "encerrado",
@@ -1370,6 +1376,7 @@ export const PROJETORES: Record<string, Projetor> = {
   scene_effect_expired: projetarEfeito,
   collapse_started: projetarColapso,
   collapse_advanced: projetarColapso,
+  collapse_held: projetarColapso,
   collapse_stabilized: projetarColapso,
   collapse_resumed: projetarColapso,
   collapse_ended: projetarColapso,

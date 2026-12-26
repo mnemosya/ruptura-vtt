@@ -40,6 +40,7 @@ export function criarFilaDoCombate(saida: {
 
   return {
     atual,
+    revisao: () => guardada.revisao,
     ocupada: () => pendentes.length > 0 || agora() - confirmadoEm < 1500,
     /** O que veio de fora: leitura da cena, tempo real, outra janela. */
     receber(g: Guardada, outraCena = false) {

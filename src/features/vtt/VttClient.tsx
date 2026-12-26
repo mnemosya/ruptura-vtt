@@ -23,6 +23,7 @@ import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGes
 import { type Hex, type TamanhoCriatura, hexDistancia, hexKey, hexNoRaio, hexIguais, hexParaPixel, centroDaGrade, panParaCentralizar } from "@/lib/vtt/hex";
 import { type ObjetoCena } from "./dados/cenaDemo";
 import { buscarCatalogos } from "./painel/janelas/ConsoleNoVtt";
+import type { ObjetoDaCena } from "./combate/cobertura";
 import { trilhaDeJson } from "./combate/serializacao";
 import { JanelaDoCombate } from "./combate/JanelaDoCombate";
 import { criarFilaDoCombate } from "./combate/fila";
@@ -30,6 +31,9 @@ import type { CanalDaTroca } from "./combate/useTroca";
 import { planejarCaminho } from "./combate/caminho";
 import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
 import { type EstadoTrilha, type FormaDeMover, custoDeMover, saldoDePa } from "./combate/modelo";
+import { linhasDaBarreira } from "./combate/efeitos";
+import { BARREIRA } from "./combate/magias";
+import type { ParedeCena } from "./dominio/paredes";
 import { guardarUltimoCombate, ultimoCombate, useCombate } from "./combate/useCombate";
 import {
   type Comando, type EstadoHistorico, type FerramentaId,
@@ -1320,7 +1324,11 @@ export function VttClient({
   // `vtt_tokens_select`, migration 0065: `visivel or is_campaign_owner`)
   // — uma linha oculta nem chega em `estadoCena.tokens` pra um jogador,
   // então não há filtro de visibilidade a refazer aqui.
-  const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null, estadoCena?.inicial ?? null);
+  // A Barreira barra o passo e a vista enquanto a magia vale.
+  const linhasDeBarreira = JSON.stringify((trilha?.efeitos ?? []).flatMap((e) => (e.magia === BARREIRA && e.lugar ? [{ id: `magia:${e.id}`, pontos: linhasDaBarreira(e.lugar) }] : [])));
+  const paredesMagicas = useMemo<ParedeCena[]>(() => (JSON.parse(linhasDeBarreira) as { id: string; pontos: PontoAxial[] }[]).filter((b) => b.pontos.length > 1)
+    .map((b) => ({ ...b, sceneId: "", tipo: "parede", bloqueiaMovimento: true, revision: 0 })), [linhasDeBarreira]);
+  const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null, estadoCena?.inicial ?? null, paredesMagicas);
   const mudarClima = useCallback((campos: Partial<ClimaDaCena>) => {
     const a = atmosferaRef.current;
     void gravarAtmosferaRef.current({ ...a, clima: { ...a.clima, ...campos } }).then((ok) => { if (!ok) setErroAcao("Não foi possível salvar o clima da cena."); });
@@ -1354,8 +1362,8 @@ export function VttClient({
     [estadoCena?.objetos, atmosfera.opacos],
   );
   const segmentosVisao = useMemo(
-    () => [...segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas), ...bordasOpacas],
-    [paredesCena.paredes, paredesCena.aberturas, bordasOpacas],
+    () => [...segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas), ...segmentosQueTapam(paredesMagicas), ...bordasOpacas],
+    [paredesCena.paredes, paredesCena.aberturas, paredesMagicas, bordasOpacas],
   );
   // Fumaça e névoa: o que está no ar e quanto cada token enxerga nelas.
   const areasNoAr = useAreasNoAr(estadoCena?.areas, estadoCena?.tokens, atmosfera.efeitos, usaGrade);
@@ -1712,6 +1720,15 @@ export function VttClient({
     objetos: objetosDesenhaveis,
     tokens: tokensApresentacao,
   }), [tokensApresentacao, objetosDesenhaveis, estadoCena?.cena.nome, estadoCena?.cena.largura, estadoCena?.cena.altura]);
+
+  /** O que dá cobertura no combate: só objeto com grau e ainda de pé. O Total é decisão do narrador na hora da defesa. */
+  const objetosDoCombate = useMemo<ObjetoDaCena[]>(
+    () => (estadoCena?.objetos ?? []).filter((o) => o.visivel && o.grauCobertura && o.pd !== 0 && !(o.preset === "porta" && !o.bloqueiaMovimento)).map((o) => ({
+      id: o.id, nome: o.nome, pd: o.pd, grande: o.celulas.length > 1, grau: o.grauCobertura === "parcial" ? 1 : 2,
+      pontos: o.celulas.map((c) => ({ q: c.q + (o.deslocamento?.q ?? 0), r: c.r + (o.deslocamento?.r ?? 0) })),
+    })),
+    [estadoCena?.objetos],
+  );
 
   /** Terreno PINTADO pelo narrador, cru — uma das fontes do mapa tático. */
   const terrenoPintado: MapaTerreno = useMemo(
@@ -2211,7 +2228,8 @@ export function VttClient({
     const t = setTimeout(() => {
       conferencias.current.delete(t);
       if (estadoCenaRef.current?.cena.id !== e.sceneId) return;
-      if (trilhaChegouRef.current < desde) void filaCombate.conferir();
+      // Só o relógio não basta: duas mudanças em menos de 1 s, e a primeira passaria pela segunda.
+      if (trilhaChegouRef.current < desde || (e.revisao ?? 0) > filaCombate.revisao()) void filaCombate.conferir();
       if (e.troca) canalDaTroca.conferir();
     }, 700);
     conferencias.current.add(t);
@@ -2228,7 +2246,7 @@ export function VttClient({
     avisarCombateRef.current = (troca) => {
       const sceneId = estadoCenaRef.current?.cena.id;
       if (!sceneId) return;
-      publicarCombate({ sceneId, troca });
+      publicarCombate({ sceneId, troca, ...(troca ? {} : { revisao: filaCombate.revisao() }) });
       // Um ataque gasta PA no servidor: quem atacou também confere.
       if (troca) conferirCombate({ sceneId, troca: false });
     };
@@ -2239,7 +2257,7 @@ export function VttClient({
       canalDeDados.publicar = () => {};
       avisarCombateRef.current = () => {};
     };
-  }, [campaignId, receberMovimentoRemoto, receberArrastoRemoto, canalDeDados, conferirCombate]);
+  }, [campaignId, receberMovimentoRemoto, receberArrastoRemoto, canalDeDados, conferirCombate, filaCombate]);
 
   /**
    * Aplica uma linha de ÁREA no estado local. Idempotente por REVISÃO:
@@ -2757,7 +2775,7 @@ export function VttClient({
     const mov = prepararMovimentoDeToken(tokenId, rota, offset, trajeto);
     if (!mov) return;
     // No combate, andar gasta PA junto. Recusado, os PA voltam.
-    const metros = forma === "manobrar" || forma === "saltar" ? rota.distanciaTotal : rota.custoTotal;
+    const metros = forma === "manobrar" || forma === "saltar" || forma === "magia" ? rota.distanciaTotal : rota.custoTotal;
     const gasto = fazerNoCombate({ t: "mover", id: tokenId, metros, forma });
     // Dispara na hora — otimista, sem esperar o servidor.
     void mov.executar(encaixe).then((ok) => { if (!ok) void gasto?.desfazer(); });
@@ -8007,6 +8025,7 @@ export function VttClient({
         acima dos três. */}
     <div
       className="rv-mesa"
+      data-em-combate={trilha ? "" : undefined}
       data-barra-do-turno={barraDoTurno ? (ferramentasNoTurno && !faixaAcima ? "aberta" : "fechada") : undefined}
       data-enquadrando={cenaVisivelId !== cenaIdCamera}
       /* A aparência da GRADE é da cena (0122) e chega ao SVG por
@@ -8757,7 +8776,7 @@ export function VttClient({
           <MesaDeCombate canal={canalDaTroca} campaignId={campaignId} sceneId={estadoCena?.cena.id ?? null} podeComandar={podeMoverToken} pedidoDeAtaque={pedidoDeAtaque} marcado={targets.meus.length === 1 ? targets.meus[0] : null} trilha={trilha} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao}
             alvo={alvoDoMenu} onAlvo={trocarAlvoDoMenu} buscarCatalogos={buscarCatalogos}
             ferramentas={ferramentasNoTurno} onFerramentas={() => setFerramentasNoTurno((v) => !v)} onMenu={abrirMenuPor}
-            comandar={combate.comandar} voltarPara={combate.voltarPara}
+            comandar={combate.comandar} pelaFicha={combate.pelaFicha} voltarPara={combate.voltarPara}
             onUsar={(id, o, alvoId) => {
               const t = tokenPorId.get(id);
               if (alvoId && !targets.meus.includes(alvoId)) void targets.alternar(alvoId);
@@ -8765,7 +8784,15 @@ export function VttClient({
             }}
             onFocar={focarToken} onMenuDoToken={(id, clientX, clientY) => { const t = tokenPorId.get(id); if (t) setMenuContextual({ clientX, clientY, tokenId: id, hex: t.pos }); }} onErro={setErroAcao}
             naTela={(p) => mundoParaTela(axialParaMundo(p, TAM))} paraPonto={paraHex} lugarDe={lugarDoToken} metrosAte={metrosDoToken}
-            planejar={planejarNoCombate} mover={(id, c, forma) => onSoltarToken(id, c.rota, c.offset, undefined, c.trajeto, forma)} />
+            planejar={planejarNoCombate} mover={(id, c, forma) => onSoltarToken(id, c.rota, c.offset, undefined, c.trajeto, forma)}
+            empurrar={(id, c) => {
+              const mov = prepararMovimentoDeToken(id, c.rota, c.offset, c.trajeto);
+              if (!mov) return;
+              void mov.executar();
+              executarComando({ rotulo: mov.rotulo, autorId: usuarioId ?? "", executar: async () => { await mov.executar(); }, desfazer: mov.desfazer });
+            }}
+            objetos={objetosDoCombate} segmentos={segmentosVisao} portas={portasCena} usarPorta={(id, estado) => { void usarPorta(id, estado).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "A porta não mudou."); }); }}
+            dispositivos={tramaNaMesa.dispositivos} onAviso={setAvisoPalco} />
         )}
 
         {ferramenta === "rodadas" && ehNarrador && (
