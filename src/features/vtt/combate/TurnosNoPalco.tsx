@@ -23,22 +23,29 @@ export function LinhaDaRodada({ trilha, narrador, onAvancar, onVoltar }: {
   const tregua = trilha.modo === "tregua";
   return (
     <div className="lnv" data-testid="combate-rodada">
-      <span className="rn">Rodada<b>{trilha.rodada}</b></span>
-      <i className="sp" />
-      <span className={lentos && !tregua ? "jn l" : "jn"} data-testid="combate-janela">
-        {tregua ? "Trégua" : trilha.modo === "emboscada" ? "Emboscada" : lentos ? "Turnos Lentos" : "Turnos Rápidos"}
-      </span>
-      {narrador && !tregua && (
-        <button type="button" className="u bt" onClick={onAvancar} data-testid="combate-avancar">
-          {/* A emboscada é uma rodada só de até 2 PA: não há lentos. */}
-          {lentos || trilha.modo === "emboscada" ? `Rodada ${trilha.rodada + 1}` : "Passar para os lentos"}
-          <ChevronRight size={12} strokeWidth={2.4} aria-hidden="true" />
-        </button>
-      )}
-      {narrador && onVoltar && (
-        <button type="button" className="u jf-mini" onClick={onVoltar} aria-label="Voltar" data-testid="combate-voltar">
-          <Undo2 size={15} aria-hidden="true" />
-        </button>
+      <div className="lnj">
+        <span className="rn">Rodada<b>{trilha.rodada}</b></span>
+        <i className="sp" />
+        <span className={lentos && !tregua ? "jn l" : "jn"} data-testid="combate-janela">
+          {tregua ? "Trégua" : trilha.modo === "emboscada" ? "Emboscada" : lentos ? "Turnos Lentos" : "Turnos Rápidos"}
+        </span>
+      </div>
+      {/* Sem largura ao lado das abas, só os botões descem para a segunda linha. */}
+      {narrador && (!tregua || onVoltar) && (
+        <div className="lnj">
+          {!tregua && (
+            <button type="button" className="u bt" onClick={onAvancar} data-testid="combate-avancar">
+              {/* A emboscada é uma rodada só de até 2 PA: não há lentos. */}
+              {lentos || trilha.modo === "emboscada" ? `Rodada ${trilha.rodada + 1}` : "Passar para os lentos"}
+              <ChevronRight size={12} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          )}
+          {onVoltar && (
+            <button type="button" className="u jf-mini" onClick={onVoltar} aria-label="Voltar" data-testid="combate-voltar">
+              <Undo2 size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
