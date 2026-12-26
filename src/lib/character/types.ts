@@ -372,8 +372,12 @@ export interface Character {
     tipo: string;
     indice: number;
     danoPsiquico: number;
+    /** A Válvula de Escape tirou 1 deste dano. */
+    valvula?: true;
     criadoEm: string;
   };
+  /** Válvula de Escape: já usada nesta cena. Volta no fim da cena ou em qualquer descanso. */
+  valvula_de_escape_usada?: boolean;
   /**
    * Colapso (checkpoint v0.38, PRD 10.7; teste/avanço/desfecho
    * automáticos de fim de rodada no v0.51) — dispara quando PV ou PE

@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { BatteryCharging, Bomb, Crosshair, Expand, EyeOff, Minus, Plus, Scale, ShieldPlus, Split, Timer, Zap, type LucideIcon } from "lucide-react";
+import { BatteryCharging, Bomb, Expand, EyeOff, Minus, Plus, Scale, ShieldPlus, Split, Timer, Zap, type LucideIcon } from "lucide-react";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
 import { useDicaPortal } from "@/features/vtt/painel/ui/DicaPortal";
 import { JanelaFicha } from "./JanelaFicha";
 
 const ICONE: Record<string, LucideIcon> = {
   "Surto de Energia": BatteryCharging,
-  "Surto de Foco": Crosshair,
   "Surto de Desequilíbrio": Scale,
   "Surto de Impacto": Bomb,
   "Surto de Urgência": Timer,

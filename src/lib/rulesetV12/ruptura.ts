@@ -50,15 +50,15 @@ export const MARCAS_RUPTURA: MarcaRuptura[] = [
   },
   {
     id: "pelicula_arcana", nome: "Película Arcana", familia: "resistencia",
-    resumo: "Surto de Proteção: 1d8 + 2 × Sobrecarga atual em PV temporários.",
-    texto: "Você adquire o Surto de Proteção (1 Sobrecarga). Quando estiver prestes a sofrer dano aos PV, pode utilizá-lo mesmo fora do seu turno, após determinar o dano e antes de aplicá-lo. Receba PV temporários iguais a 1d8 + o dobro de sua Sobrecarga atual, incluindo o ponto recebido por este Surto. Eles absorvem o dano normalmente, não se acumulam e desaparecem ao final da cena.",
+    resumo: "Surto de Proteção: 2d4 de PV temporários.",
+    texto: "Você adquire o Surto de Proteção (1 Sobrecarga). Quando estiver prestes a sofrer dano aos PV, pode utilizá-lo mesmo fora do seu turno, após o dano ser determinado, mas antes de aplicá-lo. Receba PV temporários iguais a 2d4.",
     emJogo: "Use o Surto de Proteção antes de aplicar dano aos PV.",
   },
   {
     id: "valvula_de_escape", nome: "Válvula de Escape", familia: "resistencia", selo: "1× por cena",
-    resumo: "1×/cena: −1d4 no dano psíquico da Sobrecarga.",
-    texto: "Seu conduto encontra maneiras menos destrutivas de liberar parte da pressão acumulada. Uma vez por cena, quando receber um ou mais pontos de Sobrecarga, reduza em 1d4 o dano psíquico causado por eles, até o mínimo de 0.",
-    emJogo: "Use ao receber Sobrecarga, uma vez por cena.",
+    resumo: "1×/cena: −1 no dano psíquico da Sobrecarga.",
+    texto: "Seu conduto encontra maneiras menos destrutivas de liberar parte da pressão acumulada. Uma vez por cena, quando receber um ou mais pontos de Sobrecarga, reduza em 1 o dano psíquico causado por eles, até o mínimo de 0. Essa redução não afeta perdas de Integridade provocadas por Rupturas ou pontos excedentes de Sobrecarga.",
+    emJogo: "O primeiro Surto da cena causa 1 a menos de dano psíquico.",
   },
   {
     id: "conduto_voraz", nome: "Conduto Voraz", familia: "conduto", selo: "1× por cena",
@@ -133,7 +133,7 @@ export const MARCAS_RUPTURA: MarcaRuptura[] = [
   {
     id: "reserva_excedente", nome: "Reserva Excedente", familia: "conduto",
     resumo: "Surto de Energia concede 7 de Mana temporária em vez de 5.",
-    texto: "Seu conduto aproveita uma quantidade maior de energia ao ultrapassar seus limites. Sempre que utilizar Surto de Energia, receba 7 de Mana temporária, em vez de 5.",
+    texto: "Seu conduto aproveita uma quantidade maior de energia ao ultrapassar seus limites. Sempre que utilizar Surto de Energia, receba 7 de Mana temporária, em vez de 5. O limite de Mana temporária desse Surto também passa a ser 7.",
   },
 ];
 
@@ -224,13 +224,12 @@ export interface SurtoSobrecarga {
 
 /** Surtos de Sobrecarga — RUPTURA 1.2, cap. 18. Todos são Ação Livre. */
 export const SURTOS_SOBRECARGA: SurtoSobrecarga[] = [
-  { nome: "Surto de Energia", custo: { min: 1, max: 1 }, efeito: "Ganhe 5 de Mana temporária imediatamente.", quando: "A Mana temporária se desfaz num descanso longo." },
-  { nome: "Surto de Foco", custo: { min: 1, max: 1 }, efeito: "Rerrole um teste de ataque de uma magia de Ataque e some +1 ao novo resultado.", quando: "Pode ser anunciado depois de saber se acertou. Uma vez por teste." },
-  { nome: "Surto de Desequilíbrio", custo: { min: 1, max: 1 }, efeito: "Force um alvo que passou no teste de resistência contra sua magia a rerrolar e aplicar −1 ao novo resultado.", quando: "Anuncie logo após o resultado. Uma vez por teste." },
-  { nome: "Surto de Impacto", custo: { min: 1, max: 1 }, efeito: "Adicione +1 dado ao efeito da magia, como +1d8 de dano ou +1d6 de cura.", quando: "Depois de saber que a magia afetou o alvo, antes de rolar ou aplicar o efeito." },
-  { nome: "Surto de Urgência", custo: { min: 1, max: 3 }, efeito: "Ao conjurar, receba de 1 a 3 pontos de Sobrecarga para reduzir o custo da magia na mesma quantidade de PA, até 0 PA.", quando: "Anuncie antes de pagar o PA. Não passe do necessário para chegar a 0 PA nem do seu limite." },
-  { nome: "Surto de Discrição", custo: { min: 1, max: 1 }, efeito: "Conjure uma magia sem manifestação visual ou sensorial: o efeito fica completamente discreto.", quando: "Anuncie ao conjurar a magia." },
+  { nome: "Surto de Energia", custo: { min: 1, max: 1 }, efeito: "Ganhe 5 de Mana temporária imediatamente. Você pode manter até 5 de Mana temporária deste Surto.", quando: "A Mana temporária se desfaz num descanso longo." },
+  { nome: "Surto de Desequilíbrio", custo: { min: 1, max: 1 }, efeito: "Force um alvo que obteve sucesso em um teste de resistência contra sua magia a rerrolar o dado utilizado e considerar o novo resultado.", quando: "Deve ser anunciado imediatamente após o resultado. Só pode ser utilizado uma vez por teste." },
+  { nome: "Surto de Impacto", custo: { min: 1, max: 1 }, efeito: "Adicione +1 dado a uma ocorrência de dano ou cura da magia, como +1d8 de dano ou +1d6 de cura. Se ela afetar vários alvos ao mesmo tempo, vale para todos.", quando: "Anuncie ao conjurar a magia." },
+  { nome: "Surto de Urgência", custo: { min: 1, max: 3 }, efeito: "Ao conjurar, receba de 1 a 3 pontos de Sobrecarga para reduzir o custo da magia na mesma quantidade de PA, até 0 PA.", quando: "Anuncie antes de pagar o PA. Não passe do necessário para chegar a 0 PA." },
+  { nome: "Surto de Discrição", custo: { min: 1, max: 1 }, efeito: "Conjure uma magia sem as manifestações visuais ou sensoriais da conjuração. Os efeitos dela continuam perceptíveis.", quando: "Anuncie ao conjurar a magia." },
   { nome: "Surto de Expansão", custo: { min: 1, max: 1 }, efeito: "Ao conjurar uma magia de Controle, dobre seu alcance ou amplie em 2 m uma dimensão da área.", quando: "Exige a Marca Expansão Arcana.", exigeMarcaId: "expansao_arcana" },
-  { nome: "Surto de Proteção", custo: { min: 1, max: 1 }, efeito: "Antes de sofrer dano aos PV, receba 1d8 + 2 × Sobrecarga atual em PV temporários.", quando: "Exige a Marca Película Arcana. Pode ser usado fora do turno, após determinar o dano e antes de aplicá-lo.", exigeMarcaId: "pelicula_arcana" },
+  { nome: "Surto de Proteção", custo: { min: 1, max: 1 }, efeito: "Antes de sofrer dano aos PV, receba 2d4 de PV temporários.", quando: "Exige a Marca Película Arcana. Pode ser usado fora do turno, após determinar o dano e antes de aplicá-lo.", exigeMarcaId: "pelicula_arcana" },
   { nome: "Surto de Difusão", custo: { min: 1, max: 1 }, efeito: "Ao conjurar uma magia de alvos individuais múltiplos, acrescente um alvo válido.", quando: "Exige a Marca Poder Difuso. Não amplia áreas.", exigeMarcaId: "poder_difuso" },
 ];

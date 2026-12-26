@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Anchor, BatteryCharging, Bomb, Check, CircleAlert, Crosshair, EyeOff, Scale, Shield, Swords, Timer, TriangleAlert, Wind, X, Zap } from "lucide-react";
+import { Anchor, BatteryCharging, Bomb, Check, CircleAlert, EyeOff, Scale, Shield, Swords, Timer, TriangleAlert, Wind, X, Zap } from "lucide-react";
 import { FAMILIAS_CONDICAO, ICONE_CONDICAO, visualDaCondicao } from "./condicoesVisual";
 import { deriveItemProperties } from "@/lib/character/inventory";
 import { SURTOS_SOBRECARGA } from "@/lib/rulesetV12/ruptura";
@@ -385,7 +385,6 @@ const CAMADA_ROLAGEM: React.CSSProperties = {
  */
 const ICONE_SURTO: Record<string, typeof Zap> = {
   "Surto de Energia": BatteryCharging,
-  "Surto de Foco": Crosshair,
   "Surto de Desequilíbrio": Scale,
   "Surto de Impacto": Bomb,
   "Surto de Urgência": Timer,

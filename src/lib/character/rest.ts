@@ -94,6 +94,7 @@ export function applyShortRest(character: Character, derived: DerivedStats, nowI
 
   const nextCharacter: Character = {
     ...character,
+    ...(character.valvula_de_escape_usada ? { valvula_de_escape_usada: false } : {}),
     recursos_atuais,
     metadados: { ...character.metadados, schema_version: character.metadados?.schema_version ?? 1, atualizado_em: nowIso },
   };

@@ -10,7 +10,6 @@ import type { Character, OverloadRulesPayload } from "./types";
 
 export const OVERLOAD_SURGE_TYPES = [
   "Surto de Energia",
-  "Surto de Foco",
   "Surto de Desequilíbrio",
   "Surto de Impacto",
   "Surto de Urgência",
@@ -23,9 +22,10 @@ export const OVERLOAD_SURGE_TYPES = [
 export type OverloadSurgeType = (typeof OVERLOAD_SURGE_TYPES)[number];
 
 export const MAX_OVERLOAD_SURGES_PER_DAY = 3;
-/** Surto de Energia: +5 de mana temporária na hora (some no descanso longo). */
+/** Surto de Energia: 5 de Mana temporária na hora, e no máximo 5 dela (some no descanso longo). */
 export const SURTO_DE_ENERGIA = "Surto de Energia";
 export const MANA_DO_SURTO_DE_ENERGIA = 5;
+const PV_DO_SURTO_DE_PROTECAO = "2d4";
 const DEFAULT_SURGE_DAMAGE_DIE = "1d4";
 
 /** Limite base de Sobrecarga; Marcas de Ruptura podem ampliá-lo. */
@@ -42,13 +42,15 @@ export function getOverloadSurgeDamageDie(rules: OverloadRulesPayload | null | u
 
 /** O que um ponto de Surto rola, na ordem em que `useOverloadSurge` consome: o dano psíquico e, na Proteção, os PV temporários. */
 export function dadosDoSurto(tipo: string, rules: OverloadRulesPayload | null | undefined): string[] {
-  return [getOverloadSurgeDamageDie(rules), ...(tipo === "Surto de Proteção" ? ["1d8"] : [])];
+  return [getOverloadSurgeDamageDie(rules), ...(tipo === "Surto de Proteção" ? [PV_DO_SURTO_DE_PROTECAO] : [])];
 }
 
 export interface OverloadSurgeSummary {
   tipo: string;
   indice: number;
   danoPsiquico: number;
+  /** A Válvula de Escape tirou 1 deste dano. */
+  valvula?: true;
   pvTemporarios?: number;
   criadoEm: string;
 }
@@ -142,9 +144,14 @@ export function useOverloadSurge(
 
   const indice = usadosAntes + 1;
   const dado = getOverloadSurgeDamageDie(rules);
-  const danoPsiquico = typeof danoRolado === "number" ? danoRolado : rollDamageFormula(dado, rng);
-  const pvTemporarios = tipo === "Surto de Proteção" ? rollDamageFormula("1d8", rng) + 2 * indice : undefined;
-  const surge: OverloadSurgeSummary = { tipo, indice, danoPsiquico, ...(pvTemporarios === undefined ? {} : { pvTemporarios }), criadoEm: nowIso };
+  const rolado = typeof danoRolado === "number" ? danoRolado : rollDamageFormula(dado, rng);
+  const temMarca = (id: string) => (character.historico_ruptura ?? []).some((entrada) => entrada.marcaId === id);
+  // Válvula de Escape: 1 a menos no primeiro Surto da cena. Como a redução é fixa, guardá-la não adianta nada.
+  const valvula = rolado > 0 && temMarca("valvula_de_escape") && character.valvula_de_escape_usada !== true;
+  const danoPsiquico = valvula ? rolado - 1 : rolado;
+  const pvTemporarios = tipo === "Surto de Proteção" ? rollDamageFormula(PV_DO_SURTO_DE_PROTECAO, rng) : undefined;
+  const tetoDeMana = temMarca("reserva_excedente") ? 7 : MANA_DO_SURTO_DE_ENERGIA;
+  const surge: OverloadSurgeSummary = { tipo, indice, danoPsiquico, ...(valvula ? { valvula: true as const } : {}), ...(pvTemporarios === undefined ? {} : { pvTemporarios }), criadoEm: nowIso };
   const ponto = receberSobrecarga(character, maxPerDay, rng, d4Rolados);
 
   const recursos = ponto.character.recursos_atuais;
@@ -153,11 +160,12 @@ export function useOverloadSurge(
     ...(recursos && (tipo === SURTO_DE_ENERGIA || pvTemporarios !== undefined)
       ? { recursos_atuais: {
           ...recursos,
-          ...(tipo === SURTO_DE_ENERGIA ? { mana_temporaria: (recursos.mana_temporaria ?? 0) + ((character.historico_ruptura ?? []).some((entrada) => entrada.marcaId === "reserva_excedente") ? 7 : MANA_DO_SURTO_DE_ENERGIA) } : {}),
+          ...(tipo === SURTO_DE_ENERGIA ? { mana_temporaria: Math.max(recursos.mana_temporaria ?? 0, tetoDeMana) } : {}),
           ...(pvTemporarios === undefined ? {} : { pv_temporario: Math.max(recursos.pv_temporario ?? 0, pvTemporarios) }),
         } }
       : {}),
     ultimo_surto: surge,
+    ...(valvula ? { valvula_de_escape_usada: true } : {}),
   };
 
   // O dano psíquico vai em PE (cap. 16 da 1.2) — quem aplica é o chamador,
@@ -195,6 +203,7 @@ export function resetOverloadForLongRest(character: Character): Character {
     sobrecarga_usada_dia: 0,
     perdas_sobrecarga: [],
     ruptura_desde_descanso: false,
+    valvula_de_escape_usada: false,
     ...(pendente > 0
       ? { sobrecarga_limite_bonus: (character.sobrecarga_limite_bonus ?? 0) + pendente, sobrecarga_limite_bonus_pendente: 0 }
       : {}),
