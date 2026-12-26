@@ -453,7 +453,7 @@ export function comecarCombate(quem: readonly QuemEntra[], surpreende: Lado | nu
   return {
     modo: surpreende ? "emboscada" : "combate", rodada: 1, janela: "rapidos",
     agindoId: null, ladoSurpresa: surpreende,
-    defesaAutomatica: true, liberacaoAutomatica: false, participantes: quem.map(participanteNovo), efeitos: [], fim: null,
+    defesaAutomatica: true, liberacaoAutomatica: true, participantes: quem.map(participanteNovo), efeitos: [], fim: null,
   };
 }
 

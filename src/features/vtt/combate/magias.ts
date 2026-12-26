@@ -15,6 +15,8 @@ export interface Escolha {
   texto?: string;
   /** Quando a magia vai para uma superfície ou objeto, e não para uma pessoa. */
   noObjeto?: string;
+  /** Num objeto que não é arma, quando o texto da superfície não serve. */
+  noItem?: string;
 }
 /** Uma linha da tabela de níveis. `alcance` e `mana` valem no lugar dos da magia. */
 export interface NivelDaMagia {
@@ -75,6 +77,8 @@ export interface MagiaDoCombate {
   emSi?: true;
   /** Só um aliado aceita sem testar. */
   dano?: string;
+  /** De que é o `dano`; o `golpe` já traz o seu. */
+  tipoDoDano?: TipoDeDano;
   cura?: string;
   /** Uma por conjurador: a nova encerra a anterior. */
   unica?: true;
@@ -147,7 +151,7 @@ const BIOTICA: Record<string, Linha> = {
   carga_muscular: { nome: "Carga Muscular", pa: 2, mana: 2, alcance: 1, uso: "apoio", resumo: "Andou 2 m: +1 em Luta e +1d4 de dano", efeito: "Depois de andar 2 m, +1 em Luta e +1d4 de dano", dura: TRES },
   colonia_sentinela: { nome: "Colônia Sentinela", pa: 2, mana: 2, alcance: 1, uso: "mapa", onde: "area", raio: 3, espalha: true, diga: "Precisa de superfície úmida ou com matéria orgânica.", efeito: "Avisa quando alguém entra ou sai", dura: fica("1 hora") },
   enxerto: { nome: "Enxerto", pa: 2, mana: 2, alcance: 1, uso: "apoio", resumo: "Recupera 1d6 PV", cura: "1d6" },
-  febre: { nome: "Febre", pa: 2, mana: 2, alcance: 8, uso: "alvo", teste: "Resistir", dano: "1d4", efeito: "Febre por 3 rodadas", sofre: "fica com Febre", dura: TRES },
+  febre: { nome: "Febre", pa: 2, mana: 2, alcance: 8, uso: "alvo", teste: "Resistir", dano: "1d4", tipoDoDano: "tóxico", efeito: "Febre por 3 rodadas", sofre: "fica com Febre", dura: TRES },
   sobressalto: { nome: "Sobressalto", pa: 0, mana: 3, alcance: 10, uso: "reacao" },
 };
 const CINETICA: Record<string, Linha> = {
@@ -157,7 +161,7 @@ const CINETICA: Record<string, Linha> = {
     escolhas: [{ nome: "Queda", texto: "Até 15 m a menos na conta do dano" }, { nome: "Deslocamento", texto: "Até 5 m a menos" }],
     efeito: ["A queda conta até 15 m a menos", "O deslocamento perde até 5 m"],
   },
-  esferas_de_impacto: { nome: "Esferas de Impacto", pa: 2, mana: 3, alcance: 12, uso: "alvo", dano: "1d4", dura: MINUTO },
+  esferas_de_impacto: { nome: "Esferas de Impacto", pa: 2, mana: 3, alcance: 12, uso: "alvo", dano: "1d4", tipoDoDano: "contundente", dura: MINUTO },
   estase: {
     nome: "Estase", pa: 2, mana: 2, alcance: 10, uso: "alvo", teste: "Resistir", resumo: "Suspende no ar por 1 rodada", sofre: "fica Agarrado no ar", efeito: "Suspenso no ar por 1 rodada", dura: UMA,
     niveis: [n(2, 10, { carga: "250 kg" }), n(4, 15, { carga: "1 tonelada" }), n(6, 20, { carga: "2,5 toneladas" }), n(8, 30, { carga: "25 toneladas" }), n(10, 50, { carga: "250 toneladas" })],
@@ -220,12 +224,12 @@ const ENERGETICA: Record<string, Linha> = {
     niveis: [n(1, 15, { raio: 1 }), n(3, 20, { raio: 2 }), n(5, 30, { raio: 5 }), n(7, 50, { raio: 10 }), n(9, 100, { raio: 20 })], efeito: ["A fonte fica mais forte", "A fonte fica mais fraca"],
   },
   revestimento: {
-    nome: "Revestimento", pa: 1, mana: 2, alcance: 1, uso: "apoio", resumo: "Muda uma arma por 1 rodada", dura: UMA, escolhaNoObjeto: true,
+    nome: "Revestimento", pa: 1, mana: 2, alcance: 1, uso: "apoio", resumo: "Reveste um objeto ou munição por 1 rodada", dura: UMA, escolhaNoObjeto: true,
     escolhas: [
       { nome: "Ígneo", texto: "+1d4 + {n} ígneo no primeiro acerto da rodada", noObjeto: "Quem toca sofre 1d4 + {n} ígneo, uma vez por rodada" },
-      { nome: "Gélido", texto: "3 PD de gelo. A arma causa –1d4", noObjeto: "3 PD de gelo e terreno difícil" },
+      { nome: "Gélido", texto: "3 PD de gelo. Causa –1d4 e perde Perfuração e Sangramento", noObjeto: "3 PD de gelo e terreno difícil", noItem: "3 PD de gelo" },
       { nome: "Elétrico", texto: "+1d4 + {n} elétrico no primeiro acerto da rodada", noObjeto: "Quem toca sofre 1d4 + {n} elétrico, uma vez por rodada" },
-      { nome: "Luminoso", texto: "Emite luz. Quem for atingido testa Vigor ou fica Ofuscado 1", noObjeto: "Emite luz como uma lanterna" },
+      { nome: "Luminoso", texto: "Emite luz. Uma vez por rodada, quem for atingido testa Vigor ou fica Ofuscado 1", noObjeto: "Emite luz como uma lanterna" },
       { nome: "Sonoro", texto: "Dobra ou corta pela metade a distância do som" },
     ],
     efeito: ["Arma com fogo", "Arma coberta de gelo", "Arma eletrificada", "Arma que emite luz", "Arma com o som alterado"],

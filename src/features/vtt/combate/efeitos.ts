@@ -48,9 +48,11 @@ export interface Efeito {
   /** Omissão: quem deixou de ser notado. */
   quem: string | null;
   dispositivos: Dispositivo[];
+  /** Surto de Impacto esperando o dano: quantos dados a mais ele rola. */
+  impacto?: 1 | 2 | null;
 }
 
-export type MudancaDeEfeito = Partial<Pick<Efeito, "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma">>;
+export type MudancaDeEfeito = Partial<Pick<Efeito, "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma" | "impacto">>;
 
 export function efeitoNovo(e: Pick<Efeito, "id" | "magia" | "de"> & Partial<Efeito>): Efeito {
   return { escolha: 0, nivel: 1, vertente: 1, em: null, ate: null, texto: null, lugar: null, pd: null, pdMax: null, esferas: null, teste: null, arma: null, usadoEm: null, feito: false, alvo: null, quem: null, dispositivos: [], ...e };
@@ -69,11 +71,11 @@ export function duracaoDe(e: Efeito, rodada: number): string {
   if (faltam > 0) return `mais ${faltam} ${faltam > 1 ? "rodadas" : "rodada"}`;
   return e.ate.janela === "lentos" ? "até o fim dos turnos lentos" : "até o fim dos turnos rápidos";
 }
-/** "Túnel Atencional", "Revestimento ígneo", "Esferas de Impacto 3". */
+/** "Túnel Atencional", "Revestimento ígneo em Facão", "Esferas de Impacto 3". */
 export function nomeDoEfeito(e: Efeito): string {
   const m = magiaDoCombate(e.magia), op = m?.escolhas?.[e.escolha]?.nome;
   if (e.magia === "biotica_peconha" && e.arma) return `Toxina em ${e.arma.nome}`;
-  return `${m?.nome ?? "Magia"}${e.esferas !== null ? ` ${e.esferas}` : op ? ` ${op.toLowerCase()}` : ""}`;
+  return `${m?.nome ?? "Magia"}${e.esferas !== null ? ` ${e.esferas}` : op ? ` ${op.toLowerCase()}` : ""}${e.arma ? ` em ${e.arma.nome}` : ""}`;
 }
 
 export const SEM_SUSTENTO = "Sem sustentação arcana";
@@ -92,6 +94,12 @@ export function por(efeitos: readonly Efeito[], novo: Efeito): Efeito[] {
   return [...efeitos.filter((e) => !sai(e)), novo];
 }
 const mesmoLugar = (a: Lugar | null, b: Lugar | null) => !!a && !!b && a.c.q === b.c.q && a.c.r === b.c.r;
+
+/** O Revestimento acompanha a munição para dentro da arma; munição nova numa arma vazia vem sem ele. */
+export function revestimentoAoRecarregar(efeitos: readonly Efeito[], tokenId: string, x: { de: string | null; trocou: boolean; carregada: { id: string; nome: string } }): { mudar: Efeito | null; tirar: Efeito | null } {
+  const em = (id: string | null) => efeitos.find((e) => e.em === tokenId && e.magia === "energetica_revestimento" && !!id && e.arma?.id === id) ?? null, mudar = em(x.de);
+  return { mudar, tirar: mudar || x.trocou ? em(x.carregada.id) : null };
+}
 
 export const emQuem = (efeitos: readonly Efeito[], tokenId: string) => efeitos.filter((e) => e.em === tokenId);
 export const valeEm = (efeitos: readonly Efeito[], tokenId: string, magia: string) => efeitos.find((e) => e.em === tokenId && e.magia === magia) ?? null;
@@ -168,5 +176,6 @@ export function efeitoDeJson(v: unknown): Efeito | null {
     lugar: lugarDeJson(e.lugar), pd: num(e.pd), pdMax: num(e.pdMax), esferas: num(e.esferas),
     teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
     arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), quem: txt(e.quem), dispositivos: dispositivosDeJson(e.dispositivos),
+    ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}),
   };
 }

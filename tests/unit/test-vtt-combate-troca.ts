@@ -4,7 +4,7 @@
  */
 import type { TableLogEntry } from "../../src/lib/table";
 import {
-  ajustesDaDefesa, ajustesDoAtaque, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, repartir,
+  ajustesDaDefesa, ajustesDoAtaque, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, podeTrocarODado, repartir,
 } from "../../src/features/vtt/combate/troca";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
 import { consumeAttackAmmo, devolverMunicaoDoAtaque } from "../../src/lib/character/ammunition";
@@ -68,8 +68,7 @@ const base = {
 };
 const linha: TableLogEntry[] = [];
 const passo = (type: string, payload: Record<string, unknown>) => { linha.unshift(log(type, payload)); return lerTrocas(linha, "s")[0]; };
-igual("nasce esperando a Sobrecarga", passo("attack_declared", base)?.fase, "sobrecarga");
-igual("decidida, espera a defesa", passo("attack_declared", { ...base, sobrecarga: "normal" })?.fase, "defesa");
+igual("nasce esperando a defesa, com o Dado de Sobrecarga em aberto", (({ fase, sobrecarga }) => [fase, sobrecarga?.estado])(passo("attack_declared", base)), ["defesa", "pendente"]);
 igual("a proposta aparece para o narrador", passo("attack_defense_proposed", { workflowId: "w1", defesa: "esquivar", dado: 4, reacao: true })?.alvos[0].proposta, { tipo: "esquivar", dado: 4, reacao: true });
 const def = { ...base, sobrecarga: "normal", defesaTipo: "esquivar", defesaNome: "Esquivar", dadosDefesa: [4], totalDefesa: 6, margem: 5, acertou: true, bloqueou: false, regioesPermitidas: ["tronco", "bracos", "pernas"], usouReacao: true };
 const acertou = passo("attack_defended", def);
@@ -80,6 +79,28 @@ igual("na tela do jogador o PN não mostra PV", (({ fase, alvos }) => [fase, alv
 igual("o narrador vê", passo("attack_damage_snapshot", { workflowId: "w1", pvAntes: 20, pvDepois: 14, protecao: { tipo: "mit", antes: 3, depois: 2 } }).alvos[0].aplicado?.pvDepois, 14);
 igual("desfeito", passo("attack_damage_undone", { workflowId: "w1", desfeito: true }).alvos[0].aplicado?.desfeito, true);
 igual("outra cena não aparece", lerTrocas(linha, "outra"), []);
+
+// O Dado de Sobrecarga vem depois do resultado.
+const pend = { ...def, sobrecarga: "pendente" }, errou = { ...pend, acertou: false, margem: -2, regioesPermitidas: [] };
+const ler = (...ls: [string, Record<string, unknown>][]) => { const t = lerTrocas(ls.map(([a, b]) => log(a, b)).reverse(), "s")[0]; return [t.fase, t.sobrecarga?.estado, podeTrocarODado(t)]; };
+igual("acertou: a Região e o dado juntos", ler(["attack_declared", base], ["attack_defended", pend]), ["regiao", "pendente", true]);
+igual("errou: ainda dá para trocar", ler(["attack_declared", base], ["attack_defended", errou]), ["sobrecarga", "pendente", true]);
+igual("errou e ficou com o Normal", ler(["attack_defended", { ...errou, sobrecarga: "normal" }]), ["fim", "normal", false]);
+igual("rolado o dano, vale o Normal", ler(["attack_defended", pend], ["attack_resolved", { ...pend, regiao: "tronco", dano: 9 }]), ["dano", "normal", false]);
+igual("a troca reabre a defesa", ler(["attack_declared", base], ["attack_defended", errou], ["attack_declared", { ...base, sobrecarga: "usada", reabriu: true }]), ["defesa", "usada", false]);
+igual("e a defesa nova fecha", ler(["attack_defended", errou], ["attack_declared", { ...base, sobrecarga: "usada", reabriu: true }], ["attack_defended", { ...errou, sobrecarga: "usada" }]), ["fim", "usada", false]);
+
+// Liberação automática: quem atacou responde pelo PN, e o narrador corrige até o dano sair.
+const so = (...ls: [string, Record<string, unknown>][]) => lerTrocas(ls.map(([a, b]) => log(a, b)).reverse(), "s")[0].alvos[0];
+const direto = { ...base, defesaSozinha: "rola" }, podia = { workflowId: "w1", defesa: "esquivar", dado: 4, reacao: true, escudo: 1, opcoes: [{ tipo: "bloquear", parcelas: [{ nome: "Corpo", valor: 2 }], bonus: 2 }, { tipo: "esquivar", parcelas: [], bonus: 0 }, { tipo: "correr" }] };
+igual("a defesa sai sozinha", [so(["attack_declared", direto]).sozinha, so(["attack_declared", base]).sozinha], ["rola", null]);
+igual("Prumo regrava o ataque sem pedir outra defesa", so(["attack_declared", direto], ["attack_declared", { ...direto, totalAtaque: 12 }]).chave, so(["attack_declared", direto]).chave);
+igual("reaberta, é outra defesa", so(["attack_declared", { ...direto, reabriu: true }]).chave, "w1:2");
+igual("o narrador corrige com o mesmo dado", (({ sozinha, correcao: c }) => [sozinha, c?.dado, c?.tipo, c?.escudo, c?.opcoes.map((o) => [o.tipo, o.bonus])])(so(["attack_defended", { ...direto, ...def }], ["attack_defense_proposed", podia])), [null, 4, "esquivar", 1, [["bloquear", 2], ["esquivar", 0]]]);
+igual("a Cobertura Total guarda a defesa de antes", (({ correcao: c }) => [c?.grau, c?.tipo, c?.era])(so(["attack_defense_proposed", podia], ["attack_defended", { ...direto, ...def, defesaTipo: null, defesaNome: "Cobertura Total", usouReacao: false }])), [3, null, { tipo: "esquivar", reacao: true }]);
+igual("o jogador não recebe com que corrigir", so(["attack_defended", { ...direto, ...def }]).correcao, null);
+igual("rolado o dano, não se corrige mais", so(["attack_defense_proposed", podia], ["attack_defended", { ...direto, ...def }], ["attack_resolved", { ...direto, ...def, regiao: "tronco", dano: 9 }]).correcao, null);
+igual("defesa de quem bloqueou por outro não se corrige", so(["attack_defense_proposed", podia], ["attack_defended", { ...direto, ...def, bloqueadoPor: ilo }]).correcao, null);
 
 const duplo = { ...base, sobrecarga: null, dadoSobrecarga: null, grupoId: "g2", grupoTamanho: 2 };
 const meia = [log("attack_declared", { ...duplo, workflowId: "a" })];

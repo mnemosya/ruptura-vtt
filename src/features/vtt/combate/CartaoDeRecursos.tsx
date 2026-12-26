@@ -174,7 +174,7 @@ export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtique
             ? <button key={f.id} type="button" className="u ch fe" onClick={() => onTirarFerimento(f.id)} aria-label={`Tirar ${nomeDoFerimento(f)}`}><Bandage size={13} strokeWidth={2} aria-hidden="true" />{nomeDoFerimento(f)}<X size={11} strokeWidth={2.6} aria-hidden="true" /></button>
             : <span key={f.id} className="ch fe"><Bandage size={13} strokeWidth={2} aria-hidden="true" />{nomeDoFerimento(f)}</span>))}
           {efeitos.map((e) => {
-            const nome = nomeDoEfeito(e), dura = duracaoDe(e, rodada), dentro = <><IconeDaMagia magia={e.magia} tam={14} traco={1.9} />{nome}{editavel && <X size={11} strokeWidth={2.6} aria-hidden="true" />}{dura && <span className="bal">{dura}</span>}</>;
+            const nome = nomeDoEfeito(e), dura = duracaoDe(e, rodada), dentro = <><IconeDaMagia magia={e.magia} tam={14} traco={1.9} /><span className="nmg">{e.arma ? nome.replace(/\s*\([^)]*\)$/, "") : nome}</span>{editavel && <X size={11} strokeWidth={2.6} aria-hidden="true" />}{(dura || e.arma) && <span className="bal">{[e.arma && nome, dura].filter(Boolean).join(" · ")}</span>}</>;
             return editavel ? <button key={e.id} type="button" className="u ch mg" onClick={() => onEncerrar(e)} aria-label={`Encerrar ${nome}`}>{dentro}</button> : <span key={e.id} className="ch mg">{dentro}</span>;
           })}
         </div>

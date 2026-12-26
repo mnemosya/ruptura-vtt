@@ -22,7 +22,7 @@ const cheio = (armas: number, magias: number, itens: number): Arsenal => ({
   atributos: [], pericias: [], magista: false, defesas: [],
   armas: Array.from({ length: armas }, (_, i) => o(`a${i}`)), desarmado: o("mao", { corpoACorpo: true, cabeA: (m) => m <= 1 }),
   magias: Array.from({ length: magias }, (_, i) => o(`m${i}`, { categoria: "conjurar" })),
-  acessoRapido: Array.from({ length: itens }, (_, i) => o(`i${i}`, { categoria: "item" })), mochila: [], vertentes: "", ordem: [], noChao: [], paraSacar: { rapido: [], mochila: [] }, recargas: [],
+  acessoRapido: Array.from({ length: itens }, (_, i) => o(`i${i}`, { categoria: "item" })), mochila: [], vertentes: "", ordem: [], objetos: [], noChao: [], paraSacar: { rapido: [], mochila: [] }, recargas: [],
 });
 const nomes = (l: readonly Opcao[]) => l.map((x) => x.chave).join(" ");
 igual("três armas, duas magias e um item", nomes(atalhosDaBarra(cheio(5, 5, 5))), "a0 a1 a2 m0 m1 i0");
@@ -54,6 +54,10 @@ const deFicha = montarArsenal(ficha, { items: [granada], spells: [], combatActio
 igual("Acesso Rápido e Mochila separados, sem o Abrigo nem o que acabou", [nomes(deFicha.acessoRapido), nomes(deFicha.mochila)], ["item:x", "item:y"]);
 igual("a granada soma o saque ao uso e mostra o alcance", [deFicha.acessoRapido[0].pa, deFicha.acessoRapido[0].alcance, deFicha.acessoRapido[0].cabeA(10), deFicha.acessoRapido[0].cabeA(11)], [3, "10 m", true, false]);
 igual("sem arma, sobra o ataque desarmado", [deFicha.armas.length, deFicha.desarmado.nome], [0, "Desarmado"]);
+
+const faca = normalizeItemContent({ slug: "faca", nome: "Faca", categoria: "arma" });
+const comFaca = { ...ficha, inventario: [...ficha.inventario!, { ...inst("f", "mochila"), itemSlug: "faca", itemNome: "Faca" }, { ...inst("g", "empunhado"), itemSlug: "faca", itemNome: "Faca" }, { ...inst("h", "empunhado"), itemSlug: "faca", itemNome: "Faca" }] } as unknown as Character;
+igual("os objetos dizem onde estão, armas primeiro, sem Abrigo nem o que caiu", montarArsenal(comFaca, { items: [granada, faca], spells: [], combatActions: [], regras: null } as unknown as Catalogos, { caidas: ["h"], naMao: [] }).objetos.map((x) => `${x.id} ${x.onde}`), ["g Na mão", "f Mochila", "x Acesso Rápido", "y Mochila"]);
 
 // ── Linha do caminho ──
 const reta = [0, 1, 2, 3, 4].map((x) => ({ x, y: 0 }));

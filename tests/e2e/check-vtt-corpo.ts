@@ -199,8 +199,14 @@ async function main(): Promise<void> {
 
     await n.keyboard.press("l");
     await t(n, "combate-comecar").click();
-    await j.waitForSelector('[data-testid="combate-barra"]');
+    await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 25000 });
+    // Aqui o narrador confere cada defesa antes: sem a Liberação automática.
+    await t(n, "combate-comecar").waitFor({ state: "hidden" });
+    await n.waitForTimeout(300);
+    await n.keyboard.press("l");
+    await t(n, "combate-chave-liberacao").click();
     await n.waitForTimeout(800);
+    await t(n, "combate-janela-narrador").getByRole("button", { name: "Fechar" }).click();
 
     if (parte("col")) {
       await agir(j, "Kestrel");
@@ -264,7 +270,6 @@ async function main(): Promise<void> {
       await olhar?.();
       await rolar(p, t(p, "combate-atacar"));
     };
-    const sobrecarga = async (p: Page) => { await t(p, "troca-ficar").click({ timeout: 25000 }).catch(() => {}); };
     const faixa = (p: Page) => t(p, "combate-troca").innerText().then((x) => x.replace(/\s+/g, " ")).catch(() => "");
     const abrirTurno = async (nome: string) => montar((e) => { const x = e.participantes.find((q) => q.id === id(nome))! as any; Object.assign(x, { paGasto: 0, encerrou: false, reacoesGastas: 0, aberto: true, agiuEm: [] }); });
 
@@ -286,7 +291,7 @@ async function main(): Promise<void> {
         registrar("cob1 (Ponto cego soma +1)", /Ponto cego[^a-z]*1/i.test((await cartao(j).innerText()).replace(/\s+/g, " ")), (await cartao(j).innerText()).replace(/\s+/g, " "));
         await t(j, "combate-ponto-cego").click();
       });
-      await sobrecarga(j);
+     
       await t(n, "troca-liberar").waitFor({ timeout: 25000 });
       registrar("cob2 (o caixote no meio já vem como Cobertura)", /Cobertura/i.test(await faixa(n)), await faixa(n));
       await t(n, "combate-troca").getByRole("button", { name: /ajust/i }).first().click(); await foto("cob2-conferir", n);
@@ -303,7 +308,7 @@ async function main(): Promise<void> {
       await n.waitForTimeout(700); await foto("cob5-fim-j", j); await foto("cob5-fim-n", n);
       registrar("cob5 (a faixa diz onde ficou)", /Caixote/i.test(await faixa(j)), await faixa(j));
       // Total: o ataque para.
-      await n.waitForTimeout(9000); await abrirTurno("Kestrel"); await atacar(j, "Vigia", "Pistola", 0); await sobrecarga(j);
+      await n.waitForTimeout(9000); await abrirTurno("Kestrel"); await atacar(j, "Vigia", "Pistola", 0);
       await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "combate-troca").getByRole("button", { name: /ajust/i }).first().click();
       await t(n, "troca-cobertura-3").click(); await foto("cob6-total", n); await t(n, "troca-liberar").click();
       registrar("cob6 (Cobertura Total segura o ataque)", (await esperarAte(async () => /A cobertura segurou/i.test(await faixa(j)), 9000)) !== null, await faixa(j));
@@ -314,7 +319,7 @@ async function main(): Promise<void> {
     if (parte("mas")) {
       await porPv(capatazId, (c) => ({ ...fichaCheia(c), recursos_atuais: { ...c.recursos_atuais, pv: 6 } }));
       await porPv(kestrelId, fichaCheia); await n.waitForTimeout(1500); await abrirTurno("Kestrel"); await agir(j, "Kestrel");
-      await atacar(j, "Capataz", "Faca", 20); await sobrecarga(j);
+      await atacar(j, "Capataz", "Faca", 20);
       await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click();
       await t(j, "troca-regiao-bracos").waitFor({ timeout: 15000 }); await rolar(j, t(j, "troca-regiao-bracos"));
       const veio = await esperarAte(async () => (await t(j, "troca-massivo").count()) === 1, 20000);
@@ -428,15 +433,15 @@ async function main(): Promise<void> {
     if (parte("bol")) {
       const inv = (c: Record<string, any>, nome: string) => c.inventario.find((i: any) => i.itemNome === nome);
       await porPv(kestrelId, fichaCheia); await limparEstado(); await n.waitForTimeout(1200); await novoTurno("Kestrel");
-      await atacar(j, "Capataz", "Faca", 0); await sobrecarga(j); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await n.waitForTimeout(1500);
+      await atacar(j, "Capataz", "Faca", 0); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await n.waitForTimeout(1500);
       registrar("bol1 (a Faca abre o Ataque Secundário)", (await de("Kestrel")).estado.leve?.alvos[0] === id("Capataz"), JSON.stringify((await de("Kestrel")).estado.leve));
       const regiao = j.locator('[data-testid^="troca-regiao-"]').first();
       /** Escolhe a região, se acertou, e espera a faixa sair. */
-      const resolver = async () => { if ((await esperarAte(async () => (await regiao.count()) > 0, 6000)) !== null) await rolar(j, regiao); await n.waitForTimeout(1500); await esperarAte(async () => (await t(j, "combate-troca").count()) === 0, 25000); };
+      const resolver = async () => { const ficar = t(j, "troca-ficar"); if ((await esperarAte(async () => (await regiao.count()) + (await ficar.count()) > 0, 6000)) !== null) { if (await regiao.count()) await rolar(j, regiao); else await ficar.click(); } await n.waitForTimeout(1500); await esperarAte(async () => (await t(j, "combate-troca").count()) === 0, 25000); };
       await resolver();
       await abrir(j, "Capataz"); await j.waitForTimeout(300); await foto("bol1-secundario", j); await naLista(j, "Ataque Secundário").click(); await j.waitForTimeout(250); await foto("bol2-escolhido", j);
       registrar("bol2 (–2 no teste entra na conta)", /Secundário\s*–2/.test((await cartao(j).innerText()).replace(/\s+/g, " ")), (await cartao(j).innerText()).replace(/\s+/g, " "));
-      const gasto = (await de("Kestrel")).paGasto; await rolar(j, t(j, "combate-atacar")); await sobrecarga(j);
+      const gasto = (await de("Kestrel")).paGasto; await rolar(j, t(j, "combate-atacar"));
       registrar("bol3 (custa 1 PA e se fecha)", (await esperarAte(async () => { const x = await de("Kestrel"); return x.paGasto === gasto + 1 && !x.estado.leve && x.estado.secundario; })) !== null, JSON.stringify([gasto, (await de("Kestrel")).paGasto]));
       await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await resolver();
       await porPv(kestrelId, fichaCheia); await n.waitForTimeout(3500); await novoTurno("Kestrel"); await abrir(j, "Kestrel"); await foto("bol4-cartao", j); const antesDe = (await de("Kestrel")).paGasto; if (antesDe) console.log(`   (começou com ${antesDe} PA gastos)`); await naLista(j, "Recarregar").click();
@@ -448,16 +453,26 @@ async function main(): Promise<void> {
     if (parte("def")) {
       await porPv(kestrelId, (c) => ({ ...fichaCheia(c), inventario: c.inventario.map((i: any) => (/Faca|Pistola/.test(i.itemNome) ? { ...i, estado: "empunhado" } : { ...i, estado: "mochila" })) })); await porPv(capatazId, fichaCheia); await n.waitForTimeout(2500); await limparEstado(); await novoTurno("Kestrel");
       const onde = async () => (await admin.from("vtt_tokens").select("q,r").eq("id", id("Capataz")).single()).data!, antes = await onde();
-      await atacar(j, "Capataz", "Faca", -15); await sobrecarga(j); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click();
+      await atacar(j, "Capataz", "Faca", -15); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click();
       const convite = n.getByText("Clique para onde ir, até 1 m"); await convite.waitFor({ timeout: 12000 }).catch(() => {}); await foto("def1-passo", n);
       registrar("def1 (Esquivar com folga oferece o passo só a quem se esquivou)", (await convite.count()) === 1 && (await j.getByText("Clique para onde ir, até 1 m").count()) === 0, "");
       const c = await meio(n, "Capataz"), k = await meio(n, "Kestrel"), casa = Math.abs(c.x - k.x); await n.mouse.move(c.x + casa * 0.9, c.y, { steps: 5 }); await n.waitForTimeout(300); await foto("def2-mira", n); await n.mouse.click(c.x + casa * 0.9, c.y);
       registrar("def2 (o passo leva 1 m)", (await esperarAte(async () => { const x = await onde(); return x.q === antes.q + 1 && x.r === antes.r; }, 12000)) !== null, JSON.stringify([antes, await onde()]));
       await admin.from("vtt_tokens").update(antes).eq("id", id("Capataz")); await n.waitForTimeout(9000);
       await montar((e) => { (e.participantes.find((x) => x.id === id("Capataz")) as any).defesaPreferida = "aparar"; }); await novoTurno("Kestrel");
-      await atacar(j, "Capataz", "Faca", -15); await sobrecarga(j); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await foto("def3-aparar", n); await t(n, "troca-liberar").click();
+      await atacar(j, "Capataz", "Faca", -15); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await foto("def3-aparar", n); await t(n, "troca-liberar").click();
       registrar("def3 (Aparar com folga: Contragolpe de um lado, Aparado do outro)", (await esperarAte(async () => (await de("Capataz")).estado.marcas.some((m) => m.d4) && (await de("Kestrel")).estado.marcas.some((m) => m.onde === "defesa" && m.valor === -1), 9000)) !== null, JSON.stringify([(await de("Capataz")).estado.marcas, (await de("Kestrel")).estado.marcas]));
-      await foto("def3-j", j); await n.waitForTimeout(9000);
+      await foto("def3-j", j);
+      // O Dado de Sobrecarga vira o erro em acerto: o que o Aparar crítico deixou sai junto.
+      const defendida = async () => (await admin.from("table_logs").select("id, payload").eq("campaign_id", campaignId).eq("type", "attack_defended").order("created_at", { ascending: false }).limit(1).single()).data!;
+      const erro = await defendida(), x = erro.payload as Record<string, number>;
+      await admin.from("table_logs").update({ payload: { ...x, dadoNormal: 1, dadoSobrecarga: 10, totalAtaque: x.totalDefesa - 8, margem: -8 } }).eq("id", erro.id);
+      await t(j, "troca-sobrecarga").waitFor({ timeout: 9000 }); await foto("def4-errou", j); await foto("def4-errou-n", n);
+      registrar("def4 (errou: o jogador ainda pode trocar o dado, e o narrador não espera)", (await t(j, "troca-ficar").count()) === 1 && (await n.locator('[data-testid="combate-troca"][data-fase="sobrecarga"]').count()) === 0, "");
+      await t(j, "troca-sobrecarga").click();
+      registrar("def5 (com o dado novo acerta, e abre a Região)", (await esperarAte(async () => (await j.locator('[data-testid^="troca-regiao-"]').count()) > 0, 15000)) !== null && ((await defendida()).payload as Record<string, number>).margem === 1, JSON.stringify(((await defendida()).payload as Record<string, number>).margem));
+      registrar("def6 (Contragolpe e Aparado saem)", !(await de("Capataz")).estado.marcas.some((m) => m.d4) && !(await de("Kestrel")).estado.marcas.some((m) => m.onde === "defesa"), JSON.stringify([(await de("Capataz")).estado.marcas, (await de("Kestrel")).estado.marcas]));
+      await foto("def5-acertou", j); await rolar(j, j.locator('[data-testid^="troca-regiao-"]').first()); await n.waitForTimeout(9000);
     }
     if (parte("ins")) {
       // A defesa do PN não chega ao banco: tenta de novo com o mesmo dado; se não der, o narrador escolhe.
@@ -469,11 +484,11 @@ async function main(): Promise<void> {
         return r.fallback();
       });
       await porPv(kestrelId, fichaCheia); await porPv(capatazId, fichaCheia); await limparEstado(); await n.waitForTimeout(1200); await novoTurno("Kestrel");
-      await atacar(j, "Capataz", "Faca", 0); await sobrecarga(j);
+      await atacar(j, "Capataz", "Faca", 0);
       await t(n, "troca-liberar").waitFor({ timeout: 25000 });
       registrar("ins1 (cai duas vezes e a defesa chega, com o mesmo dado)", caiu === 2 && dados.length === 3 && new Set(dados).size === 1, JSON.stringify(dados));
       await t(n, "combate-troca").getByRole("button", { name: /recusar/i }).click(); await n.waitForTimeout(1500);
-      cair = 99; await atacar(j, "Capataz", "Faca", 0); await sobrecarga(j);
+      cair = 99; await atacar(j, "Capataz", "Faca", 0);
       const abriu = await t(n, "troca-esquivar").waitFor({ timeout: 25000 }).then(() => true, () => false); await foto("ins2-narrador", n);
       registrar("ins2 (se não chega, o narrador escolhe a defesa)", abriu, "");
       await n.unroute("**/*"); if (abriu) { await rolar(n, t(n, "troca-esquivar")); registrar("ins3 (e a troca segue)", (await esperarAte(async () => (await t(n, "troca-esquivar").count()) === 0, 15000)) !== null, ""); }

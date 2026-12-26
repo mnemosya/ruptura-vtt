@@ -13,11 +13,16 @@ import { CartaoDeRecursos, useRecursosDoToken } from "./CartaoDeRecursos";
 import { metrosEntre, adiante, deMetros } from "./area";
 import { type Arsenal, type Catalogos, type Opcao, atalhosDaBarra, daMateria, esferasSuspensas, montarArsenal, porNoAtalho } from "./arsenal";
 import type { Leitura } from "./JanelaDaDescricao";
-import { alcanceDoEmpurrao, faseDe, funcionou } from "./conjuracao";
+import { AbasDasFaixas } from "./AbasDasFaixas";
+import { oQueFaltaNaTroca } from "./troca";
+import type { Aba, Guardada } from "./guardadas";
+import { alcanceDoEmpurrao, chaveDaFaixa, faseDe, funcionou, oQueFalta, pedeOVeredito } from "./conjuracao";
 import { type Dispositivo, type Efeito, contorno, dentroDoLugar, emQuem, valeEm } from "./efeitos";
 import { FaixaDaConjuracao, LinhaDeReacoes, PainelDaMagia, RotuloDaArea, type ReacaoMagica } from "./FaixaDaMagia";
 import { ABSORVER, ARRANQUE, CONTRAVETOR, DEFLETIR, ESCUDO_INSTINTIVO, EMBALO, ESFERAS, PRUMO, PULSO, SOBRESSALTO, BARREIRA, TROCA, magiaDoCombate, pagaReacao, noNivel, serveAoAliado } from "./magias";
 import { CartaoDoDispositivo, CartaoDoEfeito, MagiasNoMapa, type Marcado, pertoDe } from "./MagiasNoMapa";
+import { d4DosSurtos, surtosDoPreparo } from "./SurtosDaMagia";
+import { impactoNaMagia, pontosDos } from "./surtos";
 import { type Preparo, destinoDoEmpurrao, mirar, ondeMirar, pararNaParede, pedeClique, pedeRumo, preparoInicial } from "./mira";
 import { ARSENAL, CAMA, GIRO, RICOCHETE, cargaDe, chavesDoTeste } from "./noAtaque";
 import { cruzaGiro, pelaSuperficie, superficies } from "./quique";
@@ -77,6 +82,7 @@ export function MesaDeCombate(p: {
   planejar: (id: string, destino: PontoAxial) => CaminhoPlanejado | null;
   mover: (id: string, c: CaminhoPlanejado, forma: FormaDeMover) => void;
   /** Movimento forçado: não gasta PA nem conta como andar. */ empurrar: (id: string, c: CaminhoPlanejado) => void;
+  /** Os dois saem juntos: um ocupa o lugar do outro. */ trocarDeLugar: (a: string, b: string) => void;
   /** O que pode ficar entre quem ataca e o alvo. */ objetos: readonly ObjetoDaCena[];
   segmentos: readonly Segmento[]; /** O que segura gás, som e estilhaço. */ segmentosDoAr: readonly Segmento[]; portas: readonly PortaNoMapa[]; usarPorta: (id: string, estado: EstadoPorta) => void;
   /** Só na tela do narrador. */ dispositivos: readonly Dispositivo[]; onAviso: (texto: string) => void;
@@ -109,8 +115,12 @@ export function MesaDeCombate(p: {
     },
   }), [arsenal, catalogos, donoDaOrdem, ordem, campaignId, onErro]);
 
+  // ── O X da faixa ─────────────────────────────────────────────────
+  const [guardadas, setGuardadas] = useState<ReadonlyMap<string, Guardada>>(new Map()), [naFrente, setNaFrente] = useState<string | null>(null);
+  const guardar = (chave: string, como: Guardada) => { setGuardadas((m) => new Map(m).set(chave, como)); setNaFrente((n) => (n === chave ? null : n)); };
+
   // ── Ataque e defesa ──────────────────────────────────────────────
-  const tela = useTroca({ campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, podeComandar: p.podeComandar, onErro: p.onErro, canal: p.canal,
+  const tela = useTroca({ campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, podeComandar: p.podeComandar, onErro: p.onErro, canal: p.canal, guardadas, naFrente,
     noMeio: (deId, ateId, desde) => {
       const de = desde ?? p.lugarDe(deId)?.centro, ate = p.lugarDe(ateId)?.centro, o = de && ate ? objetoEntre(de, ate, p.objetos) : null;
       return o ? { grau: o.grau, objeto: { id: o.id, nome: o.nome, grande: o.grande } } : { grau: 0, objeto: null };
@@ -125,13 +135,12 @@ export function MesaDeCombate(p: {
     if (c) daqui.current.empurrar(id, c);
   };
   const conj = useConjuracao({
-    campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, mesa: tela.mesa, meu: tela.meu, tokenPorId, lugarDe, onErro: p.onErro, onAviso,
+    campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, mesa: tela.mesa, meu: tela.meu, tokenPorId, lugarDe, onErro: p.onErro, onAviso, guardadas, naFrente,
     dispositivosPerto: (c, raio) => dispositivos.filter((d) => pertoDe(d.c, c, raio)),
     valer: (c) => {
       if (!funcionou(c)) return;
       if (c.magia === TROCA && c.tipo === "conjurar" && c.juntos?.length === 2) {
-        const [a, b] = c.juntos, pa = daqui.current.lugarDe(a)?.centro, pb = daqui.current.lugarDe(b)?.centro;
-        if (pa && pb) { pousar(a, pb); pousar(b, pa); }
+        daqui.current.trocarDeLugar(c.juntos[0], c.juntos[1]);
         return;
       }
       if (c.porta) daqui.current.usarPorta(c.porta.id, c.porta.abrir ? "aberta" : "fechada");
@@ -321,7 +330,8 @@ export function MesaDeCombate(p: {
   }, [idEmAcao, ocupado]);
 
   // ── Conjurar ──────────────────────────────────────────────────────
-  const conjurar = (o: Opcao, x: Preparo, forca: number, mais: Partial<PedidoDaMagia> = {}) => conj.conjurar({
+  const conjurar = (o: Opcao, x: Preparo, forca: number, mais: Partial<PedidoDaMagia> = {}, surtos = surtosDoPreparo(o.magia!, x, livre)) => conj.conjurar({
+    ...(pontosDos(surtos).length ? { surtos, d4DosSurtos: d4DosSurtos(personagem, surtos), impacto: surtos.impacto ? impactoNaMagia(o.magia!, x.escolha, x.noObjeto, personagem) : null } : {}),
     deTokenId: emAcao!.id, magia: o.magia!.slug, escolha: x.escolha, nivel: x.nivel, esferas: o.magia!.slug === ESFERAS ? x.esferas : null, arma: x.arma, quantidade: x.quantidade, quem: x.quem, emVolta: x.emVolta, emObjeto: x.noObjeto && o.magia!.slug !== ESFERAS, protegido: x.protegido, ...(x.carga ? { carga: true } : {}), ...mais,
   }, forca);
   const orbe = emAcao ? valeEm(trilha.efeitos, emAcao.id, ESFERAS) : null;
@@ -329,6 +339,7 @@ export function MesaDeCombate(p: {
   const aliados = !emAcao ? [] : [...p.tokenPorId.values()].flatMap((t) => { const l = !doOutroLado(t.id) ? p.lugarDe(t.id) : null; return l && p.metrosAte(emAcao.id, l.centro) <= 10 ? [{ id: t.id, nome: t.nome }] : []; }).sort((a, b) => Number(b.id === emAcao.id) - Number(a.id === emAcao.id));
   const recursosDele = personagem?.recursos_atuais;
   const acoes: AcoesDoCartao | null = emAcao && {
+    ficha: personagem,
     aliados, temPara: { pv: recursosDele?.pv ?? 1, mana: (recursosDele?.mana ?? 0) + (recursosDele?.mana_temporaria ?? 0) },
     ocupada: tela.ocupada, trazido, efeitos: emQuem(trilha.efeitos, emAcao.id), rodada: trilha.rodada,
     esferas: orbe?.esferas ? esferasSuspensas(orbe.id, orbe.esferas, orbe.vertente) : null,
@@ -350,7 +361,7 @@ export function MesaDeCombate(p: {
       fechar(); setArma(null);
       if (o.magia!.slug !== ESFERAS) { void conjurar(o, x, forca, { paraTokenId: alvoId }); return; }
       // A primeira esfera sai junto com a conjuração.
-      void conjurar(o, x, 0).then((id) => { if (id) void tela.atacar({ atacanteTokenId: emAcao.id, alvos: [{ tokenId: alvoId, disparos: 1 }], armaInstanceId: null, ajuste: 0, magista: arsenal?.magista ?? false, esferas: { efeitoId: id, gratis: true } }, forca); });
+      void conjurar(o, x, forca).then((id) => { if (id) void tela.atacar({ atacanteTokenId: emAcao.id, alvos: [{ tokenId: alvoId, disparos: 1 }], armaInstanceId: null, ajuste: 0, magista: arsenal?.magista ?? false, esferas: { efeitoId: id, gratis: true } }, forca); });
     },
     onEfeito: (e, pa, fim) => {
       fechar();
@@ -576,14 +587,17 @@ export function MesaDeCombate(p: {
   const trocaAberta = !!troca && troca.fase !== "fim", magicaAberta = !!magicaAtual && faseMagica !== "fim";
   /** Com um ataque e uma magia abertos, aparece primeiro o que espera por quem está olhando. */
   const trocaPede = trocaAberta && (troca!.fase === "defesa" ? p.narrador || troca!.alvos.some((a) => a.fase === "defesa" && tela.meu(a.alvo)) : tela.meu(troca!.atacante));
-  const magiaPede = magicaAberta && (faseMagica === "teste" || faseMagica === "liberar" ? p.narrador
+  const magiaPede = magicaAberta && (faseMagica === "teste" || pedeOVeredito(magicaAtual!) ? p.narrador
+    : faseMagica === "freio" ? reagem.some((q) => magicaAtual!.segura!.por.includes(q.tokenId))
     : faseMagica === "resposta" ? !!magicaAtual!.para && tela.meu(magicaAtual!.para)
       : faseMagica === "saida" ? (!!magicaAtual!.para && tela.meu(magicaAtual!.para)) || (!!magicaAtual!.sobressalto && tela.meu(magicaAtual!.sobressalto.por))
         : (faseMagica === "dano" || faseMagica === "destino") && tela.meu(magicaAtual!.de));
-  const magiaNaFrente = magiaPede && !trocaPede;
+  /** O narrador reabriu uma aba: ela passa na frente do resto. */
+  const reaberta = naFrente === null ? null : trocaAberta && troca!.grupoId === naFrente ? "troca" : magicaAberta && chaveDaFaixa(magicaAtual!) === naFrente ? "magia" : null;
+  const magiaNaFrente = reaberta ? reaberta === "magia" : magiaPede && !trocaPede;
   const provaAtual = prova.atual, faseProva = provaAtual ? faseDaProva(provaAtual) : null, provaAberta = !!provaAtual && faseProva !== "fim";
   const provaPede = provaAberta && (faseProva === "cd" || faseProva === "liberar" ? p.narrador : faseProva === "resposta" ? provaAtual!.rivais.some((r) => !r.respondeu && tela.meu(r.quem)) : faseProva === "dano" && tela.meu(provaAtual!.de));
-  const mostraProva = !!provaAtual && (provaAberta ? (provaPede && !trocaPede && !magiaPede) || (!trocaAberta && !magicaAberta) : !trocaAberta && !magicaAberta && !preparando && provaAtual.em > Math.max(troca?.em ?? 0, magicaAtual?.em ?? 0));
+  const mostraProva = !reaberta && !!provaAtual && (provaAberta ? (provaPede && !trocaPede && !magiaPede) || (!trocaAberta && !magicaAberta) : !trocaAberta && !magicaAberta && !preparando && provaAtual.em > Math.max(troca?.em ?? 0, magicaAtual?.em ?? 0));
   // Esquivou com folga de 7 ou mais: pode dar um passo.
   const [ficaram, setFicaram] = useState<readonly string[]>([]);
   const passo = (() => {
@@ -616,8 +630,8 @@ export function MesaDeCombate(p: {
     }) : []),
   ]);
   const reacoesDaMagia: ReacaoMagica[] = !magicaAtual?.para ? [] : reagem.filter((q) => q.pn === magicaAtual.para!.pn && pertoDoToken(q.tokenId, magicaAtual.para!.tokenId)).flatMap((q) => [
-    ...(q.magias.includes(CONTRAVETOR) && (faseMagica === "liberar" || faseMagica === "destino") && funcionou(magicaAtual) && !magicaAtual.freio && alcanceDoEmpurrao(magicaAtual) > 0
-      ? [{ chave: "contravetor", magia: CONTRAVETOR, nome: de("Contravetor", q.nome, p.narrador), valor: `–${Math.min(5, alcanceDoEmpurrao(magicaAtual))} m`, nota: "no recuo", mana: 2, tokenId: q.tokenId, usar: () => void conj.frear(magicaAtual, q.tokenId) }] : []),
+    ...(q.magias.includes(CONTRAVETOR) && faseMagica === "freio" && magicaAtual.segura!.por.includes(q.tokenId)
+      ? [{ chave: "contravetor", magia: CONTRAVETOR, nome: de("Contravetor", q.nome, p.narrador), valor: `–${Math.min(5, magicaAtual.metros ?? alcanceDoEmpurrao(magicaAtual))} m`, nota: "no recuo", mana: 2, tokenId: q.tokenId, usar: () => void conj.frear(magicaAtual, q.tokenId) }] : []),
     ...(q.magias.includes(SOBRESSALTO) && (faseMagica === "teste" || faseMagica === "resposta") && !magicaAtual.sobressalto && magicaAtual.tipo !== "repetir" ? [((): ReacaoMagica => {
       const n = Math.max(1, magicaAtual.cd - q.bonus);
       return { chave: "sobressalto", magia: SOBRESSALTO, nome: magicaAtual.para!.tokenId === q.tokenId ? "Sobressalto" : `Sobressalto em ${magicaAtual.para!.nome}`, valor: n > 10 ? "–" : n === 10 ? "10" : `${n}+`, nota: n > 10 ? "Não alcança" : "no dado", mana: 3, dado: true, tokenId: q.tokenId, usar: (f) => void conj.sobressalto(magicaAtual, q.tokenId, f) };
@@ -659,14 +673,15 @@ export function MesaDeCombate(p: {
   const saltos = useRef(new Set<string>());
   useEffect(() => {
     if (!p.narrador) return;
-    const saiu = [...(troca?.alvos ?? []).map((a) => ({ chave: a.workflowId, id: a.alvo.tokenId, s: a.sobressalto, em: troca!.mudou })), ...(magicaAtual?.para ? [{ chave: magicaAtual.id, id: magicaAtual.para.tokenId, s: magicaAtual.sobressalto, em: magicaAtual.mudou }] : [])];
+    const saiu = [...[...(troca ? [troca] : []), ...tela.fechadas].flatMap((t) => t.alvos.map((a) => ({ chave: a.workflowId, id: a.alvo.tokenId, s: a.sobressalto, em: t.mudou }))),
+      ...[...(magicaAtual ? [magicaAtual] : []), ...conj.fechadas].flatMap((c) => (c.para ? [{ chave: c.id, id: c.para.tokenId, s: c.sobressalto, em: c.mudou }] : []))];
     for (const q of saiu) {
       if (!q.s?.destino || saltos.current.has(q.chave)) continue;
       saltos.current.add(q.chave);
       if (Date.now() - q.em < 12_000) levar(q.id, q.s.destino, 3.4);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [troca, magicaAtual, p.narrador]);
+  }, [troca, magicaAtual, tela.fechadas, conj.fechadas, p.narrador]);
 
   // ── O que as magias deixaram no mapa ──────────────────────────────
   const donoDoEfeito = (e: Efeito) => p.narrador || p.podeComandar(e.de);
@@ -675,7 +690,7 @@ export function MesaDeCombate(p: {
   const pontoMarcado = efeitoMarcado?.lugar?.c ?? dispMarcado?.c ?? null, telaMarcada = pontoMarcado && p.naTela(pontoMarcado);
   const desmarcar = useCallback(() => setMarcado(null), []);
   // Só o que começou depois do preparo passa na frente dele.
-  const interrompe = !!feitico && ((trocaAberta && troca!.em > feitico.em) || (magicaAberta && magicaAtual!.em > feitico.em) || (provaAberta && provaAtual!.em > feitico.em));
+  const interrompe = !!feitico && (!!reaberta || (trocaAberta && troca!.em > feitico.em) || (magicaAberta && magicaAtual!.em > feitico.em) || (provaAberta && provaAtual!.em > feitico.em));
   const mostraPainel = !!feitico && !alvo && !!meuLutador && !interrompe, magiaDoPainel = feitico?.o.magia;
   /** Em cima da área; perto do topo da mesa, embaixo dela. */
   const lugarDoRotulo = ((): { x: number; y: number; abaixo: boolean } | null => {
@@ -685,14 +700,35 @@ export function MesaDeCombate(p: {
     const topo = Math.min(...qs.map((q) => q.y)), abaixo = topo < 190, x = qs.reduce((n, q) => n + q.x, 0) / qs.length;
     return { x: Math.max(240, Math.min(largo - 240, x)), y: abaixo ? Math.max(...qs.map((q) => q.y)) + 16 : topo - 16, abaixo };
   })();
-  const alternativa = !feitico || feitico.x.noObjeto ? undefined : magiaDoPainel!.slug === ESFERAS ? { nome: "Manter suspensas", onClick: () => { const { o, x } = feitico; largarFeitico(); void conjurar(o, x, 0); } }
-    : magiaDoPainel!.noObjeto ? { nome: magiaDoPainel!.noObjeto.nome, onClick: () => { setComArma(null); setApontado(null); setArma(null); setFeitico({ ...feitico, x: { ...feitico.x, noObjeto: true } }); } } : undefined;
+  const semAlvo = () => { if (!feitico) return; setComArma(null); setApontado(null); setArma(null); setFeitico({ ...feitico, x: { ...feitico.x, noObjeto: true } }); };
+  const alternativa = !feitico || feitico.x.noObjeto ? undefined : magiaDoPainel!.slug === ESFERAS ? { nome: "Manter suspensas", onClick: semAlvo }
+    : magiaDoPainel!.noObjeto ? { nome: magiaDoPainel!.noObjeto.nome, onClick: semAlvo } : undefined;
   /** O fim da rodada, ou um último teste na hora, toma o lugar da faixa quando nada mais espera resposta. */
   const mostraFim = !trocaAberta && !magicaAberta && !provaAberta && !mostraPainel && (!!trilha.fim || trilha.participantes.some((q) => ultimoTeste(q.estado.queda)));
+  const mostraTroca = !mostraFim && !mostraPainel && !mostraProva && !!troca && !magiaNaFrente && (trocaAberta || (!preparando && !magicaAberta && !(magicaAtual && magicaAtual.em > troca.em)));
+  const mostraMagia = !mostraFim && !mostraPainel && !mostraProva && !mostraTroca && !!magicaAtual && (magicaAberta || !preparando);
+  // ── O X e as abas ─────────────────────────────────────────────────
+  const limparResultados = () => { tela.limpar(); conj.limpar(); };
+  const guardarTroca = () => { if (tela.comoEsta) guardar(troca!.grupoId, tela.comoEsta); else limparResultados(); }, guardarMagia = () => { if (conj.comoEsta) guardar(chaveDaFaixa(magicaAtual!), conj.comoEsta); else limparResultados(); };
+  /** O narrador fecha sempre; os jogadores, só o resultado. */
+  const fecharTroca = p.narrador ? guardarTroca : tela.comoEsta || minhaSaida || linhaDoPasso ? undefined : limparResultados;
+  const fecharMagia = p.narrador ? guardarMagia : conj.comoEsta ? undefined : limparResultados;
+  const abas: Aba[] = !p.narrador ? [] : [
+    ...[...tela.fechadas].reverse().map((t): Aba => ({ chave: t.grupoId, nome: t.arma, estado: oQueFaltaNaTroca(t), pede: t.fase === "defesa" ? t.alvos.some((a) => a.fase === "defesa" && tela.meu(a.alvo)) : tela.meu(t.atacante), magia: null })),
+    ...[...new Set(conj.fechadas.map(chaveDaFaixa))].reverse().map((chave): Aba => {
+      const cs = conj.fechadas.filter((c) => chaveDaFaixa(c) === chave), f = faseDe(cs[0]);
+      return { chave, nome: magiaDoCombate(cs[0].magia)!.nome, estado: oQueFalta(cs), pede: f === "teste" || pedeOVeredito(cs[0]) || (f === "resposta" ? tela.meu(cs[0].para!) && !conj.sozinho(cs[0]) : (f === "dano" || f === "destino") && tela.meu(cs[0].de)), magia: cs[0].magia };
+    }),
+  ];
+  /** A que estava aberta vai para a aba no lugar da outra: nenhuma se perde. */
+  const reabrir = (chave: string) => {
+    if (mostraTroca && tela.comoEsta) guardar(troca!.grupoId, tela.comoEsta); else if (mostraMagia && conj.comoEsta) guardar(chaveDaFaixa(magicaAtual!), conj.comoEsta);
+    setGuardadas((m) => { const n = new Map(m); n.delete(chave); return n; }); setNaFrente(chave);
+  };
   const cantoDoPalco = palco.current?.getBoundingClientRect();
   return (
     <>
-      <div className="cbt cbt-mesa" data-testid="combate-mesa" ref={mesaEl}>
+      <div className="cbt cbt-mesa" data-testid="combate-mesa" data-abas={abas.length > 0 || undefined} ref={mesaEl}>
         <div className="smb t" /><div className="smb l" /><div className="smb r" />
         <LinhaDaRodada trilha={trilha} narrador={p.narrador} onAvancar={avancar} onVoltar={voltar} />
         <ColunasDeTurno trilha={trilha} tokenPorId={p.tokenPorId} onFocar={p.onFocar} onMenu={p.onMenuDoToken} />
@@ -703,24 +739,25 @@ export function MesaDeCombate(p: {
           <BarraDoTurno trilha={trilha} p={emAcao} token={token} narrador={p.narrador} arsenal={arsenal} leitura={leitura}
             ferramentas={p.ferramentas} onComando={p.comandar} onUsar={(o) => usar(o)} escolhida={armado?.magia?.chave ?? feitico?.o.chave ?? comArma ?? (alvoAberto ? arma : null)} onMenu={p.onMenu} onFerramentas={p.onFerramentas} />
         )}
+        <AbasDasFaixas abas={abas} onAbrir={reabrir} />
         {mostraFim ? (
           <FimDaRodada trilha={trilha} tokens={p.tokenPorId} narrador={p.narrador} ocupada={resolvendo || tela.ocupada} podeRolar={(id) => p.narrador || p.podeComandar(id)}
             onTestar={(q, f) => void testarColapso(q, f)} onResolver={() => void resolverFim()} onPassar={avancar} />
         ) : !mostraPainel && mostraProva ? (
           <FaixaDaProva key={provaAtual!.id} livre={espacoDaSaida} tela={prova} p={provaAtual!} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} ocupada={tela.ocupada} sair={linhaDoPasso ?? undefined}
             adversarios={(x) => { const fim = x.caminho?.destino; return !fim ? [] : trilha.participantes.flatMap((q) => { const c = (q.lado === "pj") !== !x.de.pn ? centroDe(q.id) : null; return c && metrosEntre(c, fim) <= 1.6 ? [{ tokenId: q.id, characterId: tokenPorId.get(q.id)?.characterId ?? null, nome: q.nome, pn: q.lado === "pn" }] : []; }); }} />
-        ) : !mostraPainel && troca && !magiaNaFrente && (trocaAberta || (!preparando && !magicaAberta && !(magicaAtual && magicaAtual.em > troca.em))) ? (
+        ) : mostraTroca && troca ? (
           <FaixaDaTroca key={troca.grupoId} livre={espacoDaSaida} tela={tela} troca={troca} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} campaignId={campaignId}
             magicas={minhaSaida ? <LinhaDeReacoes texto={SAIR} itens={[]} ocupada={tela.ocupada} ficar={() => void tela.sair(minhaSaida, null, false)} />
               : reacoesDaTroca.length > 0 ? <LinhaDeReacoes texto={`${troca.atacante.nome} ${troca.fase === "regiao" ? "acertou" : "ataca"} ${troca.alvos.length > 1 ? "vocês" : troca.alvos[0].alvo.nome}`} itens={reacoesDaTroca} ocupada={tela.ocupada} /> : linhaDoPasso ?? undefined}
-            recolhida={recolhida === troca.grupoId} onRecolher={() => setRecolhida((g) => (g === troca.grupoId ? null : troca.grupoId))} onErro={p.onErro} />
-        ) : !mostraPainel && magicaAtual && (magicaAberta || !preparando) ? (
-          <FaixaDaConjuracao key={magicaAtual.id} livre={espacoDaSaida} tela={conj} c={magicaAtual} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} ocupada={tela.ocupada}
+            recolhida={recolhida === troca.grupoId} onRecolher={() => setRecolhida((g) => (g === troca.grupoId ? null : troca.grupoId))} onFechar={fecharTroca} onErro={p.onErro} />
+        ) : mostraMagia && magicaAtual ? (
+          <FaixaDaConjuracao key={magicaAtual.id} onFechar={fecharMagia} campaignId={campaignId} onErro={p.onErro} livre={espacoDaSaida} tela={conj} c={magicaAtual} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} ocupada={tela.ocupada}
             magicas={saidaMagica ? <LinhaDeReacoes texto={SAIR} itens={[]} ocupada={tela.ocupada} ficar={() => void conj.sair(saidaMagica, null, false)} />
-              : reacoesDaMagia.length > 0 ? <LinhaDeReacoes texto={reacoesDaMagia[0].chave === "contravetor" ? `${magicaAtual.para!.nome} vai recuar ${alcanceDoEmpurrao(magicaAtual)} m` : `${magicaAtual.de.nome} conjura em ${magicaAtual.para!.nome}`} itens={reacoesDaMagia} ocupada={tela.ocupada} /> : undefined} />
+              : reacoesDaMagia.length > 0 ? <LinhaDeReacoes texto={reacoesDaMagia[0].chave === "contravetor" ? undefined : `${magicaAtual.de.nome} conjura em ${magicaAtual.para!.nome}`} itens={reacoesDaMagia} ocupada={tela.ocupada} /> : undefined} />
         ) : mostraPainel && !magiaDoPainel!.todos && (
-          <PainelDaMagia carga={emAcao && comArma === null ? cargaDe(trilha.efeitos, emAcao.id) : null} quem={meuLutador!} tokens={p.tokenPorId} m={magiaDoPainel!} x={feitico!.x} aviso={comArma !== null ? "Clique em quem vai receber" : avisoDoPainel} pronto={prontoNoMapa}
-            alternativa={alternativa} livre={livre} falta={!livre && (pagaReacao(magiaDoPainel!) ? !!emAcao && reacoesRestantes(emAcao) < 1 : magiaDoPainel!.pa > saldo)} ocupada={tela.ocupada}
+          <PainelDaMagia ficha={personagem} carga={emAcao && comArma === null ? cargaDe(trilha.efeitos, emAcao.id) : null} quem={meuLutador!} tokens={p.tokenPorId} m={magiaDoPainel!} x={feitico!.x} aviso={comArma !== null ? "clique em quem vai receber" : avisoDoPainel} pronto={prontoNoMapa}
+            alternativa={alternativa} livre={livre} falta={!livre && (pagaReacao(magiaDoPainel!) ? !!emAcao && reacoesRestantes(emAcao) < 1 : magiaDoPainel!.pa - surtosDoPreparo(magiaDoPainel!, feitico!.x, livre).urgencia > saldo)} ocupada={tela.ocupada}
             onMudar={(x) => setFeitico((f) => f && { ...f, x, ...(f.x.escolha !== x.escolha && magiaDoPainel!.onde === "sonda" ? { centro: null, cliques: 0, disp: null } : {}) })}
             onConjurar={comArma !== null ? null : conjurarNoMapa} onCancelar={largarFeitico} />
         )}
@@ -740,8 +777,8 @@ export function MesaDeCombate(p: {
           onDispositivo={(d) => setFeitico((f) => f && { ...f, centro: d.c, cliques: 1, disp: d })} />
         </div>
         {noMapa && mostraPainel && magiaNoMapa!.todos && lugarDoRotulo && (
-          <RotuloDaArea quem={meuLutador!} m={magiaNoMapa!} x={noMapa.x} lugar={lugarDoRotulo} conta={mirada!.fora ? "Fora do alcance" : `${naArea.length} ${naArea.length === 1 ? "alvo" : "alvos"}`}
-            pronto={prontoNoMapa && (!giraParede || noMapa.cliques > 1)} livre={livre} falta={!livre && magiaNoMapa!.pa > saldo} ocupada={tela.ocupada} onConjurar={conjurarNoMapa} onCancelar={largarFeitico} />
+          <RotuloDaArea ficha={personagem} onMudar={(x) => setFeitico((f) => f && { ...f, x })} quem={meuLutador!} m={magiaNoMapa!} x={noMapa.x} lugar={lugarDoRotulo} conta={mirada!.fora ? "Fora do alcance" : `${naArea.length} ${naArea.length === 1 ? "alvo" : "alvos"}`}
+            pronto={prontoNoMapa && (!giraParede || noMapa.cliques > 1)} livre={livre} falta={!livre && magiaNoMapa!.pa - surtosDoPreparo(magiaNoMapa!, noMapa.x, livre).urgencia > saldo} ocupada={tela.ocupada} onConjurar={conjurarNoMapa} onCancelar={largarFeitico} />
         )}
         {noMapa && mostraPainel && [...naArea, ...(escolheGente ? noMapa.gente : [])].map((id) => { const q = lugarNoPalco(id); return q && <span key={id} className={`cbt-alvo ${doOutroLado(id) ? "al" : "ver"}`} style={{ left: q.x - q.raio, top: q.y - q.raio, width: q.raio * 2, height: q.raio * 2 }} aria-hidden="true" />; })}
         {noMapa && mostraPainel && escolheGente && apontado && !noMapa.gente.includes(apontado) && (() => { const q = lugarNoPalco(apontado); return q && <span key={apontado} className={`cbt-alvo ap ${doOutroLado(apontado) ? "al" : "ver"}`} style={{ left: q.x - q.raio, top: q.y - q.raio, width: q.raio * 2, height: q.raio * 2 }} aria-hidden="true" />; })()}

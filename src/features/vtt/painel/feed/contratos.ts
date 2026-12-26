@@ -27,6 +27,7 @@
  * `tests/unit/test-vtt-painel-feed.ts`.
  */
 
+import { partesDoDano } from "../../combate/troca";
 import type { TableLogEntry, TableLogVisibility } from "@/lib/table";
 /* Type-only: some na compilação, então o módulo continua PURO (o teste
    em node nunca carrega o componente). É o que evita duplicar a união
@@ -1007,6 +1008,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
           : contestado && totalDefesa == null ? "aguardando_defesa"
             : "aguardando_dano";
 
+  const tipos = dano === null ? [] : partesDoDano(p, dano).map((x) => x.tipo);
   return {
     ...comum(entry),
     // Aplicado o dano, `characterNome` é o alvo; o card continua sendo de quem atacou.
@@ -1046,7 +1048,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     margem: num(p, "margem"),
     faixaMargem: txt(p, "faixaMargem", "margemRotulo", "banda"),
     dano,
-    danoTipo: txt(p, "danoTipo", "tipoDano"),
+    danoTipo: tipos.length > 1 ? tipos.join(" e ") : txt(p, "danoTipo", "tipoDano"),
     regiao: txt(p, "regiaoRotulo", "regiao"),
     mitigacao: num(p, "mitigacao", "mit"),
     pvAntes,

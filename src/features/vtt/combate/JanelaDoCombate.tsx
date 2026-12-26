@@ -23,7 +23,7 @@ export interface JanelaDoCombateProps {
   onFechar: () => void;
 }
 
-const CHAVES = [["defesa", "Defesa automática", "Os PN rolam a defesa na hora"], ["liberacao", "Liberação automática", "O resultado vai direto para a mesa"]] as const;
+const CHAVES = [["defesa", "Defesa automática", "Os PN rolam a defesa na hora"], ["liberacao", "Liberação automática", "Ataques e testes vão direto para a mesa"]] as const;
 const LADOS = [["pj", "PJ"], ["pn", "PN"]] as const;
 
 export function JanelaDoCombate(p: JanelaDoCombateProps) {

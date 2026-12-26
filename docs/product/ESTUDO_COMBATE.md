@@ -88,7 +88,7 @@ Cada ataque passa por três pessoas. **Uma pergunta a mais por ataque vira de 23
 |---|---|
 | Quem ataca | 3: alvo, Atacar, Região |
 | Quem defende | 1: a defesa, ou nenhuma para PN com a Defesa automática |
-| Narrador | 1: Liberar, ou nenhuma com a Liberação automática |
+| Narrador | Nenhuma com a Liberação automática, que nasce ligada; 1 sem ela: Liberar |
 
 ## 5. Como outros jogos fazem
 
@@ -248,7 +248,7 @@ Tudo o que está aqui pode ser clicado nas [pranchetas](https://claude.ai/artifa
 **Narrador.**
 
 - **Começar.** Todos os tokens da cena já entram, e a primeira ação define quem começou. Em uma emboscada, só um lado age na primeira rodada, com até 2 PA, e o outro aparece como Surpresos.
-- **Liberar.** Uma vez por ação. Em um ataque contra PN, vem logo depois da defesa, e o dano não passa por outra liberação (item 18 da seção 9). Recusar não gasta PA, Mana nem munição. A ação de um PN vale na hora. Com a Liberação automática ligada, a dos jogadores também.
+- **Liberar.** Só em ataques e testes, uma vez por ação. Magia não passa por liberação (item 39 da seção 9). Em um ataque contra PN, vem logo depois da defesa, e o dano não passa por outra liberação (item 18 da seção 9). Recusar não gasta PA, Mana nem munição. A ação de um PN vale na hora. Com a Liberação automática ligada, a dos jogadores também.
 - **Jogar com um PN.** Usa os mesmos lugares e cartões. A barra e o cartão de recursos passam a mostrar o PN escolhido.
 - **Janela da rodada.** O nome da janela fica em cima da linha. Ao lado, só para o narrador, um botão passa para os lentos e depois para a próxima rodada. Dá para voltar.
 - **Virar a rodada.** Os efeitos pendentes, como Sangrando, aparecem juntos e se resolvem em um botão.
@@ -281,8 +281,10 @@ Tudo o que está aqui pode ser clicado nas [pranchetas](https://claude.ai/artifa
 
 **Defesa automática** (telas DA1 a DA5).
 
-- **O narrador confere.** Ele vê a defesa do PN já rolada, com a margem, e pode desligar a Reação, trocar a defesa, ajustar a cobertura ou recusar. O mesmo dado vale para todas as opções. Um clique libera.
-- **O jogador espera.** Vê só o próprio resultado e "Aguardando o narrador". Quando o narrador libera, os dados do PN caem na mesa, para todos, e o jogador escolhe a Região. O dano já vale.
+- **Com a Liberação automática, que nasce ligada** (26/12/2026). O dado do ataque para, a mesa tem cerca de 1 segundo para ler, e o da defesa cai para todos. Quem rola é a tela de quem atacou, então a defesa não depende da tela do narrador. Se quem atacou fechar a página, a do narrador assume em 12 segundos.
+- **O narrador corrige depois.** Até o dano sair, Corrigir defesa abre na própria faixa: desligar a Reação, trocar a defesa, ajustar cobertura e modificador ou recusar. O dado é sempre o mesmo, e cada clique já vale para a mesa.
+- **Sem a Liberação automática, o narrador confere antes.** Ele vê a defesa do PN já rolada, com a margem, e pode desligar a Reação, trocar a defesa, ajustar a cobertura ou recusar. O mesmo dado vale para todas as opções. Um clique libera.
+- **Nesse caso, o jogador espera.** Vê só o próprio resultado e "Aguardando o narrador". Quando o narrador libera, os dados do PN caem na mesa, para todos, e o jogador escolhe a Região. O dano já vale.
 - **As duas chaves** ficam na janela Combate. **A defesa preferida** de cada PN fica no alto do menu do token.
 
 **Preparar turno e ações menores** (telas PR1 a PR9).
@@ -304,7 +306,7 @@ São 50 publicadas. 47 estão nas telas e funcionam ao clicar, com custo, alcanc
 - **Em uma pessoa.** A magia aparece no menu dela, como um ataque. Se houver escolha, como o efeito ou o nível, ela aparece embaixo do nome. Sem escolha, clicar na pessoa já conjura.
 - **No mapa ou em um objeto.** Abre um painel no lugar da troca, com as escolhas, o que cada uma faz e o custo. Um clique no mapa posiciona, e Conjurar manda para o narrador.
 - **O que se fala não se digita.** O foco do Túnel Atencional ou a condição do Gatilho são ditos à mesa. O painel só lembra o que dizer.
-- **O narrador vê o que contar.** Em magias de informação, como Sonda, Anamnese e Condensação, a faixa dele diz o que responder antes de liberar.
+- **O narrador vê o que contar.** Em magias de informação, como Sonda, Anamnese e Condensação, a faixa dele diz o que responder quando a magia pega.
 - **Testes que não são defesa.** Lógica, Vontade, Vigor e Mobilidade não gastam Reação.
 - **Reações.** Prumo, Sobressalto e Contravetor aparecem na troca de outra pessoa, na hora em que valem, com o custo e o efeito no botão. Contravetor também fica na lista, para quedas.
 - **O que fica valendo** vira uma ficha no cartão e um ícone no token, com a duração no balão. Em rodadas, acaba no fim da mesma janela, rápida ou lenta, em que começou, como manda o capítulo 21. O que dá para fazer com o efeito, como Romper o túnel ou repetir o teste, fica no menu da própria pessoa.
@@ -315,7 +317,7 @@ Como ficaram as que pediram algo novo:
 | Magia | Na mesa |
 |---|---|
 | Ruído Mental | Quem falha perde 1 PA na hora. Se já gastou todos, começa a próxima rodada com 1 a menos. Conta uma vez por rodada |
-| Prumo | Soma +1 no ataque e ignora a cobertura parcial. Fica disponível até o narrador liberar |
+| Prumo | Soma +1 no ataque e ignora a cobertura parcial. Fica disponível até a defesa sair. Com a Liberação automática, isso é enquanto o dado da defesa cai |
 | Esferas de Impacto | Funcionam como uma arma. A conjuração dispara uma; as outras custam 1 PA cada, com o mesmo contador da Rajada. Um teste só por turno |
 | Barreira | Parede ou domo. O primeiro clique fixa a parede e o mouse gira. Barra passagem e visão, com a Durabilidade no menu |
 | Sonda | A Varredura mostra os dispositivos em 15 m, o que fazem e para onde mandam dados. Eles ficam clicáveis para as outras magias da Sináptica |
@@ -432,12 +434,12 @@ A lista de magias agora rola quando não cabe na tela, e o número do atalho vir
     - Em magia de área que aceita Esquivar, todos os PN atingidos rolam juntos.
     - Para no narrador quando o efeito pede Resistir (é ele quem indica Vigor ou Mobilidade), quando o teste não é uma defesa, como Fintar, e quando uma condição impede o PN de reagir.
     - Bloquear por um aliado ao lado nunca é automático. Fica como opção do narrador.
-18. **Liberar vem logo depois da defesa.** A ordem de um ataque de jogador contra PN:
+18. **Sem a Liberação automática, Liberar vem logo depois da defesa.** A ordem de um ataque de jogador contra PN:
     1. O jogador ataca e resolve o Dado de Sobrecarga.
     2. O PN defende. Só o narrador vê, e o jogador vê "Aguardando o narrador".
     3. O narrador pode desligar Usar Reação ou trocar a defesa, e libera. Desligar Usar Reação mantém o dado, baixa o resultado em 2, devolve a Reação e refaz a margem. Ligar de novo volta tudo.
     4. Todos veem os dois resultados. Se acertou, o jogador escolhe a Região e rola o dano, que já vale. Para corrigir o dano, o narrador desfaz ou ajusta os PV.
-19. São duas chaves separadas, com estes nomes na tela: **Defesa automática** (o PN rola a defesa; ligada por padrão) e **Liberação automática** (a ação do jogador vale sem o clique do narrador; desligada por padrão; era o "Automático"). Com as duas ligadas, o resultado vai direto para a mesa.
+19. São duas chaves separadas, com estes nomes na tela: **Defesa automática** (o PN rola a defesa; ligada por padrão) e **Liberação automática** (o ataque ou o teste do jogador vale sem o clique do narrador; ligada por padrão desde 26/12/2026; era o "Automático"; não muda nada nas magias). Com as duas ligadas, o resultado vai direto para a mesa, e o narrador corrige a defesa até o dano sair.
 20. **Toda rolagem joga os dados 3D na mesa, para todos.** O magista joga os dois juntos: o normal e o de Sobrecarga. **Todo botão que rola responde à força do clique**, como hoje: segurar joga com mais força. Isso vale também para o combate novo: Atacar, Conjurar, as defesas, a Região (que rola o dano) e Usar Perícia. A força nunca muda o resultado. **A força máxima continua chegando em 2 segundos**; 1 segundo foi proposto e recusado por ser rápido demais.
 
     Hoje, algumas rolagens não recebem a força do clique: as ações pelo chat, as da classe Combatente, as da Ruptura e parte das da ficha. Todas passam a receber.
@@ -459,7 +461,7 @@ As telas seguem os itens 15 a 19, menos o fim do turno, que ainda mostra Reabrir
 27. Os jogadores veem só a barra de PV dos PN, sem número.
 28. **O narrador decide a CD de Mirar.** A mesa não sugere número.
 29. Se Defletir Projétil falhar, a Reação foi gasta e o ataque acerta.
-30. A Defesa automática é uma rolagem só. O narrador vê o dado cair na hora; a mesa vê esse mesmo lançamento quando ele libera.
+30. A Defesa automática é uma rolagem só. Com a Liberação automática, todos veem o dado cair na hora. Sem ela, o narrador vê primeiro, e a mesa vê esse mesmo lançamento quando ele libera.
 31. **PN em 0 PV cai Inconsciente e não faz os testes de Colapso.** O narrador liga o Marcador de Colapso só em quem importa.
 
 ### Decididas em 25/12/2026
@@ -474,6 +476,8 @@ As telas seguem os itens 15 a 19, menos o fim do turno, que ainda mostra Reabrir
 
 37. **Granada de fumaça, Colônia Sentinela e Germinar espalham como Esporos.** As outras áreas em que o livro não fala de paredes param nelas, em linha reta. A Varredura da Sonda atravessa.
 38. **O botão direito já abre a descrição,** e a janela do mouse parado também traz o atalho e Enviar ao chat.
+39. **Magia não espera o narrador**. Sem teste, vale assim que é conjurada; com teste, o dado cai para todos e o resultado vale na hora. O narrador só entra quando decide algo: Vigor ou Mobilidade em Resistir, o sensor protegido e a defesa do PN marcado como "Eu escolho". Se algo sair errado, ele desfaz, e PA, Mana e Surtos voltam. Quando um empurrão vale e alguém do lado do alvo pode usar o Contravetor, a magia espera 8 segundos por essa pessoa. Na Troca, a faixa só diz que os dois trocaram depois que todos os inimigos testaram, e os dois tokens se movem juntos.
+40. **O X da faixa**. Nas magias e nos ataques, o narrador tira a faixa da frente sem decidir nada. O que ainda espera alguém vira uma aba embaixo, que um clique reabre; fechada na vez de outra pessoa, volta sozinha quando chega a vez dele. No resultado, o X só fecha, e aí os jogadores também o têm. Cancelar é outro botão: Recusar, na Troca e nas magias de área, devolve a magia inteira, com PA, Mana e Surtos.
 
 ### Falta decidir
 
@@ -485,7 +489,7 @@ As de número 1 e 5 são do combate. As outras são de conflito social e esperam
 | 2 | Quanto custa uma abordagem em conflito social? | 1 PA, como Usar Perícia, só quando houver rodadas. Na trégua, nada |
 | 3 | O interlocutor também age em conflito social? | Sim, quando houver rodadas: ele pode pressionar, mentir ou encerrar a conversa |
 | 4 | Conflito social tem um limite para acabar? | Um Marcador, com o tamanho que o narrador escolher |
-| 5 | Com a Liberação automática ligada, a troca espera quem pode usar uma Reação? | Sim, até a pessoa usar ou passar, com o mesmo limite de 15 segundos do Dado de Sobrecarga. As telas ainda não têm esse limite |
+| 5 | Com a Liberação automática ligada, a troca espera quem pode usar uma Reação? | Hoje não espera: a Reação vale enquanto o dado da defesa cai, uns 5 segundos. Se alguém abre o Sobressalto, a defesa espera ele terminar, com o mesmo dado. Falta confirmar se basta |
 
 ## 10. Para corrigir
 

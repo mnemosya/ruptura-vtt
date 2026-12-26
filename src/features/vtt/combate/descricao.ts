@@ -3,6 +3,7 @@
  * de leitura: fichas curtas em cima, parágrafos embaixo. Puro.
  */
 
+import { nomeDoDano } from "./troca";
 import type { ItemContent, SpellContent } from "@/lib/character";
 import { itemDescription } from "@/lib/character/itemDescription";
 import { emBlocos } from "@/features/ficha/console/blocosDeRegra";
@@ -73,11 +74,10 @@ export function classeDaArma(m: Pick<ItemContent, "subtipo" | "porteNoLivro" | "
 }
 
 /** "1d8 perfurante"; quando quem ataca escolhe, "cortante ou perfurante". */
-const SEM_ACENTO: Record<string, string> = { igneo: "ígneo", gelido: "gélido", eletrico: "elétrico", sonico: "sônico", fisico: "físico", energetico: "energético" };
 export function danoDaArma(m: Pick<ItemContent, "subtipoDano" | "subtiposDanoPossiveis" | "tipoDano">, o: Pick<Opcao, "dano">): string | null {
   if (!o.dano) return null;
   const tipos = m.subtipoDano ? [m.subtipoDano] : m.subtiposDanoPossiveis.length ? m.subtiposDanoPossiveis : m.tipoDano ? [m.tipoDano] : [];
-  return [o.dano, tipos.map((t) => SEM_ACENTO[t] ?? t).join(" ou ")].filter(Boolean).join(" ");
+  return [o.dano, tipos.map(nomeDoDano).join(" ou ")].filter(Boolean).join(" ");
 }
 
 function doItem(m: ItemContent, o: Opcao, cat: Catalogos): Descricao | null {

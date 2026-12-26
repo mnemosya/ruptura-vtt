@@ -66,7 +66,7 @@ export function trilhaDeJson(bruto: unknown): EstadoTrilha | null {
     agindoId: participantes.some((p) => p.id === agindo) ? agindo : null,
     ladoSurpresa: modo === "combate" ? null : umDe<Lado>(bruto.ladoSurpresa, LADOS),
     defesaAutomatica: bruto.defesaAutomatica !== false,
-    liberacaoAutomatica: bruto.liberacaoAutomatica === true,
+    liberacaoAutomatica: bruto.liberacaoAutomatica !== false,
     efeitos: (Array.isArray(bruto.efeitos) ? bruto.efeitos : []).map(efeitoDeJson).filter((e): e is Efeito => !!e),
     fim: Array.isArray(bruto.fim) ? bruto.fim.flatMap(resultadoDeJson) : null,
   };

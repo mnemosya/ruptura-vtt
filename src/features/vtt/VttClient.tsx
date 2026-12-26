@@ -2226,12 +2226,13 @@ export function VttClient({
   const conferencias = useRef(new Set<ReturnType<typeof setTimeout>>());
   const conferirCombate = useCallback((e: AvisoDoCombate) => {
     const desde = Date.now() - 1000;
+    // O ataque já está gravado quando o aviso sai: não há o que esperar.
+    if (e.troca && estadoCenaRef.current?.cena.id === e.sceneId) canalDaTroca.conferir();
     const t = setTimeout(() => {
       conferencias.current.delete(t);
       if (estadoCenaRef.current?.cena.id !== e.sceneId) return;
       // Só o relógio não basta: duas mudanças em menos de 1 s, e a primeira passaria pela segunda.
       if (trilhaChegouRef.current < desde || (e.revisao ?? 0) > filaCombate.revisao()) void filaCombate.conferir();
-      if (e.troca) canalDaTroca.conferir();
     }, 700);
     conferencias.current.add(t);
   }, [filaCombate, canalDaTroca]);
@@ -8833,6 +8834,14 @@ export function VttClient({
               if (!mov) return;
               void mov.executar();
               executarComando({ rotulo: mov.rotulo, autorId: usuarioId ?? "", executar: async () => { await mov.executar(); }, desfazer: mov.desfazer });
+            }}
+            trocarDeLugar={(a, b) => {
+              const [x, y] = [a, b].map((id) => estadoCenaRef.current?.tokens.find((t) => t.id === id));
+              if (!x || !y) return;
+              const ida = [[x, y], [y, x]].map(([de, ate]) => ({ tokenId: de.id, pontos: expandirRota([{ q: de.q, r: de.r }, { q: ate.q, r: ate.r }]), offset: { q: ate.offsetQ, r: ate.offsetR }, trajeto: [{ q: de.q + de.offsetQ, r: de.r + de.offsetR }, { q: ate.q + ate.offsetQ, r: ate.r + ate.offsetR }] }));
+              const volta = ida.map((m, i) => ({ tokenId: m.tokenId, pontos: [...m.pontos].reverse(), offset: ida[1 - i].offset, trajeto: [...m.trajeto].reverse() }));
+              void moverGrupoEAnimar(ida);
+              executarComando({ rotulo: "trocar de lugar", autorId: usuarioId ?? "", executar: async () => { await moverGrupoEAnimar(ida); }, desfazer: async () => { await moverGrupoEAnimar(volta); } });
             }}
             objetos={objetosDoCombate} segmentos={segmentosVisao} segmentosDoAr={segmentosDoAr} portas={portasCena} usarPorta={(id, estado) => { void usarPorta(id, estado).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "A porta não mudou."); }); }}
             dispositivos={tramaNaMesa.dispositivos} onAviso={setAvisoPalco} />

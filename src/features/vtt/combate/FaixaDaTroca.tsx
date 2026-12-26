@@ -2,23 +2,24 @@
 
 /** A troca de ataque e defesa, igual para a mesa toda; os botões só aparecem para quem decide. */
 
-import { type ReactNode, useEffect, useState } from "react";
+import { FecharFaixa } from "./AbasDasFaixas";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Minus, Plus, Shield, SlidersHorizontal, Swords, Undo2, Wind, type LucideIcon } from "lucide-react";
-import { limiteSobrecarga } from "@/lib/character";
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
+import { PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
 import { BotaoDeRolar } from "./mao";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 import {
   type AlvoDaTroca, type DefesaFeita, type Lutador, type OpcaoDeDefesa, type Parcela, type TipoDeDefesa, type Troca,
-  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, dadosDosExtras, desfecho, minimoNoDado, nomeDaMargem, somar,
+  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, minimoNoDado, nomeDaMargem, podeTrocarODado, somar,
 } from "./troca";
 import { type Grau, NOMES_DA_COBERTURA } from "./cobertura";
 import { type LadoDoCorpo, ROTULO_DO_FERIMENTO, nomeDoFerimento } from "./estado";
 import { type Livre, useLugarDaFaixa } from "./useLugarDaFaixa";
-import type { Resposta, TrocaNaTela } from "./useTroca";
+import type { Correcao, Resposta, TrocaNaTela } from "./useTroca";
 
 const ICONE: Record<TipoDeDefesa, LucideIcon> = { esquivar: Wind, bloquear: Shield, aparar: Swords };
 const REGIAO: Record<BodyRegion, [string, string]> = { cabeca: ["Cabeça", "na Cabeça"], tronco: ["Tronco", "no Tronco"], bracos: ["Braços", "nos Braços"], pernas: ["Pernas", "nas Pernas"] };
@@ -74,9 +75,9 @@ export const BAIXO = { height: 34 };
 /** O que a defesa daria com estas escolhas: é o que o narrador vê antes de liberar. */
 interface Leitura { defesa: DefesaFeita | null; margem: number | null; acertou: boolean; bloqueou: boolean; regioes: BodyRegion[] }
 
-export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, recolhida, magicas, livre, onRecolher, onErro }: {
+export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, recolhida, magicas, livre, onRecolher, onFechar, onErro }: {
   tela: TrocaNaTela; troca: Troca; trilha: EstadoTrilha; narrador: boolean; tokens: ReadonlyMap<string, TokenApresentacao>; campaignId: string;
-  recolhida: boolean; /** Prumo e Sobressalto de quem olha. */ magicas?: ReactNode; livre: Livre | null; onRecolher: () => void; onErro: (e: string) => void;
+  recolhida: boolean; /** Prumo e Sobressalto de quem olha. */ magicas?: ReactNode; livre: Livre | null; onRecolher: () => void; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void; onErro: (e: string) => void;
 }) {
   const [respondendo, setRespondendo] = useState(false);
   const [reacao, setReacao] = useState(true);
@@ -87,19 +88,29 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   const [membro, setMembro] = useState<LadoDoCorpo>("direito");
   const [trocadas, setTrocadas] = useState<Record<string, { defesa?: TipoDeDefesa; reacao?: boolean }>>({});
   const [regioes, setRegioes] = useState<Record<string, BodyRegion>>({});
+  /** Narrador: trocando a defesa que o PN já fez. */
+  const [corrigindo, setCorrigindo] = useState(false), corrigindoRef = useRef(false);
+  corrigindoRef.current = corrigindo;
   const lugar = useLugarDaFaixa(livre);
   const { fase } = t, varios = t.alvos.length > 1, a = t.alvos[0], minhaVez = tela.meu(t.atacante), decide = minhaVez || (narrador && respondendo);
-  useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); setAjustando(false); setCobertura(null); }, [t.grupoId, fase]);
-  const fichaDe = fase === "sobrecarga" && (minhaVez || narrador) ? t.atacante.tokenId : null;
+  useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); if (!corrigindoRef.current) setAjustando(false); setCobertura(null); }, [t.grupoId, fase]);
+  useEffect(() => { setCorrigindo(false); setAjustando(false); }, [t.grupoId]);
+  const trocaODado = podeTrocarODado(t) && decide;
+  const fichaDe = trocaODado ? t.atacante.tokenId : null;
   const ficha = useRecursosDoToken(campaignId, fichaDe, 0, onErro).dados?.character;
 
   // ── Leitura ───────────────────────────────────────────────────────
   const conta = (l: Lutador) => { const p = trilha.participantes.find((x) => x.id === l.tokenId); return p ? { total: p.reacoesTotal, livres: reacoesRestantes(p) } : { total: 1, livres: 1 }; };
   const opcoesDe = (x: AlvoDaTroca): OpcaoDeDefesa[] => tela.opcoes(x)?.alvo?.opcoes ?? [];
+  /** Com a Liberação automática, a defesa sai da tela de quem atacou: ninguém escolhe nada. */
+  const pelaMesa = (x: AlvoDaTroca) => x.fase === "defesa" && !!x.sozinha && !x.proposta && !tela.desistiu(x);
   /** Narrador: a defesa automática espera ser liberada. */
-  const automatica = (x: AlvoDaTroca) => narrador && x.fase === "defesa" && x.alvo.pn && !!tela.opcoes(x)?.alvo && (!!x.proposta || (trilha.defesaAutomatica && opcoesDe(x).length === 0));
+  const automatica = (x: AlvoDaTroca) => narrador && !pelaMesa(x) && x.fase === "defesa" && x.alvo.pn && !!tela.opcoes(x)?.alvo && (!!x.proposta || (trilha.defesaAutomatica && opcoesDe(x).length === 0));
   /** O PN rola a própria defesa: enquanto os dados não param, ninguém escolhe por ele. */
-  const sozinho = (x: AlvoDaTroca) => narrador && x.alvo.pn && x.fase === "defesa" && trilha.defesaAutomatica && !tela.desistiu(x) && trilha.participantes.find((q) => q.id === x.alvo.tokenId)?.defesaPreferida !== "escolho";
+  const sozinho = (x: AlvoDaTroca) => pelaMesa(x) || (narrador && x.alvo.pn && x.fase === "defesa" && trilha.defesaAutomatica && !tela.desistiu(x) && trilha.participantes.find((q) => q.id === x.alvo.tokenId)?.defesaPreferida !== "escolho");
+  const corrigivel = (x: AlvoDaTroca) => narrador && !!x.correcao && x.dano === null && !x.aplicado, daParaCorrigir = t.alvos.some(corrigivel), corrige = corrigindo && daParaCorrigir, { segurar } = tela;
+  // Corrigindo, o resultado não some sozinho.
+  useEffect(() => { if (!corrige) return; segurar(true); return () => segurar(false); }, [corrige, segurar]);
   const grauDe = (x: AlvoDaTroca): Grau => (varios ? null : cobertura) ?? tela.noMeio(t, x).grau;
   const daCobertura = (x: AlvoDaTroca) => ({ cobertura: grauDe(x), escudo: tela.opcoes(x)?.alvo?.escudo ?? 0 as const, ignoraParcial: t.parcelas.some((q) => q.nome === "Prumo") });
   const somaDaCobertura = (x: AlvoDaTroca) => somar(ajustesDaDefesa({ reacao: true, ajuste: 0, ...daCobertura(x) }));
@@ -123,8 +134,9 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
 
   // ── Peças da linha de baixo ───────────────────────────────────────
   const botaoRecusar = (baixo?: boolean) => <button type="button" className="u bt" style={baixo ? BAIXO : undefined} disabled={tela.ocupada} onClick={() => void tela.cancelar(t)}>Recusar</button>;
-  const chaveDaReacao = (quem: Lutador, usa: boolean, onTrocar: () => void, preco: number) => {
-    const { total, livres } = conta(quem);
+  /** `gastou`: o que esta defesa já levou, e volta se a chave desligar. */
+  const chaveDaReacao = (quem: Lutador, usa: boolean, onTrocar: () => void, preco: number, gastou = 0) => {
+    const { total, livres: sobram } = conta(quem), livres = sobram + gastou;
     return (
       <button type="button" className="u sw2" aria-pressed={usa} disabled={livres < preco} onClick={onTrocar} data-testid="troca-reacao">
         <i /><span className="x">Reação<span className="rq">{Array.from({ length: total }, (_, i) => <i key={i} className={i < livres - (usa ? preco : 0) ? "c" : i < livres ? "p" : ""} />)}</span></span>
@@ -133,13 +145,14 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   };
   const botaoAjuste = <button type="button" className="u ajb" aria-label="Ajustar rolagem" aria-expanded={ajustando} onClick={() => setAjustando((v) => !v)}><SlidersHorizontal size={20} strokeWidth={1.8} /></button>;
   const graus: Grau[] = narrador ? [0, 1, 2, 3] : [0, 1, 2];
-  const linhaDoAjuste = ajustando && (
+  const linhaDeAjuste = (qual: Grau, mod: number, onGrau: (g: Grau) => void, onMod: (n: number) => void) => ajustando && (
     <div className="inf p" style={{ justifyContent: "flex-end", paddingRight: 14 }}>
       {!t.corpoACorpo && <><span className="rot2" style={{ marginLeft: 10 }}>Cobertura</span>
-        <div className="seg cbs" role="group" aria-label="Cobertura">{graus.map((g) => <button key={g} type="button" className="u" aria-pressed={grauDe(a) === g} onClick={() => setCobertura(g)} data-testid={`troca-cobertura-${g}`}>{NOMES_DA_COBERTURA[g]}</button>)}</div><Vao /></>}
-      <span className="rot2">Modificador</span><Passo valor={ajuste ? sinal(ajuste) : "0"} rotulo="modificador" onMudar={(d) => setAjuste((v) => Math.max(-20, Math.min(20, v + d)))} />
+        <div className="seg cbs" role="group" aria-label="Cobertura">{graus.map((g) => <button key={g} type="button" className="u" aria-pressed={qual === g} onClick={() => onGrau(g)} data-testid={`troca-cobertura-${g}`}>{NOMES_DA_COBERTURA[g]}</button>)}</div><Vao /></>}
+      <span className="rot2">Modificador</span><Passo valor={mod ? sinal(mod) : "0"} rotulo="modificador" onMudar={(d) => onMod(Math.max(-20, Math.min(20, mod + d)))} />
     </div>
   );
+  const linhaDoAjuste = linhaDeAjuste(grauDe(a), ajuste, setCobertura, setAjuste);
   const minimo = (o: OpcaoDeDefesa, usa: boolean, mais = 0) => {
     const n = minimoNoDado(t.total, o.tipo, o.bonus + mais, usa);
     return n === null ? "" : n >= 10 ? "10" : `${n}+`;
@@ -205,8 +218,37 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     );
   };
 
+  // Depois da defesa: cada clique já vale, com o mesmo dado, até o dano sair.
+  const comoFicou = (x: AlvoDaTroca): Correcao => { const c = x.correcao!; return { defesa: c.tipo ?? c.era.tipo ?? c.opcoes[0].tipo, reacao: c.grau === 3 ? c.era.reacao : !!x.defesa?.reacao, ajuste: c.ajuste, cobertura: c.grau }; };
+  const mudarDefesa = (x: AlvoDaTroca, m: Partial<Correcao>) => void tela.corrigir(t, x, { ...comoFicou(x), ...m });
+  const botaoCorrigir = daParaCorrigir && !corrige && <button type="button" className="u bt" style={BAIXO} onClick={() => setCorrigindo(true)} data-testid="troca-corrigir">Corrigir defesa</button>;
+  const fecharCorrecao = <>{t.alvos.every((x) => x.dano === null) && botaoRecusar()}<button type="button" className="u prim" onClick={() => { setCorrigindo(false); setAjustando(false); }} data-testid="troca-corrigida">Pronto</button></>;
+  const corrigir = (x: AlvoDaTroca) => {
+    const c = x.correcao!, agora = comoFicou(x), preco = x.duas ? 2 : 1, total = c.grau === 3;
+    const resultadoCom = (o: OpcaoDeDefesa) => c.dado + o.bonus + somar(ajustesDaDefesa({ ...agora, escudo: c.escudo, ignoraParcial: t.parcelas.some((q) => q.nome === "Prumo") }));
+    return (
+      <>
+        <div className="inf">
+          {!total && chaveDaReacao(x.alvo, agora.reacao, () => mudarDefesa(x, { reacao: !agora.reacao }), preco, agora.reacao ? preco : 0)}
+          {!total && c.opcoes.map((o) => {
+            const Icone = ICONE[o.tipo];
+            return (
+              <button key={o.tipo} type="button" className="u opc t t2o" aria-pressed={o.tipo === c.tipo} disabled={tela.ocupada} onClick={() => mudarDefesa(x, { defesa: o.tipo })} data-testid={`troca-corrigir-${o.tipo}`}>
+                <Icone size={19} strokeWidth={1.7} />{NOME_DA_DEFESA[o.tipo]}<em>{resultadoCom(o)}</em>
+              </button>
+            );
+          })}
+          {botaoAjuste}
+          <Vao />
+          {fecharCorrecao}
+        </div>
+        {linhaDeAjuste(c.grau, c.ajuste, (cobertura) => mudarDefesa(x, { cobertura }), (n) => mudarDefesa(x, { ajuste: n }))}
+      </>
+    );
+  };
+
   const golpear = (golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], conteudo: ReactNode, classe: string, id: string) => {
-    const dados = golpes.flatMap((g) => { const d = damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7); return [...(d ? Array.from({ length: d.quantidade }, () => d.lados) : []), ...dadosDosExtras(g.alvo.extras)].map((lados) => ({ lados, cor: COR_DO_DADO.dano })); });
+    const somam = extrasDosGolpes(t.alvos, golpes.map((g) => g.alvo)), dados = golpes.flatMap((g, k) => { const d = damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7); return [...(d ? Array.from({ length: d.quantidade }, () => d.lados) : []), ...dadosDosExtras(somam[k])].map((lados) => ({ lados, cor: COR_DO_DADO.dano })); });
     return (
       <BotaoDeRolar key={id} className={classe} style={classe === "u bt" ? BAIXO : undefined} disabled={tela.ocupada} mao={dados.length ? { tokenId: t.atacante.tokenId, dados } : undefined}
         onRolar={(f) => void tela.dano(t, golpes, f)} data-testid={`troca-${id}`}>{conteudo}</BotaoDeRolar>
@@ -216,6 +258,9 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   const regiaoDe = (x: AlvoDaTroca) => (x.bloqueou || x.naCobertura ? null : regioes[x.workflowId] ?? (x.regioes.includes("tronco") ? "tronco" : x.regioes[0]));
 
   const gasto = <><span>Gasta <em>{t.pa} PA</em></span>{t.municao > 0 && <span>e <em>{plural(t.municao, "munição", "munições")}</em></span>}</>;
+  // "de dano cortante e ígneo"; com mais de um tipo, quanto veio de cada.
+  const deDano = (x: AlvoDaTroca) => `de dano${x.partes.length ? ` ${lista(x.partes.map((p) => p.tipo))}` : ""}`;
+  const porTipo = (x: AlvoDaTroca) => (x.partes.length > 1 ? x.partes.map((p, i) => <span key={p.tipo}>{i ? "+ " : ""}<em>{p.valor}</em> {p.tipo}</span>) : null);
   const resultado = () => {
     if (varios) {
       const nomes = t.alvos.filter((x) => { const y = ler(x); return y.acertou || y.bloqueou; }).map((x) => (ler(x).defesa?.por ?? x.alvo).nome);
@@ -224,7 +269,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     const quem = l.defesa?.por ?? a.alvo;
     if (a.naCobertura && a.dano !== null) {
       const q = a.aplicado?.protecao;
-      return <span className="dnn"><b style={{ color: "#9fb4c7" }}>{a.dano}</b><span><b>de dano {a.naCobertura.id ? `em ${a.naCobertura.nome}` : "no escudo"}</b><small>{q && (a.naCobertura.id || ver(quem)) ? <span>Durabilidade <em>{q.antes} → {q.depois}</em></span> : gasto}</small></span></span>;
+      return <span className="dnn"><b style={{ color: "#9fb4c7" }}>{a.dano}</b><span><b>{deDano(a)} {a.naCobertura.id ? `em ${a.naCobertura.nome}` : "no escudo"}</b><small>{q && (a.naCobertura.id || ver(quem)) ? <span>Durabilidade <em>{q.antes} → {q.depois}</em></span> : gasto}</small></span></span>;
     }
     if (l.defesa?.nome === COBERTURA_TOTAL) return <span className="dnn"><b className="z">0</b><span><b>A cobertura segurou</b><small>{gasto}</small></span></span>;
     if (!l.acertou && !l.bloqueou) {
@@ -235,19 +280,19 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     if (ap?.desfeito) return <span className="dnn"><b className="z">0</b><span><b>Dano desfeito</b><small><span>{quem.nome}</span></small></span></span>;
     if (a.bloqueou) {
       return (
-        <span className="dnn"><b>{a.dano}</b><span><b>de dano no escudo{l.defesa?.por ? ` de ${quem.nome}` : ""}</b><small>
+        <span className="dnn"><b>{a.dano}</b><span><b>{deDano(a)} no escudo{l.defesa?.por ? ` de ${quem.nome}` : ""}</b><small>
           {ver(quem) && prot?.tipo === "pd" ? <><span>Durabilidade <em>{prot.antes} → {prot.depois}</em></span>{ap!.final > 0 && <span>· Atravessa <em>{ap!.final}</em></span>}</> : <span>{quem.nome}</span>}
         </small></span></span>
       );
     }
     const caiu = ap?.caiu || (ap && (ap.pvDepois !== null ? ap.pvDepois < 1 : inconsciente(quem)));
     return (
-      <span className="dnn"><b>{ap && ver(quem) ? ap.final : a.dano}</b><span><b>de dano {a.regiao ? REGIAO[a.regiao][1] : ""}</b><small>
+      <span className="dnn"><b>{ap && ver(quem) ? ap.final : a.dano}</b><span><b>{deDano(a)} {a.regiao ? REGIAO[a.regiao][1] : ""}</b><small>
         {ver(quem) ? <>
-          <span>Rolagem <em>{a.dano}</em></span>
+          {porTipo(a) ?? <span>Rolagem <em>{a.dano}</em></span>}
           {!!ap?.mitigado && <span>· MIT <em>–{ap.mitigado}</em></span>}
           {ap?.pvAntes != null && ap.pvDepois !== null && <span>· PV <em>{ap.pvAntes} → {ap.pvDepois}</em></span>}
-        </> : <span>{quem.nome}</span>}
+        </> : <>{porTipo(a)}<span>{a.partes.length > 1 && "· "}{quem.nome}</span></>}
         {caiu && <span>· {quem.pn ? "Fica Inconsciente" : "Entra em Colapso"}</span>}
         {a.ferimento && <span>· {nomeDoFerimento(a.ferimento)}</span>}
       </small></span></span>
@@ -259,16 +304,23 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     ? <div className="inf p" style={{ justifyContent: "space-between", paddingLeft: 24 }}><Espera>{texto}</Espera><button type="button" className="u bt" style={BAIXO} disabled={tela.ocupada} onClick={() => void tela.cancelar(t)} data-testid="troca-cancelar">Cancelar</button></div>
     : <div className="inf p"><Espera>{texto}</Espera></div>);
   const responderPor = (texto: string, quem: string, recusa: boolean) => (
-    <div className="inf p" style={{ justifyContent: "flex-start", paddingLeft: 24 }}><Espera>{texto}</Espera><Vao />
+    <div className="inf p" style={{ justifyContent: "flex-start", paddingLeft: 24 }}><Espera>{texto}</Espera><Vao />{botaoCorrigir}
       <button type="button" className="u bt" style={BAIXO} onClick={() => setRespondendo(true)} data-testid="troca-responder">Responder por {quem}</button>{recusa && botaoRecusar(true)}</div>
   );
+  // Lado a lado, o preço é o mesmo: aparece uma vez, no último.
+  const comSobrecarga = <>
+    {trocaODado && <button type="button" className="u opc so sbn" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, true, 0)} data-testid="troca-sobrecarga">
+      <i className="lo1" />Usar o Dado de Sobrecarga<em>{t.total - t.dado + t.sobrecarga!.dado}</em><PrecoDaSobrecarga ficha={ficha} />
+    </button>}
+  </>;
   let baixo: ReactNode = null, espera = false;
   const esperar = (texto: string) => { espera = !minhaVez; return soEspera(texto); };
 
-  if (fase === "fim" || fase === "dano") {
+  if (corrige) baixo = varios ? <div className="inf"><Vao />{fecharCorrecao}</div> : corrigir(a);
+  else if (fase === "fim" || fase === "dano") {
     const desfaz = narrador ? t.alvos.filter((x) => x.aplicado?.podeDesfazer) : [], desfeito = desfaz.length > 0 && desfaz.every((x) => x.aplicado!.desfeito);
     baixo = (
-      <div className="inf">{resultado()}<Vao />
+      <div className="inf">{resultado()}<Vao />{botaoCorrigir}
         {desfaz.length > 0 && <button type="button" className="u bt" disabled={tela.ocupada} data-testid="troca-desfazer"
           onClick={() => void (async () => { for (const x of desfaz) await tela.desfazer(x, desfeito ? "refazer" : "desfazer"); })()}><Undo2 size={15} strokeWidth={2} />{desfeito ? "Refazer" : "Desfazer"}</button>}
       </div>
@@ -278,7 +330,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     if (!minhaVez && !narrador) baixo = esperar(`${t.atacante.nome} escolhe o Ferimento`);
     else baixo = (
       <div className="inf ms" data-testid="troca-massivo">
-        <span className="dnn"><b>{x.aplicado!.final}</b><span><b>de dano{varios ? ` em ${x.alvo.nome}` : ""}</b><small><span>Dano Massivo</span></small></span></span><Vao />
+        <span className="dnn"><b>{x.aplicado!.final}</b><span><b>{deDano(x)}{varios ? ` em ${x.alvo.nome}` : ""}</b><small><span>Dano Massivo</span></small></span></span><Vao />
         {membros && <><span className="rot2" style={{ margin: 0 }}>{m.parte === "braco" ? "Braço" : "Perna"}</span>
           <div className="seg" role="group" aria-label="Lado">{(["esquerdo", "direito"] as const).map((q) => <button key={q} type="button" className="u" aria-pressed={membro === q} onClick={() => setMembro(q)}>{m.parte === "perna" ? (q === "direito" ? "Direita" : "Esquerda") : q === "direito" ? "Direito" : "Esquerdo"}</button>)}</div></>}
         {m.tipos.map((tipo) => <button key={tipo} type="button" className="u opc fr0" disabled={tela.ocupada} onClick={() => void tela.ferir(x, { tipo, lado: membros ? membro : null })} data-testid={`troca-ferimento-${tipo}`}>{ROTULO_DO_FERIMENTO[tipo]}</button>)}
@@ -286,25 +338,14 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       </div>
     );
   } else if (fase === "sobrecarga") {
-    const texto = `${t.atacante.nome} decide sobre o Dado de Sobrecarga`, so = t.sobrecarga!;
-    if (decide) {
-      const usada = ficha?.sobrecarga_usada_dia ?? 0, limite = ficha ? limiteSobrecarga(ficha) : 0, proximo = usada + 1;
-      const aviso = !ficha ? "" : proximo === limite ? "Ruptura" : proximo > limite ? `–${proximo - limite}d4 de Integridade` : "";
-      baixo = (
-        <div className="inf">
-          <button type="button" className="u opc" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, false, 0)} data-testid="troca-ficar">Ficar com {t.total}</button>
-          <button type="button" className="u opc so sbn" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, true, 0)} data-testid="troca-sobrecarga">
-            <i className="lo1" />Usar o Dado de Sobrecarga<em>{t.total - t.dado + so.dado}</em>
-            {ficha && <><span className="dv" /><span className="lz2" role="img" aria-label={`Sobrecarga vai de ${usada} para ${proximo}`}>
-              {Array.from({ length: Math.max(limite, proximo) }, (_, i) => <span key={i} className={`ce1${i < usada ? " c" : i < proximo ? " p" : ""}${i >= limite ? " x" : ""}`} />)}
-            </span></>}
-            {aviso && <small className="rpt">{aviso}</small>}
-          </button>
-        </div>
-      );
-    } else baixo = narrador ? responderPor(texto, t.atacante.nome, true) : esperar(texto);
+    baixo = (
+      <div className="inf">
+        <button type="button" className="u opc" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, false, 0)} data-testid="troca-ficar">Ficar com {t.total}</button>
+        {comSobrecarga}
+      </div>
+    );
   } else if (fase === "defesa" && !varios) {
-    const { alvo } = a, texto = alvo.pn && !narrador ? "Aguardando o narrador" : `${alvo.nome} escolhe a defesa`;
+    const { alvo } = a, texto = alvo.pn && !narrador && !pelaMesa(a) ? "Aguardando o narrador" : `${alvo.nome} escolhe a defesa`;
     const aliados = narrador ? [] : doAliado(a);
     if (automatica(a)) baixo = conferir(a);
     else if (sozinho(a)) baixo = esperar(`${alvo.nome} rola a defesa`);
@@ -323,7 +364,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       baixo = <div className="inf p" style={{ justifyContent: "flex-end" }}>
         <BotaoDeRolar className="u bt" style={BAIXO} disabled={tela.ocupada} onRolar={(f) => void tela.defender(t, pns.map((x) => ({ alvo: x, resposta: { defesa: "esquivar", reacao: conta(x.alvo).livres > 0, ajuste: 0 } })), f)}>Todos esquivam</BotaoDeRolar></div>;
     } else if (!meus.length) {
-      const texto = pj ? `${pj.alvo.nome} escolhe a defesa` : narrador ? "Os PN rolam a defesa" : "Aguardando o narrador";
+      const texto = pj ? `${pj.alvo.nome} escolhe a defesa` : narrador || faltam.every(pelaMesa) ? "Os PN rolam a defesa" : "Aguardando o narrador";
       baixo = narrador && pj ? responderPor(texto, pj.alvo.nome, intocado) : esperar(texto);
     }
   } else if (fase === "regiao") {
@@ -336,6 +377,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
         <span className="rot2" style={{ margin: "0 6px 0 10px" }}>Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{a.danoFormula}{dadoDoCritico(a)}</b></span>
       </div>
     );
+    if (trocaODado) baixo = <>{baixo}<div className="inf">{comSobrecarga}</div></>;
   }
 
   const linhaDeAlvo = (x: AlvoDaTroca) => {
@@ -345,13 +387,16 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     // Um botão só por alvo: cada clique passa para a próxima defesa, com e sem Reação.
     const voltas = r ? opcoesDe(x).flatMap((o) => (usa ? [true, false] : [false]).map((re) => ({ defesa: o.tipo, reacao: re }))) : [];
     const proxima = voltas[(voltas.findIndex((v) => v.defesa === r?.defesa && v.reacao === r?.reacao) + 1) % Math.max(1, voltas.length)];
+    const feitas = corrige && corrigivel(x) ? x.correcao!.opcoes.flatMap((o) => (usa || x.defesa?.reacao ? [true, false] : [false]).map((re) => ({ defesa: o.tipo, reacao: re }))) : [];
+    const outra = feitas[(feitas.findIndex((v) => v.defesa === x.correcao!.tipo && v.reacao === !!x.defesa?.reacao) + 1) % Math.max(1, feitas.length)];
     const dano = x.aplicado ? (x.aplicado.desfeito ? 0 : ver(quem) ? x.aplicado.final : x.dano) : x.dano;
     return (
       <div key={x.workflowId} className="mrw" style={corDe(x.alvo)}>
         <Rosto l={x.alvo} tokens={tokens} /><b>{x.alvo.nome}</b>
-        <small>{y.defesa ? (auto && r!.defesa ? "" : `${y.defesa.nome}${y.defesa.por ? ` · ${y.defesa.por.nome}` : ""}`) : decidir ? "" : plural(x.disparos, "disparo", "disparos")}</small>
+        <small>{y.defesa ? ((auto && r!.defesa) || outra ? "" : `${y.defesa.nome}${y.defesa.por ? ` · ${y.defesa.por.nome}` : ""}`) : decidir ? "" : plural(x.disparos, "disparo", "disparos")}</small>
         <span className="vao" />
         {auto && r!.defesa && <button type="button" className="u opc" aria-label="Trocar a defesa" onClick={() => setTrocadas((e) => ({ ...e, [x.workflowId]: proxima }))}>{NOME_DA_DEFESA[r!.defesa]}{r!.reacao ? "" : " –2"}</button>}
+        {outra && <button type="button" className="u opc" aria-label="Trocar a defesa" disabled={tela.ocupada} onClick={() => mudarDefesa(x, { ...outra, cobertura: x.correcao!.grau === 3 ? 0 : x.correcao!.grau })}>{x.correcao!.tipo ? NOME_DA_DEFESA[x.correcao!.tipo] : COBERTURA_TOTAL}{x.defesa?.reacao ? "" : " –2"}</button>}
         {golpe && <button type="button" className="u opc" aria-label="Trocar a região" onClick={() => setRegioes((e) => ({ ...e, [x.workflowId]: x.regioes[(x.regioes.indexOf(golpe) + 1) % x.regioes.length] }))}>{REGIAO[golpe][0]}</button>}
         {y.defesa && <><span className={y.acertou ? "vv" : "vv ok"}>{y.acertou ? "Atingido" : y.bloqueou ? "Bloqueou" : x.naCobertura ? "Coberto" : "Escapou"}</span><span className="t2">{y.defesa.total ?? "–"}</span></>}
         {y.defesa && (dano !== null || (!y.acertou && !y.bloqueou)) && <span className="d2">{dano ? `–${dano}` : "0"}<small>dano</small></span>}
@@ -364,10 +409,11 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   };
 
   const margem = !varios && l.margem !== null ? { ...nomeDaMargem(l.margem, l.bloqueou), n: sinal(l.margem) } : null;
-  const recolher = espera && recolhida && !magicas;
+  const recolher = espera && recolhida && !magicas && !onFechar;
   return (
-    <div {...lugar} className={recolher ? "fa mn" : "fa"} role="status" data-testid="combate-troca" data-fase={fase} onPointerEnter={() => tela.segurar(true)} onPointerLeave={() => tela.segurar(false)}>
-      {espera && !magicas && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
+    <div {...lugar} className={recolher ? "fa mn" : onFechar ? "fa cx" : "fa"} role="status" data-testid="combate-troca" data-fase={fase} onPointerEnter={() => tela.segurar(true)} onPointerLeave={() => tela.segurar(corrige)}>
+      {onFechar && <FecharFaixa onFechar={onFechar} />}
+      {espera && !magicas && !onFechar && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
       <div className="jb"><div className="ji">
         <div className={varios ? "duo vs" : "duo"}>
           <Lado l={t.atacante} sub={disparos > 1 ? `${t.arma} · ${disparos} disparos` : t.arma} dado={t.dado} sobrecarga={t.sobrecarga?.estado === "usada"} parcelas={t.parcelas} total={String(t.total)} forte={varios || vence !== false} tokens={tokens} />

@@ -2,22 +2,23 @@
  * Uma conjuração do começo ao fim: a leitura do que está gravado e o texto
  * do resultado. Puro.
  *
- *   conjurar → (qual teste) → (resposta do alvo) → narrador libera → (dado) → vale
+ *   conjurar → (qual teste) → (resposta do alvo) → (dado) → vale
  *
  * Cada passo grava o estado inteiro no registro da mesa, com o mesmo `id` e
- * um `passo` a mais; vale o maior. A rolagem de um PN fica só com o
- * narrador até ele liberar.
+ * um `passo` a mais; vale o maior.
  */
 
+import type { SurtoCobrado } from "@/lib/character/surtoCobranca";
 import type { TableLogEntry } from "@/lib/table";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { type Dispositivo, type Efeito, type Lugar, dispositivosDeJson, lugarDeJson } from "./efeitos";
 import { ARRANQUE, BARREIRA, ESFERAS, PROPULSAO, type PericiaDoTeste, type TesteDoAlvo, TROCA, dadosDoGolpe, magiaDoCombate, noNivel, textoDe } from "./magias";
+import { type DadosDoImpacto, impactoNaMagia, somaComImpacto } from "./surtos";
 import type { Lutador, Parcela, Sobressalto } from "./troca";
 
 /** `pisar`: alguém entrou na área. `repetir`: o alvo testa de novo. `avancar`: outro avanço do Arranque ou da Propulsão. `atingir`: uma das pessoas de uma área. */
 export type TipoDeConjuracao = "conjurar" | "atingir" | "pisar" | "repetir" | "avancar";
-export type FaseDaConjuracao = "teste" | "resposta" | "liberar" | "dano" | "destino" | "saida" | "aplicar" | "fim" | "cancelada";
+export type FaseDaConjuracao = "teste" | "resposta" | "liberar" | "dano" | "destino" | "saida" | "freio" | "aplicar" | "fim" | "cancelada";
 export type Testada = PericiaDoTeste | "Bloquear" | "Tecnomagia" | "Sobressalto";
 
 export interface RespostaAoTeste {
@@ -74,6 +75,9 @@ export interface Conjuracao {
   resposta: RespostaAoTeste | null;
   /** Contravetor: metros a menos. */
   freio: number;
+  /** O empurrão espera um instante por quem pode usar o Contravetor. */
+  segura?: { ate: number; por: string[] };
+  /** Ninguém segurou. */ solta?: true;
   liberada: boolean;
   /** Dados rolados com a conjuração ou depois da falha. */
   dados: number[];
@@ -83,6 +87,13 @@ export interface Conjuracao {
   cancelada: boolean;
   desfeita: boolean;
   sobressalto: Sobressalto | null;
+  /** Surto de Desequilíbrio: o resultado que o alvo tinha e o que o Surto cobrou. */
+  desequilibrio?: { antes: RespostaAoTeste; surto: SurtoCobrado };
+  /** O que os Surtos anunciados ao conjurar cobraram, um por ponto. */
+  surtos?: SurtoCobrado[];
+  /** Surto de Impacto: os dados a mais ficam no fim de `dados`. */
+  impacto?: DadosDoImpacto;
+  /** Surto de Discrição. */ discreta?: true;
 }
 export interface ConjuracaoLida extends Conjuracao { logId: string; em: number; mudou: number }
 
@@ -94,9 +105,12 @@ export function funcionou(c: Conjuracao): boolean {
 const TELECINESE = "cinetica_telecinese", FEBRE = "biotica_febre";
 /** O dado que quem conjurou rola depois de a magia pegar. */
 export const dadoDepois = (c: Conjuracao): number | null => dadosDepois(c)[0] ?? null;
+const dadosDoImpacto = (c: Conjuracao): number[] => Array.from({ length: c.impacto ?? 0 }, () => impactoNaMagia(magiaDoCombate(c.magia)!, c.escolha, c.emObjeto, null)?.lados ?? 6);
+/** O que os dados somam, já com o Impacto. */
+export const somaDosDados = (c: Conjuracao): number => somaComImpacto(c.dados, c.impacto);
 export function dadosDepois(c: Conjuracao): number[] {
-  if (c.magia === FEBRE && c.tipo === "conjurar") return funcionou(c) ? [4] : [];
-  return machuca(c) ? dadosDoGolpe(magiaDoCombate(c.magia)!.golpe!.dado) : [];
+  if (c.magia === FEBRE && c.tipo === "conjurar") return funcionou(c) ? [4, ...dadosDoImpacto(c)] : [];
+  return machuca(c) ? [...dadosDoGolpe(magiaDoCombate(c.magia)!.golpe!.dado), ...dadosDoImpacto(c)] : [];
 }
 /** Há dano a rolar: o alvo falhou, ou passou e ainda leva metade. */
 export function machuca(c: Conjuracao): boolean {
@@ -105,7 +119,7 @@ export function machuca(c: Conjuracao): boolean {
 }
 /** O dano antes das proteções de quem recebe. */
 export const danoDoGolpe = (c: Conjuracao): number => {
-  const inteiro = c.dados.reduce((s, x) => s + x, 0) + c.vertente;
+  const inteiro = somaDosDados(c) + c.vertente;
   return !machuca(c) ? 0 : funcionou(c) ? inteiro : Math.floor(inteiro / 2);
 };
 /** Quanto faltou para o alvo passar. */
@@ -120,10 +134,26 @@ export function faseDe(c: Conjuracao): FaseDaConjuracao {
   if (!c.liberada) return "liberar";
   if (dadosDepois(c).length && !c.dados.length) return "dano";
   if (funcionou(c) && c.para && !c.destino && (c.magia === TELECINESE || (c.tipo === "conjurar" && magiaDoCombate(c.magia)?.metros))) return "destino";
+  if (c.segura && !c.freio && !c.solta) return "freio";
   return "aplicar";
 }
 
-/** O narrador tem algo a contar antes de liberar. */
+/** O alvo passou e nada se resolveu depois disso: quem conjurou ainda pode forçar outra rolagem. */
+export function podeDesequilibrar(c: Conjuracao): boolean {
+  if (!c.para || !c.teste || c.teste === "Tecnomagia" || c.testada === "Sobressalto" || c.desequilibrio || c.cancelada || c.desfeita || !c.liberada) return false;
+  return c.resposta?.passou === true && c.resposta.dado !== null && !(machuca(c) && c.dados.length > 0);
+}
+/** O que acontece ao fim de uma conjuração acontece de novo quando o Desequilíbrio refaz o teste. */
+export const chaveDaVez = (c: Conjuracao): string => (c.desequilibrio ? `${c.id}:desequilibrio` : c.id);
+/** Quanto um resultado fica na tela. Desfeita, a magia avisa de novo, por mais tarde que seja; em cada alvo da área, não. */
+export const chaveDoResultado = (c: Conjuracao): string => (c.desfeita && !c.grupo ? `${chaveDaVez(c)}:desfeita` : chaveDaVez(c));
+
+/** A Varredura da Sonda acha o que só o mapa do narrador conhece. */
+export const buscaNoMapa = (c: { magia: string; escolha: number }): boolean => c.magia === "sinaptica_sonda" && c.escolha === 0;
+/** O narrador decide se o sensor aceita. O resto ninguém precisa liberar. */
+export const pedeOVeredito = (c: Conjuracao): boolean => faseDe(c) === "liberar" && c.teste === "Tecnomagia";
+
+/** O que o narrador conta quando a magia pega. */
 export function oQueContar(c: Conjuracao): string {
   const m = magiaDoCombate(c.magia);
   if (!m || c.tipo !== "conjurar" || (c.teste && c.resposta && !funcionou(c))) return "";
@@ -141,7 +171,7 @@ const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function fraseDe(c: Conjuracao): string {
   const m = magiaDoCombate(c.magia);
   if (!m) return "";
-  const quem = c.para?.nome ?? "", pegou = funcionou(c), op = c.escolha, soma = c.dados.reduce((s, x) => s + x, 0);
+  const quem = c.para?.nome ?? "", pegou = funcionou(c), op = c.escolha, soma = somaDosDados(c);
   if (c.testada === "Sobressalto") return `${quem} saiu a tempo`;
   if (c.tipo === "repetir") return `${m.nome} ${pegou ? "termina" : "continua"}`;
   if (c.tipo === "atingir" && c.magia === TROCA) return pegou ? `${quem} troca de lugar` : `${quem} resistiu, e ninguém sai do lugar`;
@@ -165,6 +195,7 @@ export function fraseDe(c: Conjuracao): string {
   if (m.quantidade) return m.quantidade.de === "pv" ? `${quem} recupera ${2 * (c.quantidade ?? 0)} PV` : `${quem} recebe ${c.quantidade ?? 0} de Mana temporária`;
   if (c.magia === "material_consertar") return `+${soma} ${c.emObjeto || op === 0 ? "PD" : "MIT"}`;
   if (c.emObjeto && m.noObjeto) return m.noObjeto.efeito;
+  if (c.magia === "energetica_revestimento" && c.arma) return `Revestimento ${m.escolhas![op]?.nome.toLowerCase()} em ${c.arma.nome}`;
   if (c.magia === TELECINESE && c.para) return `${quem} é deslocado ${c.metros ?? alcanceDoEmpurrao(c)} m`;
   if (c.para && m.sofre) {
     if (c.freio > 0 && alcanceDoEmpurrao(c) === 0 && op > 0) return `${quem} não sai do lugar`;
@@ -173,8 +204,25 @@ export function fraseDe(c: Conjuracao): string {
   return maiuscula(textoDe(m.efeito, op, { nivel: c.vertente }));
 }
 
+/** Uma área é uma coisa só: quem foi atingido junto fecha e abre junto. */
+export const chaveDaFaixa = (c: Conjuracao): string => c.grupo ?? c.id;
+/** O que falta, em poucas palavras, para a aba de uma magia guardada. */
+export function oQueFalta(cs: readonly Conjuracao[]): string {
+  const [c] = cs, f = faseDe(c), quem = c.para?.nome ?? c.de.nome;
+  if (cs.length > 1 && (f === "teste" || f === "resposta")) return `${cs.length} alvos resistem`;
+  if (f === "teste") return `${quem} resiste`;
+  if (f === "resposta") return `${quem} testa ${c.testada}`;
+  if (f === "dano") return `${c.de.nome} rola o dano`;
+  if (f === "destino") return `${c.de.nome} escolhe para onde levar`;
+  if (f === "saida") return `${quem} sai do lugar`;
+  if (f === "freio") return `${quem} vai recuar`;
+  return c.teste === "Tecnomagia" ? "O sensor aceita?" : fraseDe(c);
+}
+
 /** Falta alguém da mesma área testar: o dano espera. */
 export const esperaOsOutros = (c: Conjuracao, todas: readonly Conjuracao[]): boolean => !!c.grupo && todas.some((x) => x.grupo === c.grupo && x.id !== c.id && ["teste", "resposta", "liberar", "saida"].includes(faseDe(x)));
+/** A Troca já foi paga, mas ainda falta alguém testar: ninguém saiu do lugar. */
+export const trocaEspera = (c: Conjuracao, todas: readonly Conjuracao[]): boolean => c.magia === TROCA && c.tipo === "conjurar" && !!c.fim && !c.desfeita && !!c.atingidos?.length && trocou(c, todas) === null;
 /** A Troca só acontece quando todos os testes acabaram e ninguém resistiu. `null` = ainda falta. */
 export function trocou(c: Conjuracao, todas: readonly Conjuracao[]): boolean | null {
   const deles = todas.filter((x) => x.grupo === c.id);

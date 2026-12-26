@@ -6,11 +6,12 @@ import { type PM, adiante, deMetros, emMetros, metrosEntre } from "./area";
 import type { Lugar } from "./efeitos";
 import { emAxiais, espalhar } from "./espalhar";
 import { BARREIRA, type MagiaDoCombate, type OndeNoMapa, noNivel } from "./magias";
+import { SEM_SURTOS, type SurtosAoConjurar } from "./surtos";
 
 /** O que a pessoa escolheu no painel antes de conjurar. */
-export interface Preparo { escolha: number; nivel: number; esferas: number; forma: "parede" | "domo"; protegido: boolean; noObjeto: boolean; arma: string | null; /** PV ou Mana que se cede. */ quantidade: number; /** Em volta de quem conjura, e não num ponto. */ emVolta: boolean; /** Omissão: quem o alvo deixa de notar. */ quem: string | null; /** O que fazer com a energia absorvida. */ carga: "pa" | "tipo" | null }
+export interface Preparo { escolha: number; nivel: number; esferas: number; forma: "parede" | "domo"; protegido: boolean; noObjeto: boolean; arma: string | null; /** PV ou Mana que se cede. */ quantidade: number; /** Em volta de quem conjura, e não num ponto. */ emVolta: boolean; /** Omissão: quem o alvo deixa de notar. */ quem: string | null; /** O que fazer com a energia absorvida. */ carga: "pa" | "tipo" | null; /** O que se anuncia ao conjurar. */ surtos: SurtosAoConjurar }
 export const preparoInicial = (m: MagiaDoCombate, naVertente: number, noObjeto = false): Preparo =>
-  ({ escolha: 0, nivel: m.niveis ? Math.max(1, Math.min(m.niveis.length, naVertente)) : 1, esferas: 3, forma: "parede", protegido: false, noObjeto, arma: null, quantidade: 1, emVolta: false, quem: null, carga: null });
+  ({ escolha: 0, nivel: m.niveis ? Math.max(1, Math.min(m.niveis.length, naVertente)) : 1, esferas: 3, forma: "parede", protegido: false, noObjeto, arma: null, quantidade: 1, emVolta: false, quem: null, carga: null, surtos: SEM_SURTOS });
 /** O segundo clique dá a direção: parede, cone ou o lugar para onde o som vai. */
 export const pedeRumo = (m: MagiaDoCombate, x: Preparo): boolean => (m.slug === BARREIRA && x.forma === "parede") || !!m.muro?.[x.escolha] || !!m.cone || !!m.destino;
 

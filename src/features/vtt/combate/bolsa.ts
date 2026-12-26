@@ -6,7 +6,7 @@
 
 import type { Character } from "@/lib/character";
 import type { AmmoItemProfile } from "@/lib/character/ammunition";
-import { reloadMagazineWeapon } from "@/lib/character/ammunition";
+import { consumeAttackAmmo, reloadMagazineWeapon } from "@/lib/character/ammunition";
 import { occupiedEquipmentPositions } from "@/lib/character/equipmentPositions";
 import { setItemEmEncaixe, setItemLoadoutState, type EncaixeEscolhido, type ItemContent } from "@/lib/character/inventory";
 import { ehCelulaDeEnergia, fonteDoPadrao, listarFontesRecarga, recarregarDaFonte } from "@/lib/character/reloadSources";
@@ -45,11 +45,26 @@ export function trocaDeMao(c: Character, id: string, itens: ReadonlyMap<string, 
 export const perfisDeMunicao = (itens: Iterable<ItemContent>): AmmoItemProfile[] =>
   [...itens].filter((i) => i.categoria === "municao").map((i) => ({ slug: i.slug, nome: i.nome, familia: i.ammoFamilia, armasCompativeis: i.ammoArmasCompativeis, kitQuantidade: null }));
 
+// ── Munição que se reveste ──────────────────────────────────────────
+
+/** A munição carregada não é um item: responde pela arma. A da aljava, pela aljava e pelo tipo. */
+export const municaoCarregada = (armaId: string) => `${armaId}:municao`;
+export interface Municao { id: string; nome: string; onde: string; quantidade: number; /** De que arma ou suporte. */ doItem: string }
+export const municoesDe = (c: Pick<Character, "inventario">): Municao[] => (c.inventario ?? []).flatMap((i): Municao[] => [
+  ...((i.municaoAtual ?? 0) > 0 ? [{ id: municaoCarregada(i.id), nome: `Munição de ${i.itemNome}`, onde: "Carregada", quantidade: i.municaoAtual!, doItem: i.id }] : []),
+  ...(i.estado === "equipado" ? i.aljava?.stacks ?? [] : []).filter((s) => s.quantidade > 0).map((s) => ({ id: `${i.id}:${s.contentSlug}`, nome: s.nome, onde: i.itemNome, quantidade: s.quantidade, doItem: i.id })),
+]);
+/** A munição que sai no próximo disparo desta arma. */
+export function municaoDoTiro(c: Character, m: ItemContent, armaId: string): string | null {
+  const g = consumeAttackAmmo(c, [m], { weaponInstanceId: armaId });
+  return !g.consumedFromInstanceId ? null : g.consumedFromInstanceId === armaId ? municaoCarregada(armaId) : `${g.consumedFromInstanceId}:${g.consumedFlechaSlug}`;
+}
+
 /** Recarregar esta arma agora: da fonte padrão dela ou da mais barata. `null`: cheia ou sem munição. */
-export function recarregar(c: Character, armaId: string, m: ItemContent, perfis: AmmoItemProfile[]): { pa: 1 | 2; ficha: Character } | null {
+export function recarregar(c: Character, armaId: string, m: ItemContent, perfis: AmmoItemProfile[]): { pa: 1 | 2; ficha: Character; /** De onde a munição saiu. */ de: string | null; /** Nada do que estava na arma ficou. */ trocou: boolean } | null {
   const inst = c.inventario?.find((i) => i.id === armaId);
   if (!inst || !m.municaoMax || (inst.municaoAtual ?? 0) >= m.municaoMax) return null;
   const fontes = ehCelulaDeEnergia(m) ? [] : listarFontesRecarga(c, armaId, m, perfis), fonte = fonteDoPadrao(fontes, inst.fonteRecargaPadrao) ?? fontes[0];
   const r = ehCelulaDeEnergia(m) ? reloadMagazineWeapon(c, armaId, m, perfis) : fonte ? recarregarDaFonte(c, armaId, m, fonte) : null;
-  return r && !r.motivoFalha ? { pa: r.custoPa ?? 1, ficha: r.character } : null;
+  return r && !r.motivoFalha ? { pa: r.custoPa ?? 1, ficha: r.character, de: !fonte ? null : fonte.local === "suporte" ? `${fonte.instanceId}:${fonte.contentSlug}` : fonte.instanceId, trocou: !fonte || !inst.municaoAtual } : null;
 }

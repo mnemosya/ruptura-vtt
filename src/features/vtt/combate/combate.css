@@ -466,6 +466,10 @@
 .cbt .pav .ct { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 7px; color: #cfeff4; }
 .cbt .pav .ct.fal { color: #ff8a98; }
 .cbt .pav .ct .r { flex-basis: 100%; text-align: right; font-size: 10px; }
+.cbt .dnc { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+.cbt .dnv.emb { flex-direction: column; align-items: flex-end; gap: 6px; }
+.cbt .dnv.ex, .cbt .dnv.ex b { color: #ffb45e; }
+.cbt .dnv.ex b { font-size: 13px; }
 .cbt .lg0 :is(.ibx, .nm b, .dnv, .pav) { opacity: .42; }
 
 /* O token escolhido e a distância até ele. */
@@ -503,7 +507,7 @@
 .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-menu-cena, .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-menu-cena + .rv-ferr-sep { display: none; }
 .rv-mesa[data-barra-do-turno] :is(.rv-erro-acao, .rv-aviso-palco, .rv-mk-faixa) { translate: 0 -12px; }
 /* Com a troca aberta, embaixo é dela: os avisos vão para o topo. */
-.rv-mesa:has(.cbt .fa) :is(.rv-erro-acao, .rv-aviso-palco) { bottom: auto; top: 84px; translate: none; }
+.rv-mesa:has(:is(.cbt .fa, .cbt .abas)) :is(.rv-erro-acao, .rv-aviso-palco) { bottom: auto; top: 84px; translate: none; }
 
 /* ── A troca de ataque e defesa ───────────────────────────────── */
 .cbt .hx { background: none; position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; color: #35c7d8 }
@@ -524,6 +528,22 @@
 @keyframes cbt-fa-en { from{opacity:0;transform:translate(-50%,10px)} }
 .cbt .fa .rcl { position: absolute; left: 50%; top: 7px; transform: translateX(-50%); z-index: 2; width: 46px; height: 20px; display: grid; place-items: center; color: #6a8aa0; transition: color 120ms }
 .cbt .fa .rcl:hover { color: #eaf6ff }
+/* O X tira da frente; o que ainda espera alguém vira uma aba embaixo. */
+.cbt .fa .fx { position: absolute; right: 4px; top: 4px; z-index: 2; width: 32px; height: 32px; display: grid; place-items: center; color: #6a8aa0; cursor: pointer; transition: color 120ms }
+.cbt .fa .fx:hover { color: #eaf6ff }
+.cbt .fa.cx .duo.vs { padding-right: 24px }
+.cbt-mesa[data-abas] .fa { bottom: 126px }
+.cbt .abas { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; pointer-events: auto }
+.cbt .aba { padding: 1px; background: #1a3a4b; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); transition: background 120ms; animation: cbt-aba-en 160ms cubic-bezier(.23, 1, .32, 1) }
+.cbt .aba span { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 14px 0 12px; background: #0b1c29; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); white-space: nowrap; transition: background 120ms }
+.cbt .aba svg { color: #35c7d8 }
+.cbt .aba b { font: 600 13px/1 var(--font-corpo), sans-serif; color: #eaf6ff }
+.cbt .aba small { font: 500 12px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
+.cbt .aba.pd small { color: #ffb45e }
+.cbt .aba:hover { background: #00d4ff }
+.cbt .aba:hover span { background: #0f2735 }
+@keyframes cbt-aba-en { from{opacity:0;transform:translateY(-6px)} }
+@media (prefers-reduced-motion: reduce) { .cbt .aba { animation: none } }
 .cbt .fa.mn { width: 560px }
 .cbt .fa.mn .duo { height: 62px; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) }
 .cbt .fa.mn .av, .cbt .fa.mn .av svg { width: 38px; height: 38px }
@@ -550,6 +570,8 @@
 .cbt .fl .co b { display: inline; font: 700 11px/1 var(--font-mono), monospace; color: #cfeff4 }
 .cbt .fl .tt { min-width: 58px; text-align: center; font: 600 74px/.72 var(--font-teko), sans-serif; color: #5b7d92; padding-top: 8px; font-variant-numeric: tabular-nums }
 .cbt .fl .tt.v { color: #eaf6ff }
+.cbt .fl.d .tt:empty { min-width: 0 }
+.cbt .fl.d small { overflow: hidden; text-overflow: ellipsis }
 .cbt .fl .co .sb { color: #ff8a1f }
 .cbt .fl .hx { width: 58px; height: 58px }
 .cbt .cen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; height: 100%; color: var(--ac, #54758a) }
@@ -674,7 +696,10 @@
 .cbt .opc.t2o[aria-pressed="true"] em { color: #eaf6ff }
 .cbt .sw2[disabled] { opacity: .5 }
 .cbt .opc.so.sbn { flex: 1.7; gap: 10px }
-.cbt .opc.so .dv { width: 1px; height: 20px; margin: 0 3px; background: rgba(255, 138, 31, .4) }
+.cbt .inf[data-testid="magia-surtos"] { flex-wrap: wrap; padding-block: 13px }
+.cbt .prc { display: flex; align-items: center; gap: 10px }
+.cbt .prc .rpt { padding: 6px 9px; background: #4a1420; font: 600 12.5px/1 var(--font-corpo), sans-serif; color: #ffb3bd }
+.cbt .opc.so .dv, .cbt .prc .dv { width: 1px; height: 20px; margin: 0 3px; background: rgba(255, 138, 31, .4) }
 .cbt .opc.so .pas { display: flex; align-items: center; gap: 6px; margin-left: -3px; font: 600 25px/.75 var(--font-teko), sans-serif; letter-spacing: 0; color: #ffcf9f }
 .cbt .opc.so .pas svg { margin-top: -4px; color: #ff8a1f }
 .cbt .opc.so em+.dv { margin-left: 4px }
@@ -704,6 +729,10 @@
 .cbt .mog .rot2 { font: 600 10px/1 var(--font-mono), monospace; letter-spacing: .12em; text-transform: uppercase; color: #8fb0c2; white-space: nowrap }
 .cbt .mog .seg { width: fit-content }
 .cbt .mog .seg .u { flex: none; height: 36px; min-width: 64px; padding: 0 14px; letter-spacing: .05em }
+/* Nível e Esferas: a Mana de cada opção fica debaixo do número. */
+.cbt .seg .u.cmn { flex-direction: column; gap: 5px; height: 46px; min-width: 68px; padding: 0 8px; font-size: 13px; line-height: 1 }
+.cbt .seg .u.cmn small { font: 600 10px/1 var(--font-mono), monospace; letter-spacing: .02em; text-transform: none; color: #7cc4ff }
+.cbt .ctz .seg .u.cmn { min-width: 0; padding: 0 2px }
 .cbt .mog .seg.q4, .cbt .mgc .seg.q4 { display: grid; width: auto; grid-template-columns: repeat(4, 1fr); gap: 2px }
 .cbt .mog .seg.q4 .u, .cbt .mgc .seg.q4 .u { min-width: 0; margin-left: 0; padding: 0 4px; font-size: 10px; letter-spacing: .02em }
 .cbt .mot { margin: 0; font: 500 14.5px/1.4 var(--font-corpo), sans-serif; color: #cfe3ef; text-wrap: pretty }
@@ -714,6 +743,14 @@
 .cbt .opl b { font: 600 14px/1.15 var(--font-corpo), sans-serif; color: #eaf6ff }
 .cbt .opl small { font: 500 12.5px/1.3 var(--font-corpo), sans-serif; color: #9fb8ca }
 .cbt .opl:hover, .cbt .opl[aria-pressed="true"] { background: #0b2230; box-shadow: inset 0 0 0 1px #00d4ff }
+.cbt .obl { display: flex; flex-direction: column; gap: 4px; max-height: clamp(98px, calc(100cqh - 600px), 174px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822 }
+.cbt .obj { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 11px; flex: none; width: 100%; height: 46px; padding: 0 12px 0 6px; background: #05101a; box-shadow: inset 0 0 0 1px #1a3a4b; text-align: left; transition: background 120ms, box-shadow 120ms }
+.cbt .obj .ibx { width: 34px; height: 34px }
+.cbt .obn b { display: block; font: 600 14px/1.15 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cbt .obn small { display: block; margin-top: 4px; font: 500 12px/1 var(--font-corpo), sans-serif; color: #8fb0c2 }
+.cbt .obn small.mao { color: #00d4ff }
+.cbt .obj:hover, .cbt .obj[aria-pressed="true"] { background: #0b2230; box-shadow: inset 0 0 0 1px #00d4ff }
+.cbt .obj[aria-pressed="true"] .ibx { background: #0b3344; color: #00d4ff }
 .cbt .ctz .ntc { margin: 0; font: 500 14px/1.4 var(--font-corpo), sans-serif; color: #cfe3ef }
 .cbt .ctz .pdm { height: 42px }
 .cbt .met.dv { font: 600 11.5px/1 var(--font-corpo), sans-serif; letter-spacing: 0; padding: 5px 8px }
@@ -732,6 +769,7 @@
 .cbt .ef .bal { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 7px 10px; background: #0b1c29; box-shadow: inset 0 0 0 1px #1c2b45, 0 14px 34px rgba(0, 0, 0, .55); color: #eaf6ff; font: 600 12px/1 var(--font-corpo), sans-serif; white-space: nowrap; visibility: hidden; pointer-events: none }
 .cbt .ef:hover .bal { visibility: visible }
 .cbt .cr .ch.mg > svg:first-child { flex: none; opacity: 1 }
+.cbt .cr .ch.mg .nmg { max-width: 250px; overflow: hidden; text-overflow: ellipsis; line-height: 1.4 }
 .cbt .cr .ch.mg:hover .bal { display: block; position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; padding: 7px 10px; background: #0b1c29; box-shadow: inset 0 0 0 1px #1c2b45, 0 14px 34px rgba(0, 0, 0, .55); color: #eaf6ff; white-space: nowrap }
 
 /* Quem caiu: marcador, barra, placa, fim da rodada. */
@@ -850,3 +888,12 @@
 .cbt .cht b{padding-top:5px;font:600 24px/.75 var(--font-teko),sans-serif;letter-spacing:.01em;color:#8fb0c2}
 .cbt .chi .prim{width:auto;min-height:42px;padding:0 17px;font-size:11.5px;letter-spacing:.12em}
 @keyframes cbt-cha { from { opacity: 0; } }
+.cbt .srt{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cbt .srt .seg .u.cmn{min-width:0;font-size:11px;letter-spacing:.05em}
+.cbt .srt .seg .u.cmn small{color:#ffb469}
+.cbt .srt .seg .u:hover,.cbt .srt .seg .u[aria-pressed="true"]{border-color:#ff8a1f;background:#2b1a0c}
+.cbt .mgc .srt .seg .u{flex:1 1 0;padding:0 4px}
+.cbt .mog .srt .seg .u.cmn{height:46px;min-width:92px}
+.cbt .srt .prc{min-height:30px;flex-wrap:wrap}
+.cbt .srt .prc>small:first-child{font:600 12.5px/1 var(--font-corpo),sans-serif;color:#ffb469;white-space:nowrap}
+.cbt .chs{padding:10px 14px;background:#0b1c29;box-shadow:inset 0 0 0 1px #1a3a4b}

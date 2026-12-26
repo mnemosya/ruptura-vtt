@@ -5,7 +5,7 @@
 
 import { type Efeito, emQuem, valeEm } from "./efeitos";
 import { ABSORVER, EMBALO, ENLACE } from "./magias";
-import { type DadoExtra, type Parcela, maisNoDano } from "./troca";
+import { type DadoExtra, type Parcela, TIPO_DO_EXTRA, maisNoDano, nomeDoDano } from "./troca";
 
 export const ARSENAL = "material_arsenal", HIPERFORCA = "biotica_hiperforca", BLINDAGEM = "material_blindagem", PELICULA = "cinetica_pelicula", PLASTICIDADE = "biotica_plasticidade";
 export const RICOCHETE = "cinetica_ricochete", CAMA = "material_cama_elastica", GIRO = "cinetica_barreira_giratoria", PECONHA = "biotica_peconha", TOXINA = "biotica_toxina";
@@ -18,9 +18,9 @@ export const RAJADAS = [{ nome: "Ígnea", dado: "2d8", subtipo: "igneo" }, { nom
 export const NOME_DO_SUBTIPO: Readonly<Record<string, string>> = { igneo: "ígneo", gelido: "gélido", eletrico: "elétrico", luminoso: "luminoso", sonoro: "sonoro" };
 export const danoDaRajada = (escolha: number, vertente: number): string => maisNoDano((RAJADAS[escolha] ?? RAJADAS[0]).dado, vertente);
 
-export interface ArmaDeMateria { nome: string; dado: string; subtipo: string; metros: number; aparar: boolean; arremesso?: { eficaz: number; max: number } }
+export interface ArmaDeMateria { nome: string; dado: string; subtipo: string; metros: number; aparar: boolean; perfuracao?: boolean; arremesso?: { eficaz: number; max: number } }
 const ARMAS: readonly ArmaDeMateria[] = [
-  { nome: "Lâmina", dado: "1d8", subtipo: "cortante", metros: 1, aparar: true }, { nome: "Lança", dado: "1d6", subtipo: "perfurante", metros: 2, aparar: false, arremesso: { eficaz: 10, max: 20 } },
+  { nome: "Lâmina", dado: "1d8", subtipo: "cortante", metros: 1, aparar: true }, { nome: "Lança", dado: "1d6", subtipo: "perfurante", metros: 2, aparar: false, perfuracao: true, arremesso: { eficaz: 10, max: 20 } },
   { nome: "Bastão", dado: "1d6", subtipo: "contundente", metros: 1, aparar: true }, { nome: "Martelo", dado: "1d10", subtipo: "contundente", metros: 1, aparar: false },
   { nome: "Manoplas", dado: "1d6", subtipo: "contundente", metros: 1, aparar: true }, { nome: "Corrente", dado: "1d6", subtipo: "contundente", metros: 2, aparar: false },
 ];
@@ -29,6 +29,18 @@ export const armaDoArsenal = (e: Efeito | null | undefined): ArmaDeMateria | nul
 
 // ── No ataque ───────────────────────────────────────────────────────
 
+/** O Revestimento do que atinge o alvo: a arma no corpo a corpo e no arremesso, a munição no tiro (`undefined`: nada revestível, como feixe e magia). Ígneo e elétrico uma vez por rodada; gélido tira dano. */
+export function extrasDoRevestimento(efeitos: readonly Efeito[], tokenId: string, atinge: string | null | undefined, rodada: number): DadoExtra[] {
+  if (atinge === undefined) return [];
+  const e = efeitos.find((q) => q.em === tokenId && q.magia === "energetica_revestimento" && (q.arma ? q.arma.id === atinge : !atinge?.includes(":")));
+  if (e?.escolha === 1) return [{ nome: "Gélido", sinal: -1, mod: 0, efeitoId: null }];
+  return e && (e.escolha === 0 || e.escolha === 2) && e.usadoEm !== rodada ? [{ nome: e.escolha === 0 ? "Ígneo" : "Elétrico", sinal: 1, mod: e.vertente, efeitoId: e.id }] : [];
+}
+/** "+1d4+1 ígneo", "–1d4 Gélido". */
+export const textoDoExtra = (x: DadoExtra): { conta: string; de: string } => {
+  const n = x.maior ? 1 : x.n ?? 1, tipo = TIPO_DO_EXTRA[x.nome];
+  return { conta: `${n ? `${x.sinal < 0 ? "–" : "+"}${n}d${x.lados ?? 4}` : ""}${x.mod ? `${x.mod < 0 ? "–" : "+"}${Math.abs(x.mod)}` : ""}`, de: tipo ? nomeDoDano(tipo) : x.maior ? `${x.nome}, maior de ${x.n ?? 2}` : x.nome };
+};
 /** Embalo e Hiperforça só entram no corpo a corpo; o Embalo também no arremesso. */
 export function extrasDoAtaque(efeitos: readonly Efeito[], tokenId: string, x: { rodada: number; corpoACorpo: boolean; arremesso: boolean }): DadoExtra[] {
   const embalo = valeEm(efeitos, tokenId, EMBALO), forca = valeEm(efeitos, tokenId, HIPERFORCA);
@@ -39,6 +51,8 @@ export function extrasDoAtaque(efeitos: readonly Efeito[], tokenId: string, x: {
 }
 /** Atravessar a Barreira Giratória: balas –1, flechas e arremessos –2; feixe e magia passam. */
 export const penalidadeDoGiro = (subtipo: string | null | undefined): number => (subtipo === "fogo" || subtipo === "ARMAS DE FOGO" ? -1 : subtipo === "energia" || subtipo === "ARMAS DE ENERGIA" ? 0 : -2);
+/** Lançada, é a própria arma que chega ao alvo: facas, lança, shuriken. */
+export const ehDeArremesso = (subtipo: string | null | undefined): boolean => subtipo === "ARMAS BRANCAS" || subtipo === "ARMAS DE ARREMESSO E DISPARO";
 /** Bala, flecha ou arma arremessada: rebate e pode ser desviada. */
 export const ehProjetilFisico = (subtipo: string | null | undefined): boolean => penalidadeDoGiro(subtipo) !== 0;
 

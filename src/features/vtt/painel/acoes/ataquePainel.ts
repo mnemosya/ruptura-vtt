@@ -27,10 +27,11 @@
  */
 
 import { gravar } from "../../acoes/combateServidor";
+import { trilhaDaCena } from "../../acoes/trocaServidor";
 import { aplicarComando } from "../../combate/modelo";
 import { EMBALO } from "../../combate/magias";
 import { PECONHA } from "../../combate/noAtaque";
-import { dadosDosExtras, extrasDe, somaDosExtras } from "../../combate/troca";
+import { type DadoExtra, dadosDosExtras, extrasDe, somaDosExtras } from "../../combate/troca";
 import { distanciaTokens } from "./distanciaTokens";
 import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import { danoDosDisparos, efeitoDaRajada, perfilDaRajada } from "@/lib/character/rajada";
@@ -55,7 +56,7 @@ import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
 import { momentoDoAtaque } from "./decisaoDano";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import {
-  ATRIBUTOS, DEFESAS, MODIFICADOR_MAX, dadoNormalValido, lerEntrada, nomePericia, num, parcelasDoTeste, podeAgirPor, travarPasso, txt, type P, type TipoDefesaMesa,
+  ATRIBUTOS, DEFESAS, MODIFICADOR_MAX, dadoNormalValido, lerEntrada, nomePericia, num, parcelasDoTeste, podeAgirPor, travarPasso, txt, type P, type TipoDefesaMesa, ultimaDefesa,
 } from "./ataqueComum";
 
 /* ═════════ 1. declarar ═════════ */
@@ -161,6 +162,7 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
         danoFormula,
         tipoDano,
         subtipoDano,
+        ...(rangeItem?.propertySlugs.includes("perfuracao") ? { perfuracao: true } : {}),
         dadosAtaque: ataque.dados,
         parcelasAtaque: parcelasDoTeste(ataque, params.periciaId, atacante),
         modificadorAtaque: ataque.modificador,
@@ -281,8 +283,10 @@ export async function resolverDanoAction(params: {
   if (!v.ok) return { ok: false, erro: v.erro };
   const ehNarrador = v.acesso.role === "narrator";
   try {
-    const entrada = await lerEntrada(params.campaignId, params.logId);
-    if (!entrada) return { ok: false, erro: "Este ataque não está mais disponível." };
+    const pedida = await lerEntrada(params.campaignId, params.logId);
+    if (!pedida) return { ok: false, erro: "Este ataque não está mais disponível." };
+    // O narrador pode ter corrigido a defesa enquanto o dano caía: vale a última.
+    const entrada = pedida.payload.troca === true ? await ultimaDefesa(params.campaignId, pedida) : pedida;
     const p = entrada.payload as P;
     const workflowId = txt(p, "workflowId") ?? entrada.id;
     if (!(await podeAgirPor(params.campaignId, ehNarrador, txt(p, "atacanteCharacterId")))) {
@@ -323,7 +327,14 @@ export async function resolverDanoAction(params: {
       bruto = fixo ?? rollDamageFormula(formula);
       ajuste = critico ? rollExtraMarginDie(formula) ?? 0 : fixoDaMargem;
     }
-    const extras = extrasDe(p), pedidos = dadosDosExtras(extras), facesExtras = pedidos.map((_, i) => Math.trunc(params.extras?.[i] ?? 0));
+    // Uma vez por rodada: se outro golpe já usou o efeito, este vai sem ele, e o dado que veio a mais não conta.
+    const cena = txt(p, "sceneId"), naCena = cena ? await trilhaDaCena(cena) : null;
+    const vieram = extrasDe(p), jaUsado = (x: DadoExtra) => !!x.efeitoId && !!naCena?.efeitos.some((e) => e.id === x.efeitoId && e.usadoEm === naCena.rodada);
+    const extras = vieram.filter((x) => !jaUsado(x)), pedidos = dadosDosExtras(extras);
+    const mandadas = params.extras ?? [], todas = dadosDosExtras(vieram).length;
+    let lida = 0;
+    const servem = mandadas.length === todas && todas !== pedidos.length ? vieram.flatMap((x) => { const n = x.n ?? 1, dele = mandadas.slice(lida, lida + n); lida += n; return jaUsado(x) ? [] : dele; }) : mandadas;
+    const facesExtras = pedidos.map((_, i) => Math.trunc(servem[i] ?? 0));
     if (facesExtras.some((d, i) => !(d >= 1 && d <= pedidos[i]))) return { ok: false, erro: `Role ${pedidos.map((l) => `1d${l}`).join(" + ")} de ${extras.map((x) => x.nome).join(" e ")} na mesa.` };
     const comExtras = bruto + somaDosExtras(extras, facesExtras), dano = Math.max(0, comExtras + ajuste);
     bruto = Math.max(0, comExtras);
@@ -336,7 +347,7 @@ export async function resolverDanoAction(params: {
       return { ok: false, erro: "O dano já foi rolado." };
     }
     // Uma vez por rodada: o Revestimento já deu o que tinha a dar.
-    const usados = extras.flatMap((x) => (x.efeitoId ? [x.efeitoId] : [])), cena = txt(p, "sceneId");
+    const usados = extras.flatMap((x) => (x.efeitoId ? [x.efeitoId] : []));
     let toxina: { de: string; vertente: number } | null = null;
     if (cena && (usados.length || txt(p, "armaInstanceId"))) await gravar(cena, (e) => {
       // O Embalo e a dose na arma acabam quando o golpe acerta; o resto vale de novo na próxima rodada.
@@ -352,7 +363,7 @@ export async function resolverDanoAction(params: {
       visibility: entrada.visibility,
       payload: {
         ...p,
-        workflowId,
+        workflowId, extras,
         ...(regiao ? { regiao, regiaoRotulo: BODY_REGION_LABELS[regiao] } : {}),
         danoBrutoRolado: bruto,
         dadosDano: facesDano,

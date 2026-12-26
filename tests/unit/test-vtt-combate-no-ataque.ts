@@ -5,12 +5,12 @@
 import type { TableLogEntry } from "../../src/lib/table";
 import { deMetros, metrosEntre } from "../../src/features/vtt/combate/area";
 import { atalhosDaBarra, daMateria, porNoAtalho, type Arsenal, type Opcao } from "../../src/features/vtt/combate/arsenal";
-import { efeitoNovo, type Efeito } from "../../src/features/vtt/combate/efeitos";
+import { efeitoNovo, revestimentoAoRecarregar, type Efeito } from "../../src/features/vtt/combate/efeitos";
 import {
-  armaDoArsenal, blindar, cargaDe, chavesDoTeste, daMagia, danoDaRajada, ehProjetilFisico, extrasDeQuemSofre, extrasDoAtaque, parcelasDasChaves, penalidadeDoGiro,
+  armaDoArsenal, blindar, cargaDe, chavesDoTeste, daMagia, danoDaRajada, ehDeArremesso, ehProjetilFisico, extrasDeQuemSofre, extrasDoAtaque, extrasDoRevestimento, parcelasDasChaves, penalidadeDoGiro, textoDoExtra,
 } from "../../src/features/vtt/combate/noAtaque";
 import { cruzaGiro, pelaSuperficie, superficies } from "../../src/features/vtt/combate/quique";
-import { dadosDosExtras, lerTrocas, somaDosExtras } from "../../src/features/vtt/combate/troca";
+import { dadosDosExtras, extrasDosGolpes, lerTrocas, partesDoDano, somaDosExtras } from "../../src/features/vtt/combate/troca";
 import { paraMundo, type Segmento } from "../../src/features/vtt/dominio/visao";
 
 let falhas = 0, total = 0;
@@ -67,6 +67,27 @@ const passo = (id: string, type: string, extra: object) => ({ id, campaign_id: "
   parcelasAtaque: [], ajustesAtaque: [], sobrecarga: "normal", disparos: 1, danoFormula: "1d8", paGasto: 2, ...extra } } as unknown as TableLogEntry);
 const [t] = lerTrocas([passo("1", "attack_declared", { projetil: true, quique: { ponto: { q: 1, r: 2 }, por: "cama" }, defletir: { por: quem("b", true), dado: 2, total: 6 } })], "s");
 igual("a troca lê o desvio e quem tentou desviar", [t?.projetil, t?.quique?.por, t?.alvos[0]?.defletir?.total], [true, "cama", 6]);
+
+// ── De que é o dano
+const capa = (armaId: string, escolha: number, usadoEm: number | null = null) => efeitoNovo({ id: `r-${armaId}`, magia: "energetica_revestimento", escolha, vertente: 1, de: "a", em: "a", arma: { id: armaId, nome: armaId }, usadoEm });
+igual("com duas armas revestidas, vale a película da usada", extrasDoRevestimento([capa("faca", 1), capa("facao", 0)], "a", "facao", 1).map(textoDoExtra), [{ conta: "+1d4+1", de: "ígneo" }]);
+igual("uma vez por rodada, e só na arma revestida", [extrasDoRevestimento([capa("facao", 0, 1)], "a", "facao", 1), extrasDoRevestimento([capa("facao", 0)], "a", "outra", 1)], [[], []]);
+igual("faca e shuriken são lançadas; arco, pistola e feixe atiram", ["ARMAS BRANCAS", "ARMAS DE ARREMESSO E DISPARO", "ARMAS DE DISPARO", "ARMAS DE FOGO", "ARMAS DE ENERGIA"].map(ehDeArremesso), [true, true, false, false, false]);
+igual("a arma de tiro revestida não conta: quem atinge é a munição", [0, 1, 2].flatMap((n) => extrasDoRevestimento([capa("pistola", n)], "a", "pistola:municao", 1)), []);
+igual("munição revestida conta, no fogo e no gelo", [0, 1].flatMap((n) => extrasDoRevestimento([capa("pistola:municao", n)], "a", "pistola:municao", 1)).map(textoDoExtra).map((x) => x.conta), ["+1d4+1", "–1d4"]);
+igual("feixe e magia não levam revestimento", extrasDoRevestimento([capa("pistola", 0)], "a", undefined, 1), []);
+{
+  const carregada = { id: "pistola:municao", nome: "Munição" }, id = (x: ReturnType<typeof revestimentoAoRecarregar>) => [x.mudar?.id ?? null, x.tirar?.id ?? null];
+  igual("a munição revestida leva o efeito para a arma", id(revestimentoAoRecarregar([capa("kit", 0), capa("pistola:municao", 1)], "a", { de: "kit", trocou: false, carregada })), ["r-kit", "r-pistola:municao"]);
+  igual("munição comum numa arma vazia vem sem ele; completando, ele fica", [true, false].map((trocou) => id(revestimentoAoRecarregar([capa("pistola:municao", 0)], "a", { de: "kit", trocou, carregada }))), [[null, "r-pistola:municao"], [null, null]]);
+  const fogo = { nome: "Ígneo", sinal: 1 as const, mod: 1, efeitoId: "f" }, gelo = { nome: "Gélido", sinal: -1 as const, mod: 0, efeitoId: null };
+  const a = { workflowId: "1", dano: null, extras: [fogo, gelo] }, b = { workflowId: "2", dano: null, extras: [fogo, gelo] }, nomes = (l: { nome: string }[][]) => l.map((x) => x.map((y) => y.nome));
+  igual("Rajada dividida: o fogo entra num golpe só, o gelo em todos", nomes(extrasDosGolpes([a, b], [a, b])), [["Ígneo", "Gélido"], ["Gélido"]]);
+  igual("um de cada vez, o segundo golpe já vai sem o fogo", nomes(extrasDosGolpes([{ ...a, dano: 5 }, b], [b])), [["Gélido"]]);
+}
+const golpeIgneo = { subtipoDano: "cortante", tipoDano: "fisico", dadosExtras: [3], extras: [{ nome: "Ígneo", sinal: 1, mod: 1, efeitoId: "r" }] };
+igual("10 de dano: 6 cortante e 4 ígneo", partesDoDano(golpeIgneo, 10), [{ valor: 6, tipo: "cortante" }, { valor: 4, tipo: "ígneo" }]);
+igual("sem magia, um tipo só", partesDoDano({ subtipoDano: "cortante" }, 6), [{ valor: 6, tipo: "cortante" }]);
 
 // ── Atalhos da barra
 igual("trocar de vaga", porNoAtalho(["x", "y", "z"], "z", 0), ["z", "y", "x"]);

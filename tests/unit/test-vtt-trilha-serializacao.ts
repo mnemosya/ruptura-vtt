@@ -45,7 +45,7 @@ igual("quem age e não está no elenco é ignorado", torto.agindoId, null);
 igual("lado surpresa só vale na emboscada", torto.ladoSurpresa, null);
 igual("janela desconhecida em agiuEm é filtrada", torto.participantes[0].agiuEm, ["rapidos"]);
 igual("sem nome, vale o id", torto.participantes[0].nome, "a");
-igual("combate gravado antes das chaves: defesa automática ligada, liberação desligada", [torto.defesaAutomatica, torto.liberacaoAutomatica, torto.participantes[0].defesaPreferida], [true, false, "esquivar"]);
+igual("combate gravado antes das chaves: as duas ligadas", [torto.defesaAutomatica, torto.liberacaoAutomatica, torto.participantes[0].defesaPreferida], [true, true, "esquivar"]);
 
 // Combate gravado pela versão anterior: declaração, sem reações, sem `aberto`.
 const antigo = {

@@ -36,6 +36,17 @@ export async function lerEntrada(campaignId: string, logId: string): Promise<Tab
   return (data as TableLogEntry | null) ?? null;
 }
 
+/** A defesa que vale agora para este ataque; `entrada` mesma, se não houver outra. */
+export async function ultimaDefesa(campaignId: string, entrada: TableLogEntry): Promise<TableLogEntry> {
+  const workflowId = txt(entrada.payload, "workflowId");
+  if (!workflowId) return entrada;
+  const client = await getScopedTableClient();
+  const { data, error } = await client.from("table_logs").select().eq("campaign_id", campaignId).eq("type", "attack_defended").eq("payload->>workflowId", workflowId)
+    .is("deleted_at", null).order("created_at", { ascending: false }).limit(1);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as TableLogEntry[])[0] ?? entrada;
+}
+
 /** Trava do passo. `false` = já resolvido por outra chamada. */
 export async function travarPasso(campaignId: string, workflowId: string, passo: string, logId: string | null, resultado: P): Promise<boolean> {
   const client = await getScopedTableClient();

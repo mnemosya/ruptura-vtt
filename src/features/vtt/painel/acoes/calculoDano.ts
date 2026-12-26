@@ -9,6 +9,8 @@ import {
   resolveLayeredDefense,
   type BodyRegion,
 } from "@/lib/character";
+import type { ComponenteDoDano } from "@/lib/character/defense";
+import { componentesDoDano } from "../../combate/troca";
 import { getItem } from "@/lib/content";
 
 export interface DanoCalculado {
@@ -33,7 +35,7 @@ const REGIOES: readonly BodyRegion[] = ["cabeca", "tronco", "bracos", "pernas"];
  * com o tipo de dano). Devolve o personagem com o desgaste de MIT/PD já
  * aplicado — quem chama decide se grava (aplicar) ou só mostra (prévia).
  */
-export async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharacter>, p: Record<string, unknown>, dano: number, escopo: { cena: number; rodada: number }): Promise<DanoCalculado> {
+export async function calcularDano(personagemInicial: ReturnType<typeof normalizeCharacter>, p: Record<string, unknown>, dano: number, escopo: { cena: number; rodada: number }, sobrou?: readonly ComponenteDoDano[]): Promise<DanoCalculado> {
   let personagem = personagemInicial;
   const regiaoBruta = typeof p.regiao === "string" ? p.regiao : null;
   const regiao = regiaoBruta && (REGIOES as readonly string[]).includes(regiaoBruta) ? (regiaoBruta as BodyRegion) : null;
@@ -41,6 +43,7 @@ export async function calcularDano(personagemInicial: ReturnType<typeof normaliz
   let danoFinal = dano, mitigado = 0;
   let resumoDefesa: string | null = null, armaduraNome: string | null = null;
   let protecao: { tipo: "mit" | "pd"; antes: number; depois: number; max: number } | null = null;
+  let restantes: readonly ComponenteDoDano[] = [];
   const camadas: { nome: string; antes: number; depois: number }[] = [];
   if (regiao || bloqueou) {
     // Só as proteções vestidas: o catálogo inteiro é pesado e, com o banco lento, travava o dano.
@@ -54,14 +57,15 @@ export async function calcularDano(personagemInicial: ReturnType<typeof normaliz
       const r = resolveLayeredDefense({
         character: personagem,
         damageAmount: dano,
-        damageType: txt("tipoDano", "danoTipo", "damageType"),
-        damageSubtype: txt("subtipoDano", "danoSubtipo", "damageSubtype"),
+        componentes: sobrou ?? componentesDoDano({ ...p, tipoDano: txt("tipoDano", "danoTipo", "damageType"), subtipoDano: txt("subtipoDano", "danoSubtipo", "damageSubtype") }, dano),
+        perfuracao: p.perfuracao === true,
         wasBlocked: bloqueou,
         defense: perfil,
         region: regiao ?? undefined,
       });
       personagem = r.character;
       danoFinal = r.finalDamage;
+      restantes = r.restantes;
       mitigado = r.externa.mitigatedByMit + r.externa.mitigatedByPd + r.mitigatedByArs;
       resumoDefesa = r.summary;
       armaduraNome = [(armadura ?? escudo)?.instance.itemNome, r.ars ? "ARS" : null].filter(Boolean).join(" → ") || null;
@@ -76,7 +80,7 @@ export async function calcularDano(personagemInicial: ReturnType<typeof normaliz
   // O que atravessa o bloqueio atinge quem bloqueou, com a armadura dele. Sem
   // Região escolhida, vale o Tronco, a referência do cap. 14.
   if (bloqueou && protecao?.tipo === "pd" && danoFinal > 0) {
-    const resto = await calcularDano(personagem, { ...p, bloqueou: false, regiao: "tronco", reducaoClasse: undefined }, danoFinal, escopo);
+    const resto = await calcularDano(personagem, { ...p, bloqueou: false, regiao: "tronco", reducaoClasse: undefined }, danoFinal, escopo, restantes);
     personagem = resto.personagem;
     danoFinal = resto.danoFinal;
     mitigado += resto.mitigado;

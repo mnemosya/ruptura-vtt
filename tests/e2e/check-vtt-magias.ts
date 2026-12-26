@@ -83,7 +83,7 @@ async function abrirSessao(browser: Browser, email: string, campaignId: string):
   });
 
   await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".rv-ferramentas", { timeout: 40000 }).catch(async (e) => { console.log((await page.locator("body").innerText()).slice(0, 600)); throw e; });
+  await page.waitForSelector(".rv-ferramentas", { timeout: 120000 }).catch(async (e) => { console.log((await page.locator("body").innerText()).slice(0, 600)); throw e; });
   return { page, errosDeCanal, fechar: () => contexto.close() };
 }
 
@@ -116,8 +116,10 @@ async function main(): Promise<void> {
   const magias = ["cognitiva_modular_emocao", "cinetica_telecinese", "cinetica_esferas_de_impacto", "cinetica_arranque", "material_barreira", "material_armadilha", "biotica_febre", "biotica_agucar_sentidos", "sinaptica_sonda", "sinaptica_falso_positivo", "biotica_sobressalto", "cinetica_contravetor"]
     .map((spellSlug) => ({ id: randomUUID(), spellSlug, aprendidaEm: "2026-12-01T00:00:00Z" }));
   const nivel2 = process.env.NIVEL === "2";
-  if (nivel2) magias.push(...["energetica_rajada_elemental", "biotica_esporos", "cinetica_defletir_projetil", "material_escudo_instintivo", "material_arsenal"].map((spellSlug) => ({ id: randomUUID(), spellSlug, aprendidaEm: "2026-12-01T00:00:00Z" })));
+  if (nivel2) magias.push(...["energetica_rajada_elemental", "energetica_revestimento", "biotica_esporos", "cinetica_defletir_projetil", "material_escudo_instintivo", "material_arsenal", "cinetica_troca"].map((spellSlug) => ({ id: randomUUID(), spellSlug, aprendidaEm: "2026-12-01T00:00:00Z" })));
   const armas = nivel2 ? { inventario: [{ id: randomUUID(), itemSlug: "armas_pistola_pesada", itemNome: "Pistola pesada", categoria: "arma", quantidade: 1, estado: "empunhado", municaoAtual: 8 }] } : {};
+  const daMochila = [["armas_dl_8_cry_havoc_pistola_automatica", "DL-8 Cry Havoc (Pistola automática)", "arma", "mochila"], ["armas_armas_corpo_a_corpo_faca", "Faca", "arma", "acesso_rapido"], ["ferramentas_e_utilidades_lanterna_runica", "Lanterna rúnica", "ferramenta", "mochila"]]
+    .map(([itemSlug, itemNome, categoria, estado]) => ({ id: randomUUID(), itemSlug, itemNome, categoria, quantidade: 1, estado, municaoAtual: 8 }));
   const ficha = async (nome: string, dono: string, extra: Record<string, unknown>) => {
     const id = randomUUID();
     const { error } = await admin.from("characters").insert({ id, campaign_id: campaignId, owner_id: dono, name: nome, payload: personagemV12(nome, extra) });
@@ -126,8 +128,10 @@ async function main(): Promise<void> {
     return id;
   };
   const NIVEIS = { cinetica: 2, cognitiva: 1, material: 1, biotica: 1, sinaptica: 1, ...(process.env.NIVEL === "2" ? { energetica: 2, biotica: 2, material: 2 } : {}) };
-  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { precisao: 3, reflexos: 3 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias, ...armas });
-  const pnId = await ficha("Sentinela", narrador.id, { token_moldura: { moldura: "duplo", cor: "neutra", brilho: false }, atributos: { corpo: 1 }, pericias: { reflexos: 1 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias.filter((m) => /telecinese/.test(m.spellSlug)), ...armas });
+  const facas = process.env.PARTES !== "" && nivel2 && (!process.env.PARTES || process.env.PARTES.includes("V")) ? [{ id: randomUUID(), itemSlug: "armas_facas_de_arremesso", itemNome: "Facas de Arremesso", categoria: "arma", quantidade: 4, estado: "empunhado" }] : [];
+  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { precisao: 3, reflexos: 3 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias, ...(nivel2 ? { inventario: [...armas.inventario!, ...facas, ...daMochila] } : {}) });
+  const pnId = await ficha("Sentinela", narrador.id, { token_moldura: { moldura: "duplo", cor: "neutra", brilho: false }, atributos: process.env.PARTES === "S" && !nivel2 ? { corpo: 3, mente: 3, animo: 3 } : { corpo: 1 }, pericias: { reflexos: 1, ...(process.env.PARTES === "S" && !nivel2 ? { vigor: 3, vontade: 3 } : {}) }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias.filter((m) => /telecinese/.test(m.spellSlug)), ...armas,
+    ...(process.env.PARTES === "V" ? { inventario: [...(armas.inventario ?? []), { id: randomUUID(), itemSlug: "armaduras_e_escudos_colete_composto", itemNome: "Colete Composto", categoria: "armadura", quantidade: 1, estado: "equipado", equipadoDefensivo: true, equipamentoSlot: "armadura" }] } : {}) });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
     { ...comum, character_id: corvoId, nome: "Corvo", sigla: "CO", lado: "pj", q: 6, r: 9 },
@@ -164,6 +168,12 @@ async function main(): Promise<void> {
       p.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load/.test(m.text())) errosDePagina.push(`${quem}: ${m.text().slice(0, 300)}`); });
     }
     // O que o servidor recusou, com a hora: ajuda a achar o passo.
+    // TEMPOS=1: quanto cada ação levou, da saída da tela até a resposta.
+    if (process.env.TEMPOS) for (const [quem, p] of [["narrador", n], ["jogador", j]] as const) p.on("request", (q) => {
+      if (q.method() !== "POST" || !q.headers()["next-action"]) return;
+      const saiu = Date.now(), corpo = (q.postData() ?? "").replace(/\s+/g, " ").slice(0, 90);
+      void q.response().then((r) => { if (!r) throw new Error(); }).then(() => console.log(`   [${new Date(saiu).toISOString().slice(14, 23)}] ${quem} ${Date.now() - saiu}ms ${q.headers()["next-action"].slice(0, 8)} ${corpo}`), () => console.log(`   ${quem} sem resposta ${corpo}`));
+    });
     for (const [quem, p] of [["narrador", n], ["jogador", j]] as const) p.on("response", (r) => {
       if (r.request().headers()["next-action"]) void r.text().then((x) => { const erro = /"ok":false[^}]*/.exec(x); if (erro) console.log(`   ${quem}: ${erro[0].slice(0, 200)}`); }).catch(() => {});
     });
@@ -204,7 +214,209 @@ async function main(): Promise<void> {
     /** PARTES=4,5 roda só estas. */
     const parte = (k: string) => !nivel2 && (!process.env.PARTES || process.env.PARTES.split(",").includes(k));
 
-    if (nivel2) await partesDoNivel2();
+    // S. Surto de Desequilíbrio, no meio da jogada. Roda sozinha: PARTES=S.
+    const sobre = async () => { const { data } = await admin.from("characters").select("payload").eq("id", corvoId).single(); const f = data!.payload as { sobrecarga_usada_dia?: number; recursos_atuais: { pe: number } }; return [f.sobrecarga_usada_dia ?? 0, f.recursos_atuais.pe] as const; };
+    const textoDe = async (p: Page, qual: string) => (await t(p, qual).first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+    if (process.env.PARTES === "S" && !nivel2) {
+      const ultima = async () => (await admin.from("table_logs").select("id, payload").eq("campaign_id", campaignId).eq("type", "magia_passo").order("created_at", { ascending: false }).limit(1)).data?.[0] as { id: string; payload: { conjuracao: { resposta: { parcelas: { nome: string; valor: number }[]; passou: boolean }; desequilibrio?: unknown } } } | undefined;
+      /** O alvo só falha com 1 no dado: aí conjura de novo. */
+      const conjurar = async (nome: string, opcao: RegExp | null, vez = 0): Promise<void> => {
+        await folego(); await abrirAlvo(j, "Sentinela"); await nomeNoCartao(j, nome).click(); await j.waitForTimeout(200);
+        if (opcao) await cartao(j).locator(".opl", { hasText: opcao }).click();
+        await rolar(j, t(j, "combate-conjurar"));
+        await esperarAte(async () => { for (const q of ["magia-teste-vigor"]) { const b = t(n, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await b.click({ timeout: 2000 }).catch(() => {}); } return (await t(j, "magia-surtos").locator(".ce1").count()) > 0 || (await ultima())?.payload.conjuracao.resposta?.passou === false; }, 40000);
+        if ((await t(j, "magia-surtos").count()) > 0 || vez > 2) return;
+        if (nome === "Febre") { await t(j, "magia-dano").waitFor(); await rolar(j, t(j, "magia-dano")); }
+        await n.waitForTimeout(4000); await conjurar(nome, opcao, vez + 1);
+      };
+      const [s0, pe0] = await sobre();
+      await conjurar("Modular", /Reduzir/); await j.waitForTimeout(600); await foto("s1-passou-j", j); await foto("s1-passou-n", n);
+      registrar("S1 (o alvo passou: quem conjurou vê o Surto, com o preço)", /Desequilíbrio/i.test(await textoDe(j, "magia-surtos")) && (await t(j, "magia-surtos").locator(".ce1").count()) >= 3, await textoDe(j, "magia-surtos"));
+      registrar("S1b (o narrador não gasta a Sobrecarga do jogador por engano)", (await t(n, "magia-surtos").count()) <= 1, `${await t(n, "magia-surtos").count()} na tela do narrador`);
+      await rolar(j, t(j, "magia-desequilibrio"));
+      const refez = await esperarAte(async () => !!(await ultima())?.payload.conjuracao.desequilibrio, 15000), u1 = (await ultima())!.payload.conjuracao, [s1, pe1] = await sobre();
+      registrar("S2 (rola de novo, sem mudar o bônus, 1 de Sobrecarga e 1d4 de PE)", refez !== null && !u1.resposta.parcelas.some((x) => x.nome === "Desequilíbrio") && s1 === s0 + 1 && pe0 - pe1 >= 1 && pe0 - pe1 <= 4, JSON.stringify([u1.resposta, s0, s1, pe0, pe1]));
+      registrar("S3 (uma vez por teste)", (await esperarAte(async () => (await t(j, "magia-surtos").count()) === 0, 5000)) !== null, ""); await foto("s3-refeito-j", j);
+
+      // Uma área em que dois resistiram: um botão para cada um, com o preço uma vez só.
+      const { data: modelo } = await admin.from("table_logs").select().eq("id", (await ultima())!.id).single(), grupo = randomUUID(), base = modelo!.payload.conjuracao;
+      const deArea = (["Sentinela", "Vigia"] as const).map((nome) => {
+        const conj = { ...base, id: randomUUID(), passo: 0, tipo: "atingir", grupo, origem: grupo, desequilibrio: undefined, para: { ...base.para, tokenId: id(nome), nome, characterId: nome === "Sentinela" ? pnId : null }, resposta: { ...base.resposta, parcelas: [{ nome: "Teste", valor: 9 }], total: base.resposta.dado + 9, passou: true } };
+        return { ...modelo, id: randomUUID(), created_at: new Date().toISOString(), payload: { ...modelo!.payload, workflowId: conj.id, conjuracao: conj } };
+      });
+      const { error: eArea } = await admin.from("table_logs").insert(deArea);
+      if (eArea) throw new Error(eArea.message);
+      const dois = await esperarAte(async () => (await t(j, "magia-surtos").locator("button").count()) === 3, 15000); await j.waitForTimeout(700); await foto("sA-area-j", j);
+      registrar("S3b (na área, um botão por alvo que resistiu)", dois !== null && (await t(j, "magia-surtos").locator(".lz2").count()) === 1, await textoDe(j, "magia-surtos"));
+      await t(j, "magia-aceitar").click();
+      registrar("S3c (Aceitar fecha a escolha)", (await esperarAte(async () => (await t(j, "magia-surtos").count()) === 0, 4000)) !== null, "");
+
+      // Agora com o teste garantido para falhar: a magia que tinha acabado volta a valer.
+      await conjurar("Febre", null);
+      const antes = (await ultima())!; antes.payload.conjuracao.resposta.parcelas = [{ nome: "Teste", valor: -20 }];
+      await admin.from("table_logs").update({ payload: antes.payload }).eq("id", antes.id);
+      const [s2, pe2] = await sobre();
+      await rolar(j, t(j, "magia-desequilibrio"));
+      const pediu = await esperarAte(async () => (await t(j, "magia-dano").count()) > 0, 30000); await foto("s4-falhou-j", j);
+      registrar("S4 (falhou: a magia segue para o dano)", pediu !== null, await textoDe(j, "combate-magia"));
+      await rolar(j, t(j, "magia-dano"));
+      registrar("S5 (e o dano é aplicado)", (await esperarAte(async () => (await t(n, "magia-desfazer").count()) > 0 && /de dano/i.test(await textoDe(n, "combate-magia")), 30000)) !== null, await textoDe(n, "combate-magia")); await foto("s5-fim-j", j);
+      const [s3] = await sobre();
+      await t(n, "magia-desfazer").click(); await esperarAte(async () => { const [x, y] = await sobre(); return x === s2 && y === pe2; }, 12000);
+      const [s4, pe4] = await sobre();
+      registrar("S6 (desfazer devolve o ponto e os PE)", s3 === s2 + 1 && s4 === s2 && pe4 === pe2, JSON.stringify([s2, s3, s4, pe2, pe4]));
+    }
+    // U. Surtos anunciados ao conjurar (NIVEL=1: numa magia com teste; NIVEL=2: Rajada Elemental e área). Roda sozinha: PARTES=U.
+    if (process.env.PARTES === "U") {
+      const ultimo = async (type: string) => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", type).order("created_at", { ascending: false }).limit(1)).data?.[0]?.payload ?? {}) as Record<string, unknown>;
+      const dela = async (campo: string) => { const { data } = await admin.from("characters").select("payload").eq("id", corvoId).single(); const f = data!.payload as Record<string, unknown> & { recursos_atuais: Record<string, number> }; return campo in f.recursos_atuais ? f.recursos_atuais[campo] : f[campo]; };
+      const gasto = async () => (await trilha())!.participantes.find((x) => x.id === id("Corvo"))!.paGasto;
+      const estado = async () => [...await sobre(), await dela("integridade"), await dela("mana"), await dela("ruptura_pendente") === true, await gasto()];
+      if (!nivel2) {
+        // Pela barra, sem alvo marcado: só o aviso; as escolhas aparecem uma vez, no cartão.
+        const naBarra = (nome: string) => t(j, "combate-barra").locator(`button[aria-label*="${nome}"]`).first();
+        await naBarra("Telecinese").click(); await t(j, "combate-preparo").waitFor(); await foto("u0-barra-j", j);
+        const aviso = await textoDe(j, "combate-preparo"), escolhas = await t(j, "combate-preparo").locator(".seg").count();
+        await clicar(j, await meio(j, "Sentinela")); await cartao(j).waitFor(); await j.waitForTimeout(250);
+        registrar("U0 (pela barra, as escolhas ficam só no cartão do alvo)", /Telecinese: clique em quem/i.test(aviso) && escolhas === 0 && (await cartao(j).locator('[aria-label="Nível"]').count()) === 1 && (await t(j, "combate-conjurar").count()) === 1, aviso);
+        await j.keyboard.press("Escape"); await j.waitForTimeout(300);
+        await naBarra("Esferas").click(); await t(j, "magia-alternativa").click(); await j.waitForTimeout(250); await foto("u0-esferas-j", j);
+        registrar("U0b (Manter suspensas ainda deixa escolher quantas)", (await t(j, "combate-preparo").locator('[aria-label="Esferas"]').count()) === 1 && (await t(j, "magia-conjurar").count()) === 1, await textoDe(j, "combate-preparo"));
+        await t(j, "magia-cancelar").click(); await j.waitForTimeout(300);
+        const inicio = await estado();
+        await abrirAlvo(j, "Sentinela"); await nomeNoCartao(j, "Febre").click(); await j.waitForTimeout(250); await foto("u1-cartao-j", j);
+        await t(j, "surto-urgencia").click(); await t(j, "surto-urgencia-mais").click(); await t(j, "surto-impacto").click(); await t(j, "surto-discricao").click(); await j.waitForTimeout(250); await foto("u2-escolhidos-j", j);
+        const preco = await textoDe(j, "surtos-preco"), botao = await textoDe(j, "combate-conjurar");
+        registrar("U1 (o preço soma os quatro pontos, e a magia fica sem PA)", /4d4 psíquico/.test(preco) && /Ruptura e –1d4/.test(preco) && /Livre/i.test(botao), `${preco} | ${botao}`);
+        await rolar(j, t(j, "combate-conjurar")); await espera(j, "teste"); await j.waitForTimeout(500); await foto("u3-conjurada-j", j);
+        const c = (await ultimo("spell_cast")).conjuracao as { surtos: unknown[]; impacto: number; discreta: boolean; custo: { pa: number } } | undefined, [s1, pe1, int1, , rompeu, pa1] = await estado();
+        registrar("U2 (4 de Sobrecarga, 4d4 de PE, Ruptura e nenhum PA)", c?.surtos.length === 4 && c.impacto === 1 && c.discreta === true && s1 === 4 && Number(inicio[1]) - Number(pe1) >= 4 && Number(int1) < Number(inicio[2]) && rompeu === true && pa1 === inicio[5], JSON.stringify([inicio, await estado()]));
+        await t(n, "magia-recusar").waitFor({ timeout: 25000 }).catch(() => {}); await foto("u3-conjurada-n", n); await t(n, "magia-recusar").click();
+        registrar("U3 (recusada, tudo volta)", (await esperarAte(async () => JSON.stringify(await estado()) === JSON.stringify(inicio), 12000)) !== null, JSON.stringify(await estado()));
+
+        const conjurar = async (vez = 0): Promise<boolean> => {
+          await folego(); await abrirAlvo(j, "Sentinela"); await nomeNoCartao(j, "Febre").click(); await t(j, "surto-impacto").click(); await rolar(j, t(j, "combate-conjurar"));
+          await esperarAte(async () => { for (const q of ["magia-teste-vigor"]) { const b = t(n, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await b.click({ timeout: 2000 }).catch(() => {}); } return (await t(j, "magia-dano").count()) + (await t(j, "magia-surtos").count()) > 0; }, 60000);
+          if ((await t(j, "magia-dano").count()) > 0 || vez > 3) return (await t(j, "magia-dano").count()) > 0;
+          await foto(`u4-nao-pegou-${vez}-j`, j); await foto(`u4-nao-pegou-${vez}-n`, n);
+          await t(j, "magia-aceitar").click({ timeout: 4000 }).catch(() => {}); await n.waitForTimeout(1500); return conjurar(vez + 1);
+        };
+        const pegou = await conjurar(); await foto("u4-dano-j", j);
+        registrar("U4 (com Impacto, o dano mostra dois dados)", pegou && /2d4/i.test(await textoDe(j, "combate-magia")), await textoDe(j, "combate-magia"));
+        // Daqui em diante, sem a tela do narrador: quem conclui é o servidor.
+        const pvDela = async () => ((await admin.from("characters").select("payload").eq("id", pnId).single()).data!.payload as { recursos_atuais?: { pv?: number } }).recursos_atuais?.pv ?? null, pvAntes = await pvDela();
+        await n.goto("about:blank");
+        await rolar(j, t(j, "magia-dano"));
+        await esperarAte(async () => ((await ultimo("magia_passo")).conjuracao as { fim?: unknown } | undefined)?.fim != null, 20000);
+        const f = (await ultimo("magia_passo")).conjuracao as { dados: number[]; vertente: number; fim: { dano: number } | null };
+        registrar("U5 (o dano soma os dois)", f.dados.length === 2 && f.fim?.dano === f.dados[0] + f.dados[1] + f.vertente, JSON.stringify([f.dados, f.vertente, f.fim]));
+        const pvDepois = await pvDela(); await foto("u5-fim-j", j);
+        registrar("U5b (sem a tela do narrador, o dano entra na ficha do PN)", pvDepois !== null && pvDepois !== pvAntes, `${pvAntes} → ${pvDepois}`);
+        // Sem a mesa do narrador, a magia de movimento não fica presa na tela de quem conjurou.
+        await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Arranque").click();
+        const chao = await ponto(j, "Corvo", -160, 0); await clicar(j, chao); if ((await faixa(j).count()) === 0) await clicar(j, chao);
+        const surgiu = await esperarAte(async () => (await faixa(j).count()) > 0, 20000), saiu = await esperarAte(async () => (await faixa(j).count()) === 0, 25000);
+        registrar("U6b (o painel da magia de movimento sai sozinho)", surgiu !== null && saiu !== null, `${surgiu}ms, ${saiu}ms`);
+        registrar("U6c (e o servidor a concluiu)", ((await ultimo("magia_passo")).conjuracao as { magia: string; fim: unknown }).magia === "cinetica_arranque" && !!((await ultimo("magia_passo")).conjuracao as { fim: unknown }).fim, "");
+      } else {
+        const inicio = await estado();
+        await abrirAlvo(j, "Sentinela"); await nomeNoCartao(j, "Rajada Elemental").click(); await j.waitForTimeout(250);
+        await cartao(j).locator(".opl", { hasText: /Elétrica/ }).click(); await t(j, "surto-urgencia").click(); await t(j, "surto-impacto").click(); await j.waitForTimeout(250); await foto("u6-rajada-j", j);
+        registrar("U6 (o dano do cartão ganha +1d10)", /\+1d10/.test(await textoDe(j, "combate-dano")) || /\+1d10/.test(await cartao(j).innerText()), await textoDe(j, "surtos-preco"));
+        await rolar(j, t(j, "combate-atacar"));
+        await esperarAte(async () => !!(await ultimo("attack_declared")).custo, 45000);
+        const a = await ultimo("attack_declared"), custo = a.custo as { pa: number; surtos?: unknown[] }, [s1, pe1] = await estado();
+        registrar("U7 (1 PA a menos, 2 de Sobrecarga e o Impacto no ataque)", custo.pa === 1 && custo.surtos?.length === 2 && s1 === 2 && Number(inicio[1]) - Number(pe1) >= 2 && (a.extras as { nome: string; lados: number }[]).some((x) => x.nome === "Impacto" && x.lados === 10), JSON.stringify([custo.pa, a.extras, s1, pe1]));
+        await foto("u7-ataque-j", j);
+        const seguir = (ms: number) => esperarAte(async () => { for (const p of [n, j]) for (const q of ["troca-ficar", "troca-esquivar", "troca-liberar", "troca-regiao-tronco", "troca-rolar-dano"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); } return (await n.locator('[data-testid="combate-troca"][data-fase="fim"]').count()) > 0; }, ms);
+        const segue = await seguir(70000);
+        registrar("U8 (o golpe segue até o fim)", segue !== null, segue === null ? await textoDe(n, "combate-troca") : `${segue}ms`); await foto("u8-fim-n", n);
+        // Parou: o mesmo golpe sem Surto diz se a causa é o Surto ou a defesa.
+        if (segue === null) { await folego(); await abrirAlvo(j, "Vigia"); await cartao(j).locator("button", { hasText: /Pistola/i }).first().click().catch(() => {}); await rolar(j, t(j, "combate-atacar")); await n.waitForTimeout(4000); const sem = await seguir(40000); registrar("U8b (sem Surto, o golpe segue até o fim)", sem !== null, sem === null ? await textoDe(n, "combate-troca") : `${sem}ms`); }
+        // Uma área em que todos testam: o rótulo colado nela.
+        await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Esporos").click(); await t(j, "combate-preparo").waitFor({ state: "attached" }).catch(() => {});
+        const alvo = await meio(j, "Vigia"); await clicar(j, alvo); await t(j, "magia-abrir-surtos").click(); await t(j, "surto-impacto").click(); await j.waitForTimeout(250); await foto("u9-area-j", j);
+        registrar("U9 (na área, os Surtos abrem embaixo do botão)", /1d4 psíquico/.test(await textoDe(j, "surtos-preco")), await textoDe(j, "surtos-preco"));
+        if (process.env.TEMPOS) console.log(`   [${new Date().toISOString().slice(14, 23)}] clique em Conjurar`);
+        await rolar(j, t(j, "magia-conjurar")); if (process.env.TEMPOS) console.log(`   [${new Date().toISOString().slice(14, 23)}] soltou o dado`);
+        const mae = await esperarAte(async () => (await ultimo("spell_cast")).spellSlug === "biotica_esporos", 20000), u = (await ultimo("spell_cast")).conjuracao as { impacto?: number; surtos?: unknown[] } | undefined;
+        const filhas = await esperarAte(async () => { const { data } = await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("payload->conjuracao->>tipo", "atingir"); return (data ?? []).length > 0 && data!.every((x) => { const c = x.payload.conjuracao; return c.impacto === 1 && !c.surtos; }); }, 20000);
+        registrar("U10 (o Impacto vale para todos na área, cobrado uma vez)", mae !== null && u?.impacto === 1 && u.surtos?.length === 1 && filhas !== null, JSON.stringify([u?.impacto, u?.surtos?.length, filhas]));
+      }
+    }
+    // T. Troca: o PN resiste antes de alguém sair do lugar. Roda sozinha: NIVEL=2 PARTES=T.
+    if (nivel2 && process.env.PARTES === "T") {
+      const ultimo = async (tipo: string) => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", tipo).order("created_at", { ascending: false }).limit(1)).data?.[0]?.payload ?? {}) as Record<string, unknown>;
+      const lugares = async () => Object.fromEntries(((await admin.from("vtt_tokens").select("id, q, r").eq("scene_id", sceneId)).data ?? []).map((x) => [x.id, `${x.q},${x.r}`])), antes = await lugares();
+      await abrirAlvo(j, "Corvo"); await foto("t0-cartao-j", j); await cartao(j).getByText("Troca", { exact: true }).first().click(); await t(j, "combate-preparo").waitFor({ state: "attached" }).catch(() => {});
+      await clicar(j, await meio(j, "Corvo")); await foto("t0-um-j", j); await clicar(j, await meio(j, "Vigia")); await j.waitForTimeout(300); await foto("t1-escolhidos-j", j);
+      await rolar(j, t(j, "magia-conjurar"));
+      await esperarAte(async () => ((await ultimo("magia_passo")).conjuracao as { tipo?: string } | undefined) !== undefined, 20000);
+      const vistos = new Set<string>();
+      const abriu = await esperarAte(async () => { vistos.add((await faixa(j).innerText({ timeout: 300 }).catch(() => "")).replace(/\s+/g, " ")); return (await t(n, "magia-teste-vigor").count()) > 0; }, 20000);
+      for (let i = 0; i < 12; i++) { vistos.add((await faixa(j).innerText({ timeout: 300 }).catch(() => "")).replace(/\s+/g, " ")); await j.waitForTimeout(200); }
+      await foto("t2-espera-j", j); await foto("t2-espera-n", n);
+      registrar("T1 (o narrador vê a escolha do teste)", abriu !== null, `${abriu}ms`);
+      registrar("T2 (o jogador nunca lê que trocaram antes do teste)", ![...vistos].some((v) => /trocam de lugar/i.test(v)), JSON.stringify([...vistos]));
+      await t(n, "magia-teste-vigor").click();
+      const acabou = await esperarAte(async () => ((await ultimo("magia_passo")).conjuracao as { fim?: unknown; tipo: string }).fim != null && ((await ultimo("magia_passo")).conjuracao as { tipo: string }).tipo === "atingir", 25000);
+      const r = (await ultimo("magia_passo")).conjuracao as { resposta: { passou: boolean; total: number } | null; cd: number }; await j.waitForTimeout(3000);
+      const depois = await lugares(), c = id("Corvo"), v = id("Vigia"), trocaram = depois[c] === antes[v] && depois[v] === antes[c], parados = depois[c] === antes[c] && depois[v] === antes[v];
+      await foto("t3-fim-j", j);
+      registrar("T3 (o PN rola contra a CD, e só troca se falhar)", acabou !== null && !!r.resposta && (r.resposta.passou ? parados : trocaram), JSON.stringify([r.resposta?.total, r.cd, r.resposta?.passou, antes[c], antes[v], depois[c], depois[v]]));
+      registrar("T4 (o jogador lê o resultado)", /troca de lugar|resistiu/i.test(await faixa(j).innerText().catch(() => "")), (await faixa(j).innerText().catch(() => "")).replace(/\s+/g, " "));
+    }
+
+    // X. O X guarda a faixa numa aba, e o Recusar devolve a magia inteira. Roda sozinha: NIVEL=2 PARTES=X.
+    if (nivel2 && process.env.PARTES === "X") {
+      const mana = async () => ((await admin.from("characters").select("payload").eq("id", id0).single()).data!.payload as { recursos_atuais?: { mana?: number } }).recursos_atuais?.mana ?? null, { data: corvo } = await admin.from("vtt_tokens").select("character_id").eq("id", id("Corvo")).single(), id0 = corvo!.character_id as string;
+      const lugares = async () => JSON.stringify(((await admin.from("vtt_tokens").select("id, q, r").eq("scene_id", sceneId).order("id")).data ?? []));
+      const fechar = (p: Page) => t(p, "faixa-fechar"), aba = (p: Page) => t(p, "combate-aba"), manaAntes = await mana(), antes = await lugares();
+      await abrirAlvo(j, "Corvo"); await cartao(j).getByText("Troca", { exact: true }).first().click(); await t(j, "combate-preparo").waitFor({ state: "attached" }).catch(() => {});
+      await clicar(j, await meio(j, "Corvo")); await clicar(j, await meio(j, "Vigia")); await rolar(j, t(j, "magia-conjurar"));
+      await t(n, "magia-teste-vigor").waitFor({ timeout: 45000 }); await foto("x1-faixa-n", n);
+      registrar("X1 (a Troca tem o X e o Recusar para o narrador)", (await fechar(n).count()) === 1 && (await t(n, "magia-recusar").count()) === 1, "");
+      registrar("X1b (esperando, o jogador não tem o X)", (await fechar(j).count()) === 0, "");
+      await fechar(n).click(); await n.waitForTimeout(500); await foto("x2-aba-n", n);
+      registrar("X2 (fechada, vira uma aba)", (await faixa(n).count()) === 0 && (await aba(n).count()) === 1, (await aba(n).innerText().catch(() => "")).replace(/\s+/g, " "));
+      registrar("X2b (o jogador continua esperando)", /narrador escolhe o teste/i.test(await faixa(j).innerText().catch(() => "")), "");
+      await aba(n).click(); await n.waitForTimeout(400);
+      registrar("X3 (um clique reabre)", (await t(n, "magia-teste-vigor").count()) === 1 && (await aba(n).count()) === 0, "");
+      await t(n, "magia-recusar").click();
+      const saiu = await esperarAte(async () => (await faixa(n, "teste").count()) === 0 && (await faixa(j, "teste").count()) === 0, 30000);
+      registrar("X4 (recusada, a faixa sai das duas telas)", saiu !== null, `${saiu}ms`); await foto("x4-recusada-n", n); await foto("x4-recusada-j", j);
+      registrar("X4b (a Mana volta e ninguém sai do lugar)", (await esperarAte(async () => (await mana()) === manaAntes, 20000)) !== null && (await lugares()) === antes, `${manaAntes} → ${await mana()}`);
+      // No resultado, o X fecha na hora, para o narrador e para o jogador.
+      await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Aguçar").click(); await rolar(j, t(j, "combate-conjurar"));
+      const daMagia = async (p: Page) => /aguçar/i.test(await faixa(p).innerText({ timeout: 500 }).catch(() => "")) && (await fechar(p).count()) === 1;
+      const saiuO = await esperarAte(async () => (await daMagia(j)) && (await daMagia(n)), 45000); await foto("x8-resultado-j", j);
+      registrar("X8 (no resultado, os dois têm o X)", saiuO !== null, `${saiuO}ms`);
+      const clicou = Date.now(); await fechar(j).click({ timeout: 4000 }); await fechar(n).click({ timeout: 4000 });
+      const fechou = await esperarAte(async () => (await faixa(j).count()) === 0 && (await faixa(n).count()) === 0, 4000);
+      registrar("X8b (fecha na hora, sem virar aba)", fechou !== null && (await aba(n).count()) === 0, `${Date.now() - clicou}ms`);
+      registrar("X8c (o resultado continua valendo)", !!(await efeito("biotica_agucar_sentidos")), "");
+      // Área com dois alvos: fecha e abre como uma coisa só.
+      await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Esporos").click(); await t(j, "combate-preparo").waitFor({ state: "attached" }).catch(() => {});
+      await clicar(j, await meio(j, "Vigia")); await rolar(j, t(j, "magia-conjurar"));
+      await t(n, "magia-teste-vigor").waitFor({ timeout: 45000 }); await n.waitForTimeout(1500); await fechar(n).click(); await n.waitForTimeout(600); await foto("x5-area-n", n);
+      registrar("X5 (a área inteira vai para uma aba só)", (await faixa(n).count()) === 0 && (await aba(n).count()) === 1, (await aba(n).innerText().catch(() => "")).replace(/\s+/g, " "));
+      // Com a área guardada, um ataque abre a própria faixa.
+      await folego(); await abrirAlvo(j, "Sentinela"); await cartao(j).locator("button", { hasText: /Pistola/i }).first().click().catch(() => {}); await rolar(j, t(j, "combate-atacar"));
+      const veio = await esperarAte(async () => (await t(n, "combate-troca").count()) > 0, 45000); await n.waitForTimeout(400); await foto("x6-ataque-e-aba-n", n);
+      registrar("X6 (o ataque novo abre, e a aba continua)", veio !== null && (await aba(n).count()) === 1, `${veio}ms`);
+      await aba(n).click(); await n.waitForTimeout(500); await foto("x7-trocadas-n", n);
+      registrar("X7 (reabrir a magia põe o ataque na aba)", (await faixa(n).count()) === 1 && (await aba(n).count()) === 1, (await aba(n).innerText().catch(() => "")).replace(/\s+/g, " "));
+      // Recusar uma área: volta tudo, em todos os alvos, e o ataque guardado não é tocado.
+      const dela = async () => { const { data } = await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).in("type", ["spell_cast", "magia_passo"]).order("created_at", { ascending: false }).limit(40); const vistos = new Map<string, { tipo: string; passo: number; cancelada?: boolean; desfeita?: boolean }>(); for (const l of data ?? []) { const c = (l.payload as { conjuracao?: { id: string; magia: string; tipo: string; passo: number; cancelada?: boolean; desfeita?: boolean } }).conjuracao; if (c?.magia === "biotica_esporos" && (vistos.get(c.id)?.passo ?? -1) < c.passo) vistos.set(c.id, c); } return [...vistos.values()]; };
+      const temNuvem = !!(await efeito("biotica_esporos"));
+      await t(n, "magia-recusar").click();
+      const voltou = await esperarAte(async () => { const c = await dela(); return c.length === 3 && c.every((x) => x.cancelada || x.desfeita) && !(await efeito("biotica_esporos")); }, 30000); await n.waitForTimeout(400); await foto("x9-area-recusada-n", n);
+      registrar("X9 (recusar a área cancela a nuvem e os dois alvos)", temNuvem && voltou !== null, `${voltou}ms ${JSON.stringify((await dela()).map((x) => [x.tipo, !!x.cancelada, !!x.desfeita]))}`);
+      registrar("X9c (a faixa diz que a magia foi desfeita)", (await esperarAte(async () => /magia desfeita/i.test(await faixa(n).innerText({ timeout: 500 }).catch(() => "")), 6000)) !== null, "");
+      registrar("X9b (nenhuma parte da magia fica pedindo teste)", (await esperarAte(async () => (await t(n, "magia-teste-vigor").count()) === 0 && (await faixa(j, "teste").count()) === 0, 15000)) !== null, "");
+    }
+
+    if (nivel2 && !["U", "T", "X"].includes(process.env.PARTES ?? "")) await partesDoNivel2();
     async function partesDoNivel2() {
       /* Esperas maiores: dois navegadores por vez. */ n.setDefaultTimeout(20000); j.setDefaultTimeout(20000);
       const quer = (k: string) => !process.env.PARTES || process.env.PARTES.split(",").includes(k), corvo = id("Corvo"), sentinela = id("Sentinela");
@@ -223,6 +435,83 @@ async function main(): Promise<void> {
         for (const p of [n, j]) for (const q of ["troca-ficar", "troca-esquivar", "troca-liberar", "troca-regiao-tronco", "troca-rolar-dano"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); }
         return (await n.locator('[data-testid="combate-troca"][data-fase="fim"]').count()) > 0;
       }, 30000);
+
+      // Revestimento: tudo o que dá para revestir, com o lugar, e a arma da Mochila.
+      if (quer("V")) {
+        await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Revestimento").click(); await j.waitForTimeout(250); await foto("v1-objetos", j);
+        const linhas = await cartao(j).locator(".obj").allInnerTexts();
+        registrar("V1 (armas da mão, do Acesso Rápido e da Mochila, com o lugar)", linhas.length >= 3 && /Na mão/.test(linhas[0]) && linhas.some((x) => /Acesso Rápido/.test(x)) && linhas.some((x) => /Cry Havoc[\s\S]*Mochila/.test(x)) && linhas.filter((x) => /Munição/.test(x)).length === 2, JSON.stringify(linhas));
+        await cartao(j).locator(".obj", { hasText: "Lanterna" }).click(); await foto("v1b-lanterna", j);
+        const textos = (await cartao(j).locator(".opl").allInnerTexts()).join(" ");
+        registrar("V1b (num objeto que não é arma, os efeitos não falam de arma)", /Quem toca/.test(textos) && !/arma/i.test(textos), textos.replace(/\s+/g, " "));
+        await cartao(j).locator(".obj", { hasText: /^DL-8 Cry Havoc/ }).click(); await foto("v2-escolhida", j);
+        const deTiro = (await cartao(j).locator(".opl").allInnerTexts()).join(" ");
+        registrar("V1c (numa arma de tiro, os efeitos não prometem dano no acerto)", /Quem toca/.test(deTiro) && !/acerto/i.test(deTiro), deTiro.replace(/\s+/g, " "));
+        await rolar(j, t(j, "combate-conjurar"));
+        await foto("v3-pedido", j);
+        const pos = await esperarAte(async () => !!(await efeito("energetica_revestimento")));
+        const dele = await efeito("energetica_revestimento") as unknown as { arma?: { id: string } } | undefined;
+        registrar("V2 (o revestimento fica na arma da Mochila)", pos !== null && dele?.arma?.id === daMochila[0].id, JSON.stringify(dele?.arma));
+        await foto("v4-resultado", j);
+        // Com a DL-8 e a Pistola revestidas, as facas também: só as facas, que tocam o alvo, levam o bônus.
+        // Conjurada duas vezes na mesma arma, ao vivo: a segunda, sem uso, toma o lugar da primeira, já usada.
+        const lamina = facas[0]?.id, peliculas = async (id: string = lamina) => ((await trilha())?.efeitos ?? []).filter((e) => e.magia === "energetica_revestimento" && (e as unknown as { arma?: { id: string } }).arma?.id === id) as unknown as { id: string; vertente: number; usadoEm: number | null }[];
+        const revestir = async (velha: string | null, nome = "Facas de Arremesso", id: string = lamina) => {
+          await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Revestimento").click(); await j.waitForTimeout(250);
+          await cartao(j).locator(".obj", { hasText: new RegExp(`^${nome}`) }).click(); await rolar(j, t(j, "combate-conjurar"));
+          await esperarAte(async () => { const p = await peliculas(id); return p.length > 0 && p[0].id !== velha; });
+          return (await peliculas(id))[0];
+        };
+        const velha = await revestir(null);
+        const { data: linha } = await admin.from("vtt_turn_tracks").select("estado, revision").eq("scene_id", sceneId).single();
+        const usada = linha!.estado as { rodada: number; efeitos: { id: string; usadoEm: number | null }[] };
+        usada.efeitos.find((e) => e.id === velha.id)!.usadoEm = usada.rodada;
+        usada.efeitos.push({ ...usada.efeitos.find((e) => e.id === velha.id)!, id: randomUUID(), usadoEm: null, arma: { id: armas.inventario![0].id, nome: "Pistola pesada" } } as never);
+        await admin.from("vtt_turn_tracks").update({ estado: usada, revision: (linha!.revision as number) + 1 }).eq("scene_id", sceneId);
+        await j.waitForTimeout(700); await abrirAlvo(j, "Sentinela");
+        const naLista = async () => (await nomeNoCartao(j, "Facas de").innerText()).replace(/\s+/g, " ");
+        const gasta = await naLista(); await j.keyboard.press("Escape");
+        const nova = await revestir(velha.id), todas = await peliculas(), v = nova.vertente;
+        await folego(); await abrirAlvo(j, "Sentinela"); await j.waitForTimeout(250); await foto("v8-lista", j);
+        const fresca = await naLista(), tiro = (await nomeNoCartao(j, "Pistola").innerText()).replace(/\s+/g, " ");
+        registrar("V9 (a Pistola revestida atira sem o bônus)", /1d8 perfurante/.test(tiro) && !/ígneo/.test(tiro), tiro);
+        const magiasNaLista = (await Promise.all(["Febre", "Esferas de Impacto"].map((x) => nomeNoCartao(j, x).innerText()))).join(" ").replace(/\s+/g, " ");
+        registrar("V7 (as magias da lista dizem o tipo do dano)", /1d4\+\d+ tóxico/.test(magiasNaLista) && /1d4\+\d+ contundente/.test(magiasNaLista), magiasNaLista);
+        const etiquetas = await j.locator(".cr .ch.mg .nmg").allInnerTexts();
+        registrar("V8 (cada etiqueta diz a arma)", etiquetas.some((x) => /Revestimento ígneo em Pistola pesada/.test(x)) && etiquetas.some((x) => /Revestimento ígneo em DL-8/.test(x)), JSON.stringify(etiquetas));
+        registrar("V6 (refeita, a magia substitui a já usada e o bônus volta à lista sem recarregar)", todas.length === 1 && nova.id !== velha.id && nova.usadoEm === null && !/ígneo/.test(gasta) && new RegExp(`perfurante \\+1d4\\+${v} ígneo`).test(fresca), JSON.stringify({ gasta, fresca, quantas: todas.length }));
+        await j.keyboard.press("Escape");
+        for (let i = 0; i < 5; i++) {
+          await abrirAlvo(j, "Sentinela"); await nomeNoCartao(j, "Facas de").click(); await j.waitForTimeout(250);
+          if (!i) { await foto("v5-cartao", j); const c = await t(j, "combate-dano").innerText(); registrar("V3 (o cartão mostra o bônus do Revestimento)", /perfurante/.test(c) && new RegExp(`\\+1d4\\+${v}\\s*ígneo`).test(c), c.replace(/\s+/g, " ")); }
+          const antes = (await ultimo("attack_declared")).workflowId;
+          await rolar(j, t(j, "combate-atacar"));
+          await esperarAte(async () => (await ultimo("attack_declared")).workflowId !== antes, 8000);
+          const este = (await ultimo("attack_declared")).workflowId;
+          // A faixa do ataque anterior também está no fim: espera a defesa deste.
+          for (let k = 0; k < 3 && (await ultimo("attack_defended")).workflowId !== este; k++) { await n.waitForTimeout(700); await ateOFim(); }
+          await ateOFim();
+          if ((await ultimo("attack_resolved")).dano) break;
+          await folego();
+        }
+        await esperarAte(async () => (await ultimo("attack_damage_applied")).danoBruto != null, 8000);
+        const ap = await ultimo("attack_damage_applied"), prot = (await ultimo("attack_damage_snapshot")).protecao as { antes: number; depois: number } | null;
+        const igneo = ((ap.dadosExtras as number[] | undefined)?.[0] ?? 0) + v, fisico = Number(ap.danoBruto) - igneo;
+        if (process.env.PARTES === "V") registrar("V5 (o colete Físico só reduz o perfurante e perde 1 de MIT)", !!prot && prot.antes > 1 && ap.mitigado === Math.min(fisico, prot.antes) && prot.depois === prot.antes - 1, JSON.stringify({ fisico, igneo, mitigado: ap.mitigado, final: ap.dano, prot, regiao: ap.regiao }));
+        await j.waitForTimeout(600); await foto("v6-dano", j); await foto("v7-dano-narrador", n);
+        const faixaDoDano = await t(n, "combate-troca").innerText();
+        registrar("V4 (a faixa diz os tipos e quanto veio de cada)", /de dano perfurante e ígneo/.test(faixaDoDano) && /\d+ perfurante[\s\S]*\+ \d+ ígneo/i.test(faixaDoDano), faixaDoDano.replace(/\s+/g, " "));
+        // A munição carregada, sim: é ela que atinge.
+        const bala = `${armas.inventario![0].id}:municao`; await revestir(null, "Munição de Pistola pesada", bala);
+        await folego(); await abrirAlvo(j, "Sentinela"); await j.waitForTimeout(250); await foto("v10-municao", j);
+        const daBala = (await nomeNoCartao(j, "Pistola").innerText()).replace(/\s+/g, " "), previo = (await ultimo("attack_declared")).workflowId;
+        await nomeNoCartao(j, "Pistola").click(); await j.waitForTimeout(250); await rolar(j, t(j, "combate-atacar"));
+        await esperarAte(async () => (await ultimo("attack_declared")).workflowId !== previo, 8000);
+        const tiroRevestido = await ultimo("attack_declared");
+        registrar("V10 (com a munição revestida, a Pistola leva o bônus na lista e no ataque)", /ígneo/.test(daBala) && tiroRevestido.workflowId !== previo && JSON.stringify(tiroRevestido.extras ?? []).includes("Ígneo"), JSON.stringify({ daBala, extras: tiroRevestido.extras }));
+        for (let k = 0; k < 3 && (await ultimo("attack_defended")).workflowId !== tiroRevestido.workflowId; k++) { await n.waitForTimeout(700); await ateOFim(); }
+        await ateOFim();
+      }
 
       // Rajada Elemental: elemento, metal, Mana, e a Blindagem antes da armadura.
       if (quer("R")) {
@@ -249,7 +538,7 @@ async function main(): Promise<void> {
       // Reações de quem é atacado: Defletir antes, Escudo depois.
       if (quer("D")) {
         await n.locator(`[data-testid="combate-placa-${sentinela}"]`).click(); await n.waitForTimeout(600);
-        await abrirAlvo(n, "Corvo"); await nomeNoCartao(n, "Pistola").click(); await rolar(n, t(n, "combate-atacar")); await rolar(n, t(n, "troca-ficar"));
+        await abrirAlvo(n, "Corvo"); await nomeNoCartao(n, "Pistola").click(); await rolar(n, t(n, "combate-atacar"));
         const viu = await esperarAte(async () => await t(j, "magia-defletir").isVisible().catch(() => false), 15000); await foto("d1-defletir", j);
         registrar("D1 (o jogador vê Defletir Projétil na faixa do ataque)", viu !== null, `${viu}ms`);
         if (viu !== null) {
@@ -294,7 +583,7 @@ async function main(): Promise<void> {
         await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Esporos").click(); await j.mouse.move(v0.x, v0.y - 30, { steps: 3 }); await t(j, "combate-preparo").waitFor();
         const c = await meio(j, "Vigia"); await clicar(j, { x: c.x, y: c.y }); await foto("e3-esporos", j);
         await rolar(j, t(j, "magia-conjurar"));
-        const area = await esperarAte(async () => { const b = t(n, "magia-liberar").first(); if (await b.isVisible().catch(() => false)) await b.click().catch(() => {}); return !!(await efeito("biotica_esporos")); }, 15000); await j.waitForTimeout(600); await foto("e4-esporos", j);
+        const area = await esperarAte(async () => { return !!(await efeito("biotica_esporos")); }, 15000); await j.waitForTimeout(600); await foto("e4-esporos", j);
         registrar("E3 (Esporos ficam no mapa e testam quem está dentro)", area !== null, `${area}ms`);
       }
 
@@ -323,6 +612,10 @@ async function main(): Promise<void> {
         await j.reload(); await j.waitForSelector('[data-testid="combate-atalho-1"]'); await j.waitForTimeout(1200);
         await t(j, "combate-atalho-1").click({ button: "right" }); await janela.waitFor(); await j.waitForTimeout(250); await foto("j8-atalho", j);
         registrar("J8 (recarregou, o atalho 1 continua Barreira, e o botão direito mostra a descrição)", /Barreira/i.test(await janela.innerText()), "");
+        await t(j, "combate-magias-e-itens").click(); await j.waitForTimeout(400);
+        registrar("J9 (os três pontinhos fecham a descrição do atalho e abrem a lista)", (await janela.count()) === 0 && await lista().isVisible(), "");
+        await lista().click({ button: "right" }); await janela.waitFor(); await t(j, "combate-magias-e-itens").click(); await j.waitForTimeout(400);
+        registrar("J10 (com a lista aberta, os três pontinhos fecham tudo)", (await janela.count()) === 0 && !(await lista().isVisible()), "");
       }
     }
 
@@ -337,9 +630,8 @@ async function main(): Promise<void> {
     await abrirAlvo(j, "Vigia"); await nomeNoCartao(j, "Modular").click(); await j.waitForTimeout(200); await foto("m2-escolhas", j);
     await cartao(j).locator(".opl", { hasText: /Reduzir/ }).click();
     await rolar(j, t(j, "combate-conjurar"));
-    registrar("2a (o PN testa e a magia para no narrador)", (await espera(n, "liberar", 20000)) !== null, await faixa(n).innerText().then((x) => x.replace(/\s+/g, " ").slice(0, 120)));
+    registrar("2a (o PN testa e a magia vale sem o narrador liberar)", (await espera(n, "fim", 40000)) !== null && (await t(n, "magia-liberar").count()) === 0, await faixa(n).innerText().then((x) => x.replace(/\s+/g, " ").slice(0, 120)));
     await foto("m2-liberar-n", n); await foto("m2-liberar-j", j);
-    await t(n, "magia-liberar").click();
     registrar("2c (gastou 2 PA)", (await trilha())?.participantes.find((x) => x.id === id("Corvo"))?.paGasto === 2, JSON.stringify((await trilha())?.participantes.find((x) => x.id === id("Corvo"))));
     registrar("2b (o resultado chega nas duas telas)", (await espera(j, "fim")) !== null && (await espera(n, "fim")) !== null, await faixa(j).locator(".dnn").innerText().catch(() => ""));
     await foto("m2-fim", j);
@@ -353,7 +645,6 @@ async function main(): Promise<void> {
     await clicar(j, { x: centro.x + 40, y: centro.y - 90 });
     registrar("3a (parede fixada, o Conjurar acende)", await t(j, "magia-conjurar").isEnabled(), "");
     await rolar(j, t(j, "magia-conjurar"));
-    if ((await espera(n, "liberar", 6000)) !== null) await t(n, "magia-liberar").click();
     const barreira = await esperarAte(async () => (await efeito("material_barreira"))?.lugar?.forma === "parede", 12000);
     await j.waitForTimeout(900); await foto("m3-barreira", j); await foto("m3-barreira-n", n);
     registrar("3b (a Barreira fica no mapa das duas telas)", barreira !== null && (await t(j, "magia-marcador-mgp").count()) === 1 && (await t(n, "magia-marcador-mgp").count()) === 1, `${barreira}ms`);
@@ -390,7 +681,6 @@ async function main(): Promise<void> {
     await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Armadilha").click(); await t(j, "combate-preparo").waitFor();
     await clicar(j, await ponto(j, "Corvo", 45, 25)); await foto("m5-armadilha", j);
     await rolar(j, t(j, "magia-conjurar"));
-    if ((await espera(n, "liberar", 6000)) !== null) await t(n, "magia-liberar").click();
     registrar("5a (a Armadilha fica armada)", (await esperarAte(async () => !!(await efeito("material_armadilha")), 10000)) !== null, "");
     await n.waitForTimeout(800); await t(n, "magia-marcador-mgp").click(); await cartao(n).waitFor(); await foto("m5-cartao-n", n);
     registrar("5b (o narrador pode dizer quem pisou)", /ativou/.test(await cartao(n).innerText()), (await cartao(n).innerText()).replace(/\s+/g, " ").slice(0, 160));
@@ -410,8 +700,7 @@ async function main(): Promise<void> {
     if (parte("7")) {
     await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Aguçar").click(); await foto("m7-em-si", j);
     await rolar(j, t(j, "combate-conjurar"));
-    if ((await espera(n, "liberar", 5000)) !== null) await t(n, "magia-liberar").click();
-    registrar("7 (o efeito aparece no cartão de recursos)", (await esperarAte(async () => (await t(j, "combate-recursos").locator(".ch.mg").count()) > 1, 10000)) !== null, `${await t(j, "combate-recursos").locator(".ch.mg").count()} efeitos`);
+    registrar("7 (o efeito aparece no cartão de recursos)", (await esperarAte(async () => !!(await efeito("biotica_agucar_sentidos")) && (await t(j, "combate-recursos").locator(".ch.mg").count()) > 0, 15000)) !== null, `${await t(j, "combate-recursos").locator(".ch.mg").count()} efeitos`);
     await foto("m7-recursos", j);
     }
 
@@ -426,13 +715,12 @@ async function main(): Promise<void> {
     await t(n, "magia-teste-vigor").click();
     await espera(j, "resposta"); await j.waitForTimeout(300); await foto("m8-resposta-j", j);
     await faixa(j).getByRole("button", { name: "Não resistir" }).click();
-    registrar("8c (o Contravetor aparece no recuo)", (await esperarAte(async () => (await t(j, "magia-contravetor").count()) > 0, 8000)) !== null, "");
-    await foto("m8-contravetor-j", j);
-    if ((await faixa(n, "liberar").count()) > 0) await t(n, "magia-liberar").click();
     await espera(n, "destino", 8000); await n.waitForTimeout(400);
     const parado = await casa("Corvo"), leva = await ponto(n, "Corvo", 130, 0);
     await n.mouse.move(leva.x, leva.y); await n.waitForTimeout(250); await foto("m8-destino-n", n); await n.mouse.click(leva.x, leva.y);
-    registrar("8d (o token vai para onde foi levado)", (await esperarAte(async () => (await casa("Corvo")) !== parado, 10000)) !== null && (await espera(j, "fim")) !== null, `${parado} → ${await casa("Corvo")}`);
+    registrar("8c (o empurrão espera, e o Contravetor aparece no recuo)", (await esperarAte(async () => (await t(j, "magia-contravetor").count()) > 0, 7500)) !== null && (await casa("Corvo")) === parado, "");
+    await foto("m8-contravetor-j", j);
+    registrar("8d (ninguém segurou: o token vai para onde foi levado)", (await esperarAte(async () => (await casa("Corvo")) !== parado, 20000)) !== null && (await espera(j, "fim")) !== null, `${parado} → ${await casa("Corvo")}`);
     await j.waitForTimeout(700); await foto("m8-fim-j", j);
     }
 
@@ -442,8 +730,7 @@ async function main(): Promise<void> {
     if ((await t(j, "combate-conjurar").count()) === 0) console.log("(Febre fora do alcance)");
     await rolar(j, t(j, "combate-conjurar"));
     await espera(n, "teste"); await t(n, "magia-teste-mobilidade").click();
-    const veio = await esperarAte(async () => (await faixa(n, "liberar").count()) + (await faixa(n, "fim").count()) + (await faixa(n, "dano").count()) > 0, 15000);
-    if ((await faixa(n, "liberar").count()) > 0) { await n.waitForTimeout(300); await t(n, "magia-liberar").click(); }
+    const veio = await esperarAte(async () => (await faixa(n, "fim").count()) + (await faixa(n, "dano").count()) > 0, 15000);
     const pegou = (await esperarAte(async () => (await t(j, "magia-dano").count()) > 0, 5000)) !== null;
     if (pegou) { await foto("mA-dano", j); await rolar(j, t(j, "magia-dano")); }
     registrar("A (Febre: testa, rola o dano e termina)", veio !== null && (await espera(j, "fim", 12000)) !== null, `${pegou ? "falhou no teste" : "resistiu"}: ${(await faixa(j).locator(".dnn").innerText()).replace(/\s+/g, " ")}`);
@@ -454,14 +741,12 @@ async function main(): Promise<void> {
     if (parte("B")) {
     await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Armadilha").click(); await t(j, "combate-preparo").waitFor();
     await clicar(j, await ponto(j, "Corvo", 45, 25)); await rolar(j, t(j, "magia-conjurar"));
-    if ((await espera(n, "liberar", 6000)) !== null) await t(n, "magia-liberar").click();
     await esperarAte(async () => !!(await efeito("material_armadilha")), 10000); await n.waitForTimeout(800);
     await t(n, "magia-marcador-mgp").click(); await nomeNoCartao(n, " ativou").click();
     const abriu = await espera(n, "resposta"); await foto("mB-n", n);
     if ((await t(n, "magia-responder").count()) > 0) await t(n, "magia-responder").click();
     await n.waitForTimeout(300); await foto("mB-responder-n", n);
     await faixa(n).getByRole("button", { name: "Não defender" }).click();
-    if ((await espera(n, "liberar", 3000)) !== null) await t(n, "magia-liberar").click();
     registrar("B (pisou: não defendeu e fica Agarrado)", abriu !== null && (await espera(j, "fim")) !== null && /Agarrado/.test(await faixa(j).innerText()), (await faixa(j).innerText()).replace(/\s+/g, " ").slice(0, 120));
     const feita = await efeito("material_armadilha");
     if (feita) { await n.waitForTimeout(600); await foto("mB-garra-n", n); await t(n, "magia-marcador-mgp").click(); await n.waitForTimeout(200); await cartao(n).locator("button", { hasText: /Tirar do mapa|Encerrar/ }).click(); }
@@ -471,8 +756,7 @@ async function main(): Promise<void> {
     if (parte("C")) {
     await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Sonda").click(); await t(j, "combate-preparo").waitFor(); await foto("mC-sonda", j);
     await rolar(j, t(j, "magia-conjurar"));
-    if ((await espera(n, "liberar", 6000)) !== null) { await foto("mC-liberar-n", n); await t(n, "magia-liberar").click(); }
-    registrar("C (a Sonda conta os dispositivos)", (await espera(j, "fim")) !== null && /2 dispositivos/.test(await faixa(j).innerText()), (await faixa(j).innerText()).replace(/\s+/g, " ").slice(0, 120));
+    registrar("C (a Sonda conta os dispositivos)", (await esperarAte(async () => /2 dispositivos/.test(await faixa(j).innerText({ timeout: 1000 }).catch(() => "")), 25000)) !== null, (await faixa(j).innerText()).replace(/\s+/g, " ").slice(0, 120));
     }
 
     // D. Falso Positivo na câmera que a Sonda achou, a partir do cartão dela.

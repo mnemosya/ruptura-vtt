@@ -1,9 +1,13 @@
 /** Magias de nível 1 no combate: catálogo, efeitos, mira e fases. Uso: npx tsx tests/unit/test-vtt-combate-magias.ts */
 import { deMetros, metrosEntre } from "../../src/features/vtt/combate/area";
-import { type Conjuracao, alcanceDoEmpurrao, faseDe, fraseDe, funcionou } from "../../src/features/vtt/combate/conjuracao";
+import { type Conjuracao, alcanceDoEmpurrao, buscaNoMapa, chaveDaFaixa, chaveDaVez, chaveDoResultado, dadosDepois, faseDe, fraseDe, funcionou, oQueFalta, pedeOVeredito, podeDesequilibrar } from "../../src/features/vtt/combate/conjuracao";
 import { dentroDoLugar, duracaoDe, efeitoNovo, linhasDaBarreira, por, prazoDe, vencer } from "../../src/features/vtt/combate/efeitos";
 import { ARRANQUE, BARREIRA, ESFERAS, MAGIAS, cdDaVertente, magiaDoCombate, niveisPossiveis, noNivel, pedePainel, semTestar, textoDe, vaiEmPessoa } from "../../src/features/vtt/combate/magias";
 import { destinoDoEmpurrao, mirar, ondeMirar, pararNaParede, preparoInicial } from "../../src/features/vtt/combate/mira";
+import { segueGuardada } from "../../src/features/vtt/combate/guardadas";
+import { impactoNaMagia, nomesDosSurtos, pontosDos, somaComImpacto, surtosDeJson, surtosQueValem, urgenciaMaxima } from "../../src/features/vtt/combate/surtos";
+import { somaDosExtras } from "../../src/features/vtt/combate/troca";
+import { textoDoExtra } from "../../src/features/vtt/combate/noAtaque";
 import { aplicarComando, comecarCombate } from "../../src/features/vtt/combate/modelo";
 import { segmentosQueTapam } from "../../src/features/vtt/dominio/visao";
 
@@ -62,11 +66,44 @@ const c = (mais: Partial<Conjuracao>): Conjuracao => ({
   custo: { pa: 2, abriu: false, mana: 2, temporaria: 0, reacao: false }, dispositivos: [], fim: null, cancelada: false, desfeita: false, sobressalto: null, ...mais,
 });
 const caiu = { dado: 2, parcelas: [], total: 3, passou: false, reacao: false }, passou = { ...caiu, total: 9, passou: true };
-igual("Resistir para no narrador; depois testa, libera e escolhe o destino", [c({}), c({ testada: "Vigor" }), c({ testada: "Vigor", resposta: caiu }), c({ testada: "Vigor", resposta: caiu, liberada: true })].map(faseDe), ["teste", "resposta", "liberar", "destino"]);
+igual("Resistir para no narrador; depois testa e escolhe o destino", [c({}), c({ testada: "Vigor" }), c({ testada: "Vigor", resposta: caiu }), c({ testada: "Vigor", resposta: caiu, liberada: true })].map(faseDe), ["teste", "resposta", "liberar", "destino"]);
+const levado = c({ testada: "Vigor", resposta: caiu, liberada: true, destino: { q: 1, r: 0 }, metros: 5, segura: { ate: 1, por: ["x"] } });
+igual("o empurrão espera o Contravetor, e só ele", [levado, { ...levado, solta: true as const }, { ...levado, freio: 5, metros: 0 }, { ...levado, segura: undefined }].map(faseDe), ["freio", "aplicar", "aplicar", "aplicar"]);
+igual("só o sensor protegido espera o narrador", [c({ teste: null }), c({ teste: "Tecnomagia", testada: "Tecnomagia", resposta: { ...passou, passou: null } })].map(pedeOVeredito), [false, true]);
+igual("só a Varredura depende do mapa do narrador", [["sinaptica_sonda", 0], ["sinaptica_sonda", 1], ["biotica_febre", 0]].map(([magia, escolha]) => buscaNoMapa({ magia: magia as string, escolha: escolha as number })), [true, false, false]);
 igual("resistiu: não há destino a escolher", [funcionou(c({ testada: "Vigor", resposta: passou })), faseDe(c({ testada: "Vigor", resposta: passou, liberada: true }))], [false, "aplicar"]);
 igual("Febre pede o dado só quando pega", [caiu, passou].map((resposta) => faseDe(c({ magia: "biotica_febre", testada: "Vigor", resposta, liberada: true }))), ["dano", "aplicar"]);
 igual("Contravetor tira 5 m", [alcanceDoEmpurrao(c({})), alcanceDoEmpurrao(c({ freio: 5 }))], [5, 0]);
+const resistiu = c({ testada: "Vigor", resposta: passou, liberada: true }), refeita = { ...resistiu, desequilibrio: { antes: passou } } as unknown as Conjuracao;
+igual("Desequilíbrio: só depois de liberar, em quem passou, uma vez", [resistiu, c({ testada: "Vigor", resposta: passou }), c({ testada: "Vigor", resposta: caiu, liberada: true }), refeita, { ...resistiu, cancelada: true }].map(podeDesequilibrar), [true, false, false, false, false]);
+igual("em quem passou não há dano a machucar: ainda dá", podeDesequilibrar(c({ magia: "biotica_febre", testada: "Vigor", resposta: passou, liberada: true, dados: [3] })), true);
+igual("refeita, aplica por outra trava", [chaveDaVez(resistiu) === resistiu.id, chaveDaVez(refeita) === `${resistiu.id}:desequilibrio`], [true, true]);
+// Surtos ao conjurar: Urgência, Impacto e Discrição.
+const de = (slug: string) => magiaDoCombate(slug)!, furia = { historico_ruptura: [{ marcaId: "furia_arcana" }, { marcaId: "fluxo_restaurador" }] } as unknown as Parameters<typeof impactoNaMagia>[3];
+igual("Impacto: o dado de cada magia", ["biotica_enxerto", "cognitiva_ataraxia", "biotica_febre", "cinetica_enterrada", "energetica_rajada_elemental", "cognitiva_modular_emocao"].map((x) => impactoNaMagia(de(x), 0, false, null)?.lados ?? null), [6, 8, 4, 6, 8, null]);
+igual("Rajada Gélida soma 1d10", impactoNaMagia(de("energetica_rajada_elemental"), 1, false, null), { lados: 10, dados: 1 });
+igual("com a Marca, dois dados; Barreira Giratória não é de Ataque", ["biotica_enxerto", "biotica_febre", "cinetica_barreira_giratoria"].map((x) => impactoNaMagia(de(x), 0, false, furia)?.dados), [2, 2, 1]);
+igual("Urgência: até 0 PA, e nada em Reação", [urgenciaMaxima(de("biotica_febre"), false), urgenciaMaxima(de("energetica_rajada_elemental"), true), urgenciaMaxima(de("biotica_febre"), false, true), urgenciaMaxima(de("cinetica_contravetor"), false)], [2, 1, 0, 0]);
+igual("só vale o que a magia aceita", surtosQueValem({ urgencia: 3, impacto: true, discricao: true }, de("cognitiva_modular_emocao"), { escolha: 0, emObjeto: false, carga: false }), { urgencia: Math.min(3, de("cognitiva_modular_emocao").pa), impacto: false, discricao: true });
+igual("um ponto por Surto, e a Urgência um por PA", [pontosDos({ urgencia: 2, impacto: true, discricao: false }).length, nomesDosSurtos(pontosDos({ urgencia: 2, impacto: true, discricao: true }))], [3, "Surtos de Urgência, Impacto e Discrição"]);
+igual("o que vem do navegador", [surtosDeJson({ urgencia: 9, impacto: 1 }), surtosDeJson(null)], [{ urgencia: 3, impacto: false, discricao: false }, { urgencia: 0, impacto: false, discricao: false }]);
+igual("Impacto soma; com a Marca, só o maior", [somaComImpacto([3, 2, 4], 1), somaComImpacto([3, 2, 4], 2)], [9, 7]);
+const comImpacto = c({ magia: "biotica_febre", testada: "Vigor", resposta: caiu, liberada: true, impacto: 1 });
+igual("Febre com Impacto rola dois dados", [dadosDepois(comImpacto), dadosDepois({ ...comImpacto, impacto: 2 }), dadosDepois({ ...comImpacto, impacto: undefined })], [[4, 4], [4, 4, 4], [4]]);
+const extra = { nome: "Impacto", sinal: 1 as const, mod: 0, efeitoId: null, lados: 8, n: 2 };
+igual("na Rajada, o extra com a Marca vale o maior", [somaDosExtras([extra], [3, 7]), somaDosExtras([{ ...extra, maior: true }], [3, 7]), textoDoExtra({ ...extra, maior: true }).conta], [10, 7, "+1d8"]);
 igual("as frases", [fraseDe(c({ testada: "Vigor", resposta: passou })), fraseDe(c({ magia: ARRANQUE, teste: null, para: null, metros: 12 }))], ["Vigia resistiu", "Avanço 12 m"]);
+
+// o X da faixa
+const g = (fase: string, pede: boolean) => ({ fase, pede });
+igual("sem X, a faixa fica", segueGuardada(undefined, g("teste", true)), false);
+igual("fechada na própria vez, segue guardada na mesma fase", segueGuardada(g("teste", true), g("teste", true)), true);
+igual("fechada na própria vez, abre quando a fase muda e pede de novo", segueGuardada(g("teste", true), g("dano", true)), false);
+igual("fechada na vez de outro, segue guardada enquanto não pede", segueGuardada(g("resposta", false), g("dano", false)), true);
+igual("fechada na vez de outro, abre quando chega a vez", segueGuardada(g("resposta", false), g("resposta", true)), false);
+igual("desfeita, a magia avisa de novo; cada alvo da área, não", [chaveDoResultado(c({ id: "m" })), chaveDoResultado(c({ id: "m", desfeita: true })), chaveDoResultado(c({ id: "a", grupo: "m", desfeita: true }))], ["m", "m:desfeita", "a"]);
+igual("a área é uma faixa só", [chaveDaFaixa(c({ id: "a", grupo: "m" })), chaveDaFaixa(c({ id: "b", grupo: "m" })), chaveDaFaixa(c({ id: "m" }))], ["m", "m", "m"]);
+igual("o que falta, na aba", [oQueFalta([c({ teste: "Resistir", testada: null })]), oQueFalta([c({ testada: "Vigor" })]), oQueFalta([c({ teste: "Resistir", testada: null }), c({ teste: "Resistir", testada: null })])], ["Vigia resiste", "Vigia testa Vigor", "2 alvos resistem"]);
 
 console.log(`\n${total - falhas} de ${total} ok.`);
 process.exit(falhas ? 1 : 0);
