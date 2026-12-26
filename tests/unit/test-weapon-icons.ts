@@ -25,10 +25,17 @@ for (const name of ["Dardos", "Minha arma renomeada"]) {
 console.log("✓ Ícones de armas: modelos especiais, tipos de energia e fallback genérico");
 
 for (const [name, expected] of [
-  ["Faca", "dagger"], ["Facas de arremesso", "throwing knife"],
+  ["Facão", "noun_Knife_3516440"], ["Facão (Espada curta)", "noun_Knife_3516440"],
+  ["Faca de combate", "noun_Knife_3238040"], ["Faca de combate (Faca)", "noun_Knife_3238040"],
+  ["Machadinha", "axe"], ["Machadinha (Machado de mão)", "axe"],
+  ["RV-20 Grudge", "axe"], ["RV-20 Grudge (Machadinha)", "axe"], ["RV-20 Grudge (Machado de mão)", "axe"],
+  ["Faca", "noun_Knife_7921815"], ["Facas de arremesso", "throwing knife"],
   ["Machado de mão", "axe"], ["Machado de guerra", "battleaxe"],
   ["Alabarda", "halberd"], ["Lança", "lance"],
-  ["Modelo especial (Revólver)", "revolver"], ["FL-2 Edgelord (Espada longa)", "longsword"],
+  ["Arco curto", "bow"], ["Arco longo", "bow"], ["Arco composto", "compound bow"], ["SK-24 Blue Hawk (Arco composto)", "compound bow"],
+  ["SK-60 White Vulture (Arco longo)", "compound bow double"], ["White Vulture", "compound bow double"],
+  ["Modelo especial (Revólver)", "revolver"], ["FL-2 Edgelord (Espada longa)", "noun_katana_4730056"], ["Edgelord", "noun_katana_4730056"], ["Espada longa", "noun_katana_4730056"],
+  ["Nunchaku", "noun_nunchaku_5062980"], ["Taco de beisebol", "noun_baseballbat_3890949"],
   ["Pistola de bolso", "pocket gun"], ["Modelo especial (Pistola de bolso)", "pocket gun"],
   ["RV-4 Shiv (Faca)", "throwing knife"], ["Shiv", "throwing knife"],
   ["Bastão", "noun_Bat_3547430"], ["FL-5 Guillotine (Machado de guerra)", "noun_greatsword_3547396"],
@@ -66,6 +73,8 @@ assert.equal(filledCategoryIcon("ferramenta", "Kit de reparo"), "noun_Tool_83030
 assert.equal(filledCategoryIcon("municao", "Flecha simples"), "arrows");
 assert.equal(filledCategoryIcon("municao", "Munição 9 mm"), "bullets");
 assert.equal(filledCategoryIcon("acessorio", "Aljava"), "quiver");
+assert.equal(filledCategoryIcon("ferramenta", "Aljava Autoalimentadora"), "noun_QuiverArrows_8407587");
+assert.equal(filledCategoryIcon("suporte_municao", "Aljava Autoalimentadora"), "noun_QuiverArrows_8407587");
 assert.equal(filledCategoryIcon("farmacia", "Poção de cura"), "potion");
 assert.equal(filledCategoryIcon("farmacia", "Antibiótico"), "noun_drugs_7809670");
 assert.equal(filledCategoryIcon("Farmácia"), "noun_drugs_7809670");

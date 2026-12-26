@@ -47,6 +47,8 @@ ART_BOXES.update({
     "noun_kiss_6493561": [0, 0, 32, 32],
     "noun_mana_8219198": [0, 0, 100, 100],
 })
+ART_BOXES["compound bow"] = [8, 8, 128, 128]
+ART_BOXES["compound bow double"] = [8, 8, 128, 128]
 
 data = {}
 for folder in ("filled icons", "energy", "legacy"):

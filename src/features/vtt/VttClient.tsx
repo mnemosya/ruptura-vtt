@@ -16,7 +16,7 @@ import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Hammer, Lightbulb, LockKeyhole, Minimize2, Network } from "lucide-react";
+import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Lightbulb, LockKeyhole, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -7953,9 +7953,24 @@ export function VttClient({
         // Clicar de novo na ferramenta ativa FECHA ela: volta a Interagir,
         // que é o "nenhuma ferramenta" do trilho.
         onClick={() => trocarFerramenta((anotarAtivo || ferramenta === id) && id !== "interagir" ? "interagir" : id)}>
-        {ICONES_TRILHA_COMPACTA.has(id)
-          ? iconeCompacto(id)
-          : <Icone size={17} strokeWidth={1.6} aria-hidden="true" />}
+        {id === "ambiente"
+          ? <svg width={17} height={17} viewBox="0 0 100 100" fill="currentColor" fillRule="evenodd" aria-hidden="true">
+              <path d="m60 5.625v7.1641c0 1.3789 1.1211 2.5 2.5 2.5s2.5-1.1211 2.5-2.5v-7.1641c0-1.3789-1.1211-2.5-2.5-2.5s-2.5 1.1211-2.5 2.5z" />
+              <path d="m80.176 11.91-5.0664 5.0664c-0.97656 0.97656-0.97656 2.5625 0 3.5352 0.97656 0.97656 2.5625 0.97656 3.5352 0l5.0664-5.0664c0.97656-0.97266 0.97656-2.5586 0-3.5352-0.97266-0.97656-2.5586-0.97656-3.5352 0z" />
+              <path d="m90 30.625h-7.1641c-1.3789 0-2.5 1.1211-2.5 2.5s1.1211 2.5 2.5 2.5h7.1641c1.3789 0 2.5-1.1211 2.5-2.5s-1.1211-2.5-2.5-2.5z" />
+              <path d="m55.426 23.34c-0.51172-0.58594-0.72266-1.3711-0.56641-2.125 0.15625-0.76172 0.65234-1.3984 1.3516-1.7344 1.918-0.86719 4.0508-1.3555 6.2891-1.3555 8.2812 0 15 6.7188 15 15 0 1.7266-0.28906 3.3828-0.82812 4.9297-0.42188 1.1602-1.6367 1.8359-2.8477 1.5742-0.82812-0.16406-1.6953-0.25391-2.5742-0.25391h-5.5156c-2.4688 0-4.5703-1.8047-4.9375-4.25-0.67188-4.4453-2.6016-8.4805-5.3711-11.785z" />
+              <path d="m32.5 69.375c-13.801 0-25-11.199-25-25s11.199-25 25-25c12.086 0 22.18 8.5938 24.5 20v0.003906c0.58984 2.9062 3.1445 4.9961 6.1133 4.9961h4.3867c6.9062 0 12.5 5.5938 12.5 12.5s-5.5938 12.5-12.5 12.5z" />
+              <path d="m65 76.875v7.5c0 1.3789 1.1211 2.5 2.5 2.5s2.5-1.1211 2.5-2.5v-7.5c0-1.3789-1.1211-2.5-2.5-2.5s-2.5 1.1211-2.5 2.5z" />
+              <path d="m45 76.875v7.5c0 1.3789 1.1211 2.5 2.5 2.5s2.5-1.1211 2.5-2.5v-7.5c0-1.3789-1.1211-2.5-2.5-2.5s-2.5 1.1211-2.5 2.5z" />
+              <path d="m55 76.875v17.5c0 1.3789 1.1211 2.5 2.5 2.5s2.5-1.1211 2.5-2.5v-17.5c0-1.3789-1.1211-2.5-2.5-2.5s-2.5 1.1211-2.5 2.5z" />
+            </svg>
+          : id === "luz"
+            ? <svg width={17} height={17} viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+                <path d="m47 11v13h6v-13zm-22.469 9.2812-4.2188 4.25 9.1875 9.1875 4.25-4.25-2.125-2.0938zm50.938 0-7.0938 7.0938-2.125 2.0938 4.25 4.25 9.1875-9.1875zm-25.469 9.7188c-11.047 0-20 8.9531-20 20s8.9531 20 20 20 20-8.9531 20-20-8.9531-20-20-20zm-39 17v6h13v-6zm65 0v6h13v-6zm-46.5 19.25-9.1875 9.1875 4.2188 4.25 2.125-2.125 4.9688-4.9375 2.125-2.125zm41 0-4.25 4.25 2.125 2.125 4.9688 4.9375 2.125 2.125 4.2188-4.25zm-23.5 9.75v13h6v-13z" />
+              </svg>
+          : ICONES_TRILHA_COMPACTA.has(id)
+            ? iconeCompacto(id)
+            : <Icone size={17} strokeWidth={1.6} aria-hidden="true" />}
         <span className="rv-ferr-tecla" aria-hidden="true">{ATALHO_FERRAMENTA[id]}</span>
         <span className="rv-dica">
           {rotulo}
@@ -8077,7 +8092,15 @@ export function VttClient({
                 aria-pressed={montarAtivo} aria-label="Construir (O)" data-testid="vtt-montar"
                 onClick={() => trocarFerramenta(montarAtivo ? "interagir" : "objetos")}
               >
-                <Hammer size={17} strokeWidth={1.6} aria-hidden="true" />
+                <svg width={17} height={17} viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+                  <path d="m7.1445 45.094h29.332v21.578h-29.332z" />
+                  <path d="m7.1445 71.223h18.371v21.578h-18.371z" />
+                  <path d="m74.484 71.223h18.371v21.578h-18.371z" />
+                  <path d="m29.738 71.223h39.805v21.578h-39.805z" />
+                  <path d="m68.93 52.203 10.188-10.617c1.043-1.0625 1.6133-2.5 1.5859-3.9844-0.027344-1.4883-0.64844-2.9023-1.7266-3.9258l-1.9258-1.8555-9.6133 9.9648-2.3867-2.2812 12.398-12.887 2.2109-2.2773h0.003906c1.3281 0.96484 3.1602 0.8125 4.3125-0.35938l7.2617-7.5508c2.0625-2.1758 2-5.6016-0.14062-7.6992-1.0391-1.0039-2.4336-1.5586-3.8789-1.5312-1.4453 0.027343-2.8203 0.63281-3.8203 1.6758l-7.2656 7.5547c-1.207 1.2227-1.2539 3.1719-0.10937 4.4531l-4.9531 5.168-4.418-4.2383c-1.0742-1.043-2.5234-1.6055-4.0156-1.5625-1.4961 0.039062-2.9141 0.67969-3.9297 1.7734l-10 10.652c-5.4141 5.5938-3.1367 23.555-3.1367 23.555s18 1.5664 23.359-4.0273zm16.395-40.656c0.82031-0.82031 2.1367-0.85156 2.9922-0.070313 0.82422 0.82031 0.83984 2.1484 0.039063 2.9922-0.38672 0.39844-0.91797 0.625-1.4727 0.63281-0.55469 0.003907-1.0898-0.21094-1.4883-0.59766-0.82031-0.80469-0.85156-2.1172-0.070312-2.957zm-31.145 34.422h0.003906c0.69922 0 1.3672 0.27734 1.8633 0.76953 0.49609 0.49609 0.77344 1.1641 0.76953 1.8672 0.007813 1.4609-1.1719 2.6562-2.6328 2.668-1.4727-0.011719-2.6602-1.1992-2.6719-2.668 0.011719-1.4648 1.207-2.6445 2.6719-2.6367z" />
+                  <path d="m48.586 63.215c0 3.5391-5.3086 3.5391-5.3086 0 0-3.5391 5.3086-3.5391 5.3086 0" />
+                  <path d="m62.051 63.215c0 3.5391-5.3086 3.5391-5.3086 0 0-3.5391 5.3086-3.5391 5.3086 0" />
+                </svg>
                 <span className="rv-ferr-tecla" aria-hidden="true">O</span>
                 <span className="rv-dica">Construir<kbd>O</kbd></span>
               </button>
@@ -8088,7 +8111,15 @@ export function VttClient({
               type="button" className="rv-ferr-btn" data-tipo="janela" data-testid="vtt-trama"
               aria-pressed={tramaNaMesa.aberta} aria-label="Trama (H)" onClick={alternarTrama}
             >
-              <Network size={17} strokeWidth={1.6} aria-hidden="true" />
+              <svg width={17} height={17} viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+                <path d="m41.668 66.668h16.668v16.668h-16.668z" />
+                <path d="m41.668 16.668h16.668v16.668h-16.668z" />
+                <path d="m66.668 66.668h16.668v16.668h-16.668z" />
+                <path d="m16.668 66.668h16.668v16.668h-16.668z" />
+                <path d="m47.918 37.5h4.168v10.418h-4.168z" />
+                <path d="m47.918 50h4.168v12.5h-4.168z" />
+                <path d="m77.082 62.5h-4.1641v-10.418h-45.836v10.418h-4.1641v-14.582h54.164z" />
+              </svg>
               <span className="rv-ferr-tecla" aria-hidden="true">H</span>
               <span className="rv-dica">Trama<kbd>H</kbd></span>
             </button>
