@@ -22,9 +22,11 @@ export function useCameraDaMalha(quadroRef: RefObject<HTMLElement | null>, inici
     return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
   }, [quadroRef]);
 
+  // Recolher a janela tira o quadro da tela; ao expandir ele é outro elemento.
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => { setEl(quadroRef.current); });
   // A roda precisa de um ouvinte que possa segurar a rolagem da página.
   useEffect(() => {
-    const el = quadroRef.current;
     if (!el) return;
     const rola = (e: WheelEvent) => {
       e.preventDefault(); e.stopPropagation();
@@ -34,7 +36,7 @@ export function useCameraDaMalha(quadroRef: RefObject<HTMLElement | null>, inici
     };
     el.addEventListener("wheel", rola, { passive: false });
     return () => el.removeEventListener("wheel", rola);
-  }, [noQuadro, por, quadroRef]);
+  }, [el, noQuadro, por]);
 
   /** `true` = o gesto é da câmera. */
   const apertar = useCallback((e: { button: number; clientX: number; clientY: number; preventDefault: () => void }) => {

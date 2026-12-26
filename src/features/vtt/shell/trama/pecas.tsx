@@ -152,10 +152,14 @@ export const Efeitos = ({ lista }: { lista: readonly EfeitoTrama[] }) => <>{list
  * Arrasta pelo cabeçalho (`props.cabeca`) e nunca sai da área do mapa.
  * Recolher encolhe para a direita: o botão continua embaixo do mouse.
  */
-/** Com o painel recolhido sobram só os ícones no alto: a janela pode usar o espaço embaixo deles. */
-export function areaLivre() {
+/**
+ * Com o painel recolhido sobram só os ícones no alto: a janela pode usar o espaço embaixo deles.
+ * `sobreABarra`: a janela nasce fora da barra de ferramentas, mas quem arrasta pode pôr por cima dela.
+ */
+export function areaLivre(sobreABarra = false) {
   const a = areaUtilDoMapa(), palco = document.querySelector(".rv-palco")?.getBoundingClientRect(), painel = document.querySelector(".rv-painel")?.getBoundingClientRect();
   if (palco && painel && painel.height < palco.height / 2) a.direita = palco.right;
+  if (palco && sobreABarra) { a.esquerda = palco.left; a.base = palco.bottom; }
   return a;
 }
 /** A janela nasce ao lado da fila do narrador e abaixo dos ícones do painel. */
@@ -163,18 +167,24 @@ function encosto(a: ReturnType<typeof areaUtilDoMapa>) {
   const pn = document.querySelector(".cbt .tr.pn")?.getBoundingClientRect();
   return pn && pn.width > 0 && pn.right > a.direita - 40 ? pn.left - 16 : a.direita - 18;
 }
-export function JanelaTrama({ rotulo, largura, canto = "direita", topo = 92, cabeca, children, className = "", testId }: {
+/** Medidas do miolo de uma janela que muda de tamanho, em pontos da tela. */
+export interface TamanhoDaJanela { w: number; h: number }
+type Lado = "direita" | "esquerda";
+const par = (v: number, min: number, max: number) => 2 * Math.round(Math.max(min, Math.min(v, Math.max(min, max))) / 2);
+export function JanelaTrama({ rotulo, largura, canto = "direita", topo = 92, cabeca, children, className = "", testId, redimensiona }: {
   rotulo: string; largura: number; canto?: "direita" | "baixo"; topo?: number; cabeca: (p: {
     className: string; onPointerDown: (e: ReactPointerEvent) => void; onPointerMove: (e: ReactPointerEvent) => void; onPointerUp: () => void; onPointerCancel: () => void;
   }) => ReactNode;
   children?: ReactNode; className?: string; testId?: string;
+  /** Alças nos dois cantos de baixo, como no console. `altura` é a do miolo que cresce. */
+  redimensiona?: { altura: number; minimo: TamanhoDaJanela; onMudar: (t: TamanhoDaJanela) => void };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   /** Canto direito e topo, em pontos da tela. */
   const [pos, setPos] = useState<{ dir: number; y: number } | null>(null);
   const manual = useRef(false), arrasto = useRef<{ dx: number; dy: number } | null>(null);
   const limitar = useCallback((dir: number, y: number) => {
-    const a = areaLivre(), el = ref.current, h = el?.offsetHeight ?? 320;
+    const a = areaLivre(manual.current), el = ref.current, h = el?.offsetHeight ?? 320;
     return {
       dir: Math.min(a.direita - 8, Math.max(dir, Math.min(a.direita - 8, a.esquerda + 8 + largura))),
       y: Math.max(a.topo + 8, Math.min(y, a.base - 8 - h)),
@@ -198,6 +208,33 @@ export function JanelaTrama({ rotulo, largura, canto = "direita", topo = 92, cab
     return () => { window.removeEventListener("resize", assentar); obs?.disconnect(); };
   }, [assentar]);
   const soltar = () => { arrasto.current = null; };
+  // ── tamanho: o topo e o lado oposto à alça ficam parados ──
+  const puxada = useRef<{ px: number; py: number; dir: number; y: number; w: number; h: number; resto: number } | null>(null);
+  const medidas = () => (pos && redimensiona && ref.current ? { dir: pos.dir, y: pos.y, w: largura, h: redimensiona.altura, resto: ref.current.offsetHeight - redimensiona.altura } : null);
+  const esticar = (lado: Lado, de: NonNullable<ReturnType<typeof medidas>>, dx: number, dy: number) => {
+    if (!redimensiona) return;
+    const a = areaLivre(true), { minimo } = redimensiona, esq = de.dir - de.w;
+    const w = par(lado === "direita" ? de.w + dx : de.w - dx, minimo.w, lado === "direita" ? a.direita - 8 - esq : de.dir - a.esquerda - 8);
+    manual.current = true;
+    if (lado === "direita") setPos({ dir: esq + w, y: de.y });
+    redimensiona.onMudar({ w, h: par(de.h + dy, minimo.h, a.base - 8 - de.y - de.resto) });
+  };
+  const alca = (lado: Lado) => (
+    <div className={`rdm ${lado}`} role="separator" tabIndex={0} aria-label={lado === "direita" ? "Redimensionar a janela" : "Redimensionar a janela pelo canto esquerdo"} data-testid={testId && `${testId}-alca-${lado}`}
+      onPointerDown={(e) => {
+        const m = medidas();
+        if (e.button !== 0 || !m) return;
+        e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId);
+        puxada.current = { ...m, px: e.clientX, py: e.clientY };
+      }}
+      onPointerMove={(e) => { const m = puxada.current; if (m) esticar(lado, m, e.clientX - m.px, e.clientY - m.py); }}
+      onPointerUp={() => { puxada.current = null; }} onPointerCancel={() => { puxada.current = null; }}
+      onKeyDown={(e) => {
+        const d = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key], m = medidas();
+        if (!d || !m) return;
+        e.preventDefault(); e.stopPropagation(); esticar(lado, m, d[0], d[1]);
+      }} />
+  );
   return (
     <div ref={ref} className={`jan ${className}`} role="dialog" aria-label={rotulo} data-testid={testId} onContextMenu={(e) => e.preventDefault()}
       style={{ left: (pos?.dir ?? 0) - largura, top: pos?.y ?? 0, width: largura, visibility: pos ? undefined : "hidden" }}>
@@ -218,20 +255,21 @@ export function JanelaTrama({ rotulo, largura, canto = "direita", topo = 92, cab
         })}
         {children}
       </div></div>
+      {redimensiona && <>{alca("esquerda")}{alca("direita")}</>}
     </div>
   );
 }
 /** A área livre do mapa, refeita quando a tela ou o painel mudam de tamanho. */
-export function useAreaLivre() {
-  const [area, setArea] = useState(() => (typeof window === "undefined" ? { esquerda: 0, topo: 0, direita: 1440, base: 900 } : areaLivre()));
+export function useAreaLivre(sobreABarra = false) {
+  const [area, setArea] = useState(() => (typeof window === "undefined" ? { esquerda: 0, topo: 0, direita: 1440, base: 900 } : areaLivre(sobreABarra)));
   useLayoutEffect(() => {
-    const medir = () => setArea((a) => { const n = areaLivre(); return a.esquerda === n.esquerda && a.topo === n.topo && a.direita === n.direita && a.base === n.base ? a : n; });
+    const medir = () => setArea((a) => { const n = areaLivre(sobreABarra); return a.esquerda === n.esquerda && a.topo === n.topo && a.direita === n.direita && a.base === n.base ? a : n; });
     medir();
     const obs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
     for (const q of [".rv-palco", ".rv-painel"]) { const el = document.querySelector(q); if (el) obs?.observe(el); }
     window.addEventListener("resize", medir);
     return () => { window.removeEventListener("resize", medir); obs?.disconnect(); };
-  }, []);
+  }, [sobreABarra]);
   return area;
 }
 export const Chevron = ({ recolhida }: { recolhida: boolean }) => <span className={`chv${recolhida ? " r" : ""}`}><ChevronDown size={17} strokeWidth={2} aria-hidden /></span>;

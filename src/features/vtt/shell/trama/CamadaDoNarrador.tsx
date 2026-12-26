@@ -8,7 +8,7 @@ import { listarPaginas } from "@/lib/campaign/narrativeActions";
 import type { PedidoNaMesa } from "../../acoes/tramaActions";
 import { editar, type ElementoTrama, type LigacaoMapa, type ModeloTrama, type PontoDoMapa } from "../../dominio/trama";
 import { CamadaModal } from "@/components/ui/CamadaModal";
-import { JanelaMontar } from "./JanelaMontar";
+import { JanelaMontar, TAMANHO_MONTAR } from "./JanelaMontar";
 import { ListaDeTramas } from "./ListaDeTramas";
 import { EscolherPonto, FaixaDaTarefa, PinosDeLigacao, PontosDeAcesso, type CoisaDoMapa } from "./NoMapa";
 import { ApontarNoMapa, CameraDoNarrador } from "./Camera";
@@ -29,6 +29,9 @@ export function CamadaDoNarrador({ mesa, dados, aberta, recolhida, setRecolhida,
   /** `undefined` = a que fizer mais sentido; `null` = a lista. */
   const [onde, setOnde] = useState<string | null | undefined>(undefined);
   const [sel, setSel] = useState<string | null>(null), [tarefa, setTarefa] = useState<Tarefa | null>(null), [removendo, setRemovendo] = useState<string | null>(null);
+
+  /** Fica aqui para valer também depois de fechar a janela ou de ir ao mapa. */
+  const [tamanho, setTamanho] = useState(TAMANHO_MONTAR);
 
   const padrao = espera[0]?.trama ?? (tramas.length === 1 ? tramas[0].id : null);
   const trama = tramas.find((t) => t.id === (onde === undefined ? padrao : onde)) ?? null, el = trama && sel ? trama.malha.els[sel] : undefined;
@@ -111,7 +114,7 @@ export function CamadaDoNarrador({ mesa, dados, aberta, recolhida, setRecolhida,
       {!tarefa && outra && <FaixaDaTarefa icone={ICONE_DA_ACAO[outra.acao]} nome={outra.titulo} dica={outra.nome} rotulo="Ver" onFim={() => abrir(outra.trama)} />}
 
       {aberta && !tarefa && dados.carregado && (trama ? (
-        <JanelaMontar trama={trama} pedido={pedido} rodada={mesa.rodada} ocupado={ocupado} selecionado={el ? sel : null} recolhida={recolhida} rosto={mesa.rosto} documentos={documentos}
+        <JanelaMontar trama={trama} pedido={pedido} rodada={mesa.rodada} ocupado={ocupado} selecionado={el ? sel : null} recolhida={recolhida} tamanho={tamanho} onTamanho={setTamanho} rosto={mesa.rosto} documentos={documentos}
           onSelecionar={setSel} onMudar={(fn, semPasso) => dados.mexer(trama.id, fn, semPasso)} onDesfazer={() => onDesfazer(trama.id)}
           onRecolher={() => setRecolhida(!recolhida)} onVoltar={() => { setOnde(null); setSel(null); }} onFechar={onFechar}
           onLiberar={(d) => { if (pedido) onLiberar(pedido, d); }} onRecusar={() => { if (pedido) onRecusar(pedido); }}

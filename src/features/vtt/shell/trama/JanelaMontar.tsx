@@ -21,11 +21,14 @@ import { desenharTrama, MINI, type NomeDaPeca } from "../../dominio/tramaDesenho
 import { desconectar, emRodadas, limiteDe, marcaDe, mudarDeteccao, restam, type EstadoTrama, type SessaoTrama, type Trama } from "../../dominio/tramaSessao";
 import { CampoNome } from "./CampoNome";
 import { FaixaDoPedido } from "./FaixaDoPedido";
-import { Automatico, Botao, Chevron, Deteccao, Hexagono, IconeHex, ICONE_DA_CLASSE, ICONE_DO_TIPO, JanelaTrama, Mini, Passo, Segmentos, TokenDaRede, VERMELHO, type Rosto } from "./pecas";
+import { Automatico, Botao, Chevron, Deteccao, Hexagono, IconeHex, ICONE_DA_CLASSE, ICONE_DO_TIPO, JanelaTrama, Mini, Passo, Segmentos, TokenDaRede, useAreaLivre, VERMELHO, type Rosto, type TamanhoDaJanela } from "./pecas";
 import { RedeDesenhada, type AparenciaDaPeca, type AvatarNaMalha } from "./RedeDesenhada";
 import { useCameraDaMalha, type CameraDaMalha } from "./useCameraDaMalha";
 
-const LARGURA = 754, ALTURA = 452, D = MINI.d;
+const D = MINI.d;
+/** Largura da janela e altura da malha: como ela nasce e o mínimo em que o cabeçalho e o rodapé cabem. */
+export const TAMANHO_MONTAR: TamanhoDaJanela = { w: 756, h: 452 };
+const MINIMO: TamanhoDaJanela = { w: 756, h: 300 }, BORDAS = 2, CABECA_E_RODAPE = 132, PEDIDO = 72;
 /** Peças do menu, na ordem das pranchetas. A Transição nasce do botão Nível. */
 const PECAS: [TipoElemento, string][] = [
   ["ent", "Ponto de Acesso"], ["ace", "Acesso"], ["dad", "Dados"], ["reg", "Registros"], ["sis", "Sistema Integrado"], ["uni", "Unidade Autônoma"], ["blo", "Bloqueio"], ["sen", "Sentinela"], ["adm", "Admin"],
@@ -43,7 +46,7 @@ interface Menu { c: Espaco; rota?: Espaco[]; solto?: boolean; apaga?: boolean }
 interface Tela { gesto: Gesto | null; menu: Menu | null; sobre: string | null; fio: Fio | null; corte: { c: Espaco | null } | null; conexao: boolean; classe: Ponto | null; doc: (Ponto & { base: number }) | null }
 const PARADA: Tela = { gesto: null, menu: null, sobre: null, fio: null, corte: null, conexao: false, classe: null, doc: null };
 
-function centrar(m: MalhaTrama): CameraDaMalha {
+function centrar(m: MalhaTrama, { w: LARGURA, h: ALTURA }: TamanhoDaJanela): CameraDaMalha {
   const ps = [...Object.values(m.els).map((e) => e.c), ...m.trs.flat()].map((c) => xy(c, D));
   if (!ps.length) return { x: LARGURA / 2, y: ALTURA / 2, z: 1 };
   const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]);
@@ -64,6 +67,8 @@ export interface PropsJanelaMontar {
   ocupado: boolean;
   selecionado: string | null;
   recolhida: boolean;
+  tamanho: TamanhoDaJanela;
+  onTamanho: (t: TamanhoDaJanela) => void;
   rosto: (token: string, s?: SessaoTrama) => Rosto;
   /** Páginas que podem ser anexadas a um Nó de Dados. */
   documentos: () => Promise<{ id: string; n: string }[]>;
@@ -82,7 +87,11 @@ export interface PropsJanelaMontar {
 export function JanelaMontar(p: PropsJanelaMontar) {
   const { trama, pedido, rodada, selecionado: sel, onSelecionar, onMudar, recolhida } = p, { malha, estado } = trama;
   const vp = useRef<HTMLDivElement>(null);
-  const camera = useCameraDaMalha(vp, () => centrar(malha)), { cam, camRef, noQuadro } = camera;
+  // O tamanho escolhido volta sozinho quando a tela torna a ter espaço para ele.
+  const area = useAreaLivre(p.tamanho !== TAMANHO_MONTAR), cabe = (v: number, max: number, min: number) => Math.max(min, Math.min(v, 2 * Math.floor(max / 2)));
+  const largura = cabe(p.tamanho.w, area.direita - area.esquerda - 16, MINIMO.w), altura = cabe(p.tamanho.h, area.base - area.topo - 16 - CABECA_E_RODAPE - (pedido ? PEDIDO : 0), MINIMO.h);
+  const quadroW = largura - BORDAS;
+  const camera = useCameraDaMalha(vp, () => centrar(malha, { w: quadroW, h: altura })), { cam, camRef, noQuadro } = camera;
   const [tela, setTela] = useState<Tela>(PARADA), telaRef = useRef(tela);
   const por = useCallback((x: Partial<Tela>) => { telaRef.current = { ...telaRef.current, ...x }; setTela(telaRef.current); }, []);
   const malhaRef = useRef(malha), selRef = useRef(sel);
@@ -96,8 +105,17 @@ export function JanelaMontar(p: PropsJanelaMontar) {
   useEffect(() => {
     if (idRef.current === trama.id) return;
     idRef.current = trama.id;
-    por(PARADA); camera.por(centrar(malhaRef.current), false);
-  }, [camera, por, trama.id]);
+    por(PARADA); camera.por(centrar(malhaRef.current, { w: quadroW, h: altura }), false);
+  }, [altura, camera, por, quadroW, trama.id]);
+  // O que está no meio da malha continua no meio quando a janela muda de tamanho.
+  const quadroAntes = useRef({ w: quadroW, h: altura });
+  useLayoutEffect(() => {
+    const a = quadroAntes.current;
+    if (a.w === quadroW && a.h === altura) return;
+    quadroAntes.current = { w: quadroW, h: altura };
+    const v = camRef.current;
+    camera.por({ ...v, x: v.x + (quadroW - a.w) / 2, y: v.y + (altura - a.h) / 2 }, camera.solta);
+  }, [altura, camera, camRef, quadroW]);
 
   // ── quem está na Trama ────────────────────────────────────────────
   const sessoes = useMemo(() => Object.entries(estado.sessoes).filter(([, s]) => s.ativa || Object.values(s.ctrl).some((c) => restam(c, rodada))), [estado.sessoes, rodada]);
@@ -148,7 +166,7 @@ export function JanelaMontar(p: PropsJanelaMontar) {
   };
 
   // ── mão sobre a malha ─────────────────────────────────────────────
-  const espacoSob = (q: Ponto) => { const v = camRef.current, r = vp.current; return espacoEm((Math.max(4, Math.min((r?.clientWidth ?? LARGURA) - 4, q.x)) - v.x) / v.z, (Math.max(4, Math.min((r?.clientHeight ?? ALTURA) - 4, q.y)) - v.y) / v.z, D); };
+  const espacoSob = (q: Ponto) => { const v = camRef.current, r = vp.current; return espacoEm((Math.max(4, Math.min((r?.clientWidth ?? quadroW) - 4, q.x)) - v.x) / v.z, (Math.max(4, Math.min((r?.clientHeight ?? altura) - 4, q.y)) - v.y) / v.z, D); };
   /** Perto de uma peça, o alvo é ela. */
   const alvoSob = (q: Ponto) => {
     const v = camRef.current, x = (q.x - v.x) / v.z, y = (q.y - v.y) / v.z;
@@ -433,7 +451,7 @@ export function JanelaMontar(p: PropsJanelaMontar) {
   const limite = limiteDe(trama), classe = CLASSES_TRAMA[trama.classe];
   return (
     <>
-      <JanelaTrama rotulo="Trama" largura={recolhida ? 528 : 756} testId="trama-janela" cabeca={(cab) => (
+      <JanelaTrama rotulo="Trama" largura={recolhida ? 528 : largura} testId="trama-janela" redimensiona={recolhida ? undefined : { altura, minimo: MINIMO, onMudar: p.onTamanho }} cabeca={(cab) => (
         <div {...cab} style={{ height: 58, padding: "0 14px 0 12px", gap: 6 }}>
           {!recolhida && <Mini rotulo="Todas as Tramas" icone={ChevronLeft} tamanho={17} onClick={p.onVoltar} />}
           <CampoNome key={trama.id} valor={trama.nome} rotulo="Nome da Trama" style={{ flex: 1 }} onGravar={(v) => onMudar(() => ({ nome: v }))} />
@@ -452,7 +470,7 @@ export function JanelaMontar(p: PropsJanelaMontar) {
         </div>
       )}>
         {!recolhida && (
-          <div ref={vp} className="vp" data-testid="trama-malha" onPointerDown={apertar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={() => { camera.soltar(); mao.current = null; por({ gesto: null }); }}
+          <div ref={vp} className="vp" style={{ height: altura }} data-testid="trama-malha" onPointerDown={apertar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={() => { camera.soltar(); mao.current = null; por({ gesto: null }); }}
             onPointerLeave={() => { if (telaRef.current.sobre) por({ sobre: null }); }} onContextMenu={(e) => e.preventDefault()}
             onClick={(e) => { // pelo teclado; o mouse já foi tratado ao soltar
               if (e.detail !== 0) return;
