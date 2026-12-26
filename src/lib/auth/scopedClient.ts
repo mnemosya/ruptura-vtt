@@ -28,6 +28,7 @@
  * sessão de um narrador com a de outro entre requests diferentes.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { logWarn } from "../logger";
 import { readAuthTokens, type AuthTokens } from "./session";
@@ -61,12 +62,18 @@ function vencido(accessToken: string): boolean {
   }
 }
 
+/** Só `lib/vtt/comoMesa.ts` usa: dentro de `fazer`, todo o domínio fala com o banco por `cliente`. */
+const contexto = new AsyncLocalStorage<SupabaseClient>();
+export const comCliente = <T>(cliente: SupabaseClient, fazer: () => Promise<T>): Promise<T> => contexto.run(cliente, fazer);
+
 /**
  * Cliente Supabase para as Server Actions de mesa/perfil/log
  * (src/lib/table/storage.ts). Autenticado com a conta logada quando há
  * sessão válida; anon puro caso contrário.
  */
 export async function getScopedTableClient(): Promise<SupabaseClient> {
+  const doContexto = contexto.getStore();
+  if (doContexto) return doContexto;
   const url = requireEnv("SUPABASE_URL");
   const anonKey = requireEnv("SUPABASE_ANON_KEY");
   const auth = { persistSession: false, autoRefreshToken: false };

@@ -26,8 +26,13 @@ import "server-only";
  * `compendio`. O browser só DISPARA a rodada; nada do que é gravado vem
  * dele (o conteúdo vem da API do Notion, com o token do servidor).
  *
+ * TERCEIRA EXCEÇÃO (26/12/2026): concluir uma magia conjurada por um jogador e
+ * registrar a defesa automática do PN que ele atacou (`lib/vtt/comoMesa.ts`). A conta dele não escreve na ficha do alvo, então o
+ * servidor, depois de conferir a jogada, grava como o dono da campanha pela
+ * função `vtt_como_mesa`, que tem lista fechada e só `service_role` executa.
+ *
  * REGRAS DE USO — não são sugestão:
- *   • só serviços server-only de imagens e a sincronização do Compêndio importam este módulo;
+ *   • só serviços server-only de imagens, a sincronização do Compêndio e `comoMesa` importam este módulo;
  *   • nenhuma Server Action de domínio o toca;
  *   • a autorização acontece antes de cada acesso: imagens do VTT usam
  *     RPC por asset; capas usam a linha da campanha via RLS e caminho
