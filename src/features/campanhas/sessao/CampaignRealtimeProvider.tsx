@@ -455,17 +455,36 @@ export function CampaignRealtimeProvider({
     }
   }, [campaignId]);
 
-  const reloadLogs = useCallback(async () => {
-    const seq = ++seqLogs.current;
-    try {
-      const dados = await listLogsForViewer(campaignId, {});
-      if (seq !== seqLogs.current) return;
-      setLogs(dados);
-      definirErro("logs", null);
-    } catch (e) {
-      if (seq !== seqLogs.current) return;
-      definirErro("logs", e instanceof Error ? e.message : "Erro ao recarregar o log da mesa.");
-    }
+  // O log chega em rajadas: uma magia grava várias linhas de uma vez. Uma
+  // leitura por vez, e no máximo uma na espera, que serve a todos os avisos
+  // que chegaram no meio. Descartar a leitura em voo a cada aviso deixava a
+  // tela parada até a rajada acabar.
+  const leituraDosLogs = useRef<{ emVoo: Promise<void> | null; desde: number; proxima: Promise<void> | null }>({ emVoo: null, desde: 0, proxima: null });
+  const reloadLogs = useCallback((): Promise<void> => {
+    const fila = leituraDosLogs.current;
+    const ler = (): Promise<void> => {
+      const seq = ++seqLogs.current;
+      const leitura = (async () => {
+        try {
+          const dados = await listLogsForViewer(campaignId, {});
+          if (seq !== seqLogs.current) return;
+          setLogs(dados);
+          definirErro("logs", null);
+        } catch (e) {
+          if (seq !== seqLogs.current) return;
+          definirErro("logs", e instanceof Error ? e.message : "Erro ao recarregar o log da mesa.");
+        } finally {
+          if (seq === seqLogs.current) fila.emVoo = null;
+        }
+      })();
+      fila.emVoo = leitura;
+      fila.desde = Date.now();
+      return leitura;
+    };
+    // Uma leitura que não volta (máquina suspensa, rede caída) não prende as próximas.
+    if (!fila.emVoo || Date.now() - fila.desde > 15_000) { fila.proxima = null; return ler(); }
+    fila.proxima ??= fila.emVoo.then(() => { fila.proxima = null; return ler(); });
+    return fila.proxima;
   }, [campaignId]);
 
   const reloadMembers = useCallback(async () => {
