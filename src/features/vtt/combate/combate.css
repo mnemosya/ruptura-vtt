@@ -690,6 +690,7 @@
 .cbt .rjd .u { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 11px 0 4px; background: #0b2331; color: #eaf6ff; font: 600 12.5px/1 var(--font-corpo), sans-serif; transition: background 120ms, box-shadow 120ms }
 .cbt .rjd .u:hover { box-shadow: inset 0 0 0 1px #00d4ff }
 .cbt .rjn { display: flex; justify-content: space-between; padding-top: 11px; box-shadow: inset 0 1px 0 #123243; font: 600 11px/1 var(--font-mono), monospace; color: #8fb0c2 }
+.cbt .rjr { display: flex; flex-direction: column; align-items: flex-start; gap: 9px }
 .cbt .rjn .am { color: #ffb45e }
 .cbt .rjn .ok { color: #5fe6c6 }
 .cbt .pf { display: flex; flex-direction: column; gap: 12px; margin: 0 -16px -12px; padding: 13px 16px 14px; box-shadow: inset 0 1px 0 #17384a; background: rgba(3, 13, 20, .5) }

@@ -23,6 +23,7 @@ import { Segmentos, estaForaDeAcao, nomeDaQueda } from "./Colapso";
 import { type EstadoDoCorpo, ajustesDoGolpe } from "./estado";
 import { BotaoDeRolar } from "./mao";
 import type { Character } from "@/lib/character";
+import { useDicaPortal } from "../painel/ui/DicaPortal";
 import { type Preparo, preparoInicial } from "./mira";
 import { d4DosSurtos, maoDosSurtos, surtosDoPreparo } from "./SurtosDaMagia";
 import { impactoNaMagia } from "./surtos";
@@ -386,6 +387,12 @@ export interface Vizinho { token: TokenApresentacao; metros: number }
 /** O Ataque Secundário entra na lista como mais uma opção. */
 const SEGUNDA = "secundario:";
 
+/** Um nome da Rajada (o –1, a dispensa ou a habilidade da arma); parar em cima mostra a regra. */
+function RegraDaRajada({ texto, regra, tom, testid }: { texto: string; regra: string | null | undefined; tom: "am" | "ok"; testid: string }) {
+  const { alvo, dica } = useDicaPortal(regra, { frase: true });
+  return <span className={tom} data-testid={testid} {...(regra ? alvo : {})}>{texto}{regra && dica}</span>;
+}
+
 /** Do outro lado: com o que atacar, da arma que alcança para a que não alcança. */
 export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso, acoes, quem, vizinhos, inicial, onEscolher }: {
   ancora: { x: number; y: number }; folga: number; alvoId: string; nome: string; token: TokenApresentacao; metros: number; bolso: Bolso; acoes: AcoesDoCartao;
@@ -479,7 +486,11 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
         )}
         {raj && (
           <div className="rjn">
-            <span className={efeito?.penalidade ? "am" : "ok"}>{efeito?.penalidade ? `${sinal(efeito.penalidade)} no teste` : efeito?.dispensa ?? ""}</span>
+            <span className="rjr">
+              {!!efeito?.penalidade && <RegraDaRajada texto={`${sinal(efeito.penalidade)} no teste`} regra={efeito.regra} tom="am" testid="combate-rajada-regra" />}
+              {efeito?.dispensa && <RegraDaRajada key={efeito.dispensa} texto={efeito.dispensa} regra={efeito.regra} tom="ok" testid="combate-rajada-regra" />}
+              {golpe.reparte && <RegraDaRajada texto={golpe.reparte.nome} regra={golpe.reparte.regra} tom="ok" testid="combate-rajada-reparte" />}
+            </span>
             {orbe && <span>Restam {X} → {X - disparos}</span>}
             {municao && <span>Munição {municao.atual} → {Math.max(0, municao.atual - disparos * golpe.municaoPorDisparo)}</span>}
           </div>

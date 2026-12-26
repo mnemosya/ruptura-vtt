@@ -47,12 +47,19 @@ export function perfilDaRajada(arma: ArmaDeRajada | null | undefined, modoId?: s
   };
 }
 
+/** Habilidade da arma que reparte os disparos da Rajada entre alvos, com a regra como está publicada. */
+export function reparteDaRajada(arma: { descricao_longa?: string } | null | undefined): { nome: string; regra: string } | null {
+  const texto = (arma?.descricao_longa ?? "").replace(/\*/g, "");
+  const h = /([^\n:]+):\s*(ao utilizar Rajada \(\d+\), os disparos podem ser distribuídos[^\n]*)/i.exec(texto);
+  return h ? { nome: h[1].replace(/^[-•\s]+/, "").trim(), regra: h[2][0].toUpperCase() + h[2].slice(1).trim() } : null;
+}
+
 export interface EfeitoRajada {
   /** Entra no teste: –1, ou 0 quando a distância ou a arma dispensa. */
   penalidade: number;
   /** Por que não há penalidade. */
   dispensa: string | null;
-  /** A regra da dispensa em uma frase, para a dica. */
+  /** A regra que está valendo (a dispensa ou o –1) em uma frase, para a dica. */
   regra: string | null;
   bonusPorDisparo: number;
 }
@@ -63,7 +70,8 @@ export function efeitoDaRajada(perfil: PerfilRajada | null, disparos: number, di
   const perto = (m: number) => distanciaM != null && distanciaM <= m;
   const controle = perfil.controle && perto(perfil.controle.ateM) ? perfil.controle : null;
   const dispensa = controle?.nome ?? (perto(QUEIMA_ROUPA_M) ? "À queima-roupa" : null);
-  const regra = !dispensa ? null
+  const regra = !dispensa
+    ? `Com o alvo a mais de ${Math.max(QUEIMA_ROUPA_M, perfil.controle?.ateM ?? 0)} m, a Rajada sofre −1 no teste.`
     : `Com o alvo a até ${controle?.ateM ?? QUEIMA_ROUPA_M} m, a Rajada não sofre −1 no teste.`
       + (controle ? ` Se acertar, cada disparo causa +${controle.danoPorDisparo} de dano.` : "");
   return { penalidade: dispensa ? 0 : -1, dispensa, regra, bonusPorDisparo: controle?.danoPorDisparo ?? 0 };

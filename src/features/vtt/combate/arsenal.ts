@@ -10,7 +10,7 @@ import {
 } from "@/lib/character";
 import { deriveItemUseKind, getItemUseEffects, getItemUsePaCost } from "@/lib/character/itemUse";
 import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
-import { disparosPossiveis, efeitoDaRajada, municaoPorDisparo, perfilDaRajada, type EfeitoRajada } from "@/lib/character/rajada";
+import { disparosPossiveis, efeitoDaRajada, municaoPorDisparo, perfilDaRajada, reparteDaRajada, type EfeitoRajada } from "@/lib/character/rajada";
 import { weaponRangeAt } from "@/lib/character/weaponRange";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import type { CategoriaAcaoToken } from "../dominio/targets";
@@ -35,6 +35,8 @@ export interface Golpe {
   disparosMax: number;
   municaoPorDisparo: number;
   rajada: (disparos: number, metros: number) => EfeitoRajada;
+  /** Rede voltaica, Supressão incandescente: a arma reparte a Rajada entre alvos. */
+  reparte?: { nome: string; regra: string } | null;
   dano: (disparos: number, metros: number, noGrupo?: number) => string | null;
   /** No Ataque Secundário o Corpo não entra no dano. */
   danoSemCorpo: string | null;
@@ -174,7 +176,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
       golpe: {
         armaInstanceId: modelo ? x.instanceId ?? null : null, atributo: (r?.attribute ?? "corpo") as AtributoId, pericia: r?.skill ?? null,
         corpoACorpo: !modelo || ataqueCorpoACorpo(modelo, modo), temRajada: !!perfil, disparosMax: disparosPossiveis(perfil?.max ?? 1, tiros, porDisparo), municaoPorDisparo: porDisparo,
-        rajada: (n, m) => efeitoDaRajada(perfil, n, m),
+        rajada: (n, m) => efeitoDaRajada(perfil, n, m), reparte: perfil ? reparteDaRajada(modelo) : null,
         dano: (n, m, noGrupo = n) => (atacar ? resolveAttackDetails(c, atacar, modelo, modo, { disparos: n, bonusPorDisparo: efeitoDaRajada(perfil, noGrupo, m).bonusPorDisparo }).danoBase : null),
         distancia: (m) => (modelo ? weaponRangeAt(modelo, m, modo).penalty : 0), leve: ehLeve(modelo), subtipo: modelo?.subtipo ?? null, municaoId: modelo?.usesAmmunition && x.instanceId && ehProjetilFisico(modelo.subtipo) ? municaoDoTiro(c, modelo, x.instanceId) : null, tipoDano: r?.subtipoDano ?? modelo?.subtiposDanoPossiveis?.[0] ?? r?.tipoDano ?? null,
         danoSemCorpo: atacar ? resolveAttackDetails({ atributos: { ...c.atributos, corpo: 0 } }, atacar, modelo, modo).danoBase : null,
