@@ -320,6 +320,8 @@ export interface TemporaryEffect {
 export interface Character {
   /** Slugs de produtos desejados no mercado. */
   wishlist?: string[];
+  /** Os seis atalhos da barra de combate, na ordem escolhida ("arma:…", "magia:…", "item:…"). Ausente = ordem automática. */
+  atalhos_combate?: string[];
   nome: string;
   atributos: CharacterAttributes;
   pericias: CharacterSkills;

@@ -8,7 +8,9 @@ import { getCharacterForCampaign, updateCharacterSheetPayload } from "@/lib/char
 import { getItem } from "@/lib/content";
 import { carregarTrilha } from "@/lib/vtt/sceneStorage";
 import { ESTADO_LIMPO, ajustesDeQuemDefende, semLutar, type EstadoDoCorpo } from "../combate/estado";
+import type { Efeito } from "../combate/efeitos";
 import { reacoesRestantes, type EstadoTrilha } from "../combate/modelo";
+import { armaDoArsenal } from "../combate/noAtaque";
 import { trilhaDeJson } from "../combate/serializacao";
 import { defesasPossiveis, type Lutador, type OpcaoDeDefesa } from "../combate/troca";
 import type { P } from "../painel/acoes/ataqueComum";
@@ -52,12 +54,14 @@ const comEstado = (l: OpcaoDeDefesa[], x?: { estado: EstadoDoCorpo; contra: stri
   return { ...o, parcelas: [...o.parcelas, ...mais], bonus: o.bonus + mais.reduce((s, a) => s + a.valor, 0) };
 }));
 
+/** `feito`: o que o Arsenal pôs na mão dele. */
+export interface QuemDefende { estado: EstadoDoCorpo; contra: string; rodada: number; feito?: Efeito | null }
 /** Com que este token pode se defender. Sem ficha, só Esquivar, sem somar nada. */
-export async function defesasDoToken(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: { estado: EstadoDoCorpo; contra: string; rodada: number }): Promise<OpcaoDeDefesa[]> {
+export async function defesasDoToken(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<OpcaoDeDefesa[]> {
   return (await comQueSeDefende(campaignId, characterId, incapaz, corpoACorpo, corpo)).opcoes;
 }
 /** `escudo`: a cobertura que o próprio escudo dá (cap. 14). */
-export async function comQueSeDefende(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: { estado: EstadoDoCorpo; contra: string; rodada: number }): Promise<{ opcoes: OpcaoDeDefesa[]; escudo: 0 | 1 | 2 }> {
+export async function comQueSeDefende(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<{ opcoes: OpcaoDeDefesa[]; escudo: 0 | 1 | 2 }> {
   const registro = characterId ? await getCharacterForCampaign(campaignId, characterId) : null;
   if (!registro) return { opcoes: comEstado(defesasPossiveis({ corpo: 0, reflexos: 0, luta: 0, pdDoEscudo: 0, armaDeAparar: false, incapaz }, corpoACorpo), corpo), escudo: 0 };
   const c = normalizeCharacter(registro.payload);
@@ -65,10 +69,11 @@ export async function comQueSeDefende(campaignId: string, characterId: string | 
   const itens = (await Promise.all([...new Set(usados.map((i) => i.itemSlug))].map(modelo))).filter((i): i is ItemContent => !!i);
   const naMao = new Set(usados.filter((i) => i.estado === "empunhado").map((i) => i.itemSlug));
   const { escudo } = getEquippedDefenseProfile(c, itens), pd = escudo?.pdAtual ?? 0;
-  return { escudo: pd < 1 ? 0 : /pesad/i.test(escudo!.item.subtipo ?? "") ? 2 : 1, opcoes: comEstado(defesasPossiveis({
+  const materia = corpo?.feito ?? null, escudoDeMateria = materia?.escolha === 6 && (materia.pd ?? 0) > 0;
+  return { escudo: pd < 1 ? (escudoDeMateria ? 1 : 0) : /pesad/i.test(escudo!.item.subtipo ?? "") ? 2 : 1, opcoes: comEstado(defesasPossiveis({
     corpo: Math.trunc(c.atributos.corpo ?? 0), reflexos: Math.trunc(c.pericias.reflexos ?? 0), luta: Math.trunc(c.pericias.luta ?? 0),
     pdDoEscudo: pd,
-    armaDeAparar: itens.some((i) => naMao.has(i.slug) && i.propertySlugs.includes("aparar")), incapaz,
+    armaDeAparar: itens.some((i) => naMao.has(i.slug) && i.propertySlugs.includes("aparar")) || !!armaDoArsenal(materia)?.aparar, incapaz,
   }, corpoACorpo), corpo) };
 }
 export const estaIncapaz = (t: LinhaToken | undefined, trilha: EstadoTrilha | null) =>

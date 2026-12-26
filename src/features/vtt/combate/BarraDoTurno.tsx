@@ -6,10 +6,12 @@
  * hora, e depois de encerrar a barra continua valendo.
  */
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronUp, Ellipsis, Menu, Pause, PencilRuler } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Arsenal, type Opcao, atalhosDaBarra } from "./arsenal";
+import { JanelaDaDescricao, type Leitura, useLerNaLista } from "./JanelaDaDescricao";
+import { descricaoDe } from "./descricao";
 import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
 import { IconeDaOpcao } from "./icones";
 import type { EstadoTrilha, Participante } from "./modelo";
@@ -17,14 +19,16 @@ import { type ComandoCombate, encerrouTurno, saldoDePa, surpreso, tetoDePa } fro
 import { useReserva } from "./reserva";
 import { Custo, Retrato, corDoLado, estiloVar } from "./pecas";
 
-/** Fecha com clique fora ou Esc. */
-function useAberto() {
+/** Fecha com clique fora ou Esc. `antes` pode ficar com o gesto: devolve verdadeiro quando já fechou outra coisa. */
+function useAberto(antes?: (alvo: Element | null) => boolean) {
+  const antesRef = useRef(antes);
+  antesRef.current = antes;
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!aberto) return;
-    const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setAberto(false); } };
+    const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node) && !antesRef.current?.(e.target as Element)) setAberto(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); if (!antesRef.current?.(null)) setAberto(false); } };
     document.addEventListener("pointerdown", fora);
     document.addEventListener("keydown", tecla, true);
     return () => { document.removeEventListener("pointerdown", fora); document.removeEventListener("keydown", tecla, true); };
@@ -32,8 +36,17 @@ function useAberto() {
   return { aberto, setAberto, caixa };
 }
 
-function MagiasEItens({ arsenal, atalhos, onUsar }: { arsenal: Arsenal; atalhos: readonly Opcao[]; onUsar: (o: Opcao) => void }) {
-  const { aberto, setAberto, caixa } = useAberto();
+function MagiasEItens({ arsenal, atalhos, leitura, onUsar }: { arsenal: Arsenal; atalhos: readonly Opcao[]; leitura: Leitura; onUsar: (o: Opcao) => void }) {
+  const ler = useLerNaLista((o) => !!descricaoDe(o, leitura.catalogos)), { lida } = ler;
+  const { aberto, setAberto, caixa } = useAberto((alvo) => { if (!lida?.fixa) return false; ler.fechar(); /* Num atalho, a lista sai junto: a descrição dele abriria por cima. */ return !alvo?.closest(".slt"); });
+  const { fechar } = ler;
+  useEffect(() => { if (!aberto) fechar(); }, [aberto, fechar]);
+  // Sem espaço à direita da lista, a janela abre à esquerda.
+  const [esquerda, setEsquerda] = useState(false), lsw = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const lista = lsw.current?.querySelector(".men.gr")?.getBoundingClientRect(), mesa = lsw.current?.closest(".cbt-mesa")?.getBoundingClientRect();
+    if (lista && mesa) setEsquerda(lista.right + 8 + 360 > mesa.right - 8);
+  }, [aberto, lida]);
   const grupos: { titulo: string; nota: string; itens: Opcao[] }[] = [
     { titulo: "Magias", nota: arsenal.vertentes, itens: arsenal.magias },
     { titulo: "Itens", nota: "Acesso Rápido", itens: arsenal.acessoRapido },
@@ -41,7 +54,7 @@ function MagiasEItens({ arsenal, atalhos, onUsar }: { arsenal: Arsenal; atalhos:
     { titulo: "Armas", nota: "", itens: arsenal.armas.filter((a) => !atalhos.includes(a)) },
   ];
   const linha = (o: Opcao): ReactNode => (
-    <button key={o.chave} type="button" className="u lg um" role="menuitem" onClick={() => { setAberto(false); onUsar(o); }}>
+    <button key={o.chave} type="button" className={`u lg um${lida?.o.chave === o.chave ? " lndo" : ""}`} role="menuitem" {...ler.naLinha(o)} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (descricaoDe(o, leitura.catalogos)) ler.fixar(o); }} onClick={() => { setAberto(false); onUsar(o); }}>
       <IconeDaOpcao o={o} tam={18} traco={1.7} />
       <span><b>{o.nome}</b><small>{[o.tipo, o.alcance].filter(Boolean).join(" · ")}</small></span>
       <Custo pa={o.pa} mana={o.mana} reacao={o.magia?.uso === "reacao"} /><kbd>{atalhos.includes(o) ? atalhos.indexOf(o) + 1 : ""}</kbd>
@@ -52,17 +65,19 @@ function MagiasEItens({ arsenal, atalhos, onUsar }: { arsenal: Arsenal; atalhos:
       <button type="button" className={`u fb${aberto ? " on" : ""}`} aria-label="Magias e itens" aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto((v) => !v)} data-testid="combate-magias-e-itens"><Ellipsis size={22} strokeWidth={2.2} /></button>
       {!aberto && <span className="di2 ac">Magias e itens</span>}
       {aberto && (
-        <div className="men gr" role="menu"><div>
+        <div className={esquerda ? "lsw esq" : "lsw"} ref={lsw}><div className="men gr" role="menu" onPointerLeave={ler.sair}><div>
           {grupos.map((g) => g.itens.length > 0 && <span key={g.titulo + g.nota} style={{ display: "contents" }}><span className="mh">{g.titulo}<em>{g.nota}</em></span>{g.itens.map(linha)}</span>)}
         </div></div>
+          {lida && <JanelaDaDescricao o={lida.o} atalhos={atalhos} leitura={leitura} onFechar={fechar} {...ler.naJanela} />}
+        </div>
       )}
     </div>
   );
 }
 
-export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, ferramentas, onComando, onUsar, onMenu, onFerramentas }: {
+export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, escolhida, ferramentas, onComando, onUsar, onMenu, onFerramentas }: {
   trilha: EstadoTrilha; p: Participante; token: TokenApresentacao | undefined; narrador: boolean;
-  /** `null` = sem ficha ligada, ou de outra pessoa. */ arsenal: Arsenal | null;
+  /** `null` = sem ficha ligada, ou de outra pessoa. */ arsenal: Arsenal | null; leitura: Leitura | null;
   /** Chave da arma já escolhida, à espera do alvo ou no cartão. */ escolhida: string | null;
   ferramentas: boolean;
   onComando: (c: ComandoCombate) => void; onUsar: (o: Opcao) => void;
@@ -70,6 +85,9 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, f
 }) {
   const { aberto: menu, setAberto: setMenu, caixa } = useAberto();
   const atalhos = arsenal ? atalhosDaBarra(arsenal) : [];
+  /** O atalho com a descrição aberta. */
+  const { aberto: lendo, setAberto: setLendo, caixa: caixaLida } = useAberto(), [chaveLida, setChaveLida] = useState<string | null>(null);
+  const lido = lendo ? atalhos.find((o) => o.chave === chaveLida) ?? null : null;
   const temMais = !!arsenal && arsenal.magias.length + arsenal.acessoRapido.length + arsenal.mochila.length > 0;
   const tregua = trilha.modo === "tregua";
   const saldo = saldoDePa(trilha, p), teto = tetoDePa(trilha, p), reserva = Math.min(useReserva(p.id), Math.max(0, saldo));
@@ -135,17 +153,22 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, escolhida, f
       {!fora && guardou === null && arsenal && (temMais || atalhos.length > 0) && (
         <>
           <span className="fs" />
-          <div className="sls">
+          <div className="sls" ref={caixaLida}>
             {atalhos.map((o, i) => (
-              <div key={o.chave} className="cd slt">
-                <button type="button" className={o.chave === escolhida ? "u fb on" : "u fb"} aria-label={o.nome} aria-pressed={o.golpe ? o.chave === escolhida : undefined} onClick={() => onUsar(o)} data-testid={`combate-atalho-${i + 1}`}>
+              <div key={o.chave} className={lido === o ? "cd slt lndo" : "cd slt"} onContextMenu={(e) => {
+                e.preventDefault(); e.stopPropagation();
+                if ((e.target as HTMLElement).closest(".lei") || !leitura || !descricaoDe(o, leitura.catalogos)) return;
+                setChaveLida(o.chave); setLendo(lido !== o);
+              }}>
+                <button type="button" className={o.chave === escolhida ? "u fb on" : "u fb"} aria-label={o.nome} aria-pressed={o.golpe ? o.chave === escolhida : undefined} onClick={() => { setLendo(false); onUsar(o); }} data-testid={`combate-atalho-${i + 1}`}>
                   <IconeDaOpcao o={o} tam={22} tamArma={23} traco={1.7} /><kbd>{i + 1}</kbd>
                   {o.municao && <span className="mub"><i style={{ width: `${Math.min(100, (o.municao.atual / Math.max(1, o.municao.max)) * 100)}%` }} /></span>}
                 </button>
                 <span className="di2 ac">{o.nome}<span className="r2">{o.alcance}</span><Custo pa={o.pa} mana={o.mana} reacao={o.magia?.uso === "reacao"} /></span>
+                {lido === o && leitura && <JanelaDaDescricao o={o} atalhos={atalhos} leitura={leitura} solta onFechar={() => setLendo(false)} />}
               </div>
             ))}
-            {temMais && <MagiasEItens arsenal={arsenal} atalhos={atalhos} onUsar={onUsar} />}
+            {temMais && leitura && <MagiasEItens arsenal={arsenal} atalhos={atalhos} leitura={leitura} onUsar={onUsar} />}
           </div>
         </>
       )}

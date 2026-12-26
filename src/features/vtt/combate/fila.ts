@@ -21,6 +21,8 @@ export function criarFilaDoCombate(saida: {
   mostrar: (g: Guardada) => void; falhou: (erro: string) => void; reler: () => Promise<Guardada | null>; agora?: () => number;
   /** O servidor aceitou uma mudança feita aqui: hora de avisar as outras telas. */
   confirmou?: () => void;
+  /** Quanto esperar antes de cada nova leitura, quando a de conferir falha. */
+  insistir?: readonly number[];
 }) {
   const agora = saida.agora ?? Date.now;
   let guardada: Guardada = { estado: null, revisao: 0 };
@@ -80,9 +82,16 @@ export function criarFilaDoCombate(saida: {
     },
     avisar: () => saida.confirmou?.(),
     /** O aviso do servidor não chegou: lê de novo, a menos que haja pedido em voo (a resposta dele já traz tudo). */
-    async conferir() {
+    async conferir(): Promise<void> {
       if (pendentes.length) return;
-      const minha = geracao, antes = guardada, lida = await saida.reler().catch(() => null);
+      const minha = geracao, antes = guardada;
+      let lida = await saida.reler().catch(() => null);
+      // A leitura falhou: sem insistir, a tela ficaria fora do combate até a próxima mudança.
+      for (const ms of saida.insistir ?? [1500, 4000]) {
+        if (lida || geracao !== minha || guardada !== antes || pendentes.length) break;
+        await new Promise((pronto) => setTimeout(pronto, ms));
+        lida = await saida.reler().catch(() => null);
+      }
       if (lida && geracao === minha && guardada === antes && !pendentes.length) { guardada = lida; mostrar(); }
     },
     assentar: () => fila,

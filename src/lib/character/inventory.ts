@@ -85,6 +85,8 @@ export interface ItemContent {
    * campo só LÊ o dado, não decide quanto ele custa.
    */
   classePorte: string | null;
+  /** Porte pela seção do livro em que a arma está ("ARMAS LEVES"). Só para mostrar: `classePorte` falta em quase todas. */
+  porteNoLivro?: "leve" | "média" | "pesada";
   /**
    * `estatisticas.espacos_texto` — o custo em espaços de mochila como o
    * conteúdo publicado escreve ("3", "1 (kit)", "Carga", "Não aplicável").
@@ -237,6 +239,11 @@ function arremessoDaDescricao(raw: Record<string, unknown>): number | null {
   return n ? Number(n[1]) : null;
 }
 
+function porteNoLivro(raw: Record<string, unknown>): ItemContent["porteNoLivro"] {
+  const secao = asStringArray(asRecord(raw.dados_notion)?.secao).join(" ");
+  return /ARMAS LEVES/i.test(secao) ? "leve" : /ARMAS M[ÉE]DIAS/i.test(secao) ? "média" : /ARMAS PESADAS/i.test(secao) ? "pesada" : undefined;
+}
+
 export function normalizeItemContent(raw: Record<string, unknown>): ItemContent {
   raw = normalizeMarketTechnicalFields(raw).raw;
   const estatisticas = asRecord(raw.estatisticas);
@@ -318,6 +325,7 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
       : (usosDoItem(raw, estatisticas) ?? 0) > 1 ? usosDoItem(raw, estatisticas) : null,
     periciaUso: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
     alvoUso: typeof estatisticas?.alvo === "string" ? estatisticas.alvo : null,
+    porteNoLivro: porteNoLivro(raw),
     classePorte: typeof estatisticas?.classe_porte === "string" ? estatisticas.classe_porte : null,
     espacosTexto: typeof estatisticas?.espacos_texto === "string" ? estatisticas.espacos_texto
       : typeof estatisticas?.espacos_texto === "number" ? String(estatisticas.espacos_texto) : null,

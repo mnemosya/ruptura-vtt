@@ -3,11 +3,17 @@
 /** Os desenhos do combate: silhueta da arma, símbolo da magia ou do item. */
 
 import {
-  Activity, Anchor, ArrowDownToLine, ArrowUpFromDot, Ban, Crosshair, Dices, FoldHorizontal, MoveRight, Shuffle, Spline, Unlink, Bone, CircleHelp, Droplet, EarOff, EyeOff, Flame, FlaskConical, HandGrab, Lock, Moon, Snail, Sparkle, SunDim, Waves, ArrowBigDownDash, AudioLines, AudioWaveform, BatteryCharging, BicepsFlexed, Blend, Brain, BrickWall, ChevronsRight, CircleDot, CloudFog,
-  Dna, Drama, Droplets, Ear, FastForward, Feather, FileSearch, FlameKindling, Focus, Gauge, Hammer, HandFist, IdCard, Layers, LocateFixed, Magnet, MapPin,
-  OctagonPause, Orbit, Pointer, Puzzle, Radar, Radio, RadioTower, RedoDot, Rocket, Scale, Shapes, ShieldEllipsis, Shrink, SlidersVertical, Sprout, Stamp,
-  Stethoscope, Syringe, Thermometer, ThermometerSun, TriangleAlert, TriangleDashed, VenetianMask, Weight, Zap, type LucideIcon,
+  Activity, Anchor, Antenna, Anvil, ArrowBigDownDash, ArrowDownToLine, ArrowLeftRight, ArrowUpFromDot, AudioLines, AudioWaveform, Ban, BatteryCharging, BatteryLow,
+  BatteryPlus, BicepsFlexed, Blend, Bone, BookOpenCheck, Brain, BrickWall, BrickWallShield, Bug, ChartNetwork, ChevronsRight, ChevronsUp, CircleDot, CircleHelp,
+  CircleQuestionMark, CloudFog, CornerUpRight, Crosshair, Dices, Dna, Drama, Droplet, Droplets, Dumbbell, Ear, EarOff, Eraser, EyeOff, FastForward, Feather,
+  FileSearch, Flame, FlameKindling, FlaskConical, Flower, Flower2, Focus, FoldHorizontal, Footprints, Gauge, Hammer, HandGrab, HeartHandshake, IdCard, Layers, Leaf,
+  LeafyGreen, Lightbulb, LocateFixed, Lock, Magnet, MapPin, MessageCircleDashed, Mic, MicSignal, Moon, MoveDiagonal, MoveRight, Network, OctagonPause, Orbit,
+  PackagePlus, Pointer, Puzzle, Radar, Radio, RadioTower, Rainbow, Recycle, RedoDot, RefreshCw, Repeat, Rocket, RotateCcw, RotateCcwClock, Scale, ScanEye, ScanFace,
+  Shapes, ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldMinus, ShieldPlus, Shrink, Shuffle, Skull, Slice, SlidersVertical, Snail, Snowflake, Sparkle, Spline,
+  Sprout, Stamp, Stethoscope, SunDim, Syringe, TestTube, Thermometer, ThermometerSun, Tornado, TriangleAlert, TriangleDashed, Unlink, VenetianMask, Volume2,
+  WandSparkles, Waves, WavesHorizontal, Weight, WifiOff, Worm, Zap, ZapOff, type LucideIcon,
 } from "lucide-react";
+import { FilledIcon } from "@/components/icons/FilledIcon";
 import { IconeVertente } from "@/components/icons/IconeVertente";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 import type { Opcao } from "./arsenal";
@@ -16,7 +22,7 @@ import type { AcaoDaProva } from "./prova";
 const MAGIA: Record<string, LucideIcon> = {
   agucar_sentidos: Ear, anamnese: Stethoscope, carga_muscular: BicepsFlexed, colonia_sentinela: Sprout, enxerto: Dna, febre: Thermometer, sobressalto: Activity,
   arranque: ChevronsRight, contravetor: Feather, esferas_de_impacto: CircleDot, estase: OctagonPause, mao_invisivel: Pointer, propulsao: Rocket, prumo: LocateFixed,
-  telecinese: Orbit, enterrada: ArrowBigDownDash, pelicula: ShieldEllipsis, embalo: FastForward, defletir: RedoDot, estilhacar: TriangleDashed,
+  telecinese: Orbit, enterrada: ArrowBigDownDash, pelicula: ShieldEllipsis, embalo: FastForward, estilhacar: TriangleDashed,
   ancorar: Anchor, fantasma_sensorial: Drama, impressao: IdCard, leitura_superficial: Brain, mascara_mental: VenetianMask, modular_emocao: Gauge,
   ruido_mental: AudioWaveform, tunel_atencional: Focus,
   carga: BatteryCharging, condensacao: Droplets, equalizacao: Scale, evocacao: FlameKindling, laco_magnetico: Magnet, modulacao: SlidersVertical,
@@ -24,6 +30,16 @@ const MAGIA: Record<string, LucideIcon> = {
   acoplar: Puzzle, alterar_propriedades: Blend, armadilha: TriangleAlert, barreira: BrickWall, consertar: Hammer, imprimir: Stamp, lastro: Weight,
   miniatura: Shrink, modelar: Shapes,
   falso_positivo: Radio, gatilho: Zap, indice: FileSearch, marca: MapPin, ruido: AudioLines, sintonizar: RadioTower, sonda: Radar,
+  // Nível 2
+  biorreator: Recycle, corpo_estranho: Bug, esporos: Flower2, germinar: LeafyGreen, hiperforca: Dumbbell, mimetismo: Leaf, musculo_elastico: MoveDiagonal,
+  plasticidade: RefreshCw, nervo_morto: ZapOff, parasita: Worm, peconha: TestTube, transfusao: HeartHandshake, barreira_giratoria: Tornado, defletir_projetil: RedoDot,
+  passos_sem_chao: Footprints, ricochete: CornerUpRight, troca: ArrowLeftRight, ataque_fantasma: Skull, ataraxia: Flower, eco_mnemonico: RotateCcwClock,
+  esvanecer_memoria: Eraser, hesitacao: CircleQuestionMark, muralha_mental: BrickWallShield, ponto_cego: EyeOff, sugestao: Lightbulb, sussurro: MessageCircleDashed,
+  absorver_energia: BatteryPlus, campo_de_saturacao: WavesHorizontal, captura_sonora: Mic, crioforma: Snowflake, desvio_espectral: Rainbow, ecolocalizacao: Ear,
+  leitura_arcana: ScanEye, pulso_eletromagnetico: ZapOff, rajada_elemental: WandSparkles, ressonancia: Volume2, transfusao_de_mana: Droplets, transposicao_sonora: MicSignal,
+  arsenal: Anvil, blindagem: ShieldPlus, enfraquecer: ShieldMinus, escudo_instintivo: ShieldAlert, memoria_de_forma: RotateCcw, plano_de_corte: Slice,
+  reforcar: ShieldCheck, cama_elastica: ChevronsUp, assistente: BookOpenCheck, compilacao: ChartNetwork, enlace: Network, extracao: ScanFace, interceptar: Antenna,
+  isolar: WifiOff, pacote: PackagePlus, replay: Repeat, ultimo_ciclo: BatteryLow, marcador: MapPin,
 };
 
 const CONDICAO: Record<string, LucideIcon> = {
@@ -49,7 +65,7 @@ export function IconeDaAcao({ acao, tam, traco = 1.6 }: { acao: AcaoDaProva; tam
 }
 export function IconeDaOpcao({ o, tam, tamArma = tam, traco }: { o: Pick<Opcao, "icone">; tam: number; tamArma?: number; traco: number }) {
   const { arma, desarmado, magia, vertente, item } = o.icone;
-  if (desarmado) return <HandFist size={tam} strokeWidth={traco} aria-hidden="true" />;
+  if (desarmado) return <FilledIcon icon="noun_punch_1240119" size={tam} />;
   if (arma) return <ItemCategoryIcon category="arma" weaponName={arma} width={tamArma} height={tamArma} />;
   if (magia) {
     const Icone = MAGIA[magia.replace(/^[a-z]+_/, "")] ?? MAGIA[magia];

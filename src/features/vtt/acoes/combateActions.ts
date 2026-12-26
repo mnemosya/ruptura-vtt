@@ -137,8 +137,8 @@ function comandoValido(c: unknown): ComandoCombate | null {
     case "mudarEfeito": {
       const m = b.mudar && typeof b.mudar === "object" ? b.mudar as Record<string, unknown> : null, conta = (v: unknown) => num(v) && (v as number) >= 0 && (v as number) <= 999;
       // Da tela só vêm a Durabilidade e o "já usei nesta rodada"; o resto é do servidor.
-      return typeof b.efeitoId === "string" && m && (conta(m.pd) || conta(m.usadoEm) || m.usadoEm === null)
-        ? { t: "mudarEfeito", efeitoId: b.efeitoId, mudar: { ...(conta(m.pd) ? { pd: Math.trunc(m.pd as number) } : {}), ...(conta(m.usadoEm) || m.usadoEm === null ? { usadoEm: m.usadoEm as number | null } : {}) } } : null;
+      return typeof b.efeitoId === "string" && m && (conta(m.pd) || conta(m.usadoEm) || m.usadoEm === null || typeof m.feito === "boolean")
+        ? { t: "mudarEfeito", efeitoId: b.efeitoId, mudar: { ...(conta(m.pd) ? { pd: Math.trunc(m.pd as number) } : {}), ...(conta(m.usadoEm) || m.usadoEm === null ? { usadoEm: m.usadoEm as number | null } : {}), ...(typeof m.feito === "boolean" ? { feito: m.feito } : {}) } } : null;
     }
     case "restaurar": {
       const participante = participanteDeJson(b.participante);

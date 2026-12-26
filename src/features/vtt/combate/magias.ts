@@ -1,10 +1,12 @@
 /**
- * As 47 magias de nível 1 que o combate sabe conduzir. Puro: o que cada
+ * As 47 magias de nível 1 que o combate sabe conduzir; as de nível 2 estão em `magias2`. Puro: o que cada
  * uma pede, o que a mesa lê e quanto dura. Custos, alcances e efeitos são
  * os dos capítulos das Vertentes; Âncora, Fôlego e Mergulho são da Trama.
  *
  * Nos textos, `{n}` é o nível da Vertente e `{cd}` a CD de quem conjura.
  */
+
+import { NIVEL_2 } from "./magias2";
 
 /** Como o alvo se opõe. Em Resistir, o narrador indica Vigor ou Mobilidade. */
 export type TesteDoAlvo = "Resistir" | "Lógica" | "Vontade" | "Esquivar";
@@ -27,7 +29,7 @@ export interface NivelDaMagia {
 }
 export type Duracao = { rodadas: number } | { texto: string };
 /** Onde se clica: numa área, num ponto, em ninguém… */
-export type OndeNoMapa = "area" | "ponto" | "aura" | "dispositivo" | "sonda" | "porta" | "nada";
+export type OndeNoMapa = "area" | "ponto" | "aura" | "dispositivo" | "sonda" | "porta" | "dois" | "gente" | "nada";
 
 export interface MagiaDoCombate {
   slug: string;
@@ -64,9 +66,9 @@ export interface MagiaDoCombate {
   /** A escolha também aparece quando a magia vai para o objeto. */
   escolhaNoObjeto?: true;
   /** O que testa quem pisa na área, por escolha. */
-  pisar?: readonly (("Esquivar" | "Mobilidade") | null)[];
-  /** O alvo pode repetir o teste. */
-  repete?: true;
+  pisar?: readonly (("Esquivar" | "Mobilidade" | "Resistir" | "Vigor") | null)[];
+  /** O alvo pode repetir o teste; `"Vigor"` quando não é o mesmo da conjuração. */
+  repete?: true | "Vigor";
   /** O sensor pode estar protegido. */
   sensor?: true;
   /** Fica em quem conjura. */
@@ -76,7 +78,58 @@ export interface MagiaDoCombate {
   cura?: string;
   /** Uma por conjurador: a nova encerra a anterior. */
   unica?: true;
+  // ── Nível 2 ──
+  /** Dano mais o nível na Vertente; `sucesso` é o que sobra para quem passa no teste. */
+  golpe?: { dado: string; tipo: TipoDeDano; sucesso: "metade" | "nada" };
+  /** O que o alvo ganha ao falhar; `critica`: só com margem de 7 ou mais. */
+  condicao?: { slug: string; nivel?: number; critica?: true };
+  /** Dano no começo de cada rodada. */
+  porRodada?: { dado: string; tipo: TipoDeDano };
+  /** Todos na área testam, um a um. */
+  todos?: true;
+  menosEu?: true;
+  /** Contorna as quinas e passa por portas abertas. */
+  espalha?: true;
+  /** Paredes não seguram. */
+  atravessa?: true;
+  /** A área anda com quem conjurou. */
+  segue?: true;
+  /** Também pode ficar em volta de quem conjura. */
+  emVolta?: true;
+  /** Comprimento do cone, em metros. */
+  cone?: number;
+  /** Por escolha: raio, comprimento da parede e PD do que fica no mapa. 0 = não é o caso. */
+  raios?: readonly number[];
+  muro?: readonly number[];
+  pd?: readonly number[];
+  empurra?: number;
+  metros?: number;
+  /** Condição de quem está dentro, por escolha: sai junto com a pessoa. */
+  enquantoDentro?: readonly string[];
+  /** O que a magia guarda em quem recebe: PV, PD, doses. */
+  reserva?: { n: number; nome: string };
+  quantidade?: { nome: string; de: "pv" | "mana"; max?: number };
+  recupera?: { dado: string; o: string };
+  soOutro?: true;
+  /** Custa 1 Reação, mesmo escolhida pela lista. */
+  reacao?: true;
+  /** Vale sem teste, mesmo em quem é do outro lado. */
+  semTeste?: true;
+  /** Escolhe de quem o alvo deixa de saber. */
+  presenca?: true;
+  /** Resolve como a ação Atacar. */
+  ataque?: true;
+  /** Um segundo ponto, que pode mudar depois. */
+  destino?: true;
+  naMateria?: string;
+  ate?: number;
+  protecao?: { nome: string; opcoes: readonly [string, string] };
+  sempreTesta?: true;
+  contraTecnomagia?: true;
+  /** O resultado quando a Tecnomagia de quem conjura não basta. */
+  falha?: string;
 }
+export type TipoDeDano = "tóxico" | "contundente" | "cortante" | "psíquico";
 
 const MINUTO: Duracao = { rodadas: 6 }, TRES: Duracao = { rodadas: 3 }, UMA: Duracao = { rodadas: 1 };
 const fica = (texto: string): Duracao => ({ texto });
@@ -92,7 +145,7 @@ const BIOTICA: Record<string, Linha> = {
     noObjeto: { nome: "Amostra", conte: "Conte a espécie da amostra", efeito: "A espécie da amostra" },
   },
   carga_muscular: { nome: "Carga Muscular", pa: 2, mana: 2, alcance: 1, uso: "apoio", resumo: "Andou 2 m: +1 em Luta e +1d4 de dano", efeito: "Depois de andar 2 m, +1 em Luta e +1d4 de dano", dura: TRES },
-  colonia_sentinela: { nome: "Colônia Sentinela", pa: 2, mana: 2, alcance: 1, uso: "mapa", onde: "area", raio: 3, diga: "Precisa de superfície úmida ou com matéria orgânica.", efeito: "Avisa quando alguém entra ou sai", dura: fica("1 hora") },
+  colonia_sentinela: { nome: "Colônia Sentinela", pa: 2, mana: 2, alcance: 1, uso: "mapa", onde: "area", raio: 3, espalha: true, diga: "Precisa de superfície úmida ou com matéria orgânica.", efeito: "Avisa quando alguém entra ou sai", dura: fica("1 hora") },
   enxerto: { nome: "Enxerto", pa: 2, mana: 2, alcance: 1, uso: "apoio", resumo: "Recupera 1d6 PV", cura: "1d6" },
   febre: { nome: "Febre", pa: 2, mana: 2, alcance: 8, uso: "alvo", teste: "Resistir", dano: "1d4", efeito: "Febre por 3 rodadas", sofre: "fica com Febre", dura: TRES },
   sobressalto: { nome: "Sobressalto", pa: 0, mana: 3, alcance: 10, uso: "reacao" },
@@ -231,15 +284,18 @@ const SINAPTICA: Record<string, Linha> = {
   ruido: { nome: "Ruído", pa: 1, mana: 2, alcance: 10, uso: "mapa", onde: "area", raio: 5, efeito: "–2 para quem observa a área por sensores", dura: TRES },
   sintonizar: { nome: "Sintonizar", pa: 1, mana: 2, alcance: 10, uso: "mapa", onde: "dispositivo", emSi: true, unica: true, efeito: "+1 em Tecnomagia e Lógica sobre o alvo", dura: MINUTO },
   sonda: {
-    nome: "Sonda", pa: 1, mana: 1, alcance: 10, uso: "mapa", onde: "sonda", raio: 15, unica: true, dura: fica("Última Varredura"),
+    nome: "Sonda", pa: 1, mana: 1, alcance: 10, uso: "mapa", onde: "sonda", raio: 15, atravessa: true, unica: true, dura: fica("Última Varredura"),
     escolhas: [{ nome: "Varredura", texto: "Dispositivos em 15 m: onde estão, o que são e o que fazem" }, { nome: "Leitura", texto: "Um dispositivo: função, última operação e estado" }],
     conte: ["Confira o que aparece no mapa", "Conte a função, a última operação e o estado"], efeito: ["Os dispositivos em 15 m aparecem", "A função, a última operação e o estado"],
   },
 };
 
+/** O que a dose na arma faz em quem ela fere. Não se conjura. */
+const DA_PECONHA: Omit<MagiaDoCombate, "slug" | "vertente"> = { nome: "Peçonha", pa: 0, mana: 0, alcance: 1, uso: "alvo", teste: "Resistir", golpe: { dado: "1d4", tipo: "tóxico", sucesso: "metade" }, condicao: { slug: "envenenado" } };
+
 const VERTENTES = { biotica: BIOTICA, cinetica: CINETICA, cognitiva: COGNITIVA, energetica: ENERGETICA, material: MATERIAL, sinaptica: SINAPTICA };
 export const MAGIAS: Readonly<Record<string, MagiaDoCombate>> = Object.fromEntries(
-  Object.entries(VERTENTES).flatMap(([vertente, lista]) => Object.entries(lista).map(([s, m]) => { const slug = `${vertente}_${s}`; return [slug, { ...m, slug, vertente }]; })),
+  Object.entries(VERTENTES).flatMap(([vertente, lista]) => Object.entries({ ...lista, ...NIVEL_2[vertente as keyof typeof NIVEL_2], ...(vertente === "biotica" ? { toxina: DA_PECONHA } : {}) }).map(([s, m]) => { const slug = `${vertente}_${s}`; return [slug, { ...m, slug, vertente }]; })),
 );
 export const magiaDoCombate = (slug: string | null | undefined): MagiaDoCombate | null => (slug ? MAGIAS[slug] ?? null : null);
 
@@ -263,17 +319,32 @@ export function noNivel(m: MagiaDoCombate, nivel: number, esferas = 3): NivelDaM
 export const niveisPossiveis = (m: MagiaDoCombate, naVertente: number): number[] =>
   Array.from({ length: m.niveis ? Math.max(1, Math.min(m.niveis.length, Math.trunc(naVertente))) : 0 }, (_, i) => i + 1);
 
+/** Estas se resolvem dentro de um ataque, na faixa dele. */
+export const DEFLETIR = "cinetica_defletir_projetil", ABSORVER = "energetica_absorver_energia", ESCUDO_INSTINTIVO = "material_escudo_instintivo", RAJADA = "energetica_rajada_elemental", EMBALO = "cinetica_embalo";
+export const NO_ATAQUE: readonly string[] = [PRUMO, SOBRESSALTO, DEFLETIR, ABSORVER, ESCUDO_INSTINTIVO, RAJADA];
+/** Custa 1 Reação. */
+export const pagaReacao = (m: MagiaDoCombate): boolean => m.uso === "reacao" || !!m.reacao;
+/** O que muda no mapa enquanto a parede de gelo ou de raízes está de pé. */
+export const TROCA = "cinetica_troca", ENLACE = "sinaptica_enlace", PULSO = "energetica_pulso_eletromagnetico", PARASITA = "biotica_parasita";
+/** A Tecnomagia de quem conjura contra o sistema; quem diz se passou é o narrador. */
+export const testaTecnomagia = (m: MagiaDoCombate, protegido: boolean, hostil: boolean): boolean => !!m.sempreTesta || (!!m.sensor && protegido) || (!!m.contraTecnomagia && (protegido || hostil));
+
 /** Precisa do painel no lugar da faixa: vai para o mapa, para um objeto ou para quem conjura. */
 export const pedePainel = (m: MagiaDoCombate): boolean => m.uso === "mapa" || m.slug === CONTRAVETOR || m.slug === ESFERAS || !!m.noObjeto;
 /** Aparece no cartão de uma pessoa. */
 export const vaiEmPessoa = (m: MagiaDoCombate): boolean => m.uso === "alvo" || m.uso === "apoio";
 /** Também ajuda quem é do mesmo lado, que aceita sem testar. */
-export const serveAoAliado = (m: MagiaDoCombate): boolean => m.uso === "apoio" || (m.uso === "alvo" && !!m.efeito && !m.dano);
+export const serveAoAliado = (m: MagiaDoCombate): boolean => m.uso === "apoio" || (m.uso === "alvo" && !!m.efeito && !m.dano && !m.golpe);
 /** Quem é do mesmo lado aceita sem testar. */
-export const semTestar = (m: MagiaDoCombate, mesmoLado: boolean): boolean => !m.teste || (mesmoLado && serveAoAliado(m));
+export const semTestar = (m: MagiaDoCombate, mesmoLado: boolean): boolean => !m.teste || !!m.semTeste || (mesmoLado && serveAoAliado(m));
 /** Dados que saem junto com a conjuração. */
 export const dadosDaConjuracao = (m: MagiaDoCombate, escolha: number, emObjeto: boolean): number[] =>
-  (m.slug === "material_consertar" ? [emObjeto || escolha === 0 ? 8 : 6] : m.cura ? [6] : []);
+  (m.slug === "material_consertar" ? [emObjeto || escolha === 0 ? 8 : 6] : m.cura ? [6] : m.recupera ? dadosDoGolpe(m.recupera.dado) : []);
+/** "2d6" → [6, 6]. */
+export function dadosDoGolpe(dado: string): number[] {
+  const [q, l] = dado.split("d").map(Number);
+  return Array.from({ length: q }, () => l);
+}
 /** O que o alvo testa e com qual atributo soma. */
 export const ATRIBUTO_DO_TESTE = { "Lógica": "mente", Vontade: "animo", Vigor: "corpo", Mobilidade: "corpo", Esquivar: "corpo" } as const;
 export type PericiaDoTeste = keyof typeof ATRIBUTO_DO_TESTE;

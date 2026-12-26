@@ -459,6 +459,25 @@ async function main(): Promise<void> {
       registrar("def3 (Aparar com folga: Contragolpe de um lado, Aparado do outro)", (await esperarAte(async () => (await de("Capataz")).estado.marcas.some((m) => m.d4) && (await de("Kestrel")).estado.marcas.some((m) => m.onde === "defesa" && m.valor === -1), 9000)) !== null, JSON.stringify([(await de("Capataz")).estado.marcas, (await de("Kestrel")).estado.marcas]));
       await foto("def3-j", j); await n.waitForTimeout(9000);
     }
+    if (parte("ins")) {
+      // A defesa do PN não chega ao banco: tenta de novo com o mesmo dado; se não der, o narrador escolhe.
+      let cair = 2, caiu = 0; const dados: string[] = [];
+      await n.route("**/*", async (r) => {
+        const q = r.request(), corpo = q.method() === "POST" && q.headers()["next-action"] ? q.postData() ?? "" : "", proposta = /"workflowId":"[^"]+","defesa":"\w+","reacao":(true|false),"dado":(\d+)/.exec(corpo);
+        if (!proposta) return r.fallback();
+        dados.push(proposta[2]); if (cair > 0) { cair -= 1; caiu += 1; return r.abort(); }
+        return r.fallback();
+      });
+      await porPv(kestrelId, fichaCheia); await porPv(capatazId, fichaCheia); await limparEstado(); await n.waitForTimeout(1200); await novoTurno("Kestrel");
+      await atacar(j, "Capataz", "Faca", 0); await sobrecarga(j);
+      await t(n, "troca-liberar").waitFor({ timeout: 25000 });
+      registrar("ins1 (cai duas vezes e a defesa chega, com o mesmo dado)", caiu === 2 && dados.length === 3 && new Set(dados).size === 1, JSON.stringify(dados));
+      await t(n, "combate-troca").getByRole("button", { name: /recusar/i }).click(); await n.waitForTimeout(1500);
+      cair = 99; await atacar(j, "Capataz", "Faca", 0); await sobrecarga(j);
+      const abriu = await t(n, "troca-esquivar").waitFor({ timeout: 25000 }).then(() => true, () => false); await foto("ins2-narrador", n);
+      registrar("ins2 (se não chega, o narrador escolhe a defesa)", abriu, "");
+      await n.unroute("**/*"); if (abriu) { await rolar(n, t(n, "troca-esquivar")); registrar("ins3 (e a troca segue)", (await esperarAte(async () => (await t(n, "troca-esquivar").count()) === 0, 15000)) !== null, ""); }
+    }
 //MAIS
     registrar("Z (sem erro nas páginas)", errosDePagina.length === 0 && N.errosDeCanal.length + J.errosDeCanal.length === 0, [...errosDePagina, ...N.errosDeCanal, ...J.errosDeCanal].slice(0, 5).join(" | "));
   } catch (e) {

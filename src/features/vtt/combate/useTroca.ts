@@ -13,7 +13,7 @@ import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtime
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  atacarAction, cancelarAtaqueAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction,
+  atacarAction, cancelarAtaqueAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, toxinaAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -25,7 +25,7 @@ import { ferimentoAction } from "../acoes/corpoActions";
 import type { Grau } from "./cobertura";
 import type { Ferimento, LadoDoCorpo, TipoDeFerimento } from "./estado";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
-import { type AlvoDaTroca, type Lutador, type TipoDeDefesa, type Troca, defesaAutomaticaDe, lerTrocas } from "./troca";
+import { type AlvoDaTroca, type Lutador, type TipoDeDefesa, type Troca, dadosDosExtras, defesaAutomaticaDe, lerTrocas } from "./troca";
 
 /** O resultado fica à vista por este tempo. */
 const RESULTADO_MS = 9000;
@@ -52,11 +52,14 @@ export interface TrocaNaTela {
   desfazer: (a: AlvoDaTroca, sentido: "desfazer" | "refazer") => Promise<void>;
   prumo: (t: Troca, tokenId: string) => Promise<void>;
   sobressalto: (a: AlvoDaTroca, tokenId: string, forca: number) => Promise<void>;
+  defletir: (t: Troca, tokenId: string, forca: number) => Promise<void>;
+  /** Absorver Energia e Escudo Instintivo: depois da defesa, antes do dano. */ segurarDano: (a: AlvoDaTroca, tokenId: string, magia: string) => Promise<void>;
   /** Para onde o Sobressalto leva; `null` = fica no lugar. */
   sair: (a: AlvoDaTroca, destino: PontoAxial | null, livre: boolean) => Promise<void>;
   /** Dano Massivo: `null` = Sem Ferimento. */
   ferir: (a: AlvoDaTroca, f: { tipo: TipoDeFerimento; lado: LadoDoCorpo | null } | null) => Promise<void>;
   noMeio: (t: Troca, a: AlvoDaTroca) => NoMeio;
+  /** O PN não conseguiu registrar a defesa sozinho. */ desistiu: (a: AlvoDaTroca) => boolean;
   /** Enquanto o ponteiro está em cima, o resultado não sai. */
   segurar: (sim: boolean) => void;
   /** O que a conjuração usa também: o registro, os dados na mesa e uma decisão por vez. */
@@ -82,7 +85,7 @@ export function useTroca(p: {
   campaignId: string; sceneId: string | null; trilha: EstadoTrilha; narrador: boolean;
   podeComandar: (tokenId: string) => boolean; onErro: (e: string) => void;
   canal: CanalDaTroca;
-  noMeio: (deId: string, ateId: string) => NoMeio;
+  /** `desde`: rebatido, o que conta é o último trecho. */ noMeio: (deId: string, ateId: string, desde: PontoAxial | null) => NoMeio;
 }): TrocaNaTela {
   const { campaignId, sceneId, narrador, trilha } = p;
   const { logs, reloadLogs } = useCampaignSession();
@@ -215,7 +218,7 @@ export function useTroca(p: {
     return null;
   }), [campaignId, fazer, lancar, receber]);
 
-  const noMeio = useCallback((t: Troca, a: AlvoDaTroca): NoMeio => (t.corpoACorpo ? { grau: 0, objeto: null } : ref.current.noMeio(t.atacante.tokenId, a.alvo.tokenId)), []);
+  const noMeio = useCallback((t: Troca, a: AlvoDaTroca): NoMeio => (t.corpoACorpo ? { grau: 0, objeto: null } : ref.current.noMeio(t.atacante.tokenId, a.alvo.tokenId, t.quique?.ponto ?? null)), []);
   const mandar = useCallback(async (respostas: { alvo: AlvoDaTroca; resposta: Resposta; dado: number | null }[]) => {
     let erro: string | null = null;
     for (const { alvo, resposta, dado } of respostas) {
@@ -242,11 +245,11 @@ export function useTroca(p: {
 
   const dano = useCallback((t: Troca, golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], forca: number) => fazer(async () => {
     const pedidos = golpes.map((g) => ({ ...g, dados: damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7) }));
-    const todos = pedidos.flatMap((g) => [...(g.dados ? Array.from({ length: g.dados.quantidade }, () => ({ lados: g.dados!.lados })) : []), ...g.alvo.extras.map(() => ({ lados: 4 }))]);
+    const todos = pedidos.flatMap((g) => [...(g.dados ? Array.from({ length: g.dados.quantidade }, () => ({ lados: g.dados!.lados })) : []), ...dadosDosExtras(g.alvo.extras).map((lados) => ({ lados }))]);
     const faces = todos.length ? await lancar(todos, COR.dano, forca, "public", { mao: t.atacante.tokenId }) : [];
     let i = 0, erro: string | null = null;
     for (const g of pedidos) {
-      const n = g.dados?.quantidade ?? 0, mais = g.alvo.extras.length;
+      const n = g.dados?.quantidade ?? 0, mais = dadosDosExtras(g.alvo.extras).length;
       const r = await resolverDanoAction({ campaignId, logId: g.alvo.logId, regiao: g.regiao, ...(n ? { dados: faces.slice(i, i + n) } : {}), ...(mais ? { extras: faces.slice(i + n, i + n + mais) } : {}) });
       i += n + mais;
       if (r.ok) receber([r.dados ?? null]); else erro = erroDe(r);
@@ -290,6 +293,19 @@ export function useTroca(p: {
     receber([r.dados ?? null]);
     return null;
   }), [campaignId, fazer, lancar, receber]);
+  const defletir = useCallback((t: Troca, tokenId: string, forca: number) => fazer(async () => {
+    const [dado] = await lancar([{ lados: 10 }], COR.defesa, forca, "public", { mao: tokenId });
+    const r = await defletirAction({ campaignId, grupoId: t.grupoId, tokenId, dado });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, lancar, receber]);
+  const segurarDano = useCallback((a: AlvoDaTroca, tokenId: string, magia: string) => fazer(async () => {
+    const r = await segurarDanoAction({ campaignId, workflowId: a.workflowId, tokenId, magia });
+    if (!r.ok) return erroDe(r);
+    receber([r.dados ?? null]);
+    return null;
+  }), [campaignId, fazer, receber]);
   const sair = useCallback((a: AlvoDaTroca, destino: PontoAxial | null, livre: boolean) => fazer(async () => {
     const r = await sairAction({ campaignId, workflowId: a.workflowId, destino, livre });
     if (!r.ok) return erroDe(r);
@@ -321,6 +337,17 @@ export function useTroca(p: {
     }
   }, [narrador, trocas, logs, campaignId, reloadLogs]);
 
+  // A arma envenenada feriu: o alvo resiste à toxina.
+  const toxinas = useRef(new Set<string>());
+  useEffect(() => {
+    if (!narrador) return;
+    for (const t of trocas) for (const a of t.alvos) {
+      if (!a.toxina || !a.aplicado || a.aplicado.desfeito || toxinas.current.has(a.workflowId)) continue;
+      toxinas.current.add(a.workflowId);
+      if (Date.now() - t.mudou < 60_000) void toxinaAction({ campaignId, workflowId: a.workflowId }).then((r) => { if (r.ok) receber([r.dados ?? null]); }, () => { toxinas.current.delete(a.workflowId); });
+    }
+  }, [narrador, trocas, campaignId, receber]);
+
   // O Ferimento escolhido vai para a ficha; desfazer o dano leva ele junto.
   const feridos = useRef(new Map<string, boolean>());
   useEffect(() => {
@@ -340,6 +367,10 @@ export function useTroca(p: {
 
   // Os PN rolam a própria defesa: uma rolagem só, que o narrador vê antes.
   const automaticas = useRef(new Set<string>());
+  /** Falhou: tenta de novo com o mesmo dado; na terceira vez, quem escolhe é o narrador. */
+  const tentativas = useRef(new Map<string, { vezes: number; dado: number | null }>());
+  const [desistiu, setDesistiu] = useState<ReadonlySet<string>>(new Set());
+  const [novaTentativa, setNovaTentativa] = useState(0);
   const { defesaAutomatica, liberacaoAutomatica } = trilha;
   useEffect(() => {
     if (!narrador || !defesaAutomatica) return;
@@ -348,26 +379,37 @@ export function useTroca(p: {
       const faltam = t.alvos.filter((a) => a.fase === "defesa" && a.alvo.pn && !a.proposta && !automaticas.current.has(a.logId));
       if (!faltam.length) continue;
       for (const a of faltam) automaticas.current.add(a.logId);
+      const falhou = (a: AlvoDaTroca, erro: string | null) => {
+        const x = tentativas.current.get(a.logId) ?? { vezes: 0, dado: null };
+        x.vezes += 1; tentativas.current.set(a.logId, x);
+        if (x.vezes >= 3) { setDesistiu((d) => new Set(d).add(a.logId)); if (erro) ref.current.onErro(erro); return; }
+        window.setTimeout(() => { automaticas.current.delete(a.logId); setNovaTentativa((n) => n + 1); }, 1500 * x.vezes);
+      };
       void (async () => {
         const quem = (a: AlvoDaTroca) => ref.current.trilha.participantes.find((x) => x.id === a.alvo.tokenId);
         const lista = await Promise.all(faltam.map(async (a) => {
           const o = await lerOpcoes(a), q = quem(a);
+          if (!o?.alvo) falhou(a, null);
           return { a, sem: o?.alvo?.opcoes.length === 0, defesa: o?.alvo ? defesaAutomaticaDe(q?.defesaPreferida ?? "esquivar", o.alvo.opcoes) : null, reacao: q ? reacoesRestantes(q) >= (a.duas ? 2 : 1) : true };
         }));
         const rolam = lista.filter((x) => x.defesa), direto = ref.current.trilha.liberacaoAutomatica;
         if (rolam.length) {
-          const faces = await lancar(rolam.map(() => ({ lados: 10 })), COR.defesa, 0.35, direto ? "public" : "gm", direto ? undefined : { guardar: (soltar) => guardadas.current.set(t.grupoId, soltar) });
+          const dadoDe = (a: AlvoDaTroca) => tentativas.current.get(a.logId)?.dado ?? null, novos = rolam.filter((x) => dadoDe(x.a) === null);
+          const caidos = novos.length ? await lancar(novos.map(() => ({ lados: 10 })), COR.defesa, 0.35, direto ? "public" : "gm", direto ? undefined : { guardar: (soltar) => guardadas.current.set(t.grupoId, soltar) }) : [];
+          for (const [i, x] of novos.entries()) tentativas.current.set(x.a.logId, { vezes: tentativas.current.get(x.a.logId)?.vezes ?? 0, dado: caidos[i] });
+          const faces = rolam.map((x) => dadoDe(x.a)!);
           for (const [i, x] of rolam.entries()) {
-            if (direto) { const e = await mandar([{ alvo: x.a, resposta: { defesa: x.defesa!.tipo, reacao: x.reacao, ajuste: 0 }, dado: faces[i] }]); if (e) ref.current.onErro(e); continue; }
-            const r = await proporDefesaAction({ campaignId, workflowId: x.a.workflowId, defesa: x.defesa!.tipo, reacao: x.reacao, dado: faces[i] });
-            if (r.ok) receber([r.dados ?? null]); else ref.current.onErro(erroDe(r));
+            if (direto) { const e = await mandar([{ alvo: x.a, resposta: { defesa: x.defesa!.tipo, reacao: x.reacao, ajuste: 0 }, dado: faces[i] }]); if (e) falhou(x.a, e); continue; }
+            const r = await proporDefesaAction({ campaignId, workflowId: x.a.workflowId, defesa: x.defesa!.tipo, reacao: x.reacao, dado: faces[i] }).catch((e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Falha ao registrar a defesa." }));
+            // Sem dados: outra aba do narrador já registrou. Se ela não chegar, tenta de novo.
+            if (r.ok && r.dados) receber([r.dados]); else { if (r.ok) void reloadLogs(); falhou(x.a, r.ok ? null : erroDe(r)); }
           }
         }
         if (direto) { const e = await mandar(lista.filter((x) => x.sem).map((x) => ({ alvo: x.a, resposta: { defesa: null, reacao: false, ajuste: 0 }, dado: null }))); if (e) ref.current.onErro(e); }
-      })().catch(() => { for (const a of faltam) automaticas.current.delete(a.logId); });
+      })().catch(() => { for (const a of faltam) falhou(a, null); });
     }
-  }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber]);
+  }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber, reloadLogs, novaTentativa]);
 
   const mesa = useMemo<MesaDaTela>(() => ({ registro, receber, reler: reloadLogs, fazer, lancar }), [registro, receber, reloadLogs, fazer, lancar]);
-  return { troca, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, dano, cancelar, desfazer, prumo, sobressalto, sair, ferir, noMeio, segurar, mesa };
+  return { troca, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, dano, cancelar, desfazer, prumo, sobressalto, defletir, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
 }

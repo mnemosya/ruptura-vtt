@@ -13,7 +13,7 @@ import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 import {
   type AlvoDaTroca, type DefesaFeita, type Lutador, type OpcaoDeDefesa, type Parcela, type TipoDeDefesa, type Troca,
-  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, desfecho, minimoNoDado, nomeDaMargem, somar,
+  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, dadosDosExtras, desfecho, minimoNoDado, nomeDaMargem, somar,
 } from "./troca";
 import { type Grau, NOMES_DA_COBERTURA } from "./cobertura";
 import { type LadoDoCorpo, ROTULO_DO_FERIMENTO, nomeDoFerimento } from "./estado";
@@ -99,7 +99,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   /** Narrador: a defesa automática espera ser liberada. */
   const automatica = (x: AlvoDaTroca) => narrador && x.fase === "defesa" && x.alvo.pn && !!tela.opcoes(x)?.alvo && (!!x.proposta || (trilha.defesaAutomatica && opcoesDe(x).length === 0));
   /** O PN rola a própria defesa: enquanto os dados não param, ninguém escolhe por ele. */
-  const sozinho = (x: AlvoDaTroca) => narrador && x.alvo.pn && x.fase === "defesa" && trilha.defesaAutomatica && trilha.participantes.find((q) => q.id === x.alvo.tokenId)?.defesaPreferida !== "escolho";
+  const sozinho = (x: AlvoDaTroca) => narrador && x.alvo.pn && x.fase === "defesa" && trilha.defesaAutomatica && !tela.desistiu(x) && trilha.participantes.find((q) => q.id === x.alvo.tokenId)?.defesaPreferida !== "escolho";
   const grauDe = (x: AlvoDaTroca): Grau => (varios ? null : cobertura) ?? tela.noMeio(t, x).grau;
   const daCobertura = (x: AlvoDaTroca) => ({ cobertura: grauDe(x), escudo: tela.opcoes(x)?.alvo?.escudo ?? 0 as const, ignoraParcial: t.parcelas.some((q) => q.nome === "Prumo") });
   const somaDaCobertura = (x: AlvoDaTroca) => somar(ajustesDaDefesa({ reacao: true, ajuste: 0, ...daCobertura(x) }));
@@ -206,7 +206,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   };
 
   const golpear = (golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], conteudo: ReactNode, classe: string, id: string) => {
-    const dados = golpes.flatMap((g) => { const d = damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7); return d ? Array.from({ length: d.quantidade }, () => ({ lados: d.lados, cor: COR_DO_DADO.dano })) : []; });
+    const dados = golpes.flatMap((g) => { const d = damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7); return [...(d ? Array.from({ length: d.quantidade }, () => d.lados) : []), ...dadosDosExtras(g.alvo.extras)].map((lados) => ({ lados, cor: COR_DO_DADO.dano })); });
     return (
       <BotaoDeRolar key={id} className={classe} style={classe === "u bt" ? BAIXO : undefined} disabled={tela.ocupada} mao={dados.length ? { tokenId: t.atacante.tokenId, dados } : undefined}
         onRolar={(f) => void tela.dano(t, golpes, f)} data-testid={`troca-${id}`}>{conteudo}</BotaoDeRolar>

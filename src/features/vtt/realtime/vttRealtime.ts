@@ -601,6 +601,8 @@ export function subscribeToVttTokenMovement(params: {
   onArrasto?: (e: EventoArrastoAoVivo) => void;
   /** Alguém mudou o combate desta cena. Só avisa: quem recebe confere com o servidor. */
   onCombate?: (e: AvisoDoCombate) => void;
+  /** O canal conectou ou voltou: o que foi avisado antes disso se perdeu. */
+  onConectado?: () => void;
 }): {
   publicar: (e: EventoMovimentoToken) => void;
   publicarCombate: (e: AvisoDoCombate) => void;
@@ -625,7 +627,7 @@ export function subscribeToVttTokenMovement(params: {
       const e = payload.payload as Partial<AvisoDoCombate> | null;
       if (typeof e?.sceneId === "string") params.onCombate?.({ sceneId: e.sceneId, troca: e.troca === true, revisao: typeof e.revisao === "number" ? e.revisao : undefined });
     })
-    .subscribe();
+    .subscribe((status) => { if (status === "SUBSCRIBED") params.onConectado?.(); });
 
   return {
     publicar: (e) => { void channel.send({ type: "broadcast", event: "token_move", payload: e }); },

@@ -4,6 +4,7 @@
  * Armadilha, Esferas, Arranque e as Reações.
  *
  * Uso: npx tsx tests/e2e/check-vtt-magias.ts   (FOTOS=<pasta> guarda telas)
+ * NIVEL=2 roda as de nível 2 e a janela de descrição; PARTES=R,D escolhe quais.
  */
 
 import { randomUUID } from "node:crypto";
@@ -114,6 +115,9 @@ async function main(): Promise<void> {
   await admin.from("vtt_scene_presentation").insert({ campaign_id: campaignId, presented_scene_id: sceneId, updated_by: narrador.id });
   const magias = ["cognitiva_modular_emocao", "cinetica_telecinese", "cinetica_esferas_de_impacto", "cinetica_arranque", "material_barreira", "material_armadilha", "biotica_febre", "biotica_agucar_sentidos", "sinaptica_sonda", "sinaptica_falso_positivo", "biotica_sobressalto", "cinetica_contravetor"]
     .map((spellSlug) => ({ id: randomUUID(), spellSlug, aprendidaEm: "2026-12-01T00:00:00Z" }));
+  const nivel2 = process.env.NIVEL === "2";
+  if (nivel2) magias.push(...["energetica_rajada_elemental", "biotica_esporos", "cinetica_defletir_projetil", "material_escudo_instintivo", "material_arsenal"].map((spellSlug) => ({ id: randomUUID(), spellSlug, aprendidaEm: "2026-12-01T00:00:00Z" })));
+  const armas = nivel2 ? { inventario: [{ id: randomUUID(), itemSlug: "armas_pistola_pesada", itemNome: "Pistola pesada", categoria: "arma", quantidade: 1, estado: "empunhado", municaoAtual: 8 }] } : {};
   const ficha = async (nome: string, dono: string, extra: Record<string, unknown>) => {
     const id = randomUUID();
     const { error } = await admin.from("characters").insert({ id, campaign_id: campaignId, owner_id: dono, name: nome, payload: personagemV12(nome, extra) });
@@ -121,9 +125,9 @@ async function main(): Promise<void> {
     if (dono === jogador.id) await admin.from("character_controllers").insert({ character_id: id, campaign_id: campaignId, user_id: dono });
     return id;
   };
-  const NIVEIS = { cinetica: 2, cognitiva: 1, material: 1, biotica: 1, sinaptica: 1 };
-  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { precisao: 3, reflexos: 3 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias });
-  const pnId = await ficha("Sentinela", narrador.id, { token_moldura: { moldura: "duplo", cor: "neutra", brilho: false }, atributos: { corpo: 1 }, pericias: { reflexos: 1 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias.filter((m) => /telecinese/.test(m.spellSlug)) });
+  const NIVEIS = { cinetica: 2, cognitiva: 1, material: 1, biotica: 1, sinaptica: 1, ...(process.env.NIVEL === "2" ? { energetica: 2, biotica: 2, material: 2 } : {}) };
+  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { precisao: 3, reflexos: 3 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias, ...armas });
+  const pnId = await ficha("Sentinela", narrador.id, { token_moldura: { moldura: "duplo", cor: "neutra", brilho: false }, atributos: { corpo: 1 }, pericias: { reflexos: 1 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias.filter((m) => /telecinese/.test(m.spellSlug)), ...armas });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
     { ...comum, character_id: corvoId, nome: "Corvo", sigla: "CO", lado: "pj", q: 6, r: 9 },
@@ -192,13 +196,135 @@ async function main(): Promise<void> {
 
     await n.keyboard.press("l");
     await t(n, "combate-comecar").click();
-    await j.waitForSelector('[data-testid="combate-barra"]');
+    await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 30000 });
     await n.waitForTimeout(600);
     await j.locator(`[data-testid="combate-placa-${id("Corvo")}"]`).click();
     await j.waitForTimeout(900);
 
     /** PARTES=4,5 roda só estas. */
-    const parte = (k: string) => !process.env.PARTES || process.env.PARTES.split(",").includes(k);
+    const parte = (k: string) => !nivel2 && (!process.env.PARTES || process.env.PARTES.split(",").includes(k));
+
+    if (nivel2) await partesDoNivel2();
+    async function partesDoNivel2() {
+      /* Esperas maiores: dois navegadores por vez. */ n.setDefaultTimeout(20000); j.setDefaultTimeout(20000);
+      const quer = (k: string) => !process.env.PARTES || process.env.PARTES.split(",").includes(k), corvo = id("Corvo"), sentinela = id("Sentinela");
+      /** Põe um efeito valendo, como se já tivesse sido conjurado. */
+      const valendo = async (x: Record<string, unknown>) => {
+        const { data } = await admin.from("vtt_turn_tracks").select("estado, revision").eq("scene_id", sceneId).single();
+        const estado = data!.estado as { efeitos?: unknown[] };
+        estado.efeitos = [...(estado.efeitos ?? []), { id: randomUUID(), escolha: 0, nivel: 1, vertente: 2, de: corvo, em: corvo, ate: null, texto: "10 minutos", lugar: null, pd: null, pdMax: null, esferas: null, teste: null, arma: null, usadoEm: null, feito: false, alvo: null, quem: null, dispositivos: [], ...x }];
+        await admin.from("vtt_turn_tracks").update({ estado, revision: (data!.revision as number) + 1 }).eq("scene_id", sceneId);
+        await Promise.all([n.reload(), j.reload()]);
+        await Promise.all([j.waitForSelector('[data-testid="combate-barra"]'), n.waitForSelector('[data-testid="combate-ordem"], [data-testid^="combate-placa-"]')]);
+        await n.waitForTimeout(1500);
+      };
+      const ultimo = async (type: string) => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", type).order("created_at", { ascending: false }).limit(1)).data?.[0]?.payload ?? {}) as Record<string, unknown>;
+      const ateOFim = () => esperarAte(async () => {
+        for (const p of [n, j]) for (const q of ["troca-ficar", "troca-esquivar", "troca-liberar", "troca-regiao-tronco", "troca-rolar-dano"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); }
+        return (await n.locator('[data-testid="combate-troca"][data-fase="fim"]').count()) > 0;
+      }, 30000);
+
+      // Rajada Elemental: elemento, metal, Mana, e a Blindagem antes da armadura.
+      if (quer("R")) {
+        await valendo({ magia: "material_blindagem", de: sentinela, em: sentinela, pd: 8, pdMax: 8 });
+        await abrirAlvo(j, "Sentinela"); await nomeNoCartao(j, "Rajada Elemental").click(); await j.waitForTimeout(250);
+        await cartao(j).locator(".opl", { hasText: /Elétrica/ }).click(); await t(j, "combate-metal").click(); await foto("r1-rajada", j);
+        const texto = await cartao(j).innerText();
+        registrar("R1 (o cartão mostra 1d10+2, Energética e a chave do metal)", /1d10\+2/.test(texto) && /Energética/i.test(texto) && (await t(j, "combate-metal").getAttribute("aria-pressed")) === "true", "");
+        await rolar(j, t(j, "combate-atacar"));
+        await esperarAte(async () => !!(await ultimo("attack_declared")).rajadaElemental, 12000);
+        const p = await ultimo("attack_declared"), { data: f } = await admin.from("characters").select("payload").eq("id", corvoId).single();
+        registrar("R2 (gasta 4 de Mana e 2 PA, e leva +1d6 do metal)", (f!.payload as { recursos_atuais: { mana: number } }).recursos_atuais.mana === 56 && p.paGasto === 2 && JSON.stringify(p.extras).includes("Condução"), JSON.stringify([(f!.payload as { recursos_atuais: { mana: number } }).recursos_atuais.mana, p.paGasto, p.extras, p.danoFormula]));
+        const fim = await ateOFim(); await foto("r2-fim", n);
+        const aplicado = await ultimo("attack_damage_applied"), feito = await ultimo("attack_defended"), pd = (await trilha())?.efeitos?.find((e) => e.magia === "material_blindagem") as { pd?: number } | undefined;
+        registrar("R3 (acertou: a Blindagem gasta; errou: fica inteira)", fim !== null && (feito.acertou ? /Blindagem/.test(JSON.stringify(aplicado)) && (pd?.pd ?? 0) < 8 : pd?.pd === 8), JSON.stringify([feito.acertou, aplicado.resumoDefesa, pd?.pd]));
+        await j.keyboard.press("Escape");
+        await folego(); await valendo({ magia: "material_arsenal", escolha: 1, pd: 10, pdMax: 10 }); await abrirAlvo(j, "Vigia"); await foto("r4-arsenal", j);
+        registrar("R4 (a Lança do Arsenal aparece para arremessar)", await nomeNoCartao(j, "Lança, arremesso").waitFor().then(() => true, () => false), "");
+        await nomeNoCartao(j, "Lança, arremesso").click(); await rolar(j, t(j, "combate-atacar"));
+        await esperarAte(async () => (await ultimo("attack_declared")).armaNome === "Lança", 10000);
+        registrar("R5 (e o arremesso é um projétil)", (await ultimo("attack_declared")).projetil === true, String((await ultimo("attack_declared")).danoFormula));
+      }
+
+      // Reações de quem é atacado: Defletir antes, Escudo depois.
+      if (quer("D")) {
+        await n.locator(`[data-testid="combate-placa-${sentinela}"]`).click(); await n.waitForTimeout(600);
+        await abrirAlvo(n, "Corvo"); await nomeNoCartao(n, "Pistola").click(); await rolar(n, t(n, "combate-atacar")); await rolar(n, t(n, "troca-ficar"));
+        const viu = await esperarAte(async () => await t(j, "magia-defletir").isVisible().catch(() => false), 15000); await foto("d1-defletir", j);
+        registrar("D1 (o jogador vê Defletir Projétil na faixa do ataque)", viu !== null, `${viu}ms`);
+        if (viu !== null) {
+          await rolar(j, t(j, "magia-defletir"));
+          await esperarAte(async () => !!(await ultimo("attack_declared")).defletir || /Defletir/.test(String((await ultimo("attack_defended")).defesaNome)), 12000);
+          const d = await ultimo("attack_declared"), f = await ultimo("attack_defended"); await j.waitForTimeout(800); await foto("d2-resultado", j);
+          registrar("D2 (desvia, ou a tentativa fica registrada e a defesa segue)", !!d.defletir || (/Defletir/.test(String(f.defesaNome)) && f.acertou === false), JSON.stringify(d.defletir ?? f.defesaNome));
+        }
+        const escudo = async () => {
+          for (let i = 0; i < 4; i++) {
+            await esperarAte(async () => {
+              if (await j.locator('[data-testid^="magia-escudo"]').count()) return true;
+              for (const p of [n, j]) for (const q of ["troca-ficar", "troca-nao-defender", "troca-liberar"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); }
+              return (await j.locator('[data-testid="combate-troca"][data-fase="fim"], [data-testid^="magia-escudo"]').count()) > 0;
+            }, 12000);
+            if (await j.locator('[data-testid^="magia-escudo"]').count()) return true;
+            await folego(); await abrirAlvo(n, "Corvo"); await nomeNoCartao(n, "Pistola").click(); await rolar(n, t(n, "combate-atacar")); await j.waitForTimeout(2500);
+          }
+          return false;
+        };
+        const abriu = await escudo(); await foto("d3-escudo", j);
+        registrar("D3 (atingido, o jogador vê o Escudo Instintivo antes do dano)", abriu, "");
+        if (abriu) {
+          await j.locator('[data-testid^="magia-escudo"]').first().click();
+          const foi = await esperarAte(async () => JSON.stringify((await ultimo("attack_defended")).extras ?? []).includes("Escudo Instintivo"), 8000);
+          registrar("D4 (o Escudo tira 5 do dano)", foi !== null && (await ateOFim()) !== null, JSON.stringify([(await ultimo("attack_defended")).extras, (await ultimo("attack_resolved")).dano ?? null])); await foto("d4-fim", j);
+        }
+      }
+
+      // Rebater na Cama Elástica, e Esporos no mapa.
+      if (quer("E2")) {
+        const { data: v } = await admin.from("vtt_tokens").select("q, r").eq("id", id("Vigia")).single();
+        await valendo({ magia: "material_cama_elastica", em: null, lugar: { c: { q: v!.q - 2, r: v!.r + 3 }, forma: "quadrado", tam: 3 } });
+        await abrirAlvo(j, "Vigia"); await nomeNoCartao(j, "Pistola").click(); await t(j, "combate-cama").click(); await foto("e1-cama", j);
+        registrar("E1 (rebater na cama tira 1 do teste)", /Cama Elástica –1/.test((await cartao(j).innerText()).replace(/\s+/g, " ")), "");
+        await rolar(j, t(j, "combate-atacar")); await esperarAte(async () => !!(await ultimo("attack_declared")).quique, 10000); await j.waitForTimeout(500); await foto("e2-linha", j);
+        registrar("E2 (o ataque guarda onde rebateu)", (await ultimo("attack_declared")).quique !== undefined, JSON.stringify((await ultimo("attack_declared")).quique));
+        await ateOFim(); await folego();
+        await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Esporos").click(); await j.waitForTimeout(400);
+        await j.keyboard.press("Escape"); await j.waitForTimeout(250); const v0 = await meio(j, "Vigia"); await j.mouse.move(v0.x, v0.y - 30); await j.waitForTimeout(250);
+        registrar("E2b (Esc larga a magia antes mesmo de apontar)", (await t(j, "combate-preparo").count()) === 0, "");
+        await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Esporos").click(); await j.mouse.move(v0.x, v0.y - 30, { steps: 3 }); await t(j, "combate-preparo").waitFor();
+        const c = await meio(j, "Vigia"); await clicar(j, { x: c.x, y: c.y }); await foto("e3-esporos", j);
+        await rolar(j, t(j, "magia-conjurar"));
+        const area = await esperarAte(async () => { const b = t(n, "magia-liberar").first(); if (await b.isVisible().catch(() => false)) await b.click().catch(() => {}); return !!(await efeito("biotica_esporos")); }, 15000); await j.waitForTimeout(600); await foto("e4-esporos", j);
+        registrar("E3 (Esporos ficam no mapa e testam quem está dentro)", area !== null, `${area}ms`);
+      }
+
+      // A janela de descrição.
+      if (quer("J")) {
+        const janela = t(j, "combate-descricao"), lista = () => j.locator('[data-testid^="combate-lista-"], .lsw .lg, .lsw button').filter({ hasText: /Barreira/ }).first();
+        await t(j, "combate-magias-e-itens").click(); await j.waitForTimeout(350);
+        await lista().hover(); await j.waitForTimeout(150); const cedo = await janela.count(); await janela.waitFor(); await j.waitForTimeout(250); await foto("j1-hover", j);
+        registrar("J1 (parar o mouse na linha abre a descrição, sem piscar antes)", cedo === 0 && /Barreira/i.test(await janela.innerText()), "");
+        registrar("J2 (com X, atalho e Enviar ao chat)", await janela.getByRole("button", { name: "Fechar" }).isVisible() && await janela.getByRole("group", { name: "Atalho" }).isVisible() && await t(j, "combate-descricao-chat").isVisible(), "");
+        await janela.getByRole("button", { name: "Fechar" }).click(); await j.waitForTimeout(250);
+        registrar("J3 (o X fecha só a descrição)", (await janela.count()) === 0 && await lista().isVisible(), "");
+        await j.mouse.move(20, 400); await j.waitForTimeout(400);
+        await lista().click({ button: "right" }); await janela.waitFor(); await j.mouse.move(20, 400); await j.waitForTimeout(700);
+        registrar("J4 (com o botão direito ela fica)", (await janela.count()) === 1, "");
+        await t(j, "combate-atalho-1").click({ button: "right" }); await j.waitForTimeout(400); await foto("j4-arma", j);
+        registrar("J4b (na arma, a classificação)", /Arma de fogo leve/i.test(await janela.innerText()) && /perfurante/.test(await janela.innerText()) && !(await lista().isVisible()), (await janela.innerText()).slice(0, 60));
+        await janela.getByRole("button", { name: "Fechar" }).click(); await j.waitForTimeout(250); await t(j, "combate-magias-e-itens").click(); await j.waitForTimeout(300);
+        await lista().click({ button: "right" }); await j.waitForTimeout(300);
+        const vaga = janela.getByRole("group", { name: "Atalho" }).locator("button").nth(0); await vaga.click(); await j.waitForTimeout(1500);
+        registrar("J5 (a Barreira vai para o atalho 1)", (await vaga.getAttribute("aria-pressed")) === "true", "");
+        await t(j, "combate-descricao-chat").click(); const chat = await esperarAte(async () => /chat/.test(await t(j, "combate-descricao-chat").innerText()) && ((await admin.from("table_logs").select("id").eq("campaign_id", campaignId).ilike("payload->>nome", "%barreira%")).data?.length ?? 0) > 0, 5000);
+        registrar("J6 (a descrição chega ao chat)", chat !== null, `${chat}ms`); await foto("j6-chat", j);
+        await j.keyboard.press("Escape"); await j.waitForTimeout(250); const depois = await janela.count(); await j.keyboard.press("Escape"); await j.waitForTimeout(250);
+        registrar("J7 (Esc fecha a descrição)", depois === 0, "");
+        await j.reload(); await j.waitForSelector('[data-testid="combate-atalho-1"]'); await j.waitForTimeout(1200);
+        await t(j, "combate-atalho-1").click({ button: "right" }); await janela.waitFor(); await j.waitForTimeout(250); await foto("j8-atalho", j);
+        registrar("J8 (recarregou, o atalho 1 continua Barreira, e o botão direito mostra a descrição)", /Barreira/i.test(await janela.innerText()), "");
+      }
+    }
 
     // 1. Quem conjura: as magias no próprio cartão.
     if (parte("1")) {

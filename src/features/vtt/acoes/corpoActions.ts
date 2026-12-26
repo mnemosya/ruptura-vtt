@@ -97,6 +97,8 @@ export async function condicaoAction(p: { campaignId: string; sceneId: string; t
     if (!v.ok) return v;
     if (typeof p.slug !== "string" || !/^[a-z_]{2,40}$/.test(p.slug)) return nao("Condição inválida.");
     await condicao(p.campaignId, p.tokenId, p.slug, p.por === true, face(p.nivel, 3) ? p.nivel : null);
+    // Solto, ninguém mais segura.
+    if (p.slug === "agarrado" && p.por !== true) await gravar(p.sceneId, (e) => e.participantes.filter((x) => x.estado.agarra === p.tokenId).reduce((x, q) => aplicarComando(x, { t: "mudarEstado", id: q.id, mudar: { agarra: null } }), e));
     const r = await trazerDaFicha(p.campaignId, p.sceneId, p.tokenId);
     return r.ok ? { ok: true, dados: r.trilha } : r;
   });

@@ -8,6 +8,9 @@
  */
 
 import "server-only";
+import { valeEm } from "../combate/efeitos";
+import { ENLACE } from "../combate/magias";
+import { chavesDoTeste, daMagia, parcelasDasChaves } from "../combate/noAtaque";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { normalizeCharacter, type Character } from "@/lib/character";
 import { getCharacterForCampaign } from "@/lib/character/storage";
@@ -81,6 +84,8 @@ export interface PedidoDeProva {
   atributoId?: string | null;
   periciaId?: string | null;
   ajuste?: number;
+  /** Assistente, Compilação, Enlace… */
+  chaves?: string[];
   dado: number;
   caminho?: { origem: PontoAxial; destino: PontoAxial; metade: PontoAxial; metros: number; ate: number } | null;
 }
@@ -113,7 +118,8 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
     if (!/^[a-z_]{2,40}$/.test(pericia)) return nao("Perícia inválida.");
     const ficha = await fichaDe(campaignId, eu.character_id), meu = estadoDe(trilha, eu.id), rodada = trilha.rodada;
     const conta = ajustesDaProva(meu, alvo ? estadoDe(trilha, alvo.id) : null, { acao, pericia, atributo, quemId: eu.id, alvoId: alvo?.id ?? null, rodada });
-    const ajuste = modificador(pedido.ajuste ?? 0), parcelas = [...parcelasDe(ficha, atributo, pericia), ...conta.ajustes, ...(ajuste ? [{ nome: "Ajuste", valor: ajuste }] : [])];
+    const ajuste = modificador(pedido.ajuste ?? 0), ligadas = parcelasDasChaves(chavesDoTeste(trilha.efeitos, eu.id, { pericia, rodada, nomeDe: () => "" }), pedido.chaves), enlace = ligadas.some((x) => x.nome === "Enlace") ? valeEm(trilha.efeitos, eu.id, ENLACE) : null;
+    const parcelas = [...parcelasDe(ficha, atributo, pericia), ...conta.ajustes, ...daMagia(trilha.efeitos, eu.id, pericia), ...ligadas, ...(ajuste ? [{ nome: "Ajuste", valor: ajuste }] : [])];
 
     const c = pedido.caminho, caminho = ehMovimento(acao) && c && ponto(c.origem) && ponto(c.destino) && ponto(c.metade)
       ? { origem: c.origem, destino: c.destino, metade: c.metade, metros: Math.max(0, Math.min(200, Math.round(c.metros) || 0)), ate: Math.max(0, Math.min(Math.round(c.metros) || 0, Math.round(c.ate) || 0)) } : null;
@@ -130,8 +136,9 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
       const x = caminho && caminho.metros > 0 && ehMovimento(acao)
         ? aplicarComando(e, { t: "mover", id: eu.id, metros: caminho.metros, forma: acao as "manobrar" | "saltar" | "esconder" })
         : aplicarComando(e, { t: "acao", id: eu.id, pa: acao === "escapar" ? paDeEscapar(meu) : def.pa });
+      const y = enlace ? aplicarComando(x, { t: "mudarEfeito", efeitoId: enlace.id, mudar: { usadoEm: x.rodada } }) : x;
       const gastas = [...conta.marcas, ...(acao === "escapar" ? meu.marcas.filter((m) => m.id === ESCAPA_LIVRE) : [])];
-      return gastas.length ? mudarEstado(x, eu.id, { marcas: semMarcas(estadoDe(x, eu.id), gastas) }) : x;
+      return gastas.length ? mudarEstado(y, eu.id, { marcas: semMarcas(estadoDe(y, eu.id), gastas) }) : y;
     });
     if (!g.ok) return g;
     await espelharNasFichas(campaignId, g.antes, g.depois);
@@ -189,7 +196,7 @@ export async function opcoesDaProvaAction(p: { campaignId: string; id: string })
 }
 function contaDaResposta(ficha: Character | null, trilha: EstadoTrilha | null, p: Prova, quem: Lutador, resposta: RespostaDaProva): { parcelas: Parcela[]; marcas: Marca[] } {
   const r = RESPOSTAS[resposta], x = ajustesDaResposta(estadoDe(trilha, quem.tokenId), { acao: p.acao, resposta, contra: p.de.tokenId, rodada: trilha?.rodada ?? 0 });
-  return { parcelas: [...parcelasDe(ficha, r.atributo, r.pericia), ...x.ajustes], marcas: x.marcas };
+  return { parcelas: [...parcelasDe(ficha, r.atributo, r.pericia), ...x.ajustes, ...daMagia(trilha?.efeitos ?? [], quem.tokenId, r.pericia)], marcas: x.marcas };
 }
 async function armasNaMao(ficha: Character | null, caidas: readonly string[]): Promise<{ id: string; nome: string }[]> {
   const l = await Promise.all((ficha?.inventario ?? []).filter((i) => i.estado === "empunhado" && !caidas.includes(i.id)).map(async (i) => ((await modelo(i.itemSlug))?.categoria === "arma" ? [{ id: i.id, nome: i.itemNome }] : [])));

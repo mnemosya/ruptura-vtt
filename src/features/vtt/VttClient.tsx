@@ -31,7 +31,7 @@ import type { CanalDaTroca } from "./combate/useTroca";
 import { planejarCaminho } from "./combate/caminho";
 import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
 import { type EstadoTrilha, type FormaDeMover, custoDeMover, saldoDePa } from "./combate/modelo";
-import { linhasDaBarreira } from "./combate/efeitos";
+import { ehBarreira, linhasDaBarreira } from "./combate/efeitos";
 import { BARREIRA } from "./combate/magias";
 import type { ParedeCena } from "./dominio/paredes";
 import { guardarUltimoCombate, ultimoCombate, useCombate } from "./combate/useCombate";
@@ -139,7 +139,7 @@ import { type CenaDaVista, comoVe, portasFechadas } from "./dominio/quemVe";
 import { type AlvoNaCena, type CenaObservada, type Observador, useUltimaPosicao } from "./mapa/useUltimaPosicao";
 import {
   acharFrestas, alvosVistos, caixaDasCelulas, celulasDaCena, celulasVistas, paraMundo, portaAoAlcance, portasNoMapa, portasVistas,
-  segmentosQueTapam, unirFresta, seVe,
+  aberturaDeixaFumaca, segmentosQueTapam, unirFresta, seVe,
 } from "./dominio/visao";
 import { ColocarImagem } from "./shell/ColocarImagem";
 import { useImagensDaCena } from "./shell/useImagensDaCena";
@@ -1325,7 +1325,7 @@ export function VttClient({
   // — uma linha oculta nem chega em `estadoCena.tokens` pra um jogador,
   // então não há filtro de visibilidade a refazer aqui.
   // A Barreira barra o passo e a vista enquanto a magia vale.
-  const linhasDeBarreira = JSON.stringify((trilha?.efeitos ?? []).flatMap((e) => (e.magia === BARREIRA && e.lugar ? [{ id: `magia:${e.id}`, pontos: linhasDaBarreira(e.lugar) }] : [])));
+  const linhasDeBarreira = JSON.stringify((trilha?.efeitos ?? []).flatMap((e) => (ehBarreira(e) && e.lugar ? [{ id: `magia:${e.id}`, pontos: linhasDaBarreira(e.lugar) }] : [])));
   const paredesMagicas = useMemo<ParedeCena[]>(() => (JSON.parse(linhasDeBarreira) as { id: string; pontos: PontoAxial[] }[]).filter((b) => b.pontos.length > 1)
     .map((b) => ({ ...b, sceneId: "", tipo: "parede", bloqueiaMovimento: true, revision: 0 })), [linhasDeBarreira]);
   const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null, estadoCena?.inicial ?? null, paredesMagicas);
@@ -1365,6 +1365,7 @@ export function VttClient({
     () => [...segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas), ...segmentosQueTapam(paredesMagicas), ...bordasOpacas],
     [paredesCena.paredes, paredesCena.aberturas, paredesMagicas, bordasOpacas],
   );
+  const segmentosDoAr = useMemo(() => [...segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas, aberturaDeixaFumaca), ...segmentosQueTapam(paredesMagicas)], [paredesCena.paredes, paredesCena.aberturas, paredesMagicas]);
   // Fumaça e névoa: o que está no ar e quanto cada token enxerga nelas.
   const areasNoAr = useAreasNoAr(estadoCena?.areas, estadoCena?.tokens, atmosfera.efeitos, usaGrade);
   const ar = useNevoaDaCena({
@@ -2238,6 +2239,7 @@ export function VttClient({
   useEffect(() => {
     const { publicar, publicarCombate, publicarDados, publicarArrasto, unsubscribe } = subscribeToVttTokenMovement({
       onCombate: conferirCombate,
+      onConectado: () => { if (estadoCenaRef.current) void filaCombate.conferir(); },
       campaignId, onMovimento: receberMovimentoRemoto, onDados: (bruto) => canalDeDados.receber(bruto), onArrasto: receberArrastoRemoto,
     });
     publicarMovimentoRef.current = publicar;
@@ -4201,7 +4203,7 @@ export function VttClient({
    * tempo real não guarda o que passou até a assinatura. Assim que o
    * canal conecta, ela é relida UMA vez. Se nada mudou aqui desde então,
    * a releitura substitui tudo; se já houve evento ou gesto, entram só os
-   * tokens, que sabem se mesclar por revisão.
+   * tokens e o combate, que sabem se mesclar por revisão.
    */
   const conferirCenaInicial = useCallback((sceneId: string) => {
     const entrada = conferirCenaRef.current;
@@ -4210,12 +4212,12 @@ export function VttClient({
     lerDaMesa(campaignId, "cena", sceneId).then((r) => {
       if (!montadoRef.current || !r.ok || !r.dados || estadoCenaRef.current?.cena.id !== sceneId) return;
       const lida = r.dados;
-      if (estadoCenaRef.current !== entrada) { recarregarTokensAutorizados(); return; }
+      if (estadoCenaRef.current !== entrada) { recarregarTokensAutorizados(); void filaCombate.conferir(); return; }
       // `inicial` fica o da entrada: trocar as URLs assinadas baixaria o mapa de novo.
       setEstadoCena((c) => (c === entrada ? { ...lida, inicial: entrada.inicial } : c));
       adotarTrilha(lida.trilha ?? null);
     }).catch(() => { /* fica a cena de entrada; os eventos seguem chegando */ });
-  }, [campaignId, recarregarTokensAutorizados, adotarTrilha]);
+  }, [campaignId, recarregarTokensAutorizados, adotarTrilha, filaCombate]);
   conferirCenaInicialRef.current = conferirCenaInicial;
 
   useEffect(() => {
@@ -8822,7 +8824,7 @@ export function VttClient({
               void mov.executar();
               executarComando({ rotulo: mov.rotulo, autorId: usuarioId ?? "", executar: async () => { await mov.executar(); }, desfazer: mov.desfazer });
             }}
-            objetos={objetosDoCombate} segmentos={segmentosVisao} portas={portasCena} usarPorta={(id, estado) => { void usarPorta(id, estado).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "A porta não mudou."); }); }}
+            objetos={objetosDoCombate} segmentos={segmentosVisao} segmentosDoAr={segmentosDoAr} portas={portasCena} usarPorta={(id, estado) => { void usarPorta(id, estado).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "A porta não mudou."); }); }}
             dispositivos={tramaNaMesa.dispositivos} onAviso={setAvisoPalco} />
         )}
 

@@ -11,12 +11,12 @@
 
 import type { TableLogEntry } from "@/lib/table";
 import type { PontoAxial } from "../dominio/escalaMapa";
-import { type Dispositivo, type Lugar, dispositivosDeJson, lugarDeJson } from "./efeitos";
-import { ARRANQUE, BARREIRA, ESFERAS, PROPULSAO, type PericiaDoTeste, type TesteDoAlvo, magiaDoCombate, noNivel, textoDe } from "./magias";
+import { type Dispositivo, type Efeito, type Lugar, dispositivosDeJson, lugarDeJson } from "./efeitos";
+import { ARRANQUE, BARREIRA, ESFERAS, PROPULSAO, type PericiaDoTeste, type TesteDoAlvo, TROCA, dadosDoGolpe, magiaDoCombate, noNivel, textoDe } from "./magias";
 import type { Lutador, Parcela, Sobressalto } from "./troca";
 
-/** `pisar`: alguém entrou na área. `repetir`: o alvo testa de novo. `avancar`: outro avanço do Arranque ou da Propulsão. */
-export type TipoDeConjuracao = "conjurar" | "pisar" | "repetir" | "avancar";
+/** `pisar`: alguém entrou na área. `repetir`: o alvo testa de novo. `avancar`: outro avanço do Arranque ou da Propulsão. `atingir`: uma das pessoas de uma área. */
+export type TipoDeConjuracao = "conjurar" | "atingir" | "pisar" | "repetir" | "avancar";
 export type FaseDaConjuracao = "teste" | "resposta" | "liberar" | "dano" | "destino" | "saida" | "aplicar" | "fim" | "cancelada";
 export type Testada = PericiaDoTeste | "Bloquear" | "Tecnomagia" | "Sobressalto";
 
@@ -28,7 +28,7 @@ export interface RespostaAoTeste {
   passou: boolean | null;
   reacao: boolean;
 }
-export interface CustoDaMagia { pa: number; abriu: boolean; mana: number; temporaria: number; reacao: boolean }
+export interface CustoDaMagia { pa: number; abriu: boolean; mana: number; temporaria: number; reacao: boolean; /** A energia absorvida que baixou o custo. */ carga?: Efeito }
 export interface Fim { dano: number | null; feito: string[]; /** Quanto o deslocamento valeu, já com o Contravetor. */ metros: number | null }
 
 export interface Conjuracao {
@@ -57,6 +57,18 @@ export interface Conjuracao {
   destino: PontoAxial | null;
   /** O efeito de onde veio: a armadilha, a magia que se repete. */
   origem: string | null;
+  /** A área de que esta pessoa faz parte: o dano é rolado uma vez para todas. */
+  grupo?: string | null;
+  /** Quem estava na área. */
+  atingidos?: string[];
+  /** A área acompanha quem conjurou. */
+  emVolta?: true;
+  /** Troca e Enlace: quem participa. */
+  juntos?: string[];
+  /** Omissão: quem o alvo deixa de notar. */
+  quem?: string | null;
+  /** PV ou Mana que se cedeu. */
+  quantidade?: number;
   teste: TesteDoAlvo | "Tecnomagia" | null;
   testada: Testada | null;
   resposta: RespostaAoTeste | null;
@@ -81,7 +93,23 @@ export function funcionou(c: Conjuracao): boolean {
 }
 const TELECINESE = "cinetica_telecinese", FEBRE = "biotica_febre";
 /** O dado que quem conjurou rola depois de a magia pegar. */
-export const dadoDepois = (c: Conjuracao): number | null => (c.magia === FEBRE && c.tipo === "conjurar" ? 4 : null);
+export const dadoDepois = (c: Conjuracao): number | null => dadosDepois(c)[0] ?? null;
+export function dadosDepois(c: Conjuracao): number[] {
+  if (c.magia === FEBRE && c.tipo === "conjurar") return funcionou(c) ? [4] : [];
+  return machuca(c) ? dadosDoGolpe(magiaDoCombate(c.magia)!.golpe!.dado) : [];
+}
+/** Há dano a rolar: o alvo falhou, ou passou e ainda leva metade. */
+export function machuca(c: Conjuracao): boolean {
+  const g = magiaDoCombate(c.magia)?.golpe;
+  return !!g && !!c.para && c.tipo !== "repetir" && c.testada !== "Sobressalto" && (funcionou(c) || g.sucesso === "metade");
+}
+/** O dano antes das proteções de quem recebe. */
+export const danoDoGolpe = (c: Conjuracao): number => {
+  const inteiro = c.dados.reduce((s, x) => s + x, 0) + c.vertente;
+  return !machuca(c) ? 0 : funcionou(c) ? inteiro : Math.floor(inteiro / 2);
+};
+/** Quanto faltou para o alvo passar. */
+export const margemDaFalha = (c: Conjuracao): number => (c.resposta?.total === null || !c.resposta ? 0 : c.cd - c.resposta.total);
 
 export function faseDe(c: Conjuracao): FaseDaConjuracao {
   if (c.cancelada) return "cancelada";
@@ -90,8 +118,8 @@ export function faseDe(c: Conjuracao): FaseDaConjuracao {
   if (c.teste && !c.testada) return "teste";
   if (c.teste && !c.resposta) return "resposta";
   if (!c.liberada) return "liberar";
-  if (funcionou(c) && dadoDepois(c) && !c.dados.length) return "dano";
-  if (funcionou(c) && c.magia === TELECINESE && c.para && !c.destino) return "destino";
+  if (dadosDepois(c).length && !c.dados.length) return "dano";
+  if (funcionou(c) && c.para && !c.destino && (c.magia === TELECINESE || (c.tipo === "conjurar" && magiaDoCombate(c.magia)?.metros))) return "destino";
   return "aplicar";
 }
 
@@ -104,8 +132,9 @@ export function oQueContar(c: Conjuracao): string {
 
 /** Metros até o alvo parar, no nível empregado. */
 export const alcanceDoEmpurrao = (c: Conjuracao): number =>
-  Math.max(0, (c.magia === TELECINESE ? noNivel(magiaDoCombate(TELECINESE)!, c.nivel).metros ?? 5 : c.magia === "energetica_laco_magnetico" && c.escolha > 0 ? 3 : 0) - c.freio);
+  Math.max(0, (c.magia === TELECINESE ? noNivel(magiaDoCombate(TELECINESE)!, c.nivel).metros ?? 5 : c.magia === "energetica_laco_magnetico" && c.escolha > 0 ? 3 : (c.para && (magiaDoCombate(c.magia)?.empurra ?? magiaDoCombate(c.magia)?.metros)) || 0) - c.freio);
 
+const NOME_DA_CONDICAO: Record<string, string> = { ofuscado: "Ofuscado", caido: "Caído", surdo: "Surdo", sangrando: "Sangrando" };
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** A frase do resultado: o que a mesa inteira lê. */
@@ -115,11 +144,16 @@ export function fraseDe(c: Conjuracao): string {
   const quem = c.para?.nome ?? "", pegou = funcionou(c), op = c.escolha, soma = c.dados.reduce((s, x) => s + x, 0);
   if (c.testada === "Sobressalto") return `${quem} saiu a tempo`;
   if (c.tipo === "repetir") return `${m.nome} ${pegou ? "termina" : "continua"}`;
+  if (c.tipo === "atingir" && c.magia === TROCA) return pegou ? `${quem} troca de lugar` : `${quem} resistiu, e ninguém sai do lugar`;
+  if (c.tipo === "atingir" || (c.tipo === "pisar" && m.condicao)) {
+    const dano = c.fim?.dano ? `sofre ${c.fim.dano}` : "", fica = pegou && m.condicao && (!m.condicao.critica || margemDaFalha(c) >= 7) ? `fica ${NOME_DA_CONDICAO[m.condicao.slug] ?? m.condicao.slug}` : "";
+    return [quem, [dano, fica].filter(Boolean).join(" e ") || "resistiu"].join(" ");
+  }
   if (c.tipo === "pisar") {
     if (c.magia === "material_armadilha" && op === 0) return pegou ? `${quem} fica Agarrado` : `${quem} escapou da garra`;
     return pegou ? `${quem} fica Caído` : `${quem} se manteve de pé`;
   }
-  if (c.teste && !pegou) return c.teste === "Tecnomagia" ? "O sensor continua normal" : c.testada === "Bloquear" ? `${quem} bloqueou` : c.testada === "Esquivar" ? `${quem} esquivou` : `${quem} resistiu`;
+  if (c.teste && !pegou) return m.golpe && c.fim?.dano ? `${quem} resistiu e sofre ${c.fim.dano}` : c.teste === "Tecnomagia" ? m.falha ?? "O sensor continua normal" : c.testada === "Bloquear" ? `${quem} bloqueou` : c.testada === "Esquivar" ? `${quem} esquivou` : `${quem} resistiu`;
   if (c.magia === ARRANQUE) return c.para ? `${quem} recebe o impacto` : `Avanço ${c.metros ?? 0} m`;
   if (c.magia === PROPULSAO) return `Salto ${c.metros ?? 0} m`;
   if (c.magia === ESFERAS) return `${c.esferas} esferas suspensas`;
@@ -127,14 +161,25 @@ export function fraseDe(c: Conjuracao): string {
   if (c.porta) return `A porta ${c.porta.abrir ? "abre" : "fecha"} sozinha`;
   if (c.magia === "sinaptica_sonda" && op === 0) return c.fim ? `${c.dispositivos.length} ${c.dispositivos.length === 1 ? "dispositivo" : "dispositivos"} em 15 m` : "Dispositivos em 15 m";
   if (m.cura) return `+${soma} PV`;
+  if (m.recupera) return `${quem} recupera ${soma} ${m.recupera.o}`;
+  if (m.quantidade) return m.quantidade.de === "pv" ? `${quem} recupera ${2 * (c.quantidade ?? 0)} PV` : `${quem} recebe ${c.quantidade ?? 0} de Mana temporária`;
   if (c.magia === "material_consertar") return `+${soma} ${c.emObjeto || op === 0 ? "PD" : "MIT"}`;
   if (c.emObjeto && m.noObjeto) return m.noObjeto.efeito;
   if (c.magia === TELECINESE && c.para) return `${quem} é deslocado ${c.metros ?? alcanceDoEmpurrao(c)} m`;
   if (c.para && m.sofre) {
     if (c.freio > 0 && alcanceDoEmpurrao(c) === 0 && op > 0) return `${quem} não sai do lugar`;
-    return `${quem} ${textoDe(m.sofre, op, { nivel: c.vertente })}`;
+    return `${quem} ${textoDe(m.sofre, op, { nivel: c.vertente })}${m.presenca && c.alvo ? ` ${c.alvo}` : ""}`;
   }
   return maiuscula(textoDe(m.efeito, op, { nivel: c.vertente }));
+}
+
+/** Falta alguém da mesma área testar: o dano espera. */
+export const esperaOsOutros = (c: Conjuracao, todas: readonly Conjuracao[]): boolean => !!c.grupo && todas.some((x) => x.grupo === c.grupo && x.id !== c.id && ["teste", "resposta", "liberar", "saida"].includes(faseDe(x)));
+/** A Troca só acontece quando todos os testes acabaram e ninguém resistiu. `null` = ainda falta. */
+export function trocou(c: Conjuracao, todas: readonly Conjuracao[]): boolean | null {
+  const deles = todas.filter((x) => x.grupo === c.id);
+  if (deles.some((x) => x.desfeita || x.cancelada)) return false;
+  return (c.atingidos?.length ?? 0) > deles.filter((x) => x.fim).length ? null : deles.every(funcionou);
 }
 
 // ── Leitura ─────────────────────────────────────────────────────────

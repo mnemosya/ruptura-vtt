@@ -16,8 +16,9 @@ function igual(oQue: string, veio: unknown, esperado: unknown) {
 const em = (x: number, y: number) => deMetros({ x, y });
 
 // catálogo
-const todas = Object.values(MAGIAS);
-igual("são 47 magias", todas.length, 47);
+/** A toxina na arma não se conjura: é o que a dose da Peçonha faz. */
+const todas = Object.values(MAGIAS).filter((m) => m.slug !== "biotica_toxina");
+igual("são 106 magias", todas.length, 106);
 igual("cada uma tem por onde ser usada", todas.filter((m) => !(vaiEmPessoa(m) || pedePainel(m) || m.uso === "movimento" || m.uso === "reacao")).map((m) => m.slug), []);
 igual("nenhum texto fica com marca por trocar", todas.flatMap((m) => [m.efeito, m.sofre, m.conte, ...(m.escolhas ?? []).map((e) => e.texto)].flat().filter((t): t is string => !!t).map((t) => textoDe(t, 0, { nivel: 2 })).filter((t) => /[{}]/.test(t))), []);
 igual("CD da Vertente: 6 + 2 × nível", [1, 2, 3, 5].map(cdDaVertente), [8, 10, 12, 16]);

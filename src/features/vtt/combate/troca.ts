@@ -141,10 +141,13 @@ export interface DanoAplicado {
   desfeito: boolean;
   podeDesfazer: boolean;
 }
-/** 1d4 que soma ou tira do dano do golpe. */
-export interface DadoExtra { nome: string; sinal: 1 | -1; mod: number; efeitoId: string | null }
+/** O que soma ou tira do dano do golpe: 1d4, se `n` e `lados` não disserem outra coisa. `mod` já vem com o sinal. */
+export interface DadoExtra { nome: string; sinal: 1 | -1; mod: number; efeitoId: string | null; lados?: number; n?: number }
+/** Um projétil que não vai em linha reta. */
+export interface Quique { ponto: { q: number; r: number }; por: "ricochete" | "cama" }
 /** `aberto`: passou no teste e ainda não disse para onde sai. */
 export interface Sobressalto { por: Lutador; dado: number; total: number; passou: boolean; aberto: boolean; destino: { q: number; r: number } | null }
+export interface Defletir { por: Lutador; dado: number; total: number }
 export interface AlvoDaTroca {
   workflowId: string;
   logId: string;
@@ -168,6 +171,11 @@ export interface AlvoDaTroca {
   /** Dados a mais ou a menos que as magias põem no dano. */
   extras: DadoExtra[];
   sobressalto: Sobressalto | null;
+  /** Alguém tentou desviar o projétil e não conseguiu. */
+  defletir: Defletir | null;
+  tipoDano: string | null;
+  /** A arma levava uma dose de Peçonha. */
+  toxina: boolean;
   aplicado: DanoAplicado | null;
   /** O golpe foi nela, e não em quem se protegia. */
   naCobertura: NaCobertura | null;
@@ -189,6 +197,7 @@ export interface Troca {
   corpoACorpo: boolean;
   /** Bala, flecha ou arma arremessada: o que o Prumo corrige. */
   projetil: boolean;
+  quique: Quique | null;
   dado: number;
   parcelas: Parcela[];
   total: number;
@@ -221,11 +230,28 @@ const ehRegiao = (v: unknown): v is BodyRegion => typeof v === "string" && REGIO
 
 export const extrasDe = (p: P): DadoExtra[] => (Array.isArray(p.extras) ? p.extras : []).flatMap((x) => {
   const e = (x ?? {}) as P, nome = txt(e, "nome");
-  return nome ? [{ nome, sinal: e.sinal === -1 ? -1 as const : 1 as const, mod: num(e, "mod") ?? 0, efeitoId: txt(e, "efeitoId") }] : [];
+  const n = num(e, "n"), lados = num(e, "lados");
+  return nome ? [{ nome, sinal: e.sinal === -1 ? -1 as const : 1 as const, mod: num(e, "mod") ?? 0, efeitoId: txt(e, "efeitoId"), ...(lados && lados > 1 ? { lados: Math.trunc(lados) } : {}), ...(n !== null ? { n: Math.max(0, Math.min(10, Math.trunc(n))) } : {}) }] : [];
 });
+/** Um por dado, na ordem dos extras. */
+export const dadosDosExtras = (extras: readonly DadoExtra[]): number[] => extras.flatMap((x) => Array.from({ length: x.n ?? 1 }, () => x.lados ?? 4));
+/** Quanto os extras mudam no dano, com as faces na ordem de `dadosDosExtras`. */
+export function somaDosExtras(extras: readonly DadoExtra[], faces: readonly number[]): number {
+  let i = 0;
+  return extras.reduce((t, x) => { const n = x.n ?? 1, soma = faces.slice(i, i + n).reduce((s, f) => s + f, 0); i += n; return t + x.sinal * soma + x.mod; }, 0);
+}
 function sobressaltoDe(v: unknown): Sobressalto | null {
   const p = (v ?? {}) as P, por = lutador(p.por), dado = num(p, "dado"), total = num(p, "total"), d = (p.destino ?? {}) as P, q = num(d, "q"), r = num(d, "r");
   return por && dado !== null && total !== null ? { por, dado, total, passou: p.passou === true, aberto: p.aberto === true, destino: q !== null && r !== null ? { q, r } : null } : null;
+}
+
+function defletirDe(v: unknown): Defletir | null {
+  const p = (v ?? {}) as P, por = lutador(p.por), dado = num(p, "dado"), total = num(p, "total");
+  return por && dado !== null && total !== null ? { por, dado, total } : null;
+}
+function quiqueDe(v: unknown): Quique | null {
+  const p = (v ?? {}) as P, d = (p.ponto ?? {}) as P, q = num(d, "q"), r = num(d, "r");
+  return q !== null && r !== null ? { ponto: { q, r }, por: p.por === "cama" ? "cama" : "ricochete" } : null;
 }
 
 /** Do passo mais novo para o mais velho: o estado do ataque é o do primeiro que existir. */
@@ -276,7 +302,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
       naCobertura, duas: p.duas === true, massivo, ferimento,
-      extras: extrasDe(p), sobressalto: sobressaltoDe(p.sobressalto),
+      extras: extrasDe(p), sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), toxina: !!p.toxina,
       aplicado: aplicado ? {
         final: num(p, "dano") ?? 0, mitigado: num(p, "mitigado") ?? 0,
         protecao: prot && num(prot, "antes") !== null ? { tipo: prot.tipo === "pd" ? "pd" : "mit", antes: num(prot, "antes")!, depois: num(prot, "depois") ?? 0 } : null,
@@ -286,6 +312,9 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
     },
   };
 }
+
+/** Feixe e magia não são projéteis. Ataques de antes desta marca seguem a regra antiga. */
+export const ehProjetil = (p: P): boolean => p.corpoACorpo !== true && (typeof p.projetil === "boolean" ? p.projetil : !!txt(p, "armaInstanceId"));
 
 /** As trocas desta cena, da mais nova para a mais velha. `logs` na ordem do registro: mais novo primeiro. */
 export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troca[] {
@@ -310,7 +339,7 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     const so = num(p, "dadoSobrecarga"), estado = p.sobrecarga;
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
-      atacante, arma: txt(p, "armaNome") ?? "Ataque", corpoACorpo: p.corpoACorpo === true, projetil: p.corpoACorpo !== true && !!txt(p, "armaInstanceId"), dado,
+      atacante, arma: txt(p, "armaNome") ?? "Ataque", corpoACorpo: p.corpoACorpo === true, projetil: ehProjetil(p), quique: quiqueDe(p.quique), dado,
       parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)], total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,

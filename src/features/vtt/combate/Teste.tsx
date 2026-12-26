@@ -3,17 +3,18 @@
 /** O pé do cartão que pede uma rolagem: o que entra na conta, o ajuste e o botão. */
 
 import { type ReactNode, useState } from "react";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, Sparkles } from "lucide-react";
 import type { Arsenal, AtributoId } from "./arsenal";
 import type { AcoesDoCartao, Bolso } from "./CartaoDeAcao";
 import { Passo, sinal } from "./FaixaDaTroca";
 import { BotaoDeRolar } from "./mao";
 import type { Participante } from "./modelo";
+import { type Chave, daMagia, parcelasDasChaves } from "./noAtaque";
 import { Custo } from "./pecas";
 import { type AcaoDaProva, PROVAS, ajustesDaProva } from "./prova";
 import type { Parcela } from "./troca";
 
-export interface Ajuste { cego?: boolean; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean }
+export interface Ajuste { cego?: boolean; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
 export const SEM_AJUSTE: Ajuste = { mod: 0, aberto: false, lista: false };
 export const conta = ({ saldo, livre }: Bolso, pa: number | null) => ({ pa: livre && pa !== null ? 0 : pa, falta: !livre && pa !== null && pa > saldo });
 
@@ -40,6 +41,14 @@ export function AjustesDaRolagem({ arsenal, aj, atributo, pericia, semAtributo, 
   );
 }
 export const Conta = ({ parcelas }: { parcelas: readonly Parcela[] }) => <span className="fm"><span> <b>1d10</b></span>{parcelas.map((x, i) => <span key={i}>{x.nome} <b>{sinal(x.valor)}</b></span>)}</span>;
+/** Só quem joga sabe se vale neste teste. */
+export const Chaves = ({ chaves, aj, onMudar }: { chaves: readonly Chave[]; aj: Ajuste; onMudar: (a: Ajuste) => void }) => chaves.map((c) => {
+  const on = !!aj.chaves?.includes(c.id);
+  return <Interruptor key={c.id} icone={<Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />} nome={c.nome} valor={sinal(c.parcela.valor)} on={on} testid={`combate-chave-${c.id}`} onClick={() => onMudar({ ...aj, chaves: on ? aj.chaves!.filter((x) => x !== c.id) : [...(aj.chaves ?? []).filter((x) => !(c.id.startsWith("enlace:") && x.startsWith("enlace:"))), c.id] })} />;
+});
+export const Interruptor = ({ icone, nome, valor, on, testid, onClick }: { icone: ReactNode; nome: string; valor?: string; on: boolean; testid?: string; onClick: () => void }) => (
+  <button type="button" className="u alv" aria-pressed={on} onClick={onClick} data-testid={testid}>{icone}{nome}{valor && <em>{valor}</em>}</button>
+);
 export const BotaoDeAjustar = ({ aj, onMudar }: { aj: Ajuste; onMudar: (a: Ajuste) => void }) => (
   <button type="button" className="u ajb" aria-label="Ajustar rolagem" aria-expanded={aj.aberto} onClick={() => onMudar({ ...aj, aberto: !aj.aberto, lista: false })} data-testid="combate-ajustar"><SlidersHorizontal size={20} strokeWidth={1.8} /></button>
 );
@@ -49,20 +58,23 @@ export const ajusteInicial = (acao: AcaoDaProva): Ajuste => (acao === "pericia" 
 
 /** Uma ação menor com teste. `aj` mora no cartão: ele muda de altura quando o ajuste abre. */
 export function Teste({ acao, quem, alvoId, pa = PROVAS[acao].pa, aj, onAjuste, bolso, acoes, onRolar }: {
-  acao: AcaoDaProva; quem: Participante; alvoId: string | null; pa?: number; aj: Ajuste; onAjuste: (a: Ajuste) => void; bolso: Bolso; acoes: AcoesDoCartao; /** Quando o caminho vem junto. */ onRolar?: (escolha: { atributoId: string; periciaId: string; ajuste: number }, forca: number) => void;
+  acao: AcaoDaProva; quem: Participante; alvoId: string | null; pa?: number; aj: Ajuste; onAjuste: (a: Ajuste) => void; bolso: Bolso; acoes: AcoesDoCartao; /** Quando o caminho vem junto. */ onRolar?: (escolha: { atributoId: string; periciaId: string; ajuste: number; chaves?: string[] }, forca: number) => void;
 }) {
   const { arsenal } = acoes, def = PROVAS[acao];
   if (!arsenal) return null;
   const atributo = arsenal.atributos.find((x) => x.id === (aj.atributo ?? def.atributo)), pericia = arsenal.pericias.find((x) => x.id === (aj.pericia ?? (acao === "pericia" ? "" : def.pericia)));
+  const chaves = acoes.chavesDe(pericia?.id ?? null);
   const parcelas: Parcela[] = [
     ...(atributo ? [{ nome: atributo.nome, valor: atributo.valor }] : []), ...(pericia ? [{ nome: pericia.nome, valor: pericia.valor }] : []),
     ...ajustesDaProva(quem.estado, alvoId ? acoes.estadoDe(alvoId) : null, { acao, pericia: pericia?.id ?? def.pericia, atributo: atributo?.id ?? def.atributo, quemId: quem.id, alvoId, rodada: acoes.rodada }).ajustes,
+    ...daMagia(acoes.efeitos, quem.id, pericia?.id ?? null), ...parcelasDasChaves(chaves, aj.chaves),
     ...(aj.mod ? [{ nome: "Ajuste", valor: aj.mod }] : []),
   ];
-  const escolha = { atributoId: atributo?.id ?? def.atributo, periciaId: pericia?.id ?? def.pericia, ajuste: aj.mod };
+  const escolha = { atributoId: atributo?.id ?? def.atributo, periciaId: pericia?.id ?? def.pericia, ajuste: aj.mod, ...(aj.chaves?.length ? { chaves: aj.chaves } : {}) };
   return (
     <>
       {aj.aberto && <AjustesDaRolagem arsenal={arsenal} aj={aj} atributo={atributo?.id} pericia={pericia?.id} onMudar={onAjuste} />}
+      <Chaves chaves={chaves} aj={aj} onMudar={onAjuste} />
       <div className="pf">
         <Conta parcelas={parcelas} />
         <span className="pfb">

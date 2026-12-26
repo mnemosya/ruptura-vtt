@@ -14,7 +14,9 @@ import { getCharacter, updateCharacterSheetPayload } from "@/lib/character/stora
 import { mutateUnlinkedSelectedTokenHud, readSelectedTokenHud, updateLinkedSelectedTokenCharacter } from "@/lib/vtt/hudStorage";
 import type { TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import { espelhoDaFicha, espelhoDoToken, golpeEmQuemCaiu, type Espelho } from "../combate/estado";
+import type { Efeito } from "../combate/efeitos";
 import { aplicarComando, receberDaFicha, type EstadoTrilha } from "../combate/modelo";
+import { blindar, extrasDeQuemSofre } from "../combate/noAtaque";
 import type { Lutador } from "../combate/troca";
 import { calcularDano } from "../painel/acoes/calculoDano";
 import { espelharNasFichas, gravar, recursosDaFicha, regras } from "./combateServidor";
@@ -22,7 +24,7 @@ import { trilhaDaCena } from "./trocaServidor";
 
 const NOMES: Record<string, string> = {
   agarrado: "Agarrado", atordoado: "Atordoado", caido: "Caído", cego: "Cego", contundido: "Contundido", envenenado: "Envenenado", imobilizado: "Imobilizado", inconsciente: "Inconsciente",
-  insaturado: "Insaturado", lento: "Lento", ofuscado: "Ofuscado", queimando: "Queimando", sangrando: "Sangrando",
+  insaturado: "Insaturado", lento: "Lento", ofuscado: "Ofuscado", queimando: "Queimando", sangrando: "Sangrando", saturado: "Saturado", surdo: "Surdo",
 };
 export const nomeDaCondicao = (slug: string): string => NOMES[slug] ?? slug;
 
@@ -30,6 +32,7 @@ export const nomeDaCondicao = (slug: string): string => NOMES[slug] ?? slug;
 export interface Volta {
   tokenId: string; pv?: number; tirar?: string; por?: { slug: string; name: string }; item?: { id: string; tipo: "pd" | "mit"; regiao?: string; valor: number }[];
   mudancas?: MudancaFicha[];
+  /** A Blindagem ou a Pele Escamada como estavam. */ efeitos?: { cena: string; lista: Efeito[] };
 }
 
 /** Muda a ficha do token por quem o controla, tentando de novo se ela mudou no meio. */
@@ -73,7 +76,7 @@ export async function condicao(campaignId: string, tokenId: string, slug: string
 }
 
 /** Tira ou devolve PV. `golpe`: passa pela proteção do Tronco. Em quem já caiu, dano avança o marcador. */
-export async function mudarPv(campaignId: string, l: Lutador, quanto: number, golpe: { rodada: number; tipoDano?: string; subtipoDano?: string } | null = null): Promise<{ volta: Volta | null; final: number }> {
+export async function mudarPv(campaignId: string, l: Lutador, quanto: number, golpe: { rodada: number; tipoDano?: string; subtipoDano?: string; cena?: string } | null = null): Promise<{ volta: Volta | null; final: number }> {
   if (!quanto) return { volta: null, final: 0 };
   const registro = l.characterId ? await getCharacter(l.characterId) : null;
   if (registro && registro.campaign_id === campaignId) {
@@ -83,10 +86,19 @@ export async function mudarPv(campaignId: string, l: Lutador, quanto: number, go
       await updateCharacterSheetPayload(registro.id, x.character);
       return { volta: { tokenId: l.tokenId, mudancas: mudancasDaFicha(antes, x.character) }, final: x.after - x.before };
     }
-    const calc = golpe ? await calcularDano(antes, { regiao: "tronco", tipoDano: golpe.tipoDano ?? "fisico", subtipoDano: golpe.subtipoDano ?? "contundente" }, -quanto, { cena: 1, rodada: golpe.rodada }) : { personagem: antes, danoFinal: -quanto };
+    let dano = -quanto;
+    const usados: Efeito[] = [];
+    if (golpe?.cena) {
+      const efeitos = (await trilhaDaCena(golpe.cena))?.efeitos ?? [], pele = extrasDeQuemSofre(efeitos, l.tokenId, { rodada: golpe.rodada, subtipo: golpe.subtipoDano ?? "contundente" }).find((x) => x.n === 0);
+      if (pele) { dano = Math.max(0, dano + pele.mod); usados.push(efeitos.find((e) => e.id === pele.efeitoId)!); }
+      const b = blindar(efeitos, l.tokenId, golpe.tipoDano ?? "fisico", dano);
+      if (b) { dano = b.resto; usados.push(b.efeito); }
+      if (usados.length) await gravar(golpe.cena, (e) => usados.reduce((x, q) => aplicarComando(x, q !== b?.efeito ? { t: "mudarEfeito", efeitoId: q.id, mudar: { usadoEm: x.rodada } } : q.pd! > b.segurou ? { t: "mudarEfeito", efeitoId: q.id, mudar: { pd: q.pd! - b.segurou } } : { t: "tirarEfeito", efeitoId: q.id }), e));
+    }
+    const calc = golpe ? await calcularDano(antes, { regiao: "tronco", tipoDano: golpe.tipoDano ?? "fisico", subtipoDano: golpe.subtipoDano ?? "contundente" }, dano, { cena: 1, rodada: golpe.rodada }) : { personagem: antes, danoFinal: -quanto };
     const x = applyGmDamage(calc.personagem, "pv", calc.danoFinal, agora), depois = golpeEmQuemCaiu(antes, x.character, "pv", calc.danoFinal);
     await updateCharacterSheetPayload(registro.id, depois);
-    return { volta: { tokenId: l.tokenId, mudancas: mudancasDaFicha(antes, depois) }, final: calc.danoFinal };
+    return { volta: { tokenId: l.tokenId, mudancas: mudancasDaFicha(antes, depois), ...(usados.length ? { efeitos: { cena: golpe!.cena!, lista: usados } } : {}) }, final: calc.danoFinal };
   }
   const hud = await readSelectedTokenHud(l.tokenId), pv = hud?.resources?.pv;
   if (!hud || !pv || typeof pv.atual !== "number") return { volta: null, final: Math.abs(quanto) };
@@ -101,6 +113,7 @@ export async function voltar(campaignId: string, l: Lutador, x: Volta): Promise<
   if (x.tirar) await condicao(campaignId, x.tokenId, x.tirar, false);
   if (x.por) await condicao(campaignId, x.tokenId, x.por.slug, true);
   if (x.pv) await mudarPv(campaignId, l, x.pv);
+  if (x.efeitos) await gravar(x.efeitos.cena, (e) => x.efeitos!.lista.reduce((y, efeito) => aplicarComando(y, { t: "porEfeito", efeito }), e));
 }
 
 // ── Espelho ─────────────────────────────────────────────────────────

@@ -374,6 +374,51 @@
 .cbt .gr .lg kbd { box-sizing: border-box; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #2c5165; border-radius: 3px; font: 700 10px / 1 var(--font-mono), monospace; color: #9fb8ca; }
 .cbt .gr .lg kbd:empty { visibility: hidden; }
 
+/* Ler a descrição: ao lado da lista, ou solta acima do atalho. */
+.cbt .lsw { position: absolute; right: 0; bottom: 56px; width: 368px; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.cbt .lsw.esq { flex-direction: row-reverse; }
+.cbt .lsw > * { pointer-events: auto; }
+.cbt.cbt-mesa .bs .lsw .men.gr { position: static; flex: none; }
+.cbt .gr .lg.lndo { background: #0c2431; }
+.cbt .men.lei { position: static; align-self: flex-start; flex: none; width: 360px; box-sizing: border-box; animation: cbt-le-en 140ms cubic-bezier(.23, 1, .32, 1); transform-origin: 0 24px; }
+.cbt .lsw.esq .men.lei { transform-origin: 100% 24px; }
+.cbt .men.lei > div { max-height: min(702px, calc(100cqh - 110px)); padding: 0; overflow: hidden; }
+.cbt .men.lei.lsolta { position: absolute; right: auto; bottom: 60px; z-index: 12; transform-origin: 50% 100%; }
+@keyframes cbt-le-en { from { opacity: 0; transform: scale(.98); } }
+.cbt .lh { display: flex; align-items: center; gap: 13px; padding: 15px 14px 14px 16px; flex: none; }
+.cbt .lh .li0 { display: grid; color: #35c7d8; }
+.cbt .lh .lt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.cbt .lh .lt b { font: 600 17px / 1.1 var(--font-corpo), sans-serif; color: #eaf6ff; }
+.cbt .lh .lt small { font: 500 12px / 1 var(--font-corpo), sans-serif; color: #8fb0c2; }
+.cbt .lh .lq { flex: none; }
+.cbt .lh .jf-mini { margin: -4px -4px -4px -6px; flex: none; }
+.cbt .lr { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 9px; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822; }
+.cbt .lr > * { flex: none; }
+.cbt .lr dl { margin: 0 0 4px; padding: 10px 0; display: grid; gap: 7px; box-shadow: inset 0 1px 0 #16364a, inset 0 -1px 0 #16364a; }
+.cbt .lr dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; }
+.cbt .lr dt { font: 500 13px / 1.35 var(--font-corpo), sans-serif; color: #8fb0c2; }
+.cbt .lr dd { margin: 0; font: 600 13px / 1.35 var(--font-corpo), sans-serif; color: #eaf6ff; }
+.cbt .lr p { margin: 0; font: 500 13.5px / 1.46 var(--font-corpo), sans-serif; color: #cfe0ea; text-wrap: pretty; white-space: pre-line; }
+.cbt .lr p.sb { color: #93adbd; }
+.cbt .lr p.li { position: relative; padding-left: 15px; }
+.cbt .lr p.li::before { content: ""; position: absolute; left: 1px; top: 7px; width: 5px; height: 5px; transform: rotate(45deg); background: #2f7f92; }
+.cbt .lr p b { display: block; font-weight: 600; color: #eaf6ff; }
+.cbt .ltb { width: 100%; border-collapse: collapse; font: 500 12.5px / 1.25 var(--font-corpo), sans-serif; color: #cfe0ea; font-variant-numeric: tabular-nums; }
+.cbt .ltb :is(td, th) { padding: 7px 10px 7px 0; text-align: left; vertical-align: baseline; font-weight: 500; }
+.cbt .ltb td { border-top: 1px solid #16364a; }
+.cbt .ltb th { padding-top: 0; vertical-align: bottom; font-size: 11.5px; color: #8fb0c2; }
+.cbt .ltb :is(td, th):last-child { padding-right: 0; }
+.cbt .lp { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 0 0 16px; height: 50px; box-shadow: inset 0 1px 0 #16364a; background: #0a1822; }
+.cbt .lp .lpa { font: 500 13px / 1 var(--font-corpo), sans-serif; color: #8fb0c2; }
+.cbt .lp .mi { display: flex; align-items: center; gap: 9px; margin: 1px 0 0 auto; height: 49px; padding: 0 14px; font: 600 12.5px / 1 var(--font-corpo), sans-serif; color: #cfe0ea; white-space: nowrap; transition: background 120ms, color 120ms; }
+.cbt .lp .mi svg { color: #35c7d8; flex: none; }
+.cbt .lp .mi:hover, .cbt .lp .mi:focus-visible { background: #0c2431; color: #eaf6ff; }
+.cbt .nms { display: flex; gap: 2px; }
+.cbt .nms .u { box-sizing: border-box; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid #2c5165; border-radius: 3px; font: 700 11px / 1 var(--font-mono), monospace; color: #9fb8ca; transition: background 120ms, color 120ms, border-color 120ms; }
+.cbt .nms .u:hover, .cbt .nms .u:focus-visible, .cbt .nms .u[aria-pressed="true"] { border-color: #00d4ff; background: #0c3a49; color: #eaf6ff; }
+.cbt .slt.lndo > .di2 { display: none; }
+.cbt .slt.lndo > .fb { background: #0c3a49; color: #eaf6ff; }
+
 .cbt .ats { display: flex; flex-direction: column; margin: 0 -16px; }
 .cbt .ats.rol { max-height: 512px; overflow-y: scroll; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822; }
 .cbt .ats.rol .atk { padding-right: 8px; }
@@ -752,3 +797,20 @@
 .cbt .ctz .tile.ja { background: #26190d; box-shadow: inset 0 0 0 1px rgba(255, 138, 31, .6); border-color: transparent; }
 .cbt .ctz .tile.ja svg { color: #ff9c42; }
 .cbt .mrw .vv.lg2 { width: 76px; line-height: 1.15; }
+
+/* Interruptor de linha inteira: rebater, metal, Assistente, Enlace. */
+.cbt .alv { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 12px; background: rgba(5, 16, 26, .6); box-shadow: inset 0 0 0 1px #1a3a4b; font: 600 13px/1 'Exo 2', sans-serif; color: #eaf6ff; transition: background 120ms, box-shadow 120ms }
+.cbt .alv svg { flex: none; color: #5fe6c6 }
+.cbt .alv em { margin-left: auto; font: 700 11px/1 var(--font-mono), monospace; font-style: normal; color: #5fe6c6 }
+.cbt .alv:hover, .cbt .alv[aria-pressed="true"] { background: #05212b; box-shadow: inset 0 0 0 1px #00d4ff }
+
+/* O rótulo colado na área em que todos testam. */
+.cbt .cha{position:absolute;z-index:7;transform:translate(-50%,-100%);pointer-events:auto;animation:cbt-cha 140ms cubic-bezier(.23,1,.32,1)}
+.cbt .cha.bx{transform:translate(-50%,0)}
+.cbt .cha.so{pointer-events:none}
+.cbt .chi{display:flex;align-items:center;gap:6px;min-height:54px;padding:6px 6px 6px 18px;background:#0b1c29;box-shadow:inset 0 0 0 1px #1a3a4b,0 14px 30px rgba(0,0,0,.6)}
+.cbt .cht{display:flex;align-items:center;gap:12px;margin-right:12px;font:600 14.5px/1 var(--font-corpo),sans-serif;color:#eaf6ff;white-space:nowrap}
+.cbt .cht em{font-style:normal}
+.cbt .cht b{padding-top:5px;font:600 24px/.75 var(--font-teko),sans-serif;letter-spacing:.01em;color:#8fb0c2}
+.cbt .chi .prim{width:auto;min-height:42px;padding:0 17px;font-size:11.5px;letter-spacing:.12em}
+@keyframes cbt-cha { from { opacity: 0; } }

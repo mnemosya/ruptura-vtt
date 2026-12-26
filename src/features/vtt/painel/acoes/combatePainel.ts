@@ -34,6 +34,12 @@ import { ehMassivo, ferimentosPossiveis, golpeEmQuemCaiu } from "../../combate/e
 import type { TableLogEntry } from "@/lib/table";
 import { addLog } from "@/lib/table/storage";
 import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
+import { comCondicao } from "../../acoes/corpoServidor";
+import { gravar } from "../../acoes/combateServidor";
+import { trilhaDaCena } from "../../acoes/trocaServidor";
+import type { Efeito } from "../../combate/efeitos";
+import { aplicarComando } from "../../combate/modelo";
+import { blindar } from "../../combate/noAtaque";
 import { calcularDano } from "./calculoDano";
 import { decisaoPendente } from "./decisaoDano";
 import { exigirNarradorPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
@@ -153,13 +159,20 @@ export async function aplicarDanoDoAtaqueAction(params: {
         return { ok: false, erro: "O personagem alvo está indisponível nesta campanha." };
       }
       const agoraIso = new Date().toISOString();
-      const calc = await calcularDano(normalizeCharacter(alvo.payload), p, dano, {
+      // A Blindagem gasta os próprios PD antes da armadura.
+      const cena = typeof p.sceneId === "string" ? p.sceneId : null, efeitosDaCena = cena && p.bloqueou !== true ? (await trilhaDaCena(cena).catch(() => null))?.efeitos ?? [] : [];
+      const blindagem = blindar(efeitosDaCena, typeof p.alvoTokenId === "string" ? p.alvoTokenId : "", typeof p.tipoDano === "string" ? p.tipoDano : null, dano);
+      const calc = await calcularDano(normalizeCharacter(alvo.payload), p, blindagem?.resto ?? dano, {
         cena: v.acesso.campaign.current_scene,
         rodada: (trilha as { rodada?: number } | null)?.rodada ?? Math.max(v.acesso.campaign.current_round, alvo.payload.current_round ?? 1),
       });
-      const { danoFinal, mitigado, resumoDefesa, armaduraNome, regiao, efeitoClasse } = calc;
+      const { danoFinal, armaduraNome, regiao, efeitoClasse } = calc, mitigado = calc.mitigado + (blindagem?.segurou ?? 0);
+      const resumoDefesa = [blindagem && `Blindagem ${blindagem.efeito.pd} → ${blindagem.efeito.pd! - blindagem.segurou} PD`, calc.resumoDefesa].filter(Boolean).join(" · ") || null;
       const golpe = applyGmDamage(calc.personagem, "pv", danoFinal, agoraIso), pvTemporario = calc.personagem.recursos_atuais?.pv_temporario ?? 0;
-      const resultado = { ...golpe, character: golpeEmQuemCaiu(calc.personagem, golpe.character, "pv", danoFinal) };
+      const raj = (p.rajadaElemental as { escolha?: number } | undefined)?.escolha, critico = typeof p.margem === "number" && p.margem >= 7;
+      // Ígnea no crítico queima; Gélida prende no chão. O Desfazer do dano leva a condição junto.
+      const marca = p.bloqueou === true ? null : raj === 0 && critico ? { slug: "queimando", nivel: 1 } : raj === 1 ? { slug: "agarrado", nivel: null } : null;
+      const aposGolpe = golpeEmQuemCaiu(calc.personagem, golpe.character, "pv", danoFinal), resultado = { ...golpe, character: marca ? comCondicao(aposGolpe, marca.slug, marca.nivel) : aposGolpe };
       const possiveis = p.bloqueou === true || !ehMassivo({ margem: typeof p.margem === "number" ? p.margem : null, final: danoFinal, pvAntes: golpe.before + pvTemporario }) ? null
         : ferimentosPossiveis(regiao, typeof p.subtipoDano === "string" ? p.subtipoDano : null);
       const ehPn = alvo.payload.metadados?.tipo_personagem === "pn";
@@ -188,12 +201,14 @@ export async function aplicarDanoDoAtaqueAction(params: {
         const pv = normalizeCharacter(alvo.payload).recursos_atuais?.pv ?? 0;
         return { ok: true, dados: { aplicadoAgora: false, pvAntes: pv, pvDepois: pv, alvoNome: alvo.name } };
       }
+      if (blindagem && cena) await gastarBlindagem(cena, blindagem.efeito, blindagem.efeito.pd! - blindagem.segurou);
       // O que mudou na ficha fica guardado só para o narrador (log "gm"), para o Desfazer.
       await addLog({
         campaignId: params.campaignId, characterId: alvoId, type: "attack_damage_snapshot", visibility: "gm",
         payload: { workflowId: typeof p.workflowId === "string" ? p.workflowId : entrada.id, alvoCharacterId: alvoId,
           pvAntes: resultado.before, pvDepois: resultado.after, protecao: calc.protecao,
-          mudancas: mudancasDaFicha(normalizeCharacter(alvo.payload), resultado.character) },
+          mudancas: mudancasDaFicha(normalizeCharacter(alvo.payload), resultado.character),
+          ...(blindagem ? { blindagem: { cena, efeito: blindagem.efeito, depois: blindagem.efeito.pd! - blindagem.segurou } } : {}) },
       }).catch(() => null);
       return { ok: true, dados: {
         aplicadoAgora: true, pvAntes: resultado.before, pvDepois: resultado.after, alvoNome: alvo.name, mitigado,
@@ -253,6 +268,11 @@ export async function avancarDanoAction(params: { campaignId: string; logId: str
   }
 }
 
+/** Sem PD, a Blindagem se desfaz. */
+async function gastarBlindagem(cena: string, efeito: Efeito, pd: number): Promise<void> {
+  await gravar(cena, (e) => aplicarComando(e, pd > 0 ? { t: "porEfeito", efeito: { ...efeito, pd } } : { t: "tirarEfeito", efeitoId: efeito.id })).catch(() => null);
+}
+
 /** Devolve o que o dano tirou (PV, proteção, Ímpeto) ou aplica de novo. Só o narrador. */
 export async function desfazerDanoAction(params: { campaignId: string; workflowId: string; sentido: "desfazer" | "refazer" }): Promise<ResultadoPainel> {
   const v = await exigirNarradorPainel(params.campaignId);
@@ -266,7 +286,7 @@ export async function desfazerDanoAction(params: { campaignId: string; workflowI
     if (error) throw new Error(error.message);
     const logs = (data ?? []) as TableLogEntry[];
     const aplicado = logs.find((l) => l.type === "attack_damage_applied");
-    const guardado = logs.find((l) => l.type === "attack_damage_snapshot" && l.visibility === "gm")?.payload as { alvoCharacterId?: string; mudancas?: MudancaFicha[] } | undefined;
+    const guardado = logs.find((l) => l.type === "attack_damage_snapshot" && l.visibility === "gm")?.payload as { alvoCharacterId?: string; mudancas?: MudancaFicha[]; blindagem?: { cena: string; efeito: Efeito; depois: number } } | undefined;
     if (!aplicado || !guardado?.alvoCharacterId || !guardado.mudancas) return { ok: false, erro: "Este dano não pode ser desfeito." };
     const desfeito = logs.find((l) => l.type === "attack_damage_undone")?.payload.desfeito === true;
     if (desfeito === (params.sentido === "desfazer")) return { ok: true };
@@ -278,6 +298,8 @@ export async function desfazerDanoAction(params: { campaignId: string; workflowI
       .eq("id", alvo.id).eq("updated_at", alvo.updated_at).select("id");
     if (erroGravar) throw new Error(erroGravar.message);
     if (!gravado?.length) return { ok: false, erro: "A ficha do alvo mudou agora. Tente de novo." };
+    const b = guardado.blindagem;
+    if (b) await gastarBlindagem(b.cena, b.efeito, params.sentido === "desfazer" ? b.efeito.pd! : b.depois);
     await addLog({
       campaignId: params.campaignId, characterId: aplicado.character_id ?? undefined, type: "attack_damage_undone", visibility: aplicado.visibility,
       payload: { workflowId: params.workflowId, desfeito: params.sentido === "desfazer" },

@@ -28,7 +28,9 @@
 
 import { gravar } from "../../acoes/combateServidor";
 import { aplicarComando } from "../../combate/modelo";
-import { extrasDe } from "../../combate/troca";
+import { EMBALO } from "../../combate/magias";
+import { PECONHA } from "../../combate/noAtaque";
+import { dadosDosExtras, extrasDe, somaDosExtras } from "../../combate/troca";
 import { distanciaTokens } from "./distanciaTokens";
 import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import { danoDosDisparos, efeitoDaRajada, perfilDaRajada } from "@/lib/character/rajada";
@@ -321,10 +323,10 @@ export async function resolverDanoAction(params: {
       bruto = fixo ?? rollDamageFormula(formula);
       ajuste = critico ? rollExtraMarginDie(formula) ?? 0 : fixoDaMargem;
     }
-    const extras = extrasDe(p), facesExtras = extras.map((_, i) => Math.trunc(params.extras?.[i] ?? 0));
-    if (facesExtras.some((d) => !(d >= 1 && d <= 4))) return { ok: false, erro: `Role ${extras.length}d4 de ${extras.map((x) => x.nome).join(" e ")} na mesa.` };
-    bruto = Math.max(0, bruto + extras.reduce((t, x, i) => t + x.sinal * facesExtras[i] + x.mod, 0));
-    const dano = Math.max(0, bruto + ajuste);
+    const extras = extrasDe(p), pedidos = dadosDosExtras(extras), facesExtras = pedidos.map((_, i) => Math.trunc(params.extras?.[i] ?? 0));
+    if (facesExtras.some((d, i) => !(d >= 1 && d <= pedidos[i]))) return { ok: false, erro: `Role ${pedidos.map((l) => `1d${l}`).join(" + ")} de ${extras.map((x) => x.nome).join(" e ")} na mesa.` };
+    const comExtras = bruto + somaDosExtras(extras, facesExtras), dano = Math.max(0, comExtras + ajuste);
+    bruto = Math.max(0, comExtras);
 
     const [atacante, trilha] = await Promise.all([
       txt(p, "atacanteCharacterId") ? getCharacterForCampaign(params.campaignId, txt(p, "atacanteCharacterId")!) : null,
@@ -335,7 +337,14 @@ export async function resolverDanoAction(params: {
     }
     // Uma vez por rodada: o Revestimento já deu o que tinha a dar.
     const usados = extras.flatMap((x) => (x.efeitoId ? [x.efeitoId] : [])), cena = txt(p, "sceneId");
-    if (usados.length && cena) await gravar(cena, (e) => usados.reduce((x, efeitoId) => aplicarComando(x, { t: "mudarEfeito", efeitoId, mudar: { usadoEm: x.rodada } }), e)).catch(() => null);
+    let toxina: { de: string; vertente: number } | null = null;
+    if (cena && (usados.length || txt(p, "armaInstanceId"))) await gravar(cena, (e) => {
+      // O Embalo e a dose na arma acabam quando o golpe acerta; o resto vale de novo na próxima rodada.
+      const x = usados.reduce((y, efeitoId) => aplicarComando(y, y.efeitos.some((q) => q.id === efeitoId && q.magia === EMBALO) ? { t: "tirarEfeito", efeitoId } : { t: "mudarEfeito", efeitoId, mudar: { usadoEm: y.rodada } }), e);
+      const dose = regiao ? x.efeitos.find((q) => q.magia === PECONHA && !!q.arma && q.arma.id === txt(p, "armaInstanceId") && q.em === txt(p, "actorTokenId")) : undefined;
+      toxina = dose ? { de: dose.de, vertente: dose.vertente } : null;
+      return dose ? aplicarComando(x, { t: "tirarEfeito", efeitoId: dose.id }) : x;
+    }).catch(() => null);
     const nova = await addLog({
       campaignId: params.campaignId,
       characterId: txt(p, "atacanteCharacterId") ?? undefined,
@@ -347,7 +356,7 @@ export async function resolverDanoAction(params: {
         ...(regiao ? { regiao, regiaoRotulo: BODY_REGION_LABELS[regiao] } : {}),
         danoBrutoRolado: bruto,
         dadosDano: facesDano,
-        ...(extras.length ? { dadosExtras: facesExtras } : {}),
+        ...(facesExtras.length ? { dadosExtras: facesExtras } : {}), ...(toxina ? { toxina } : {}),
         ajusteMargem: ajuste,
         dano,
         danoTipo: txt(p, "subtipoDano") ?? txt(p, "tipoDano"),

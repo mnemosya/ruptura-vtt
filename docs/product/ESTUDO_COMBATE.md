@@ -1,12 +1,12 @@
 # Estudo: o combate na mesa
 
-24/12/2026, com as magias de nível 1 em 25/12/2026. A primeira das quatro partes (PA, turnos nas laterais, cartão de recursos, menu no botão direito e deslocamento) foi para o VTT em 25/12/2026, no lugar do combate antigo e sem mudar o banco. O ataque foi em seguida, e depois as magias de nível 1. Por último, em 26/12/2026, cair em combate, condições e cobertura na conta, preparar turno e ações menores: as quatro partes estão na mesa.
+24/12/2026, com as magias de nível 1 e de nível 2 em 25/12/2026. A primeira das quatro partes (PA, turnos nas laterais, cartão de recursos, menu no botão direito e deslocamento) foi para o VTT em 25/12/2026, no lugar do combate antigo e sem mudar o banco. O ataque foi em seguida, e depois as magias de nível 1. Por último, em 26/12/2026, cair em combate, condições e cobertura na conta, preparar turno e ações menores: as quatro partes estão na mesa.
 
 Regras usadas, todas do livro 1.5: [21. Combate](https://app.notion.com/p/4310a136355281fcb479dc4d6f54bf7b), [11. Rolando os Dados](https://app.notion.com/p/4310a13635528164b0f9ce9c773f6746), [14. Dano, Proteção e Recuperação](https://app.notion.com/p/4310a136355281a384a5eec8b5dbe35b), [17. Conflitos Sociais](https://app.notion.com/p/4310a13635528142bd52e4259c2d951a), [18. Investigação](https://app.notion.com/p/4310a1363552811b8dc5e8d78d991e54), [06. Magia e Vertentes](https://app.notion.com/p/4310a136355281328f2bf0554d3d2e79), [23. Arsenal](https://app.notion.com/p/4310a13635528151b7b0ec84b7d59a5e) e [28. Farmácia e Vertinas](https://app.notion.com/p/4310a136355281378b4acdc4c701bdf5).
 
 O combate que já existe no VTT ficou fora do estudo, como a autora pediu.
 
-**Pranchetas:** [Combate na mesa](https://claude.ai/artifact/8HPP2V9koMKnVRwhNay1KP), com 103 telas clicáveis. A direção D foi escolhida e revista em 24/12/2026; A, B e C ficaram como estavam.
+**Pranchetas:** [Combate na mesa](https://claude.ai/artifact/8HPP2V9koMKnVRwhNay1KP), com 125 telas clicáveis. A direção D foi escolhida e revista em 24/12/2026; A, B e C ficaram como estavam.
 
 ## 1. A pergunta e a resposta curta
 
@@ -319,10 +319,63 @@ Como ficaram as que pediram algo novo:
 | Esferas de Impacto | Funcionam como uma arma. A conjuração dispara uma; as outras custam 1 PA cada, com o mesmo contador da Rajada. Um teste só por turno |
 | Barreira | Parede ou domo. O primeiro clique fixa a parede e o mouse gira. Barra passagem e visão, com a Durabilidade no menu |
 | Sonda | A Varredura mostra os dispositivos em 15 m, o que fazem e para onde mandam dados. Eles ficam clicáveis para as outras magias da Sináptica |
-| Arranque | Clicar em um inimigo termina o avanço ao lado dele, que esquiva ou bloqueia. Nos turnos seguintes custa 1 PA, sem Mana |
+| Arranque | Clicar em um inimigo termina o avanço ao lado dele, que esquiva ou bloqueia. Vale uma vez por rodada, em linha reta. Nas rodadas seguintes custa 1 PA, sem Mana |
+| Carga Muscular | Vale uma vez por rodada, depois de andar 2 m. O +1 e o +1d4 entram sozinhos no próximo ataque de Luta |
+| Modular Emoção | O alvo pode repetir o teste uma vez por rodada, se tiver sido ferido ou contrariado. O botão fica no cartão do efeito |
 | Revestimento | O menu da pessoa pergunta a arma e o tipo. Superfície é um botão do painel |
 | Armadilha | Fica no mapa até alguém pisar. O teste abre sozinho, e o narrador também pode ativar pelo menu dela |
 | Sobressalto | Se o teste passar, a pessoa escolhe para onde sair, até 3 m. Se ainda estiver ao alcance, a defesa segue |
+
+**Magias de nível 2** (telas MC1 a MC8, MD1 a MD8 e VU1 a VU6). No VTT desde 26/12/2026, sem commit, com a janela de descrição (telas LF1 a LF4).
+
+- Esporos, Estilhaçar e Barreira Giratória não têm escolhas: em vez do painel, um rótulo colado na área mostra quantos alvos ela pega e o botão Conjurar.
+- Peçonha, Absorver Energia, Replay, Memória de Forma e Muralha Mental estão prontas, mas ainda não foram testadas na tela. Ricochete, Embalo, Película e Enlace só passaram pelos testes de cálculo.
+- A granada de fumaça ainda não abre área no combate do VTT.
+- Se a defesa automática de um PN não chega ao banco, a mesa tenta de novo com o mesmo dado. Na terceira falha, o narrador escolhe a defesa.
+
+São 60 publicadas. 59 estão nas telas e funcionam ao clicar. Convocar é da [Trama](ESTUDO_TRAMA.md), porque chama um programa dentro da Malha. Tudo o que vale para as de nível 1 vale aqui. O que elas pediram a mais:
+
+| Magia | Na mesa |
+|---|---|
+| Hesitação | O narrador diz na mesa o que o PN vai fazer, a pessoa avisa e conjura no PN. Ele rola Vontade e, se falhar, o –2 entra sozinho no próximo teste dele |
+| Alvo que não serve | Clicar em alguém longe demais mantém a magia na mão, e o mapa mostra a distância e o alcance. O aviso some sozinho em menos de 3 segundos ou com um clique no vazio. Se a magia for só para aliados ou só para inimigos, ele diz isso. Vale também para as de nível 1 |
+| Escudo Instintivo, Absorver Energia | Aparecem depois da defesa e antes do dano, com o quanto tiram no botão |
+| Película, Pele Escamada, Blindagem | Entram sozinhas no dano. A conta mostra cada uma pelo nome |
+| Esporos, Barreira Giratória | Cada pessoa na área testa Resistir. Quem entra depois também testa, e o teste abre sozinho |
+| Rajada Elemental | Funciona como arma, com três tipos de dano. Na elétrica, uma chave soma 1d6 se o alvo porta metal ou está molhado |
+| Troca | Clicar em dois alvos, que podem ser o caixote. Só os inimigos testam Resistir, e um sucesso impede a troca |
+| Omissão | O menu do observador pergunta quem ele deixa de notar |
+| Transfusão, Transfusão de Mana | Menos e mais escolhem quanto passar, e o cartão mostra o que a pessoa recebe |
+| Parasita | Age sozinho no começo do turno do alvo, com o dano e a cura nos dois tokens |
+| Peçonha | As doses ficam no menu da própria pessoa: passar na arma ou pôr na comida. O próximo acerto abre o teste do alvo |
+| Arsenal | A forma escolhida vira uma arma na lista de ataques |
+| Ricochete | Uma chave no ataque, com o trajeto no mapa e menos e mais para mudar a parede. A cobertura é medida a partir dela |
+| Cama Elástica | O menu dela tem Impulso. Uma chave no ataque rebate o tiro, com –1 |
+| Enlace | Clicar em quem participa. Cada um marca um ponto, e usar o marcador de outra pessoa dá +1 |
+| Assistente, Compilação, Ecolocalização | O bônus é uma chave no cartão do teste, porque só a mesa sabe se o assunto é aquele |
+| Interceptar, Pacote, Replay, Último Ciclo | Aparecem quando um sistema do lugar é usado, e também ficam na lista |
+
+**Atenção às áreas.** Área não é tudo igual. Antes de desenhar ou levar uma magia ao VTT, ler no texto dela o que a parede faz. O livro 1.5 não tem regra geral; cada magia diz a sua, e algumas não dizem.
+
+| Como a área se comporta | Magias | O que o livro diz |
+|---|---|---|
+| **Espalha.** Os metros contam pelo caminho: passa pela porta aberta e abre do outro lado. Parede, janela e porta fechadas barram | Esporos, Colônia Sentinela, Germinar (Cobrir); e a granada de fumaça | Esporos "contorna cobertura parcial e atravessa pequenas frestas, mas não passa por barreiras sólidas". As outras três são decisão da autora (item 37 da seção 9) |
+| **Atravessa.** A parede não corta | Leitura Arcana, Ecolocalização, Varredura da Sonda | Leitura Arcana: até 1 metro de material sólido. Ecolocalização: reconhece compartimentos vazios e passagens ocultas. Sonda: decisão da autora |
+| **Para na parede,** em linha reta a partir do centro | Termografia, Estilhaçar | Termografia "não atravessa paredes". Estilhaçar é um cone de fragmentos |
+| **Para na parede,** por decisão da autora | Condensação, Ruído, Campo de Saturação, Desvio Espectral, Pulso Eletromagnético, Ressonância, Barreira Giratória | Nada sobre paredes |
+
+Alvo e desenho usam a mesma conta: quem aparece aceso é quem está dentro da área. Quando estas magias forem ao VTT, conferir também as de nível 1 que já estão lá.
+
+A lista de magias agora rola quando não cabe na tela, e o número do atalho virou uma teclinha com borda. A teclinha já está também no código do VTT.
+
+**Ler a descrição (opção B, escolhida pela autora).** Última fileira do canvas, telas LF1 a LF4.
+
+- **Mouse parado na lista dos três pontos.** Abre ao lado a janela com o texto completo do livro, o alcance, a área ou o alvo, a duração e a CD de quem conjura. Espera 400 ms na primeira vez; depois troca assim que o mouse para em outra linha. Passar rápido não abre nada. Vale também para o que falta PA ou Mana para usar, e para quem anda pelo teclado.
+- **O X e o rodapé aparecem sempre.** O rodapé tem a escolha do atalho de 1 a 6 e Enviar ao chat. Escolher um número ocupado troca as duas de lugar.
+- **Botão direito, na lista e no atalho.** Abre a mesma janela, fixa. X, Esc e clique fora também fecham.
+- **Esc cancela a magia ou o ataque que está sendo preparado,** onde quer que o foco esteja.
+- A opção A, um menu no botão direito, não foi escolhida (LE1 a LE5).
+- **No VTT.** Os atalhos hoje são automáticos; escolher o número pede guardar a ordem de cada personagem. Com o painel da direita aberto, a janela abre à esquerda da lista.
 
 **Números das telas.** Armas, magias e itens seguem o livro 1.5. São exemplos meus: os atributos, PV e proteção dos personagens, a Durabilidade do caixote e as CDs de investigação e de conversa.
 
@@ -414,6 +467,13 @@ As telas seguem os itens 15 a 19, menos o fim do turno, que ainda mostra Reabrir
 32. **Todas as magias de nível 1 ficam desenhadas antes de o combate ir para o VTT.**
 33. **Âncora e Fôlego ficam na Trama.**
 34. **O PN rola sozinho os testes que uma magia pede, como Lógica e Vontade.** O narrador confere e libera, como na defesa automática. Resistir continua parando nele.
+35. **Convocar fica na Trama**, com Âncora, Fôlego e Mergulho.
+36. **O anúncio acontece na mesa.** O jogo não para antes do dado para perguntar quem usa Hesitação: quem quer usar fala e conjura.
+
+### Decididas em 26/12/2026
+
+37. **Granada de fumaça, Colônia Sentinela e Germinar espalham como Esporos.** As outras áreas em que o livro não fala de paredes param nelas, em linha reta. A Varredura da Sonda atravessa.
+38. **O botão direito já abre a descrição,** e a janela do mouse parado também traz o atalho e Enviar ao chat.
 
 ### Falta decidir
 
@@ -437,7 +497,20 @@ As de número 1 e 5 são do combate. As outras são de conflito social e esperam
 - O capítulo 14 não diz se o Colapso vale para todo PN.
 - A ficha de Defletir Projétil não diz o que acontece quando o teste falha.
 - Há dois capítulos publicados com CDs diferentes para a Vertente: o da versão 1.2 diz 6 + nível, e o da 1.5 diz 6 + 2 × nível. As telas, a ficha, a Forja e o combate usam o da 1.5.
+- O último parágrafo da Barreira aparece duas vezes.
 - O impacto do Arranque causa 1 de dano a cada 10 metros, no máximo 2 com o avanço de 28 metros de Kestrel. Qualquer proteção de 2 ou mais anula tudo.
 - Modulação diz "Área afetada: 1 metro", sem dizer se é raio ou lado. As telas usam raio.
+- Interceptar traz Espelhar duas vezes, uma com 1 minuto e outra com 10. As telas usam 1 minuto.
+- O primeiro parágrafo do Replay aparece em duas versões.
+- O fim do Arsenal diz duas vezes que o equipamento se desfaz.
+
+**No catálogo de armas que o VTT lê:** está mais antigo que o livro 1.5. Das 34 armas comparadas pelo nome, 11 têm dano menor. As outras 44 não foram comparadas, porque o nome não bate.
+
+| Arma | Catálogo | Livro 1.5 |
+|---|---|---|
+| Pistola pesada, AS-10 Overdrive, SW-9 Ghostline | 1d8 | 1d10 |
+| Revólver, Pistola voltaica | 1d6 | 1d8 |
+| Carabina, AS-65 Runaway, SW-36 Crossfade, Carabina de feixe | 1d8 | 2d6 |
+| Espingarda, Incinerador | 2d6 | 2d8 |
 
 **No catálogo de itens do projeto, versão 1.2:** a Granada explosiva aparece com dois danos, 1d6 + 1d6 no resumo e 1d10 + 1d6 no texto. O livro 1.5 usa 1d10 contundente + 1d6 ígneo. Não conferi qual deles o VTT mostra hoje.

@@ -9,7 +9,7 @@ import { formatarMetros } from "../dominio/paredes";
 import { deMetros, emMetros, metrosEntre } from "./area";
 import type { Arsenal, Opcao } from "./arsenal";
 import { type Bolso, Linha, Moldura, conta } from "./CartaoDeAcao";
-import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, contorno, duracaoDe, noMapa, nomeDoEfeito } from "./efeitos";
+import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, contorno, duracaoDe, ehBarreira, lugarAgora, noMapa, nomeDoEfeito } from "./efeitos";
 import { segmentos } from "./Colapso";
 import type { Queda } from "./estado";
 import { IconeDaCondicao, IconeDaMagia, IconeDaOpcao } from "./icones";
@@ -18,7 +18,7 @@ import type { Mirada } from "./mira";
 
 type P = { x: number; y: number };
 type NaTela = (p: PontoAxial) => P | null;
-const AZUL = "#5cc8ff", LARANJA = "#ff9c42";
+const AZUL = "#5cc8ff", LARANJA = "#ff9c42", VERMELHO = "#ff6b7d", APAGADO = "#5b7d92";
 const DISPOSITIVO: Record<TipoDeDispositivo, LucideIcon> = { camera: Camera, terminal: Monitor, trava: LockKeyhole, luz: Lightbulb, runa: Hexagon };
 const TRACEJADAS = ["biotica_colonia_sentinela", "sinaptica_ruido", "material_armadilha"];
 const tituloDe = (e: Efeito) => (e.feito ? (e.escolha === 0 ? "Garra de 4 PD" : "Terreno difícil") : magiaDoCombate(e.magia)?.nome ?? "Magia");
@@ -34,14 +34,14 @@ function Area({ l, naTela, cor = AZUL, cheio = 0.1, linha = 1.8, dash }: { l: Lu
 
 export interface Marcado { efeitoId?: string; dispositivoId?: string }
 
-export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarDe, nomesDos, sinaisDe, quedaDe, rodada, mirando, mirada, escolhido, circulo, marcado, onMarcar, onDispositivo }: {
+export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarDe, nomesDos, sinaisDe, quedaDe, rodada, mirando, mirada, todos, escolhido, circulo, marcado, onMarcar, onDispositivo }: {
   efeitos: readonly Efeito[]; dispositivos: readonly Dispositivo[];
   /** Quem conjurou é desta pessoa. */ donoDe: (e: Efeito) => boolean;
   /** Este token está na tela de quem olha. */ ve: (id: string) => boolean;
   naTela: NaTela; lugarDe: (id: string) => { centro: PontoAxial; raio: number } | null; nomesDos: readonly string[]; rodada: number;
   /** Condições, Postura e turno preparado, por cima do token. */ sinaisDe: (id: string) => { chave: string; icone: ReactNode; nome: string }[]; quedaDe: (id: string) => Queda | null;
   /** Apontando uma magia: os marcadores saem do caminho, menos os dispositivos quando é um deles que se escolhe. */ mirando: "dispositivo" | "outro" | null;
-  mirada: Mirada | null; escolhido: string | null; /** Até onde dá para ir ou alcançar. */ circulo: { c: PontoAxial; metros: number } | null;
+  mirada: Mirada | null; /** Todos na área testam. */ todos?: boolean; escolhido: string | null; /** Até onde dá para ir ou alcançar. */ circulo: { c: PontoAxial; metros: number } | null;
   marcado: Marcado | null; onMarcar: (m: Marcado | null) => void; onDispositivo: (d: Dispositivo) => void;
 }) {
   const areas = noMapa(efeitos).filter((e) => e.magia !== "sinaptica_sonda" && (e.magia !== "sinaptica_marca" || donoDe(e)));
@@ -59,17 +59,20 @@ export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarD
     const q = naTela(dispositivos[i].c);
     return !!q && dispositivos.some((o, k) => { const v = k < i ? naTela(o.c) : null; return !!v && Math.abs(v.x - q.x) < 170 && Math.abs(v.y - q.y) < 26 && !apertado(k); });
   };
+  const auras = efeitos.flatMap((e) => { const l = e.em && ve(e.em) ? lugarAgora(e, (id) => lugarDe(id)?.centro ?? null) : null; return l && !e.lugar ? [{ id: e.id, l }] : []; });
   const termo = efeitos.filter((e) => e.magia === "energetica_termografia" && e.em && ve(e.em));
   return (
     <>
       <svg className="cbt-caminho" aria-hidden="true">
+        {auras.map(({ id, l }) => <Area key={id} l={l} naTela={naTela} cheio={0.07} dash="5 5" />)}
+        {[...areas.map((e) => e.lugar!), ...(mirada?.lugar ? [mirada.lugar] : [])].map((l, i) => { const a = l.forma === "ponto" && l.a && l.b ? [naTela(l.a), naTela(l.b)] : null; return a?.[0] && a[1] && <path key={i} d={`M${a[0].x} ${a[0].y}L${a[1].x} ${a[1].y}`} fill="none" stroke={AZUL} strokeWidth={1.8} strokeDasharray="2 7" strokeLinecap="round" />; })}
         {areas.map((e) => e.lugar!.forma !== "ponto" && (
-          <Area key={e.id} l={e.lugar!} naTela={naTela} cor={e.magia === BARREIRA ? "#cfe3ef" : AZUL} cheio={e.magia === BARREIRA ? (e.lugar!.forma === "domo" ? 0.1 : 0.62) : 0.1}
+          <Area key={e.id} l={e.lugar!} naTela={naTela} cor={ehBarreira(e) ? "#cfe3ef" : AZUL} cheio={ehBarreira(e) ? (e.lugar!.forma === "domo" ? 0.1 : 0.62) : 0.1}
             linha={e.lugar!.forma === "domo" ? 5 : 1.8} dash={TRACEJADAS.includes(e.magia) && !e.feito ? "5 5" : undefined} />
         ))}
         {termo.map((e) => { const l = lugarDe(e.em!); return l && <Area key={e.id} l={{ c: l.centro, forma: "circulo", tam: 4 }} naTela={naTela} cor={LARANJA} cheio={0.06} linha={1.6} dash="4 5" />; })}
         {circulo && <Area l={{ c: circulo.c, forma: "circulo", tam: circulo.metros }} naTela={naTela} cheio={0.03} linha={1.4} dash="4 6" />}
-        {mirada?.lugar && <Area l={mirada.lugar} naTela={naTela} cor={mirada.fora || mirada.ocupado ? LARANJA : AZUL} cheio={mirada.lugar.forma === "parede" ? 0.4 : 0.14} linha={2} />}
+        {mirada?.lugar && <Area l={mirada.lugar} naTela={naTela} cor={todos ? (mirada.fora ? APAGADO : VERMELHO) : mirada.fora || mirada.ocupado ? LARANJA : AZUL} cheio={mirada.lugar.forma === "parede" ? 0.4 : 0.14} linha={2} />}
       </svg>
       {areas.map((e) => pino(e.id, e.lugar!.c, <IconeDaMagia magia={e.magia} tam={16} traco={1.9} />, tituloDe(e), "mgp", marcado?.efeitoId === e.id, () => onMarcar(marcado?.efeitoId === e.id ? null : { efeitoId: e.id }), !!mirando))}
       {areas.map((e) => { const l = e.magia === "sinaptica_marca" ? lugarDe(e.de) : null; return l && etiqueta(`m${e.id}`, e.lugar!.c, 30, formatarMetros(metrosEntre(l.centro, e.lugar!.c)), "met"); })}
@@ -105,7 +108,7 @@ export function CartaoDoEfeito({ ancora, e, rodada, narrador, meu, perto, onPd, 
 }) {
   const m = magiaDoCombate(e.magia)!, op = m.escolhas?.[e.escolha], manda = narrador || meu;
   const sub = [e.magia === BARREIRA ? (e.lugar?.forma === "domo" ? "Domo" : "Parede") : e.feito ? "" : op?.nome, e.alvo, e.feito ? "" : duracaoDe(e, rodada)].filter(Boolean).join(" · ");
-  const texto = e.feito ? "" : e.magia === BARREIRA ? "Bloqueia passagem e linha de efeito. Dá cobertura a quem está atrás." : textoDe(op?.texto ?? m.efeito, e.escolha, { nivel: e.vertente });
+  const texto = e.feito ? "" : e.magia === BARREIRA ? "Bloqueia passagem e linha de efeito. Dá cobertura a quem está atrás." : textoDe(op?.texto ?? m.resumo ?? m.efeito, e.escolha, { nivel: e.vertente });
   const linhas = [
     ...(narrador && !e.feito && m.pisar?.[e.escolha] ? perto.map((t) => <Linha key={t.id} icone={<IconeDaMagia magia={e.magia} tam={18} traco={1.7} />} nome={`${t.nome} ativou`} sub={`Testa ${m.pisar![e.escolha]}`} pa={null} onClick={() => onAtivar(t.id)} />) : []),
     ...(manda && e.magia === "sinaptica_gatilho" ? [<Linha key="g" icone={<Zap size={18} strokeWidth={1.7} />} nome="A condição aconteceu" sub="O dispositivo executa a função" pa={null} onClick={onEncerrar} />] : []),

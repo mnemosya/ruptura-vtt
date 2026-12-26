@@ -268,6 +268,7 @@ export function normalizeCharacter(character: unknown, derived?: DerivedStats): 
     carteira,
     inventario,
     wishlist: Array.isArray(raw.wishlist) ? [...new Set(raw.wishlist.filter((slug): slug is string => typeof slug === "string" && slug.trim().length > 0))] : [],
+    ...(Array.isArray(raw.atalhos_combate) ? { atalhos_combate: raw.atalhos_combate.filter((x): x is string => typeof x === "string").slice(0, 6) } : {}),
     magias_aprendidas,
     escalpos_instalados,
     niveis_vertente,

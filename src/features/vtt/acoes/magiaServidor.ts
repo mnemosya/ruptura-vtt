@@ -13,7 +13,7 @@ import { lutadorDe, manda, mudarFicha, reacoesDe, trilhaDaCena, type Quem } from
 
 const nao = (erro: string): { ok: false; erro: string } => ({ ok: false, erro });
 
-function tirarMana(c: Character, mana: number, manaMax: number): { ficha: Character; mana: number; temporaria: number } | null {
+export function tirarMana(c: Character, mana: number, manaMax: number): { ficha: Character; mana: number; temporaria: number } | null {
   const r = c.recursos_atuais, tem = r?.mana ?? manaMax, extra = r?.mana_temporaria ?? 0;
   if (mana > tem + extra) return null;
   const temporaria = Math.min(extra, mana), normal = mana - temporaria;

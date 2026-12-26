@@ -8,12 +8,13 @@
 
 import { deMetros, emMetros, type PM } from "./area";
 import type { PontoAxial } from "../dominio/escalaMapa";
+import { noPoligono } from "./espalhar";
 import type { Janela } from "./modelo";
 import { BARREIRA, magiaDoCombate } from "./magias";
 
-export type FormaDoLugar = "circulo" | "quadrado" | "parede" | "domo" | "ponto";
-/** Um lugar do mapa. `tam`: raio, lado ou comprimento em metros. `a` e `b`: as pontas da parede. */
-export interface Lugar { c: PontoAxial; forma: FormaDoLugar; tam: number; a?: PontoAxial; b?: PontoAxial }
+export type FormaDoLugar = "circulo" | "quadrado" | "parede" | "domo" | "ponto" | "contorno";
+/** Um lugar do mapa. `tam`: raio, lado ou comprimento em metros. `a` e `b`: as pontas da parede. `pol`: o desenho de uma área que para na parede ou se espalha. */
+export interface Lugar { c: PontoAxial; forma: FormaDoLugar; tam: number; a?: PontoAxial; b?: PontoAxial; pol?: PontoAxial[] }
 export type TipoDeDispositivo = "camera" | "terminal" | "trava" | "luz" | "runa";
 /** O que a Varredura da Sonda mostrou, do jeito que estava. */
 export interface Dispositivo { id: string; tipo: TipoDeDispositivo; nome: string; estado: string; c: PontoAxial; sensor: boolean }
@@ -44,13 +45,15 @@ export interface Efeito {
   feito: boolean;
   /** O nome do dispositivo ou objeto. */
   alvo: string | null;
+  /** Omissão: quem deixou de ser notado. */
+  quem: string | null;
   dispositivos: Dispositivo[];
 }
 
-export type MudancaDeEfeito = Partial<Pick<Efeito, "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate">>;
+export type MudancaDeEfeito = Partial<Pick<Efeito, "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma">>;
 
 export function efeitoNovo(e: Pick<Efeito, "id" | "magia" | "de"> & Partial<Efeito>): Efeito {
-  return { escolha: 0, nivel: 1, vertente: 1, em: null, ate: null, texto: null, lugar: null, pd: null, pdMax: null, esferas: null, teste: null, arma: null, usadoEm: null, feito: false, alvo: null, dispositivos: [], ...e };
+  return { escolha: 0, nivel: 1, vertente: 1, em: null, ate: null, texto: null, lugar: null, pd: null, pdMax: null, esferas: null, teste: null, arma: null, usadoEm: null, feito: false, alvo: null, quem: null, dispositivos: [], ...e };
 }
 
 /** Quanto a magia dura, a contar de agora. */
@@ -69,6 +72,7 @@ export function duracaoDe(e: Efeito, rodada: number): string {
 /** "Túnel Atencional", "Revestimento ígneo", "Esferas de Impacto 3". */
 export function nomeDoEfeito(e: Efeito): string {
   const m = magiaDoCombate(e.magia), op = m?.escolhas?.[e.escolha]?.nome;
+  if (e.magia === "biotica_peconha" && e.arma) return `Toxina em ${e.arma.nome}`;
   return `${m?.nome ?? "Magia"}${e.esferas !== null ? ` ${e.esferas}` : op ? ` ${op.toLowerCase()}` : ""}`;
 }
 
@@ -98,6 +102,7 @@ export const noMapa = (efeitos: readonly Efeito[]) => efeitos.filter((e) => e.lu
 /** O contorno de um lugar, em metros. */
 export function contorno(l: Lugar): PM[] {
   const c = emMetros(l.c);
+  if (l.pol) return l.pol.map(emMetros);
   if (l.forma === "quadrado") { const h = l.tam / 2; return [{ x: c.x - h, y: c.y - h }, { x: c.x + h, y: c.y - h }, { x: c.x + h, y: c.y + h }, { x: c.x - h, y: c.y + h }]; }
   if (l.forma === "parede" && l.a && l.b) {
     const a = emMetros(l.a), b = emMetros(l.b), n = Math.hypot(b.x - a.x, b.y - a.y) || 1, w = { x: (-(b.y - a.y) / n) * 0.2, y: ((b.x - a.x) / n) * 0.2 };
@@ -109,8 +114,9 @@ export function contorno(l: Lugar): PM[] {
 
 export function dentroDoLugar(p: PontoAxial, l: Lugar): boolean {
   const q = emMetros(p), c = emMetros(l.c);
+  if (l.pol) return noPoligono(q, l.pol.map(emMetros));
   if (l.forma === "quadrado") return Math.abs(q.x - c.x) <= l.tam / 2 && Math.abs(q.y - c.y) <= l.tam / 2;
-  return l.forma !== "parede" && Math.hypot(q.x - c.x, q.y - c.y) <= l.tam;
+  return l.forma !== "parede" && l.forma !== "ponto" && Math.hypot(q.x - c.x, q.y - c.y) <= l.tam;
 }
 
 /** As linhas que a Barreira põe no mapa, para o movimento e a visão. */
@@ -120,6 +126,14 @@ export function linhasDaBarreira(l: Lugar): PontoAxial[] {
   return l.forma === "domo" ? [...pol, pol[0]] : [];
 }
 
+/** A Barreira, e o gelo ou as raízes que fecham uma passagem. */
+export const ehBarreira = (e: Efeito): boolean => !!e.lugar && (e.magia === BARREIRA || (e.lugar.forma === "parede" && (e.pd ?? 0) > 0));
+/** Onde a magia age agora: a aura acompanha quem conjurou. */
+export function lugarAgora(e: Efeito, centro: (id: string) => PontoAxial | null): Lugar | null {
+  const m = e.em && !e.lugar ? magiaDoCombate(e.magia) : null, c = m?.segue || m?.emVolta ? centro(e.em!) : null;
+  return c ? { c, forma: "circulo", tam: (m!.raio ?? 1) + 0.3 } : e.lugar;
+}
+
 // ── jsonb ⇄ ─────────────────────────────────────────────────────────
 
 type O = Record<string, unknown>;
@@ -127,14 +141,16 @@ const obj = (v: unknown): O | null => (typeof v === "object" && v !== null && !A
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const txt = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v.slice(0, 200) : null);
 const ponto = (v: unknown): PontoAxial | null => { const p = obj(v), q = num(p?.q), r = num(p?.r); return q !== null && r !== null ? { q, r } : null; };
-const FORMAS: readonly string[] = ["circulo", "quadrado", "parede", "domo", "ponto"], TIPOS: readonly string[] = ["camera", "terminal", "trava", "luz", "runa"];
+const FORMAS: readonly string[] = ["circulo", "quadrado", "parede", "domo", "ponto", "contorno"], TIPOS: readonly string[] = ["camera", "terminal", "trava", "luz", "runa"];
 
 export function lugarDeJson(v: unknown): Lugar | null {
   const l = obj(v), c = ponto(l?.c), tam = num(l?.tam);
   if (!l || !c || tam === null || tam < 0 || tam > 200 || !FORMAS.includes(l.forma as string)) return null;
   const a = ponto(l.a), b = ponto(l.b);
   if (l.forma === "parede" && (!a || !b)) return null;
-  return { c, forma: l.forma as FormaDoLugar, tam, ...(a && b ? { a, b } : {}) };
+  const pol = Array.isArray(l.pol) && l.pol.length <= 400 ? l.pol.flatMap((x) => ponto(x) ?? []) : [];
+  if (l.forma === "contorno" && pol.length < 3) return null;
+  return { c, forma: l.forma as FormaDoLugar, tam, ...(a && b ? { a, b } : {}), ...(l.forma === "contorno" ? { pol } : {}) };
 }
 export function dispositivosDeJson(v: unknown): Dispositivo[] {
   return (Array.isArray(v) ? v : []).slice(0, 60).flatMap((x) => {
@@ -151,6 +167,6 @@ export function efeitoDeJson(v: unknown): Efeito | null {
     ate: rodada !== null ? { rodada, janela: ate!.janela === "lentos" ? "lentos" : "rapidos" } : null, texto: txt(e.texto),
     lugar: lugarDeJson(e.lugar), pd: num(e.pd), pdMax: num(e.pdMax), esferas: num(e.esferas),
     teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
-    arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), dispositivos: dispositivosDeJson(e.dispositivos),
+    arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), quem: txt(e.quem), dispositivos: dispositivosDeJson(e.dispositivos),
   };
 }
