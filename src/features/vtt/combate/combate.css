@@ -125,8 +125,7 @@
 .cbt .trs.p .pr.fe .tsg { opacity: .45; }
 .cbt .trs.p .pr.fe:hover .tfc { filter: none; }
 .cbt .trs.p .tr .pr.ag .tpl { transform: none; }
-.cbt .trs.p .pr.ag { width: 132px; filter: drop-shadow(rgba(0, 212, 255, .55) 0 0 9px); }
-.cbt .trs.p .pr.ag .di2 { opacity: 1; background: #00d4ff; color: #04131c; box-shadow: none; }
+.cbt .trs.p .pr.ag { width: 132px; filter: drop-shadow(color-mix(in srgb, var(--l) 55%, transparent) 0 0 9px); }
 .cbt .trs.p .pr:hover .di2 { z-index: 41; }
 .cbt .pr .di2 { position: absolute; left: 50%; top: calc(100% + 9px); transform: translateX(-50%); z-index: 40; padding: 7px 10px 7px 11px; background: #0b1c29; box-shadow: #1c2b45 0 0 0 1px inset, #00d4ff 2px 0 0 inset, rgba(0, 0, 0, .55) 0 14px 34px; color: #eaf6ff; font: 600 10px / 1 var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .cbt .pr:hover .di2 { opacity: 1; }
