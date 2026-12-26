@@ -371,7 +371,7 @@ export function MesaDeCombate(p: {
       if (fim === "marcar") p.comandar({ t: "mudarEfeito", efeitoId: e.id, mudar: { usadoEm: trilha.rodada } });
     },
     onRepetir: (e) => { fechar(); void conj.repetir(e.id, emAcao.id); },
-    arsenal,
+    arsenal, leitura,
     onUsar: usar,
     onAtacar: (pedido, forca) => { fechar(); void tela.atacar({ ...pedido, atacanteTokenId: emAcao.id } satisfies PedidoDaTela, forca); },
     onPreferir: p.narrador && emAcao.lado === "pn" ? (defesa) => p.comandar({ t: "preferida", id: emAcao.id, defesa }) : undefined,

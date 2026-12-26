@@ -616,6 +616,13 @@ async function main(): Promise<void> {
         registrar("J9 (os três pontinhos fecham a descrição do atalho e abrem a lista)", (await janela.count()) === 0 && await lista().isVisible(), "");
         await lista().click({ button: "right" }); await janela.waitFor(); await t(j, "combate-magias-e-itens").click(); await j.waitForTimeout(400);
         registrar("J10 (com a lista aberta, os três pontinhos fecham tudo)", (await janela.count()) === 0 && !(await lista().isVisible()), "");
+        await abrirAlvo(j, "Vigia"); const opcao = nomeNoCartao(j, "Telecinese"); await opcao.click({ button: "right" }); await janela.waitFor(); await j.waitForTimeout(300); await foto("j11-cartao", j);
+        const cx = await cartao(j).boundingBox(), jx = await janela.boundingBox(), tela = j.viewportSize()!;
+        registrar("J11 (no cartão do alvo, o botão direito abre a descrição ao lado, inteira na tela)", /Telecinese/i.test(await janela.innerText()) && !!cx && !!jx && (jx.x >= cx.x + cx.width || jx.x + jx.width <= cx.x) && jx.x >= 0 && jx.y >= 0 && jx.x + jx.width <= tela.width && jx.y + jx.height <= tela.height, JSON.stringify({ cx, jx }));
+        await j.keyboard.press("Escape"); await j.waitForTimeout(250);
+        registrar("J12 (Esc fecha a descrição e o cartão fica)", (await janela.count()) === 0 && await opcao.isVisible(), "");
+        await j.keyboard.press("Escape"); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Barreira").click({ button: "right" }); await janela.waitFor(); await j.waitForTimeout(300); await foto("j13-proprio", j);
+        registrar("J13 (nas magias do próprio cartão também)", /Barreira/i.test(await janela.innerText()), "");
       }
     }
 

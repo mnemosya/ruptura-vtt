@@ -412,6 +412,7 @@
 .cbt .men.lei { position: static; align-self: flex-start; flex: none; width: 360px; box-sizing: border-box; animation: cbt-le-en 140ms cubic-bezier(.23, 1, .32, 1); transform-origin: 0 24px; }
 .cbt .lsw.esq .men.lei { transform-origin: 100% 24px; }
 .cbt .men.lei > div { max-height: min(702px, calc(100cqh - 110px)); padding: 0; overflow: hidden; }
+.cbt .men.lei.llado { position: absolute; right: auto; bottom: auto; z-index: 12; }
 .cbt .men.lei.lsolta { position: absolute; right: auto; bottom: 60px; z-index: 12; transform-origin: 50% 100%; }
 @keyframes cbt-le-en { from { opacity: 0; transform: scale(.98); } }
 .cbt .lh { display: flex; align-items: center; gap: 13px; padding: 15px 14px 14px 16px; flex: none; }
@@ -445,6 +446,8 @@
 .cbt .nms { display: flex; gap: 2px; }
 .cbt .nms .u { box-sizing: border-box; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid #2c5165; border-radius: 3px; font: 700 11px / 1 var(--font-mono), monospace; color: #9fb8ca; transition: background 120ms, color 120ms, border-color 120ms; }
 .cbt .nms .u:hover, .cbt .nms .u:focus-visible, .cbt .nms .u[aria-pressed="true"] { border-color: #00d4ff; background: #0c3a49; color: #eaf6ff; }
+.cbt .ctz .lg.lndo, .cbt .atw.lndo .atk { background: #0c2431; }
+.cbt .ctz .tile.lndo { background: #05212b; border-color: #00d4ff; color: #eaf6ff; }
 .cbt .slt.lndo > .di2 { display: none; }
 .cbt .slt.lndo > .fb { background: #0c3a49; color: #eaf6ff; }
 

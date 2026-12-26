@@ -2,7 +2,7 @@
 
 /**
  * A janela de leitura: o mouse parado numa linha da lista, ou o botão
- * direito na lista e nos atalhos. Daqui também se escolhe o atalho e se
+ * direito na lista, nos atalhos e nas opções do cartão de ação. Daqui também se escolhe o atalho e se
  * manda a descrição para o chat.
  */
 
@@ -66,8 +66,8 @@ export function useLerNaLista(temTexto: (o: Opcao) => boolean) {
   };
 }
 
-export function JanelaDaDescricao({ o, atalhos, leitura, solta, onFechar, ...toque }: {
-  o: Opcao; atalhos: readonly Opcao[]; leitura: Leitura; /** Acima do atalho, sem a lista. */ solta?: boolean; onFechar: () => void;
+export function JanelaDaDescricao({ o, atalhos, leitura, solta, aoLado, onFechar, ...toque }: {
+  o: Opcao; atalhos: readonly Opcao[]; leitura: Leitura; /** Acima do atalho, sem a lista. */ solta?: boolean; /** Ao lado do cartão de ação. */ aoLado?: boolean; onFechar: () => void;
   onPointerEnter?: () => void; onPointerLeave?: () => void;
 }) {
   const d = descricaoDe(o, leitura.catalogos), caixa = useRef<HTMLDivElement>(null);
@@ -81,10 +81,29 @@ export function JanelaDaDescricao({ o, atalhos, leitura, solta, onFechar, ...toq
     const x = pai.left + pai.width / 2 - el.offsetWidth / 2;
     setDesvio(Math.max(mesa.left + 12, Math.min(mesa.right - 12 - el.offsetWidth, x)) - x);
   }, [solta, o.chave]);
+  // Ao lado do cartão: do lado oposto ao que foi clicado, se couber, e sempre dentro da tela.
+  const [lugar, setLugar] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = caixa.current, cartao = el?.parentElement, palco = cartao?.offsetParent as HTMLElement | null | undefined;
+    if (!aoLado || !el || !cartao || !palco) return;
+    const por = () => {
+      const m = 8, w = el.offsetWidth, x0 = cartao.offsetLeft, dir = x0 + cartao.offsetWidth + m, esq = x0 - m - w;
+      const cabeDir = dir + w <= palco.clientWidth - m, cabeEsq = esq >= m, prefereEsq = cartao.classList.contains("e");
+      const x = (prefereEsq ? cabeEsq || !cabeDir : cabeEsq && !cabeDir) ? esq : dir;
+      const y = Math.max(m, Math.min(cartao.offsetTop, palco.clientHeight - 90 - el.offsetHeight));
+      const left = Math.max(m, Math.min(palco.clientWidth - m - w, x)) - x0 - cartao.clientLeft, top = y - cartao.offsetTop - cartao.clientTop;
+      setLugar((l) => (l?.left === left && l.top === top ? l : { left, top }));
+    };
+    por();
+    // O cartão se ajeita quando muda de altura; a janela acompanha.
+    const olho = new ResizeObserver(por), muda = new MutationObserver(por);
+    olho.observe(el); olho.observe(palco); muda.observe(cartao, { attributes: true, attributeFilter: ["style", "class"] });
+    return () => { olho.disconnect(); muda.disconnect(); };
+  }, [aoLado, o.chave]);
   if (!d) return null;
   const vaga = atalhos.findIndex((x) => x.chave === o.chave), ok = enviada === o.chave;
   return (
-    <div className={`men lei${solta ? " lsolta" : ""}`} ref={caixa} style={solta ? { left: `calc(50% - 180px + ${desvio}px)` } : undefined} role="dialog" aria-label={o.nome} data-testid="combate-descricao" {...toque}>
+    <div className={`men lei${solta ? " lsolta" : aoLado ? " llado" : ""}`} ref={caixa} style={solta ? { left: `calc(50% - 180px + ${desvio}px)` } : aoLado ? lugar ?? { visibility: "hidden" } : undefined} role="dialog" aria-label={o.nome} data-testid="combate-descricao" {...toque}>
       <div>
         <div className="lh">
           <span className="li0"><IconeDaOpcao o={o} tam={22} traco={1.7} /></span>
