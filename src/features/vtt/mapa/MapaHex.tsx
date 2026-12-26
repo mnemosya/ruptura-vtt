@@ -4632,6 +4632,8 @@ function Token({
         </text>
       )}
       </>)}
+      {/* Mouse em cima: um aro fino colado na borda, por fora (a moldura passa do disco). */}
+      <circle className="rv-token-aro-hover" r={token.estilo ? raio * 1.2 : raio + 2} fill="none" stroke="#00d4ff" strokeWidth={2} pointerEvents="none" aria-hidden="true" />
 
       {/* ── Orientação, setor traseiro e alça de rotação — DELIBERADAMENTE
           antes dos rótulos/indicadores abaixo (PV, condições, cadeado,
@@ -4687,6 +4689,8 @@ function Token({
         const anguloHaloGraus = (ang * 180) / Math.PI - 60;
 
         const corAlca = corGestoRotacao ?? "#00d4ff";
+        // Com o mouse em cima, arco e farpa acendem no ciano do aro.
+        const corFrente = corGestoRotacao ?? (estado.sobCursor ? "#00d4ff" : cor);
 
         return (
           <>
@@ -4699,7 +4703,7 @@ function Token({
                   transform={`rotate(${anguloHaloGraus})`}
                 />
                 <circle
-                  r={raioHalo} fill="none" stroke={corGestoRotacao ?? cor}
+                  r={raioHalo} fill="none" stroke={corFrente}
                   strokeWidth={estado.sobCursor ? 4.5 : 4}
                   opacity={estado.sobCursor ? 0.68 : 0.55}
                   strokeDasharray={dashHalo} strokeLinecap="round"
@@ -4717,7 +4721,7 @@ function Token({
               className="rv-token-orientacao"
               pointerEvents="none"
               d={`M${pontaX} ${pontaY} L${meioLocal.x + perpX} ${meioLocal.y + perpY} L${meioLocal.x - perpX} ${meioLocal.y - perpY} Z`}
-              fill={corGestoRotacao ?? cor} stroke="#0b141c" strokeWidth="1"
+              fill={corFrente} stroke="#0b141c" strokeWidth="1"
             />
 
             {/* ── Alça de rotação — todo token ÚNICO selecionado,
