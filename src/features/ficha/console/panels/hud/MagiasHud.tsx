@@ -587,7 +587,10 @@ export function MagiasHud(props: PropsMagiasHud) {
   const magiaComCusto = magiaAberta && opcao ? { ...magiaAberta, mana: custoEfetivo } : magiaAberta;
   const semMana = !!magiaAberta && custoEfetivo != null && custoEfetivo > mana.atual;
   const nomesEscolhidos = (magiaAberta?.escolhasConjuracao ?? []).map((e) => e.opcoes.find((o) => o.id === opcoesEscolhidas[e.id])?.nome).filter(Boolean);
-  const conjuravel = (m: MagiaHud) => !m.bloqueada && (m.mana == null || m.mana <= mana.atual) && (!m.escolha || opcao != null);
+  /* magia de custo escolhido: basta uma opção DELA caber na mana */
+  const conjuravel = (m: MagiaHud) => !m.bloqueada && (m.escolha
+    ? opcoesDeCusto(m.escolha, mana.atual).some((o) => o.mana <= mana.atual)
+    : m.mana == null || m.mana <= mana.atual);
   /* FICHA COMPACTA (celular): anel em cima, do tamanho que couber, e o
      grimório embaixo; a aba rola inteira, sem rolagem interna. */
   const R = C_ANEL - 50, C = C_ANEL;
