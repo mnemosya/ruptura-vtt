@@ -2931,16 +2931,6 @@ textarea.rv-pn-input.rv-pn-input {
 @media (prefers-reduced-motion: reduce) {
   .rv-console-carregando :is(.rc-dock-bar, .rc-dock-val) { animation: none; }
 }
-.rv-chat-notificacao { width: 310px; max-width: 100%; animation: rv-chat-notificacao-entrar .25s cubic-bezier(.2,.8,.2,1) both; }
-.rv-chat-notificacao > button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border: 0; border-left: 3px solid #00d4ff; background: rgba(6,18,28,.94); color: #cfeff4; text-align: left; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-.rv-chat-notificacao > button:hover { background: rgba(12,31,43,.98); }
-.rv-chat-notificacao > button:focus-visible { outline: 2px solid #00d4ff; outline-offset: 2px; }
-.rv-chat-notificacao-selo { flex: none; width: 46px; height: 46px; display: grid; place-items: center; background: #00d4ff; color: #06121c; font: 700 32px/1 var(--font-teko), Teko, sans-serif; clip-path: polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); }
-.rv-chat-notificacao-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.rv-chat-notificacao-texto strong { color: #cfeff4; font: 700 12px var(--font-oxanium), Oxanium, sans-serif; letter-spacing: .1em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rv-chat-notificacao-texto small { color: #7f95b3; font: 9px var(--font-mono), monospace; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@keyframes rv-chat-notificacao-entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .rv-chat-notificacao { animation: none; } }
 
 .rv-pn-chat .pn-classe-efeitos,
 .rv-pn-chat .pn-classe-comandos {
