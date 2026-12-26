@@ -409,13 +409,18 @@ export function MesaDeCombate(p: {
     return () => document.removeEventListener("keydown", tecla, true);
   }, [idEmAcao]);
 
-  // As ferramentas da mesa abrem coladas à direita do botão da barra.
+  // As ferramentas da mesa abrem alinhadas ao botão da barra, pela esquerda.
   const mesaEl = useRef<HTMLDivElement>(null);
   const { ferramentas } = p;
   useLayoutEffect(() => {
     const raiz = mesaEl.current?.closest<HTMLElement>(".rv-mesa"), botao = mesaEl.current?.querySelector("[data-ferramentas-do-turno]");
     if (!raiz || !botao || !ferramentas) return;
-    const medir = () => raiz.style.setProperty("--cbt-ferp-direita", `${raiz.getBoundingClientRect().right - botao.getBoundingClientRect().right}px`);
+    const medir = () => {
+      const r = raiz.getBoundingClientRect(), b = botao.getBoundingClientRect();
+      raiz.style.setProperty("--cbt-ferp-esquerda", `${b.left - r.left}px`);
+      // A barra sobe nas telas estreitas: a caixa fica sempre acima dela.
+      raiz.style.setProperty("--cbt-ferp-baixo", `${r.bottom - b.top + 10}px`);
+    };
     medir();
     const olho = new ResizeObserver(medir);
     olho.observe(raiz); olho.observe(botao.closest(".bs")!);

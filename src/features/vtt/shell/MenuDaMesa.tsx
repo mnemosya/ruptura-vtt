@@ -42,7 +42,7 @@ export interface PosicaoMenuMesa { left: number; top: number; acima?: boolean }
 export function posicaoAoLadoDe(el: HTMLElement | null): PosicaoMenuMesa {
   if (!el) return { left: 8, top: 8 };
   const b = el.getBoundingClientRect();
-  const barra = el.closest(".rv-ferramentas, .tm-tela .bs")?.getBoundingClientRect();
+  const barra = el.closest(".rv-ferramentas, .tm-tela .bs, .cbt .bs")?.getBoundingClientRect();
   if (barra && barra.width > barra.height * 2) {
     return {
       left: Math.max(8, Math.min(b.left + b.width / 2 - LARGURA_MENU / 2, window.innerWidth - LARGURA_MENU - 8)),

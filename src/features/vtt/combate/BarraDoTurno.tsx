@@ -7,7 +7,8 @@
  */
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronUp, Ellipsis, Menu, Pause, PencilRuler } from "lucide-react";
+import { ChevronUp, Ellipsis, Menu, Pause } from "lucide-react";
+import { FilledIcon } from "@/components/icons/FilledIcon";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Arsenal, type Opcao, atalhosDaBarra } from "./arsenal";
 import { JanelaDaDescricao, type Leitura, useLerNaLista } from "./JanelaDaDescricao";
@@ -36,7 +37,7 @@ function useAberto(antes?: (alvo: Element | null) => boolean) {
   return { aberto, setAberto, caixa };
 }
 
-function MagiasEItens({ arsenal, atalhos, leitura, onUsar }: { arsenal: Arsenal; atalhos: readonly Opcao[]; leitura: Leitura; onUsar: (o: Opcao) => void }) {
+function MagiasEItens({ arsenal, atalhos, leitura, onUsar, onAlternar }: { arsenal: Arsenal; atalhos: readonly Opcao[]; leitura: Leitura; onUsar: (o: Opcao) => void; /** Fecha a descrição aberta num atalho. */ onAlternar: () => void }) {
   const ler = useLerNaLista((o) => !!descricaoDe(o, leitura.catalogos)), { lida } = ler;
   const { aberto, setAberto, caixa } = useAberto((alvo) => { if (!lida?.fixa) return false; ler.fechar(); /* Num atalho, a lista sai junto: a descrição dele abriria por cima. */ return !alvo?.closest(".slt"); });
   const { fechar } = ler;
@@ -62,7 +63,7 @@ function MagiasEItens({ arsenal, atalhos, leitura, onUsar }: { arsenal: Arsenal;
   );
   return (
     <div className="cd" ref={caixa}>
-      <button type="button" className={`u fb${aberto ? " on" : ""}`} aria-label="Magias e itens" aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto((v) => !v)} data-testid="combate-magias-e-itens"><Ellipsis size={22} strokeWidth={2.2} /></button>
+      <button type="button" className={`u fb${aberto ? " on" : ""}`} aria-label="Magias e itens" aria-haspopup="menu" aria-expanded={aberto} onClick={() => { onAlternar(); setAberto((v) => !v); }} data-testid="combate-magias-e-itens"><Ellipsis size={22} strokeWidth={2.2} /></button>
       {!aberto && <span className="di2 ac">Magias e itens</span>}
       {aberto && (
         <div className={esquerda ? "lsw esq" : "lsw"} ref={lsw}><div className="men gr" role="menu" onPointerLeave={ler.sair}><div>
@@ -97,6 +98,10 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
   return (
     <div className="bs m d" role="group" aria-label={`Turno de ${p.nome}`} data-testid="combate-barra">
       <button type="button" className="u fb" aria-label="Menu da mesa" onClick={(e) => onMenu(e.currentTarget)} data-testid="combate-menu"><Menu size={24} strokeWidth={2} /></button>
+      <span className="cd" data-ferramentas-do-turno>
+        <button type="button" className={`u fb${ferramentas ? " on" : ""}`} aria-label="Ferramentas" aria-expanded={ferramentas} onClick={onFerramentas} data-testid="combate-ferramentas"><FilledIcon icon="noun_tools_8326791" size={24} /></button>
+        {!ferramentas && <span className="di2 ac">Ferramentas</span>}
+      </span>
       <span className="fs" />
       {narrador && (
         <>
@@ -168,7 +173,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
                 {lido === o && leitura && <JanelaDaDescricao o={o} atalhos={atalhos} leitura={leitura} solta onFechar={() => setLendo(false)} />}
               </div>
             ))}
-            {temMais && leitura && <MagiasEItens arsenal={arsenal} atalhos={atalhos} leitura={leitura} onUsar={onUsar} />}
+            {temMais && leitura && <MagiasEItens arsenal={arsenal} atalhos={atalhos} leitura={leitura} onUsar={onUsar} onAlternar={() => setLendo(false)} />}
           </div>
         </>
       )}
@@ -198,11 +203,6 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
           </div>
         </>
       )}
-      <span className="fs" />
-      <span className="cd" data-ferramentas-do-turno>
-        <button type="button" className={`u fb${ferramentas ? " on" : ""}`} aria-label="Ferramentas" aria-expanded={ferramentas} onClick={onFerramentas} data-testid="combate-ferramentas"><PencilRuler size={22} strokeWidth={1.8} /></button>
-        {!ferramentas && <span className="di2 ac">Ferramentas</span>}
-      </span>
     </div>
   );
 }

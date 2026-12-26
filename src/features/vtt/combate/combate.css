@@ -467,8 +467,8 @@
 /* A janela do narrador mora logo acima da barra de ferramentas, como na prancheta. */
 .cbt-janela { position: absolute; left: calc((100% - var(--rv-painel-aberto-ocupa, 0px)) / 2); bottom: 146px; width: 408px; max-width: calc(100% - 24px); transform: translateX(-50%); z-index: 47; }
 
-/* As ferramentas da mesa abrem coladas à direita do botão da barra do turno. */
-.rv-mesa[data-barra-do-turno] > .rv-ferramentas.rv-ferramentas { left: auto; right: var(--cbt-ferp-direita, 24px); transform: none; bottom: 84px; z-index: 19; height: auto; max-height: none; gap: 6px; padding: 8px; background: #0b1c29; box-shadow: inset 0 0 0 1px #1a3a4b, 0 18px 40px rgba(0, 0, 0, .6); animation: cbt-ctz 140ms cubic-bezier(.23, 1, .32, 1); }
+/* As ferramentas da mesa abrem alinhadas ao botão da barra do turno, pela esquerda. */
+.rv-mesa[data-barra-do-turno] > .rv-ferramentas.rv-ferramentas { left: var(--cbt-ferp-esquerda, 24px); right: auto; transform: none; bottom: var(--cbt-ferp-baixo, 84px); z-index: 19; height: auto; max-height: none; gap: 6px; padding: 8px; background: #0b1c29; box-shadow: inset 0 0 0 1px #1a3a4b, 0 18px 40px rgba(0, 0, 0, .6); animation: cbt-ctz 140ms cubic-bezier(.23, 1, .32, 1); }
 .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-ferr-btn.rv-ferr-btn { width: 46px; height: 46px; background: #0f2430; color: #b8d8e8; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
 .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-ferr-btn.rv-ferr-btn:hover { background: #0c3a49; color: #cfeff4; }
 .rv-mesa[data-barra-do-turno] > .rv-ferramentas .rv-ferr-btn.rv-ferr-btn[aria-pressed="true"] { background: #00d4ff; color: #06121c; }
