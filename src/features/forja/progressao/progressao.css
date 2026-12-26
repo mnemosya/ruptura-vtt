@@ -8,9 +8,8 @@
  * (tabela no topo de cada prancheta) e as fontes as variáveis da Forja
  * (o `next/font` não responde pelo nome "Oxanium").
  *
- * Tudo sob `.fj-pg` e com duas classes no seletor: o reset da Forja
- * (`.fj-root :where(...)`) tem o peso de uma classe e, empatado, zeraria
- * padding, fundo e fonte conforme a ordem dos arquivos.
+ * Tudo sob `.fj-pg` e com duas classes no seletor, para vencer as classes
+ * soltas de `forja.css` seja qual for a ordem dos arquivos.
  */
 
 /* ── Na Forja: a Progressão ocupa o palco abaixo da barra (sem menu, lateral nem doca) ── */

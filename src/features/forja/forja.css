@@ -62,13 +62,15 @@
 }
 
 /* Reset local: o protótipo dependia do preflight do Tailwind. Tudo em
-   `:where()` para não pesar na especificidade das regras abaixo. */
-.fj-root :where(*, *::before, *::after) { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
-.fj-root :where(button, input, textarea) { font: inherit; color: inherit; letter-spacing: inherit; background: transparent; }
-.fj-root :where(button) { cursor: pointer; text-align: inherit; }
-.fj-root :where(button:disabled) { cursor: default; }
-.fj-root :where(img, svg) { display: block; max-width: 100%; }
-.fj-root :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; }
+   `:where()`, inclusive a raiz, para o reset não ter peso nenhum: esta
+   folha entra na página mais de uma vez, e uma cópia que carregue depois
+   de `compendio.css` empataria com as classes do livro e as apagaria. */
+:where(.fj-root) :where(*, *::before, *::after) { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+:where(.fj-root) :where(button, input, textarea) { font: inherit; color: inherit; letter-spacing: inherit; background: transparent; }
+:where(.fj-root) :where(button) { cursor: pointer; text-align: inherit; }
+:where(.fj-root) :where(button:disabled) { cursor: default; }
+:where(.fj-root) :where(img, svg) { display: block; max-width: 100%; }
+:where(.fj-root) :where(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; }
 .fj-root :where(button):focus-visible { outline: 2px solid var(--fj-cy); outline-offset: 2px; }
 .fj-root :where(input, textarea)::placeholder { color: color-mix(in srgb, var(--fj-apagado) 85%, transparent); }
 
