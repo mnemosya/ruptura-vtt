@@ -70,7 +70,7 @@ export function MesaDeCombate(p: {
   ferramentas: boolean; onFerramentas: () => void; onMenu: (botao: HTMLElement) => void;
   comandar: (c: ComandoCombate) => void; pelaFicha: (enviar: (onde: { campaignId: string; sceneId: string }) => Promise<RespostaDoServidor>) => Promise<void>; voltarPara: (e: EstadoTrilha) => void;
   /** Abre a arma, magia ou item já escolhido; com alvo, marca o alvo antes. */ onUsar: (tokenId: string, o: Opcao, alvoId?: string) => void;
-  buscarCatalogos: (campaignId: string) => Promise<Catalogos | null>; onFocar: (id: string) => void; onMenuDoToken: (id: string, x: number, y: number) => void; onErro: (e: string) => void;
+  buscarCatalogos: (campaignId: string) => Promise<Catalogos | null>; onFocar: (id: string) => void; onAbrirFicha: (characterId: string) => void; onAquecerFicha: () => void; onMenuDoToken: (id: string, x: number, y: number) => void; onErro: (e: string) => void;
   canal: CanalDaTroca;
   naTela: (p: PontoAxial) => { x: number; y: number } | null; paraPonto: (x: number, y: number) => PontoAxial | null;
   lugarDe: (id: string) => { centro: PontoAxial; raio: number } | null; metrosAte: (id: string, p: PontoAxial) => number;
@@ -697,7 +697,8 @@ export function MesaDeCombate(p: {
         <LinhaDaRodada trilha={trilha} narrador={p.narrador} onAvancar={avancar} onVoltar={voltar} />
         <ColunasDeTurno trilha={trilha} tokenPorId={p.tokenPorId} onFocar={p.onFocar} onMenu={p.onMenuDoToken} />
         {token && recursos.dados && <CartaoDeRecursos token={token} dados={recursos.dados} corpo={corpoDe(token.id)} etiquetas={etiquetasEm(token.id)} onTirarEtiqueta={(e) => { if (e.tira) p.comandar(e.tira); }}
-          onSegmento={(seg) => p.pelaFicha((onde) => mudarColapsoAction({ ...onde, tokenId: token.id, mudar: { seg } }))} onTirarFerimento={(tirar) => p.pelaFicha((onde) => ferimentoAction({ ...onde, tokenId: token.id, tirar }))} efeitos={emQuem(trilha.efeitos, token.id)} rodada={trilha.rodada} onEncerrar={(e) => p.comandar({ t: "tirarEfeito", efeitoId: e.id })} onMudar={recursos.mudar} />}
+          onSegmento={(seg) => p.pelaFicha((onde) => mudarColapsoAction({ ...onde, tokenId: token.id, mudar: { seg } }))} onTirarFerimento={(tirar) => p.pelaFicha((onde) => ferimentoAction({ ...onde, tokenId: token.id, tirar }))} efeitos={emQuem(trilha.efeitos, token.id)} rodada={trilha.rodada} onEncerrar={(e) => p.comandar({ t: "tirarEfeito", efeitoId: e.id })} onMudar={recursos.mudar}
+          onAbrirFicha={token.characterId && token.podeControlar ? () => p.onAbrirFicha(token.characterId!) : undefined} onAquecerFicha={p.onAquecerFicha} />}
         {emAcao && (
           <BarraDoTurno trilha={trilha} p={emAcao} token={token} narrador={p.narrador} arsenal={arsenal} leitura={leitura}
             ferramentas={p.ferramentas} onComando={p.comandar} onUsar={(o) => usar(o)} escolhida={armado?.magia?.chave ?? feitico?.o.chave ?? comArma ?? (alvoAberto ? arma : null)} onMenu={p.onMenu} onFerramentas={p.onFerramentas} />

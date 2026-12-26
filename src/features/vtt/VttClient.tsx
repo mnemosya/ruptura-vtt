@@ -6220,6 +6220,13 @@ export function VttClient({
     setMenuContextual(info);
   }, [fluxoToken, tokenPorId, consoleDaMesa, relerLanternas]);
 
+  function abrirFichaDoPersonagem(characterId: string) {
+    if (consoleDaMesa) { consoleDaMesa.abrir(characterId); return; }
+    // Fora da casca da campanha não há Console por cima — sobra o link
+    // direto, que é o que `AbrirFicha` também faz nesse caso.
+    window.location.href = `/ficha?campaignId=${campaignId}&characterId=${characterId}`;
+  }
+
   /** O jogador muda uma luz que é dele: aparece na hora, e volta se o servidor recusar. Devolve o erro. */
   async function mudarMinhaLuz(mudar: (l: LuzDaCena) => LuzDaCena, gravar: () => ReturnType<typeof usarLanternaAction>): Promise<string | null> {
     const sceneId = estadoCena?.cena.id, a = atmosferaRef.current, nova = { ...a, luz: mudar(a.luz) };
@@ -6447,13 +6454,7 @@ export function VttClient({
     const itemFicha: ItemMenuContextual[] = t.characterId && t.podeControlar
       ? [{
           id: "ficha", rotulo: "Abrir ficha", icone: <ScrollText size={14} />,
-          onSelecionar: () => {
-            if (consoleDaMesa) { consoleDaMesa.abrir(t.characterId!); return; }
-            // Fora da casca da campanha não há Console por cima —
-            // sobra o link direto, que é o que `AbrirFicha` também faz
-            // nesse caso.
-            window.location.href = `/ficha?campaignId=${campaignId}&characterId=${t.characterId}`;
-          },
+          onSelecionar: () => abrirFichaDoPersonagem(t.characterId!),
         }]
       : [];
 
@@ -8823,6 +8824,7 @@ export function VttClient({
               if (alvoId && !targets.meus.includes(alvoId)) void targets.alternar(alvoId);
               if (t?.characterId) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: id, categoria: o.categoria, opcaoId: o.opcaoId });
             }}
+            onAbrirFicha={abrirFichaDoPersonagem} onAquecerFicha={() => consoleDaMesa?.aquecer()}
             onFocar={focarToken} onMenuDoToken={(id, clientX, clientY) => { const t = tokenPorId.get(id); if (t) setMenuContextual({ clientX, clientY, tokenId: id, hex: t.pos }); }} onErro={setErroAcao}
             naTela={(p) => mundoParaTela(axialParaMundo(p, TAM))} paraPonto={paraHex} lugarDe={lugarDoToken} metrosAte={metrosDoToken}
             planejar={planejarNoCombate} mover={(id, c, forma) => onSoltarToken(id, c.rota, c.offset, undefined, c.trajeto, forma)}

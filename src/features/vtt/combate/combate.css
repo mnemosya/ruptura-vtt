@@ -335,6 +335,20 @@
 .cbt .cr { z-index: 6; }
 .cbt .ra .ros > span { background: 50% 20% / cover no-repeat #0d1a24; }
 .cbt .ra .ch.so { pointer-events: auto; }
+
+/* Retrato e nome são um botão só: abre a ficha. O botão não tem caixa
+   própria; quem recebe o clique é o ::before (o retrato, até onde a barra
+   de PV começa) e o nome. */
+.cbt .ra .qm::before { content: ""; position: absolute; left: 0; top: 0; width: 142px; height: 132px; }
+.cbt .ra .qm .no { width: auto; max-width: 150px; padding-bottom: 3px; background: linear-gradient(#00d4ff, #00d4ff) 0 100% / 0 1px no-repeat; transition: color 140ms, background-size 200ms cubic-bezier(.23, 1, .32, 1); }
+.cbt .ra .qm .ros > span { transform-origin: 0 0; transition: transform 220ms cubic-bezier(.23, 1, .32, 1), filter 160ms; }
+@media (hover: hover) {
+  .cbt .ra .qm:hover .no { color: #9beaff; background-size: 100% 1px; }
+  .cbt .ra .qm:hover .ros > span { transform: scale(1.05); filter: brightness(1.18); }
+}
+.cbt .ra .qm:focus-visible { outline: none; }
+.cbt .ra .qm:focus-visible .no { color: #9beaff; outline: #00d4ff solid 2px; outline-offset: 2px; }
+.cbt .ra .qm:focus-visible .ros > span { transform: scale(1.05); filter: brightness(1.18); }
 .rv-palco:has(.cbt .ra) > .rv-contexto { visibility: hidden; }
 
 /* O cartão de ação nasce do ponto clicado. */

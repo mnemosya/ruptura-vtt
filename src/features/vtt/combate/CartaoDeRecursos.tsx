@@ -107,7 +107,8 @@ function Numero({ id, atual, max, editavel, onMudar }: { id: HudResourceId; atua
   );
 }
 
-export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtiqueta, efeitos, rodada, onSegmento, onTirarFerimento, onEncerrar, onMudar }: {
+export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtiqueta, efeitos, rodada, onSegmento, onTirarFerimento, onEncerrar, onMudar, onAbrirFicha, onAquecerFicha }: {
+  /** Sem ela, o retrato e o nome são só leitura. */ onAbrirFicha?: () => void; onAquecerFicha?: () => void;
   corpo: EstadoDoCorpo | null; /** Turno preparado, Postura, Oculto, Mira… */ etiquetas: readonly Etiqueta[]; onTirarEtiqueta: (e: Etiqueta) => void; onSegmento: (seg: number) => void; onTirarFerimento: (id: string) => void;
   token: TokenApresentacao; dados: SelectedTokenHudData; /** Magias que valem nele. */ efeitos: readonly Efeito[]; rodada: number; onEncerrar: (e: Efeito) => void; onMudar: (m: HudMutationInput) => void;
 }) {
@@ -126,15 +127,22 @@ export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtique
       : <div className={`z ${id}`}><span className="f">{barra}</span>{numero}</div>;
   };
   const queda = corpo?.queda ?? null, ferimentos = corpo?.ferimentos ?? [];
-  const ativas = (c?.condicoes_ativas ?? []).filter((x) => x.ativa !== false);
-  return (
-    <div className={`cr ra so${queda ? " caiu" : ""}`} role="group" aria-label={`Recursos de ${token.nome}`} data-testid="combate-recursos" style={estiloVar({ "--k": corDoLado(token.lado) })}>
-      {recurso("pv")}
+  const quem = (
+    <>
       <span className={token.retrato ? "ros" : "ros x"}>
         <span style={token.retrato ? fundo(token.retrato) : undefined} />
         {!token.retrato && <b>{token.sigla}</b>}
       </span>
       <b className="no">{token.nome}</b>
+    </>
+  );
+  const ativas = (c?.condicoes_ativas ?? []).filter((x) => x.ativa !== false);
+  return (
+    <div className={`cr ra so${queda ? " caiu" : ""}`} role="group" aria-label={`Recursos de ${token.nome}`} data-testid="combate-recursos" style={estiloVar({ "--k": corDoLado(token.lado) })}>
+      {recurso("pv")}
+      {onAbrirFicha
+        ? <button type="button" className="u qm" aria-label={`Abrir a ficha de ${token.nome}`} data-testid="combate-abrir-ficha" onPointerEnter={onAquecerFicha} onFocus={onAquecerFicha} onClick={onAbrirFicha}>{quem}</button>
+        : quem}
       <div className="dz">{recurso("pe")}{recurso("mana")}</div>
       {c && (
         <div className="z sob" aria-label={`Sobrecarga: ${usada} de ${limite}`}>
