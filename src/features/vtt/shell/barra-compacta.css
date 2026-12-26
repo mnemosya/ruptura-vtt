@@ -151,12 +151,9 @@
 .rv-ferr-tecla { position: absolute; right: 3px; bottom: 2px; color: #7f95b3; font: 700 9px var(--font-mono),monospace; line-height: 1; pointer-events: none; }
 .rv-ferr-btn[aria-pressed="true"] .rv-ferr-tecla { color: #06121c; }
 
-/* No HTML a navegação ocupa o topo direito mesmo recolhida. Conservamos
-   as cinco abas reais e o mesmo estado/teclado; só a disposição muda. */
+/* Recolhido, o painel é só o botão de expandir no topo direito. */
 :root[data-tema="forja"] .rv-mesa .rv-painel[data-aberto="false"] { right: 8px; top: 8px; background: transparent; }
 :root[data-tema="forja"] .rv-mesa .rv-painel[data-aberto="false"] .rv-painel-abas { flex-direction: row; gap: 4px; width: auto; padding: 0; border: 0; background: transparent; }
-.rv-painel[data-aberto="false"] .rv-aba-sep,.rv-painel[data-aberto="false"] .rv-aba-fim { display: none; }
-.rv-painel[data-aberto="false"] .rv-aba--expandir { order: 9; margin-left: 8px; }
 :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba { width: 36px; min-width: 36px; height: 36px; flex: none; gap: 0; border: 0; border-radius: 0 !important; corner-shape: round !important; background: rgba(12,31,43,.85); color: #7f95b3; }
 :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba:hover { background: rgba(0,212,255,.16); color: #cfeff4; }
 :root[data-tema="forja"] .rv-mesa .rv-painel .rv-aba.rv-aba[aria-selected="true"] { width: auto; padding: 0 10px; color: #06121c; background: #00d4ff; }

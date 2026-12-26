@@ -203,15 +203,13 @@ export function PainelVtt({
   const idPainelDe = useCallback((aba: AbaId) => `${idBase}-painel-${aba}`, [idBase]);
 
   /**
-   * Devolve o foco à ABA ativa. É pra onde o teclado tem que voltar
-   * depois de recolher/fechar: o botão de recolher some junto com o
-   * painel aberto, e a aba ativa continua visível na faixa recolhida —
-   * ela é, literalmente, o botão que reabre o painel. Sem isto o foco
-   * cairia no `<body>` e a navegação por teclado recomeçaria do zero.
+   * Devolve o foco à ABA ativa ou, recolhido, ao botão de expandir, o
+   * único que sobra. Sem isto o foco cairia no `<body>` e a navegação
+   * por teclado recomeçaria do zero.
    */
   const focarAbaAtiva = useCallback((aba: AbaId) => {
     requestAnimationFrame(() => {
-      asideRef.current?.querySelector<HTMLElement>(`#rv-aba-${aba}`)?.focus();
+      asideRef.current?.querySelector<HTMLElement>(`#rv-aba-${aba}, .rv-aba--expandir`)?.focus();
     });
   }, []);
 
