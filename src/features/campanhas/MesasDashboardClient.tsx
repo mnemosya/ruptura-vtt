@@ -30,7 +30,7 @@ import type { Campaign } from "@/lib/table";
 import type { OnlineSession } from "@/lib/campaign/onlineSessionActions";
 import { usePushToast } from "./global/GlobalShell";
 import { usePresence } from "@/hooks/usePresence";
-import { capaDaCampanha, nomeDaRegiao, relativeTime } from "./global/parts";
+import { arteDaCampanha, capaDaCampanha, nomeDaRegiao, relativeTime } from "./global/parts";
 import { RANKINGS_V12, REGIOES_V12, type RankingV12, type RegiaoIdV12 } from "@/lib/rulesetV12";
 import { textoDeParticipantes } from "./global/participantes";
 import { AlertTriangle, RotateCw, Search, Spinner, X } from "@/components/icons/icons";
@@ -138,8 +138,6 @@ export default function MesasDashboardClient({
   const [createOpen, setCreateOpen] = useState(false);
   const [convitesOpen, setConvitesOpen] = useState(false);
   const [destaqueId, setDestaqueId] = useState<string | null>(() => destaquePadrao(campanhasIniciais));
-  /** Arte que estava no destaque antes da troca — fica por baixo enquanto a nova entra com a cortina. */
-  const [arteAnterior, setArteAnterior] = useState<React.CSSProperties | null>(null);
   /** Cresce a cada filtro/busca: os cards entram de novo em cascata. */
   const [lista, setLista] = useState(0);
   const [entrando, setEntrando] = useState<CampaignCardData | null>(null);
@@ -226,10 +224,8 @@ export default function MesasDashboardClient({
   const selecionar = useCallback((id: string, ancora?: HTMLElement) => {
     if (id === destaqueId) return;
     ancoraRef.current = ancora ? { el: ancora, top: ancora.getBoundingClientRect().top } : null;
-    const atual = campanhas.find((c) => c.campaign.id === destaqueId);
-    setArteAnterior(atual ? capaDaCampanha(atual.campaign) : null);
     setDestaqueId(id);
-  }, [campanhas, destaqueId]);
+  }, [destaqueId]);
 
   // Antes da pintura, para o card não chegar a sair do lugar.
   useLayoutEffect(() => {
@@ -298,7 +294,7 @@ export default function MesasDashboardClient({
         {!error && temCampanhas && (
           <>
             {campanhas.some((item) => item.sessionError) && <p role="status" className="v1-aviso">Não foi possível atualizar o estado de algumas sessões. Tentaremos novamente automaticamente.</p>}
-            {destaque && <Destaque data={destaque} arteAnterior={arteAnterior} onEntrar={() => entrar(destaque)} />}
+            {destaque && <Destaque data={destaque} onEntrar={() => entrar(destaque)} />}
 
             <div className="v1-barra v1-e3">
               <div className="v1-abas" role="tablist" aria-label="Filtrar por papel">
@@ -369,7 +365,44 @@ export default function MesasDashboardClient({
 }
 
 // ── Destaque ────────────────────────────────────────────────────────
-function Destaque({ data, arteAnterior, onEntrar }: { data: CampaignCardData; arteAnterior: React.CSSProperties | null; onEntrar: () => void }) {
+function CapaDoDestaque({ campaign }: { campaign: Campaign }) {
+  const { id, regiao, cover_path } = campaign;
+  const capa = useMemo(() => arteDaCampanha({ id, regiao, cover_path }), [id, regiao, cover_path]);
+  const [atual, setAtual] = useState(capa);
+  const [anterior, setAnterior] = useState<typeof capa | null>(null);
+
+  useEffect(() => {
+    // Uma troca rápida espera a cortina atual terminar, sem exibir a capa pela metade como fundo da próxima.
+    if (anterior || capa.chave === atual.chave) return;
+    let obsoleta = false;
+    async function prepararCapa() {
+      let proxima = capa;
+      const imagem = new Image();
+      imagem.src = proxima.url;
+      try {
+        await imagem.decode();
+      } catch {
+        if (obsoleta || !cover_path) return;
+        proxima = arteDaCampanha({ id, regiao, cover_path: null });
+        imagem.src = proxima.url;
+        try { await imagem.decode(); } catch { return; }
+      }
+      if (obsoleta || proxima.chave === atual.chave) return;
+      setAnterior(atual);
+      setAtual(proxima);
+    }
+    void prepararCapa();
+    return () => { obsoleta = true; };
+  }, [anterior, atual, capa, cover_path, id, regiao]);
+
+  return [anterior, atual].map((arte) => arte && (
+    <div key={arte.chave}
+      className={`v1-destaque-arte${arte === atual && anterior ? " v1-wipe-a" : ""}`}
+      style={arte.estilo} aria-hidden="true" onAnimationEnd={() => { if (arte === atual) setAnterior(null); }} />
+  ));
+}
+
+function Destaque({ data, onEntrar }: { data: CampaignCardData; onEntrar: () => void }) {
   const { campaign, role, narratorOnline, playerCount, latestSession } = data;
   const narrador = role === "narrator";
   const aoVivo = !!latestSession && latestSession.ended_at === null;
@@ -379,15 +412,12 @@ function Destaque({ data, arteAnterior, onEntrar }: { data: CampaignCardData; ar
   const sobrancelha = aoVivo ? "Sessão em andamento"
     : latestSession ? `Última sessão · ${relativeTime(latestSession.started_at)}` : "Sem sessões registradas";
   const presenca = textoDeParticipantes(narratorOnline, playerCount);
-  // Remontar pelo id replays as entradas (cortina, glitch, cascata) a cada troca.
-  const k = campaign.id;
   return (
     <section className="v1-destaque v1-e2" aria-label="Campanha em destaque" data-testid="dash-mesa-destaque">
-      {arteAnterior && <div className="v1-destaque-arte" style={arteAnterior} aria-hidden="true" />}
-      <div key={`arte-${k}`} className={`v1-destaque-arte${arteAnterior ? " v1-wipe-a" : ""}`} style={capaDaCampanha(campaign)} aria-hidden="true" />
+      <CapaDoDestaque campaign={campaign} />
       <div className="v1-destaque-veu1" aria-hidden="true" />
       <div className="v1-destaque-veu2" aria-hidden="true" />
-      <div className="v1-destaque-corpo" key={`corpo-${k}`}>
+      <div className="v1-destaque-corpo" key={campaign.id}>
         <div className="v1-destaque-topo">
           <span className="v1-desliza-a v1-d1 v1-destaque-sobrancelha">{sobrancelha}</span>
           <span className={`v1-desliza-a v1-d1 v1-papel${narrador ? "" : " v1-papel--jogador"}`}>◆ {narrador ? "Narrador" : "Jogador"}</span>
@@ -454,8 +484,6 @@ function CardCampanha({ data, selecionado, onSelecionar, onEntrar }: { data: Cam
       <button type="button" className="v1-u v1-sel" onClick={(e) => onSelecionar(e.currentTarget)} aria-pressed={selecionado} aria-label={`Selecionar ${campaign.name}`}>
         <span className="v1-arte" style={capaDaCampanha(campaign)} aria-hidden="true" />
         <span className="v1-card-veu" aria-hidden="true" />
-        <span className="v1-canto v1-c1" aria-hidden="true" /><span className="v1-canto v1-c2" aria-hidden="true" />
-        <span className="v1-canto v1-c3" aria-hidden="true" /><span className="v1-canto v1-c4" aria-hidden="true" />
         <span className="v1-faixa" aria-hidden="true" />
         <span className="v1-texto">
           <span className="v1-card-papel">◆ {narrador ? "Narrador" : "Jogador"}</span>
@@ -643,6 +671,11 @@ function VazioCampanhas({ onCriar }: { onCriar: (e?: { currentTarget: HTMLElemen
 }
 
 // ── Modal de criação ────────────────────────────────────────────────
+const REGIOES_CRIACAO: RegiaoIdV12[] = [
+  "vastra",
+  ...(Object.keys(REGIOES_V12) as RegiaoIdV12[]).filter((id) => id !== "vastra"),
+];
+
 function CreateCampaignModal({
   aberto,
   onClose,
@@ -811,9 +844,9 @@ function CreateCampaignModal({
             {nomeTocado && !nomeOk && <span role="alert" className="v1-campo-erro v1-desliza-a">Informe o nome da campanha.</span>}
           </label>
           <div className="v1-campo-grupo">
-            <span className="v1-campo-rotulo">Região inicial · <span className="v1-campo-opcional">Opcional</span></span>
+            <span className="v1-campo-rotulo">Região inicial</span>
             <div className="v1-chips" role="radiogroup" aria-label="Região inicial" data-testid="dash-nova-mesa-regiao">
-              {(Object.keys(REGIOES_V12) as RegiaoIdV12[]).map((id) => {
+              {REGIOES_CRIACAO.map((id) => {
                 const on = regiao === id;
                 return (
                   <button key={id} type="button" role="radio" aria-checked={on} className={`v1-u v1-chip${on ? " on" : ""}`}

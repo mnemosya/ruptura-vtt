@@ -46,6 +46,8 @@ const ACCENTS = [
   "rgba(77,159,255,0.18)",
 ];
 
+const URL_CAPA_PADRAO = "/brand/app-hud.jpg";
+
 /** Cor de acento estável da campanha (usada em detalhes finos). */
 export function campaignAccent(id: string): string {
   return ACCENTS[hashCode(id) % ACCENTS.length];
@@ -64,7 +66,7 @@ export function campaignCoverStyle(id: string): CSSProperties {
     // `.png` — a textura não carregava nos cards de campanha, e cada
     // render deixava um 404 no console. Achado por um check que
     // afirmava "console sem erros" e vinha reprovando por isto.
-    backgroundImage: `linear-gradient(140deg, ${campaignAccent(id)}, rgba(7,9,15,0.1)), url('/brand/app-hud.jpg')`,
+    backgroundImage: `linear-gradient(140deg, ${campaignAccent(id)}, rgba(7,9,15,0.1)), url('${URL_CAPA_PADRAO}')`,
     backgroundSize: `auto, ${scale}% auto`,
     backgroundPosition: `center, ${posX}% ${posY}%`,
   };
@@ -79,11 +81,17 @@ export function nomeDaRegiao(campaign: Pick<Campaign, "regiao">): string | null 
 /**
  * Capa enviada, depois arte da região e enfim fundo derivado do id.
  */
-export function capaDaCampanha(campaign: Pick<Campaign, "id" | "regiao" | "cover_path">): CSSProperties {
-  if (campaign.cover_path) return { backgroundImage: `url('/api/campaigns/${campaign.id}/cover?v=${encodeURIComponent(campaign.cover_path)}')`, backgroundSize: "cover", backgroundPosition: "center" };
-  const id = regiaoValida(campaign.regiao);
-  if (!id) return campaignCoverStyle(campaign.id);
-  return { backgroundImage: `url('/forja/regioes/${id}.webp')`, backgroundSize: "cover", backgroundPosition: "center" };
+export function arteDaCampanha(campaign: Pick<Campaign, "id" | "regiao" | "cover_path">): { chave: string; url: string; estilo: CSSProperties } {
+  const regiao = regiaoValida(campaign.regiao);
+  const url = campaign.cover_path
+    ? `/api/campaigns/${campaign.id}/cover?v=${encodeURIComponent(campaign.cover_path)}`
+    : regiao && `/forja/regioes/${regiao}.webp`;
+  if (!url) return { chave: campaign.id, url: URL_CAPA_PADRAO, estilo: campaignCoverStyle(campaign.id) };
+  return { chave: url, url, estilo: { backgroundImage: `url('${url}')`, backgroundSize: "cover", backgroundPosition: "center" } };
+}
+
+export function capaDaCampanha(campaign: Parameters<typeof arteDaCampanha>[0]): CSSProperties {
+  return arteDaCampanha(campaign).estilo;
 }
 
 /** "há 2 dias", "agora mesmo" — a partir de um timestamp ISO do banco. */

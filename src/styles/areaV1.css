@@ -116,14 +116,13 @@
 .v1-card .v1-arte{opacity:.75;filter:saturate(.75);transition:transform .5s var(--v1-sai),opacity .25s ease,filter .25s ease}
 .v1-card .v1-scan{opacity:0}
 .v1-card .v1-texto{bottom:18px;transition:bottom .22s var(--v1-sai)}
-.v1-card .v1-canto{opacity:0;transition:opacity .2s ease,transform .25s var(--v1-sai)}
-.v1-card .v1-c1{transform:translate(-6px,-6px)}.v1-card .v1-c2{transform:translate(6px,-6px)}.v1-card .v1-c3{transform:translate(-6px,6px)}.v1-card .v1-c4{transform:translate(6px,6px)}
 .v1-card:hover,.v1-card.is-sel,.v1-card:has(:focus-visible){transform:translateY(-6px);filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))}
 .v1-card:hover .v1-faixa,.v1-card.is-sel .v1-faixa,.v1-card:has(:focus-visible) .v1-faixa{width:6px;box-shadow:0 0 16px currentColor}
 .v1-card:hover .v1-entrar,.v1-card:has(:focus-visible) .v1-entrar{transform:none}
-.v1-card:hover .v1-arte,.v1-card.is-sel .v1-arte,.v1-card:has(:focus-visible) .v1-arte{transform:scale(1.07);opacity:.95;filter:saturate(1.05)}
+.v1-card:hover .v1-arte,.v1-card.is-sel .v1-arte,.v1-card:has(:focus-visible) .v1-arte{opacity:.95;filter:saturate(1.05)}
+.v1-card.is-sel .v1-arte{transform:scale(1.07)}
+.v1-card:hover .v1-arte,.v1-card:has(:focus-visible) .v1-arte{transform:scale(1.18)}
 .v1-card:hover .v1-texto,.v1-card:has(:focus-visible) .v1-texto{bottom:58px}
-.v1-card:hover .v1-canto,.v1-card:has(:focus-visible) .v1-canto{opacity:1;transform:none}
 .v1-card:hover .v1-scan{opacity:1;animation:v1-varre 1s var(--v1-sai) 1}
 .v1-card:active{transform:translateY(-2px) scale(.98);transition-duration:.08s}
 .v1-card .v1-entrar:hover{filter:brightness(1.15)}
@@ -500,11 +499,6 @@ html:has(.v1.ra-root) { scrollbar-gutter: stable; background: #06121c; }
 .v1 .v1-card .v1-arte { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .v1 .v1-card-veu { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,18,28,0.98) 10%, rgba(6,18,28,0.2) 70%); }
 .v1 .v1-card .v1-scan { position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(0,212,255,0.25), transparent); }
-.v1 .v1-card .v1-canto { position: absolute; width: 14px; height: 14px; border-color: var(--v1-cor); border-style: solid; border-width: 0; }
-.v1 .v1-card .v1-c1 { left: 10px; top: 10px; border-left-width: 2px; border-top-width: 2px; }
-.v1 .v1-card .v1-c2 { right: 22px; top: 10px; border-right-width: 2px; border-top-width: 2px; }
-.v1 .v1-card .v1-c3 { left: 10px; bottom: 54px; border-left-width: 2px; border-bottom-width: 2px; }
-.v1 .v1-card .v1-c4 { right: 10px; bottom: 54px; border-right-width: 2px; border-bottom-width: 2px; }
 .v1 .v1-card .v1-faixa { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--v1-cor); color: var(--v1-cor); }
 .v1 .v1-card .v1-texto { position: absolute; left: 18px; right: 16px; display: flex; flex-direction: column; gap: 4px; text-align: left; }
 .v1 .v1-card-papel { font-family: var(--v1-mono); font-weight: 700; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--v1-cor); }
