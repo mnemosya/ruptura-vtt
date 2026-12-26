@@ -181,6 +181,8 @@ export interface AlvoDaTroca {
   /** Alguém tentou desviar o projétil e não conseguiu. */
   defletir: Defletir | null;
   tipoDano: string | null;
+  /** O nome do tipo que a arma causa, já antes de rolar: "perfurante". */
+  nomeDoTipo: string | null;
   /** O dano rolado, separado por tipo: 6 cortante e 4 ígneo. */
   partes: ParteDoDano[];
   /** A arma levava uma dose de Peçonha. */
@@ -266,6 +268,7 @@ const NOME_DO_DANO: Record<string, string> = {
 export const nomeDoDano = (tipo: string): string => NOME_DO_DANO[tipo] ?? tipo;
 /** O que põe dano de outro tipo no golpe; o resto dos extras segue o tipo da arma. */
 export const TIPO_DO_EXTRA: Readonly<Record<string, string>> = { "Ígneo": "igneo", "Elétrico": "eletrico" };
+const tipoDaArma = (p: P): string | null => { const tipo = txt(p, "subtipoDano") ?? txt(p, "tipoDano"); return tipo ? nomeDoDano(tipo) : null; };
 /** As partes do dano com os nomes gravados, como a armadura precisa. A soma é sempre `dano`. */
 export function componentesDoDano(p: P, dano: number): { valor: number; tipo?: string; subtipo?: string }[] {
   const base = txt(p, "subtipoDano") ?? txt(p, "tipoDano"), faces = Array.isArray(p.dadosExtras) ? p.dadosExtras.map(Number) : [];
@@ -353,7 +356,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
       naCobertura, duas: p.duas === true, massivo, ferimento,
-      extras: extrasDe(p), sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
+      extras: extrasDe(p), sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
       aplicado: aplicado ? {
         final: num(p, "dano") ?? 0, mitigado: num(p, "mitigado") ?? 0,
         protecao: prot && num(prot, "antes") !== null ? { tipo: prot.tipo === "pd" ? "pd" : "mit", antes: num(prot, "antes")!, depois: num(prot, "depois") ?? 0 } : null,

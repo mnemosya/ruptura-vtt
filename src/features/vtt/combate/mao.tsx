@@ -61,7 +61,7 @@ export function BotaoDeRolar({ mao, onRolar, disabled, children, ...resto }: {
   useEffect(() => () => terminar(false), [terminar]);
 
   return (
-    <button {...resto} ref={el} type="button" disabled={disabled} style={{ touchAction: "none", ...resto.style }}
+    <button {...resto} ref={el} type="button" data-mao={mao ? "" : undefined} disabled={disabled} style={{ touchAction: "none", ...resto.style }}
       onPointerDown={(e) => { if (e.button === 0 && !disabled) comecar(); }}
       onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); comecar(); } }}
       onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); terminar(true); } }}

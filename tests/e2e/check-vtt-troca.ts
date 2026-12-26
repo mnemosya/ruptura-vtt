@@ -5,6 +5,7 @@
  *
  * Uso: npx tsx tests/e2e/check-vtt-troca.ts   (FOTOS=<pasta> guarda telas)
  *      SO=direto roda só a Liberação automática: o tempo e a correção do narrador. SO=sem-atacante e SO=sem-narrador, a mesa sem uma das telas.
+ *      SO=varios ataca dois alvos: a região e a defesa de cada um à vista, e o Rolar o dano segurado.
  *      SO=tempo faz três ataques seguidos e mostra quanto cada pedaço levou.
  */
 
@@ -125,7 +126,7 @@ async function main(): Promise<void> {
   };
   const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [metralhadora(), item("armas_armas_corpo_a_corpo_faca", "Faca", "arma")] });
   const bentoId = await ficha("Bento", jogador.id, { pericias: { reflexos: 3 }, inventario: [item("armaduras_e_escudos_escudo_tatico_leve", "Escudo tático leve", "escudo", { equipadoDefensivo: true, equipamentoSlot: "escudo" })] });
-  const sentinelaId = await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 60 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora()] });
+  const sentinelaId = await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 60 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora(), ...(process.env.SO === "varios" ? [item("armaduras_e_escudos_escudo_tatico_leve", "Escudo tático leve", "escudo", { equipadoDefensivo: true, equipamentoSlot: "escudo" })] : [])] });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
     { ...comum, character_id: corvoId, nome: "Corvo", sigla: "CO", lado: "pj", q: 6, r: 9 },
@@ -230,6 +231,58 @@ async function main(): Promise<void> {
       registrar("Dk (recusar depois da defesa devolve os PA)", (await esperarAte(async () => (await no("Corvo"))?.paGasto === 0)) !== null && (await esperarAte(async () => (await faixa(j).count()) === 0, 8000)) !== null, JSON.stringify(await no("Corvo")));
       registrar("D (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
     }
+    async function varios(): Promise<void> {
+      const linha = (p: Page, nome: string) => faixa(p).locator(".mrw", { hasText: nome }), nas = async () => (await defesas()).map((l) => (l.payload as Record<string, number>).totalDefesa);
+      const mao = (p: Page) => p.locator('[data-testid="arena-da-mao"][data-fase="na-mao"]').count();
+      const dividir = async () => {
+        await abrirAlvo(j, "Sentinela"); await arma(j, /Metralhadora/).click(); await t(j, "combate-rajada").click();
+        await t(j, "combate-cartao").locator(".rjd button", { hasText: "Vigia" }).click(); await t(j, "combate-ajustar").click();
+        for (let i = 0; i < 12; i++) await j.getByRole("button", { name: "Aumentar modificador" }).click();
+        await rolar(j, t(j, "combate-atacar"));
+      };
+      await j.locator(`[data-testid="combate-placa-${id("Corvo")}"]`).click(); await j.waitForTimeout(900);
+      await dividir();
+      registrar("Va (dois alvos: as quatro regiões de cada um à vista)", (await espera(j, "regiao", 25000)) !== null && (await linha(j, "Sentinela").locator(".sgr .u").count()) === 4 && (await linha(j, "Vigia").locator(".sgr .u").count()) === 4, (await faixa(j).innerText()).replace(/\s+/g, " "));
+      await espera(n, "regiao", 9000); await foto("v1-regiao", j); await foto("v1-narrador", n);
+
+      await t(n, "troca-corrigir").click(); await foto("v2-corrigindo", n);
+      const antes = await nas(), dele = linha(n, "Sentinela");
+      await dele.getByRole("button", { name: "Reação" }).click();
+      registrar("Vb (sem Reação, só a defesa dele cai 2)", (await esperarAte(async () => { const x = await nas(); return x.length === antes.length + 1 && x.at(-1) === antes[0] - 2; })) !== null, JSON.stringify([antes, await nas()]));
+      await dele.getByRole("button", { name: /Bloquear/ }).click();
+      registrar("Vc (a defesa escolhida fica marcada)", (await esperarAte(async () => (await dele.getByRole("button", { name: /Bloquear/ }).getAttribute("aria-pressed")) === "true")) !== null, (await dele.innerText()).replace(/\s+/g, " "));
+      await foto("v3-corrigida", n);
+      // A linha mais cheia: três defesas não podem vazar.
+      const vaza = await dele.evaluate((el) => { const g = el.querySelector(".sgd")!; g.classList.add("tres"); const b = g.lastElementChild!.cloneNode(true) as HTMLElement; b.firstChild!.textContent = "Aparar"; g.append(b); g.querySelectorAll("em").forEach((e) => { e.textContent = "12"; }); const r = [el.scrollWidth - el.clientWidth, el.querySelector(".nmx")!.scrollWidth - el.querySelector(".nmx")!.clientWidth]; return r; });
+      await foto("v3-tres", n); await dele.evaluate((el) => el.querySelector(".sgd")!.lastElementChild!.remove());
+      registrar("Vd (cabem três defesas na linha)", vaza.every((v) => v <= 0), JSON.stringify(vaza));
+      await dele.getByRole("button", { name: /Esquivar/ }).click(); await t(n, "troca-corrigida").click();
+
+      await linha(j, "Vigia").getByRole("button", { name: "Pernas" }).click();
+      const b = (await t(j, "troca-rolar-dano").boundingBox())!;
+      await j.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await j.mouse.down();
+      registrar("Ve (segurar o Rolar o dano tira os dados da mão nas duas telas)", (await esperarAte(async () => (await mao(j)) > 0 && (await mao(n)) > 0, 3000)) !== null, `${await mao(j)} ${await mao(n)}`);
+      await j.waitForTimeout(700); if (fotos) await j.screenshot({ path: `${fotos}/v4-segurando.png` });
+      const folga = await t(j, "troca-rolar-dano").evaluate((el) => { const c = document.createElement("canvas").getContext("2d")!, e = getComputedStyle(el, "::after"); c.font = `${e.fontWeight} ${e.fontSize} ${e.fontFamily}`; c.letterSpacing = e.letterSpacing; return Math.round(el.clientWidth - c.measureText("SOLTE PARA LANÇAR!").width); });
+      registrar("Ve2 (a frase de soltar cabe com folga)", folga >= 32, `${folga}px`);
+      await j.mouse.up();
+      registrar("Vf (soltar rola o dano dos dois)", (await espera(j, "fim", 20000)) !== null && (await logs()).filter((l) => l.type === "attack_resolved").some((l) => l.payload.regiao === "pernas" || JSON.stringify(l.payload).includes('"pernas"')), "");
+      registrar("Vg (o dano diz o tipo)", /dano perfurante/.test(await faixa(j).innerText()), (await faixa(j).innerText()).replace(/\s+/g, " "));
+      await foto("v5-fim", j); await foto("v5-fim-narrador", n);
+
+      // Sem a Liberação automática, o narrador confere antes de liberar.
+      await n.waitForTimeout(6000);
+      if ((await t(n, "combate-janela-narrador").count()) === 0) await n.keyboard.press("l");
+      await t(n, "combate-chave-liberacao").click(); await n.waitForTimeout(800); await fecharJanela();
+      await dividir();
+      registrar("Vh (conferindo, as defesas também ficam à vista)", (await esperarAte(async () => (await t(n, "troca-liberar").count()) > 0 && (await linha(n, "Sentinela").locator(".sgd .u").count()) === 2 && (await linha(n, "Vigia").locator(".sgd .u").count()) > 0, 25000)) !== null, (await faixa(n).innerText()).replace(/\s+/g, " "));
+      await foto("v6-confere", n);
+      await linha(n, "Sentinela").getByRole("button", { name: /Bloquear/ }).click();
+      registrar("Vi (a escolhida fica marcada antes de liberar)", (await linha(n, "Sentinela").getByRole("button", { name: /Bloquear/ }).getAttribute("aria-pressed")) === "true", "");
+      await t(n, "troca-liberar").click();
+      registrar("Vj (liberado, chega a quem atacou)", (await esperarAte(async () => (await faixa(j, "defesa").count()) === 0 && (await faixa(j).count()) > 0, 15000)) !== null, "");
+      registrar("V (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+    }
     async function tempo(): Promise<void> {
       await j.locator(`[data-testid="combate-placa-${id("Corvo")}"]`).click();
       await j.waitForTimeout(900);
@@ -279,7 +332,7 @@ async function main(): Promise<void> {
     await t(n, "combate-chave-defesa").waitFor();
     await foto("0-janela", n);
     registrar("0 (as duas chaves nascem ligadas)", (await t(n, "combate-chave-defesa").getAttribute("aria-pressed")) === "true" && (await t(n, "combate-chave-liberacao").getAttribute("aria-pressed")) === "true", "");
-    if (process.env.SO) { await fecharJanela(); await ({ "sem-atacante": semAtacante, "sem-narrador": semNarrador, tempo }[process.env.SO] ?? direto)(); return; }
+    if (process.env.SO) { await fecharJanela(); await ({ "sem-atacante": semAtacante, "sem-narrador": semNarrador, tempo, varios }[process.env.SO] ?? direto)(); return; }
     await t(n, "combate-chave-liberacao").click();
     await n.waitForTimeout(800);
     await fecharJanela();
@@ -362,7 +415,7 @@ async function main(): Promise<void> {
     if ((await faixa(j, "regiao").count()) > 0) {
       await foto("4-regiao", j); await foto("4-regiao-narrador", n);
       const antes = await pv(sentinelaId);
-      await rolar(j, t(j, "troca-regiao-tronco"));
+      await t(j, "troca-regiao-tronco").click(); await rolar(j, t(j, "troca-rolar-dano"));
       registrar("4a (o dano entra sozinho)", (await espera(j, "fim", 20000)) !== null, "");
       await foto("4-fim", j); await foto("4-fim-narrador", n);
       const depois = await pv(sentinelaId);
@@ -393,7 +446,7 @@ async function main(): Promise<void> {
     const respondeu = await esperarAte(async () => (await faixa(n, "regiao").count()) + (await faixa(n, "fim").count()) > 0, 15000);
     registrar("5c (a defesa chega ao narrador)", respondeu !== null, `${respondeu}ms`);
     registrar("5d (a defesa gastou a Reação)", (await no("Corvo"))?.reacoesGastas === 1, JSON.stringify(await no("Corvo")));
-    if ((await faixa(n, "regiao").count()) > 0) { await rolar(n, t(n, "troca-regiao-tronco")); registrar("5e (o dano do PN entra)", (await espera(j, "fim", 20000)) !== null, ""); await foto("5-fim", j); }
+    if ((await faixa(n, "regiao").count()) > 0) { await t(n, "troca-regiao-tronco").click(); await rolar(n, t(n, "troca-rolar-dano")); registrar("5e (o dano do PN entra)", (await espera(j, "fim", 20000)) !== null, ""); await foto("5-fim", j); }
 
     // 6. Rajada dividida, com a Liberação automática de volta.
     await n.keyboard.press("Escape");
@@ -435,7 +488,7 @@ async function main(): Promise<void> {
     await j.waitForTimeout(3500);
     const arenas = (p: Page) => p.locator('[data-testid="physics-dice-arena"], [data-testid="arena-da-mao"]').count();
     const vazia = (await arenas(j)) === 0;
-    await rolar(j, t(j, "troca-regiao-cabeca"));
+    await t(j, "troca-regiao-cabeca").click(); await rolar(j, t(j, "troca-rolar-dano"));
     const nosDois = await esperarAte(async () => (await arenas(j)) > 0 && (await arenas(n)) > 0, 6000);
     await foto("7-desarmado", j);
     await espera(j, "fim", 15000);

@@ -4,8 +4,8 @@
 
 import { FecharFaixa } from "./AbasDasFaixas";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Minus, Plus, Shield, SlidersHorizontal, Swords, Undo2, Wind, type LucideIcon } from "lucide-react";
-import { type BodyRegion, damageDice } from "@/lib/character/attack";
+import { ArrowRight, ChevronDown, ChevronUp, Minus, Plus, Shield, SlidersHorizontal, Swords, Undo2, Wind, type LucideIcon } from "lucide-react";
+import { BODY_REGIONS, type BodyRegion, damageDice, resolveMarginBand } from "@/lib/character/attack";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
@@ -14,7 +14,7 @@ import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 import {
   type AlvoDaTroca, type DefesaFeita, type Lutador, type OpcaoDeDefesa, type Parcela, type TipoDeDefesa, type Troca,
-  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, minimoNoDado, nomeDaMargem, podeTrocarODado, somar,
+  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, somar,
 } from "./troca";
 import { type Grau, NOMES_DA_COBERTURA } from "./cobertura";
 import { type LadoDoCorpo, ROTULO_DO_FERIMENTO, nomeDoFerimento } from "./estado";
@@ -35,15 +35,15 @@ export function Rosto({ l, tokens }: { l: Lutador; tokens: ReadonlyMap<string, T
 }
 export const corDe = (l: Lutador) => estiloVar({ "--k": corDoLado(l.pn ? "pn" : "pj") });
 
-export function Lado({ l, sub, dado, sobrecarga, parcelas, total, forte, direita, nota, tokens }: {
-  l: Lutador; sub: string; /** No lugar da conta, quando não há dado. */ nota?: ReactNode; dado: number | null; sobrecarga?: boolean; parcelas: Parcela[]; total: string; forte: boolean; direita?: boolean; tokens: ReadonlyMap<string, TokenApresentacao>;
+export function Lado({ l, sub, resto, dado, sobrecarga, parcelas, total, forte, direita, nota, tokens }: {
+  l: Lutador; sub: string; /** O fim do subtítulo, que nunca é cortado. */ resto?: string; /** No lugar da conta, quando não há dado. */ nota?: ReactNode; dado: number | null; sobrecarga?: boolean; parcelas: Parcela[]; total: string; forte: boolean; direita?: boolean; tokens: ReadonlyMap<string, TokenApresentacao>;
 }) {
   const numero = <span className={forte ? "tt v" : "tt"}>{total}</span>, rosto = <Rosto l={l} tokens={tokens} />;
   return (
     <div className={direita ? "fl d" : "fl"} style={corDe(l)}>
       {direita ? numero : rosto}
       <span>
-        <b>{l.nome}</b><small>{sub}</small>
+        <b>{l.nome}</b>{resto ? <small className="armx"><i>{sub}</i><span>{resto}</span></small> : <small>{sub}</small>}
         {dado !== null && (
           <span className="co">
             <span className={sobrecarga ? "sb" : ""}>d10 <b>{dado}</b></span>
@@ -247,15 +247,22 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     );
   };
 
-  const golpear = (golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], conteudo: ReactNode, classe: string, id: string) => {
+  const golpear = (golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], conteudo: ReactNode, id: string) => {
     const somam = extrasDosGolpes(t.alvos, golpes.map((g) => g.alvo)), dados = golpes.flatMap((g, k) => { const d = damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7); return [...(d ? Array.from({ length: d.quantidade }, () => d.lados) : []), ...dadosDosExtras(somam[k])].map((lados) => ({ lados, cor: COR_DO_DADO.dano })); });
     return (
-      <BotaoDeRolar key={id} className={classe} style={classe === "u bt" ? BAIXO : undefined} disabled={tela.ocupada} mao={dados.length ? { tokenId: t.atacante.tokenId, dados } : undefined}
+      <BotaoDeRolar key={id} className="u prim" disabled={tela.ocupada} mao={dados.length ? { tokenId: t.atacante.tokenId, dados } : undefined}
         onRolar={(f) => void tela.dano(t, golpes, f)} data-testid={`troca-${id}`}>{conteudo}</BotaoDeRolar>
     );
   };
   const dadoDoCritico = (x: AlvoDaTroca) => { const d = (x.margem ?? 0) >= 7 ? damageDice(x.danoFormula, true) : null; return d ? ` + 1d${d.lados}` : ""; };
-  const regiaoDe = (x: AlvoDaTroca) => (x.bloqueou || x.naCobertura ? null : regioes[x.workflowId] ?? (x.regioes.includes("tronco") ? "tronco" : x.regioes[0]));
+  const regiaoDe = (x: AlvoDaTroca) => (x.bloqueou || x.naCobertura ? null : x.regioes.find((r) => r === regioes[x.workflowId]) ?? (x.regioes.includes("tronco") ? "tronco" : x.regioes[0]));
+  const seletorDeRegiao = (x: AlvoDaTroca, rotulo: string) => (
+    <div className="seg sgr" role="group" aria-label={rotulo}>{BODY_REGIONS.map((r) => (
+      <button key={r} type="button" className="u" aria-pressed={r === regiaoDe(x)} disabled={!x.regioes.includes(r)} onClick={() => setRegioes((e) => ({ ...e, [x.workflowId]: r }))} data-testid={varios ? undefined : `troca-regiao-${r}`}>{REGIAO[r][0]}</button>
+    ))}</div>
+  );
+  /** A conta do dano já com a margem: "1d6 + 2". */
+  const formulaDe = (x: AlvoDaTroca) => x.danoFormula && (maisNoDano(x.danoFormula, resolveMarginBand(x.margem ?? 0).flatModifier) + dadoDoCritico(x)).replace(/\s*([+-])\s*/g, (_, s: string) => (s === "-" ? " – " : " + "));
 
   const gasto = <><span>Gasta <em>{t.pa} PA</em></span>{t.municao > 0 && <span>e <em>{plural(t.municao, "munição", "munições")}</em></span>}</>;
   // "de dano cortante e ígneo"; com mais de um tipo, quanto veio de cada.
@@ -309,8 +316,8 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   );
   // Lado a lado, o preço é o mesmo: aparece uma vez, no último.
   const comSobrecarga = <>
-    {trocaODado && <button type="button" className="u opc so sbn" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, true, 0)} data-testid="troca-sobrecarga">
-      <i className="lo1" />Usar o Dado de Sobrecarga<em>{t.total - t.dado + t.sobrecarga!.dado}</em><PrecoDaSobrecarga ficha={ficha} />
+    {trocaODado && <button type="button" className="u opc so sbl" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, true, 0)} data-testid="troca-sobrecarga">
+      <i className="lo1" />Usar o Dado de Sobrecarga<b className="pas">{t.total}<ArrowRight size={11} strokeWidth={3} aria-hidden="true" />{t.total - t.dado + t.sobrecarga!.dado}</b><PrecoDaSobrecarga ficha={ficha} />
     </button>}
   </>;
   let baixo: ReactNode = null, espera = false;
@@ -370,36 +377,62 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   } else if (fase === "regiao") {
     const texto = a.naCobertura && !varios ? `${t.atacante.nome} rola o dano` : `${t.atacante.nome} escolhe a Região`, abertos = t.alvos.filter((x) => x.fase === "regiao");
     if (!decide) baixo = narrador ? responderPor(texto, t.atacante.nome, false) : esperar(texto);
-    else if (varios || a.bloqueou || a.naCobertura) baixo = <div className="inf p" style={{ justifyContent: "flex-end" }}>{golpear(abertos.map((x) => ({ alvo: x, regiao: regiaoDe(x) })), "Rolar o dano", "u bt", "rolar-dano")}</div>;
-    else baixo = (
-      <div className="inf"><span className="rot2">Onde acertou</span>
-        {a.regioes.map((r) => golpear([{ alvo: a, regiao: r }], REGIAO[r][0], "u opc", `regiao-${r}`))}
-        <span className="rot2" style={{ margin: "0 6px 0 10px" }}>Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{a.danoFormula}{dadoDoCritico(a)}</b></span>
-      </div>
-    );
-    if (trocaODado) baixo = <>{baixo}<div className="inf">{comSobrecarga}</div></>;
+    else {
+      const rolar = golpear(abertos.map((x) => ({ alvo: x, regiao: regiaoDe(x) })), "Rolar o dano", "rolar-dano");
+      const comRegiao = !varios && !a.bloqueou && !a.naCobertura;
+      baixo = <>
+        {comRegiao && <div className="inf ondx"><span className="rot2">Onde acertou</span>{seletorDeRegiao(a, "Onde acertou")}<Vao />
+          <span className="fdnx"><b>{formulaDe(a)}</b>dano{a.nomeDoTipo ? ` ${a.nomeDoTipo}` : ""}</span>{!trocaODado && rolar}</div>}
+        {(trocaODado || !comRegiao) && <div className="inf">{comSobrecarga}<Vao />{rolar}</div>}
+      </>;
+    }
   }
 
+  /** As defesas de um alvo lado a lado, com o que cada uma daria, e a Reação à parte. */
+  const defesasDe = (x: AlvoDaTroca) => {
+    if (corrige && corrigivel(x)) {
+      const c = x.correcao!, total = c.grau === 3, agora = { ...comoFicou(x), ...(total ? { cobertura: 0 as Grau } : {}) };
+      return {
+        reacao: agora.reacao, semReacao: !temReacao(x) && !agora.reacao, trocar: () => mudarDefesa(x, { ...agora, reacao: !agora.reacao }),
+        opcoes: c.opcoes.map((o) => ({ tipo: o.tipo, marcada: o.tipo === c.tipo, escolher: () => mudarDefesa(x, { ...agora, defesa: o.tipo }),
+          total: c.dado + o.bonus + somar(ajustesDaDefesa({ ...agora, escudo: c.escudo, ignoraParcial: t.parcelas.some((q) => q.nome === "Prumo") })) })),
+      };
+    }
+    const r = automatica(x) ? respostaDe(x) : null;
+    if (!r?.defesa || r.cobertura === 3) return null;
+    const mudar = (m: { defesa?: TipoDeDefesa; reacao?: boolean }) => setTrocadas((e) => ({ ...e, [x.workflowId]: { ...e[x.workflowId], ...m } }));
+    return {
+      reacao: r.reacao, semReacao: !temReacao(x), trocar: () => mudar({ reacao: !r.reacao }),
+      opcoes: opcoesDe(x).map((o) => ({ tipo: o.tipo, marcada: o.tipo === r.defesa, escolher: () => mudar({ defesa: o.tipo }), total: x.proposta!.dado + o.bonus + somar(ajustesDaDefesa({ ...r, ...daCobertura(x) })) })),
+    };
+  };
+
   const linhaDeAlvo = (x: AlvoDaTroca) => {
-    const y = ler(x), quem = y.defesa?.por ?? x.alvo, auto = automatica(x), r = auto ? respostaDe(x) : null;
-    const decidir = fase === "defesa" && x.fase === "defesa" && !auto && (tela.meu(x.alvo) || (narrador && respondendo)) && !sozinho(x);
-    const usa = temReacao(x), golpe = fase === "regiao" && x.fase === "regiao" && decide && !x.bloqueou && !x.naCobertura ? regiaoDe(x) : null;
-    // Um botão só por alvo: cada clique passa para a próxima defesa, com e sem Reação.
-    const voltas = r ? opcoesDe(x).flatMap((o) => (usa ? [true, false] : [false]).map((re) => ({ defesa: o.tipo, reacao: re }))) : [];
-    const proxima = voltas[(voltas.findIndex((v) => v.defesa === r?.defesa && v.reacao === r?.reacao) + 1) % Math.max(1, voltas.length)];
-    const feitas = corrige && corrigivel(x) ? x.correcao!.opcoes.flatMap((o) => (usa || x.defesa?.reacao ? [true, false] : [false]).map((re) => ({ defesa: o.tipo, reacao: re }))) : [];
-    const outra = feitas[(feitas.findIndex((v) => v.defesa === x.correcao!.tipo && v.reacao === !!x.defesa?.reacao) + 1) % Math.max(1, feitas.length)];
+    const y = ler(x), quem = y.defesa?.por ?? x.alvo, defesas = defesasDe(x);
+    const decidir = fase === "defesa" && x.fase === "defesa" && !automatica(x) && (tela.meu(x.alvo) || (narrador && respondendo)) && !sozinho(x);
+    const usa = temReacao(x), golpe = fase === "regiao" && x.fase === "regiao" && decide && !corrige && !x.bloqueou && !x.naCobertura;
     const dano = x.aplicado ? (x.aplicado.desfeito ? 0 : ver(quem) ? x.aplicado.final : x.dano) : x.dano;
+    const saiu = y.acertou ? "Atingido" : y.bloqueou ? "Bloqueou" : x.naCobertura ? "Coberto" : "Escapou";
     return (
       <div key={x.workflowId} className="mrw" style={corDe(x.alvo)}>
-        <Rosto l={x.alvo} tokens={tokens} /><b>{x.alvo.nome}</b>
-        <small>{y.defesa ? ((auto && r!.defesa) || outra ? "" : `${y.defesa.nome}${y.defesa.por ? ` · ${y.defesa.por.nome}` : ""}`) : decidir ? "" : plural(x.disparos, "disparo", "disparos")}</small>
+        <Rosto l={x.alvo} tokens={tokens} />
+        <span className="nmx"><b>{x.alvo.nome}</b>
+          {defesas ? (
+            <span className="lsb">
+              <button type="button" className="u sw2 swr" aria-pressed={defesas.reacao} disabled={defesas.semReacao || tela.ocupada} onClick={defesas.trocar}><i />Reação</button>
+              <small className={y.acertou ? "at" : "es"}>{y.defesa?.nome === COBERTURA_TOTAL ? COBERTURA_TOTAL : saiu}</small>
+            </span>
+          ) : <small>{y.defesa ? [y.defesa.nome, y.defesa.total ?? "", y.defesa.por ? `· ${y.defesa.por.nome}` : ""].filter((q) => q !== "").join(" ") : plural(x.disparos, "disparo", "disparos")}</small>}
+        </span>
         <span className="vao" />
-        {auto && r!.defesa && <button type="button" className="u opc" aria-label="Trocar a defesa" onClick={() => setTrocadas((e) => ({ ...e, [x.workflowId]: proxima }))}>{NOME_DA_DEFESA[r!.defesa]}{r!.reacao ? "" : " –2"}</button>}
-        {outra && <button type="button" className="u opc" aria-label="Trocar a defesa" disabled={tela.ocupada} onClick={() => mudarDefesa(x, { ...outra, cobertura: x.correcao!.grau === 3 ? 0 : x.correcao!.grau })}>{x.correcao!.tipo ? NOME_DA_DEFESA[x.correcao!.tipo] : COBERTURA_TOTAL}{x.defesa?.reacao ? "" : " –2"}</button>}
-        {golpe && <button type="button" className="u opc" aria-label="Trocar a região" onClick={() => setRegioes((e) => ({ ...e, [x.workflowId]: x.regioes[(x.regioes.indexOf(golpe) + 1) % x.regioes.length] }))}>{REGIAO[golpe][0]}</button>}
-        {y.defesa && <><span className={y.acertou ? "vv" : "vv ok"}>{y.acertou ? "Atingido" : y.bloqueou ? "Bloqueou" : x.naCobertura ? "Coberto" : "Escapou"}</span><span className="t2">{y.defesa.total ?? "–"}</span></>}
-        {y.defesa && (dano !== null || (!y.acertou && !y.bloqueou)) && <span className="d2">{dano ? `–${dano}` : "0"}<small>dano</small></span>}
+        {defesas && (
+          <div className={defesas.opcoes.length > 2 ? "seg sgr sgd tres" : "seg sgr sgd"} role="group" aria-label={`Defesa de ${x.alvo.nome}`}>
+            {defesas.opcoes.map((o) => <button key={o.tipo} type="button" className="u" aria-pressed={o.marcada} disabled={tela.ocupada} onClick={o.escolher}>{NOME_DA_DEFESA[o.tipo]}<em>{o.total}</em></button>)}
+          </div>
+        )}
+        {golpe && seletorDeRegiao(x, `Onde acertou ${x.alvo.nome}`)}
+        {y.defesa && !defesas && !golpe && <span className={y.acertou ? "vv" : "vv ok"}>{saiu}</span>}
+        {y.defesa && !defesas && !golpe && (dano !== null || (!y.acertou && !y.bloqueou)) && <span className="d2">{dano ? `–${dano}` : "0"}<small>dano{dano && x.partes.length ? ` ${lista(x.partes.map((p) => p.tipo))}` : ""}</small></span>}
         {decidir && opcoesDe(x).map((o) => (
           <BotaoDeRolar key={o.tipo} className="u opc" disabled={tela.ocupada} mao={maoDaDefesa(x.alvo.tokenId)} onRolar={(f) => void tela.defender(t, [{ alvo: x, resposta: { defesa: o.tipo, reacao: usa, ajuste: 0 } }], f)}>{NOME_DA_DEFESA[o.tipo]}<em>{minimo(o, usa, somaDaCobertura(x))}</em></BotaoDeRolar>
         ))}
@@ -415,8 +448,8 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       {onFechar && <FecharFaixa onFechar={onFechar} />}
       {espera && !magicas && !onFechar && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
       <div className="jb"><div className="ji">
-        <div className={varios ? "duo vs" : "duo"}>
-          <Lado l={t.atacante} sub={disparos > 1 ? `${t.arma} · ${disparos} disparos` : t.arma} dado={t.dado} sobrecarga={t.sobrecarga?.estado === "usada"} parcelas={t.parcelas} total={String(t.total)} forte={varios || vence !== false} tokens={tokens} />
+        <div className={varios ? "duo vs tc" : "duo"}>
+          <Lado l={t.atacante} sub={t.arma.replace(/\s*\([^()]*\)$/, "")} resto={disparos > 1 ? ` · ${disparos} disparos` : undefined} dado={t.dado} sobrecarga={t.sobrecarga?.estado === "usada"} parcelas={t.parcelas} total={String(t.total)} forte={varios || vence !== false} tokens={tokens} />
           {varios ? <div className="mts">{t.alvos.map(linhaDeAlvo)}</div> : (
             <>
               <div className="cen" style={estiloVar({ "--ac": margem?.cor ?? "#54758a" })}>{margem ? <><b>{margem.n}</b><span>{margem.nome}</span></> : <Swords size={26} strokeWidth={1.6} aria-hidden="true" />}</div>

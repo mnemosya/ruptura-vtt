@@ -321,7 +321,7 @@ async function main(): Promise<void> {
       await porPv(kestrelId, fichaCheia); await n.waitForTimeout(1500); await abrirTurno("Kestrel"); await agir(j, "Kestrel");
       await atacar(j, "Capataz", "Faca", 20);
       await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click();
-      await t(j, "troca-regiao-bracos").waitFor({ timeout: 15000 }); await rolar(j, t(j, "troca-regiao-bracos"));
+      await t(j, "troca-regiao-bracos").waitFor({ timeout: 15000 }); await t(j, "troca-regiao-bracos").click(); await rolar(j, t(j, "troca-rolar-dano"));
       const veio = await esperarAte(async () => (await t(j, "troca-massivo").count()) === 1, 20000);
       registrar("mas1 (metade dos PV num crítico abre o Dano Massivo)", veio !== null, `${await faixa(j)} PV ${(await fichaDe(capatazId)).recursos_atuais.pv}`);
       await foto("mas1-j", j); await foto("mas1-n", n);
@@ -435,7 +435,7 @@ async function main(): Promise<void> {
       await porPv(kestrelId, fichaCheia); await limparEstado(); await n.waitForTimeout(1200); await novoTurno("Kestrel");
       await atacar(j, "Capataz", "Faca", 0); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await n.waitForTimeout(1500);
       registrar("bol1 (a Faca abre o Ataque Secundário)", (await de("Kestrel")).estado.leve?.alvos[0] === id("Capataz"), JSON.stringify((await de("Kestrel")).estado.leve));
-      const regiao = j.locator('[data-testid^="troca-regiao-"]').first();
+      const regiao = t(j, "troca-rolar-dano");
       /** Escolhe a região, se acertou, e espera a faixa sair. */
       const resolver = async () => { const ficar = t(j, "troca-ficar"); if ((await esperarAte(async () => (await regiao.count()) + (await ficar.count()) > 0, 6000)) !== null) { if (await regiao.count()) await rolar(j, regiao); else await ficar.click(); } await n.waitForTimeout(1500); await esperarAte(async () => (await t(j, "combate-troca").count()) === 0, 25000); };
       await resolver();
@@ -472,7 +472,7 @@ async function main(): Promise<void> {
       await t(j, "troca-sobrecarga").click();
       registrar("def5 (com o dado novo acerta, e abre a Região)", (await esperarAte(async () => (await j.locator('[data-testid^="troca-regiao-"]').count()) > 0, 15000)) !== null && ((await defendida()).payload as Record<string, number>).margem === 1, JSON.stringify(((await defendida()).payload as Record<string, number>).margem));
       registrar("def6 (Contragolpe e Aparado saem)", !(await de("Capataz")).estado.marcas.some((m) => m.d4) && !(await de("Kestrel")).estado.marcas.some((m) => m.onde === "defesa"), JSON.stringify([(await de("Capataz")).estado.marcas, (await de("Kestrel")).estado.marcas]));
-      await foto("def5-acertou", j); await rolar(j, j.locator('[data-testid^="troca-regiao-"]').first()); await n.waitForTimeout(9000);
+      await foto("def5-acertou", j); await rolar(j, t(j, "troca-rolar-dano")); await n.waitForTimeout(9000);
     }
     if (parte("ins")) {
       // A defesa do PN não chega ao banco: tenta de novo com o mesmo dado; se não der, o narrador escolhe.

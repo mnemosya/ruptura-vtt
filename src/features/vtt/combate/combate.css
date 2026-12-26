@@ -601,6 +601,32 @@
 .cbt .inf { display: flex; align-items: center; gap: 10px; min-height: 74px; padding: 0 14px 0 24px; box-shadow: inset 0 1px 0 #17384a; background: rgba(3, 13, 20, .45) }
 .cbt .inf.p { min-height: 52px; justify-content: center; padding: 0 14px }
 .cbt .inf .vao { flex: 1 }
+/* Escolhas à vista: a região e a defesa de cada alvo. */
+.cbt .fl small.armx { display: flex; min-width: 0 }
+.cbt .fl small.armx i { font-style: normal; overflow: hidden; text-overflow: ellipsis }
+.cbt .fl small.armx span { flex: none; white-space: pre }
+.cbt .fl>span>b, .cbt .fl small { overflow: hidden; text-overflow: ellipsis }
+.cbt .duo.vs.tc { grid-template-columns: 400px minmax(0, 1fr) }
+.cbt .mrw .nmx { display: flex; flex-direction: column; gap: 6px; min-width: 0 }
+.cbt .mrw .nmx b { font: 600 15px/1 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cbt .mrw .nmx small { font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca; white-space: nowrap }
+.cbt .mrw .nmx small.at { color: #ff8a98 }
+.cbt .mrw .nmx small.es { color: #5fe6c6 }
+.cbt .mrw .lsb { display: flex; align-items: center; gap: 10px }
+.cbt .mrw .swr { height: 19px; gap: 8px; box-shadow: none; margin: 0; padding: 0; font: 700 10.5px var(--font-oxanium), sans-serif; letter-spacing: .07em; text-transform: uppercase; color: #b8d8e8 }
+.cbt .fa .sgr { flex: none }
+.cbt .fa .sgr .u { height: 36px; padding: 0 12px; letter-spacing: .07em; font-size: 10.5px }
+.cbt .fa .sgr:not(.sgd) .u[disabled] { color: #54758a; background: none; border-color: #1a3a4b; cursor: not-allowed }
+.cbt .fa .sgd .u { gap: 8px; padding: 0 10px }
+.cbt .fa .sgd.tres .u { gap: 5px; padding: 0 6px; letter-spacing: .02em }
+.cbt .mrw:has(.tres) .av { display: none }
+.cbt .fa .sgd em { font: 600 25px/.75 var(--font-teko), sans-serif; font-style: normal; letter-spacing: 0; padding-top: 4px }
+.cbt .duo.tc .mrw .vv { text-align: right }
+.cbt .inf.ondx { min-height: 60px }
+.cbt .inf.ondx .prim { margin-left: 14px }
+.cbt .inf.ondx:last-child { min-height: 74px }
+.cbt .inf .fdnx { display: flex; align-items: baseline; gap: 8px; font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca; white-space: nowrap }
+.cbt .inf .fdnx b { font: 600 25px/.75 var(--font-teko), sans-serif; color: #eaf6ff }
 .cbt .inf .rot2 { margin-right: 8px; font: 600 10px/1 var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: #8fb0c2; white-space: nowrap }
 .cbt .inf .agu2 { display: flex; align-items: center; gap: 10px; font: 600 11px/1 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; color: #ffb45e; white-space: nowrap }
 .cbt .inf .agu2 i { width: 7px; height: 7px; background: #ff9c42; transform: rotate(45deg); animation: cbt-esp 1.4s ease-in-out infinite }
@@ -699,6 +725,7 @@
 .cbt .prc { display: flex; align-items: center; gap: 10px }
 .cbt .prc .rpt { padding: 6px 9px; background: #4a1420; font: 600 12.5px/1 var(--font-corpo), sans-serif; color: #ffb3bd }
 .cbt .opc.so .dv, .cbt .prc .dv { width: 1px; height: 20px; margin: 0 3px; background: rgba(255, 138, 31, .4) }
+.cbt .fa .inf .opc.so.sbl { flex: none; height: 46px; padding: 0 16px; gap: 10px }
 .cbt .opc.so .pas { display: flex; align-items: center; gap: 6px; margin-left: -3px; font: 600 25px/.75 var(--font-teko), sans-serif; letter-spacing: 0; color: #ffcf9f }
 .cbt .opc.so .pas svg { margin-top: -4px; color: #ff8a1f }
 .cbt .opc.so em+.dv { margin-left: 4px }
@@ -860,6 +887,9 @@
 .cbt .prim.na-mao::after { content: "Solte para lançar!"; position: absolute; inset: 0; display: grid; place-items: center; background: var(--cg); }
 .cbt :is(.opc, .bt).na-mao { box-shadow: inset 0 0 0 2px var(--cg); color: var(--cg); filter: drop-shadow(0 0 var(--br) var(--cg)); }
 .cbt :is(.prim, .opc, .bt).na-mao.mx { animation: na-mao-treme .09s linear infinite; }
+/* Cabe "Solte para lançar!" com folga: o botão não muda de tamanho ao ser segurado. */
+.cbt :is(.inf, .chi) .prim[data-mao] { min-width: 208px; }
+.cbt .prim.na-mao::after { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .cbt :is(.prim, .opc, .bt).na-mao { animation: none !important; } }
 
 /* Ações menores: O que muda, Ataque Secundário e o que pede atenção no cartão. */
