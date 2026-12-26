@@ -207,6 +207,11 @@ async function main(): Promise<void> {
     await j.waitForTimeout(1300);
     registrar("4b (o token chegou)", (await lugar("Corvo")).q === 7, JSON.stringify(await lugar("Corvo")));
 
+    // Encerrar com PA sobrando guarda; andar em seguida reabre o mesmo turno, e por isso custa 1 PA a mais (5).
+    await j.locator('[data-testid="combate-encerrar-turno"]').click();
+    const guardou = await esperarAte(async () => /Guardou PA/.test((await j.locator(`[data-testid="combate-placa-${id("Corvo")}"]`).getAttribute("aria-label")) ?? ""));
+    registrar("4c (encerrar com PA sobrando: a placa diz Guardou PA)", guardou !== null && (await no("Corvo"))?.encerrou === false, ""); await j.waitForTimeout(600); await foto("4-guardou", j);
+
     // 5. O menu do próprio token, com Enter, e o movimento armado.
     await j.mouse.click(c.x, c.y - m * 3);
     await j.keyboard.press("Enter");
@@ -269,16 +274,14 @@ async function main(): Promise<void> {
     registrar("6c (gastar Reação)", re !== null, `${re}ms`);
     await j.locator('[data-testid="combate-encerrar-turno"]').click();
     const enc = await esperarAte(async () => { const p = await no("Corvo"); return p?.encerrou === true && !p.aberto; });
-    registrar("6d (encerrar o turno)", enc !== null, `${enc}ms`);
+    registrar("6d (sem PA, encerrar termina a vez)", enc !== null, `${enc}ms`);
 
     // 7. O narrador com um PN e o relógio.
     await foto("7-narrador", n);
     await n.locator(`[data-testid="combate-placa-${id("Vigia")}"]`).click();
     await n.waitForSelector('[data-testid="combate-barra"]');
     await n.waitForTimeout(900);
-    await n.locator('[data-testid="combate-mais-turno"]').click();
     await foto("7-pn", n);
-    await n.keyboard.press("Escape");
     const vigia = await meio(n, "Vigia");
     await n.mouse.click(vigia.x, vigia.y, { button: "right" });
     await n.waitForSelector('[data-testid="combate-cartao"]');

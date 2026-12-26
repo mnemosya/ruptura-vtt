@@ -11,7 +11,7 @@ import { ChevronRight, Undo2 } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { estaForaDeAcao, nomeDaQueda, segmentos } from "./Colapso";
 import type { EstadoTrilha, Lado, Participante } from "./modelo";
-import { encerrouTurno, segmentosDaPlaca, surpreso } from "./modelo";
+import { encerrouTurno, guardouPa, segmentosDaPlaca, surpreso } from "./modelo";
 import { corDoLado, corDosTracos, estiloVar, fundo } from "./pecas";
 
 export function LinhaDaRodada({ trilha, narrador, onAvancar, onVoltar }: {
@@ -47,7 +47,7 @@ export function LinhaDaRodada({ trilha, narrador, onAvancar, onVoltar }: {
 function Placa({ p, trilha, token, onFocar, onMenu }: { p: Participante; trilha: EstadoTrilha; token: TokenApresentacao | undefined; onFocar: () => void; onMenu: (x: number, y: number) => void }) {
   const apagada = encerrouTurno(p) || !!p.incapaz;
   const q = p.estado.queda, marcador = q?.marcador && !q.fim ? q : null, fora = estaForaDeAcao(p.estado);
-  const nota = fora ? nomeDaQueda(p.estado) : p.incapaz ? p.incapaz.motivo : surpreso(trilha, p) ? "Surpreso" : p.estado.preparado !== null ? "Turno preparado" : p.fragmentouEm && !p.aberto && !p.encerrou ? "Guardou PA" : null;
+  const nota = fora ? nomeDaQueda(p.estado) : p.incapaz ? p.incapaz.motivo : surpreso(trilha, p) ? "Surpreso" : p.estado.preparado !== null ? "Turno preparado" : guardouPa(p) ? "Guardou PA" : null;
   return (
     <button type="button" className={`u pr${marcador ? ` cl${marcador.estavel ? " es" : ""}` : fora ? " fe ko" : `${p.aberto ? " ag" : ""}${apagada ? " fe" : ""}`}`} onClick={onFocar} onContextMenu={(e) => { e.preventDefault(); onMenu(e.clientX, e.clientY); }}
       style={estiloVar({ "--k": corDoLado(p.lado), "--l": corDosTracos(p.lado) })}

@@ -31,6 +31,7 @@ export function participanteDeJson(bruto: unknown, agindoId: string | null = nul
     nome: typeof bruto.nome === "string" ? bruto.nome : id,
     agiuEm: (Array.isArray(bruto.agiuEm) ? bruto.agiuEm : []).filter((j): j is Janela => JANELAS.includes(j)),
     fragmentouEm: umDe<Janela>(bruto.fragmentouEm, JANELAS),
+    reabre: bruto.reabre === true,
     encerrou: bruto.encerrou === true,
     incapaz: ehObjeto(bruto.incapaz) ? { motivo: texto(bruto.incapaz.motivo) ?? "Incapaz de agir" } : null,
     aberto: typeof bruto.aberto === "boolean" ? bruto.aberto : id === agindoId,
@@ -78,7 +79,7 @@ export function trilhaParaJson(e: EstadoTrilha): Record<string, unknown> {
     defesaAutomatica: e.defesaAutomatica, liberacaoAutomatica: e.liberacaoAutomatica,
     participantes: e.participantes.map((p) => ({
       id: p.id, nome: p.nome, lado: p.lado, paTotal: p.paTotal, paGasto: p.paGasto,
-      agiuEm: [...p.agiuEm], fragmentouEm: p.fragmentouEm, encerrou: p.encerrou, incapaz: p.incapaz ? { motivo: p.incapaz.motivo } : null,
+      agiuEm: [...p.agiuEm], fragmentouEm: p.fragmentouEm, reabre: p.reabre, encerrou: p.encerrou, incapaz: p.incapaz ? { motivo: p.incapaz.motivo } : null,
       aberto: p.aberto, reacoesTotal: p.reacoesTotal, reacoesGastas: p.reacoesGastas,
       defesaPreferida: p.defesaPreferida, desloc: p.desloc,
       mov: p.mov && { vezes: p.mov.vezes, sobra: p.mov.sobra, total: p.mov.total, forma: p.mov.forma }, correu: p.correu, andou: p.andou, estado: { ...p.estado },

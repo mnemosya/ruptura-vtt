@@ -7,7 +7,7 @@
  */
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronUp, Ellipsis, Menu, Pause } from "lucide-react";
+import { Ellipsis, Menu } from "lucide-react";
 import { FilledIcon } from "@/components/icons/FilledIcon";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Arsenal, type Opcao, atalhosDaBarra } from "./arsenal";
@@ -16,7 +16,7 @@ import { descricaoDe } from "./descricao";
 import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
 import { IconeDaOpcao } from "./icones";
 import type { EstadoTrilha, Participante } from "./modelo";
-import { type ComandoCombate, encerrouTurno, saldoDePa, surpreso, tetoDePa } from "./modelo";
+import { type ComandoCombate, encerrouTurno, guardouPa, saldoDePa, surpreso, tetoDePa } from "./modelo";
 import { useReserva } from "./reserva";
 import { Custo, Retrato, corDoLado, estiloVar } from "./pecas";
 
@@ -84,7 +84,6 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
   onComando: (c: ComandoCombate) => void; onUsar: (o: Opcao) => void;
   onMenu: (botao: HTMLElement) => void; onFerramentas: () => void;
 }) {
-  const { aberto: menu, setAberto: setMenu, caixa } = useAberto();
   const atalhos = arsenal ? atalhosDaBarra(arsenal) : [];
   /** O atalho com a descrição aberta. */
   const { aberto: lendo, setAberto: setLendo, caixa: caixaLida } = useAberto(), [chaveLida, setChaveLida] = useState<string | null>(null);
@@ -94,7 +93,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
   const saldo = saldoDePa(trilha, p), teto = tetoDePa(trilha, p), reserva = Math.min(useReserva(p.id), Math.max(0, saldo));
   const reacoes = p.reacoesTotal ?? 0, reacoesLivres = Math.max(0, reacoes - (p.reacoesGastas ?? 0));
   const sobra = p.mov?.sobra ?? 0;
-  const encerrado = encerrouTurno(p), fora = estaForaDeAcao(p.estado), guardou = !fora && !tregua ? p.estado.preparado : null;
+  const encerrado = encerrouTurno(p) || guardouPa(p), fora = estaForaDeAcao(p.estado), guardou = !fora && !tregua ? p.estado.preparado : null;
   return (
     <div className="bs m d" role="group" aria-label={`Turno de ${p.nome}`} data-testid="combate-barra">
       <button type="button" className="u fb" aria-label="Menu da mesa" onClick={(e) => onMenu(e.currentTarget)} data-testid="combate-menu"><Menu size={24} strokeWidth={2} /></button>
@@ -186,20 +185,13 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
       {!fora && !tregua && guardou === null && (
         <>
           <span className="fs" />
-          <div className="par" style={{ position: "relative" }} ref={caixa}>
-            <button type="button" className="u ba" disabled={encerrado} onClick={() => onComando({ t: "encerrar", id: p.id })} data-testid="combate-encerrar-turno">
-              {encerrado ? "Turno encerrado" : "Encerrar turno"}
-            </button>
-            {!encerrado && !p.fragmentouEm && (
-              <button type="button" className="u ba" aria-label="Outras formas de encerrar" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} data-testid="combate-mais-turno"><ChevronUp size={13} strokeWidth={2.6} /></button>
-            )}
-            {menu && (
-              <div className="men" role="menu" style={{ width: 330 }}><div>
-                <button type="button" role="menuitem" className="u lg um" onClick={() => { setMenu(false); onComando({ t: "fragmentar", id: p.id }); }} data-testid="combate-fragmentar">
-                  <Pause size={18} strokeWidth={1.7} /><span><b>Fragmentar turno</b><small>Guarda os PA e volta depois na rodada</small></span><span />
-                </button>
-              </div></div>
-            )}
+          <div className="par">
+            <span className="cd">
+              <button type="button" className="u ba fim" disabled={encerrado} aria-label={encerrado ? "Turno encerrado" : "Encerrar turno"} onClick={() => onComando({ t: "encerrar", id: p.id })} data-testid="combate-encerrar-turno">
+                <FilledIcon icon="noun_done_1543599" size={24} />
+              </button>
+              <span className="di2 ac">{encerrado ? "Turno encerrado" : "Encerrar turno"}</span>
+            </span>
           </div>
         </>
       )}

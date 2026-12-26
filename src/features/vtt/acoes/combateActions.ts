@@ -124,7 +124,7 @@ function comandoValido(c: unknown): ComandoCombate | null {
     case "pedir": { const [pedido] = pedidoDeJson(b.pedido); return id && typeof b.alvo === "string" && num(b.pa) && pedido?.faz === "reduzir" ? { t: "pedir", id: b.id as string, alvo: b.alvo, pa: Math.max(0, Math.trunc(b.pa as number)), pedido } : null; }
     case "conter": return id && typeof b.alvo === "string" && num(b.pa) ? { t: "conter", id: b.id as string, alvo: b.alvo, pa: Math.max(0, Math.trunc(b.pa as number)) } : null;
     case "abrirFim": case "fecharFim": return { t: b.t };
-    case "gatilho": case "encerrar": case "fragmentar": return id ? { t: b.t, id: b.id as string } : null;
+    case "gatilho": case "encerrar": return id ? { t: b.t, id: b.id as string } : null;
     case "chave": return (b.qual === "defesa" || b.qual === "liberacao") && typeof b.ligada === "boolean" ? { t: "chave", qual: b.qual, ligada: b.ligada } : null;
     case "preferida": {
       const defesa = DEFESAS_PREFERIDAS.find((d) => d === b.defesa);

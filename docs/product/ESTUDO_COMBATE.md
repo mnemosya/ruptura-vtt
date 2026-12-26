@@ -36,7 +36,7 @@ Quem age nos Rápidos fica limitado a 2 PA até o fim da rodada.
 
 **Ordem.** PJ e PN alternam. Os jogadores escolhem qual PJ age, e o narrador escolhe qual PN. A alternância atravessa de Rápidos para Lentos. Quando um lado acaba, os outros agem em sequência.
 
-**Fragmentar.** Uma vez por rodada, a pessoa pode parar no meio, guardar PA e voltar depois.
+**Fragmentar.** Não é uma ação. Quem encerra o turno com PA sobrando pode agir de novo na mesma rodada, uma vez, depois que outra pessoa agir.
 
 **Reações.** Cada personagem tem Mente + 1 por rodada. Dá para se defender sem gastar Reação, com –2 de desvantagem.
 
@@ -232,7 +232,7 @@ Tudo o que está aqui pode ser clicado nas [pranchetas](https://claude.ai/artifa
 - **Porta e objeto.** De longe, um botão só faz ir até lá e usar, com a soma dos PA.
 - **Empurrar** move o token do alvo pela distância que a margem permite. Ele para na parede ou em outra pessoa.
 - **Esconder-se** vale para um ponto até metade do Andar e fora da vista dos inimigos.
-- **Encerrar turno** termina a vez. Guardar PA para depois é a segunda opção do mesmo botão. Quem encerrou sem querer pode reabrir o turno.
+- **Encerrar turno** termina a vez, e não há botão para fragmentar (26/12/2026). Se sobrou PA, a placa mostra "Guardou PA". Agir de novo sem ninguém ter agido no meio reabre o mesmo turno; depois que outra pessoa agiu, é o segundo.
 - **Desfazer** volta o último passo, enquanto houver o que desfazer.
 
 **A troca, para a mesa toda.**

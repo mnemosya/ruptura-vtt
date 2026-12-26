@@ -1,6 +1,6 @@
 /** Regras do combate (`vtt/combate/modelo.ts`). Uso: npx tsx tests/unit/test-vtt-combate.ts */
 import {
-  aplicarComando, comecarCombate, custoDeMover, encerrouTurno, gastosParaFicha, opcoesDeMover, paDaFicha,
+  aplicarComando, comecarCombate, custoDeMover, encerrouTurno, gastosParaFicha, guardouPa, opcoesDeMover, paDaFicha,
   receberDaFicha, reacoesRestantes, saldoDePa, segmentosDaPlaca, type ComandoCombate,
 } from "../../src/features/vtt/combate/modelo";
 import type { EstadoTrilha } from "../../src/features/vtt/combate/modelo";
@@ -50,11 +50,23 @@ igual("Ranking C mostra 4 traços", segmentosDaPlaca(e0, quem(e0, "m")).length, 
 const re = faz(e0, { t: "reacoes", id: "k", gastas: 1 });
 igual("Reação gasta não abre o turno", [reacoesRestantes(quem(re, "k")), abertos(re)], [2, []]);
 
-// fragmentar
-const fr = faz(e0, { t: "acao", id: "k", pa: 1 }, { t: "fragmentar", id: "k" });
-igual("fragmentar guarda até 2 PA no total", [saldoDePa(fr, quem(fr, "k")), encerrouTurno(quem(fr, "k")), abertos(fr)], [1, false, []]);
-const fr2 = faz(fr, { t: "lentos" }, { t: "acao", id: "k", pa: 1 }, { t: "fragmentar", id: "k" });
-igual("a segunda vez só encerra", [encerrouTurno(quem(fr2, "k")), quem(fr2, "k").fragmentouEm], [true, "rapidos"]);
+// segundo turno (cap. 21, Fragmentando o turno)
+const acao = (id: string, pa: number): ComandoCombate => ({ t: "acao", id, pa }), fim = (id: string): ComandoCombate => ({ t: "encerrar", id });
+const jeito = (e: EstadoTrilha, id: string) => [saldoDePa(e, quem(e, id)), guardouPa(quem(e, id)), encerrouTurno(quem(e, id))];
+const g1 = faz(e0, acao("k", 1), fim("k"));
+igual("encerrar com PA sobrando guarda o que sobrou", jeito(g1, "k"), [2, true, false]);
+const mesmo = faz(e0, { t: "mover", id: "k", metros: 5 }, fim("k"), { t: "mover", id: "k", metros: 3 });
+igual("sem ninguém no meio é o mesmo turno: segue andando o que faltava", [quem(mesmo, "k").paGasto, quem(mesmo, "k").fragmentouEm], [1, null]);
+const g2 = faz(g1, acao("v", 2));
+igual("alguém agiu: nos rápidos restam 2 PA no total", jeito(g2, "k"), [1, true, false]);
+const outro = faz(e0, { t: "mover", id: "k", metros: 5 }, fim("k"), acao("v", 1));
+igual("no segundo turno o deslocamento recomeça", quem(outro, "k").mov, null);
+igual("exemplo do livro: 4 PA, gastou 1 nos rápidos, só volta com 1", jeito(faz(e0, acao("m", 1), fim("m"), acao("v", 1), { t: "lentos" }), "m"), [1, true, false]);
+igual("encerrar o segundo turno acaba com a rodada da pessoa", jeito(faz(e0, acao("m", 1), fim("m"), { t: "lentos" }, acao("v", 1), acao("m", 1), fim("m")), "m").slice(1), [false, true]);
+igual("nos lentos volta com todo o saldo", jeito(faz(e0, { t: "lentos" }, acao("m", 1), fim("m"), acao("v", 1)), "m"), [3, true, false]);
+igual("gastou os 2 PA dos rápidos: não há o que guardar", encerrouTurno(quem(faz(e0, acao("k", 2), fim("k")), "k")), true);
+igual("passar a vez sem gastar não limita os lentos", jeito(faz(e0, fim("m"), acao("v", 1), { t: "lentos" }), "m")[0], 4);
+igual("a janela passou com o turno aberto: conta como encerrado", jeito(faz(e0, acao("m", 1), { t: "lentos" }), "m"), [1, true, false]);
 
 // janela e rodada
 const lentos = faz(dois, { t: "lentos" });

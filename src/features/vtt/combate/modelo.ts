@@ -36,8 +36,10 @@ export interface Participante {
    * que o turno de alguém acabou.
    */
   agiuEm: Janela[];
-  /** Guardou PA para voltar depois: só uma vez por rodada. */
+  /** A janela do primeiro turno já encerrado: o que vier depois é o segundo, e só há um por rodada. */
   fragmentouEm: Janela | null;
+  /** Encerrou o primeiro turno e ninguém agiu desde então: agir de novo é o mesmo turno, reaberto. */
+  reabre: boolean;
   encerrou: boolean;
   /** Inconsciente, fora da cena… */
   incapaz?: { motivo: string } | null;
@@ -94,7 +96,7 @@ export interface Deslocamento {
 export const DESLOC_PADRAO = 10;
 /** Salto horizontal com impulso, por Corpo (cap. 16). */
 const SALTO = [1, 2, 3, 4, 5, 6];
-/** Teto de PA de quem age em turno rápido, fragmentou ou está na emboscada. */
+/** Teto de PA de quem encerrou um turno nos rápidos ou está na emboscada. */
 export const PA_RAPIDO = 2;
 
 export type ComandoCombate =
@@ -103,7 +105,6 @@ export type ComandoCombate =
   | { t: "acao"; id: string; pa: number }
   | { t: "mover"; id: string; metros: number; forma?: FormaDeMover }
   | { t: "encerrar"; id: string }
-  | { t: "fragmentar"; id: string }
   | { t: "lentos" } | { t: "rapidos" } | { t: "rodada" } | { t: "tregua" } | { t: "retomar" }
   | { t: "chave"; qual: "defesa" | "liberacao"; ligada: boolean }
   | { t: "preferida"; id: string; defesa: DefesaPreferida }
@@ -155,19 +156,21 @@ export function surpreso(e: EstadoTrilha, p: Participante): boolean {
   return e.modo === "emboscada" && !!e.ladoSurpresa && p.lado !== e.ladoSurpresa;
 }
 
-/** PA que valem agora: 2 na emboscada e para quem fragmentou nos rápidos. */
+/** PA que valem agora: 2 na emboscada e no segundo turno de quem já agiu nos rápidos. */
 export function tetoDePa(e: EstadoTrilha, p: Participante): number {
   if (surpreso(e, p)) return 0;
   if (p.estado.limite !== null) return Math.min(p.estado.limite, p.paTotal);
   // Envenenado: 1 PA a menos.
   const total = Math.max(0, p.paTotal - (p.estado.cond.envenenado ? 1 : 0));
-  return e.modo === "emboscada" || p.fragmentouEm === "rapidos" ? Math.min(PA_RAPIDO, total) : total;
+  return e.modo === "emboscada" || (p.fragmentouEm === "rapidos" && !p.reabre) ? Math.min(PA_RAPIDO, total) : total;
 }
 export function saldoDePa(e: EstadoTrilha, p: Participante): number {
   return Math.max(0, tetoDePa(e, p) - p.paGasto);
 }
 
 export const encerrouTurno = (p: Participante): boolean => !p.aberto && p.encerrou;
+/** Encerrou o primeiro turno com PA sobrando: ainda pode voltar nesta rodada. */
+export const guardouPa = (p: Participante): boolean => !p.aberto && !p.encerrou && p.fragmentouEm !== null;
 
 /** Um traço por PA na placa: já gasto (ou fora do teto), guardado para o gatilho ou livre. */
 export function segmentosDaPlaca(e: EstadoTrilha, p: Participante): ("gasto" | "guardado" | null)[] {
@@ -274,37 +277,44 @@ function deslocar(p: Participante, metros: number, forma?: FormaDeMover): { pa: 
 
 // ── Transições ──────────────────────────────────────────────────────
 
-const LIMPO_NA_RODADA = { paGasto: 0, fragmentouEm: null, encerrou: false, aberto: false, reacoesGastas: 0, mov: null, correu: false, andou: 0 } as const;
+const LIMPO_NA_RODADA = { paGasto: 0, fragmentouEm: null, reabre: false, encerrou: false, aberto: false, reacoesGastas: 0, mov: null, correu: false, andou: 0 } as const;
 
 function trocar(e: EstadoTrilha, id: string, f: (p: Participante) => Participante): EstadoTrilha {
   return { ...e, participantes: e.participantes.map((p) => (p.id === id ? f(p) : p)) };
 }
 
-/** Ação confirmada: o turno abre (ou reabre), sem fechar o de ninguém. */
+/** Ação confirmada: o turno abre (ou reabre), sem fechar o de ninguém. Quem tinha encerrado antes só volta em outro turno, com o deslocamento do zero. */
 function abrir(e: EstadoTrilha, id: string): EstadoTrilha {
-  return { ...trocar(e, id, (p) => ({ ...p, aberto: true, encerrou: false })), agindoId: id };
+  return {
+    ...e, agindoId: id,
+    participantes: e.participantes.map((p) => (p.id === id ? { ...p, aberto: true, encerrou: false, ...(p.reabre ? { fragmentouEm: null, reabre: false } : {}) }
+      : p.reabre ? { ...p, reabre: false, mov: null, correu: false } : p)),
+  };
 }
 
-function fechar(e: EstadoTrilha, id: string, fragmenta = false): EstadoTrilha {
+/** `guarda`: foi a pessoa que encerrou (ou a janela que passou), e o que sobrou de PA serve para um segundo turno. */
+function fechar(e: EstadoTrilha, id: string, guarda = false): EstadoTrilha {
   const p = e.participantes.find((x) => x.id === id);
   if (!p) return e;
-  const janela: Janela = p.paGasto > PA_RAPIDO ? "lentos" : "rapidos";
+  const janela: Janela = e.janela === "lentos" || p.paGasto > PA_RAPIDO ? "lentos" : "rapidos";
+  // Sem gastar nada não houve turno: a pessoa só passou a vez.
+  const primeiro = guarda && !p.fragmentouEm && p.paGasto > 0, sobra = primeiro && saldoDePa(e, { ...p, fragmentouEm: janela, reabre: false }) > 0;
   const n = trocar(e, id, (x) => ({
-    ...x, aberto: false, encerrou: !fragmenta,
-    fragmentouEm: fragmenta ? janela : x.fragmentouEm,
+    ...x, aberto: false, encerrou: !sobra, reabre: primeiro,
+    fragmentouEm: primeiro ? janela : x.fragmentouEm,
     agiuEm: x.agiuEm.includes(janela) ? x.agiuEm : [...x.agiuEm, janela],
-    // Voltar depois de fragmentar é outro turno: o deslocamento recomeça.
-    // Só encerrado, a pessoa ainda pode reabrir o MESMO turno.
-    ...(fragmenta ? { mov: null, correu: false } : {}),
     ...(x.estado.marcas.some((m) => m.noTurno) ? { estado: { ...x.estado, marcas: x.estado.marcas.filter((m) => !m.noTurno) } } : {}),
   }));
   const abertos = n.participantes.filter((x) => x.aberto);
   return { ...n, agindoId: n.agindoId === id ? abertos[abertos.length - 1]?.id ?? null : n.agindoId };
 }
 
-function fecharTodos(e: EstadoTrilha): EstadoTrilha {
-  return e.participantes.filter((p) => p.aberto).reduce((s, p) => fechar(s, p.id), e);
+function fecharTodos(e: EstadoTrilha, guarda = false): EstadoTrilha {
+  return e.participantes.filter((p) => p.aberto).reduce((s, p) => fechar(s, p.id, guarda), e);
 }
+/** Passou a janela: ninguém reabre mais o turno dos rápidos. */
+const semReabrir = (e: EstadoTrilha): EstadoTrilha =>
+  ({ ...e, participantes: e.participantes.map((p) => (p.reabre ? { ...p, reabre: false, mov: null, correu: false } : p)) });
 
 /** O que passa de uma rodada para a outra. */
 const virarEstado = (e: EstadoDoCorpo, rodada: number): EstadoDoCorpo =>
@@ -316,7 +326,7 @@ const gastarPa = (e: EstadoTrilha, id: string, pa: number): EstadoTrilha =>
 
 /** Aplica um comando. Comando sem efeito devolve o MESMO objeto. */
 export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
-  if (c.t === "lentos") return e.janela === "lentos" ? e : { ...fecharTodos(e), janela: "lentos", agindoId: null, efeitos: vencer(e.efeitos, e.rodada, "rapidos") };
+  if (c.t === "lentos") return e.janela === "lentos" ? e : { ...semReabrir(fecharTodos(e, true)), janela: "lentos", agindoId: null, efeitos: vencer(e.efeitos, e.rodada, "rapidos") };
   if (c.t === "rapidos") return e.janela === "rapidos" ? e : { ...e, janela: "rapidos" };
   if (c.t === "rodada") {
     return {
@@ -401,8 +411,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
       fragmentouEm: x.fragmentouEm ?? "lentos", estado: { ...x.estado, preparado: null, limite: x.paGasto } }));
     return abrir(n, id);
   }
-  if (c.t === "encerrar") return fechar(e, id);
-  if (c.t === "fragmentar") return p.fragmentouEm ? fechar(e, id) : fechar(e, id, true);
+  if (c.t === "encerrar") return fechar(e, id, true);
   if (c.t === "pa") {
     const gasto = limitar(c.gasto, p.paTotal);
     const n = trocar(e, id, (x) => ({ ...x, paGasto: gasto }));
@@ -433,7 +442,7 @@ export function participanteNovo(t: QuemEntra): Participante {
   return {
     id: t.id, nome: t.nome, lado: t.lado === "pj" ? "pj" : "pn",
     paTotal: Math.max(0, Math.trunc(t.paTotal ?? 3)), paGasto: Math.max(0, Math.trunc(t.paGasto ?? 0)),
-    agiuEm: [], fragmentouEm: null, encerrou: false, incapaz: t.incapaz ?? null,
+    agiuEm: [], fragmentouEm: null, reabre: false, encerrou: false, incapaz: t.incapaz ?? null,
     aberto: false, reacoesTotal: Math.max(0, Math.trunc(t.reacoesTotal ?? 1)), reacoesGastas: 0,
     defesaPreferida: "esquivar",
     desloc: Math.max(0, Math.trunc(t.desloc ?? DESLOC_PADRAO)), mov: null, correu: false, andou: 0, estado: { ...ESTADO_LIMPO, ...t.estado },

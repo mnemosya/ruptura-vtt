@@ -382,6 +382,7 @@
 .cbt .par .ba:first-child { clip-path: none; padding-right: 13px; }
 .cbt .par .ba:last-of-type { padding: 0 13px; margin-left: 1px; }
 .cbt .par .ba:first-child:last-of-type { margin: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+.cbt .par .ba.fim { justify-content: center; width: 46px; margin: 0; padding: 0; }
 .cbt .bs .men.gr { width: 368px; right: 0; left: auto; }
 .cbt .men.gr > div { max-height: min(560px, calc(100cqh - 190px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; }
 .cbt .mh { display: flex; justify-content: space-between; padding: 15px 16px 9px; font: 600 10px / 1 var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: #8fb0c2; }

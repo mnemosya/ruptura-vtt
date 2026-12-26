@@ -18,9 +18,9 @@ const idaEVolta = (e: EstadoTrilha) => trilhaDeJson(JSON.parse(JSON.stringify(tr
 const original: EstadoTrilha = {
   modo: "emboscada", rodada: 4, janela: "lentos", agindoId: "b", ladoSurpresa: "pn", defesaAutomatica: false, liberacaoAutomatica: true,
   participantes: [
-    { id: "a", nome: "Mara", lado: "pj", paTotal: 3, paGasto: 1, agiuEm: ["rapidos"], fragmentouEm: "rapidos", encerrou: false, incapaz: null,
+    { id: "a", nome: "Mara", lado: "pj", paTotal: 3, paGasto: 1, agiuEm: ["rapidos"], fragmentouEm: "rapidos", reabre: true, encerrou: false, incapaz: null,
       aberto: false, reacoesTotal: 3, reacoesGastas: 1, defesaPreferida: "bloquear", desloc: 13, mov: { vezes: 1, sobra: 4, total: 13, forma: "andar" }, correu: true, andou: 0, estado: ESTADO_LIMPO },
-    { id: "b", nome: "Vosek", lado: "pn", paTotal: 5, paGasto: 0, agiuEm: [], fragmentouEm: null, encerrou: false, incapaz: { motivo: "Imobilizado" },
+    { id: "b", nome: "Vosek", lado: "pn", paTotal: 5, paGasto: 0, agiuEm: [], fragmentouEm: null, reabre: false, encerrou: false, incapaz: { motivo: "Imobilizado" },
       aberto: true, reacoesTotal: 1, reacoesGastas: 0, defesaPreferida: "bloquear", desloc: 10, mov: null, correu: false, andou: 0, estado: ESTADO_LIMPO },
   ],
   efeitos: [], fim: null,

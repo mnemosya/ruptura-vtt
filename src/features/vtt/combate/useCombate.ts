@@ -37,7 +37,7 @@ export function guardarUltimoCombate(sceneId: string, estado: EstadoTrilha | nul
 }
 
 const ROTULO: Partial<Record<ComandoCombate["t"], string>> = {
-  pa: "PA", reacoes: "Reações", acao: "ação", mover: "deslocamento", encerrar: "encerrar turno", fragmentar: "fragmentar turno",
+  pa: "PA", reacoes: "Reações", acao: "ação", mover: "deslocamento", encerrar: "encerrar turno",
   mudarEfeito: "magia", tirarEfeito: "encerrar a magia",
   postura: "Postura", preparar: "preparar turno", gatilho: "agir agora", marca: "ajuste", tirarMarca: "ajuste", mudarEstado: "combate", conter: "conter o sangramento", pedir: "ajuda", abrirFim: "fim da rodada", fecharFim: "fim da rodada",
   lentos: "passar para os lentos", rodada: "passar a rodada", tregua: "trégua", retomar: "voltar da trégua",
