@@ -446,6 +446,11 @@
 .cbt-alvo.am { box-shadow: 0 0 0 2.5px #00d4ff, 0 0 24px rgba(0, 212, 255, .45); }
 .cbt-alvo.al { box-shadow: 0 0 0 2.5px #ff6b7d, 0 0 24px rgba(255, 107, 125, .5); }
 .cbt-alvo.ver { box-shadow: 0 0 0 2.5px #22d3aa, 0 0 24px rgba(34, 211, 170, .4); }
+/* Sob o ponteiro, antes do clique: o mesmo anel, sem o brilho de quem já foi escolhido. */
+.cbt-alvo.ap { animation: cbt-ap 120ms ease-out; }
+.cbt-alvo.ap.al { background: rgba(255, 107, 125, .16); box-shadow: 0 0 0 2px rgba(255, 107, 125, .8); }
+.cbt-alvo.ap.ver { background: rgba(34, 211, 170, .16); box-shadow: 0 0 0 2px rgba(34, 211, 170, .8); }
+@keyframes cbt-ap { from { opacity: 0; } }
 .cbt .met { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 5px 9px 5px 10px; background: #081722; box-shadow: #1a3a4b 0 0 0 1px inset; color: #cfeff4; font: 700 11px / 1 var(--font-mono), monospace; letter-spacing: .06em; white-space: nowrap; pointer-events: none; }
 /* A etiqueta do deslocamento: quem a coloca no lugar é a caixa de fora. */
 .cbt-rot .dica.mv { position: relative; width: max-content; }
@@ -457,6 +462,7 @@
 /* Caminho desenhado por cima do mapa: menu do chão e movimento armado. */
 .cbt-caminho { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .cbt-mira { position: absolute; inset: 0; z-index: 17; cursor: crosshair; touch-action: none; }
+.cbt-mira[data-sobre-alvo] { cursor: pointer; }
 
 /* A janela do narrador mora logo acima da barra de ferramentas, como na prancheta. */
 .cbt-janela { position: absolute; left: calc((100% - var(--rv-painel-aberto-ocupa, 0px)) / 2); bottom: 146px; width: 408px; max-width: calc(100% - 24px); transform: translateX(-50%); z-index: 47; }

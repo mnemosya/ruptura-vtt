@@ -2465,7 +2465,8 @@ export function MapaHex({
     if (!onPan && !onMenuContextual) return;
     function mover(e: PointerEvent) {
       if (panOrigemRef.current) {
-        panDistanciaRef.current = Math.hypot(e.clientX - panOrigemRef.current.x, e.clientY - panOrigemRef.current.y);
+        // A maior distância: arrastar e voltar ao começo continua sendo arrasto.
+        panDistanciaRef.current = Math.max(panDistanciaRef.current, Math.hypot(e.clientX - panOrigemRef.current.x, e.clientY - panOrigemRef.current.y));
       }
       if (!panRef.current || !onPan) return;
       const antes = pontoMundoRef.current(panRef.current.x, panRef.current.y);

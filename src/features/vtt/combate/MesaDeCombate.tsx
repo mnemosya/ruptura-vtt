@@ -516,6 +516,8 @@ export function MesaDeCombate(p: {
   const giraParede = !!noMapa && pedeRumo(magiaNoMapa!, noMapa.x) && onde !== "aura";
   /** Quem está na área que se aponta agora. */
   const naArea = noMapa && mirada?.lugar && (magiaNoMapa!.todos || magiaNoMapa!.slug === PULSO) ? [...tokenPorId.keys()].filter((id) => { const c = centroDe(id); return !!c && !(magiaNoMapa!.menosEu && id === idEmAcao) && dentroDoLugar(c, mirada.lugar!); }) : [];
+  /** A mira cobre o mapa, então o hover do token vem daqui: só acende em quem o clique aceita. */
+  const podeJuntar = (id: string) => { const c = centroDe(id); return !!c && !!eu && (onde === "dois" || !doOutroLado(id)) && p.metrosAte(emAcao!.id, c) <= magiaNoMapa!.alcance; };
   const juntar = (id: string) => {
     const c = centroDe(id), dois = onde === "dois";
     if (!c || !eu || (!dois && doOutroLado(id))) return;
@@ -526,6 +528,7 @@ export function MesaDeCombate(p: {
   const semCaminho = onde === "dois" && noMapa?.gente.length === 2 && !seVe(paraMundo(centroDe(noMapa.gente[0]) ?? eu!), paraMundo(centroDe(noMapa.gente[1]) ?? eu!), segmentos);
   const portaEm = (q: PontoAxial) => p.portas.map((x) => ({ x, d: metrosEntre(x.centro, q) })).filter((x) => x.d <= PERTO_DA_PORTA).sort((a, b) => a.d - b.d)[0]?.x ?? null;
   const apontarMagia = (x: number, y: number) => {
+    if (escolheGente) { const id = tokenEm(x, y); setApontado(id && podeJuntar(id) ? id : null); return; }
     const q = p.paraPonto(x, y);
     if (q) setFeitico((f) => (!f || onde === "porta" ? f : f.cliques === 0 ? { ...f, centro: q } : giraParede && f.cliques === 1 ? { ...f, rumo: q } : f));
   };
@@ -717,11 +720,11 @@ export function MesaDeCombate(p: {
         )}
       </div>
       {comArma !== null && emAcao && (
-        <MiraDoMovimento onApontar={(x, y) => { const id = tokenEm(x, y); setApontado(id && podeReceber(comArma, id) ? id : null); }} onLargar={largarArma}
+        <MiraDoMovimento onApontar={(x, y) => { const id = tokenEm(x, y); setApontado(id && podeReceber(comArma, id) ? id : null); }} onLargar={largarArma} onSair={() => setApontado(null)} sobreAlvo={!!apontado}
           onConfirmar={(x, y) => { const id = tokenEm(x, y); if (!id || !podeReceber(comArma, id)) return; setTrazido(feitico && { chave: feitico.o.chave, x: feitico.x }); setComArma(null); setFeitico(null); setArma(comArma || null); setApontado(null); abrirNoToken(id); }} />
       )}
       {armado && <MiraDoMovimento onApontar={apontar} onConfirmar={confirmar} onLargar={largar} />}
-      {noMapa && mostraPainel && (onde === "porta" || escolheGente || pedeClique(magiaNoMapa!, noMapa.x)) && <MiraDoMovimento onApontar={apontarMagia} onConfirmar={clicarMagia} onLargar={largarFeitico} />}
+      {noMapa && mostraPainel && (onde === "porta" || escolheGente || pedeClique(magiaNoMapa!, noMapa.x)) && <MiraDoMovimento onApontar={apontarMagia} onConfirmar={clicarMagia} onLargar={largarFeitico} onSair={() => setApontado(null)} sobreAlvo={escolheGente && !!apontado} />}
       {quemSai && <MiraDoMovimento onApontar={(x, y) => setIndo(chegada(x, y)?.ponto ?? null)} onConfirmar={escolherChegada} onLargar={() => setIndo(null)} />}
       <div className="cbt cbt-frente" ref={palco}>
         <div className="cbt-sob">
@@ -735,6 +738,7 @@ export function MesaDeCombate(p: {
             pronto={prontoNoMapa && (!giraParede || noMapa.cliques > 1)} livre={livre} falta={!livre && magiaNoMapa!.pa > saldo} ocupada={tela.ocupada} onConjurar={conjurarNoMapa} onCancelar={largarFeitico} />
         )}
         {noMapa && mostraPainel && [...naArea, ...(escolheGente ? noMapa.gente : [])].map((id) => { const q = lugarNoPalco(id); return q && <span key={id} className={`cbt-alvo ${doOutroLado(id) ? "al" : "ver"}`} style={{ left: q.x - q.raio, top: q.y - q.raio, width: q.raio * 2, height: q.raio * 2 }} aria-hidden="true" />; })}
+        {noMapa && mostraPainel && escolheGente && apontado && !noMapa.gente.includes(apontado) && (() => { const q = lugarNoPalco(apontado); return q && <span key={apontado} className={`cbt-alvo ap ${doOutroLado(apontado) ? "al" : "ver"}`} style={{ left: q.x - q.raio, top: q.y - q.raio, width: q.raio * 2, height: q.raio * 2 }} aria-hidden="true" />; })()}
         {indo && (() => { const q = noPalco(indo); return q && quemSai && <span className="cbt-alvo ver" style={{ left: q.x - folgaDe(quemSai), top: q.y - folgaDe(quemSai), width: folgaDe(quemSai) * 2, height: folgaDe(quemSai) * 2 }} aria-hidden="true" />; })()}
         {efeitoMarcado && telaMarcada && (
           <CartaoDoEfeito key={efeitoMarcado.id} ancora={telaMarcada} e={efeitoMarcado} rodada={trilha.rodada} narrador={p.narrador} meu={donoDoEfeito(efeitoMarcado)}

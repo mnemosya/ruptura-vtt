@@ -120,9 +120,14 @@ export function CaminhoNoPalco({ caminho, forma, ateAndar, naTela, raio, retrato
   );
 }
 
-/** Movimento escolhido no menu: a mão aponta, o clique confirma, Esc ou botão direito larga. */
-export function MiraDoMovimento({ onApontar, onConfirmar, onLargar }: {
+const mapa = () => document.querySelector<SVGSVGElement>("svg.rv-mapa");
+/** O mesmo limiar do mapa: abaixo dele, o botão direito foi um clique. */
+const ARRASTO_PX = 6;
+
+/** A mão aponta, o clique confirma, Esc ou um clique direito parado larga. Arrastar com o direito e a roda movem o mapa, que está por baixo. */
+export function MiraDoMovimento({ onApontar, onConfirmar, onLargar, onSair, sobreAlvo }: {
   onApontar: (x: number, y: number) => void; onConfirmar: (x: number, y: number) => void; onLargar: () => void;
+  /** O ponteiro saiu do mapa. */ onSair?: () => void; /** Há alguém clicável sob o ponteiro. */ sobreAlvo?: boolean;
 }) {
   const [quadro] = useState({ id: 0 });
   useEffect(() => {
@@ -130,10 +135,25 @@ export function MiraDoMovimento({ onApontar, onConfirmar, onLargar }: {
     document.addEventListener("keydown", tecla, true);
     return () => { document.removeEventListener("keydown", tecla, true); cancelAnimationFrame(quadro.id); };
   }, [onLargar, quadro]);
+  const camada = useRef<HTMLDivElement>(null), aperto = useRef<{ x: number; y: number; botao: number; arrastou: boolean } | null>(null);
+  // Nativo e não passivo: sem isso a pinça ampliaria a página inteira.
+  useEffect(() => {
+    const el = camada.current!, rolar = (e: WheelEvent) => { e.preventDefault(); mapa()?.dispatchEvent(new WheelEvent("wheel", e)); };
+    el.addEventListener("wheel", rolar, { passive: false });
+    return () => el.removeEventListener("wheel", rolar);
+  }, []);
   return (
-    <div className="cbt-mira" data-testid="combate-mira"
-      onPointerMove={(e) => { const { clientX, clientY } = e; cancelAnimationFrame(quadro.id); quadro.id = requestAnimationFrame(() => onApontar(clientX, clientY)); }}
-      onPointerUp={(e) => { if (e.button === 0) onConfirmar(e.clientX, e.clientY); }}
-      onContextMenu={(e) => { e.preventDefault(); onLargar(); }} />
+    <div className="cbt-mira" data-testid="combate-mira" data-sobre-alvo={sobreAlvo || undefined} ref={camada}
+      onPointerLeave={() => { if (onSair) { cancelAnimationFrame(quadro.id); onSair(); } }}
+      onPointerDown={(e) => { aperto.current = { x: e.clientX, y: e.clientY, botao: e.button, arrastou: false }; }}
+      onPointerMove={(e) => {
+        const a = aperto.current;
+        if (a?.botao === 2 && !a.arrastou && e.buttons & 2 && Math.hypot(e.clientX - a.x, e.clientY - a.y) >= ARRASTO_PX) {
+          a.arrastou = true;
+          mapa()?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, button: 2, buttons: 2, clientX: a.x, clientY: a.y }));
+        }
+        const { clientX, clientY } = e; cancelAnimationFrame(quadro.id); quadro.id = requestAnimationFrame(() => onApontar(clientX, clientY)); }}
+      onPointerUp={(e) => { if (e.button === 0) onConfirmar(e.clientX, e.clientY); else if (e.button === 2 && aperto.current?.botao === 2 && !aperto.current.arrastou) onLargar(); }}
+      onContextMenu={(e) => { e.preventDefault(); /* Ctrl+clique ou toque longo: não há arrasto a esperar. */ if (aperto.current?.botao === 0) onLargar(); }} />
   );
 }
