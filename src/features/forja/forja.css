@@ -361,7 +361,7 @@
 .fj-doca__voltar { display: flex; align-items: center; gap: var(--hud-space-3); font: 600 14px var(--fj-display); text-transform: uppercase; letter-spacing: 0.1em; color: color-mix(in srgb, var(--fj-gelo) 70%, transparent); transition: var(--fj-trans); }
 .fj-doca__voltar:hover { color: var(--fj-gelo); }
 .fj-doca__avancar { position: relative; display: flex; align-items: center; gap: var(--hud-space-4); font: 700 14px var(--fj-display); text-transform: uppercase; letter-spacing: 0.1em; }
-.fj-doca__proximo { padding: var(--hud-space-3) var(--hud-space-6); background: var(--fj-cy); color: var(--fj-abismo); box-shadow: 0 0 20px color-mix(in srgb, var(--fj-cy) 53%, transparent); transition: var(--fj-trans); }
+.fj-doca__proximo { padding: var(--hud-space-4) 28px; font: 800 16px var(--fj-display); letter-spacing: 0.2em; background: var(--fj-cy); color: var(--fj-abismo); box-shadow: 0 0 20px color-mix(in srgb, var(--fj-cy) 53%, transparent); transition: var(--fj-trans); }
 .fj-doca__avancar:hover .fj-doca__proximo { background: var(--fj-gelo); }
 .fj-doca__selo { display: flex; align-items: center; gap: var(--hud-space-5); }
 .fj-doca__selar:disabled { cursor: not-allowed; opacity: 0.45; box-shadow: none; }
@@ -1668,7 +1668,7 @@
   .fj-doca__passos { display: grid; height: 48px; place-items: center; border: 1px solid color-mix(in srgb, var(--fj-cy) 45%, transparent); background: color-mix(in srgb, var(--fj-cy) 8%, transparent); color: var(--fj-cy); transition: var(--fj-trans); }
   .fj-doca__passos:hover { background: color-mix(in srgb, var(--fj-cy) 18%, transparent); }
   .fj-doca__avancar { min-width: 0; }
-  .fj-doca__proximo { display: flex; min-width: 0; min-height: 48px; flex: 1; align-items: center; justify-content: center; padding: 0 var(--hud-space-4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+  .fj-doca__proximo { display: flex; min-width: 0; min-height: 48px; flex: 1; align-items: center; justify-content: center; padding: 0 var(--hud-space-4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; letter-spacing: 0.14em; }
   .fj-doca__selo { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: var(--hud-space-2); }
   .fj-doca__pendencias { display: none; }
   .fj-doca__selar { min-height: 48px; flex: 1; padding: 0 var(--hud-space-4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; letter-spacing: 0.14em; }

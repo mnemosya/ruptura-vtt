@@ -301,9 +301,15 @@ export function PassoVertente({ etapa, classe, mudar, primaria, rodape }: PropsP
               <span className="pg-vt-thumb"><img src={a.arte} alt="" className="pg-arte" /></span>
               <span className="pg-vt-row__texto">
                 <span className="pg-vt-row__nome">{a.nome}</span>
-                <span className="pg-vt-pip">{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= (sinergia[id] ?? 0) ? "pg-on" : ""} />)}</span>
+                <span className="pg-vt-row__sin">
+                  Sinergia
+                  <span className="pg-vt-pip">{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= (sinergia[id] ?? 0) ? "pg-on" : ""} />)}</span>
+                </span>
               </span>
-              <span className="pg-vt-row__nivel">{nivel(id)}→{nivel(id) + 1}</span>
+              <span className="pg-vt-row__nivel" aria-label={`Nível ${nivel(id)} para ${nivel(id) + 1}`}>
+                <small aria-hidden="true">Nível</small>
+                <span aria-hidden="true">{nivel(id)}<em>→</em><b>{nivel(id) + 1}</b></span>
+              </span>
             </button>
           );
         })}
