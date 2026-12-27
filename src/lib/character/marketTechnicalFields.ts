@@ -52,7 +52,9 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     set("tipo_protecao", types[resistance]);
     if (resistance && !types[resistance]) warnings.push(`Resistência não reconhecida: ${resistance}`);
   }
-  const hidden = typeof fields["ocultavel?"] === "string" ? key(fields["ocultavel?"]) : "";
+  // A coluna aparece com e sem "?" conforme a tabela (as Kamori vêm sem).
+  const concealable = fields["ocultavel?"] ?? fields.ocultavel;
+  const hidden = typeof concealable === "string" ? key(concealable) : "";
   if (["sim","nao","parcial"].includes(hidden)) set("ocultavel", hidden, next);
   if (raw.categoria === "arma" && typeof fields.dano === "string") {
     const damage = key(fields.dano).replace(/\s*\/\s*|\s+ou\s+/g, "/");

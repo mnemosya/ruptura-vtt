@@ -4,7 +4,9 @@ import { normalizeMarketTechnicalFields } from "../../src/lib/character/marketTe
 import { normalizeItemContent } from "../../src/lib/character/inventory";
 import { itemCabeNoSlot } from "../../src/features/ficha/console/slots";
 const source=JSON.parse(readFileSync("content/v12/db_mercado_itens_v1_2.json","utf8")).itens;
-const traje=source.find((i:any)=>i.nome==="Traje urbano híbrido");
+// Linha crua, só com a tabela do Notion: o catálogo já vem traduzido e não exercita a tradução.
+const traje:any={slug:"traje_de_teste",nome:"Traje de teste",categoria:"armadura",descricao_longa:"**Região:** tronco\n\n**Mitigação (MIT):** 2",
+ estatisticas:{campos_tabela:{"Região":"Tronco",MIT:"2","Resistência":"Híbrido","Ocultável?":"Não","Espaços":"2"}}};
 const model=normalizeItemContent(traje);
 assert.deepEqual(model.regioes,["tronco"]);assert.equal(model.mitMax,2);assert.equal(model.tipoProtecao,"hibrida");
 assert(itemCabeNoSlot(model,"tronco"));assert(!itemCabeNoSlot(model,"cabeca"));
@@ -13,12 +15,17 @@ const protectedInput={...traje,estatisticas:{...traje.estatisticas,mit_base:7,re
 const preserved=normalizeMarketTechnicalFields(protectedInput);
 assert.equal((preserved.raw.estatisticas as any).mit_base,7);assert.equal(preserved.warnings.length,2);
 assert.deepEqual(normalizeItemContent({categoria:"armadura",estatisticas:{campos_tabela:{"Região":"tronco ou cabeça",MIT:"variável"}}}).regioes,[]);
-for(const item of source.filter((i:any)=>i.categoria==="armadura")){
+for(const coluna of ["Ocultável?","Ocultável"])assert.equal(normalizeItemContent({categoria:"armadura",estatisticas:{campos_tabela:{[coluna]:"Sim"}}}).ocultavel,"sim",coluna);
+const kamori=source.filter((i:any)=>i.nome.startsWith("Kamori"));
+assert(kamori.length>0);for(const item of kamori)assert.equal(normalizeItemContent(item).ocultavel,"sim",item.nome);
+const conflito={categoria:"armadura",descricao_longa:"**Região:** tronco, braços e pernas",estatisticas:{campos_tabela:{"Região":"Cabeça, Tronco, Braços e Pernas",MIT:"10"}}};
+assert.deepEqual(normalizeItemContent(conflito).regioes,[],"Não escolher entre regiões conflitantes");
+assert(normalizeMarketTechnicalFields(conflito).warnings.some(w=>w.includes("diverge")));
+const armaduras=source.filter((i:any)=>i.categoria==="armadura");
+assert(armaduras.length>0,"O catálogo tem armaduras");
+for(const item of armaduras){
  const normalized=normalizeItemContent(item);
- if(item.nome==="Exotraje pesado") {
-  assert.deepEqual(normalized.regioes,[],"Não escolher entre regiões conflitantes");
-  assert(normalizeMarketTechnicalFields(item).warnings.some(w=>w.includes("diverge")));
- } else assert(normalized.regioes.length>0,item.nome);
+ assert(normalized.regioes.length>0,item.nome);
  assert(normalized.mitMax!==null,item.nome);
 }
 for(const item of source.filter((i:any)=>i.categoria==="escudo"))assert(normalizeItemContent(item).pdMax!==null,item.nome);
