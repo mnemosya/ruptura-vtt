@@ -123,6 +123,7 @@ export function AttackWorkflowCard({
   habilidade,
   decisao,
   onDesfazerDano,
+  ehNarrador = false,
 }: {
   cartao: CartaoAtaque;
   hora: string;
@@ -150,6 +151,7 @@ export function AttackWorkflowCard({
   decisao?: React.ReactNode;
   /** Narrador: devolver o dano, ou aplicá-lo de novo. */
   onDesfazerDano?: () => void;
+  ehNarrador?: boolean;
 }) {
   const [totalDefesa, setTotalDefesa] = useState("");
   const [regiao, setRegiao] = useState<string | null>(null);
@@ -170,7 +172,10 @@ export function AttackWorkflowCard({
   const resolvido = cartao.estado === "resolvido";
   const errou = cartao.acertou === false;
 
-  const temDetalhe = cartao.modulosAtaque.length > 0 || cartao.modulosDefesa.length > 0 || cartao.mitigacao != null;
+  const conta = cartao.desfeito ? undefined : cartao.contaDoDano, veArmadura = ehNarrador || !conta?.doPn;
+  /** Do PN, o jogador só sabe o que foi rolado: o mesmo número que ele vê no mapa. */
+  const dano = conta && !veArmadura ? conta.rolado : cartao.dano;
+  const temDetalhe = cartao.modulosAtaque.length > 0 || cartao.modulosDefesa.length > 0 || cartao.mitigacao != null || !!conta;
 
   /* O número grande é o teste. O dano fica na faixa; antes dela, entra no resumo. */
   const resumo = [
@@ -220,6 +225,16 @@ export function AttackWorkflowCard({
                 <dd className="pn-ataque-conta-total">{total != null && `= ${total}`}</dd>
               </div>
             ))}
+            {conta && (
+              <div data-testid="painel-feed-conta-do-dano">
+                <dt>Dano</dt>
+                <dd className="pn-ataque-conta-partes">
+                  {conta.partes.length ? conta.partes.map((x) => <span key={x.tipo}>{x.tipo} <b>{x.valor}</b></span>) : <span>rolado <b>{conta.rolado}</b></span>}
+                  {veArmadura && conta.mitigado > 0 && <span>mitigação <b>−{conta.mitigado}</b></span>}
+                </dd>
+                <dd className="pn-ataque-conta-total">= {dano}</dd>
+              </div>
+            )}
             {cartao.mitigacao != null && (
               <div><dt>Mitigação</dt><dd className="pn-ataque-conta-total">{cartao.mitigacao}</dd></div>
             )}
@@ -239,7 +254,7 @@ export function AttackWorkflowCard({
                 rotulo={cartao.desfeito ? "Dano desfeito" : nomeTipoDano(cartao.danoTipo) ?? (cartao.contestado && !cartao.alvoCharacterId ? "Dano rolado" : "Dano aplicado")}
                 valor={!cartao.desfeito && cartao.pvAntes != null && cartao.pvDepois != null
                   ? <><span className="pn-faixa-antes">PV {cartao.pvAntes} →</span> {cartao.pvDepois}</>
-                  : cartao.dano != null ? `${cartao.dano} de dano` : undefined}
+                  : dano != null ? `${dano} de dano` : undefined}
                 acento={cartao.desfeito ? "neutro" : "ok"}
                 icone={<Swords />}
                 testId="painel-feed-ataque-resolvido"

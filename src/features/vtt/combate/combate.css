@@ -302,6 +302,10 @@
 .cbt.cbt-frente > .ctz { z-index: 46; pointer-events: auto; }
 /* A faixa da troca pode ser posta em cima dos tokens: as linhas do alvo passam por baixo dela. */
 .cbt.cbt-frente > .cbt-sob.cbt-sob { position: absolute; inset: 0; z-index: 17; }
+/* O Desfazer do narrador, ao lado de quem acabou de apanhar. */
+.cbt.cbt-frente > .cbt-volta { position: absolute; z-index: 19; transform: translateY(-50%); pointer-events: auto; height: 30px; padding: 0 12px 0 10px; gap: 7px; background: #0a1d2a; }
+.cbt.cbt-frente > .cbt-volta.e { transform: translate(-100%, -50%); }
+.cbt.cbt-frente > .cbt-volta:hover { background: #0f2735; }
 .cbt .jf-mini { width: 30px; height: 30px; display: grid; place-items: center; color: #6a8aa0; transition: background 120ms, color 120ms; }
 .cbt .jf-mini:hover { background: #163447; color: #eaf6ff; }
 .cbt .prim { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 12px; background: #00d4ff; color: #041018; font: 800 12px var(--font-oxanium), sans-serif; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; transition: filter 120ms; }

@@ -3,6 +3,8 @@
 
 .vt-selo circle { fill: #0b1a22; stroke: #8fc1d8; stroke-width: 1.2; }
 .vt-selo svg { color: #e6f5fc; }
+.vt-selo[data-marca="metade"] circle { stroke: #e0455e; }
+.vt-selo[data-marca="metade"] svg { color: #ff8797; }
 
 
 .vt-cartao { display: flex; flex-direction: column; gap: 7px; padding-top: 9px; }

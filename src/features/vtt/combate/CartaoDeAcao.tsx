@@ -573,7 +573,7 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
           <div className="pf">
             <Conta parcelas={parcelas} />
             <span className="pfb">
-              <BotaoDeRolar className="u prim" disabled={semMunicao || longeDemais} data-testid="combate-atacar"
+              <BotaoDeRolar className="u prim" disabled={semMunicao || longeDemais || acoes.ocupada} data-testid="combate-atacar"
                 mao={{ tokenId: quem.id, dados: [{ lados: 10, cor: quem.lado === "pj" ? "#00d4ff" : "#ff6b7d" }, ...(arsenal.magista ? [{ lados: 10, cor: "#ff8a1f", brasa: true as const }] : []), ...(surtos ? maoDosSurtos(acoes.ficha, surtos) : [])] }}
                 onRolar={(forca) => acoes.onAtacar({
                   ...(surtos ? { surtos, d4DosSurtos: d4DosSurtos(acoes.ficha, surtos) } : {}),

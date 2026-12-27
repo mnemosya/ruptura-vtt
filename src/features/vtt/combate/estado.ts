@@ -67,6 +67,10 @@ export interface EstadoDoCorpo {
   cond: Record<string, number>;
   /** Condição → rodada em que apareceu. */
   condEm: Record<string, number>;
+  /** Condição → quem a causou, quando se sabe. */
+  condDe: Record<string, string>;
+  /** Quem causou o último dano, para saber de quem é a condição que vier dele. */
+  ferido: { por: string; rodada: number } | null;
   queda: Queda | null;
   ferimentos: Ferimento[];
   postura: Postura | null;
@@ -95,7 +99,7 @@ export interface Pedido { id: string; faz: "estabilizar" | "reduzir"; slug: stri
 export interface ResultadoDoFim { id: string; slug: string; valor: number | null; nivel: number; /** Teste de quem está Envenenado. */ total: number | null }
 
 export const ESTADO_LIMPO: EstadoDoCorpo = {
-  semPe: false, cond: {}, condEm: {}, queda: null, ferimentos: [], postura: null, preparado: null, limite: null, marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], naMao: [], contido: null, pedidos: [],
+  semPe: false, cond: {}, condEm: {}, condDe: {}, ferido: null, queda: null, ferimentos: [], postura: null, preparado: null, limite: null, marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], naMao: [], contido: null, pedidos: [],
 };
 export type MudancaDeEstado = Partial<Pick<EstadoDoCorpo, "marcas" | "oculto" | "agarra" | "leve" | "secundario" | "caidas" | "naMao" | "contido">>;
 
@@ -148,10 +152,13 @@ export function espelhar(e: EstadoDoCorpo, x: Espelho, pj: boolean, rodada: numb
   const queda: Queda | null = !novo ? null : mesma ? { ...q, ...novo, resistiu: q.resistiu && novo.seg === q.seg && novo.estavel === q.estavel }
     : { ...novo, marcador: pj, desde: rodada, noFim, teste: null, resistiu: false };
   const condEm = Object.fromEntries(Object.keys(x.cond).map((s) => [s, e.condEm[s] ?? rodada]));
+  // A condição que aparece na mesma rodada do golpe é de quem golpeou. Quem causou primeiro continua sendo o dono.
+  const golpe = e.ferido?.rodada === rodada ? e.ferido.por : null;
+  const condDe = Object.fromEntries(Object.keys(x.cond).flatMap((s) => { const de = e.condDe[s] ?? (e.cond[s] ? null : golpe); return de ? [[s, de]] : []; }));
   const caiu = !!queda && !q;
   return {
     acordou: !!q && !novo && x.curado === q.inicio, caiu,
-    estado: { ...e, semPe: x.semPe, cond: x.cond, condEm, queda, ferimentos: x.ferimentos, ...(caiu ? { oculto: [], preparado: null, agarra: null, marcas: [], leve: null, postura: null } : {}) },
+    estado: { ...e, semPe: x.semPe, cond: x.cond, condEm, condDe, queda, ferimentos: x.ferimentos, ...(caiu ? { oculto: [], preparado: null, agarra: null, marcas: [], leve: null, postura: null } : {}) },
   };
 }
 
@@ -307,6 +314,7 @@ const ehObjeto = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const texto = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : null);
 const contagem = (v: unknown): Record<string, number> => (ehObjeto(v) ? Object.fromEntries(Object.entries(v).flatMap(([k, n]) => (typeof n === "number" && n > 0 ? [[k, Math.trunc(n)]] : []))) : {});
+const donos = (v: unknown): Record<string, string> => (ehObjeto(v) ? Object.fromEntries(Object.entries(v).filter((x): x is [string, string] => typeof x[1] === "string")) : {});
 const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 60) : []);
 const umDe = <T extends string>(v: unknown, l: readonly T[]): T | null => l.find((x) => x === v) ?? null;
 
@@ -344,7 +352,8 @@ export function estadoDeJson(v: unknown): EstadoDoCorpo {
   if (!ehObjeto(v)) return ESTADO_LIMPO;
   const leve = ehObjeto(v.leve) && texto(v.leve.arma) ? { arma: v.leve.arma as string, alvos: textos(v.leve.alvos) } : null;
   return {
-    semPe: v.semPe === true, cond: emOrdem(contagem(v.cond)), condEm: contagem(v.condEm), queda: quedaDeJson(v.queda), ferimentos: (Array.isArray(v.ferimentos) ? v.ferimentos : []).flatMap(ferimentoDeJson),
+    semPe: v.semPe === true, cond: emOrdem(contagem(v.cond)), condEm: contagem(v.condEm), condDe: donos(v.condDe),
+    ferido: ehObjeto(v.ferido) && texto(v.ferido.por) ? { por: v.ferido.por as string, rodada: inteiro(v.ferido.rodada) ?? 0 } : null, queda: quedaDeJson(v.queda), ferimentos: (Array.isArray(v.ferimentos) ? v.ferimentos : []).flatMap(ferimentoDeJson),
     postura: umDe(v.postura, ["defensiva", "ofensiva"] as const), preparado: inteiro(v.preparado), limite: inteiro(v.limite),
     marcas: (Array.isArray(v.marcas) ? v.marcas : []).slice(0, 40).flatMap(marcaDeJson), oculto: textos(v.oculto), agarra: texto(v.agarra), leve, secundario: v.secundario === true, caidas: textos(v.caidas), naMao: textos(v.naMao), contido: inteiro(v.contido),
     pedidos: (Array.isArray(v.pedidos) ? v.pedidos : []).slice(0, 20).flatMap(pedidoDeJson),

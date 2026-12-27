@@ -2,8 +2,8 @@
  * As ANIMAÇÕES de ataque na mesa, com narrador e jogador ao mesmo tempo.
  *
  * Uso: SO=<parte> npx tsx tests/e2e/check-vtt-animacoes.ts   (FOTOS=<pasta> guarda telas)
- *      SO=troca    um ataque de verdade: toca nas duas telas, segue a correção do narrador e some ao recusar
- *      SO=cenas    cada desfecho, com o registro escrito direto no banco: as duas telas param no mesmo instante
+ *      SO=troca    um ataque de verdade: segue a correção do narrador, a faixa fecha no dano, a barra desce no impacto, o número entra e o Desfazer volta tudo
+ *      SO=cenas e SO=defesas  cada desfecho, com o registro escrito direto no banco: as duas telas param no mesmo instante
  *      SO=fila     ataques seguidos, cancelado no meio, só do narrador, e recarregar sem ver o que é velho
  *      SO=visao    parede e escuro: quem joga só vê o traço por onde enxerga
  *      SO=fluidez  clima, luz e visão ligados: quanto leva cada quadro
@@ -45,8 +45,8 @@ async function esperarAte(cond: () => Promise<boolean>, teto = 10000): Promise<n
 
 // ── O que corre dentro da página ────────────────────────────────────
 
-interface Vista { em: number; ate: number | null; rotulos: string[]; mexeu: string[] }
-interface Maquina { ritmo: (k: number) => void; parar: (s: number) => Promise<number | null>; vistas: Vista[]; quadros: number[]; /** Quanto o pintor dos ataques levou em cada quadro. */ pintor: number[]; medindo: boolean }
+interface Vista { em: number; ate: number | null; rotulos: string[]; /** Onde pegou, entre parênteses na etiqueta. */ regioes: string[]; /** O dano ao lado da palavra. */ numeros: string[]; mexeu: string[] }
+interface Maquina { ritmo: (k: number) => void; parar: (s: number) => Promise<number | null>; vistas: Vista[]; quadros: number[]; /** Quanto o pintor dos ataques levou em cada quadro. */ pintor: number[]; /** A fase da faixa e as barras de vida, a cada mudança. */ passos: { em: number; que: string; vale: string }[]; medindo: boolean }
 /** Um relógio que se pode deixar lento ou parar, e um olho em tudo o que a animação mostrou. */
 const NA_PAGINA = () => {
   const raf = window.requestAnimationFrame.bind(window), agora = performance.now.bind(performance);
@@ -62,21 +62,29 @@ const NA_PAGINA = () => {
     if (doPintor.get(f)) m.pintor.push(agora() - t0);
   });
   const m: Maquina = {
-    vistas: [], quadros: [], pintor: [], medindo: false,
+    vistas: [], quadros: [], pintor: [], passos: [], medindo: false,
     ritmo: (k) => { const t = agora(); virtual = v(t); real = t; lento = k; },
     parar: (s) => new Promise((ok) => { espera = { s, ok }; setTimeout(() => ok(null), 25000); }),
   };
   (window as unknown as { __m: Maquina }).__m = m;
+  const ultimo = new Map<string, string>();
   const olhar = (t: number) => {
     raf(olhar);
     if (m.medindo && antes) m.quadros.push(t - antes);
     antes = t;
-    const rotulos = [...document.querySelectorAll<HTMLElement>(".cbt-etq")].filter((e) => Number(e.style.opacity) > 0.5).map((e) => e.textContent ?? "");
+    const textos = [...document.querySelectorAll<HTMLElement>(".cbt-etq")].filter((e) => Number(e.style.opacity) > 0.5).map((e) => [...e.childNodes].filter((x) => x.nodeType === 3).map((x) => x.nodeValue).join(""));
+    const rotulos = textos.map((x) => x.split(" (")[0]), regioes = textos.flatMap((x) => /\((.+)\)/.exec(x)?.[1] ?? []);
+    const numeros = [...document.querySelectorAll<HTMLElement>(".cbt-etq b")].filter((e) => Number(e.parentElement!.style.opacity) > 0.5).map((e) => e.textContent ?? "");
     const mexeu = [...document.querySelectorAll(".rv-token-avatar[transform]")].map((e) => e.closest<HTMLElement>("[data-token-id]")?.dataset.tokenId ?? "?");
+    const ver = (que: string, vale: string) => { if (ultimo.get(que) !== vale) { ultimo.set(que, vale); m.passos.push({ em: v(agora()), que, vale }); } };
+    if (!m.medindo) {
+      ver("fase", document.querySelector<HTMLElement>('[data-testid="combate-troca"]')?.dataset.fase ?? "");
+      for (const b of document.querySelectorAll(".rv-token-pv")) ver(b.closest<HTMLElement>("[data-token-id]")!.dataset.tokenId!, b.lastElementChild!.getAttribute("width") ?? "");
+    }
     const em = !!document.querySelector(".cbt-frente[data-em-cena]") || rotulos.length > 0;
-    if (em && !aberta) { aberta = { em: v(agora()), ate: null, rotulos: [], mexeu: [] }; m.vistas.push(aberta); if (espera) m.ritmo(6); }
+    if (em && !aberta) { aberta = { em: v(agora()), ate: null, rotulos: [], regioes: [], numeros: [], mexeu: [] }; m.vistas.push(aberta); if (espera) m.ritmo(6); }
     if (!em && aberta) { aberta.ate = v(agora()); aberta = null; }
-    if (aberta) { for (const r of rotulos) if (!aberta.rotulos.includes(r)) aberta.rotulos.push(r); for (const id of mexeu) if (!aberta.mexeu.includes(id)) aberta.mexeu.push(id); }
+    if (aberta) { for (const r of regioes) if (!aberta.regioes.includes(r)) aberta.regioes.push(r); for (const r of rotulos) if (!aberta.rotulos.includes(r)) aberta.rotulos.push(r); for (const r of numeros) if (!aberta.numeros.includes(r)) aberta.numeros.push(r); for (const id of mexeu) if (!aberta.mexeu.includes(id)) aberta.mexeu.push(id); }
     if (aberta && espera && (v(agora()) - aberta.em) / 1000 >= espera.s) { espera.ok((v(agora()) - aberta.em) / 1000); m.ritmo(1e9); espera = null; }
   };
   raf(olhar);
@@ -124,7 +132,7 @@ async function montarMesa(browser: Browser, parte: string) {
   };
   const fichas: Partial<Record<Nome, string>> = {
     Corvo: await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [metralhadora()] }),
-    Sentinela: await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 60 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora()] }),
+    Sentinela: await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 13 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora()] }),
   };
   const nomes = Object.keys(LUGARES) as Nome[], ehPj = (n: Nome) => n === "Corvo" || n === "Bento";
   const tokens = await certo(admin.from("vtt_tokens").insert(nomes.map((n) => ({
@@ -168,14 +176,15 @@ async function montarMesa(browser: Browser, parte: string) {
 
   /** Um ataque já decidido, escrito no registro como a mesa escreve. */
   const lutador = (q: Nome) => ({ tokenId: id(q), characterId: fichas[q] ?? null, nome: q, pn: !ehPj(q) });
-  const gravar = async (de: Nome, ate: Nome | Nome[], muda: Record<string, unknown> = {}, { tipo = "attack_defended", grupoId = randomUUID() as string, so = "public" } = {}) => {
-    const alvos = [ate].flat();
+  const gravar = async (de: Nome, ate: Nome | Nome[], muda: Record<string, unknown> = {}, { tipo = "", grupoId = randomUUID() as string, so = "public" } = {}) => {
+    // Quem acerta ou é bloqueado só acaba com o dano aplicado.
+    const alvos = [ate].flat(), comDano = muda.acertou !== false || muda.bloqueou === true;
     await certo(admin.from("table_logs").insert(alvos.map((a, i) => ({
-      campaign_id: campaignId, character_id: fichas[de] ?? null, type: tipo, visibility: so, created_by_user_id: narrador.id,
+      campaign_id: campaignId, character_id: fichas[de] ?? null, type: tipo || (comDano ? "attack_damage_applied" : "attack_defended"), visibility: so, created_by_user_id: narrador.id,
       payload: {
         troca: true, sceneId, grupoId, workflowId: `${grupoId.slice(0, 35)}${i}`, grupoIndice: i, grupoTamanho: alvos.length, rodada: 1, atacante: lutador(de), alvoOriginal: lutador(a), armaNome: "Metralhadora", corpoACorpo: false, projetil: true,
         disparos: 1, dadosAtaque: [8], totalAtaque: 15, paGasto: 2, danoFormula: "1d8", tipoDano: "fisico", subtipoDano: "perfurante", defesaTipo: "esquivar", defesaNome: "Esquivar", dadosDefesa: [3], totalDefesa: 9, usouReacao: true,
-        margem: 6, acertou: true, bloqueou: false, regioesPermitidas: ["tronco"], ...muda,
+        margem: 6, acertou: true, bloqueou: false, regioesPermitidas: ["tronco"], ...(comDano ? { regiao: "tronco", dano: 4, danoBruto: 4, danoAplicado: true } : {}), ...muda,
       },
     }))));
     return grupoId;
@@ -214,55 +223,114 @@ type Mesa = Awaited<ReturnType<typeof montarMesa>>;
 
 // ── As partes ───────────────────────────────────────────────────────
 
+const t = (p: Page, qual: string) => p.locator(`[data-testid="${qual}"]`);
+const rolar = async (p: Page, qual: string) => {
+  const b = (await t(p, qual).boundingBox())!;
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up();
+};
+/** Começado o combate, a janela do narrador se fecha sozinha, às vezes no meio do clique. */
+const semJanela = async (p: Page) => { const x = t(p, "combate-janela-narrador"); if (await x.count()) await x.getByRole("button", { name: "Fechar" }).click({ timeout: 2000 }).catch(() => {}); await x.waitFor({ state: "detached" }); };
+/** Um ataque pela interface, com o modificador no fim da escala: para cima acerta, para baixo erra. */
+async function atacarCom(p: Page, { id }: Mesa, de: Nome, ate: Nome, arma: string, modificador: "Aumentar" | "Diminuir") {
+  await semJanela(p);
+  await t(p, `combate-placa-${id(de)}`).click();
+  await p.waitForTimeout(900);
+  const b = (await p.locator(`.rv-token[data-token-id="${id(ate)}"]`).first().boundingBox())!;
+  await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: "right" });
+  await t(p, "combate-cartao").waitFor();
+  await t(p, "combate-cartao").locator(".atk", { hasText: arma }).click();
+  await t(p, "combate-ajustar").click();
+  for (let i = 0; i < 12; i++) await p.getByRole("button", { name: `${modificador} modificador` }).click();
+  await rolar(p, "combate-atacar");
+}
+
 /** Um ataque pela interface, do clique ao fim. */
-async function troca({ n, j, id, quieta, vistas, errosDePagina }: Mesa) {
-  const t = (p: Page, qual: string) => p.locator(`[data-testid="${qual}"]`), faixa = (p: Page, fase?: string) => p.locator(`[data-testid="combate-troca"]${fase ? `[data-fase="${fase}"]` : ""}`);
-  if (await t(n, "combate-janela-narrador").count()) await t(n, "combate-janela-narrador").getByRole("button", { name: "Fechar" }).click();
-  const atacar = async () => {
-    await j.locator(`[data-testid="combate-placa-${id("Corvo")}"]`).click();
-    await j.waitForTimeout(900);
-    const b = (await j.locator(`.rv-token[data-token-id="${id("Sentinela")}"]`).first().boundingBox())!;
-    await j.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: "right" });
-    await t(j, "combate-cartao").waitFor();
-    await t(j, "combate-cartao").locator(".atk", { hasText: "Metralhadora" }).click();
-    await t(j, "combate-ajustar").click();
-    for (let i = 0; i < 12; i++) await j.getByRole("button", { name: "Aumentar modificador" }).click();
-    const a = (await t(j, "combate-atacar").boundingBox())!;
-    await j.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await j.mouse.down(); await j.waitForTimeout(60); await j.mouse.up();
-  };
-  await atacar();
-  const saiu = await Promise.all([n, j].map((p) => esperarAte(async () => (await faixa(p, "regiao").count()) > 0, 25000)));
-  await n.waitForTimeout(300);
-  if (FOTOS) await Promise.all([n.screenshot({ path: `${FOTOS}/troca-n.png` }), j.screenshot({ path: `${FOTOS}/troca-j.png` })]);
-  const limpou = await quieta(), [vn, vj] = await Promise.all([vistas(n), vistas(j)]);
-  registrar("T1 (um ataque de verdade toca uma vez em cada tela)", saiu.every((x) => x !== null) && vn.length === 1 && vj.length === 1, JSON.stringify([vn, vj].map((v) => v.map((x) => x.rotulos))));
-  registrar("T2 (as duas mostram a palavra da faixa)", [vn, vj].every((v) => v[0]?.rotulos.join() === "Atingido"), "");
-  registrar("T3 (os dois corpos se mexem)", [vn, vj].every((v) => v[0]?.mexeu.includes(id("Corvo")) && v[0]?.mexeu.includes(id("Sentinela"))), "");
-  registrar("T4 (no fim não sobra nada)", limpou, JSON.stringify([await sobras(n), await sobras(j)]));
+async function troca(mesa: Mesa) {
+  const { n, j, id, quieta, vistas, errosDePagina, campaignId } = mesa, faixa = (p: Page, fase?: string) => p.locator(`[data-testid="combate-troca"]${fase ? `[data-fase="${fase}"]` : ""}`);
+  await semJanela(n);
+  const naFase = (fase: string, teto = 25000) => Promise.all([n, j].map((p) => esperarAte(async () => (await faixa(p, fase).count()) > 0, teto)));
+  const tocou = () => esperarAte(async () => (await maquina(j, (m) => m.vistas.length)) > 0 && (await maquina(n, (m) => m.vistas.length)) > 0, 12000);
+  await atacarCom(j, mesa, "Corvo", "Sentinela", "Metralhadora", "Aumentar");
+  const saiu = await naFase("regiao");
+  await n.waitForTimeout(2500);
+  const cedo = await Promise.all([vistas(n), vistas(j)]);
+  registrar("T1 (com a região e o dano por escolher, nada toca)", saiu.every((x) => x !== null) && cedo.every((v) => !v.length), JSON.stringify(cedo.map((v) => v.length)));
 
   await t(n, "troca-corrigir").click();
   await t(n, "combate-troca").getByRole("button", { name: "Ajustar rolagem" }).click();
   await t(n, "troca-cobertura-3").click();
-  const cobriu = await esperarAte(async () => (await maquina(j, (m) => m.vistas.length)) > 0 && (await maquina(n, (m) => m.vistas.length)) > 0, 9000);
-  await n.waitForTimeout(500); await quieta();
+  const cobriu = await tocou();
+  await quieta();
   const [cn, cj] = await Promise.all([vistas(n), vistas(j)]);
-  registrar("T5 (a defesa corrigida toca a cena do novo resultado)", cobriu !== null && [cn, cj].every((v) => v.length === 1 && v[0].rotulos.join() === "Coberto"), JSON.stringify([cn, cj].map((v) => v.map((x) => x.rotulos))));
+  registrar("T2 (corrigida para Cobertura Total: acabou, toca)", cobriu !== null && [cn, cj].every((v) => v.length === 1 && v[0].rotulos.join() === "Coberto"), JSON.stringify([cn, cj].map((v) => v.map((x) => x.rotulos))));
 
-  // Volta a acertar e, com a cena no ar, o narrador recusa.
+  // Volta a acertar e quem atacou rola o dano.
   await t(n, "troca-cobertura-0").click();
-  await esperarAte(async () => (await maquina(n, (m) => m.vistas.length)) > 0, 9000);
-  await t(n, "combate-troca").getByRole("button", { name: "Recusar" }).click();
-  const tirou = await esperarAte(async () => limpa(await sobras(j)) && (await faixa(j).count()) === 0, 9000);
-  registrar("T6 (recusar tira tudo da tela)", tirou !== null && limpa(await sobras(n)), `${tirou}ms`);
+  await naFase("regiao", 9000);
+  await Promise.all([n, j].map((p) => maquina(p, (m) => { m.passos.length = m.vistas.length = 0; })));
+  await rolar(j, "troca-rolar-dano");
+  const fechou = await Promise.all([n, j].map((p) => esperarAte(async () => (await faixa(p).count()) === 0, 5000)));
+  const jaCaiu = ((await admin.from("table_logs").select("id").eq("campaign_id", campaignId).eq("type", "attack_resolved")).data ?? []).length;
+  const bateu = await esperarAte(async () => (await maquina(j, (m) => m.vistas.length)) > 0 && (await maquina(n, (m) => m.vistas.length)) > 0, 25000), comecou = Date.now();
+  await esperarAte(async () => (await Promise.all([n, j].map((p) => maquina(p, (m) => m.vistas.at(-1)?.numeros.length ?? 0)))).every((x) => x > 0), 4000);
+  if (FOTOS) await Promise.all([n.screenshot({ path: `${FOTOS}/troca-n.png` }), j.screenshot({ path: `${FOTOS}/troca-j.png` })]);
+  await t(n, "troca-desfazer").waitFor({ timeout: 4000 }).catch(() => {});
+  const comBotao = [await t(n, "troca-desfazer").count(), await t(j, "troca-desfazer").count()], semFaixa = [await faixa(n).count(), await faixa(j).count()];
+  // Com o ponteiro em cima, o botão espera.
+  await t(n, "troca-desfazer").hover();
+  const limpou = await quieta(), passos = await Promise.all([n, j].map((p) => maquina(p, (m) => m.passos.slice()))), [vn, vj] = await Promise.all([vistas(n), vistas(j)]);
+  registrar("T3 (com o dano aplicado, toca uma vez em cada tela)", bateu !== null && [vn, vj].every((v) => v.length === 1 && v[0].rotulos.join() === "Atingido" && v[0].mexeu.includes(id("Corvo")) && v[0].mexeu.includes(id("Sentinela"))), JSON.stringify([vn, vj].map((v) => v.map((x) => x.rotulos))));
+  const depois = [vn, vj].map((v, i) => Math.round((v[0]?.em ?? 0) - (passos[i].filter((x) => x.que === "fase" && x.vale === "" && x.em < (v[0]?.em ?? 0)).at(-1)?.em ?? Infinity)));
+  // O teto conta do resultado gravado: antes dele o dado ainda rola, e isso depende da máquina.
+  const caiu = (await admin.from("table_logs").select("created_at").eq("campaign_id", campaignId).eq("type", "attack_resolved").limit(1)).data?.[0], doDado = caiu ? comecou - new Date(caiu.created_at).getTime() : Infinity;
+  const voltas = passos.map((l) => l.filter((x) => x.que === "fase").map((x) => x.vale).join("›"));
+  registrar("T4 (a faixa fecha com o dado de dano ainda no ar, não volta, e a cena vem depois)", fechou.every((x) => x !== null && x < 1500) && jaCaiu === 0 && voltas.every((x) => /^(regiao›)?$/.test(x)) && semFaixa.join() === "0,0" && depois.every((x) => x >= 900) && doDado <= 9000, JSON.stringify([fechou, jaCaiu, voltas, depois, doDado]));
+  const desceu = passos[0].filter((x) => x.que === id("Sentinela")).map((x) => Math.round(x.em - (vn[0]?.em ?? 0)));
+  registrar("T5 (a barra do alvo desce no impacto, não antes)", desceu.length === 1 && desceu[0] >= 0 && desceu[0] < 1500, `${JSON.stringify(desceu)} ms depois de a cena começar`);
+  registrar("T6 (a etiqueta fica 3,5 s e no fim não sobra nada)", limpou && [vn, vj].every((v) => v[0] && v[0].ate! - v[0].em > 3500 && v[0].ate! - v[0].em < 4400), JSON.stringify([vn, vj].map((v) => Math.round((v[0]?.ate ?? 0) - (v[0]?.em ?? 0)))));
+
+  // O número: ao narrador, o que saiu da vida do PN; ao jogador, o que foi rolado.
+  const registro = async (type: string) => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", type).order("created_at", { ascending: false })).data ?? []).map((l) => l.payload as Record<string, unknown>);
+  const vida = async () => (await admin.from("characters").select("payload").eq("campaign_id", campaignId).eq("name", "Sentinela").single()).data!.payload.recursos_atuais.pv as number;
+  const comSinal = (x: unknown) => (Number(x) > 0 ? `–${x}` : "0"), [golpe] = await registro("attack_damage_applied"), ferida = await vida();
+  registrar("T8 (a etiqueta diz a região e o número)", [vn, vj].every((v) => v[0]?.regioes.join() === "Tronco") && vn[0]?.numeros.join() === comSinal(golpe.dano) && vj[0]?.numeros.join() === comSinal(golpe.danoBruto) && ferida === 13 - Number(golpe.dano), JSON.stringify([vn[0]?.regioes, vj[0]?.regioes, vn[0]?.numeros, vj[0]?.numeros, golpe.dano, golpe.danoBruto, ferida]));
+
+  await t(n, "troca-desfazer").click();
+  const voltou = await naFase("regiao", 12000);
+  registrar("T9 (só o narrador desfaz: a vida volta e o ataque espera de novo)", comBotao.join() === "1,0" && voltou.every((x) => x !== null) && (await vida()) === 13 && (await esperarAte(async () => (await t(n, "troca-corrigir").count()) === 1 && (await t(n, "troca-desfazer").count()) === 0, 5000)) !== null, JSON.stringify([comBotao, voltou, await vida()]));
+  if (FOTOS) await n.screenshot({ path: `${FOTOS}/troca-voltou-n.png` });
+  await vistas(n); await vistas(j);
+  const antes = (await registro("attack_defended")).length;
+  await t(n, "troca-corrigir").click(); await t(n, "troca-reacao").click();
+  const corrigiu = await esperarAte(async () => (await registro("attack_defended")).length > antes, 9000);
+  await t(n, "troca-corrigida").click();
+  await n.waitForTimeout(800);
+  await rolar(j, "troca-rolar-dano");
+  const deNovo = await tocou(), outraVez = await t(n, "troca-desfazer").waitFor({ timeout: 6000 }).then(() => true, () => false); await quieta();
+  const [outro, ...velhos] = await registro("attack_damage_applied"), [wn, wj] = await Promise.all([vistas(n), vistas(j)]);
+  registrar("T10 (corrigida a defesa, o dano rola de novo, toca uma vez e pode ser desfeito)", corrigiu !== null && outraVez && deNovo !== null && velhos.length === 1 && outro.voltouDe === golpe.workflowId && (await vida()) === 13 - Number(outro.dano) && [wn, wj].every((v) => v.length === 1 && v[0].rotulos.join() === "Atingido"), JSON.stringify([corrigiu, outro.dano, await vida(), [wn, wj].map((v) => v.map((x) => [x.rotulos, x.numeros]))]));
 
   registrar("T7 (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
 }
 
+type Passo = [nome: string, s: number, palavra: string, tocar: () => Promise<unknown>];
+/** Para as duas telas no mesmo instante da cena, contado de quando ela aparece, e depois a deixa correr até o fim, quatro vezes mais depressa. */
+async function conferir({ n, j, quieta, parados, vistas }: Mesa, letra: string, [nome, s, palavra, tocar]: Passo) {
+  const ritmo = (k: number) => Promise.all([n, j].map((p) => p.evaluate((x) => (window as unknown as { __m: Maquina }).__m.ritmo(x), k)));
+  const { viram, chegou } = await parados(`cena-${nome}`, s, tocar);
+  await ritmo(0.25);
+  const limpou = await quieta(), [vn, vj] = await Promise.all([vistas(n), vistas(j)]);
+  await ritmo(1);
+  registrar(`${letra} ${nome} (igual nas duas telas e some)`, viram && limpou && [vn, vj].every((v) => v.length === 1 && v[0].rotulos.join() === palavra), `${chegou} ${JSON.stringify([vn, vj].map((v) => v.map((x) => x.rotulos)))}${limpou ? "" : ` sobrou ${JSON.stringify([await sobras(n), await sobras(j)])}`}`);
+}
+const ERROU = { acertou: false, margem: -2, totalDefesa: 17, regioesPermitidas: [], sobrecarga: "normal" };
+
 /** Cada desfecho, parado no mesmo instante nas duas telas. */
-async function cenas({ n, j, gravar, quieta, parados, vistas, aquecer, errosDePagina }: Mesa) {
+const cenas = (mesa: Mesa) => desfechos(mesa, ["acerta", "cobre", "rajada", "golpe", "dois"]), defesas = (mesa: Mesa) => desfechos(mesa, ["esquiva", "erra", "bloqueia", "apara"]);
+async function desfechos(mesa: Mesa, quais: string[]) {
+  const { gravar, aquecer, errosDePagina } = mesa, errou = ERROU;
   await aquecer();
-  const errou = { acertou: false, margem: -2, totalDefesa: 17, regioesPermitidas: [], sobrecarga: "normal" };
-  const LISTA: [string, number, string, () => Promise<unknown>][] = [
+  const LISTA: Passo[] = [
     ["acerta", 0.12, "Atingido", () => gravar("Corvo", "Sentinela")],
     ["esquiva", 0.16, "Esquivou", () => gravar("Corvo", "Sentinela", errou)],
     ["erra", 0.12, "Escapou", () => gravar("Corvo", "Sentinela", { ...errou, usouReacao: false })],
@@ -273,10 +341,7 @@ async function cenas({ n, j, gravar, quieta, parados, vistas, aquecer, errosDePa
     ["apara", 0.12, "Aparou", () => gravar("Corvo", "Capanga", { ...errou, corpoACorpo: true, projetil: false, armaNome: "Faca", defesaTipo: "aparar", defesaNome: "Aparar" })],
     ["dois", 0.3, "Atingido", () => gravar("Corvo", ["Sentinela", "Vigia"])],
   ];
-  for (const [nome, s, palavra, tocar] of LISTA) {
-    const { viram, chegou } = await parados(`cena-${nome}`, s, tocar), limpou = await quieta(), [vn, vj] = await Promise.all([vistas(n), vistas(j)]);
-    registrar(`C ${nome} (igual nas duas telas e some)`, viram && limpou && [vn, vj].every((v) => v.length === 1 && v[0].rotulos.join() === palavra), `${chegou} ${JSON.stringify([vn, vj].map((v) => v.map((x) => x.rotulos)))}${limpou ? "" : ` sobrou ${JSON.stringify([await sobras(n), await sobras(j)])}`}`);
-  }
+  for (const passo of LISTA.filter(([x]) => quais.includes(x))) await conferir(mesa, "C", passo);
   registrar("C erros (nenhum nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
 }
 
@@ -306,12 +371,21 @@ async function fila({ n, j, gravar, quieta, vistas, aquecer, errosDePagina }: Me
   registrar("L4 (registro só do narrador toca só para ele)", gn.join() === "Atingido" && gj.length === 0, JSON.stringify([gn, gj]));
 
   await j.reload({ waitUntil: "load", timeout: 30000 });
-  await j.waitForSelector('[data-testid="combate-troca"]', { timeout: 30000 });
+  await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 30000 });
   await j.waitForTimeout(2500);
   registrar("L5 (quem recarrega não vê ataque antigo)", (await vistas(j)).length === 0);
   await gravar("Corvo", "Sentinela");
   registrar("L6 (e vê o próximo)", (await esperarAte(async () => (await rotulos(j)).join() === "Atingido", 15000)) !== null);
-  registrar("L7 (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+
+  // A tela do narrador é quem aplica o dano. Fechada, o ataque acaba no dano rolado.
+  await quieta(); await vistas(j);
+  await n.goto("about:blank");
+  await j.waitForTimeout(4000);
+  const rolou = Date.now();
+  await gravar("Corvo", "Sentinela", { danoAplicado: false }, { tipo: "attack_resolved" });
+  const sozinho = await esperarAte(async () => (await rotulos(j)).join() === "Atingido", 12000);
+  registrar("L7 (sem o narrador na mesa, o dano rolado basta)", sozinho !== null && Date.now() - rolou < 5000, `${Date.now() - rolou} ms`);
+  registrar("L8 (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
 }
 
 /** A Vigia está atrás da parede, no escuro; a Sentinela, sob uma luz. */
@@ -333,8 +407,9 @@ async function visao({ n, j, id, gravar, quieta, parados, vistas, errosDePagina 
     return p.waitForSelector(`.rv-token[data-token-id="${id("Corvo")}"]`, { timeout: 20000 }).then(() => p.waitForTimeout(1200)).then(() => 1, () => 0);
   }))).reduce((a, b) => a + b, 0);
   registrar("V4 (abrir do zero com combate e visão ligados)", inteiras === 4, `${inteiras} de 4`);
-  await gravar("Corvo", "Sentinela");
-  registrar("V5 (e o próximo ataque toca)", (await esperarAte(async () => (await maquina(j, (m) => m.vistas.length)) > 0 && (await maquina(n, (m) => m.vistas.length)) > 0, 15000)) !== null);
+  // O que é gravado enquanto a tela ainda abre conta como antigo: aí vale o seguinte.
+  const tocaNasDuas = async () => { await gravar("Corvo", "Sentinela"); return (await esperarAte(async () => (await maquina(j, (m) => m.vistas.length)) > 0 && (await maquina(n, (m) => m.vistas.length)) > 0, 9000)) !== null; };
+  registrar("V5 (e o próximo ataque toca)", (await tocaNasDuas()) || (await tocaNasDuas()));
   registrar("V6 (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
 }
 
@@ -347,7 +422,7 @@ async function fluidez({ n, j, entrar, gravar }: Mesa) {
     const r = await maquina(p, (m) => { m.medindo = false; return { quadros: m.quadros.slice(), pintor: m.pintor.slice() }; });
     return { ritmo: resumo(r.quadros), pintor: resumo(r.pintor) };
   };
-  const atacar = (p: Page, arma: string) => async () => { for (let i = 0; i < 3; i++) { await gravar("Corvo", "Sentinela", { disparos: 3, armaNome: arma }); await p.waitForTimeout(1300); } };
+  const atacar = (p: Page, arma: string) => async () => { for (let i = 0; i < 3; i++) { await gravar("Corvo", "Sentinela", { disparos: 3, armaNome: arma }); await p.waitForTimeout(1300); } await p.waitForTimeout(1500); };
   // Uma mesa por vez, como na máquina de cada pessoa.
   await n.goto("about:blank");
   for (const [quem, p, outra] of [["jogador", j, n], ["narrador", n, j]] as const) {
@@ -362,7 +437,7 @@ async function fluidez({ n, j, entrar, gravar }: Mesa) {
   }
 }
 
-const PARTES = { troca, cenas, fila, visao, fluidez };
+const PARTES = { troca, cenas, defesas, fila, visao, fluidez };
 async function main() {
   const so = process.env.SO as keyof typeof PARTES | undefined;
   for (const parte of so ? [so] : (Object.keys(PARTES) as (keyof typeof PARTES)[])) {

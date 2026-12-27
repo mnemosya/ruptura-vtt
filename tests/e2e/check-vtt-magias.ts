@@ -328,7 +328,7 @@ async function main(): Promise<void> {
         const a = await ultimo("attack_declared"), custo = a.custo as { pa: number; surtos?: unknown[] }, [s1, pe1] = await estado();
         registrar("U7 (1 PA a menos, 2 de Sobrecarga e o Impacto no ataque)", custo.pa === 1 && custo.surtos?.length === 2 && s1 === 2 && Number(inicio[1]) - Number(pe1) >= 2 && (a.extras as { nome: string; lados: number }[]).some((x) => x.nome === "Impacto" && x.lados === 10), JSON.stringify([custo.pa, a.extras, s1, pe1]));
         await foto("u7-ataque-j", j);
-        const seguir = (ms: number) => esperarAte(async () => { for (const p of [n, j]) for (const q of ["troca-ficar", "troca-esquivar", "troca-liberar", "troca-regiao-tronco", "troca-rolar-dano"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); } return (await n.locator('[data-testid="combate-troca"][data-fase="fim"]').count()) > 0; }, ms);
+        const seguir = (ms: number) => esperarAte(async () => { for (const p of [n, j]) for (const q of ["troca-ficar", "troca-esquivar", "troca-liberar", "troca-regiao-tronco", "troca-rolar-dano"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); } return (await n.locator('[data-testid="combate-troca"][data-fase="fim"], [data-testid="troca-desfazer"]').count()) > 0; }, ms);
         const segue = await seguir(70000);
         registrar("U8 (o golpe segue até o fim)", segue !== null, segue === null ? await textoDe(n, "combate-troca") : `${segue}ms`); await foto("u8-fim-n", n);
         // Parou: o mesmo golpe sem Surto diz se a causa é o Surto ou a defesa.
@@ -433,7 +433,7 @@ async function main(): Promise<void> {
       const ultimo = async (type: string) => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", type).order("created_at", { ascending: false }).limit(1)).data?.[0]?.payload ?? {}) as Record<string, unknown>;
       const ateOFim = () => esperarAte(async () => {
         for (const p of [n, j]) for (const q of ["troca-ficar", "troca-esquivar", "troca-liberar", "troca-regiao-tronco", "troca-rolar-dano"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); }
-        return (await n.locator('[data-testid="combate-troca"][data-fase="fim"]').count()) > 0;
+        return (await n.locator('[data-testid="combate-troca"][data-fase="fim"], [data-testid="troca-desfazer"]').count()) > 0;
       }, 30000);
 
       // Revestimento: tudo o que dá para revestir, com o lugar, e a arma da Mochila.
@@ -499,13 +499,12 @@ async function main(): Promise<void> {
         const igneo = ((ap.dadosExtras as number[] | undefined)?.[0] ?? 0) + v, fisico = Number(ap.danoBruto) - igneo;
         if (process.env.PARTES === "V") registrar("V5 (o colete Físico só reduz o perfurante e perde 1 de MIT)", !!prot && prot.antes > 1 && ap.mitigado === Math.min(fisico, prot.antes) && prot.depois === prot.antes - 1, JSON.stringify({ fisico, igneo, mitigado: ap.mitigado, final: ap.dano, prot, regiao: ap.regiao }));
         await j.waitForTimeout(600); await foto("v6-dano", j); await foto("v7-dano-narrador", n);
-        const faixaDoDano = await t(n, "combate-troca").innerText();
-        registrar("V4 (a faixa diz os tipos e quanto veio de cada)", /de dano perfurante e ígneo/.test(faixaDoDano) && /\d+ perfurante[\s\S]*\+ \d+ ígneo/i.test(faixaDoDano), faixaDoDano.replace(/\s+/g, " "));
+        registrar("V4 (com dano, a faixa fecha: a conta por tipo fica no chat)", (await t(n, "combate-troca").count()) === 0, "");
         // A munição carregada, sim: é ela que atinge.
         const bala = `${armas.inventario![0].id}:municao`; await revestir(null, "Munição de Pistola pesada", bala);
         await folego(); await abrirAlvo(j, "Sentinela"); await j.waitForTimeout(250); await foto("v10-municao", j);
         const daBala = (await nomeNoCartao(j, "Pistola").innerText()).replace(/\s+/g, " "), previo = (await ultimo("attack_declared")).workflowId;
-        await nomeNoCartao(j, "Pistola").click(); await j.waitForTimeout(250); await rolar(j, t(j, "combate-atacar"));
+        await nomeNoCartao(j, "Pistola").click(); await j.waitForTimeout(250); await esperarAte(() => t(j, "combate-atacar").isEnabled(), 8000); await rolar(j, t(j, "combate-atacar"));
         await esperarAte(async () => (await ultimo("attack_declared")).workflowId !== previo, 8000);
         const tiroRevestido = await ultimo("attack_declared");
         registrar("V10 (com a munição revestida, a Pistola leva o bônus na lista e no ataque)", /ígneo/.test(daBala) && tiroRevestido.workflowId !== previo && JSON.stringify(tiroRevestido.extras ?? []).includes("Ígneo"), JSON.stringify({ daBala, extras: tiroRevestido.extras }));
@@ -552,7 +551,7 @@ async function main(): Promise<void> {
             await esperarAte(async () => {
               if (await j.locator('[data-testid^="magia-escudo"]').count()) return true;
               for (const p of [n, j]) for (const q of ["troca-ficar", "troca-nao-defender", "troca-liberar"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(p, b).catch(() => {}); }
-              return (await j.locator('[data-testid="combate-troca"][data-fase="fim"], [data-testid^="magia-escudo"]').count()) > 0;
+              return (await j.locator('[data-testid="combate-troca"][data-fase="fim"], [data-testid^="magia-escudo"]').count()) + (await t(n, "troca-desfazer").count()) > 0;
             }, 12000);
             if (await j.locator('[data-testid^="magia-escudo"]').count()) return true;
             await folego(); await abrirAlvo(n, "Corvo"); await nomeNoCartao(n, "Pistola").click(); await rolar(n, t(n, "combate-atacar")); await j.waitForTimeout(2500);

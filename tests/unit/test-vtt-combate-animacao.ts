@@ -5,7 +5,7 @@
 import type { TableLogEntry } from "../../src/lib/table";
 import { type CenaDeAtaque, type Desfecho, montarCena, posesDaCena, ROTULOS, RT } from "../../src/features/vtt/combate/animacao/motor";
 import { corridoAte, criarFila, tempoDaCena } from "../../src/features/vtt/combate/animacao/relogio";
-import { ateAParede, cenaDaTroca, type Contexto, criarRoteiro, desfechoDe } from "../../src/features/vtt/combate/animacao/roteiro";
+import { ESPERA_MS, ateAParede, cenaDaTroca, type Contexto, criarRoteiro, desfechoDe } from "../../src/features/vtt/combate/animacao/roteiro";
 import { emMetros } from "../../src/features/vtt/combate/area";
 import { lerTrocas } from "../../src/features/vtt/combate/troca";
 
@@ -26,7 +26,7 @@ const declarado = {
 type Carga = Partial<Record<keyof typeof declarado, unknown>> & Record<string, unknown>;
 const defendido = (p: Carga = {}): Carga => ({ ...declarado, defesaTipo: "esquivar", defesaNome: "Esquivar", dadosDefesa: [4], totalDefesa: 6, margem: 5, acertou: true, bloqueou: false, regioesPermitidas: ["tronco"], usouReacao: true, ...p });
 const errou = (p: Carga = {}) => defendido({ acertou: false, margem: -2, regioesPermitidas: [], ...p });
-function mesa(erroDoRelogio = 0) {
+function mesa(erroDoRelogio = 0, narrador = true) {
   let n = 0, seg = 1000;
   const logs: TableLogEntry[] = [], roteiro = criarRoteiro();
   return {
@@ -38,23 +38,71 @@ function mesa(erroDoRelogio = 0) {
     },
     calado(type: string, payload: Carga, demora = 1) { seg += demora; logs.unshift({ id: `l${++n}`, campaign_id: "c", character_id: null, type, visibility: "public", payload, created_at: new Date(seg * 1000).toISOString() } as TableLogEntry); },
     le(chega = 0.3, cena = "s") {
-      const r = roteiro(lerTrocas(logs, cena), cena, (seg + chega + erroDoRelogio) * 1000);
+      const [a, b] = [this.em(chega, cena), this.em(chega + ESPERA_MS / 1000, cena)];
+      return [[...a[0], ...b[0]], [...new Set([...a[1], ...b[1]])]];
+    },
+    /** Uma leitura só, tantos segundos depois da última gravação. */
+    em(chega: number, cena = "s") {
+      const r = roteiro(lerTrocas(logs, cena), cena, Math.round((seg + chega + erroDoRelogio) * 1000), { narrador, decidindo: (x) => logs.some((l) => l.type === "attack_damage_waiting" && l.payload.workflowId === x.workflowId) });
       return [r.tocar.map((t) => t.grupoId), r.tirar];
     },
   };
 }
 const nada = [[], []], toca = [["g1"], []], tira = [[], ["g1"]];
 
+const aplicado = (p: Carga = {}) => defendido({ regiao: "tronco", dano: 9, danoAplicado: true, ...p });
 {
   const m = mesa();
-  m.calado("attack_defended", defendido({ grupoId: "g0", workflowId: "w0" }));
+  m.calado("attack_damage_applied", aplicado({ grupoId: "g0", workflowId: "w0" }));
   igual("o que já estava no registro não toca", m.le(), nada);
-  igual("declarado, espera a defesa", m.grava("attack_declared", declarado), nada);
-  igual("defendido, toca", m.grava("attack_defended", defendido()), toca);
+  igual("declarado, espera", m.grava("attack_declared", declarado), nada);
+  igual("defendido, ainda falta o dano", m.grava("attack_defended", defendido()), nada);
+  igual("dano rolado, falta aplicar", m.grava("attack_resolved", defendido({ regiao: "tronco", dano: 9 })), nada);
+  igual("dano aplicado, toca", m.grava("attack_damage_applied", aplicado()), toca);
   igual("reler não repete", m.le(), nada);
-  igual("o dano rolado não repete", m.grava("attack_resolved", defendido({ regiao: "tronco", dano: 9 })), nada);
-  igual("nem o dano aplicado", m.grava("attack_damage_applied", defendido({ regiao: "tronco", dano: 9, danoAplicado: true })), nada);
   igual("desfazer tira da tela", m.grava("attack_damage_undone", { workflowId: "w1", desfeito: true }), tira);
+  const voltou = { workflowId: "w1b", voltouDe: "w1" };
+  igual("de volta a antes do dano, espera de novo", m.grava("attack_defended", defendido(voltou))[0], []);
+  igual("e toca de novo no fim, com outro resultado ou o mesmo", m.grava("attack_damage_applied", aplicado(voltou))[0], ["g1"]);
+}
+const rolado = defendido({ regiao: "tronco", dano: 9 });
+{
+  const m = mesa();
+  m.le();
+  m.calado("attack_damage_applied", aplicado());
+  igual("toca 1 s depois do fim, e uma vez", [0.3, 1.2, 1.3, 1.4].map((s) => m.em(s)[0].length), [0, 0, 1, 0]);
+}
+{
+  const m = mesa(0, false);
+  m.le();
+  igual("sem a tela do narrador, o dano rolado basta", m.grava("attack_resolved", rolado), toca);
+  igual("se ele entra na conta depois, não repete", m.grava("attack_damage_applied", aplicado({ massivo: { parte: "perna", tipos: ["ferido"] } })), nada);
+  igual("nem com o Ferimento escolhido", m.grava("attack_wound", { workflowId: "w1", ferimento: null }), nada);
+}
+{
+  const m = mesa();
+  m.le();
+  m.calado("attack_resolved", rolado);
+  igual("o narrador não respondeu: toca assim mesmo", [0.3, 1.4, 6.2, 6.3, 6.4].map((s) => m.em(s)[0].length), [0, 0, 0, 1, 0]);
+}
+{
+  const m = mesa();
+  m.le();
+  m.grava("attack_resolved", rolado);
+  m.calado("attack_damage_waiting", { workflowId: "w1" });
+  igual("alguém decide uma habilidade: espera", [0.3, 7, 30].map((s) => m.em(s)), [nada, nada, nada]);
+  igual("e toca quando o dano entra", m.grava("attack_damage_applied", aplicado(), 31), toca);
+}
+{
+  const m = mesa(), massivo = { parte: "perna", tipos: ["ferido"] };
+  m.le();
+  igual("dano massivo espera o Ferimento", m.grava("attack_damage_applied", aplicado({ massivo })), nada);
+  igual("escolhido, toca", m.grava("attack_wound", { workflowId: "w1", ferimento: null }), toca);
+}
+{
+  const m = mesa();
+  m.le();
+  igual("errou: não há dano a esperar", m.grava("attack_defended", errou()), toca);
 }
 {
   const m = mesa(), pende = { dadoSobrecarga: 5, sobrecarga: "pendente" };
@@ -77,25 +125,20 @@ const nada = [[], []], toca = [["g1"], []], tira = [[], ["g1"]];
   igual("atacar de novo é ficar com o que saiu", m.grava("attack_declared", { ...declarado, grupoId: "g2", workflowId: "w2" }), toca);
 }
 {
-  const m = mesa(), pende = { dadoSobrecarga: 5, sobrecarga: "pendente" };
-  m.le();
-  igual("acertou com o dado em aberto: toca já", m.grava("attack_defended", defendido(pende)), toca);
-  igual("trocar o dado sem mudar o resultado não repete", m.grava("attack_defended", defendido({ dadoSobrecarga: 5, sobrecarga: "usada" })), nada);
-}
-{
   const m = mesa();
   m.le();
-  m.grava("attack_defended", defendido());
-  igual("a defesa corrigida toca o novo resultado", m.grava("attack_defended", errou({ defesaTipo: "bloquear", bloqueou: true })), toca);
-  igual("e corrigida de volta, também", m.grava("attack_defended", defendido()), toca);
+  igual("corrigida antes do dano, nada tocou ainda", m.grava("attack_defended", defendido()), nada);
+  igual("e toca só o resultado novo", m.grava("attack_defended", errou()), toca);
+  igual("de volta ao acerto: sai da tela", m.grava("attack_defended", defendido()), tira);
+  igual("e toca com o dano", m.grava("attack_damage_applied", aplicado()), toca);
   igual("cancelar tira da tela", m.grava("attack_cancelled", declarado), tira);
 }
 {
   const m = mesa(-90);
   m.le();
-  igual("relógio atrasado não cala a mesa", m.grava("attack_defended", defendido()), toca);
-  igual("o que chega com vinte segundos já passou", m.grava("attack_defended", defendido({ grupoId: "g2", workflowId: "w2" }), 5, 20), nada);
-  igual("dois de uma vez, do mais antigo ao mais novo", (m.calado("attack_defended", defendido({ grupoId: "g3", workflowId: "w3" })), m.grava("attack_defended", defendido({ grupoId: "g4", workflowId: "w4" })))[0], ["g3", "g4"]);
+  igual("relógio atrasado não cala a mesa", m.grava("attack_defended", errou()), toca);
+  igual("o que chega com vinte segundos já passou", m.grava("attack_defended", errou({ grupoId: "g2", workflowId: "w2" }), 5, 20), nada);
+  igual("dois de uma vez, do mais antigo ao mais novo", (m.calado("attack_defended", errou({ grupoId: "g3", workflowId: "w3" })), m.grava("attack_defended", errou({ grupoId: "g4", workflowId: "w4" })))[0], ["g3", "g4"]);
   igual("trocar de cena não traz o que houve nela", m.le(0.3, "outra"), nada);
 }
 {
@@ -103,8 +146,9 @@ const nada = [[], []], toca = [["g1"], []], tira = [[], ["g1"]];
   m.le();
   m.calado("attack_declared", { ...declarado, ...dois });
   m.grava("attack_declared", { ...declarado, ...dois, workflowId: "w2", grupoIndice: 1, alvoOriginal: ilo });
-  igual("Rajada em dois: espera os dois", m.grava("attack_defended", defendido(dois)), nada);
-  igual("e toca uma vez só", m.grava("attack_defended", errou({ ...dois, workflowId: "w2", grupoIndice: 1, alvoOriginal: ilo })), toca);
+  m.grava("attack_defended", defendido(dois));
+  igual("Rajada em dois: o que escapou não toca antes", m.grava("attack_defended", errou({ ...dois, workflowId: "w2", grupoIndice: 1, alvoOriginal: ilo })), nada);
+  igual("e toca uma vez, com o dano", m.grava("attack_damage_applied", aplicado(dois)), toca);
 }
 
 // ── A palavra e o desenho de cada resultado
@@ -112,6 +156,7 @@ let k = 0;
 const ler = (...ls: Carga[]) => lerTrocas(ls.map((payload) => ({ id: `t${++k}`, campaign_id: "c", character_id: null, type: "attack_defended", visibility: "public", payload, created_at: new Date(1e6 + k * 1000).toISOString() } as TableLogEntry)).reverse(), "s")[0];
 const fim = (p: Carga) => { const { fim: f, rotulo } = desfechoDe(ler(p).alvos[0]); return [f, rotulo.texto, rotulo.icone]; };
 igual("atingido", fim(defendido()), ["acerta", "Atingido", "alvo"]);
+for (const [regiao, nome] of [["cabeca", "Cabeça"], ["tronco", "Tronco"], ["bracos", "Braços"], ["pernas", "Pernas"]]) igual(`atingido: ${nome}`, fim(defendido({ regiao })), ["acerta", `Atingido (${nome})`, "alvo"]);
 igual("bloqueou", fim(errou({ defesaTipo: "bloquear", bloqueou: true })), ["bloqueia", "Bloqueou", "escudo"]);
 igual("aparou", fim(errou({ corpoACorpo: true, defesaTipo: "aparar" })), ["apara", "Aparou", "espadas"]);
 igual("esquivou com a Reação", fim(errou()), ["esquiva", "Esquivou", "vento"]);
@@ -122,7 +167,7 @@ igual("Defletir Projétil", fim(errou({ defesaTipo: null, defesaNome: "Defletir 
 
 // ── A cena para quem olha
 const lugar = (q: number, r: number, visto = true) => ({ centro: { q, r }, raio: RT, visto });
-const ctx = (mapa: Record<string, ReturnType<typeof lugar>>, x: Partial<Contexto> = {}): Contexto => ({ mapa: new Map(Object.entries(mapa)), objetos: [], paredes: [], antes: () => null, ...x });
+const ctx = (mapa: Record<string, ReturnType<typeof lugar>>, x: Partial<Contexto> = {}): Contexto => ({ mapa: new Map(Object.entries(mapa)), objetos: [], paredes: [], narrador: true, antes: () => null, ...x });
 const frente = { m: lugar(-4, 0), v: lugar(1, 0) }, resumo = (c: CenaDeAtaque | null) => c && [c.de?.id ?? null, c.linhas.map((l) => [l.alvo.id, l.fim, l.rotulo?.texto ?? null, !!l.parado])];
 igual("quem vê tudo", resumo(cenaDaTroca(ler(defendido()), ctx(frente))), ["m", [["v", "acerta", "Atingido", false]]]);
 igual("atacante oculto: só o impacto", resumo(cenaDaTroca(ler(defendido()), ctx({ v: frente.v }))), [null, [["v", "acerta", "Atingido", false]]]);
@@ -130,6 +175,11 @@ igual("alvo no escuro: sem etiqueta nem tranco", resumo(cenaDaTroca(ler(defendid
 igual("alvo oculto: nada", cenaDaTroca(ler(defendido()), ctx({ m: frente.m })), null);
 igual("atacante oculto e alvo no escuro: nada", cenaDaTroca(ler(defendido()), ctx({ v: lugar(1, 0, false) })), null);
 igual("bloqueou por outro: o golpe para nele", resumo(cenaDaTroca(ler(errou({ defesaTipo: "bloquear", bloqueou: true, bloqueadoPor: ilo })), ctx({ ...frente, i: lugar(0, 1) }))), ["m", [["i", "bloqueia", "Bloqueou", false]]]);
+const numero = (p: Carga, narrador: boolean) => cenaDaTroca(ler(p), ctx(frente, { narrador }))!.linhas[0].rotulo?.numero ?? null, segurou = { dano: 6, danoBruto: 9, danoAplicado: true };
+igual("o número: ao narrador, o que saiu da vida do PN; ao jogador, o que foi rolado", [numero(defendido(segurou), true), numero(defendido(segurou), false)], [6, 9]);
+igual("no personagem, todos veem o que saiu", [true, false].map((n) => cenaDaTroca(ler(defendido({ ...segurou, alvoOriginal: ilo })), ctx({ ...frente, i: lugar(2, 0) }, { narrador: n }))!.linhas[0].rotulo?.numero), [6, 6]);
+igual("a armadura segurou tudo: zero", numero(defendido({ ...segurou, dano: 0 }), true), 0);
+igual("sem dano, sem número", [numero(defendido(), true), numero(errou(), true), numero(errou({ defesaTipo: "bloquear", bloqueou: true, dano: 4 }), true)], [null, null, null]);
 igual("Esferas de Impacto têm desenho próprio", cenaDaTroca(ler(defendido({ armaNome: "Esferas de Impacto" })), ctx(frente)), null);
 
 const caixa = { id: "o", nome: "Caixa", pontos: [{ q: 0, r: 0 }], pd: 5, grande: true, grau: 2 as const };
@@ -187,7 +237,7 @@ const um = cena("1", "a", "b"), noAr = (f: ReturnType<typeof criarFila>, t: numb
   const f = criarFila();
   f.por(um, 0); f.por(cena("2", "a", "c"), 0.1);
   igual("quem ataca duas vezes não atira ao mesmo tempo", [noAr(f, 0.3), noAr(f, um.assenta + 0.01)], [["1"], ["1", "2"]]);
-  igual("e a primeira etiqueta fica até o fim", !!f.noAr(um.linhas[0].tiros[0].t1 + 1.25)[0].etiqueta(um.linhas[0]), true);
+  igual("e a primeira etiqueta fica até o fim", !!f.noAr(um.linhas[0].tiros[0].t1 + 2.45)[0].etiqueta(um.linhas[0]), true);
   f.tirar("1");
   igual("a que foi tirada some", noAr(f, 1.3), ["2"]);
   f.por(cena("2", "a", "c"), 1.4);

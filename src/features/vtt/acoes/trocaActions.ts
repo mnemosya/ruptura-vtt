@@ -47,17 +47,18 @@ import { trilhaDeJson } from "../combate/serializacao";
 import { impactoNaMagia, pontosDos, surtosDeJson, urgenciaMaxima, type SurtosAoConjurar } from "../combate/surtos";
 import type { SurtoCobrado } from "@/lib/character/surtoCobranca";
 import {
-  COBERTURA_TOTAL, ehProjetil, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, type NaCobertura,
+  COBERTURA_TOTAL, ehProjetil, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, trocadosPorOutro, type NaCobertura,
   type DadoExtra, type Lutador, type OpcaoDeDefesa, type Sobressalto, type Parcela, type TipoDeDefesa,
 } from "../combate/troca";
-import { ATRIBUTOS, MODIFICADOR_MAX, dadoNormalValido, nomePericia, num, travarPasso, txt, type P } from "../painel/acoes/ataqueComum";
+import { ATRIBUTOS, MODIFICADOR_MAX, dadoNormalValido, nomePericia, num, travarPasso, txt, type P, ultimaDefesa } from "../painel/acoes/ataqueComum";
+import { desfazerDanoAction } from "../painel/acoes/combatePainel";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "../painel/acoes/comum";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
 import { comoMesa, temMesa } from "@/lib/vtt/comoMesa";
 import { espelharNasFichas, gravar, recursosDaFicha, regras, tokensDaCena, type LinhaToken } from "./combateServidor";
 import { porMana, reagirCom, tirarMana } from "./magiaServidor";
 import { cobrarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./surtoServidor";
-import { mudarFichaDoToken } from "./corpoServidor";
+import { mudarFichaDoToken, trazerDaFicha } from "./corpoServidor";
 import { abrirToxina } from "./toxina";
 import { comQueSeDefende, defesasDoToken, estaIncapaz, estadoDe, lutadorDe, manda, modelo, mudarFicha, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
 
@@ -92,10 +93,10 @@ async function lerPassos(campaignId: string, campo: "workflowId" | "grupoId", id
   const { data, error } = await client.from("table_logs").select().eq("campaign_id", campaignId).eq(`payload->>${campo}`, id)
     .in("type", PASSOS).is("deleted_at", null).order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
-  const vistos = new Set<string>();
-  return ((data ?? []) as TableLogEntry[]).filter((l) => {
+  const passos = (data ?? []) as TableLogEntry[], vistos = new Set<string>(), velhos = trocadosPorOutro(passos);
+  return passos.filter((l) => {
     const w = txt(l.payload, "workflowId");
-    if (!w || l.payload.troca !== true || vistos.has(w)) return false;
+    if (!w || velhos.has(w) || l.payload.troca !== true || vistos.has(w)) return false;
     vistos.add(w);
     return true;
   }).sort((a, b) => (num(a.payload, "grupoIndice") ?? 0) - (num(b.payload, "grupoIndice") ?? 0));
@@ -646,6 +647,68 @@ export async function corrigirDefesaAction(pedido: { campaignId: string; workflo
     return { ok: true, dados };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao corrigir a defesa.") };
+  }
+}
+
+/** O escudo ou o objeto que segurou o golpe recebe de volta a Durabilidade. */
+async function consertarCobertura(campaignId: string, p: P): Promise<void> {
+  const cob = p.naCobertura as NaCobertura | null | undefined, prot = p.protecao as { antes: number; depois: number } | null | undefined, perdeu = prot ? prot.antes - prot.depois : 0;
+  if (!cob || perdeu <= 0) return;
+  if (!cob.id) {
+    const alvo = p.alvoOriginal as Lutador, r = alvo.characterId ? await getCharacterForCampaign(campaignId, alvo.characterId) : null;
+    const itens = r ? (await Promise.all([...new Set((normalizeCharacter(r.payload).inventario ?? []).filter((i) => i.equipadoDefensivo || i.estado === "empunhado").map((i) => i.itemSlug))].map(modelo))).filter((i): i is ItemContent => !!i) : [];
+    await mudarFichaDoToken(campaignId, alvo.tokenId, (c) => {
+      const { escudo } = getEquippedDefenseProfile(c, itens);
+      return escudo ? setItemPdAtual(c, escudo.instance.id, Math.min(escudo.pdMax, escudo.pdAtual + perdeu), escudo.pdMax) : c;
+    });
+    return;
+  }
+  const client = await getScopedTableClient();
+  for (let i = 0; i < 3; i++) {
+    const { data } = await client.from("vtt_objects").select("revision, scene_id").eq("id", cob.id).maybeSingle(), o = data as { revision: number; scene_id: string } | null;
+    if (!o || o.scene_id !== txt(p, "sceneId") || (await danificarObjeto({ objectId: cob.id, revisionEsperada: o.revision, delta: perdeu })).ok) return;
+  }
+}
+
+/** Narrador: o ataque volta para antes do dano. A vida volta, o que o golpe gastou ao acertar volta, e a defesa pode ser corrigida. Cada golpe recomeça como um ataque novo do mesmo grupo. */
+export async function voltarAntesDoDanoAction(pedido: { campaignId: string; grupoId: string }): Promise<ResultadoPainel<TableLogEntry[]>> {
+  const { campaignId } = pedido;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    if (!v.quem.narrador) return { ok: false, erro: "Só o narrador desfaz o dano." };
+    const passos = await lerPassos(campaignId, "grupoId", pedido.grupoId), feitos = passos.filter((l) => l.type === "attack_damage_applied");
+    if (passos.some((l) => l.type === "attack_resolved")) return { ok: false, erro: "O dano ainda está entrando." };
+    if (!feitos.length) return { ok: false, erro: "Este ataque não tem dano para desfazer." };
+    const client = await getScopedTableClient(), novos: TableLogEntry[] = [];
+    for (const l of feitos) {
+      const p = l.payload as P, workflowId = txt(p, "workflowId")!, sceneId = txt(p, "sceneId")!, quem = (p.bloqueadoPor ?? p.alvoOriginal) as Lutador;
+      const { data, error } = await client.from("table_logs").select().eq("campaign_id", campaignId).eq("payload->>workflowId", workflowId).in("type", ["attack_defense_proposed", "attack_wound"]).is("deleted_at", null).order("created_at", { ascending: false });
+      if (error) throw new Error(error.message);
+      const lados = (data ?? []) as TableLogEntry[], proposta = lados.find((x) => x.type === "attack_defense_proposed" && Array.isArray(x.payload.opcoes)), ferida = lados.find((x) => x.type === "attack_wound")?.payload.ferimento as Omit<Ferimento, "id"> | null | undefined;
+      // Gravado pelo banco junto com a ficha: só este mexeu na vida de alguém.
+      if (p.source === "vtt_painel_combate") {
+        const r = await desfazerDanoAction({ campaignId, workflowId, sentido: "desfazer" });
+        if (!r.ok) return { ok: false, erro: r.erro };
+      }
+      if (!(await travarPasso(campaignId, `${workflowId}:voltou`, "defesa", l.id, {}))) continue;
+      await consertarCobertura(campaignId, p);
+      if (ferida) {
+        await mudarFichaDoToken(campaignId, quem.tokenId, (c) => {
+          const lista = c.condicoes_ativas ?? [], dela = lista.filter((x) => x.ferimento?.parte === ferida.parte && x.ferimento.lado === ferida.lado && x.ferimento.tipo === ferida.tipo).at(-1);
+          return dela ? { ...c, condicoes_ativas: lista.filter((x) => x !== dela) } : c;
+        });
+        await trazerDaFicha(campaignId, sceneId, quem.tokenId);
+      }
+      const gastos = Array.isArray(p.gastos) ? (p.gastos as Efeito[]) : [];
+      if (gastos.length) await gravar(sceneId, (e) => gastos.reduce((x, efeito) => aplicarComando(x, { t: "porEfeito", efeito }), e));
+      const defesa = await ultimaDefesa(campaignId, l), novo = { workflowId: crypto.randomUUID(), voltouDe: workflowId };
+      if (proposta) novos.push(await addLog({ campaignId, type: "attack_defense_proposed", visibility: "gm", payload: { ...proposta.payload, workflowId: novo.workflowId } }));
+      novos.push(await escrever(campaignId, v.quem, defesa, "attack_defended", { ...defesa.payload, ...novo }));
+    }
+    return { ok: true, dados: novos };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao desfazer o dano.") };
   }
 }
 const devolverReacoes = (e: EstadoTrilha, id: string, n: number): EstadoTrilha => {

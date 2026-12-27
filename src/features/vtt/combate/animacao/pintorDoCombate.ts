@@ -29,6 +29,7 @@ export interface NoMapaAgora {
 export interface Palco {
   /** Onde moram as etiquetas e o que acompanha os corpos por cima do mapa. */ el: HTMLElement | null;
   paredes: readonly Segmento[];
+  /** O golpe chegou neste alvo. Repete a cada quadro. */ aoAcertar?: (cena: string, alvo: string) => void;
   /** Não há mais nada no ar. */ aoEsvaziar?: () => void;
 }
 export type PintorDoCombate = ReturnType<typeof criarPintorDoCombate>;
@@ -258,6 +259,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     acesas = new Set();
     const poses = new Map<string, Pose>(), objetos = new Map<string, PM>(), vivas: CenaMontada[] = [], golpes: { m: CenaMontada; em: number; alfa: number }[] = [];
     for (const { m, s, etiqueta } of noAr) {
+      if (!parada) for (const l of m.linhas) if (s >= l.tiros[0].t1) palco.aoAcertar?.(m.cena.id, l.alvo.id);
       // Com menos movimento, só o quadro parado, pelo tempo da etiqueta.
       const alfa = quieto ? Math.max(0, ...m.linhas.map((l) => etiqueta(l)?.alfa ?? 0)) : 1, em = quieto ? m.quieto : s;
       if (alfa > 0 && em < m.assenta) {

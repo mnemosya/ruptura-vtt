@@ -21,8 +21,8 @@ const ABERTURA = 1.08;
 export const VARRE = 0.11;
 /** Onde cada disparo da Rajada pega, de um lado ao outro do alvo. */
 const DESVIOS = [-0.36, 0.3, -0.04, 0.44, -0.22, 0.14, -0.48, 0.38, -0.12, 0.22, -0.3, 0.06];
-/** Quanto a etiqueta fica e quanto leva para sumir. */
-export const ETIQUETA_FICA = 1.3, ETIQUETA_SOME = 0.2;
+/** Quanto a etiqueta fica e quanto leva para sumir. Na prancheta fica 1,3 s; na mesa, a pessoa ainda tem que achar o token. */
+export const ETIQUETA_FICA = 3.5, ETIQUETA_SOME = 0.2;
 
 export const lim = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 export const sai = (u: number): number => 1 - Math.pow(1 - lim(u, 0, 1), 3);
@@ -38,7 +38,7 @@ export const vai = (s: number, a: number, b: number, c: number): number => (s <=
 /** `desvia`: alguém entortou o caminho do projétil antes de ele chegar. */
 export type Desfecho = "acerta" | "bloqueia" | "erra" | "esquiva" | "apara" | "cobre" | "desvia";
 export type Icone = "alvo" | "escudo" | "vento" | "espadas" | "parede";
-export interface Rotulo { texto: string; tom: "ruim" | "bom"; icone: Icone }
+export interface Rotulo { texto: string; tom: "ruim" | "bom"; icone: Icone; /** O dano, que entra ao lado logo depois da palavra. */ numero?: number }
 export interface Corpo { id: string; em: PM; /** Do centro ao contorno do token. */ raio: number }
 export interface LinhaDeAtaque {
   /** Quem o golpe encontra: o alvo, ou quem bloqueou por ele. */

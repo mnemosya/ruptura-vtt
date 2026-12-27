@@ -44,7 +44,7 @@ import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
 import type { MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 import { LinhaRecurso } from "./LinhaRecurso";
 import { usePosicaoDoCartao } from "./usePosicaoDoCartao";
-import { VisibilidadeNoCartao } from "./VisibilidadeToken";
+import { MetadeDosPvNoCartao, VisibilidadeNoCartao } from "./VisibilidadeToken";
 
 /** Ordem e identidade visual de cada linha — a mesma do Figma, e os acentos são os do chassi do VTT. */
 const RECURSOS: { id: HudResourceId; rotulo: string }[] = [
@@ -79,6 +79,8 @@ export interface PropsCartaoTokenHover {
   condicoes?: CondicaoSlug[];
   /** Visibilidade marcada no token pelo narrador. */
   visibilidade?: MarcaVisibilidade[] | null;
+  /** Presa do Assassino com metade dos PV máximos ou menos. */
+  metade?: boolean;
   /** Uma escrita voltou do servidor — o mapa guarda o valor novo no cache dele. */
   onDadosAtualizados: (d: SelectedTokenHudData) => void;
   /** Retângulo do DISCO do token na tela, pra ancorar o cartão. */
@@ -150,7 +152,7 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
 
   const { cartaoRef, estilo, setaX, setaLado } = usePosicaoDoCartao(
     p.ancora, ".rv-token-alca-rotacao-toque",
-    JSON.stringify([dados, p.condicoes, p.visibilidade, condicoesExpandidas]),
+    JSON.stringify([dados, p.condicoes, p.visibilidade, p.metade, condicoesExpandidas]),
   );
 
   const nome = dados.name;
@@ -176,7 +178,7 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
       {/* CABEÇALHO: nome à esquerda, lado à direita. O nome não é mais
           sozinho na linha — a etiqueta é o que diz de quem é o token
           sem precisar procurar a cor do disco no mapa. */}
-      <div className="rv-cartao-token__cab" data-com-conteudo={(recursosVisiveis.length > 0 || condicoes.length > 0 || visibilidade.length > 0) || undefined}>
+      <div className="rv-cartao-token__cab" data-com-conteudo={(recursosVisiveis.length > 0 || condicoes.length > 0 || visibilidade.length > 0 || p.metade) || undefined}>
         <p className="rv-cartao-token__nome">{nome}</p>
         {(p.lado === "pj" || p.lado === "pn") && (
           <span className="rv-cartao-token__lado">{p.lado === "pj" ? "PJ" : "PN"}</span>
@@ -196,6 +198,7 @@ export function CartaoTokenHover(p: PropsCartaoTokenHover) {
         })}
       </div>}
 
+      {p.metade && <MetadeDosPvNoCartao />}
       {visibilidade.length > 0 && <VisibilidadeNoCartao marcas={visibilidade} />}
 
       {condicoes.length > 0 && (

@@ -140,6 +140,10 @@ export interface TokenVtt {
   visibilidade: MarcaVisibilidade[] | null;
   /** Flags só chegam a narrador/controlador; observador recebe null. */
   pvPublico: boolean | null;
+  /** Só o tamanho da barra, de 0 a 1: o PN que o narrador mostra aos jogadores. */
+  pvParte?: number | null;
+  /** Caça Persistente: metade dos PV máximos ou menos? `null` = esta pessoa não sabe. */
+  pvMetade?: boolean | null;
   pePublico: boolean | null;
   manaPublica: boolean | null;
   /** Resultado do helper canônico `can_move_vtt_token`, calculado no servidor. */
@@ -1365,6 +1369,8 @@ export function linhaParaTokenVtt(linha: Record<string, unknown>): TokenVtt {
     condicoes: (linha.condicoes as string[] | null) ?? [],
     visibilidade: lerVisibilidade(linha.visibilidade),
     pvPublico: typeof linha.pv_publico === "boolean" ? linha.pv_publico : null,
+    pvParte: linha.pv_parte === null || linha.pv_parte === undefined ? null : Number(linha.pv_parte),
+    pvMetade: typeof linha.pv_metade === "boolean" ? linha.pv_metade : null,
     pePublico: typeof linha.pe_publico === "boolean" ? linha.pe_publico : null,
     manaPublica: typeof linha.mana_publica === "boolean" ? linha.mana_publica : null,
     /* AUSENTE ≠ FALSO.

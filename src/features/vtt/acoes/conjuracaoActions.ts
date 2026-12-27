@@ -596,7 +596,9 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
       const r = await mudarPv(campaignId, para, -quanto, tipo === "contundente" || tipo === "cortante" ? { rodada: c.rodada, tipoDano: "fisico", subtipoDano: tipo, cena: c.sceneId } : null);
       dano = r.final; voltas.push(r.volta);
     }
-    if (pegou && m.condicao && (!m.condicao.critica || margemDaFalha(c) >= 7)) await cond(m.condicao.slug, true, nivelDe(m.condicao.slug));
+    const condicionou = pegou && m.condicao && (!m.condicao.critica || margemDaFalha(c) >= 7);
+    if (para && m.condicao && condicionou && m.condicao.slug === "sangrando") comandos.push({ t: "ferir", id: para.tokenId, por: c.de.tokenId, condicao: "sangrando" });
+    if (m.condicao && condicionou) await cond(m.condicao.slug, true, nivelDe(m.condicao.slug));
   };
 
   if (c.tipo === "repetir") { if (pegou && c.origem) comandos.push({ t: "tirarEfeito", efeitoId: c.origem }); }

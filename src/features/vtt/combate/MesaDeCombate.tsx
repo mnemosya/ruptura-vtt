@@ -3,6 +3,7 @@
 /** O combate por cima do mapa: rodada, placas, cartão, barra e o menu do botão direito. */
 
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Undo2 } from "lucide-react";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { elementoEhEditavel } from "../ferramentas/controlador";
@@ -17,7 +18,7 @@ import { metrosEntre, adiante, deMetros } from "./area";
 import { type Arsenal, type Catalogos, type Opcao, atalhosDaBarra, daMateria, esferasSuspensas, montarArsenal, porNoAtalho } from "./arsenal";
 import type { Leitura } from "./JanelaDaDescricao";
 import { AbasDasFaixas } from "./AbasDasFaixas";
-import { oQueFaltaNaTroca } from "./troca";
+import { esquivouComFolga, oQueFaltaNaTroca } from "./troca";
 import type { Aba, Guardada } from "./guardadas";
 import { alcanceDoEmpurrao, chaveDaFaixa, faseDe, funcionou, oQueFalta, pedeOVeredito } from "./conjuracao";
 import { type Dispositivo, type Efeito, contorno, dentroDoLugar, emQuem, valeEm } from "./efeitos";
@@ -605,7 +606,7 @@ export function MesaDeCombate(p: {
   // Esquivou com folga de 7 ou mais: pode dar um passo.
   const [ficaram, setFicaram] = useState<readonly string[]>([]);
   const passo = (() => {
-    const a = !mostraProva && !magicaAberta ? troca?.alvos.find((x) => x.defesa?.tipo === "esquivar" && x.fase === "fim" && (x.margem ?? 0) <= -7 && tela.meu(x.alvo)) : null;
+    const a = !mostraProva && !magicaAberta ? troca?.alvos.find((x) => esquivouComFolga(x) && tela.meu(x.alvo)) : null;
     const r = mostraProva && faseProva === "fim" && !provaAtual!.desfeita ? provaAtual!.rivais.find((x) => x.resposta === "esquivar" && x.total !== null && margemContra(provaAtual!, x) <= -7 && tela.meu(x.quem)) : null;
     const x = a ? { chave: a.workflowId, id: a.alvo.tokenId } : r ? { chave: provaAtual!.id, id: r.quem.tokenId } : null;
     return x && !ficaram.includes(x.chave) ? x : null;
@@ -798,6 +799,10 @@ export function MesaDeCombate(p: {
             onUsar={(o) => usarMagia(o, undefined, dispMarcado)} onGastar={() => { desmarcar(); if (emAcao) p.comandar({ t: "acao", id: emAcao.id, pa: 1 }); }} onFechar={desmarcar} />
         )}
         {magicaAberta && magicaAtual!.para && magicaAtual!.para.tokenId !== magicaAtual!.de.tokenId && (!trocaAberta || magiaNaFrente) && <LinhasDaTroca de={lugarNoPalco(magicaAtual!.de.tokenId)} cor="#5cc8ff" ate={[lugarNoPalco(magicaAtual!.para.tokenId)]} />}
+        {tela.desfazivel && (() => {
+          const t = tela.desfazivel, a = t.alvos.find((x) => x.dano !== null)!, q = lugarNoPalco((a.defesa?.por ?? a.alvo).tokenId), de = lugarNoPalco(t.atacante.tokenId);
+          return q && <DesfazerNoMapa key={t.grupoId} em={q} aEsquerda={!!de && de.x > q.x + 1} ocupada={tela.ocupada} onSegurar={tela.segurar} onDesfazer={() => void tela.voltar(t)} />;
+        })()}
         {tela.troca && tela.troca.fase !== "fim" && <LinhasDaTroca de={lugarNoPalco(tela.troca.atacante.tokenId)} cor={corDosTracos(tela.troca.atacante.pn ? "pn" : "pj")}
           por={tela.troca.quique && noPalco(tela.troca.quique.ponto)} ate={tela.troca.alvos.map((a) => lugarNoPalco((a.defesa?.por ?? a.alvo).tokenId))} />}
         {comArma !== null && apontado && emAcao && lugarEmAcao && (() => {
@@ -840,6 +845,15 @@ export function MesaDeCombate(p: {
         <AnimacoesDeCombate registro={tela.mesa.registro} sceneId={p.sceneId} pintor={p.ataques} palco={palco} corpos={p.corpos} objetos={p.objetos} paredes={segmentos} />
       </div>
     </>
+  );
+}
+
+/** Ao lado de quem apanhou, no lado livre do golpe, enquanto ainda dá para voltar atrás. */
+function DesfazerNoMapa({ em, aEsquerda, ocupada, onSegurar, onDesfazer }: { em: { x: number; y: number; raio: number }; aEsquerda: boolean; ocupada: boolean; onSegurar: (sim: boolean) => void; onDesfazer: () => void }) {
+  useEffect(() => () => onSegurar(false), [onSegurar]);
+  return (
+    <button type="button" className={aEsquerda ? "u bt cbt-volta e" : "u bt cbt-volta"} style={{ left: em.x + (aEsquerda ? -1 : 1) * (em.raio + 12), top: em.y }} disabled={ocupada} data-testid="troca-desfazer"
+      onPointerEnter={() => onSegurar(true)} onPointerLeave={() => onSegurar(false)} onClick={onDesfazer}><Undo2 size={14} strokeWidth={2} />Desfazer</button>
   );
 }
 

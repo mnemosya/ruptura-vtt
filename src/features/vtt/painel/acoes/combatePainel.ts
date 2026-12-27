@@ -30,6 +30,7 @@ import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { getCharacter } from "@/lib/character/storage";
 import { mudancasDaFicha, reverterMudancas, type MudancaFicha } from "@/lib/character/desfazerDano";
 import { applyGmDamage, normalizeCharacter } from "@/lib/character";
+import { progression } from "@/lib/character/classManagement";
 import { ehMassivo, ferimentosPossiveis, golpeEmQuemCaiu } from "../../combate/estado";
 import type { TableLogEntry } from "@/lib/table";
 import { addLog } from "@/lib/table/storage";
@@ -256,16 +257,36 @@ export async function avancarDanoAction(params: { campaignId: string; logId: str
     }
     if (typeof p.alvoCharacterId === "string" && Number(p.dano) > 0) {
       const r = await aplicarDanoDoAtaqueAction(params);
+      if (r.ok) await lembrarQuemFeriu(params.campaignId, p);
       return r.ok ? { ok: true } : { ok: false, erro: r.erro };
     }
     if (await travar("aplicar_dano")) {
       await addLog({ campaignId: params.campaignId, characterId, type: "attack_damage_applied", visibility: entrada.visibility,
         payload: { ...p, workflowId, ataqueLogId: entrada.id, danoAplicado: true } });
+      if (Number(p.dano) > 0) await lembrarQuemFeriu(params.campaignId, p);
     }
     return { ok: true };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao aplicar o dano.") };
   }
+}
+
+/**
+ * Caça Persistente: o Sangrando que vier deste golpe é de quem golpeou. Só
+ * grava quando isso importa: quem atacou é Assassino, ou outro acabou de
+ * passar na frente de um.
+ */
+async function lembrarQuemFeriu(campaignId: string, p: Record<string, unknown>): Promise<void> {
+  const cena = typeof p.sceneId === "string" ? p.sceneId : null, por = typeof p.actorTokenId === "string" ? p.actorTokenId : null;
+  const quem = ((p.bloqueadoPor ?? p.alvoOriginal) as { tokenId?: string } | null | undefined)?.tokenId;
+  if (!cena || !por || !quem) return;
+  try {
+    const [atacante, trilha] = await Promise.all([typeof p.atacanteCharacterId === "string" ? getCharacter(p.atacanteCharacterId) : null, trilhaDaCena(cena)]);
+    const alvo = trilha?.participantes.find((x) => x.id === quem);
+    if (!alvo || (alvo.estado.ferido?.por === por && alvo.estado.ferido.rodada === trilha!.rodada)) return;
+    const assassino = atacante?.campaign_id === campaignId && progression(normalizeCharacter(atacante.payload))?.subclasse_id === "assassino";
+    if (assassino || alvo.estado.ferido) await gravar(cena, (e) => aplicarComando(e, { t: "ferir", id: quem, por }));
+  } catch { /* O dano já valeu; sem isto só falta a marca. */ }
 }
 
 /** Sem PD, a Blindagem se desfaz. */

@@ -131,6 +131,8 @@ export type ComandoCombate =
   /** Só o servidor: a ficha mudou, alguém testou o Colapso, um pedido foi atendido. */
   | { t: "espelhar"; id: string; espelho: Espelho }
   | { t: "queda"; id: string; queda: Queda | null }
+  /** Só o servidor: `por` causou dano em `id`, e talvez já uma condição. */
+  | { t: "ferir"; id: string; por: string; condicao?: string }
   | { t: "atendido"; id: string; pedidoId: string }
   | { t: "resolverFim"; resultados: ResultadoDoFim[] }
   /** Desfazer de um participante: volta exatamente ao que era. */
@@ -362,7 +364,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     if (c.rodada !== e.rodada) return e;
     const n = trocar(e, id, (x) => ({ ...c.participante, nome: x.nome, lado: x.lado, incapaz: x.incapaz,
       // Condições, Colapso e Ferimentos são da ficha: o desfazer do turno não mexe neles.
-      estado: { ...c.participante.estado, cond: x.estado.cond, condEm: x.estado.condEm, queda: x.estado.queda, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos } }));
+      estado: { ...c.participante.estado, cond: x.estado.cond, condEm: x.estado.condEm, condDe: x.estado.condDe, ferido: x.estado.ferido, queda: x.estado.queda, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos } }));
     const agindo = c.participante.aberto ? id : e.agindoId === id ? null : e.agindoId;
     return { ...n, agindoId: agindo ?? n.participantes.filter((x) => x.aberto).pop()?.id ?? null };
   }
@@ -372,6 +374,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
   if (c.t === "marca") return noEstado(e, id, (x) => ({ marcas: [...x.marcas.filter((m) => m.id !== c.marca.id), c.marca] }));
   if (c.t === "tirarMarca") return p.estado.marcas.some((m) => m.id === c.marcaId) ? noEstado(e, id, (x) => ({ marcas: x.marcas.filter((m) => m.id !== c.marcaId) })) : e;
   if (c.t === "mudarEstado") return noEstado(e, id, () => c.mudar);
+  if (c.t === "ferir") return noEstado(e, id, (x) => ({ ferido: { por: c.por, rodada: e.rodada }, ...(c.condicao && !x.condDe[c.condicao] ? { condDe: { ...x.condDe, [c.condicao]: c.por } } : {}) }));
   if (c.t === "atendido") return noEstado(e, id, (x) => ({ pedidos: x.pedidos.filter((q) => q.id !== c.pedidoId) }));
   if (c.t === "queda") return noEstado(e, id, () => ({ queda: c.queda }));
   if (c.t === "pedir" || c.t === "conter") {

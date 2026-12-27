@@ -83,6 +83,7 @@
     "test:vtt-desafio-acesso": "tsx tests/unit/test-vtt-desafio-acesso.ts",
     "test:vtt-atmosfera": "tsx tests/unit/test-vtt-atmosfera.ts",
     "test:vtt-nevoa": "tsx tests/unit/test-vtt-nevoa.ts",
+    "test:vtt-pv-dos-pn": "tsx tests/unit/test-vtt-pv-dos-pn.ts",
     "test:vtt-luz": "tsx tests/unit/test-vtt-luz.ts",
     "test:vtt-trama": "tsx tests/unit/test-vtt-trama.ts",
     "test:vtt-quem-ve": "tsx tests/unit/test-vtt-quem-ve.ts",

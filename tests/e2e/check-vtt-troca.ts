@@ -171,6 +171,7 @@ async function main(): Promise<void> {
     const espera = async (p: Page, fase: string, teto = 15000) => esperarAte(async () => (await faixa(p, fase).count()) > 0, teto);
     /** Aperta, segura e solta: é assim que se rola. */
     const rolar = async (p: Page, alvo: ReturnType<Page["locator"]>, ms = 60) => {
+      await esperarAte(() => alvo.isEnabled(), 9000);
       const b = (await alvo.boundingBox())!;
       await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up();
     };
@@ -197,6 +198,15 @@ async function main(): Promise<void> {
       await rolar(j, t(j, "combate-atacar"));
     };
     const defesas = async () => (await logs()).filter((l) => l.type === "attack_defended");
+    /** Com dano, a faixa fecha nas duas telas: a conta fica no chat. */
+    // O dano novo: a faixa já fecha no lançamento, então conta o que entrou desde a última vez.
+    let jaEntraram = 0;
+    const entrou = async () => {
+      const quantos = async (type: string) => (await logs()).filter((l) => l.type === type).length;
+      const ms = await esperarAte(async () => { const n1 = await quantos("attack_damage_applied"); return (await faixa(j).count()) + (await faixa(n).count()) === 0 && n1 > jaEntraram && n1 >= (await quantos("attack_resolved")); }, 20000);
+      jaEntraram = await quantos("attack_damage_applied");
+      return ms;
+    };
     async function direto(): Promise<void> {
       const numeros = async () => { const p = (await defesas()).at(-1)!.payload as Record<string, number>; return { total: p.totalDefesa, margem: p.margem, dado: (p.dadosDefesa as unknown as number[])[0] }; };
       await j.locator(`[data-testid="combate-placa-${id("Corvo")}"]`).click();
@@ -266,8 +276,8 @@ async function main(): Promise<void> {
       const folga = await t(j, "troca-rolar-dano").evaluate((el) => { const c = document.createElement("canvas").getContext("2d")!, e = getComputedStyle(el, "::after"); c.font = `${e.fontWeight} ${e.fontSize} ${e.fontFamily}`; c.letterSpacing = e.letterSpacing; return Math.round(el.clientWidth - c.measureText("SOLTE PARA LANÇAR!").width); });
       registrar("Ve2 (a frase de soltar cabe com folga)", folga >= 32, `${folga}px`);
       await j.mouse.up();
-      registrar("Vf (soltar rola o dano dos dois)", (await espera(j, "fim", 20000)) !== null && (await logs()).filter((l) => l.type === "attack_resolved").some((l) => l.payload.regiao === "pernas" || JSON.stringify(l.payload).includes('"pernas"')), "");
-      registrar("Vg (o dano diz o tipo)", /dano perfurante/.test(await faixa(j).innerText()), (await faixa(j).innerText()).replace(/\s+/g, " "));
+      registrar("Vf (soltar rola o dano dos dois, e a faixa fecha)", (await entrou()) !== null && (await logs()).filter((l) => l.type === "attack_resolved").some((l) => l.payload.regiao === "pernas" || JSON.stringify(l.payload).includes('"pernas"')), "");
+      registrar("Vg (só o narrador pode desfazer, no mapa)", (await esperarAte(async () => (await t(n, "troca-desfazer").count()) === 1, 4000)) !== null && (await t(j, "troca-desfazer").count()) === 0, "");
       await foto("v5-fim", j); await foto("v5-fim-narrador", n);
 
       // Sem a Liberação automática, o narrador confere antes de liberar.
@@ -416,15 +426,17 @@ async function main(): Promise<void> {
       await foto("4-regiao", j); await foto("4-regiao-narrador", n);
       const antes = await pv(sentinelaId);
       await t(j, "troca-regiao-tronco").click(); await rolar(j, t(j, "troca-rolar-dano"));
-      registrar("4a (o dano entra sozinho)", (await espera(j, "fim", 20000)) !== null, "");
+      registrar("4a (o dano entra sozinho, e a faixa fecha)", (await entrou()) !== null, "");
       await foto("4-fim", j); await foto("4-fim-narrador", n);
       const depois = await pv(sentinelaId);
       // A proteção pode zerar um golpe fraco: aí o PV fica e não há o que desfazer.
-      const nada = /(^|\D)0de dano/.test((await faixa(j).textContent()) ?? "");
+      const nada = Number((await logs()).filter((l) => l.type === "attack_damage_applied").at(-1)!.payload.dano) === 0;
       registrar("4b (o PV caiu)", nada ? depois === antes : depois < antes, `${antes} → ${depois}`);
-      registrar("4c (o jogador não vê o PV do PN)", !((await faixa(j).textContent()) ?? "").includes("PV"), (await faixa(j).textContent()) ?? "");
-      if (!nada) await t(n, "troca-desfazer").click();
-      registrar("4d (o narrador desfaz)", (await esperarAte(async () => (await pv(sentinelaId)) === antes)) !== null, `${await pv(sentinelaId)}`);
+      await t(n, "troca-desfazer").click();
+      registrar("4d (o narrador desfaz: o PV volta e o ataque espera o dano de novo)", (await esperarAte(async () => (await pv(sentinelaId)) === antes)) !== null && (await espera(j, "regiao", 12000)) !== null, `${await pv(sentinelaId)}`);
+      registrar("4e (e pode corrigir a defesa)", (await t(n, "troca-corrigir").count()) === 1, "");
+      await t(j, "troca-regiao-tronco").click(); await rolar(j, t(j, "troca-rolar-dano"));
+      registrar("4f (o dano novo entra)", (await entrou()) !== null && (await logs()).filter((l) => l.type === "attack_damage_applied").length === 2, "");
     } else console.log("(o PN escapou: sem Região desta vez)");
 
     // 5. O PN ataca; o jogador defende.
@@ -446,7 +458,7 @@ async function main(): Promise<void> {
     const respondeu = await esperarAte(async () => (await faixa(n, "regiao").count()) + (await faixa(n, "fim").count()) > 0, 15000);
     registrar("5c (a defesa chega ao narrador)", respondeu !== null, `${respondeu}ms`);
     registrar("5d (a defesa gastou a Reação)", (await no("Corvo"))?.reacoesGastas === 1, JSON.stringify(await no("Corvo")));
-    if ((await faixa(n, "regiao").count()) > 0) { await t(n, "troca-regiao-tronco").click(); await rolar(n, t(n, "troca-rolar-dano")); registrar("5e (o dano do PN entra)", (await espera(j, "fim", 20000)) !== null, ""); await foto("5-fim", j); }
+    if ((await faixa(n, "regiao").count()) > 0) { await t(n, "troca-regiao-tronco").click(); await rolar(n, t(n, "troca-rolar-dano")); registrar("5e (o dano do PN entra)", (await entrou()) !== null, ""); await foto("5-fim", j); }
 
     // 6. Rajada dividida, com a Liberação automática de volta.
     await n.keyboard.press("Escape");
@@ -463,7 +475,7 @@ async function main(): Promise<void> {
     const foiDireto = await esperarAte(async () => (await faixa(j, "regiao").count()) + (await faixa(j, "sobrecarga").count()) > 0, 20000);
     registrar("6a (com a Liberação automática vai direto)", foiDireto !== null, `${foiDireto}ms`);
     await foto("6-varios", j); await foto("6-varios-narrador", n);
-    if ((await t(j, "troca-rolar-dano").count()) > 0) { await rolar(j, t(j, "troca-rolar-dano")); registrar("6b (um clique rola o dano de todos)", (await espera(j, "fim", 20000)) !== null, ""); await foto("6-fim", j); }
+    if ((await t(j, "troca-rolar-dano").count()) > 0) { await rolar(j, t(j, "troca-rolar-dano")); registrar("6b (um clique rola o dano de todos)", (await entrou()) !== null, ""); await foto("6-fim", j); }
 
     else await t(j, "troca-ficar").click();
 
@@ -491,7 +503,7 @@ async function main(): Promise<void> {
     await t(j, "troca-regiao-cabeca").click(); await rolar(j, t(j, "troca-rolar-dano"));
     const nosDois = await esperarAte(async () => (await arenas(j)) > 0 && (await arenas(n)) > 0, 6000);
     await foto("7-desarmado", j);
-    await espera(j, "fim", 15000);
+    await entrou();
     const golpe = (await logs()).filter((l) => l.type === "attack_resolved").at(-1)!.payload as { dano: number; dadosDano: number[] };
     registrar("7b (o d4 do crítico desarmado cai na mesa dos dois)", vazia && nosDois !== null && golpe.dadosDano.length === 1 && golpe.dano === 3 + golpe.dadosDano[0], `${vazia} ${nosDois}ms ${JSON.stringify(golpe.dadosDano)} = ${golpe.dano}`);
 

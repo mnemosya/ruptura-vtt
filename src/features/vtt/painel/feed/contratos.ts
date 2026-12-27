@@ -292,6 +292,8 @@ export interface CartaoAtaque extends CartaoComum {
   faixaMargem: string | null;
   dano: number | null;
   danoTipo: string | null;
+  /** Combate no mapa: do dano rolado ao que saiu da vida. `doPn`: quanto a armadura segurou é só do narrador. */
+  contaDoDano?: { partes: { valor: number; tipo: string }[]; rolado: number; mitigado: number; doPn: boolean };
   regiao: string | null;
   mitigacao: number | null;
   /** Preenchido quando o dano já foi aplicado — `PV anterior → PV atual`. */
@@ -1008,7 +1010,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
           : contestado && totalDefesa == null ? "aguardando_defesa"
             : "aguardando_dano";
 
-  const tipos = dano === null ? [] : partesDoDano(p, dano).map((x) => x.tipo);
+  const tipos = dano === null ? [] : partesDoDano(p, dano).map((x) => x.tipo), rolado = num(p, "danoBruto") ?? dano;
   return {
     ...comum(entry),
     // Aplicado o dano, `characterNome` é o alvo; o card continua sendo de quem atacou.
@@ -1049,6 +1051,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     faixaMargem: txt(p, "faixaMargem", "margemRotulo", "banda"),
     dano,
     danoTipo: tipos.length > 1 ? tipos.join(" e ") : txt(p, "danoTipo", "tipoDano"),
+    ...(p.troca === true && rolado !== null ? { contaDoDano: { partes: partesDoDano(p, rolado), rolado, mitigado: num(p, "mitigado") ?? 0, doPn: (p.alvoOriginal as P | undefined)?.pn === true } } : {}),
     regiao: txt(p, "regiaoRotulo", "regiao"),
     mitigacao: num(p, "mitigacao", "mit"),
     pvAntes,
@@ -1544,9 +1547,11 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
       porTeste.set(raiz, cartoes.length);
     }
     if (cartao.kind === "ataque" || cartao.kind === "magia") {
-      const anterior = porWorkflow.get(cartao.workflowId);
+      // O narrador fez o ataque voltar para antes do dano: o cartão é o mesmo.
+      const voltouDe = txt(entry.payload as P, "voltouDe") ?? "", anterior = porWorkflow.get(cartao.workflowId) ?? porWorkflow.get(voltouDe);
       if (anterior != null) {
         cartoes[anterior] = cartao;
+        porWorkflow.set(cartao.workflowId, anterior);
         continue;
       }
       porWorkflow.set(cartao.workflowId, cartoes.length);

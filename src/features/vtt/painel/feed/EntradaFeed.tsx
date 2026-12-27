@@ -141,6 +141,7 @@ export function EntradaFeed({
           habilidade={acoes.montarHabilidades?.(cartao)}
           podeDefender={!cartao.naMesa && (!!acoes.ehNarrador || (!!cartao.alvoCharacterId && !!acoes.meusPersonagens?.includes(cartao.alvoCharacterId)))}
           podeInformarDefesa={!cartao.naMesa && !!acoes.ehNarrador}
+          ehNarrador={!!acoes.ehNarrador}
           podeEscolherRegiao={!cartao.naMesa && (!!acoes.ehNarrador || (!!cartao.atacanteCharacterId && !!acoes.meusPersonagens?.includes(cartao.atacanteCharacterId)))}
           onDefender={(escolha, forca) => acoes.onDefender?.(cartao.id, escolha, cartao, forca)}
           onEscolherRegiao={(regiao, forca) => acoes.onEscolherRegiao?.(cartao, regiao, forca)}

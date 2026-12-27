@@ -35,17 +35,20 @@ Depois da fase 1, o ataque (2 e 3), a magia (4 e 5) e o catálogo (6) não depen
 
 Vale para todas as fases. Se algo aqui não for o que você quer, é mais barato mudar antes da fase 1.
 
-- **Quando toca.** A cena toca inteira quando a defesa está decidida, sem projétil parado no ar esperando. A condição e o efeito do crítico entram quando o dano é aplicado.
+- **Quando toca.** A cena toca inteira 1 segundo depois que o ataque acaba: dano aplicado e, se houver, Ferimento escolhido. Sem acerto, conta do fim da defesa. É quando ninguém tem mais nada a fazer na faixa. Quem aplica o dano é a tela do narrador: sem ela aberta, conta do dano rolado; aberta e sem resposta, a cena não espera mais que 6 segundos. O golpe, a condição e o efeito do crítico saem juntos.
+- **Barra de vida.** A do token desce no impacto, e não antes. Vale também para o token de quem cai.
+- **A faixa fecha no dano.** Assim que o dado de dano sai da mão, ela some da frente do mapa em todas as telas; só volta se houver Ferimento para escolher, ou se o resultado não vier em 20 segundos. A conta completa está no card do chat. Quando o ataque erra, ela continua com o resultado, para o narrador ainda corrigir a defesa.
+- **Número do dano.** Entra na etiqueta junto com a palavra ("Atingido (Cabeça) –6"; sem região, só "Atingido –6"). O jogador lê o que foi rolado; o narrador, o que saiu da vida do PN. No personagem de quem joga, todos leem o que saiu da vida.
 - **Dado de Sobrecarga.** Se o ataque errou e quem atacou ainda pode trocar o dado, a cena espera essa decisão.
-- **Rajada em vários alvos.** É uma cena só, que toca quando todos os alvos tiverem defendido.
+- **Rajada em vários alvos.** É uma cena só, que toca depois do dano de todos.
 - **A mesa não espera.** A animação nunca segura a faixa, o dado nem os botões.
-- **Etiqueta.** Fica 1,3 s, como na prancheta.
+- **Etiqueta.** Fica 3,5 s. Na prancheta fica 1,3 s, mas na mesa a pessoa ainda precisa achar o token.
 - **Ataques seguidos no mesmo alvo.** Entram em fila. Se a fila crescer, as cenas antigas vão direto para o resultado.
 - **Escuro.** O jogador vê só a parte do traço que passa por onde ele enxerga. Etiqueta e tranco não aparecem em alvo que ele não vê.
 - **Atacante oculto.** Quem não recebe o token do atacante vê o impacto e a etiqueta, sem o traço e sem a direção.
 - **Ataque só do narrador.** Se o registro é só dele, a cena toca só para ele.
-- **Desfazer.** Volta tudo o que a cena deixou: condição, token empurrado, marcador no chão. A cena não toca de trás para a frente.
-- **Defesa corrigida pelo narrador.** Toca a cena do novo resultado.
+- **Desfazer.** Um botão ao lado do token atingido, só para o narrador, por 9 segundos. Devolve a vida e leva o ataque de volta para antes do dano, com a defesa aberta para corrigir; o dano novo toca a cena de novo. Volta tudo o que a cena deixou: condição, token empurrado, marcador no chão. A cena não toca de trás para a frente.
+- **Defesa corrigida pelo narrador.** Antes do dano, só toca o resultado que ficar. Se um erro já tocou e virou acerto, toca de novo com o dano.
 - **Entrar na mesa ou recarregar.** Nada antigo toca.
 - **Movimento reduzido.** Cada cena mostra o quadro parado que a prancheta já define.
 
@@ -73,7 +76,7 @@ O que ficou decidido no caminho, e vale para as próximas fases:
 - **Corpo a corpo.** Quem ataca passa para cima do alvo durante o golpe e volta ao lugar. Vale entre tokens da mesma camada: na tela do jogador, o inimigo que o ataca continua por baixo do personagem dele.
 - **Token com moldura.** A própria moldura acende no impacto, no lugar do aro redondo da prancheta.
 - **Dados 3D.** A cena não espera os dados pararem.
-- **Ataque atrasado.** O que chega com mais de 15 segundos de atraso aparece só na faixa.
+- **Ataque atrasado.** O que chega com mais de 15 segundos de atraso aparece só no card do chat.
 - **Esferas de Impacto.** Não tocam nada até a fase 4.
 
 Para rever: `/dev/animacoes` mostra cada cena em qualquer instante, e `npm run check:combate-animacoes` joga um ataque de verdade e cada desfecho com narrador e jogador.
@@ -107,6 +110,7 @@ Capacidades 6 e 7. Tem regra e desenho; a regra vem primeiro.
 - [ ] Escolha do item no Desarme e marcador dele no chão, no ponto onde caiu.
 - [ ] Empurrão pelo cliente do narrador, como já é nas magias.
 - [ ] Alvo sem ficha recebe a condição no próprio token.
+- [ ] Gravar quem causou a condição (comando `ferir` com `condicao`), para a Caça Persistente do Assassino não depender do último golpe da rodada.
 - [ ] Sinal comum (`ATR`, opção B) e as oito cenas: `ATR` opção B e `ATS` opção E.
 - [ ] O Desfazer do dano retira condição, empurrão, item solto e dado a mais.
 

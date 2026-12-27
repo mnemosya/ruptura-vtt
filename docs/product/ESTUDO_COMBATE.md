@@ -458,7 +458,7 @@ As telas seguem os itens 15 a 19, menos o fim do turno, que ainda mostra Reabrir
 24. A rodada seguinte abre com a alternância de onde parou.
 25. Quem defende vê o resultado do ataque antes.
 26. Mover não espera o narrador. Só as ações com consequência esperam.
-27. Os jogadores veem só a barra de PV dos PN, sem número.
+27. A barra de PV dos PN fica escondida dos jogadores (27/12/2026; antes, todos veriam a barra sem número). O narrador pode mostrar a de um PN pelo menu do token, e aí vai só a barra, sem número. O Vitalista vê os PV dos aliados; o Terapeuta, os PE dos aliados. O Assassino com Caça Persistente vê uma marca na presa que está Sangrando por causa dele quando ela chega à metade dos PV.
 28. **O narrador decide a CD de Mirar.** A mesa não sugere número.
 29. Se Defletir Projétil falhar, a Reação foi gasta e o ataque acerta.
 30. A Defesa automática é uma rolagem só. Com a Liberação automática, todos veem o dado cair na hora. Sem ela, o narrador vê primeiro, e a mesa vê esse mesmo lançamento quando ele libera.

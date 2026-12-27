@@ -79,6 +79,9 @@ igual("na tela do jogador o PN não mostra PV", (({ fase, alvos }) => [fase, alv
 igual("o narrador vê", passo("attack_damage_snapshot", { workflowId: "w1", pvAntes: 20, pvDepois: 14, protecao: { tipo: "mit", antes: 3, depois: 2 } }).alvos[0].aplicado?.pvDepois, 14);
 igual("desfeito", passo("attack_damage_undone", { workflowId: "w1", desfeito: true }).alvos[0].aplicado?.desfeito, true);
 igual("outra cena não aparece", lerTrocas(linha, "outra"), []);
+const voltou = passo("attack_defended", { ...def, workflowId: "w1b", voltouDe: "w1" });
+igual("de volta a antes do dano: um ataque só, à espera da Região", [lerTrocas(linha, "s").length, voltou.fase, voltou.alvos.map((a) => [a.workflowId, a.dano, a.aplicado])], [1, "regiao", [["w1b", null, null]]]);
+igual("voltar duas vezes: conta só o último", (({ fase, alvos }) => [fase, alvos.map((a) => a.workflowId)])(passo("attack_defended", { ...def, workflowId: "w1c", voltouDe: "w1b" })), ["regiao", ["w1c"]]);
 
 // O Dado de Sobrecarga vem depois do resultado.
 const pend = { ...def, sobrecarga: "pendente" }, errou = { ...pend, acertou: false, margem: -2, regioesPermitidas: [] };

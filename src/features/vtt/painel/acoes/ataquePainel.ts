@@ -29,6 +29,7 @@
 import { gravar } from "../../acoes/combateServidor";
 import { trilhaDaCena } from "../../acoes/trocaServidor";
 import { aplicarComando } from "../../combate/modelo";
+import type { Efeito } from "../../combate/efeitos";
 import { EMBALO } from "../../combate/magias";
 import { PECONHA } from "../../combate/noAtaque";
 import { type DadoExtra, dadosDosExtras, extrasDe, somaDosExtras } from "../../combate/troca";
@@ -348,11 +349,12 @@ export async function resolverDanoAction(params: {
     }
     // Uma vez por rodada: o Revestimento já deu o que tinha a dar.
     const usados = extras.flatMap((x) => (x.efeitoId ? [x.efeitoId] : []));
-    let toxina: { de: string; vertente: number } | null = null;
+    let toxina: { de: string; vertente: number } | null = null, gastos: Efeito[] = [];
     if (cena && (usados.length || txt(p, "armaInstanceId"))) await gravar(cena, (e) => {
       // O Embalo e a dose na arma acabam quando o golpe acerta; o resto vale de novo na próxima rodada.
       const x = usados.reduce((y, efeitoId) => aplicarComando(y, y.efeitos.some((q) => q.id === efeitoId && q.magia === EMBALO) ? { t: "tirarEfeito", efeitoId } : { t: "mudarEfeito", efeitoId, mudar: { usadoEm: y.rodada } }), e);
       const dose = regiao ? x.efeitos.find((q) => q.magia === PECONHA && !!q.arma && q.arma.id === txt(p, "armaInstanceId") && q.em === txt(p, "actorTokenId")) : undefined;
+      gastos = e.efeitos.filter((q) => usados.includes(q.id) || q.id === dose?.id);
       toxina = dose ? { de: dose.de, vertente: dose.vertente } : null;
       return dose ? aplicarComando(x, { t: "tirarEfeito", efeitoId: dose.id }) : x;
     }).catch(() => null);
@@ -367,7 +369,7 @@ export async function resolverDanoAction(params: {
         ...(regiao ? { regiao, regiaoRotulo: BODY_REGION_LABELS[regiao] } : {}),
         danoBrutoRolado: bruto,
         dadosDano: facesDano,
-        ...(facesExtras.length ? { dadosExtras: facesExtras } : {}), ...(toxina ? { toxina } : {}),
+        ...(facesExtras.length ? { dadosExtras: facesExtras } : {}), ...(toxina ? { toxina } : {}), ...(gastos.length ? { gastos } : {}),
         ajusteMargem: ajuste,
         dano,
         danoTipo: txt(p, "subtipoDano") ?? txt(p, "tipoDano"),

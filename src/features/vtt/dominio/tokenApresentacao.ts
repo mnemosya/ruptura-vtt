@@ -77,6 +77,10 @@ export interface TokenApresentacao {
   bloqueado: boolean;
   characterId: string | null;
   pvPublico: boolean | null;
+  /** A barra de um PN que o narrador mostra, de 0 a 1 e sem número. */
+  pvParte?: number | null;
+  /** Presa do Assassino: metade dos PV máximos ou menos. */
+  pvMetade?: boolean | null;
   pePublico: boolean | null;
   manaPublica: boolean | null;
   podeControlar: boolean;
@@ -148,6 +152,10 @@ export function tokenApresentacaoDe(t: {
   bloqueado: boolean;
   characterId: string | null;
   pvPublico: boolean | null;
+  /** A barra de um PN que o narrador mostra, de 0 a 1 e sem número. */
+  pvParte?: number | null;
+  /** Presa do Assassino: metade dos PV máximos ou menos. */
+  pvMetade?: boolean | null;
   pePublico: boolean | null;
   manaPublica: boolean | null;
   podeControlar: boolean;
@@ -198,6 +206,8 @@ export function tokenApresentacaoDe(t: {
     bloqueado: t.bloqueado,
     characterId: t.characterId,
     pvPublico: t.pvPublico,
+    pvParte: t.pvParte ?? null,
+    pvMetade: t.pvMetade ?? null,
     pePublico: t.pePublico,
     manaPublica: t.manaPublica,
     podeControlar: t.podeControlar,

@@ -6,7 +6,7 @@
  * rolagem. A regra é de `@/lib/vtt/visibilidade`.
  */
 
-import { Check, CloudFog, Contrast, Moon, type LucideIcon } from "lucide-react";
+import { Check, CloudFog, Contrast, HeartCrack, Moon, type LucideIcon } from "lucide-react";
 import { EFEITO_VISIBILIDADE, NOME_VISIBILIDADE, type LinhaVisibilidade, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 import "../tema/visibilidade-token.css";
 
@@ -34,6 +34,21 @@ export function SeloVisibilidade({ marcas, raio }: { marcas: readonly MarcaVisib
     );
   });
 }
+
+/** Caça Persistente: a presa está com metade dos PV máximos ou menos. */
+export function SeloMetadeDosPv({ y }: { y: number }) {
+  return (
+    <g className="vt-selo" data-marca="metade" pointerEvents="none" aria-hidden="true" transform={`translate(0 ${y})`}>
+      <circle r={8.6} />
+      <HeartCrack className="vt-ico" x={-5.8} y={-5.8} size={11.6} strokeWidth={2.5} />
+    </g>
+  );
+}
+export const MetadeDosPvNoCartao = () => (
+  <div className="vt-cartao" role="group" aria-label="Caça Persistente">
+    <div className="vt-cl"><i><HeartCrack size={13} strokeWidth={2} /></i><span>Metade dos PV ou menos</span></div>
+  </div>
+);
 
 export function VisibilidadeNoCartao({ marcas }: { marcas: readonly MarcaVisibilidade[] }) {
   return (

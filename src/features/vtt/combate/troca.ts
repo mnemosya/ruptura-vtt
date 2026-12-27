@@ -370,16 +370,23 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
 /** O resultado saiu e o dano não: quem atacou ainda pode trocar o dado. */
 export const podeTrocarODado = (t: Troca): boolean => t.sobrecarga?.estado === "pendente" && (t.fase === "sobrecarga" || t.fase === "regiao");
 
+/** Esquivou com folga de 7 ou mais: pode dar um passo. */
+export const esquivouComFolga = (a: AlvoDaTroca): boolean => a.defesa?.tipo === "esquivar" && a.fase === "fim" && (a.margem ?? 0) <= -7;
+/** O dano de alguém já saiu. */
+export const teveDano = (t: Troca): boolean => t.alvos.some((a) => a.dano !== null);
+/** Os ataques que o narrador fez voltar para antes do dano: quem conta agora é o que tomou o lugar de cada um. */
+export const trocadosPorOutro = (logs: readonly Pick<TableLogEntry, "payload">[]): Set<string> => new Set(logs.flatMap((l) => txt(l.payload as P, "voltouDe") ?? []));
+
 /** Feixe e magia não são projéteis. Ataques de antes desta marca seguem a regra antiga. */
 export const ehProjetil = (p: P): boolean => p.corpoACorpo !== true && (typeof p.projetil === "boolean" ? p.projetil : !!txt(p, "armaInstanceId"));
 
 /** As trocas desta cena, da mais nova para a mais velha. `logs` na ordem do registro: mais novo primeiro. */
 export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troca[] {
-  const porAtaque = new Map<string, TableLogEntry[]>();
+  const porAtaque = new Map<string, TableLogEntry[]>(), velhos = trocadosPorOutro(logs);
   for (const l of logs) {
     if (!(PASSOS as readonly string[]).includes(l.type) && !FORA_DOS_PASSOS.includes(l.type)) continue;
     const id = txt(l.payload as P, "workflowId");
-    if (id) porAtaque.set(id, [...(porAtaque.get(id) ?? []), l]);
+    if (id && !velhos.has(id)) porAtaque.set(id, [...(porAtaque.get(id) ?? []), l]);
   }
   const grupos = new Map<string, NonNullable<ReturnType<typeof lerAlvo>>[]>();
   for (const ls of porAtaque.values()) {

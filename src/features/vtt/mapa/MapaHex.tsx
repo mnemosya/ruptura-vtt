@@ -20,7 +20,7 @@ import { MarcaDoGolpe, RetratoMoldurado } from "./RetratoMoldurado";
 import { corDoEstilo } from "@/lib/vtt/estiloToken";
 import { NOME_VISIBILIDADE } from "@/lib/vtt/visibilidade";
 import { SeloDaRede } from "../shell/trama/pecas";
-import { SeloVisibilidade } from "../shell/VisibilidadeToken";
+import { SeloMetadeDosPv, SeloVisibilidade } from "../shell/VisibilidadeToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -60,6 +60,7 @@ import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
 import type { OlharDaVisao } from "./pintorDaLuz";
 import { CamadaDoCombate, ChaoDoCombate, type PropsDoCombate } from "../combate/animacao/CamadaDoCombate";
+import { useAteOImpacto } from "../combate/animacao/ateOImpacto";
 import { paraMundo } from "../dominio/visao";
 import { CamadaUltimaPosicao, type PropsUltimaPosicao } from "./CamadaUltimaPosicao";
 import { CamadaQuemVe, type PropsQuemVe } from "./CamadaQuemVe";
@@ -4412,16 +4413,19 @@ function Token({
   const escala = TAMANHOS[token.tamanho].escala;
   const raio = TAM * 0.82 * escala;
   const cor = COR_VERTENTE[token.vertente];
-  const incapaz = token.condicoes.includes("inconsciente");
+  // Quem está para levar um golpe no mapa ainda aparece como antes dele.
+  const { pv, pvMax, pvParte, pvMetade, incapaz } = useAteOImpacto(token.id, { pv: token.pv, pvMax: token.pvMax, pvParte: token.pvParte ?? null, pvMetade: token.pvMetade === true, incapaz: token.condicoes.includes("inconsciente") });
   // PV é opcional (`null` = narrador nunca definiu pra este token).
   // Sem ele o `aria-label` não anuncia recurso nenhum, em vez de
   // fingir 0/0.
-  const temPv = token.pv !== null && token.pvMax !== null && token.pvMax > 0;
+  const temPv = pv !== null && pvMax !== null && pvMax > 0;
   // Quem pode ver já vem filtrado do banco (`read_vtt_scene_tokens`):
-  // quem controla (inclui o narrador), Vitalista (PV) e Terapeuta (PE).
+  // quem controla (inclui o narrador), Vitalista (PV) e Terapeuta (PE), dos aliados.
+  // De um PN que o narrador mostra, vem só o tamanho da barra.
   const pvVisivel = temPv
-    ? Math.max(0, Math.min(1, token.pv! / token.pvMax!))
-    : null;
+    ? Math.max(0, Math.min(1, pv! / pvMax!))
+    : pvParte;
+  const metadeVisivel = pvMetade && pvVisivel === null;
   const temPe = token.pe !== null && token.peMax !== null && token.peMax > 0;
   const peVisivel = temPe
     ? Math.max(0, Math.min(1, token.pe! / token.peMax!))
@@ -4465,7 +4469,7 @@ function Token({
       opacity={opacoReduzido ? 0.35 : undefined}
       tabIndex={0}
       role="button"
-      aria-label={`${token.nome}, ${token.lado === "pj" ? "aliado" : token.lado === "pn" ? "hostil" : "neutro"}${pvVisivel !== null ? `, PV ${token.pv} de ${token.pvMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${token.condicoes.length ? `, condições: ${token.condicoes.map((c) => CONDICOES[c].rotulo).join(", ")}` : ""}${token.visibilidade?.length ? `, visibilidade: ${token.visibilidade.map((m) => NOME_VISIBILIDADE[m]).join(", ")}` : ""}${token.visivel ? "" : ", oculto"}${estado.alvo ? ", marcado como alvo" : ""}`}
+      aria-label={`${token.nome}, ${token.lado === "pj" ? "aliado" : token.lado === "pn" ? "hostil" : "neutro"}${temPv ? `, PV ${token.pv} de ${token.pvMax}` : ""}${metadeVisivel ? ", metade dos PV ou menos" : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${peVisivel !== null ? `, PE ${token.pe} de ${token.peMax}` : ""}${token.condicoes.length ? `, condições: ${token.condicoes.map((c) => CONDICOES[c].rotulo).join(", ")}` : ""}${token.visibilidade?.length ? `, visibilidade: ${token.visibilidade.map((m) => NOME_VISIBILIDADE[m]).join(", ")}` : ""}${token.visivel ? "" : ", oculto"}${estado.alvo ? ", marcado como alvo" : ""}`}
       // Seleção + início de arraste no MESMO evento (pointerdown), não
       // em onClick — onClick dispararia DE NOVO no soltar do mesmo
       // gesto (mousedown+mouseup no mesmo alvo geram click), chamando
@@ -4817,13 +4821,14 @@ function Token({
           <rect x={-raio + 5} y={raio + 4} width={(raio * 2 - 10) * pvVisivel} height={4} fill="#e0455e" />
         </g>
       )}
+      {metadeVisivel && <SeloMetadeDosPv y={raio + 8} />}
       {peVisivel !== null && (
         <g className="rv-token-pe" pointerEvents="none">
           <rect x={-raio + 5} y={raio + (pvVisivel !== null ? 10 : 4)} width={raio * 2 - 10} height={4} fill="rgba(6,18,28,.9)" />
           <rect x={-raio + 5} y={raio + (pvVisivel !== null ? 10 : 4)} width={(raio * 2 - 10) * peVisivel} height={4} fill="#8878d6" />
         </g>
       )}
-      <text className="rv-token-nome" x={0} y={raio + (pvVisivel !== null && peVisivel !== null ? 26 : 20)} textAnchor="middle" pointerEvents="none">{token.nome}</text>
+      <text className="rv-token-nome" x={0} y={raio + (metadeVisivel ? 30 : pvVisivel !== null && peVisivel !== null ? 26 : 20)} textAnchor="middle" pointerEvents="none">{token.nome}</text>
 
       {/* já agiu: selo de visto neutro no canto — "cumpriu a vez", não
           "saiu de combate". Mesma cor apagada do anel. */}

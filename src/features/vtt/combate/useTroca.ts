@@ -14,23 +14,25 @@ import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtime
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, toxinaAction,
+  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, toxinaAction, voltarAntesDoDanoAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { type OpcoesDaRolagem, useRolarNaMesa } from "../dados3d/ContextoMesaDados";
 import { decidirDado } from "../dados3d/escolhaDeDados";
 import { resolverDanoAction } from "../painel/acoes/ataquePainel";
-import { avancarDanoAction, desfazerDanoAction } from "../painel/acoes/combatePainel";
+import { avancarDanoAction } from "../painel/acoes/combatePainel";
 import { ferimentoAction } from "../acoes/corpoActions";
 import type { Grau } from "./cobertura";
 import type { Ferimento, LadoDoCorpo, TipoDeFerimento } from "./estado";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
-import { type AlvoDaTroca, type Lutador, type TipoDeDefesa, type Troca, dadosDosExtras, extrasDosGolpes, defesaAutomaticaDe, lerTrocas } from "./troca";
+import { type AlvoDaTroca, type Lutador, type TipoDeDefesa, type Troca, dadosDosExtras, extrasDosGolpes, defesaAutomaticaDe, esquivouComFolga, lerTrocas, teveDano } from "./troca";
 
 /** O resultado fica à vista por este tempo. */
 const RESULTADO_MS = 9000;
+/** Quanto a faixa espera o dado de dano cair antes de voltar. */
+const NO_AR_MS = 20000;
 /** Do dado do ataque parado ao da defesa: o bastante para ler o número. */
 const LER_O_ATAQUE_MS = 1000;
 /** Quem atacou fechou a página: passado isto, a tela do narrador rola pelo PN. */
@@ -62,7 +64,9 @@ export interface TrocaNaTela {
   corrigir: (t: Troca, a: AlvoDaTroca, x: Correcao) => Promise<void>;
   dano: (t: Troca, golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], forca: number) => Promise<void>;
   cancelar: (t: Troca) => Promise<void>;
-  desfazer: (a: AlvoDaTroca, sentido: "desfazer" | "refazer") => Promise<void>;
+  /** Narrador: o ataque que acabou de tirar vida e ainda dá para desfazer. */ desfazivel: Troca | null;
+  /** Narrador: a vida volta e o ataque espera de novo a Região, com a defesa por corrigir. */
+  voltar: (t: Troca) => Promise<void>;
   prumo: (t: Troca, tokenId: string) => Promise<void>;
   sobressalto: (a: AlvoDaTroca, tokenId: string, forca: number) => Promise<void>;
   defletir: (t: Troca, tokenId: string, forca: number) => Promise<void>;
@@ -92,11 +96,11 @@ const juntar = (extras: readonly TableLogEntry[], logs: readonly TableLogEntry[]
 };
 const erroDe = (r: { erro?: string }) => r.erro ?? "Falha de rede.";
 const passou = (t: Troca) => t.fase === "fim" || t.fase === "dano";
-/** O resultado que aparece por um tempo. Trocar o dado traz outro. */
-const chaveDoFim = (t: Troca) => `${t.grupoId}:${t.fase}:${t.sobrecarga?.estado === "usada"}`;
+/** O resultado que aparece por um tempo. Trocar o dado traz outro, e também o dano depois de um erro corrigido ou desfeito. */
+const chaveDoFim = (t: Troca) => `${t.grupoId}:${t.fase}:${t.sobrecarga?.estado === "usada"}:${teveDano(t) ? t.alvos.map((a) => a.workflowId).join() : ""}`;
 
 /** `avisar`: o ataque mudou aqui, as outras telas conferem. `conferir`: o que esta faz ao ser avisada. */
-export interface CanalDaTroca { avisar: () => void; conferir: () => void }
+export interface CanalDaTroca { avisar: () => void; conferir: () => void; /** Conta às outras telas que o dado de dano destes golpes saiu da mão. */ lancou: (golpes: string[]) => void; /** O mesmo, vindo delas. */ lancaram: (golpes: string[]) => void }
 
 export function useTroca(p: {
   campaignId: string; sceneId: string | null; trilha: EstadoTrilha; narrador: boolean;
@@ -112,6 +116,16 @@ export function useTroca(p: {
   useEffect(() => { canal.conferir = () => void reloadLogs(); return () => { canal.conferir = () => {}; }; }, [canal, reloadLogs]);
   const ref = useRef(p);
   ref.current = p;
+
+  /** Golpes com o dado de dano no ar: a faixa já saiu da frente. Se o resultado não vier, ela volta. Quem rolou sabe do erro na hora, e por isso espera mais. */
+  const [noAr, setNoAr] = useState<ReadonlySet<string>>(new Set());
+  const voar = useCallback((golpes: string[], teto = NO_AR_MS) => {
+    const pousar = () => setNoAr((s) => { const n = new Set(s); for (const g of golpes) n.delete(g); return n; });
+    setNoAr((s) => new Set([...s, ...golpes]));
+    setTimeout(pousar, teto);
+    return pousar;
+  }, []);
+  useEffect(() => { canal.lancaram = (golpes) => void voar(golpes); return () => { canal.lancaram = () => {}; }; }, [canal, voar]);
 
   const [extras, setExtras] = useState<TableLogEntry[]>([]);
   const receber = useCallback((novos: (TableLogEntry | null)[]) => {
@@ -135,10 +149,14 @@ export function useTroca(p: {
   // O que já estava pronto quando a tela abriu não volta a aparecer.
   const prontas = useRef<{ cena: string | null; em: Map<string, number> }>({ cena: null, em: new Map() });
   const [agora, setAgora] = useState(0);
-  const parado = useRef(false);
+  const parado = useRef<number | null>(null);
   const segurar = useCallback((sim: boolean) => {
-    if (parado.current && !sim) { for (const k of prontas.current.em.keys()) if (prontas.current.em.get(k)! > 0) prontas.current.em.set(k, Date.now()); setAgora(Date.now()); }
-    parado.current = sim;
+    if (sim) { parado.current ??= Date.now(); return; }
+    if (parado.current === null) return;
+    // Só o que ainda estava à vista ganha mais tempo: o que já tinha saído não volta.
+    for (const [k, em] of prontas.current.em) if (em + RESULTADO_MS > parado.current) prontas.current.em.set(k, Date.now());
+    parado.current = null;
+    setAgora(Date.now());
   }, []);
   useEffect(() => {
     const primeira = prontas.current.cena !== sceneId;
@@ -153,17 +171,17 @@ export function useTroca(p: {
   useEffect(() => {
     const faltam = [...prontas.current.em.values()].map((em) => em + RESULTADO_MS - Date.now()).filter((ms) => ms > 0);
     if (!faltam.length) return;
-    const r = setTimeout(() => { if (!parado.current) setAgora(Date.now()); }, Math.min(...faltam) + 30);
+    const r = setTimeout(() => { if (parado.current === null) setAgora(Date.now()); }, Math.min(...faltam) + 30);
     return () => clearTimeout(r);
   }, [agora]);
 
   const [lidas, setLidas] = useState<Record<string, OpcoesDoAtaque>>({});
   const [desistiu, setDesistiu] = useState<ReadonlySet<string>>(new Set());
   const { guardadas: tiradas, naFrente } = p, { participantes, defesaAutomatica: rolamSozinhos } = trilha;
-  const { troca, comoEsta, fechadas } = useMemo(() => {
+  const { troca, comoEsta, fechadas, desfazivel } = useMemo(() => {
     const pede = (t: Troca) => (t.fase === "sobrecarga" || t.fase === "regiao" || t.fase === "ferimento" ? meu(t.atacante) : t.alvos.some((a) => a.fase === "defesa" && (meu(a.alvo) || (!!a.sobressalto?.aberto && meu(a.sobressalto.por)))));
     // Um ataque deixado para trás há mais de uma rodada não prende a faixa.
-    const abertas = trocas.filter((t) => !passou(t) && t.fase !== "cancelada" && (t.rodada === null || (t.rodada <= trilha.rodada && t.rodada >= trilha.rodada - 1)));
+    const abertas = trocas.filter((t) => !passou(t) && t.fase !== "cancelada" && !(t.fase === "regiao" && t.alvos.some((a) => noAr.has(a.workflowId))) && (t.rodada === null || (t.rodada <= trilha.rodada && t.rodada >= trilha.rodada - 1)));
     // O PN que ainda está rolando não pede nada a ninguém; o que já rolou espera ser liberado.
     const rolando = (a: AlvoDaTroca) => (!!a.sozinha && !a.proposta && !desistiu.has(a.logId)) || (narrador && a.alvo.pn && rolamSozinhos && !a.proposta && !desistiu.has(a.logId) && lidas[a.logId]?.alvo?.opcoes.length !== 0 && participantes.find((x) => x.id === a.alvo.tokenId)?.defesaPreferida !== "escolho");
     const como = (t: Troca): Guardada => ({ fase: `${t.fase}:${t.alvos.filter((a) => a.proposta).length}`, pede: pede(t) && !(t.fase === "defesa" && t.alvos.every((a) => a.fase !== "defesa" || !meu(a.alvo) || rolando(a)) && !t.alvos.some((a) => a.sobressalto?.aberto)) });
@@ -171,12 +189,15 @@ export function useTroca(p: {
     const minha = soltas.filter(pede);
     const pressa = minha.filter((t) => t.fase !== "sobrecarga");
     const aberta = (naFrente && soltas.find((t) => t.grupoId === naFrente)) || (pressa[pressa.length - 1] ?? minha[0] ?? soltas[0]);
-    if (aberta) return { troca: aberta, comoEsta: como(aberta), fechadas: fora };
     // A que acabou agora ainda não foi anotada: sem contar como nova, a faixa sumiria por um instante e voltaria do zero.
     const semNota = prontas.current.cena === sceneId ? Date.now() : 0;
-    return { comoEsta: null, fechadas: fora, troca: trocas.find((t) => passou(t) && (prontas.current.em.get(chaveDoFim(t)) ?? semNota) + RESULTADO_MS > Math.max(agora, Date.now() - 500)) ?? null };
-  }, [trocas, sceneId, meu, trilha.rodada, agora, narrador, tiradas, naFrente, participantes, rolamSozinhos, desistiu, lidas]);
-  const limpar = useCallback(() => { parado.current = false; for (const k of prontas.current.em.keys()) prontas.current.em.set(k, 0); setAgora(Date.now()); }, []);
+    const recentes = trocas.filter((t) => passou(t) && (prontas.current.em.get(chaveDoFim(t)) ?? semNota) + RESULTADO_MS > Math.max(agora, Date.now() - 500));
+    const desfazivel = (narrador && recentes.find((t) => t.fase === "fim" && teveDano(t) && !t.alvos.some((a) => a.aplicado?.desfeito))) || null;
+    if (aberta) return { troca: aberta, comoEsta: como(aberta), fechadas: fora, desfazivel };
+    // O dano se vê no mapa e a conta fica no chat: a faixa só continua para quem escapou no mesmo golpe e pode dar um passo.
+    return { comoEsta: null, fechadas: fora, desfazivel, troca: recentes.find((t) => !teveDano(t) || t.alvos.some((a) => esquivouComFolga(a) && meu(a.alvo))) ?? null };
+  }, [trocas, sceneId, meu, trilha.rodada, agora, narrador, tiradas, naFrente, participantes, rolamSozinhos, desistiu, lidas, noAr]);
+  const limpar = useCallback(() => { parado.current = null; for (const k of prontas.current.em.keys()) prontas.current.em.set(k, 0); setAgora(Date.now()); }, []);
 
   // ── Dados na mesa ─────────────────────────────────────────────────
   const lancar = useCallback(async (dados: { lados: number; cor?: string; brasa?: true }[], cor: string, forca: number, visibilidade: "public" | "gm" = "public", opcoes?: OpcoesDaRolagem) => {
@@ -305,16 +326,27 @@ export function useTroca(p: {
   const dano = useCallback((t: Troca, golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], forca: number) => fazer(async () => {
     const somam = extrasDosGolpes(t.alvos, golpes.map((g) => g.alvo)), pedidos = golpes.map((g, k) => ({ ...g, extras: somam[k], dados: damageDice(g.alvo.danoFormula, g.regiao !== null && (g.alvo.margem ?? 0) >= 7) }));
     const todos = pedidos.flatMap((g) => [...(g.dados ? Array.from({ length: g.dados.quantidade }, () => ({ lados: g.dados!.lados })) : []), ...dadosDosExtras(g.extras).map((lados) => ({ lados }))]);
-    const faces = todos.length ? await lancar(todos, COR.dano, forca, "public", { mao: t.atacante.tokenId }) : [];
-    let i = 0, erro: string | null = null;
-    for (const g of pedidos) {
-      const n = g.dados?.quantidade ?? 0, mais = dadosDosExtras(g.extras).length;
-      const r = await resolverDanoAction({ campaignId, logId: g.alvo.logId, regiao: g.regiao, ...(n ? { dados: faces.slice(i, i + n) } : {}), ...(mais ? { extras: faces.slice(i + n, i + n + mais) } : {}) });
-      i += n + mais;
-      if (r.ok) receber([r.dados ?? null]); else erro = erroDe(r);
+    const ids = golpes.map((g) => g.alvo.workflowId), pousar = voar(ids, 2 * NO_AR_MS);
+    ref.current.canal.lancou(ids);
+    let erro: string | null = "Falha de rede.";
+    try {
+      const faces = todos.length ? await lancar(todos, COR.dano, forca, "public", { mao: t.atacante.tokenId }) : [];
+      let i = 0;
+      erro = null;
+      for (const g of pedidos) {
+        const n = g.dados?.quantidade ?? 0, mais = dadosDosExtras(g.extras).length;
+        const r = await resolverDanoAction({ campaignId, logId: g.alvo.logId, regiao: g.regiao, ...(n ? { dados: faces.slice(i, i + n) } : {}), ...(mais ? { extras: faces.slice(i + n, i + n + mais) } : {}) });
+        i += n + mais;
+        if (r.ok) receber([r.dados ?? null]); else erro = erroDe(r);
+      }
+      return erro;
+    } catch (e) {
+      erro = "Falha de rede.";
+      throw e;
+    } finally {
+      if (erro) pousar();
     }
-    return erro;
-  }), [campaignId, fazer, lancar, receber]);
+  }), [campaignId, fazer, lancar, receber, voar]);
 
   const cancelar = useCallback((t: Troca) => fazer(async () => {
     const r = await cancelarAtaqueAction({ campaignId, grupoId: t.grupoId });
@@ -324,12 +356,13 @@ export function useTroca(p: {
     return null;
   }), [campaignId, fazer, receber]);
 
-  const desfazer = useCallback((a: AlvoDaTroca, sentido: "desfazer" | "refazer") => fazer(async () => {
-    const r = await desfazerDanoAction({ campaignId, workflowId: a.workflowId, sentido });
+  const voltar = useCallback((t: Troca) => fazer(async () => {
+    const r = await voltarAntesDoDanoAction({ campaignId, grupoId: t.grupoId });
     if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
     await reloadLogs();
     return null;
-  }), [campaignId, fazer, reloadLogs]);
+  }), [campaignId, fazer, receber, reloadLogs]);
 
   const ferir = useCallback((a: AlvoDaTroca, ferimento: { tipo: TipoDeFerimento; lado: LadoDoCorpo | null } | null) => fazer(async () => {
     const r = await escolherFerimentoAction({ campaignId, workflowId: a.workflowId, ferimento });
@@ -508,5 +541,5 @@ export function useTroca(p: {
   }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber, reloadLogs, novaTentativa]);
 
   const mesa = useMemo<MesaDaTela>(() => ({ registro, receber, reler: reloadLogs, fazer, lancar, surtos }), [registro, receber, reloadLogs, fazer, lancar, surtos]);
-  return { troca, comoEsta, fechadas, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, dano, cancelar, desfazer, prumo, sobressalto, defletir, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
+  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, dano, cancelar, voltar, prumo, sobressalto, defletir, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
 }

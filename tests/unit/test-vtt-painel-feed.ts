@@ -348,6 +348,11 @@ ok(
   const desfeito = log("attack_damage_undone", { workflowId: "wf-d", desfeito: true });
   ok("T10 (desfazer e aplicar de novo)", um(rolado, aplicado, foto, desfeito)?.desfeito === true &&
     um(rolado, aplicado, foto, desfeito, log("attack_damage_undone", { workflowId: "wf-d", desfeito: false }))?.desfeito === false, "");
+  const contaDe = (extra: object) => um(log("attack_damage_applied", { ...wf, troca: true, danoAplicado: true, tipoDano: "fisico", subtipoDano: "perfurante", alvoOriginal: { tokenId: "t", nome: "V", pn: true }, ...extra }))?.contaDoDano;
+  ok("T9f (a conta do dano vai para o card: o rolado, a armadura e se é de um PN)", JSON.stringify(contaDe({ dano: 6, danoBruto: 9, mitigado: 3 })) === JSON.stringify({ partes: [{ valor: 9, tipo: "perfurante" }], rolado: 9, mitigado: 3, doPn: true }), JSON.stringify(contaDe({ dano: 6, danoBruto: 9, mitigado: 3 })));
+  const voltou = um(rolado, aplicado, foto, desfeito, log("attack_defended", { ...wf, workflowId: "wf-e", voltouDe: "wf-d", dano: undefined }, { id: "d9" }));
+  ok("T10b (o ataque voltou para antes do dano: o mesmo card, sem dano e sem Desfazer)", voltou?.id === "d9" && !voltou.desfeito && !voltou.podeDesfazer && voltou.dano === null, JSON.stringify([voltou?.dano, voltou?.podeDesfazer]));
+  ok("T10c (e o dano novo cai nele)", um(rolado, aplicado, foto, desfeito, log("attack_defended", { ...wf, workflowId: "wf-e", voltouDe: "wf-d", dano: undefined }), log("attack_resolved", { ...wf, workflowId: "wf-e", voltouDe: "wf-d", dano: 2 }))?.dano === 2, "");
   const conta = (extra: object) => um(log("attack_resolved", { ...wf, ...extra }))?.modulosAtaque.map((m) => `${m.rotulo} ${m.valor}`).join(", ");
   const antiga = conta({ dadosAtaque: [4], modificadorAtaque: 0, totalAtaque: 7 });
   ok("T9d (a conta fecha com o total, mesmo em ataque antigo)", antiga === "dado 4, atributo e perícia +3", String(antiga));

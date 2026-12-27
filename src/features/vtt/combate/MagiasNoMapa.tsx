@@ -2,11 +2,12 @@
 
 /** O que as magias deixam à vista: áreas, marcadores, dispositivos achados e o símbolo ao lado de quem recebe. */
 
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { Camera, CircleX, Hand, Hexagon, Lightbulb, LockKeyhole, Minus, Monitor, Plus, Zap, type LucideIcon } from "lucide-react";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { formatarMetros } from "../dominio/paredes";
 import { deMetros, emMetros, metrosEntre } from "./area";
+import { usePresos } from "./animacao/ateOImpacto";
 import type { Arsenal, Opcao } from "./arsenal";
 import { type Bolso, Linha, Moldura, conta } from "./CartaoDeAcao";
 import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, contorno, duracaoDe, ehBarreira, lugarAgora, noMapa, nomeDoEfeito } from "./efeitos";
@@ -44,6 +45,9 @@ export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarD
   mirada: Mirada | null; /** Todos na área testam. */ todos?: boolean; escolhido: string | null; /** Até onde dá para ir ou alcançar. */ circulo: { c: PontoAxial; metros: number } | null;
   marcado: Marcado | null; onMarcar: (m: Marcado | null) => void; onDispositivo: (d: Dispositivo) => void;
 }) {
+  // O relógio de quem cai espera o golpe aparecer no mapa; o de quem já estava caído fica.
+  const presos = usePresos(), caidos = useRef(new Set<string>());
+  for (const id of nomesDos) if (!presos.has(id)) { if (quedaDe(id)) caidos.current.add(id); else caidos.current.delete(id); }
   const areas = noMapa(efeitos).filter((e) => e.magia !== "sinaptica_sonda" && (e.magia !== "sinaptica_marca" || donoDe(e)));
   const pino = (chave: string, c: PontoAxial, icone: ReactNode, nome: string, classe: string, on: boolean, clicar: () => void, passa: boolean) => {
     const q = naTela(c);
@@ -87,7 +91,7 @@ export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarD
         const r = Math.hypot(b.x - q.x, b.y - q.y);
         return (
           <span key={id} style={{ display: "contents" }}>
-          {queda && <span className="tcl" data-corpo-de={id} style={{ left: q.x, top: q.y + r + 11 }}>{segmentos(queda).map((c, i) => <i key={i} className={c || undefined} />)}</span>}
+          {queda && (!presos.has(id) || caidos.current.has(id)) && <span className="tcl" data-corpo-de={id} style={{ left: q.x, top: q.y + r + 11 }}>{segmentos(queda).map((c, i) => <i key={i} className={c || undefined} />)}</span>}
           <span className="efs" data-corpo-de={id} style={{ left: q.x, top: q.y - r - 13 }}>
             {sinais.map((s) => <span key={s.chave} className="ef">{s.icone}<span className="bal">{s.nome}</span></span>)}
             {nele.map((e) => <span key={e.id} className="ef"><IconeDaMagia magia={e.magia} tam={12} traco={2} /><span className="bal">{[nomeDoEfeito(e), duracaoDe(e, rodada)].filter(Boolean).join(" · ")}</span></span>)}

@@ -16,7 +16,7 @@ import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, ChevronRight, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Lightbulb, LockKeyhole, Minimize2 } from "lucide-react";
+import { ChartPie, ChevronRight, HeartPulse, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Lightbulb, LockKeyhole, Minimize2 } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -185,7 +185,7 @@ import { useAvisarCortina } from "@/features/campanhas/global/EntradaNaMesa";
 import { imagensDoMapaProntas } from "./mapa/imagensDoMapa";
 import { AvisoSincronizacao } from "./shell/AvisoSincronizacao";
 import { MenuDaMesa, posicaoAoLadoDe, type PosicaoMenuMesa } from "./shell/MenuDaMesa";
-import { readSelectedTokenHudAction } from "./acoes/hudActions";
+import { readSelectedTokenHudAction, setSelectedTokenHudVisibilityAction } from "./acoes/hudActions";
 import type { SelectedTokenHudData } from "@/lib/vtt/hudTypes";
 import { VisualizadorImagem } from "./painel/VisualizadorImagem";
 import {
@@ -801,7 +801,7 @@ export function VttClient({
    * confiável que uma linha lida, e um estado ilegível nunca vira
    * trilha meio montada na tela.
    */
-  const avisarCombateRef = useRef<(troca: boolean) => void>(() => {});
+  const avisarCombateRef = useRef<(troca: boolean) => void>(() => {}), lancouRef = useRef<(golpes: string[]) => void>(() => {});
   /** Quando o servidor contou a última mudança do combate. */
   const trilhaChegouRef = useRef(0);
   const [filaCombate] = useState(() => criarFilaDoCombate({
@@ -2230,9 +2230,10 @@ export function VttClient({
    * O combate chega pelo servidor (`onTrilha`), que às vezes atrasa ou perde o aviso. Quem mudou
    * também avisa direto as outras telas; se em seguida o servidor não contou nada, a tela relê.
    */
-  const canalDaTroca = useMemo<CanalDaTroca>(() => ({ avisar: () => avisarCombateRef.current(true), conferir: () => {} }), []);
+  const canalDaTroca = useMemo<CanalDaTroca>(() => ({ avisar: () => avisarCombateRef.current(true), conferir: () => {}, lancou: (golpes) => lancouRef.current(golpes), lancaram: () => {} }), []);
   const conferencias = useRef(new Set<ReturnType<typeof setTimeout>>());
   const conferirCombate = useCallback((e: AvisoDoCombate) => {
+    if (e.lancou) { canalDaTroca.lancaram(e.lancou); return; }
     const desde = Date.now() - 1000;
     // O ataque já está gravado quando o aviso sai: não há o que esperar.
     if (e.troca && estadoCenaRef.current?.cena.id === e.sceneId) canalDaTroca.conferir();
@@ -2254,6 +2255,7 @@ export function VttClient({
     publicarMovimentoRef.current = publicar;
     publicarArrastoRef.current = publicarArrasto;
     canalDeDados.publicar = publicarDados;
+    lancouRef.current = (lancou) => { const sceneId = estadoCenaRef.current?.cena.id; if (sceneId) publicarCombate({ sceneId, troca: false, lancou }); };
     avisarCombateRef.current = (troca) => {
       const sceneId = estadoCenaRef.current?.cena.id;
       if (!sceneId) return;
@@ -2266,7 +2268,7 @@ export function VttClient({
       publicarMovimentoRef.current = () => {};
       publicarArrastoRef.current = () => {};
       canalDeDados.publicar = () => {};
-      avisarCombateRef.current = () => {};
+      avisarCombateRef.current = lancouRef.current = () => {};
     };
   }, [campaignId, receberMovimentoRemoto, receberArrastoRemoto, canalDeDados, conferirCombate, filaCombate]);
 
@@ -4057,6 +4059,33 @@ export function VttClient({
     return true;
   }, [campaignId, filaDoToken]);
 
+  // ── Barra de PV de um PN para os jogadores: só o tamanho, sem número.
+  const aplicarPvAosJogadores = useCallback(async (valores: Record<string, boolean>): Promise<boolean> => {
+    const pintar = (v: Record<string, boolean | null>) => setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((t) => t.id in v ? { ...t, pvPublico: v[t.id] } : t) } : c);
+    const ids = Object.keys(valores), antes = Object.fromEntries((estadoCenaRef.current?.tokens ?? []).filter((t) => t.id in valores).map((t) => [t.id, t.pvPublico]));
+    pintar(valores);
+    const rs = await Promise.all(ids.map((id) => filaDoToken.enfileirar([id], () => setSelectedTokenHudVisibilityAction({ campaignId, tokenId: id, resource: "pv", public: valores[id] }))
+      .catch(() => ({ ok: false as const, error: undefined }))));
+    const falhas = ids.filter((_, i) => !rs[i].ok);
+    if (falhas.length) { pintar(Object.fromEntries(falhas.map((id) => [id, antes[id]]))); setErroAcao("Não foi possível mudar quem vê os PV."); return false; }
+    setErroAcao(null);
+    recarregarTokensRef.current();
+    return true;
+  }, [campaignId, filaDoToken]);
+  const alternarPvAosJogadores = useCallback((alvos: readonly { id: string; nome: string; pvPublico: boolean | null }[]) => {
+    const ligar = !alvos.every((t) => t.pvPublico === true);
+    const antes = Object.fromEntries(alvos.map((t) => [t.id, t.pvPublico === true])), depois = Object.fromEntries(alvos.map((t) => [t.id, ligar]));
+    void aplicarPvAosJogadores(depois).then((ok) => {
+      if (!ok) return;
+      executarComando({
+        rotulo: `${ligar ? "mostrar" : "esconder"} PV · ${alvos.length === 1 ? alvos[0].nome : `${alvos.length} tokens`}`,
+        autorId: usuarioId ?? "",
+        executar: () => aplicarPvAosJogadores(depois).then(() => {}),
+        desfazer: () => aplicarPvAosJogadores(antes).then(() => {}),
+      });
+    });
+  }, [aplicarPvAosJogadores, executarComando, usuarioId]);
+
   const alternarVisibilidade = useCallback((ids: readonly string[], marca: MarcaVisibilidade) => {
     const alvos = (estadoCenaRef.current?.tokens ?? []).filter((t) => ids.includes(t.id) && t.visibilidade);
     if (!alvos.length) return;
@@ -4240,6 +4269,17 @@ export function VttClient({
       },
     });
   }, [campaignId, estadoCena?.cena.id, recarregarTokensAutorizados]);
+
+  // Caça Persistente: a marca vem do banco, e o banco só sabe de quem é o
+  // Sangrando depois que o combate grava. Quando a presa muda, relê.
+  const minhasPresas = ehNarrador ? "" : (trilha?.participantes ?? [])
+    .filter((p) => p.estado.cond.sangrando && estadoCena?.tokens.some((t) => t.id === p.estado.condDe.sangrando && t.podeControlar)).map((p) => p.id).join();
+  const presasLidas = useRef(minhasPresas);
+  useEffect(() => {
+    if (presasLidas.current === minhasPresas) return;
+    presasLidas.current = minhasPresas;
+    recarregarTokensAutorizados();
+  }, [minhasPresas, recarregarTokensAutorizados]);
 
   /**
    * Releitura sanitizada de ÁREAS — mesmo mecanismo (e mesmo motivo)
@@ -6364,6 +6404,13 @@ export function VttClient({
         marcado: alvos.every((a) => a.visibilidade?.includes(marca)),
         onSelecionar: () => alternarVisibilidade(alvos.map((a) => a.id), marca),
       })) : [];
+    const itensPv = (todos: TokenApresentacao[]): ItemMenuContextual[] => {
+      const alvos = ehNarrador ? todos.filter((a) => a.lado !== "pj") : [];
+      return alvos.length ? [{
+        id: "pv-aos-jogadores", rotulo: `Mostrar PV aos jogadores${todos.length > 1 ? ` (${alvos.length})` : ""}`, icone: <HeartPulse size={14} />,
+        marcado: alvos.every((a) => a.pvPublico === true), onSelecionar: () => alternarPvAosJogadores(alvos),
+      }] : [];
+    };
     const itemVeFumaca = (alvos: TokenApresentacao[], sufixo = ""): ItemMenuContextual => {
       const ids = alvos.map((a) => a.id), todos = (lista: readonly string[]) => ids.every((id) => lista.includes(id));
       return {
@@ -6417,6 +6464,7 @@ export function VttClient({
       const itensLote: ItemMenuContextual[] = [
         ...itensVisibilidade(alvos, ` (${n})`),
         itemVeFumaca(alvos, ` (${n})`),
+        ...itensPv(alvos),
         ...itensDaLuz(alvos),
       ];
       if (ehNarrador) {
@@ -6503,7 +6551,7 @@ export function VttClient({
         itemVerRetrato,
         { id: "duplicar", rotulo: "Duplicar", icone: <Copy size={14} />, onSelecionar: () => duplicarTokenHandler(tokenId) },
         ...itensForma,
-        ...[...itensVisibilidade([t]), itemVeFumaca([t]), ...itensDaLuz([t])].map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
+        ...[...itensVisibilidade([t]), itemVeFumaca([t]), ...itensPv([t]), ...itensDaLuz([t])].map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
         { id: "ocultar", rotulo: t.visivel ? "Mover para a camada do narrador" : "Mover para a camada de tokens", icone: t.visivel ? <EyeOff size={14} /> : <Eye size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "visivel"), separadorAntes: true },
         { id: "bloquear", rotulo: t.bloqueado ? "Desbloquear" : "Bloquear", icone: t.bloqueado ? <Unlock size={14} /> : <Lock size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "bloqueado") },
         { id: "remover", rotulo: "Remover", icone: <Trash2 size={14} />, perigoso: true, onSelecionar: () => setConfirmandoRemocao(t), separadorAntes: true },
@@ -8904,6 +8952,7 @@ export function VttClient({
             lado={tokenPorId.get(cartaoHover.tokenId)?.lado}
             condicoes={tokenPorId.get(cartaoHover.tokenId)?.condicoes}
             visibilidade={tokenPorId.get(cartaoHover.tokenId)?.visibilidade}
+            metade={tokenPorId.get(cartaoHover.tokenId)?.pvMetade === true}
             onDadosAtualizados={(d) => { dadosCartaoRef.current.set(cartaoHover.tokenId, d); setDadosCartao(d); }}
           />
         )}
