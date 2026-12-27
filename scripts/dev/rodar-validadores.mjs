@@ -108,7 +108,7 @@ for (const caminho of jsEmSrc()) {
  * Por padrão só rodam os validadores INERTES — os que carregam módulos
  * compilados e conferem lógica pura, sem tocar no banco.
  *
- * Oito dos vinte criam contas e campanhas de verdade, e o único banco
+ * Sete dos dezenove criam contas e campanhas de verdade, e o único banco
  * configurado aqui é o de PRODUÇÃO. Rodá-los em lote, duas vezes cada
  * (uma por layout compilado), foi o que encheu a produção de campanhas
  * de teste antes. Quem quiser rodá-los assume a conta: `--com-banco`.
@@ -126,7 +126,6 @@ const ESCREVEM_NO_BANCO = new Set([
   "validate-companion-model-resolver.mjs",
   "validate-fase6-usabilidade-integridade.mjs",
   "validate-personagens-fase4.mjs",
-  "validate-post-destructive-migration.mjs",
 ]);
 
 const comBanco = process.argv.includes("--com-banco");

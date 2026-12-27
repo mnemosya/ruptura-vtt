@@ -71,7 +71,8 @@ assert.match(vttClient, /<CartaoTokenHover/, "A mesa monta o cartão de hover.")
 // O delimitador no fim importa: `useState<SelectedTokenHudData>` casa
 // com `<SelectedTokenHud` e não é montagem nenhuma.
 assert.doesNotMatch(vttClient, /<SelectedTokenHud[\s/>]/, "O HUD antigo não pode voltar a ser montado.");
-assert.match(vttClient, /onAtivarCartaoToken=\{aoAtivarCartaoToken\}/, "Clique normal preserva a abertura do cartão de status.");
+// Na Luz, o clique num token com foco abre os ajustes do foco; em todo o resto, o cartão.
+assert.match(vttClient, /onAtivarCartaoToken=\{\(id, ancora\) => \{[^}]*\}[^}]*else aoAtivarCartaoToken\(id, ancora\);/, "Clique normal preserva a abertura do cartão de status.");
 // NUNCA meio cartão: o de "só o nome" é o estado de quem não tem
 // permissão nenhuma, então mostrá-lo enquanto a leitura está em voo
 // diria a quem TEM permissão que ela não tem. Sem dados, o gesto fica

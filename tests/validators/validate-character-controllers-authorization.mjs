@@ -4,8 +4,8 @@
  * docs/relatorios/AUDITORIA_REFATORACAO_CONTAS_CAMPANHAS_CONVITES_
  * PERSONAGENS.md, seção 13.8. Cobre os testes 1-10 e 12-19 (18 dos 20)
  * — os testes 11 e 20 (que dependem de campaign_profiles/profile_sessions
- * já terem sido REMOVIDAS) rodam depois da migration destrutiva, num
- * script separado (validate-post-destructive-migration.mjs).
+ * já terem sido REMOVIDAS) rodaram uma vez, depois da migration
+ * destrutiva (0058); o script deles foi apagado em 26/12/2026.
  *
  * Cenário base: U1 (dono da Campanha A), U2 (dono da Campanha B), U3
  * (jogador, membro ativo só de A). Personagem C1 pertence à Campanha A.

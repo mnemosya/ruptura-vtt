@@ -56,7 +56,10 @@ assert.equal(consumeAttackAmmo(character,items,{weaponInstanceId:bow.id}).charac
 const gun=buy("Carabina");buy("Fuzil");const backpackReload=reloadFromInventory(character,gun.id,find("Carabina"),profiles);assert.equal(backpackReload.custoPa,2);assert.equal(backpackReload.carregada,20);
 const energy=buy("Crioagulha"),cell=buy("Compacta");const swap=reloadFromInventory(character,energy.id,find("Crioagulha"),profiles);assert.equal(swap.carregada,8);assert(swap.character.inventario?.some(i=>i.itemSlug===cell.itemSlug&&i.cargasAtual===0),"Célula vazia preservada");
 const knife=find("Facas de Arremesso");const action={} as Parameters<typeof resolveAttackDetails>[1];
-assert.equal(resolveAttackDetails(character,action,knife,"arremesso").danoBase,"1d6");assert.equal(resolveAttackDetails(character,action,knife,"corpo_a_corpo").danoBase,"1d4");assert.equal(resolveAttackDetails(character,action,knife,"arremesso").skill,"precisao");
+assert.equal(resolveAttackDetails(character,action,knife,"arremesso").danoBase,"1d6");
+// Patch 1.1.0: só o corpo a corpo soma Corpo.
+assert(character.atributos.corpo>0);assert.equal(resolveAttackDetails(character,action,knife,"corpo_a_corpo").danoBase,`1d4+${character.atributos.corpo}`);
+assert.equal(resolveAttackDetails(character,action,knife,"arremesso").skill,"precisao");
 for(const name of ["Crioagulha","Criojetor","Lança-crio"])assert(find(name).propertySlugs.includes("congelamento"));
 assert(find("Ofuscador").propertySlugs.includes("ofuscamento"));assert(find("Disruptor").propertySlugs.includes("disrupcao"));
 console.log("✓ Notion atual: 78 armas, mãos exclusivas, kits, dois ataques, suportes mistos, recarga e células preservadas");

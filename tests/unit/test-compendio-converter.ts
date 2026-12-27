@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { converterBlocos, separarNumero, ancoraDe, type BlocoNotion } from "../../src/lib/compendio/converter";
 import { lerIndice } from "../../src/lib/compendio/indice";
 import { avaliarRevisoes, lerFontesRevisao } from "../../src/lib/compendio/revisao";
@@ -142,7 +143,10 @@ const bloco = (type: string, dados: Record<string, unknown>, filhos?: BlocoNotio
   assert.deepEqual(r.map((p) => `${p.chave}:${p.motivo}`), ["por-hash-mudou:texto_mudou", "por-data-depois:editada_depois", "sumiu:pagina_ausente"],
     "hash igual não avisa mesmo com data nova; sem hash, vale a data");
   const manifesto = lerFontesRevisao();
-  assert.ok(manifesto.length >= 13 && manifesto.every((f) => /^[0-9a-f]{32}$/.test(f.pageId) && f.arquivo.endsWith(".json")), "manifesto de revisão bem formado");
+  // Sem contar as fontes: entrar ou sair um tema do livro não é erro (o Bando saiu em 12/12/2026).
+  assert.ok(manifesto.length > 0 && manifesto.every((f) => /^[0-9a-f]{32}$/.test(f.pageId) && f.arquivo.endsWith(".json")), "manifesto de revisão bem formado");
+  assert.equal(new Set(manifesto.map((f) => f.chave)).size, manifesto.length, "chave repetida no manifesto");
+  assert.deepEqual(manifesto.filter((f) => !existsSync(f.arquivo)).map((f) => f.arquivo), [], "o manifesto aponta para arquivo que não existe");
   console.log("6. regras a revisar (hash, data, página ausente) e manifesto — OK");
 }
 
