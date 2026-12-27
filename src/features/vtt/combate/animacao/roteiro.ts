@@ -11,6 +11,7 @@ import { ondeAVistaPara, type Segmento } from "../../dominio/visao";
 import { deMetros, emMetros, type PM } from "../area";
 import { type ObjetoDaCena, objetoEntre } from "../cobertura";
 import { type AlvoDaTroca, COBERTURA_TOTAL, type Troca } from "../troca";
+import { cenaDaArma, pecaDe } from "./armas";
 import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, ROTULOS, type Rotulo, RT, rumo } from "./motor";
 
 const M = Math.sqrt(3);
@@ -159,7 +160,7 @@ export function cenaDaTroca(t: Troca, c: Contexto): CenaDeAtaque | null {
     const origem = quina ?? de?.em ?? alvo.em;
     return [{
       alvo, fim, disparos: Math.max(1, a.disparos), lado: ladoDe(origem, alvo, fim, c), rotulo: !agora.visto ? null : numero === undefined ? rotulo : { ...rotulo, numero }, quina,
-      cobertura: fim === "cobre" ? coberturaDe(a, origem, alvo, c) : null, parado: !agora.visto || !!saiu,
+      cobertura: fim === "cobre" ? coberturaDe(a, origem, alvo, c) : null, parado: !agora.visto || !!saiu, apara: fim === "apara" ? pecaDe(a.defesa?.arma) : null,
     }];
   });
   if (!linhas.length || (!de && linhas.every((l) => !l.rotulo))) return null;
@@ -169,5 +170,5 @@ export function cenaDaTroca(t: Troca, c: Contexto): CenaDeAtaque | null {
     const doMeio = (l: LinhaDeAtaque) => Math.atan2(Math.sin(ang(l) - meio), Math.cos(ang(l) - meio));
     linhas.sort((x, y) => doMeio(x) - doMeio(y));
   }
-  return { id: t.grupoId, golpe: t.corpoACorpo, de: de && linhas.every((l) => l.alvo.id !== de.id) ? de : null, linhas };
+  return { id: t.grupoId, golpe: t.corpoACorpo, de: de && linhas.every((l) => l.alvo.id !== de.id) ? de : null, linhas, arma: cenaDaArma(t.armaUsada, t.corpoACorpo) };
 }

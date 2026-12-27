@@ -4,7 +4,7 @@
  */
 import type { TableLogEntry } from "../../src/lib/table";
 import {
-  ajustesDaDefesa, ajustesDoAtaque, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, podeTrocarODado, repartir,
+  ajustesDaDefesa, ajustesDoAtaque, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
 } from "../../src/features/vtt/combate/troca";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
 import { consumeAttackAmmo, devolverMunicaoDoAtaque } from "../../src/lib/character/ammunition";
@@ -114,6 +114,15 @@ dois.unshift(log("attack_defended", { ...def, ...duplo, workflowId: "a", acertou
 igual("um escapou, o outro ainda defende", lerTrocas(dois, "s")[0].alvos.map((a) => a.fase), ["fim", "defesa"]);
 igual("bloqueio falho volta ao alvo", (() => { const l = [log("attack_declared", { ...base, sobrecarga: null, bloqueioFalhou: ilo })]; const t = lerTrocas(l, "s")[0]; return [t.fase, t.alvos[0].bloqueioFalhou?.nome]; })(), ["defesa", "Ilo"]);
 igual("cancelado", lerTrocas([log("attack_cancelled", base)], "s")[0].fase, "cancelada");
+
+// A arma que golpeou e a que aparou escolhem a cena no mapa.
+const espada = { slug: "armas_espada_longa", subtipo: "ARMAS BRANCAS", modo: null, propriedades: ["sangramento", "aparar"] }, faca = { slug: "armas_facas_de_arremesso", subtipo: "ARMAS DE ARREMESSO E DISPARO", modo: "arremesso", propriedades: ["arremesso"] };
+const lida = (extra: Record<string, unknown>) => { const t = lerTrocas([log("attack_defended", { ...def, ...extra })], "s")[0]; return [t.armaUsada, t.alvos[0].defesa?.arma]; };
+igual("a arma fica no ataque e na defesa", lida({ armaUsada: faca, defesaTipo: "aparar", armaDaDefesa: espada }), [faca, espada]);
+igual("ataque de antes destes campos", lida({ defesaTipo: "aparar" }), [null, null]);
+igual("só quem apara mostra a arma", lida({ armaUsada: faca, armaDaDefesa: espada }), [faca, null]);
+const comEspada = defesasPossiveis({ ...guarda, aparaCom: espada }, true);
+igual("a opção de Aparar leva a arma, também para a correção do narrador", [comEspada, opcoesDeJson(JSON.parse(JSON.stringify(comEspada)))].map((l) => l.map((o) => o.arma?.slug ?? null)), [["armas_espada_longa", null, null], ["armas_espada_longa", null, null]]);
 
 console.log(falhas ? `\n${falhas} de ${total} falharam` : `\n${total} de ${total} ok`);
 process.exit(falhas ? 1 : 0);

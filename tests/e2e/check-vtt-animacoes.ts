@@ -4,6 +4,7 @@
  * Uso: SO=<parte> npx tsx tests/e2e/check-vtt-animacoes.ts   (FOTOS=<pasta> guarda telas)
  *      SO=troca    um ataque de verdade: segue a correção do narrador, a faixa fecha no dano, a barra desce no impacto, o número entra e o Desfazer volta tudo
  *      SO=cenas e SO=defesas  cada desfecho, com o registro escrito direto no banco: as duas telas param no mesmo instante
+ *      SO=armas e SO=golpes  a cena de cada arma nas duas telas; dois alvos, a machadinha cravada e um Aparar de verdade, com as duas armas no registro
  *      SO=fila     ataques seguidos, cancelado no meio, só do narrador, e recarregar sem ver o que é velho
  *      SO=visao    parede e escuro: quem joga só vê o traço por onde enxerga
  *      SO=fluidez  clima, luz e visão ligados: quanto leva cada quadro
@@ -131,7 +132,8 @@ async function montarMesa(browser: Browser, parte: string) {
     return id;
   };
   const fichas: Partial<Record<Nome, string>> = {
-    Corvo: await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [metralhadora()] }),
+    Corvo: await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [parte === "golpes" ? item("armas_tonfa", "Tonfa", "arma") : metralhadora()] }),
+    ...(parte === "golpes" ? { Capanga: await ficha("Capanga", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 13 }, inventario: [item("armas_espada_longa", "Espada longa", "arma")] }) } : {}),
     Sentinela: await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 13 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora()] }),
   };
   const nomes = Object.keys(LUGARES) as Nome[], ehPj = (n: Nome) => n === "Corvo" || n === "Bento";
@@ -345,6 +347,66 @@ async function desfechos(mesa: Mesa, quais: string[]) {
   registrar("C erros (nenhum nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
 }
 
+const usada = (slug: string) => ({ slug, subtipo: null, modo: null, propriedades: [] });
+const COM_A_MAO = { corpoACorpo: true, projetil: false };
+
+/** O que atira, no instante do disparo: a arma que mira antes conta também esse tempo. */
+async function armas(mesa: Mesa) {
+  const { n, j, gravar, quieta, parados, vistas, aquecer, errosDePagina } = mesa;
+  await aquecer();
+  const tiro = (slug: string, muda = {}) => () => gravar("Corvo", "Sentinela", { armaUsada: usada(slug), ...muda });
+  for (const passo of [
+    ["revolver", 0.03, "Atingido", tiro("armas_revolver")],
+    ["precisao", 0.45, "Atingido", tiro("armas_rifle_de_precisao")],
+    ["feixe", 0.05, "Atingido", tiro("armas_carabina_de_feixe")],
+    ["descarga", 0.05, "Escapou", tiro("armas_pistola_voltaica", { ...ERROU, usouReacao: false })],
+    ["flecha", 0.06, "Atingido", tiro("armas_arco_longo")],
+  ] as Passo[]) await conferir(mesa, "A", passo);
+
+  await parados("cena-dois-alvos", 0.35, () => gravar("Corvo", ["Sentinela", "Vigia"], { armaUsada: usada("armas_metralhadora"), disparos: 2 }));
+  const cobertas = await Promise.all([n, j].map((p) => p.evaluate(() => {
+    const caixas = (q: string) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()), etiquetas = caixas(".cbt-etq"), tokens = caixas(".rv-token-corpo");
+    return { etiquetas: etiquetas.length, cobrem: etiquetas.filter((a) => [...etiquetas, ...tokens].some((b) => a !== b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length };
+  })));
+  registrar("A dois alvos (uma etiqueta não cobre a outra nem um token)", cobertas.every((x) => x.etiquetas === 2 && x.cobrem === 0) && (await quieta()), JSON.stringify(cobertas));
+  await Promise.all([vistas(n), vistas(j)]);
+  registrar("A erros (nenhum nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+}
+
+/** O que sai da mão ou fica nela, e a arma de quem apara. */
+async function golpes(mesa: Mesa) {
+  const { n, j, gravar, quieta, parados, vistas, aquecer, errosDePagina, campaignId } = mesa;
+  await aquecer();
+  for (const passo of [
+    ["faca-arremessada", 0.17, "Atingido", () => gravar("Corvo", "Sentinela", { armaUsada: usada("armas_facas_de_arremesso") })],
+    ["alabarda", 0.38, "Atingido", () => gravar("Corvo", "Capanga", { ...COM_A_MAO, armaUsada: usada("armas_alabarda") })],
+    ["aparar", 0.1, "Aparou", () => gravar("Capanga", "Corvo", { ...ERROU, ...COM_A_MAO, armaUsada: usada("armas_espada_longa"), defesaTipo: "aparar", defesaNome: "Aparar", armaDaDefesa: usada("armas_tonfa") })],
+  ] as Passo[]) await conferir(mesa, "G", passo);
+
+  // Cravada, ela fica depois de o corpo parar. O relógio quase parado prova que foi o desfazer que a tirou.
+  const grupoId = randomUUID(), machadinha = { armaUsada: usada("armas_armas_corpo_a_corpo_machado_de_mao") };
+  await parados("cena-machadinha", 1.1, () => gravar("Corvo", "Sentinela", machadinha, { grupoId }));
+  await Promise.all([n, j].map((p) => maquina(p, (m) => m.ritmo(20))));
+  const cravada = await Promise.all([sobras(n), sobras(j)]), t0 = Date.now();
+  await gravar("Corvo", "Sentinela", machadinha, { tipo: "attack_cancelled", grupoId });
+  const saiu = await quieta(), ms = Date.now() - t0;
+  await Promise.all([n, j].map((p) => maquina(p, (m) => m.ritmo(1))));
+  registrar("G machadinha (cravada com o corpo no lugar, sai ao desfazer)", cravada.every((x) => x.corpos === 0 && x.telas > 0) && saiu, `${ms} ms ${JSON.stringify(saiu ? cravada : [await sobras(n), await sobras(j)])}`);
+  await Promise.all([vistas(n), vistas(j)]);
+
+  await atacarCom(n, mesa, "Capanga", "Corvo", "Espada longa", "Diminuir");
+  await t(j, "troca-aparar").waitFor({ timeout: 15000 });
+  await rolar(j, "troca-aparar");
+  const tocou = await esperarAte(async () => (await Promise.all([n, j].map((p) => maquina(p, (m) => m.vistas.length)))).every((x) => x > 0), 15000);
+  await quieta();
+  const [vn, vj] = await Promise.all([vistas(n), vistas(j)]);
+  registrar("G Aparar pela interface (toca uma vez em cada tela)", tocou !== null && [vn, vj].every((v) => v.length === 1 && v[0].rotulos.join() === "Aparou"), JSON.stringify([vn, vj].map((v) => v.map((x) => x.rotulos))));
+  const { data } = await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", "attack_defended").order("created_at", { ascending: false }).limit(1).single();
+  const { armaUsada, armaDaDefesa } = data!.payload as Record<string, { slug: string; propriedades: string[] } | undefined>;
+  registrar("G registro (guarda a arma do ataque e a de quem apara)", armaUsada?.slug === "armas_espada_longa" && armaDaDefesa?.slug === "armas_tonfa" && armaDaDefesa.propriedades.includes("aparar"), JSON.stringify([armaUsada, armaDaDefesa]));
+  registrar("G erros (nenhum nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+}
+
 /** O que não é desenho: a fila, o que se desfaz, o que é só do narrador e o que é velho. */
 async function fila({ n, j, gravar, quieta, vistas, aquecer, errosDePagina }: Mesa) {
   await aquecer();
@@ -422,7 +484,7 @@ async function fluidez({ n, j, entrar, gravar }: Mesa) {
     const r = await maquina(p, (m) => { m.medindo = false; return { quadros: m.quadros.slice(), pintor: m.pintor.slice() }; });
     return { ritmo: resumo(r.quadros), pintor: resumo(r.pintor) };
   };
-  const atacar = (p: Page, arma: string) => async () => { for (let i = 0; i < 3; i++) { await gravar("Corvo", "Sentinela", { disparos: 3, armaNome: arma }); await p.waitForTimeout(1300); } await p.waitForTimeout(1500); };
+  const atacar = (p: Page, arma: string) => async () => { for (let i = 0; i < 3; i++) { await gravar("Corvo", "Sentinela", { disparos: 3, armaNome: arma, armaUsada: usada("armas_metralhadora") }); await p.waitForTimeout(1300); } await p.waitForTimeout(1500); };
   // Uma mesa por vez, como na máquina de cada pessoa.
   await n.goto("about:blank");
   for (const [quem, p, outra] of [["jogador", j, n], ["narrador", n, j]] as const) {
@@ -437,7 +499,7 @@ async function fluidez({ n, j, entrar, gravar }: Mesa) {
   }
 }
 
-const PARTES = { troca, cenas, defesas, fila, visao, fluidez };
+const PARTES = { troca, cenas, defesas, armas, golpes, fila, visao, fluidez };
 async function main() {
   const so = process.env.SO as keyof typeof PARTES | undefined;
   for (const parte of so ? [so] : (Object.keys(PARTES) as (keyof typeof PARTES)[])) {

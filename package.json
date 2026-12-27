@@ -19,7 +19,7 @@
     "validate:content": "tsx scripts/content/validate-content-import.ts",
     "test:content-read": "tsx tests/integration/test-content-read.ts",
     "test:action-console": "tsx tests/unit/test-action-console.ts",
-    "test:combate": "tsx tests/unit/test-vtt-combate.ts && tsx tests/unit/test-vtt-combate-estado.ts && tsx tests/unit/test-vtt-combate-acoes.ts && tsx tests/unit/test-vtt-combate-mesa.ts && tsx tests/unit/test-vtt-combate-troca.ts && tsx tests/unit/test-vtt-combate-magias.ts && tsx tests/unit/test-vtt-combate-no-ataque.ts && tsx tests/unit/test-vtt-combate-descricao.ts && tsx tests/unit/test-vtt-combate-animacao.ts && tsx tests/unit/test-vtt-trilha-serializacao.ts",
+    "test:combate": "tsx tests/unit/test-vtt-combate.ts && tsx tests/unit/test-vtt-combate-estado.ts && tsx tests/unit/test-vtt-combate-acoes.ts && tsx tests/unit/test-vtt-combate-mesa.ts && tsx tests/unit/test-vtt-combate-troca.ts && tsx tests/unit/test-vtt-combate-magias.ts && tsx tests/unit/test-vtt-combate-no-ataque.ts && tsx tests/unit/test-vtt-combate-descricao.ts && tsx tests/unit/test-vtt-combate-animacao.ts && tsx tests/unit/test-vtt-combate-armas.ts && tsx tests/unit/test-vtt-trilha-serializacao.ts",
     "test:acoes-v12": "tsx tests/unit/test-acoes-v12.ts",
     "test:aba-acoes": "tsx tests/unit/test-aba-acoes.ts",
     "test:tecnico-tela": "tsx tests/unit/test-tecnico-tela.ts",

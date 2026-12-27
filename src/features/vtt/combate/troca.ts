@@ -16,6 +16,10 @@ import { SEM_REACAO, type DefesaPreferida } from "./modelo";
 export type TipoDeDefesa = "esquivar" | "bloquear" | "aparar";
 export const NOME_DA_DEFESA: Record<TipoDeDefesa, string> = { esquivar: "Esquivar", bloquear: "Bloquear", aparar: "Aparar" };
 export interface Parcela { nome: string; valor: number }
+/** O slug de quem ataca sem arma. */
+export const DESARMADO = "desarmado";
+/** A arma do catálogo que golpeou ou aparou: é ela que escolhe a cena no mapa. */
+export interface ArmaUsada { slug: string; /** A categoria no catálogo. */ subtipo: string | null; /** Só nas armas com mais de um. */ modo: string | null; propriedades: string[] }
 
 /** Quem não se defende é atingido com a margem contra 9, nunca abaixo de 0. */
 const SEM_DEFESA = 9;
@@ -59,15 +63,15 @@ export function minimoNoDado(totalAtaque: number, tipo: TipoDeDefesa, bonus: num
   return n > 10 ? null : n;
 }
 
-export interface OpcaoDeDefesa { tipo: TipoDeDefesa; parcelas: Parcela[]; bonus: number }
+export interface OpcaoDeDefesa { tipo: TipoDeDefesa; parcelas: Parcela[]; bonus: number; /** A do Aparar. */ arma?: ArmaUsada }
 
 /** Bloquear pede escudo inteiro; Aparar, arma com a propriedade e um golpe corpo a corpo. */
-export function defesasPossiveis(quem: { corpo: number; reflexos: number; luta: number; pdDoEscudo: number; armaDeAparar: boolean; incapaz: boolean }, corpoACorpo: boolean): OpcaoDeDefesa[] {
+export function defesasPossiveis(quem: { corpo: number; reflexos: number; luta: number; pdDoEscudo: number; armaDeAparar: boolean; /** Qual delas, se veio do catálogo. */ aparaCom?: ArmaUsada | null; incapaz: boolean }, corpoACorpo: boolean): OpcaoDeDefesa[] {
   if (quem.incapaz) return [];
   const op = (tipo: TipoDeDefesa, pericia: string, valor: number): OpcaoDeDefesa =>
     ({ tipo, parcelas: [{ nome: "Corpo", valor: quem.corpo }, { nome: pericia, valor }].filter((x) => x.valor !== 0), bonus: quem.corpo + valor });
   return [
-    ...(corpoACorpo && quem.armaDeAparar ? [op("aparar", "Luta", quem.luta)] : []),
+    ...(corpoACorpo && quem.armaDeAparar ? [{ ...op("aparar", "Luta", quem.luta), ...(quem.aparaCom ? { arma: quem.aparaCom } : {}) }] : []),
     ...(quem.pdDoEscudo > 0 ? [op("bloquear", "Reflexos", quem.reflexos)] : []),
     op("esquivar", "Reflexos", quem.reflexos),
   ];
@@ -126,6 +130,8 @@ export interface DefesaFeita {
   reacao: boolean;
   /** Quem bloqueou no lugar do alvo. */
   por: Lutador | null;
+  /** Com que aparou. Os ataques de antes deste campo não têm. */
+  arma?: ArmaUsada | null;
 }
 /** Cobertura Total: o ataque não passa, e ninguém rola. */
 export const COBERTURA_TOTAL = "Cobertura Total";
@@ -205,6 +211,8 @@ export interface Troca {
   mudou: number;
   atacante: Lutador;
   arma: string;
+  /** `null`: magia, arma feita pelo Arsenal Improvisado ou ataque de antes deste campo. */
+  armaUsada: ArmaUsada | null;
   corpoACorpo: boolean;
   /** Bala, flecha ou arma arremessada: o que o Prumo corrige. */
   projetil: boolean;
@@ -236,9 +244,13 @@ function lutador(v: unknown): Lutador | null {
   return tokenId ? { tokenId, characterId: txt(p, "characterId"), nome: txt(p, "nome") ?? "—", pn: p.pn === true } : null;
 }
 const tipoDeDefesa = (v: unknown): TipoDeDefesa | null => (v === "esquivar" || v === "bloquear" || v === "aparar" ? v : null);
+const armaUsadaDe = (v: unknown): ArmaUsada | null => {
+  const p = (v ?? {}) as P, slug = txt(p, "slug");
+  return slug ? { slug, subtipo: txt(p, "subtipo"), modo: txt(p, "modo"), propriedades: Array.isArray(p.propriedades) ? p.propriedades.filter((x): x is string => typeof x === "string") : [] } : null;
+};
 export const opcoesDeJson = (v: unknown): OpcaoDeDefesa[] => (Array.isArray(v) ? v : []).flatMap((x) => {
-  const o = (x ?? {}) as P, tipo = tipoDeDefesa(o.tipo);
-  return tipo ? [{ tipo, parcelas: parcelas(o.parcelas), bonus: num(o, "bonus") ?? 0 }] : [];
+  const o = (x ?? {}) as P, tipo = tipoDeDefesa(o.tipo), arma = armaUsadaDe(o.arma);
+  return tipo ? [{ tipo, parcelas: parcelas(o.parcelas), bonus: num(o, "bonus") ?? 0, ...(arma ? { arma } : {}) }] : [];
 });
 const REGIOES: readonly string[] = ["cabeca", "tronco", "bracos", "pernas"];
 const ehRegiao = (v: unknown): v is BodyRegion => typeof v === "string" && REGIOES.includes(v);
@@ -352,6 +364,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       defesa: margem === null ? null : {
         tipo, nome: txt(p, "defesaNome") ?? "Sem defesa", dado: (p.dadosDefesa as number[] | undefined)?.[0] ?? null,
         parcelas: [...parcelas(p.parcelasDefesa), ...parcelas(p.ajustesDefesa)], total: num(p, "totalDefesa"), reacao: p.usouReacao === true, por: lutador(p.bloqueadoPor),
+        arma: tipo === "aparar" ? armaUsadaDe(p.armaDaDefesa) : null,
       },
       margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
@@ -408,7 +421,7 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     if (fase === "fim" && so !== null && estado === "pendente") fase = "sobrecarga";
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
-      atacante, arma: txt(p, "armaNome") ?? "Ataque", corpoACorpo: p.corpoACorpo === true, projetil: ehProjetil(p), quique: quiqueDe(p.quique), dado,
+      atacante, arma: txt(p, "armaNome") ?? "Ataque", armaUsada: armaUsadaDe(p.armaUsada), corpoACorpo: p.corpoACorpo === true, projetil: ehProjetil(p), quique: quiqueDe(p.quique), dado,
       parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)], total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,

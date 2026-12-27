@@ -3,12 +3,15 @@
 /**
  * Os ataques sobre o MapaHex real, com cenas inventadas, na escala das
  * pranchetas: toca ou para em qualquer instante, sem login nem banco.
- * `?cena=tiro-acerta&s=0.3&limpo` abre parada e sem a barra.
+ * `?cena=tiro-acerta&s=0.3&limpo` abre parada e sem a barra. `fim`, `apara` e
+ * `disparos` trocam o desfecho, a arma de quem apara e o tamanho da Rajada.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EtiquetasDoAtaque } from "@/features/vtt/combate/animacao/AnimacoesDeCombate";
-import { type CenaDeAtaque, type Corpo, type Desfecho, type LinhaDeAtaque, ROTULOS, rumo } from "@/features/vtt/combate/animacao/motor";
+import { type CenaDeArma, FOGO, naMaoDe, NA_MAO, NO_CAMINHO, type PecaNaMao } from "@/features/vtt/combate/animacao/cenas";
+import { PECAS } from "@/features/vtt/combate/animacao/figuras";
+import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, montarCena, ROTULOS, rumo } from "@/features/vtt/combate/animacao/motor";
 import type { PintorDoCombate } from "@/features/vtt/combate/animacao/pintorDoCombate";
 import { raioDoDesenho } from "@/features/vtt/combate/animacao/roteiro";
 import { emMetros, type PM } from "@/features/vtt/combate/area";
@@ -24,9 +27,11 @@ const M = Math.sqrt(3) * 26, PX = 64, LARGURA = 24, ALTURA = 20, BASE: Hex = [7,
 const no = ([q, r]: Hex) => ({ q: q + BASE[0], r: r + BASE[1] });
 const nada = () => {};
 
-interface Roteiro { de: Hex; ate: Hex[]; fim: Desfecho; golpe?: boolean; disparos?: number; outro?: Hex; objeto?: Hex; quina?: Hex; ver?: [number, number]; oculto?: boolean }
+interface Roteiro { de: Hex; ate: Hex[]; fim: Desfecho; golpe?: boolean; /** Em cada alvo. */ disparos?: number | number[]; outro?: Hex; objeto?: Hex; quina?: Hex; ver?: [number, number]; oculto?: boolean; arma?: CenaDeArma }
+/** A cena de uma arma, hexágono por hexágono como na prancheta dela. */
+const daArma = (arma: CenaDeArma, de: Hex, ate: Hex, resto: Partial<Roteiro> = {}): Roteiro => ({ arma, de, ate: [ate], fim: "acerta", golpe: arma === "corte" || !!naMaoDe(arma), ver: [0, 0.2], ...resto });
 /** As oito primeiras são as das pranchetas ATD-Juntos e ATE-Defesas, hexágono por hexágono. */
-const CENAS: Record<string, Roteiro> = {
+const CENAS = {
   "tiro-acerta": { de: [-3, 1], ate: [[3, 0]], fim: "acerta" },
   "tiro-bloqueia": { de: [-2, -1], ate: [[2, 1]], fim: "bloqueia" },
   "golpe-acerta": { de: [0, 0], ate: [[1, 0]], fim: "acerta", golpe: true, outro: [3, -1] },
@@ -40,7 +45,32 @@ const CENAS: Record<string, Roteiro> = {
   "golpe-em-dois": { de: [0, 0], ate: [[1, -1], [1, 0]], fim: "acerta", golpe: true },
   "tiro-ricochete": { de: [-3, 2], ate: [[3, -1]], fim: "acerta", quina: [1, 2] },
   "de-um-oculto": { de: [-3, 1], ate: [[3, 0]], fim: "acerta", oculto: true },
-};
+  // ATP-ArmasDeFogo
+  bolso: daArma("bolso", [-2, 0], [1, 0]),
+  revolver: daArma("revolver", [-2, 0], [2, 0]),
+  pesada: daArma("pesada", [-2, 0], [2, 0]),
+  submetralhadora: daArma("submetralhadora", [-2, 0], [2, 0], { ate: [[2, 0], [1, 1]], disparos: [2, 1] }),
+  carabina: daArma("carabina", [-2, 0], [2, 0]),
+  escopeta: daArma("escopeta", [-1, 0], [1, 0]),
+  espingarda: daArma("espingarda", [-2, 0], [1, 0]),
+  assalto: daArma("assalto", [-2, 0], [2, 0]),
+  precisao: daArma("precisao", [-3, 0], [3, 0]),
+  metralhadora: daArma("metralhadora", [-2, 0], [2, 0], { ate: [[2, 0], [1, 1]], disparos: [3, 1] }),
+  // ATN-CorpoACorpo
+  soco: daArma("soco", [-1, 0], [0, 0]),
+  estocada: daArma("estocada", [-1, 0], [0, 0]),
+  corte: daArma("corte", [-1, 0], [0, 0]),
+  haste: daArma("haste", [-1, 0], [1, 0]),
+  marreta: daArma("marreta", [-1, 0], [0, 0]),
+  nunchaku: daArma("nunchaku", [-1, 0], [0, 0]),
+  motosserra: daArma("motosserra", [-1, 0], [0, 0]),
+  machadinha: daArma("machadinha", [-2, 0], [2, 0]),
+  // ATF-Armas
+  feixe: daArma("feixe", [-3, 1], [3, 0], { ver: [0, 0] }),
+  descarga: daArma("descarga", [-2, -1], [2, 1], { ver: [0, 0] }),
+  faca: daArma("faca", [-4, 0], [1, 0], { ver: [0, 0] }),
+  flecha: daArma("flecha", [-1, 0], [3, 0], { ver: [-0.25, 0] }),
+} satisfies Record<string, Roteiro> & Record<keyof typeof FOGO | keyof typeof NO_CAMINHO | keyof typeof NA_MAO, Roteiro>;
 
 function token(id: string, lado: "pj" | "pn", onde: Hex, estilo: EstiloToken | null): TokenApresentacao {
   return {
@@ -49,20 +79,26 @@ function token(id: string, lado: "pj" | "pn", onde: Hex, estilo: EstiloToken | n
     condicoes: [], visivel: true, bloqueado: false, characterId: null, pvPublico: true, pePublico: false, manaPublica: true, podeControlar: true, revision: 1, estilo,
   } as TokenApresentacao;
 }
-function montar(nome: string, estilo: EstiloToken | null): { mapa: CenaMapa; cena: CenaDeAtaque; centro: PM } {
-  const b = CENAS[nome], golpe = !!b.golpe, m = (h: Hex) => emMetros(no(h)), raio = raioDoDesenho("medio", !!estilo), tipo = b.objeto ? "conteiner" : null;
+/** O que trocar na cena escolhida. */
+interface Troca { fim: string; apara: string; disparos: string }
+const FINS: Desfecho[] = ["acerta", "bloqueia", "erra", "esquiva", "apara", "cobre", "desvia"];
+function montar(nome: string, estilo: EstiloToken | null, t: Troca): { mapa: CenaMapa; cena: CenaDeAtaque; centro: PM } {
+  const feita: Roteiro = CENAS[nome as keyof typeof CENAS], b: Roteiro = { ...feita, fim: FINS.find((f) => f === t.fim) ?? feita.fim, disparos: t.disparos ? t.disparos.split(",").map(Number) : feita.disparos }, golpe = !!b.golpe, m = (h: Hex) => emMetros(no(h)), raio = raioDoDesenho("medio", !!estilo), tipo = b.objeto ? "conteiner" : null;
   const de: Corpo = { id: "Kestrel", em: m(b.de), raio }, alvos = b.ate.map((h, i): Corpo => ({ id: `Vigia-${i + 1}`, em: m(h), raio }));
-  const linhas = alvos.map((alvo): LinhaDeAtaque => {
-    const u = rumo(de.em, alvo.em), o = b.objeto && m(b.objeto);
+  const linhas = alvos.map((alvo, i): LinhaDeAtaque => {
+    const u = rumo(de.em, alvo.em), o = b.objeto && m(b.objeto), quantos = b.disparos ?? 1;
+    // Nas armas vale a regra da mesa: o que erra passa por cima, longe da barra, e a esquiva sai por baixo.
+    const lado = b.arma && u.x > 0.35 && b.fim === "erra" ? -1 : 1;
     return {
-      alvo, fim: b.fim, disparos: b.disparos ?? 1, lado: 1, rotulo: ROTULOS[b.fim === "desvia" ? "erra" : b.fim], quina: b.quina ? m(b.quina) : null,
-      cobertura: o ? { ponto: { x: o.x - u.x * 0.37, y: o.y - u.y * 0.37 }, objeto: "objeto" } : null,
+      alvo, fim: b.fim, disparos: typeof quantos === "number" ? quantos : quantos[Math.min(i, quantos.length - 1)], lado, rotulo: ROTULOS[b.fim === "desvia" ? "erra" : b.fim], quina: b.quina ? m(b.quina) : null,
+      cobertura: b.fim !== "cobre" ? null : o ? { ponto: mais(o, u, -0.37), objeto: "objeto" } : { ponto: mais(alvo.em, u, -Math.min(1, entre(de.em, alvo.em) / 2)), objeto: null },
+      apara: b.fim === "apara" && t.apara in PECAS ? (t.apara as PecaNaMao) : null,
     };
   });
   const a = alvos[0].em, [vx, vy] = b.ver ?? [0, 0];
   return {
     centro: { x: (de.em.x + a.x) / 2 + vx, y: (de.em.y + a.y) / 2 + vy },
-    cena: { id: nome, golpe, de: b.oculto ? null : de, linhas },
+    cena: { id: nome, golpe, de: b.oculto ? null : de, linhas, arma: b.arma },
     mapa: {
       nome: "Bancada dos ataques", largura: LARGURA, altura: ALTURA,
       tokens: [
@@ -76,14 +112,16 @@ const CELULAS = celulasDaCena(LARGURA, ALTURA), EXPLORADO = new Set(CELULAS.map(
 const ESTADO = { selecionado: false, sobCursor: false, turnoAtual: false, podeAgir: false, jaAgiu: false, fragmentado: false, alvo: false } as EstadoVisualToken;
 
 export function BancadaAnimacoes({ inicial }: { inicial: Record<string, string | undefined> }) {
-  const [nome, setNome] = useState(() => inicial.cena && CENAS[inicial.cena] ? inicial.cena : "tiro-acerta");
+  const [nome, setNome] = useState(() => inicial.cena && inicial.cena in CENAS ? inicial.cena : "tiro-acerta");
+  const [troca, setTroca] = useState<Troca>({ fim: inicial.fim ?? "", apara: inicial.apara ?? "", disparos: inicial.disparos ?? "" });
   /** `null` = tocando. */
   const [s, setS] = useState<number | null>(inicial.s === undefined ? null : Number(inicial.s));
   const [vez, setVez] = useState(0);
   const [camera, setCamera] = useState({ zoom: 1, x: 0, y: 0 });
   const raiz = useRef<HTMLDivElement>(null), palco = useRef<HTMLDivElement>(null), pintor = useRef<PintorDoCombate | null>(null);
   const estilo = useMemo(() => inicial.moldura ? ({ moldura: inicial.moldura, cor: "ciano" } as unknown as EstiloToken) : null, [inicial.moldura]);
-  const { mapa, cena, centro } = useMemo(() => montar(nome, estilo), [nome, estilo]);
+  const { mapa, cena, centro } = useMemo(() => montar(nome, estilo, troca), [nome, estilo, troca]);
+  const { inicio, limpo } = useMemo(() => montarCena(cena), [cena]);
   const cenas = useMemo(() => [cena], [cena]);
 
   // `?parede=0.5`: uma parede a esses metros à direita do centro, vista pelos olhos do Kestrel.
@@ -115,7 +153,7 @@ export function BancadaAnimacoes({ inicial }: { inicial: Record<string, string |
     if (!p) return;
     if (s === null) p.tocar(cena, noPalco()); else p.mostrar(cena, s, noPalco());
   }, [cena, s, vez, noPalco, camera]);
-  useEffect(() => { (window as unknown as { bancada: unknown }).bancada = { setNome, setS, tocar: () => { setS(null); setVez((v) => v + 1); }, cena }; }, [cena]);
+  useEffect(() => { (window as unknown as { bancada: unknown }).bancada = { setNome, setS, setTroca, tocar: () => { setS(null); setVez((v) => v + 1); }, cena }; }, [cena]);
 
   const pan = useMemo(() => ({ x: camera.x, y: camera.y }), [camera]), estado = useCallback(() => ESTADO, []);
   const alvos = cena.linhas.map((l) => {
@@ -137,8 +175,10 @@ export function BancadaAnimacoes({ inicial }: { inicial: Record<string, string |
       {inicial.limpo === undefined && (
         <div className="an-barra">
           <select aria-label="Cena" value={nome} onChange={(e) => { setNome(e.target.value); setS(null); }}>{Object.keys(CENAS).map((n) => <option key={n}>{n}</option>)}</select>
+          <select aria-label="Desfecho" value={troca.fim} onChange={(e) => setTroca({ ...troca, fim: e.target.value })}><option value="">como na prancheta</option>{FINS.map((f) => <option key={f}>{f}</option>)}</select>
+          {cena.linhas[0].fim === "apara" && <select aria-label="Quem apara usa" value={troca.apara} onChange={(e) => setTroca({ ...troca, apara: e.target.value })}><option value="">não se sabe</option>{Object.keys(PECAS).map((x) => <option key={x}>{x}</option>)}</select>}
           <button type="button" onClick={() => { setS(null); setVez((v) => v + 1); }}>Tocar</button>
-          <input type="range" aria-label="Instante" min={0} max={2} step={0.005} value={s ?? 0} onChange={(e) => setS(Number(e.target.value))} />
+          <input type="range" aria-label="Instante" min={inicio} max={Math.max(2, limpo)} step={0.005} value={s ?? inicio} onChange={(e) => setS(Number(e.target.value))} />
           <output>{s === null ? "tocando" : `${s.toFixed(3)} s`}</output>
         </div>
       )}

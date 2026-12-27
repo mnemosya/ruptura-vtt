@@ -10,9 +10,9 @@ import type { CameraDaTela } from "../../mapa/clima/useTelaNoMapa";
 import type { VistaDeAgora } from "../../mapa/pintorDaLuz";
 import type { PM } from "../area";
 import { type CenaDeAtaque, type CenaMontada, type LinhaMontada, montarCena, type Pose, posesDaCena } from "./motor";
-import { criarFila, type NoAr } from "./relogio";
+import { corridoAte, criarFila, type NoAr } from "./relogio";
 import { ateAParede } from "./roteiro";
-import { caixaDaCena, pintarCena, type Vista } from "./traco";
+import { caixaDaCena, deixaNoChao, pintarCena, pintarChao, type Vista } from "./traco";
 
 type P = { x: number; y: number };
 interface Caixa { x: number; y: number; l: number; a: number }
@@ -60,7 +60,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
   /** Um metro em medidas do mapa. */
   const M = METRO * tam;
   const quadroDaTela = tela.parentElement!, folha = document.createElement("canvas"), g = tela.getContext("2d")!, f = folha.getContext("2d")!;
-  const calmo = window.matchMedia("(prefers-reduced-motion: reduce)"), fila = criarFila(), placas = new WeakMap<CenaMontada, Placa[]>();
+  const calmo = window.matchMedia("(prefers-reduced-motion: reduce)"), fila = criarFila(), placas = new WeakMap<CenaMontada, Placa[]>(), lados = new WeakMap<LinhaMontada, { lado: "cima" | "baixo"; largura: number }>();
   let embaixo: HTMLCanvasElement | null = null, camera: CameraDaTela | null = null, dpr = 1, raf = 0, agora = 0, palco: Palco = { el: null, paredes: [] }, canto: P = { x: 0, y: 0 };
   let suja: Caixa | null = null, sujo: Caixa | null = null, escondidos = new Set<HTMLElement>(), acesas = new Set<HTMLElement>(), foraDoLugar = new Set<string>(), objetosFora = new Set<string>(), parada: NoAr | null = null;
   /** Quem está por cima dos outros e quem vinha depois dele. */
@@ -145,12 +145,36 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
   }
 
   // ── A etiqueta ────────────────────────────────────────────────────
+  /** Os dois lugares da etiqueta de um alvo e o que o token ocupa entre eles, na tela. */
+  function emVolta(m: CenaMontada, { alvo: { id, raio } }: LinhaMontada) {
+    const t = camera && noToken(id);
+    if (!t) return null;
+    const q = centroDe(t), z = camera!.k, r = raio * 1.14 * M * z, x = camera!.x + q.x * z, y = camera!.y + q.y * z;
+    const sobe = palco.el?.querySelector(`.efs[data-corpo-de="${CSS.escape(id)}"]`) ? SOBRE_OS_SIMBOLOS : 0;
+    const pe = Math.max(r + 11.6, ...placasDe(m).filter((c) => c.token === id).map((c) => (c.y + c.a) * z));
+    return { x, cima: y - r - 24 - sobe, baixo: y + pe + 16, corpo: { x: x - r, y: y - r, l: r * 2, a: r + pe } };
+  }
+  /** Em cima do token. Embaixo, quando em cima cobriria outro alvo do mesmo ataque ou a etiqueta dele. */
+  function ladoDaEtiqueta(m: CenaMontada, l: LinhaMontada, el: HTMLElement): "cima" | "baixo" {
+    const ja = lados.get(l);
+    if (ja) return ja.lado;
+    const largura = el.offsetWidth, meu = emVolta(m, l), ocupado: Caixa[] = [];
+    const placa = (e: NonNullable<ReturnType<typeof emVolta>>, lado: "cima" | "baixo", w: number): Caixa => ({ x: e.x - w / 2, y: e[lado] - 12, l: w, a: 24 });
+    for (const o of m.linhas) {
+      const e = o.alvo.id !== l.alvo.id && emVolta(m, o), dela = lados.get(o);
+      if (e) ocupado.push(e.corpo, ...(dela ? [placa(e, dela.lado, dela.largura)] : []));
+    }
+    const livre = (lado: "cima" | "baixo") => { const c = placa(meu!, lado, largura); return !ocupado.some((o) => c.x < o.x + o.l && o.x < c.x + c.l && c.y < o.y + o.a && o.y < c.y + c.a); };
+    const lado = !meu || livre("cima") || !livre("baixo") ? "cima" : "baixo";
+    lados.set(l, { lado, largura });
+    return lado;
+  }
   function porEtiqueta(m: CenaMontada, l: LinhaMontada, i: number, e: { alfa: number; desce: number; escala: number } | null) {
-    const el = palco.el?.querySelector<HTMLElement>(`[data-etiqueta="${CSS.escape(`${m.cena.id}:${i}`)}"]`), t = e && el ? noToken(l.alvo.id) : null;
-    if (!e || !el || !t || !camera) return;
+    const el = palco.el?.querySelector<HTMLElement>(`[data-etiqueta="${CSS.escape(`${m.cena.id}:${i}`)}"]`), onde = e && el ? emVolta(m, l) : null;
+    if (!e || !el || !onde) return;
     acesas.add(el);
-    const q = centroDe(t), sobe = palco.el!.querySelector(`.efs[data-corpo-de="${CSS.escape(l.alvo.id)}"]`) ? SOBRE_OS_SIMBOLOS : 0, reto = (v: number) => Math.round(v * dpr) / dpr;
-    const x = reto(canto.x + camera.x + q.x * camera.k), y = reto(canto.y + camera.y + q.y * camera.k - l.alvo.raio * 1.14 * M * camera.k - 24 - sobe);
+    const reto = (v: number) => Math.round(v * dpr) / dpr;
+    const x = reto(canto.x + onde.x), y = reto(canto.y + onde[ladoDaEtiqueta(m, l, el)]);
     el.style.opacity = e.alfa.toFixed(3);
     el.style.transform = `translate(${x}px, ${(y + e.desce).toFixed(2)}px) translate(-50%, -50%) scale(${e.escala.toFixed(4)})`;
   }
@@ -244,7 +268,11 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
   function desenhar() {
     if (!camera) return;
     dpr = Math.min(2, window.devicePixelRatio || 1);
-    const { x: X, y: Y, k: z, largura, altura } = camera, k = M * z, v: Vista = { k, P: (p) => [X + p.x * k, Y + p.y * k], dpr };
+    const { x: X, y: Y, k: z, largura, altura } = camera, k = M * z, poses = new Map<string, Pose>();
+    const v: Vista = {
+      k, P: (p) => [X + p.x * k, Y + p.y * k], dpr,
+      corpo: ({ alvo: { id } }) => { const t = noToken(id), q = t && centroDe(t), p = poses.get(id); return q && { x: q.x / M + (p?.dx ?? 0), y: q.y / M + (p?.dy ?? 0) }; },
+    };
     const noAr = parada ? [parada] : fila.noAr(agora), L = Math.round(largura * dpr), A = Math.round(altura * dpr), quieto = calmo.matches && !parada;
     embaixo = chao();
     const b = embaixo?.getContext("2d") ?? null, visto = mapa();
@@ -257,36 +285,43 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     suja = sujo = null;
     const antes = acesas;
     acesas = new Set();
-    const poses = new Map<string, Pose>(), objetos = new Map<string, PM>(), vivas: CenaMontada[] = [], golpes: { m: CenaMontada; em: number; alfa: number }[] = [];
+    const objetos = new Map<string, PM>(), golpes: { m: CenaMontada; em: number; alfa: number }[] = [];
     for (const { m, s, etiqueta } of noAr) {
       if (!parada) for (const l of m.linhas) if (s >= l.tiros[0].t1) palco.aoAcertar?.(m.cena.id, l.alvo.id);
       // Com menos movimento, só o quadro parado, pelo tempo da etiqueta.
       const alfa = quieto ? Math.max(0, ...m.linhas.map((l) => etiqueta(l)?.alfa ?? 0)) : 1, em = quieto ? m.quieto : s;
+      if (alfa > 0 && em < m.limpo) golpes.push({ m, em, alfa });
       if (alfa > 0 && em < m.assenta) {
         const p = posesDaCena(m, em);
         p.corpos.forEach((x, id) => poses.set(id, { ...x, tinta: x.tinta * alfa, anel: x.anel * alfa }));
         p.objetos.forEach((o, id) => objetos.set(id, o));
-        golpes.push({ m, em, alfa });
-        vivas.push(m);
       }
       m.linhas.forEach((l, i) => { if (!l.rotulo) return; const e = etiqueta(l); porEtiqueta(m, l, i, e && quieto ? { ...e, desce: 0, escala: 1 } : e); });
     }
     for (const el of antes) if (!acesas.has(el)) el.style.opacity = "0";
+    /** As cenas em que alguém ainda se mexe; das outras, só sobra fumaça, estojo ou a arma cravada. */
+    const vivas = golpes.filter(({ m, em }) => em < m.assenta).map(({ m }) => m), todas = golpes.map(({ m }) => m);
     porAneis(vivas.length ? b : null, poses, visto.acima, camera);
     for (const { m, em, alfa } of golpes) {
+      const caixa = caixaDaCena(m, v);
       g.globalAlpha = alfa;
       pintarCena(g, m, em, v);
       g.globalAlpha = 1;
-      suja = juntar(suja, caixaDaCena(m, v));
+      suja = juntar(suja, caixa);
+      if (!b || !deixaNoChao(m)) continue;
+      b.globalAlpha = alfa;
+      pintarChao(b, m, em, v);
+      b.globalAlpha = 1;
+      sujo = juntar(sujo, caixa);
     }
     if (suja) {
       const x = Math.max(0, Math.floor(suja.x)), y = Math.max(0, Math.floor(suja.y));
       suja = { x, y, l: Math.max(0, Math.min(largura, Math.ceil(suja.x + suja.l)) - x), a: Math.max(0, Math.min(altura, Math.ceil(suja.y + suja.a)) - y) };
-      if (suja.l && suja.a) { recortar(vivas, poses, camera); mascarar(visto, vivas, suja, camera); }
+      if (suja.l && suja.a) { recortar(todas, poses, camera); mascarar(visto, todas, suja, camera); }
     }
     mexer(poses, objetos);
     erguer(new Set(vivas.flatMap((m) => (m.cena.golpe && m.cena.de ? [m.cena.de.id] : []))));
-    for (const q of [quadroDaTela, embaixo?.parentElement]) if (q) q.style.display = vivas.length ? "" : "none";
+    for (const q of [quadroDaTela, embaixo?.parentElement]) if (q) q.style.display = golpes.length ? "" : "none";
     palco.el?.toggleAttribute("data-em-cena", vivas.length > 0);
   }
   function quadro(ms: number) {
@@ -318,7 +353,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     mostrar(c: CenaDeAtaque, s: number, p: Palco) {
       const f1 = criarFila(), m = montar(c, p);
       f1.por(m, 0);
-      parada = { m, s, etiqueta: (l) => f1.noAr(s)[0]?.etiqueta(l) ?? null };
+      parada = { m, s, etiqueta: (l) => f1.noAr(corridoAte(s, m.paradas, m.inicio))[0]?.etiqueta(l) ?? null };
       desenhar();
       return m;
     },

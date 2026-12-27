@@ -1,6 +1,6 @@
 # Animações de combate: plano para levar ao VTT
 
-27/12/2026. A fase 1 está no VTT. As outras não começaram.
+27/12/2026. As fases 1 e 2 estão no VTT. As outras não começaram.
 
 Aplica o [estudo das animações de combate](ESTUDO_ANIMACOES_DE_COMBATE.md). Os números entre parênteses, como (7), são as capacidades da lista "O que o VTT precisa ganhar" do estudo. A prancheta aprovada manda: onde o VTT não consegue fazer igual, constrói-se a capacidade.
 
@@ -83,13 +83,26 @@ Para rever: `/dev/animacoes` mostra cada cena em qualquer instante, e `npm run c
 
 ## Fase 2. Cada arma com a sua cena
 
-- [ ] Gravar no ataque o item do catálogo, o modo escolhido e as propriedades. Gravar na defesa a arma de quem apara.
-- [ ] Tabela que liga cada item à cena, com uma cena padrão por categoria. Usa o identificador do catálogo, que nem sempre acompanha o nome (`armas_bastao` é o Taco de beisebol).
-- [ ] Cenas da `ATP` e da `ATN`, mais a Carabina de feixe, a Pistola voltaica e o Arco recurvo da `ATF`.
-- [ ] Armas arremessadas saem da mão e acertam. Ficar longe e voltar é da fase 7.
-- [ ] Teste que falha se uma arma do catálogo não tiver cena nem categoria.
+- [x] Gravar no ataque o item do catálogo, o modo escolhido e as propriedades. Gravar na defesa a arma de quem apara.
+- [x] Tabela que liga cada item à cena, com uma cena padrão por categoria. Usa o identificador do catálogo, que nem sempre acompanha o nome (`armas_bastao` é o Taco de beisebol).
+- [x] Cenas da `ATP` e da `ATN`, mais a Carabina de feixe, a Pistola voltaica e o Arco recurvo da `ATF`.
+- [x] Armas arremessadas saem da mão e acertam. Ficar longe e voltar é da fase 7.
+- [x] Teste que falha se uma arma do catálogo não tiver cena nem categoria.
 
 **Pronto quando:** toda arma do catálogo atual toca a própria cena ou a da categoria.
+
+O que ficou decidido no caminho, e vale para as próximas fases:
+
+- **Onde fica cada coisa.** Os números de cada arma estão em `cenas.ts`, a tabela que liga o item à cena em `armas.ts`, e o desenho em `tracoDasArmas.ts` e `figuras.ts`. Arma nova no catálogo entra na tabela ou cai na cena da categoria.
+- **Quando não acerta.** As pranchetas das armas só mostram o acerto. No escudo, a bala desvia e o que foi arremessado bate e cai de lado. Na cobertura, a arma arremessada fica cravada nela. No erro e na esquiva, o que voa passa do alvo e some; a arma da mão para antes e volta com quem ataca.
+- **Aparar.** Quem defende mostra a arma que o registro guardou. Ataques antigos, sem ela, mostram a barra azul da fase 1.
+- **Rajada com arma de um tiro só na prancheta.** O coice e o empurrão de cada disparo ficam menores, na proporção que a `ATD` usa.
+- **Dois alvos.** A etiqueta vai para baixo do token quando, em cima, cobriria o outro alvo ou a etiqueta dele.
+- **Machadinha cravada.** Acompanha o alvo se ele andar e sai com o Desfazer.
+- **Energia sem cena própria.** Fundidora, Crioagulha, Ofuscador, Criojetor, Ressonador, Incinerador, Canhão de plasma, Lança-crio e Ressonador de cerco tocam o feixe da categoria. O Disruptor toca o arco elétrico até a fase 8.
+- **Arremessar arma branca.** A cena da faca, da machadinha e da lança existe, mas o catálogo atual só deixa arremessar as Facas de arremesso e as Shurikens. As outras dependem dos modos da fase 6.
+
+Para rever: `/dev/animacoes` tem uma cena por arma, com cada desfecho e cada arma de aparar.
 
 ## Fase 3. Sucesso crítico
 

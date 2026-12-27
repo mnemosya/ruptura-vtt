@@ -47,8 +47,8 @@ import { trilhaDeJson } from "../combate/serializacao";
 import { impactoNaMagia, pontosDos, surtosDeJson, urgenciaMaxima, type SurtosAoConjurar } from "../combate/surtos";
 import type { SurtoCobrado } from "@/lib/character/surtoCobranca";
 import {
-  COBERTURA_TOTAL, ehProjetil, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, trocadosPorOutro, type NaCobertura,
-  type DadoExtra, type Lutador, type OpcaoDeDefesa, type Sobressalto, type Parcela, type TipoDeDefesa,
+  COBERTURA_TOTAL, DESARMADO, ehProjetil, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, trocadosPorOutro, type NaCobertura,
+  type ArmaUsada, type DadoExtra, type Lutador, type OpcaoDeDefesa, type Sobressalto, type Parcela, type TipoDeDefesa,
 } from "../combate/troca";
 import { ATRIBUTOS, MODIFICADOR_MAX, dadoNormalValido, nomePericia, num, travarPasso, txt, type P, ultimaDefesa } from "../painel/acoes/ataqueComum";
 import { desfazerDanoAction } from "../painel/acoes/combatePainel";
@@ -60,7 +60,7 @@ import { porMana, reagirCom, tirarMana } from "./magiaServidor";
 import { cobrarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./surtoServidor";
 import { mudarFichaDoToken, trazerDaFicha } from "./corpoServidor";
 import { abrirToxina } from "./toxina";
-import { comQueSeDefende, defesasDoToken, estaIncapaz, estadoDe, lutadorDe, manda, modelo, mudarFicha, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
+import { armaUsada, comQueSeDefende, defesasDoToken, estaIncapaz, estadoDe, lutadorDe, manda, modelo, mudarFicha, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
 
 const PASSOS = ["attack_declared", "attack_defended", "attack_resolved", "attack_damage_applied", "attack_cancelled"];
 const SEM_MUNICAO: Record<string, string> = {
@@ -242,6 +242,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
       ...extrasDoAtaque(efeitos, eu.id, { rodada, corpoACorpo, arremesso }),
       ...(raj?.escolha === 2 && pedido.metal ? [{ nome: "Condução", sinal: 1 as const, lados: 6, mod: 0, efeitoId: null }] : []),
     ];
+    const usada: ArmaUsada | null = item ? armaUsada(item, modo) : orbe || raj || materia ? null : { slug: DESARMADO, subtipo: null, modo: null, propriedades: [] };
     const pa = orbe ? (pedido.esferas!.gratis && !orbe.feito && disparos === 1 ? 0 : disparos) : segunda ? 1 : PA_DO_ATAQUE - (absorvida && pedido.rajada!.carga === "pa" ? 1 : 0) - surtos.urgencia;
     const manaMax = raj ? recursosDaFicha(registro.payload, await regras()).derived.mana_max : 0, mana = raj ? tirarMana(ficha, raj.m.mana, manaMax) : null;
     if (raj && !mana) return { ok: false, erro: "Mana insuficiente." };
@@ -302,7 +303,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
           workflowId: crypto.randomUUID(), grupoId, grupoIndice: i, grupoTamanho: alvos.length,
           atacante, atacanteCharacterId: atacante.characterId, atacanteNome: registro.name, actorTokenId: atacante.tokenId, atacanteEhPn: atacante.pn,
           alvoOriginal: alvo, alvoTokenId: alvo.tokenId, alvoCharacterId: alvo.characterId, alvoNome: alvo.nome, ...defesaDe(t),
-          armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? arma?.itemNome ?? "Desarmado", projetil, armaInstanceId: arma?.id ?? null, extras: i === 0 && impacto ? [...extras, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extras, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(pedido.pontoCego ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
+          armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? arma?.itemNome ?? "Desarmado", ...(usada ? { armaUsada: usada } : {}), projetil, armaInstanceId: arma?.id ?? null, extras: i === 0 && impacto ? [...extras, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extras, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(pedido.pontoCego ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
           ...(raj ? { rajadaElemental: { escolha: raj.escolha }, danoFormula: maisNoDano(danoDaRajada(raj.escolha, raj.vertente), maisDano), tipoDano: "energetico", subtipoDano: pedido.rajada!.carga === "tipo" ? absorvida!.subtipo : raj.subtipo }
             : materia ? { danoFormula: maisNoDano(materia.dado, Math.trunc(ficha.atributos.corpo ?? 0) + maisDano), tipoDano: "fisico", subtipoDano: materia.subtipo } : orbe ? { danoFormula: maisNoDano(`${a.disparos}d4+${orbe.vertente}`, maisDano), tipoDano: "fisico", subtipoDano: "contundente" } : { danoFormula: dano.danoBase && maisNoDano(dano.danoBase, maisDano), tipoDano: dano.tipoDano, subtipoDano: dano.subtipoDano ?? item?.subtiposDanoPossiveis?.[0] ?? null }),
           // O gelo tira a Perfuração do que ele cobre.
@@ -340,7 +341,7 @@ async function devolver(campaignId: string, sceneId: string, tokenId: string, ch
 // ── 2. Dado de Sobrecarga ───────────────────────────────────────────
 
 /** O que a defesa registrou e sai se ela tiver que ser feita de novo. */
-const DA_DEFESA = ["defesaTipo", "defesaNome", "defesaOrigem", "dadosDefesa", "parcelasDefesa", "ajustesDefesa", "modificadorDefesa", "totalDefesa", "usouReacao", "bloqueadoPor", "bloqueou", "acertou", "margem", "faixaMargem", "regioesPermitidas", "naCobertura", "daDefesa", "desviou"];
+const DA_DEFESA = ["defesaTipo", "defesaNome", "defesaOrigem", "dadosDefesa", "parcelasDefesa", "ajustesDefesa", "modificadorDefesa", "totalDefesa", "usouReacao", "bloqueadoPor", "bloqueou", "acertou", "margem", "faixaMargem", "regioesPermitidas", "naCobertura", "daDefesa", "desviou", "armaDaDefesa"];
 /** Reaberta pelo Dado de Sobrecarga, a defesa tem outra trava. */
 const chaveDaDefesa = (p: P): string => `${txt(p, "workflowId")}${p.reabriu === true ? ":2" : ""}`;
 /** O que dá para refazer a conta da defesa se o total do ataque mudar. */
@@ -526,7 +527,7 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
   }
   let escudo: 0 | 1 | 2 = 0;
   const preco = p.duas === true ? 2 : 1;
-  let parcelas: Parcela[] = [], ajustes: Parcela[] = [], dado: number | null = null, totalDefesa: number | null = null, reacao = false, { defesa } = pedido, podia: OpcaoDeDefesa[] = [];
+  let parcelas: Parcela[] = [], ajustes: Parcela[] = [], dado: number | null = null, totalDefesa: number | null = null, reacao = false, { defesa } = pedido, podia: OpcaoDeDefesa[] = [], armaDaDefesa: ArmaUsada | null = null;
   if (defesa || sozinho) {
     const com = comEscudo(p, await comQueSeDefende(campaignId, quem.characterId, estaIncapaz(tokens.find((t) => t.id === quem.tokenId), trilha), p.corpoACorpo === true, { estado: meu, contra, rodada, feito: valeEm(trilha?.efeitos ?? [], quem.tokenId, ARSENAL) })), { opcoes } = com;
     escudo = por ? 0 : com.escudo;
@@ -544,6 +545,7 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
     if (dado === null || !dadoNormalValido([dado])) return { ok: false, erro: "A defesa rola 1d10." };
     reacao = por !== null || (pedido.reacao && reacoesDe(trilha, quem.tokenId) >= preco);
     parcelas = op.parcelas;
+    armaDaDefesa = op.arma ?? null;
     ajustes = ajustesDaDefesa({ reacao, ajuste: Math.trunc(pedido.ajuste), cobertura: grau, escudo, ignoraParcial: (p.ajustesAtaque as Parcela[] | undefined)?.some((x) => x.nome === "Prumo") });
     totalDefesa = dado + somar(parcelas) + somar(ajustes);
   }
@@ -571,7 +573,7 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
   const [dados] = await Promise.all([escrever(campaignId, q, passo, "attack_defended", {
     ...p, defesaTipo: defesa, defesaNome: defesa ? NOME_DA_DEFESA[defesa] : "Sem defesa", defesaOrigem: "rolagem",
     dadosDefesa: dado === null ? [] : [dado], parcelasDefesa: parcelas, ajustesDefesa: ajustes, modificadorDefesa: somar(ajustes), totalDefesa,
-    usouReacao: reacao, bloqueadoPor: por, ...campos,
+    usouReacao: reacao, bloqueadoPor: por, armaDaDefesa, ...campos,
     // O golpe interceptado é de quem bloqueou: escudo, armadura e PV dele.
     ...(por ? { alvoTokenId: por.tokenId, alvoCharacterId: por.characterId, alvoNome: por.nome } : {}),
   }), espelho, guarda]);
@@ -632,9 +634,9 @@ export async function corrigirDefesaAction(pedido: { campaignId: string; workflo
     const total = dado + somar(op.parcelas) + somar(ajustes), objeto = pedido.objeto && typeof pedido.objeto.id === "string" ? pedido.objeto : null;
     const nova: P = grau === 3 ? {
       ...p, defesaTipo: null, defesaNome: COBERTURA_TOTAL, dadosDefesa: [], parcelasDefesa: [], ajustesDefesa: [], modificadorDefesa: 0, totalDefesa: null, usouReacao: false,
-      bloqueou: false, acertou: false, margem: -7, faixaMargem: "miss", regioesPermitidas: [], naCobertura: null, extras: [...antes, ...depois], daDefesa: { grau, objeto: null, extras: [vinham, 0] } satisfies DaDefesa,
+      bloqueou: false, acertou: false, margem: -7, faixaMargem: "miss", regioesPermitidas: [], naCobertura: null, armaDaDefesa: null, extras: [...antes, ...depois], daDefesa: { grau, objeto: null, extras: [vinham, 0] } satisfies DaDefesa,
     } : {
-      ...p, defesaTipo: op.tipo, defesaNome: NOME_DA_DEFESA[op.tipo], dadosDefesa: [dado], parcelasDefesa: op.parcelas, ajustesDefesa: ajustes, modificadorDefesa: somar(ajustes), totalDefesa: total, usouReacao: reacao,
+      ...p, defesaTipo: op.tipo, defesaNome: NOME_DA_DEFESA[op.tipo], armaDaDefesa: op.arma ?? null, dadosDefesa: [dado], parcelasDefesa: op.parcelas, ajustesDefesa: ajustes, modificadorDefesa: somar(ajustes), totalDefesa: total, usouReacao: reacao,
       ...resultadoDaDefesa(p, { tipo: op.tipo, total, ajustes, quem: alvo.tokenId, grau, objeto, extras: antes, depois }, trilha?.efeitos ?? [], trilha?.rodada ?? 0).campos,
     };
     const mais = (reacao ? preco : 0) - (tinha ? preco : 0), era = aparouNoCritico(p), ficou = aparouNoCritico(nova);

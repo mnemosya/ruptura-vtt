@@ -1,10 +1,13 @@
 /**
  * Animação de ataque: por onde o golpe passa, quando chega e como cada corpo
- * se mexe. Portado das pranchetas ATD-Juntos e ATE-Defesas. Medidas em metros
- * e tempo em segundos da cena; tudo é função do instante `s`, sem estado.
+ * se mexe. Portado das pranchetas ATD-Juntos e ATE-Defesas; os números de cada
+ * arma estão em `cenas.ts`. Medidas em metros e tempo em segundos da cena;
+ * tudo é função do instante `s`, sem estado. O golpe ou o tiro sai em 0: antes
+ * disso, a arma se prepara.
  */
 
 import type { PM } from "../area";
+import { type CenaDeArma, fogoDe, MORDE, type NaMao, naMaoDe, noCaminhoDe, type PecaNaMao } from "./cenas";
 import type { Parada } from "./relogio";
 
 const T2 = Math.PI * 2;
@@ -12,6 +15,8 @@ const T2 = Math.PI * 2;
 export const RT = (0.82 * 0.92) / Math.sqrt(3);
 /** Intervalo entre os disparos de uma Rajada e entre os golpes em alvos diferentes. */
 const ENTRE_DISPAROS = 0.075, ENTRE_GOLPES = 0.14;
+/** O mesmo, com uma arma que volta à mão antes do golpe seguinte. */
+const ENTRE_BOTES = 0.35;
 /** Clarão na boca da arma antes de o tiro correr, e a velocidade dele (m/s). */
 const CLARAO = 0.045, VELOCIDADE = 95;
 /** O alvo reage pouco antes de o tiro chegar, por mais longe que ele venha. */
@@ -21,6 +26,10 @@ const ABERTURA = 1.08;
 export const VARRE = 0.11;
 /** Onde cada disparo da Rajada pega, de um lado ao outro do alvo. */
 const DESVIOS = [-0.36, 0.3, -0.04, 0.44, -0.22, 0.14, -0.48, 0.38, -0.12, 0.22, -0.3, 0.06];
+/** Até quanto o cano fica torto em relação ao alvo antes de quem atira se virar. */
+const TORTO = Math.PI / 6;
+/** Numa arma de um tiro só, a Rajada tira força de cada disparo, como no traço comum. */
+const NA_RAJADA = { empurra: 0.5 / 0.82, coice: 0.32 / 0.46 };
 /** Quanto a etiqueta fica e quanto leva para sumir. Na prancheta fica 1,3 s; na mesa, a pessoa ainda tem que achar o token. */
 export const ETIQUETA_FICA = 3.5, ETIQUETA_SOME = 0.2;
 
@@ -32,6 +41,8 @@ const quandoSv = (y: number): number => 0.5 - Math.sin(Math.asin(1 - 2 * lim(y, 
 export const mola = (s: number, f: number, d: number): number => (s <= 0 ? 0 : Math.exp(-d * s) * Math.sin(T2 * f * s));
 /** Vai em `a` segundos, fica até `b` e volta em `c`. */
 export const vai = (s: number, a: number, b: number, c: number): number => (s <= 0 ? 0 : s < b ? sai(s / a) : 1 - sv((s - b) / c));
+/** Sempre o mesmo acaso, de 0 a 1, para os mesmos números: a cena sai igual em todas as telas. */
+export const acaso = (i: number, j: number): number => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // ── A cena ──────────────────────────────────────────────────────────
 
@@ -55,6 +66,8 @@ export interface LinhaDeAtaque {
   cobertura?: { ponto: PM; objeto: string | null } | null;
   /** O corpo não se mexe: não está mais ali, ou quem olha não o vê. */
   parado?: boolean;
+  /** O que quem apara tem na mão, quando se sabe. */
+  apara?: PecaNaMao | null;
 }
 export interface CenaDeAtaque {
   id: string;
@@ -62,28 +75,48 @@ export interface CenaDeAtaque {
   /** `null`: quem olha não pode saber de onde veio. */
   de: Corpo | null;
   linhas: LinhaDeAtaque[];
+  /** A cena da arma; sem ela, o traço comum. */
+  arma?: CenaDeArma | null;
 }
 
-export interface Disparo {
-  /** Quando sai, quando chega e, se passou do alvo, quando some. */
-  t0: number; t1: number; t2: number;
+export interface Caminho {
   /** Do cano ao alvo; com quina, três pontos. */
   ida: PM[];
   /** Onde some, se passou do alvo. */
   alem: PM | null;
 }
+export interface Disparo extends Caminho {
+  /** A vez dele no ataque todo. */
+  n: number;
+  /** Quando sai, quando chega e, se passou do alvo, quando some. */
+  t0: number; t1: number; t2: number;
+  /** Arma de fogo: a bala ou cada grão do chumbo. */
+  graos?: Caminho[];
+}
 /** O arco do golpe, em volta de quem ataca. */
 export interface Arco { raio: number; abertura: number; /** Segundos até encontrar o que o recebe. */ tc: number; /** Não termina a volta: a outra arma, o escudo ou a cobertura o seguram. */ para: boolean; /** Para que lado o escudo vira. */ escudo: number }
+/** A arma na mão, do punho até onde pega. */
+export interface Bote {
+  rumo: PM; angulo: number;
+  /** Onde pega: no alvo, no escudo, na outra arma, na cobertura ou ao lado. */ pega: PM;
+  /** Aonde chega o ponto que guia a arma. */ ate: PM;
+  /** Como no arco. */ tc: number; para: boolean;
+}
 export interface LinhaMontada extends LinhaDeAtaque {
   /** A direção do golpe ao sair e ao chegar, e o lado direito de quem chega. */
   saida: PM; chegada: PM; lateral: PM;
+  /** Para onde a arma aponta: numa Rajada curta em vários, o cano quase não muda. */
+  cano: PM;
   angulo: number; distancia: number;
   tiros: Disparo[];
-  arco: Arco | null;
+  arco: Arco | null; bote: Bote | null;
 }
 export interface CenaMontada {
   cena: CenaDeAtaque; rt: number; rajada: boolean; linhas: LinhaMontada[];
+  /** `null`: o traço comum. */ arma: CenaDeArma | null;
+  /** Quando a arma começa a se preparar: 0 ou antes. */ inicio: number;
   /** Quando os corpos já pararam. */ assenta: number;
+  /** Quando o último estojo, a fumaça ou a arma cravada sumiu. */ limpo: number;
   /** Quando a última etiqueta sumiu. */ fim: number;
   /** O instante mostrado a quem pediu menos movimento. */ quieto: number;
   /** Onde o quadro para um instante. */ paradas: readonly Parada[];
@@ -94,6 +127,8 @@ export const entre = (a: PM, b: PM): number => Math.hypot(b.x - a.x, b.y - a.y);
 export const rumo = (a: PM, b: PM): PM => { const d = entre(a, b); return d > 1e-6 ? { x: (b.x - a.x) / d, y: (b.y - a.y) / d } : { x: 1, y: 0 }; };
 const direita = (u: PM): PM => ({ x: -u.y, y: u.x });
 const girar = (u: PM, a: number): PM => ({ x: u.x * Math.cos(a) - u.y * Math.sin(a), y: u.x * Math.sin(a) + u.y * Math.cos(a) });
+/** `u`, ou o mais perto dela que fica a até `folga` de `v`. */
+const semTorcer = (u: PM, v: PM, folga: number): PM => { const a = Math.atan2(v.x * u.y - v.y * u.x, v.x * u.x + v.y * u.y); return Math.abs(a) <= folga ? u : girar(v, Math.sign(a) * folga); };
 export const comprimento = (ps: readonly PM[]): number => ps.reduce((n, p, i) => (i ? n + entre(ps[i - 1], p) : 0), 0);
 
 /** O arco: inteiro, curto, ou até encontrar o que o segura. */
@@ -114,44 +149,67 @@ function arcoDe(l: LinhaDeAtaque, A: PM, D: number, fi: number): Arco {
   return livre;
 }
 
+/** Até onde vai a arma na mão: dentro do alvo, até o que a segura, ou ao lado de quem escapou. */
+function boteDe(l: LinhaDeAtaque, { chega, fundo, ponta }: NaMao, A: PM, D: number, chegada: PM, lateral: PM, rt: number): Bote {
+  const { alvo: { em: B, raio: rb }, fim, lado, cobertura } = l, para = fim === "bloqueia" || fim === "apara" || fim === "cobre", inteiro = !para && fim !== "erra";
+  const pega = fim === "erra" ? mais(B, lateral, lado * (rb + rt * 0.35)) : fim === "cobre" && cobertura ? cobertura.ponto : mais(A, chegada, Math.max(0.05, D - rb - (para ? rt * 0.3 : 0)));
+  const r = inteiro ? chegada : rumo(A, pega);
+  return { rumo: r, angulo: Math.atan2(r.y, r.x), pega, ate: inteiro ? mais(B, chegada, -(rb + rt * (fundo - 1))) : mais(pega, r, -rt * ponta), tc: chega, para };
+}
+
 /** `ateAParede`: onde o caminho entre dois pontos bate numa parede; sem parede, o segundo ponto. */
 export function montarCena(cena: CenaDeAtaque, { rt = RT, ateAParede = (_: PM, p: PM) => p }: { rt?: number; ateAParede?: (de: PM, ate: PM) => PM } = {}): CenaMontada {
-  const { golpe, de } = cena, rajada = !golpe && cena.linhas.reduce((n, l) => n + l.disparos, 0) > 1;
-  let quantos = 0;
-  const linhas = cena.linhas.map((l): LinhaMontada => {
+  const { golpe, de } = cena, arma = de ? cena.arma ?? null : null, fogo = fogoDe(arma), voo = noCaminhoDe(arma), mao = golpe ? naMaoDe(arma) : null;
+  /** De que linha é cada disparo, na ordem em que saem. */
+  const ordem = cena.linhas.flatMap((l, i) => Array.from({ length: golpe ? 1 : l.disparos }, () => i)), rajada = !golpe && ordem.length > 1;
+  // A metralhadora varre os alvos e volta ao primeiro.
+  if (arma === "metralhadora" && cena.linhas.length > 1 && cena.linhas[0].disparos > 2) ordem.push(ordem.shift()!);
+  const passo = fogo?.passo ?? (mao ? ENTRE_BOTES : golpe ? ENTRE_GOLPES : ENTRE_DISPAROS), [fixo, veloz] = fogo ? [fogo.voo, Infinity] : voo ? [voo.voo, voo.velocidade] : [CLARAO, VELOCIDADE];
+  const frente = rumo(de?.em ?? cena.linhas[0].alvo.em, cena.linhas[0].quina ?? cena.linhas[0].alvo.em);
+  const linhas = cena.linhas.map((l, qual): LinhaMontada => {
     const { alvo: { em: B, raio: rb }, fim, lado } = l, quina = golpe ? null : l.quina ?? null;
-    const A = de?.em ?? B, ra = de?.raio ?? 0, saida = rumo(A, quina ?? B), chegada = rumo(quina ?? A, B), lateral = direita(chegada);
+    const A = de?.em ?? B, ra = de?.raio ?? 0, saida = rumo(A, quina ?? B), chegada = rumo(quina ?? A, B), lateral = direita(chegada), cano = fogo ? semTorcer(frente, saida, TORTO) : saida;
     const D = Math.max(0.2, entre(A, B)), angulo = Math.atan2(chegada.y, chegada.x);
-    const arco = golpe && de ? arcoDe(l, A, D, angulo) : null, passa = fim === "erra" || fim === "esquiva";
-    const quais = golpe ? [0] : l.disparos > 1 ? Array.from({ length: l.disparos }, (_, i) => DESVIOS[i % DESVIOS.length]) : [0];
-    const tiros = quais.map((o): Disparo => {
-      const t0 = quantos++ * (golpe ? ENTRE_GOLPES : ENTRE_DISPAROS);
-      if (!de) return { t0, t1: t0 + CLARAO, t2: 0, ida: [B, B], alem: null };
-      if (arco) return { t0, t1: t0 + arco.tc, t2: 0, ida: [A, B], alem: null };
-      let p1 = fim === "acerta" ? mais(mais(B, lateral, rb * o), chegada, -rb * Math.sqrt(1 - o * o)) : mais(mais(B, lateral, rb * o), chegada, -(rb + rt * 0.5)), alem: PM | null = null;
-      if (passa) p1 = mais(B, lateral, fim === "erra" ? lado * (rb + rt * 0.5) : 0);
-      if (passa && o) p1 = mais(p1, lateral, rt * o * 0.5);
+    const bote = mao && de ? boteDe(l, mao, A, D, chegada, lateral, rt) : null, arco = golpe && de && !bote ? arcoDe(l, A, D, angulo) : null, passa = fim === "erra" || fim === "esquiva";
+    const chumbo = fogo?.chumbo ?? 1, largo = fogo ? Math.min(rb, rt) : rb;
+    /** Por onde vai o que pega `o` ao lado do centro do alvo; os grãos saem todos da mesma boca. */
+    const caminho = (o: number, boca?: PM): Caminho => {
+      let p1 = mais(mais(B, lateral, largo * o), chegada, -(fim !== "acerta" ? rb + rt * 0.5 : fogo ? rb : rb * Math.sqrt(1 - o * o))), alem: PM | null = null;
+      if (passa) p1 = mais(B, lateral, (fim === "erra" ? lado * (rb + rt * 0.5) : chumbo > 1 ? -lado * rt * 0.25 : 0) + rt * o * 0.5);
       if (fim === "cobre" && l.cobertura) p1 = o ? mais(l.cobertura.ponto, lateral, rt * o * 0.6) : l.cobertura.ponto;
       if (fim === "desvia") p1 = mais(mais(B, chegada, -(rb + rt * 1.6)), lateral, rt * o * 0.3);
       // Encostado no alvo, o cano não passa do ponto onde o tiro chega.
-      const cano = quina ? ra * 1.1 : Math.max(0, Math.min(ra * 1.1, entre(A, p1) - 0.03));
-      const p0 = mais(mais(A, saida, cano), direita(saida), rt * o * 0.2), ida = quina ? [p0, quina, p1] : [p0, p1], reta = rumo(quina ?? p0, p1);
+      const longe = ra * (fogo ? 1.05 : 1.1), frenteDaMao = quina ? longe : Math.max(0, Math.min(longe, entre(A, p1) - 0.03));
+      const p0 = boca ?? (fogo ? mais(A, cano, frenteDaMao) : mais(mais(A, saida, frenteDaMao), direita(saida), rt * o * 0.2)), reta = rumo(quina ?? p0, p1);
       if (passa) alem = ateAParede(p1, mais(p1, reta, 1.6));
       if (fim === "desvia") alem = ateAParede(p1, mais(p1, girar(reta, lado * (0.85 + o * 0.3)), 2));
-      const voa = (metros: number) => t0 + CLARAO + metros / VELOCIDADE, m = comprimento(ida);
-      return { t0, t1: voa(m), t2: alem ? voa(m + entre(p1, alem)) : 0, ida, alem };
+      return { ida: quina ? [p0, quina, p1] : [p0, p1], alem };
+    };
+    const tiros = ordem.flatMap((q, n) => (q === qual ? [n] : [])).map((n, j): Disparo => {
+      const t0 = n * passo;
+      if (!de) return { n, t0, t1: t0 + CLARAO, t2: 0, ida: [B, B], alem: null };
+      if (arco || bote) return { n, t0, t1: t0 + (bote ?? arco)!.tc, t2: 0, ida: [A, bote?.pega ?? B], alem: null };
+      const c = caminho(fogo ? (chumbo > 1 ? 0 : (acaso(n, 3) - 0.5) * 0.5) : l.disparos > 1 ? DESVIOS[j % DESVIOS.length] : 0);
+      const m = comprimento(c.ida) || 1, chega = (metros: number) => t0 + (veloz < Infinity ? fixo + metros / veloz : fixo * metros / m);
+      const graos = chumbo > 1 ? Array.from({ length: chumbo }, (_, p) => caminho((p - (chumbo - 1) / 2) / chumbo * fogo!.abre, c.ida[0])) : [c];
+      return { n, t0, t1: chega(m), t2: c.alem ? chega(m + entre(c.ida[c.ida.length - 1], c.alem)) : 0, ...c, ...(fogo ? { graos } : {}) };
     });
     // Cada disparo da Rajada chega aonde o alvo já foi empurrado pelos anteriores.
-    if (fim === "acerta" && de && !golpe && !l.parado) tiros.forEach((h, i) => {
+    if (fim === "acerta" && de && !golpe && !fogo && !l.parado) tiros.forEach((h, i) => {
       let d = 0;
       for (let j = 0; j < i; j++) d += rt * (rajada ? 0.5 : 0.82) * mola(h.t1 - tiros[j].t1, 3.1, 9.5);
       if (d) h.ida = [...h.ida.slice(0, -1), mais(h.ida[h.ida.length - 1], chegada, d)];
     });
-    return { ...l, quina, saida, chegada, lateral, angulo, distancia: D, tiros, arco };
+    return { ...l, quina, saida, chegada, lateral, cano, angulo, distancia: D, tiros, arco, bote };
   });
-  const ultimo = Math.max(...linhas.flatMap((l) => l.tiros.map((h) => h.t1))), assenta = ultimo + 0.65, primeiro = linhas[0].tiros[0].t1;
-  const fim = Math.max(assenta, ...linhas.filter((l) => l.rotulo).map((l) => l.tiros[0].t1 + ETIQUETA_FICA + ETIQUETA_SOME));
-  return { cena, rt, rajada, linhas, assenta, fim, quieto: golpe ? 0.12 : Math.max(0.16, primeiro + 0.055), paradas: [] };
+  const [l1] = linhas, primeiro = l1.tiros[0].t1, cheio = l1.fim === "acerta", assenta = Math.max(...linhas.flatMap((l) => pancadas(arma, l))) + 0.65;
+  // Antes do golpe: a arma se arma, o braço vai, a mira aparece, e quem não foi atingido já reage.
+  const antes = mao ? mao.inicio : voo?.arremesso ? -BRACO : fogo?.mira ? -0.42 : 0, inicio = propria(arma) ? Math.min(0, ...linhas.flatMap(({ fim, tiros: [h] }) => [h.t0 + antes, ...(fim === "acerta" ? [] : [h.t1 - ANTECIPA])])) : 0;
+  const sobra = (l: LinhaMontada) => fogo ? 1 : l.fim === "acerta" || l.fim === "cobre" ? voo?.crava ?? (l.fim === "acerta" ? mao?.sobra : 0) ?? 0 : 0;
+  const limpo = Math.max(assenta, ...linhas.flatMap((l) => l.tiros.map((h) => h.t0 + sobra(l))));
+  const fim = Math.max(limpo, ...linhas.filter((l) => l.rotulo).map((l) => l.tiros[0].t1 + ETIQUETA_FICA + ETIQUETA_SOME));
+  const quieto = fogo || mao ? (cheio ? (fogo ?? mao)!.quieto : primeiro + 0.05) : voo && !rajada ? primeiro + (cheio ? voo.quieto : 0.05) : golpe ? 0.12 : Math.max(0.16, primeiro + 0.055);
+  return { cena, arma, rt, rajada, linhas, inicio, assenta, limpo, fim, quieto, paradas: [] };
 }
 
 // ── Os corpos ───────────────────────────────────────────────────────
@@ -159,24 +217,53 @@ export function montarCena(cena: CenaDeAtaque, { rt = RT, ateAParede = (_: PM, p
 /** Quanto o corpo saiu do lugar (m), encolheu, corou e o aro acendeu. */
 export interface Pose { dx: number; dy: number; esc: number; tinta: number; anel: number; tom: "ruim" | "bom" }
 
+/** Em quanto tempo o braço vai, antes de a arma arremessada sair da mão, e quanto ele avança. */
+const BRACO = 0.07, ARREMESSO = 0.34;
+/** O traço comum e o arco não têm preparo. */
+const propria = (arma: CenaDeArma | null): boolean => !!arma && arma !== "corte";
+/** Quando cada golpe empurra o alvo: a motosserra só solta depois de morder. */
+const pancadas = (arma: CenaDeArma | null, l: LinhaMontada): number[] => l.tiros.map((h) => h.t1 + (arma === "motosserra" && l.fim === "acerta" ? MORDE : 0));
+/** A motosserra encostada: quanto ela sacode o alvo (m) e quanto ele cora. */
+export function mordida(m: CenaMontada, l: LinhaMontada, s: number): { treme: PM; tinta: number } | null {
+  const [{ t0, t1 }] = l.tiros, q = Math.floor((s - t0) / 0.035);
+  return m.arma === "motosserra" && l.fim === "acerta" && s > t1 && s < t1 + MORDE ? { treme: { x: (acaso(q, 1) - 0.5) * 3 / 64, y: (acaso(q, 2) - 0.5) * 3 / 64 }, tinta: 0.25 + 0.15 * acaso(q, 3) } : null;
+}
+
 /** Quem bate avança e volta; se a arma é parada, é jogado para trás. */
-const avanco = (q: number, { tc, para }: Arco): number => {
+const avanco = (q: number, { tc, para }: Pick<Arco, "tc" | "para">): number => {
   if (q <= 0) return 0;
   const z = q - tc;
   return para ? (z < 0 ? 0.34 * sai(q / tc) : 0.34 * Math.exp(-38 * z) - 0.42 * (Math.exp(-7.5 * z) - Math.exp(-38 * z))) : 0.62 * (q < VARRE ? sai(q / 0.075) : 1 - sv((q - VARRE) / 0.2));
 };
 
+/** Quanto quem ataca sai do lugar, para onde a arma aponta e em raios de token médio: golpeia, arremessa ou leva o coice. */
+export function deQuemAtaca({ arma, rajada }: CenaMontada, { arco, bote, fim, tiros }: LinhaMontada, s: number): number {
+  const q = s - tiros[0].t0, mao = naMaoDe(arma), fogo = fogoDe(arma), voo = noCaminhoDe(arma);
+  if (arco) return avanco(q, arco);
+  if (bote && mao) {
+    const [recua, desde, em] = mao.impulso, [vaiAte, sobe, fica, volta] = mao.avanco, serra = arma === "motosserra";
+    if (q < 0) return -recua * sv((q + desde) / em);
+    return (bote.para ? avanco(q, bote) : vaiAte * vai(q, sobe, serra && fim !== "acerta" ? 0.15 : fica, volta)) - (serra && !bote.para ? 0 : recua * Math.exp(-40 * q));
+  }
+  if (voo?.arremesso) return ARREMESSO * Math.max(...tiros.map((h) => vai(s - h.t0 + BRACO, BRACO, 0.1, 0.22)));
+  const [forca, freq, freio] = fogo ? [fogo.coice * (rajada && !fogo.rajada ? NA_RAJADA.coice : 1), 5, 14] : [voo ? voo.coice : rajada ? 0.32 : 0.46, 5.2, 15];
+  return -tiros.reduce((n, h) => n + forca * mola(s - h.t0, freq, freio), 0);
+}
+
 /** Quanto o alvo sai do lugar: na direção do golpe e para o lado, em raios de token médio. */
-function reacao(l: LinhaMontada, s: number, rajada: boolean): [number, number] {
-  const { fim, lado, tiros, arco } = l, { t0, t1 } = tiros[0], z = s - t1, ultimo = tiros[tiros.length - 1].t1, ini = Math.max(t0, t1 - ANTECIPA), q = s - ini;
-  if (fim === "acerta") return [tiros.reduce((d, h) => d + (rajada ? 0.5 : 0.82) * mola(s - h.t1, 3.1, 9.5), 0), 0];
+function reacao({ arma, rajada }: CenaMontada, l: LinhaMontada, s: number): [number, number] {
+  const { fim, lado, tiros, arco, bote } = l, { t0, t1 } = tiros[0], z = s - t1, ultimo = tiros[tiros.length - 1].t1, ini = propria(arma) ? t1 - ANTECIPA : Math.max(t0, t1 - ANTECIPA), q = s - ini, fogo = fogoDe(arma);
+  if (fim === "acerta") {
+    const forca = fogo ? 0.82 * fogo.forca * (rajada && !fogo.rajada ? NA_RAJADA.empurra : 1) : rajada ? 0.5 : 0.82 * (naMaoDe(arma)?.forca ?? 1);
+    return [pancadas(arma, l).reduce((d, t) => d + forca * mola(s - t, 3.1, 9.5), 0), 0];
+  }
   if (q <= 0) return [0, 0];
   if (fim === "bloqueia") return [z < 0 ? -0.2 * sai(q / 0.085) : -0.2 * Math.exp(-11 * z) * Math.cos(T2 * 3.6 * z), 0];
   if (fim === "apara") return [z < 0 ? -0.16 * sai(q / (t1 - ini)) : -0.16 * Math.exp(-11 * z) * Math.cos(T2 * 3.6 * z), 0];
   if (fim === "esquiva") {
     const v = vai(q, 0.085, Math.max(0.2, ultimo + 0.06 - ini), 0.26);
     // Do golpe se foge recuando; do tiro, só saindo da frente.
-    return arco ? [0.95 * v, lado * 0.6 * v] : [0, lado * 1.2 * v];
+    return arco || bote ? [0.95 * v, lado * 0.6 * v] : [0, lado * 1.2 * v];
   }
   if (fim === "erra") { const v = 0.18 * vai(q, 0.07, ultimo + 0.06 - ini, 0.24); return arco ? [v, 0] : [0, -lado * v]; }
   return [0, 0];
@@ -184,13 +271,15 @@ function reacao(l: LinhaMontada, s: number, rajada: boolean): [number, number] {
 
 /** Os corpos e os objetos no instante `s`: quem não está no resultado não se mexe. */
 export function posesDaCena(m: CenaMontada, s: number): { corpos: Map<string, Pose>; objetos: Map<string, PM> } {
-  const { cena: { de }, rt, rajada, linhas } = m, corpos = new Map<string, Pose>(), objetos = new Map<string, PM>();
+  const { cena: { de }, arma, rt, rajada, linhas } = m, corpos = new Map<string, Pose>(), objetos = new Map<string, PM>();
   const mexer = (id: string): Pose => { let p = corpos.get(id); if (!p) corpos.set(id, p = { dx: 0, dy: 0, esc: 1, tinta: 0, anel: 0, tom: "bom" }); return p; };
-  if (s <= 0) return { corpos, objetos };
-  for (const l of linhas) {
+  if (s <= m.inicio) return { corpos, objetos };
+  // Em dois alvos, o braço do arremesso vai para o meio deles, e não duas vezes mais longe.
+  const passos = linhas.map((l) => (de ? deQuemAtaca(m, l, s) : 0)), junto = noCaminhoDe(arma)?.arremesso ? ARREMESSO / Math.max(ARREMESSO, passos.reduce((a, b) => a + b, 0)) : 1;
+  for (const [i, l] of linhas.entries()) {
     if (de) {
-      const p = mexer(de.id), d = l.arco ? rt * avanco(s - l.tiros[0].t0, l.arco) : -l.tiros.reduce((n, h) => n + rt * (rajada ? 0.32 : 0.46) * mola(s - h.t0, 5.2, 15), 0);
-      p.dx += l.saida.x * d; p.dy += l.saida.y * d;
+      const p = mexer(de.id), d = rt * passos[i] * junto;
+      p.dx += l.cano.x * d; p.dy += l.cano.y * d;
     }
     if (l.cobertura?.objeto && l.fim === "cobre" && de) {
       const d = l.tiros.reduce((n, h) => n + 0.13 * (rajada ? 0.6 : 1) * mola(s - h.t1, 3.4, 10), 0), o = objetos.get(l.cobertura.objeto) ?? { x: 0, y: 0 };
@@ -200,12 +289,13 @@ export function posesDaCena(m: CenaMontada, s: number): { corpos: Map<string, Po
     const p = mexer(l.alvo.id);
     // Sem mostrar quem atacou, o corpo não entrega a direção.
     if (de) {
-      const [d, x] = reacao(l, s, rajada);
+      const [d, x] = reacao(m, l, s), morde = mordida(m, l, s);
       p.dx += rt * (l.chegada.x * d + l.lateral.x * x); p.dy += rt * (l.chegada.y * d + l.lateral.y * x);
+      if (morde) { p.dx += rt * l.chegada.x * 0.12 + morde.treme.x; p.dy += rt * l.chegada.y * 0.12 + morde.treme.y; p.anel = 1; p.tom = "ruim"; p.tinta = morde.tinta; continue; }
     }
     const acertou = l.fim === "acerta";
-    if (acertou || l.fim === "apara" || (!de && l.fim === "bloqueia")) for (const h of l.tiros) {
-      const sh = s - h.t1;
+    if (acertou || l.fim === "apara" || (!de && l.fim === "bloqueia")) for (const t of pancadas(arma, l)) {
+      const sh = s - t;
       if (sh < 0) continue;
       const a = 1 - sh / 0.3;
       if (a > p.anel) { p.anel = a; p.tom = acertou ? "ruim" : "bom"; }

@@ -12,7 +12,7 @@ import type { Efeito } from "../combate/efeitos";
 import { reacoesRestantes, type EstadoTrilha } from "../combate/modelo";
 import { armaDoArsenal } from "../combate/noAtaque";
 import { trilhaDeJson } from "../combate/serializacao";
-import { defesasPossiveis, type Lutador, type OpcaoDeDefesa } from "../combate/troca";
+import { defesasPossiveis, type ArmaUsada, type Lutador, type OpcaoDeDefesa } from "../combate/troca";
 import type { P } from "../painel/acoes/ataqueComum";
 import { exigirAcessoPainel } from "../painel/acoes/comum";
 import { tokensDaCena, type LinhaToken } from "./combateServidor";
@@ -37,6 +37,9 @@ export const modelo = async (slug: string): Promise<ItemContent | null> => {
   const d = await getItem(slug);
   return d ? normalizeItemContent(d.payload as P) : null;
 };
+/** O que o registro guarda da arma. Sem modo escolhido, vale o primeiro dela. */
+export const armaUsada = (i: ItemContent, modo?: string | null): ArmaUsada =>
+  ({ slug: i.slug, subtipo: i.subtipo ?? null, modo: (i.modosAtaque?.find((m) => m.id === modo) ?? i.modosAtaque?.[0])?.id ?? null, propriedades: i.propertySlugs });
 export const trilhaDaCena = async (sceneId: string): Promise<EstadoTrilha | null> => trilhaDeJson((await carregarTrilha(sceneId))?.estado);
 
 /** Muda a ficha sobre a versão de agora. */
@@ -70,10 +73,11 @@ export async function comQueSeDefende(campaignId: string, characterId: string | 
   const naMao = new Set(usados.filter((i) => i.estado === "empunhado").map((i) => i.itemSlug));
   const { escudo } = getEquippedDefenseProfile(c, itens), pd = escudo?.pdAtual ?? 0;
   const materia = corpo?.feito ?? null, escudoDeMateria = materia?.escolha === 6 && (materia.pd ?? 0) > 0;
+  const deAparar = itens.find((i) => naMao.has(i.slug) && i.propertySlugs.includes("aparar"));
   return { escudo: pd < 1 ? (escudoDeMateria ? 1 : 0) : /pesad/i.test(escudo!.item.subtipo ?? "") ? 2 : 1, opcoes: comEstado(defesasPossiveis({
     corpo: Math.trunc(c.atributos.corpo ?? 0), reflexos: Math.trunc(c.pericias.reflexos ?? 0), luta: Math.trunc(c.pericias.luta ?? 0),
     pdDoEscudo: pd,
-    armaDeAparar: itens.some((i) => naMao.has(i.slug) && i.propertySlugs.includes("aparar")) || !!armaDoArsenal(materia)?.aparar, incapaz,
+    armaDeAparar: !!deAparar || !!armaDoArsenal(materia)?.aparar, aparaCom: deAparar ? armaUsada(deAparar) : null, incapaz,
   }, corpoACorpo), corpo) };
 }
 export const estaIncapaz = (t: LinhaToken | undefined, trilha: EstadoTrilha | null) =>
