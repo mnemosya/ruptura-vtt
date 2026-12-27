@@ -29,7 +29,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type ConsoleMessage, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
-import { garantirAlcancavel } from "../../scripts/dev/painelDaSessao";
+import { expandirPainelDaSessao, garantirAlcancavel } from "../../scripts/dev/painelDaSessao";
 
 import { personagemV12 } from "../fixtures/personagemV12";
 loadDotenv({ path: ".env.local" });
@@ -183,6 +183,7 @@ async function main() {
 
   try {
     await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
+    await expandirPainelDaSessao(page);
     await page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 20000 });
 
     // ── J — abrir não pula, reabrir não recarrega ──────────────────

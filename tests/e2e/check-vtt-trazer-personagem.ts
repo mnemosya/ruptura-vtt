@@ -19,6 +19,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
+import { expandirPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 import { limparCampanhasDeTeste } from "../../scripts/dev/limparCampanhaDeTeste";
 import { personagemV12 } from "../fixtures/personagemV12";
 
@@ -118,6 +119,7 @@ async function main() {
 
   try {
     await page.goto(`${BASE_URL}/mesas/${destino}`, { waitUntil: "networkidle", timeout: 120000 });
+    await expandirPainelDaSessao(page);
     await page.waitForSelector('[data-testid="painel-aba-personagens"]', { timeout: 30000 });
     // A cortina de entrada fica por cima até a mesa carregar.
     await page.waitForSelector('[data-testid="cortina-da-mesa"]', { state: "detached", timeout: 30000 });

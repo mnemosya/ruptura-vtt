@@ -14,6 +14,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
+import { expandirPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 import { personagemV12 } from "../fixtures/personagemV12";
 
 loadDotenv({ path: ".env.local" });
@@ -90,6 +91,7 @@ async function limpar() {
 }
 
 async function abrirAba(page: Page) {
+  await expandirPainelDaSessao(page);
   await page.locator('[data-testid="painel-aba-arquivo"]').click();
   await page.waitForSelector('[data-testid="painel-tabpanel-arquivo"]:not([hidden]) [data-testid="arquivo-item"]', { timeout: 20000 });
 }
@@ -136,7 +138,7 @@ async function main() {
       fechar.push(fn);
       await pn.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
       await pn.waitForSelector(".rv-ferramentas", { timeout: 30000 });
-      await pn.waitForSelector('[data-testid="painel-aba-chat"]', { timeout: 20000 });
+      await expandirPainelDaSessao(pn);
       await pn.waitForSelector('[data-testid="cortina-da-mesa"]', { state: "detached", timeout: 60000 }).catch(() => undefined);
       await abrirAba(pn);
       const nomes = (await pn.locator('[data-testid="arquivo-item"] .arq-nome').allTextContents()).map((n) => n.trim().toLowerCase());
@@ -200,6 +202,7 @@ async function main() {
 
     // 1. Aba com selo de novos; a lista só tem o que ela lê, sem Sessões.
     {
+      await expandirPainelDaSessao(pj);
       const selo = await pj.waitForSelector('[data-testid="painel-aba-arquivo-novos"]', { timeout: 20000 }).then((e) => e.textContent()).catch(() => null);
       await abrirAba(pj);
       const nomes = await pj.locator('[data-testid="arquivo-item"] .arq-nome').allTextContents();

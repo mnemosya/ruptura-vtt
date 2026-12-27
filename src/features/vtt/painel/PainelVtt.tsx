@@ -118,6 +118,7 @@ export function PainelVtt({
   tokenDoPersonagem,
   imagens,
   onAbaVisivel,
+  abertoRef,
   fixtureVisual,
 }: {
   campaignId: string;
@@ -145,6 +146,12 @@ export function PainelVtt({
   /** Avisa qual aba está à vista (`null` com o painel recolhido) — o mapa entra em edição de imagem com a aba Imagens. */
   onAbaVisivel?: (aba: AbaId | null) => void;
   /**
+   * Se o painel está aberto NESTA visita à mesa. Quem guarda é a mesa: ela
+   * começa recolhida toda vez, e trocar de cena remonta o painel sem mexer
+   * nele. Sem a ref (galeria de `/dev`), vale a preferência salva.
+   */
+  abertoRef?: React.RefObject<boolean>;
+  /**
    * Dados prontos de cada aba, só para a galeria visual em
    * `/dev/estilos` — nunca usado pela mesa real.
    *
@@ -169,13 +176,16 @@ export function PainelVtt({
   // `localStorage`, e ler no primeiro render do cliente divergiria do
   // HTML do servidor). Nascem no padrão e são hidratadas num efeito —
   // mesma solução do `sessionMountId` do provider.
-  const [prefs, setPrefs] = useState<PreferenciasPainel>(PREFERENCIAS_PAINEL_PADRAO);
+  const [prefs, setPrefs] = useState<PreferenciasPainel>(() => (
+    abertoRef ? { ...PREFERENCIAS_PAINEL_PADRAO, aberto: abertoRef.current } : PREFERENCIAS_PAINEL_PADRAO));
   const [chaveHidratada, setChaveHidratada] = useState<string | null>(null);
   const hidratado = chaveHidratada === chave;
   useEffect(() => {
-    setPrefs(carregarPreferenciasPainel(chave));
+    const salvas = carregarPreferenciasPainel(chave);
+    setPrefs(abertoRef ? { ...salvas, aberto: abertoRef.current } : salvas);
     setChaveHidratada(chave);
-  }, [chave]);
+  }, [chave, abertoRef]);
+  useEffect(() => { if (abertoRef) abertoRef.current = prefs.aberto; }, [abertoRef, prefs.aberto]);
 
   const atualizarPrefs = useCallback(
     (parcial: Partial<PreferenciasPainel>) => {

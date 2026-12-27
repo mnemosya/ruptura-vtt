@@ -18,7 +18,7 @@ import { LARGURA_PADRAO, ehAbaId, limitarLarguraPainel, type AbaId } from "./tip
 export interface PreferenciasPainel {
   /** Última aba escolhida. Vale mesmo com o painel recolhido — reabrir volta pra ela. */
   aba: AbaId;
-  /** `false` = faixa de ícones só. */
+  /** `false` = só o botão de expandir. Na mesa não vale na entrada: ela sempre abre recolhida (`abertoRef` em `PainelVtt`). */
   aberto: boolean;
   /** Largura do painel aberto, já dentro dos limites de `limitarLarguraPainel`. */
   largura: number;

@@ -14,6 +14,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
+import { expandirPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 
 import { personagemV12 } from "../fixtures/personagemV12";
 loadDotenv({ path: ".env.local" });
@@ -303,6 +304,7 @@ async function main() {
       // No VTT, com o personagem em cena: a ação aparece e funciona.
       await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
       await page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 20000 });
+      await expandirPainelDaSessao(page);
       await page.locator('[data-testid="painel-aba-personagens"]').click();
       await page.locator('[data-testid="painel-personagens-linha"]').first().click();
       await page.waitForSelector('[data-testid="console-window"]', { timeout: 60000 });

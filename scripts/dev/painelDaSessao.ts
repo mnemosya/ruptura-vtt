@@ -67,6 +67,15 @@ export async function recolherPainelDaSessao(
   );
 }
 
+/** A mesa abre com o painel recolhido: quem vai usar uma aba abre antes. */
+export async function expandirPainelDaSessao(page: Page): Promise<void> {
+  await page.locator('[data-testid="painel-vtt"][data-hidratado="true"]').waitFor({ timeout: 60000 });
+  const expandir = page.locator('[data-testid="painel-expandir"]');
+  if ((await expandir.count()) === 0) return; // já aberto
+  await expandir.click();
+  await page.locator('[data-testid="painel-recolher"]').waitFor({ timeout: 5000 });
+}
+
 /**
  * O que está sob um ponto, na linguagem do VTT. Usado para acusar a
  * causa certa quando um gesto não surte efeito, em vez de deixar o

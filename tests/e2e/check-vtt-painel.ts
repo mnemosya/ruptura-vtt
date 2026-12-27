@@ -73,6 +73,7 @@ import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type BrowserContext, type ConsoleMessage, type Locator, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
+import { expandirPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 
 import { personagemV12 } from "../fixtures/personagemV12";
 loadDotenv({ path: ".env.local" });
@@ -258,6 +259,7 @@ async function limpar() {
 /** Abre a Mesa e espera o painel existir. */
 async function abrirMesa(page: Page, id = campaignId) {
   await page.goto(`${BASE_URL}/mesas/${id}`, { waitUntil: "networkidle" });
+  await expandirPainelDaSessao(page);
   await page.waitForSelector('[data-testid="painel-vtt"]', { timeout: 20000 });
 }
 

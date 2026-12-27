@@ -737,6 +737,8 @@ export function VttClient({
   const [carregandoCena, setCarregandoCena] = useState(true);
   const [cenaVisivelId, setCenaVisivelId] = useState<string | null>(null);
   const [erroCena, setErroCena] = useState<string | null>(null);
+  /** O painel nasce recolhido a cada visita e atravessa a troca de cena como estava. */
+  const painelAbertoRef = useRef(false);
   const [usuarioId, setUsuarioId] = useState<string | null>(null);
   const [usuarioResolvido, setUsuarioResolvido] = useState(false);
   const [historico, setHistorico] = useState<EstadoHistorico>(HISTORICO_VAZIO);
@@ -8989,6 +8991,7 @@ export function VttClient({
         onFocarToken={focarTokenPeloPainel}
         tokenDoPersonagem={tokenDoPersonagem}
         onAbaVisivel={setAbaPainel}
+        abertoRef={painelAbertoRef}
         imagens={{
           biblioteca: imgs.biblioteca,
           carregando: imgs.carregandoBiblioteca,
