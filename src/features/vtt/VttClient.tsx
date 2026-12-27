@@ -179,9 +179,8 @@ import { ALCANCE_CAMERA_M, CONE_CAMERA, metrosAteOPonto, naCamera, type OlharDaT
 import { useTramaNaMesa } from "./shell/trama/useTramaNaMesa";
 import { useConsoleDaMesa } from "@/features/campanhas/sessao/ConsoleDaMesa";
 import { BootPanel } from "@/components/layout/boundaries/BootPanel";
-import { CortinaDaMesa } from "@/features/campanhas/global/CortinaDaMesa";
-import type { Campaign } from "@/lib/table";
-import { capaDaCampanha, nomeDaRegiao } from "@/features/campanhas/global/parts";
+import { useAvisarCortina } from "@/features/campanhas/global/EntradaNaMesa";
+import { imagensDoMapaProntas } from "./mapa/imagensDoMapa";
 import { AvisoSincronizacao } from "./shell/AvisoSincronizacao";
 import { MenuDaMesa, posicaoAoLadoDe, type PosicaoMenuMesa } from "./shell/MenuDaMesa";
 import { readSelectedTokenHudAction } from "./acoes/hudActions";
@@ -389,13 +388,10 @@ const contornoNaTela = (partes: readonly (readonly { x: number; y: number }[])[]
 export function VttClient({
   campaignId,
   papel,
-  campanha = null,
   cenaInicial = null,
 }: {
   campaignId: string;
   papel: "narrator" | "player";
-  /** O que a cortina de entrada mostra enquanto a cena carrega (nome, região, capa). */
-  campanha?: Pick<Campaign, "id" | "name" | "regiao" | "cover_path"> | null;
   /** A cena de entrada, que o servidor começou a ler junto com a página. */
   cenaInicial?: Promise<LeituraDeCena> | null;
 }) {
@@ -7667,9 +7663,11 @@ export function VttClient({
     let assinaturaAnterior = "";
     let quadrosEstaveis = 0;
     let revelado = false;
+    let desmontou = false;
+    let imagens: "falta" | "esperando" | "prontas" = "falta";
     const verificarEnquadramento = () => {
       quadroRevelar = 0;
-      if (revelado || !usuarioResolvido || painel.dataset.hidratado !== "true") return;
+      if (revelado || imagens === "esperando" || !usuarioResolvido || painel.dataset.hidratado !== "true") return;
       const grupo = svg.querySelector<SVGGElement>("[data-camera-grupo]");
       const { zoom: zoomAtual, pan: panAtual } = zoomPanRef.current;
       const transformEsperado = `translate(${panAtual.x} ${panAtual.y}) scale(${zoomAtual})`;
@@ -7679,7 +7677,14 @@ export function VttClient({
       quadrosEstaveis = assinatura === assinaturaAnterior && grupo?.getAttribute("transform") === transformEsperado
         ? quadrosEstaveis + 1 : 0;
       assinaturaAnterior = assinatura;
-      if (quadrosEstaveis >= 2) {
+      if (quadrosEstaveis >= 2 && imagens === "falta") {
+        // Volta a conferir depois: o painel pode ter mudado de largura na espera.
+        imagens = "esperando";
+        void imagensDoMapaProntas(svg).then(() => {
+          imagens = "prontas";
+          if (!desmontou && !quadroRevelar) quadroRevelar = requestAnimationFrame(verificarEnquadramento);
+        });
+      } else if (quadrosEstaveis >= 2) {
         revelado = true;
         setCenaVisivelId(cenaIdCamera);
       } else {
@@ -7710,7 +7715,7 @@ export function VttClient({
     const mudancas = new MutationObserver(agendar);
     mudancas.observe(painel, { attributes: true, attributeFilter: ["data-aberto", "data-drawer", "data-hidratado", "style"] });
     agendar();
-    return () => { if (quadro) cancelAnimationFrame(quadro); if (quadroRevelar) cancelAnimationFrame(quadroRevelar); observador.disconnect(); mudancas.disconnect(); };
+    return () => { desmontou = true; if (quadro) cancelAnimationFrame(quadro); if (quadroRevelar) cancelAnimationFrame(quadroRevelar); observador.disconnect(); mudancas.disconnect(); };
   }, [cenaIdCamera, carregandoCena, usuarioResolvido, marcarZoomPan]);
 
   /** Terminar a linha de luz que está sendo traçada: vira um foco. */
@@ -7857,15 +7862,11 @@ export function VttClient({
     setPan(novo);
   }, [marcarZoomPan]);
 
-  if (carregandoCena && campanha) {
-    /* A cortina da V1 continua daqui: Minhas Campanhas abriu a mesma
-       cortina antes de navegar, e ela só some quando a cena chega. O
-       loading antigo (o "Terminal da Mesa", abaixo) fica para quando a
-       página não manda a campanha. */
-    return (
-      <CortinaDaMesa continuacao nome={campanha.name} papel={papel} regiao={nomeDaRegiao(campanha)} capa={capaDaCampanha(campanha)} />
-    );
-  }
+  // A cortina de entrada mora fora daqui (`EntradaNaMesa.tsx`): a mesa só
+  // diz quando pode ser vista, e ela não remonta no meio da carga.
+  const temCortina = useAvisarCortina(!carregandoCena && (erroCena !== null || cenaVisivelId === cenaIdCamera));
+
+  if (carregandoCena && temCortina) return <div className="rv-mesa rv-mesa--carregando" />;
   if (carregandoCena) {
     /* O mesmo componente de carga do resto do produto (`BootPanel`),
        usando aqui a variante terminal exclusiva da campanha. A mesa
@@ -9015,11 +9016,9 @@ export function VttClient({
         }}
       />
 
-      {cenaVisivelId !== cenaIdCamera && (
+      {!temCortina && cenaVisivelId !== cenaIdCamera && (
         <div className="rv-mesa-enquadramento mo-scope">
-          {campanha
-            ? <CortinaDaMesa continuacao nome={campanha.name} papel={papel} regiao={nomeDaRegiao(campanha)} capa={capaDaCampanha(campanha)} />
-            : <div className="mo-boot-stage mo-boot-stage--campaign" role="status" aria-label="Preparando mapa"><BootPanel label="Preparando mapa" variante="campaign-terminal" /></div>}
+          <div className="mo-boot-stage mo-boot-stage--campaign" role="status" aria-label="Preparando mapa"><BootPanel label="Preparando mapa" variante="campaign-terminal" /></div>
         </div>
       )}
 

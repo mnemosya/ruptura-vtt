@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, SearchX } from "lucide-react";
+import { SemCortina } from "@/features/campanhas/global/EntradaNaMesa";
 import "@/features/vtt/vtt.css";
 
 /**
@@ -16,6 +17,7 @@ import "@/features/vtt/vtt.css";
 export default function CampaignNotFound() {
   return (
     <div className="rv-mesa rv-mesa--erro">
+      <SemCortina />
       <section className="rv-erro-mesa rv-erro-mesa--aviso" aria-labelledby="rv-erro-mesa-titulo">
         <header className="rv-erro-mesa__cab">
           <SearchX className="rv-erro-mesa__icone" size={16} strokeWidth={2} aria-hidden />

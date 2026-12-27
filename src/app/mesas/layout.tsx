@@ -1,12 +1,13 @@
 /**
- * Layout compartilhado de TUDO sob /mesas — hoje só existe para expor
- * o slot paralelo `@modal`.
+ * Layout compartilhado de TUDO sob /mesas: expõe o slot paralelo
+ * `@modal` e segura a cortina de entrada na mesa, que precisa atravessar
+ * a navegação de Minhas Campanhas para a campanha sem desmontar
+ * (`EntradaNaMesa.tsx`).
  *
  * `/mesas/personagens` e `/mesas/[campaignId]/personagens` continuam
  * cada uma renderizando seu próprio `<GlobalShell>` (nada muda aí);
- * este layout só embrulha `{children}` sem alterar nada visualmente —
- * a única razão de existir é dar um ancestral comum para o slot
- * `@modal`, que a rota interceptada `@modal/(...)ficha` usa para abrir
+ * este layout só embrulha `{children}` sem alterar nada visualmente.
+ * Ele é o ancestral comum do slot `@modal`, que a rota interceptada `@modal/(...)ficha` usa para abrir
  * o Console do Personagem por CIMA da página atual (Personagens, por
  * exemplo) em vez de navegar para /ficha e substituí-la.
  *
@@ -14,6 +15,8 @@
  * "entrou" no modal (toda navegação normal dentro de /mesas), o slot
  * simplesmente não renderiza nada.
  */
+
+import { ProvedorEntradaNaMesa } from "@/features/campanhas/global/EntradaNaMesa";
 
 export default function MesasLayout({
   children,
@@ -23,9 +26,9 @@ export default function MesasLayout({
   modal: React.ReactNode;
 }) {
   return (
-    <>
+    <ProvedorEntradaNaMesa>
       {children}
       {modal}
-    </>
+    </ProvedorEntradaNaMesa>
   );
 }

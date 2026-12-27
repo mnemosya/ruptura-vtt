@@ -28,6 +28,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, RotateCw, TriangleAlert } from "lucide-react";
+import { SemCortina } from "@/features/campanhas/global/EntradaNaMesa";
 import { logError } from "@/lib/logger";
 import { eErroDeChunk } from "@/components/layout/boundaries/erroDeChunk";
 
@@ -41,6 +42,7 @@ export default function VttError({ error, reset }: { error: Error & { digest?: s
 
   return (
     <div className="rv-mesa rv-mesa--erro" role="alert">
+      <SemCortina />
       <section className="rv-erro-mesa" aria-labelledby="rv-erro-mesa-titulo">
         <header className="rv-erro-mesa__cab">
           <TriangleAlert className="rv-erro-mesa__icone" size={16} strokeWidth={2} aria-hidden />

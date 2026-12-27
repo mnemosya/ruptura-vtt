@@ -573,6 +573,8 @@ html:has(.v1.ra-root) { scrollbar-gutter: stable; background: #06121c; }
    Sem o prefixo `.v1` porque o VTT também usa, e lá não há `.v1` acima. */
 .v1-entrada-raiz { display: contents; }
 .v1 .v1-entrada { position: fixed; inset: 0; z-index: 300; overflow: hidden; background: var(--v1-abismo); }
+/* Casada com `SAIDA_MS` em EntradaNaMesa.tsx. */
+.v1 .v1-entrada--saindo { opacity: 0; pointer-events: none; transition: opacity .28s ease-out; }
 .v1 .v1-entrada-arte { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0.5; }
 .v1 .v1-entrada--continua .v1-entrada-arte { transform: scale(1.06); }
 .v1 .v1-entrada-arte { transition: opacity .6s ease; }

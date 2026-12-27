@@ -38,7 +38,7 @@ import { AvatarUsuario } from "@/components/ui/AvatarUsuario";
 import { ConvitesModal } from "./global/ConvitesModal";
 import { EnvioImagem, type RecorteEnvio } from "@/features/ficha/console/EnvioImagem";
 import { prepararRecorte } from "@/lib/vtt/imagePreparation";
-import { CortinaDaMesa } from "./global/CortinaDaMesa";
+import { useEntrarNaMesa } from "./global/EntradaNaMesa";
 import { useCamada } from "@/hooks/camadas";
 import { ehEnter } from "@/components/ui/teclado";
 import { dataHoraDaMesa } from "@/lib/datas";
@@ -140,7 +140,7 @@ export default function MesasDashboardClient({
   const [destaqueId, setDestaqueId] = useState<string | null>(() => destaquePadrao(campanhasIniciais));
   /** Cresce a cada filtro/busca: os cards entram de novo em cascata. */
   const [lista, setLista] = useState(0);
-  const [entrando, setEntrando] = useState<CampaignCardData | null>(null);
+  const { entrando, abrirCortina } = useEntrarNaMesa();
   const buscaRef = useRef<HTMLInputElement | null>(null);
 
   /**
@@ -240,9 +240,9 @@ export default function MesasDashboardClient({
   }, [destaqueId]);
 
   const entrar = useCallback((data: CampaignCardData) => {
-    setEntrando(data);
+    abrirCortina?.({ campanha: data.campaign, papel: data.role });
     router.push(`/mesas/${data.campaign.id}`);
-  }, [router]);
+  }, [router, abrirCortina]);
 
   // Atalhos da V1: "/" foca a busca, Enter entra na mesa em destaque, ← → trocam o destaque.
   useEffect(() => {
@@ -268,7 +268,7 @@ export default function MesasDashboardClient({
   function handleCreated(data: CampaignCardData) {
     setCreateOpen(false);
     pushToast("success", `Campanha "${data.campaign.name}" criada.`);
-    router.push(`/mesas/${data.campaign.id}`);
+    entrar(data);
   }
 
   const mudarFiltro = (f: Filter) => { setFilter(f); setLista((n) => n + 1); };
@@ -359,7 +359,6 @@ export default function MesasDashboardClient({
       <ConvitesModal aberto={convitesOpen} campanhas={narradas}
         campanhaInicial={destaque?.role === "narrator" ? destaque.campaign.id : narradas[0]?.id ?? null}
         onClose={() => setConvitesOpen(false)} />
-      {entrando && <CortinaDaMesa nome={entrando.campaign.name} papel={entrando.role} regiao={nomeDaRegiao(entrando.campaign)} capa={capaDaCampanha(entrando.campaign)} />}
     </main>
   );
 }

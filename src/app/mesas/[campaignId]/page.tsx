@@ -37,13 +37,11 @@ export default async function VttPage({ params }: PageProps) {
   const acesso = await resolveCampaignAccess(campaignId);
   if (acesso.kind !== "ok") return null; // o layout da campanha já resolve login/não encontrada/sem acesso
 
-  const { id, name, regiao, cover_path } = acesso.campaign;
   const lembrada = acesso.role === "narrator"
     ? cenaDoCookie((await cookies()).get(COOKIE_CENA_VISTA)?.value, campaignId) : null;
   const cenaInicial = (lembrada ? lerCenaAction({ campaignId, sceneId: lembrada }) : lerCenaAtiva(campaignId))
     .catch(() => ({ ok: false }));
   return (
-    <VttClient campaignId={campaignId} papel={acesso.role} campanha={{ id, name, regiao, cover_path }}
-      cenaInicial={cenaInicial} />
+    <VttClient campaignId={campaignId} papel={acesso.role} cenaInicial={cenaInicial} />
   );
 }
