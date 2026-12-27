@@ -406,8 +406,6 @@ Remover o parágrafo. Nada entra no lugar.
 
 ### 17. Seção inteira, do primeiro parágrafo ao fim
 
-O título do toggle (KRAVITA) e a linha divisória ficam como estão. A subseção ESTABILIDADE ENERGÉTICA deixa de existir.
-
 ATUAL
 
 ```
@@ -439,26 +437,7 @@ A disponibilidade comercial da Kravita e de equipamentos que a utilizem é trata
 
 NOVO
 
-```
-A Kravita é uma liga metálica tecnomágica de tonalidade negra, produzida em Kravus a partir de ferro, carbono e fragmentos cristalídeos. Sua afinidade arcana a torna imune à deterioração provocada pela energia que canaliza.
-
-Ela pode compor a fabricação de um equipamento, que preserva seus Encaixes, ou vir em um Catalisador de Kravita, módulo instalado em equipamentos compatíveis.
-
-Qualquer arma, armadura ou escudo pode ser fabricado em Kravita por <b>1.500 Ⱥ</b> a mais, ou em Kravita Superior por <b>3.500 Ⱥ</b> a mais. Ao adquiri-lo, escolha uma Vertente. O equipamento concede Catálise Arcana para ela sem ocupar Encaixe, e sua Raridade passa a Raro ou Muito Raro, se era menor.
-
-A disponibilidade comercial da Kravita e de equipamentos que a utilizem é tratada em <b><mention url="https://app.notion.com/p/4310a136355281b1baabedb9d493d261">30. MERCADO NOTURNO</mention></b>.
-
-### CATÁLISE ARCANA
-
-Ao conjurar uma magia de uma Vertente compatível com um equipamento de Kravita que você empunha ou veste, você pode gastar um uso de Catálise Arcana para reduzir o custo da conjuração, até o mínimo de <b><code>1 Mana</code></b>. Cada conjuração recebe uma única redução.
-
-| Grau | Redução de Mana por uso |
-| --- | --- |
-| Kravita | <b><code>1 Mana</code></b> |
-| Kravita Superior | <b><code>2 Mana</code></b> |
-
-Você possui 3 usos de Catálise Arcana por descanso longo, compartilhados entre todos os seus equipamentos de Kravita.
-```
+Remover o toggle KRAVITA inteiro, com o título e a linha divisória. Nada entra no lugar: a regra passa para a Kravelha, Acessório de 24. UTILIDADES (rodada 5, item 8). Decisão da autora em 27/12/2026.
 
 ## Para outros capítulos
 

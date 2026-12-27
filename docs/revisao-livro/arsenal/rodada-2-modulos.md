@@ -82,8 +82,6 @@ NOVO
 | BALANCEADA | Armas Brancas | Incomum | 700 Ⱥ |
 | CANO LONGO | Armas de Fogo sem Dispersão | Incomum | 750 Ⱥ |
 | CARREGADOR ESTENDIDO | Armas de Fogo | Incomum | 600 Ⱥ |
-| CATALISADOR DE KRAVITA | Armas, Armaduras e Escudos, ou posição de Acessório | Raro | 1.000 Ⱥ |
-| CATALISADOR DE KRAVITA SUPERIOR | Armas, Armaduras e Escudos, ou posição de Acessório | Muito Raro | 2.500 Ⱥ |
 | CLARÃO | Escudos | Incomum | 1.000 Ⱥ |
 | COMPENSADOR | Armas de Fogo e Energia com Rajada | Incomum | 850 Ⱥ |
 | CRÍTICA | Armas Brancas, de Fogo e Energia | Incomum | 650 Ⱥ |
@@ -331,19 +329,7 @@ Componente removível de Kravita que permite aproveitar as propriedades catalít
 
 NOVO
 
-```
-<toggle>
-<b>CATALISADOR DE KRAVITA</b>
-
-Componente removível de Kravita que permite aproveitar as propriedades catalíticas da liga durante a canalização de arcano por meio de um equipamento compatível.
-
-<b>Efeito:</b> Ao adquirir o Catalisador, escolha uma Vertente. O equipamento concede Catálise Arcana, com redução de <b><code>1 Mana</code></b>, para as magias dessa Vertente.
-
-<b>Compatibilidade:</b> Qualquer arma, armadura ou escudo. Também pode ser usado sem instalação, ocupando uma posição de Acessório.
-
-<b>Raridade:</b> Raro · <b>Preço:</b> 1.000 Ⱥ.
-</toggle>
-```
+Remover o toggle inteiro. Nada entra no lugar: o Catalisador vira a Kravelha, Acessório de 24. UTILIDADES (rodada 5, item 8). Decisão da autora em 27/12/2026.
 
 ### 10. CATALISADOR DE KRAVITA SUPERIOR
 
@@ -367,19 +353,7 @@ Componente removível de Kravita Superior que intensifica a eficiência da Catá
 
 NOVO
 
-```
-<toggle>
-<b>CATALISADOR DE KRAVITA SUPERIOR</b>
-
-Componente removível de Kravita Superior que intensifica a eficiência da Catálise Arcana sem ampliar a compatibilidade com Vertentes.
-
-<b>Efeito:</b> Ao adquirir o Catalisador, escolha uma Vertente. O equipamento concede Catálise Arcana, com redução de <b><code>2 Mana</code></b>, para as magias dessa Vertente.
-
-<b>Compatibilidade:</b> Qualquer arma, armadura ou escudo. Também pode ser usado sem instalação, ocupando uma posição de Acessório.
-
-<b>Raridade:</b> Muito Raro · <b>Preço:</b> 2.500 Ⱥ.
-</toggle>
-```
+Remover o toggle inteiro. Nada entra no lugar: o Catalisador vira a Kravelha, Acessório de 24. UTILIDADES (rodada 5, item 8). Decisão da autora em 27/12/2026.
 
 ### 11. CLARÃO
 
