@@ -2,10 +2,13 @@
 
 /** O combate por cima do mapa: rodada, placas, cartão, barra e o menu do botão direito. */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { elementoEhEditavel } from "../ferramentas/controlador";
+import { AnimacoesDeCombate } from "./animacao/AnimacoesDeCombate";
+import type { PintorDoCombate } from "./animacao/pintorDoCombate";
+import type { NoMapa } from "./animacao/roteiro";
 import type { EstadoTrilha, Participante } from "./modelo";
 import type { CaminhoPlanejado } from "./caminho";
 import { BarraDoTurno } from "./BarraDoTurno";
@@ -86,6 +89,7 @@ export function MesaDeCombate(p: {
   /** O que pode ficar entre quem ataca e o alvo. */ objetos: readonly ObjetoDaCena[];
   segmentos: readonly Segmento[]; /** O que segura gás, som e estilhaço. */ segmentosDoAr: readonly Segmento[]; portas: readonly PortaNoMapa[]; usarPorta: (id: string, estado: EstadoPorta) => void;
   /** Só na tela do narrador. */ dispositivos: readonly Dispositivo[]; onAviso: (texto: string) => void;
+  /** Quem desenha os ataques no mapa. */ ataques: RefObject<PintorDoCombate | null>; /** Todo token que esta pessoa sabe que está na cena, à vista ou no escuro. */ corpos: ReadonlyMap<string, NoMapa>;
 }) {
   const { trilha, emAcao, alvo, onAlvo, planejar } = p;
   const token = emAcao ? p.tokenPorId.get(emAcao.id) : undefined;
@@ -451,7 +455,7 @@ export function MesaDeCombate(p: {
     return t && r ? { x: t.x - r.left, y: t.y - r.top } : null;
   };
 
-  const lugarNoPalco = (id: string) => { const l = p.lugarDe(id), q = l && noPalco(l.centro); return q ? { ...q, raio: folgaDe(id) } : null; };
+  const lugarNoPalco = (id: string) => { const l = p.lugarDe(id), q = l && noPalco(l.centro); return q ? { ...q, raio: folgaDe(id), id } : null; };
   /** Encostados no alvo e do mesmo lado que ele: quem pode dividir a Rajada. */
   const vizinhosDe = (id: string) => [...p.tokenPorId.values()].flatMap((t) => {
     const l = t.id !== id && doOutroLado(t.id) ? p.lugarDe(t.id) : null;
@@ -833,6 +837,7 @@ export function MesaDeCombate(p: {
           const comum = { ancora: alvo.tela, folga: folgaDe(alvoToken.id), alvoId: alvoToken.id, nome: alvoToken.nome, metros: p.metrosAte(emAcao.id, alvo.ponto), bolso, acoes };
           return (alvoToken.lado === "pj") === (emAcao.lado === "pj") ? <CartaoDoAliado key={alvoToken.id} {...comum} quem={emAcao} corpo={corpoDe(alvoToken.id)} inicial={arma} onEscolher={setArma} pv={alvoToken.pv !== null && alvoToken.pvMax ? { atual: alvoToken.pv, max: alvoToken.pvMax } : null} /> : <CartaoDoAlvo key={alvoToken.id} {...comum} token={alvoToken} quem={emAcao} vizinhos={vizinhosDe(alvoToken.id)} inicial={arma} onEscolher={setArma} />;
         })()}
+        <AnimacoesDeCombate registro={tela.mesa.registro} sceneId={p.sceneId} pintor={p.ataques} palco={palco} corpos={p.corpos} objetos={p.objetos} paredes={segmentos} />
       </div>
     </>
   );
@@ -855,15 +860,16 @@ function AlvoEscolhido({ de, ate, raio, metros, papel, cor }: { de: { x: number;
   );
 }
 
+interface NoPalco { id: string; x: number; y: number; raio: number }
 /** Do atacante a cada alvo, enquanto a troca não acaba. */
-function LinhasDaTroca({ de, ate, por, cor }: { /** Onde o projétil rebate. */ por?: { x: number; y: number } | null; de: { x: number; y: number; raio: number } | null; ate: ({ x: number; y: number; raio: number } | null)[]; cor: string }) {
-  const anel = (q: { x: number; y: number; raio: number }, papel: "am" | "al", chave: string | number) => (
-    <span key={chave} className={`cbt-alvo ${papel}`} style={{ left: q.x - q.raio, top: q.y - q.raio, width: q.raio * 2, height: q.raio * 2 }} aria-hidden="true" />
+function LinhasDaTroca({ de, ate, por, cor }: { /** Onde o projétil rebate. */ por?: { x: number; y: number } | null; de: NoPalco | null; ate: (NoPalco | null)[]; cor: string }) {
+  const anel = (q: NoPalco, papel: "am" | "al", chave: string | number) => (
+    <span key={chave} data-corpo-de={q.id} className={`cbt-alvo ${papel}`} style={{ left: q.x - q.raio, top: q.y - q.raio, width: q.raio * 2, height: q.raio * 2 }} aria-hidden="true" />
   );
   return (
     <div className="cbt-sob">
       {de && (
-        <svg className="cbt-caminho" aria-hidden="true">
+        <svg className="cbt-caminho cbt-linha" aria-hidden="true">
           {ate.map((q, i) => {
             if (q && por) {
               const la = Math.hypot(por.x - de.x, por.y - de.y) || 1, lb = Math.hypot(por.x - q.x, por.y - q.y) || 1, ra = Math.min(la, de.raio * 1.5), rb = Math.min(lb, q.raio * 1.5);

@@ -30,6 +30,8 @@ import { criarFilaDoCombate } from "./combate/fila";
 import type { CanalDaTroca } from "./combate/useTroca";
 import { planejarCaminho } from "./combate/caminho";
 import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
+import type { PintorDoCombate } from "./combate/animacao/pintorDoCombate";
+import { type NoMapa, raioDoDesenho } from "./combate/animacao/roteiro";
 import { type EstadoTrilha, type FormaDeMover, custoDeMover, saldoDePa } from "./combate/modelo";
 import { ehBarreira, linhasDaBarreira } from "./combate/efeitos";
 import { BARREIRA } from "./combate/magias";
@@ -217,6 +219,7 @@ import "./tema/barras-contextuais.css";
 import "./tema/janela-mapa.css";
 import "./tema/janela-objetos-token.css";
 import "./combate/combate.css";
+import "./combate/animacao/animacao.css";
 import { useTemaVtt } from "./tema/useTemaVtt";
 import { EnvioImagem } from "@/features/ficha/console/EnvioImagem";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
@@ -1728,6 +1731,13 @@ export function VttClient({
     })),
     [estadoCena?.objetos],
   );
+
+  const ataquesNoMapa = useRef<PintorDoCombate | null>(null);
+  /** Onde cada token está e o tamanho do desenho dele, para os ataques: quem está no escuro também, só que sem estar à vista. */
+  const corposDoCombate = useMemo<ReadonlyMap<string, NoMapa>>(() => new Map((estadoCena?.tokens ?? []).map((t) => [t.id, {
+    centro: corpoDoToken({ q: t.q + t.offsetQ, r: t.r + t.offsetR }, pegadaDoBruto(t)).centro,
+    raio: raioDoDesenho(t.tamanho, !!tokenPorId.get(t.id)?.estilo), visto: tokenPorId.has(t.id),
+  }])), [estadoCena?.tokens, tokenPorId]);
 
   /** Terreno PINTADO pelo narrador, cru — uma das fontes do mapa tático. */
   const terrenoPintado: MapaTerreno = useMemo(
@@ -8313,6 +8323,7 @@ export function VttClient({
             } : null}
             quemVe={cenaDeQuemVe && !cartaoHover ? { cena: cenaDeQuemVe, tokens: tokensDeQuemVe, apontado: apontadoNoMenu } : null}
             ultimaPosicao={ultimaPosicaoNoMapa}
+            ataques={trilha ? { pintor: ataquesNoMapa, recorte: recorteNaNevoa } : null}
             tokensAcimaDoEscuro={tokensAcimaDoEscuro}
             tokensNaTrama={tramaNaMesa.emSessao}
             luz={luzCena.montada && !aguardandoVisao ? {
@@ -8847,7 +8858,7 @@ export function VttClient({
               executarComando({ rotulo: "trocar de lugar", autorId: usuarioId ?? "", executar: async () => { await moverGrupoEAnimar(ida); }, desfazer: async () => { await moverGrupoEAnimar(volta); } });
             }}
             objetos={objetosDoCombate} segmentos={segmentosVisao} segmentosDoAr={segmentosDoAr} portas={portasCena} usarPorta={(id, estado) => { void usarPorta(id, estado).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "A porta não mudou."); }); }}
-            dispositivos={tramaNaMesa.dispositivos} onAviso={setAvisoPalco} />
+            dispositivos={tramaNaMesa.dispositivos} onAviso={setAvisoPalco} ataques={ataquesNoMapa} corpos={corposDoCombate} />
         )}
 
         {ferramenta === "rodadas" && ehNarrador && (

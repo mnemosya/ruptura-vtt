@@ -34,6 +34,15 @@ export interface CenaDeLuz {
   explorado?: ReadonlySet<string>;
   caixa: Caixa;
 }
+/** O que se vê neste instante, para quem desenha por cima do escuro; `null` = a cena toda. */
+export type OlharDaVisao = () => VistaDeAgora | null;
+export interface VistaDeAgora {
+  vista: HTMLCanvasElement;
+  /** O pedaço de quem vê no escuro. */
+  noEscuro: HTMLCanvasElement | null;
+  olhos: readonly { ponto: P }[];
+  caixa: Caixa;
+}
 interface Luz { ponto: P; destino: P; trajeto: Trajeto | null; vistas: Float64Array[] | null; noEscuro: boolean; cone?: FonteDeLuz["cone"] }
 type Folha = { c: HTMLCanvasElement; x: CanvasRenderingContext2D };
 
@@ -239,5 +248,10 @@ export function criarPintorDaLuz(tela: HTMLCanvasElement, iluminador: () => Ilum
     if (!antes) quadro(agora); else if (mexeu) pedir();
   }
 
-  return { receber, parar: () => { cancelAnimationFrame(raf); raf = 0; iluminador()?.ligarVista(null); } };
+  const olhar: OlharDaVisao = () => {
+    if (!cena?.opaco) return null;
+    const olhos = [...luzes.values()];
+    return { vista: luz.c, noEscuro: olhos.some((l) => l.noEscuro) ? noEscuro.c : null, olhos, caixa: cena.caixa };
+  };
+  return { receber, olhar, parar: () => { cancelAnimationFrame(raf); raf = 0; iluminador()?.ligarVista(null); } };
 }

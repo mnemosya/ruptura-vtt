@@ -1,0 +1,218 @@
+# Animações de combate: plano para levar ao VTT
+
+27/12/2026. A fase 1 está no VTT. As outras não começaram.
+
+Aplica o [estudo das animações de combate](ESTUDO_ANIMACOES_DE_COMBATE.md). Os números entre parênteses, como (7), são as capacidades da lista "O que o VTT precisa ganhar" do estudo. A prancheta aprovada manda: onde o VTT não consegue fazer igual, constrói-se a capacidade.
+
+O plano saiu da leitura do código, das pranchetas, do catálogo no banco e do capítulo Arsenal 1.5 no Notion.
+
+## Resumo
+
+| Fase | O que aparece na mesa | Pranchetas | Depende de |
+| --- | --- | --- | --- |
+| 1. Base e ataque comum | Todo ataque tem traço, tranco, etiqueta e defesa | `ATD`, `ATE` | nada |
+| 2. Cada arma com a sua cena | Pistola, fuzil, faca e arco ficam diferentes entre si | `ATP`, `ATN`, parte de `ATF` | 1 |
+| 3. Sucesso crítico | As oito propriedades de crítico valem na regra e têm desenho | `ATR`, `ATS` | 2 |
+| 4. Magias, primeira leva | Dez magias e as Esferas de Impacto | `ESA`, `MG1A` a `MG10D` | 1 |
+| 5. Magias de nível 1 e 2 que faltam | Nove magias, com as consequências que hoje só viram texto | parte de `MS` e `MC` | 4 |
+| 6. Catálogo do Arsenal 1.5 | As armas do livro novo existem no VTT | nenhuma | nada |
+| 7. Áreas e coisas no mapa | Granadas, minas, cones, flechas especiais, arma no chão | `ATM`, `ATK`, `ATG`, parte de `ATJ` e `ATF` | 3 e 6 |
+| 8. Famílias e cristalídeo | As habilidades de cada fabricante e de cada arma | `ATH`, `ATI`, `ATO`, `ATT`, `ATL`, resto de `ATJ` | 7 |
+| 9. Magias de nível 3 ou mais | Treze magias com regra nova, reações e máquinas | resto de `MS` e `MC` | 5 |
+
+Depois da fase 1, o ataque (2 e 3), a magia (4 e 5) e o catálogo (6) não dependem um do outro.
+
+## O que a leitura mostrou
+
+- **O catálogo está atrás do livro.** O banco tem 78 armas de uma versão anterior ao Arsenal 1.5. Não achei nele nenhuma arma de cristalídeo, nem Motosserra, Katana, Naginata, Marreta, FL-1 Scizzors ou FL-3 Edgelord. BB-14, BB-30, DL-66, SW-80, RV-12 e Shuriken estão sem propriedades, então o crítico delas não faria nada. Por isso a fase 6 existe.
+- **A troca não grava tudo o que o estudo supõe.** Ela guarda o nome da arma, mas não o item do catálogo nem o modo de ataque. As outras telas não conseguem saber qual cena tocar. É um acréscimo ao registro, sem migração.
+- **O VTT não mostra nada no token quando ele leva dano.** Isso responde a uma dúvida do estudo: não há efeito antigo para conviver ou retirar.
+- **Já existe um crítico que causa condição.** A Rajada Elemental ígnea aplica Queimando, e o Desfazer do dano retira junto. As propriedades de arma seguem o mesmo caminho.
+- **As cenas de ataque usam um motor só.** O da `ATT` é o mais completo dos que comparei. Porta-se uma vez, e cada fase acrescenta cenas.
+- **O motor desenha os tokens dentro do canvas.** No VTT o token é outro elemento. O porte separa as duas coisas: o movimento do corpo vai para o token de verdade, e o resto vai para a tela.
+
+## Como vai funcionar
+
+Vale para todas as fases. Se algo aqui não for o que você quer, é mais barato mudar antes da fase 1.
+
+- **Quando toca.** A cena toca inteira quando a defesa está decidida, sem projétil parado no ar esperando. A condição e o efeito do crítico entram quando o dano é aplicado.
+- **Dado de Sobrecarga.** Se o ataque errou e quem atacou ainda pode trocar o dado, a cena espera essa decisão.
+- **Rajada em vários alvos.** É uma cena só, que toca quando todos os alvos tiverem defendido.
+- **A mesa não espera.** A animação nunca segura a faixa, o dado nem os botões.
+- **Etiqueta.** Fica 1,3 s, como na prancheta.
+- **Ataques seguidos no mesmo alvo.** Entram em fila. Se a fila crescer, as cenas antigas vão direto para o resultado.
+- **Escuro.** O jogador vê só a parte do traço que passa por onde ele enxerga. Etiqueta e tranco não aparecem em alvo que ele não vê.
+- **Atacante oculto.** Quem não recebe o token do atacante vê o impacto e a etiqueta, sem o traço e sem a direção.
+- **Ataque só do narrador.** Se o registro é só dele, a cena toca só para ele.
+- **Desfazer.** Volta tudo o que a cena deixou: condição, token empurrado, marcador no chão. A cena não toca de trás para a frente.
+- **Defesa corrigida pelo narrador.** Toca a cena do novo resultado.
+- **Entrar na mesa ou recarregar.** Nada antigo toca.
+- **Movimento reduzido.** Cada cena mostra o quadro parado que a prancheta já define.
+
+## Fase 1. Base e ataque comum
+
+Capacidades 1 a 5. É a maior fase da base, porque tudo depois se apoia nela.
+
+- [x] Portar o motor de ataque para `combate/animacao/motor.ts`: funções puras do tempo, em metros, sem desenhar token.
+- [x] Duas telas no mapa com `useTelaNoMapa` (1): uma antes dos tokens e outra depois deles. Só consomem quadro enquanto há cena.
+- [x] Recortar da tela de cima a barra de vida, o nome e os selos de cada token.
+- [x] Pose do corpo (2) em `.rv-token-avatar`, que hoje não tem `transform`. A posição gravada não muda.
+- [x] Etiqueta (3) com as palavras da faixa da troca, em fila por alvo.
+- [x] Roteiro (4): função pura que recebe a troca e devolve a cena, o momento e o que desfazer. Segue o padrão de `useTroca.ts` para não tocar o que é antigo.
+- [x] Lado do impacto (5): direção do ataque, lado do tranco e lado por onde o tiro passa, desviando da barra e da etiqueta.
+- [x] Relógio próprio, já com a parada que o crítico vai usar (6).
+- [x] Cenas da `ATD` e da `ATE`. No Aparar, a arma de quem defende é genérica até a fase 2.
+- [x] Ataques sem prancheta usam o traço comum: ricochete e Cama Elástica (em dois trechos), Defletir Projétil, Sobressalto, Cobertura Total, Ataque Secundário e armas do Arsenal Improvisado.
+
+**Pronto quando:** um ataque, uma Rajada de 3 e cada defesa tocam iguais à prancheta para narrador e jogador ao mesmo tempo, e desfazer limpa tudo.
+
+O que ficou decidido no caminho, e vale para as próximas fases:
+
+- **Tela de cima acima da visão.** Os personagens de quem joga são desenhados por cima do escuro, e o traço precisa passar por cima deles. A tela tem um recorte próprio com o que cada jogador enxerga.
+- **Tela de baixo.** Hoje só guarda os anéis da faixa enquanto a cena corre, para não tingirem o escudo. As marcas no chão das próximas fases entram nela.
+- **Corpo a corpo.** Quem ataca passa para cima do alvo durante o golpe e volta ao lugar. Vale entre tokens da mesma camada: na tela do jogador, o inimigo que o ataca continua por baixo do personagem dele.
+- **Token com moldura.** A própria moldura acende no impacto, no lugar do aro redondo da prancheta.
+- **Dados 3D.** A cena não espera os dados pararem.
+- **Ataque atrasado.** O que chega com mais de 15 segundos de atraso aparece só na faixa.
+- **Esferas de Impacto.** Não tocam nada até a fase 4.
+
+Para rever: `/dev/animacoes` mostra cada cena em qualquer instante, e `npm run check:combate-animacoes` joga um ataque de verdade e cada desfecho com narrador e jogador.
+
+## Fase 2. Cada arma com a sua cena
+
+- [ ] Gravar no ataque o item do catálogo, o modo escolhido e as propriedades. Gravar na defesa a arma de quem apara.
+- [ ] Tabela que liga cada item à cena, com uma cena padrão por categoria. Usa o identificador do catálogo, que nem sempre acompanha o nome (`armas_bastao` é o Taco de beisebol).
+- [ ] Cenas da `ATP` e da `ATN`, mais a Carabina de feixe, a Pistola voltaica e o Arco recurvo da `ATF`.
+- [ ] Armas arremessadas saem da mão e acertam. Ficar longe e voltar é da fase 7.
+- [ ] Teste que falha se uma arma do catálogo não tiver cena nem categoria.
+
+**Pronto quando:** toda arma do catálogo atual toca a própria cena ou a da categoria.
+
+## Fase 3. Sucesso crítico
+
+Capacidades 6 e 7. Tem regra e desenho; a regra vem primeiro.
+
+- [ ] Aplicar no servidor, junto do dano, e guardar no registro o que aconteceu:
+
+| Propriedade | O que a regra do 1.5 faz |
+| --- | --- |
+| Sangramento, Contusão, Queimadura | Causa Sangrando, Contundido ou Queimando |
+| Ofuscamento | Causa Ofuscado até o fim do próximo turno do alvo |
+| Atordoamento | Vigor CD 10; em falha, Atordoado até o fim do próximo turno |
+| Desarme | Vigor CD 10; em falha, solta um item empunhado, escolhido por quem atacou |
+| Empurrão | 2 m na direção oposta, parando na parede |
+| Precisão | Mais um dado de dano da arma |
+
+- [ ] Teste de Vigor na faixa que já existe para testes, sem gastar Reação.
+- [ ] Escolha do item no Desarme e marcador dele no chão, no ponto onde caiu.
+- [ ] Empurrão pelo cliente do narrador, como já é nas magias.
+- [ ] Alvo sem ficha recebe a condição no próprio token.
+- [ ] Sinal comum (`ATR`, opção B) e as oito cenas: `ATR` opção B e `ATS` opção E.
+- [ ] O Desfazer do dano retira condição, empurrão, item solto e dado a mais.
+
+**Pronto quando:** cada propriedade foi provocada na campanha de teste, tocou igual à prancheta e foi desfeita.
+
+## Fase 4. Magias, primeira leva e Esferas de Impacto
+
+Capacidades 1, 2 e 13.
+
+- [ ] Portar o motor das magias, com as paredes vindas do mapa.
+- [ ] Ligar à conjuração e ao efeito ativo, com início, permanência e fim. Cancelada e desfeita limpam a tela. O Surto de Discrição não toca nada.
+- [ ] Rajada Elemental, que chega pelo ataque e não pela conjuração.
+- [ ] Barreira Giratória, Estilhaçar, Esporos, Estase, Troca, Enterrada, Barreira e Crioforma.
+- [ ] Distorção (13), começando por um teste isolado: redesenhar num canvas o pedaço do mapa em volta do efeito, com imagem, grade, terreno, objetos e tokens.
+- [ ] Esferas de Impacto e Campo de Saturação, que dependem da distorção.
+- [ ] Retirar a marcação provisória que cada animação substituir.
+
+**Risco:** a distorção é a parte mais incerta do plano. Se o pedaço redesenhado não ficar igual ao mapa, paro e mostro o resultado antes de seguir. As outras oito não dependem dela.
+
+**Pronto quando:** as onze tocam iguais às pranchetas, e as que duram saem da tela no fim do efeito.
+
+## Fase 5. Magias de nível 1 e 2 que faltam
+
+Capacidades 18 e parte da 16. O estudo punha a 14 aqui, mas só o Laplace e a linha Marionete e Comando usam a posição dos olhos; ela foi para a fase 9.
+
+- [ ] Ataque Fantasma, Túnel Atencional, Enlace e Muralha Mental: só desenho.
+- [ ] Hesitação e Pacote ligados à ação que está na faixa aberta, com o −2 e o +1 PA entrando na conta.
+- [ ] Ruído com o −2 e Isolar com o bloqueio.
+- [ ] Último Ciclo com a ação extra.
+- [ ] O que essas magias fazem em máquinas espera a fase 9.
+
+**Pronto quando:** as nove tocam, e as cinco consequências mudam a conta sem ninguém digitar.
+
+## Fase 6. Catálogo do Arsenal 1.5
+
+Não é animação, mas as fases 7 e 8 dependem dela. Pode correr em sessão própria desde já.
+
+- [ ] Comparar arma por arma o capítulo do Notion com o banco: novas, renomeadas, mudadas e retiradas.
+- [ ] Mostrar a lista antes de publicar.
+- [ ] Manter o identificador das armas que só mudaram de nome, para não quebrar inventários.
+- [ ] Decidir com a lista na mão o que acontece com armas retiradas que estão no inventário de alguém.
+- [ ] Publicar e completar a tabela de cenas da fase 2.
+
+**Pronto quando:** toda arma do capítulo existe no VTT com dano, propriedades, alcance e modos iguais aos do livro.
+
+## Fase 7. Áreas e coisas que ficam no mapa
+
+Capacidades 8 e 11.
+
+- [ ] Ataque em área com arma, reaproveitando a mira das magias: ponto, cone de 45° ou linha, cortados pelas paredes, com um resultado por criatura.
+- [ ] Objetos que ficam: arma longe, mina armada, carga remota, fio de arpão e fixação, área de fogo, gelo e ácido. Fumaça usa a Área que o Ambiente já tem.
+- [ ] Mina e carga podem ficar ocultas para um lado. O banco não pode entregar a posição delas a quem não sabe.
+- [ ] Cenas de `ATM`, `ATK` e `ATG`, o Clarão Difuso e a Faca arremessada que fica no chão.
+
+**Pronto quando:** uma granada, uma mina, um cone e uma flecha de arpão foram usados, duraram o tempo certo e foram desfeitos.
+
+## Fase 8. Famílias, Knockout e cristalídeo
+
+Capacidades 9, 10 e 12. É a fase com mais regra nova; anda uma família por vez, regra e cena juntas.
+
+- [ ] Uso da habilidade gravado no ataque, com a escolha feita e o contador quando houver.
+- [ ] Ordem dos saltos e trajeto do projétil (10).
+- [ ] Flatline, Revenant, Striker, Sidewinder, Aftershock, Deadlock e Blackbloom.
+- [ ] As seis manobras Knockout, com o deslocamento parando na parede.
+- [ ] Wrecker e o objeto destruído no mapa (12).
+- [ ] As armas de energia que faltam: Feixe Concentrado, Disruptor, Varredura Voltaica e Neurochoque.
+- [ ] As dez cenas de cristalídeo. Munição Fantasma e Disparo Velado escondem o traço de quem não deve ver.
+
+**Pronto quando:** cada família foi jogada na campanha de teste com a própria habilidade.
+
+## Fase 9. Magias de nível 3 ou mais
+
+Capacidades 14, 15, 17 e o resto da 16.
+
+- [ ] Ler o texto de cada magia no Notion antes de escrever a regra.
+- [ ] Só alvo e efeito: Grito Psíquico, Assombrar, Gaiola de Pesadelos, Manada, Véu, Nublar e Canal.
+- [ ] Posição dos olhos no retrato (14), depois Marionete e Comando.
+- [ ] Reações na faixa aberta: Usurpação e Laplace.
+- [ ] Máquinas e aparelhos no mapa (17), depois Blackout, Redline e a parte de máquinas da fase 5.
+- [ ] Mostrar uma prancheta para o que não tem desenho: o Substituir da Usurpação e as escolhas do Assombrar.
+
+**Pronto quando:** as treze têm regra, animação e desfazer.
+
+## Como conferir cada fase
+
+- Página `/dev/animacoes`, como a `/dev/clima`: toca qualquer cena em qualquer instante, ao lado da prancheta e na mesma escala.
+- Comparar por imagem, no mesmo instante, em pelo menos quatro momentos: disparo, impacto, etiqueta e fim. O `compare-board.mjs` mede texto e não serve para canvas.
+- Teste do roteiro sem tela: cada tipo de troca ou conjuração resulta na cena certa.
+- `npm run test:combate`, `npm run verify:structure` e TypeScript no fim da fase.
+- Uma passada com narrador e jogador em dois navegadores: visão ligada, desfazer e recarregar no meio.
+- Medir a fluidez com clima e visão ligados, porque as telas novas se somam às que já existem.
+
+## Onde entra no código
+
+Caminhos a partir de `src/features/vtt/`.
+
+| O quê | Onde |
+| --- | --- |
+| Motores, cenas, relógio, roteiro e tabela de armas | `combate/animacao/` |
+| As duas telas e a pose do token | `mapa/MapaHex.tsx` |
+| Ligação com a mesa | `combate/MesaDeCombate.tsx` |
+| Item, modo e propriedades no registro do ataque | `acoes/trocaActions.ts` |
+| Propriedades de crítico junto do dano | `painel/acoes/combatePainel.ts` |
+| Condição, empurrão e item solto | `acoes/corpoServidor.ts`, `combate/mira.ts` |
+| Mira de área | `combate/mira.ts`, `combate/espalhar.ts` |
+
+## Fora deste plano
+
+O que o estudo deixou de fora continua fora: ataques de Ameaças, a Disrupção do Disruptor, magias na Trama e as magias de dados, conversa e memória.

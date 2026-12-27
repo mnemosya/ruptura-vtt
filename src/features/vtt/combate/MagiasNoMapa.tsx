@@ -87,8 +87,8 @@ export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarD
         const r = Math.hypot(b.x - q.x, b.y - q.y);
         return (
           <span key={id} style={{ display: "contents" }}>
-          {queda && <span className="tcl" style={{ left: q.x, top: q.y + r + 11 }}>{segmentos(queda).map((c, i) => <i key={i} className={c || undefined} />)}</span>}
-          <span className="efs" style={{ left: q.x, top: q.y - r - 13 }}>
+          {queda && <span className="tcl" data-corpo-de={id} style={{ left: q.x, top: q.y + r + 11 }}>{segmentos(queda).map((c, i) => <i key={i} className={c || undefined} />)}</span>}
+          <span className="efs" data-corpo-de={id} style={{ left: q.x, top: q.y - r - 13 }}>
             {sinais.map((s) => <span key={s.chave} className="ef">{s.icone}<span className="bal">{s.nome}</span></span>)}
             {nele.map((e) => <span key={e.id} className="ef"><IconeDaMagia magia={e.magia} tam={12} traco={2} /><span className="bal">{[nomeDoEfeito(e), duracaoDe(e, rodada)].filter(Boolean).join(" · ")}</span></span>)}
           </span>

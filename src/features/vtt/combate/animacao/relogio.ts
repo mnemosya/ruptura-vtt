@@ -1,0 +1,54 @@
+/** O tempo das cenas: as paradas do quadro e a vez de cada uma. Puro. */
+
+import { type CenaMontada, ETIQUETA_FICA, ETIQUETA_SOME, etiquetaEm, type LinhaMontada } from "./motor";
+
+/** O quadro para em `em` segundos da cena por `dura` segundos. */
+export interface Parada { em: number; dura: number }
+
+/** Do tempo corrido desde o começo ao da cena. `paradas` na ordem em que acontecem. */
+export function tempoDaCena(corrido: number, paradas: readonly Parada[] = []): number {
+  let s = corrido;
+  for (const p of paradas) { if (s <= p.em) break; s = Math.max(p.em, s - p.dura); }
+  return s;
+}
+/** O contrário: quanto tempo corre até a cena chegar em `s`. */
+export const corridoAte = (s: number, paradas: readonly Parada[] = []): number => paradas.reduce((t, p) => (p.em < s ? t + p.dura : t), s);
+
+export interface NoAr {
+  m: CenaMontada;
+  /** O instante da cena. */ s: number;
+  /** Como está a etiqueta desta linha. Sai antes da hora se outra cena pede o mesmo alvo. */
+  etiqueta: (l: LinhaMontada) => ReturnType<typeof etiquetaEm>;
+}
+
+/**
+ * Quem toca e quando, em segundos. Dois ataques no mesmo corpo entram um
+ * depois do outro; com mais de um esperando o mesmo alvo, só o último toca.
+ */
+export function criarFila() {
+  let vezes: { m: CenaMontada; ini: number }[] = [];
+  const alvos = (m: CenaMontada) => m.linhas.map((l) => l.alvo.id), corpos = (m: CenaMontada) => [...alvos(m), ...(m.cena.de ? [m.cena.de.id] : [])];
+  const dividem = (a: readonly string[], b: readonly string[]) => a.some((x) => b.includes(x));
+  return {
+    por(m: CenaMontada, agora: number) {
+      vezes = vezes.filter((v) => v.m.cena.id !== m.cena.id && (v.ini <= agora || !dividem(alvos(v.m), alvos(m))));
+      const ini = vezes.reduce((t, v) => (dividem(corpos(v.m), corpos(m)) ? Math.max(t, v.ini + corridoAte(v.m.assenta, v.m.paradas)) : t), agora);
+      vezes.push({ m, ini });
+    },
+    tirar(id: string) { vezes = vezes.filter((v) => v.m.cena.id !== id); },
+    limpar() { vezes = []; },
+    vazia: () => !vezes.length,
+    /** O que está no ar agora; o que acabou sai da fila. */
+    noAr(agora: number): NoAr[] {
+      vezes = vezes.filter((v) => agora < v.ini + corridoAte(v.m.fim, v.m.paradas));
+      return vezes.filter((v) => agora >= v.ini).map(({ m, ini }) => ({
+        m, s: tempoDaCena(agora - ini, m.paradas),
+        etiqueta(l) {
+          const impacto = ini + corridoAte(l.tiros[0].t1, m.paradas), corte = Math.min(...vezes.filter((w) => w.ini > ini && alvos(w.m).includes(l.alvo.id)).map((w) => w.ini));
+          return etiquetaEm(agora - impacto, Math.min(ETIQUETA_FICA, corte - impacto - ETIQUETA_SOME));
+        },
+      }));
+    },
+  };
+}
+export type Fila = ReturnType<typeof criarFila>;

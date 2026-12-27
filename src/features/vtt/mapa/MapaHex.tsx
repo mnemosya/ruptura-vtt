@@ -16,7 +16,7 @@
  * alvo de hover/clique e portadora de estado (terreno, área, alcance).
  */
 
-import { RetratoMoldurado } from "./RetratoMoldurado";
+import { MarcaDoGolpe, RetratoMoldurado } from "./RetratoMoldurado";
 import { corDoEstilo } from "@/lib/vtt/estiloToken";
 import { NOME_VISIBILIDADE } from "@/lib/vtt/visibilidade";
 import { SeloDaRede } from "../shell/trama/pecas";
@@ -58,6 +58,8 @@ import { CamadaParedesJogo } from "./CamadaParedesJogo";
 import { SetasAliados, type Aliado } from "./CamadaAliados";
 import { CamadaConferir } from "./CamadaConferir";
 import { CamadaVisao } from "./CamadaVisao";
+import type { OlharDaVisao } from "./pintorDaLuz";
+import { CamadaDoCombate, ChaoDoCombate, type PropsDoCombate } from "../combate/animacao/CamadaDoCombate";
 import { paraMundo } from "../dominio/visao";
 import { CamadaUltimaPosicao, type PropsUltimaPosicao } from "./CamadaUltimaPosicao";
 import { CamadaQuemVe, type PropsQuemVe } from "./CamadaQuemVe";
@@ -358,7 +360,9 @@ export interface PropsMapaHex {
   /** Paredes, grades e vãos do Montar; a câmera (zoom, tamanho, ponto) vem do mapa. */
   paredes?: Omit<ComponentProps<typeof CamadaParedes>, "zoom" | "tam" | "pontoMundo"> | null;
   /** Visão ligada na cena: o escuro fora do que as fontes enxergam. */
-  visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa" | "iluminador"> | null;
+  visao?: Omit<ComponentProps<typeof CamadaVisao>, "tam" | "caixa" | "iluminador" | "olhar"> | null;
+  /** Em combate: a tela onde os ataques correm. `recorte`: onde a fumaça e a névoa deixam ver. */
+  ataques?: Pick<PropsDoCombate, "pintor" | "recorte"> | null;
   /** Narrador com a visão ligada: quem vê o token sob o mouse, ou o que ele vê. */
   quemVe?: PropsQuemVe | null;
   /** Onde os inimigos fora de vista foram vistos pela última vez. */
@@ -779,6 +783,7 @@ export function MapaHex({
   paredes,
   conferir,
   visao,
+  ataques,
   quemVe,
   ultimaPosicao,
   luz,
@@ -934,6 +939,8 @@ export function MapaHex({
   // "mudar de ideia" e redesenhar a linha por conta própria.
   const svgRef = useRef<SVGSVGElement | null>(null);
   const luzDoClimaRef = useRef<HTMLCanvasElement | null>(null);
+  const olharRef = useRef<OlharDaVisao | null>(null);
+  const chaoDoCombateRef = useRef<HTMLCanvasElement | null>(null);
   const [arrasto, setArrasto] = useState<EstadoArrasto | null>(null);
   const [pintando, setPintando] = useState(false);
   /* `useMemo` e não `terrenoReal ?? new Map()` solto: sem cena de
@@ -3742,6 +3749,7 @@ export function MapaHex({
           girando={rotacaoAlca && { token: rotacaoAlca.tokenId, direcao: rotacaoAlca.orientacaoAtual }}
           caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />}
         {luz?.controles && <SalasDaLuz luz={luz.luz} tam={TAM} />}
+        {ataques && <ChaoDoCombate tela={chaoDoCombateRef} />}
         {/* ── Tokens ───────────────────────────────────────────── */}
         {/* Terreno e Objetos trabalham no CHÃO: um token em pé numa
             célula não pode impedir de pintar aquela célula nem de
@@ -3865,7 +3873,7 @@ export function MapaHex({
         {/* Visão: depois dos tokens, antes de régua e medições — as ferramentas ficam por cima do escuro. */}
         {paredesJogo && <CamadaParedesJogo {...paredesJogo} tam={TAM} />}
         {visao && (
-          <CamadaVisao {...visao} tam={TAM} iluminador={iluminadorRef}
+          <CamadaVisao {...visao} tam={TAM} iluminador={iluminadorRef} olhar={olharRef}
             caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />
         )}
         {quemVe && (() => {
@@ -3910,6 +3918,7 @@ export function MapaHex({
           </g>
         )}
         {clima && <LuzDoClima tela={luzDoClimaRef} />}
+        {ataques && <CamadaDoCombate {...ataques} olhar={olharRef} iluminador={iluminadorRef} chao={chaoDoCombateRef} acima={acima} tam={TAM} pan={pan} zoom={zoom} />}
         {portas && portas.portas.length > 0 && <CamadaPortas {...portas} zoom={zoom} tam={TAM} onArrastar={arrastarTokenSobPorta} />}
         {salas && <CamadaSalas {...salas} zoom={zoom} tam={TAM} />}
         {luz?.controles && <FocosDaLuz luz={luz.luz} tokens={luz.controles.tokens} zoom={zoom} tam={TAM} pontoMundo={pontoMundo} caixa={{ x: minX, y: minY, l: maxX - minX, a: maxY - minY }} />}
@@ -4578,6 +4587,7 @@ function Token({
       {/* Já agiu: o anel "descansa" — tracejado e neutro, sem a cor do
           lado. O token em si não apaga nem é riscado: apagado + riscado
           lia como morto (ver o selo de visto mais abaixo). */}
+      <g className="rv-token-corpo">
       {token.estilo ? (
         <RetratoMoldurado token={token} raio={raio} cor={jaAgiuMarca ? COR_JA_AGIU : corDoEstilo(token.estilo.cor)} />
       ) : (<>
@@ -4635,6 +4645,8 @@ function Token({
         </text>
       )}
       </>)}
+      <MarcaDoGolpe raio={raio} moldura={token.estilo?.moldura ?? null} />
+      </g>
       {/* Mouse em cima: um aro fino colado na borda, por fora (a moldura passa do disco). */}
       <circle className="rv-token-aro-hover" r={token.estilo ? raio * 1.2 : raio + 2} fill="none" stroke="#00d4ff" strokeWidth={2} pointerEvents="none" aria-hidden="true" />
 
@@ -4816,7 +4828,7 @@ function Token({
       {/* já agiu: selo de visto neutro no canto — "cumpriu a vez", não
           "saiu de combate". Mesma cor apagada do anel. */}
       {jaAgiuMarca && (
-        <g transform={`translate(${raio * 0.72} ${-raio * 0.72})`} aria-hidden="true">
+        <g className="rv-token-ja-agiu" transform={`translate(${raio * 0.72} ${-raio * 0.72})`} aria-hidden="true">
           <circle r={7.5} fill="#0b1a22" stroke={COR_JA_AGIU} strokeWidth="1.2" />
           <path d="M-3.2 0.2 L-1 2.4 L3.3 -2" fill="none" stroke="#9fb2c9" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </g>

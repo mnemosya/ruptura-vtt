@@ -1,0 +1,8 @@
+/* Harness de /dev/animacoes: o mapa ocupa a janela inteira. */
+.an-raiz.rv-mesa { position: fixed; inset: 0; display: block; width: auto; height: auto; min-height: 0; grid-template-columns: none; grid-template-rows: none; overflow: hidden; background: #0d2635; }
+.an-raiz .rv-palco { position: absolute; inset: 0; }
+.an-raiz svg.rv-mapa { display: block; width: 100%; height: 100%; }
+.an-barra { position: absolute; z-index: 60; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #0b1c29; color: #b8d8e8; font: 600 12px / 1 var(--font-corpo), sans-serif; }
+.an-barra select, .an-barra button { height: 30px; padding: 0 10px; border: 0; background: #0f2735; color: #eaf6ff; font: inherit; cursor: pointer; }
+.an-barra input { width: 260px; }
+.an-barra output { width: 52px; font-family: var(--font-mono), monospace; }
