@@ -405,9 +405,8 @@ function CaixaDoBando({ faixa, cxTexto, cxAviso, onAbrir, onDigitar, onConfirmar
   faixa: BandoFaixa; cxTexto: string | null; cxAviso: boolean;
   onAbrir: () => void; onDigitar: (v: string) => void; onConfirmar: () => void; onCancelar: () => void;
 }) {
-  const { alvo, dica } = useDicaPortal("Editar · aceita +250, −150, 3000−555");
   return (
-    <div className="bd-cx" onClick={onAbrir} {...(cxTexto == null ? alvo : {})}>
+    <div className="bd-cx" onClick={onAbrir}>
       <Coins size={15} color="#4fae82" aria-hidden="true" />
       <span className="bd-cx-rot">Caixa</span>
       <span className="bd-cx-val">
@@ -421,7 +420,6 @@ function CaixaDoBando({ faixa, cxTexto, cxAviso, onAbrir, onDigitar, onConfirmar
             onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); onConfirmar(); } if (e.key === "Escape") { e.preventDefault(); onCancelar(); } }} />
         )}
       </span>
-      {cxTexto == null && dica}
       {cxAviso && <span className="bd-cxav" role="alert">Use um número ou uma conta: +250, -150, 3000-555</span>}
     </div>
   );
