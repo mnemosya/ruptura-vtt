@@ -47,6 +47,16 @@ export async function ultimaDefesa(campaignId: string, entrada: TableLogEntry): 
   return ((data ?? []) as TableLogEntry[])[0] ?? entrada;
 }
 
+/** O narrador encerrou este ataque e não reabriu. */
+export async function ataqueEncerrado(campaignId: string, workflowId: string | null): Promise<boolean> {
+  if (!workflowId) return false;
+  const client = await getScopedTableClient();
+  const { data, error } = await client.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", "attack_closed").eq("payload->>workflowId", workflowId)
+    .is("deleted_at", null).order("created_at", { ascending: false }).limit(1);
+  if (error) throw new Error(error.message);
+  return (data as { payload: P }[] | null)?.[0]?.payload.encerrado === true;
+}
+
 /** Trava do passo. `false` = já resolvido por outra chamada. */
 export async function travarPasso(campaignId: string, workflowId: string, passo: string, logId: string | null, resultado: P): Promise<boolean> {
   const client = await getScopedTableClient();

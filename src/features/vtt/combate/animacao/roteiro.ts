@@ -84,9 +84,11 @@ export function criarRoteiro() {
     if (primeira) { cena = sceneId; tocadas.clear(); prontas.clear(); }
     // O relógio desta máquina pode estar errado: a idade conta a partir do registro que chegou mais depressa.
     for (const t of trocas) atraso = Math.min(atraso, agora - t.mudou);
-    for (const t of trocas) {
+    for (const lida of trocas) {
+      // Quem o narrador encerrou não tem resultado para mostrar; os outros alvos do mesmo golpe, sim.
+      const t = lida.encerrada ? { ...lida, alvos: lida.alvos.filter((a) => !a.encerrado) } : lida;
       const id = t.grupoId, r = resultadoDe(t), desfeito = t.alvos.some((a) => a.aplicado?.desfeito), espera = esperaDe(t, trocas, mesa);
-      if (t.fase === "cancelada" || desfeito) {
+      if (t.fase === "cancelada" || desfeito || !t.alvos.length) {
         tirar.push(id); prontas.delete(id);
         if (desfeito) tocadas.set(id, r); else tocadas.delete(id);
         continue;

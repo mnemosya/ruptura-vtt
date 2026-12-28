@@ -57,7 +57,7 @@ import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
 import { momentoDoAtaque } from "./decisaoDano";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "./comum";
 import {
-  ATRIBUTOS, DEFESAS, MODIFICADOR_MAX, dadoNormalValido, lerEntrada, nomePericia, num, parcelasDoTeste, podeAgirPor, travarPasso, txt, type P, type TipoDefesaMesa, ultimaDefesa,
+  ATRIBUTOS, DEFESAS, MODIFICADOR_MAX, ataqueEncerrado, dadoNormalValido, lerEntrada, nomePericia, num, parcelasDoTeste, podeAgirPor, travarPasso, txt, type P, type TipoDefesaMesa, ultimaDefesa,
 } from "./ataqueComum";
 
 /* ═════════ 1. declarar ═════════ */
@@ -287,7 +287,8 @@ export async function resolverDanoAction(params: {
     const pedida = await lerEntrada(params.campaignId, params.logId);
     if (!pedida) return { ok: false, erro: "Este ataque não está mais disponível." };
     // O narrador pode ter corrigido a defesa enquanto o dano caía: vale a última.
-    const entrada = pedida.payload.troca === true ? await ultimaDefesa(params.campaignId, pedida) : pedida;
+    const [entrada, encerrado] = pedida.payload.troca === true ? await Promise.all([ultimaDefesa(params.campaignId, pedida), ataqueEncerrado(params.campaignId, txt(pedida.payload, "workflowId"))]) : [pedida, false];
+    if (encerrado) return { ok: false, erro: "O narrador encerrou este ataque." };
     const p = entrada.payload as P;
     const workflowId = txt(p, "workflowId") ?? entrada.id;
     if (!(await podeAgirPor(params.campaignId, ehNarrador, txt(p, "atacanteCharacterId")))) {

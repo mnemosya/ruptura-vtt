@@ -18,7 +18,7 @@ import type { Lutador, Parcela, Sobressalto } from "./troca";
 
 /** `pisar`: alguém entrou na área. `repetir`: o alvo testa de novo. `avancar`: outro avanço do Arranque ou da Propulsão. `atingir`: uma das pessoas de uma área. */
 export type TipoDeConjuracao = "conjurar" | "atingir" | "pisar" | "repetir" | "avancar";
-export type FaseDaConjuracao = "teste" | "resposta" | "liberar" | "dano" | "destino" | "saida" | "freio" | "aplicar" | "fim" | "cancelada";
+export type FaseDaConjuracao = "teste" | "resposta" | "liberar" | "dano" | "destino" | "saida" | "freio" | "aplicar" | "fim" | "encerrada" | "cancelada";
 export type Testada = PericiaDoTeste | "Bloquear" | "Tecnomagia" | "Sobressalto";
 
 export interface RespostaAoTeste {
@@ -85,6 +85,7 @@ export interface Conjuracao {
   dispositivos: Dispositivo[];
   fim: Fim | null;
   cancelada: boolean;
+  /** O narrador parou aqui, com o custo já pago. */ encerrada?: true;
   desfeita: boolean;
   sobressalto: Sobressalto | null;
   /** Surto de Desequilíbrio: o resultado que o alvo tinha e o que o Surto cobrou. */
@@ -128,6 +129,7 @@ export const margemDaFalha = (c: Conjuracao): number => (c.resposta?.total === n
 export function faseDe(c: Conjuracao): FaseDaConjuracao {
   if (c.cancelada) return "cancelada";
   if (c.fim) return "fim";
+  if (c.encerrada) return "encerrada";
   if (c.sobressalto?.aberto) return "saida";
   if (c.teste && !c.testada) return "teste";
   if (c.teste && !c.resposta) return "resposta";
@@ -140,7 +142,7 @@ export function faseDe(c: Conjuracao): FaseDaConjuracao {
 
 /** O alvo passou e nada se resolveu depois disso: quem conjurou ainda pode forçar outra rolagem. */
 export function podeDesequilibrar(c: Conjuracao): boolean {
-  if (!c.para || !c.teste || c.teste === "Tecnomagia" || c.testada === "Sobressalto" || c.desequilibrio || c.cancelada || c.desfeita || !c.liberada) return false;
+  if (!c.para || !c.teste || c.teste === "Tecnomagia" || c.testada === "Sobressalto" || c.desequilibrio || c.cancelada || c.encerrada || c.desfeita || !c.liberada) return false;
   return c.resposta?.passou === true && c.resposta.dado !== null && !(machuca(c) && c.dados.length > 0);
 }
 /** O que acontece ao fim de uma conjuração acontece de novo quando o Desequilíbrio refaz o teste. */
@@ -152,6 +154,9 @@ export const chaveDoResultado = (c: Conjuracao): string => (c.desfeita && !c.gru
 export const buscaNoMapa = (c: { magia: string; escolha: number }): boolean => c.magia === "sinaptica_sonda" && c.escolha === 0;
 /** O narrador decide se o sensor aceita. O resto ninguém precisa liberar. */
 export const pedeOVeredito = (c: Conjuracao): boolean => faseDe(c) === "liberar" && c.teste === "Tecnomagia";
+
+/** Ainda espera alguém. O que já está valendo segue até o fim sozinho. */
+export const podeEncerrar = (c: Conjuracao): boolean => ["teste", "resposta", "dano", "destino", "saida"].includes(faseDe(c)) || pedeOVeredito(c);
 
 /** O que o narrador conta quando a magia pega. */
 export function oQueContar(c: Conjuracao): string {
@@ -226,7 +231,7 @@ export const trocaEspera = (c: Conjuracao, todas: readonly Conjuracao[]): boolea
 /** A Troca só acontece quando todos os testes acabaram e ninguém resistiu. `null` = ainda falta. */
 export function trocou(c: Conjuracao, todas: readonly Conjuracao[]): boolean | null {
   const deles = todas.filter((x) => x.grupo === c.id);
-  if (deles.some((x) => x.desfeita || x.cancelada)) return false;
+  if (deles.some((x) => x.desfeita || x.cancelada || faseDe(x) === "encerrada")) return false;
   return (c.atingidos?.length ?? 0) > deles.filter((x) => x.fim).length ? null : deles.every(funcionou);
 }
 

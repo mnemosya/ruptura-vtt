@@ -1,6 +1,6 @@
 /** Magias de nível 1 no combate: catálogo, efeitos, mira e fases. Uso: npx tsx tests/unit/test-vtt-combate-magias.ts */
 import { deMetros, metrosEntre } from "../../src/features/vtt/combate/area";
-import { type Conjuracao, alcanceDoEmpurrao, buscaNoMapa, chaveDaFaixa, chaveDaVez, chaveDoResultado, dadosDepois, faseDe, fraseDe, funcionou, oQueFalta, pedeOVeredito, podeDesequilibrar } from "../../src/features/vtt/combate/conjuracao";
+import { type Conjuracao, alcanceDoEmpurrao, buscaNoMapa, chaveDaFaixa, chaveDaVez, chaveDoResultado, dadosDepois, faseDe, fraseDe, funcionou, oQueFalta, pedeOVeredito, podeDesequilibrar, podeEncerrar } from "../../src/features/vtt/combate/conjuracao";
 import { dentroDoLugar, duracaoDe, efeitoNovo, linhasDaBarreira, por, prazoDe, vencer } from "../../src/features/vtt/combate/efeitos";
 import { ARRANQUE, BARREIRA, ESFERAS, MAGIAS, cdDaVertente, magiaDoCombate, niveisPossiveis, noNivel, pedePainel, semTestar, textoDe, vaiEmPessoa } from "../../src/features/vtt/combate/magias";
 import { destinoDoEmpurrao, mirar, ondeMirar, pararNaParede, preparoInicial } from "../../src/features/vtt/combate/mira";
@@ -76,6 +76,8 @@ igual("Febre pede o dado só quando pega", [caiu, passou].map((resposta) => fase
 igual("Contravetor tira 5 m", [alcanceDoEmpurrao(c({})), alcanceDoEmpurrao(c({ freio: 5 }))], [5, 0]);
 const resistiu = c({ testada: "Vigor", resposta: passou, liberada: true }), refeita = { ...resistiu, desequilibrio: { antes: passou } } as unknown as Conjuracao;
 igual("Desequilíbrio: só depois de liberar, em quem passou, uma vez", [resistiu, c({ testada: "Vigor", resposta: passou }), c({ testada: "Vigor", resposta: caiu, liberada: true }), refeita, { ...resistiu, cancelada: true }].map(podeDesequilibrar), [true, false, false, false, false]);
+igual("encerrada, não espera mais ninguém nem pode ser refeita", (({ encerrada, ...x }) => [faseDe({ ...x, encerrada }), podeDesequilibrar({ ...x, encerrada }), faseDe(x)])({ ...c({ testada: "Vigor" }), encerrada: true as const }), ["encerrada", false, "resposta"]);
+igual("só se encerra o que espera alguém", [c({ testada: "Vigor" }), c({ fim: { dano: null, feito: [], metros: null } }), { ...c({ testada: "Vigor" }), cancelada: true }].map(podeEncerrar), [true, false, false]);
 igual("em quem passou não há dano a machucar: ainda dá", podeDesequilibrar(c({ magia: "biotica_febre", testada: "Vigor", resposta: passou, liberada: true, dados: [3] })), true);
 igual("refeita, aplica por outra trava", [chaveDaVez(resistiu) === resistiu.id, chaveDaVez(refeita) === `${resistiu.id}:desequilibrio`], [true, true]);
 // Surtos ao conjurar: Urgência, Impacto e Discrição.

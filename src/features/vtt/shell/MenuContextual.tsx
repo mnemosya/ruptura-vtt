@@ -47,7 +47,7 @@ export interface ItemMenuContextual {
 const MARGEM = 8;
 
 export function MenuContextual({
-  posicao, itens, onFechar, gatilhoRef, alvo,
+  posicao, itens, onFechar, gatilhoRef, alvo, acima = false,
 }: {
   /** `null` = fechado. Coordenadas de TELA (`clientX/clientY`) de onde abrir. */
   posicao: { x: number; y: number } | null;
@@ -57,6 +57,8 @@ export function MenuContextual({
   gatilhoRef?: RefObject<HTMLElement | null>;
   /** Sobre o que este menu age (nome do token ou do objeto) — vira o cabe\u00e7alho em mono. Sem ele o cabe\u00e7alho n\u00e3o aparece. */
   alvo?: string;
+  /** Abre para cima: `posicao.y` é onde o menu termina. */
+  acima?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const x = posicao?.x;
@@ -76,8 +78,8 @@ export function MenuContextual({
     menu.style.left = "0px"; menu.style.top = "0px";
     const { left: ox, top: oy, width, height } = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(MARGEM, Math.min(x, window.innerWidth - width - MARGEM)) - ox}px`;
-    menu.style.top = `${Math.max(MARGEM, Math.min(y, window.innerHeight - height - MARGEM)) - oy}px`;
-  }, [aberto, itens.length, x, y]);
+    menu.style.top = `${Math.max(MARGEM, Math.min(acima ? y - height : y, window.innerHeight - height - MARGEM)) - oy}px`;
+  }, [aberto, itens.length, x, y, acima]);
 
   useEffect(() => {
     if (!aberto) return;

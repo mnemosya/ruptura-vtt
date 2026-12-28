@@ -168,7 +168,7 @@ export function AttackWorkflowCard({
   }, [aguardandoAplicacao, cartao.id]);
   const critico = cartao.faixaMargem === "critical";
   const formulaDano = cartao.danoFormula ? `${cartao.danoFormula}${critico ? ` +1d${damageDice(cartao.danoFormula, true)?.lados ?? ""}` : ""}` : null;
-  const acento: AcentoCartao = cartao.magica ? "mana" : cartao.acertou === false ? "perigo" : cartao.desfeito ? "neutro" : cartao.estado === "resolvido" ? "ok" : "am";
+  const acento: AcentoCartao = cartao.magica ? "mana" : cartao.acertou === false ? "perigo" : cartao.desfeito || cartao.encerrado ? "neutro" : cartao.estado === "resolvido" ? "ok" : "am";
   const resolvido = cartao.estado === "resolvido";
   const errou = cartao.acertou === false;
 
@@ -198,8 +198,8 @@ export function AttackWorkflowCard({
       visibilidade={visibilidade}
       estado={
         <>
-          <Chip acento={ACENTO_ESTADO[cartao.estado]} testId="painel-feed-ataque-estado">
-            {ROTULO_ESTADO[cartao.estado]}
+          <Chip acento={cartao.encerrado ? "neutro" : ACENTO_ESTADO[cartao.estado]} testId="painel-feed-ataque-estado">
+            {cartao.encerrado ? "Encerrado" : ROTULO_ESTADO[cartao.estado]}
           </Chip>
           {cartao.custos.map((c, i) => (
             <Chip key={i} acento={c.acento ?? "neutro"}>
@@ -402,7 +402,7 @@ export function AttackWorkflowCard({
       <div className="pn-chat-ataque-etapas" aria-hidden="true">{["declarado", "aguardando_defesa", "aguardando_dano", "resolvido"].map((etapa, i) => <span key={etapa} data-ativo={i <= (cartao.estado === "resolvido" ? 3 : cartao.estado === "aguardando_dano" || cartao.estado === "aguardando_aplicacao" ? 2 : cartao.estado === "aguardando_defesa" ? 1 : 0) ? "true" : undefined} />)}</div>
       <div className="pn-chat-ataque-resultado">
         {cartao.totalAtaque != null && <strong data-testid="painel-feed-ataque-total">{cartao.totalAtaque}</strong>}
-        <span><b>{cartao.estado === "aguardando_defesa" ? "Aguardando defesa" : errou ? "Errou" : cartao.acertou ? `Acerto${cartao.regiao ? ` · ${ROTULO_REGIAO[cartao.regiao] ?? cartao.regiao}` : ""}` : ROTULO_ESTADO[cartao.estado]}</b>
+        <span><b>{cartao.encerrado ? "Encerrado" : cartao.estado === "aguardando_defesa" ? "Aguardando defesa" : errou ? "Errou" : cartao.acertou ? `Acerto${cartao.regiao ? ` · ${ROTULO_REGIAO[cartao.regiao] ?? cartao.regiao}` : ""}` : ROTULO_ESTADO[cartao.estado]}</b>
           <small>{resumo}</small>
         </span>
         {temDetalhe && (

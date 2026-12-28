@@ -21,7 +21,7 @@ import { comoMesa } from "@/lib/vtt/comoMesa";
 import { readSelectedTokenHud } from "@/lib/vtt/hudStorage";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  alcanceDoEmpurrao, buscaNoMapa, chaveDaVez, dadosDepois, danoDoGolpe, faseDe, margemDaFalha, funcionou, lerConjuracao, machuca, podeDesequilibrar, somaDosDados, type Conjuracao, type ConjuracaoLida, type Testada,
+  alcanceDoEmpurrao, buscaNoMapa, chaveDaVez, dadosDepois, danoDoGolpe, faseDe, margemDaFalha, funcionou, lerConjuracao, machuca, podeDesequilibrar, podeEncerrar, somaDosDados, type Conjuracao, type ConjuracaoLida, type Testada,
 } from "../combate/conjuracao";
 import { dispositivosDeJson, efeitoNovo, lugarDeJson, prazoDe, valeEm, type Dispositivo, type Efeito, type Lugar } from "../combate/efeitos";
 import { municoesDe } from "../combate/bolsa";
@@ -63,6 +63,8 @@ async function lerUltima(campaignId: string, id: string): Promise<{ c: Conjuraca
   const com = await comFichas(nova.c.sceneId, [nova.c.para]);
   return { c: { ...nova.c, para: nova.c.para && com(nova.c.para) }, visibility: linhas.find((x) => x.l.type === "spell_cast" || x.c.passo === 0)?.l.visibility ?? "public" };
 }
+/** O mesmo, se o narrador não a encerrou. */
+const lerAberta = async (campaignId: string, id: string) => { const u = await lerUltima(campaignId, id); return u && faseDe(u.c) === "encerrada" ? null : u; };
 const limpa = ({ logId: _l, em: _e, mudou: _m, ...c }: ConjuracaoLida): Conjuracao => c;
 
 function escrever(campaignId: string, q: Quem, visibility: TableLogEntry["visibility"], c: Conjuracao, cartao: P | null = null): Promise<TableLogEntry> {
@@ -382,7 +384,7 @@ export async function escolherTesteAction(p: { campaignId: string; id: string; t
   try {
     const v = await quemPede(p.campaignId);
     if (!v.ok) return v;
-    const u = await lerUltima(p.campaignId, p.id);
+    const u = await lerAberta(p.campaignId, p.id);
     if (!v.quem.narrador) return nao("Quem escolhe o teste é o narrador.");
     if (!u || u.c.teste !== "Resistir" || u.c.resposta || (p.testada !== "Vigor" && p.testada !== "Mobilidade")) return nao(FORA);
     return seguir(p.campaignId, v.quem, u.visibility, { ...limpa(u.c), testada: p.testada });
@@ -397,7 +399,7 @@ export async function responderConjuracaoAction(p: { campaignId: string; id: str
   try {
     const v = await quemPede(campaignId);
     if (!v.ok) return v;
-    const u = await lerUltima(campaignId, p.id);
+    const u = await lerAberta(campaignId, p.id);
     if (!u?.c.para || u.c.resposta || u.c.cancelada || !u.c.testada) return nao(FORA);
     const c = limpa(u.c), para = u.c.para;
     if (!manda(v.quem, para.characterId)) return nao("Só quem controla o alvo (ou o narrador) testa.");
@@ -703,6 +705,26 @@ async function cancelarUma(campaignId: string, q: Quem, u: { c: ConjuracaoLida; 
   return { ok: true, dados: await escrever(campaignId, q, u.visibility, { ...c, passo: c.passo + 1, cancelada: true }) };
 }
 
+/** Narrador: a magia para onde está, com o custo já pago. Numa área, vale para todos que ainda faltavam. `reabrir`: volta a esperar do mesmo ponto. */
+export async function encerrarConjuracaoAction(p: { campaignId: string; id: string; reabrir?: boolean }): Promise<ResultadoPainel<TableLogEntry[]>> {
+  const { campaignId } = p;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    if (!v.quem.narrador) return { ok: false, erro: "Só o narrador encerra uma magia." };
+    const u = await lerUltima(campaignId, p.id);
+    if (!u) return { ok: false, erro: FORA };
+    const juntas = u.c.grupo ? await daMesmaArea(campaignId, u.c.grupo) : [u], mudam = juntas.filter((x) => (p.reabrir ? faseDe(x.c) === "encerrada" : podeEncerrar(x.c)));
+    if (!mudam.length) return { ok: false, erro: p.reabrir ? FORA : "Esta magia já está valendo." };
+    return { ok: true, dados: await Promise.all(mudam.map((x) => {
+      const { encerrada: _e, ...c } = limpa(x.c);
+      return escrever(campaignId, v.quem, x.visibility, { ...c, passo: c.passo + 1, ...(p.reabrir ? {} : { encerrada: true as const }) });
+    })) };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, p.reabrir ? "Falha ao reabrir a magia." : "Falha ao encerrar a magia.") };
+  }
+}
+
 /** Narrador: depois de valer, desfaz o que a magia mudou e devolve o custo. */
 export async function desfazerConjuracaoAction(p: { campaignId: string; id: string }): Promise<Resposta> {
   const { campaignId } = p;
@@ -836,7 +858,7 @@ export async function sobressaltoNaMagiaAction(p: { campaignId: string; id: stri
   try {
     const v = await quemPede(p.campaignId);
     if (!v.ok) return v;
-    const u = await lerUltima(p.campaignId, p.id);
+    const u = await lerAberta(p.campaignId, p.id);
     if (!u?.c.para || u.c.resposta || u.c.sobressalto || u.c.cancelada || u.c.fim) return nao(FORA);
     if (!face(p.dado, 10)) return nao("O Sobressalto rola 1d10.");
     if (!(await travarPasso(p.campaignId, `${p.id}:sobressalto`, "defesa", u.c.logId, { dado: p.dado }))) return nao("Esta magia já teve um Sobressalto.");
@@ -854,7 +876,7 @@ export async function sairDaMagiaAction(p: { campaignId: string; id: string; des
   try {
     const v = await quemPede(p.campaignId);
     if (!v.ok) return v;
-    const u = await lerUltima(p.campaignId, p.id), s = u?.c.sobressalto;
+    const u = await lerAberta(p.campaignId, p.id), s = u?.c.sobressalto;
     if (!u?.c.para || !s?.aberto) return nao(FORA);
     const dono = (await tokensDaCena(u.c.sceneId)).find((t) => t.id === s.por.tokenId);
     if (!manda(v.quem, u.c.para.characterId) && !manda(v.quem, dono?.character_id ?? null)) return nao("Só quem reagiu escolhe para onde sair.");

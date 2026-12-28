@@ -367,6 +367,40 @@ async function main(): Promise<void> {
       registrar("T4 (o jogador lê o resultado)", /troca de lugar|resistiu/i.test(await faixa(j).innerText().catch(() => "")), (await faixa(j).innerText().catch(() => "")).replace(/\s+/g, " "));
     }
 
+    // Y (ataque) e Z (magia de área). O botão direito na aba: encerrar, desfazer e cancelar. Rodam sozinhas: NIVEL=2 PARTES=Y ou Z.
+    if (nivel2 && ["Y", "Z"].includes(process.env.PARTES ?? "")) {
+      const magia = process.env.PARTES === "Z", k = process.env.PARTES!, qual = magia ? "combate-magia" : "combate-troca", aba = t(n, "combate-aba"), saida = t(n, "combate-aba-encerrada"), menu = n.locator(".rv-menu-contextual");
+      const pa = async () => (await trilha())?.participantes.find((x) => x.id === id("Corvo"))?.paGasto ?? null;
+      const passos = async () => { const { data } = await admin.from("table_logs").select("type, payload").eq("campaign_id", campaignId).in("type", ["magia_passo", "attack_closed", "attack_cancelled"]).order("created_at", { ascending: false }).limit(40); return (data ?? []) as Linha[]; };
+      const paAntes = await pa();
+      // O PN espera a escolha do narrador: a faixa não anda sozinha no meio do teste.
+      const { data: linha } = await admin.from("vtt_turn_tracks").select("estado, revision").eq("scene_id", sceneId).single();
+      const parado = linha!.estado as { participantes: { id: string; defesaPreferida?: string }[] };
+      for (const x of parado.participantes) if (x.id !== id("Corvo")) x.defesaPreferida = "escolho";
+      await admin.from("vtt_turn_tracks").update({ estado: parado, revision: (linha!.revision as number) + 1 }).eq("scene_id", sceneId);
+      for (let i = 0; i < 3 && !(await aba.count()); i++) {
+        await folego(); await abrirAlvo(j, magia ? "Corvo" : "Sentinela");
+        if (magia) { await nomeNoCartao(j, "Esporos").click(); await t(j, "combate-preparo").waitFor({ state: "attached" }).catch(() => {}); await clicar(j, await meio(j, "Vigia")); await rolar(j, t(j, "magia-conjurar")); }
+        else { await cartao(j).locator("button", { hasText: /Pistola/i }).first().click().catch(() => {}); await rolar(j, t(j, "combate-atacar")); }
+        await t(n, qual).waitFor({ timeout: 20000 }).catch(async (e) => { await foto(`${k}0-parou-j`, j); await foto(`${k}0-parou-n`, n); throw e; }); await n.waitForTimeout(1500);
+        await t(n, "faixa-fechar").click(); await n.waitForTimeout(500);
+      }
+      registrar(`${k}1 (guardada, vira aba)`, (await aba.count()) === 1, (await aba.innerText()).replace(/\s+/g, " "));
+      const gasto = await pa(), clicarDireito = async () => { await aba.click({ button: "right" }); await menu.waitFor(); await n.waitForTimeout(200); };
+      await clicarDireito(); await foto(`${k}1-menu`, n);
+      registrar(`${k}2 (o botão direito abre as duas opções)`, (await menu.locator("button").count()) === 2 && (await t(n, qual).count()) === 0, (await menu.innerText()).replace(/\s+/g, " "));
+      const m = (await menu.boundingBox())!, a = (await aba.boundingBox())!; registrar(`${k}2b (o menu abre em cima da aba, sem cobri-la)`, m.y >= 0 && m.y + m.height <= a.y && Math.abs(m.x - a.x) < 2, JSON.stringify([m, a]));
+      await menu.locator("button", { hasText: /Encerrar/ }).click(); await saida.waitFor(); await foto(`${k}2-encerrada`, n);
+      const saiu = await esperarAte(async () => (await t(j, qual).count()) === 0, 15000);
+      registrar(`${k}3 (encerrada, sai das duas telas e o PA continua gasto)`, saiu !== null && (await aba.count()) === 0 && (await pa()) === gasto && gasto !== paAntes, JSON.stringify([saiu, paAntes, gasto, await pa()]));
+      await t(n, "combate-aba-desfazer").click();
+      const voltou = await esperarAte(async () => (await aba.count()) === 1 && (await saida.count()) === 0 && (await t(j, qual).count()) === 1, 15000); await foto(`${k}3-desfeita`, n);
+      registrar(`${k}4 (o Desfazer devolve a aba e a faixa do jogador)`, voltou !== null, `${voltou}ms`);
+      await clicarDireito(); await menu.locator("button", { hasText: /Cancelar/ }).click();
+      const cancelou = await esperarAte(async () => (await aba.count()) === 0 && (await pa()) === 0, 20000);
+      registrar(`${k}5 (cancelar devolve o PA)`, cancelou !== null, JSON.stringify([cancelou, await pa(), (await passos()).slice(0, 6).map((l) => { const c = l.payload.conjuracao as { tipo?: string; encerrada?: boolean; cancelada?: boolean; desfeita?: boolean } | undefined; return [l.type, l.payload.encerrado, c && [c.tipo, c.encerrada, c.cancelada, c.desfeita]]; })]));
+    }
+
     // X. O X guarda a faixa numa aba, e o Recusar devolve a magia inteira. Roda sozinha: NIVEL=2 PARTES=X.
     if (nivel2 && process.env.PARTES === "X") {
       const mana = async () => ((await admin.from("characters").select("payload").eq("id", id0).single()).data!.payload as { recursos_atuais?: { mana?: number } }).recursos_atuais?.mana ?? null, { data: corvo } = await admin.from("vtt_tokens").select("character_id").eq("id", id("Corvo")).single(), id0 = corvo!.character_id as string;
@@ -416,7 +450,7 @@ async function main(): Promise<void> {
       registrar("X9b (nenhuma parte da magia fica pedindo teste)", (await esperarAte(async () => (await t(n, "magia-teste-vigor").count()) === 0 && (await faixa(j, "teste").count()) === 0, 15000)) !== null, "");
     }
 
-    if (nivel2 && !["U", "T", "X"].includes(process.env.PARTES ?? "")) await partesDoNivel2();
+    if (nivel2 && !["U", "T", "X", "Y", "Z"].includes(process.env.PARTES ?? "")) await partesDoNivel2();
     async function partesDoNivel2() {
       /* Esperas maiores: dois navegadores por vez. */ n.setDefaultTimeout(20000); j.setDefaultTimeout(20000);
       const quer = (k: string) => !process.env.PARTES || process.env.PARTES.split(",").includes(k), corvo = id("Corvo"), sentinela = id("Sentinela");

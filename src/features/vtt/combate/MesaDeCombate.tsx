@@ -18,8 +18,8 @@ import { metrosEntre, adiante, deMetros } from "./area";
 import { type Arsenal, type Catalogos, type Opcao, atalhosDaBarra, daMateria, esferasSuspensas, montarArsenal, porNoAtalho } from "./arsenal";
 import type { Leitura } from "./JanelaDaDescricao";
 import { AbasDasFaixas } from "./AbasDasFaixas";
-import { esquivouComFolga, oQueFaltaNaTroca } from "./troca";
-import type { Aba, Guardada } from "./guardadas";
+import { esquivouComFolga, oQueFaltaNaTroca, teveDano } from "./troca";
+import type { Aba, AbaEncerrada, Guardada } from "./guardadas";
 import { alcanceDoEmpurrao, chaveDaFaixa, faseDe, funcionou, oQueFalta, pedeOVeredito } from "./conjuracao";
 import { type Dispositivo, type Efeito, contorno, dentroDoLugar, emQuem, valeEm } from "./efeitos";
 import { FaixaDaConjuracao, LinhaDeReacoes, PainelDaMagia, RotuloDaArea, type ReacaoMagica } from "./FaixaDaMagia";
@@ -122,6 +122,7 @@ export function MesaDeCombate(p: {
 
   // ── O X da faixa ─────────────────────────────────────────────────
   const [guardadas, setGuardadas] = useState<ReadonlyMap<string, Guardada>>(new Map()), [naFrente, setNaFrente] = useState<string | null>(null);
+  const [encerradas, setEncerradas] = useState<readonly AbaEncerrada[]>([]), esquecerEncerrada = useCallback((chave: string) => setEncerradas((l) => l.filter((x) => x.chave !== chave)), []);
   const guardar = (chave: string, como: Guardada) => { setGuardadas((m) => new Map(m).set(chave, como)); setNaFrente((n) => (n === chave ? null : n)); };
 
   // ── Ataque e defesa ──────────────────────────────────────────────
@@ -719,10 +720,10 @@ export function MesaDeCombate(p: {
   const fecharTroca = p.narrador ? guardarTroca : tela.comoEsta || minhaSaida || linhaDoPasso ? undefined : limparResultados;
   const fecharMagia = p.narrador ? guardarMagia : conj.comoEsta ? undefined : limparResultados;
   const abas: Aba[] = !p.narrador ? [] : [
-    ...[...tela.fechadas].reverse().map((t): Aba => ({ chave: t.grupoId, nome: t.arma, estado: oQueFaltaNaTroca(t), pede: t.fase === "defesa" ? t.alvos.some((a) => a.fase === "defesa" && tela.meu(a.alvo)) : tela.meu(t.atacante), magia: null })),
+    ...[...tela.fechadas].reverse().map((t): Aba => ({ chave: t.grupoId, nome: t.arma, estado: oQueFaltaNaTroca(t), pede: t.fase === "defesa" ? t.alvos.some((a) => a.fase === "defesa" && tela.meu(a.alvo)) : tela.meu(t.atacante), magia: null, danoSaiu: teveDano(t) })),
     ...[...new Set(conj.fechadas.map(chaveDaFaixa))].reverse().map((chave): Aba => {
       const cs = conj.fechadas.filter((c) => chaveDaFaixa(c) === chave), f = faseDe(cs[0]);
-      return { chave, nome: magiaDoCombate(cs[0].magia)!.nome, estado: oQueFalta(cs), pede: f === "teste" || pedeOVeredito(cs[0]) || (f === "resposta" ? tela.meu(cs[0].para!) && !conj.sozinho(cs[0]) : (f === "dano" || f === "destino") && tela.meu(cs[0].de)), magia: cs[0].magia };
+      return { chave, nome: magiaDoCombate(cs[0].magia)!.nome, estado: oQueFalta(cs), pede: f === "teste" || pedeOVeredito(cs[0]) || (f === "resposta" ? tela.meu(cs[0].para!) && !conj.sozinho(cs[0]) : (f === "dano" || f === "destino") && tela.meu(cs[0].de)), magia: cs[0].magia, danoSaiu: false };
     }),
   ];
   /** A que estava aberta vai para a aba no lugar da outra: nenhuma se perde. */
@@ -730,10 +731,21 @@ export function MesaDeCombate(p: {
     if (mostraTroca && tela.comoEsta) guardar(troca!.grupoId, tela.comoEsta); else if (mostraMagia && conj.comoEsta) guardar(chaveDaFaixa(magicaAtual!), conj.comoEsta);
     setGuardadas((m) => { const n = new Map(m); n.delete(chave); return n; }); setNaFrente(chave);
   };
+  const daAba = (chave: string) => ({ t: tela.fechadas.find((x) => x.grupoId === chave), c: conj.fechadas.find((x) => chaveDaFaixa(x) === chave) });
+  const cancelarAba = (chave: string) => { const { t, c } = daAba(chave); if (t) void tela.cancelar(t); else if (c) void conj.cancelar(c); };
+  const encerrarAba = async (chave: string) => {
+    const { t, c } = daAba(chave), aba = abas.find((a) => a.chave === chave), id = t?.grupoId ?? c?.id;
+    if (!aba || !id || !(await (t ? tela : conj).encerrar(id))) return;
+    setEncerradas((l) => [...l.filter((x) => x.chave !== chave), { chave, id, nome: aba.nome, magia: aba.magia }]);
+  };
+  const reabrirEncerrada = async (chave: string) => {
+    const x = encerradas.find((q) => q.chave === chave);
+    if (x && (await (x.magia ? conj : tela).encerrar(x.id, true))) esquecerEncerrada(chave);
+  };
   const cantoDoPalco = palco.current?.getBoundingClientRect();
   return (
     <>
-      <div className="cbt cbt-mesa" data-testid="combate-mesa" data-abas={abas.length > 0 || undefined} ref={mesaEl}>
+      <div className="cbt cbt-mesa" data-testid="combate-mesa" data-abas={abas.length + encerradas.length > 0 || undefined} ref={mesaEl}>
         <div className="smb t" /><div className="smb l" /><div className="smb r" />
         <LinhaDaRodada trilha={trilha} narrador={p.narrador} onAvancar={avancar} onVoltar={voltar} />
         <ColunasDeTurno trilha={trilha} tokenPorId={p.tokenPorId} onFocar={p.onFocar} onMenu={p.onMenuDoToken} />
@@ -744,7 +756,7 @@ export function MesaDeCombate(p: {
           <BarraDoTurno trilha={trilha} p={emAcao} token={token} narrador={p.narrador} arsenal={arsenal} leitura={leitura}
             ferramentas={p.ferramentas} onComando={p.comandar} onUsar={(o) => usar(o)} escolhida={armado?.magia?.chave ?? feitico?.o.chave ?? comArma ?? (alvoAberto ? arma : null)} onMenu={p.onMenu} onFerramentas={p.onFerramentas} />
         )}
-        <AbasDasFaixas abas={abas} onAbrir={reabrir} />
+        <AbasDasFaixas abas={abas} encerradas={encerradas} ocupada={tela.ocupada} onAbrir={reabrir} onCancelar={cancelarAba} onEncerrar={(chave) => void encerrarAba(chave)} onDesfazer={(chave) => void reabrirEncerrada(chave)} onSumir={esquecerEncerrada} />
         {mostraFim ? (
           <FimDaRodada trilha={trilha} tokens={p.tokenPorId} narrador={p.narrador} ocupada={resolvendo || tela.ocupada} podeRolar={(id) => p.narrador || p.podeComandar(id)}
             onTestar={(q, f) => void testarColapso(q, f)} onResolver={() => void resolverFim()} onPassar={avancar} />

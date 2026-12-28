@@ -157,6 +157,7 @@ export interface Sobressalto { por: Lutador; dado: number; total: number; passou
 export interface Defletir { por: Lutador; dado: number; total: number }
 export interface AlvoDaTroca {
   workflowId: string;
+  /** O narrador encerrou antes do dano: `fase` é "fim", sem resultado. */ encerrado: boolean;
   logId: string;
   /** Quem foi atacado, mesmo se outro bloqueou por ele. */
   alvo: Lutador;
@@ -203,6 +204,7 @@ export interface AlvoDaTroca {
   ferimento: Omit<Ferimento, "id"> | false | null;
 }
 export interface Troca {
+  /** O narrador encerrou o que ainda faltava neste ataque. */ encerrada: boolean;
   grupoId: string;
   sceneId: string;
   rodada: number | null;
@@ -313,7 +315,7 @@ function quiqueDe(v: unknown): Quique | null {
 
 /** Do passo mais novo para o mais velho: o estado do ataque é o do primeiro que existir. */
 const PASSOS = ["attack_cancelled", "attack_damage_applied", "attack_resolved", "attack_defended", "attack_declared"] as const;
-const FORA_DOS_PASSOS = ["attack_defense_proposed", "attack_damage_snapshot", "attack_damage_undone", "attack_wound"];
+const FORA_DOS_PASSOS = ["attack_defense_proposed", "attack_damage_snapshot", "attack_damage_undone", "attack_wound", "attack_closed"];
 
 const PARTES: readonly Parte[] = ["braco", "perna", "cabeca"], TIPOS: readonly TipoDeFerimento[] = ["ferido", "decepado", "cegueira", "surdez"];
 export function massivoDe(v: unknown): AlvoDaTroca["massivo"] {
@@ -326,7 +328,7 @@ function ferimentoDe(l: TableLogEntry | undefined): AlvoDaTroca["ferimento"] {
   return f && parte && tipo ? { parte, tipo, lado: f.lado === "esquerdo" || f.lado === "direito" ? f.lado : null } : false;
 }
 
-function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: number; mudou: number } | null {
+function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: number; mudou: number; fechado: boolean } | null {
   // `logs` vem do mais novo para o mais velho.
   let atual: TableLogEntry | undefined;
   for (const tipo of PASSOS) { atual = logs.find((l) => l.type === tipo); if (atual) break; }
@@ -341,9 +343,12 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
   const dano = num(p, "danoBruto") ?? num(p, "dano");
   const aplicado = p.danoAplicado === true, cob = p.naCobertura as P | null | undefined, naCobertura = cob && txt(cob, "nome") ? { id: txt(cob, "id"), nome: txt(cob, "nome")! } : null;
   const desfeito = logs.find((l) => l.type === "attack_damage_undone")?.payload.desfeito === true, massivo = aplicado ? massivoDe(p.massivo) : null, ferimento = ferimentoDe(logs.find((l) => l.type === "attack_wound"));
-  const fase: FaseDaTroca = atual.type === "attack_cancelled" ? "cancelada" : aplicado ? (massivo && ferimento === null && !desfeito ? "ferimento" : "fim")
+  const andamento: FaseDaTroca = atual.type === "attack_cancelled" ? "cancelada" : aplicado ? (massivo && ferimento === null && !desfeito ? "ferimento" : "fim")
     : margem === null ? "defesa"
       : !acertou && !bloqueou && !naCobertura ? "fim" : dano === null ? "regiao" : "dano";
+  // O dano já rolado entra na conta: encerrar só vale para o que ainda espera alguém.
+  const fechado = logs.find((l) => l.type === "attack_closed")?.payload.encerrado === true, encerrado = fechado && (andamento === "defesa" || andamento === "regiao");
+  const fase: FaseDaTroca = encerrado || (fechado && andamento === "ferimento") ? "fim" : andamento;
   const proposto = fase === "defesa" ? logs.find((l) => l.type === "attack_defense_proposed")?.payload as P | undefined : undefined;
   const feita = atual.type === "attack_defended" && alvo.pn && !p.bloqueadoPor && !p.desviou && p.defesaNome !== "Sobressalto" ? logs.find((l) => l.type === "attack_defense_proposed" && Array.isArray(l.payload.opcoes))?.payload as P | undefined : undefined;
   const guardado = logs.find((l) => l.type === "attack_damage_snapshot")?.payload as P | undefined;
@@ -351,9 +356,9 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
   const tipo = tipoDeDefesa(p.defesaTipo), tipoProposto = tipoDeDefesa(proposto?.defesa), dadoProposto = proposto ? num(proposto, "dado") : null;
   const tempos = logs.map((l) => Date.parse(l.created_at));
   return {
-    p, em: Math.min(...tempos), mudou: Math.max(...tempos),
+    p, em: Math.min(...tempos), mudou: Math.max(...tempos), fechado,
     a: {
-      workflowId: txt(p, "workflowId")!, logId: atual.id, alvo, disparos: num(p, "disparos") ?? 1, danoFormula: txt(p, "danoFormula"), fase,
+      encerrado, workflowId: txt(p, "workflowId")!, logId: atual.id, alvo, disparos: num(p, "disparos") ?? 1, danoFormula: txt(p, "danoFormula"), fase,
       bloqueioFalhou: lutador(p.bloqueioFalhou),
       chave: `${txt(p, "workflowId")}${p.reabriu === true ? ":2" : ""}`, sozinha: fase === "defesa" && (p.defesaSozinha === "rola" || p.defesaSozinha === "nada") ? p.defesaSozinha : null,
       correcao: feita && num(feita, "dado") !== null ? {
@@ -390,6 +395,13 @@ export const teveDano = (t: Troca): boolean => t.alvos.some((a) => a.dano !== nu
 /** Os ataques que o narrador fez voltar para antes do dano: quem conta agora é o que tomou o lugar de cada um. */
 export const trocadosPorOutro = (logs: readonly Pick<TableLogEntry, "payload">[]): Set<string> => new Set(logs.flatMap((l) => txt(l.payload as P, "voltouDe") ?? []));
 
+/** Os ataques que o narrador encerrou e não reabriu. `logs` do mais novo para o mais velho. */
+export function encerradosDe(logs: readonly Pick<TableLogEntry, "type" | "payload">[]): Set<string> {
+  const vale = new Map<string, boolean>();
+  for (const l of logs) { const id = l.type === "attack_closed" ? txt(l.payload as P, "workflowId") : null; if (id && !vale.has(id)) vale.set(id, (l.payload as P).encerrado === true); }
+  return new Set([...vale].flatMap(([id, sim]) => (sim ? id : [])));
+}
+
 /** Feixe e magia não são projéteis. Ataques de antes desta marca seguem a regra antiga. */
 export const ehProjetil = (p: P): boolean => p.corpoACorpo !== true && (typeof p.projetil === "boolean" ? p.projetil : !!txt(p, "armaInstanceId"));
 
@@ -413,11 +425,11 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     // Um grupo pela metade é o começo da gravação: espera o resto chegar.
     if (!atacante || total === null || dado === undefined || xs.length < (num(p, "grupoTamanho") ?? 1)) return [];
     const alvos = xs.map((x) => x.a), tem = (f: FaseDaTroca) => alvos.some((a) => a.fase === f);
-    const so = num(p, "dadoSobrecarga");
+    const so = num(p, "dadoSobrecarga"), encerrada = xs.some((x) => x.fechado);
     let fase: FaseDaTroca = (["cancelada", "defesa", "regiao", "dano", "ferimento"] as const).find(tem) ?? "fim";
     // Rolado o dano, vale o Dado Normal. Antes disso a troca segue aberta, mesmo se todos escaparam.
     // Na Cobertura Total, outro dado não muda nada.
-    const estado = p.sobrecarga === "pendente" && (alvos.some((a) => a.dano !== null || a.aplicado) || alvos.every((a) => a.defesa?.nome === COBERTURA_TOTAL)) ? "normal" : p.sobrecarga;
+    const estado = p.sobrecarga === "pendente" && (encerrada || alvos.some((a) => a.dano !== null || a.aplicado) || alvos.every((a) => a.defesa?.nome === COBERTURA_TOTAL)) ? "normal" : p.sobrecarga;
     if (fase === "fim" && so !== null && estado === "pendente") fase = "sobrecarga";
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
@@ -425,7 +437,7 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
       parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)], total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,
-      alvos, fase,
+      alvos, fase, encerrada,
     }];
   });
   return trocas.sort((a, b) => b.em - a.em);

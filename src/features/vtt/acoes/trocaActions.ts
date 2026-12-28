@@ -47,7 +47,7 @@ import { trilhaDeJson } from "../combate/serializacao";
 import { impactoNaMagia, pontosDos, surtosDeJson, urgenciaMaxima, type SurtosAoConjurar } from "../combate/surtos";
 import type { SurtoCobrado } from "@/lib/character/surtoCobranca";
 import {
-  COBERTURA_TOTAL, DESARMADO, ehProjetil, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, trocadosPorOutro, type NaCobertura,
+  COBERTURA_TOTAL, DESARMADO, ehProjetil, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, encerradosDe, trocadosPorOutro, type NaCobertura,
   type ArmaUsada, type DadoExtra, type Lutador, type OpcaoDeDefesa, type Sobressalto, type Parcela, type TipoDeDefesa,
 } from "../combate/troca";
 import { ATRIBUTOS, MODIFICADOR_MAX, dadoNormalValido, nomePericia, num, travarPasso, txt, type P, ultimaDefesa } from "../painel/acoes/ataqueComum";
@@ -87,18 +87,18 @@ interface Custo {
 
 // ── Peças ───────────────────────────────────────────────────────────
 
-/** O passo mais novo de cada ataque pedido. */
-async function lerPassos(campaignId: string, campo: "workflowId" | "grupoId", id: string): Promise<TableLogEntry[]> {
+/** O passo mais novo de cada ataque pedido. O que o narrador encerrou antes do dano só vem com `comEncerrados`. */
+async function lerPassos(campaignId: string, campo: "workflowId" | "grupoId", id: string, comEncerrados = false): Promise<TableLogEntry[]> {
   const client = await getScopedTableClient();
   const { data, error } = await client.from("table_logs").select().eq("campaign_id", campaignId).eq(`payload->>${campo}`, id)
-    .in("type", PASSOS).is("deleted_at", null).order("created_at", { ascending: false });
+    .in("type", [...PASSOS, "attack_closed"]).is("deleted_at", null).order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
-  const passos = (data ?? []) as TableLogEntry[], vistos = new Set<string>(), velhos = trocadosPorOutro(passos);
+  const lidos = (data ?? []) as TableLogEntry[], passos = lidos.filter((l) => l.type !== "attack_closed"), vistos = new Set<string>(), velhos = trocadosPorOutro(passos), fechados = comEncerrados ? null : encerradosDe(lidos);
   return passos.filter((l) => {
     const w = txt(l.payload, "workflowId");
     if (!w || velhos.has(w) || l.payload.troca !== true || vistos.has(w)) return false;
     vistos.add(w);
-    return true;
+    return !(fechados?.has(w) && (l.type === "attack_declared" || l.type === "attack_defended"));
   }).sort((a, b) => (num(a.payload, "grupoIndice") ?? 0) - (num(b.payload, "grupoIndice") ?? 0));
 }
 
@@ -974,5 +974,24 @@ export async function cancelarAtaqueAction(pedido: { campaignId: string; grupoId
     return { ok: true, dados: await Promise.all(passos.map((l) => escrever(campaignId, v.quem, l, "attack_cancelled", { ...l.payload, recusado: v.quem.narrador && !(p.atacante as Lutador).pn }))) };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao cancelar o ataque.") };
+  }
+}
+
+/** Narrador: o ataque para onde está, e o que ele gastou continua gasto. `reabrir`: volta a esperar do mesmo ponto. */
+export async function encerrarAtaqueAction(pedido: { campaignId: string; grupoId: string; reabrir?: boolean }): Promise<ResultadoPainel<TableLogEntry[]>> {
+  const { campaignId, grupoId } = pedido;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    if (!v.quem.narrador) return { ok: false, erro: "Só o narrador encerra um ataque." };
+    const passos = await lerPassos(campaignId, "grupoId", grupoId, true);
+    if (!passos.length || passos.some((l) => l.type === "attack_cancelled")) return { ok: false, erro: "Este ataque não está mais disponível." };
+    const esperam = passos.filter((l) => l.type !== "attack_resolved");
+    if (!esperam.length) return { ok: false, erro: "O dano ainda está entrando." };
+    return { ok: true, dados: await Promise.all(esperam.map((l) => escrever(campaignId, v.quem, l, "attack_closed", {
+      troca: true, sceneId: txt(l.payload, "sceneId"), grupoId, workflowId: txt(l.payload, "workflowId"), atacanteCharacterId: txt(l.payload, "atacanteCharacterId"), encerrado: pedido.reabrir !== true,
+    }))) };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, pedido.reabrir ? "Falha ao reabrir o ataque." : "Falha ao encerrar o ataque.") };
   }
 }

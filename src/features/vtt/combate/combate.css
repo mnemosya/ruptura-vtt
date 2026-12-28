@@ -538,16 +538,19 @@
 .cbt .fa .fx { position: absolute; right: 4px; top: 4px; z-index: 2; width: 32px; height: 32px; display: grid; place-items: center; color: #6a8aa0; cursor: pointer; transition: color 120ms }
 .cbt .fa .fx:hover { color: #eaf6ff }
 .cbt .fa.cx .duo.vs { padding-right: 24px }
-.cbt-mesa[data-abas] .fa { bottom: 126px }
-.cbt .abas { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; pointer-events: auto }
+.cbt-mesa[data-abas] .fa { bottom: 138px }
+.cbt .abas { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; pointer-events: auto }
 .cbt .aba { padding: 1px; background: #1a3a4b; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); transition: background 120ms; animation: cbt-aba-en 160ms cubic-bezier(.23, 1, .32, 1) }
 .cbt .aba span { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 14px 0 12px; background: #0b1c29; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); white-space: nowrap; transition: background 120ms }
 .cbt .aba svg { color: #35c7d8 }
 .cbt .aba b { font: 600 13px/1 var(--font-corpo), sans-serif; color: #eaf6ff }
 .cbt .aba small { font: 500 12px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
 .cbt .aba.pd small { color: #ffb45e }
-.cbt .aba:hover { background: #00d4ff }
-.cbt .aba:hover span { background: #0f2735 }
+.cbt .aba:not(.enc):hover, .cbt .aba[data-menu-aberto] { background: #00d4ff }
+.cbt .aba:not(.enc):hover span, .cbt .aba[data-menu-aberto] span { background: #0f2735 }
+.cbt .aba.enc span { padding-right: 4px }
+.cbt .aba.enc .u { display: flex; align-items: center; gap: 6px; height: 24px; margin-left: 3px; padding: 0 10px 0 8px; color: #b8d8e8; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; transition: background 120ms, color 120ms }
+.cbt .aba.enc .u:hover { background: #0f2735; color: #eaf6ff }
 @keyframes cbt-aba-en { from{opacity:0;transform:translateY(-6px)} }
 @media (prefers-reduced-motion: reduce) { .cbt .aba { animation: none } }
 .cbt .fa.mn { width: 560px }

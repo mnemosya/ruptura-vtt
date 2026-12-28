@@ -115,6 +115,15 @@ igual("um escapou, o outro ainda defende", lerTrocas(dois, "s")[0].alvos.map((a)
 igual("bloqueio falho volta ao alvo", (() => { const l = [log("attack_declared", { ...base, sobrecarga: null, bloqueioFalhou: ilo })]; const t = lerTrocas(l, "s")[0]; return [t.fase, t.alvos[0].bloqueioFalhou?.nome]; })(), ["defesa", "Ilo"]);
 igual("cancelado", lerTrocas([log("attack_cancelled", base)], "s")[0].fase, "cancelada");
 
+// Encerrar para o que espera alguém; reabrir volta ao mesmo ponto.
+const fecha = (encerrado: boolean, workflowId = "w1", grupoId = "g1") => log("attack_closed", { workflowId, grupoId, encerrado });
+const como = (l: TableLogEntry[]) => lerTrocas(l, "s").map((t) => [t.fase, t.encerrada, t.alvos.map((a) => [a.fase, a.encerrado])]);
+igual("encerrado na defesa", como([fecha(true, base.workflowId, base.grupoId), log("attack_declared", base)]), [["fim", true, [["fim", true]]]]);
+igual("reaberto, volta à defesa", como([fecha(false, base.workflowId, base.grupoId), fecha(true, base.workflowId, base.grupoId), log("attack_declared", base)]), [["defesa", false, [["defesa", false]]]]);
+igual("encerrado na Região", como([fecha(true, base.workflowId, base.grupoId), log("attack_defended", { ...base, ...def })]), [["fim", true, [["fim", true]]]]);
+igual("o dano que já tinha sido rolado entra", como([fecha(true, base.workflowId, base.grupoId), log("attack_resolved", { ...base, ...def, regiao: "tronco", dano: 9 })])[0][0], "dano");
+igual("num grupo, quem escapou guarda o resultado", como([fecha(true, "a", "g2"), fecha(true, "b", "g2"), ...dois]), [["fim", true, [["fim", false], ["fim", true]]]]);
+
 // A arma que golpeou e a que aparou escolhem a cena no mapa.
 const espada = { slug: "armas_espada_longa", subtipo: "ARMAS BRANCAS", modo: null, propriedades: ["sangramento", "aparar"] }, faca = { slug: "armas_facas_de_arremesso", subtipo: "ARMAS DE ARREMESSO E DISPARO", modo: "arremesso", propriedades: ["arremesso"] };
 const lida = (extra: Record<string, unknown>) => { const t = lerTrocas([log("attack_defended", { ...def, ...extra })], "s")[0]; return [t.armaUsada, t.alvos[0].defesa?.arma]; };

@@ -134,6 +134,14 @@ const rolado = defendido({ regiao: "tronco", dano: 9 });
   igual("cancelar tira da tela", m.grava("attack_cancelled", declarado), tira);
 }
 {
+  const m = mesa(), marca = (encerrado: boolean) => ({ grupoId: declarado.grupoId, workflowId: declarado.workflowId, encerrado });
+  m.le();
+  m.grava("attack_defended", defendido());
+  igual("encerrado antes do dano: não há o que mostrar", m.grava("attack_closed", marca(true))[0], nada[0]);
+  m.grava("attack_closed", marca(false));
+  igual("reaberto, toca com o dano", m.grava("attack_damage_applied", aplicado()), toca);
+}
+{
   const m = mesa(-90);
   m.le();
   igual("relógio atrasado não cala a mesa", m.grava("attack_defended", errou()), toca);

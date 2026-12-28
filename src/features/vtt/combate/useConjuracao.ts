@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  aplicarConjuracaoAction, cancelarConjuracaoAction, conjurarAction, continuarConjuracaoAction, desequilibrarAction, desfazerConjuracaoAction, escolherTesteAction, febreAction, frearAction, liberarConjuracaoAction, soltarEmpurraoAction,
+  aplicarConjuracaoAction, cancelarConjuracaoAction, conjurarAction, continuarConjuracaoAction, desequilibrarAction, desfazerConjuracaoAction, encerrarConjuracaoAction, escolherTesteAction, febreAction, frearAction, liberarConjuracaoAction, soltarEmpurraoAction,
   parasitaAction, reacoesMagicasAction, responderConjuracaoAction, sairDaMagiaAction, sobressaltoNaMagiaAction, soltarAction, testarContraEfeitoAction, testesDaConjuracaoAction, type PedidoDeConjuracao, type TesteDisponivel,
 } from "../acoes/conjuracaoActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -48,6 +48,8 @@ export interface ConjuracaoNaTela {
   rolarDado: (c: ConjuracaoLida, forca: number) => Promise<void>;
   levar: (c: ConjuracaoLida, destino: PontoAxial, metros: number) => Promise<void>;
   cancelar: (c: ConjuracaoLida) => Promise<void>;
+  /** Narrador: para a magia sem devolver o custo, ou volta a esperar do mesmo ponto. Diz se deu certo. */
+  encerrar: (id: string, reabrir?: boolean) => Promise<boolean>;
   desfazer: (c: ConjuracaoLida) => Promise<void>;
   /** Quem passou no teste e ainda pode ser forçado a rolar de novo: o alvo ou, numa área, cada um deles. */
   passaram: (c: ConjuracaoLida) => readonly ConjuracaoLida[];
@@ -109,7 +111,7 @@ export function useConjuracao(p: {
   /** O PN rola sozinho: não é a vez de ninguém clicar. */
   const sozinho = useCallback((c: ConjuracaoLida) => narrador && !!c.para?.pn && faseDe(c) === "resposta" && defesaAutomatica && !(c.teste === "Esquivar" && participantes.find((x) => x.id === c.para!.tokenId)?.defesaPreferida === "escolho"), [narrador, defesaAutomatica, participantes]);
   const { atual, comoEsta, fechadas } = useMemo(() => {
-    const abertas = todas.filter((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && Math.abs(c.rodada - trilha.rodada) <= 1 && (!sozinha(c) || (prontas.current.ate.get(`${chaveDaVez(c)}:sozinha`) ?? c.mudou + RESULTADO_MS) > Math.max(agora, Date.now() - 500)); });
+    const abertas = todas.filter((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && f !== "encerrada" && Math.abs(c.rodada - trilha.rodada) <= 1 && (!sozinha(c) || (prontas.current.ate.get(`${chaveDaVez(c)}:sozinha`) ?? c.mudou + RESULTADO_MS) > Math.max(agora, Date.now() - 500)); });
     const pede = (c: ConjuracaoLida) => { const f = faseDe(c); return f === "teste" || pedeOVeredito(c) ? narrador : f === "freio" ? c.segura!.por.some((id) => meu({ tokenId: id, characterId: null, nome: "", pn: false })) : f === "resposta" ? !!c.para && meu(c.para) : f === "saida" ? !!c.para && (meu(c.para) || meu(c.sobressalto!.por)) : (f === "dano" || f === "destino") && meu(c.de) && !esperaOsOutros(c, todas); };
     const como = (c: ConjuracaoLida): Guardada => ({ fase: faseDe(c), pede: pede(c) && !sozinho(c) }), guardada = (c: ConjuracaoLida) => segueGuardada(guardadas.get(chaveDaFaixa(c)), como(c));
     const soltas = abertas.filter((c) => !guardada(c)), minhas = soltas.filter(pede), fora = abertas.filter((c) => guardada(c) && !soltas.some((x) => chaveDaFaixa(x) === chaveDaFaixa(c)));
@@ -190,6 +192,17 @@ export function useConjuracao(p: {
     if (c.grupo) void reler();
     return r;
   }), [campaignId, passo, reler]);
+  const encerrar = useCallback(async (id: string, reabrir = false) => {
+    let foi = false;
+    await fazer(async () => {
+      const r = await encerrarConjuracaoAction({ campaignId, id, reabrir });
+      if (!r.ok) return erroDe(r);
+      receber(r.dados ?? []);
+      foi = true;
+      return null;
+    });
+    return foi;
+  }, [campaignId, fazer, receber]);
   const desfazer = useCallback((c: ConjuracaoLida) => passo(() => desfazerConjuracaoAction({ campaignId, id: c.id })), [campaignId, passo]);
   const desequilibrar = useCallback((c: ConjuracaoLida, forca: number, d4: number) => passo(async () => {
     const r = await surtos({ tokenId: c.de.tokenId, forca, dados: [{ lados: 10 }], cor: COR.teste, pontos: 1, d4 }, ([dado], faces) => desequilibrarAction({ campaignId, id: c.id, dado, faces }));
@@ -334,5 +347,5 @@ export function useConjuracao(p: {
     dentro.current = novo;
   }, [trilha, tokenPorId, narrador, meu, campaignId, sceneId, receber]);
 
-  return { atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, cancelar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, ativar, sobressalto, sair };
+  return { atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, ativar, sobressalto, sair };
 }

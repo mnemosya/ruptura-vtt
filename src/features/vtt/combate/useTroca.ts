@@ -14,7 +14,7 @@ import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtime
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, toxinaAction, voltarAntesDoDanoAction,
+  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, toxinaAction, voltarAntesDoDanoAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -64,6 +64,8 @@ export interface TrocaNaTela {
   corrigir: (t: Troca, a: AlvoDaTroca, x: Correcao) => Promise<void>;
   dano: (t: Troca, golpes: { alvo: AlvoDaTroca; regiao: BodyRegion | null }[], forca: number) => Promise<void>;
   cancelar: (t: Troca) => Promise<void>;
+  /** Narrador: para o ataque sem devolver o gasto, ou volta a esperar do mesmo ponto. Diz se deu certo. */
+  encerrar: (grupoId: string, reabrir?: boolean) => Promise<boolean>;
   /** Narrador: o ataque que acabou de tirar vida e ainda dá para desfazer. */ desfazivel: Troca | null;
   /** Narrador: a vida volta e o ataque espera de novo a Região, com a defesa por corrigir. */
   voltar: (t: Troca) => Promise<void>;
@@ -195,7 +197,7 @@ export function useTroca(p: {
     const desfazivel = (narrador && recentes.find((t) => t.fase === "fim" && teveDano(t) && !t.alvos.some((a) => a.aplicado?.desfeito))) || null;
     if (aberta) return { troca: aberta, comoEsta: como(aberta), fechadas: fora, desfazivel };
     // O dano se vê no mapa e a conta fica no chat: a faixa só continua para quem escapou no mesmo golpe e pode dar um passo.
-    return { comoEsta: null, fechadas: fora, desfazivel, troca: recentes.find((t) => !teveDano(t) || t.alvos.some((a) => esquivouComFolga(a) && meu(a.alvo))) ?? null };
+    return { comoEsta: null, fechadas: fora, desfazivel, troca: recentes.find((t) => !t.encerrada && (!teveDano(t) || t.alvos.some((a) => esquivouComFolga(a) && meu(a.alvo)))) ?? null };
   }, [trocas, sceneId, meu, trilha.rodada, agora, narrador, tiradas, naFrente, participantes, rolamSozinhos, desistiu, lidas, noAr]);
   const limpar = useCallback(() => { parado.current = null; for (const k of prontas.current.em.keys()) prontas.current.em.set(k, 0); setAgora(Date.now()); }, []);
 
@@ -355,6 +357,18 @@ export function useTroca(p: {
     receber(r.dados ?? []);
     return null;
   }), [campaignId, fazer, receber]);
+
+  const encerrar = useCallback(async (grupoId: string, reabrir = false) => {
+    let foi = false;
+    await fazer(async () => {
+      const r = await encerrarAtaqueAction({ campaignId, grupoId, reabrir });
+      if (!r.ok) return erroDe(r);
+      receber(r.dados ?? []);
+      foi = true;
+      return null;
+    });
+    return foi;
+  }, [campaignId, fazer, receber]);
 
   const voltar = useCallback((t: Troca) => fazer(async () => {
     const r = await voltarAntesDoDanoAction({ campaignId, grupoId: t.grupoId });
@@ -541,5 +555,5 @@ export function useTroca(p: {
   }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber, reloadLogs, novaTentativa]);
 
   const mesa = useMemo<MesaDaTela>(() => ({ registro, receber, reler: reloadLogs, fazer, lancar, surtos }), [registro, receber, reloadLogs, fazer, lancar, surtos]);
-  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, dano, cancelar, voltar, prumo, sobressalto, defletir, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
+  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, dano, cancelar, encerrar, voltar, prumo, sobressalto, defletir, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
 }

@@ -307,6 +307,8 @@ export interface CartaoAtaque extends CartaoComum {
   vez: VezNoDano | null;
   /** Quantas pessoas já dispensaram a vez neste ataque. */
   dispensas: number;
+  /** O narrador encerrou o ataque antes do dano. */
+  encerrado?: boolean;
   /** O narrador devolveu este dano. */
   desfeito: boolean;
   /** Há o que desfazer (só chega ao narrador). */
@@ -619,6 +621,7 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   prova_snapshot: "o que a ação mudou na ficha, para o Desfazer — só do narrador",
   magia_snapshot: "o que a magia mudou na ficha, para o Desfazer — só do narrador",
   attack_cancelled: "ataque cancelado antes da defesa — tira o card do feed",
+  attack_closed: "ataque encerrado ou reaberto pelo narrador — atualiza o card do ataque",
 };
 
 /** O que cada um desses eventos muda no card do ataque a que pertence. */
@@ -636,6 +639,7 @@ const ATUALIZA_ATAQUE: Record<string, (c: CartaoAtaque, p: P) => Partial<CartaoA
   },
   attack_damage_snapshot: () => ({ podeDesfazer: true }),
   attack_damage_undone: (_c, p) => ({ desfeito: p.desfeito === true }),
+  attack_closed: (c, p) => ({ encerrado: p.encerrado === true && (c.estado === "aguardando_defesa" || c.estado === "aguardando_dano") }),
 };
 
 // =====================================================================
