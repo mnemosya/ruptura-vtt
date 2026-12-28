@@ -451,8 +451,8 @@ NOVO
 ```
 | Escudo | Cobertura | PD | Mãos | Proteção | Ocultável | Espaços | Encaixes | Raridade | Preço |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ESCUDO COMPACTO | Parcial (+1 de vantagem) | 5 | 1 | Física | Parcial | 2 | 1 | Comum | 150 Ⱥ |
-| ESCUDO TÁTICO LEVE | Parcial (+1 de vantagem) | 8 | 1 | Física | Parcial | 2 | 1 | Incomum | 400 Ⱥ |
+| ESCUDO COMPACTO | Parcial (<b>+1 de vantagem</b>) | 5 | 1 | Física | Parcial | 2 | 1 | Comum | 150 Ⱥ |
+| ESCUDO TÁTICO LEVE | Parcial (<b>+1 de vantagem</b>) | 8 | 1 | Física | Parcial | 2 | 1 | Incomum | 400 Ⱥ |
 ```
 
 ### 17. Escudos Médios, texto e tabela
@@ -473,8 +473,8 @@ NOVO
 ```
 | Escudo | Cobertura | PD | Mãos | Proteção | Ocultável | Espaços | Encaixes | Raridade | Preço |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ESCUDO BALÍSTICO | Parcial (+1 de vantagem) | 12 | 1 | Física | Não | 3 | 2 | Incomum | 600 Ⱥ |
-| ESCUDO REFORÇADO HÍBRIDO | Parcial (+1 de vantagem) | 8 | 1 | Híbrida | Não | 3 | 2 | Raro | 900 Ⱥ |
+| ESCUDO BALÍSTICO | Parcial (<b>+1 de vantagem</b>) | 12 | 1 | Física | Não | 3 | 2 | Incomum | 600 Ⱥ |
+| ESCUDO REFORÇADO HÍBRIDO | Parcial (<b>+1 de vantagem</b>) | 8 | 1 | Híbrida | Não | 3 | 2 | Raro | 900 Ⱥ |
 ```
 
 ### 18. Escudos Pesados, texto e tabela
@@ -497,8 +497,8 @@ Enquanto empunhar um escudo pesado, você sofre <b>–1 de desvantagem</b> em te
 
 | Escudo | Cobertura | PD | Mãos | Proteção | Ocultável | Espaços | Encaixes | Raridade | Preço |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ESCUDO TORRE | Maior (+2 de vantagem) | 16 | 1 | Física | Não | Carga | 2 | Raro | 1.500 Ⱥ |
-| ESCUDO TORRE HÍBRIDO | Maior (+2 de vantagem) | 12 | 1 | Híbrida | Não | Carga | 2 | Muito raro | 2.000 Ⱥ |
+| ESCUDO TORRE | Maior (<b>+2 de vantagem</b>) | 16 | 1 | Física | Não | Carga | 2 | Raro | 1.500 Ⱥ |
+| ESCUDO TORRE HÍBRIDO | Maior (<b>+2 de vantagem</b>) | 12 | 1 | Híbrida | Não | Carga | 2 | Muito raro | 2.000 Ⱥ |
 ```
 
 ### Mãos nas fichas dos escudos

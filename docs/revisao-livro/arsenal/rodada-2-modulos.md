@@ -835,7 +835,7 @@ NOVO
 
 Microestruturas rúnicas, ativadas em resposta a traumas, liberam estímulos bioquímicos e fechos de coagulação local diretamente na pele do usuário quando detectam dano grave.
 
-<b>Efeito:</b> Uma vez por descanso longo, ao cair abaixo da metade dos seus PV máximos, você pode recuperar 1d6 PV antes de verificar o Colapso físico. O limite é compartilhado entre todos os seus módulos de Regeneração.
+<b>Efeito:</b> Uma vez por descanso longo, ao cair abaixo da metade dos seus PV máximos, você pode recuperar <b>1d6 PV</b> antes de verificar o Colapso físico. O limite é compartilhado entre todos os seus módulos de Regeneração.
 
 <b>Compatibilidade:</b> Armaduras.
 

@@ -132,7 +132,7 @@ Explosivo moldado em bloco, usado para abrir brechas em paredes, portas ou veíc
 
 - <b>DETONAÇÃO</b>
   <p>
-  Instale a carga em uma superfície sólida. Depois, detone-a a até 100 m de distância com <b><code>Interagir</code></b>. Ela causa 2d6 de dano contundente e 1d6 de dano ígneo a criaturas, objetos e estruturas a até 2 m. Uma criatura que <b><code>Esquivar</code></b> contra CD 11 sofre metade do dano.
+  Instale a carga em uma superfície sólida. Depois, detone-a a até 100 m de distância com <b><code>Interagir</code></b>. Ela causa <b>2d6 de dano contundente</b> e <b>1d6 de dano ígneo</b> a criaturas, objetos e estruturas a até 2 m. Uma criatura que <b><code>Esquivar</code></b> contra CD 11 sofre metade do dano.
   </p>
 
 <b>PA para uso:</b> <b><code>2 PA</code></b>
@@ -182,7 +182,7 @@ Cilindro pressurizado que libera gás super gelado, congelando rapidamente tudo 
 
 - <b>DESCARGA CRIOGÊNICA</b>
   <p>
-  Criaturas a até 3 m sofrem 1d8 de dano gélido e recebem <b><code>Lento</code></b> até o fim do próximo turno delas. Com sucesso em um teste de <b><code>Vigor</code></b> contra CD 11, sofrem só metade do dano.
+  Criaturas a até 3 m sofrem <b>1d8 de dano gélido</b> e recebem <b><code>Lento</code></b> até o fim do próximo turno delas. Com sucesso em um teste de <b><code>Vigor</code></b> contra CD 11, sofrem só metade do dano.
   </p>
 
 <b>Alcance:</b> 10 m
@@ -234,7 +234,7 @@ Cilindro pressurizado que libera jato corrosivo em área curta. Muito usada para
 
 - <b>DISPERSÃO CORROSIVA</b>
   <p>
-  Criaturas a até 3 m sofrem 1d10 de dano ácido, ou metade se <b><code>Esquivarem</code></b> contra CD 11. Objetos e estruturas na área sofrem o dobro do dano.
+  Criaturas a até 3 m sofrem <b>1d10 de dano ácido</b>, ou metade se <b><code>Esquivarem</code></b> contra CD 11. Objetos e estruturas na área sofrem o dobro do dano.
   </p>
 
 <b>Alcance:</b> 10 m
@@ -422,7 +422,7 @@ Versão padrão de uso militar, projetada para causar dano letal em curta distâ
 
 - <b>EXPLOSÃO</b>
   <p>
-  Causa 1d10 de dano contundente e 1d6 de dano ígneo a criaturas, objetos e estruturas a até 2 m. Uma criatura que <b><code>Esquivar</code></b> contra CD 11 sofre metade do dano.
+  Causa <b>1d10 de dano contundente</b> e <b>1d6 de dano ígneo</b> a criaturas, objetos e estruturas a até 2 m. Uma criatura que <b><code>Esquivar</code></b> contra CD 11 sofre metade do dano.
   </p>
 
 <b>Alcance:</b> 10 m
@@ -571,7 +571,7 @@ Dispositivo de ativação automática, disparando explosão ao detectar moviment
 
 - <b>EXPLOSÃO</b>
   <p>
-  Instale a mina em uma superfície. Uma criatura só a nota com sucesso em um teste de <b><code>Percepção</code></b> contra a sua <b><code>Finesse</code></b>. Quando uma criatura entrar a até 2 m dela, a mina explode e causa 1d6 de dano contundente e 1d6 de dano ígneo a criaturas, objetos e estruturas a até 2 m. Uma criatura que <b><code>Esquivar</code></b> contra CD 11 sofre metade do dano.
+  Instale a mina em uma superfície. Uma criatura só a nota com sucesso em um teste de <b><code>Percepção</code></b> contra a sua <b><code>Finesse</code></b>. Quando uma criatura entrar a até 2 m dela, a mina explode e causa <b>1d6 de dano contundente</b> e <b>1d6 de dano ígneo</b> a criaturas, objetos e estruturas a até 2 m. Uma criatura que <b><code>Esquivar</code></b> contra CD 11 sofre metade do dano.
   </p>
 
 <b>PA para uso:</b> <b><code>2 PA</code></b>

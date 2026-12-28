@@ -87,7 +87,11 @@ Dispositivo preso ao cinto ou a um arnês, com roldanas motorizadas que se fecha
   Preso a uma corda ou cabo bem ancorado, use <b><code>Deslocar-se</code></b> para subir ou descer até 12 m por ele, sem teste e com as mãos livres. Acoplar e desacoplar o ascensor fazem parte do deslocamento.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 250 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 250 Ⱥ
 </toggle>
 ```
 
@@ -119,7 +123,11 @@ Unidade compacta de gás arcano condensado, do tamanho de uma carteira grossa, c
 
 <b>Efeito:</b> possui 3 cargas. Com <b><code>Interagir</code></b> <b><code>1 PA</code></b>, gaste 1 carga para restaurar toda a autonomia de um item compatível, como Corda Rúnica, Lanterna Rúnica, Motosserra ou Papel Rúnico, ou 1 carga de um Equipamento de Mobilidade de <b><mention url="https://app.notion.com/p/4310a136355281d68fb3ed41c1920530">25. TRAJES E MOBILIDADE</mention></b>.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 50 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 50 Ⱥ
 </toggle>
 ```
 
@@ -151,7 +159,11 @@ Fibra de alta resistência com runas de aderência programáveis, que se ajustam
 
 <b>Efeito:</b> com <b><code>Interagir</code></b> <b><code>1 PA</code></b>, estenda a corda até uma superfície sólida a até 20 m, onde ela se fixa sozinha, ou solte-a. Suporta até 500 kg. Possui 1 hora de autonomia, recarregável com uma Bateria Rúnica; quando a autonomia acaba, a corda se solta.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 120 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 120 Ⱥ
 </toggle>
 ```
 
@@ -199,7 +211,11 @@ Reúne 30 m de cabo leve de alta resistência, pontos de fixação, um sistema d
   Preso à tirolesa, use <b><code>Deslocar-se</code></b> para percorrer o cabo até a outra extremidade, a até 30 m. Depois da travessia, a roldana pode voltar à origem pela linha de retorno para que outra criatura a use.
   </p>
 
-<b>Espaços:</b> 2<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 200 Ⱥ
+<b>Espaços:</b> 2
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 200 Ⱥ
 </toggle>
 ```
 
@@ -239,7 +255,11 @@ Dispositivo portátil que emite luz branca intensa, estabilizada por runas simpl
   Ligue ou desligue a lanterna. Ela ilumina um cone de 10 m, dentro do qual qualquer criatura enxerga normalmente através de fumaça, poeira e neblina. Possui 2 horas de autonomia, recarregável com uma Bateria Rúnica.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 50 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 50 Ⱥ
 </toggle>
 ```
 
@@ -277,7 +297,11 @@ Possuem palmas aderentes, reforços nos dedos e pequenas garras retráteis para 
 
 Não ocupam posição de Acessório.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 120 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 120 Ⱥ
 </toggle>
 ```
 
@@ -307,7 +331,11 @@ Folha tecnomágica fina e flexível, parecida com um tablet descartável. Regist
 
 <b>Efeito:</b> exibe textos, imagens e documentos, inclusive os transmitidos por dispositivos compatíveis. Possui 1 mês de autonomia, recarregável com uma Bateria Rúnica; quando a autonomia acaba, o conteúdo se apaga.
 
-<b>Espaços:</b> 1 (até 10 folhas)<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 30 Ⱥ
+<b>Espaços:</b> 1 (até 10 folhas)
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 30 Ⱥ
 </toggle>
 ```
 
@@ -349,7 +377,11 @@ Encaixes reforçados para calçados, cobertos por microcravos e superfícies ade
 
 Não ocupam posição de Acessório.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 150 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 150 Ⱥ
 </toggle>
 ```
 

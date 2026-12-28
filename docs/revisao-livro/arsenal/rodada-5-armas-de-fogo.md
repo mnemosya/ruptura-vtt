@@ -235,7 +235,7 @@ A AS-10 Overdrive é a pistola pesada da família Aftershock. Seus projéteis po
 
 - <b>ACELERAÇÃO TERMINAL</b>
   <p>
-  Contra alvos a 10 m ou mais, o dano da arma é 1d12 e a Perfuração ignora 2 pontos de MIT.
+  Contra alvos a 10 m ou mais, o dano da arma é <b>1d12</b> e a Perfuração ignora 2 pontos de MIT.
   </p>
 
 <b>Dano:</b> 1d10 perfurante.
@@ -618,7 +618,7 @@ A Runaway é mais eficiente quando utilizada em espaços abertos, onde seus disp
 
 - <b>ACELERAÇÃO TERMINAL</b>
   <p>
-  Contra alvos a 15 m ou mais, o dano da arma é 2d8 e a Perfuração ignora 2 pontos de MIT.
+  Contra alvos a 15 m ou mais, o dano da arma é <b>2d8</b> e a Perfuração ignora 2 pontos de MIT.
   </p>
 
 <b>Dano:</b> 2d6 perfurante.
@@ -688,7 +688,7 @@ A BB-6 Rotten é a escopeta curta da família Blackbloom. Seu conjunto de cano e
 
 - <b>PADRÃO ADAPTATIVO</b>
   <p>
-  Ao <b><code>Atacar</code></b>, você pode disparar em padrão aberto. O disparo atinge um cone de 3 m, e o dano da arma passa a 1d6. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área e resolva a Margem de Impacto e a Região de cada uma separadamente.
+  Ao <b><code>Atacar</code></b>, você pode disparar em padrão aberto. O disparo atinge um cone de 3 m, e o dano da arma passa a <b>1d6</b>. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área e resolva a Margem de Impacto e a Região de cada uma separadamente.
   </p>
 
 <b>Dano:</b> 1d10 perfurante.
@@ -758,7 +758,7 @@ A BB-14 Sprawl é a espingarda da família Blackbloom. Um regulador interno modi
 
 - <b>PADRÃO ADAPTATIVO</b>
   <p>
-  Ao <b><code>Atacar</code></b>, você pode disparar em padrão aberto. O disparo atinge um cone de 5 m, e o dano da arma passa a 1d8. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área e resolva a Margem de Impacto e a Região de cada uma separadamente.
+  Ao <b><code>Atacar</code></b>, você pode disparar em padrão aberto. O disparo atinge um cone de 5 m, e o dano da arma passa a <b>1d8</b>. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área e resolva a Margem de Impacto e a Região de cada uma separadamente.
   </p>
 
 <b>Dano:</b> 2d8 perfurante.
@@ -828,7 +828,7 @@ A BB-30 Blight é a escopeta pesada da família Blackbloom. Seu mecanismo de dis
 
 - <b>PADRÃO ADAPTATIVO</b>
   <p>
-  Ao <b><code>Atacar</code></b>, você pode disparar em padrão aberto. O disparo atinge um cone de 6 m, e o dano da arma passa a 2d6. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área e resolva a Margem de Impacto e a Região de cada uma separadamente.
+  Ao <b><code>Atacar</code></b>, você pode disparar em padrão aberto. O disparo atinge um cone de 6 m, e o dano da arma passa a <b>2d6</b>. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área e resolva a Margem de Impacto e a Região de cada uma separadamente.
   </p>
 
 <b>Dano:</b> 2d10 perfurante.
@@ -1020,7 +1020,7 @@ A curta distância, a Redshift se comporta como um fuzil de assalto convencional
 
 - <b>ACELERAÇÃO TERMINAL</b>
   <p>
-  Contra alvos a 20 m ou mais, o dano da arma é 2d10 e a Perfuração ignora 2 pontos de MIT.
+  Contra alvos a 20 m ou mais, o dano da arma é <b>2d10</b> e a Perfuração ignora 2 pontos de MIT.
   </p>
 
 <b>Dano:</b> 2d8 perfurante.
@@ -1240,7 +1240,7 @@ Equipada com uma mira óptica de longo alcance, a Terminal é particularmente pe
   </p>
 - <b>ACELERAÇÃO TERMINAL</b>
   <p>
-  Contra alvos a 30 m ou mais, o dano da arma é 2d12 e a Perfuração ignora 2 pontos de MIT.
+  Contra alvos a 30 m ou mais, o dano da arma é <b>2d12</b> e a Perfuração ignora 2 pontos de MIT.
   </p>
 
 <b>Dano:</b> 2d10 perfurante.
@@ -1316,7 +1316,7 @@ Quando recebe distância suficiente, a Wrecker atinge força capaz de atravessar
   </p>
 - <b>ACELERAÇÃO TERMINAL</b>
   <p>
-  Contra alvos a 30 m ou mais, o dano da arma é 3d10 e a Perfuração ignora 2 pontos de MIT. Nesses ataques, dobre o dano aos PD de objetos, escudos, coberturas, estruturas, drones e robôs.
+  Contra alvos a 30 m ou mais, o dano da arma é <b>3d10</b> e a Perfuração ignora 2 pontos de MIT. Nesses ataques, dobre o dano aos PD de objetos, escudos, coberturas, estruturas, drones e robôs.
   </p>
 
 <b>Dano:</b> 3d8 perfurante.

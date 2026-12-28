@@ -2,7 +2,7 @@
 
 Página no Notion: 24. UTILIDADES (https://app.notion.com/p/4310a1363552816aad56fc0bb61a4bf2)
 Texto atual conferido com o Notion em 27/12/2026.
-Situação: aprovada em 27/12/2026.
+Situação: aprovada em 27/12/2026. No mesmo dia, a autora tirou da abertura as remissões a Inventário e Mercado Noturno.
 
 ## Como aplicar
 
@@ -28,8 +28,6 @@ NOVO
 
 ```
 Ferramentas, dispositivos e acessórios ajudam onde armas e magias não bastam: preparar uma rota de fuga, coletar vestígios, abrir uma tranca, transportar munição ou manter contato com aliados.
-
-As posições de Equipado e os Espaços estão em <b><mention url="https://app.notion.com/p/4310a136355281d3a285f0587734421e">22. INVENTÁRIO</mention></b>. Compra, venda e encomendas estão em <b><mention url="https://app.notion.com/p/4310a136355281b1baabedb9d493d261">30. MERCADO NOTURNO</mention></b>.
 ```
 
 ### 2. Abertura de FERRAMENTAS
@@ -130,7 +128,11 @@ Suporte de cintura ou de costas, com divisórias ajustáveis para flechas e viro
   Com a aljava equipada, <b><code>Recarregar</code></b> custa <b><code>1 PA</code></b>, e você escolhe qualquer flecha ou virote guardado nela.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 70 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 70 Ⱥ
 </toggle>
 ```
 
@@ -174,7 +176,11 @@ Aljava rígida com um mecanismo de molas e trilhos internos. Quando uma flecha �
   Com a aljava equipada, carregue seu arco com as flechas dela como parte de <b><code>Atacar</code></b>, sem gastar PA. Em uma Rajada, você pode combinar flechas de tipos diferentes; resolva os efeitos de cada uma separadamente.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 1.000 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 1.000 Ⱥ
 </toggle>
 ```
 
@@ -214,7 +220,11 @@ Suporte modular de cintura ou torso, com compartimentos ajustáveis para muniç�
   Com a cartucheira equipada, <b><code>Recarregar</code></b> custa <b><code>1 PA</code></b>, e você escolhe qualquer munição compatível guardada nela.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 120 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 120 Ⱥ
 </toggle>
 ```
 
@@ -262,7 +272,11 @@ Modelo de uso cotidiano, com runas simples que compactam os objetos e compensam 
 
 <b>Capacidade:</b> 10 espaços.
 
-<b>Espaços:</b> 2 (vazia)<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 200 Ⱥ
+<b>Espaços:</b> 2 (vazia)
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 200 Ⱥ
 </toggle>
 ```
 
@@ -292,7 +306,11 @@ Uma matriz rúnica compacta reduz o volume dos objetos guardados, reorganiza sua
 
 <b>Capacidade:</b> 15 espaços.
 
-<b>Espaços:</b> 2 (vazia)<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 600 Ⱥ
+<b>Espaços:</b> 2 (vazia)
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 600 Ⱥ
 </toggle>
 ```
 
@@ -322,7 +340,11 @@ Uma malha rúnica avançada leva a compactação ao máximo e reduz drasticament
 
 <b>Capacidade:</b> 20 espaços.
 
-<b>Espaços:</b> 2 (vazia)<br /><b>Raridade:</b> Raro<br /><b>Preço:</b> 1.500 Ⱥ
+<b>Espaços:</b> 2 (vazia)
+
+<b>Raridade:</b> Raro
+
+<b>Preço:</b> 1.500 Ⱥ
 </toggle>
 ```
 

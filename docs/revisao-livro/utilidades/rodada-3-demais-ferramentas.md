@@ -37,7 +37,7 @@ NOVO
 | Kit de Arcanismo | Detecta manifestações arcanas a até 10 m e concede <b>+1 de vantagem</b> para analisá-las. | Raro | 2 | 650 |
 | Kit de Lockpicking | Permite <b><code>Acessar</code></b> fechaduras mecânicas com <b><code>Finesse</code></b>. | Incomum | 1 | 70 |
 | Kit Forense | Revela vestígios biológicos e químicos, sem teste. 5 cargas. | Incomum | 1 | 120 |
-| Kit de Reparo | Restaura 1d6 MIT ou PD em sucesso, metade em falha. 3 usos. | Incomum | 1 | 100 |
+| Kit de Reparo | Restaura <b>1d6 MIT ou PD</b> em sucesso, metade em falha. 3 usos. | Incomum | 1 | 100 |
 ```
 
 Mova a linha de Algemas para antes de Ascensor Motorizado e a de Kit Forense para depois de Kit de Tirolesa.
@@ -108,7 +108,11 @@ Par de braceletes metálicos reforçados, unidos por uma corrente curta e travad
   Romper as algemas exige um teste de <b><code>Vigor</code></b> (CD 15). A criatura algemada faz esse teste com <b><code>Escapar</code></b> <b><code>2 PA</code></b>. Elas também abrem com a chave ou com <b><code>Acessar</code></b> <b><code>2 PA</code></b>: a fechadura é mecânica, de segurança Muito baixa, e emperra como Contramedida, conforme <b><mention url="https://app.notion.com/p/4310a13635528146bb70ca9d2b7d3523">19. ACESSOS E SEGURANÇA</mention></b>.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 70 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 70 Ⱥ
 </toggle>
 ```
 
@@ -140,7 +144,11 @@ Solução química que dissolve sangue, fluidos, cabelos e outros resíduos biol
 
 <b>Efeito:</b> possui 5 cargas. Com <b><code>Interagir</code></b> <b><code>1 PA</code></b>, gaste 1 carga para eliminar os resíduos orgânicos de um objeto ou de uma área de 1 m de raio. O que foi eliminado não pode mais ser encontrado nem analisado, nem com um Kit Forense.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 120 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 120 Ⱥ
 </toggle>
 ```
 
@@ -180,7 +188,11 @@ Estojo portátil com sensores de fluxo arcano, emissores rúnicos ajustáveis, �
   Ao usar o kit, receba <b>+1 de vantagem</b> em testes de <b><code>Arcanismo</code></b> para identificar, analisar ou conter magias, resíduos e fenômenos arcanos.
   </p>
 
-<b>Espaços:</b> 2<br /><b>Raridade:</b> Raro<br /><b>Preço:</b> 650 Ⱥ
+<b>Espaços:</b> 2
+
+<b>Raridade:</b> Raro
+
+<b>Preço:</b> 650 Ⱥ
 </toggle>
 ```
 
@@ -210,7 +222,11 @@ Estojo compacto com gazuas, tensores, chaves falsas e lâminas finas de metal pa
 
 <b>Efeito:</b> permite <b><code>Acessar</code></b> <b><code>2 PA</code></b> fechaduras mecânicas de qualquer segurança com <b><code>Finesse</code></b>, conforme <b><mention url="https://app.notion.com/p/4310a13635528146bb70ca9d2b7d3523">19. ACESSOS E SEGURANÇA</mention></b>.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 70 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 70 Ⱥ
 </toggle>
 ```
 
@@ -240,7 +256,11 @@ Estojo portátil com reagentes, sprays e fitas de teste para encontrar fluidos, 
 
 <b>Efeito:</b> possui 5 cargas. Com <b><code>Interagir</code></b> <b><code>1 PA</code></b>, gaste 1 carga para revelar, sem teste, os vestígios biológicos e químicos em um objeto ou em uma área de 1 m de raio, mesmo invisíveis a olho nu. Para descobrir a origem, a idade ou a relação entre eles, use <b><code>Investigar</code></b>, conforme <b><mention url="https://app.notion.com/p/4310a1363552811b8dc5e8d78d991e54">18. INVESTIGAÇÃO</mention></b>.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 120 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 120 Ⱥ
 </toggle>
 ```
 
@@ -287,10 +307,14 @@ Estojo portátil com ferramentas especializadas, grampos de fixação e componen
   </p>
 
   <p>
-  Em sucesso, restaure 1d6 MIT ou PD. Em falha, restaure metade do valor rolado, arredondada para baixo. A distribuição da MIT entre as Regiões segue <b><mention url="https://app.notion.com/p/4310a136355281a384a5eec8b5dbe35b">14. DANO, PROTEÇÃO E RECUPERAÇÃO</mention></b>.
+  Em sucesso, restaure <b>1d6 MIT ou PD</b>. Em falha, restaure metade do valor rolado, arredondada para baixo. A distribuição da MIT entre as Regiões segue <b><mention url="https://app.notion.com/p/4310a136355281a384a5eec8b5dbe35b">14. DANO, PROTEÇÃO E RECUPERAÇÃO</mention></b>.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 100 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 100 Ⱥ
 </toggle>
 ```
 
@@ -328,7 +352,11 @@ Aerossol de alta aderência que endurece em poucos segundos. É usado em improvi
   Gaste 1 das 5 cargas para colar um objeto de até 10 kg a outro objeto ou superfície. Para soltá-lo, use um solvente apropriado ou <b><code>Interagir</code></b> <b><code>1 PA</code></b> com um teste de <b><code>Vigor</code></b> (CD 13).
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 50 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 50 Ⱥ
 </toggle>
 ```
 
@@ -358,7 +386,11 @@ Pigmento tecnomágico usado em marcações secretas, sinalização de rotas e co
 
 <b>Efeito:</b> possui 5 cargas. Com <b><code>Interagir</code></b> <b><code>1 PA</code></b>, gaste 1 carga para escrever ou desenhar em uma área de até 1 m. A marca só aparece para quem usa Óculos de Realidade Aumentada ou tem o Escalpo Óptica Rúnica.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 120 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 120 Ⱥ
 </toggle>
 ```
 

@@ -44,7 +44,7 @@ ATUAL
 ```
 | Capa Anti-Óptica | Impede identificação e acompanhamento automáticos por leitura óptica. | Raro | 2 | 1.500 |
 | Fivela De Retorno | Recupera objeto a até 10 m, uma vez por cena. | Incomum | 1 | 500 |
-| Foco Rúnico | Reduz em um grau a Complexidade da Moldagem Preparada. | Raro | 1 | 1.000 |
+| Foco Rúnico | Reduz em 1 Mana o custo de uma adaptação específica de uma Magia Aprendida. | Raro | 1 | 1.000 |
 | Óculos De Realidade Aumentada | Exibe a camada de RA da Malha e informações conectadas. | Incomum | 1 | 300 |
 | Pulseira Vital | Monitoramento fisiológico e diagnóstico remoto. | Incomum | 1 | 300 |
 ```
@@ -54,7 +54,7 @@ NOVO
 ```
 | Capa Anti-Óptica | Impede que câmeras e drones identifiquem você automaticamente. | Raro | 2 | 1.500 |
 | Fivela de Retorno | Uma vez por cena, traz de volta um objeto derrubado, arrancado ou arremessado, a até 10 m. | Incomum | 1 | 500 |
-| Foco Rúnico | Reduz em um grau a Complexidade de uma moldagem específica. | Raro | 1 | 1.000 |
+| Foco Rúnico | Reduz em 1 Mana o custo de uma adaptação específica de uma Magia Aprendida. | Raro | 1 | 1.000 |
 | Kravelha I | Até 3 vezes por descanso longo, reduz em 1 o custo de Mana de uma magia. | Raro | 1 | 1.000 |
 | Kravelha II | Até 3 vezes por descanso longo, reduz em 2 o custo de Mana de uma magia. | Muito Raro | 1 | 2.500 |
 | Óculos de Realidade Aumentada | Mostram a realidade aumentada da Malha e a Tinta Rúnica Invisível. | Incomum | 1 | 300 |
@@ -93,7 +93,11 @@ Capa de tecido inteligente com uma malha de microrunas que distorce o contorno d
 
 A capa não afeta quem vê você diretamente nem outros métodos de detecção, como sensores de calor e leitores de RPI.
 
-<b>Espaços:</b> 2<br /><b>Raridade:</b> Raro<br /><b>Preço:</b> 1.500 Ⱥ
+<b>Espaços:</b> 2
+
+<b>Raridade:</b> Raro
+
+<b>Preço:</b> 1.500 Ⱥ
 </toggle>
 ```
 
@@ -127,84 +131,36 @@ Fivela com inscrições cinéticas que reconhecem os objetos mantidos junto ao c
 
 O objeto volta para uma mão livre ou, se não houver, cai aos seus pés. A fivela não puxa objetos que outra criatura segure ou que estejam presos a uma estrutura.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 500 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 500 Ⱥ
 </toggle>
 ```
 
-### 5. FOCO RÚNICO
+### 5. FOCO RÚNICO, só o rodapé
+
+A autora reescreveu a ficha no Notion, sem Moldar Magia. O texto dela fica; aqui só entram os campos em parágrafos separados. Conferido em 28/12/2026.
 
 ATUAL
 
 ```
-<toggle>
-<b>FOCO RÚNICO</b>
-
-Objeto pessoal gravado com uma matriz rúnica calibrada para estabilizar uma forma específica de conjuração. Ele organiza o fluxo no instante em que a energia deixa o conduto, tornando uma manipulação previamente preparada mais fácil de reproduzir.
-
-- <b>MOLDAGEM PREPARADA</b>
-  <p>
-  Cada Foco Rúnico possui uma Moldagem Preparada, correspondente a uma alteração específica de uma Magia Aprendida, conforme as regras de Moldar Magia em <b><mention url="https://app.notion.com/p/4310a136355281328f2bf0554d3d2e79">06. MAGIA E VERTENTES</mention></b>. A Complexidade da moldagem é determinada no momento da conjuração, considerando as circunstâncias da cena.
-  </p>
-
-  <p>
-  Enquanto estiver com o foco equipado, ao realizar exatamente essa Moldagem Preparada, reduza sua Complexidade em um grau, até o mínimo de Trivial.
-  </p>
-
-  <p>
-  A redução pode ser acumulada com Manejo Intuitivo. Moldagens originalmente classificadas como Insanas não recebem a redução concedida pelo foco.
-  </p>
-
-  <p>
-  Um Foco Rúnico precisa ser calibrado para o fluxo de seu usuário. Sua matriz pode ser reconfigurada para outra Moldagem Preparada por um artesão rúnico capaz de realizar o procedimento.
-  </p>
-
-  <p>
-  Exemplos de Moldagens Preparadas:
-  </p>
-
-  - Um Foco Rúnico vinculado a Rebote pode ser preparado para aumentar de 10 m para 15 m a distância máxima percorrida pelo alvo durante o retorno. Se o narrador considerar essa manipulação Fácil, o foco a reduz para Trivial.
-  - Um foco vinculado a Fantasma Sensorial pode ser preparado para criar uma imagem de tamanho Médio, em vez de Pequeno. Se a manipulação for considerada Regular, o foco a reduz para Fácil.
-  - Um foco vinculado a Modulação pode ser preparado para alterar simultaneamente a luz e o som de uma mesma fonte ou área. A mesma moldagem pode ser Regular em circunstâncias controladas e Difícil durante um combate ou sob interferência arcana. Com o foco, essas Complexidades seriam reduzidas para Fácil e Regular, respectivamente.
+  - <b><code>Modulação</code></b>. Alterar ao mesmo tempo a intensidade da luz e do som de uma mesma fonte.
 
 <b>Espaços:</b> 1<br /><b>Raridade:</b> Raro<br /><b>Preço:</b> 1.000 Ⱥ
-</toggle>
 ```
 
 NOVO
 
 ```
-<toggle>
-<b>FOCO RÚNICO</b>
+  - <b><code>Modulação</code></b>. Alterar ao mesmo tempo a intensidade da luz e do som de uma mesma fonte.
 
-Objeto pessoal gravado com uma matriz rúnica que estabiliza uma forma específica de conjurar.
+<b>Espaços:</b> 1
 
-- <b>MOLDAGEM PREPARADA</b>
-  <p>
-  Cada Foco Rúnico guarda uma Moldagem Preparada: uma alteração específica de uma Magia Aprendida sua, conforme Moldando a Magia em <b><mention url="https://app.notion.com/p/4310a136355281328f2bf0554d3d2e79">06. MAGIA E VERTENTES</mention></b>.
-  </p>
+<b>Raridade:</b> Raro
 
-  <p>
-  Enquanto o foco estiver Equipado, ao fazer exatamente essa moldagem, reduza a Complexidade dela em um grau, até o mínimo de Trivial. O narrador define a Complexidade no momento da conjuração, conforme a cena. Moldagens que ele classifique como Insanas não recebem a redução do foco.
-  </p>
-
-  <p>
-  A redução se soma à da Marca <b><code>Manejo Intuitivo</code></b>, de <b><mention url="https://app.notion.com/p/4310a13635528190b558c1bc15b19eb7">07. SOBRECARGA E RUPTURA</mention></b>, mas não à de outro foco.
-  </p>
-
-  <p>
-  O foco é calibrado para o seu usuário. Um artesão rúnico pode trocar a Moldagem Preparada.
-  </p>
-
-  <p>
-  Exemplos de Moldagens Preparadas:
-  </p>
-
-  - <b>Rebote:</b> puxar o alvo por até 15 m, em vez de 10 m. De Fácil para Trivial.
-  - <b>Fantasma Sensorial:</b> criar uma imagem de tamanho Médio, em vez de Pequeno. De Regular para Fácil.
-  - <b>Modulação:</b> alterar ao mesmo tempo a luz e o som de uma fonte ou área. De Regular para Fácil em um lugar controlado; de Difícil para Regular em combate ou sob interferência arcana.
-
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Raro<br /><b>Preço:</b> 1.000 Ⱥ
-</toggle>
+<b>Preço:</b> 1.000 Ⱥ
 ```
 
 ### 6. ÓCULOS DE REALIDADE AUMENTADA
@@ -237,7 +193,11 @@ NOVO
 
 Permitem ver Tinta Rúnica Invisível e outros sinais compatíveis com realidade aumentada.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 300 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 300 Ⱥ
 </toggle>
 ```
 
@@ -275,7 +235,11 @@ Quem acompanha os sinais pode fazer testes de <b><code>Medicina</code></b> para 
 
 Conectada à Malha, a pulseira também envia alertas e a sua localização aos dispositivos pareados.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 300 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 300 Ⱥ
 </toggle>
 ```
 
@@ -317,7 +281,7 @@ Passar a Kravelha de uma forma para outra leva 10 minutos.
 
 - **23. ARSENAL:** a Kravita sai inteira do capítulo: a seção KRAVITA, os dois Catalisadores de Kravita do catálogo de Módulos, que viram a Kravelha, e a fabricação de armas, armaduras e escudos na liga. Os md das rodadas 1 e 2 do Arsenal já estão ajustados. A menção à liga na descrição do Escudo Torre Híbrido fica como está.
 - **06. MAGIA E VERTENTES:** o capítulo não diz se as mãos precisam estar livres para os gestos de Material e Energética. Quando isso for decidido, ver se a Kravelha encaixada em uma arma permite conjurar com a mão que a empunha.
-- **30. MERCADO NOTURNO, seção KRAVITA:** o segundo parágrafo aponta para o Arsenal e cita regras que deixam de existir. Trocar por: "As regras da Kravelha e da Catálise Arcana estão em **24. UTILIDADES**."
+- **30. MERCADO NOTURNO, seção KRAVITA:** resolvido. A seção sai do capítulo (rodada 2 do 30).
 - **26. ESCALPOS:** os Braços Égide e os Braços-Lâmina continuam feitos de metal kravita. É só descrição, sem regra. Decisão da autora em 27/12/2026.
 - **26. ESCALPOS, Óptica Rúnica:** acrescentar que ela também permite ver Tinta Rúnica Invisível, como a ficha da Tinta já diz.
 
@@ -326,6 +290,6 @@ Passar a Kravelha de uma forma para outra leva 10 minutos.
 Quem mais no livro cita os itens de Utilidades, conferido em 27/12/2026. Os preços e os Espaços batem em todos os casos.
 
 - **03. CRIANDO SEU REFRATÁRIO, exemplo da Nara:** na tabela CARGAS E CONSUMÍVEIS, acrescentar "Kit de Reparo | 3 usos" e "Escuta | 24 horas de autonomia". A grafia do Kit de Lockpicking está na rodada 3.
-- **30. MERCADO NOTURNO, Clima e Segurança:** o texto diz que alguns mercados mantêm zonas sem transmissão com "bloqueadores de sinal". O aparelho portátil tem 5 minutos de autonomia; trocar por "bloqueadores de sinal fixos".
+- **30. MERCADO NOTURNO, Clima e Segurança:** o texto diz que alguns mercados mantêm zonas sem transmissão com "bloqueadores de sinal". O aparelho portátil tem 5 minutos de autonomia; trocar por "bloqueadores de sinal fixos". Resolvido na rodada 2 do 30.
 - **Kit de Rastreamento:** o nome antigo não foi encontrado em nenhum outro capítulo. Trocar para Kit Forense só mexe no 24.
 - **Não conferidos:** 31, 32, 33, 34, 35 e 37, que são de história e cenário.

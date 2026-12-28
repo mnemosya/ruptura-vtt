@@ -139,7 +139,7 @@ Conhecida nas ruas como arqueador, utiliza dois condutores frontais para lançar
 
 - <b>NEUROCHOQUE</b> <b><code>+1 CARGA</code></b>
   <p>
-  Ao <b><code>Atacar</code></b>, você pode reduzir o dano do disparo para 1d4. Se acertar, o alvo perde 1 Reação, além da que tenha gasto para se defender. Criaturas sem sistema nervoso são imunes.
+  Ao <b><code>Atacar</code></b>, você pode reduzir o dano do disparo para <b>1d4</b>. Se acertar, o alvo perde 1 Reação, além da que tenha gasto para se defender. Criaturas sem sistema nervoso são imunes.
   </p>
 
 <b>Dano:</b> 1d8 elétrico.
@@ -498,7 +498,7 @@ O Ressonador converte a carga da célula em uma onda de pressão sonora que comp
 
 - <b>ONDA AMPLA</b> <b><code>2 CARGAS</code></b>
   <p>
-  Ao <b><code>Atacar</code></b>, você pode projetar uma onda em um cone de 4 m no lugar do disparo. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área. As atingidas sofrem 1d6 de dano contundente e são empurradas 3 m para longe de você. Esse deslocamento substitui o da propriedade Empurrão.
+  Ao <b><code>Atacar</code></b>, você pode projetar uma onda em um cone de 4 m no lugar do disparo. Faça um único teste de <b><code>Pontaria</code></b> contra a defesa de cada criatura na área. As atingidas sofrem <b>1d6 de dano contundente</b> e são empurradas 3 m para longe de você. Esse deslocamento substitui o da propriedade Empurrão.
   </p>
 
 <b>Dano:</b> 2d6 contundente.
@@ -566,7 +566,7 @@ O disparo ocupa o espaço como uma onda de fogo branco e laranja. Tecidos são c
 
 - <b>MAR DE FOGO</b>
   <p>
-  Depois de atacar, a área a até 1 m do alvo fica em chamas até o início do seu próximo turno. Uma criatura que entrar nela ou nela terminar o turno sofre 1d6 de dano ígneo, no máximo uma vez por rodada.
+  Depois de atacar, a área a até 1 m do alvo fica em chamas até o início do seu próximo turno. Uma criatura que entrar nela ou nela terminar o turno sofre <b>1d6 de dano ígneo</b>, no máximo uma vez por rodada.
   </p>
 
 <b>Dano:</b> 2d8 ígneo.
@@ -638,7 +638,7 @@ Ao contrário da Carabina de Feixe, sua aplicação privilegia o impacto em uma 
 
 - <b>EXPANSÃO TÉRMICA</b>
   <p>
-  Ao atingir uma criatura, objeto ou superfície, o disparo causa 1d6 de dano ígneo às outras criaturas a até 2 m do ponto de impacto, a menos que consigam <b><code>Esquivar</code></b> contra o resultado do ataque. Objetos na área também sofrem o dano. As propriedades da arma não se aplicam a esse dano.
+  Ao atingir uma criatura, objeto ou superfície, o disparo causa <b>1d6 de dano ígneo</b> às outras criaturas a até 2 m do ponto de impacto, a menos que consigam <b><code>Esquivar</code></b> contra o resultado do ataque. Objetos na área também sofrem o dano. As propriedades da arma não se aplicam a esse dano.
   </p>
 
 <b>Dano:</b> 2d10 ígneo.
@@ -1154,7 +1154,7 @@ Uma lâmina estreita com uma faixa de cristalídeo alaranjado que percorre o fio
   </p>
 - <b>CORTE DE LABAREDA</b> <b><code>2 PA</code></b>
   <p>
-  Com a lâmina acesa, projete um arco de fogo em um cone de 3 m. Faça um único teste de <b><code>Luta</code></b> contra a defesa de cada criatura na área. As atingidas sofrem 2d6 de dano ígneo. A lâmina se apaga.
+  Com a lâmina acesa, projete um arco de fogo em um cone de 3 m. Faça um único teste de <b><code>Luta</code></b> contra a defesa de cada criatura na área. As atingidas sofrem <b>2d6 de dano ígneo</b>. A lâmina se apaga.
   </p>
 
 <b>Dano:</b> 1d8 + <b><code>Corpo</code></b> cortante ou perfurante.
@@ -1222,7 +1222,7 @@ A cabeça do machado abriga uma cavidade preenchida por filamentos de cristalíd
   </p>
 - <b>SORVER</b> <b><code>1 PA</code></b>
   <p>
-  Uma vez por cena, consuma todas as cargas de Vitalidade e recupere 1d4 PV por carga.
+  Uma vez por cena, consuma todas as cargas de Vitalidade e recupere <b>1d4 PV</b> por carga.
   </p>
 
 <b>Dano:</b> 1d8 + <b><code>Corpo</code></b> cortante.
@@ -1290,7 +1290,7 @@ Uma lança de ponta bifurcada que abriga um cristal eletricamente instável entr
   </p>
 - <b>CONDUÇÃO CONTÍNUA</b> <b><code>1 PA</code></b>
   <p>
-  Uma vez por cena, logo após acertar uma criatura corpo a corpo, descarregue a lança nela. Ela sofre 1d6 de dano elétrico e fica <b><code>Atordoada</code></b> até o fim do próximo turno dela, a menos que consiga <b><code>Resistir</code></b> contra o resultado do ataque.
+  Uma vez por cena, logo após acertar uma criatura corpo a corpo, descarregue a lança nela. Ela sofre <b>1d6 de dano elétrico</b> e fica <b><code>Atordoada</code></b> até o fim do próximo turno dela, a menos que consiga <b><code>Resistir</code></b> contra o resultado do ataque.
   </p>
 
 <b>Dano:</b> 1d6 + <b><code>Corpo</code></b> perfurante.

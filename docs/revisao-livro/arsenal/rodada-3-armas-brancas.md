@@ -194,7 +194,10 @@ NOVO
 
 A FL-1 Scizzors é o par de facas de combate da família Flatline. As duas lâminas são emparelhadas de fábrica e compartilham os dados registrados por seus sensores de impacto, permitindo que cada uma ajuste sua frequência a partir dos golpes realizados pela outra.
 
-- <b>RESSONÂNCIA CRUZADA</b><br />Empunhando o par, quando uma lâmina acerta uma criatura, a outra fica sintonizada com ela. Uma vez por rodada, cada lâmina causa <b>+1d4 de dano</b> ao acertar uma criatura com a qual esteja sintonizada.
+- <b>RESSONÂNCIA CRUZADA</b>
+  <p>
+  Empunhando o par, quando uma lâmina acerta uma criatura, a outra fica sintonizada com ela. Uma vez por rodada, cada lâmina causa <b>+1d4 de dano</b> ao acertar uma criatura com a qual esteja sintonizada.
+  </p>
   <p>
   A Sintonia dura até a lâmina acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.
   </p>
@@ -254,7 +257,10 @@ NOVO
 
 A FL-2 Razor é o facão da família Flatline. Sensores distribuídos ao longo do fio registram a resistência encontrada durante o impacto, enquanto seus microatuadores ajustam a frequência da lâmina para aumentar a capacidade de corte dos golpes seguintes.
 
-- <b>RESSONÂNCIA FINA</b><br />Ao acertar uma criatura, a Razor fica sintonizada com ela. Uma vez por rodada, causa <b>+1d4 de dano</b> ao acertar uma criatura sintonizada.
+- <b>RESSONÂNCIA FINA</b>
+  <p>
+  Ao acertar uma criatura, a Razor fica sintonizada com ela. Uma vez por rodada, causa <b>+1d4 de dano</b> ao acertar uma criatura sintonizada.
+  </p>
   <p>
   A Sintonia dura até a Razor acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.
   </p>
@@ -615,7 +621,10 @@ NOVO
 
 Punhos envoltos por camadas de metal leve ou compósitos rígidos, usados para ampliar impacto em socos e bloqueios. Muito comuns em arenas de rua, fáceis de fabricar e relativamente baratos.
 
-- <b>VESTIDAS</b><br />As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
+- <b>VESTIDAS</b>
+  <p>
+  As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
+  </p>
 
 <b>Dano:</b> 1d6 + <b><code>Corpo</code></b> contundente.
 
@@ -668,8 +677,14 @@ NOVO
 
 A KO-7 Overreach é o modelo extensível da família Knockout. O conjunto utiliza trilhos internos e atuadores capazes de projetar uma das manoplas para além do alcance dos braços e recolhê-la imediatamente depois do golpe.
 
-- <b>VESTIDAS</b><br />As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
-- <b>PUNHO PROJETADO</b><br />Seus ataques com a Overreach atingem criaturas a até 4 m.
+- <b>VESTIDAS</b>
+  <p>
+  As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
+  </p>
+- <b>PUNHO PROJETADO</b>
+  <p>
+  Seus ataques com a Overreach atingem criaturas a até 4 m.
+  </p>
 - <b>VARREDURA EXTENSÍVEL</b> <b><code>3 PA</code></b>
   <p>
   Escolha até duas criaturas a até 3 m de você e a até 2 m uma da outra. Faça um único teste de <b><code>Luta</code></b>, contra o qual cada uma se defende. Cada criatura atingida sofre o dano da Overreach, com a própria Margem de Impacto.
@@ -726,7 +741,10 @@ NOVO
 
 A KO-18 Jawbreaker é o modelo de pistão da família Knockout. Atuadores embutidos nas manoplas armazenam força durante o movimento e a liberam no instante do impacto, acrescentando uma descarga mecânica ao golpe do usuário.
 
-- <b>VESTIDAS</b><br />As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
+- <b>VESTIDAS</b>
+  <p>
+  As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
+  </p>
 - <b>UPPERCUT PROPULSADO</b> <b><code>3 PA</code></b>
   <p>
   Realize um ataque corpo a corpo. Em sucesso padrão ou crítico, o alvo também fica <b><code>Caído</code></b>.
@@ -855,7 +873,10 @@ A FL-3 Edgelord é a katana da família Flatline. Sensores distribuídos pela l�
 
 Contra o mesmo adversário, esses ajustes permitem que cada golpe aproveite as aberturas deixadas pelo anterior, tornando a sequência de ataques progressivamente mais fluida.
 
-- <b>CADÊNCIA RESSONANTE</b><br />Ao acertar uma criatura, a Edgelord fica sintonizada com ela. Uma vez por rodada, ao acertar uma criatura sintonizada, seu próximo <b><code>Atacar</code></b> com a Edgelord contra ela custa <b><code>1 PA</code></b> a menos, até o fim do seu próximo turno.
+- <b>CADÊNCIA RESSONANTE</b>
+  <p>
+  Ao acertar uma criatura, a Edgelord fica sintonizada com ela. Uma vez por rodada, ao acertar uma criatura sintonizada, seu próximo <b><code>Atacar</code></b> com a Edgelord contra ela custa <b><code>1 PA</code></b> a menos, até o fim do seu próximo turno.
+  </p>
   <p>
   A Sintonia dura até a Edgelord acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.
   </p>
@@ -915,7 +936,10 @@ A FL-5 Guillotine é a lâmina pesada da família Flatline. Construída a partir
 
 Quando encontra a frequência adequada, a lâmina força placas, juntas e fibras protetoras a vibrarem sob impactos sucessivos, abrindo falhas cada vez maiores na região atingida.
 
-- <b>COLAPSO HARMÔNICO</b><br />Ao acertar uma criatura, a Guillotine fica sintonizada com ela. Ao acertar uma criatura sintonizada, se a armadura da Região atingida mitigar o dano, ela perde 3 MIT em vez de 1, mesmo que tenha Resistência.
+- <b>COLAPSO HARMÔNICO</b>
+  <p>
+  Ao acertar uma criatura, a Guillotine fica sintonizada com ela. Ao acertar uma criatura sintonizada, se a armadura da Região atingida mitigar o dano, ela perde 3 MIT em vez de 1, mesmo que tenha Resistência.
+  </p>
   <p>
   A Sintonia dura até a Guillotine acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.
   </p>
@@ -971,7 +995,10 @@ NOVO
 
 A KO-40 Sledge é o modelo pesado da família Knockout. As duas manoplas utilizam estruturas espessas, atuadores de alta potência e travas capazes de unir os mecanismos durante golpes que exigem a força do conjunto inteiro.
 
-- <b>VESTIDAS</b><br />As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
+- <b>VESTIDAS</b>
+  <p>
+  As Manoplas não podem ser desarmadas e deixam suas mãos livres para segurar, manipular e <b><code>Agarrar</code></b>.
+  </p>
 - <b>MARTELO DUPLO</b> <b><code>3 PA</code></b>
   <p>
   Una as manoplas e realize um ataque corpo a corpo. Se acertar, cause <b>+1d8 de dano contundente</b>.
@@ -1038,7 +1065,10 @@ NOVO
 
 Ferramenta industrial motorizada adaptada ao combate.
 
-- <b>AUTONOMIA</b><br />A Motosserra possui 6 cargas e consome 1 por rodada em que você ataca com ela. Sem cargas, fica inoperante. Uma carga de Bateria Rúnica restaura toda a autonomia.
+- <b>AUTONOMIA</b>
+  <p>
+  A Motosserra possui 6 cargas e consome 1 por rodada em que você ataca com ela. Sem cargas, fica inoperante. Uma carga de Bateria Rúnica restaura toda a autonomia.
+  </p>
 
 <b>Dano:</b> 2d6 + <b><code>Corpo</code></b> cortante.
 

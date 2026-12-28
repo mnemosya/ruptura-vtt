@@ -163,7 +163,7 @@ O SK-24 Black Hawk é o arco composto da família Striker. Seu conjunto de braç
 
 - <b>SOBRETENSÃO</b> <b><code>+1 A 2 PA</code></b>
   <p>
-  Ao <b><code>Atacar</code></b>, gaste <b><code>1 PA</code></b> adicional para trocar o dado de dano por 1d10, ou <b><code>2 PA</code></b> para trocar por 1d12. Na Rajada, as duas flechas usam o mesmo dado.
+  Ao <b><code>Atacar</code></b>, gaste <b><code>1 PA</code></b> adicional para trocar o dado de dano por <b>1d10</b>, ou <b><code>2 PA</code></b> para trocar por <b>1d12</b>. Na Rajada, as duas flechas usam o mesmo dado.
   </p>
 
 <b>Dano:</b> 1d8 + <b><code>Corpo</code></b> perfurante.
@@ -223,7 +223,7 @@ O SK-60 White Vulture é o arco composto pesado da família Striker. Sua estrutu
 
 - <b>SOBRETENSÃO</b> <b><code>+1 PA</code></b>
   <p>
-  Ao <b><code>Atacar</code></b>, gaste <b><code>1 PA</code></b> adicional para trocar o dado de dano por 1d12. Na Rajada, as duas flechas usam o mesmo dado.
+  Ao <b><code>Atacar</code></b>, gaste <b><code>1 PA</code></b> adicional para trocar o dado de dano por <b>1d12</b>. Na Rajada, as duas flechas usam o mesmo dado.
   </p>
 
 <b>Dano:</b> 1d10 + <b><code>Corpo</code></b> perfurante.

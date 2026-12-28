@@ -2,7 +2,7 @@
 
 Página no Notion: 24. UTILIDADES (https://app.notion.com/p/4310a1363552816aad56fc0bb61a4bf2)
 Texto atual conferido com o Notion em 27/12/2026.
-Situação: aprovada em 27/12/2026. Depois da aprovação, a ficha do Bloqueador de Sinal ganhou a frase "O bloqueador não impede a conjuração de magias", regra que já está em 30. MERCADO NOTURNO.
+Situação: aprovada em 27/12/2026. Depois da aprovação, a ficha do Bloqueador de Sinal ganhou a frase "O bloqueador não impede a conjuração de magias", regra que estava em 30. MERCADO NOTURNO e agora fica só aqui. Em 28/12/2026, a remissão da Interface Mnemônica passou do 26 para o 29, e a Matraca entrou como item novo (itens 2 e 7).
 
 ## Como aplicar
 
@@ -53,6 +53,7 @@ NOVO
 | Escuta | Grava os sons a até 10 m e os transmite a até 500 m. 24 horas de autonomia. | Incomum | 1 (até 10 escutas) | 100 |
 | Interface Mnemônica | Reproduz Mnemos. | Comum | 1 | 400 |
 | Kit de Intrusão Digital | Permite <b><code>Acessar</code></b> proteções digitais locais com <b><code>Tecnomagia</code></b>. | Incomum | 1 | 150 |
+| Matraca | Torna evidente toda magia conjurada em um raio de 10 m. 1 hora de autonomia. | Raro | 1 | 1.000 |
 | Rastreador | Transmite a posição do alvo por 24 horas. Descartável. | Incomum | 1 (até 10 rastreadores) | 150 |
 | Scanner de Sensores | Localiza dispositivos que emitam sinal em um raio de 10 m. | Incomum | 1 | 350 |
 ```
@@ -99,7 +100,11 @@ Aparelho compacto que emite pulsos de interferência para interromper comunicaç
   Conexões por cabo continuam funcionando, e dispositivos que gravam continuam gravando. O bloqueador não impede a conjuração de magias. Uma Sessão que dependa do sinal interrompido se encerra, conforme <b><mention url="https://app.notion.com/p/4310a136355281b69bc6dec835b0ddb9">20. TECENDO A MALHA</mention></b>. Uma Máquina Autônoma perde a comunicação com o operador, conforme <b><mention url="https://app.notion.com/p/4310a136355281eab4b9c659688555f5">27. MÁQUINAS AUTÔNOMAS</mention></b>.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 350 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 350 Ⱥ
 </toggle>
 ```
 
@@ -131,7 +136,11 @@ Mídia portátil criptografada, usada para guardar e transportar arquivos digita
 
 Quem não tem a senha precisa superar a proteção do chip com <b><code>Acessar</code></b> <b><code>2 PA</code></b>: ela é digital, de segurança Baixa, e bloqueia a interface por 10 minutos como Contramedida, conforme <b><mention url="https://app.notion.com/p/4310a13635528146bb70ca9d2b7d3523">19. ACESSOS E SEGURANÇA</mention></b>.
 
-<b>Espaços:</b> 1 (até 10 chips)<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 50 Ⱥ
+<b>Espaços:</b> 1 (até 10 chips)
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 50 Ⱥ
 </toggle>
 ```
 
@@ -163,7 +172,11 @@ Microdispositivo fácil de esconder, usado em infiltrações e operações de vi
 
 Para prendê-la em alguém sem que a pessoa perceba, faça um teste de <b><code>Finesse</code></b> contra a <b><code>Percepção</code></b> dela.
 
-<b>Espaços:</b> 1 (até 10 escutas)<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 100 Ⱥ
+<b>Espaços:</b> 1 (até 10 escutas)
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 100 Ⱥ
 </toggle>
 ```
 
@@ -204,14 +217,18 @@ Dispositivo vestível que converte Mnemos em estímulos sensoriais e emocionais.
   </p>
 
   <p>
-  A interface não grava Mnemos. A reprodução e a análise seguem as regras de <b><mention url="https://app.notion.com/p/4310a1363552816faac2f2eb9a6b364a">26. ESCALPOS</mention></b>.
+  A interface não grava Mnemos. A reprodução e a análise seguem as regras de <b><mention url="https://app.notion.com/p/4310a1363552819984cfe2eaefd623b3">29. BENS E SERVIÇOS</mention></b>.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Comum<br /><b>Preço:</b> 400 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Comum
+
+<b>Preço:</b> 400 Ⱥ
 </toggle>
 ```
 
-### 7. KIT DE INTRUSÃO DIGITAL
+### 7. KIT DE INTRUSÃO DIGITAL, seguido da ficha nova da MATRACA
 
 ATUAL
 
@@ -241,7 +258,28 @@ Estojo portátil com miniterminais, decodificadores e placas de bypass sináptic
 
 O kit não dá acesso à Trama, que segue as regras de <b><mention url="https://app.notion.com/p/4310a136355281b69bc6dec835b0ddb9">20. TECENDO A MALHA</mention></b>.
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 150 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 150 Ⱥ
+</toggle>
+
+<toggle>
+<b>MATRACA</b>
+
+Versão portátil do revelador arcano, do tamanho de um punho. Os primeiros foram feitos por grupos civis no Século das Cinzas, para saber quando um magista agia entre eles. O Império os recolheu no Reordenamento e proíbe sua posse. No Submundo, uma matraca ligada no centro da mesa quer dizer que ninguém ali pretende conjurar escondido.
+
+- <b>ALARDE</b> <b><code>1 PA</code></b>
+  <p>
+  Ligue ou desligue a matraca. Ligada, ela intensifica a manifestação de toda magia conjurada por quem estiver a até 10 m, inclusive as do seu bando. Quem estiver por perto percebe quem conjurou e qual Vertente usou, mesmo que a magia tenha sido conjurada com <b><code>Surto de Discrição</code></b> ou com a Marca <b>Sussurro Arcano</b>. Possui 1 hora de autonomia, recarregável com uma Bateria Rúnica.
+  </p>
+
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Raro
+
+<b>Preço:</b> 1.000 Ⱥ
 </toggle>
 ```
 
@@ -273,7 +311,11 @@ Chip adesivo descartável para monitorar pessoas, veículos e cargas.
 
 Para prendê-lo em alguém sem que a pessoa perceba, faça um teste de <b><code>Finesse</code></b> contra a <b><code>Percepção</code></b> dela.
 
-<b>Espaços:</b> 1 (até 10 rastreadores)<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 150 Ⱥ
+<b>Espaços:</b> 1 (até 10 rastreadores)
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 150 Ⱥ
 </toggle>
 ```
 
@@ -309,10 +351,16 @@ Dispositivo portátil com visor digital, feito para encontrar equipamentos de vi
   O scanner revela a presença e a localização aproximada dos dispositivos que emitam sinal em um raio de 10 m, como câmeras, sensores, escutas e rastreadores. Dispositivos desligados não aparecem. Para descobrir o que cada um faz, use <b><code>Investigar</code></b>, conforme <b><mention url="https://app.notion.com/p/4310a1363552811b8dc5e8d78d991e54">18. INVESTIGAÇÃO</mention></b>.
   </p>
 
-<b>Espaços:</b> 1<br /><b>Raridade:</b> Incomum<br /><b>Preço:</b> 350 Ⱥ
+<b>Espaços:</b> 1
+
+<b>Raridade:</b> Incomum
+
+<b>Preço:</b> 350 Ⱥ
 </toggle>
 ```
 
 ## Para outros capítulos
 
+- **34. IMPÉRIO CENTRAL:** a Matraca é proibida pelo Império. A frase está em `imperio-central/rodada-avulsa-matracas.md`.
+- **VTT, Matraca:** acrescentar o item ao catálogo.
 - **VTT, Espaços:** Chip de Dados, Escuta e Rastreador passam a contar 1 espaço a cada 10 unidades, como o Papel Rúnico da rodada 2. O cálculo fica em `src/lib/character/carga.ts`.
