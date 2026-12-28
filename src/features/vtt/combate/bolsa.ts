@@ -10,6 +10,7 @@ import { consumeAttackAmmo, reloadMagazineWeapon } from "@/lib/character/ammunit
 import { occupiedEquipmentPositions } from "@/lib/character/equipmentPositions";
 import { setItemEmEncaixe, setItemLoadoutState, type EncaixeEscolhido, type ItemContent } from "@/lib/character/inventory";
 import { ehCelulaDeEnergia, fonteDoPadrao, listarFontesRecarga, recarregarDaFonte } from "@/lib/character/reloadSources";
+import { AUTONOMIA_MAX, autonomiaDe } from "./familias";
 
 /** As tabelas de armas leves do livro. O porte da ficha do item manda, quando existe. */
 const LEVES = new Set([
@@ -60,9 +61,22 @@ export function municaoDoTiro(c: Character, m: ItemContent, armaId: string): str
   return !g.consumedFromInstanceId ? null : g.consumedFromInstanceId === armaId ? municaoCarregada(armaId) : `${g.consumedFromInstanceId}:${g.consumedFlechaSlug}`;
 }
 
+const BATERIA = "ferramentas_e_utilidades_bateria_runica", CARGAS_DA_BATERIA = 3;
+/** Uma carga de Bateria Rúnica devolve toda a autonomia da Motosserra. */
+function recarregarMotor(c: Character, armaId: string): ReturnType<typeof recarregar> {
+  const lugar = (i: { estado: string }) => ["empunhado", "acesso_rapido", "equipado", "mochila"].indexOf(i.estado);
+  const b = (c.inventario ?? []).filter((i) => i.itemSlug === BATERIA && lugar(i) >= 0 && (i.quantidade ?? 1) > 0 && (i.cargasAtual ?? CARGAS_DA_BATERIA) > 0).sort((x, y) => lugar(x) - lugar(y))[0];
+  if (!b) return null;
+  const resta = (b.cargasAtual ?? CARGAS_DA_BATERIA) - 1, quantas = b.quantidade ?? 1, longe = b.estado === "mochila";
+  const inventario = c.inventario!.flatMap((i) => (i.id === armaId ? [{ ...i, municaoAtual: AUTONOMIA_MAX }] : i.id !== b.id ? [i] : resta > 0 ? [{ ...i, cargasAtual: resta }] : quantas > 1 ? [{ ...i, quantidade: quantas - 1, cargasAtual: CARGAS_DA_BATERIA }] : []));
+  return { pa: longe ? 2 : 1, ficha: { ...c, inventario }, de: b.id, trocou: false };
+}
+
 /** Recarregar esta arma agora: da fonte padrão dela ou da mais barata. `null`: cheia ou sem munição. */
 export function recarregar(c: Character, armaId: string, m: ItemContent, perfis: AmmoItemProfile[]): { pa: 1 | 2; ficha: Character; /** De onde a munição saiu. */ de: string | null; /** Nada do que estava na arma ficou. */ trocou: boolean } | null {
   const inst = c.inventario?.find((i) => i.id === armaId);
+  const motor = autonomiaDe(inst);
+  if (motor !== null) return motor >= AUTONOMIA_MAX ? null : recarregarMotor(c, armaId);
   if (!inst || !m.municaoMax || (inst.municaoAtual ?? 0) >= m.municaoMax) return null;
   const fontes = ehCelulaDeEnergia(m) ? [] : listarFontesRecarga(c, armaId, m, perfis), fonte = fonteDoPadrao(fontes, inst.fonteRecargaPadrao) ?? fontes[0];
   const r = ehCelulaDeEnergia(m) ? reloadMagazineWeapon(c, armaId, m, perfis) : fonte ? recarregarDaFonte(c, armaId, m, fonte) : null;

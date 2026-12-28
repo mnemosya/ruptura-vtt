@@ -5,15 +5,17 @@
  */
 
 import { TAMANHOS, type TamanhoCriatura } from "@/lib/vtt/hex";
-import { BODY_REGION_LABELS } from "../../../../lib/character/attack";
+import { BODY_REGION_LABELS, resolveMarginBand } from "../../../../lib/character/attack";
 import type { PontoAxial } from "../../dominio/escalaMapa";
 import { ondeAVistaPara, type Segmento } from "../../dominio/visao";
 import { deMetros, emMetros, type PM } from "../area";
 import { type ObjetoDaCena, objetoEntre } from "../cobertura";
 import { type ConjuracaoLida, faseDe, funcionou } from "../conjuracao";
 import { CONDICAO_DA_PROPRIEDADE, condicoesDe } from "../criticos";
-import { type AlvoDaTroca, COBERTURA_TOTAL, type Troca } from "../troca";
+import { type AlvoDaTroca, COBERTURA_TOTAL, RESISTIR, type Troca } from "../troca";
 import { cenaDaArma, pecaDe } from "./armas";
+import { type DaMesa, familiaDaTroca } from "./familias/qual";
+import { VELADA, derrubam } from "../familias";
 import type { CriticoNaCena } from "./criticos";
 import { ELEMENTOS } from "./magias/rajadas";
 import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, ROTULOS, type Rotulo, RT, rumo } from "./motor";
@@ -22,7 +24,7 @@ const M = Math.sqrt(3);
 
 /** Um token na cena, para quem olha. `visto: false` = está no escuro. */
 export interface NoMapa { centro: PontoAxial; /** Do centro ao contorno do desenho, em metros. */ raio: number; visto: boolean }
-export interface Contexto {
+export interface Contexto extends DaMesa {
   /** Quem não aparece aqui está oculto ou saiu da cena: não se mostra nem de onde veio. */
   mapa: ReadonlyMap<string, NoMapa>;
   objetos: readonly ObjetoDaCena[];
@@ -54,6 +56,7 @@ export function desfechoDe(a: AlvoDaTroca): { fim: Desfecho; rotulo: Rotulo } {
   if (a.naCobertura || nome === COBERTURA_TOTAL) return e("cobre");
   if (nome.startsWith("Defletir")) return { fim: "desvia", rotulo: ROTULOS.erra };
   if (nome === "Sobressalto") return { fim: "esquiva", rotulo: ROTULOS.erra };
+  if (nome === RESISTIR) return { fim: "erra", rotulo: { ...ROTULOS.bloqueia, texto: "Resistiu" } };
   if (a.defesa?.tipo === "aparar") return e("apara");
   return e(a.defesa?.tipo === "esquivar" && a.defesa.reacao ? "esquiva" : "erra");
 }
@@ -185,28 +188,36 @@ export function criticoDe(a: AlvoDaTroca, testes?: Testes): CriticoNaCena | null
 }
 
 /** `null`: esta pessoa não vê nada deste ataque. */
-export function cenaDaTroca(t: Troca, c: Contexto): CenaDeAtaque | null {
+export function cenaDaTroca(troca: Troca, c: Contexto): CenaDeAtaque | null {
+  // O Disparo Velado só diz a arma a quem pode saber.
+  const real = troca.armaUsada?.slug === VELADA ? c.velada?.(troca.grupoId) : null, t = real ? { ...troca, armaUsada: real } : troca;
   if (!temCena(t)) return null;
   const corpo = (id: string): (Corpo & { visto: boolean }) | null => { const l = c.mapa.get(id); return l ? { id, em: emMetros(l.centro), raio: l.raio, visto: l.visto } : null; };
   const de = corpo(t.atacante.tokenId), quina = t.quique && !t.corpoACorpo ? emMetros(t.quique.ponto) : null;
+  // O segundo impacto da Trajetória Serpentina sai de quem levou o primeiro.
+  const primeiro = t.alvos.find((a) => !a.habilidade?.desvioDe), meio = primeiro ? corpo(primeiro.alvo.tokenId) : null;
   const linhas = t.alvos.flatMap((a): LinhaDeAtaque[] => {
     const { fim, rotulo } = desfechoDe(a), numero = danoDe(a, c.narrador === true), agora = corpo((a.bloqueou && a.defesa?.por ? a.defesa.por : a.alvo).tokenId);
     if (!agora) return [];
     const saiu = a.defesa?.nome === "Sobressalto" ? c.antes(a.workflowId) : null, critico = fim === "acerta" ? criticoDe(a, c.testes) : null;
     // Empurrado, ele leva o golpe onde estava e sai dali.
     const alvo = saiu ? { ...agora, em: emMetros(saiu) } : critico?.empurra ? { ...agora, em: emMetros(a.empurrao!.de) } : agora;
-    const origem = quina ?? de?.em ?? alvo.em;
+    const vemDe = a.habilidade?.desvioDe && de ? meio : null, origem = vemDe?.em ?? quina ?? de?.em ?? alvo.em;
     return [{
-      alvo, fim, disparos: Math.max(1, a.disparos), lado: ladoDe(origem, alvo, fim, c), rotulo: !agora.visto ? null : numero === undefined ? rotulo : { ...rotulo, numero }, quina,
+      alvo, fim, disparos: Math.max(1, a.disparos), lado: ladoDe(origem, alvo, fim, c), rotulo: !agora.visto ? null : numero === undefined ? rotulo : { ...rotulo, numero }, quina: vemDe ? null : quina, vemDe, fica: fim === "acerta" && derruba(a) ? { slug: "caido", texto: "Caído" } : null,
       cobertura: fim === "cobre" ? coberturaDe(a, origem, alvo, c) : null, parado: !agora.visto || !!saiu, apara: fim === "apara" ? pecaDe(a.defesa?.arma) : null, critico,
     }];
   });
   if (!linhas.length || (!de && linhas.every((l) => !l.rotulo))) return null;
   // Rajada em vários: de um lado ao outro, sem pular.
-  if (de && linhas.length > 1) {
+  if (de && linhas.length > 1 && !linhas.some((l) => l.vemDe)) {
     const ang = (l: LinhaDeAtaque) => Math.atan2(l.alvo.em.y - de.em.y, l.alvo.em.x - de.em.x), meio = Math.atan2(linhas.reduce((s, l) => s + Math.sin(ang(l)), 0), linhas.reduce((s, l) => s + Math.cos(ang(l)), 0));
     const doMeio = (l: LinhaDeAtaque) => Math.atan2(Math.sin(ang(l) - meio), Math.cos(ang(l) - meio));
     linhas.sort((x, y) => doMeio(x) - doMeio(y));
   }
-  return { id: t.grupoId, golpe: t.corpoACorpo, de: de && linhas.every((l) => l.alvo.id !== de.id) ? de : null, linhas, arma: t.esferasId ? "esfera" : t.elemento !== null ? ELEMENTOS[t.elemento] ?? null : cenaDaArma(t.armaUsada, t.corpoACorpo) };
+  const arma = t.esferasId ? "esfera" : t.elemento !== null ? ELEMENTOS[t.elemento] ?? null : cenaDaArma(t.armaUsada, t.corpoACorpo), quem = de && linhas.every((l) => l.alvo.id !== de.id) ? de : null, partiu = linhas.find((l) => l.cobertura?.objeto && c.objetos.some((o) => o.id === l.cobertura!.objeto && o.pd === 0));
+  const familia = quem ? familiaDaTroca(t, { metros: entre(quem.em, linhas[0].alvo.em), comum: arma === "flecha" || !t.armaUsada?.flecha, parte: partiu?.cobertura?.ponto ?? null, cargas: c.cargas, pulso: c.pulso }) : null;
+  return { id: t.grupoId, golpe: t.corpoACorpo, de: quem, linhas, arma, familia };
 }
+/** O Uppercut Propulsado e o Impacto Sísmico derrubam com sucesso padrão ou crítico. */
+const derruba = (a: AlvoDaTroca): boolean => { const f = a.margem === null ? null : resolveMarginBand(a.margem).band; return !!a.habilidade && derrubam(a.habilidade.escolhas) && (f === "standard" || f === "critical"); };

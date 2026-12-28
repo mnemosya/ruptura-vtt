@@ -5,6 +5,7 @@
  * `pintorDoCombate`.
  */
 
+import type { PM } from "../area";
 import { noCaminhoDe } from "./cenas";
 import { corridoAte } from "./relogio";
 import { choque } from "./figuras";
@@ -90,7 +91,23 @@ export function pintarCena(g: Tela, m: CenaMontada, s: number, v: Vista, corrido
   golpear(g, m, s, v, n);
   pintarCriticos(g, m, s, corrido, n.t, v, n.alvos);
 }
-function golpear(g: Tela, m: CenaMontada, s: number, v: Vista, { t, alvos, fora }: ReturnType<typeof naTela>) {
+/** A cena da família, em metros. */
+function daFamilia(g: Tela, m: CenaMontada, s: number, v: Vista, onde: "cima" | "baixo") {
+  const { de } = m.cena, pintar = m.familia?.[onde];
+  if (!de || !pintar) return;
+  const w = { k: 1, dpr: v.dpr, P: (p: PM): Pt => [p.x, p.y] }, { t, alvos, fora } = naTela(m, s, w), [x, y] = v.P({ x: 0, y: 0 });
+  g.save(); g.translate(x, y); g.scale(v.k, v.k);
+  pintar({
+    g, s, ns: alvos, t: { ...t, w: Math.max(0.7, v.k / 64) / v.k, b: (v.dpr / 2) * (v.k / 64) }, A: w.P(de.em), des: fora(de.id), ra: de.raio,
+    corpo: (n) => { if (!v.corpo || n.l.parado) return n.Bm; const p = v.corpo(n.l); return p ? w.P(p) : null; },
+  });
+  g.restore();
+}
+function golpear(g: Tela, m: CenaMontada, s: number, v: Vista, x: ReturnType<typeof naTela>) {
+  if (!m.familia?.propria) pelaArma(g, m, s, v, x);
+  daFamilia(g, m, s, v, "cima");
+}
+function pelaArma(g: Tela, m: CenaMontada, s: number, v: Vista, { t, alvos, fora }: ReturnType<typeof naTela>) {
   const { arma, cena: { de } } = m;
   if (de && arma && arma !== "corte") return pintarArma(g, m, s, t, v, alvos, { A: v.P(de.em), des: fora(de.id), raio: de.raio * v.k });
   for (const n of alvos) {
@@ -101,10 +118,11 @@ function golpear(g: Tela, m: CenaMontada, s: number, v: Vista, { t, alvos, fora 
 }
 /** A marreta racha o chão em volta de quem ela pegou, a menos que o jogue para longe: vai na tela de baixo. */
 const racha = (l: LinhaMontada) => l.fim === "acerta" && !l.parado && !l.critico?.empurra;
-export const deixaNoChao = (m: CenaMontada): boolean => (m.arma === "marreta" && m.linhas.some(racha)) || m.arma === "ignea" || m.arma === "gelida" || m.arma === "jato" || m.arma === "flecha_explosiva" || ardeNoChao(m);
+export const deixaNoChao = (m: CenaMontada): boolean => (m.arma === "marreta" && m.linhas.some(racha)) || m.arma === "ignea" || m.arma === "gelida" || m.arma === "jato" || m.arma === "flecha_explosiva" || !!m.familia?.baixo || ardeNoChao(m);
 export function pintarChao(g: Tela, m: CenaMontada, s: number, v: Vista) {
   if (!deixaNoChao(m)) return;
   const { t, alvos } = naTela(m, s, v);
+  daFamilia(g, m, s, v, "baixo");
   if (m.arma === "marreta") pintarNoChao(g, s, t, alvos.filter((n) => racha(n.l)));
   pintarRajadaNoChao(g, m, s, v, alvos);
   pintarDisparoNoChao(g, m, s, v, alvos);
@@ -113,10 +131,11 @@ export function pintarChao(g: Tela, m: CenaMontada, s: number, v: Vista) {
 
 /** O retângulo da tela que a cena pode tocar, com a folga das faíscas ou da fumaça e do estojo. */
 export function caixaDaCena(m: CenaMontada, v: Vista): { x: number; y: number; l: number; a: number } {
-  const folga = (m.arma ? 3.4 : 2.2) * m.rt * v.k + 12, xs: number[] = [], ys: number[] = [];
+  const folga = ((m.arma ? 3.4 : 2.2) * m.rt + (m.familia?.folga ?? 0)) * v.k + 12, xs: number[] = [], ys: number[] = [];
   const cabe = (p: Parameters<Vista["P"]>[0], raio = 0) => { const [x, y] = v.P(p), r = raio * v.k + folga; xs.push(x - r, x + r); ys.push(y - r, y + r); };
   const vaiAte = ehDoArsenal(m.arma) ? ALCANCE[m.arma] : undefined;
   if (m.cena.de) cabe(m.cena.de.em, Math.max(m.cena.de.raio, vaiAte?.de ?? 0));
+  for (const p of m.familia?.pontos ?? []) cabe(p);
   for (const l of m.linhas) {
     cabe(l.alvo.em, Math.max(l.alvo.raio, vaiAte?.alvo ?? 0));
     if (l.critico) {
@@ -126,7 +145,7 @@ export function caixaDaCena(m: CenaMontada, v: Vista): { x: number; y: number; l
     }
     // O arco dá a volta em quem ataca, e o que ficou cravado vai aonde o alvo for.
     if (l.arco && m.cena.de) cabe(m.cena.de.em, l.arco.raio);
-    const agora = (noCaminhoDe(m.arma)?.crava || noCaminhoDe(m.arma)?.sobra) && !l.parado ? v.corpo?.(l) : null;
+    const agora = (m.familia || noCaminhoDe(m.arma)?.crava || noCaminhoDe(m.arma)?.sobra) && !l.parado ? v.corpo?.(l) : null;
     if (agora) cabe(agora, l.alvo.raio);
     // O raio entorta mais quanto mais longe vai, e as placas de gelo se abrem em volta dos pés.
     const solto = m.arma === "eletrica" ? 0.22 * l.distancia : 0;

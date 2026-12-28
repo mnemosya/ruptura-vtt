@@ -58,7 +58,10 @@ export async function calcularDano(personagemInicial: ReturnType<typeof normaliz
         character: personagem,
         damageAmount: dano,
         componentes: sobrou ?? componentesDoDano({ ...p, tipoDano: txt("tipoDano", "danoTipo", "damageType"), subtipoDano: txt("subtipoDano", "danoSubtipo", "damageSubtype") }, dano),
-        perfuracao: p.perfuracao === true,
+        // A habilidade da arma: Perfuração maior, mais desgaste da armadura, o dobro nos PD do escudo.
+        perfuracao: p.perfuracao === true && (typeof p.ignoraMit === "number" ? p.ignoraMit : true),
+        desgaste: typeof p.gastaMit === "number" ? p.gastaMit : undefined,
+        dobraPd: p.dobraPd === true,
         wasBlocked: bloqueou,
         defense: perfil,
         region: regiao ?? undefined,

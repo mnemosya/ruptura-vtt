@@ -25,7 +25,7 @@ import {
 } from "../combate/conjuracao";
 import { criticoDeJson } from "../combate/criticos";
 import {
-  ANCORAR, ARMA_DO_CONE, ARPAO, ARPAO_NO_PONTO, CARGA_REMOTA, CONES, ESCONDIDA, EXPLODE, FIXACAO, METROS_DO_DETONADOR, METROS_DO_FILAMENTO, MINA, PA_DE_DETONAR, PEM, PUXAR, VERTENTE_DO_ARSENAL, desvioDoArremesso, devolverItem, ehExplosivo, ehInstalado, flechaDe, paDeTirar, type Jogada,
+  ANCORAR, ARMA_DO_CONE, ARPAO, ARPAO_NO_PONTO, CARGA_REMOTA, COLHEITA, CONDUCAO, CONES, ESCONDIDA, EXPLODE, FIXACAO, METROS_DO_DETONADOR, METROS_DO_FILAMENTO, MINA, PA_DE_DETONAR, PEM, PUXAR, SORVER, VERTENTE_DO_ARSENAL, desvioDoArremesso, devolverItem, ehExplosivo, ehInstalado, flechaDe, paDeTirar, type Jogada,
 } from "../combate/arsenalNoMapa";
 import { ajustesDoGolpe, ajustesDoTeste } from "../combate/estado";
 import { lancadaPor } from "../combate/arremessadas";
@@ -47,7 +47,8 @@ import { mensagemDeErro, type ResultadoPainel } from "../painel/acoes/comum";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
 import { espelharNasFichas, gravar, regras, tokensDaCena } from "./combateServidor";
 import { itemNoChao } from "./criticoServidor";
-import { condicao, mudarFichaDoToken, mudarPv, trazerDaFicha, voltar, type Volta } from "./corpoServidor";
+import { devolverDaHabilidade } from "./habilidadeServidor";
+import { condicao, curar, mudarFichaDoToken, mudarPv, trazerDaFicha, voltar, type Volta } from "./corpoServidor";
 import { cobrar, porMana, reagirCom } from "./magiaServidor";
 import { cobrarSurtos, pagarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./surtoServidor";
 import { devolverMunicaoDoAtaque } from "@/lib/character/ammunition";
@@ -191,7 +192,7 @@ export interface PedidoDeConjuracao {
   ajuste?: number;
 }
 /** O que esta pessoa vai usar do Arsenal: o que sai do inventário e o teste dela. */
-async function doArsenal(ficha: Character, eu: { id: string; nome: string }, m: NonNullable<ReturnType<typeof magiaDoCombate>>, pedido: PedidoDeConjuracao, trilha: EstadoTrilha): Promise<{ ok: false; erro: string } | { ok: true; pa: number; nome: string | null; gastar?: (c: Character) => Character; custo: Pick<Conjuracao["custo"], "item" | "municao">; parcelas: Parcela[] }> {
+async function doArsenal(ficha: Character, eu: { id: string; nome: string }, m: NonNullable<ReturnType<typeof magiaDoCombate>>, pedido: PedidoDeConjuracao, trilha: EstadoTrilha): Promise<{ ok: false; erro: string } | { ok: true; pa: number; nome: string | null; gastar?: (c: Character) => Character; custo: Pick<Conjuracao["custo"], "item" | "municao">; parcelas: Parcela[]; /** O efeito que se gasta. */ usa?: Efeito; cd?: number }> {
   const meu = estadoDe(trilha, eu.id), rodada = trilha.rodada, ajuste = Math.trunc(pedido.ajuste ?? 0);
   if (!Number.isFinite(ajuste) || Math.abs(ajuste) > MODIFICADOR_MAX) return nao("Modificador fora da faixa.");
   const dela = ajuste ? [{ nome: "Ajuste", valor: ajuste }] : [];
@@ -205,6 +206,13 @@ async function doArsenal(ficha: Character, eu: { id: string; nome: string }, m: 
     };
   }
   if (m.slug === ANCORAR || m.slug === PUXAR) return { ok: true, pa: 1, nome: null, custo: {}, parcelas: m.slug === PUXAR ? [...parcelasDe(ficha, "corpo", "vigor"), ...ajustesDoTeste(meu, { pericia: "vigor", rodada }), ...daMagia(trilha.efeitos, eu.id, "vigor"), ...dela] : [] };
+  // Usa o que a arma guardou ou abriu: a Vitalidade da Voragem, o golpe da Fulminante.
+  if (m.slug === SORVER || m.slug === CONDUCAO) {
+    const e = trilha.efeitos.find((x) => x.id === pedido.quem && x.de === eu.id && x.magia === (m.slug === SORVER ? COLHEITA : CONDUCAO)), arma = e?.arma && ficha.inventario?.find((x) => x.id === e.arma!.id && x.estado === "empunhado" && !meu.caidas.includes(x.id));
+    if (!e || !arma) return nao(m.slug === SORVER ? "A arma não guarda Vitalidade." : "A Condução Contínua pede um acerto com a lança neste turno.");
+    if (m.slug === SORVER ? Math.trunc(pedido.escolha) !== (e.esferas ?? 0) - 1 || pedido.paraTokenId !== eu.id : pedido.paraTokenId !== e.em) return nao("Alvo indisponível.");
+    return { ok: true, pa: m.pa, nome: arma.itemNome, custo: {}, parcelas: [], usa: e, ...(m.slug === CONDUCAO ? { cd: e.nivel } : {}) };
+  }
   const slugDaArma = ARMA_DO_CONE[m.slug], i = ficha.inventario?.find((x) => x.id === pedido.arma && x.estado === "empunhado" && !meu.caidas.includes(x.id)), item = i ? await modelo(i.itemSlug) : null;
   if (!i || !item || (slugDaArma && i.itemSlug !== slugDaArma)) return nao("Esta arma não está na mão.");
   const cargas = slugDaArma ? CONES[slugDaArma].cargas : 1, gasto = consumeAttackAmmo(ficha, [item], { weaponInstanceId: i.id, quantidade: cargas });
@@ -217,7 +225,7 @@ async function doArsenal(ficha: Character, eu: { id: string; nome: string }, m: 
     parcelas: m.pontaria ? [...parcelasDe(ficha, "corpo", "precisao"), ...corpo.ajustes, ...daMagia(trilha.efeitos, eu.id, "precisao"), ...dela] : [],
   };
 }
-const USA_DIRETO = [...Object.keys(ARMA_DO_CONE), ARPAO_NO_PONTO, ANCORAR, PUXAR];
+const USA_DIRETO = [...Object.keys(ARMA_DO_CONE), ARPAO_NO_PONTO, ANCORAR, PUXAR, SORVER, CONDUCAO];
 /** Uma dose da glândula vai para uma arma, por 1 PA. */
 export async function envenenarAction(p: { campaignId: string; sceneId: string; efeitoId: string; armaId: string }): Promise<ResultadoPainel<null>> {
   try {
@@ -326,7 +334,7 @@ export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Respos
     // Fica com quem conjura: vale na hora, sem esperar ninguém.
     const junto = (e: EstadoTrilha): EstadoTrilha => {
       if (efeito) return aplicarComando(e, { t: "mudarEfeito", efeitoId: efeito.id, mudar: { usadoEm: e.rodada } });
-      if (absorvida) return aplicarComando(e, { t: "tirarEfeito", efeitoId: absorvida.id });
+      if (absorvida ?? uso?.usa) return aplicarComando(e, { t: "tirarEfeito", efeitoId: (absorvida ?? uso!.usa!).id });
       if (!mover && esferas === null) return e;
       return aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id, magia: m.slug, de: eu.id, em: eu.id, nivel, vertente, ...prazoDe(m.slug, e), ...(m.slug === EMBALO ? { ate: { rodada: e.rodada, janela: e.janela } } : {}), esferas, usadoEm: mover ? e.rodada : null, ...(impacto && esferas !== null ? { impacto: impacto.dados } : {}), ...(surtos.discricao ? { discreta: true as const } : {}) }) });
     };
@@ -334,12 +342,12 @@ export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Respos
     if (!pago.ok) return pago;
 
     const base: Conjuracao = {
-      id, passo: 0, sceneId, rodada: pago.trilha.rodada, tipo: efeito ? "avancar" : "conjurar", de, para, magia: m.slug, escolha, nivel, vertente, cd: jogada && !m.arremesso ? jogada.total : cdDe(m, vertente), esferas,
+      id, passo: 0, sceneId, rodada: pago.trilha.rodada, tipo: efeito ? "avancar" : "conjurar", de, para, magia: m.slug, escolha, nivel, vertente, cd: uso?.cd ?? (jogada && !m.arremesso ? jogada.total : cdDe(m, vertente)), esferas,
       arma: arma || doAlvo ? { id: (arma ?? doAlvo)!.id, nome: (arma ?? doAlvo)!.itemNome } : null, emObjeto, lugar, alvo: pedido.alvo?.slice(0, 80) ?? null,
       porta: pedido.porta && typeof pedido.porta.id === "string" ? { id: pedido.porta.id, abrir: pedido.porta.abrir === true } : null, protegido: pedido.protegido === true, metros, destino: null,
       origem: efeito?.id ?? null, teste: testa, testada: testa === null || testa === "Resistir" ? null : testa,
       resposta: testa === "Tecnomagia" ? { dado: pedido.teste!, parcelas, total: pedido.teste! + somar(parcelas), passou: null, reacao: false } : null,
-      freio: 0, liberada: false, dados, custo: { ...pago.custo, ...uso?.custo, ...(absorvida ? { carga: absorvida } : {}) }, dispositivos: [], fim: null, cancelada: false, desfeita: false, sobressalto: null, ...(atingidos.length ? { atingidos } : {}), ...(juntos.length ? { juntos } : {}), ...(m.emVolta && pedido.emVolta ? { emVolta: true as const } : {}), ...(m.presenca && pedido.quem && ladoDe(pedido.quem) === (eu.lado === "pj") ? { quem: pedido.quem, alvo: tokens.find((t) => t.id === pedido.quem)?.nome ?? null } : {}), ...(quantidade ? { quantidade } : {}),
+      freio: 0, liberada: false, dados, custo: { ...pago.custo, ...uso?.custo, ...(absorvida ?? uso?.usa ? { carga: absorvida ?? uso!.usa! } : {}) }, dispositivos: [], fim: null, cancelada: false, desfeita: false, sobressalto: null, ...(atingidos.length ? { atingidos } : {}), ...(juntos.length ? { juntos } : {}), ...(m.emVolta && pedido.emVolta ? { emVolta: true as const } : {}), ...(m.presenca && pedido.quem && ladoDe(pedido.quem) === (eu.lado === "pj") ? { quem: pedido.quem, alvo: tokens.find((t) => t.id === pedido.quem)?.nome ?? null } : {}), ...(quantidade ? { quantidade } : {}),
       ...(impacto ? { impacto: impacto.dados } : {}), ...(surtos.discricao ? { discreta: true as const } : {}),
       ...(jogada ? { jogada } : {}), ...(m.pontaria ? { contraAtaque: true as const } : {}), ...(escondida ? { escondida: true as const } : {}), ...(filamento ? { origem: filamento.id } : {}),
       ...(m.slug === ANCORAR && lugar ? { destino: lugar.c, metros: Math.min(m.metros!, Math.max(0, Math.trunc(pedido.metros ?? 0))) } : {}),
@@ -716,7 +724,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
       const golpe = Math.floor((c.metros ?? 0) / 10), r = await mudarPv(campaignId, para, -golpe, { rodada: c.rodada, cena: c.sceneId });
       dano = r.final; voltas.push(r.volta, (await mudarPv(campaignId, c.de, -Math.floor(golpe / 2), { rodada: c.rodada })).volta);
     } else if (c.magia === "biotica_febre" && para) { dano = soma + c.vertente; voltas.push((await mudarPv(campaignId, para, -dano)).volta); }
-    else if (m.cura && para) voltas.push((await mudarPv(campaignId, para, soma)).volta);
+    else if (m.cura && para) voltas.push((await curar(campaignId, c.sceneId, para, soma)).volta);
     else if (c.magia === "material_consertar" && para) voltas.push(await consertar(campaignId, para, soma, c.escolha === 0 ? "pd" : "mit"));
     else if (c.magia === "biotica_anamnese" && c.escolha === 0) await cond("envenenado", false);
     else if (c.magia === "energetica_equalizacao") await cond(c.escolha === 0 ? "saturado" : "insaturado", false);
@@ -724,7 +732,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
     else if (c.magia === "biotica_nervo_morto" && c.escolha === 1) await cond("lento", true);
     else if (c.magia === "biotica_plasticidade" && c.escolha === 3) await cond("envenenado", false);
     else if (c.magia === "biotica_transfusao" && para) {
-      voltas.push((await mudarPv(campaignId, c.de, -(c.quantidade ?? 0))).volta, (await mudarPv(campaignId, para, 2 * (c.quantidade ?? 0))).volta);
+      voltas.push((await mudarPv(campaignId, c.de, -(c.quantidade ?? 0))).volta, (await curar(campaignId, c.sceneId, para, 2 * (c.quantidade ?? 0))).volta);
     } else if (para && (m.recupera || c.magia === "energetica_transfusao_de_mana" || c.magia === "biotica_hiperforca")) voltas.push(await recarregar(campaignId, para.tokenId, c, soma));
     if (pegou && para && alcanceDoEmpurrao(c) > 0) metros = c.metros ?? alcanceDoEmpurrao(c);
   }
@@ -906,7 +914,7 @@ export async function parasitaAction(p: { campaignId: string; sceneId: string; e
     const g = await gravar(p.sceneId, (x) => aplicarComando(x, { t: "mudarEfeito", efeitoId: e.id, mudar: { usadoEm: x.rodada, impacto: null } }));
     if (!g.ok) return g;
     const quanto = somaComImpacto(p.dados, e.impacto) + e.vertente, antes = await pvDe(alvo.id), r = await mudarPv(p.campaignId, lutadorDe(alvo), -quanto), depois = await pvDe(alvo.id);
-    const dano = antes !== null && depois !== null ? Math.max(0, antes - depois) : r.final, cura = dono ? (await mudarPv(p.campaignId, lutadorDe(dono), Math.floor(dano / 2))).final : 0;
+    const dano = antes !== null && depois !== null ? Math.max(0, antes - depois) : r.final, cura = dono ? (await curar(p.campaignId, p.sceneId, lutadorDe(dono), Math.floor(dano / 2))).final : 0;
     return { ok: true, dados: { nome: alvo.nome, dano, dono: dono?.nome ?? "", cura } };
   } catch (e) {
     return nao(mensagemDeErro(e, "Falha ao aplicar o Parasita."));
@@ -1127,10 +1135,11 @@ export async function voltarDoTiro(campaignId: string, sceneId: string, workflow
     if (!u || u.c.cancelada || u.c.desfeita || magiaDoCombate(u.c.magia)?.vertente !== VERTENTE_DO_ARSENAL) continue;
     await (u.c.fim ? desfazerConjuracaoAction({ campaignId, id }) : cancelarUma(campaignId, v.quem, u));
   }
-  let preso: string | null = null;
-  await gravar(sceneId, (e) => e.efeitos.filter((x) => x.id.startsWith(`${workflowId}:`) || (grupoId && x.id.startsWith(`${grupoId}:`))).reduce((y, x) => { if (x.magia === FIXACAO && x.feito) preso = x.em; return aplicarComando(y, { t: "tirarEfeito", efeitoId: x.id }); }, e.participantes.reduce((y, x) => {
-    const ficam = x.estado.caidas.filter((i) => !lancadaPor(i, workflowId));
-    return ficam.length === x.estado.caidas.length ? y : aplicarComando(y, { t: "mudarEstado", id: x.id, mudar: { caidas: ficam } });
+  let preso: string | null = null, sairam: Efeito[] = [];
+  await gravar(sceneId, (e) => (sairam = e.efeitos.filter((x) => x.id.startsWith(`${workflowId}:`)), e).efeitos.filter((x) => x.id.startsWith(`${workflowId}:`) || (grupoId && x.id.startsWith(`${grupoId}:`))).reduce((y, x) => { if (x.magia === FIXACAO && x.feito) preso = x.em; return aplicarComando(y, { t: "tirarEfeito", efeitoId: x.id, volta: true }); }, e.participantes.reduce((y, x) => {
+    const ficam = x.estado.caidas.filter((i) => !lancadaPor(i, workflowId)), marcas = x.estado.marcas.filter((m) => !m.id.startsWith(`${workflowId}:`));
+    return ficam.length === x.estado.caidas.length && marcas.length === x.estado.marcas.length ? y : aplicarComando(y, { t: "mudarEstado", id: x.id, mudar: { caidas: ficam, marcas } });
   }, e)));
   if (preso) { await condicao(campaignId, preso, "agarrado", false); await trazerDaFicha(campaignId, sceneId, preso); }
+  await devolverDaHabilidade(campaignId, sceneId, sairam);
 }

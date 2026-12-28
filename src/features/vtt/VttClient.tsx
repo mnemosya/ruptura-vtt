@@ -1731,9 +1731,9 @@ export function VttClient({
     tokens: tokensApresentacao,
   }), [tokensApresentacao, objetosDesenhaveis, estadoCena?.cena.nome, estadoCena?.cena.largura, estadoCena?.cena.altura]);
 
-  /** O que dá cobertura no combate: só objeto com grau e ainda de pé. O Total é decisão do narrador na hora da defesa. */
+  /** O que dá cobertura no combate: só objeto com grau. O destruído segue na lista, com 0 PD, para a cena do golpe que o partiu. O Total é decisão do narrador na hora da defesa. */
   const objetosDoCombate = useMemo<ObjetoDaCena[]>(
-    () => (estadoCena?.objetos ?? []).filter((o) => o.visivel && o.grauCobertura && o.pd !== 0 && !(o.preset === "porta" && !o.bloqueiaMovimento)).map((o) => ({
+    () => (estadoCena?.objetos ?? []).filter((o) => o.visivel && o.grauCobertura && !(o.preset === "porta" && !o.bloqueiaMovimento)).map((o) => ({
       id: o.id, nome: o.nome, pd: o.pd, grande: o.celulas.length > 1, grau: o.grauCobertura === "parcial" ? 1 : 2,
       pontos: o.celulas.map((c) => ({ q: c.q + (o.deslocamento?.q ?? 0), r: c.r + (o.deslocamento?.r ?? 0) })),
     })),

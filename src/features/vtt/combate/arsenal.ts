@@ -20,6 +20,7 @@ import type { CategoriaAcaoToken } from "../dominio/targets";
 import { ehLeve, municaoDoTiro, municoesDe, paDeSacar, perfisDeMunicao, recarregar, trocaDeMao } from "./bolsa";
 import type { Efeito } from "./efeitos";
 import type { EstadoDoCorpo } from "./estado";
+import { AUTONOMIA_MAX, ESPECTRO, PROJETEIS_FANTASMA, autonomiaDe, comODado } from "./familias";
 import { ARSENAL, armaDoArsenal, danoDaRajada, ehDeArremesso, ehProjetilFisico } from "./noAtaque";
 import { type DadoExtra, maisNoDano } from "./troca";
 
@@ -42,7 +43,9 @@ export interface Golpe {
   rajada: (disparos: number, metros: number) => EfeitoRajada;
   /** Rede voltaica, Supressão incandescente: a arma reparte a Rajada entre alvos. */
   reparte?: { nome: string; regra: string } | null;
-  dano: (disparos: number, metros: number, noGrupo?: number) => string | null;
+  dano: (disparos: number, metros: number, noGrupo?: number, escolhas?: readonly string[]) => string | null;
+  /** A arma no catálogo: dela saem as habilidades. */
+  modelo?: ItemContent | null;
   /** No Ataque Secundário o Corpo não entra no dano. */
   danoSemCorpo: string | null;
   leve: boolean;
@@ -171,7 +174,7 @@ export const doArsenalNoMapa = (o: Pick<Opcao, "magia">): boolean => o.magia?.ve
 export const comMira = (a: Arsenal): Opcao[] => [...a.magias, ...a.noLugarDoDisparo, ...[...a.acessoRapido, ...a.mochila].filter(doArsenalNoMapa)];
 
 const SEM_EFEITO: EfeitoRajada = { penalidade: 0, dispensa: null, regra: null, bonusPorDisparo: 0 };
-export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoDoCorpo, "caidas" | "naMao">): Arsenal {
+export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoDoCorpo, "caidas" | "naMao"> & { /** Os projéteis da Espectro, por arma. */ projeteis?: Record<string, number> }): Arsenal {
   const caidas = corpo?.caidas ?? [], naMao = corpo?.naMao ?? [], porSlug = new Map(cat.items.map((i) => [i.slug, i]));
   const atacar = cat.combatActions.find((a) => a.slug === "atacar" || a.id === "atacar");
   const custoDoAtaque = (atacar && getActionCost(atacar).pa) ?? 2;
@@ -190,7 +193,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
       const r = atacar ? resolveAttackDetails(c, atacar, modelo, modo) : null;
       const a = modelo?.alcance;
       const perto = !modelo || modo === "corpo_a_corpo" || (!modo && a?.tipo === "adjacente");
-      const tiros = x.instanceId && modelo?.usesAmmunition ? municaoParaAtaque(c, cat.items, x.instanceId) : null;
+      const espectro = modelo?.slug === ESPECTRO, autonomia = espectro ? corpo?.projeteis?.[x.instanceId ?? ""] ?? PROJETEIS_FANTASMA : autonomiaDe(c.inventario?.find((i) => i.id === x.instanceId)), tiros = x.instanceId && modelo?.usesAmmunition ? municaoParaAtaque(c, cat.items, x.instanceId) : autonomia;
       const perfil = perfilDaRajada(modelo, modo), porDisparo = municaoPorDisparo(modelo);
       const daMao = !perto && modelo && !modelo.usesAmmunition && ehDeArremesso(modelo.subtipo) ? c.inventario?.find((i) => i.id === x.instanceId) : undefined, naMaoAinda = daMao ? pecasNaMao(caidas, daMao) : null;
       const flecha = !perto && modelo?.usesAmmunition && x.instanceId ? flechaDe(consumeAttackAmmo(c, [modelo], { weaponInstanceId: x.instanceId }).consumedFlechaSlug) : null;
@@ -200,14 +203,15 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
         alcance: perto ? (a?.estendidoM && a.estendidoM > 1 ? `${a.estendidoM} m` : "Adjacente")
           : [a?.eficazM, a?.maxM].filter((n, i, l) => n != null && l.indexOf(n) === i).join("/") + (a?.eficazM ?? a?.maxM ? " m" : ""),
         teste: pericia(r?.skill ?? null), dano: flecha === "explosiva" ? DANO_DA_EXPLOSIVA : r?.danoBase ?? null,
-        municao: tiros !== null && modelo?.municaoMax ? { atual: tiros, max: modelo.municaoMax } : null,
+        municao: autonomia !== null ? { atual: autonomia, max: espectro ? PROJETEIS_FANTASMA : AUTONOMIA_MAX } : tiros !== null && modelo?.municaoMax ? { atual: tiros, max: modelo.municaoMax } : null,
         tipo: null, itemSlug: modelo?.slug, icone: modelo ? { arma: x.nome } : { desarmado: true }, apoio: false, pessoal: false, corpoACorpo: perto, efeito: null,
         cabeA: (m) => (modelo ? weaponRangeAt(modelo, m, modo).allowed : m <= 1),
         golpe: {
           armaInstanceId: modelo ? x.instanceId ?? null : null, ...(modo ? { modo } : {}), atributo: (r?.attribute ?? "corpo") as AtributoId, pericia: r?.skill ?? null,
           corpoACorpo: !modelo || ataqueCorpoACorpo(modelo, modo), temRajada: !!perfil, disparosMax: disparosPossiveis(perfil?.max ?? 1, naMaoAinda ?? tiros, porDisparo), municaoPorDisparo: porDisparo,
           rajada: (n, m) => efeitoDaRajada(perfil, n, m), reparte: perfil ? reparteDaRajada(modelo) : null,
-          dano: (n, m, noGrupo = n) => (atacar ? resolveAttackDetails(c, atacar, modelo, modo, { disparos: n, bonusPorDisparo: efeitoDaRajada(perfil, noGrupo, m).bonusPorDisparo }).danoBase : null),
+          modelo,
+          dano: (n, m, noGrupo = n, escolhas = []) => (atacar ? resolveAttackDetails(c, atacar, comODado(modelo, m, escolhas), modo, { disparos: n, bonusPorDisparo: efeitoDaRajada(perfil, noGrupo, m).bonusPorDisparo }).danoBase : null),
           distancia: (m) => (modelo ? weaponRangeAt(modelo, m, modo).penalty : 0), dispersao: (m) => dispersaoEm(modelo, m, modo), leve: ehLeve(modelo), subtipo: modelo?.subtipo ?? null, municaoId: modelo?.usesAmmunition && x.instanceId && ehProjetilFisico(modelo.subtipo) ? municaoDoTiro(c, modelo, x.instanceId) : null, tipoDano: r?.subtipoDano ?? modelo?.subtiposDanoPossiveis?.[0] ?? r?.tipoDano ?? null,
           danoSemCorpo: atacar ? resolveAttackDetails({ atributos: { ...c.atributos, corpo: 0 } }, atacar, modelo, modo).danoBase : null,
           ...(flecha ? { flecha } : {}), ...(flecha === "explosiva" ? { dano: () => DANO_DA_EXPLOSIVA, danoSemCorpo: DANO_DA_EXPLOSIVA, tipoDano: "igneo", dispersao: () => null } : {}),
@@ -284,7 +288,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
   })).sort((a, b) => a.ordem - b.ordem).map(({ ordem: _ordem, ...x }) => x);
   const perfis = perfisDeMunicao(cat.items), recargas = ataques.flatMap((o): Recarga[] => {
     const inst = c.inventario?.find((i) => i.id === o.opcaoId), m = inst && porSlug.get(inst.itemSlug), r = inst && m ? recarregar(c, inst.id, m, perfis) : null;
-    return r ? [{ id: inst!.id, nome: o.nome, atual: inst!.municaoAtual ?? 0, max: m!.municaoMax!, pa: r.pa, icone: o.icone }] : [];
+    return r ? [{ id: inst!.id, nome: o.nome, atual: autonomiaDe(inst) ?? inst!.municaoAtual ?? 0, max: m!.municaoMax ?? AUTONOMIA_MAX, pa: r.pa, icone: o.icone }] : [];
   });
 
   const nomes = [...new Set(magias.map((x) => x.icone.vertente!))].map((id) => {

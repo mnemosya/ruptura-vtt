@@ -4,8 +4,8 @@
  * quando a última peça sai da mão. Puro.
  */
 
-const DO_KIT: Readonly<Record<string, number>> = { armas_facas_de_arremesso: 4, armas_shuriken: 6 };
-/** As da Revenant voltam à mão: escolher deixá-las no chão é da habilidade da família. */
+const DO_KIT: Readonly<Record<string, number>> = { armas_facas_de_arremesso: 4, armas_shuriken: 6, armas_rv_4_shiv_faca: 2, armas_rv_12_razorstar_shuriken: 3 };
+/** As da Revenant voltam à mão, a menos que quem lançou deixe onde caíram. */
 export const ficaOndeCai = (slug: string): boolean => !slug.startsWith("armas_rv_");
 
 interface Arma { id: string; itemSlug: string; quantidade: number }

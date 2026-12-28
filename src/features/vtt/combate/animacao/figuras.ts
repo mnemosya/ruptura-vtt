@@ -7,9 +7,10 @@
 
 import type { PecaNaMao } from "./cenas";
 import { acaso, sai, sv } from "./motor";
-import { AZU, clarao, dali, faiscas, GEL, linha, type Pt, type Tamanhos, type Tela, T2, virado } from "./pincel";
+import { AMB, AZU, clarao, dali, faiscas, GEL, linha, type Pt, type Tamanhos, type Tela, T2, virado } from "./pincel";
 
-const ESCURO = "#0d141b", CABO = "#b9a27c", ACO = "#8fa1ae", LAMINA = "#e8f4fb", PUNHO = "#1a2630", LARANJA = "#f07a1f";
+export const ACO_ESCURO = "#8fa1ae";
+const ESCURO = "#0d141b", CABO = "#b9a27c", ACO = ACO_ESCURO, LAMINA = "#e8f4fb", PUNHO = "#1a2630", LARANJA = "#f07a1f";
 
 /** Desenha com a origem em `p`, virado para `gi`, com `o` de opacidade. */
 function em(g: Tela, p: Pt, gi: number, o: number, desenhar: () => void) {
@@ -42,16 +43,16 @@ export function flecha(g: Tela, p: Pt, gi: number, { rt }: Tamanhos, o: number, 
     for (const v of [-1, 1]) { g.beginPath(); g.moveTo(-L, 0); g.lineTo(-L - rt * 0.13, v * rt * 0.1); g.moveTo(-L + rt * 0.12, 0); g.lineTo(-L - rt * 0.01, v * rt * 0.1); g.stroke(); }
   });
 }
-const cabo = (g: Tela, a: Pt, b: Pt, rt: number) => {
+const cabo = (g: Tela, a: Pt, b: Pt, rt: number, cor = CABO) => {
   g.lineCap = "round"; g.strokeStyle = ESCURO; g.lineWidth = rt * 0.17; linha(g, a, b);
-  g.strokeStyle = CABO; g.lineWidth = rt * 0.09; linha(g, a, b);
+  g.strokeStyle = cor; g.lineWidth = rt * 0.09; linha(g, a, b);
 };
 /** Lança, do punho em `a` até a base da ponta em `b`. */
-export function haste(g: Tela, a: Pt, b: Pt, { rt, w }: Tamanhos, o: number) {
+export function haste(g: Tela, a: Pt, b: Pt, { rt, w }: Tamanhos, o: number, cor = CABO) {
   if (o <= 0.01) return;
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
   g.save(); g.globalAlpha *= o;
-  cabo(g, a, b, rt);
+  cabo(g, a, b, rt, cor);
   forma(g, [dali(b, u, rt * 0.38), dali(b, u, 0, rt * 0.11), dali(b, u, 0, -rt * 0.11)], LAMINA, 1.2 * w);
   g.restore();
 }
@@ -71,16 +72,24 @@ export function machado(g: Tela, p: Pt, gi: number, { rt, w }: Tamanhos, o: numb
     g.beginPath(); g.moveTo(rt * 0.12, 0); g.lineTo(rt * 0.2, -rt * 0.34); g.quadraticCurveTo(rt * 0.52, -rt * 0.2, rt * 0.46, rt * 0.04); g.lineTo(rt * 0.3, 0); g.closePath(); g.fill(); g.stroke();
   });
 }
-/** A manopla vista de cima: bloco de aço, nós dos dedos à frente e a faixa laranja no punho. */
-function manopla(g: Tela, p: Pt, gi: number, { rt, w: f }: Tamanhos, o: number) {
-  const w = rt * 0.8, h = rt * 0.72;
+/** A manopla vista de cima: bloco de aço, nós dos dedos à frente e a faixa laranja no punho; atrás, a haste do pistão. */
+export function manopla(g: Tela, p: Pt, gi: number, { rt, w: f }: Tamanhos, o: number, esc = 1, carga = 0, pistao = 0) {
+  const w = rt * 0.8 * esc, h = rt * 0.72 * esc;
   em(g, p, gi, o, () => {
+    if (carga > 0.01) clarao(g, [0, 0], w * 1.35, [[0, `rgba(${AMB},${0.6 * carga})`], [1, `rgba(${AMB},0)`]]);
     g.strokeStyle = ESCURO; g.lineWidth = 1.8 * f; g.lineJoin = "round";
+    if (pistao > 0.01) { bloco(g, -w / 2 - w * 0.62 * pistao, -h * 0.13, w * 0.62 * pistao, h * 0.26, ACO); bloco(g, -w / 2 - w * 0.62 * pistao - w * 0.1, -h * 0.2, w * 0.1, h * 0.4, LARANJA); }
     g.fillStyle = "#c9d5de"; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, h * 0.22); g.fill(); g.stroke();
     g.fillStyle = LARANJA; g.fillRect(-w / 2 + w * 0.13, -h / 2 + 1.6 * f, w * 0.15, h - 3.2 * f);
     g.fillStyle = "#eef4f8"; g.lineWidth = 1.2 * f;
     for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(w / 2 - h * 0.06, -h / 2 + h * (i + 0.5) / 4, h * 0.11, 0, T2); g.fill(); g.stroke(); }
   });
+}
+/** As duas manoplas da Sledge: separadas (`sep` 1) ou travadas num bloco só (0). */
+export function duasManoplas(g: Tela, p: Pt, gi: number, t: Tamanhos, o: number, esc: number, sep: number) {
+  const { rt, w } = t, lat = rt * 0.36 * esc + rt * 0.5 * sep, u = virado(gi);
+  for (const q of [-1, 1]) manopla(g, dali(p, u, 0, lat * q), gi, t, o, esc);
+  if (sep < 0.05) em(g, p, gi, o, () => { g.strokeStyle = ESCURO; g.lineWidth = 1.4 * w; bloco(g, -rt * 0.1 * esc, -rt * 0.42 * esc, rt * 0.2 * esc, rt * 0.84 * esc, LARANJA); });
 }
 /** A motosserra, com o punho em `p`; os dentes correm com `s`. */
 export function motosserra(g: Tela, p: Pt, gi: number, { rt, w }: Tamanhos, o: number, s: number) {
@@ -109,7 +118,7 @@ const espada = (ate: number, larg: number, guarda: number) => (g: Tela, p: Pt, g
   forma(g, [[-rt * 0.36, -rt * larg], [rt * (ate - 0.3), -rt * larg], [rt * ate, 0], [rt * (ate - 0.3), rt * larg], [-rt * 0.36, rt * larg]], LAMINA);
 });
 export const PECAS: Record<PecaNaMao, (g: Tela, p: Pt, gi: number, t: Tamanhos, o: number) => void> = {
-  faca: lamina, machado, manopla,
+  faca: lamina, machado, manopla: (g, p, gi, t, o) => manopla(g, p, gi, t, o),
   espada: espada(0.92, 0.085, 0.24),
   facao: espada(0.72, 0.13, 0),
   rapieira: espada(1.05, 0.045, 0.17),

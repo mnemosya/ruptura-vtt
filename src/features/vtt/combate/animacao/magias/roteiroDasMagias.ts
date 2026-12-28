@@ -8,7 +8,7 @@
 import type { PontoAxial } from "../../../dominio/escalaMapa";
 import type { Segmento } from "../../../dominio/visao";
 import { emMetros } from "../../area";
-import { ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, CARGA_REMOTA, CLARAO, ESCONDIDA, EXPANSAO, EXPLODE, FIXACAO, FLECHA_EXPLOSIVA, FLECHA_TOXICA, FUMACA, MAR_DE_FOGO, MINA, ONDA, PEM, PUXAR } from "../../arsenalNoMapa";
+import { ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, CARGA_REMOTA, CLARAO, CONDUCAO, ESCONDIDA, EXPANSAO, EXPLODE, FIXACAO, FLECHA_EXPLOSIVA, FLECHA_TOXICA, FUMACA, MAR_DE_FOGO, MINA, ONDA, PEM, PUXAR } from "../../arsenalNoMapa";
 import { type ConjuracaoLida, danoDoGolpe, faseDe, funcionou, margemDaFalha, sofreu, trocou } from "../../conjuracao";
 import { dentroDoLugar, type Efeito, type Lugar } from "../../efeitos";
 import { BARREIRA, ENLACE, ESFERAS, HESITACAO, ISOLAR, magiaDoCombate, PACOTE, RUIDO, TROCA, ULTIMO_CICLO } from "../../magias";
@@ -16,7 +16,7 @@ import { grupoDoEnlace } from "../../noAtaque";
 import type { Troca } from "../../troca";
 import type { CenaDeAtaque, Rotulo } from "../motor";
 import { APLICAR_MS, ESPERA_MS, type NoMapa, TESTE_MS } from "../roteiro";
-import { arpao, atingidoPorPerto, campoCongelado, claraoDifuso, estouro, fixacao, instalado, marDeFogo, ondaAmpla, PEGA_NA_ONDA, PEGA_NO_CLARAO, PEGA_NO_ESTOURO, PEGA_NO_PUXAR, puxar, TIPO_DO_EXPLOSIVO } from "./arsenal";
+import { arpao, atingidoPorPerto, campoCongelado, claraoDifuso, conducao, estouro, fixacao, instalado, marDeFogo, ondaAmpla, PEGA_NA_CONDUCAO, PEGA_NA_ONDA, PEGA_NO_CLARAO, PEGA_NO_ESTOURO, PEGA_NO_PUXAR, puxar, TIPO_DO_EXPLOSIVO } from "./arsenal";
 import { ateParede, longe, type Magia, type Pessoa, type Pt, type Reta, rumoDe } from "./base";
 import { esporos } from "./biotica";
 import { ENTERRADA, enterrada, estase, giratoria, troca } from "./cinetica";
@@ -30,7 +30,7 @@ import { RESISTE, resistida } from "./vertentes";
 const ESTASE = "cinetica_estase", GIRATORIA = "cinetica_barreira_giratoria", LANCADA = "cinetica_enterrada", ESTILHACAR = "material_estilhacar", ESPOROS = "biotica_esporos", CRIOFORMA = "energetica_crioforma", SATURACAO = "energetica_campo_de_saturacao";
 const FANTASMA = "cognitiva_ataque_fantasma", TUNEL_ATENCIONAL = "cognitiva_tunel_atencional", MURALHA = "cognitiva_muralha_mental";
 const ESTOUROS = Object.keys(TIPO_DO_EXPLOSIVO);
-const COM_CENA: ReadonlySet<string> = new Set([...ESTOUROS, MINA, CARGA_REMOTA, CLARAO, ONDA, ARPAO, ARPAO_NO_PONTO, PUXAR, FIXACAO, CAMPO_CONGELADO, MAR_DE_FOGO, ESTASE, GIRATORIA, TROCA, LANCADA, BARREIRA, ESTILHACAR, ESPOROS, CRIOFORMA, SATURACAO, FANTASMA, TUNEL_ATENCIONAL, MURALHA, HESITACAO, PACOTE, RUIDO, ISOLAR, ULTIMO_CICLO, ENLACE]);
+const COM_CENA: ReadonlySet<string> = new Set([...ESTOUROS, MINA, CARGA_REMOTA, CLARAO, ONDA, ARPAO, ARPAO_NO_PONTO, PUXAR, CONDUCAO, FIXACAO, CAMPO_CONGELADO, MAR_DE_FOGO, ESTASE, GIRATORIA, TROCA, LANCADA, BARREIRA, ESTILHACAR, ESPOROS, CRIOFORMA, SATURACAO, FANTASMA, TUNEL_ATENCIONAL, MURALHA, HESITACAO, PACOTE, RUIDO, ISOLAR, ULTIMO_CICLO, ENLACE]);
 /** Ficam em alguém: quando essa pessoa sai da vista, a magia vai junto. */
 const EM_ALGUEM: ReadonlySet<string> = new Set([ESTASE, TUNEL_ATENCIONAL, ISOLAR, ULTIMO_CICLO, MURALHA, ARPAO, FIXACAO]);
 /** A cena acaba e o efeito continua: quem o mostra é a fumaça do Ambiente ou o contorno. */
@@ -115,6 +115,7 @@ function desenhar(f: Fonte, x: ContextoDasMagias): Magia | null {
     case ARPAO: case ARPAO_NO_PONTO: { const alvo = gente(f.em); return de && (alvo || centro) ? arpao({ de, alvo, ponto: centro }) : null; }
     case FIXACAO: { const alvo = gente(f.em); return alvo && f.marca ? fixacao({ de, alvo, parede: metros(f.marca) }) : null; }
     case PUXAR: { const alvo = gente(f.em, true), para = alvo && agora(alvo.id); return de && alvo ? puxar({ de, alvo, ate: pegou && longe(para!, alvo.em) > NO_LUGAR ? para : null }) : null; }
+    case CONDUCAO: { const alvo = gente(f.em); return de && alvo && alvo.id !== de.id ? conducao({ de, alvo, resistiu: !pegou }) : null; }
     case ESTASE: {
       if (f.em === f.de) return null;
       const alvo = gente(f.lugar ? null : f.em) ?? (centro ? { id: "", em: centro, raio: 0.4356 } : null);
@@ -191,6 +192,7 @@ function etiquetasDe(id: string, f: Fonte, m: Pick<Magia, "inicio">, so: readonl
     if (TIPO_DO_EXPLOSIVO[f.magia]) return PEGA_NO_ESTOURO(f.magia);
     if (f.magia === CLARAO) return PEGA_NO_CLARAO;
     if (f.magia === PUXAR) return PEGA_NO_PUXAR;
+    if (f.magia === CONDUCAO) return PEGA_NA_CONDUCAO;
     if (f.magia === ONDA) { const a = x.antes(f.id, c.para!.tokenId) ?? x.mapa.get(c.para!.tokenId)?.centro; return a && lugar ? PEGA_NA_ONDA(longe(metros(lugar.c), metros(a))) : m.inicio; }
     if (f.magia === ESTASE) return PEGA.estase;
     if (f.magia === GIRATORIA) return PEGA.giratoria;

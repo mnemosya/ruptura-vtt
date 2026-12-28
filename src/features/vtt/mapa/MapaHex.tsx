@@ -23,6 +23,7 @@ import { SeloDaRede } from "../shell/trama/pecas";
 import { SeloMetadeDosPv, SeloVisibilidade } from "../shell/VisibilidadeToken";
 import { centroObjeto, girarObjeto, linhaDoObjeto, type CelulaObjeto } from "./segmentosObjeto";
 import { ArteObjeto, type TipoDesenho } from "./ArteObjeto";
+import { ObjetoComPd } from "./ObjetoComPd";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ORDEM_CENA_PADRAO, type CamadaCenaId } from "../ferramentas/camadasPreferencias";
 import {
@@ -279,7 +280,7 @@ function hintParaObjeto(o: ObjetoCena): Omit<HintMapa, "x" | "y"> {
     classificacao: grau.rotulo,
     detalhes: [
       ...(o.preset === "porta" || o.preset === "janela" ? [o.trancada ? "Trancada" : o.aberta ? "Aberta" : "Fechada"] : []),
-      ...(temPd ? [`PD ${o.pd}/${o.pdMax}${danificado ? " · Danificado" : ""}`] : []),
+      ...(temPd ? [`PD ${o.pd}/${o.pdMax}${o.pd === 0 ? " · Destruído" : danificado ? " · Danificado" : ""}`] : []),
     ],
     efeito: grau.efeito,
   };
@@ -3653,7 +3654,6 @@ export function MapaHex({
             const podeInteragir = ferramenta === "interagir" && !!onInteragirAbertura && (tipo === "porta" || tipo === "janela");
             const ativar = () => onInteragirAbertura?.(o.id, !!o.aberta);
             const abreCartao = ferramenta === "interagir" && !!onAtivarCartaoObjeto && !podeInteragir && o.pd !== null && o.pdMax !== null && o.celulas.length > 0;
-            const danificado = o.pd !== null && o.pdMax !== null && o.pd < o.pdMax;
             const manipulavel = Boolean(onMoverObjeto) && !o.travado && !cBloqueada("objetos") && (ferramenta === "objetos" || ferramenta === "interagir");
             const selecionado = objetoSelecionadoId === o.id;
             const movendoEste = selecionado && manipulavel;
@@ -3713,7 +3713,7 @@ export function MapaHex({
                   return <path key={hexKey(c)} data-celula-objeto="" d={dHex} transform={`translate(${p.x} ${p.y})`} fill="transparent"/>;
                 })}
                 <g className={selecionado && !usaGrade ? "rv-objeto-contorno" : undefined}>
-                  <ArteObjeto tipo={tipo} celulas={o.celulas} aberta={o.aberta} raio={TAM} rotacao={o.rotacao}/>
+                  <ObjetoComPd id={o.id} pd={o.pd} pdMax={o.pdMax} tipo={tipo} celulas={o.celulas} aberta={o.aberta} raio={TAM} rotacao={o.rotacao}/>
                 </g>
                 {usaGrade && selecionado && contornoDaPegada(o.celulas, TAM).map(d =>
                   <path key={d} d={d} fill="none" stroke="#61e2e5" strokeWidth="1.5" pointerEvents="none"/>)}
@@ -3731,10 +3731,7 @@ export function MapaHex({
                       }
                     }}/>
                 </g>}
-                {danificado && o.celulas.length > 0 && (() => {
-                  const p = hexParaPixel(o.celulas[0], TAM);
-                  return <path transform={`translate(${p.x} ${p.y})`} d="M-6,-8 L1,-1 L-3,2 L5,9" fill="none" stroke="#ff5f74" strokeWidth="1.6" pointerEvents="none"/>;
-                })()}
+
               </g>
             );
           })}

@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EtiquetasDoAtaque } from "@/features/vtt/combate/animacao/AnimacoesDeCombate";
 import { type CenaDeArma, FOGO, naMaoDe, NA_MAO, NO_CAMINHO, type PecaNaMao } from "@/features/vtt/combate/animacao/cenas";
+import type { Familia } from "@/features/vtt/combate/animacao/familias/base";
 import { PECAS } from "@/features/vtt/combate/animacao/figuras";
 import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, montarCena, ROTULOS, RT, rumo } from "@/features/vtt/combate/animacao/motor";
 import type { PintorDoCombate } from "@/features/vtt/combate/animacao/pintorDoCombate";
@@ -28,10 +29,12 @@ const M = Math.sqrt(3) * 26, PX = 64, LARGURA = 24, ALTURA = 20, BASE: Hex = [7,
 const no = ([q, r]: Hex) => ({ q: q + BASE[0], r: r + BASE[1] });
 const nada = () => {};
 
-interface Roteiro { de: Hex; ate: Hex[]; fim: Desfecho; golpe?: boolean; /** Em cada alvo. */ disparos?: number | number[]; outro?: Hex; objeto?: Hex; quina?: Hex; ver?: [number, number]; oculto?: boolean; arma?: CenaDeArma; /** Sucesso crítico com estas propriedades. */ critico?: PropriedadeDeCritico[] }
+interface Roteiro { de: Hex; ate: Hex[]; fim: Desfecho; golpe?: boolean; /** Em cada alvo. */ disparos?: number | number[]; outro?: Hex; objeto?: Hex; quina?: Hex; ver?: [number, number]; oculto?: boolean; arma?: CenaDeArma; /** Sucesso crítico com estas propriedades. */ critico?: PropriedadeDeCritico[]; /** A habilidade da arma; `onde`: os pontos dela. */ familia?: Omit<Familia, "pontos" | "parte">; onde?: PM[]; parte?: Hex; /** O último alvo recebe o projétil que passou pelo primeiro. */ segue?: boolean; fica?: { slug: string; texto: string } }
 /** A cena de uma arma, hexágono por hexágono como na prancheta dela. */
 const daArma = (arma: CenaDeArma, de: Hex, ate: Hex, resto: Partial<Roteiro> = {}): Roteiro => ({ arma, de, ate: [ate], fim: "acerta", golpe: arma === "corte" || !!naMaoDe(arma), ver: [0, 0.2], ...resto });
 /** As oito primeiras são as das pranchetas ATD-Juntos e ATE-Defesas, hexágono por hexágono. */
+/** Uma habilidade de família: a cena da arma e o que muda nela. */
+const daFamilia = (nome: Familia["nome"], arma: CenaDeArma, de: Hex, ate: Hex, resto: Partial<Roteiro> & { mais?: Partial<Familia> } = {}): Roteiro => { const { mais: x, ...r } = resto; return daArma(arma, de, ate, { familia: { nome, ...x }, ...r }); };
 const CENAS = {
   "tiro-acerta": { de: [-3, 1], ate: [[3, 0]], fim: "acerta" },
   "tiro-bloqueia": { de: [-2, -1], ate: [[2, 1]], fim: "bloqueia" },
@@ -98,6 +101,48 @@ const CENAS = {
   "critico-empurrao": daArma("marreta", [-2, 0], [-1, 0], { ver: [-0.5, 0.2], critico: ["empurrao"] }),
   "critico-precisao": daArma("carabina", [-2, 0], [2, 0], { critico: ["precisao"] }),
   "critico-desarme": daArma("nunchaku", [-1, 0], [0, 0], { ver: [-0.5, 0.2], critico: ["desarme"] }),
+  // ATH-Familias, ATO-Variacoes e ATT-FamiliasDetalhes
+  "flatline-sintonia": daFamilia("sintonia", "corte", [-2, 0], [-1, 0], { mais: { sintoniza: true } }),
+  "flatline-ressonancia": daFamilia("sintonia", "corte", [-2, 0], [-1, 0], { mais: { ressoa: true, sintoniza: true } }),
+  "flatline-colapso": daFamilia("sintonia", "corte", [-1, 0], [0, 0], { ver: [0, 0.2], mais: { ressoa: true, sintoniza: true, racha: true } }),
+  "flatline-estocada": daFamilia("sintonia", "estocada", [-1, 0], [0, 0], { ver: [0, 0.2], mais: { sintoniza: true } }),
+  revenant: daFamilia("revenant", "faca", [-3, 0], [1, 0], { ver: [1, 0] }),
+  "revenant-machado": daFamilia("revenant", "machadinha", [-2, 0], [2, 0], { mais: { machado: true } }),
+  "revenant-chamada": daFamilia("chamada", "machadinha", [-3, 0], [0, 0], { ver: [1.3, 0.3], mais: { machado: true }, onde: [{ x: 2.6, y: 0 }, { x: 2.4, y: -0.6 }, { x: 1, y: 2 }] }),
+  striker: daFamilia("striker", "flecha", [-3, 1], [3, 0], { ver: [0, 0], disparos: 2, mais: { cargas: 1, maximo: 1 } }),
+  "striker-composto": daFamilia("striker", "flecha", [-3, 1], [3, 0], { ver: [0, 0], mais: { cargas: 2, maximo: 2 } }),
+  sidewinder: daFamilia("serpentina", "carabina", [-3, 0], [1, 0], { ate: [[1, 0], [-1, 3]], segue: true, ver: [-0.69, 1], objeto: [0, 0] }),
+  "sidewinder-rajada": daFamilia("serpentina", "submetralhadora", [-3, 0], [1, 0], { ate: [[1, 0], [-1, 3]], segue: true, disparos: [3, 3], ver: [0.5, 0.5] }),
+  aftershock: daFamilia("aftershock", "assalto", [-5, 0], [5, 0], { ver: [0.85, -0.1] }),
+  "aftershock-wrecker": daFamilia("aftershock", "precisao", [-5, 0], [5, 0], { objeto: [2, 0], parte: [2, 0], ver: [0, 0] }),
+  deadlock: daFamilia("deadlock", "assalto", [-4, 0], [1, 0], { disparos: 3, ver: [0, 0] }),
+  blackbloom: daFamilia("aberto", "espingarda", [-1, 2], [0, -2], { ate: [[0, -2], [2, -2]], mais: { cone: 5 }, ver: [0.5, -0.42] }),
+  "blackbloom-3": daFamilia("aberto", "escopeta", [-1, 0], [2, -1], { ate: [[2, -1], [1, 1]], mais: { cone: 3 }, ver: [0, 0.2] }),
+  "blackbloom-6": daFamilia("aberto", "espingarda", [-3, 0], [2, 0], { ate: [[2, 0], [0, 2]], mais: { cone: 6 }, ver: [0, 0.2] }),
+  "blackbloom-concentrado": daFamilia("concentrado", "espingarda", [-2, 0], [2, 0]),
+  // ATI-Knockout
+  "ko-punho": daFamilia("punho", "soco", [-2, 0], [2, 0]),
+  "ko-varredura": daFamilia("varredura", "soco", [-1, 2], [0, -1], { ate: [[0, -1], [2, -1]], ver: [0.25, -0.233] }),
+  "ko-uppercut": daFamilia("uppercut", "soco", [-1, 0], [0, 0], { ver: [0, 0.2], fica: { slug: "caido", texto: "Caído" } }),
+  "ko-ariete": daFamilia("ariete", "soco", [-1, 0], [0, 0], { ver: [0.5, 0.2] }),
+  "ko-sismico": daFamilia("sismico", "soco", [-2, 1], [1, 0], { ate: [[1, 0], [1, -1]], mais: { cone: 3 }, ver: [-0.1, 0.2], fica: { slug: "caido", texto: "Caído" } }),
+  "ko-martelo": daFamilia("martelo", "soco", [-1, 0], [0, 0], { ver: [0, 0.2] }),
+  // ATJ-Energia
+  "feixe-concentrado": daFamilia("feixe", "feixe", [-2, 0], [2, 0]),
+  disruptor: daFamilia("disruptor", "descarga", [-2, 0], [2, 0]),
+  "varredura-voltaica": daFamilia("voltaica", "descarga", [-2, 0], [2, 0], { ate: [[2, 0], [1, -2], [0, 2]], disparos: [2, 1, 1] }),
+  neurochoque: daFamilia("neurochoque", "descarga", [-2, 0], [2, 0]),
+  // ATL-Cristalideo
+  vibora: daFamilia("vibora", "estocada", [-1, 0], [0, 0], { ver: [0, 0.2] }),
+  espectro: daFamilia("espectro", "pesada", [-2, 0], [2, 0]),
+  brasa: daFamilia("brasa", "corte", [-1, 0], [0, 0], { ver: [0, 0.2] }),
+  "brasa-labareda": daFamilia("labareda", "corte", [-2, 1], [1, 0], { ate: [[1, 0], [1, -1]], mais: { cone: 3 }, ver: [-0.1, -0.23] }),
+  voragem: daFamilia("voragem", "corte", [-1, 0], [0, 0], { mais: { cargas: 1 }, ver: [0, 0.2] }),
+  fulminante: daFamilia("fulminante", "haste", [-1, 0], [1, 0]),
+  vigilia: daFamilia("vigilia", "flecha", [-3, 0], [1, 0], { mais: { pulso: true }, onde: [{ x: 2, y: -1.732 }, { x: 0, y: 1.732 }], ver: [0.7, 0.1] }),
+  sombra: daFamilia("sombra", "flecha", [-2, 0], [2, 0]),
+  "sombra-velada": daFamilia("sombra", "flecha", [-2, 0], [2, 0], { mais: { velado: true } }),
+  ruina: daFamilia("ruina", "corte", [-1, 0], [0, 0], { ver: [0, 0.2] }),
 } satisfies Record<string, Roteiro> & Record<keyof typeof FOGO | keyof typeof NO_CAMINHO | keyof typeof NA_MAO, Roteiro>;
 
 /** O que cada propriedade deixa no alvo. */
@@ -127,13 +172,14 @@ function montar(nome: string, estilo: EstiloToken | null, t: Troca): { mapa: Cen
       alvo, fim: b.fim, disparos: typeof quantos === "number" ? quantos : quantos[Math.min(i, quantos.length - 1)], lado, rotulo: ROTULOS[b.fim === "desvia" ? "erra" : b.fim], quina: b.quina ? m(b.quina) : null,
       cobertura: b.fim !== "cobre" ? null : o ? { ponto: mais(o, u, -0.37), objeto: "objeto" } : { ponto: mais(alvo.em, u, -Math.min(1, entre(de.em, alvo.em) / 2)), objeto: null },
       apara: b.fim === "apara" && t.apara in PECAS ? (t.apara as PecaNaMao) : null,
+      vemDe: b.segue && i ? alvos[0] : null, fica: b.fica ?? null,
       critico: b.critico ? { efeitos: b.critico, empurra: b.critico.includes("empurrao") ? mais(alvo.em, u, METROS_DO_EMPURRAO) : null, cai: b.critico.includes("desarme") ? ondeCai(de.em, alvo.em, RT) : null, condicao: b.critico.map((x) => FICA[x]).find(Boolean) ?? null } : null,
     };
   });
   const a = alvos[0].em, [vx, vy] = b.ver ?? [0, 0];
   return {
     centro: { x: (de.em.x + a.x) / 2 + vx, y: (de.em.y + a.y) / 2 + vy },
-    cena: { id: nome, golpe, de: b.oculto ? null : de, linhas, arma: b.arma },
+    cena: { id: nome, golpe, de: b.oculto ? null : de, linhas, arma: b.arma, familia: b.familia ? { ...b.familia, pontos: b.onde?.map((p) => ({ x: m([0, 0]).x + p.x, y: m([0, 0]).y + p.y })), parte: b.parte && m(b.parte) } : null },
     mapa: {
       nome: "Bancada dos ataques", largura: LARGURA, altura: ALTURA,
       tokens: [

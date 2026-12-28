@@ -127,6 +127,9 @@ function comandoValido(c: unknown): ComandoCombate | null {
     }
     case "pedir": { const [pedido] = pedidoDeJson(b.pedido); return id && typeof b.alvo === "string" && num(b.pa) && pedido?.faz === "reduzir" ? { t: "pedir", id: b.id as string, alvo: b.alvo, pa: Math.max(0, Math.trunc(b.pa as number)), pedido } : null; }
     case "conter": return id && typeof b.alvo === "string" && num(b.pa) ? { t: "conter", id: b.id as string, alvo: b.alvo, pa: Math.max(0, Math.trunc(b.pa as number)) } : null;
+    case "chamar": return id && Array.isArray(b.pecas) ? { t: "chamar", id: b.id as string, pecas: b.pecas.filter((x): x is string => typeof x === "string").slice(0, 3) } : null;
+    case "acender": { const a = b.arma as { id?: unknown; nome?: unknown } | null; return id && typeof a?.id === "string" && typeof a.nome === "string" ? { t: "acender", id: b.id as string, arma: { id: a.id, nome: a.nome.slice(0, 80) } } : null; }
+    case "impulso": return id && typeof b.contra === "string" ? { t: "impulso", id: b.id as string, contra: b.contra } : null;
     case "abrirFim": case "fecharFim": return { t: b.t };
     case "gatilho": case "encerrar": return id ? { t: b.t, id: b.id as string } : null;
     case "chave": return (b.qual === "defesa" || b.qual === "liberacao") && typeof b.ligada === "boolean" ? { t: "chave", qual: b.qual, ligada: b.ligada } : null;

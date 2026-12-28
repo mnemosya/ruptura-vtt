@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ateParede, em, faixa, type Magia, mix, type Pessoa, type Pt, type Reta, rumoDe, vai } from "@/features/vtt/combate/animacao/magias/base";
-import { arpao, campoCongelado, claraoDifuso, estouro, fixacao, instalado, marDeFogo, ondaAmpla, puxar } from "@/features/vtt/combate/animacao/magias/arsenal";
+import { arpao, campoCongelado, claraoDifuso, conducao, estouro, fixacao, instalado, marDeFogo, ondaAmpla, puxar } from "@/features/vtt/combate/animacao/magias/arsenal";
 import { esporos } from "@/features/vtt/combate/animacao/magias/biotica";
 import { enterrada, estase, giratoria, troca } from "@/features/vtt/combate/animacao/magias/cinetica";
 import { crioforma, encostar, type FormaDoGelo, saturacao } from "@/features/vtt/combate/animacao/magias/energetica";
@@ -56,6 +56,7 @@ const CENAS: Record<string, (t: number | null) => Cena> = {
   campo: () => { const ke = H("KE", -2, 0); return { gente: [ke, H("VI", 1, 0)], c: naSala(0, 0.2), magia: campoCongelado({ centro: ke.em, rumo: 0, alcance: 4, area: abre(ke.em, 0, 4) }), fim: 2.6, T: 3.2 }; },
   marDeFogo: () => ({ gente: [H("KE", -2, 0), H("VI", 1, 0)], c: naSala(0, 0.2), magia: marDeFogo({ centro: naSala(1, 0), raio: 1, paredes: PAREDES }), fim: 2.6, T: 3.2 }),
   arpao: () => { const de = H("KE", -2, 0), alvo = H("VI", 2, 0); return { gente: [de, alvo], c: naSala(0, 0.2), magia: arpao({ de, alvo, ponto: null }), fim: 2.6, T: 3.2 }; },
+  conducao: () => { const de = H("KE", -1, 0), alvo = H("VI", 1, 0); return { gente: [de, alvo], c: naSala(0, 0.2), magia: conducao({ de, alvo, resistiu: false }), T: 1.2 }; },
   puxar: () => { const de = H("KE", -2, 0), alvo = H("VI", 2, 0); return { gente: [de, alvo], c: naSala(0, 0.2), magia: puxar({ de, alvo, ate: naSala(0, 0) }), T: 1.2 }; },
   fixacao: () => { const de = p("KE", 17, 6.921), alvo = p("VI", 18.5, 9.519), dy = 10.47 - alvo.em[1]; return { gente: [de, alvo], c: [19, 8.35], magia: fixacao({ de, alvo, parede: [alvo.em[0] + dy / Math.sqrt(3), 10.47] }), fim: 2.6, T: 3.2 }; },
   fantasma: () => { const ke = p("KE", 18.2, 12.5), ba = p("BA", 23.6, 12.4); return { gente: [p("MV", 17, 13.6), g(p("CA", 25.5, 13.4), 180), ke, g(ba, 180)], c: [21.6, 12.5], magia: fantasma({ de: ke, alvo: ba }), T: 6.5 }; },

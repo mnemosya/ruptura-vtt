@@ -32,7 +32,7 @@ import { aplicarComando } from "../../combate/modelo";
 import type { Efeito } from "../../combate/efeitos";
 import { EMBALO } from "../../combate/magias";
 import { PECONHA } from "../../combate/noAtaque";
-import { type DadoExtra, dadosDosExtras, extrasDe, somaDosExtras } from "../../combate/troca";
+import { type DadoExtra, dadosDosExtras, extrasDe, metadeDe, somaDosExtras } from "../../combate/troca";
 import { distanciaTokens } from "./distanciaTokens";
 import { somaCorpoNoDano, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import { danoDosDisparos, efeitoDaRajada, perfilDaRajada } from "@/lib/character/rajada";
@@ -340,7 +340,7 @@ export async function resolverDanoAction(params: {
     const servem = mandadas.length === todas && todas !== pedidos.length ? vieram.flatMap((x) => { const n = x.n ?? 1, dele = mandadas.slice(lida, lida + n); lida += n; return jaUsado(x) ? [] : dele; }) : mandadas;
     const facesExtras = pedidos.map((_, i) => Math.trunc(servem[i] ?? 0));
     if (facesExtras.some((d, i) => !(d >= 1 && d <= pedidos[i]))) return { ok: false, erro: `Role ${pedidos.map((l) => `1d${l}`).join(" + ")} de ${extras.map((x) => x.nome).join(" e ")} na mesa.` };
-    const comExtras = bruto + somaDosExtras(extras, facesExtras), dano = comDispersao(Math.max(0, comExtras + ajuste), p.dispersao);
+    const comExtras = bruto + somaDosExtras(extras, facesExtras), dano = comDispersao(Math.max(0, comExtras + ajuste), metadeDe(p));
     bruto = Math.max(0, comExtras);
 
     const [atacante, trilha] = await Promise.all([

@@ -10,6 +10,7 @@
 import "server-only";
 import { valeEm } from "../combate/efeitos";
 import { FIXACAO } from "../combate/arsenalNoMapa";
+import { naoSeDesarma } from "../combate/familias";
 import { ENLACE, HESITACAO, PACOTE } from "../combate/magias";
 import { type Chave, chavesDaResposta, chavesDoTeste, daMagia, parcelasDasChaves } from "../combate/noAtaque";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
@@ -204,7 +205,7 @@ function contaDaResposta(ficha: Character | null, trilha: EstadoTrilha | null, p
   return { parcelas: [...parcelasDe(ficha, r.atributo, r.pericia), ...x.ajustes, ...daMagia(trilha?.efeitos ?? [], quem.tokenId, r.pericia)], marcas: x.marcas };
 }
 async function armasNaMao(ficha: Character | null, caidas: readonly string[]): Promise<{ id: string; nome: string }[]> {
-  const l = await Promise.all((ficha?.inventario ?? []).filter((i) => i.estado === "empunhado" && !caidas.includes(i.id)).map(async (i) => { const m = await modelo(i.itemSlug); return m?.categoria === "arma" ? [{ id: i.id, nome: itemDisplayName(i, m) }] : []; }));
+  const l = await Promise.all((ficha?.inventario ?? []).filter((i) => i.estado === "empunhado" && !naoSeDesarma(i.itemSlug) && !caidas.includes(i.id)).map(async (i) => { const m = await modelo(i.itemSlug); return m?.categoria === "arma" ? [{ id: i.id, nome: itemDisplayName(i, m) }] : []; }));
   return l.flat();
 }
 

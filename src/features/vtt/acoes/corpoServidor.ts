@@ -15,6 +15,7 @@ import { mutateUnlinkedSelectedTokenHud, readSelectedTokenHud, updateLinkedSelec
 import type { TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import { espelhoDaFicha, espelhoDoToken, golpeEmQuemCaiu, type Espelho } from "../combate/estado";
 import type { Efeito } from "../combate/efeitos";
+import { semRecuperar } from "../combate/familias";
 import { aplicarComando, receberDaFicha, type EstadoTrilha } from "../combate/modelo";
 import { blindar, extrasDeQuemSofre } from "../combate/noAtaque";
 import type { Lutador } from "../combate/troca";
@@ -77,6 +78,10 @@ export async function condicao(campaignId: string, tokenId: string, slug: string
   return por ? { tokenId, tirar: slug } : { tokenId, por: { slug, name: nomeDaCondicao(slug) } };
 }
 
+/** Recuperar PV: quem sofreu a Ferida Persistente não recupera. */
+export async function curar(campaignId: string, cena: string, l: Lutador, quanto: number): Promise<{ volta: Volta | null; final: number }> {
+  return semRecuperar((await trilhaDaCena(cena))?.efeitos ?? [], l.tokenId) ? { volta: null, final: 0 } : mudarPv(campaignId, l, quanto);
+}
 /** Tira ou devolve PV. `golpe`: passa pela proteção do Tronco. Em quem já caiu, dano avança o marcador. */
 export async function mudarPv(campaignId: string, l: Lutador, quanto: number, golpe: { rodada: number; tipoDano?: string; subtipoDano?: string; cena?: string } | null = null): Promise<{ volta: Volta | null; final: number }> {
   if (!quanto) return { volta: null, final: 0 };

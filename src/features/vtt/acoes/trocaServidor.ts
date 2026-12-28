@@ -12,7 +12,8 @@ import type { Efeito } from "../combate/efeitos";
 import { reacoesRestantes, type EstadoTrilha } from "../combate/modelo";
 import { armaDoArsenal } from "../combate/noAtaque";
 import { trilhaDeJson } from "../combate/serializacao";
-import { defesasPossiveis, type ArmaUsada, type Lutador, type OpcaoDeDefesa } from "../combate/troca";
+import { DISPARO_VELADO } from "../combate/familias";
+import { defesasPossiveis, resistir, type ArmaUsada, type Lutador, type OpcaoDeDefesa } from "../combate/troca";
 import type { P } from "../painel/acoes/ataqueComum";
 import { exigirAcessoPainel } from "../painel/acoes/comum";
 import { tokensDaCena, type LinhaToken } from "./combateServidor";
@@ -52,13 +53,13 @@ export async function mudarFicha(campaignId: string, characterId: string, mudar:
 export const estadoDe = (trilha: EstadoTrilha | null, tokenId: string): EstadoDoCorpo => trilha?.participantes.find((x) => x.id === tokenId)?.estado ?? ESTADO_LIMPO;
 
 /** Condições, Postura e o que foi guardado entram junto de Atributo e Perícia. */
-const comEstado = (l: OpcaoDeDefesa[], x?: { estado: EstadoDoCorpo; contra: string; rodada: number }): OpcaoDeDefesa[] => (!x ? l : l.map((o) => {
-  const mais = ajustesDeQuemDefende(x.estado, { pericia: o.tipo === "aparar" ? "luta" : "reflexos", contra: x.contra, rodada: x.rodada });
+const comEstado = (l: OpcaoDeDefesa[], x?: { estado: EstadoDoCorpo; contra: string; rodada: number; velado?: boolean }): OpcaoDeDefesa[] => (!x ? l : l.map((o) => {
+  const mais = [...(x.velado ? [DISPARO_VELADO] : []), ...ajustesDeQuemDefende(x.estado, { pericia: o.nome ? (o.parcelas.some((q) => q.nome === "Mobilidade") ? "mobilidade" : "vigor") : o.tipo === "aparar" ? "luta" : "reflexos", contra: x.contra, rodada: x.rodada })];
   return { ...o, parcelas: [...o.parcelas, ...mais], bonus: o.bonus + mais.reduce((s, a) => s + a.valor, 0) };
 }));
 
 /** `feito`: o que o Arsenal pôs na mão dele. */
-export interface QuemDefende { estado: EstadoDoCorpo; contra: string; rodada: number; feito?: Efeito | null }
+export interface QuemDefende { /** O virote não se vê chegar. */ velado?: boolean; estado: EstadoDoCorpo; contra: string; rodada: number; feito?: Efeito | null; /** Contra o que é de área e só se resiste. */ resiste?: boolean }
 /** Com que este token pode se defender. Sem ficha, só Esquivar, sem somar nada. */
 export async function defesasDoToken(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<OpcaoDeDefesa[]> {
   return (await comQueSeDefende(campaignId, characterId, incapaz, corpoACorpo, corpo)).opcoes;
@@ -66,6 +67,10 @@ export async function defesasDoToken(campaignId: string, characterId: string | n
 /** `escudo`: a cobertura que o próprio escudo dá (cap. 14). */
 export async function comQueSeDefende(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<{ opcoes: OpcaoDeDefesa[]; escudo: 0 | 1 | 2 }> {
   const registro = characterId ? await getCharacterForCampaign(campaignId, characterId) : null;
+  if (corpo?.resiste) {
+    const f = registro && normalizeCharacter(registro.payload), n = (v: unknown) => Math.trunc(Number(v ?? 0));
+    return { escudo: 0, opcoes: comEstado(resistir({ corpo: n(f?.atributos.corpo), vigor: n(f?.pericias.vigor), mobilidade: n(f?.pericias.mobilidade), incapaz }), corpo) };
+  }
   if (!registro) return { opcoes: comEstado(defesasPossiveis({ corpo: 0, reflexos: 0, luta: 0, pdDoEscudo: 0, armaDeAparar: false, incapaz }, corpoACorpo), corpo), escudo: 0 };
   // O que está no chão não defende ninguém.
   const ficha = normalizeCharacter(registro.payload), caidas = corpo?.estado.caidas ?? [], c = caidas.length ? { ...ficha, inventario: (ficha.inventario ?? []).filter((i) => !caidas.includes(i.id)) } : ficha;

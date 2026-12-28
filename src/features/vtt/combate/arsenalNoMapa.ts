@@ -16,6 +16,8 @@ export const CLARAO = "arma_clarao_difuso", ONDA = "arma_onda_ampla", ARPAO_NO_P
 /** O que o tiro deixa ou pede depois de resolvido. */
 export const CAMPO_CONGELADO = "arma_campo_congelado", MAR_DE_FOGO = "arma_mar_de_fogo", EXPANSAO = "arma_expansao_termica";
 export const FLECHA_EXPLOSIVA = "flecha_explosiva", FLECHA_TOXICA = "flecha_toxica", ARPAO = "flecha_arpao", FIXACAO = "flecha_fixacao", ANCORAR = "arpao_ancorar", PUXAR = "arpao_puxar";
+/** O que as habilidades de arma deixam em alguém. */
+export const SINTONIA = "arma_sintonia", CADENCIA = "arma_cadencia", FIO = "arma_fio_flamejante", COLHEITA = "arma_colheita", IMPULSO = "arma_impulso", RASTREADORA = "arma_rastreadora", FERIDA = "arma_ferida", AUTONOMIA = "arma_autonomia", FANTASMA = "arma_fantasma", NEUROCHOQUE = "arma_neurochoque", SECRECAO = "arma_secrecao", CONDUCAO = "arma_conducao", SORVER = "arma_sorver", UPPERCUT = "arma_uppercut", CHAMADA = "arma_chamada";
 export const METROS_DO_FILAMENTO = 20;
 /** De quão longe a carga remota atende ao detonador. */
 export const METROS_DO_DETONADOR = 100;
@@ -59,6 +61,20 @@ export const NO_ARSENAL: Readonly<Record<string, Entrada>> = {
   [ARPAO]: doTiro("Flecha Arpão", { dura: { texto: "Até soltar" }, efeito: "Preso pelo filamento" }),
   [FIXACAO]: doTiro("Flecha de Fixação", { dura: { texto: "Até Escapar, CD 10" }, cd: 10, efeito: "Preso à parede" }),
   [ANCORAR]: doTiro("Ancorar-se", { arsenal: "Ancorar", alcance: METROS_DO_FILAMENTO, uso: "mapa", onde: "nada", efeito: "Avança pelo filamento", metros: 3 }),
+  [SINTONIA]: doTiro("Sintonia", { efeito: "Sintonizada" }),
+  [CADENCIA]: doTiro("Cadência Ressonante", { efeito: "O próximo Atacar custa 1 PA a menos" }),
+  [FIO]: doTiro("Fio Flamejante", { efeito: "+1d4 ígneo e Queimadura" }),
+  [COLHEITA]: doTiro("Vitalidade", {}),
+  [IMPULSO]: doTiro("Impulso de Abate", { efeito: "Até 3 m em direção a outro inimigo, sem gastar PA" }),
+  [RASTREADORA]: doTiro("Marca Rastreadora", { unica: true, efeito: "Direção e distância até 100 m" }),
+  [FERIDA]: doTiro("Ferida Persistente", { efeito: "Não recupera PV" }),
+  [AUTONOMIA]: doTiro("Autonomia", {}),
+  [FANTASMA]: doTiro("Munição Fantasma", {}),
+  [NEUROCHOQUE]: doTiro("Neurochoque", { efeito: "Perdeu 1 Reação" }),
+  [SECRECAO]: doTiro("Secreção Tóxica", { teste: "Vigor", cd: 10, condicao: { slug: "envenenado" } }),
+  [CONDUCAO]: doTiro("Condução Contínua", { pa: 1, alcance: 4, teste: "Vigor", golpe: { dado: "1d6", tipo: "elétrico", sucesso: "nada" }, condicao: { slug: "atordoado", prazo: true } }),
+  [SORVER]: doTiro("Sorver", { pa: 1, uso: "apoio", arsenal: "Sorver", cura: "1d4", escolhas: [1, 2, 3].map((n) => ({ nome: `${n} ${n === 1 ? "carga" : "cargas"}`, texto: `Recupera ${n}d4 PV` })) }),
+  [UPPERCUT]: doTiro("Uppercut Propulsado", { efeito: "Caído" }),
   [PUXAR]: doTiro("Puxar", { arsenal: "Puxar", alcance: METROS_DO_FILAMENTO, teste: "Resistir", empurra: 2, puxa: true, sofre: "é puxado 2 m" }),
 };
 

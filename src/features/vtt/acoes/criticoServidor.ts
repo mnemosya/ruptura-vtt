@@ -17,6 +17,7 @@ import { deMetros, emMetros } from "../combate/area";
 import type { Conjuracao } from "../combate/conjuracao";
 import { nivelNaFicha } from "../combate/criticoNaFicha";
 import { CD_DO_CRITICO, COM_PRAZO, criticoDeJson, ondeCai, type Critico, type PropriedadeDeCritico } from "../combate/criticos";
+import { naoSeDesarma } from "../combate/familias";
 import { ATORDOAR, DESARMAR } from "../combate/magias";
 import { aplicarComando, type EstadoTrilha } from "../combate/modelo";
 import { mudancasDePrazo, type ItemSolto } from "../combate/prazos";
@@ -37,7 +38,7 @@ async function naMao(campaignId: string, alvo: Lutador, trilha: EstadoTrilha): P
   const caidas = estadoDe(trilha, alvo.tokenId).caidas;
   const registro = alvo.characterId ? await getCharacterForCampaign(campaignId, alvo.characterId) : null;
   if (!registro) return caidas.includes(ARMA_DO_TOKEN) ? [] : [{ id: ARMA_DO_TOKEN, nome: "Arma" }];
-  return Promise.all((normalizeCharacter(registro.payload).inventario ?? []).filter((i) => i.estado === "empunhado" && !caidas.includes(i.id)).map(async (i) => ({ id: i.id, nome: itemDisplayName(i, (await modelo(i.itemSlug)) ?? undefined) })));
+  return Promise.all((normalizeCharacter(registro.payload).inventario ?? []).filter((i) => i.estado === "empunhado" && !naoSeDesarma(i.itemSlug) && !caidas.includes(i.id)).map(async (i) => ({ id: i.id, nome: itemDisplayName(i, (await modelo(i.itemSlug)) ?? undefined) })));
 }
 
 /** Os testes de Vigor que este golpe pede, ainda sem gravar. `caiu`: quem perdeu os PV neste golpe não testa. */

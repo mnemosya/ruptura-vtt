@@ -1,0 +1,132 @@
+import "server-only";
+
+/**
+ * O que a habilidade da arma faz depois do golpe: a lâmina sintoniza, o alvo
+ * perde uma Reação, a carga de Vitalidade entra. Tudo fica na mesa com o id
+ * começando no `workflowId`, e o Desfazer do golpe (`voltarDoTiro`) devolve.
+ */
+
+import { getScopedTableClient } from "@/lib/auth/scopedClient";
+import { addLog } from "@/lib/table/storage";
+import type { TableLogEntry } from "@/lib/table";
+import { linhaParaTokenVtt } from "@/lib/vtt/sceneStorage";
+import { comoMesa } from "@/lib/vtt/comoMesa";
+import { emMetros } from "../combate/area";
+import { CADENCIA, COLHEITA, CONDUCAO, FERIDA, IMPULSO, NEUROCHOQUE, RASTREADORA, SECRECAO, UPPERCUT } from "../combate/arsenalNoMapa";
+import type { Conjuracao } from "../combate/conjuracao";
+import { type Efeito, efeitoNovo } from "../combate/efeitos";
+import { marcaNova } from "../combate/estado";
+import { ARCO_VOLTAICO, CADENCIA_NO_GOLPE, FULMINANTE, MAXIMO_VITALIDADE, METROS_DO_PULSO, RUINA, VIBORA, VORAGEM, derrubam, habilidadeDeJson, sintonizar, vitalidadeDe } from "../combate/familias";
+import { cdDe, magiaDoCombate } from "../combate/magias";
+import { type EstadoTrilha, aplicarComando, reacoesRestantes } from "../combate/modelo";
+import { type Lutador, extrasDe } from "../combate/troca";
+import { espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
+import { condicao, trazerDaFicha } from "./corpoServidor";
+import { type Quem, estadoDe, lutadorDe } from "./trocaServidor";
+
+type P = Record<string, unknown>;
+const txt = (p: P, k: string): string | null => (typeof p[k] === "string" && p[k] ? p[k] as string : null);
+const num = (p: P, k: string): number | null => (typeof p[k] === "number" && Number.isFinite(p[k]) ? p[k] as number : null);
+/** O registro do Pulso Batedor, que só quem atirou e o narrador recebem. */
+export const PULSO_NO_REGISTRO = "arma_pulso";
+
+/** `golpe`: o que entrou nos PV e se a pessoa caiu; `null` = o golpe não a atingiu. Chamar de novo não repete nada. */
+export async function depoisDaHabilidade(campaignId: string, p: P, golpe: { dano: number; caiu: boolean } | null): Promise<void> {
+  const h = habilidadeDeJson(p.habilidade), sceneId = txt(p, "sceneId"), wf = txt(p, "workflowId"), de = txt(p, "actorTokenId"), quem = p.alvoOriginal as Lutador | undefined, para = quem?.tokenId;
+  const slug = (p.armaUsada as { slug?: string } | undefined)?.slug ?? null, arma = txt(p, "armaInstanceId");
+  if (!sceneId || !wf || !de || !para || !arma || p.source === undefined) return;
+  try {
+    if (h?.escolhas.includes("pulso")) await pulsar(campaignId, sceneId, wf, de, para, txt(p, "atacanteCharacterId"));
+    if (!golpe || p.bloqueou === true || p.naCobertura) return;
+    const com = (x: string) => !!h?.escolhas.includes(x), feriu = golpe.dano > 0, hostil = !!quem && quem.pn !== (p.atacante as Lutador | undefined)?.pn, laDele = { id: arma, nome: txt(p, "armaNome") ?? "Arma" };
+    let derrubou = false;
+    if (derrubam(h?.escolhas ?? []) && (p.faixaMargem === "standard" || p.faixaMargem === "critical")) derrubou = !!(await condicao(campaignId, para, "caido", true));
+    let toxina = false;
+    const g = await gravar(sceneId, (e) => {
+      toxina = false;
+      const novo = (nome: string) => `${wf}:${nome}`, tem = (nome: string) => e.efeitos.some((x) => x.id === novo(nome)), por = (x: EstadoTrilha, efeito: Efeito | null): EstadoTrilha => (efeito ? aplicarComando(x, { t: "porEfeito", efeito }) : x);
+      const ateODele = { rodada: e.rodada + 1, janela: "lentos" as const };
+      let x = e;
+      if (h?.sintoniza && !tem("sintonia")) x = por(x, sintonizar(x.efeitos, { id: novo("sintonia"), de, alvo: para, golpeou: arma, fica: h.sintoniza }));
+      if (h?.ressoa && !tem("cadencia") && extrasDe(p).some((q) => q.nome === CADENCIA_NO_GOLPE)) x = por(x, efeitoNovo({ id: novo("cadencia"), magia: CADENCIA, de, em: para, vertente: 0, arma: laDele, ate: ateODele }));
+      if (com("rastreadora") && !tem("marca")) { const antes = x.efeitos.filter((q) => q.magia === RASTREADORA && q.de === de); x = por(x, efeitoNovo({ id: novo("marca"), magia: RASTREADORA, de, em: para, vertente: 0, texto: "até o fim da cena", ...(antes.length ? { antes } : {}) })); }
+      if (com("neurochoque") && !tem("neurochoque")) {
+        const q = x.participantes.find((y) => y.id === para), perde = !!q && reacoesRestantes(q) > 0;
+        if (perde) x = aplicarComando(x, { t: "reagir", id: para });
+        x = por(x, efeitoNovo({ id: novo("neurochoque"), magia: NEUROCHOQUE, de, em: para, vertente: 0, feito: perde, ate: { rodada: e.rodada, janela: "lentos" } }));
+      }
+      if (derrubam(h?.escolhas ?? []) && !tem("uppercut") && derrubou) x = por(x, efeitoNovo({ id: novo("uppercut"), magia: UPPERCUT, de, em: para, vertente: 0, feito: true, ate: { rodada: e.rodada, janela: "lentos" } }));
+      if (slug === ARCO_VOLTAICO && ((num(p, "disparos") ?? 1) > 1 || (num(p, "grupoTamanho") ?? 1) > 1) && x.participantes.some((q) => q.id === para) && !estadoDe(x, para).marcas.some((m) => m.nome === "Varredura Voltaica"))
+        x = aplicarComando(x, { t: "marca", id: para, marca: marcaNova({ id: novo("voltaica"), nome: "Varredura Voltaica", valor: -1, onde: "defesa", ate: e.rodada + 1, fica: true, noInicio: true }) });
+      if (slug === FULMINANTE && p.corpoACorpo === true && !tem("conducao")) x = por(x, efeitoNovo({ id: novo("conducao"), magia: CONDUCAO, de, em: para, vertente: 0, nivel: num(p, "totalAtaque") ?? 10, arma: laDele, ate: { rodada: e.rodada, janela: "lentos" } }));
+      if (feriu && slug === RUINA && !tem("ferida")) { const antes = x.efeitos.filter((q) => q.magia === FERIDA && q.em === para); x = por(x, efeitoNovo({ id: novo("ferida"), magia: FERIDA, de, em: para, vertente: 0, ate: ateODele, ...(antes.length ? { antes } : {}) })); }
+      if (feriu && slug === VIBORA && !x.efeitos.some((q) => q.magia === SECRECAO && q.em === para)) { toxina = true; x = por(x, efeitoNovo({ id: novo("secrecao"), magia: SECRECAO, de, em: para, vertente: 0, ate: { rodada: e.rodada, janela: "lentos" } })); }
+      if (feriu && hostil && slug === VORAGEM && !tem("colheita")) {
+        const atual = vitalidadeDe(x.efeitos, de, arma);
+        if (atual?.usadoEm !== e.rodada && (atual?.esferas ?? 0) < MAXIMO_VITALIDADE) x = por(x, efeitoNovo({ id: novo("colheita"), magia: COLHEITA, de, em: de, vertente: 0, arma: laDele, esferas: (atual?.esferas ?? 0) + 1, usadoEm: e.rodada, texto: "até o fim da cena", ...(atual ? { antes: [atual] } : {}) }));
+      }
+      if (golpe.caiu && hostil && h?.outra && !x.efeitos.some((q) => q.magia === IMPULSO && q.em === de)) x = por(x, efeitoNovo({ id: novo("impulso"), magia: IMPULSO, de, em: de, vertente: 0, arma: h.outra, texto: "neste turno" }));
+      return x;
+    });
+    if (g.ok && com("neurochoque")) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+    if (derrubou) await trazerDaFicha(campaignId, sceneId, para);
+    if (g.ok && toxina) await abrirTeste(campaignId, p, { magia: SECRECAO, sceneId, wf, de, para, cd: cdDe(magiaDoCombate(SECRECAO)!, 0), rodada: g.depois.rodada });
+  } catch (e) { console.error("[habilidade] o que a arma deixa não valeu:", e); }
+}
+
+/** O teste de Vigor de quem foi atingido. */
+async function abrirTeste(campaignId: string, p: P, x: { magia: string; sceneId: string; wf: string; de: string; para: string; cd: number; rodada: number }): Promise<void> {
+  const tokens = await tokensDaCena(x.sceneId, [x.de, x.para]), eu = tokens.find((t) => t.id === x.de), alvo = tokens.find((t) => t.id === x.para);
+  if (!eu || !alvo) return;
+  const c: Conjuracao = {
+    id: crypto.randomUUID(), passo: 0, sceneId: x.sceneId, rodada: x.rodada, tipo: "atingir", de: lutadorDe(eu, txt(p, "atacanteCharacterId")), para: lutadorDe(alvo), magia: x.magia, escolha: 0, nivel: 1, vertente: 0, cd: x.cd, esferas: null, arma: null, emObjeto: false,
+    lugar: null, alvo: null, porta: null, protegido: false, metros: null, destino: null, origem: null, teste: "Vigor", testada: "Vigor", resposta: null, freio: 0, liberada: false, dados: [],
+    custo: { pa: 0, abriu: false, mana: 0, temporaria: 0, reacao: false }, dispositivos: [], fim: null, cancelada: false, desfeita: false, sobressalto: null, golpe: { workflowId: x.wf, grupoId: txt(p, "grupoId") ?? "" },
+  };
+  await addLog({ campaignId, characterId: c.de.characterId ?? undefined, type: "magia_passo", visibility: "public", payload: { workflowId: c.id, conjuracao: c } });
+}
+
+/** Pulso Batedor: quantas criaturas há em volta do impacto e onde, mais ou menos. Só a mesa sabe de quem está escondido, e só quem atirou recebe. */
+async function pulsar(campaignId: string, sceneId: string, wf: string, de: string, para: string, characterId: string | null): Promise<void> {
+  const fazer = async () => {
+    const client = await getScopedTableClient(), { data: ja } = await client.from("table_logs").select("id").eq("campaign_id", campaignId).eq("type", PULSO_NO_REGISTRO).eq("payload->>workflowId", wf).limit(1);
+    if (ja?.length) return true;
+    const lidos = (await tokensDaCena(sceneId)).map((t) => ({ id: t.id, t: linhaParaTokenVtt(t as unknown as Record<string, unknown>) })), alvo = lidos.find((x) => x.id === para)?.t;
+    if (!alvo) return true;
+    const c = { q: alvo.q + (alvo.offsetQ ?? 0), r: alvo.r + (alvo.offsetR ?? 0) }, m = emMetros(c);
+    // Aproximada: a casa em que cada um está, sem dizer quem é.
+    const pontos = lidos.filter((x) => x.id !== para && x.id !== de).flatMap(({ t }) => { const q = emMetros({ q: t.q, r: t.r }); return Math.hypot(q.x - m.x, q.y - m.y) <= METROS_DO_PULSO ? [{ q: Math.round(t.q), r: Math.round(t.r) }] : []; });
+    await addLog({ campaignId, characterId: characterId ?? undefined, type: PULSO_NO_REGISTRO, visibility: "gm", payload: { workflowId: wf, sceneId, deTokenId: de, em: c, pontos } });
+    return true;
+  };
+  await comoMesa(campaignId, sceneId, fazer);
+}
+
+/**
+ * Trajetória Serpentina: acertou, o projétil segue para o segundo alvo; deixou
+ * de acertar, o desvio sai de cena. `grupo`: o passo mais novo de cada golpe.
+ */
+export async function ajustarDesvios(campaignId: string, q: Quem, grupo: readonly TableLogEntry[], escrever: (campaignId: string, q: Quem, base: Pick<TableLogEntry, "visibility">, type: string, payload: P) => Promise<TableLogEntry>, semDefesa: (p: P) => P, voltar: (l: TableLogEntry) => Promise<void>): Promise<TableLogEntry[]> {
+  const primeiro = grupo.find((l) => !habilidadeDeJson(l.payload.habilidade)?.desvioDe), p = primeiro?.payload as P | undefined, segundos = Array.isArray(p?.segundos) ? p.segundos as P[] : [];
+  if (!primeiro || !p || !segundos.length || primeiro.type !== "attack_defended") return [];
+  const vivos = grupo.filter((l) => l !== primeiro && l.type !== "attack_cancelled"), quer = p.acertou === true && p.bloqueou !== true;
+  if (quer && !vivos.length) {
+    const grupoId = txt(p, "grupoId")!, base = semDefesa(p), ficam = Object.fromEntries(Object.entries(base).filter(([k]) => !["segundos", "doTiro", "paGasto", "municaoGasta", "defesaSozinha", "pontoCego", "quique", "vez", "reabriu", "sobressalto", "defletir", "gastos"].includes(k)));
+    return Promise.all(segundos.map((s, i) => escrever(campaignId, q, primeiro, "attack_declared", { ...ficam, ...s, workflowId: crypto.randomUUID(), grupoIndice: i + 1, metade: true, habilidade: { escolhas: [], desvioDe: grupoId } })));
+  }
+  if (!quer && vivos.length) {
+    for (const l of vivos) await voltar(l);
+    return Promise.all(vivos.map((l) => escrever(campaignId, q, l, "attack_cancelled", { ...l.payload })));
+  }
+  return [];
+}
+
+/** O que a habilidade tirou de alguém volta junto com o golpe. `sairam`: os efeitos que o Desfazer está tirando. */
+export async function devolverDaHabilidade(campaignId: string, sceneId: string, sairam: readonly Efeito[]): Promise<void> {
+  const caido = sairam.find((e) => e.magia === UPPERCUT && e.feito && e.em), choque = sairam.find((e) => e.magia === NEUROCHOQUE && e.feito && e.em);
+  if (caido) { await condicao(campaignId, caido.em!, "caido", false); await trazerDaFicha(campaignId, sceneId, caido.em!); }
+  if (choque) {
+    const g = await gravar(sceneId, (e) => { const x = e.participantes.find((q) => q.id === choque.em); return x && choque.ate?.rodada === e.rodada ? aplicarComando(e, { t: "reacoes", id: x.id, gastas: Math.max(0, x.reacoesGastas - 1) }) : e; });
+    if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+  }
+}

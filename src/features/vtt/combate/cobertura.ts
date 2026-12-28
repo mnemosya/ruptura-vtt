@@ -18,13 +18,13 @@ export function ajusteDaCobertura(cenario: Grau, escudo: 0 | 1 | 2, ignoraParcia
 
 export interface ObjetoDaCena { id: string; nome: string; pontos: PontoAxial[]; pd: number | null; grande: boolean; grau: 1 | 2 }
 
-/** O objeto mais perto do alvo que fica no meio do caminho. */
+/** O objeto mais perto do alvo que fica no meio do caminho e ainda está de pé. */
 export function objetoEntre(de: PontoAxial, ate: PontoAxial, objetos: readonly ObjetoDaCena[]): ObjetoDaCena | null {
   const total = metrosEntre(de, ate);
   if (total < 2) return null;
   const a = emMetros(de), b = emMetros(ate), dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
   let melhor: { o: ObjetoDaCena; t: number } | null = null;
-  for (const o of objetos) for (const q of o.pontos) {
+  for (const o of objetos) if (o.pd !== 0) for (const q of o.pontos) {
     const c = emMetros(q), t = ((c.x - a.x) * dx + (c.y - a.y) * dy) / l2;
     if (t < 0.15 || t > 1 || (melhor && t <= melhor.t)) continue;
     if (Math.hypot(a.x + dx * t - c.x, a.y + dy * t - c.y) < 0.62) melhor = { o, t };

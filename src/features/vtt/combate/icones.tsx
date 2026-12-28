@@ -46,6 +46,8 @@ const MAGIA: Record<string, LucideIcon> = {
   granada_explosiva: Bomb, granada_criogenica: Snowflake, granada_de_acido: Beaker, granada_de_choque: Zap, granada_de_fumaca: CloudFog, granada_de_luz: Sun, granada_irritante: CloudHail, granada_pem: ZapOff,
   carga_explosiva_remota: AlarmClock, mina_de_proximidade: CircleDashed, explosao_carga: Bomb, explosao_mina: Bomb, clarao_difuso: SunDim, onda_ampla: Volume2,
   campo_congelado: Snowflake, mar_de_fogo: Flame, expansao_termica: Flame, explosiva: Bomb, toxica: FlaskConical, arpao: Anchor, arpao_no_ponto: Anchor, fixacao: Pin, arpao_ancorar: ChevronsRight, arpao_puxar: Grab,
+  // As habilidades de arma
+  sintonia: AudioWaveform, cadencia: FastForward, fio_flamejante: Flame, colheita: HeartHandshake, impulso: ChevronsRight, rastreadora: MapPin, ferida: Droplets, neurochoque: Zap, secrecao: FlaskConical, conducao: Zap, sorver: HeartHandshake, uppercut: ChevronsUp, chamada: RotateCcw,
 };
 
 const CONDICAO: Record<string, LucideIcon> = {

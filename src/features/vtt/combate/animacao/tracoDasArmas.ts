@@ -193,7 +193,7 @@ function golpe(g: Tela, m: CenaMontada, n: NaTela, s: number, t: Tamanhos, v: Vi
   if (m.arma === "haste") {
     const x = q < 0 ? 0.25 * sv((q + 0.2) / 0.16) : z < 0 ? 0.25 + 0.75 * q / tc : para || q < 0.2 ? 1 : 1 - 0.75 * sv((q - 0.2) / 0.25), ponta = dali(h0, u, Math.max(4 * w, falta(h0)) * x + recuo);
     if (indo) risco(g, [h0, ponta], 1, rt * 1.6, rt * 0.08, luz);
-    haste(g, h0, ponta, t, aparece(-0.3, cheio ? 0.6 : 0.5));
+    haste(g, h0, ponta, t, aparece(-0.3, cheio ? 0.6 : 0.5), m.familia?.cabo);
   }
   if (m.arma === "marreta" && l.critico?.empurra) {
     // O golpe que joga longe não sobe a cabeça da marreta nem fica nela: bate, volta, e o corpo desliza.

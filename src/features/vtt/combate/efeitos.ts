@@ -8,6 +8,7 @@
 
 import { deMetros, emMetros, type PM } from "./area";
 import type { PontoAxial } from "../dominio/escalaMapa";
+import { AUTONOMIA, CONDUCAO, FANTASMA, IMPULSO, NEUROCHOQUE, SECRECAO, UPPERCUT } from "./arsenalNoMapa";
 import { noPoligono } from "./espalhar";
 import type { Janela } from "./modelo";
 import { BARREIRA, magiaDoCombate } from "./magias";
@@ -54,6 +55,7 @@ export interface Efeito {
   impacto?: 1 | 2 | null;
   /** Surto de Discrição: nada toca no mapa. */ discreta?: true;
   /** Acaba quando esta pessoa abre outro turno. */ ateAbrir?: string;
+  /** Habilidade de arma: o que este efeito encerrou, para o Desfazer devolver. */ antes?: Efeito[];
 }
 
 /** `giro`: para onde a pessoa marcada olhava, em graus na tela. */
@@ -87,6 +89,7 @@ export function duracaoDe(e: Efeito, rodada: number): string {
 export function nomeDoEfeito(e: Efeito): string {
   const m = magiaDoCombate(e.magia), op = m?.escolhas?.[e.escolha]?.nome;
   if (e.magia === "biotica_peconha" && e.arma) return `Toxina em ${e.arma.nome}`;
+  if (e.magia === "arma_sintonia" && e.arma) return `Sintonia com ${e.arma.nome}`;
   return `${m?.nome ?? "Magia"}${e.esferas !== null ? ` ${e.esferas}` : op ? ` ${op.toLowerCase()}` : ""}${e.arma ? ` em ${e.arma.nome}` : ""}`;
 }
 
@@ -100,6 +103,8 @@ export function vencer(efeitos: readonly Efeito[], rodada: number, fimDos: Janel
 /** Magias de que só vale uma por pessoa, ou uma por alvo. */
 export function por(efeitos: readonly Efeito[], novo: Efeito): Efeito[] {
   const m = magiaDoCombate(novo.magia);
+  // O que a habilidade de arma encerra vem escrito nela.
+  if (novo.antes) efeitos = efeitos.filter((e) => !novo.antes!.some((a) => a.id === e.id));
   const sai = (e: Efeito) => e.id === novo.id || (e.magia === novo.magia && (
     novo.em ? e.em === novo.em && (novo.arma === null || e.arma?.id === novo.arma.id)
       : (!!m?.unica && e.de === novo.de) || (m?.onde === "dispositivo" && !!novo.alvo && e.alvo === novo.alvo && mesmoLugar(e.lugar, novo.lugar))));
@@ -113,6 +118,15 @@ export function revestimentoAoRecarregar(efeitos: readonly Efeito[], tokenId: st
   return { mudar, tirar: mudar || x.trocou ? em(x.carregada.id) : null };
 }
 
+/** O efeito sai e o que ele tinha encerrado volta. */
+export function semEfeito(efeitos: readonly Efeito[], id: string): Efeito[] {
+  const x = efeitos.find((e) => e.id === id);
+  return (x?.antes ?? []).reduce<Efeito[]>((l, a) => por(l, a), efeitos.filter((e) => e !== x));
+}
+
+/** Registros da mesa, que não dizem nada a quem joga. */
+const SO_DA_MESA: readonly string[] = [AUTONOMIA, FANTASMA, NEUROCHOQUE, SECRECAO, UPPERCUT, CONDUCAO];
+export const aVista = (e: Efeito): boolean => !SO_DA_MESA.includes(e.magia) && !(e.magia === IMPULSO && e.feito);
 export const emQuem = (efeitos: readonly Efeito[], tokenId: string) => efeitos.filter((e) => e.em === tokenId);
 export const valeEm = (efeitos: readonly Efeito[], tokenId: string, magia: string) => efeitos.find((e) => e.em === tokenId && e.magia === magia) ?? null;
 export const noMapa = (efeitos: readonly Efeito[]) => efeitos.filter((e) => e.lugar && !e.em);
@@ -186,9 +200,11 @@ export function dispositivosDeJson(v: unknown): Dispositivo[] {
     return d && id && c && TIPOS.includes(d.tipo as string) ? [{ id, c, tipo: d.tipo as TipoDeDispositivo, nome: txt(d.nome) ?? "Dispositivo", estado: txt(d.estado) ?? "", sensor: d.sensor === true }] : [];
   });
 }
-export function efeitoDeJson(v: unknown): Efeito | null {
+export const efeitoDeJson = (v: unknown): Efeito | null => lerEfeito(v, false);
+function lerEfeito(v: unknown, dentro: boolean): Efeito | null {
   const e = obj(v), id = txt(e?.id), magia = txt(e?.magia), de = txt(e?.de);
   if (!e || !id || !magia || !de || !magiaDoCombate(magia)) return null;
+  const antes = dentro || !Array.isArray(e.antes) ? [] : e.antes.slice(0, 3).flatMap((x) => lerEfeito(x, true) ?? []);
   const ate = obj(e.ate), rodada = num(ate?.rodada), teste = obj(e.teste), arma = obj(e.arma), armaId = txt(arma?.id);
   return {
     id, magia, de, em: txt(e.em), escolha: num(e.escolha) ?? 0, nivel: num(e.nivel) ?? 1, vertente: num(e.vertente) ?? 1,
@@ -196,6 +212,6 @@ export function efeitoDeJson(v: unknown): Efeito | null {
     lugar: lugarDeJson(e.lugar), pd: num(e.pd), pdMax: num(e.pdMax), esferas: num(e.esferas),
     teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
     arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), quem: txt(e.quem), dispositivos: dispositivosDeJson(e.dispositivos),
-    ...(marcadorDeJson(e.marca) ? { marca: marcadorDeJson(e.marca) } : {}), ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}), ...(txt(e.ateAbrir) ? { ateAbrir: txt(e.ateAbrir)! } : {}),
+    ...(marcadorDeJson(e.marca) ? { marca: marcadorDeJson(e.marca) } : {}), ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}), ...(txt(e.ateAbrir) ? { ateAbrir: txt(e.ateAbrir)! } : {}), ...(antes.length ? { antes } : {}),
   };
 }

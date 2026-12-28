@@ -7,7 +7,7 @@
 
 import { acaso, mola, RT, sai, sv, vai } from "../motor";
 import { AMB, AZU, CIN, GEL, linha, type Pt as Ponto, QUE, rachas, T2, VER } from "../pincel";
-import { flecha } from "../figuras";
+import { ACO_ESCURO, flecha, haste } from "../figuras";
 import {
   anel, arco, borda, BRANCO, brilhos, carga, chama, dentro, ELE, enche, espalha, falha, fecho, filamento, formiga, GAS, granada, LAR, leque, medidas, mina, nuvem, onda, raios, U, VIO, VRD,
 } from "../estouros";
@@ -235,6 +235,27 @@ export function puxar({ de, alvo, ate }: { de: Pessoa; alvo: Pessoa; ate: Pt | n
     pinta(S) {
       const { t: s, cima: g } = S, A = S.corpo(de.id) ?? de.em, B = S.corpo(alvo.id) ?? alvo.em, fi = rumoDe(A, B), a = Math.min(1, s / 0.05) * (1 - faixa(s, 0.4, 0.55));
       if (s >= 0 && longe(A, B) > 0.2) filamento(g, p2(em(A, fi, de.raio * 1.05)), p2(em(B, fi + Math.PI, alvo.raio)), 1, a, medidas(S.px).w);
+    },
+  };
+}
+export const PEGA_NA_CONDUCAO = 0.2;
+/** Condução Contínua (ATL-Cristalideo): com a lança ainda encostada, a carga corre a haste e prende o alvo. Se resistiu, ela só estala na ponta. */
+export function conducao({ de, alvo, resistiu }: { de: Pessoa; alvo: Pessoa; resistiu: boolean }): Magia {
+  const td = PEGA_NA_CONDUCAO, fi = rumoDe(de.em, alvo.em);
+  return {
+    inicio: 0, pronta: 1.3, saida: 0, dura: 1.3, quieto: td + 0.1, caixa: () => unir(emVolta(de.em, 1.2), emVolta(alvo.em, 1.2)),
+    corpos: ({ t }) => new Map<string, Gesto>([[de.id, { dx: Math.cos(fi) * RT * 0.5 * vai(t, 0.15, 0.75, 0.25), dy: Math.sin(fi) * RT * 0.5 * vai(t, 0.15, 0.75, 0.25) }],
+      [alvo.id, resistiu || t < td ? {} : { tinta: 0.5 * Math.max(0, 1 - (t - td) / 0.3), anel: Math.max(0, 1 - (t - td) / 0.35), tom: "ruim" as const }]]),
+    pinta(S) {
+      const { t: s, cima: g } = S, A = S.corpo(de.id) ?? de.em, B = S.corpo(alvo.id) ?? alvo.em, m = medidas(S.px), z = s - td, x = s < 0.15 ? 0.25 + 0.75 * sv(s / 0.15) : 1 - 0.75 * sv((s - 0.95) / 0.25);
+      if (s < 0 || s > 1.25) return;
+      const L = Math.max(0.1, longe(A, B) - RT * 1.2 - RT * 0.2), h0 = p2(em(A, fi, RT * 0.6)), tip = p2(em(h0, fi, L * x));
+      haste(g, h0, tip, m, 1 - faixa(s, 1.1, 1.25), ACO_ESCURO);
+      arco(g, p2(em(tip, fi + Math.PI / 2, 5 * U)), p2(em(tip, fi - Math.PI / 2, 5 * U)), s, ELE, 0.9 * (1 - faixa(s, 1, 1.2)), 1.2 * m.w, 4, 5 * U);
+      if (z < 0) return;
+      if (z < 0.4) arco(g, h0, tip, s, ELE, 1 - z / 0.4, 2.4 * m.w, 6, 12 * U);
+      if (z < 0.3) { const r = RT * 1.4, luz = g.createRadialGradient(tip[0], tip[1], 0, tip[0], tip[1], r); luz.addColorStop(0, `rgba(255,255,255,${1 - z / 0.3})`); luz.addColorStop(0.45, `rgba(${ELE},${0.6 * (1 - z / 0.3)})`); luz.addColorStop(1, `rgba(${ELE},0)`); g.fillStyle = luz; g.beginPath(); g.arc(tip[0], tip[1], r, 0, T2); g.fill(); }
+      if (!resistiu) formiga(g, p2(B), alvo.raio, s, z, 1, ELE, m.w);
     },
   };
 }

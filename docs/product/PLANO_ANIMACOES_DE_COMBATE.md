@@ -280,13 +280,36 @@ Testado na mesa com `SO=<parte> npm run check:vtt-arsenal-no-mapa` (granada, min
 
 Capacidades 9, 10 e 12. É a fase com mais regra nova; anda uma família por vez, regra e cena juntas.
 
-- [ ] Uso da habilidade gravado no ataque, com a escolha feita e o contador quando houver.
-- [ ] Ordem dos saltos e trajeto do projétil (10).
-- [ ] Flatline, Revenant, Striker, Sidewinder, Aftershock, Deadlock e Blackbloom.
-- [ ] As seis manobras Knockout, com o deslocamento parando na parede.
-- [ ] Wrecker e o objeto destruído no mapa (12).
-- [ ] As armas de energia que faltam: Feixe Concentrado, Disruptor, Varredura Voltaica e Neurochoque.
-- [ ] As dez cenas de cristalídeo. Munição Fantasma e Disparo Velado escondem o traço de quem não deve ver.
+- [x] Uso da habilidade gravado no ataque, com a escolha feita e o contador quando houver.
+- [x] Ordem dos saltos e trajeto do projétil (10).
+- [x] Flatline, Revenant, Striker, Sidewinder, Aftershock, Deadlock e Blackbloom.
+- [x] As seis manobras Knockout, com o deslocamento parando na parede.
+- [x] Wrecker e o objeto destruído no mapa (12).
+- [x] As armas de energia que faltam: Feixe Concentrado, Disruptor, Varredura Voltaica e Neurochoque.
+- [x] As dez cenas de cristalídeo. Munição Fantasma e Disparo Velado escondem o traço de quem não deve ver.
+
+**Decisões que valem para a próxima fase:**
+
+- **Onde está a regra.** `combate/familias.ts` diz que escolhas cada arma tem, quanto custam e o que mudam na conta. O cartão mostra essas escolhas (`HabilidadesDaArma.tsx`), o servidor confere de novo (`trocaActions.ts`), e o que sobra depois do golpe é de `acoes/habilidadeServidor.ts`. O ataque grava em `habilidade` o que foi escolhido.
+- **O que a arma deixa** é um efeito da trilha com id `${workflowId}:nome`, então o Desfazer acha tudo pelo ataque. Contador (projéteis da Espectro, cargas da Voragem) é o campo `esferas`.
+- **Desfazer em dois passos.** Desfazer o dano volta o ataque para antes do dano. O que se gastou para atacar (PA, projétil, carga, lâmina acesa) volta ao cancelar o ataque pela aba.
+- **Cena de família.** `animacao/familias/` tem uma cena por arma, na mesma base (`base.ts`), e `qual.ts` escolhe pela arma e pela habilidade. A etiqueta leva `data-familia`, e o teste de mesa confere por ela que a cena tocou nas duas telas.
+- **Segredo.** O registro de todos leva só o que todos podem saber (`armaUsada.slug = "velada"`). A arma do Disparo Velado e os pontos do Pulso Batedor vão em registros `gm` com o personagem de quem atirou: só ele e o narrador recebem.
+- **Teste só de resistência.** No Impacto Sísmico quem está no cone só pode Resistir, sem gastar Reação. Outra área que peça isso usa `soResiste`.
+- **Serpentina.** O segundo impacto é um golpe próprio, com a própria rolagem de dano e metade do valor.
+
+**Escolhas do VTT, onde o livro não diz:**
+
+- A chamada da Revenant usa Precisão. Uma Bateria Rúnica tem 3 cargas, como no catálogo, e cada uma devolve as 6 da Motosserra.
+- Projéteis da Espectro só são contados em combate. Fora dele, ela está sempre cheia.
+- O –1 do Disparo Velado entra sozinho na defesa e se ajusta pelo modificador.
+- Objeto com 0 PD aparece partido e não protege mais, mas continua barrando a passagem até o narrador usar "Virar entulho".
+
+**Fica com o narrador:** se a criatura é "viva", para a Colheita da Voragem; o abate de um PN sem ficha, para o Impulso da Frenesi; e a Ferida da Ruína quando um item de cura é usado num aliado pela ficha.
+
+**Ficou de fora:** invisibilidade da Espectro, que não está na regra. A troca de Precisão e Balística por Pontaria continua pendente.
+
+Testado na mesa com `SO=<parte> npm run check:vtt-familias`, com narrador e jogador, duas partes por vez no máximo. As partes são os nomes em `MONTAGEM`. A regra e as cenas têm `tests/unit/test-vtt-combate-familias.ts`.
 
 **Pronto quando:** cada família foi jogada na campanha de teste com a própria habilidade.
 

@@ -13,6 +13,7 @@ import { atenderPedidoAction } from "../acoes/corpoActions";
 import type { Comando } from "../ferramentas/controlador";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import type { EstadoTrilha, Lado } from "./modelo";
+import { IMPULSO } from "./arsenalNoMapa";
 import { CONDICOES_DO_COMBATE, type Espelho, espelhoDaFicha, mesmoEspelho } from "./estado";
 import { trilhaDeJson, trilhaParaJson } from "./serializacao";
 import type { FilaDoCombate, Resposta } from "./fila";
@@ -38,7 +39,7 @@ export function guardarUltimoCombate(sceneId: string, estado: EstadoTrilha | nul
 
 const ROTULO: Partial<Record<ComandoCombate["t"], string>> = {
   pa: "PA", reacoes: "Reações", acao: "ação", mover: "deslocamento", encerrar: "encerrar turno",
-  mudarEfeito: "magia", tirarEfeito: "encerrar a magia",
+  mudarEfeito: "magia", tirarEfeito: "encerrar a magia", chamar: "chamar as armas", acender: "Fio Flamejante", impulso: "Impulso de Abate",
   postura: "Postura", preparar: "preparar turno", gatilho: "agir agora", marca: "ajuste", tirarMarca: "ajuste", mudarEstado: "combate", conter: "conter o sangramento", pedir: "ajuda", abrirFim: "fim da rodada", fecharFim: "fim da rodada",
   lentos: "passar para os lentos", rodada: "passar a rodada", tregua: "trégua", retomar: "voltar da trégua",
 };
@@ -91,7 +92,13 @@ export function useCombate(p: {
         if (ehDoNarrador(c)) voltarPara(antes);
         // Um efeito volta como estava: a mesa pode ter andado desde então.
         else if (ehDeEfeito(c)) { const { efeitos } = antes, e = c.t === "porEfeito" ? null : efeitos.find((x) => x.id === c.efeitoId); if (e) aplicar({ t: "porEfeito", efeito: e }); }
-        else if (participante) aplicar({ t: "restaurar", rodada: antes.rodada, participante });
+        else if (participante) {
+          aplicar({ t: "restaurar", rodada: antes.rodada, participante });
+          // A lâmina apaga, e o Impulso volta a esperar.
+          if (c.t === "acender") aplicar({ t: "tirarEfeito", efeitoId: `fio:${c.arma.id}` });
+          const impulso = c.t === "impulso" ? antes.efeitos.find((x) => x.magia === IMPULSO && x.em === c.id) : null;
+          if (impulso) aplicar({ t: "porEfeito", efeito: impulso });
+        }
       },
     };
   }, [aplicar, fila, voltarPara]);

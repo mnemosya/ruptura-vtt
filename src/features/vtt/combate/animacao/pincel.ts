@@ -132,7 +132,7 @@ export function clarao(g: Tela, p: Pt, r: number, tons: readonly (readonly [numb
 }
 export const anelDe = (g: Tela, p: Pt, r: number, cor: string, a: number, larg: number) => {
   if (a <= 0) return;
-  g.strokeStyle = `rgba(${cor},${a})`; g.lineWidth = larg; g.beginPath(); g.arc(p[0], p[1], Math.max(1, r), 0, T2); g.stroke();
+  g.strokeStyle = `rgba(${cor},${a})`; g.lineWidth = larg; g.beginPath(); g.arc(p[0], p[1], Math.max(0, r), 0, T2); g.stroke();
 };
 /** Bolas de fumaça que abrem, derivam e somem depois de `fica` segundos. */
 export function nuvem(g: Tela, p: Pt, R: number, z: number, fica: number, cor: string, n: number, sem: number, op: number) {
@@ -140,7 +140,7 @@ export function nuvem(g: Tela, p: Pt, R: number, z: number, fica: number, cor: s
   if (z < 0 || a <= 0) return;
   for (let i = 0; i < n; i++) {
     const an = acaso(i, sem) * T2 + z * 0.15, c = dali(p, virado(an), R * 0.82 * Math.sqrt(acaso(i, sem + 1)) * e);
-    clarao(g, c, Math.max(2, R * (0.2 + 0.22 * acaso(i, sem + 2)) * (0.5 + 0.5 * e)), [[0, `rgba(${cor},${op * a})`], [1, `rgba(${cor},0)`]]);
+    clarao(g, c, Math.max(0, R * (0.2 + 0.22 * acaso(i, sem + 2)) * (0.5 + 0.5 * e)), [[0, `rgba(${cor},${op * a})`], [1, `rgba(${cor},0)`]]);
   }
 }
 

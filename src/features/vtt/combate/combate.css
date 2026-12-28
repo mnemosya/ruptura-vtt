@@ -484,6 +484,9 @@
 .cbt-alvo { position: absolute; border-radius: 50%; pointer-events: none; }
 .cbt-alvo.am { box-shadow: 0 0 0 2.5px #00d4ff, 0 0 24px rgba(0, 212, 255, .45); }
 .cbt-alvo.al { box-shadow: 0 0 0 2.5px #ff6b7d, 0 0 24px rgba(255, 107, 125, .5); }
+/* O cone do disparo, enquanto o cartão está aberto. */
+.cbt-cone { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cbt-cone polygon { fill: rgba(255, 180, 92, .14); stroke: #ffb45c; stroke-width: 1.6; stroke-linejoin: round; }
 .cbt-alvo.ver { box-shadow: 0 0 0 2.5px #22d3aa, 0 0 24px rgba(34, 211, 170, .4); }
 /* Sob o ponteiro, antes do clique: o mesmo anel, sem o brilho de quem já foi escolhido. */
 .cbt-alvo.ap { animation: cbt-ap 120ms ease-out; }
@@ -500,6 +503,11 @@
 
 /* Caminho desenhado por cima do mapa: menu do chão e movimento armado. */
 .cbt-caminho { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.cbt-impulso path { fill: none; stroke-linecap: round; stroke-dasharray: 1; animation: cbt-impulso-vai .3s cubic-bezier(.65, 0, .35, 1) both, cbt-impulso-some .5s ease .3s both; }
+@keyframes cbt-impulso-vai { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes cbt-impulso-some { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cbt-impulso path { animation: cbt-impulso-some .5s ease .3s both; } }
+.cbt-rastro { position: absolute; transform: translate(-50%, -50%); padding: 2px 6px; background: rgba(4, 17, 26, .92); color: #9adcff; font: 600 12px/1.2 var(--font-corpo); white-space: nowrap; pointer-events: none; }
 .cbt-mira { position: absolute; inset: 0; z-index: 17; cursor: crosshair; touch-action: none; }
 .cbt-mira[data-sobre-alvo] { cursor: pointer; }
 
@@ -936,6 +944,19 @@
 .cbt .alv svg { flex: none; color: #5fe6c6 }
 .cbt .alv em { margin-left: auto; font: 700 11px/1 var(--font-mono), monospace; font-style: normal; color: #5fe6c6 }
 .cbt .alv:hover, .cbt .alv[aria-pressed="true"] { background: #05212b; box-shadow: inset 0 0 0 1px #00d4ff }
+.cbt .alv.hab { height: auto; min-height: 46px; padding: 7px 12px; text-align: left }
+.cbt .alv.hab > span { display: grid; gap: 4px; min-width: 0 }
+.cbt .alv.hab b { font: 600 13px/1.15 'Exo 2', sans-serif }
+.cbt .alv.hab small { font: 500 12px/1.25 var(--font-corpo), sans-serif; color: #9fb8ca }
+.cbt .alv.hab em { flex: none; white-space: nowrap }
+.cbt .alv.hab[aria-disabled="true"] { cursor: default; background: rgba(5, 16, 26, .6); box-shadow: inset 0 0 0 1px #1a3a4b }
+.cbt .alv.hab[aria-disabled="true"] > :is(svg, span) { opacity: .55 }
+.cbt .hbj { display: grid; gap: 8px }
+.cbt .hbj > small { font: 600 12px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
+.cbt .hbj > div { display: flex; flex-wrap: wrap; gap: 8px }
+.cbt .hbp { display: inline-flex; align-items: center; gap: 8px }
+.cbt .hbp > .u:first-child { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px 0 4px; background: #0b2331; color: #eaf6ff; font: 600 12.5px/1 var(--font-corpo), sans-serif; transition: background 120ms, box-shadow 120ms }
+.cbt .hbp > .u:first-child:is(:hover, [aria-pressed="true"]) { background: #05212b; box-shadow: inset 0 0 0 1px #00d4ff }
 
 .cbt .srt{display:flex;flex-direction:column;gap:6px;min-width:0}
 .cbt .srt .seg .u.cmn{min-width:0;font-size:11px;letter-spacing:.05em}

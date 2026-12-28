@@ -6,7 +6,7 @@
  * Nos textos, `{n}` é o nível da Vertente e `{cd}` a CD de quem conjura.
  */
 
-import { NO_ARSENAL, VERTENTE_DO_ARSENAL } from "./arsenalNoMapa";
+import { NO_ARSENAL, SORVER, VERTENTE_DO_ARSENAL } from "./arsenalNoMapa";
 import { NIVEL_2 } from "./magias2";
 
 /** Como o alvo se opõe. Em Resistir, o narrador indica Vigor ou Mobilidade. */
@@ -139,7 +139,7 @@ export interface MagiaDoCombate {
   falha?: string;
   // ── Arsenal ──
   /** Vem de uma arma ou de um explosivo: o que se lê no botão. */
-  arsenal?: "Arremessar" | "Instalar" | "Atacar" | "Atirar" | "Detonar" | "Ancorar" | "Puxar";
+  arsenal?: "Arremessar" | "Instalar" | "Atacar" | "Atirar" | "Detonar" | "Ancorar" | "Puxar" | "Sorver";
   /** CD fixa, no lugar da CD da Vertente. */
   cd?: number;
   /** Com margem de 7 ou mais, no lugar da condição e do PA. */
@@ -388,7 +388,7 @@ export const serveAoAliado = (m: MagiaDoCombate): boolean => m.uso === "apoio" |
 export const semTestar = (m: MagiaDoCombate, mesmoLado: boolean): boolean => !m.teste || !!m.semTeste || (mesmoLado && serveAoAliado(m));
 /** Dados que saem junto com a conjuração. */
 export const dadosDaConjuracao = (m: MagiaDoCombate, escolha: number, emObjeto: boolean): number[] =>
-  (m.slug === "material_consertar" ? [emObjeto || escolha === 0 ? 8 : 6] : m.cura ? [6] : m.recupera ? dadosDoGolpe(m.recupera.dado) : []);
+  (m.slug === "material_consertar" ? [emObjeto || escolha === 0 ? 8 : 6] : m.slug === SORVER ? Array.from({ length: escolha + 1 }, () => 4) : m.cura ? [6] : m.recupera ? dadosDoGolpe(m.recupera.dado) : []);
 /** "2d6" → [6, 6]. */
 export function dadosDoGolpe(dado: string): number[] {
   const [q, l] = dado.split("d").map(Number);

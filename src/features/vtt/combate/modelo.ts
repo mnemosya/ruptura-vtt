@@ -12,9 +12,11 @@
  *  · Depois de encerrar, confirmar outra ação reabre.
  */
 
-import { type Efeito, type MudancaDeEfeito, por, vencer } from "./efeitos";
+import { FANTASMA, FIO, IMPULSO, SINTONIA } from "./arsenalNoMapa";
+import { recuperaFantasma } from "./familias";
+import { type Efeito, type MudancaDeEfeito, efeitoNovo, por, semEfeito, vencer } from "./efeitos";
 import { ULTIMO_CICLO } from "./magias";
-import { ESTADO_LIMPO, deslocamento, espelhar, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
+import { ESTADO_LIMPO, deslocamento, espelhar, marcaNova, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
 import { type ItemSolto, desvencer, reabrirPrazos, vencerPrazos } from "./prazos";
 
 export type Lado = "pj" | "pn";
@@ -117,7 +119,8 @@ export type ComandoCombate =
   /** Magias: de quem conjurou, de quem recebeu ou do narrador. Da tela, `porEfeito` só desfaz o que ela tirou. */
   | { t: "porEfeito"; efeito: Efeito }
   | { t: "mudarEfeito"; efeitoId: string; mudar: MudancaDeEfeito }
-  | { t: "tirarEfeito"; efeitoId: string }
+  /** `volta`: o que ele tinha encerrado volta. */
+  | { t: "tirarEfeito"; efeitoId: string; volta?: true }
   /** 1 PA para assumir, trocar ou encerrar. */
   | { t: "postura"; id: string; qual: Postura | null }
   /** `pa` 0 desiste do que estava guardado e devolve os PA. */
@@ -138,6 +141,12 @@ export type ComandoCombate =
   | { t: "ferir"; id: string; por: string; condicao?: string; nova?: boolean; volta?: number }
   /** Só o servidor: o item saiu da mão. */
   | { t: "soltar"; id: string; item: ItemSolto }
+  /** Revenant: 1 Reação e as armas no chão voltam à mão, sem passar por ninguém. */
+  | { t: "chamar"; id: string; pecas: string[] }
+  /** Brasa: 1 PA e a lâmina fica em chamas. */
+  | { t: "acender"; id: string; arma: { id: string; nome: string } }
+  /** Frenesi: já andou os 3 m; o próximo ataque com a outra lâmina ganha +1. */
+  | { t: "impulso"; id: string; contra: string }
   | { t: "atendido"; id: string; pedidoId: string }
   | { t: "resolverFim"; resultados: ResultadoDoFim[] }
   /** Desfazer de um participante: volta exatamente ao que era. */
@@ -310,9 +319,11 @@ function trocar(e: EstadoTrilha, id: string, f: (p: Participante) => Participant
 /** Ação confirmada: o turno abre (ou reabre), sem fechar o de ninguém. Quem tinha encerrado antes só volta em outro turno, com o deslocamento do zero. */
 function abrir(e: EstadoTrilha, id: string): EstadoTrilha {
   // O que durava até o próximo turno desta pessoa acaba aqui.
-  const novo = e.participantes.some((p) => p.id === id && !p.aberto) && e.efeitos.some((x) => x.ateAbrir === id);
+  const abre = e.participantes.some((p) => p.id === id && !p.aberto), novo = abre && e.efeitos.some((x) => x.ateAbrir === id || (x.magia === SINTONIA && x.de === id) || (x.magia === FANTASMA && x.em === id));
+  if (abre && e.participantes.some((p) => p.id === id && p.estado.marcas.some((m) => m.noInicio))) e = noEstado(e, id, (x) => ({ marcas: x.marcas.filter((m) => !m.noInicio) }));
   return {
-    ...e, agindoId: id, ...(novo ? { efeitos: e.efeitos.filter((x) => x.ateAbrir !== id) } : {}),
+    // A Sintonia pede um ataque por turno: a conta recomeça.
+    ...e, agindoId: id, ...(novo ? { efeitos: recuperaFantasma(e.efeitos, id).filter((x) => x.ateAbrir !== id).map((x) => (x.magia === SINTONIA && x.de === id && x.feito ? { ...x, feito: false } : x)) } : {}),
     participantes: e.participantes.map((p) => (p.id === id ? { ...p, aberto: true, encerrou: false, ...(p.reabre ? { fragmentouEm: null, reabre: false, estado: reabrirPrazos(p.estado, e.rodada) } : {}) }
       : p.reabre ? { ...p, reabre: false, mov: null, correu: false } : p)),
   };
@@ -332,7 +343,9 @@ function fechar(e: EstadoTrilha, id: string, guarda = false): EstadoTrilha {
     ...(x.estado.marcas.some((m) => m.noTurno) ? { estado: { ...x.estado, marcas: x.estado.marcas.filter((m) => !m.noTurno) } } : {}),
   }));
   const abertos = n.participantes.filter((x) => x.aberto);
-  return { ...n, agindoId: n.agindoId === id ? abertos[abertos.length - 1]?.id ?? null : n.agindoId };
+  // Encerrou sem atacar quem estava sintonizado; e o Impulso de Abate é só deste turno.
+  const perdeu = (x: Efeito) => (x.magia === SINTONIA && x.de === id && !x.feito) || (x.magia === IMPULSO && x.em === id);
+  return { ...n, ...(n.efeitos.some(perdeu) ? { efeitos: n.efeitos.filter((x) => !perdeu(x)) } : {}), agindoId: n.agindoId === id ? abertos[abertos.length - 1]?.id ?? null : n.agindoId };
 }
 
 function fecharTodos(e: EstadoTrilha, guarda = false): EstadoTrilha {
@@ -381,7 +394,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     if (!x) return e;
     // Sem Durabilidade ou sem Esferas, não sobra nada da magia.
     const novo = c.t === "mudarEfeito" ? { ...x, ...c.mudar } : null, acabou = !novo || novo.pd === 0 || novo.esferas === 0;
-    return { ...e, efeitos: acabou ? e.efeitos.filter((q) => q !== x) : e.efeitos.map((q) => (q === x ? novo : q)) };
+    return { ...e, efeitos: c.t === "tirarEfeito" && c.volta ? semEfeito(e.efeitos, x.id) : acabou ? e.efeitos.filter((q) => q !== x) : e.efeitos.map((q) => (q === x ? novo : q)) };
   }
 
   const id = alvoDoComando(c)!;
@@ -401,7 +414,18 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
   if (c.t === "marca") return noEstado(e, id, (x) => ({ marcas: [...x.marcas.filter((m) => m.id !== c.marca.id), c.marca] }));
   if (c.t === "tirarMarca") return p.estado.marcas.some((m) => m.id === c.marcaId) ? noEstado(e, id, (x) => ({ marcas: x.marcas.filter((m) => m.id !== c.marcaId) })) : e;
   // Pegar do chão tira o marcador do mapa.
-  if (c.t === "mudarEstado") return noEstado(e, id, (x) => ({ ...c.mudar, ...(c.mudar.caidas && x.soltos.length ? { soltos: x.soltos.filter((s) => c.mudar.caidas!.includes(s.id)) } : {}) }));
+  if (c.t === "mudarEstado") return noEstado(e, id, (x) => ({ ...c.mudar, ...(c.mudar.caidas && x.soltos.length ? { soltos: (c.mudar.soltos ?? x.soltos).filter((s) => c.mudar.caidas!.includes(s.id)) } : {}) }));
+  if (c.t === "chamar") {
+    if (reacoesRestantes(p) < 1 || !p.estado.soltos.some((s) => c.pecas.includes(s.id))) return e;
+    return trocar(e, id, (x) => ({ ...x, reacoesGastas: limitar(x.reacoesGastas + 1, x.reacoesTotal), estado: { ...x.estado, caidas: x.estado.caidas.filter((i) => !c.pecas.includes(i)), soltos: x.estado.soltos.filter((s) => !c.pecas.includes(s.id)) } }));
+  }
+  if (c.t === "acender") return gastarPa({ ...e, efeitos: por(e.efeitos, efeitoNovo({ id: `fio:${c.arma.id}`, magia: FIO, de: id, em: id, vertente: 0, arma: c.arma, texto: "até apagar" })) }, id, 1);
+  if (c.t === "impulso") {
+    const x = e.efeitos.find((q) => q.magia === IMPULSO && q.em === id && !q.feito);
+    if (!x?.arma) return e;
+    const marca = marcaNova({ id: `impulso:${x.id}`, nome: "Impulso de Abate", valor: 1, onde: "perto", contra: c.contra, arma: x.arma.id, ate: e.rodada, noTurno: true });
+    return { ...noEstado(e, id, (y) => ({ marcas: [...y.marcas, marca] })), efeitos: e.efeitos.map((q) => (q === x ? { ...q, feito: true, usadoEm: e.rodada } : q)) };
+  }
   if (c.t === "soltar") return noEstado(e, id, (x) => ({ caidas: [...x.caidas.filter((s) => s !== c.item.id), c.item.id], soltos: [...x.soltos.filter((s) => s.id !== c.item.id), c.item] }));
   if (c.t === "ferir") return noEstado(e, id, (x) => {
     const slug = c.condicao, ferido = { por: c.por, rodada: e.rodada };

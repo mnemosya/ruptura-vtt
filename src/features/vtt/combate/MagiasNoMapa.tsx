@@ -11,7 +11,7 @@ import { usePresos } from "./animacao/ateOImpacto";
 import type { Arsenal, Opcao } from "./arsenal";
 import { ARPAO_NO_PONTO, CARGA_REMOTA, ESCONDIDA, MINA, VERTENTE_DO_ARSENAL, ehInstalado } from "./arsenalNoMapa";
 import { type Bolso, Linha, Moldura, conta } from "./CartaoDeAcao";
-import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, contorno, duracaoDe, ehBarreira, lugarAgora, noMapa, nomeDoEfeito } from "./efeitos";
+import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, aVista, contorno, duracaoDe, ehBarreira, lugarAgora, noMapa, nomeDoEfeito } from "./efeitos";
 import { segmentos } from "./Colapso";
 import type { Queda } from "./estado";
 import { IconeDaCondicao, IconeDaMagia, IconeDaOpcao } from "./icones";
@@ -91,7 +91,7 @@ export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, na
       })}
       {dispositivos.map((d, i) => marcado?.dispositivoId !== d.id && etiqueta(`d${d.id}`, d.c, apertado(i) ? -43 : 31, [d.nome, d.estado].filter(Boolean).join(" · "), "met dv"))}
       {nomesDos.map((id) => {
-        const nele = efeitos.filter((e) => e.em === id), sinais = sinaisAgora(id), queda = quedaDe(id), l = (nele.length || sinais.length || queda) && ve(id) ? lugarDe(id) : null, q = l && naTela({ q: l.centro.q, r: l.centro.r }), b = l && naTela({ q: l.centro.q + l.raio, r: l.centro.r });
+        const nele = efeitos.filter((e) => e.em === id && aVista(e)), sinais = sinaisAgora(id), queda = quedaDe(id), l = (nele.length || sinais.length || queda) && ve(id) ? lugarDe(id) : null, q = l && naTela({ q: l.centro.q, r: l.centro.r }), b = l && naTela({ q: l.centro.q + l.raio, r: l.centro.r });
         if (!q || !b) return null;
         const r = Math.hypot(b.x - q.x, b.y - q.y);
         return (

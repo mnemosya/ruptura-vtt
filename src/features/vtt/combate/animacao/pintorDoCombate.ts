@@ -10,7 +10,7 @@ import type { CameraDaTela } from "../../mapa/clima/useTelaNoMapa";
 import type { VistaDeAgora } from "../../mapa/pintorDaLuz";
 import type { PM } from "../area";
 import type { Momento } from "./ateOImpacto";
-import { CAIU_EM, CONDICAO_EM } from "./criticos";
+import { CAIU_EM } from "./criticos";
 import { type CenaDeAtaque, type CenaMontada, type LinhaMontada, montarCena, type Pose, posesDaCena, RT } from "./motor";
 import type { Magia, Pessoa, Pt } from "./magias/base";
 import type { Orbita } from "./magias/esferas";
@@ -375,7 +375,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
         if (s < l.tiros[0].t1) continue;
         largar(m.cena.id, l.alvo.id);
         palco.aoAcertar?.(m.cena.id, l.alvo.id, "golpe");
-        if (!l.critico?.condicao || s >= l.critico.t + CONDICAO_EM) palco.aoAcertar?.(m.cena.id, l.alvo.id, "selo");
+        if (l.condicaoEm === null || s >= l.condicaoEm) palco.aoAcertar?.(m.cena.id, l.alvo.id, "selo");
         if (!l.critico?.cai || quieto || s >= l.critico.t + CAIU_EM) palco.aoAcertar?.(m.cena.id, l.alvo.id, "item");
       }
       // Com menos movimento, só o quadro parado, pelo tempo da etiqueta.
@@ -387,7 +387,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
         p.objetos.forEach((o, id) => objetos.set(id, o));
       }
       m.linhas.forEach((l, i) => { if (!l.rotulo) return; const e = etiqueta(l); porEtiqueta(m, l, i, e && quieto ? { ...e, desce: 0, escala: 1 } : e); });
-      m.linhas.forEach((l, i) => { if (!l.critico?.condicao || !l.rotulo) return; const e = etiqueta(l, l.critico.t + CONDICAO_EM); porEtiqueta(m, l, i, e && quieto ? { ...e, desce: 0, escala: 1 } : e, true); });
+      m.linhas.forEach((l, i) => { if (l.condicaoEm === null || !l.rotulo) return; const e = etiqueta(l, l.condicaoEm); porEtiqueta(m, l, i, e && quieto ? { ...e, desce: 0, escala: 1 } : e, true); });
     }
     for (const { id, em } of presos.values()) if (!poses.has(id)) poses.set(id, aqui(id, { dx: 0, dy: 0, esc: 1, tinta: 0, anel: 0, tom: "bom", base: em }));
     const centro = (id: string): Pt | null => { const t = noToken(id), q = t && centroDe(t); return q && [q.x / M, q.y / M]; };

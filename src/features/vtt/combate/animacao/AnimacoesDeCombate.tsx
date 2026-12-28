@@ -16,11 +16,12 @@ import { emMetros } from "../area";
 import { lerConjuracoes } from "../conjuracao";
 import type { Efeito } from "../efeitos";
 import { IconeDaCondicao, IconeDaMagia } from "../icones";
-import { lerTrocas } from "../troca";
+import { VELADA_NO_REGISTRO } from "../familias";
+import { armaUsadaDe, lerTrocas } from "../troca";
 import { esquecer, segurar, soltar, soltarTudo } from "./ateOImpacto";
 import type { Pessoa } from "./magias/base";
 import { criarRoteiroDasMagias, orbitasDe } from "./magias/roteiroDasMagias";
-import type { CenaDeAtaque, Icone } from "./motor";
+import { type CenaDeAtaque, condicaoDaLinha, type Icone } from "./motor";
 import type { Palco, PintorDoCombate } from "./pintorDoCombate";
 import { cenaDaTroca, criarRoteiro, faltaEmpurrar, type NoMapa, temCena } from "./roteiro";
 
@@ -29,9 +30,9 @@ const ICONES: Record<Icone, LucideIcon> = { alvo: Target, escudo: Shield, vento:
 /** As palavras da faixa sobre cada alvo. Apagadas até o pintor pôr no lugar. */
 export function EtiquetasDoAtaque({ cenas }: { cenas: readonly CenaDeAtaque[] }) {
   return cenas.flatMap((c) => c.linhas.map((l, i) => {
-    const Desenho = l.rotulo && ICONES[l.rotulo.icone], fica = l.rotulo && (l.critico?.condicao ?? c.magia?.[i]?.condicao);
+    const Desenho = l.rotulo && ICONES[l.rotulo.icone], fica = l.rotulo && (condicaoDaLinha(l) ?? c.magia?.[i]?.condicao);
     return l.rotulo && Desenho && [
-      <span key={`${c.id}:${i}`} data-etiqueta={`${c.id}:${i}`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true">{l.rotulo.slug ? <IconeDaCondicao slug={l.rotulo.slug} tam={13} traco={2.3} /> : l.rotulo.magia ? <IconeDaMagia magia={l.rotulo.magia} tam={13} traco={2.3} /> : <Desenho size={13} strokeWidth={2.3} />}{l.rotulo.texto}{l.rotulo.numero !== undefined && <b>{l.rotulo.numero > 0 ? `–${l.rotulo.numero}` : 0}</b>}</span>,
+      <span key={`${c.id}:${i}`} data-etiqueta={`${c.id}:${i}`} data-familia={c.familia?.nome} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true">{l.rotulo.slug ? <IconeDaCondicao slug={l.rotulo.slug} tam={13} traco={2.3} /> : l.rotulo.magia ? <IconeDaMagia magia={l.rotulo.magia} tam={13} traco={2.3} /> : <Desenho size={13} strokeWidth={2.3} />}{l.rotulo.texto}{l.rotulo.numero !== undefined && <b>{l.rotulo.numero > 0 ? `–${l.rotulo.numero}` : 0}</b>}</span>,
       fica && <span key={`${c.id}:${i}:c`} data-etiqueta={`${c.id}:${i}:c`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true"><IconeDaCondicao slug={fica.slug} tam={13} traco={2.3} />{fica.texto}</span>,
     ];
   }));
@@ -62,8 +63,11 @@ export function AnimacoesDeCombate(p: {
   const trocasLidas = useMemo(() => (sceneId ? lerTrocas(registro, sceneId) : []), [registro, sceneId]), conjuracoes = useMemo(() => (sceneId ? lerConjuracoes(registro, sceneId) : []), [registro, sceneId]);
   /** Ataques cujas esferas saíram, ou vão sair, nesta tela. */
   const tocados = useRef(new Set<string>()), jaTeve = useRef<(grupoId: string) => boolean>(() => true);
+  /** As coberturas que cada ataque atingiu: racham ou partem quando ele chega. */
+  const objetosDe = useRef(new Map<string, string[]>());
   const [doPalco] = useState(() => (): Palco => ({
-    el: aqui.current.palco.current, paredes: aqui.current.paredes, aoAcertar: soltar,
+    el: aqui.current.palco.current, paredes: aqui.current.paredes,
+    aoAcertar: (cena, alvo, m) => { soltar(cena, alvo, m); if (m === "golpe") objetosDe.current.get(cena)?.forEach((id) => soltar(cena, id)); },
     lugarDe: (id) => { const l = aqui.current.corpos.get(id); return l ? emMetros(l.centro) : null; },
     gente: () => [...aqui.current.corpos].flatMap(([id, l]): Pessoa[] => { const c = emMetros(l.centro); return l.visto ? [{ id, em: [c.x, c.y], raio: l.raio }] : []; }),
     aoEsvaziar: () => { setCenas([]); noAr.current.forEach((id) => soltar(id)); noAr.current.clear(); },
@@ -79,7 +83,9 @@ export function AnimacoesDeCombate(p: {
     jaTeve.current = ja;
     for (const id of tirar) { pintor.current?.tirar(id); soltar(id); esquecer(id); tocados.current.delete(id); }
     for (const t of pesam) if (temCena(t)) {
-      segurar(t.grupoId, t.alvos.map((a) => (a.bloqueou && a.defesa?.por ? a.defesa.por : a.alvo).tokenId));
+      const atingidos = t.alvos.flatMap((a) => a.naCobertura?.id ?? []);
+      if (atingidos.length) objetosDe.current.set(t.grupoId, atingidos);
+      segurar(t.grupoId, [...t.alvos.map((a) => (a.bloqueou && a.defesa?.por ? a.defesa.por : a.alvo).tokenId), ...atingidos]);
       // O token muda de lugar antes de a cena o empurrar: até lá, continua onde estava.
       for (const a of t.alvos) {
         const em = a.empurrao?.de ?? (a.aplicado && faltaEmpurrar(a) ? antes.get(a.workflowId) : null);
@@ -88,7 +94,10 @@ export function AnimacoesDeCombate(p: {
     }
 
     const novas = tocar.flatMap((t) => {
-      const c = pintor.current && cenaDaTroca(t, { mapa: corpos, objetos, paredes, narrador: souEu, antes: (id) => antes.get(id) ?? null, testes });
+      const c = pintor.current && cenaDaTroca(t, { mapa: corpos, objetos, paredes, narrador: souEu, antes: (id) => antes.get(id) ?? null, testes,
+        cargas: (id) => aqui.current.efeitos.find((e) => e.id === `${id}:colheita`)?.esferas ?? 0,
+        velada: (id) => registro.flatMap((l) => (l.type === VELADA_NO_REGISTRO && l.payload.grupoId === id ? [armaUsadaDe(l.payload.armaUsada)] : []))[0] ?? null,
+        pulso: (id) => registro.flatMap((l) => (l.type === "arma_pulso" && l.payload.workflowId === id && Array.isArray(l.payload.pontos) ? l.payload.pontos as PontoAxial[] : [])) });
       if (!c) { soltar(t.grupoId); pintor.current?.largar(t.grupoId); }
       return c ? [c] : [];
     });

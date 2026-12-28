@@ -11,8 +11,12 @@ export function resolveLayeredDefense(params: {
   damageSubtype?: string;
   /** Quando o impacto mistura tipos; a soma é `damageAmount`. */
   componentes?: readonly ComponenteDoDano[];
-  /** A arma tem a propriedade Perfuração: ignora 1 de MIT em cada camada. */
-  perfuracao?: boolean;
+  /** A arma tem a propriedade Perfuração: ignora 1 de MIT, ou o número dito, em cada camada. */
+  perfuracao?: boolean | number;
+  /** Quanto de MIT gasta a primeira camada que segurar algo, em vez de 1. */
+  desgaste?: number;
+  /** Os PD do escudo perdem o dobro. */
+  dobraPd?: boolean;
   wasBlocked: boolean;
   defense?: EquippedDefenseProfile;
   region?: ArsRegiao;
@@ -22,7 +26,7 @@ export function resolveLayeredDefense(params: {
   const escudo = wasBlocked ? defense?.escudo : undefined;
   const externa = resolveMixedDamage({
     componentes: params.componentes ?? [{ valor: params.damageAmount, tipo: params.damageType, subtipo: params.damageSubtype }],
-    perfuracao: params.perfuracao,
+    perfuracao: params.perfuracao, desgaste: params.desgaste, dobraPd: params.dobraPd,
     wasBlocked,
     armor: armadura ? { atual: armadura.mitAtual, max: armadura.mitMax, tipoProtecao: armadura.tipoProtecao } : undefined,
     shield: escudo ? { atual: escudo.pdAtual, max: escudo.pdMax, tipoProtecao: escudo.tipoProtecao } : undefined,
@@ -36,9 +40,9 @@ export function resolveLayeredDefense(params: {
   const ars = !wasBlocked && region && danoFisico > 0 ? arsDaRegiao(next, region) : null;
   if (!ars || externa.finalDamage <= 0) return { character: next, externa, ars: null, finalDamage: externa.finalDamage, mitigatedByArs: 0, restantes: externa.restantes, summary: externa.summary };
 
-  const mitEfetivo = Math.max(0, ars.atual - (params.perfuracao ? 1 : 0));
+  const mitEfetivo = Math.max(0, ars.atual - Number(params.perfuracao ?? 0));
   const absorvido = Math.min(mitEfetivo, danoFisico);
-  const mitDepois = Math.max(0, ars.atual - (absorvido > 0 ? acido ? 2 : 1 : 0));
+  const mitDepois = Math.max(0, ars.atual - (absorvido > 0 ? Math.max(externa.mitigatedByMit > 0 ? 1 : params.desgaste ?? 1, acido ? 2 : 1) : 0));
   if (absorvido > 0) next = setArsMitAtual(next, ars.instancia.id, mitDepois);
   return {
     character: next,

@@ -622,6 +622,8 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   prova_passo: "andamento de um teste do combate — a faixa do combate mostra",
   prova_snapshot: "o que a ação mudou na ficha, para o Desfazer — só do narrador",
   magia_snapshot: "o que a magia mudou na ficha, para o Desfazer — só do narrador",
+  arma_pulso: "onde o Pulso Batedor achou gente — só quem atirou e o narrador, no mapa",
+  arma_velada: "de que arma saiu o Disparo Velado — só quem atirou e o narrador, no mapa",
   attack_cancelled: "ataque cancelado antes da defesa — tira o card do feed",
   attack_closed: "ataque encerrado ou reaberto pelo narrador — atualiza o card do ataque",
 };

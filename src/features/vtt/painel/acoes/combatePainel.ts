@@ -38,6 +38,7 @@ import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
 import { comCondicao, condicao, mudarFichaDoToken, nomeDaCondicao } from "../../acoes/corpoServidor";
 import { concluirCritico, resumoDosTestes, testesDoCritico, voltarCondicoes } from "../../acoes/criticoServidor";
 import { voltarDoTiro, voltarTestesDoCritico } from "../../acoes/conjuracaoActions";
+import { depoisDaHabilidade } from "../../acoes/habilidadeServidor";
 import { depoisDoTiro } from "../../acoes/tiroServidor";
 import { gravar } from "../../acoes/combateServidor";
 import { trilhaDaCena } from "../../acoes/trocaServidor";
@@ -224,6 +225,7 @@ export async function aplicarDanoDoAtaqueAction(params: {
       }).catch(() => null);
       if (critico) await concluirCritico(params.campaignId, p, critico, testes, entrada.visibility);
       await depoisDoTiro(params.campaignId, p, danoFinal, entrada.visibility);
+      await depoisDaHabilidade(params.campaignId, p, { dano: danoFinal, caiu });
       return { ok: true, dados: {
         aplicadoAgora: true, pvAntes: resultado.before, pvDepois: resultado.after, alvoNome: alvo.name, mitigado,
       } };
@@ -279,6 +281,8 @@ export async function avancarDanoAction(params: { campaignId: string; logId: str
         payload: { ...p, workflowId, ataqueLogId: entrada.id, danoAplicado: true, ...(golpe ? { critico: golpe.critico, ...(golpe.massivo ? { massivo: golpe.massivo } : {}) } : {}) } });
       if (golpe) await concluirCritico(params.campaignId, p, golpe.critico, golpe.testes, entrada.visibility);
       await depoisDoTiro(params.campaignId, p, Number(p.dano) || 0, entrada.visibility);
+      // Sem ficha, só a mesa sabe quantos PV a pessoa tinha.
+      await depoisDaHabilidade(params.campaignId, p, { dano: Number(p.dano) || 0, caiu: false });
       if (Number(p.dano) > 0) await lembrarQuemFeriu(params.campaignId, p);
     }
     return { ok: true };
@@ -349,7 +353,7 @@ export async function desfazerDanoAction(params: { campaignId: string; workflowI
     // O que veio depois do dano volta primeiro: os testes do sucesso crítico.
     const doGolpe = aplicado.payload as Record<string, unknown>;
     if (params.sentido === "desfazer") {
-      if (doGolpe.doTiro && typeof doGolpe.sceneId === "string") await voltarDoTiro(params.campaignId, doGolpe.sceneId, params.workflowId, null);
+      if (typeof doGolpe.sceneId === "string") await voltarDoTiro(params.campaignId, doGolpe.sceneId, params.workflowId, null);
       await voltarTestesDoCritico(params.campaignId, doGolpe.critico);
     }
     const alvo = await getCharacter(guardado.alvoCharacterId);
