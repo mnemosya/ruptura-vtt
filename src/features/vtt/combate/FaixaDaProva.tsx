@@ -10,22 +10,24 @@ import { BotaoDeRolar } from "./mao";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { estiloVar } from "./pecas";
 import { CDS, NA_CENA, PROVAS, RESPOSTAS, conseguiu, dadosDoEstrangular, faseDaProva, margemContra, margemDe, pedeCd, textoDaProva, type Muda, type ProvaLida, type Rival } from "./prova";
-import { type Lutador, nomeDaMargem } from "./troca";
+import { parcelasDasChaves } from "./noAtaque";
+import { Chaves } from "./Teste";
+import { type Lutador, nomeDaMargem, somar } from "./troca";
 import { type Livre, useLugarDaFaixa } from "./useLugarDaFaixa";
 import { type ProvaNaTela, temReacao } from "./useProva";
 
 const TESTE = "#9fb4c7", DANO = "#ff5f74";
 const mesma = (a: Muda, b: Muda) => a.tipo === b.tipo && a.quem === b.quem;
 
-export function FaixaDaProva({ tela, p: lida, trilha, narrador, tokens, ocupada, livre, adversarios, sair }: {
-  tela: ProvaNaTela; p: ProvaLida; trilha: EstadoTrilha; narrador: boolean; tokens: ReadonlyMap<string, TokenApresentacao>; ocupada: boolean; livre: Livre | null; /** Esquivou com folga: pode dar um passo. */ sair?: ReactNode;
+export function FaixaDaProva({ tela, p: lida, trilha, narrador, tokens, ocupada, livre, adversarios, sair, magicas, feitas }: {
+  tela: ProvaNaTela; p: ProvaLida; trilha: EstadoTrilha; narrador: boolean; tokens: ReadonlyMap<string, TokenApresentacao>; ocupada: boolean; livre: Livre | null; /** Esquivou com folga: pode dar um passo. */ sair?: ReactNode; /** Hesitação e Pacote de quem olha. */ magicas?: ReactNode; /** Os já usados. */ feitas?: ReactNode;
   /** Manobrar: contra quem dá para abrir a guarda. */ adversarios: (p: ProvaLida) => readonly Lutador[];
 }) {
   const lugar = useLugarDaFaixa(livre), fase = faseDaProva(lida), def = PROVAS[lida.acao];
   const [cd, setCd] = useState<number | null>(null), [muda, setMuda] = useState<Muda>(NA_CENA), [arma, setArma] = useState<string | null>(null);
-  const [respondendo, setRespondendo] = useState(false), [reacao, setReacao] = useState(true), [ajuste, setAjuste] = useState(0), [ajustando, setAjustando] = useState(false);
+  const [respondendo, setRespondendo] = useState(false), [reacao, setReacao] = useState(true), [ajuste, setAjuste] = useState(0), [ajustando, setAjustando] = useState(false), [ligadas, setLigadas] = useState<string[]>([]);
   useEffect(() => { setCd(null); setMuda(NA_CENA); setArma(null); }, [lida.id]);
-  useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); setAjustando(false); }, [lida.id, fase]);
+  useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); setAjustando(false); setLigadas([]); }, [lida.id, fase]);
 
   // Antes de liberar, a conta com a CD só existe na tela do narrador.
   const p: ProvaLida = fase === "cd" ? { ...lida, cd } : lida, { para } = p, meu = tela.meu(p.de);
@@ -62,8 +64,10 @@ export function FaixaDaProva({ tela, p: lida, trilha, narrador, tokens, ocupada,
     else {
       const um = respondem.length === 1 ? respondem[0] : null, quem = um ? trilha.participantes.find((x) => x.id === um.quem.tokenId) : null, livres = quem ? reacoesRestantes(quem) : 1, usa = temReacao(p) && reacao && livres > 0;
       const deUm = um ? opcoes?.find((o) => o.tokenId === um.quem.tokenId) : null;
+      const chaves = (opcoes ?? []).filter((o) => respondem.some((x) => x.quem.tokenId === o.tokenId)).flatMap((o) => o.opcoes.flatMap((x) => x.chaves)).filter((c, i, l) => l.findIndex((x) => x.id === c.id) === i), somam = somar(parcelasDasChaves(chaves, ligadas));
       baixo = (
         <>
+          {chaves.length > 0 && <div className="inf p" style={{ justifyContent: "flex-start", paddingLeft: 14 }}><Chaves chaves={chaves} aj={{ chaves: ligadas }} onMudar={(a) => setLigadas(a.chaves)} /></div>}
           <div className="inf">
             {temReacao(p) && um && (
               <button type="button" className="u sw2" aria-pressed={usa} disabled={livres < 1} onClick={() => setReacao((v) => !v)}>
@@ -71,10 +75,10 @@ export function FaixaDaProva({ tela, p: lida, trilha, narrador, tokens, ocupada,
               </button>
             )}
             {def.contra.map((r) => {
-              const bonus = deUm?.opcoes.find((o) => o.resposta === r)?.bonus, n = bonus === undefined ? null : Math.max(1, p.total + 1 - bonus - ajuste + (temReacao(p) && !usa ? 2 : 0)), nome = r === "vigor" || r === "mobilidade" ? (temReacao(p) ? `Resistir · ${RESPOSTAS[r].nome}` : RESPOSTAS[r].nome) : RESPOSTAS[r].nome;
+              const bonus = deUm?.opcoes.find((o) => o.resposta === r)?.bonus, n = bonus === undefined ? null : Math.max(1, p.total + 1 - bonus - somam - ajuste + (temReacao(p) && !usa ? 2 : 0)), nome = r === "vigor" || r === "mobilidade" ? (temReacao(p) ? `Resistir · ${RESPOSTAS[r].nome}` : RESPOSTAS[r].nome) : RESPOSTAS[r].nome;
               return (
                 <BotaoDeRolar key={r} className="u opc t" disabled={ocupada} mao={{ tokenId: respondem[0].quem.tokenId, dados: respondem.map(() => ({ lados: 10, cor: TESTE })) }} data-testid={`prova-resposta-${r}`}
-                  onRolar={(f) => void tela.responder(p, respondem.map((x) => ({ tokenId: x.quem.tokenId, resposta: r, reacao: usa, ajuste })), f)}>
+                  onRolar={(f) => void tela.responder(p, respondem.map((x) => ({ tokenId: x.quem.tokenId, resposta: r, reacao: usa, ajuste, ...(ligadas.length ? { chaves: ligadas } : {}) })), f)}>
                   {temReacao(p) ? nome : `Rolar ${nome}`}{n !== null && <><em>{n > 10 ? "" : n === 10 ? "10" : `${n}+`}</em><small>{n > 10 ? "Não alcança" : "no dado"}</small></>}
                 </BotaoDeRolar>
               );
@@ -159,6 +163,8 @@ export function FaixaDaProva({ tela, p: lida, trilha, narrador, tokens, ocupada,
             </>
           )}
         </div>
+        {feitas}
+        {magicas}
         {sair}{!sair && baixo}
       </div></div>
     </div>

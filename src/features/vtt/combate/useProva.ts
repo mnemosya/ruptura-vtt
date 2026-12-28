@@ -7,20 +7,22 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  acordarAction, aplicarProvaAction, cancelarProvaAction, danoDaProvaAction, desfazerProvaAction, liberarProvaAction, opcoesDaProvaAction, responderProvaAction, soltarAgarradoAction, tentarAction,
+  acordarAction, aplicarProvaAction, cancelarProvaAction, danoDaProvaAction, desfazerProvaAction, desfazerReacaoNaProvaAction, liberarProvaAction, opcoesDaProvaAction, reagirNaProvaAction, responderProvaAction, soltarAgarradoAction, tentarAction,
   type PedidoDeProva, type QuemResponde,
 } from "../acoes/provaActions";
 import { reacoesRestantes, type EstadoTrilha } from "./modelo";
 import { PROVAS, dadosDoEstrangular, ehManobra, faseDaProva, lerProvas, margemDe, pedeCd, type Muda, type ProvaLida, type RespostaDaProva } from "./prova";
 import type { Lutador } from "./troca";
-import type { MesaDaTela } from "./useTroca";
+import { type MesaDaTela, dadosDaReacao } from "./useTroca";
 
 const RESULTADO_MS = 9000;
 const COR = { acao: "#00d4ff", pn: "#ff6b7d", resposta: "#9fb4c7", dano: "#ff5f74" };
+/** Desfeito o Pacote que a fez falhar, a ação volta e termina outra vez. */
+const chaveDoFim = (x: ProvaLida) => `${x.id}:${x.vez ?? 1}`;
 const erroDe = (r: { erro?: string }) => r.erro ?? "Falha de rede.";
 
 export type PedidoDaAcao = Omit<PedidoDeProva, "campaignId" | "sceneId" | "dado">;
-export interface Respondida { tokenId: string; resposta: RespostaDaProva; reacao: boolean; ajuste: number; semResposta?: boolean }
+export interface Respondida { tokenId: string; resposta: RespostaDaProva; reacao: boolean; ajuste: number; semResposta?: boolean; chaves?: string[] }
 export interface ProvaNaTela {
   atual: ProvaLida | null;
   meu: (l: Lutador) => boolean;
@@ -33,6 +35,8 @@ export interface ProvaNaTela {
   rolarDano: (p: ProvaLida, forca: number) => Promise<void>;
   cancelar: (p: ProvaLida) => Promise<void>;
   desfazer: (p: ProvaLida) => Promise<void>;
+  /** Hesitação e Pacote: uma Reação contra a ação de outra pessoa. */ reagir: (p: ProvaLida, tokenId: string, magia: string, forca: number) => Promise<void>;
+  desfazerReacao: (p: ProvaLida, id: string) => Promise<void>;
 }
 
 export function useProva(p: {
@@ -53,7 +57,7 @@ export function useProva(p: {
     const primeira = prontas.current.cena !== sceneId;
     if (primeira) prontas.current = { cena: sceneId, em: new Map() };
     let novas = false;
-    for (const x of todas) if (x.fim && !prontas.current.em.has(x.id)) { prontas.current.em.set(x.id, primeira && Date.now() - x.mudou > 4000 ? 0 : Date.now()); novas = true; }
+    for (const x of todas) if (x.fim && !prontas.current.em.has(chaveDoFim(x))) { prontas.current.em.set(chaveDoFim(x), primeira && Date.now() - x.mudou > 4000 ? 0 : Date.now()); novas = true; }
     if (novas) setAgora(Date.now());
   }, [todas, sceneId]);
   useEffect(() => {
@@ -66,7 +70,7 @@ export function useProva(p: {
     const abertas = todas.filter((x) => { const f = faseDaProva(x); return f !== "fim" && f !== "cancelada" && Math.abs(x.rodada - trilha.rodada) <= 1; });
     const pede = (x: ProvaLida) => { const f = faseDaProva(x); return f === "cd" || f === "liberar" ? narrador : f === "resposta" ? x.rivais.some((r) => !r.respondeu && meu(r.quem)) : f === "dano" && meu(x.de); };
     const minhas = abertas.filter(pede);
-    return minhas[minhas.length - 1] ?? abertas[0] ?? todas.find((x) => x.fim && (prontas.current.em.get(x.id) ?? 0) + RESULTADO_MS > Math.max(agora, Date.now() - 500)) ?? null;
+    return minhas[minhas.length - 1] ?? abertas[0] ?? todas.find((x) => x.fim && (prontas.current.em.get(chaveDoFim(x)) ?? 0) + RESULTADO_MS > Math.max(agora, Date.now() - 500)) ?? null;
   }, [todas, trilha.rodada, narrador, meu, agora]);
 
   // ── O que cada um pode responder ──────────────────────────────────
@@ -109,7 +113,7 @@ export function useProva(p: {
     // O PN rola escondido até o narrador liberar.
     const escondido = narrador && !ref.current.trilha.liberacaoAutomatica && l.every((r) => x.rivais.find((q) => q.quem.tokenId === r.tokenId)?.quem.pn), rolam = l.filter((r) => !r.semResposta);
     const faces = rolam.length ? await lancar(rolam.map(() => ({ lados: 10 })), COR.resposta, forca, escondido ? "gm" : "public", escondido ? { guardar: guardar(x.id) } : { mao: rolam[0].tokenId }) : [];
-    return responderProvaAction({ campaignId, id: x.id, guardar: escondido, respostas: l.map((r) => ({ tokenId: r.tokenId, resposta: r.resposta, reacao: r.reacao, ajuste: r.ajuste, dado: r.semResposta ? null : faces[rolam.indexOf(r)] })) });
+    return responderProvaAction({ campaignId, id: x.id, guardar: escondido, respostas: l.map((r) => ({ tokenId: r.tokenId, resposta: r.resposta, reacao: r.reacao, ajuste: r.ajuste, chaves: r.chaves, dado: r.semResposta ? null : faces[rolam.indexOf(r)] })) });
   }), [campaignId, narrador, passo, lancar]);
   const liberar = useCallback((x: ProvaLida, mais?: { cd?: number | null; muda?: Muda; itemId?: string | null }) => passo(async () => {
     guardadas.current.get(x.id)?.forEach((f) => f());
@@ -121,6 +125,18 @@ export function useProva(p: {
     return danoDaProvaAction({ campaignId, id: x.id, dados: await lancar(Array.from({ length: n }, () => ({ lados: 4 })), COR.dano, forca, "public", { mao: x.de.tokenId }) });
   }), [campaignId, passo, lancar]);
   const cancelar = useCallback((x: ProvaLida) => passo(async () => { guardadas.current.delete(x.id); return cancelarProvaAction({ campaignId, id: x.id }); }), [campaignId, passo]);
+  const reagir = useCallback((x: ProvaLida, tokenId: string, magia: string, forca: number) => fazer(async () => {
+    const r = await reagirNaProvaAction({ campaignId, id: x.id, tokenId, magia, dados: await lancar(...dadosDaReacao(magia, tokenId, x.de.tokenId, forca)) });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, lancar, receber]);
+  const desfazerReacao = useCallback((x: ProvaLida, id: string) => fazer(async () => {
+    const r = await desfazerReacaoNaProvaAction({ campaignId, id: x.id, reacao: id });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, receber]);
   const desfazer = useCallback((x: ProvaLida) => passo(() => desfazerProvaAction({ campaignId, id: x.id })), [campaignId, passo]);
 
   // ── O que a mesa do narrador faz sozinha ──────────────────────────
@@ -176,6 +192,6 @@ export function useProva(p: {
     }
   }, [narrador, todas, trilha, campaignId]);
 
-  return { atual, meu, opcoes: (x) => lidos[x.id] ?? null, sozinho, tentar, responder, liberar, rolarDano, cancelar, desfazer };
+  return { atual, meu, opcoes: (x) => lidos[x.id] ?? null, sozinho, tentar, responder, liberar, rolarDano, cancelar, desfazer, reagir, desfazerReacao };
 }
 export const temReacao = (x: ProvaLida) => !!PROVAS[x.acao].reacao;

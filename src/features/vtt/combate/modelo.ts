@@ -13,6 +13,7 @@
  */
 
 import { type Efeito, type MudancaDeEfeito, por, vencer } from "./efeitos";
+import { ULTIMO_CICLO } from "./magias";
 import { ESTADO_LIMPO, deslocamento, espelhar, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
 import { type ItemSolto, desvencer, reabrirPrazos, vencerPrazos } from "./prazos";
 
@@ -103,7 +104,8 @@ export const PA_RAPIDO = 2;
 export type ComandoCombate =
   | { t: "pa"; id: string; gasto: number }
   | { t: "reacoes"; id: string; gastas: number }
-  | { t: "acao"; id: string; pa: number }
+  /** `inteiro`: não entra na ação sem custo do Último Ciclo. */
+  | { t: "acao"; id: string; pa: number; inteiro?: true }
   | { t: "mover"; id: string; metros: number; forma?: FormaDeMover }
   | { t: "encerrar"; id: string }
   | { t: "lentos" } | { t: "rapidos" } | { t: "rodada" } | { t: "tregua" } | { t: "retomar" }
@@ -171,6 +173,23 @@ export function tetoDePa(e: EstadoTrilha, p: Participante): number {
 }
 export function saldoDePa(e: EstadoTrilha, p: Participante): number {
   return Math.max(0, tetoDePa(e, p) - p.paGasto);
+}
+
+/** Último Ciclo: uma ação de até 2 PA que não gasta nenhum. */
+export const PA_DO_ULTIMO_CICLO = 2;
+export const acaoSemCusto = (e: EstadoTrilha, id: string): Efeito | null => e.efeitos.find((x) => x.em === id && x.magia === ULTIMO_CICLO && !x.feito) ?? null;
+/** O que dá para gastar na próxima ação. */
+export const paDaProximaAcao = (e: EstadoTrilha, p: Participante): number => Math.max(saldoDePa(e, p), acaoSemCusto(e, p.id) ? PA_DO_ULTIMO_CICLO : 0);
+/** `null`: a ação custa o de sempre. */
+function semCusto(e: EstadoTrilha, id: string, pa: number): EstadoTrilha | null {
+  const x = pa > 0 && pa <= PA_DO_ULTIMO_CICLO ? acaoSemCusto(e, id) : null;
+  return x && { ...e, efeitos: e.efeitos.map((q) => (q === x ? { ...x, feito: true } : q)) };
+}
+
+/** A ação saiu de graça: o Último Ciclo como estava antes, para voltar se ela for cancelada. */
+export function cicloUsado(antes: EstadoTrilha, depois: EstadoTrilha, id: string): Efeito | null {
+  const x = acaoSemCusto(antes, id);
+  return x && depois.efeitos.some((q) => q.id === x.id && q.feito) ? x : null;
 }
 
 export const encerrouTurno = (p: Participante): boolean => !p.aberto && p.encerrou;
@@ -330,7 +349,7 @@ const noEstado = (e: EstadoTrilha, id: string, mudar: (x: EstadoDoCorpo) => Part
 const juntarSoltos = (agora: EstadoDoCorpo, antes: EstadoDoCorpo): Pick<EstadoDoCorpo, "caidas" | "soltos"> =>
   ({ caidas: [...new Set([...antes.caidas, ...agora.soltos.map((s) => s.id)])], soltos: [...agora.soltos, ...antes.soltos.filter((s) => !agora.soltos.some((q) => q.id === s.id))] });
 const gastarPa = (e: EstadoTrilha, id: string, pa: number): EstadoTrilha =>
-  (e.modo === "tregua" || !pa ? e : abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + pa, x.paTotal) })), id));
+  (e.modo === "tregua" || !pa ? e : semCusto(e, id, pa) ?? abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + pa, x.paTotal) })), id));
 
 /** Aplica um comando. Comando sem efeito devolve o MESMO objeto. */
 export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
@@ -436,11 +455,14 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     const n = trocar(e, id, (x) => ({ ...x, paGasto: gasto }));
     return gasto > p.paGasto ? abrir(n, id) : n;
   }
+  const deGraca = c.t === "acao" && !c.inteiro ? semCusto(e, id, c.pa) : null;
+  if (deGraca) return deGraca;
   if (c.t === "acao") return abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + c.pa, x.paTotal) })), id);
-  const d = deslocar(p, c.metros, c.forma);
-  return abrir(trocar(e, id, (x) => ({
+  const d = deslocar(p, c.metros, c.forma), andou = semCusto(e, id, d.pa);
+  if (andou) { e = andou; d.pa = 0; }
+  return (andou ? (x: EstadoTrilha) => x : (x: EstadoTrilha) => abrir(x, id))(trocar(e, id, (x) => ({
     ...x, paGasto: limitar(x.paGasto + d.pa, x.paTotal), mov: d.mov, correu: x.correu || d.correu, andou: x.andou + Math.max(0, Math.round(c.metros)),
-  })), id);
+  })));
 }
 
 // ── Começo ──────────────────────────────────────────────────────────

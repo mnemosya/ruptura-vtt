@@ -23,7 +23,7 @@ import {
   type ComandoCombate, type QuemEntra,
 } from "../combate/modelo";
 import type { EstadoTrilha, Lado } from "../combate/modelo";
-import { efeitoDeJson } from "../combate/efeitos";
+import { efeitoDeJson, marcadorDeJson } from "../combate/efeitos";
 import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken, estadoDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
 import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { trazerDaFicha } from "./corpoServidor";
@@ -139,7 +139,8 @@ function comandoValido(c: unknown): ComandoCombate | null {
       const m = b.mudar && typeof b.mudar === "object" ? b.mudar as Record<string, unknown> : null, conta = (v: unknown) => num(v) && (v as number) >= 0 && (v as number) <= 999;
       // Da tela só vêm a Durabilidade e o "já usei nesta rodada"; o resto é do servidor.
       return typeof b.efeitoId === "string" && m && (conta(m.pd) || conta(m.usadoEm) || m.usadoEm === null || typeof m.feito === "boolean")
-        ? { t: "mudarEfeito", efeitoId: b.efeitoId, mudar: { ...(conta(m.pd) ? { pd: Math.trunc(m.pd as number) } : {}), ...(conta(m.usadoEm) || m.usadoEm === null ? { usadoEm: m.usadoEm as number | null } : {}), ...(typeof m.feito === "boolean" ? { feito: m.feito } : {}) } } : null;
+        // Junto do "feito", o Enlace manda onde o marcador está.
+        ? { t: "mudarEfeito", efeitoId: b.efeitoId, mudar: { ...(conta(m.pd) ? { pd: Math.trunc(m.pd as number) } : {}), ...(conta(m.usadoEm) || m.usadoEm === null ? { usadoEm: m.usadoEm as number | null } : {}), ...(typeof m.feito === "boolean" ? { feito: m.feito } : {}), ...("marca" in m ? { marca: marcadorDeJson(m.marca) } : {}) } } : null;
     }
     case "restaurar": {
       const participante = participanteDeJson(b.participante);

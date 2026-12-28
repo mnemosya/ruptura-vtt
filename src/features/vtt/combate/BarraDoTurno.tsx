@@ -16,7 +16,7 @@ import { descricaoDe } from "./descricao";
 import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
 import { IconeDaOpcao } from "./icones";
 import type { EstadoTrilha, Participante } from "./modelo";
-import { type ComandoCombate, encerrouTurno, guardouPa, saldoDePa, surpreso, tetoDePa } from "./modelo";
+import { type ComandoCombate, PA_DO_ULTIMO_CICLO, acaoSemCusto, encerrouTurno, guardouPa, saldoDePa, surpreso, tetoDePa } from "./modelo";
 import { useReserva } from "./reserva";
 import { Custo, Retrato, corDoLado, estiloVar } from "./pecas";
 
@@ -93,7 +93,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
   const saldo = saldoDePa(trilha, p), teto = tetoDePa(trilha, p), reserva = Math.min(useReserva(p.id), Math.max(0, saldo));
   const reacoes = p.reacoesTotal ?? 0, reacoesLivres = Math.max(0, reacoes - (p.reacoesGastas ?? 0));
   const sobra = p.mov?.sobra ?? 0;
-  const encerrado = encerrouTurno(p) || guardouPa(p), fora = estaForaDeAcao(p.estado), guardou = !fora && !tregua ? p.estado.preparado : null;
+  const encerrado = encerrouTurno(p) || guardouPa(p), ciclo = !!acaoSemCusto(trilha, p.id), fora = estaForaDeAcao(p.estado) && !ciclo, guardou = !fora && !tregua ? p.estado.preparado : null;
   return (
     <div className="bs m d" role="group" aria-label={`Turno de ${p.nome}`} data-testid="combate-barra">
       <button type="button" className="u fb" aria-label="Menu da mesa" onClick={(e) => onMenu(e.currentTarget)} data-testid="combate-menu"><Menu size={24} strokeWidth={2} /></button>
@@ -108,7 +108,8 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
         </>
       )}
       {fora && <EstadoNaBarra e={p.estado} />}
-      {!fora && !tregua && guardou === null && !surpreso(trilha, p) && (
+      {ciclo && <div className="rec" data-testid="combate-ultimo-ciclo"><b>{PA_DO_ULTIMO_CICLO}</b><span>PA<span>Último Ciclo</span></span></div>}
+      {!fora && !ciclo && !tregua && guardou === null && !surpreso(trilha, p) && (
         <div className="rec" aria-label={`${saldo} PA`} data-testid="combate-pa">
           <b>{saldo - reserva}</b>
           <span>PA

@@ -14,7 +14,7 @@ import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 import {
   type AlvoDaTroca, type DefesaFeita, type Lutador, type OpcaoDeDefesa, type Parcela, type TipoDeDefesa, type Troca,
-  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, somar,
+  COBERTURA_TOTAL, NOME_DA_DEFESA, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, semDefesaPossivel, somar,
 } from "./troca";
 import { type Grau, NOMES_DA_COBERTURA } from "./cobertura";
 import { type LadoDoCorpo, ROTULO_DO_FERIMENTO } from "./estado";
@@ -75,9 +75,9 @@ export const BAIXO = { height: 34 };
 /** O que a defesa daria com estas escolhas: é o que o narrador vê antes de liberar. */
 interface Leitura { defesa: DefesaFeita | null; margem: number | null; acertou: boolean; bloqueou: boolean; regioes: BodyRegion[] }
 
-export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, recolhida, magicas, livre, onRecolher, onFechar, onErro }: {
+export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, recolhida, magicas, feitas, livre, onRecolher, onFechar, onErro }: {
   tela: TrocaNaTela; troca: Troca; trilha: EstadoTrilha; narrador: boolean; tokens: ReadonlyMap<string, TokenApresentacao>; campaignId: string;
-  recolhida: boolean; /** Prumo e Sobressalto de quem olha. */ magicas?: ReactNode; livre: Livre | null; onRecolher: () => void; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void; onErro: (e: string) => void;
+  recolhida: boolean; /** Prumo e Sobressalto de quem olha. */ magicas?: ReactNode; /** Hesitação e Pacote já usados. */ feitas?: ReactNode; livre: Livre | null; onRecolher: () => void; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void; onErro: (e: string) => void;
 }) {
   const [respondendo, setRespondendo] = useState(false);
   const [reacao, setReacao] = useState(true);
@@ -127,7 +127,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     const parcelas = [...op.parcelas, ...ajustesDaDefesa({ ...r, ...daCobertura(x) })], total = x.proposta.dado + somar(parcelas);
     return { ...desfecho(t.total, { tipo: op.tipo, total }), defesa: { tipo: op.tipo, nome: NOME_DA_DEFESA[op.tipo], dado: x.proposta.dado, parcelas, total, reacao: r.reacao, por: null } };
   };
-  const lida = ler(a), l: Leitura = lida.defesa?.nome === COBERTURA_TOTAL ? { ...lida, margem: null } : lida, vence = l.margem === null ? null : !l.bloqueou && l.margem >= 0;
+  const lida = ler(a), l: Leitura = semDefesaPossivel(lida.defesa?.nome) ? { ...lida, margem: null } : lida, vence = l.margem === null ? null : !l.bloqueou && l.margem >= 0;
   const inconsciente = (x: Lutador) => !!tokens.get(x.tokenId)?.condicoes?.includes("inconsciente");
   const disparos = t.alvos.reduce((s, x) => s + x.disparos, 0);
   const ver = (x: Lutador) => narrador || !x.pn;
@@ -269,6 +269,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   // "de dano cortante e ígneo"; com mais de um tipo, quanto veio de cada.
   const deDano = (x: AlvoDaTroca) => `de dano${x.partes.length ? ` ${lista(x.partes.map((p) => p.tipo))}` : ""}`;
   const resultado = () => {
+    if (t.engasgou) return <span className="dnn"><b className="z">0</b><span><b>{t.atacante.nome} não tem o PA a mais, e a ação falha</b><small>{gasto}</small></span></span>;
     if (varios) {
       const nomes = t.alvos.filter((x) => { const y = ler(x); return y.acertou || y.bloqueou; }).map((x) => (ler(x).defesa?.por ?? x.alvo).nome);
       return <span className="dnn"><span><b>{nomes.length ? `${lista(nomes)} ${nomes.length > 1 ? "atingidos" : "atingido"}` : "Ninguém foi atingido"}</b><small>{gasto}</small></span></span>;
@@ -377,7 +378,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     const decidir = fase === "defesa" && x.fase === "defesa" && !automatica(x) && (tela.meu(x.alvo) || (narrador && respondendo)) && !sozinho(x);
     const usa = temReacao(x), golpe = fase === "regiao" && x.fase === "regiao" && decide && !corrige && !x.bloqueou && !x.naCobertura;
     const dano = x.aplicado ? (x.aplicado.desfeito ? 0 : ver(quem) ? x.aplicado.final : x.dano) : x.dano;
-    const saiu = y.acertou ? "Atingido" : y.bloqueou ? "Bloqueou" : x.naCobertura ? "Coberto" : "Escapou";
+    const saiu = t.engasgou ? "Sem ataque" : y.acertou ? "Atingido" : y.bloqueou ? "Bloqueou" : x.naCobertura ? "Coberto" : "Escapou";
     return (
       <div key={x.workflowId} className="mrw" style={corDe(x.alvo)}>
         <Rosto l={x.alvo} tokens={tokens} />
@@ -424,6 +425,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
             </>
           )}
         </div>
+        {feitas}
         {magicas}
         {!(magicas && espera) && baixo}
       </div></div>

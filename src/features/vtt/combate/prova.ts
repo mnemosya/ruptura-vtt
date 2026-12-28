@@ -11,7 +11,8 @@ import type { PontoAxial } from "../dominio/escalaMapa";
 import { metrosEntre } from "./area";
 import { ajustesDeQuemAtaca, ajustesDeQuemDefende, ajustesDoTeste, marcasDe, type EstadoDoCorpo, type Marca } from "./estado";
 import type { Deslocamento } from "./modelo";
-import { desfecho, somar, type Lutador, type Parcela } from "./troca";
+import type { Efeito } from "./efeitos";
+import { desfecho, somar, type Lutador, type Parcela, type ReacaoNaAcao } from "./troca";
 
 export type AcaoDaProva =
   | "mirar" | "fintar" | "pericia" | "agarrar" | "derrubar" | "empurrar" | "desarmar" | "estrangular" | "escapar" | "manobrar" | "saltar" | "esconder";
@@ -115,6 +116,10 @@ export interface Prova {
   fim: FimDaProva | null;
   cancelada: boolean;
   desfeita: boolean;
+  /** Hesitação e Pacote nesta ação. */ reacoes?: ReacaoNaAcao[];
+  /** Faltou o PA do Pacote: a ação falhou. */ engasgou?: true;
+  /** Quantas vezes já foi reaberta depois disso. */ vez?: number;
+  /** A ação saiu de graça: o Último Ciclo como estava antes. */ ciclo?: Efeito;
 }
 export interface ProvaLida extends Prova { logId: string; em: number; mudou: number }
 export type FaseDaProva = "resposta" | "cd" | "liberar" | "dano" | "aplicar" | "fim" | "cancelada";
@@ -124,6 +129,7 @@ export type FaseDaProva = "resposta" | "cd" | "liberar" | "dano" | "aplicar" | "
 /** Contra a CD, contra a resposta, ou contra quem não pôde responder. O empate é de quem age. */
 export function margemContra(p: Prova, r: Rival): number { return desfecho(p.total, r.total === null ? null : { tipo: "esquivar", total: r.total }).margem; }
 export function margemDe(p: Prova): number | null {
+  if (p.engasgou) return null;
   if (!PROVAS[p.acao].contra.length || !p.rivais.length) return p.cd === null || p.acao === "esconder" ? null : p.total - p.cd;
   if (p.acao === "esconder" || !p.rivais[0].respondeu) return null;
   return margemContra(p, p.rivais[0]);
@@ -163,6 +169,7 @@ const lista = (l: readonly string[]) => (l.length < 2 ? l.join("") : `${l.slice(
 /** O resultado em uma linha: número grande (se houver) e o que aconteceu. */
 export function textoDaProva(p: Prova): { valor: string | null; texto: string } {
   const ok = conseguiu(p), m = margemDe(p) ?? 0, x = p.para?.nome ?? "", f = p.fim ?? fimDe(p);
+  if (p.engasgou) return { valor: null, texto: `${p.de.nome} não tem o PA a mais, e a ação falha` };
   switch (p.acao) {
     case "mirar": return ok ? { valor: `+${f.bonus}`, texto: `no próximo ataque à distância contra ${x}` } : { valor: null, texto: `${p.de.nome} não acertou a mira` };
     case "fintar": return ok ? { valor: "+1", texto: "no teste e no dano do próximo golpe" } : { valor: null, texto: `${x} não caiu na finta` };

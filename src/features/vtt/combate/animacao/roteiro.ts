@@ -58,8 +58,8 @@ export function desfechoDe(a: AlvoDaTroca): { fim: Desfecho; rotulo: Rotulo } {
   return e(a.defesa?.tipo === "esquivar" && a.defesa.reacao ? "esquiva" : "erra");
 }
 
-/** Este ataque tem desenho no mapa: com o Surto de Discrição, não. */
-export const temCena = (t: Troca): boolean => !t.discreta;
+/** Este ataque tem desenho no mapa: com o Surto de Discrição, ou sem o PA que o Pacote cobrou, não. */
+export const temCena = (t: Troca): boolean => !t.discreta && !t.engasgou;
 
 /** Do fim do ataque à cena: o tempo de ler o número na faixa e olhar para o mapa. */
 export const ESPERA_MS = 1000;

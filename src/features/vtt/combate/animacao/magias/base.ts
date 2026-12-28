@@ -59,6 +59,9 @@ export const luz = (rgb: string): string => {
   if (!c) luzes.set(rgb, c = rgb.split(",").map((v, i) => Math.min(255, Number(v) + [13, 38, 53][i])).join());
   return c;
 };
+/** O mesmo sobre um token: a borda e o retrato são quentes, e a luz somada neles esquenta junto. A da borda já traz a opacidade. */
+export const luzNaBorda = (rgb: string, a: number): string => `rgba(${rgb.split(",").map((v, i) => Math.min(255, Math.round(Number(v) * 0.62 + [244, 124, 32][i]))).join()},${Math.min(1, a / 0.62)})`;
+export const luzNoRetrato = (rgb: string): string => rgb.split(",").map((v, i) => Math.min(255, Number(v) + [110, 58, 28][i])).join();
 export const bolha = (g: G, x: number, y: number, r: number, cor: string, a = 1): void => {
   if (r <= 0 || a <= 0) return;
   const rgb = g.globalCompositeOperation === "lighter" ? luz(cor) : cor;
@@ -87,7 +90,14 @@ export interface Gesto {
   amassa?: { angulo: number; x: number; y: number };
   fantasmas?: { dx: number; dy: number; alfa: number }[];
   /** No voo, a barra e o nome saem da frente. */ semPlacas?: boolean;
+  /** Quanto o corpo e a seta aparecem; 0 quando é a magia que os desenha. */ alfa?: number;
+  /** O mesmo, para as barras. */ alfaDaBarra?: number;
+  /** Quanto perde a cor, de 0 a 1. */ cinza?: number;
+  /** Quanto a seta gira a partir de onde ele olha, em radianos. */ vira?: number;
 }
+
+/** O token numa tela só dele, com o centro no meio. */
+export interface Folha { cv: HTMLCanvasElement; /** Do centro à beira da tela, em metros. */ m: number }
 
 /** Um pedaço do mapa como está na tela, para entortar. */
 export interface Foto { cv: HTMLCanvasElement; /** Canto, em metros. */ x: number; y: number; /** Pontos da imagem por metro. */ K: number }
@@ -103,6 +113,9 @@ export interface Quadro {
   /** Onde o token está desenhado agora, mesmo andando. */ corpo: (id: string) => Pt | null;
   /** Onde ele está de verdade. */ lugar: (id: string) => Pt | null;
   /** Todos à vista, com o raio de cada um. */ gente: () => readonly Pessoa[];
+  /** O retrato, com a borda e a seta, girada `giro` radianos. `aceso`: com a cor de antes de cair. `null`: ainda se revela. */ folha: (id: string, giro?: number, barra?: boolean, aceso?: boolean) => Folha | null;
+  /** Para onde o token olha, em radianos. */ rumo: (id: string) => number;
+  /** O que aconteceu a esta magia e quando: quem atacou, quem tentou entrar. */ avisos: ReadonlyMap<string, number>;
   /** O mapa em volta de `c`, com o que já se pintou nesta tela. `null`: ainda se revela. */ foto: (onde: Onde, c: Pt, meia: number) => Foto | null;
 }
 export interface Magia {
@@ -115,7 +128,7 @@ export interface Magia {
   caixa: (S: Pick<Quadro, "corpo">) => Caixa;
   pinta: (S: Quadro) => void;
   corpos?: (S: Quadro) => ReadonlyMap<string, Gesto>;
-  /** Nada se mexe neste instante: não precisa de outro quadro. */ parada?: (S: Pick<Quadro, "t" | "fim" | "golpes">) => boolean;
+  /** Nada se mexe neste instante: não precisa de outro quadro. */ parada?: (S: Pick<Quadro, "t" | "fim" | "golpes" | "avisos">) => boolean;
 }
 export const emVolta = (c: Pt, r: number): Caixa => ({ x0: c[0] - r, y0: c[1] - r, x1: c[0] + r, y1: c[1] + r });
 export const unir = (...cs: Caixa[]): Caixa => ({ x0: Math.min(...cs.map((c) => c.x0)), y0: Math.min(...cs.map((c) => c.y0)), x1: Math.max(...cs.map((c) => c.x1)), y1: Math.max(...cs.map((c) => c.y1)) });

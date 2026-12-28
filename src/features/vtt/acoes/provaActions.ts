@@ -9,26 +9,27 @@
 
 import "server-only";
 import { valeEm } from "../combate/efeitos";
-import { ENLACE } from "../combate/magias";
-import { chavesDoTeste, daMagia, parcelasDasChaves } from "../combate/noAtaque";
+import { ENLACE, HESITACAO, PACOTE } from "../combate/magias";
+import { type Chave, chavesDaResposta, chavesDoTeste, daMagia, parcelasDasChaves } from "../combate/noAtaque";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { normalizeCharacter, type Character } from "@/lib/character";
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import { addLog } from "@/lib/table/storage";
 import type { TableLogEntry } from "@/lib/table";
 import { marcaNova, semAgir, semLutar, semMarcas, type Marca, type MudancaDeEstado } from "../combate/estado";
-import { SEM_REACAO, aplicarComando, type EstadoTrilha } from "../combate/modelo";
+import { SEM_REACAO, aplicarComando, cicloUsado, type EstadoTrilha } from "../combate/modelo";
 import {
   ESCAPA_LIVRE, NA_CENA, PASSO_DA_PROVA, PROVAS, RESPOSTAS, ajustesDaProva, ajustesDaResposta, cdValida, conseguiu, ehManobra, ehMovimento, faseDaProva, fimDe, lerProvas, margemContra, margemDe, paDeEscapar, pedeCd,
   type AcaoDaProva, type Muda, type Prova, type ProvaLida, type RespostaDaProva, type Rival,
 } from "../combate/prova";
-import { somar, type Lutador, type Parcela } from "../combate/troca";
+import { somar, type Lutador, type Parcela, type ReacaoNaAcao } from "../combate/troca";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { ATRIBUTOS, MODIFICADOR_MAX, nomePericia, travarPasso } from "../painel/acoes/ataqueComum";
 import { mensagemDeErro, type ResultadoPainel } from "../painel/acoes/comum";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
 import { espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
 import { condicao, mudarPv, voltar, type Volta } from "./corpoServidor";
+import { cobrarPacote, devolverPacote, esperar, gravarReacao, mandaNaReacao, naAcaoDe, pelaMesa, reagirNaAcao, travados, voltarReacao, voltarReacoes, type PedidoDeReacao } from "./reacaoServidor";
 import { comFichas, estadoDe, lutadorDe, manda, modelo, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
 
 type Resposta = ResultadoPainel<TableLogEntry>;
@@ -52,7 +53,7 @@ function parcelasDe(ficha: Character | null, atributo: string, pericia: string):
 
 // ── Registro ────────────────────────────────────────────────────────
 
-async function lerUltima(campaignId: string, id: string): Promise<{ p: ProvaLida; visibility: Visibilidade } | null> {
+async function lerUltima(campaignId: string, id: string): Promise<{ p: ProvaLida; visibility: Visibilidade; /** O último passo que os jogadores veem, quando o mais novo ainda é só do narrador. */ aberta: Prova | null } | null> {
   const client = await getScopedTableClient();
   const { data, error } = await client.from("table_logs").select().eq("campaign_id", campaignId).eq("payload->>workflowId", id).eq("type", PASSO_DA_PROVA).is("deleted_at", null);
   if (error) throw new Error(error.message);
@@ -62,7 +63,9 @@ async function lerUltima(campaignId: string, id: string): Promise<{ p: ProvaLida
   // Um passo guardado do narrador não muda quem pode ver os seguintes.
   if (!p) return null;
   const com = await comFichas(p.sceneId, [p.para, ...p.rivais.map((r) => r.quem)]);
-  return { p: { ...p, para: p.para && com(p.para), rivais: p.rivais.map((r) => ({ ...r, quem: com(r.quem) })) }, visibility: primeira.visibility };
+  const vistas = logs.filter((l) => l.visibility !== "gm"), escondida = primeira.visibility !== "gm" && logs.find((l) => l.id === p.logId)?.visibility === "gm";
+  const lida = escondida ? lerProvas(vistas, p.sceneId)[0] : null, aberta = lida ? limpa(lida) : null;
+  return { aberta, p: { ...p, para: p.para && com(p.para), rivais: p.rivais.map((r) => ({ ...r, quem: com(r.quem) })) }, visibility: primeira.visibility };
 }
 const limpa = ({ logId: _l, em: _e, mudou: _m, ...p }: ProvaLida): Prova => p;
 const escrever = (campaignId: string, q: Quem, visibility: Visibilidade, p: Prova): Promise<TableLogEntry> =>
@@ -142,12 +145,12 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
     });
     if (!g.ok) return g;
     await espelharNasFichas(campaignId, g.antes, g.depois);
-    const antes = g.antes.participantes.find((p) => p.id === eu.id), depois = g.depois.participantes.find((p) => p.id === eu.id);
+    const antes = g.antes.participantes.find((p) => p.id === eu.id), depois = g.depois.participantes.find((p) => p.id === eu.id), ciclo = cicloUsado(g.antes, g.depois, eu.id);
     const prova: Prova = {
       id: crypto.randomUUID(), passo: 0, sceneId, rodada: g.depois.rodada, acao, de: lutadorDe(eu), para: alvo ? lutadorDe(alvo) : null, nome: acao === "pericia" ? nomePericia(pericia) : def.nome,
       dado: pedido.dado, parcelas, total: pedido.dado + somar(parcelas), cd: null, rivais: contra.map(rivalDe), item: null, caminho, muda: NA_CENA,
       custo: { pa: (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !!antes && !antes.aberto && !!depois?.aberto, mov: antes?.mov ?? null },
-      liberada: false, dados: [], fim: null, cancelada: false, desfeita: false,
+      liberada: false, dados: [], fim: null, cancelada: false, desfeita: false, ...(ciclo ? { ciclo } : {}),
     };
     try {
       return { ok: true, dados: await escrever(campaignId, v.quem, "public", prova) };
@@ -165,13 +168,13 @@ async function devolver(campaignId: string, p: Prova): Promise<void> {
   const g = await gravar(p.sceneId, (e) => p.rivais.reduce((x, r) => {
     const quem = r.reacao ? x.participantes.find((q) => q.id === r.quem.tokenId) : null;
     return quem ? aplicarComando(x, { t: "reacoes", id: quem.id, gastas: Math.max(0, quem.reacoesGastas - 1) }) : x;
-  }, aplicarComando(e, { t: "devolverAcao", id: p.de.tokenId, pa: p.custo.pa, fecha: p.custo.abriu, ...(p.caminho ? { mov: p.custo.mov } : {}) })));
+  }, aplicarComando(p.ciclo ? aplicarComando(e, { t: "porEfeito", efeito: p.ciclo }) : e, { t: "devolverAcao", id: p.de.tokenId, pa: p.custo.pa, fecha: p.custo.abriu, ...(p.caminho ? { mov: p.custo.mov } : {}) })));
   if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois);
 }
 
 // ── 2. Responder ────────────────────────────────────────────────────
 
-export interface OpcaoDaProva { resposta: RespostaDaProva; parcelas: Parcela[]; bonus: number }
+export interface OpcaoDaProva { resposta: RespostaDaProva; parcelas: Parcela[]; bonus: number; /** O que só quem responde sabe se vale. */ chaves: Chave[] }
 export interface QuemResponde { tokenId: string; opcoes: OpcaoDaProva[]; armas: { id: string; nome: string }[] }
 
 /** O que cada um que esta pessoa controla pode responder. */
@@ -186,7 +189,7 @@ export async function opcoesDaProvaAction(p: { campaignId: string; id: string })
       const ficha = await fichaDe(p.campaignId, r.quem.characterId);
       return { tokenId: r.quem.tokenId, armas: u.p.acao === "desarmar" ? await armasNaMao(ficha, estadoDe(trilha, r.quem.tokenId).caidas) : [], opcoes: PROVAS[u.p.acao].contra.map((resposta) => {
         const parcelas = contaDaResposta(ficha, trilha, u.p, r.quem, resposta).parcelas;
-        return { resposta, parcelas, bonus: somar(parcelas) };
+        return { resposta, parcelas, bonus: somar(parcelas), chaves: chavesDaResposta(trilha?.efeitos ?? [], r.quem.tokenId, RESPOSTAS[resposta].pericia) };
       }) };
     }));
     return { ok: true, dados };
@@ -204,7 +207,7 @@ async function armasNaMao(ficha: Character | null, caidas: readonly string[]): P
 }
 
 /** `dado` null: não se defende. `guardar`: só o narrador vê até liberar. */
-export async function responderProvaAction(p: { campaignId: string; id: string; respostas: { tokenId: string; resposta: RespostaDaProva; dado: number | null; reacao: boolean; ajuste: number }[]; guardar?: boolean }): Promise<Resposta> {
+export async function responderProvaAction(p: { campaignId: string; id: string; respostas: { tokenId: string; resposta: RespostaDaProva; dado: number | null; reacao: boolean; ajuste: number; chaves?: string[] }[]; guardar?: boolean }): Promise<Resposta> {
   const { campaignId } = p;
   try {
     const v = await quemPede(campaignId);
@@ -221,7 +224,8 @@ export async function responderProvaAction(p: { campaignId: string; id: string; 
       const conta = contaDaResposta(await fichaDe(campaignId, r.quem.characterId), trilha, u.p, r.quem, x.resposta), ajuste = modificador(x.ajuste);
       const reacao = !!def.reacao && x.reacao && reacoesDe(trilha, r.quem.tokenId) > 0;
       marcas.set(r.quem.tokenId, conta.marcas);
-      const parcelas = [...conta.parcelas, ...(def.reacao && !reacao ? [{ nome: "Sem Reação", valor: SEM_REACAO }] : []), ...(ajuste ? [{ nome: "Ajuste", valor: ajuste }] : [])];
+      const ligadas = parcelasDasChaves(chavesDaResposta(trilha?.efeitos ?? [], r.quem.tokenId, RESPOSTAS[x.resposta].pericia), x.chaves);
+      const parcelas = [...conta.parcelas, ...ligadas, ...(def.reacao && !reacao ? [{ nome: "Sem Reação", valor: SEM_REACAO }] : []), ...(ajuste ? [{ nome: "Ajuste", valor: ajuste }] : [])];
       return { ...r, resposta: x.resposta, dado: x.dado, parcelas, total: x.dado + somar(parcelas), respondeu: true, reacao };
     }));
     const novas = feitas.filter((r, i) => r !== u.p.rivais[i]);
@@ -296,11 +300,13 @@ export async function aplicarProvaAction(p: { campaignId: string; id: string }):
 // ── 4. O que acontece ───────────────────────────────────────────────
 
 interface Guardado { voltas: Volta[]; estados: { id: string; mudar: MudancaDeEstado }[] }
+/** Reaberta depois de um Pacote, a ação tem outra trava. */
+const travaDeAplicar = (p: Prova): string => (p.vez ? `aplicar_prova:${p.vez}` : "aplicar_prova");
 /** Dura até ser solto. */
 const ATE_SOLTAR = 9999;
 
 async function aplicar(campaignId: string, q: Quem, visibility: Visibilidade, p: Prova): Promise<Resposta> {
-  if (!(await travarPasso(campaignId, p.id, "aplicar_prova", null, {}))) return nao("Esta ação já foi resolvida.");
+  if (!(await travarPasso(campaignId, p.id, travaDeAplicar(p), null, {}))) return nao("Esta ação já foi resolvida.");
   const ok = conseguiu(p), m = margemDe(p) ?? 0, fim = fimDe(p), voltas: (Volta | null)[] = [], { de, para } = p, contra = para?.tokenId ?? null;
   const cond = async (l: Lutador, slug: string, por: boolean) => { voltas.push(await condicao(campaignId, l.tokenId, slug, por)); };
 
@@ -366,8 +372,9 @@ export async function cancelarProvaAction(p: { campaignId: string; id: string })
     if (!u || !manda(v.quem, u.p.de.characterId)) return nao(FORA);
     const fase = faseDaProva(u.p);
     if (fase === "fim" || fase === "cancelada" || (!v.quem.narrador && u.p.rivais.some((r) => r.dado !== null))) return nao("Esta ação já foi resolvida.");
-    if (!(await travarPasso(p.campaignId, p.id, "aplicar_prova", u.p.logId, { cancelada: true }))) return nao("Esta ação já foi resolvida.");
+    if (!(await travarPasso(p.campaignId, p.id, travaDeAplicar(u.p), u.p.logId, { cancelada: true }))) return nao("Esta ação já foi resolvida.");
     await devolver(p.campaignId, u.p);
+    await voltarReacoes(p.campaignId, v.quem, u.p.sceneId, u.p.reacoes ?? []);
     return { ok: true, dados: await escrever(p.campaignId, v.quem, u.visibility, { ...limpa(u.p), passo: u.p.passo + 1, cancelada: true }) };
   } catch (e) {
     return nao(mensagemDeErro(e, "Falha ao cancelar."));
@@ -390,9 +397,93 @@ export async function desfazerProvaAction(p: { campaignId: string; id: string })
     for (const volta of x?.voltas ?? []) await voltar(campaignId, u.p.para?.tokenId === volta.tokenId ? u.p.para : u.p.de, volta);
     if (x?.estados?.length) await gravar(u.p.sceneId, (e) => x.estados!.reduce((y, s) => mudarEstado(y, s.id, s.mudar), e));
     await devolver(campaignId, u.p);
+    await voltarReacoes(campaignId, v.quem, u.p.sceneId, u.p.reacoes ?? []);
     return { ok: true, dados: await escrever(campaignId, v.quem, u.visibility, { ...limpa(u.p), passo: u.p.passo + 1, desfeita: true }) };
   } catch (e) {
     return nao(mensagemDeErro(e, "Falha ao desfazer."));
+  }
+}
+
+// ── Hesitação e Pacote ──────────────────────────────────────────────
+
+const comOTotal = (p: Prova, parcelas: Parcela[]): Prova => ({ ...p, parcelas, total: p.dado + somar(parcelas) });
+/** Grava para todos. O que o PN respondeu e o narrador ainda não liberou continua só com ele. */
+async function regravar(campaignId: string, q: Quem, u: NonNullable<Awaited<ReturnType<typeof lerUltima>>>, mudar: (p: Prova) => Prova): Promise<TableLogEntry[]> {
+  const n = u.p.passo + 1;
+  if (!u.aberta) return [await escrever(campaignId, q, u.visibility, { ...mudar(limpa(u.p)), passo: n })];
+  const para = await escrever(campaignId, q, u.visibility, { ...mudar(u.aberta), passo: n });
+  return [para, await escrever(campaignId, q, "gm", { ...mudar(limpa(u.p)), passo: n + 1 })];
+}
+
+/** A Reação entra na conta da ação de outra pessoa, até ela valer. O teste cai junto, à vista de todos. */
+export async function reagirNaProvaAction(pedido: PedidoDeReacao & { id: string }): Promise<ResultadoPainel<TableLogEntry[]>> {
+  const { campaignId, id, magia } = pedido;
+  const aberta = (p: Prova) => !p.fim && !p.cancelada && !p.desfeita;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    const u0 = await lerUltima(campaignId, id);
+    if (!u0 || !aberta(u0.p)) return nao(FORA);
+    if (magia === PACOTE && u0.p.acao !== "pericia") return nao("Pacote só alcança uma ação feita por um sistema.");
+    const { sceneId, de } = u0.p;
+    return await pelaMesa<ResultadoPainel<TableLogEntry[]>>(campaignId, v.quem, sceneId, async () => {
+      const r = await reagirNaAcao(v.quem, pedido, { sceneId, rodada: u0.p.rodada, visibility: u0.visibility, quem: de, naAcao: { tipo: "prova", id }, feitas: u0.p.reacoes ?? [] });
+      if (!r.ok) return r;
+      const pago = magia === PACOTE && r.pegou ? await cobrarPacote(campaignId, sceneId, de.tokenId) : { ok: true as const, pago: 0 };
+      let pa = pago.ok ? pago.pago : 0;
+      // Já está valendo na tela do narrador: não dá mais para falhar.
+      if (pa === null && !(await travarPasso(campaignId, id, travaDeAplicar(u0.p), u0.p.logId, { pacote: true }))) pa = 0;
+      const c = pa === null ? { ...r.c, naAcao: { ...r.c.naAcao!, faltou: true as const } } : r.c, nova = naAcaoDe(c, r.pegou, pa);
+      const com = (p: Prova): Prova => ({
+        ...(magia === HESITACAO && r.pegou ? comOTotal(p, [...p.parcelas, { nome: "Hesitação", valor: -2 }]) : p), reacoes: [...(p.reacoes ?? []), nova], custo: { ...p.custo, pa: p.custo.pa + (pa ?? 0) },
+        ...(pa === null ? { engasgou: true as const, liberada: true, muda: NA_CENA, fim: { metros: 0, dano: null, rodadas: 0, oculto: [], bonus: 0 } } : {}),
+      });
+      let dados: TableLogEntry[] = [];
+      // Alguém pode estar respondendo agora mesmo, ainda com a conta de antes.
+      for (let i = 0; i < 10; i++) {
+        const u = await lerUltima(campaignId, id);
+        if (!u) break;
+        const tem = !!u.p.reacoes?.some((x) => x.id === nova.id);
+        if (!tem && !aberta(u.p)) break;
+        if (!tem) dados = await regravar(campaignId, v.quem, u, com);
+        else if (!(await travados(campaignId, u.p.fim || !u.p.rivais.some((x) => !x.respondeu) ? [] : [id], "r:%"))) break;
+        if (i) await esperar(250);
+      }
+      const cartao = await gravarReacao(campaignId, v.quem, u0.visibility, c);
+      if (dados.length) return { ok: true, dados: [cartao, ...dados] };
+      await devolverPacote(campaignId, sceneId, de.tokenId, pa ?? 0);
+      await voltarReacao(campaignId, v.quem, c.id);
+      return nao(FORA);
+    });
+  } catch (e) {
+    return nao(mensagemDeErro(e, "Falha ao reagir."));
+  }
+}
+
+/** Antes de a ação valer: a Reação sai dela, e a conta volta. O que faltou pagar reabre a ação. */
+export async function desfazerReacaoNaProvaAction(pedido: { campaignId: string; id: string; reacao: string }): Promise<ResultadoPainel<TableLogEntry[]>> {
+  const { campaignId, id } = pedido;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    const u = await lerUltima(campaignId, id), r = u?.p.reacoes?.find((x) => x.id === pedido.reacao && !x.desfeita);
+    if (!u || !r || u.p.cancelada || u.p.desfeita || (u.p.fim && !r.faltou)) return nao(FORA);
+    const { sceneId } = u.p;
+    if (!(await mandaNaReacao(v.quem, sceneId, r))) return nao("Só quem reagiu (ou o narrador) desfaz.");
+    return await pelaMesa<ResultadoPainel<TableLogEntry[]>>(campaignId, v.quem, sceneId, async () => {
+      const cartao = await voltarReacao(campaignId, v.quem, r.id);
+      if (!cartao) return nao("Esta Reação já foi desfeita.");
+      if (r.pa) await devolverPacote(campaignId, sceneId, u.p.de.tokenId, r.pa);
+      const sem = (p: Prova): Prova => {
+        const i = r.magia === HESITACAO && r.pegou ? p.parcelas.findIndex((x) => x.nome === "Hesitação") : -1, { engasgou: _g, ...resto } = p;
+        const q: Prova = r.faltou ? { ...resto, liberada: false, fim: null, vez: (p.vez ?? 1) + 1 } : p;
+        return { ...(i < 0 ? q : comOTotal(q, q.parcelas.filter((_, j) => j !== i))), custo: { ...p.custo, pa: Math.max(0, p.custo.pa - (r.pa ?? 0)) },
+          reacoes: (p.reacoes ?? []).map((x): ReacaoNaAcao => (x.id === r.id ? { ...x, pegou: false, desfeita: true } : x)) };
+      };
+      return { ok: true, dados: [cartao, ...(await regravar(campaignId, v.quem, u, sem))] };
+    });
+  } catch (e) {
+    return nao(mensagemDeErro(e, "Falha ao desfazer a Reação."));
   }
 }
 

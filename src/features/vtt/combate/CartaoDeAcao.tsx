@@ -58,12 +58,13 @@ export interface AcoesDoCartao {
   /** Mirar, Fintar, as manobras e o que mais pede um teste. */ onTentar: (p: PedidoDaAcao, forca: number) => void;
   /** Quem segura quem age. */ presoPor: { id: string; nome: string } | null;
   /** Magia escolhida para esta pessoa, já com as escolhas. */ onConjurar: (o: Opcao, x: Preparo, alvoId: string, forca: number) => void;
-  /** Quem está por perto e do mesmo lado, começando por quem age. */ aliados: readonly { id: string; nome: string }[]; /** O que há para ceder. */ temPara: { pv: number; mana: number };
+  /** Quem está por perto e do mesmo lado, começando por quem age. */ aliados: readonly { id: string; nome: string }[]; /** Todos à vista, dos mais perto desta pessoa aos mais longe. */ emVoltaDe: (id: string) => readonly { id: string; nome: string }[]; /** O que há para ceder. */ temPara: { pv: number; mana: number };
   ocupada: boolean; /** O que já se escolheu no painel antes de clicar no alvo. */ trazido: { chave: string; x: Preparo } | null;
   /** Magias que valem em quem age. */ efeitos: readonly Efeito[]; rodada: number;
   /** Paga `pa` e usa o efeito: `tirar` encerra, `marcar` conta como usado na rodada. */
   onEfeito: (e: Efeito, pa: number, fim: "tirar" | "marcar" | "feito" | null) => void;
   onRepetir: (e: Efeito) => void;
+  /** Enlace: escolher no mapa onde o marcador fica. */ onMarcador: (e: Efeito) => void;
   /** As Esferas suspensas, como mais uma opção de ataque. */ esferas: Opcao | null;
   /** O que o Arsenal pôs na mão. */ materia: readonly Opcao[];
   /** A energia absorvida, enquanto dura. */ carga: { subtipo: string | null } | null;
@@ -241,7 +242,7 @@ function LinhasDosEfeitos({ bolso, acoes }: { bolso: Bolso; acoes: AcoesDoCartao
     }
     if (e.magia === "material_memoria_de_forma") por("forma", "Refazer a forma", "1 Reação. Recupera até 10 PD", 0, () => acoes.onReagir(e));
     if (e.magia === "sinaptica_replay") por("replay", "Repetir o comando", "No mesmo sistema, a até 20 m", 2, () => acoes.onEfeito(e, 2, "tirar"));
-    if (e.magia === ENLACE) por("marcar", e.feito ? "Tirar o marcador" : "Pôr um marcador", e.feito ? "Os outros ganham +1 com ele" : "Diga o que está marcando", 0, () => acoes.onEfeito(e, 0, "feito"));
+    if (e.magia === ENLACE) por("marcar", e.feito ? "Tirar o marcador" : "Pôr um marcador", e.feito ? "Os outros ganham +1 com ele" : "Clique no mapa no que você está vendo", 0, () => (e.feito ? acoes.onEfeito(e, 0, "feito") : acoes.onMarcador(e)));
     if (e.magia === "energetica_leitura_arcana") por("analisar", "Analisar um vestígio", "Vertente, nível, origem e assinatura", 1, () => acoes.onEfeito(e, 1, null));
     if (e.magia === "cognitiva_muralha_mental") for (const x of acoes.efeitos) {
       const c = magiaDoCombate(x.magia);
@@ -386,12 +387,12 @@ const distancia = (metros: number | null) => (metros === null ? undefined : metr
 function MagiaEscolhida({ o, alvoId, quemId, mesmoLado, armas, bolso, acoes }: { o: Opcao; alvoId: string; quemId: string; mesmoLado: boolean; armas?: readonly Objeto[]; bolso: Bolso; acoes: AcoesDoCartao }) {
   const m = o.magia!, [x, setX] = useState<Preparo>(() => (acoes.trazido?.chave === o.chave ? acoes.trazido.x : preparoInicial(m, m.naVertente))), testa = !semTestar(m, mesmoLado);
   const linha = noNivel(m, x.nivel, x.esferas), esferas = m.slug === ESFERAS, precisao = acoes.arsenal?.pericias.find((p) => p.id === "precisao")?.valor ?? 0;
-  const tec = testaTecnomagia(m, x.protegido, !mesmoLado), surtos = surtosDoPreparo(m, x, bolso.livre), dadoDoPainel = maoDaMagia(quemId, m, x, !mesmoLado, acoes.ficha, bolso.livre), notados = m.presenca ? acoes.aliados : undefined, reacao = pagaReacao(m);
+  const tec = testaTecnomagia(m, x.protegido, !mesmoLado), surtos = surtosDoPreparo(m, x, bolso.livre), dadoDoPainel = maoDaMagia(quemId, m, x, !mesmoLado, acoes.ficha, bolso.livre), notados = m.presenca ? acoes.aliados : undefined, focos = m.foco ? acoes.emVoltaDe(alvoId) : undefined, reacao = pagaReacao(m);
   const max = m.quantidade ? Math.max(1, Math.min(m.quantidade.max ?? 999, m.quantidade.de === "pv" ? acoes.temPara.pv - 1 : acoes.temPara.mana - m.mana)) : undefined;
   const dele = (nome: string, valor?: number) => <span>{nome} <b>{sinal(valor ?? 0)}</b></span>;
   return (
     <>
-      <div className="mgx"><EscolhasDaMagia m={m} x={x} armas={armas} notados={notados} max={max} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={setX} /></div>
+      <div className="mgx"><EscolhasDaMagia m={m} x={x} armas={armas} notados={notados} focos={focos} max={max} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={setX} /></div>
       <div className="pf">
         {esferas ? <span className="fm"><span><b>1d10</b></span><span>Cinética <b>{sinal(m.naVertente)}</b></span><span>Precisão <b>{sinal(precisao)}</b></span></span>
           : tec ? <span className="fm"><span><b>1d10</b></span>{dele("Mente", acoes.arsenal?.atributos.find((a) => a.id === "mente")?.valor)}{dele("Tecnomagia", acoes.arsenal?.pericias.find((p) => p.id === "tecnomagia")?.valor)}</span>

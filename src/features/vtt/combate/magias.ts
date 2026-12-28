@@ -121,6 +121,8 @@ export interface MagiaDoCombate {
   semTeste?: true;
   /** Escolhe de quem o alvo deixa de saber. */
   presenca?: true;
+  /** Escolhe em que o alvo só presta atenção: uma pessoa ou outra coisa. */
+  foco?: true;
   /** Resolve como a ação Atacar. */
   ataque?: true;
   /** Um segundo ponto, que pode mudar depois. */
@@ -196,7 +198,7 @@ const COGNITIVA: Record<string, Linha> = {
     sofre: ["é dominado pela emoção", "deixa de ser dominado pela emoção"], dura: MINUTO, repete: true,
   },
   ruido_mental: { nome: "Ruído Mental", pa: 2, mana: 2, alcance: 8, uso: "alvo", teste: "Lógica", sofre: "perde 1 PA" },
-  tunel_atencional: { nome: "Túnel Atencional", pa: 2, mana: 2, alcance: 8, uso: "alvo", teste: "Vontade", diga: "Diga qual é o foco.", sofre: "só presta atenção no foco", efeito: "+1 no que envolve o foco, –1 no resto", dura: MINUTO },
+  tunel_atencional: { nome: "Túnel Atencional", pa: 2, mana: 2, alcance: 8, uso: "alvo", teste: "Vontade", foco: true, diga: "Diga qual é o foco.", sofre: "só presta atenção no foco", efeito: "+1 no que envolve o foco, –1 no resto", dura: MINUTO },
 };
 const ENERGETICA: Record<string, Linha> = {
   carga: { nome: "Carga", pa: 1, mana: 1, alcance: 1, uso: "mapa", onde: "nada", rotulo: "Item", escolhas: [{ nome: "Papel rúnico" }, { nome: "Lanterna" }, { nome: "Corda rúnica" }, { nome: "Outro item" }], efeito: "O item recupera 1 carga" },
@@ -331,7 +333,9 @@ export const niveisPossiveis = (m: MagiaDoCombate, naVertente: number): number[]
 
 /** Estas se resolvem dentro de um ataque, na faixa dele. */
 export const DEFLETIR = "cinetica_defletir_projetil", ABSORVER = "energetica_absorver_energia", ESCUDO_INSTINTIVO = "material_escudo_instintivo", RAJADA = "energetica_rajada_elemental", EMBALO = "cinetica_embalo";
-export const NO_ATAQUE: readonly string[] = [PRUMO, SOBRESSALTO, DEFLETIR, ABSORVER, ESCUDO_INSTINTIVO, RAJADA];
+/** Entram na ação de outra pessoa, na faixa dela. */
+export const HESITACAO = "cognitiva_hesitacao", PACOTE = "sinaptica_pacote", RUIDO = "sinaptica_ruido", ISOLAR = "sinaptica_isolar", ULTIMO_CICLO = "sinaptica_ultimo_ciclo";
+export const NO_ATAQUE: readonly string[] = [PRUMO, SOBRESSALTO, DEFLETIR, ABSORVER, ESCUDO_INSTINTIVO, RAJADA, HESITACAO, PACOTE];
 /** Custa 1 Reação. */
 export const pagaReacao = (m: MagiaDoCombate): boolean => m.uso === "reacao" || !!m.reacao;
 /** O que muda no mapa enquanto a parede de gelo ou de raízes está de pé. */

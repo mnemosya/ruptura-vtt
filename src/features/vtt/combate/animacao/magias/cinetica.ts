@@ -5,10 +5,10 @@ import { bolha, em, emVolta, entra, faixa, type G, type Gesto, girado, lente, li
 const CAR = "224,69,95", CLA = "255,190,200";
 
 /** Quem resistiu: a força se quebra em volta dele, sem levá-lo. */
-const quebra = (g: G, p: Pt, RT: number, px: number, v: number, n = 0): void => {
+export const quebra = (g: G, p: Pt, RT: number, px: number, v: number, n = 0, cor = CLA): void => {
   if (v <= 0 || v >= 1) return;
   g.lineCap = "round";
-  for (let i = 0; i < 7; i++) { const a = i / 7 * T2 + n, r = RT * (1.2 + 1.0 * sai(v)); g.strokeStyle = `rgba(${CLA},${0.8 * (1 - v)})`; g.lineWidth = 1.4 * px; g.beginPath(); g.arc(p[0], p[1], r, a, a + 0.35 * (1 - v)); g.stroke(); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * T2 + n, r = RT * (1.2 + 1.0 * sai(v)); g.strokeStyle = `rgba(${cor},${0.8 * (1 - v)})`; g.lineWidth = 1.4 * px; g.beginPath(); g.arc(p[0], p[1], r, a, a + 0.35 * (1 - v)); g.stroke(); }
 };
 
 // ── Estase ──────────────────────────────────────────────────────────

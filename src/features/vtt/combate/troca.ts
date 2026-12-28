@@ -136,6 +136,23 @@ export interface DefesaFeita {
 }
 /** Cobertura Total: o ataque não passa, e ninguém rola. */
 export const COBERTURA_TOTAL = "Cobertura Total";
+/** O Pacote pediu um PA que quem atacou não tinha: o ataque falha antes de sair. */
+export const SEM_PA_DO_PACOTE = "Pacote";
+/** Outro dado no ataque não muda nada. */
+export const semDefesaPossivel = (nome: string | null | undefined): boolean => nome === COBERTURA_TOTAL || nome === SEM_PA_DO_PACOTE;
+/** Hesitação ou Pacote nesta ação. `pegou`: mudou alguma coisa nela. */
+export interface ReacaoNaAcao {
+  id: string; magia: string; por: Lutador; pegou: boolean;
+  /** O que o Pacote cobrou de quem agiu. */ pa?: number;
+  /** Faltou esse PA: a ação falhou. */ faltou?: true;
+  desfeita?: true;
+}
+export const reacoesDeJson = (v: unknown): ReacaoNaAcao[] => (Array.isArray(v) ? v : []).flatMap((x) => {
+  const p = (x ?? {}) as P, id = txt(p, "id"), magia = txt(p, "magia"), por = lutador(p.por);
+  return id && magia && por ? [{ id, magia, por, pegou: p.pegou === true, ...(num(p, "pa") ? { pa: num(p, "pa")! } : {}), ...(p.faltou === true ? { faltou: true as const } : {}), ...(p.desfeita === true ? { desfeita: true as const } : {}) }] : [];
+});
+/** Uma arma que depende de um sistema para atirar: o que o Pacote alcança. */
+export const usaSistema = (arma: Pick<ArmaUsada, "subtipo"> | null | undefined): boolean => arma?.subtipo === "ARMAS DE FOGO" || arma?.subtipo === "ARMAS DE ENERGIA";
 /** O que segurou o golpe que errou por pouco. `id: null` = o escudo de quem se defendeu. */
 export interface NaCobertura { id: string | null; nome: string }
 export interface DanoAplicado {
@@ -239,6 +256,8 @@ export interface Troca {
   dadoNormal: number;
   pa: number;
   municao: number;
+  /** As Reações que entraram neste ataque. */ reacoes: ReacaoNaAcao[];
+  /** Faltou o PA do Pacote: nada saiu da arma. */ engasgou: boolean;
   alvos: AlvoDaTroca[];
   fase: FaseDaTroca;
 }
@@ -324,6 +343,10 @@ function quiqueDe(v: unknown): Quique | null {
   return q !== null && r !== null ? { ponto: { q, r }, por: p.por === "cama" ? "cama" : "ricochete" } : null;
 }
 
+/** Cada vez que a defesa é reaberta, ela tem outra trava. */
+export const vezDaDefesa = (p: P): number => num(p, "vez") ?? (p.reabriu === true ? 2 : 1);
+export const chaveDaDefesa = (p: P): string => `${txt(p, "workflowId")}${vezDaDefesa(p) > 1 ? `:${vezDaDefesa(p)}` : ""}`;
+
 /** Do passo mais novo para o mais velho: o estado do ataque é o do primeiro que existir. */
 const PASSOS = ["attack_cancelled", "attack_damage_applied", "attack_resolved", "attack_defended", "attack_declared"] as const;
 const FORA_DOS_PASSOS = ["attack_defense_proposed", "attack_damage_snapshot", "attack_damage_undone", "attack_wound", "attack_pushed", "attack_closed"];
@@ -361,7 +384,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
   const fechado = logs.find((l) => l.type === "attack_closed")?.payload.encerrado === true, encerrado = fechado && (andamento === "defesa" || andamento === "regiao");
   const fase: FaseDaTroca = encerrado || (fechado && andamento === "ferimento") ? "fim" : andamento;
   const proposto = fase === "defesa" ? logs.find((l) => l.type === "attack_defense_proposed")?.payload as P | undefined : undefined;
-  const feita = atual.type === "attack_defended" && alvo.pn && !p.bloqueadoPor && !p.desviou && p.defesaNome !== "Sobressalto" ? logs.find((l) => l.type === "attack_defense_proposed" && Array.isArray(l.payload.opcoes))?.payload as P | undefined : undefined;
+  const feita = atual.type === "attack_defended" && alvo.pn && !p.bloqueadoPor && !p.desviou && p.defesaNome !== "Sobressalto" && p.defesaNome !== SEM_PA_DO_PACOTE ? logs.find((l) => l.type === "attack_defense_proposed" && Array.isArray(l.payload.opcoes))?.payload as P | undefined : undefined;
   const guardado = logs.find((l) => l.type === "attack_damage_snapshot")?.payload as P | undefined;
   const fonte = guardado ?? p, prot = fonte.protecao as P | undefined;
   const tipo = tipoDeDefesa(p.defesaTipo), tipoProposto = tipoDeDefesa(proposto?.defesa), dadoProposto = proposto ? num(proposto, "dado") : null;
@@ -371,8 +394,8 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
     a: {
       encerrado, workflowId: txt(p, "workflowId")!, logId: atual.id, alvo, disparos: num(p, "disparos") ?? 1, danoFormula: txt(p, "danoFormula"), fase,
       bloqueioFalhou: lutador(p.bloqueioFalhou),
-      chave: `${txt(p, "workflowId")}${p.reabriu === true ? ":2" : ""}`, sozinha: fase === "defesa" && (p.defesaSozinha === "rola" || p.defesaSozinha === "nada") ? p.defesaSozinha : null,
-      correcao: feita && num(feita, "dado") !== null ? {
+      chave: chaveDaDefesa(p), sozinha: fase === "defesa" && (p.defesaSozinha === "rola" || p.defesaSozinha === "nada") ? p.defesaSozinha : null,
+      correcao: feita && p.defesaNome !== SEM_PA_DO_PACOTE && num(feita, "dado") !== null ? {
         opcoes: opcoesDeJson(feita.opcoes), escudo: feita.escudo === 1 || feita.escudo === 2 ? feita.escudo : 0, dado: num(feita, "dado")!, tipo: tipoDeDefesa(p.defesaTipo), era: { tipo: tipoDeDefesa(feita.defesa), reacao: feita.reacao === true },
         ajuste: parcelas(p.ajustesDefesa).find((x) => x.nome === "Ajuste")?.valor ?? 0, grau: p.defesaNome === COBERTURA_TOTAL ? 3 : grauValido((p.daDefesa as P | undefined)?.grau),
       } : null,
@@ -440,7 +463,7 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     let fase: FaseDaTroca = (["cancelada", "defesa", "regiao", "dano", "ferimento"] as const).find(tem) ?? "fim";
     // Rolado o dano, vale o Dado Normal. Antes disso a troca segue aberta, mesmo se todos escaparam.
     // Na Cobertura Total, outro dado não muda nada.
-    const estado = p.sobrecarga === "pendente" && (encerrada || alvos.some((a) => a.dano !== null || a.aplicado) || alvos.every((a) => a.defesa?.nome === COBERTURA_TOTAL)) ? "normal" : p.sobrecarga;
+    const estado = p.sobrecarga === "pendente" && (encerrada || alvos.some((a) => a.dano !== null || a.aplicado) || alvos.every((a) => semDefesaPossivel(a.defesa?.nome))) ? "normal" : p.sobrecarga;
     if (fase === "fim" && so !== null && estado === "pendente") fase = "sobrecarga";
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
@@ -448,7 +471,7 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
       parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)], total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,
-      alvos, fase, encerrada,
+      reacoes: reacoesDeJson(p.reacoes), engasgou: p.defesaNome === SEM_PA_DO_PACOTE, alvos, fase, encerrada,
     }];
   });
   return trocas.sort((a, b) => b.em - a.em);

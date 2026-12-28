@@ -31,18 +31,18 @@ export function textosDoPreparo(m: MagiaDeQuem, x: Preparo): string[] {
   return t;
 }
 
-export function EscolhasDaMagia({ m, x, painel, armas, notados, max, carga, ficha, livre, onMudar }: {
+export function EscolhasDaMagia({ m, x, painel, armas, notados, focos, max, carga, ficha, livre, onMudar }: {
   /** De quem conjura: com ela aparecem os Surtos. */ ficha?: Character | null; /** Agir não custa PA. */ livre?: boolean;
   /** A energia absorvida: de que tipo é. */ carga?: { subtipo: string | null } | null;
-  /** Omissão: de quem o alvo pode deixar de saber. */ notados?: readonly ArmaDoAlvo[]; /** Até quanto dá para ceder. */ max?: number;
+  /** Omissão: de quem o alvo pode deixar de saber. */ notados?: readonly ArmaDoAlvo[]; /** Túnel: quem pode ser o foco. */ focos?: readonly ArmaDoAlvo[]; /** Até quanto dá para ceder. */ max?: number;
   m: MagiaDeQuem; x: Preparo; /** No painel, uma linha por grupo; no cartão, a lista aberta. */ painel?: boolean; /** No que a magia pega, com o lugar de cada um. */ armas?: readonly Objeto[]; onMudar: (x: Preparo) => void;
 }) {
   const niveis = niveisPossiveis(m, m.naVertente), comEscolha = !!m.escolhas && (!x.noObjeto || !!m.escolhaNoObjeto || m.uso === "mapa");
   /** O ponteiro em cima de um nível já conta o que ele faz, sem escolher. */
   const [previa, setPrevia] = useState<Partial<Preparo> | null>(null), visto = previa ? { ...x, ...previa } : x;
   /** `muda` é o que a opção troca: com ela, a opção mostra a Mana e a prévia. */
-  const grupo = (nome: string, itens: { nome: string; on: boolean; escolher: () => void; muda?: Partial<Preparo> }[]) => {
-    const botoes = <div className={`seg${itens.length > 5 ? " q4" : ""}`} role="group" aria-label={nome}>{itens.map((i) => {
+  const grupo = (nome: string, itens: { nome: string; on: boolean; escolher: () => void; muda?: Partial<Preparo> }[], /** Nomes de gente: quebra a linha em vez de apertar. */ nomes = false) => {
+    const botoes = <div className={`seg${nomes ? " ln" : itens.length > 5 ? " q4" : ""}`} role="group" aria-label={nome}>{itens.map((i) => {
       const ver = i.muda && (() => setPrevia(i.muda!)), largar = i.muda && (() => setPrevia(null)), mana = i.muda && noNivel(m, i.muda.nivel ?? x.nivel, i.muda.esferas ?? x.esferas).mana;
       return <button key={i.nome} type="button" className={i.muda ? "u cmn" : "u"} aria-pressed={i.on} onClick={i.escolher} onMouseEnter={ver} onMouseLeave={largar} onFocus={ver} onBlur={largar}>{i.nome}{mana !== undefined && <small>{mana} Mana</small>}</button>;
     })}</div>;
@@ -50,7 +50,7 @@ export function EscolhasDaMagia({ m, x, painel, armas, notados, max, carga, fich
   };
   const escolhido = armas?.find((a) => a.id === x.arma) ?? armas?.[0], noItem = !!escolhido && !escolhido.atinge;
   const rotulo = m.rotulo ?? "Efeito", comTexto = comEscolha && m.escolhas!.some((e) => e.texto);
-  const textos = [...(painel && comEscolha ? [textoDaEscolha(m, x, x.escolha)] : []), ...textosDoPreparo(m, visto), textoDe(m.diga, 0, { nivel: m.naVertente })].filter(Boolean);
+  const textos = [...(painel && comEscolha ? [textoDaEscolha(m, x, x.escolha)] : []), ...textosDoPreparo(m, visto), m.foco && x.quem ? `Só presta atenção em ${focos?.find((a) => a.id === x.quem)?.nome ?? "quem você escolheu"}.` : textoDe(m.diga, 0, { nivel: m.naVertente })].filter(Boolean);
   return (
     <>
       {niveis.length > 1 && grupo("Nível", niveis.map((n) => ({ nome: String(n), on: x.nivel === n, muda: { nivel: n }, escolher: () => onMudar({ ...x, nivel: n }) })))}
@@ -79,6 +79,7 @@ export function EscolhasDaMagia({ m, x, painel, armas, notados, max, carga, fich
         ))}
       {m.emVolta && grupo("Centro", [false, true].map((v) => ({ nome: v ? "Em você" : "Num ponto", on: x.emVolta === v, escolher: () => onMudar({ ...x, emVolta: v }) })))}
       {!!notados?.length && grupo("Quem deixa de ser notado", notados.map((a) => ({ nome: a.nome, on: (x.quem ?? notados[0].id) === a.id, escolher: () => onMudar({ ...x, quem: a.id }) })))}
+      {!!focos?.length && grupo("Foco", [{ nome: "Outra coisa", on: !x.quem, escolher: () => onMudar({ ...x, quem: null }) }, ...focos.map((a) => ({ nome: a.nome, on: x.quem === a.id, escolher: () => onMudar({ ...x, quem: a.id }) }))], true)}
       {carga && m.vertente === "energetica" && m.pa > 0 && grupo("Carga absorvida", [
         { nome: "Guardar", on: !x.carga, escolher: () => onMudar({ ...x, carga: null }) }, { nome: "–1 PA", on: x.carga === "pa", escolher: () => onMudar({ ...x, carga: "pa" }) },
         ...(m.ataque && carga.subtipo ? [{ nome: `Dano ${NOME_DO_SUBTIPO[carga.subtipo]}`, on: x.carga === "tipo", escolher: () => onMudar({ ...x, carga: "tipo" }) }] : []),

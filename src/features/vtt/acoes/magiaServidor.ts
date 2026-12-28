@@ -4,8 +4,9 @@ import "server-only";
 
 import { getVertenteLevel, isSpellLearned, normalizeCharacter, type Character } from "@/lib/character";
 import { getCharacterForCampaign } from "@/lib/character/storage";
+import type { CustoDaMagia } from "../combate/conjuracao";
 import { magiaDoCombate } from "../combate/magias";
-import { aplicarComando, type ComandoCombate, type EstadoTrilha } from "../combate/modelo";
+import { aplicarComando, cicloUsado, type ComandoCombate, type EstadoTrilha } from "../combate/modelo";
 import type { Lutador } from "../combate/troca";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
 import { espelharNasFichas, gravar, recursosDaFicha, regras, tokensDaCena } from "./combateServidor";
@@ -36,20 +37,25 @@ export async function cobrar(campaignId: string, sceneId: string, de: Lutador, p
   const mudar = (c: Character) => tirarMana(c, preco.mana, max)?.ficha ?? c;
   if (antes) await espelharNasFichas(campaignId, g.antes, g.depois, preco.mana ? { tokenId: de.tokenId, mudar } : undefined);
   else if (preco.mana) await mudarFicha(campaignId, de.characterId!, mudar);
+  const ciclo = preco.reacao ? null : cicloUsado(g.antes, g.depois, de.tokenId);
   return {
     ok: true as const, trilha: g.depois,
-    custo: { pa: preco.reacao ? 0 : (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !preco.reacao && !!antes && !antes.aberto && !!depois?.aberto, mana: gasto.mana, temporaria: gasto.temporaria, reacao: preco.reacao },
+    custo: { ...(ciclo ? { ciclo } : {}), pa: preco.reacao ? 0 : (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !preco.reacao && !!antes && !antes.aberto && !!depois?.aberto, mana: gasto.mana, temporaria: gasto.temporaria, reacao: preco.reacao },
   };
 }
 
 /** Confere e cobra uma magia de Reação na vez de outra pessoa. */
-export async function reagirCom(campaignId: string, q: Quem, sceneId: string, tokenId: string, perto: string, slug: string): Promise<{ ok: true; ficha: Character; nome: string; vertente: number } | { ok: false; erro: string }> {
+export async function reagirCom(campaignId: string, q: Quem, sceneId: string, tokenId: string, perto: string, slug: string, /** Roda depois de conferir tudo e antes de cobrar: `false` = outra pessoa chegou primeiro. */ trava?: { pegar: () => Promise<boolean>; erro: string }): Promise<{ ok: true; ficha: Character; nome: string; vertente: number; por: Lutador; custo: CustoDaMagia } | { ok: false; erro: string }> {
   const m = magiaDoCombate(slug)!, [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]), t = tokens.find((x) => x.id === tokenId);
   if (!t?.character_id || !manda(q, t.character_id)) return nao("Você não controla este personagem.");
   const registro = await getCharacterForCampaign(campaignId, t.character_id), ficha = registro ? normalizeCharacter(registro.payload) : null;
   if (!ficha || !isSpellLearned(ficha, slug)) return nao(`${t.nome} não conhece ${m.nome}.`);
   if (reacoesDe(trilha, t.id) < 1) return nao(`${t.nome} não tem Reação.`);
   if (t.id !== perto) { const d = await distanciaTokens(sceneId, t.id, perto); if (d !== null && d > m.alcance) return nao(`Fora do alcance (${m.alcance} m).`); }
+  if (trava) {
+    if (!tirarMana(ficha, m.mana, recursosDaFicha(registro!.payload, await regras()).derived.mana_max)) return nao("Mana insuficiente.");
+    if (!(await trava.pegar())) return nao(trava.erro);
+  }
   const pago = await cobrar(campaignId, sceneId, lutadorDe(t), { pa: 0, mana: m.mana, reacao: true });
-  return pago.ok ? { ok: true, ficha, nome: t.nome, vertente: getVertenteLevel(ficha, m.vertente) ?? 1 } : pago;
+  return pago.ok ? { ok: true, ficha, nome: t.nome, vertente: getVertenteLevel(ficha, m.vertente) ?? 1, por: lutadorDe(t), custo: pago.custo } : pago;
 }

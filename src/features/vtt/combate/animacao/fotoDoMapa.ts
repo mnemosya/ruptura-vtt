@@ -9,7 +9,7 @@ import type { CameraDaTela } from "../../mapa/clima/useTelaNoMapa";
 
 /** Em pixels da tela, a partir do canto do mapa. */
 export interface Retangulo { x: number; y: number; l: number; a: number }
-export interface PoseNaFoto { /** Em medidas do mapa. */ dx: number; dy: number; esc: number }
+export interface PoseNaFoto { /** Em medidas do mapa. */ dx: number; dy: number; esc: number; alfa?: number; cinza?: number }
 type Tela = CanvasRenderingContext2D;
 
 /** O que muda a aparência de um elemento do mapa. O resto do estilo não chega à imagem. */
@@ -25,7 +25,7 @@ const INICIAIS: Readonly<Record<string, string>> = {
 };
 const SVG = "http://www.w3.org/2000/svg", XLINK = "http://www.w3.org/1999/xlink";
 /** O que o pintor mexe a cada quadro: na imagem do token, fica parado. */
-const DO_GESTO = ["rv-token-avatar", "rv-token-corpo"];
+const DO_GESTO = ["rv-token-avatar", "rv-token-corpo", "rv-token-orientacao", "rv-token-halo-frontal"];
 /** Folga em volta do pedido, para a imagem servir enquanto o efeito anda um pouco. */
 const FOLGA = 60;
 /** A imagem de um traço que muda sem parar não é refeita mais que isto. */
@@ -73,20 +73,23 @@ function fontesDe(familias: ReadonlySet<string>): Promise<string> {
   return p;
 }
 
-interface Copia { no: Element; familias: Set<string>; imagens: { el: Element; url: string }[] }
+interface Copia { no: Element; familias: Set<string>; imagens: { el: Element; url: string }[]; /** Sem o cinza de quem caiu. */ aceso?: boolean }
 /** A cópia de um pedaço do mapa com o estilo escrito em cada elemento. */
 function copiar(el: Element, cabe: (el: Element) => boolean, raiz: boolean, feito: Copia): Element | null {
-  if (el.tagName === "foreignObject" || el.tagName === "title" || el.classList.contains("rv-token-fantasma")) return null;
+  if (el.tagName === "foreignObject" || el.tagName === "title" || el.classList.contains("rv-token-fantasma") || el.classList.contains("rv-token-golpe")) return null;
   const cs = getComputedStyle(el);
-  if (cs.display === "none" || (cs.opacity === "0" && !raiz)) return null;
+  // Apagado por uma magia: na imagem ele está inteiro.
+  const doGesto = el.getAttribute("data-gesto") === "sim";
+  if (cs.display === "none" || (cs.opacity === "0" && !raiz && !doGesto)) return null;
   const c = el.cloneNode(false) as Element;
-  for (const nome of ["class", "style", "tabindex", "role", "aria-label"]) c.removeAttribute(nome);
+  for (const nome of ["class", "style", "tabindex", "role", "aria-label", "data-gesto"]) c.removeAttribute(nome);
   const parado = raiz || DO_GESTO.some((x) => el.classList.contains(x));
   if (parado) c.removeAttribute("transform");
   const fixo = cs.vectorEffect === "non-scaling-stroke", dpr = Math.min(2, window.devicePixelRatio || 1);
   let estilo = "";
   for (const nome of ESTILOS) {
     if (parado && (nome === "transform" || nome === "translate" || nome === "rotate" || nome === "scale")) continue;
+    if ((doGesto && (nome === "opacity" || nome === "filter")) || (feito.aceso && nome === "filter")) continue;
     const v = cs.getPropertyValue(nome);
     if (!v || INICIAIS[nome] === v || ((nome === "transform-origin" || nome === "transform-box") && cs.transform === "none" && cs.rotate === "none" && cs.scale === "none")) continue;
     // Traço que não engrossa com o zoom conta em pixels da página; a imagem conta em pontos da tela.
@@ -119,8 +122,8 @@ function definicoes(svg: SVGSVGElement, texto: string): string {
 }
 
 /** Os elementos, na ordem, como uma imagem da caixa pedida. `k`: pontos da imagem por medida do mapa. */
-async function revelar(svg: SVGSVGElement, els: readonly Element[], caixa: Retangulo, k: number, cabe: (el: Element) => boolean, raiz: boolean): Promise<{ cv: HTMLCanvasElement; faltou: boolean }> {
-  const feito: Copia = { no: document.createElementNS(SVG, "g"), familias: new Set(), imagens: [] };
+async function revelar(svg: SVGSVGElement, els: readonly Element[], caixa: Retangulo, k: number, cabe: (el: Element) => boolean, raiz: boolean, aceso = false): Promise<{ cv: HTMLCanvasElement; faltou: boolean }> {
+  const feito: Copia = { no: document.createElementNS(SVG, "g"), familias: new Set(), imagens: [], aceso };
   for (const el of els) { const c = copiar(el, cabe, raiz, feito); if (c) feito.no.append(c); }
   const dados = await Promise.all(feito.imagens.map((i) => embutir(new URL(i.url, document.baseURI).href)));
   feito.imagens.forEach(({ el }, i) => { el.removeAttributeNS(XLINK, "href"); if (dados[i]) el.setAttribute("href", dados[i]!); else el.remove(); });
@@ -140,6 +143,14 @@ async function revelar(svg: SVGSVGElement, els: readonly Element[], caixa: Retan
 // ── O fotógrafo ─────────────────────────────────────────────────────
 
 interface Traco { cv: HTMLCanvasElement | null; /** Em medidas do mapa. */ caixa: Retangulo; k: number; velho: boolean; fazendo: boolean; feitoEm: number }
+/** O corpo, a seta e as barras de um token, separados, e as folhas já montadas com eles. */
+interface Partes { velho: boolean; fazendo: boolean; feitoEm: number; k: number; meia: number; corpo: HTMLCanvasElement | null; /** Só de quem caiu: com a cor de antes. */ aceso: HTMLCanvasElement | null; seta: HTMLCanvasElement | null; barra: HTMLCanvasElement | null; imagem: SVGImageElement | null; raio: number; prontas: Map<string, HTMLCanvasElement> }
+/** O retrato que mora num lugar que não deixa ler: entra por cima do disco, no mesmo recorte. O centro é a origem. */
+function porRetrato(g: Tela, imagem: SVGImageElement, R: number) {
+  const { naturalWidth: w = 1, naturalHeight: h = 1 } = imagem as unknown as HTMLImageElement, s = (2 * R) / Math.min(w, h);
+  g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip();
+  try { g.drawImage(imagem, (-w * s) / 2, (-h * s) / 2, w * s, h * s); } catch { /* ainda carregando */ }
+}
 interface Retrato extends Traco { faltou: boolean; imagem: SVGImageElement | null; raio: number }
 type Camada = { tipo: "traco"; els: Element[] } | { tipo: "imagens"; el: Element } | { tipo: "tela"; cv: HTMLCanvasElement; modo: GlobalCompositeOperation; alfa: number } | { tipo: "tokens"; el: Element };
 
@@ -149,7 +160,7 @@ const traco = (): Traco => ({ cv: null, caixa: NADA, k: 0, velho: true, fazendo:
 export function criarFotografo(svg: SVGSVGElement, aoMudar: () => void) {
   const mundo = svg.querySelector<SVGGElement>("#rv-mapa-mundo")!;
   let camadas: Camada[] | null = null, vivo = true;
-  const tracos = new Map<Element, Traco>(), retratos = new Map<string, Retrato>();
+  const tracos = new Map<Element, Traco>(), retratos = new Map<string, Retrato>(), folhas = new Map<string, Partes>();
 
   const nossa = (el: Element) => !!el.closest(".rv-ataques");
   const olho = new MutationObserver((ms) => {
@@ -162,8 +173,8 @@ export function criarFotografo(svg: SVGSVGElement, aoMudar: () => void) {
       if (token) {
         // Andar, recuar e corar é do quadro, não da imagem.
         if ((m.attributeName === "transform" && (alvo === token || DO_GESTO.some((x) => alvo.classList.contains(x)))) || alvo.closest(".rv-token-golpe")) continue;
-        const r = retratos.get(token.dataset.tokenId!);
-        if (r && !r.velho) { r.velho = true; mudou = true; }
+        if ((m.attributeName === "style" || m.attributeName === "data-gesto") && alvo.hasAttribute("data-gesto")) continue;
+        for (const r of [retratos.get(token.dataset.tokenId!), folhas.get(token.dataset.tokenId!)]) if (r && !r.velho) { r.velho = true; mudou = true; }
         continue;
       }
       if (alvo.closest(".rv-camada-tokens")) continue;
@@ -253,20 +264,30 @@ export function criarFotografo(svg: SVGSVGElement, aoMudar: () => void) {
     g.save();
     let alfa = 1;
     for (let e: Element | null = t; e && e !== mundo; e = e.parentElement) alfa *= Number(getComputedStyle(e).opacity);
-    g.globalAlpha = alfa;
+    g.globalAlpha = alfa * (pose?.alfa ?? 1);
+    if (pose?.cinza && "filter" in g) g.filter = `grayscale(${pose.cinza})`;
     const e = pose?.esc ?? 1;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.translate((px + (pose?.dx ?? 0) * c.k) * dpr, (py + (pose?.dy ?? 0) * c.k) * dpr);
     g.scale((e * k) / r.k, (e * k) / r.k);
     g.drawImage(r.cv, r.caixa.x * r.k, r.caixa.y * r.k);
-    if (r.imagem) {
-      // O retrato mora num lugar que não deixa ler: entra por cima do disco, no mesmo recorte.
-      const R = (r.raio - 1) * r.k, { naturalWidth: w = 1, naturalHeight: h = 1 } = r.imagem as unknown as HTMLImageElement, s = (2 * R) / Math.min(w, h);
-      g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip();
-      try { g.drawImage(r.imagem, (-w * s) / 2, (-h * s) / 2, w * s, h * s); } catch { /* ainda carregando */ }
-    }
+    if (r.imagem) porRetrato(g, r.imagem, (r.raio - 1) * r.k);
     g.restore();
     return true;
+  }
+
+  /** Refaz as partes de um token. As que já existem servem até as novas chegarem. */
+  function separar(t: SVGGElement, p: Partes, k: number) {
+    if (p.fazendo || performance.now() - p.feitoEm < ENTRE_FOTOS_MS) return;
+    const corpo = t.querySelector(".rv-token-corpo"), seta = t.querySelector(".rv-token-orientacao"), barra = t.querySelector(".rv-token-pv"), raio = t.querySelector<SVGCircleElement>("[data-token-disco]")?.r.baseVal.value ?? 20;
+    if (!corpo) return;
+    p.fazendo = true; p.velho = false;
+    const meia = raio * 1.85, caixa = { x: -meia, y: -meia, l: 2 * meia, a: 2 * meia }, uma = (el: Element | null, aceso = false) => (el ? revelar(svg, [el], caixa, k, () => true, true, aceso) : null);
+    Promise.all([uma(corpo), uma(seta), uma(barra), t.classList.contains("is-incapaz") ? uma(corpo, true) : null]).then(([c, s, b, a]) => {
+      if (!vivo) return;
+      Object.assign(p, { k, meia, raio, corpo: c?.cv ?? null, aceso: a?.cv ?? null, seta: s?.cv ?? null, barra: b?.cv ?? null, imagem: c?.faltou ? corpo.querySelector("image") : null });
+      p.prontas.clear(); aoMudar();
+    }, () => {}).finally(() => { p.fazendo = false; p.feitoEm = performance.now(); });
   }
 
   return {
@@ -295,8 +316,12 @@ export function criarFotografo(svg: SVGSVGElement, aoMudar: () => void) {
           if (!t) tracos.set(camada.els[0], t = traco());
           const serve = t.cv && Math.abs(t.k / k - 1) < 0.01 && contem(t.caixa, naTela);
           if (t.velho || !serve) {
-            const f = FOLGA / c.k, reto = (v: number, o: number) => (Math.floor((o + (v - f) * c.k) * dpr) - o * dpr) / k;
-            pedir(t, camada.els, { x: reto(naTela.x, c.x), y: reto(naTela.y, c.y), l: naTela.l + 2 * f + 1 / k, a: naTela.a + 2 * f + 1 / k }, k, false);
+            // Dois pedaços pedidos juntos cabem no mesmo traço: um não apaga o outro. Nunca passa da tela.
+            const f = FOLGA / c.k, tela = { x: -c.x / c.k, y: -c.y / c.k, l: c.largura / c.k, a: c.altura / c.k }, mesmo = t.cv && Math.abs(t.k / k - 1) < 0.01 && cruza(t.caixa, tela);
+            const x0 = mesmo ? Math.max(tela.x, Math.min(naTela.x, t.caixa.x + f)) : naTela.x, y0 = mesmo ? Math.max(tela.y, Math.min(naTela.y, t.caixa.y + f)) : naTela.y;
+            const x1 = Math.max(naTela.x + naTela.l, mesmo ? Math.min(tela.x + tela.l, t.caixa.x + t.caixa.l - f) : x0), y1 = Math.max(naTela.y + naTela.a, mesmo ? Math.min(tela.y + tela.a, t.caixa.y + t.caixa.a - f) : y0);
+            const reto = (v: number, o: number) => (Math.floor((o + (v - f) * c.k) * dpr) - o * dpr) / k;
+            pedir(t, camada.els, { x: reto(x0, c.x), y: reto(y0, c.y), l: x1 - x0 + 2 * f + 1 / k, a: y1 - y0 + 2 * f + 1 / k }, k, false);
           }
           if (!t.cv || !contem(t.caixa, naTela)) pronta = false;
           if (t.cv) g.drawImage(t.cv, c.x + t.caixa.x * c.k, c.y + t.caixa.y * c.k, (t.cv.width / t.k) * c.k, (t.cv.height / t.k) * c.k);
@@ -305,9 +330,29 @@ export function criarFotografo(svg: SVGSVGElement, aoMudar: () => void) {
       g.restore();
       return pronta;
     },
+    /** O token sozinho, com a seta girada `giro` radianos. Quem saiu do mapa fica com a última imagem. `m` em medidas do mapa. */
+    folha(id: string, k: number, giro: number, barra: boolean, aceso = false): { cv: HTMLCanvasElement; m: number } | null {
+      const t = mundo.querySelector<SVGGElement>(`g.rv-token[data-token-id="${CSS.escape(id)}"]`);
+      let p = folhas.get(id);
+      if (!p) { if (!t) return null; folhas.set(id, p = { velho: true, fazendo: false, feitoEm: 0, k: 0, meia: 0, corpo: null, aceso: null, seta: null, barra: null, imagem: null, raio: 0, prontas: new Map() }); }
+      if (t && (p.velho || Math.abs(p.k / k - 1) > 0.01)) separar(t, p, k);
+      if (!p.corpo) return null;
+      const graus = Math.round(giro * 180 / Math.PI), chave = `${graus}${barra ? "b" : ""}${aceso && p.aceso ? "a" : ""}`;
+      let cv = p.prontas.get(chave);
+      if (!cv) {
+        if (p.prontas.size > 80) p.prontas.clear();
+        const g = novaTela(p.corpo.width, p.corpo.height), c = p.meia * p.k;
+        if (p.seta) { g.save(); g.translate(c, c); g.rotate(graus * Math.PI / 180); g.drawImage(p.seta, -c, -c); g.restore(); }
+        g.drawImage((aceso && p.aceso) || p.corpo, 0, 0);
+        if (p.imagem) { g.save(); g.translate(c, c); porRetrato(g, p.imagem, (p.raio - 1) * p.k); g.restore(); }
+        if (barra && p.barra) g.drawImage(p.barra, 0, 0);
+        p.prontas.set(chave, cv = g.canvas);
+      }
+      return { cv, m: cv.width / 2 / p.k };
+    },
     /** Nada mais usa a foto: devolve a memória. */
-    guardar() { tracos.clear(); retratos.clear(); camadas = null; },
-    parar() { vivo = false; olho.disconnect(); tracos.clear(); retratos.clear(); },
+    guardar() { tracos.clear(); retratos.clear(); folhas.clear(); camadas = null; },
+    parar() { vivo = false; olho.disconnect(); tracos.clear(); retratos.clear(); folhas.clear(); },
   };
 }
 export type Fotografo = ReturnType<typeof criarFotografo>;

@@ -237,13 +237,13 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
 }
 
 /** Uma magia de Reação que dá para usar agora, na faixa de outra pessoa. */
-export interface ReacaoMagica { chave: string; magia: string; nome: string; valor: string; nota: string; mana: number; dado?: boolean; tokenId: string; usar: (forca: number) => void }
+export interface ReacaoMagica { chave: string; magia: string; nome: string; valor: string; nota: string; mana: number; dado?: boolean; /** Quando não é um d10 na mão de quem reage. */ mao?: { tokenId: string; dados: { lados: number; cor: string }[] }; tokenId: string; usar: (forca: number) => void }
 export function LinhaDeReacoes({ texto, itens, ocupada, ficar }: { texto?: string; itens: readonly ReacaoMagica[]; ocupada: boolean; ficar?: () => void }) {
   return (
     <div className="inf rxs" data-testid="magia-reacoes">
       {texto && <Espera>{texto}</Espera>}<Vao />
       {itens.map((i) => (
-        <BotaoDeRolar key={i.chave} className="u opc t" disabled={ocupada} mao={i.dado ? { tokenId: i.tokenId, dados: [{ lados: 10, cor: TESTE }] } : undefined} onRolar={i.usar} data-testid={`magia-${i.chave}`}>
+        <BotaoDeRolar key={i.chave} className="u opc t" disabled={ocupada} mao={i.mao ?? (i.dado ? { tokenId: i.tokenId, dados: [{ lados: 10, cor: TESTE }] } : undefined)} onRolar={i.usar} data-testid={`magia-${i.chave}`}>
           <IconeDaMagia magia={i.magia} tam={18} traco={1.7} />{i.nome}<small className="mnc">{i.mana} Mana</small><em>{i.valor}</em><small>{i.nota}</small>
         </BotaoDeRolar>
       ))}

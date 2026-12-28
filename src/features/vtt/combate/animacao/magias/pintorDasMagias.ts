@@ -19,18 +19,20 @@ export interface NaTelaDasMagias {
   /** Onde o token está desenhado, em metros, sem as poses. */ centro: (id: string) => Pt | null;
   /** Do ponto de onde a pose conta para onde o token está. */ aqui: (id: string, p: Pose) => Pose;
   /** Todos à vista. */ gente: () => readonly Pessoa[];
+  /** Para onde o token olha, em radianos. */ rumo: (id: string) => number;
   /** Tira do traço de cima as barras e os nomes. */ recortar: (g: CanvasRenderingContext2D, onde: Caixa) => void;
   /** Os ataques com esferas que estão no ar. */ esferas: readonly { m: CenaMontada; s: number }[];
 }
-interface Viva { id: string; m: Magia; ini: number; fim: number; golpes: number[]; /** Congelada, para conferir ao lado da prancheta. */ em?: number }
+interface Viva { id: string; m: Magia; ini: number; fim: number; golpes: number[]; avisos: Map<string, number>; /** Congelada, para conferir ao lado da prancheta. */ em?: number }
 
 /** Uma magia que não dura some; a que dura espera o fim dela e sai. */
 const acabou = (v: Viva, t: number) => t > (v.m.dura ?? Infinity) || t > v.fim + v.m.saida;
 export const somar = (a: Pose | undefined, b: Pose): Pose => !a ? b : {
   ...a, dx: a.dx + b.dx, dy: a.dy + b.dy, esc: a.esc * b.esc, tinta: Math.max(a.tinta, b.tinta), anel: Math.max(a.anel, b.anel), tom: a.anel >= b.anel ? a.tom : b.tom,
   rot: (a.rot ?? 0) + (b.rot ?? 0), alt: Math.max(a.alt ?? 0, b.alt ?? 0), semPlacas: a.semPlacas || b.semPlacas, base: a.base ?? b.base, amassa: a.amassa ?? b.amassa, fantasmas: a.fantasmas?.length ? a.fantasmas : b.fantasmas,
+  alfa: Math.min(a.alfa ?? 1, b.alfa ?? 1), alfaDaBarra: Math.min(a.alfaDaBarra ?? 1, b.alfaDaBarra ?? 1), cinza: Math.max(a.cinza ?? 0, b.cinza ?? 0), vira: (a.vira ?? 0) + (b.vira ?? 0),
 };
-const poseDe = (x: Gesto): Pose => ({ dx: x.dx ?? 0, dy: x.dy ?? 0, esc: x.esc ?? 1, tinta: 0, anel: 0, tom: "bom", rot: x.rot, alt: x.alt, semPlacas: x.semPlacas, base: x.base && { x: x.base[0], y: x.base[1] }, amassa: x.amassa, fantasmas: x.fantasmas });
+const poseDe = (x: Gesto): Pose => ({ dx: x.dx ?? 0, dy: x.dy ?? 0, esc: x.esc ?? 1, tinta: 0, anel: 0, tom: "bom", rot: x.rot, alt: x.alt, semPlacas: x.semPlacas, base: x.base && { x: x.base[0], y: x.base[1] }, amassa: x.amassa, fantasmas: x.fantasmas, alfa: x.alfa, alfaDaBarra: x.alfaDaBarra, cinza: x.cinza, vira: x.vira });
 
 export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTMLCanvasElement | null, svg: SVGSVGElement, aoMudar: () => void) {
   const vivas = new Map<string, Viva>(), esferas = criarEsferas(), gc = cima.getContext("2d")!, vidro = document.createElement("canvas"), gv = vidro.getContext("2d")!;
@@ -38,6 +40,8 @@ export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTM
   let ultima: { chave: string } | null = null;
 
   const instante = (v: Viva, agora: number, calmo: boolean) => v.em ?? (calmo ? (v.fim < agora - v.ini + v.m.inicio ? Infinity : v.m.quieto) : agora - v.ini + v.m.inicio);
+  const fotografar = () => (fotografo ??= criarFotografo(svg, () => { ultima = null; aoMudar(); }));
+  const folhaDe = ({ camera, dpr, M }: NaTelaDasMagias): Quadro["folha"] => (id, giro = 0, barra = false, aceso = false) => { const f = fotografar().folha(id, camera.k * dpr, giro, barra, aceso); return f && { cv: f.cv, m: f.m / M }; };
   /** As telas só ocupam memória enquanto há o que mostrar. */
   function guardar() {
     for (const t of [cima, vidro, embaixo()]) if (t?.width) t.width = t.height = 0;
@@ -54,7 +58,7 @@ export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTM
     for (const v of vivas.values()) {
       const t = instante(v, agora, calmo);
       if (!v.m.corpos || !Number.isFinite(t) || (calmo && v.em === undefined && v.m.dura !== undefined)) continue;
-      const S = { t, fim: v.fim, golpes: v.golpes, corpo, lugar: T.centro, gente: T.gente } as unknown as Quadro;
+      const S = { t, fim: v.fim, golpes: v.golpes, avisos: v.avisos, corpo, lugar: T.centro, gente: T.gente, rumo: T.rumo, folha: folhaDe(T) } as unknown as Quadro;
       v.m.corpos(S).forEach((x, id) => { if (T.centro(id)) T.poses.set(id, somar(T.poses.get(id), T.aqui(id, poseDe(x)))); });
     }
     esferas.andar(agora, dt, calmo, corpo, T.esferas);
@@ -67,11 +71,10 @@ export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTM
     const cabe = (c: Caixa) => c.x0 < tela.x1 && c.x1 > tela.x0 && c.y0 < tela.y1 && c.y1 > tela.y0;
     const lista = [...vivas.values()].flatMap((v) => { const t = instante(v, agora, calmo); return Number.isFinite(t) ? [{ v, t, caixa: v.m.caixa({ corpo }) }] : []; }), daVolta = esferas.caixa(T.esferas);
     mexe = !esferas.vazia() && !calmo;
-    for (const { v, t } of lista) if (v.em === undefined && !(calmo ? v.m.dura === undefined && v.fim === Infinity : v.m.parada?.({ t, fim: v.fim, golpes: v.golpes }) && v.m.dura === undefined && v.fim === Infinity)) mexe = true;
+    for (const { v, t } of lista) if (v.em === undefined && !(calmo ? v.m.dura === undefined && v.fim === Infinity : v.m.parada?.({ t, fim: v.fim, golpes: v.golpes, avisos: v.avisos }) && v.m.dura === undefined && v.fim === Infinity)) mexe = true;
     const alturas = [...poses].filter(([, p]) => (p.alt ?? 0) > 0);
     if (!lista.length && !daVolta && !alturas.length) { if (cima.width) guardar(); return null; }
     if (!gb || !baixo) return null;
-    fotografo ??= criarFotografo(svg, () => { ultima = null; aoMudar(); });
     for (const t of [cima, baixo, vidro]) if (t.width !== L || t.height !== A) { t.width = L; t.height = A; if (t === cima) sujaCima = null; else if (t === baixo) sujaChao = null; }
     for (const t of [cima, baixo]) t.parentElement!.style.display = "";
     const metros = (g: CanvasRenderingContext2D) => g.setTransform(K, 0, 0, K, X * dpr, Y * dpr);
@@ -82,12 +85,12 @@ export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTM
     ultima = { chave };
     metros(gc); metros(gb);
 
-    const naFoto = new Map<string, PoseNaFoto>([...poses].map(([id, p]) => [id, { dx: p.dx * M, dy: p.dy * M, esc: p.esc * (1 + 0.1 * (p.alt ?? 0)) }]));
+    const naFoto = new Map<string, PoseNaFoto>([...poses].map(([id, p]) => [id, { dx: p.dx * M, dy: p.dy * M, esc: p.esc * (1 + 0.1 * (p.alt ?? 0)), alfa: p.alfa ?? 1, cinza: p.cinza ?? 0 }]));
     const foto = (onde: Onde, c: Pt, meia: number): Foto | null => {
       const t = onde === "chao" ? baixo : cima, x0 = Math.max(0, Math.floor(X + (c[0] - meia) * k)), y0 = Math.max(0, Math.floor(Y + (c[1] - meia) * k)), x1 = Math.min(largura, Math.ceil(X + (c[0] + meia) * k)), y1 = Math.min(altura, Math.ceil(Y + (c[1] + meia) * k)), l = x1 - x0, a = y1 - y0;
       if (l <= 0 || a <= 0) return null;
       gv.setTransform(dpr, 0, 0, dpr, 0, 0); gv.clearRect(x0, y0, l, a);
-      const pronta = fotografo!.revelar(gv, { x: X, y: Y, k: z, largura, altura }, dpr, { x: x0, y: y0, l, a }, t, naFoto);
+      const pronta = fotografar().revelar(gv, { x: X, y: Y, k: z, largura, altura }, dpr, { x: x0, y: y0, l, a }, t, naFoto);
       if (!pronta) return null;
       gv.setTransform(1, 0, 0, 1, 0, 0);
       gv.drawImage(t, x0 * dpr, y0 * dpr, l * dpr, a * dpr, x0 * dpr, y0 * dpr, l * dpr, a * dpr);
@@ -104,7 +107,7 @@ export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTM
       if (!cabe(c)) continue;
       caixa = caixa ? unir(caixa, c) : c;
       gc.save(); gb.save();
-      v.m.pinta({ t, fim: v.fim, golpes: v.golpes, px: 1 / k, K, chao: gb, cima: gc, corpo, lugar: T.centro, gente: T.gente, foto });
+      v.m.pinta({ t, fim: v.fim, golpes: v.golpes, avisos: v.avisos, rumo: T.rumo, folha: folhaDe(T), px: 1 / k, K, chao: gb, cima: gc, corpo, lugar: T.centro, gente: T.gente, foto });
       gc.restore(); gb.restore();
     }
     if (daVolta && cabe(daVolta)) { gc.save(); esferas.pinta({ g: gc, t: agora, K, u: 1 / k, calmo, corpo, foto: (c, meia) => foto("cima", c, meia) }, T.esferas); gc.restore(); }
@@ -116,13 +119,15 @@ export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTM
   return {
     mover, pintar, tela: gc, guardar,
     /** `golpes` antigos: o efeito já tinha perdido Durabilidade quando a cena abriu. */
-    por(id: string, m: Magia, agora: number, pronta = false, golpeada = false) { vivas.set(id, { id, m, ini: agora - (pronta ? m.pronta - m.inicio : 0), fim: Infinity, golpes: golpeada ? [-1e6] : [] }); },
+    por(id: string, m: Magia, agora: number, pronta = false, golpeada = false) { vivas.set(id, { id, m, ini: agora - (pronta ? m.pronta - m.inicio : 0), fim: Infinity, golpes: golpeada ? [-1e6] : [], avisos: new Map() }); },
     /** O efeito acabou: a magia sai como na prancheta. */
     acabar(id: string, agora: number) { const v = vivas.get(id); if (v && v.fim === Infinity) v.fim = Math.max(agora - v.ini + v.m.inicio, v.m.pronta); },
     golpear(id: string, agora: number) { const v = vivas.get(id); v?.golpes.push(agora - v.ini + v.m.inicio); },
+    /** `antigo`: já tinha acontecido quando a cena abriu. */
+    avisar(id: string, chave: string, agora: number, antigo = false) { const v = vivas.get(id); v?.avisos.set(chave, antigo ? -1e6 : agora - v.ini + v.m.inicio); },
     tirar(id: string) { return vivas.delete(id); },
     /** Congela uma magia num instante da prancheta. */
-    mostrar(id: string, m: Magia, t: number, fim = Infinity, golpes: number[] = []) { vivas.clear(); vivas.set(id, { id, m, ini: 0, fim, golpes, em: t }); },
+    mostrar(id: string, m: Magia, t: number, fim = Infinity, golpes: number[] = [], avisos: readonly (readonly [string, number])[] = []) { vivas.clear(); vivas.set(id, { id, m, ini: 0, fim, golpes, avisos: new Map(avisos), em: t }); },
     orbitas: (l: readonly Orbita[]) => esferas.por(l), esferasDe: esferas,
     tem: () => vivas.size > 0 || !esferas.vazia(),
     /** Precisa de outro quadro. */ mexe: () => mexe,

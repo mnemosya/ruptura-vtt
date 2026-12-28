@@ -32,7 +32,7 @@ import { planejarCaminho } from "./combate/caminho";
 import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
 import type { PintorDoCombate } from "./combate/animacao/pintorDoCombate";
 import { type NoMapa, raioDoDesenho } from "./combate/animacao/roteiro";
-import { type EstadoTrilha, type FormaDeMover, custoDeMover, saldoDePa } from "./combate/modelo";
+import { type EstadoTrilha, type FormaDeMover, custoDeMover, paDaProximaAcao } from "./combate/modelo";
 import { ehBarreira, linhasDaBarreira } from "./combate/efeitos";
 import { BARREIRA } from "./combate/magias";
 import type { ParedeCena } from "./dominio/paredes";
@@ -7664,7 +7664,7 @@ export function VttClient({
     const p = trilha && trilha.modo !== "tregua" ? trilha.participantes.find((x) => x.id === id) : null;
     if (!p) return null;
     const c = custoDeMover(p, metros);
-    return { ...c, id, falta: c.pa > saldoDePa(trilha!, p) };
+    return { ...c, id, falta: c.pa > paDaProximaAcao(trilha!, p) };
   }, [trilha]);
 
   // ── Undo/redo ──────────────────────────────────────────────────

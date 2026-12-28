@@ -42,7 +42,7 @@ export function AjustesDaRolagem({ arsenal, aj, atributo, pericia, semAtributo, 
 }
 export const Conta = ({ parcelas }: { parcelas: readonly Parcela[] }) => <span className="fm"><span> <b>1d10</b></span>{parcelas.map((x, i) => <span key={i}>{x.nome} <b>{sinal(x.valor)}</b></span>)}</span>;
 /** Só quem joga sabe se vale neste teste. */
-export const Chaves = ({ chaves, aj, onMudar }: { chaves: readonly Chave[]; aj: Ajuste; onMudar: (a: Ajuste) => void }) => chaves.map((c) => {
+export const Chaves = <A extends { chaves?: string[] }>({ chaves, aj, onMudar }: { chaves: readonly Chave[]; aj: A; onMudar: (a: A) => void }) => chaves.map((c) => {
   const on = !!aj.chaves?.includes(c.id);
   return <Interruptor key={c.id} icone={<Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />} nome={c.nome} valor={sinal(c.parcela.valor)} on={on} testid={`combate-chave-${c.id}`} onClick={() => onMudar({ ...aj, chaves: on ? aj.chaves!.filter((x) => x !== c.id) : [...(aj.chaves ?? []).filter((x) => !(c.id.startsWith("enlace:") && x.startsWith("enlace:"))), c.id] })} />;
 });

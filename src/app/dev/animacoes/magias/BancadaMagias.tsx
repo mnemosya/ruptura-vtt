@@ -8,11 +8,14 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Magia, Pessoa, Pt, Reta } from "@/features/vtt/combate/animacao/magias/base";
+import { faixa, type Magia, mix, type Pessoa, type Pt, type Reta, rumoDe, vai } from "@/features/vtt/combate/animacao/magias/base";
 import { esporos } from "@/features/vtt/combate/animacao/magias/biotica";
 import { enterrada, estase, giratoria, troca } from "@/features/vtt/combate/animacao/magias/cinetica";
 import { crioforma, encostar, type FormaDoGelo, saturacao } from "@/features/vtt/combate/animacao/magias/energetica";
+import { fantasma, hesitacao, muralha, muralhaUsada, tunel, VOLTA } from "@/features/vtt/combate/animacao/magias/cognitiva";
 import { barreira, estilhacar } from "@/features/vtt/combate/animacao/magias/material";
+import { enlace, isolar, marcador, pacote, ruidoso, ultimoCiclo } from "@/features/vtt/combate/animacao/magias/sinaptica";
+import { resistida } from "@/features/vtt/combate/animacao/magias/vertentes";
 import type { CenaDeAtaque } from "@/features/vtt/combate/animacao/motor";
 import { ROTULOS, RT } from "@/features/vtt/combate/animacao/motor";
 import type { PintorDoCombate } from "@/features/vtt/combate/animacao/pintorDoCombate";
@@ -29,9 +32,27 @@ const PAREDES: Reta[] = [[1, 1, 41, 1], [41, 1, 41, 24], [41, 24, 1, 24], [1, 24
 const p = (id: string, x: number, y: number): Pessoa => ({ id, em: [x, y], raio: RT });
 const KE = p("KE", 18.5, 12.3), VI = p("VI", 25, 11.6), BA = p("BA", 25.5, 12.466);
 
-interface Cena { gente: Pessoa[]; c: Pt; magia?: Magia; fim?: number; golpes?: number[]; /** Fim da volta. */ T: number; rajada?: "ignea" | "gelida" | "eletrica"; /** Quantas em órbita e quantas vão. */ esferas?: [number, number] }
+interface Cena { gente: (Pessoa & { /** Graus. */ g?: number })[]; avisos?: [string, number][]; /** Magias que tocam depois da primeira. */ depois?: [number, Magia][]; c: Pt; magia?: Magia; fim?: number; golpes?: number[]; /** Fim da volta. */ T: number; rajada?: "ignea" | "gelida" | "eletrica"; /** Quantas em órbita e quantas vão. */ esferas?: [number, number] }
 const gelo = (forma: FormaDoGelo, C: Pt): Cena => { const ke = p("KE", 19.5, 12.6), e = forma === "degraus" ? encostar(C, PAREDES) : null; return { gente: [ke, p("VI", 21, 8.5)], c: [21, 11.2], magia: crioforma({ de: ke, forma, centro: e?.centro ?? C, giro: e?.giro ?? 0 }), golpes: [5.5], fim: 6.3, T: 8 }; };
-const CENAS: Record<string, () => Cena> = {
+const g = (q: Pessoa, graus: number) => ({ ...q, g: graus }), graus = (a: Pt, b: Pt) => rumoDe(a, b) * 180 / Math.PI;
+/** `t`: o instante pedido, para quem anda durante a cena; `null` ao tocar. */
+const CENAS: Record<string, (t: number | null) => Cena> = {
+  fantasma: () => { const ke = p("KE", 18.2, 12.5), ba = p("BA", 23.6, 12.4); return { gente: [p("MV", 17, 13.6), g(p("CA", 25.5, 13.4), 180), ke, g(ba, 180)], c: [21.6, 12.5], magia: fantasma({ de: ke, alvo: ba }), T: 6.5 }; },
+  hesitacao: () => { const ke = p("KE", 18.4, 11.6), ve = p("VE", 21.9, 12.9), ba = p("BA", 26, 12.35); return { gente: [g(ke, graus(ke.em, ba.em)), g(ve, graus(ve.em, ba.em)), g(p("CA", 28.5, 11.35), 176), g(ba, graus(ba.em, ve.em))], c: [23, 12.5], magia: hesitacao({ de: ke, alvo: ba }), T: 7 }; },
+  tunel: (t) => {
+    const ke = p("KE", 17, 12.6), ba = p("BA", 22, 12.5), u = vai(faixa(t ?? 0, 2.9, 4.5)), w = vai(faixa(t ?? 0, 2.6, 4.4)), a = Math.sin(faixa(t ?? 0, 4.9, 5.4) * Math.PI);
+    const mv = p("MV", mix(19.2, 21.1, w) + 0.5 * a, mix(14, 13.5, w) - 0.45 * a);
+    return { gente: [ke, g(p("CA", 23.3, 11.4), 160), g(mv, graus(mv.em, ba.em)), g(p("VE", mix(26.4, 25.6, u), mix(11.7, 13.7, u)), 180), g(ba, 200)], c: [22, 12.6], magia: tunel({ de: ke, alvo: ba, foco: "VE" }), avisos: [[`${VOLTA}MV`, 4.95]], fim: 6.4, T: 8 };
+  },
+  muralha: () => { const ke = p("KE", 18.5, 12.99), mv = p("MV", 21, 13.856), ca = p("CA", 26, 12.124); return { gente: [ke, p("VE", 21, 12.124), mv, g(ca, graus(ca.em, mv.em))], c: [22.2, 12.8], magia: muralha({ de: ke, alvo: mv }), depois: [[2.9, muralhaUsada({ de: ca, alvo: mv })]], T: 7 }; },
+  ruido: (t) => { const ke = p("KE", 15.2, 12.6), u = vai(faixa(t ?? 0, 2.1, 6.2)); return { gente: [ke, g(p("VI", 21.7, 13.6), 205), g(p("BA", mix(26.7, 20.8, u), mix(11.8, 12.4, u)), 174)], c: [21.5, 12.5], magia: ruidoso({ de: ke, centro: [23, 12.5], raio: 5, pol: null }), fim: 6.6, T: 8 }; },
+  isolar: (t) => { const ke = p("KE", 15.6, 12.8), mq = p("MQ", 23.6, 12.3), a = t ?? 0; return { gente: [ke, g(p("BA", 27.5, 13.4), 200), g(mq, 172 + 26 * Math.sin(a * 1.1) + 9 * Math.sin(a * 2.3 + 1))], c: [21.5, 12.5], magia: isolar({ de: ke, alvo: mq, fontes: [[26.3, 10.95], [21.3, 14.05]] }), fim: 6.6, T: 8 }; },
+  pacote: () => { const ke = p("KE", 17.8, 13), ve = p("VE", 22.3, 11.9), mq = p("MQ", 25.4, 12.5); return { gente: [g(ke, graus(ke.em, mq.em)), ve, g(p("CA", 27.1, 11.7), 180), g(p("BA", 24, 13.7), 180), g(mq, graus(mq.em, ve.em))], c: [22.4, 12.6], magia: pacote({ de: ke, alvo: mq }), T: 7 }; },
+  "ultimo-ciclo": (t) => { const ke = p("KE", 17.8, 13.1), uc = p("UC", 23.3, 12.3), ba = p("BA", 26.5, 11.9); return { gente: [g(ke, graus(ke.em, uc.em)), g(ba, graus(ba.em, uc.em)), g(p("CA", 26.9, 13.5), 180), g(uc, mix(0, graus(uc.em, ba.em), vai(faixa(t ?? 0, 3.1, 3.45))))], c: [22.5, 12.6], magia: ultimoCiclo({ de: ke, alvo: uc }), fim: 4.35, T: 8 }; },
+  enlace: () => { const ke = p("KE", 19.2, 12.6), ve = p("VE", 23.4, 8.4), mv = p("MV", 21.2, 16.8); return { gente: [ke, g(ve, 90), g(mv, -60), g(p("BA", 26, 12.12), 180)], c: [22.6, 12.6], magia: enlace({ de: ke, gente: [ke, ve, mv] }), depois: [[2.45, marcador({ quem: "KE", gente: [ke, ve, mv], em: [26, 12.12], alvo: p("BA", 26, 12.12), giro: Math.PI })], [5, marcador({ quem: "MV", gente: [ke, ve, mv], em: [19.5, 18.19], alvo: null, giro: 0 })]], T: 7 }; },
+  "enlace-marca": (t) => { const ke = p("KE", 19.2, 12.6), ve = p("VE", 23.4, 8.4), mv = p("MV", 21.2, 16.8), u = vai(faixa(t ?? 0, 3.5, 4.6)); return { gente: [ke, g(ve, 90), g(mv, -60), g(p("BA", mix(26, 29.5, u), mix(12.12, 12.99, u)), 180)], c: [22.6, 12.6], magia: marcador({ quem: "KE", gente: [ke, ve, mv], em: [26, 12.12], alvo: p("BA", 26, 12.12), giro: Math.PI }), fim: 6.5, T: 7 }; },
+  "sinaptica-resistiu": () => ({ gente: [KE, VI, BA], c: [22.5, 12.2], magia: resistida({ de: KE, alvo: VI, vertente: "sinaptica" }), T: 3 }),
+  "cognitiva-resistiu": () => ({ gente: [KE, VI, BA], c: [22.5, 12.2], magia: resistida({ de: KE, alvo: VI, vertente: "cognitiva" }), T: 3 }),
   ignea: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], rajada: "ignea", T: 5 }),
   gelida: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], rajada: "gelida", T: 5 }),
   eletrica: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], rajada: "eletrica", T: 3 }),
@@ -53,8 +74,8 @@ const CENAS: Record<string, () => Cena> = {
   esferas: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], esferas: [5, 2], T: 6 }),
 };
 
-const token = ({ id, em }: Pessoa): TokenApresentacao => ({
-  id, nome: id, sigla: id, lado: id === "KE" || id === "MV" || id === "VE" ? "pj" : "pn", vertente: "energetica", tamanho: "medio", pos: deMetros({ x: em[0], y: em[1] }), offset: { q: 0, r: 0 }, orientacao: 0, direcao: 0,
+const token = ({ id, em, g: olha = 0 }: Cena["gente"][number]): TokenApresentacao => ({
+  id, nome: id, sigla: id, lado: id === "KE" || id === "MV" || id === "VE" ? "pj" : "pn", vertente: "energetica", tamanho: "medio", pos: deMetros({ x: em[0], y: em[1] }), offset: { q: 0, r: 0 }, orientacao: 0, direcao: -olha / 60,
   pegadaPersonalizada: null, retrato: null, retratoImageId: null, origemRetrato: "nenhum", pv: 14, pvMax: 20, pe: null, peMax: null, mana: null, manaMax: null,
   condicoes: [], visivel: true, bloqueado: false, characterId: null, pvPublico: true, pePublico: false, manaPublica: true, podeControlar: true, revision: 1, estilo: null,
 } as unknown as TokenApresentacao);
@@ -72,7 +93,7 @@ export function BancadaMagias({ inicial }: { inicial: Record<string, string | un
   const [q, setQ] = useState<Pedido>({ cena: inicial.cena && inicial.cena in CENAS ? inicial.cena : "estase", t: inicial.t === undefined ? null : Number(inicial.t), k: Number(inicial.k ?? 44), c: inicial.x ? [Number(inicial.x), Number(inicial.y)] : null });
   const [vez, setVez] = useState(0), [camera, setCamera] = useState({ zoom: 1, x: 0, y: 0 });
   const raiz = useRef<HTMLDivElement>(null), palco = useRef<HTMLDivElement>(null), pintor = useRef<PintorDoCombate | null>(null);
-  const x = useMemo(() => CENAS[q.cena](), [q.cena]), [cx, cy] = q.c ?? x.c;
+  const x = useMemo(() => CENAS[q.cena](q.t), [q.cena, q.t]), [cx, cy] = q.c ?? x.c;
   const mapa = useMemo(() => ({ nome: "Bancada das magias", largura: 44, altura: 29, tokens: x.gente.map(token), objetos: [] }) as unknown as CenaMapa, [x]);
 
   useLayoutEffect(() => {
@@ -95,7 +116,9 @@ export function BancadaMagias({ inicial }: { inicial: Record<string, string | un
     if (q.t === null) d.limpar();
     const orbita = (n: number, presas: { cena: string; alvos: { id: string; q: number }[] }[]) => d.porEsferas([{ id: "o", de: "KE", raio: RT, n, presas }], noPalco());
     if (q.t !== null) {
-      if (x.magia) d.mostrarMagia(x.magia, q.t, noPalco(), x.fim, x.golpes?.filter((g) => g <= q.t!));
+      // As telas das magias em cadeia contam no mesmo relógio da prancheta.
+      const agora = x.depois?.filter(([em]) => em <= q.t!).at(-1)?.[1] ?? x.magia;
+      if (agora) d.mostrarMagia(agora, agora === x.magia ? q.t : agora.inicio + q.t - x.depois!.find(([, m]) => m === agora)![0], noPalco(), x.fim, x.golpes?.filter((g) => g <= q.t!), x.avisos?.filter(([, em]) => em <= q.t!));
       else if (x.rajada) d.mostrar(ataque(q.cena, x, "a"), q.t, noPalco());
       return;
     }
@@ -104,6 +127,8 @@ export function BancadaMagias({ inicial }: { inicial: Record<string, string | un
       const { inicio } = x.magia;
       d.porMagia("m", x.magia, noPalco());
       x.golpes?.forEach((g) => em(g - inicio, () => d.golpearMagia("m")));
+      x.avisos?.forEach(([a, s]) => em(s - inicio, () => d.avisarMagia("m", a)));
+      x.depois?.forEach(([s, m], i) => em(s - inicio, () => d.porMagia(`d${i}`, m, noPalco())));
       if (x.fim) em(x.fim - inicio, () => d.acabarMagia("m"));
     } else if (x.rajada) d.tocar(ataque(q.cena, x, `a${vez}`), noPalco());
     else if (x.esferas) {

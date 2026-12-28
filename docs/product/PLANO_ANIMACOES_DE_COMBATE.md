@@ -185,13 +185,44 @@ Para rever: `/dev/animacoes/magias` tem todas as cenas, e `SO=magias npm run che
 
 Capacidades 18 e parte da 16. O estudo punha a 14 aqui, mas só o Laplace e a linha Marionete e Comando usam a posição dos olhos; ela foi para a fase 9.
 
-- [ ] Ataque Fantasma, Túnel Atencional, Enlace e Muralha Mental: só desenho.
-- [ ] Hesitação e Pacote ligados à ação que está na faixa aberta, com o −2 e o +1 PA entrando na conta.
-- [ ] Ruído com o −2 e Isolar com o bloqueio.
-- [ ] Último Ciclo com a ação extra.
+- [x] Ataque Fantasma, Túnel Atencional, Enlace e Muralha Mental: só desenho.
+- [x] Hesitação e Pacote ligados à ação que está na faixa aberta, com o −2 e o +1 PA entrando na conta.
+- [x] Ruído com o −2 e Isolar com o bloqueio.
+- [x] Último Ciclo com a ação extra.
 - [ ] O que essas magias fazem em máquinas espera a fase 9.
 
 **Pronto quando:** as nove tocam, e as cinco consequências mudam a conta sem ninguém digitar.
+
+### O que ficou decidido no caminho
+
+**A regra das cinco**, pelo texto do Notion de 28/12/2026. O texto em azul, que é proposta, não entrou.
+- **Hesitação** (3 Mana, Reação, 12 m). Um botão na faixa do ataque ou do teste de quem está do outro lado. Quem age testa Vontade na mesma hora; em falha, −2 na conta. O livro diz "antes do teste"; na mesa o dado já está à vista, como a autora aceitou em 27/12/2026.
+- **Pacote** (3 Mana, Reação, 20 m). Só em ação ligada a um sistema: arma de fogo ou de energia e Usar Perícia. Teste de Tecnomagia; em sucesso, a ação custa 1 PA a mais. Sem esse PA, ela falha e gasta o que já custava, com a munição. Empate é de quem reage.
+- **Ruído** (raio de 5 m). −2 em Percepção e Lógica para quem observa a área por sensores. A mesa não sabe quem usa sensor: enquanto há Ruído na cena, esses testes mostram a chave "Depende de sensor na área do Ruído", que quem testa liga.
+- **Isolar** (3 rodadas). O alvo não manda nem recebe sinais: as ações dele na Trama, e nele pela Trama, são recusadas, e o +1 do Assistente e do Enlace não chega a ele. A sessão que já estava aberta continua, porque nada corta a conexão sozinho.
+- **Último Ciclo** (Reação). Uma última ação de até 2 PA, sem gastar PA. Depois dela, o mapa mostra a etiqueta "Inativa"; quem tira a máquina do combate é o narrador.
+
+**Reações na faixa**
+- Valem até o dano sair e só contra o outro lado. Não entram contra uma magia de outra pessoa.
+- O teste sai junto com o clique, à vista de todos. Cada Reação tem o próprio Desfazer; cancelar a ação desfaz todas.
+- Não dependem da tela do narrador.
+
+**Escolhas novas**
+- **Túnel Atencional:** o foco se escolhe ao conjurar, "Outra coisa" ou alguém à vista. Ficam inteiros o alvo, o foco, quem conjurou e quem atacar o alvo; os outros esmaecem.
+- **Enlace:** quem participa põe o próprio marcador com um clique no mapa, em alguém ou num ponto. Ele não acompanha o alvo. O marcador de um PN só aparece para o narrador.
+
+**Fica para a fase 9,** com o token de máquina: 0 PD e Inativa como estado, uma vez por cena no Último Ciclo, CD de um sistema sem operador no Pacote, e sinais no mapa para aparelhos que a Sonda não achou no Isolar.
+
+Para rever: a bancada `/dev/animacoes/magias` tem as nove. Na mesa de teste, `SO=magias` toca as cenas, `SO=reacoes` usa Hesitação e Pacote num ataque, `SO=consequencias` joga o Ruído, o Isolar, o Pacote sem PA e o Último Ciclo, `SO=escolhas` confere o foco e o marcador, e `SO=fluidez CASO=ruido,tunel` mede os quadros.
+
+**Arquivos desta fase.** Em `src/features/vtt`:
+- Novos: `acoes/reacaoServidor.ts`, `combate/ReacoesNaAcao.tsx` e `combate/animacao/magias/{vertentes,cognitiva,sinaptica}.ts`.
+- Servidor: `acoes/{conjuracaoActions,magiaServidor,provaActions,tramaActions,trocaActions}.ts` e, só o marcador do Enlace, `acoes/combateActions.ts`.
+- Regra e estado: `combate/{conjuracao,efeitos,magias,magias2,noAtaque,prova,troca,useConjuracao,useProva,useTroca}.ts` e, só o Último Ciclo, `combate/modelo.ts`.
+- Tela: `combate/{EscolhasDaMagia,FaixaDaMagia,FaixaDaProva,FaixaDaTroca,Teste}.tsx` e trechos de `combate/{BarraDoTurno,CartaoDeAcao,MesaDeCombate}.tsx`, `combate/combate.css` e `VttClient.tsx`.
+- Desenho: `combate/animacao/{AnimacoesDeCombate.tsx,fotoDoMapa.ts,motor.ts,pintorDoCombate.ts,roteiro.ts}` e `combate/animacao/magias/{base,cinetica,pintorDasMagias,roteiroDasMagias}.ts`.
+
+Fora dali: `src/app/dev/animacoes/magias/BancadaMagias.tsx`, `tests/e2e/check-vtt-animacoes.ts`, `tests/unit/test-vtt-combate-{sinaptica-cognitiva,magias-no-mapa}.ts` e `test:combate` no `package.json`.
 
 ## Fase 6. Catálogo do Arsenal 1.5
 

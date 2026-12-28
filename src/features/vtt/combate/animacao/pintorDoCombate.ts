@@ -22,7 +22,7 @@ import { caixaDaCena, deixaNoChao, pintarCena, pintarChao, type Vista } from "./
 type P = { x: number; y: number };
 interface Caixa { x: number; y: number; l: number; a: number }
 /** Uma barra, um selo ou o nome de um token, a partir do centro dele: o traço passa por baixo. */
-interface Placa extends Caixa { token: string; nome: { texto: string; fonte: string; espaco: string; x: number; y: number } | null }
+interface Placa extends Caixa { token: string; /** De PV ou de PE. */ barra: boolean; nome: { texto: string; fonte: string; espaco: string; x: number; y: number } | null }
 
 /** O que o mapa deixa ver, lido a cada quadro. */
 export interface NoMapaAgora {
@@ -108,12 +108,31 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
       if (pose?.semPlacas) semPlacas.add(id); else semPlacas.delete(id);
       t.querySelectorAll<SVGElement>(POR_CIMA).forEach((el) => { el.style.visibility = pose?.semPlacas ? "hidden" : ""; });
     }
+    if (t) porPartes(id, t, pose);
     if (t && avatar && corpo) porFantasmas(t, avatar, corpo, pose?.fantasmas ?? []);
     // Os anéis e símbolos por cima do mapa vão junto com o corpo.
     const k = M * (camera?.k ?? 1);
     if (pose?.base) { const l = palco.lugarDe?.(id); if (l) { const q = t && centroDe(t); if (q) pose = { ...pose, dx: q.x / M + pose.dx - l.x, dy: q.y / M + pose.dy - l.y }; } }
     palco.el?.querySelectorAll<HTMLElement>(`[data-corpo-de="${CSS.escape(id)}"]`).forEach((el) => { el.style.translate = pose ? `${(pose.dx * k).toFixed(2)}px ${(pose.dy * k).toFixed(2)}px` : ""; });
   }
+  /** Quem está meio apagado, sem cor ou com a seta fora do lugar. */
+  const mexidos = new Set<string>();
+  function porPartes(id: string, t: Element, pose: Pose | null) {
+    const alfa = pose?.alfa ?? 1, daBarra = pose?.alfaDaBarra ?? 1, cinza = pose?.cinza ?? 0, vira = pose?.vira ?? 0, mexe = alfa < 0.999 || daBarra < 0.999 || cinza > 0.001 || Math.abs(vira) > 1e-4;
+    if (!mexe && !mexidos.has(id)) return;
+    if (mexe) mexidos.add(id); else mexidos.delete(id);
+    for (const el of t.querySelectorAll<SVGElement>(".rv-token-avatar > :is(.rv-token-corpo, .rv-token-orientacao, .rv-token-halo-frontal, .rv-token-pv, .rv-token-pe, ellipse)")) {
+      // Com o corpo desenhado pela magia, a sombra dele continua no chão.
+      const chao = el.tagName === "ellipse", a = el.matches(".rv-token-pv, .rv-token-pe") ? daBarra : chao && alfa === 0 ? 1 : alfa;
+      el.setAttribute("data-gesto", a < 0.999 || cinza > 0.001 ? "sim" : "");
+      el.style.opacity = a < 0.999 ? (a * (chao ? 0.6 : 1)).toFixed(3) : "";
+      // A seta e a barra ficam fora do retrato e guardam a cor.
+      el.style.filter = cinza > 0.001 && el.matches(".rv-token-corpo") ? `grayscale(${cinza.toFixed(3)})` : "";
+      if (el.matches(".rv-token-orientacao, .rv-token-halo-frontal")) { if (Math.abs(vira) > 1e-4) el.setAttribute("transform", `rotate(${(vira * 180 / Math.PI).toFixed(2)})`); else el.removeAttribute("transform"); }
+    }
+  }
+  /** Para onde o token olha: a farpa da frente aponta. */
+  const rumoDe = (id: string): number => { const m = /^M(\S+) (\S+)/.exec(noToken(id)?.querySelector(".rv-token-orientacao")?.getAttribute("d") ?? ""); return m ? Math.atan2(Number(m[2]), Number(m[1])) : 0; };
   /** As cópias do corpo, por baixo dele: o Atordoamento que o dobra e os ecos do Empurrão. */
   function porFantasmas(t: Element, avatar: Element, corpo: Element, lista: NonNullable<Pose["fantasmas"]>) {
     const ja = [...t.querySelectorAll(".rv-token-fantasma")];
@@ -246,7 +265,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
         const b = el.getBBox(), o = passo(el), estilo = el instanceof SVGTextElement ? getComputedStyle(el) : null;
         if (!b.width || (estilo && Number(estilo.opacity) < 0.1)) continue;
         lista.push({
-          token: t.dataset.tokenId!, x: o.x + b.x, y: o.y + b.y, l: b.width, a: b.height,
+          token: t.dataset.tokenId!, barra: el.matches(".rv-token-pv, .rv-token-pe"), x: o.x + b.x, y: o.y + b.y, l: b.width, a: b.height,
           nome: estilo && { texto: el.textContent ?? "", fonte: `${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`, espaco: estilo.letterSpacing, x: Number(el.getAttribute("x")), y: Number(el.getAttribute("y")) },
         });
       }
@@ -266,7 +285,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     g.fillStyle = g.strokeStyle = "#000";
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round"; g.lineWidth = 3;
     for (const c of lista) {
-      if (poses.get(c.token)?.semPlacas) continue;
+      if (poses.get(c.token)?.semPlacas || (c.barra && poses.get(c.token)?.alfaDaBarra === 0)) continue;
       if (!lugares.has(c.token)) { const t = noToken(c.token), p = poses.get(c.token), q = t && centroDe(t); lugares.set(c.token, q && { x: q.x + (p?.dx ?? 0) * M, y: q.y + (p?.dy ?? 0) * M }); }
       const o = lugares.get(c.token);
       if (!o) continue;
@@ -372,7 +391,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     }
     for (const { id, em } of presos.values()) if (!poses.has(id)) poses.set(id, aqui(id, { dx: 0, dy: 0, esc: 1, tinta: 0, anel: 0, tom: "bom", base: em }));
     const centro = (id: string): Pt | null => { const t = noToken(id), q = t && centroDe(t); return q && [q.x / M, q.y / M]; };
-    const daMagia = { camera, dpr, agora: performance.now() / 1000, M, calmo: calmo.matches, poses, centro, aqui, recortar: (cv: CanvasRenderingContext2D, onde: Parameters<typeof placasNaMagia>[0]) => recortar(cv, placasNaMagia(onde), poses, camera!), gente: () => palco.gente?.() ?? [], esferas: golpes.flatMap(({ m, em }) => (m.arma === "esfera" ? [{ m, s: em }] : [])) };
+    const daMagia = { camera, dpr, agora: performance.now() / 1000, M, calmo: calmo.matches, poses, centro, aqui, rumo: rumoDe, recortar: (cv: CanvasRenderingContext2D, onde: Parameters<typeof placasNaMagia>[0]) => recortar(cv, placasNaMagia(onde), poses, camera!), gente: () => palco.gente?.() ?? [], esferas: golpes.flatMap(({ m, em }) => (m.arma === "esfera" ? [{ m, s: em }] : [])) };
     magias.mover(daMagia);
     const tocada = magias.pintar(daMagia);
     if (tocada && (visto.vista || visto.recorte)) {
@@ -464,13 +483,15 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     porMagia(id: string, m: Magia, p: Palco, pronta = false, golpeada = false) { palco = { ...palco, ...p }; medirPalco(); magias.por(id, m, performance.now() / 1000, pronta, golpeada); acordar(); },
     /** O efeito acabou: sai como na prancheta. */
     acabarMagia(id: string) { magias.acabar(id, performance.now() / 1000); acordar(); },
+    /** Algo aconteceu a esta magia; `antigo`, antes de a cena abrir. */
+    avisarMagia(id: string, chave: string, antigo = false) { magias.avisar(id, chave, performance.now() / 1000, antigo); acordar(); },
     /** Perdeu Durabilidade. */
     golpearMagia(id: string) { magias.golpear(id, performance.now() / 1000); acordar(); },
     /** Cancelada ou desfeita: some na hora. */
     tirarMagia(id: string) { if (magias.tirar(id)) acordar(); },
     porEsferas(l: readonly Orbita[], p: Palco) { if (!l.length && !magias.tem()) return; palco = { ...palco, ...p }; magias.orbitas(l); acordar(); },
     /** Uma magia congelada no instante `t` da prancheta dela. */
-    mostrarMagia(m: Magia, t: number, p: Palco, fim?: number, golpes?: number[]) { parada = null; palco = p; medirPalco(); magias.mostrar("parada", m, t, fim, golpes); acordar(); },
+    mostrarMagia(m: Magia, t: number, p: Palco, fim?: number, golpes?: number[], avisos?: readonly (readonly [string, number])[]) { parada = null; palco = p; medirPalco(); magias.mostrar("parada", m, t, fim, golpes, avisos); acordar(); },
     /** Sai da tela; se o ataque acontecer de novo, prende de novo. */
     tirar(id: string) {
       const tinha = [...presos.keys()].filter((k) => k.startsWith(`${id}:`));

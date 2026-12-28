@@ -51,6 +51,8 @@
 .cbt .seg .u[aria-pressed="true"] { z-index: 1; border-color: #00d4ff; background: #05212b; color: #eaf6ff; }
 .cbt .seg .u:focus-visible { z-index: 2; }
 .cbt .ctz .seg .u { flex: 1 1 0; min-width: 0; padding-inline: 4px; justify-content: center; }
+.cbt .ctz .seg.ln { flex-wrap: wrap; gap: 4px; }
+.cbt .ctz .seg.ln .u { flex: 1 1 auto; margin-left: 0; padding-inline: 10px; }
 .cbt .swv { display: inline-flex; align-items: center; gap: 9px; height: 32px; padding: 0 4px; color: #b8d8e8; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
 .cbt .swv i { position: relative; flex: 0 0 auto; width: 34px; height: 19px; background: rgba(255, 255, 255, .12); transition: background .14s; }
 .cbt .swv i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px; background: #7f95b3; transition: transform .14s, background .14s; }
@@ -611,6 +613,9 @@
 .cbt .inf { display: flex; align-items: center; gap: 10px; min-height: 74px; padding: 0 14px 0 24px; box-shadow: inset 0 1px 0 #17384a; background: rgba(3, 13, 20, .45) }
 .cbt .inf.p { min-height: 52px; justify-content: center; padding: 0 14px }
 .cbt .inf .vao { flex: 1 }
+.cbt .inf.rna { justify-content: flex-start; gap: 10px; padding: 0 14px 0 24px; color: #7cc4ff }
+.cbt .inf.rna b { font: 600 13px/1 var(--font-corpo), sans-serif; color: #eaf6ff }
+.cbt .inf.rna small { font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
 /* Escolhas à vista: a região e a defesa de cada alvo. */
 .cbt .fl small.armx { display: flex; min-width: 0 }
 .cbt .fl small.armx i { font-style: normal; overflow: hidden; text-overflow: ellipsis }

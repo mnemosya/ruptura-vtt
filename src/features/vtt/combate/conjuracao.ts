@@ -30,8 +30,11 @@ export interface RespostaAoTeste {
   passou: boolean | null;
   reacao: boolean;
 }
-export interface CustoDaMagia { pa: number; abriu: boolean; mana: number; temporaria: number; reacao: boolean; /** A energia absorvida que baixou o custo. */ carga?: Efeito }
+export interface CustoDaMagia { pa: number; abriu: boolean; mana: number; temporaria: number; reacao: boolean; /** A energia absorvida que baixou o custo. */ carga?: Efeito; /** A ação de graça do Último Ciclo que esta magia usou. */ ciclo?: Efeito }
 export interface Fim { dano: number | null; feito: string[]; /** Quanto o deslocamento valeu, já com o Contravetor. */ metros: number | null }
+
+/** A Reação que entrou numa ação ainda aberta: o ataque (o `grupoId`) ou a ação com teste. `faltou`: não deu para pagar o PA a mais, e a ação falhou. */
+export interface NaAcao { tipo: "troca" | "prova"; id: string; faltou?: true }
 
 export interface Conjuracao {
   id: string;
@@ -101,6 +104,8 @@ export interface Conjuracao {
   itens?: { id: string; nome: string }[];
   item?: string | null;
   /** O item no chão, depois de solto. */ solto?: ItemSolto;
+  /** Hesitação e Pacote: a ação de que fazem parte. O resultado aparece na faixa dela. */ naAcao?: NaAcao;
+  /** Pacote: o teste de quem operava o sistema. */ contra?: { dado: number; parcelas: Parcela[]; total: number };
 }
 export interface ConjuracaoLida extends Conjuracao { logId: string; em: number; mudou: number }
 
@@ -149,7 +154,7 @@ export function faseDe(c: Conjuracao): FaseDaConjuracao {
 
 /** O alvo passou e nada se resolveu depois disso: quem conjurou ainda pode forçar outra rolagem. */
 export function podeDesequilibrar(c: Conjuracao): boolean {
-  if (!c.para || !c.teste || c.golpe || c.teste === "Tecnomagia" || c.testada === "Sobressalto" || c.desequilibrio || c.cancelada || c.encerrada || c.desfeita || !c.liberada) return false;
+  if (!c.para || !c.teste || c.golpe || c.naAcao || c.teste === "Tecnomagia" || c.testada === "Sobressalto" || c.desequilibrio || c.cancelada || c.encerrada || c.desfeita || !c.liberada) return false;
   return c.resposta?.passou === true && c.resposta.dado !== null && !(machuca(c) && c.dados.length > 0);
 }
 /** O que acontece ao fim de uma conjuração acontece de novo quando o Desequilíbrio refaz o teste. */
@@ -197,6 +202,7 @@ export function fraseDe(c: Conjuracao): string {
     return pegou ? `${quem} fica Caído` : `${quem} se manteve de pé`;
   }
   if (c.teste && !pegou) return m.golpe && c.fim?.dano ? `${quem} resistiu e sofre ${c.fim.dano}` : c.teste === "Tecnomagia" ? m.falha ?? "O sensor continua normal" : c.testada === "Bloquear" ? `${quem} bloqueou` : c.testada === "Esquivar" ? `${quem} esquivou` : `${quem} resistiu`;
+  if (c.naAcao?.faltou) return `${quem} não tem o PA a mais, e a ação falha`;
   if (c.magia === ARRANQUE) return c.para ? `${quem} recebe o impacto` : `Avanço ${c.metros ?? 0} m`;
   if (c.magia === PROPULSAO) return `Salto ${c.metros ?? 0} m`;
   if (c.magia === ESFERAS) return `${c.esferas} esferas suspensas`;
@@ -212,6 +218,7 @@ export function fraseDe(c: Conjuracao): string {
   if (c.magia === TELECINESE && c.para) return `${quem} é deslocado ${c.metros ?? alcanceDoEmpurrao(c)} m`;
   if (c.para && m.sofre) {
     if (c.freio > 0 && alcanceDoEmpurrao(c) === 0 && op > 0) return `${quem} não sai do lugar`;
+    if (m.foco && c.alvo) return `${quem} só presta atenção em ${c.alvo}`;
     return `${quem} ${textoDe(m.sofre, op, { nivel: c.vertente })}${m.presenca && c.alvo ? ` ${c.alvo}` : ""}`;
   }
   return maiuscula(textoDe(m.efeito, op, { nivel: c.vertente }));

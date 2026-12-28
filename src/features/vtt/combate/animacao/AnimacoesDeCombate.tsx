@@ -15,7 +15,7 @@ import type { ObjetoDaCena } from "../cobertura";
 import { emMetros } from "../area";
 import { lerConjuracoes } from "../conjuracao";
 import type { Efeito } from "../efeitos";
-import { IconeDaCondicao } from "../icones";
+import { IconeDaCondicao, IconeDaMagia } from "../icones";
 import { lerTrocas } from "../troca";
 import { esquecer, segurar, soltar, soltarTudo } from "./ateOImpacto";
 import type { Pessoa } from "./magias/base";
@@ -31,7 +31,7 @@ export function EtiquetasDoAtaque({ cenas }: { cenas: readonly CenaDeAtaque[] })
   return cenas.flatMap((c) => c.linhas.map((l, i) => {
     const Desenho = l.rotulo && ICONES[l.rotulo.icone], fica = l.rotulo && (l.critico?.condicao ?? c.magia?.[i]?.condicao);
     return l.rotulo && Desenho && [
-      <span key={`${c.id}:${i}`} data-etiqueta={`${c.id}:${i}`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true">{l.rotulo.slug ? <IconeDaCondicao slug={l.rotulo.slug} tam={13} traco={2.3} /> : <Desenho size={13} strokeWidth={2.3} />}{l.rotulo.texto}{l.rotulo.numero !== undefined && <b>{l.rotulo.numero > 0 ? `–${l.rotulo.numero}` : 0}</b>}</span>,
+      <span key={`${c.id}:${i}`} data-etiqueta={`${c.id}:${i}`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true">{l.rotulo.slug ? <IconeDaCondicao slug={l.rotulo.slug} tam={13} traco={2.3} /> : l.rotulo.magia ? <IconeDaMagia magia={l.rotulo.magia} tam={13} traco={2.3} /> : <Desenho size={13} strokeWidth={2.3} />}{l.rotulo.texto}{l.rotulo.numero !== undefined && <b>{l.rotulo.numero > 0 ? `–${l.rotulo.numero}` : 0}</b>}</span>,
       fica && <span key={`${c.id}:${i}:c`} data-etiqueta={`${c.id}:${i}:c`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true"><IconeDaCondicao slug={fica.slug} tam={13} traco={2.3} />{fica.texto}</span>,
     ];
   }));
@@ -43,6 +43,7 @@ export function AnimacoesDeCombate(p: {
   /** O que fica por cima do mapa e acompanha os corpos. */ palco: RefObject<HTMLElement | null>;
   corpos: ReadonlyMap<string, NoMapa>; objetos: readonly ObjetoDaCena[]; paredes: readonly Segmento[];
   efeitos: readonly Efeito[]; /** As magias que não precisam mais da marcação simples no mapa. */ aoDesenhar: (ids: ReadonlySet<string>) => void;
+  /** Os dispositivos que esta pessoa já achou. */ dispositivos: readonly { c: PontoAxial }[]; /** Este token é de um jogador. */ doJogador: (id: string) => boolean;
 }) {
   const { registro, sceneId, pintor, efeitos, corpos: corposAgora, aoDesenhar } = p;
   const [cenas, setCenas] = useState<readonly CenaDeAtaque[]>([]);
@@ -106,7 +107,7 @@ export function AnimacoesDeCombate(p: {
   const dasMagias = useRef<{ pintor: PintorDoCombate | null; ler: ReturnType<typeof criarRoteiroDasMagias>; primeira: boolean }>({ pintor: null, ler: criarRoteiroDasMagias(), primeira: true });
   const [horaDaMagia, setHoraDaMagia] = useState(0), semMarca = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    const d = pintor.current, { paredes, narrador: comNarrador, isNarrator: souEu } = aqui.current, onde = lugares.current;
+    const d = pintor.current, { paredes, narrador: comNarrador, isNarrator: souEu, dispositivos, doJogador } = aqui.current, onde = lugares.current;
     const deNovo = (ms: number) => { const x = setTimeout(() => setHoraDaMagia((n) => n + 1), ms); return () => clearTimeout(x); };
     if (!d) return efeitos.length ? deNovo(250) : undefined;
     // O mapa montou outra tela: o que está valendo entra pronto.
@@ -117,7 +118,8 @@ export function AnimacoesDeCombate(p: {
       const l = id && corposAgora.get(id), chave = `${c.id}:${id}`;
       if (l && !onde.has(chave)) onde.set(chave, l.centro);
     }
-    const m = ler(conjuracoes, efeitos, sceneId, Date.now(), { mapa: corposAgora, paredes, narrador: souEu, comNarrador, antes: (c, id) => onde.get(`${c}:${id}`) ?? null });
+    const m = ler(conjuracoes, efeitos, sceneId, Date.now(), { mapa: corposAgora, paredes, narrador: souEu, comNarrador, antes: (c, id) => onde.get(`${c}:${id}`) ?? null, dispositivos: dispositivos.map((q) => q.c), doJogador,
+      ataques: trocasLidas.filter((t) => t.fase !== "cancelada" && !t.encerrada && (tocados.current.has(t.grupoId) || jaTeve.current(t.grupoId))).map((t) => ({ de: t.atacante.tokenId, para: t.alvos.map((a) => a.alvo.tokenId), em: t.mudou })) });
     for (const id of m.tirar) { d.tirarMagia(id); d.tirar(id); soltar(id); esquecer(id); }
     for (const { cena, ids } of m.seguram) segurar(cena, ids);
     for (const { cena, id, em } of m.prendem) d.prender(cena, id, emMetros(em), oPalco);
@@ -129,11 +131,12 @@ export function AnimacoesDeCombate(p: {
       if (x.etiquetas) { noAr.current.add(x.etiquetas.id); d.tocar(x.etiquetas, oPalco); } else soltar(x.id);
     }
     for (const id of m.golpear) d.golpearMagia(id);
+    for (const { id, chave, antigo } of m.avisar) d.avisarMagia(id, chave, antigo);
     for (const id of m.acabar) d.acabarMagia(id);
     d.porEsferas(orbitasDe(efeitos, conjuracoes, trocasLidas, (id) => jaTeve.current(id) && !tocados.current.has(id), corposAgora, primeira), oPalco);
     if (m.semMarca.size !== semMarca.current.size || [...m.semMarca].some((id) => !semMarca.current.has(id))) aoDesenhar(semMarca.current = m.semMarca);
     return m.volta === null ? undefined : deNovo(m.volta);
-  }, [conjuracoes, trocasLidas, efeitos, corposAgora, sceneId, pintor, horaDaMagia, doPalco, aoDesenhar]);
+  }, [conjuracoes, trocasLidas, efeitos, corposAgora, sceneId, pintor, hora, horaDaMagia, doPalco, aoDesenhar]);
 
   // Outra cena, ou o combate acabou: nada fica no ar.
   useEffect(() => {

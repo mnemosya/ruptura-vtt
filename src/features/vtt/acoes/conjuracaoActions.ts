@@ -28,7 +28,7 @@ import { dispositivosDeJson, efeitoNovo, lugarDeJson, prazoDe, valeEm, type Disp
 import { municoesDe } from "../combate/bolsa";
 import { PECONHA, PLASTICIDADE, cargaDe, daMagia } from "../combate/noAtaque";
 import {
-  ABSORVER, ATORDOAR, DEFLETIR, DESARMAR, ESCUDO_INSTINTIVO, ARRANQUE, ATRIBUTO_DO_TESTE, BARREIRA, CONTRAVETOR, EMBALO, ESFERAS, ENLACE, NO_ATAQUE, PARASITA, PERICIA_DO_TESTE, PROPULSAO, PULSO, TROCA, SOBRESSALTO, cdDaVertente, dadosDaConjuracao, magiaDoCombate, noNivel, pagaReacao, semTestar, testaTecnomagia,
+  ABSORVER, ATORDOAR, DEFLETIR, DESARMAR, HESITACAO, PACOTE, ESCUDO_INSTINTIVO, ARRANQUE, ATRIBUTO_DO_TESTE, BARREIRA, CONTRAVETOR, EMBALO, ESFERAS, ENLACE, NO_ATAQUE, PARASITA, PERICIA_DO_TESTE, PROPULSAO, PULSO, TROCA, SOBRESSALTO, cdDaVertente, dadosDaConjuracao, magiaDoCombate, noNivel, pagaReacao, semTestar, testaTecnomagia,
   type PericiaDoTeste,
 } from "../combate/magias";
 import { aplicarComando, type ComandoCombate, type EstadoTrilha } from "../combate/modelo";
@@ -124,6 +124,7 @@ async function devolver(campaignId: string, c: Conjuracao): Promise<void> {
     const alvo = c.resposta?.reacao && c.para ? x.participantes.find((p) => p.id === c.para!.tokenId) : null;
     if (alvo) x = aplicarComando(x, { t: "reacoes", id: alvo.id, gastas: Math.max(0, alvo.reacoesGastas - 1) });
     if (custo.carga) x = aplicarComando(x, { t: "porEfeito", efeito: custo.carga });
+    if (custo.ciclo) x = aplicarComando(x, { t: "porEfeito", efeito: custo.ciclo });
     return x.efeitos.filter((q) => q.id === c.id || q.id.startsWith(`${c.id}:`)).reduce((y, q) => aplicarComando(y, { t: "tirarEfeito", efeitoId: q.id }), x);
   });
   const mana = custo.mana + custo.temporaria > 0, mudar = (f: Character) => porMana(f, custo.mana, custo.temporaria);
@@ -282,6 +283,11 @@ export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Respos
       ...(impacto ? { impacto: impacto.dados } : {}), ...(surtos.discricao ? { discreta: true as const } : {}),
     };
     // Sem teste do alvo, vale na hora. A Varredura espera o que só o mapa do narrador sabe.
+    if (m.foco && pedido.quem && pedido.quem !== para?.tokenId) {
+      const foco = tokens.find((t) => t.id === pedido.quem);
+      // Quem está escondido pode ser o foco, mas o nome não vai para o chat.
+      if (foco) { base.quem = foco.id; base.alvo = (await visibilidadeDe(eu.id, foco.id)) === "gm" ? null : foco.nome; }
+    }
     const c: Conjuracao = { ...base, liberada: !testa && !buscaNoMapa({ magia: m.slug, escolha }) };
     const cartao: P = {
       source: "vtt_conjuracao", sceneId, castId: id, spellSlug: m.slug, spellNome: m.nome, characterNome: registro.name, conjuradorNome: registro.name, vertente: m.vertente, nivel,
@@ -860,7 +866,7 @@ export async function reacoesMagicasAction(p: { campaignId: string; sceneId: str
     const tokens = (await tokensDaCena(p.sceneId)).filter((t) => t.character_id && manda(v.quem, t.character_id) && (!v.quem.narrador || t.lado !== "pj"));
     const lidos = await Promise.all(tokens.map(async (t) => {
       const r = await getCharacterForCampaign(p.campaignId, t.character_id!), ficha = r ? normalizeCharacter(r.payload) : null;
-      const magias = ficha ? ["cinetica_prumo", "biotica_sobressalto", CONTRAVETOR, DEFLETIR, ABSORVER, ESCUDO_INSTINTIVO].filter((m) => isSpellLearned(ficha, m)) : [];
+      const magias = ficha ? ["cinetica_prumo", "biotica_sobressalto", CONTRAVETOR, DEFLETIR, ABSORVER, ESCUDO_INSTINTIVO, HESITACAO, PACOTE].filter((m) => isSpellLearned(ficha, m)) : [];
       return { tokenId: t.id, nome: t.nome, pn: t.lado !== "pj", magias, bonus: Math.trunc(ficha?.atributos.corpo ?? 0) + Math.trunc(ficha?.pericias.reflexos ?? 0), cinetica: (ficha && getVertenteLevel(ficha, "cinetica") || 1) + Math.trunc(ficha?.pericias.reflexos ?? 0) };
     }));
     return { ok: true, dados: lidos.filter((x) => x.magias.length > 0) };

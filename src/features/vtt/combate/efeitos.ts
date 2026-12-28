@@ -48,12 +48,21 @@ export interface Efeito {
   /** Omissão: quem deixou de ser notado. */
   quem: string | null;
   dispositivos: Dispositivo[];
+  /** Enlace: onde está o marcador desta pessoa, e quem estava ali quando ela o pôs. */
+  marca?: Marca | null;
   /** Surto de Impacto esperando o dano: quantos dados a mais ele rola. */
   impacto?: 1 | 2 | null;
   /** Surto de Discrição: nada toca no mapa. */ discreta?: true;
 }
 
-export type MudancaDeEfeito = Partial<Pick<Efeito, "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma" | "impacto">>;
+/** `giro`: para onde a pessoa marcada olhava, em graus na tela. */
+export interface Marca { c: PontoAxial; token: string | null; giro: number }
+export function marcadorDeJson(v: unknown): Marca | null {
+  const m = obj(v), c = ponto(m?.c);
+  return m && c ? { c, token: txt(m.token), giro: num(m.giro) ?? 0 } : null;
+}
+
+export type MudancaDeEfeito = Partial<Pick<Efeito, "marca" | "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma" | "impacto">>;
 
 export function efeitoNovo(e: Pick<Efeito, "id" | "magia" | "de"> & Partial<Efeito>): Efeito {
   return { escolha: 0, nivel: 1, vertente: 1, em: null, ate: null, texto: null, lugar: null, pd: null, pdMax: null, esferas: null, teste: null, arma: null, usadoEm: null, feito: false, alvo: null, quem: null, dispositivos: [], ...e };
@@ -177,6 +186,6 @@ export function efeitoDeJson(v: unknown): Efeito | null {
     lugar: lugarDeJson(e.lugar), pd: num(e.pd), pdMax: num(e.pdMax), esferas: num(e.esferas),
     teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
     arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), quem: txt(e.quem), dispositivos: dispositivosDeJson(e.dispositivos),
-    ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}),
+    ...(marcadorDeJson(e.marca) ? { marca: marcadorDeJson(e.marca) } : {}), ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}),
   };
 }

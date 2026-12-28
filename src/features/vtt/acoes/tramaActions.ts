@@ -23,6 +23,7 @@ import {
 } from "../dominio/tramaSessao";
 import { registrarRolagemPericiaAction } from "../painel/acoes/rolagemPainel";
 import { mutateSelectedTokenHudAction, readSelectedTokenHudAction } from "./hudActions";
+import { semComunicacao } from "./reacaoServidor";
 
 type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: string };
 export interface TramaDoNarrador extends Trama { revision: number; temDesfazer: boolean }
@@ -36,6 +37,10 @@ export type TramasDaCena =
 export interface OrdemNoMapa { ordem: Exclude<OrdemTrama, { k: "ver" | "girar" | "unidade" }>; porta?: EstadoPorta }
 interface ForaDaTrama { token: string; pa: number; mana: number; dano: number; ordem?: OrdemNoMapa["ordem"] | null; porta?: EstadoPorta }
 interface Passo { nome: string; classe: ClasseTramaV12; malha: unknown; estado: unknown; fora?: ForaDaTrama }
+
+/** Isolar: quem está isolado só pode sair da Trama ou voltar atrás. A Sessão aberta fica onde está. */
+const semSinal = async (sceneId: string, token: string, nome: string, acao: AcaoPedida): Promise<string | null> =>
+  acao !== "desplugar" && acao !== "desfazer" && (await semComunicacao(sceneId, token)) ? `${nome} está sem comunicação.` : null;
 
 const PERICIAS = Object.keys(NOME_PERICIA_TRAMA) as PericiaTrama[];
 const TENTATIVAS = 4;
@@ -177,6 +182,8 @@ export async function liberarPedidoAction(params: {
     if (!p || !antes) return { ok: false, erro: "Esta ação já foi resolvida." };
     const erro = impedimento(antes, p.token, p.acao, { alvo: p.alvo, rota: p.rota, ordem: p.ordem, rodada: params.rodada });
     if (erro) return { ok: false, erro };
+    const isolado = await semSinal(params.sceneId, p.token, p.nome, p.acao);
+    if (isolado) return { ok: false, erro: isolado };
     const pedido: PedidoTrama = { ...p, nova: undefined };
     let personagem = antes.estado.sessoes[p.token]?.personagem ?? null;
     if (p.acao === "conectar" || p.acao === "mergulho" || p.acao === "credencial") {
@@ -279,6 +286,8 @@ export async function pedirNaTramaAction(params: { campaignId: string; sceneId: 
   const { pedido: a, tokenId } = params, client = await getScopedTableClient();
   const op = await lerOperador(params.campaignId, tokenId);
   if (!op) return { ok: false, erro: "Este token não é seu." };
+  const isolado = await semSinal(params.sceneId, tokenId, op.nome, a.acao);
+  if (isolado) return { ok: false, erro: isolado };
   const lido = await lerDaCena(client, params.sceneId);
   if (!lido.data) return { ok: false, erro: lido.erro! };
   const vista: TramaVista | undefined = lido.data.narrador ? lido.data.tramas.filter((t) => t.id === params.tramaId).map(verTrama)[0] : lido.data.tramas.find((t) => t.id === params.tramaId);

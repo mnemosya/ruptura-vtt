@@ -50,7 +50,7 @@ export const acaso = (i: number, j: number): number => { const x = Math.sin(i * 
 /** `desvia`: alguém entortou o caminho do projétil antes de ele chegar. */
 export type Desfecho = "acerta" | "bloqueia" | "erra" | "esquiva" | "apara" | "cobre" | "desvia";
 export type Icone = "alvo" | "escudo" | "vento" | "espadas" | "parede";
-export interface Rotulo { texto: string; tom: "ruim" | "bom"; icone: Icone; /** A condição, quando ela é a notícia: vem com o símbolo dela. */ slug?: string; /** O dano, que entra ao lado logo depois da palavra. */ numero?: number }
+export interface Rotulo { texto: string; tom: "ruim" | "bom"; icone: Icone; /** A condição, quando ela é a notícia: vem com o símbolo dela. */ slug?: string; /** A magia que ficou valendo: vem com o símbolo dela. */ magia?: string; /** O dano, que entra ao lado logo depois da palavra. */ numero?: number }
 export interface Corpo { id: string; em: PM; /** Do centro ao contorno do token. */ raio: number }
 export interface LinhaDeAtaque {
   /** Quem o golpe encontra: o alvo, ou quem bloqueou por ele. */
@@ -240,6 +240,7 @@ export interface Pose {
   /** Achatado na direção do golpe. */ amassa?: { angulo: number; x: number; y: number };
   /** Giro do corpo, em radianos. */ rot?: number; /** Quanto saiu do chão, de 0 a 1. */ alt?: number; /** No voo, a barra e o nome saem da frente. */ semPlacas?: boolean;
   /** Cópias do corpo, medidas do mesmo ponto que a pose. */ fantasmas?: { dx: number; dy: number; alfa: number }[];
+  /** Quanto o corpo e as barras aparecem, quanto ele perde a cor e quanto a seta gira: só as magias mexem. */ alfa?: number; alfaDaBarra?: number; cinza?: number; vira?: number;
 }
 
 /** Em quanto tempo o braço vai, antes de a arma arremessada sair da mão, e quanto ele avança. */

@@ -77,7 +77,8 @@ export function useConjuracao(p: {
   const { registro, receber, reler, fazer, lancar, surtos } = mesa;
   const ref = useRef(p);
   ref.current = p;
-  const todas = useMemo(() => (sceneId ? lerConjuracoes(registro, sceneId) : []), [registro, sceneId]);
+  // Hesitação e Pacote aparecem na faixa da ação em que entraram.
+  const todas = useMemo(() => (sceneId ? lerConjuracoes(registro, sceneId).filter((c) => !c.naAcao) : []), [registro, sceneId]);
 
   // ── Qual mostrar ──────────────────────────────────────────────────
   const prontas = useRef<{ cena: string | null; ate: Map<string, number> }>({ cena: null, ate: new Map() });
