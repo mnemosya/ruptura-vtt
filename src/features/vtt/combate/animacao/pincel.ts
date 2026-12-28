@@ -130,7 +130,7 @@ export function clarao(g: Tela, p: Pt, r: number, tons: readonly (readonly [numb
   for (const [em, cor] of tons) q.addColorStop(em, cor);
   g.fillStyle = q; g.beginPath(); g.arc(p[0], p[1], r, 0, T2); g.fill();
 }
-const anelDe = (g: Tela, p: Pt, r: number, cor: string, a: number, larg: number) => {
+export const anelDe = (g: Tela, p: Pt, r: number, cor: string, a: number, larg: number) => {
   if (a <= 0) return;
   g.strokeStyle = `rgba(${cor},${a})`; g.lineWidth = larg; g.beginPath(); g.arc(p[0], p[1], Math.max(1, r), 0, T2); g.stroke();
 };

@@ -5,6 +5,7 @@
  *      SO=troca    um ataque de verdade: segue a correção do narrador, a faixa fecha no dano, a barra desce no impacto, o número entra e o Desfazer volta tudo
  *      SO=cenas e SO=defesas  cada desfecho, com o registro escrito direto no banco: as duas telas param no mesmo instante
  *      SO=armas e SO=golpes  a cena de cada arma nas duas telas; dois alvos, a machadinha cravada e um Aparar de verdade, com as duas armas no registro
+ *      SO=criticos o sucesso crítico: as oito propriedades, provocadas de verdade, tocadas nas duas telas e desfeitas
  *      SO=fila     ataques seguidos, cancelado no meio, só do narrador, e recarregar sem ver o que é velho
  *      SO=visao    parede e escuro: quem joga só vê o traço por onde enxerga
  *      SO=fluidez  clima, luz e visão ligados: quanto leva cada quadro
@@ -101,6 +102,9 @@ const limpa = (s: Awaited<ReturnType<typeof sobras>>) => !s.emCena && !s.etiquet
 
 const LUGARES = { Corvo: [6, 9], Bento: [6, 11], Sentinela: [11, 8], Vigia: [11, 10], Capanga: [5, 9] } as const;
 type Nome = keyof typeof LUGARES;
+/** No crítico, os dois alvos encostam em quem ataca: a Sentinela tem para onde ser empurrada; a Vigia, uma parede às costas. */
+const LUGARES_DO_CRITICO: Record<Nome, readonly [number, number]> = { Corvo: [8, 9], Bento: [6, 14], Sentinela: [9, 9], Vigia: [7, 9], Capanga: [14, 4] };
+const ARMAS_DO_CRITICO = [["armas_adaga", "Adaga"], ["armas_fundidora", "Fundidora"], ["armas_ofuscador", "Ofuscador"], ["armas_arco_curto", "Arco curto"], ["armas_martelo_pesado", "Martelo pesado"], ["armas_corrente_leve", "Corrente leve"]] as const;
 
 async function montarMesa(browser: Browser, parte: string) {
   const conta = async (papel: string) => {
@@ -132,19 +136,23 @@ async function montarMesa(browser: Browser, parte: string) {
     return id;
   };
   const fichas: Partial<Record<Nome, string>> = {
-    Corvo: await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [parte === "golpes" ? item("armas_tonfa", "Tonfa", "arma") : metralhadora()] }),
+    Corvo: await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1, ...(parte === "criticos" ? { luta: 3, precisao: 3 } : {}) }, recursos_atuais: { pv: 60 }, inventario: parte === "criticos" ? ARMAS_DO_CRITICO.map(([s, nome]) => item(s, nome, "arma", { municaoAtual: 20, municaoMax: 20 })) : [parte === "golpes" ? item("armas_tonfa", "Tonfa", "arma") : metralhadora()] }),
     ...(parte === "golpes" ? { Capanga: await ficha("Capanga", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 13 }, inventario: [item("armas_espada_longa", "Espada longa", "arma")] }) } : {}),
-    Sentinela: await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 13 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora()] }),
+    Sentinela: await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: parte === "criticos" ? 60 : 13 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora(), ...(parte === "criticos" ? [item("armas_espada_longa", "Espada longa", "arma")] : [])] }),
   };
+  const lugares = parte === "criticos" ? LUGARES_DO_CRITICO : LUGARES;
   const nomes = Object.keys(LUGARES) as Nome[], ehPj = (n: Nome) => n === "Corvo" || n === "Bento";
   const tokens = await certo(admin.from("vtt_tokens").insert(nomes.map((n) => ({
-    scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true, character_id: fichas[n] ?? null, nome: n, sigla: n.slice(0, 2).toUpperCase(), lado: ehPj(n) ? "pj" : "pn", q: LUGARES[n][0], r: LUGARES[n][1],
+    scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true, character_id: fichas[n] ?? null, nome: n, sigla: n.slice(0, 2).toUpperCase(), lado: ehPj(n) ? "pj" : "pn", q: lugares[n][0], r: lugares[n][1], ...(parte === "criticos" && !fichas[n] ? { pv_atual: 40, pv_max: 40 } : {}),
   }))).select("id, nome")) as { id: string; nome: Nome }[];
   const id = (n: Nome) => tokens.find((t) => t.nome === n)!.id;
   const caixa = await certo(admin.from("vtt_objects").insert({ scene_id: sceneId, campaign_id: campaignId, nome: "Caixa", preset: "caixa", grau_cobertura: "maior", categoria: "media", pd: 10, pd_max: 10 }).select("id").single()) as { id: string };
   await certo(admin.from("vtt_object_cells").insert({ object_id: caixa.id, scene_id: sceneId, q: 10, r: 10 }));
   // Uma parede entre a Vigia e o resto.
   if (escuro) await certo(admin.from("vtt_walls").insert({ id: randomUUID(), scene_id: sceneId, campaign_id: campaignId, tipo: "parede", pontos: [{ q: 7.5, r: 9.5 }, { q: 13.5, r: 9 }], bloqueia_movimento: true }));
+
+  // Um metro atrás da Vigia, de cima a baixo.
+  if (parte === "criticos") await certo(admin.from("vtt_walls").insert({ id: randomUUID(), scene_id: sceneId, campaign_id: campaignId, tipo: "parede", pontos: [{ q: 6, r: 8 }, { q: 5, r: 10 }], bloqueia_movimento: true }));
 
   const errosDePagina: string[] = [];
   /** A cortina de entrada cobre a mesa até ela estar pronta. */
@@ -240,7 +248,7 @@ async function atacarCom(p: Page, { id }: Mesa, de: Nome, ate: Nome, arma: strin
   const b = (await p.locator(`.rv-token[data-token-id="${id(ate)}"]`).first().boundingBox())!;
   await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: "right" });
   await t(p, "combate-cartao").waitFor();
-  await t(p, "combate-cartao").locator(".atk", { hasText: arma }).click();
+  await t(p, "combate-cartao").locator('.atk:not([data-testid*="secundario"])', { hasText: arma }).click();
   await t(p, "combate-ajustar").click();
   for (let i = 0; i < 12; i++) await p.getByRole("button", { name: `${modificador} modificador` }).click();
   await rolar(p, "combate-atacar");
@@ -281,7 +289,7 @@ async function troca(mesa: Mesa) {
   // Com o ponteiro em cima, o botão espera.
   await t(n, "troca-desfazer").hover();
   const limpou = await quieta(), passos = await Promise.all([n, j].map((p) => maquina(p, (m) => m.passos.slice()))), [vn, vj] = await Promise.all([vistas(n), vistas(j)]);
-  registrar("T3 (com o dano aplicado, toca uma vez em cada tela)", bateu !== null && [vn, vj].every((v) => v.length === 1 && v[0].rotulos.join() === "Atingido" && v[0].mexeu.includes(id("Corvo")) && v[0].mexeu.includes(id("Sentinela"))), JSON.stringify([vn, vj].map((v) => v.map((x) => x.rotulos))));
+  registrar("T3 (com o dano aplicado, toca uma vez em cada tela)", bateu !== null && [vn, vj].every((v) => v.length === 1 && v[0].rotulos[0] === "Atingido" && v[0].rotulos.every((x) => /^(Atingido|Sangrando)$/.test(x)) && v[0].mexeu.includes(id("Corvo")) && v[0].mexeu.includes(id("Sentinela"))), JSON.stringify([vn, vj].map((v) => v.map((x) => x.rotulos))));
   const depois = [vn, vj].map((v, i) => Math.round((v[0]?.em ?? 0) - (passos[i].filter((x) => x.que === "fase" && x.vale === "" && x.em < (v[0]?.em ?? 0)).at(-1)?.em ?? Infinity)));
   // O teto conta do resultado gravado: antes dele o dado ainda rola, e isso depende da máquina.
   const caiu = (await admin.from("table_logs").select("created_at").eq("campaign_id", campaignId).eq("type", "attack_resolved").limit(1)).data?.[0], doDado = caiu ? comecou - new Date(caiu.created_at).getTime() : Infinity;
@@ -310,9 +318,135 @@ async function troca(mesa: Mesa) {
   await rolar(j, "troca-rolar-dano");
   const deNovo = await tocou(), outraVez = await t(n, "troca-desfazer").waitFor({ timeout: 6000 }).then(() => true, () => false); await quieta();
   const [outro, ...velhos] = await registro("attack_damage_applied"), [wn, wj] = await Promise.all([vistas(n), vistas(j)]);
-  registrar("T10 (corrigida a defesa, o dano rola de novo, toca uma vez e pode ser desfeito)", corrigiu !== null && outraVez && deNovo !== null && velhos.length === 1 && outro.voltouDe === golpe.workflowId && (await vida()) === 13 - Number(outro.dano) && [wn, wj].every((v) => v.length === 1 && v[0].rotulos.join() === "Atingido"), JSON.stringify([corrigiu, outro.dano, await vida(), [wn, wj].map((v) => v.map((x) => [x.rotulos, x.numeros]))]));
+  registrar("T10 (corrigida a defesa, o dano rola de novo, toca uma vez e pode ser desfeito)", corrigiu !== null && outraVez && deNovo !== null && velhos.length === 1 && outro.voltouDe === golpe.workflowId && (await vida()) === Math.max(0, 13 - Number(outro.dano)) && [wn, wj].every((v) => v.length === 1 && v[0].rotulos[0] === "Atingido" && v[0].rotulos.every((x) => /^(Atingido|Sangrando)$/.test(x))), JSON.stringify([corrigiu, outro.dano, await vida(), [wn, wj].map((v) => v.map((x) => [x.rotulos, x.numeros]))]));
 
   registrar("T7 (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+}
+
+/** Cada propriedade provocada pela interface, tocada nas duas telas e desfeita pelo narrador. */
+async function criticos(mesa: Mesa) {
+  const { n, j, id, quieta, vistas, errosDePagina, campaignId, sceneId } = mesa, faixa = (p: Page, fase: string) => p.locator(`[data-testid="combate-troca"][data-fase="${fase}"]`);
+  await semJanela(n);
+  const lerToken = async (q: Nome) => (await admin.from("vtt_tokens").select("*").eq("id", id(q)).single()).data as Record<string, unknown>;
+  const lerFicha = async () => (await admin.from("characters").select("payload").eq("campaign_id", campaignId).eq("name", "Sentinela").single()).data!.payload as { condicoes_ativas?: { conditionId: string; nivel?: number; ativa?: boolean }[]; recursos_atuais: { pv: number } };
+  const noCombate = async (q: Nome) => { const { data } = await admin.from("vtt_turn_tracks").select("estado").eq("scene_id", sceneId).maybeSingle(); return ((data?.estado as { participantes: { id: string; estado: Record<string, unknown> }[] })?.participantes ?? []).find((x) => x.id === id(q))?.estado ?? {}; };
+  /** O que o alvo tem agora: vida, condições, lugar e o que está no chão. */
+  const como = async (q: Nome) => {
+    const [tk, c] = await Promise.all([lerToken(q), noCombate(q)]), f = q === "Sentinela" ? await lerFicha() : null;
+    const cond = f ? (f.condicoes_ativas ?? []).filter((x) => x.ativa !== false).map((x) => x.conditionId) : ((tk.condicoes ?? []) as (string | { id?: string; slug?: string; conditionId?: string })[]).map((x) => (typeof x === "string" ? x : x.conditionId ?? x.slug ?? x.id ?? "?"));
+    return { pv: f ? f.recursos_atuais.pv : tk.pv_atual, cond: cond.sort().join(), lugar: [Number(tk.q) + Number(tk.offset_q ?? 0), Number(tk.r) + Number(tk.offset_r ?? 0)].map((x) => x.toFixed(2)).join(), chao: ((c.soltos ?? []) as { nome: string }[]).map((x) => x.nome).join(), por: (c.condDe ?? {}) as Record<string, string> };
+  };
+  const ultimo = async (type: string) => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", type).order("created_at", { ascending: false }).limit(1)).data ?? [])[0]?.payload as Record<string, unknown> | undefined;
+  const semTempo = (x: Awaited<ReturnType<typeof como>>) => JSON.stringify({ ...x, por: undefined });
+  /** Tira o ataque da mesa sem machucar ninguém, com o cancelamento que a mesa escreve. */
+  const encerrar = async () => {
+    const { data } = await admin.from("table_logs").select("character_id, payload").eq("campaign_id", campaignId).eq("type", "attack_defended").order("created_at", { ascending: false }).limit(1).single();
+    const { error } = await admin.from("table_logs").insert({ campaign_id: campaignId, character_id: data!.character_id, type: "attack_cancelled", visibility: "public", payload: data!.payload });
+    if (error) throw new Error(error.message);
+    await esperarAte(async () => (await t(n, "combate-troca").count()) === 0 && (await t(j, "combate-troca").count()) === 0, 9000);
+    await quieta(); await vistas(n); await vistas(j);
+  };
+  /** Devolve os Pontos de Ação: são muitos ataques na mesma rodada. */
+  const descansar = async () => {
+    const { data } = await admin.from("vtt_turn_tracks").select("estado, revision").eq("scene_id", sceneId).single(), estado = data!.estado as { participantes: { id: string; paGasto: number }[] };
+    if (!estado.participantes.find((x) => x.id === id("Corvo"))?.paGasto) return;
+    await admin.from("vtt_turn_tracks").update({ estado: { ...estado, participantes: estado.participantes.map((x) => (x.id === id("Corvo") ? { ...x, paGasto: 0 } : x)) }, revision: data!.revision + 1 }).eq("scene_id", sceneId).eq("revision", data!.revision);
+    await n.waitForTimeout(1200);
+  };
+
+  type Caso = [nome: string, arma: string, alvo: Nome, s: number, condicoes: string, palavras: string[]];
+  const todos: Caso[] = [
+    ["sangramento", "Adaga", "Sentinela", 1.6, "sangrando", ["Atingido", "Sangrando"]],
+    ["queimadura", "Fundidora", "Sentinela", 1.4, "queimando", ["Atingido", "Queimando"]],
+    ["ofuscamento", "Ofuscador", "Sentinela", 0.95, "ofuscado", ["Atingido", "Ofuscado"]],
+    ["precisao", "Arco curto", "Sentinela", 0.3, "", ["Atingido"]],
+    ["martelo", "Martelo pesado", "Sentinela", 0.75, "atordoado,contundido", ["Atingido", "Contundido e Atordoado"]],
+    ["desarme", "Corrente leve", "Sentinela", 0.95, "", ["Atingido"]],
+    ["sem-ficha", "Martelo pesado", "Vigia", 0.75, "atordoado,contundido", ["Atingido", "Contundido e Atordoado"]],
+    ["prazo", "Ofuscador", "Sentinela", 0.95, "ofuscado", ["Atingido", "Ofuscado"]],
+  ], casos = process.env.CASO ? todos.filter((c) => process.env.CASO!.split(",").includes(c[0])) : todos;
+  for (const [nome, arma, alvo, s, condicoes, palavras] of casos) {
+    const antes = await como(alvo);
+    let critico: Record<string, unknown> | undefined;
+    for (let vez = 0; vez < 4; vez++) {
+      await descansar();
+      await atacarCom(j, mesa, "Corvo", alvo, arma, "Aumentar");
+      // Os dados 3D param antes de a faixa contar o resultado, e isso depende da máquina.
+      const inicio = Date.now(), chegou = await Promise.all([n, j].map((p) => faixa(p, "regiao").waitFor({ timeout: 60000 }).then(() => Date.now() - inicio)));
+      if (Math.max(...chegou) > 15000) console.log(`     ${nome}: a faixa levou ${chegou.join(" e ")} ms (narrador e jogador)`);
+      critico = await ultimo("attack_defended");
+      if (Number(critico?.margem) >= 7) break;
+      console.log(`     ${nome}: margem ${critico?.margem}, ataca de novo`);
+      await encerrar();
+    }
+    await Promise.all([vistas(n), vistas(j)]);
+    const testa = nome === "martelo" || nome === "desarme" || nome === "sem-ficha";
+    const rolarDano = async () => {
+      const p = Promise.all([n, j].map((x) => x.evaluate((em) => (window as unknown as { __m: Maquina }).__m.parar(em), s)));
+      p.catch(() => {});
+      await rolar(j, "troca-rolar-dano");
+      return { p };
+    };
+    let paradas = (await rolarDano()).p;
+    if (testa) {
+      const magia = t(n, "combate-magia"), abriu = await magia.waitFor({ timeout: 15000 }).then(() => true, () => false);
+      const cedo = (await Promise.all([vistas(n), vistas(j)])).map((v) => v.length);
+      registrar(`C ${nome} (abre o teste de Vigor e a cena espera)`, abriu && cedo.join() === "0,0" && /Vigor/.test(await magia.innerText()), JSON.stringify(cedo));
+      if (FOTOS && abriu) await n.screenshot({ path: `${FOTOS}/critico-${nome}-teste.png` });
+      // O PN rola o Vigor sozinho. Se resistir, a cena toca sem a condição; desfaz e rola de novo.
+      type Teste = { id: string; resposta: { passou: boolean | null } | null };
+      const jaVisto = new Set<string>(), respondeu = async () => { let r: Teste | null = null; await esperarAte(async () => { const c = (await ultimo("magia_passo"))?.conjuracao as Teste | undefined; r = c?.resposta && !jaVisto.has(c.id) ? c : null; return !!r; }, 20000); return r as Teste | null; };
+      for (let vez = 0, r = await respondeu(); vez < 6 && r?.resposta?.passou; vez++) {
+        jaVisto.add(r.id);
+        void t(n, "troca-desfazer").hover({ timeout: 20000 }).catch(() => {});
+        await paradas;
+        await Promise.all([n, j].map((p) => maquina(p, (m) => m.ritmo(1))));
+        await quieta();
+        const viu = (await Promise.all([vistas(n), vistas(j)])).map((v) => v.map((x) => x.rotulos.join())), agora = await como(alvo);
+        registrar(`C ${nome} (resistiu: sem o efeito do teste)`, viu.every((v) => v.length === 1 && !/Atordoado/.test(v[0])) && !/atordoado/.test(agora.cond) && !agora.chao, JSON.stringify([viu, agora.cond]));
+        await t(n, "troca-desfazer").click({ timeout: 4000 });
+        await faixa(j, "regiao").waitFor({ timeout: 15000 }); await n.waitForTimeout(700);
+        paradas = (await rolarDano()).p;
+        r = await respondeu();
+      }
+      if (nome === "desarme") {
+        await t(j, "critico-item").first().waitFor({ timeout: 9000 });
+        if (FOTOS) await j.screenshot({ path: `${FOTOS}/critico-item-j.png` });
+        registrar("C desarme (quem atacou escolhe entre o que está na mão)", (await t(j, "critico-item").allInnerTexts()).join().toLowerCase() === "metralhadora,espada longa" && (await t(n, "critico-item").count()) === 0, JSON.stringify(await t(j, "critico-item").allInnerTexts()));
+        await t(j, "critico-item").last().click();
+      }
+    }
+    // O botão some sozinho; com o ponteiro em cima, espera.
+    void t(n, "troca-desfazer").hover({ timeout: 20000 }).catch(() => {});
+    const parou = await paradas;
+    if (FOTOS) await Promise.all(([["n", n], ["j", j]] as const).map(([q, p]) => p.screenshot({ path: `${FOTOS}/critico-${nome}-${q}.png` })));
+    await Promise.all([n, j].map((p) => maquina(p, (m) => m.ritmo(1))));
+    const limpou = await quieta(), [vn, vj] = await Promise.all([vistas(n), vistas(j)]), depois = await como(alvo);
+    registrar(`C ${nome} (toca uma vez, igual nas duas telas)`, parou.every((x) => x !== null) && limpou && [vn, vj].every((v) => v.length === 1 && v[0].rotulos.join() === palavras.join()), JSON.stringify([parou, limpou, [vn, vj].map((v) => v.map((x) => x.rotulos))]));
+    registrar(`C ${nome} (o alvo ficou como a regra manda)`, depois.cond === condicoes && (alvo === "Vigia" || Number(depois.pv) < Number(antes.pv)) && depois.cond.split(",").filter(Boolean).every((x) => depois.por[x] === id("Corvo")), JSON.stringify({ antes, depois }));
+    if (nome === "precisao") { const p = await ultimo("attack_resolved") ?? await ultimo("attack_damage_applied"); registrar("C precisao (rolou um dado a mais, com o nome dela)", JSON.stringify(p).includes('"Precisão"'), JSON.stringify(p?.dadosDano ?? p?.danoParcelas ?? null)); }
+    if (nome === "martelo") registrar("C martelo (empurra 2 m para longe)", depois.lugar === "11.00,9.00", depois.lugar);
+    if (nome === "sem-ficha") registrar("C sem-ficha (a parede para o corpo)", Number(depois.lugar.split(",")[0]) > 5.5 && Number(depois.lugar.split(",")[0]) < 7, depois.lugar);
+    if (nome === "desarme") {
+      const chao = [await t(n, "item-no-chao").count(), await t(j, "item-no-chao").count()];
+      if (FOTOS) await Promise.all([n.screenshot({ path: `${FOTOS}/critico-chao-n.png` }), j.screenshot({ path: `${FOTOS}/critico-chao-j.png` })]);
+      registrar("C desarme (a espada está no chão, nas duas telas)", depois.chao === "Espada longa" && chao.join() === "1,1", JSON.stringify([depois.chao, chao]));
+    }
+    if (nome === "prazo") {
+      await n.mouse.move(700, 300); await n.waitForTimeout(3500);
+      await t(n, `combate-placa-${id(alvo)}`).click();
+      await t(n, "combate-encerrar-turno").click();
+      const acabou = await esperarAte(async () => { const x = await como(alvo); return !x.cond && !x.por.ofuscado; }, 15000), fim = await como(alvo);
+      registrar("C prazo (Ofuscado acaba no fim do próximo turno do alvo, na ficha também)", acabou !== null && fim.pv === depois.pv, JSON.stringify(fim));
+      continue;
+    }
+    await t(n, "troca-desfazer").click({ timeout: 4000 });
+    const voltou = await esperarAte(async () => semTempo(await como(alvo)) === semTempo(antes) && (await faixa(n, "regiao").count()) === 1 && (await faixa(j, "regiao").count()) === 1 && (await t(n, "item-no-chao").count()) === 0, 15000);
+    registrar(`C ${nome} (desfeito: vida, condição, lugar e item voltam)`, voltou !== null, JSON.stringify({ antes, agora: await como(alvo) }));
+    await n.waitForTimeout(700);
+    await encerrar();
+  }
+  registrar("C (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
 }
 
 type Passo = [nome: string, s: number, palavra: string, tocar: () => Promise<unknown>];
@@ -499,7 +633,7 @@ async function fluidez({ n, j, entrar, gravar }: Mesa) {
   }
 }
 
-const PARTES = { troca, cenas, defesas, armas, golpes, fila, visao, fluidez };
+const PARTES = { troca, cenas, defesas, armas, golpes, criticos, fila, visao, fluidez };
 async function main() {
   const so = process.env.SO as keyof typeof PARTES | undefined;
   for (const parte of so ? [so] : (Object.keys(PARTES) as (keyof typeof PARTES)[])) {

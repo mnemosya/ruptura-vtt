@@ -8,17 +8,18 @@
  * um `passo` a mais; vale o maior.
  */
 
+import type { ItemSolto } from "./prazos";
 import type { SurtoCobrado } from "@/lib/character/surtoCobranca";
 import type { TableLogEntry } from "@/lib/table";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { type Dispositivo, type Efeito, type Lugar, dispositivosDeJson, lugarDeJson } from "./efeitos";
-import { ARRANQUE, BARREIRA, ESFERAS, PROPULSAO, type PericiaDoTeste, type TesteDoAlvo, TROCA, dadosDoGolpe, magiaDoCombate, noNivel, textoDe } from "./magias";
+import { ARRANQUE, BARREIRA, DESARMAR, ESFERAS, PROPULSAO, type PericiaDoTeste, type TesteDoAlvo, TROCA, dadosDoGolpe, magiaDoCombate, noNivel, textoDe } from "./magias";
 import { type DadosDoImpacto, impactoNaMagia, somaComImpacto } from "./surtos";
 import type { Lutador, Parcela, Sobressalto } from "./troca";
 
 /** `pisar`: alguém entrou na área. `repetir`: o alvo testa de novo. `avancar`: outro avanço do Arranque ou da Propulsão. `atingir`: uma das pessoas de uma área. */
 export type TipoDeConjuracao = "conjurar" | "atingir" | "pisar" | "repetir" | "avancar";
-export type FaseDaConjuracao = "teste" | "resposta" | "liberar" | "dano" | "destino" | "saida" | "freio" | "aplicar" | "fim" | "encerrada" | "cancelada";
+export type FaseDaConjuracao = "teste" | "resposta" | "liberar" | "dano" | "destino" | "item" | "saida" | "freio" | "aplicar" | "fim" | "encerrada" | "cancelada";
 export type Testada = PericiaDoTeste | "Bloquear" | "Tecnomagia" | "Sobressalto";
 
 export interface RespostaAoTeste {
@@ -95,6 +96,11 @@ export interface Conjuracao {
   /** Surto de Impacto: os dados a mais ficam no fim de `dados`. */
   impacto?: DadosDoImpacto;
   /** Surto de Discrição. */ discreta?: true;
+  /** O sucesso crítico que pediu este teste. */ golpe?: { workflowId: string; grupoId: string };
+  /** Desarme: o que está na mão do alvo e o que quem atacou escolheu. */
+  itens?: { id: string; nome: string }[];
+  item?: string | null;
+  /** O item no chão, depois de solto. */ solto?: ItemSolto;
 }
 export interface ConjuracaoLida extends Conjuracao { logId: string; em: number; mudou: number }
 
@@ -136,13 +142,14 @@ export function faseDe(c: Conjuracao): FaseDaConjuracao {
   if (!c.liberada) return "liberar";
   if (dadosDepois(c).length && !c.dados.length) return "dano";
   if (funcionou(c) && c.para && !c.destino && (c.magia === TELECINESE || (c.tipo === "conjurar" && magiaDoCombate(c.magia)?.metros))) return "destino";
+  if (c.magia === DESARMAR && funcionou(c) && !c.item) return "item";
   if (c.segura && !c.freio && !c.solta) return "freio";
   return "aplicar";
 }
 
 /** O alvo passou e nada se resolveu depois disso: quem conjurou ainda pode forçar outra rolagem. */
 export function podeDesequilibrar(c: Conjuracao): boolean {
-  if (!c.para || !c.teste || c.teste === "Tecnomagia" || c.testada === "Sobressalto" || c.desequilibrio || c.cancelada || c.encerrada || c.desfeita || !c.liberada) return false;
+  if (!c.para || !c.teste || c.golpe || c.teste === "Tecnomagia" || c.testada === "Sobressalto" || c.desequilibrio || c.cancelada || c.encerrada || c.desfeita || !c.liberada) return false;
   return c.resposta?.passou === true && c.resposta.dado !== null && !(machuca(c) && c.dados.length > 0);
 }
 /** O que acontece ao fim de uma conjuração acontece de novo quando o Desequilíbrio refaz o teste. */
@@ -156,7 +163,7 @@ export const buscaNoMapa = (c: { magia: string; escolha: number }): boolean => c
 export const pedeOVeredito = (c: Conjuracao): boolean => faseDe(c) === "liberar" && c.teste === "Tecnomagia";
 
 /** Ainda espera alguém. O que já está valendo segue até o fim sozinho. */
-export const podeEncerrar = (c: Conjuracao): boolean => ["teste", "resposta", "dano", "destino", "saida"].includes(faseDe(c)) || pedeOVeredito(c);
+export const podeEncerrar = (c: Conjuracao): boolean => ["teste", "resposta", "dano", "destino", "item", "saida"].includes(faseDe(c)) || pedeOVeredito(c);
 
 /** O que o narrador conta quando a magia pega. */
 export function oQueContar(c: Conjuracao): string {
@@ -169,7 +176,7 @@ export function oQueContar(c: Conjuracao): string {
 export const alcanceDoEmpurrao = (c: Conjuracao): number =>
   Math.max(0, (c.magia === TELECINESE ? noNivel(magiaDoCombate(TELECINESE)!, c.nivel).metros ?? 5 : c.magia === "energetica_laco_magnetico" && c.escolha > 0 ? 3 : (c.para && (magiaDoCombate(c.magia)?.empurra ?? magiaDoCombate(c.magia)?.metros)) || 0) - c.freio);
 
-const NOME_DA_CONDICAO: Record<string, string> = { ofuscado: "Ofuscado", caido: "Caído", surdo: "Surdo", sangrando: "Sangrando" };
+const NOME_DA_CONDICAO: Record<string, string> = { atordoado: "Atordoado", ofuscado: "Ofuscado", caido: "Caído", surdo: "Surdo", sangrando: "Sangrando" };
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** A frase do resultado: o que a mesa inteira lê. */
@@ -180,6 +187,7 @@ export function fraseDe(c: Conjuracao): string {
   if (c.testada === "Sobressalto") return `${quem} saiu a tempo`;
   if (c.tipo === "repetir") return `${m.nome} ${pegou ? "termina" : "continua"}`;
   if (c.tipo === "atingir" && c.magia === TROCA) return pegou ? `${quem} troca de lugar` : `${quem} resistiu, e ninguém sai do lugar`;
+  if (c.magia === DESARMAR && pegou) { const item = c.itens?.find((x) => x.id === c.item)?.nome; return item ? `${quem} solta ${item}` : `${quem} solta um item`; }
   if (c.tipo === "atingir" || (c.tipo === "pisar" && m.condicao)) {
     const dano = c.fim?.dano ? `sofre ${c.fim.dano}` : "", fica = pegou && m.condicao && (!m.condicao.critica || margemDaFalha(c) >= 7) ? `fica ${NOME_DA_CONDICAO[m.condicao.slug] ?? m.condicao.slug}` : "";
     return [quem, [dano, fica].filter(Boolean).join(" e ") || "resistiu"].join(" ");
@@ -219,6 +227,7 @@ export function oQueFalta(cs: readonly Conjuracao[]): string {
   if (f === "resposta") return `${quem} testa ${c.testada}`;
   if (f === "dano") return `${c.de.nome} rola o dano`;
   if (f === "destino") return `${c.de.nome} escolhe para onde levar`;
+  if (f === "item") return `${c.de.nome} escolhe o item`;
   if (f === "saida") return `${quem} sai do lugar`;
   if (f === "freio") return `${quem} vai recuar`;
   return c.teste === "Tecnomagia" ? "O sensor aceita?" : fraseDe(c);

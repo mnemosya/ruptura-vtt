@@ -18,8 +18,9 @@ const ate = (m: CenaMontada, s: number): number => corridoAte(s, m.paradas, m.in
 export interface NoAr {
   m: CenaMontada;
   /** O instante da cena. */ s: number;
+  /** O relógio desde o começo dela, com as paradas. */ corrido: number;
   /** Como está a etiqueta desta linha. Sai antes da hora se outra cena pede o mesmo alvo. */
-  etiqueta: (l: LinhaMontada) => ReturnType<typeof etiquetaEm>;
+  etiqueta: (l: LinhaMontada, /** A da condição entra depois da do golpe e sai com ela. */ desde?: number) => ReturnType<typeof etiquetaEm>;
 }
 
 /**
@@ -43,10 +44,11 @@ export function criarFila() {
     noAr(agora: number): NoAr[] {
       vezes = vezes.filter((v) => agora < v.ini + ate(v.m, v.m.fim));
       return vezes.filter((v) => agora >= v.ini).map(({ m, ini }) => ({
-        m, s: tempoDaCena(agora - ini, m.paradas, m.inicio),
-        etiqueta(l) {
+        m, s: tempoDaCena(agora - ini, m.paradas, m.inicio), corrido: agora - ini,
+        etiqueta(l, desde = l.tiros[0].t1) {
           const impacto = ini + ate(m, l.tiros[0].t1), corte = Math.min(...vezes.filter((w) => w.ini > ini && alvos(w.m).includes(l.alvo.id)).map((w) => w.ini));
-          return etiquetaEm(agora - impacto, Math.min(ETIQUETA_FICA, corte - impacto - ETIQUETA_SOME));
+          const depois = ate(m, desde) - ate(m, l.tiros[0].t1);
+          return etiquetaEm(agora - impacto - depois, Math.min(ETIQUETA_FICA, corte - impacto - ETIQUETA_SOME) - depois);
         },
       }));
     },

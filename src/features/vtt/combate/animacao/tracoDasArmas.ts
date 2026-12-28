@@ -161,7 +161,11 @@ function golpe(g: Tela, m: CenaMontada, n: NaTela, s: number, t: Tamanhos, v: Vi
     if (indo) risco(g, [h0, ponta], 1, rt * 1.6, rt * 0.08, luz);
     haste(g, h0, ponta, t, aparece(-0.3, cheio ? 0.6 : 0.5));
   }
-  if (m.arma === "marreta") {
+  if (m.arma === "marreta" && l.critico?.empurra) {
+    // O golpe que joga longe não sobe a cabeça da marreta nem fica nela: bate, volta, e o corpo desliza.
+    const frente = dali(O, u, ra), sobe = q < 0 ? sv((q + 0.3) / 0.26) : 0;
+    martelo(g, q < 0 ? frente : z < 0 ? meio(frente, ate, Math.pow(q / tc, 1.7)) : meio(ate, frente, sv((z - 0.2) / 0.24)), fi, t, aparece(-0.32, tc + 0.5), 1 + 0.3 * sobe);
+  } else if (m.arma === "marreta") {
     const sobe = q < 0 ? sv((q + 0.3) / 0.26) : 0, desce = Math.pow(lim(q / tc, 0, 1), 1.7), alto = q < 0 ? sobe : 1 - desce, volta = !para && z > 0.2 ? sv((z - 0.2) / 0.24) : 0;
     const frente = dali(O, u, ra), atras = dali(O, u, ra - rt * 0.9), la = cheio ? soma(ate, [Bm[0] - B[0], Bm[1] - B[1]]) : dali(ate, u, recuo);
     martelo(g, q < 0 ? meio(frente, atras, sobe) : z < 0 ? meio(atras, ate, desce) : meio(la, frente, volta), fi, t, aparece(-0.32, tc + 0.5), 1 + 0.3 * alto);

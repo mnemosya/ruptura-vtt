@@ -8,6 +8,7 @@
  */
 
 import type { Character } from "@/lib/character";
+import { type ItemSolto, type Prazo, prazosDeJson, soltosDeJson } from "./prazos";
 
 export type Postura = "defensiva" | "ofensiva";
 export type Parte = "braco" | "perna" | "cabeca";
@@ -69,6 +70,10 @@ export interface EstadoDoCorpo {
   condEm: Record<string, number>;
   /** Condição → quem a causou, quando se sabe. */
   condDe: Record<string, string>;
+  /** Condição → quando ela acaba, se for no fim do próximo turno. */
+  prazos: Record<string, Prazo>;
+  /** As que acabaram assim nesta rodada: desfazer o turno traz de volta. */
+  vencidas: string[];
   /** Quem causou o último dano, para saber de quem é a condição que vier dele. */
   ferido: { por: string; rodada: number } | null;
   queda: Queda | null;
@@ -87,6 +92,8 @@ export interface EstadoDoCorpo {
   secundario: boolean;
   /** Armas que caíram no chão. A ficha não muda; aqui elas só não estão na mão. */
   caidas: string[];
+  /** Onde ficou o que foi arrancado da mão. */
+  soltos: ItemSolto[];
   /** Itens já sacados: usar não paga o saque de novo. */
   naMao: string[];
   /** Rodada em que alguém conteve o sangramento. */
@@ -99,7 +106,7 @@ export interface Pedido { id: string; faz: "estabilizar" | "reduzir"; slug: stri
 export interface ResultadoDoFim { id: string; slug: string; valor: number | null; nivel: number; /** Teste de quem está Envenenado. */ total: number | null }
 
 export const ESTADO_LIMPO: EstadoDoCorpo = {
-  semPe: false, cond: {}, condEm: {}, condDe: {}, ferido: null, queda: null, ferimentos: [], postura: null, preparado: null, limite: null, marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], naMao: [], contido: null, pedidos: [],
+  semPe: false, cond: {}, condEm: {}, condDe: {}, prazos: {}, vencidas: [], ferido: null, queda: null, ferimentos: [], postura: null, preparado: null, limite: null, marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], soltos: [], naMao: [], contido: null, pedidos: [],
 };
 export type MudancaDeEstado = Partial<Pick<EstadoDoCorpo, "marcas" | "oculto" | "agarra" | "leve" | "secundario" | "caidas" | "naMao" | "contido">>;
 
@@ -155,10 +162,12 @@ export function espelhar(e: EstadoDoCorpo, x: Espelho, pj: boolean, rodada: numb
   // A condição que aparece na mesma rodada do golpe é de quem golpeou. Quem causou primeiro continua sendo o dono.
   const golpe = e.ferido?.rodada === rodada ? e.ferido.por : null;
   const condDe = Object.fromEntries(Object.keys(x.cond).flatMap((s) => { const de = e.condDe[s] ?? (e.cond[s] ? null : golpe); return de ? [[s, de]] : []; }));
+  // Quem tirou a condição antes da hora tirou o prazo junto.
+  const prazos = Object.keys(e.prazos).every((s) => x.cond[s]) ? e.prazos : Object.fromEntries(Object.entries(e.prazos).filter(([s]) => x.cond[s]));
   const caiu = !!queda && !q;
   return {
     acordou: !!q && !novo && x.curado === q.inicio, caiu,
-    estado: { ...e, semPe: x.semPe, cond: x.cond, condEm, condDe, queda, ferimentos: x.ferimentos, ...(caiu ? { oculto: [], preparado: null, agarra: null, marcas: [], leve: null, postura: null } : {}) },
+    estado: { ...e, semPe: x.semPe, cond: x.cond, condEm, condDe, prazos, queda, ferimentos: x.ferimentos, ...(caiu ? { oculto: [], preparado: null, agarra: null, marcas: [], leve: null, postura: null } : {}) },
   };
 }
 
@@ -352,10 +361,10 @@ export function estadoDeJson(v: unknown): EstadoDoCorpo {
   if (!ehObjeto(v)) return ESTADO_LIMPO;
   const leve = ehObjeto(v.leve) && texto(v.leve.arma) ? { arma: v.leve.arma as string, alvos: textos(v.leve.alvos) } : null;
   return {
-    semPe: v.semPe === true, cond: emOrdem(contagem(v.cond)), condEm: contagem(v.condEm), condDe: donos(v.condDe),
+    semPe: v.semPe === true, cond: emOrdem(contagem(v.cond)), condEm: contagem(v.condEm), condDe: donos(v.condDe), prazos: prazosDeJson(v.prazos), vencidas: textos(v.vencidas),
     ferido: ehObjeto(v.ferido) && texto(v.ferido.por) ? { por: v.ferido.por as string, rodada: inteiro(v.ferido.rodada) ?? 0 } : null, queda: quedaDeJson(v.queda), ferimentos: (Array.isArray(v.ferimentos) ? v.ferimentos : []).flatMap(ferimentoDeJson),
     postura: umDe(v.postura, ["defensiva", "ofensiva"] as const), preparado: inteiro(v.preparado), limite: inteiro(v.limite),
-    marcas: (Array.isArray(v.marcas) ? v.marcas : []).slice(0, 40).flatMap(marcaDeJson), oculto: textos(v.oculto), agarra: texto(v.agarra), leve, secundario: v.secundario === true, caidas: textos(v.caidas), naMao: textos(v.naMao), contido: inteiro(v.contido),
+    marcas: (Array.isArray(v.marcas) ? v.marcas : []).slice(0, 40).flatMap(marcaDeJson), oculto: textos(v.oculto), agarra: texto(v.agarra), leve, secundario: v.secundario === true, caidas: textos(v.caidas), soltos: soltosDeJson(v.soltos), naMao: textos(v.naMao), contido: inteiro(v.contido),
     pedidos: (Array.isArray(v.pedidos) ? v.pedidos : []).slice(0, 20).flatMap(pedidoDeJson),
   };
 }

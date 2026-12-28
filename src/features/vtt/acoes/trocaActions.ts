@@ -22,6 +22,7 @@ import {
   consumeAttackAmmo, devolverMunicaoDoAtaque, getEquippedDefenseProfile, getVertenteLevel, isSpellLearned, normalizeCharacter, normalizeItemContent, resolveAttackDetails, setItemPdAtual,
   type Character, type CombatActionContent, type ItemContent,
 } from "@/lib/character";
+import { damageDice } from "@/lib/character/attack";
 import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { efeitoDaRajada, municaoPorDisparo, perfilDaRajada } from "@/lib/character/rajada";
 import { limiteSobrecarga } from "@/lib/character/rupturaV12";
@@ -34,6 +35,7 @@ import type { TableLogEntry } from "@/lib/table";
 import { carregarTrilha } from "@/lib/vtt/sceneStorage";
 import { danificarObjeto } from "@/lib/vtt/sceneStorage";
 import { ehMagista } from "../combate/arsenal";
+import { empurraoDeJson, propriedadesDoCritico, type EmpurraoDoCritico } from "../combate/criticos";
 import { ehLeve, municaoDoTiro } from "../combate/bolsa";
 import { acertaCobertura, grauValido, type Grau } from "../combate/cobertura";
 import { ajustesDoGolpe, marcaNova, marcasDe, semMarcas, type EstadoDoCorpo, type Ferimento, type LadoDoCorpo, type TipoDeFerimento } from "../combate/estado";
@@ -59,6 +61,8 @@ import { espelharNasFichas, gravar, recursosDaFicha, regras, tokensDaCena, type 
 import { porMana, reagirCom, tirarMana } from "./magiaServidor";
 import { cobrarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./surtoServidor";
 import { mudarFichaDoToken, trazerDaFicha } from "./corpoServidor";
+import { voltarTestesDoCritico } from "./conjuracaoActions";
+import { voltarCondicoes } from "./criticoServidor";
 import { abrirToxina } from "./toxina";
 import { armaUsada, comQueSeDefende, defesasDoToken, estaIncapaz, estadoDe, lutadorDe, manda, modelo, mudarFicha, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
 
@@ -354,7 +358,9 @@ function resultadoDaDefesa(p: P, d: { tipo: TipoDeDefesa | null; total: number |
   const cobriu = d.ajustes.find((x) => x.nome === "Cobertura" || x.nome === "Escudo"), alvoDoErro = !r.acertou && !r.bloqueou ? cobriu?.nome : undefined;
   const naCobertura: NaCobertura | null = alvoDoErro === "Escudo" && acertaCobertura(r.margem, 1, false) ? { id: null, nome: "escudo" }
     : alvoDoErro === "Cobertura" && d.objeto && acertaCobertura(r.margem, d.grau, d.objeto.grande === true) ? { id: d.objeto.id, nome: String(d.objeto.nome).slice(0, 80) } : null;
-  const dela: DadoExtra[] = [...(r.bloqueou && r.margem <= -7 ? [{ nome: "Bloqueio crítico", sinal: -1 as const, mod: 0, efeitoId: null }] : []), ...(r.acertou && !r.bloqueou ? extrasDeQuemSofre([...efeitos], d.quem, { rodada, subtipo: txt(p, "subtipoDano") }) : [])];
+  // Precisão: mais um dado da arma, do mesmo tipo dos outros.
+  const preciso = propriedadesDoCritico({ ...p, ...r, naCobertura }).includes("precisao") ? damageDice(txt(p, "danoFormula"), true) : null;
+  const dela: DadoExtra[] = [...(preciso ? [{ nome: "Precisão", sinal: 1 as const, mod: 0, efeitoId: null, lados: preciso.lados }] : []), ...(r.bloqueou && r.margem <= -7 ? [{ nome: "Bloqueio crítico", sinal: -1 as const, mod: 0, efeitoId: null }] : []), ...(r.acertou && !r.bloqueou ? extrasDeQuemSofre([...efeitos], d.quem, { rodada, subtipo: txt(p, "subtipoDano") }) : [])];
   return {
     r, campos: {
       bloqueou: r.bloqueou, acertou: r.acertou, margem: r.margem, faixaMargem: r.faixa, regioesPermitidas: r.regioes, naCobertura,
@@ -692,6 +698,9 @@ export async function voltarAntesDoDanoAction(pedido: { campaignId: string; grup
       if (p.source === "vtt_painel_combate") {
         const r = await desfazerDanoAction({ campaignId, workflowId, sentido: "desfazer" });
         if (!r.ok) return { ok: false, erro: r.erro };
+      } else {
+        await voltarTestesDoCritico(campaignId, p.critico);
+        await voltarCondicoes(campaignId, p);
       }
       if (!(await travarPasso(campaignId, `${workflowId}:voltou`, "defesa", l.id, {}))) continue;
       await consertarCobertura(campaignId, p);
@@ -890,6 +899,22 @@ export async function toxinaAction(pedido: { campaignId: string; workflowId: str
     return await abrirToxina({ campaignId, sceneId: txt(p, "sceneId")!, deTokenId: t.de, paraTokenId: txt(p, "alvoTokenId")!, vertente: t.vertente });
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao abrir o teste da toxina.") };
+  }
+}
+
+/** Narrador: a tela dele já sabe onde o Empurrão para. Guarda o caminho, para a cena e para o Desfazer. */
+export async function empurraoAction(pedido: { campaignId: string; workflowId: string; empurrao: EmpurraoDoCritico }): Promise<ResultadoPainel<TableLogEntry | null>> {
+  const { campaignId, workflowId } = pedido;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    if (!v.quem.narrador) return { ok: false, erro: "Só a mesa do narrador empurra o alvo." };
+    const passo = (await lerPassos(campaignId, "workflowId", workflowId))[0], p = passo?.payload as P | undefined, empurrao = empurraoDeJson(pedido.empurrao);
+    if (!p || !empurrao || p.danoAplicado !== true || !propriedadesDoCritico(p).includes("empurrao")) return { ok: false, erro: "Este ataque não empurra o alvo." };
+    if (!(await travarPasso(campaignId, `${workflowId}:empurrao`, "defesa", passo.id, {}))) return { ok: true, dados: null };
+    return { ok: true, dados: await escrever(campaignId, v.quem, passo, "attack_pushed", { workflowId, empurrao }) };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao empurrar o alvo.") };
   }
 }
 

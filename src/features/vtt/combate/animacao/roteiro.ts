@@ -10,8 +10,11 @@ import type { PontoAxial } from "../../dominio/escalaMapa";
 import { ondeAVistaPara, type Segmento } from "../../dominio/visao";
 import { deMetros, emMetros, type PM } from "../area";
 import { type ObjetoDaCena, objetoEntre } from "../cobertura";
+import { type ConjuracaoLida, faseDe, funcionou } from "../conjuracao";
+import { CONDICAO_DA_PROPRIEDADE, condicoesDe } from "../criticos";
 import { type AlvoDaTroca, COBERTURA_TOTAL, type Troca } from "../troca";
 import { cenaDaArma, pecaDe } from "./armas";
+import type { CriticoNaCena } from "./criticos";
 import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, ROTULOS, type Rotulo, RT, rumo } from "./motor";
 
 const M = Math.sqrt(3);
@@ -26,7 +29,9 @@ export interface Contexto {
   /** Quem olha é o narrador, que sabe quanto a armadura de um PN segurou. */ narrador?: boolean;
   /** Onde o alvo estava quando foi atacado: o Sobressalto tira a pessoa do lugar. */
   antes: (workflowId: string) => PontoAxial | null;
+  /** Os testes de Vigor do sucesso crítico, pelo id. */ testes?: Testes;
 }
+export type Testes = ReadonlyMap<string, ConjuracaoLida>;
 
 /** Do centro ao contorno do token no mapa, em metros. A moldura da ficha passa do disco. */
 export const raioDoDesenho = (tamanho: TamanhoCriatura, moldura: boolean): number => (0.82 * TAMANHOS[tamanho].escala * (moldura ? 1.2 : 1)) / M;
@@ -61,13 +66,27 @@ export const temCena = (t: Troca): boolean => !SEM_CENA.has(t.arma);
 export const ESPERA_MS = 1000;
 /** O dano rolado só entra na conta pela tela do narrador. Se ela está aberta mas não responde, a cena não espera mais que isto. */
 export const APLICAR_MS = 6000;
-export interface NaMesa { /** A tela do narrador está aberta. */ narrador: boolean; /** Alguém decide se usa uma habilidade antes de o dano entrar. */ decidindo: (a: AlvoDaTroca) => boolean }
+/** O dano chega avisando que há um teste de Vigor, e o teste chega logo atrás: até lá, a cena espera por ele. */
+export const TESTE_MS = 12_000;
+export interface NaMesa { /** A tela do narrador está aberta. */ narrador: boolean; /** Alguém decide se usa uma habilidade antes de o dano entrar. */ decidindo: (a: AlvoDaTroca) => boolean; testes?: Testes }
+
+const testesDe = (t: Troca, testes?: Testes): ConjuracaoLida[] => t.alvos.flatMap((a) => (a.doCritico?.testes ?? []).flatMap((x) => testes?.get(x.id) ?? []));
+/** O teste de Vigor do Atordoamento ou do Desarme ainda corre: a cena mostra como ele acabou. */
+const emTeste = (t: Troca, testes?: Testes): boolean => testesDe(t, testes).some((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && f !== "encerrada"; });
+const faltaTeste = (t: Troca, testes?: Testes): boolean => t.alvos.some((a) => (a.doCritico?.testes ?? []).some((x) => !testes?.has(x.id)));
+/** O Empurrão entra logo depois do dano, pela tela do narrador. */
+export const faltaEmpurrar = (a: AlvoDaTroca): boolean => a.propriedades.includes("empurrao") && !a.empurrao;
+/** Quando o ataque mudou pela última vez, contando os testes dele. */
+const mudouDe = (t: Troca, testes?: Testes): number => Math.max(t.mudou, ...testesDe(t, testes).map((c) => c.mudou));
 
 /** Quanto falta para a cena, ou `null` enquanto alguém ainda tem o que fazer. Quem errou e atacou de novo ficou com o dado que saiu. */
 function esperaDe(t: Troca, trocas: readonly Troca[], mesa: NaMesa): number | null {
   if (t.fase === "dano") return t.alvos.some((a) => a.fase === "dano" && mesa.decidindo(a)) ? null : mesa.narrador ? APLICAR_MS : ESPERA_MS;
   const largou = t.fase === "sobrecarga" && trocas.some((x) => x.em > t.em && x.fase !== "cancelada" && x.atacante.tokenId === t.atacante.tokenId);
-  return t.fase === "fim" || largou ? ESPERA_MS : null;
+  if (t.fase !== "fim" && !largou) return null;
+  if (emTeste(t, mesa.testes)) return null;
+  if (faltaTeste(t, mesa.testes)) return TESTE_MS;
+  return mesa.narrador && t.alvos.some((a) => a.aplicado && faltaEmpurrar(a)) ? APLICAR_MS : ESPERA_MS;
 }
 const resultadoDe = (t: Troca): string => t.alvos.map((a) => `${a.chave}:${desfechoDe(a).fim}:${a.defesa?.por?.tokenId ?? ""}`).join("|");
 
@@ -78,7 +97,7 @@ const resultadoDe = (t: Troca): string => t.alvos.map((a) => `${a.chave}:${desfe
  */
 export function criarRoteiro() {
   let cena: string | null | undefined, atraso = Infinity;
-  const tocadas = new Map<string, string>(), prontas = new Map<string, { r: string; fase: Troca["fase"]; em: number }>();
+  const tocadas = new Map<string, string>(), prontas = new Map<string, { r: string; fase: Troca["fase"]; espera: number; em: number }>();
   return (trocas: readonly Troca[], sceneId: string | null, agora: number, mesa: NaMesa): { tocar: Troca[]; tirar: string[]; /** Com dano ainda por mostrar. */ pesam: Troca[]; volta: number | null } => {
     const primeira = cena !== sceneId, tocar: Troca[] = [], tirar: string[] = [];
     if (primeira) { cena = sceneId; tocadas.clear(); prontas.clear(); }
@@ -94,12 +113,12 @@ export function criarRoteiro() {
         continue;
       }
       // O que já tocou no dano rolado não repete quando ele entra na conta, nem se abrir um Ferimento.
-      if (tocadas.get(id) === r && (espera !== null || t.fase === "dano" || t.fase === "ferimento")) continue;
+      if (tocadas.get(id) === r && (espera !== null || t.fase === "dano" || t.fase === "ferimento" || emTeste(t, mesa.testes))) continue;
       if (espera === null) { prontas.delete(id); if (tocadas.delete(id)) tirar.push(id); continue; }
       const p = prontas.get(id);
-      if (!p && (primeira || agora - t.mudou - atraso > VELHO_MS)) { tocadas.set(id, r); continue; }
-      const em = p && p.r === r && p.fase === t.fase ? p.em : agora + espera;
-      if (em > agora) { prontas.set(id, { r, fase: t.fase, em }); continue; }
+      if (!p && (primeira || agora - mudouDe(t, mesa.testes) - atraso > VELHO_MS)) { tocadas.set(id, r); continue; }
+      const em = p && p.r === r && p.fase === t.fase && p.espera === espera ? p.em : agora + espera;
+      if (em > agora) { prontas.set(id, { r, fase: t.fase, espera, em }); continue; }
       prontas.delete(id); tocadas.set(id, r); tocar.unshift(t);
     }
     return {
@@ -150,6 +169,20 @@ export function danoDe(a: AlvoDaTroca, narrador: boolean): number | undefined {
   return (a.aplicado && (narrador || !a.alvo.pn) ? a.aplicado.final : a.dano) ?? undefined;
 }
 
+const NOMES: Record<string, string> = { atordoado: "Atordoado", cego: "Cego", contundido: "Contundido", ofuscado: "Ofuscado", queimando: "Queimando", sangrando: "Sangrando" };
+/** O que o sucesso crítico fez de verdade: quem passou no teste não fica Atordoado nem solta nada. Antes de o dano entrar na conta, vale o que é certo. */
+export function criticoDe(a: AlvoDaTroca, testes?: Testes): CriticoNaCena | null {
+  if (!a.critico) return null;
+  const feitos = a.doCritico, valeu = (faz: "atordoamento" | "desarme") => (feitos?.testes ?? []).flatMap((x) => (x.faz === faz ? testes?.get(x.id) ?? [] : [])).find((c) => c.fim && !c.desfeita && funcionou(c)) ?? null;
+  const tonto = valeu("atordoamento"), solto = valeu("desarme")?.solto ?? null, empurra = a.empurrao && a.empurrao.metros > 0 ? emMetros(a.empurrao.para) : null, causou = a.aplicado ? feitos?.condicoes ?? [] : condicoesDe(a.propriedades).map((slug) => ({ slug }));
+  const slugs = [...causou.map((c) => c.slug), ...(tonto ? ["atordoado"] : [])];
+  return {
+    efeitos: a.propriedades.filter((x) => (x === "precisao" ? true : x === "empurrao" ? !!empurra : x === "atordoamento" ? !!tonto : x === "desarme" ? !!solto : causou.some((c) => c.slug === CONDICAO_DA_PROPRIEDADE[x] || (x === "ofuscamento" && c.slug === "cego")))),
+    empurra, cai: solto && emMetros(solto.para),
+    condicao: slugs.length ? { slug: slugs[0], texto: slugs.map((s) => NOMES[s] ?? s).join(" e ") } : null,
+  };
+}
+
 /** `null`: esta pessoa não vê nada deste ataque, ou ele ainda não tem desenho. */
 export function cenaDaTroca(t: Troca, c: Contexto): CenaDeAtaque | null {
   if (!temCena(t)) return null;
@@ -158,11 +191,13 @@ export function cenaDaTroca(t: Troca, c: Contexto): CenaDeAtaque | null {
   const linhas = t.alvos.flatMap((a): LinhaDeAtaque[] => {
     const { fim, rotulo } = desfechoDe(a), numero = danoDe(a, c.narrador === true), agora = corpo((a.bloqueou && a.defesa?.por ? a.defesa.por : a.alvo).tokenId);
     if (!agora) return [];
-    const saiu = a.defesa?.nome === "Sobressalto" ? c.antes(a.workflowId) : null, alvo = saiu ? { ...agora, em: emMetros(saiu) } : agora;
+    const saiu = a.defesa?.nome === "Sobressalto" ? c.antes(a.workflowId) : null, critico = fim === "acerta" ? criticoDe(a, c.testes) : null;
+    // Empurrado, ele leva o golpe onde estava e sai dali.
+    const alvo = saiu ? { ...agora, em: emMetros(saiu) } : critico?.empurra ? { ...agora, em: emMetros(a.empurrao!.de) } : agora;
     const origem = quina ?? de?.em ?? alvo.em;
     return [{
       alvo, fim, disparos: Math.max(1, a.disparos), lado: ladoDe(origem, alvo, fim, c), rotulo: !agora.visto ? null : numero === undefined ? rotulo : { ...rotulo, numero }, quina,
-      cobertura: fim === "cobre" ? coberturaDe(a, origem, alvo, c) : null, parado: !agora.visto || !!saiu, apara: fim === "apara" ? pecaDe(a.defesa?.arma) : null,
+      cobertura: fim === "cobre" ? coberturaDe(a, origem, alvo, c) : null, parado: !agora.visto || !!saiu, apara: fim === "apara" ? pecaDe(a.defesa?.arma) : null, critico,
     }];
   });
   if (!linhas.length || (!de && linhas.every((l) => !l.rotulo))) return null;

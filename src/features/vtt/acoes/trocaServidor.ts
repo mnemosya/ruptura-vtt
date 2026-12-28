@@ -67,7 +67,8 @@ export async function defesasDoToken(campaignId: string, characterId: string | n
 export async function comQueSeDefende(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<{ opcoes: OpcaoDeDefesa[]; escudo: 0 | 1 | 2 }> {
   const registro = characterId ? await getCharacterForCampaign(campaignId, characterId) : null;
   if (!registro) return { opcoes: comEstado(defesasPossiveis({ corpo: 0, reflexos: 0, luta: 0, pdDoEscudo: 0, armaDeAparar: false, incapaz }, corpoACorpo), corpo), escudo: 0 };
-  const c = normalizeCharacter(registro.payload);
+  // O que está no chão não defende ninguém.
+  const ficha = normalizeCharacter(registro.payload), caidas = corpo?.estado.caidas ?? [], c = caidas.length ? { ...ficha, inventario: (ficha.inventario ?? []).filter((i) => !caidas.includes(i.id)) } : ficha;
   const usados = (c.inventario ?? []).filter((i) => i.equipadoDefensivo || i.estado === "empunhado");
   const itens = (await Promise.all([...new Set(usados.map((i) => i.itemSlug))].map(modelo))).filter((i): i is ItemContent => !!i);
   const naMao = new Set(usados.filter((i) => i.estado === "empunhado").map((i) => i.itemSlug));

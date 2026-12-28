@@ -47,6 +47,9 @@ export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarD
 }) {
   // O relógio de quem cai espera o golpe aparecer no mapa; o de quem já estava caído fica.
   const presos = usePresos(), caidos = useRef(new Set<string>());
+  // O símbolo da condição entra com a etiqueta dela.
+  const semSelo = usePresos("selo"), sinaisVistos = useRef(new Map<string, ReturnType<typeof sinaisDe>>());
+  const sinaisAgora = (id: string) => { if (semSelo.has(id)) return sinaisVistos.current.get(id) ?? []; const s = sinaisDe(id); sinaisVistos.current.set(id, s); return s; };
   for (const id of nomesDos) if (!presos.has(id)) { if (quedaDe(id)) caidos.current.add(id); else caidos.current.delete(id); }
   const areas = noMapa(efeitos).filter((e) => e.magia !== "sinaptica_sonda" && (e.magia !== "sinaptica_marca" || donoDe(e)));
   const pino = (chave: string, c: PontoAxial, icone: ReactNode, nome: string, classe: string, on: boolean, clicar: () => void, passa: boolean) => {
@@ -86,7 +89,7 @@ export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarD
       })}
       {dispositivos.map((d, i) => marcado?.dispositivoId !== d.id && etiqueta(`d${d.id}`, d.c, apertado(i) ? -43 : 31, [d.nome, d.estado].filter(Boolean).join(" · "), "met dv"))}
       {nomesDos.map((id) => {
-        const nele = efeitos.filter((e) => e.em === id), sinais = sinaisDe(id), queda = quedaDe(id), l = (nele.length || sinais.length || queda) && ve(id) ? lugarDe(id) : null, q = l && naTela({ q: l.centro.q, r: l.centro.r }), b = l && naTela({ q: l.centro.q + l.raio, r: l.centro.r });
+        const nele = efeitos.filter((e) => e.em === id), sinais = sinaisAgora(id), queda = quedaDe(id), l = (nele.length || sinais.length || queda) && ve(id) ? lugarDe(id) : null, q = l && naTela({ q: l.centro.q, r: l.centro.r }), b = l && naTela({ q: l.centro.q + l.raio, r: l.centro.r });
         if (!q || !b) return null;
         const r = Math.hypot(b.x - q.x, b.y - q.y);
         return (

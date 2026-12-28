@@ -10,6 +10,7 @@
 import { resolveMarginBand, type BodyRegion } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import { ajusteDaCobertura, grauValido, type Grau } from "./cobertura";
+import { criticoDeJson, ehCritico, empurraoDeJson, propriedadesDoCritico, type Critico, type EmpurraoDoCritico, type PropriedadeDeCritico } from "./criticos";
 import type { Ferimento, Parte, TipoDeFerimento } from "./estado";
 import { SEM_REACAO, type DefesaPreferida } from "./modelo";
 
@@ -202,6 +203,13 @@ export interface AlvoDaTroca {
   /** Dano Massivo: o que ele pode deixar, e o que foi escolhido (`false` = Sem Ferimento). */
   massivo: { parte: Parte; tipos: TipoDeFerimento[] } | null;
   ferimento: Omit<Ferimento, "id"> | false | null;
+  /** O golpe foi um sucesso crítico, com ou sem propriedade. */
+  critico: boolean;
+  propriedades: PropriedadeDeCritico[];
+  /** O que as propriedades fizeram, depois de o dano valer. */
+  doCritico: Critico | null;
+  /** Até onde o Empurrão levou o alvo; `null` enquanto a tela do narrador não disse. */
+  empurrao: EmpurraoDoCritico | null;
 }
 export interface Troca {
   /** O narrador encerrou o que ainda faltava neste ataque. */ encerrada: boolean;
@@ -315,7 +323,7 @@ function quiqueDe(v: unknown): Quique | null {
 
 /** Do passo mais novo para o mais velho: o estado do ataque é o do primeiro que existir. */
 const PASSOS = ["attack_cancelled", "attack_damage_applied", "attack_resolved", "attack_defended", "attack_declared"] as const;
-const FORA_DOS_PASSOS = ["attack_defense_proposed", "attack_damage_snapshot", "attack_damage_undone", "attack_wound", "attack_closed"];
+const FORA_DOS_PASSOS = ["attack_defense_proposed", "attack_damage_snapshot", "attack_damage_undone", "attack_wound", "attack_pushed", "attack_closed"];
 
 const PARTES: readonly Parte[] = ["braco", "perna", "cabeca"], TIPOS: readonly TipoDeFerimento[] = ["ferido", "decepado", "cegueira", "surdez"];
 export function massivoDe(v: unknown): AlvoDaTroca["massivo"] {
@@ -373,7 +381,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       },
       margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
-      naCobertura, duas: p.duas === true, massivo, ferimento,
+      naCobertura, duas: p.duas === true, massivo, ferimento, critico: ehCritico(p), propriedades: propriedadesDoCritico(p), doCritico: aplicado ? criticoDeJson(p.critico) : null, empurrao: empurraoDeJson(logs.find((l) => l.type === "attack_pushed")?.payload.empurrao),
       extras: extrasDe(p), sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
       aplicado: aplicado ? {
         final: num(p, "dano") ?? 0, mitigado: num(p, "mitigado") ?? 0,

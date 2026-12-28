@@ -6,10 +6,12 @@
  */
 
 import { noCaminhoDe } from "./cenas";
+import { corridoAte } from "./relogio";
 import { choque } from "./figuras";
 import { type CenaMontada, lim, type LinhaMontada, posesDaCena, sai, sv, VARRE } from "./motor";
 import { AMB, boca, chegou, escudo, faiscas, impacto, INTEIRO, larguraDoTiro, naCobertura, type NaTela, type Pt, QUE, resvala, risco, soma, type Tamanhos, type Tela, T2, VER, type Vista } from "./pincel";
 import { pintarArma, pintarNoChao } from "./tracoDasArmas";
+import { ardeNoChao, pintarCriticos, pintarCriticosNoChao } from "./tracoDosCriticos";
 
 export type { Vista } from "./pincel";
 
@@ -81,9 +83,14 @@ function naTela(m: CenaMontada, s: number, v: Vista) {
   return { t, alvos, fora };
 }
 
-/** Desenha a cena no instante `s`; antes de começar, nada. */
-export function pintarCena(g: Tela, m: CenaMontada, s: number, v: Vista) {
-  const { arma, cena: { de } } = m, { t, alvos, fora } = naTela(m, s, v);
+/** Desenha a cena no instante `s`; antes de começar, nada. `corrido`: o relógio da cena, com as paradas. */
+export function pintarCena(g: Tela, m: CenaMontada, s: number, v: Vista, corrido = corridoAte(s, m.paradas, m.inicio)) {
+  const n = naTela(m, s, v);
+  golpear(g, m, s, v, n);
+  pintarCriticos(g, m, s, corrido, n.t, v, n.alvos);
+}
+function golpear(g: Tela, m: CenaMontada, s: number, v: Vista, { t, alvos, fora }: ReturnType<typeof naTela>) {
+  const { arma, cena: { de } } = m;
   if (de && arma && arma !== "corte") return pintarArma(g, m, s, t, v, alvos, { A: v.P(de.em), des: fora(de.id), raio: de.raio * v.k });
   for (const n of alvos) {
     if (!de) semOrigem(g, n, t, s);
@@ -91,12 +98,14 @@ export function pintarCena(g: Tela, m: CenaMontada, s: number, v: Vista) {
     else for (const h of n.l.tiros) tiro(g, n, h, t, v, s);
   }
 }
-/** A marreta racha o chão em volta de quem ela pegou: vai na tela de baixo. */
-export const deixaNoChao = (m: CenaMontada): boolean => m.arma === "marreta" && m.linhas.some((l) => l.fim === "acerta" && !l.parado);
+/** A marreta racha o chão em volta de quem ela pegou, a menos que o jogue para longe: vai na tela de baixo. */
+const racha = (l: LinhaMontada) => l.fim === "acerta" && !l.parado && !l.critico?.empurra;
+export const deixaNoChao = (m: CenaMontada): boolean => (m.arma === "marreta" && m.linhas.some(racha)) || ardeNoChao(m);
 export function pintarChao(g: Tela, m: CenaMontada, s: number, v: Vista) {
   if (!deixaNoChao(m)) return;
   const { t, alvos } = naTela(m, s, v);
-  pintarNoChao(g, s, t, alvos);
+  if (m.arma === "marreta") pintarNoChao(g, s, t, alvos.filter((n) => racha(n.l)));
+  pintarCriticosNoChao(g, m, s, t, v, alvos);
 }
 
 /** O retângulo da tela que a cena pode tocar, com a folga das faíscas ou da fumaça e do estojo. */
@@ -106,6 +115,11 @@ export function caixaDaCena(m: CenaMontada, v: Vista): { x: number; y: number; l
   if (m.cena.de) cabe(m.cena.de.em, m.cena.de.raio);
   for (const l of m.linhas) {
     cabe(l.alvo.em, l.alvo.raio);
+    if (l.critico) {
+      const { empurra, cai, agulha } = l.critico, longe = 1.6 * Math.max(m.rt, l.alvo.raio), aqui = v.corpo?.(l);
+      cabe(l.alvo.em, longe); cabe(agulha);
+      for (const p of [empurra, cai, aqui]) if (p) cabe(p, longe);
+    }
     // O arco dá a volta em quem ataca, e o que ficou cravado vai aonde o alvo for.
     if (l.arco && m.cena.de) cabe(m.cena.de.em, l.arco.raio);
     const agora = noCaminhoDe(m.arma)?.crava && !l.parado ? v.corpo?.(l) : null;

@@ -32,6 +32,7 @@ export const nomeDaCondicao = (slug: string): string => NOMES[slug] ?? slug;
 export interface Volta {
   tokenId: string; pv?: number; tirar?: string; por?: { slug: string; name: string }; item?: { id: string; tipo: "pd" | "mit"; regiao?: string; valor: number }[];
   mudancas?: MudancaFicha[];
+  /** O item que o Desarme pôs no chão. */ solto?: { cena: string; id: string };
   /** A Blindagem ou a Pele Escamada como estavam. */ efeitos?: { cena: string; lista: Efeito[] };
 }
 
@@ -113,6 +114,7 @@ export async function voltar(campaignId: string, l: Lutador, x: Volta): Promise<
   if (x.tirar) await condicao(campaignId, x.tokenId, x.tirar, false);
   if (x.por) await condicao(campaignId, x.tokenId, x.por.slug, true);
   if (x.pv) await mudarPv(campaignId, l, x.pv);
+  if (x.solto) await gravar(x.solto.cena, (e) => { const caidas = e.participantes.find((p) => p.id === x.tokenId)?.estado.caidas; return caidas?.includes(x.solto!.id) ? aplicarComando(e, { t: "mudarEstado", id: x.tokenId, mudar: { caidas: caidas.filter((i) => i !== x.solto!.id) } }) : e; });
   if (x.efeitos) await gravar(x.efeitos.cena, (e) => x.efeitos!.lista.reduce((y, efeito) => aplicarComando(y, { t: "porEfeito", efeito }), e));
 }
 

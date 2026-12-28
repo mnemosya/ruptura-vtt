@@ -9,7 +9,7 @@
 import { NIVEL_2 } from "./magias2";
 
 /** Como o alvo se opõe. Em Resistir, o narrador indica Vigor ou Mobilidade. */
-export type TesteDoAlvo = "Resistir" | "Lógica" | "Vontade" | "Esquivar";
+export type TesteDoAlvo = "Resistir" | "Lógica" | "Vontade" | "Esquivar" | "Vigor";
 export interface Escolha {
   nome: string;
   texto?: string;
@@ -296,13 +296,19 @@ const SINAPTICA: Record<string, Linha> = {
 
 /** O que a dose na arma faz em quem ela fere. Não se conjura. */
 const DA_PECONHA: Omit<MagiaDoCombate, "slug" | "vertente"> = { nome: "Peçonha", pa: 0, mana: 0, alcance: 1, uso: "alvo", teste: "Resistir", golpe: { dado: "1d4", tipo: "tóxico", sucesso: "metade" }, condicao: { slug: "envenenado" } };
+/** Os testes que o sucesso crítico pede. Também não se conjuram. */
+const DO_CRITICO: Record<string, Omit<MagiaDoCombate, "slug" | "vertente">> = {
+  atordoamento: { nome: "Atordoamento", pa: 0, mana: 0, alcance: 1, uso: "alvo", teste: "Vigor", condicao: { slug: "atordoado" } },
+  desarme: { nome: "Desarme", pa: 0, mana: 0, alcance: 1, uso: "alvo", teste: "Vigor" },
+};
 
-const VERTENTES = { biotica: BIOTICA, cinetica: CINETICA, cognitiva: COGNITIVA, energetica: ENERGETICA, material: MATERIAL, sinaptica: SINAPTICA };
+const VERTENTES = { biotica: BIOTICA, cinetica: CINETICA, cognitiva: COGNITIVA, energetica: ENERGETICA, material: MATERIAL, sinaptica: SINAPTICA, critico: DO_CRITICO };
 export const MAGIAS: Readonly<Record<string, MagiaDoCombate>> = Object.fromEntries(
   Object.entries(VERTENTES).flatMap(([vertente, lista]) => Object.entries({ ...lista, ...NIVEL_2[vertente as keyof typeof NIVEL_2], ...(vertente === "biotica" ? { toxina: DA_PECONHA } : {}) }).map(([s, m]) => { const slug = `${vertente}_${s}`; return [slug, { ...m, slug, vertente }]; })),
 );
 export const magiaDoCombate = (slug: string | null | undefined): MagiaDoCombate | null => (slug ? MAGIAS[slug] ?? null : null);
 
+export const ATORDOAR = "critico_atordoamento", DESARMAR = "critico_desarme";
 export const ARRANQUE = "cinetica_arranque", PROPULSAO = "cinetica_propulsao", ESFERAS = "cinetica_esferas_de_impacto", BARREIRA = "material_barreira";
 export const PRUMO = "cinetica_prumo", SOBRESSALTO = "biotica_sobressalto", CONTRAVETOR = "cinetica_contravetor";
 

@@ -40,6 +40,8 @@ const MAGIA: Record<string, LucideIcon> = {
   arsenal: Anvil, blindagem: ShieldPlus, enfraquecer: ShieldMinus, escudo_instintivo: ShieldAlert, memoria_de_forma: RotateCcw, plano_de_corte: Slice,
   reforcar: ShieldCheck, cama_elastica: ChevronsUp, assistente: BookOpenCheck, compilacao: ChartNetwork, enlace: Network, extracao: ScanFace, interceptar: Antenna,
   isolar: WifiOff, pacote: PackagePlus, replay: Repeat, ultimo_ciclo: BatteryLow, marcador: MapPin,
+  // Os testes do sucesso crítico
+  atordoamento: Sparkle, desarme: Ban,
 };
 
 const CONDICAO: Record<string, LucideIcon> = {

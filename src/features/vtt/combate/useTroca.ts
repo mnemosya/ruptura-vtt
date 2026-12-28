@@ -14,7 +14,7 @@ import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtime
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, toxinaAction, voltarAntesDoDanoAction,
+  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, empurraoAction, toxinaAction, voltarAntesDoDanoAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -24,7 +24,9 @@ import { resolverDanoAction } from "../painel/acoes/ataquePainel";
 import { avancarDanoAction } from "../painel/acoes/combatePainel";
 import { ferimentoAction } from "../acoes/corpoActions";
 import type { Grau } from "./cobertura";
+import { lerConjuracoes } from "./conjuracao";
 import type { Ferimento, LadoDoCorpo, TipoDeFerimento } from "./estado";
+import type { EmpurraoDoCritico } from "./criticos";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
 import { type AlvoDaTroca, type Lutador, type TipoDeDefesa, type Troca, dadosDosExtras, extrasDosGolpes, defesaAutomaticaDe, esquivouComFolga, lerTrocas, teveDano } from "./troca";
@@ -110,6 +112,8 @@ export function useTroca(p: {
   canal: CanalDaTroca;
   guardadas: ReadonlyMap<string, Guardada>; /** A que o narrador acabou de reabrir. */ naFrente: string | null;
   /** `desde`: rebatido, o que conta é o último trecho. */ noMeio: (deId: string, ateId: string, desde: PontoAxial | null) => NoMeio;
+  /** Até onde o Empurrão do sucesso crítico leva o alvo, e quem o leva. */ empurrao: (t: Troca, a: AlvoDaTroca) => { caminho: EmpurraoDoCritico; ir: () => void } | null;
+  desempurrar: (tokenId: string, e: EmpurraoDoCritico) => void;
 }): TrocaNaTela {
   const { campaignId, sceneId, narrador, trilha } = p;
   const { logs, reloadLogs } = useCampaignSession();
@@ -147,6 +151,10 @@ export function useTroca(p: {
   const trocasRef = useRef(trocas);
   trocasRef.current = trocas;
 
+  // O Vigor do crítico e a escolha do item ainda são deste golpe: a cada passo deles, o Desfazer conta o tempo de novo.
+  const passosDoCritico = useMemo(() => new Map((sceneId ? lerConjuracoes(registro, sceneId) : []).filter((c) => c.golpe).map((c) => [c.id, c.passo])), [registro, sceneId]);
+  const chaveDaTroca = useCallback((t: Troca) => `${chaveDoFim(t)}:${t.alvos.flatMap((a) => (a.doCritico?.testes ?? []).map((x) => passosDoCritico.get(x.id) ?? "")).join()}`, [passosDoCritico]);
+
   // ── Qual mostrar ──────────────────────────────────────────────────
   // O que já estava pronto quando a tela abriu não volta a aparecer.
   const prontas = useRef<{ cena: string | null; em: Map<string, number> }>({ cena: null, em: new Map() });
@@ -165,11 +173,11 @@ export function useTroca(p: {
     if (primeira) prontas.current = { cena: sceneId, em: new Map() };
     let novas = false;
     for (const t of trocas) {
-      const chave = chaveDoFim(t);
+      const chave = chaveDaTroca(t);
       if (passou(t) && !prontas.current.em.has(chave)) { prontas.current.em.set(chave, primeira ? 0 : Date.now()); novas = true; }
     }
     if (novas && !primeira) setAgora(Date.now());
-  }, [trocas, sceneId]);
+  }, [trocas, sceneId, chaveDaTroca]);
   useEffect(() => {
     const faltam = [...prontas.current.em.values()].map((em) => em + RESULTADO_MS - Date.now()).filter((ms) => ms > 0);
     if (!faltam.length) return;
@@ -193,12 +201,12 @@ export function useTroca(p: {
     const aberta = (naFrente && soltas.find((t) => t.grupoId === naFrente)) || (pressa[pressa.length - 1] ?? minha[0] ?? soltas[0]);
     // A que acabou agora ainda não foi anotada: sem contar como nova, a faixa sumiria por um instante e voltaria do zero.
     const semNota = prontas.current.cena === sceneId ? Date.now() : 0;
-    const recentes = trocas.filter((t) => passou(t) && (prontas.current.em.get(chaveDoFim(t)) ?? semNota) + RESULTADO_MS > Math.max(agora, Date.now() - 500));
+    const recentes = trocas.filter((t) => passou(t) && (prontas.current.em.get(chaveDaTroca(t)) ?? semNota) + RESULTADO_MS > Math.max(agora, Date.now() - 500));
     const desfazivel = (narrador && recentes.find((t) => t.fase === "fim" && teveDano(t) && !t.alvos.some((a) => a.aplicado?.desfeito))) || null;
     if (aberta) return { troca: aberta, comoEsta: como(aberta), fechadas: fora, desfazivel };
     // O dano se vê no mapa e a conta fica no chat: a faixa só continua para quem escapou no mesmo golpe e pode dar um passo.
     return { comoEsta: null, fechadas: fora, desfazivel, troca: recentes.find((t) => !t.encerrada && (!teveDano(t) || t.alvos.some((a) => esquivouComFolga(a) && meu(a.alvo)))) ?? null };
-  }, [trocas, sceneId, meu, trilha.rodada, agora, narrador, tiradas, naFrente, participantes, rolamSozinhos, desistiu, lidas, noAr]);
+  }, [trocas, sceneId, meu, trilha.rodada, agora, narrador, tiradas, naFrente, participantes, rolamSozinhos, desistiu, lidas, noAr, chaveDaTroca]);
   const limpar = useCallback(() => { parado.current = null; for (const k of prontas.current.em.keys()) prontas.current.em.set(k, 0); setAgora(Date.now()); }, []);
 
   // ── Dados na mesa ─────────────────────────────────────────────────
@@ -373,6 +381,7 @@ export function useTroca(p: {
   const voltar = useCallback((t: Troca) => fazer(async () => {
     const r = await voltarAntesDoDanoAction({ campaignId, grupoId: t.grupoId });
     if (!r.ok) return erroDe(r);
+    for (const a of t.alvos) if (a.empurrao) ref.current.desempurrar(a.alvo.tokenId, a.empurrao);
     receber(r.dados ?? []);
     await reloadLogs();
     return null;
@@ -451,6 +460,22 @@ export function useTroca(p: {
       if (!a.toxina || !a.aplicado || a.aplicado.desfeito || toxinas.current.has(a.workflowId)) continue;
       toxinas.current.add(a.workflowId);
       if (Date.now() - t.mudou < 60_000) void toxinaAction({ campaignId, workflowId: a.workflowId }).then((r) => { if (r.ok) receber([r.dados ?? null]); }, () => { toxinas.current.delete(a.workflowId); });
+    }
+  }, [narrador, trocas, campaignId, receber]);
+
+  // O Empurrão do sucesso crítico: só esta tela sabe onde estão as paredes.
+  const empurrados = useRef(new Set<string>());
+  useEffect(() => {
+    if (!narrador) return;
+    for (const t of trocas) for (const a of t.alvos) {
+      if (!a.propriedades.includes("empurrao") || a.empurrao || !a.aplicado || a.aplicado.desfeito || empurrados.current.has(a.workflowId)) continue;
+      empurrados.current.add(a.workflowId);
+      const x = Date.now() - t.mudou < 60_000 ? ref.current.empurrao(t, a) : null;
+      if (x) void empurraoAction({ campaignId, workflowId: a.workflowId, empurrao: x.caminho }).then((r) => {
+        if (!r.ok) { ref.current.onErro(erroDe(r)); return; }
+        // Com outra tela do narrador aberta, só uma empurra.
+        if (r.dados) { x.ir(); receber([r.dados]); }
+      }, () => { empurrados.current.delete(a.workflowId); });
     }
   }, [narrador, trocas, campaignId, receber]);
 

@@ -27,6 +27,7 @@ import { efeitoDeJson } from "../combate/efeitos";
 import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken, estadoDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
 import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { trazerDaFicha } from "./corpoServidor";
+import { levarPrazos } from "./criticoServidor";
 import { cenaEhDaCampanha, espelharNasFichas, gravar, papel, recursosDaFicha, registrar, regras, tokensDaCena, type LinhaToken } from "./combateServidor";
 
 type Resultado = { ok: true; dados: TrilhaPersistida | null } | { ok: false; erro: string };
@@ -175,10 +176,10 @@ export async function aplicarNoCombateAction(params: {
     if (comando.t === "rodada") {
       await expirarMarcasDaCena({ sceneId: params.sceneId, rodadaAtual: r.depois.rodada, combateEncerrado: false }).catch(() => 0);
       const renovada = await virarRodadaNasFichas(params.campaignId, params.sceneId, r.depois).catch(() => null);
-      return { ok: true, dados: renovada ?? r.trilha };
+      return { ok: true, dados: await levarPrazos(params.campaignId, params.sceneId, r.antes, r.depois) ?? renovada ?? r.trilha };
     }
     await espelharNasFichas(params.campaignId, r.antes, r.depois).catch(() => undefined);
-    return { ok: true, dados: r.trilha };
+    return { ok: true, dados: await levarPrazos(params.campaignId, params.sceneId, r.antes, r.depois) ?? r.trilha };
   } catch (e) {
     return falha(e instanceof Error ? e.message : "Falha ao atualizar o combate.");
   }
@@ -231,7 +232,7 @@ export async function restaurarCombateAction(params: {
     const r = await gravar(params.sceneId, () => alvo);
     if (!r.ok) return falha(r.erro);
     await espelharNasFichas(params.campaignId, r.antes, r.depois).catch(() => undefined);
-    return { ok: true, dados: r.trilha };
+    return { ok: true, dados: await levarPrazos(params.campaignId, params.sceneId, r.antes, r.depois) ?? r.trilha };
   } catch (e) {
     return falha(e instanceof Error ? e.message : "Falha ao voltar a rodada.");
   }

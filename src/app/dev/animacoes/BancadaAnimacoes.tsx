@@ -11,10 +11,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { EtiquetasDoAtaque } from "@/features/vtt/combate/animacao/AnimacoesDeCombate";
 import { type CenaDeArma, FOGO, naMaoDe, NA_MAO, NO_CAMINHO, type PecaNaMao } from "@/features/vtt/combate/animacao/cenas";
 import { PECAS } from "@/features/vtt/combate/animacao/figuras";
-import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, montarCena, ROTULOS, rumo } from "@/features/vtt/combate/animacao/motor";
+import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, montarCena, ROTULOS, RT, rumo } from "@/features/vtt/combate/animacao/motor";
 import type { PintorDoCombate } from "@/features/vtt/combate/animacao/pintorDoCombate";
 import { raioDoDesenho } from "@/features/vtt/combate/animacao/roteiro";
 import { emMetros, type PM } from "@/features/vtt/combate/area";
+import { METROS_DO_EMPURRAO, ondeCai, type PropriedadeDeCritico } from "@/features/vtt/combate/criticos";
 import type { ParedeCena } from "@/features/vtt/dominio/paredes";
 import type { TokenApresentacao } from "@/features/vtt/dominio/tokenApresentacao";
 import { caixaDasCelulas, celulasDaCena, paraMundo, segmentosQueTapam } from "@/features/vtt/dominio/visao";
@@ -27,7 +28,7 @@ const M = Math.sqrt(3) * 26, PX = 64, LARGURA = 24, ALTURA = 20, BASE: Hex = [7,
 const no = ([q, r]: Hex) => ({ q: q + BASE[0], r: r + BASE[1] });
 const nada = () => {};
 
-interface Roteiro { de: Hex; ate: Hex[]; fim: Desfecho; golpe?: boolean; /** Em cada alvo. */ disparos?: number | number[]; outro?: Hex; objeto?: Hex; quina?: Hex; ver?: [number, number]; oculto?: boolean; arma?: CenaDeArma }
+interface Roteiro { de: Hex; ate: Hex[]; fim: Desfecho; golpe?: boolean; /** Em cada alvo. */ disparos?: number | number[]; outro?: Hex; objeto?: Hex; quina?: Hex; ver?: [number, number]; oculto?: boolean; arma?: CenaDeArma; /** Sucesso crítico com estas propriedades. */ critico?: PropriedadeDeCritico[] }
 /** A cena de uma arma, hexágono por hexágono como na prancheta dela. */
 const daArma = (arma: CenaDeArma, de: Hex, ate: Hex, resto: Partial<Roteiro> = {}): Roteiro => ({ arma, de, ate: [ate], fim: "acerta", golpe: arma === "corte" || !!naMaoDe(arma), ver: [0, 0.2], ...resto });
 /** As oito primeiras são as das pranchetas ATD-Juntos e ATE-Defesas, hexágono por hexágono. */
@@ -70,7 +71,23 @@ const CENAS = {
   descarga: daArma("descarga", [-2, -1], [2, 1], { ver: [0, 0] }),
   faca: daArma("faca", [-4, 0], [1, 0], { ver: [0, 0] }),
   flecha: daArma("flecha", [-1, 0], [3, 0], { ver: [-0.25, 0] }),
+  // ATR-CriticosOpcoes, opção B, e ATS-SangueEFogo, opção E
+  "critico-sinal": daArma("pesada", [-2, 0], [2, 0], { critico: [] }),
+  "critico-sangramento": daArma("pesada", [-2, 0], [2, 0], { critico: ["sangramento"] }),
+  "critico-atordoamento": daArma("escopeta", [-1, 0], [1, 0], { critico: ["atordoamento"] }),
+  "critico-contusao": daArma("soco", [-1, 0], [0, 0], { ver: [-0.5, 0.2], critico: ["contusao"] }),
+  "critico-ofuscamento": daArma("revolver", [-2, 0], [2, 0], { critico: ["ofuscamento"] }),
+  "critico-queimadura": daArma("feixe", [-2, 0], [1, 0], { ver: [-0.5, 0.2], critico: ["queimadura"] }),
+  "critico-empurrao": daArma("marreta", [-2, 0], [-1, 0], { ver: [-0.5, 0.2], critico: ["empurrao"] }),
+  "critico-precisao": daArma("carabina", [-2, 0], [2, 0], { critico: ["precisao"] }),
+  "critico-desarme": daArma("nunchaku", [-1, 0], [0, 0], { ver: [-0.5, 0.2], critico: ["desarme"] }),
 } satisfies Record<string, Roteiro> & Record<keyof typeof FOGO | keyof typeof NO_CAMINHO | keyof typeof NA_MAO, Roteiro>;
+
+/** O que cada propriedade deixa no alvo. */
+const FICA: Partial<Record<PropriedadeDeCritico, { slug: string; texto: string }>> = {
+  sangramento: { slug: "sangrando", texto: "Sangrando" }, atordoamento: { slug: "atordoado", texto: "Atordoado" }, contusao: { slug: "contundido", texto: "Contundido" },
+  ofuscamento: { slug: "ofuscado", texto: "Ofuscado" }, queimadura: { slug: "queimando", texto: "Queimando" },
+};
 
 function token(id: string, lado: "pj" | "pn", onde: Hex, estilo: EstiloToken | null): TokenApresentacao {
   return {
@@ -93,6 +110,7 @@ function montar(nome: string, estilo: EstiloToken | null, t: Troca): { mapa: Cen
       alvo, fim: b.fim, disparos: typeof quantos === "number" ? quantos : quantos[Math.min(i, quantos.length - 1)], lado, rotulo: ROTULOS[b.fim === "desvia" ? "erra" : b.fim], quina: b.quina ? m(b.quina) : null,
       cobertura: b.fim !== "cobre" ? null : o ? { ponto: mais(o, u, -0.37), objeto: "objeto" } : { ponto: mais(alvo.em, u, -Math.min(1, entre(de.em, alvo.em) / 2)), objeto: null },
       apara: b.fim === "apara" && t.apara in PECAS ? (t.apara as PecaNaMao) : null,
+      critico: b.critico ? { efeitos: b.critico, empurra: b.critico.includes("empurrao") ? mais(alvo.em, u, METROS_DO_EMPURRAO) : null, cai: b.critico.includes("desarme") ? ondeCai(de.em, alvo.em, RT) : null, condicao: b.critico.map((x) => FICA[x]).find(Boolean) ?? null } : null,
     };
   });
   const a = alvos[0].em, [vx, vy] = b.ver ?? [0, 0];

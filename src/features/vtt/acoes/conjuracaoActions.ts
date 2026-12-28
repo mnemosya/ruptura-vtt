@@ -23,11 +23,12 @@ import type { TableLogEntry } from "@/lib/table";
 import {
   alcanceDoEmpurrao, buscaNoMapa, chaveDaVez, dadosDepois, danoDoGolpe, faseDe, margemDaFalha, funcionou, lerConjuracao, machuca, podeDesequilibrar, podeEncerrar, somaDosDados, type Conjuracao, type ConjuracaoLida, type Testada,
 } from "../combate/conjuracao";
+import { criticoDeJson } from "../combate/criticos";
 import { dispositivosDeJson, efeitoNovo, lugarDeJson, prazoDe, valeEm, type Dispositivo, type Efeito, type Lugar } from "../combate/efeitos";
 import { municoesDe } from "../combate/bolsa";
 import { PECONHA, PLASTICIDADE, cargaDe, daMagia } from "../combate/noAtaque";
 import {
-  ABSORVER, DEFLETIR, ESCUDO_INSTINTIVO, ARRANQUE, ATRIBUTO_DO_TESTE, BARREIRA, CONTRAVETOR, EMBALO, ESFERAS, ENLACE, NO_ATAQUE, PARASITA, PERICIA_DO_TESTE, PROPULSAO, PULSO, TROCA, SOBRESSALTO, cdDaVertente, dadosDaConjuracao, magiaDoCombate, noNivel, pagaReacao, semTestar, testaTecnomagia,
+  ABSORVER, ATORDOAR, DEFLETIR, DESARMAR, ESCUDO_INSTINTIVO, ARRANQUE, ATRIBUTO_DO_TESTE, BARREIRA, CONTRAVETOR, EMBALO, ESFERAS, ENLACE, NO_ATAQUE, PARASITA, PERICIA_DO_TESTE, PROPULSAO, PULSO, TROCA, SOBRESSALTO, cdDaVertente, dadosDaConjuracao, magiaDoCombate, noNivel, pagaReacao, semTestar, testaTecnomagia,
   type PericiaDoTeste,
 } from "../combate/magias";
 import { aplicarComando, type ComandoCombate, type EstadoTrilha } from "../combate/modelo";
@@ -39,7 +40,8 @@ import { ATRIBUTOS, MODIFICADOR_MAX, nomePericia, travarPasso, type P } from "..
 import { mensagemDeErro, type ResultadoPainel } from "../painel/acoes/comum";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
 import { espelharNasFichas, gravar, regras, tokensDaCena } from "./combateServidor";
-import { condicao, mudarFichaDoToken, mudarPv, voltar, type Volta } from "./corpoServidor";
+import { itemNoChao } from "./criticoServidor";
+import { condicao, mudarFichaDoToken, mudarPv, trazerDaFicha, voltar, type Volta } from "./corpoServidor";
 import { cobrar, porMana, reagirCom } from "./magiaServidor";
 import { cobrarSurtos, pagarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./surtoServidor";
 import { comFichas, defesasDoToken, estaIncapaz, lutadorDe, manda, modelo, mudarFicha, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
@@ -475,8 +477,8 @@ async function daMesmaArea(campaignId: string, grupo: string): Promise<{ c: Conj
   return (await Promise.all(ids.map((id) => lerUltima(campaignId, id)))).filter((x): x is NonNullable<typeof x> => !!x);
 }
 
-/** Quem conjurou rola o dano, ou escolhe para onde o alvo vai. Numa área, os mesmos dados valem para todos. */
-export async function continuarConjuracaoAction(p: { campaignId: string; id: string; dados?: number[]; destino?: PontoAxial; metros?: number }): Promise<Resposta> {
+/** Quem conjurou rola o dano, escolhe para onde o alvo vai ou, no Desarme, o que ele solta. Numa área, os mesmos dados valem para todos. */
+export async function continuarConjuracaoAction(p: { campaignId: string; id: string; dados?: number[]; destino?: PontoAxial; metros?: number; item?: string }): Promise<Resposta> {
   try {
     const v = await quemPede(p.campaignId);
     if (!v.ok) return v;
@@ -494,6 +496,10 @@ export async function continuarConjuracaoAction(p: { campaignId: string; id: str
     }
     if (fase === "destino" && p.destino && Number.isFinite(p.destino.q) && Number.isFinite(p.destino.r)) {
       return await seguir(p.campaignId, v.quem, u.visibility, { ...c, destino: { q: p.destino.q, r: p.destino.r }, metros: Math.max(0, Math.min(alcanceDoEmpurrao(c), Math.round(p.metros ?? 0))) });
+    }
+    if (fase === "item" && c.itens?.some((x) => x.id === p.item)) {
+      if (!(await travarPasso(p.campaignId, `${c.id}:item`, "defesa", u.c.logId, { item: p.item }))) return nao("O item já foi escolhido.");
+      return await seguir(p.campaignId, v.quem, u.visibility, { ...c, item: p.item });
     }
     return nao(FORA);
   } catch (e) {
@@ -603,7 +609,19 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
     if (m.condicao && condicionou) await cond(m.condicao.slug, true, nivelDe(m.condicao.slug));
   };
 
-  if (c.tipo === "repetir") { if (pegou && c.origem) comandos.push({ t: "tirarEfeito", efeitoId: c.origem }); }
+  if (c.magia === ATORDOAR || c.magia === DESARMAR) {
+    if (pegou && para && c.magia === ATORDOAR) {
+      // Quem já estava Atordoado continua como estava.
+      const nova = await condicao(campaignId, para.tokenId, "atordoado", true);
+      if (nova) voltas.push({ tokenId: para.tokenId, tirar: "atordoado" });
+      await trazerDaFicha(campaignId, c.sceneId, para.tokenId);
+      comandos.push({ t: "ferir", id: para.tokenId, por: c.de.tokenId, condicao: "atordoado", nova: !!nova, volta: nova ? 0 : 1 });
+    } else if (pegou && para) {
+      const item = c.itens?.find((x) => x.id === c.item), solto = item && await itemNoChao(c, item);
+      if (solto) { c = { ...c, solto }; comandos.push({ t: "soltar", id: para.tokenId, item: solto }); voltas.push({ tokenId: para.tokenId, solto: { cena: c.sceneId, id: solto.id } }); }
+    }
+  }
+  else if (c.tipo === "repetir") { if (pegou && c.origem) comandos.push({ t: "tirarEfeito", efeitoId: c.origem }); }
   else if (c.tipo === "atingir" || (c.tipo === "pisar" && (m.golpe || m.condicao))) {
     await golpear();
     if (pegou && alcanceDoEmpurrao(c) > 0) metros = c.metros ?? alcanceDoEmpurrao(c);
@@ -749,6 +767,17 @@ export async function desfazerConjuracaoAction(p: { campaignId: string; id: stri
     return { ok: true, dados: await escrever(campaignId, v.quem, u.visibility, { ...c, passo: c.passo + 1, desfeita: true }) };
   } catch (e) {
     return nao(mensagemDeErro(e, "Falha ao desfazer a magia."));
+  }
+}
+
+/** O dano do sucesso crítico foi desfeito: os testes que ele abriu também, do último para o primeiro. */
+export async function voltarTestesDoCritico(campaignId: string, critico: unknown): Promise<void> {
+  const v = await quemPede(campaignId);
+  if (!v.ok || !v.quem.narrador) return;
+  for (const { id } of [...(criticoDeJson(critico)?.testes ?? [])].reverse()) {
+    const u = await lerUltima(campaignId, id);
+    if (!u?.c.golpe || u.c.cancelada || u.c.desfeita) continue;
+    await (u.c.fim ? desfazerConjuracaoAction({ campaignId, id }) : cancelarUma(campaignId, v.quem, u));
   }
 }
 

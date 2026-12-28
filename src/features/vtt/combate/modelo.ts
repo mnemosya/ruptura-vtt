@@ -14,6 +14,7 @@
 
 import { type Efeito, type MudancaDeEfeito, por, vencer } from "./efeitos";
 import { ESTADO_LIMPO, deslocamento, espelhar, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
+import { type ItemSolto, desvencer, reabrirPrazos, vencerPrazos } from "./prazos";
 
 export type Lado = "pj" | "pn";
 export type Janela = "rapidos" | "lentos";
@@ -131,8 +132,10 @@ export type ComandoCombate =
   /** Só o servidor: a ficha mudou, alguém testou o Colapso, um pedido foi atendido. */
   | { t: "espelhar"; id: string; espelho: Espelho }
   | { t: "queda"; id: string; queda: Queda | null }
-  /** Só o servidor: `por` causou dano em `id`, e talvez já uma condição. */
-  | { t: "ferir"; id: string; por: string; condicao?: string }
+  /** Só o servidor: `por` causou dano em `id`, e talvez já uma condição. `nova`: ela não existia antes. `volta`: ela acaba no fim do próximo turno e volta a este nível. */
+  | { t: "ferir"; id: string; por: string; condicao?: string; nova?: boolean; volta?: number }
+  /** Só o servidor: o item saiu da mão. */
+  | { t: "soltar"; id: string; item: ItemSolto }
   | { t: "atendido"; id: string; pedidoId: string }
   | { t: "resolverFim"; resultados: ResultadoDoFim[] }
   /** Desfazer de um participante: volta exatamente ao que era. */
@@ -289,7 +292,7 @@ function trocar(e: EstadoTrilha, id: string, f: (p: Participante) => Participant
 function abrir(e: EstadoTrilha, id: string): EstadoTrilha {
   return {
     ...e, agindoId: id,
-    participantes: e.participantes.map((p) => (p.id === id ? { ...p, aberto: true, encerrou: false, ...(p.reabre ? { fragmentouEm: null, reabre: false } : {}) }
+    participantes: e.participantes.map((p) => (p.id === id ? { ...p, aberto: true, encerrou: false, ...(p.reabre ? { fragmentouEm: null, reabre: false, estado: reabrirPrazos(p.estado, e.rodada) } : {}) }
       : p.reabre ? { ...p, reabre: false, mov: null, correu: false } : p)),
   };
 }
@@ -301,7 +304,7 @@ function fechar(e: EstadoTrilha, id: string, guarda = false): EstadoTrilha {
   const janela: Janela = e.janela === "lentos" || p.paGasto > PA_RAPIDO ? "lentos" : "rapidos";
   // Sem gastar nada não houve turno: a pessoa só passou a vez.
   const primeiro = guarda && !p.fragmentouEm && p.paGasto > 0, sobra = primeiro && saldoDePa(e, { ...p, fragmentouEm: janela, reabre: false }) > 0;
-  const n = trocar(e, id, (x) => ({
+  const n = trocar(trocar(e, id, (x) => { const estado = vencerPrazos(x.estado, e.rodada, false); return estado === x.estado ? x : { ...x, estado }; }), id, (x) => ({
     ...x, aberto: false, encerrou: !sobra, reabre: primeiro,
     fragmentouEm: primeiro ? janela : x.fragmentouEm,
     agiuEm: x.agiuEm.includes(janela) ? x.agiuEm : [...x.agiuEm, janela],
@@ -320,9 +323,12 @@ const semReabrir = (e: EstadoTrilha): EstadoTrilha =>
 
 /** O que passa de uma rodada para a outra. */
 const virarEstado = (e: EstadoDoCorpo, rodada: number): EstadoDoCorpo =>
-  ({ ...e, preparado: null, limite: null, leve: null, secundario: false, marcas: e.marcas.filter((m) => m.ate >= rodada) });
+  ({ ...e, preparado: null, limite: null, leve: null, secundario: false, vencidas: [], marcas: e.marcas.filter((m) => m.ate >= rodada) });
 const noEstado = (e: EstadoTrilha, id: string, mudar: (x: EstadoDoCorpo) => Partial<EstadoDoCorpo>): EstadoTrilha =>
   trocar(e, id, (p) => ({ ...p, estado: { ...p.estado, ...mudar(p.estado) } }));
+/** O desfazer do turno devolve o que a pessoa pegou nele e não devolve à mão o que arrancaram dela depois. */
+const juntarSoltos = (agora: EstadoDoCorpo, antes: EstadoDoCorpo): Pick<EstadoDoCorpo, "caidas" | "soltos"> =>
+  ({ caidas: [...new Set([...antes.caidas, ...agora.soltos.map((s) => s.id)])], soltos: [...agora.soltos, ...antes.soltos.filter((s) => !agora.soltos.some((q) => q.id === s.id))] });
 const gastarPa = (e: EstadoTrilha, id: string, pa: number): EstadoTrilha =>
   (e.modo === "tregua" || !pa ? e : abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + pa, x.paTotal) })), id));
 
@@ -334,7 +340,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     return {
       ...e, modo: e.modo === "emboscada" ? "combate" : e.modo, ladoSurpresa: null,
       rodada: e.rodada + 1, janela: "rapidos", agindoId: null, efeitos: vencer(e.efeitos, e.rodada, "lentos"), fim: null,
-      participantes: e.participantes.map((p) => ({ ...p, ...LIMPO_NA_RODADA, agiuEm: [], estado: virarEstado(p.estado, e.rodada + 1) })),
+      participantes: e.participantes.map((p) => ({ ...p, ...LIMPO_NA_RODADA, agiuEm: [], estado: virarEstado(vencerPrazos(p.aberto ? vencerPrazos(p.estado, e.rodada, false) : p.estado, e.rodada, true), e.rodada + 1) })),
     };
   }
   if (c.t === "abrirFim") return e.fim ? e : { ...fecharTodos(e), agindoId: null, fim: [] };
@@ -364,7 +370,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     if (c.rodada !== e.rodada) return e;
     const n = trocar(e, id, (x) => ({ ...c.participante, nome: x.nome, lado: x.lado, incapaz: x.incapaz,
       // Condições, Colapso e Ferimentos são da ficha: o desfazer do turno não mexe neles.
-      estado: { ...c.participante.estado, cond: x.estado.cond, condEm: x.estado.condEm, condDe: x.estado.condDe, ferido: x.estado.ferido, queda: x.estado.queda, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos } }));
+      estado: { ...c.participante.estado, ...desvencer(x.estado, c.participante.estado), ...juntarSoltos(x.estado, c.participante.estado), ferido: x.estado.ferido, queda: x.estado.queda, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos } }));
     const agindo = c.participante.aberto ? id : e.agindoId === id ? null : e.agindoId;
     return { ...n, agindoId: agindo ?? n.participantes.filter((x) => x.aberto).pop()?.id ?? null };
   }
@@ -373,8 +379,18 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
   if (c.t === "postura") return p.estado.postura === c.qual ? e : gastarPa(noEstado(e, id, () => ({ postura: c.qual })), id, 1);
   if (c.t === "marca") return noEstado(e, id, (x) => ({ marcas: [...x.marcas.filter((m) => m.id !== c.marca.id), c.marca] }));
   if (c.t === "tirarMarca") return p.estado.marcas.some((m) => m.id === c.marcaId) ? noEstado(e, id, (x) => ({ marcas: x.marcas.filter((m) => m.id !== c.marcaId) })) : e;
-  if (c.t === "mudarEstado") return noEstado(e, id, () => c.mudar);
-  if (c.t === "ferir") return noEstado(e, id, (x) => ({ ferido: { por: c.por, rodada: e.rodada }, ...(c.condicao && !x.condDe[c.condicao] ? { condDe: { ...x.condDe, [c.condicao]: c.por } } : {}) }));
+  // Pegar do chão tira o marcador do mapa.
+  if (c.t === "mudarEstado") return noEstado(e, id, (x) => ({ ...c.mudar, ...(c.mudar.caidas && x.soltos.length ? { soltos: x.soltos.filter((s) => c.mudar.caidas!.includes(s.id)) } : {}) }));
+  if (c.t === "soltar") return noEstado(e, id, (x) => ({ caidas: [...x.caidas.filter((s) => s !== c.item.id), c.item.id], soltos: [...x.soltos.filter((s) => s.id !== c.item.id), c.item] }));
+  if (c.t === "ferir") return noEstado(e, id, (x) => {
+    const slug = c.condicao, ferido = { por: c.por, rodada: e.rodada };
+    if (!slug) return { ferido };
+    return {
+      ferido, ...(c.nova || !x.condDe[slug] ? { condDe: { ...x.condDe, [slug]: c.por } } : {}),
+      // Se a condição já corria com prazo, ela recomeça a contar e volta para onde ia voltar.
+      ...(c.volta !== undefined && x.cond[slug] ? { prazos: { ...x.prazos, [slug]: { desde: e.rodada, aberto: p.aberto, agiu: p.aberto || surpreso(e, p) || p.agiuEm.length > 0, volta: x.prazos[slug]?.volta ?? c.volta } } } : {}),
+    };
+  });
   if (c.t === "atendido") return noEstado(e, id, (x) => ({ pedidos: x.pedidos.filter((q) => q.id !== c.pedidoId) }));
   if (c.t === "queda") return noEstado(e, id, () => ({ queda: c.queda }));
   if (c.t === "pedir" || c.t === "conter") {

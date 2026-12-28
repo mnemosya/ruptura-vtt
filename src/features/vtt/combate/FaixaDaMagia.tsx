@@ -172,6 +172,12 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
       <div className="inf p" style={{ justifyContent: "flex-end" }}><span className="rot2">Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{dadosDepois(c).length - (c.impacto === 2 ? 1 : 0)}d{dadosDepois(c)[0]}+{c.vertente}</b></span>
         <BotaoDeRolar className="u prim" style={{ height: 38 }} disabled={ocupada} mao={{ tokenId: c.de.tokenId, dados: dadosDepois(c).map((lados) => ({ lados, cor: DANO })) }} onRolar={(f) => void tela.rolarDado(c, f)} data-testid="magia-dano">Rolar o dano</BotaoDeRolar></div>
     ) : esperar(`${c.de.nome} rola o dano`, narrador ? c.de.nome : undefined);
+  } else if (fase === "item") {
+    baixo = meu || (narrador && respondendo) ? (
+      <div className="inf"><span className="rot2">{para!.nome} solta</span>
+        {c.itens!.map((i) => <button key={i.id} type="button" className="u opc" disabled={ocupada} onClick={() => void tela.soltarItem(c, i.id)} data-testid="critico-item">{i.nome}</button>)}
+      </div>
+    ) : esperar(`${c.de.nome} escolhe o item`, narrador ? c.de.nome : undefined);
   } else if (fase === "destino") baixo = <div className="inf p"><Espera>{meu ? `Clique para onde levar, até ${alcanceDoEmpurrao(c)} m` : `${c.de.nome} escolhe para onde levar`}</Espera></div>;
   else if (fase === "freio") {
     const [so] = c.segura!.por, decide = c.segura!.por.length === 1 && tela.meu({ tokenId: so, characterId: null, nome: "", pn: false });
@@ -182,7 +188,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
     const dano = c.fim!.dano;
     baixo = (
       <div className="inf">
-        {c.desfeita ? frase("Magia desfeita", "") : dano && c.tipo !== "atingir" && !(m.golpe && !funcionou(c)) ? <span className="dnn"><b>{dano}</b><span><b>{fraseDe(c)}</b><small><span>de dano{gasto && <> · Gasta <em>{gasto}</em></>}</span></small></span></span> : frase((narrador && oQueContar(c)) || fraseDe(c))}
+        {c.desfeita ? frase(c.golpe ? "Teste desfeito" : "Magia desfeita", "") : dano && c.tipo !== "atingir" && !(m.golpe && !funcionou(c)) ? <span className="dnn"><b>{dano}</b><span><b>{fraseDe(c)}</b><small><span>de dano{gasto && <> · Gasta <em>{gasto}</em></>}</span></small></span></span> : frase((narrador && oQueContar(c)) || fraseDe(c))}
         <Vao />{narrador && !c.desfeita && <button type="button" className="u bt" disabled={ocupada} onClick={() => void tela.desfazer(c)} data-testid="magia-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button>}
       </div>
     );
@@ -211,7 +217,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
       <div className="jb"><div className="ji">
         <div className="duo">
           <Lado l={c.de} sub={nome} tokens={tokens} dado={c.teste === "Tecnomagia" ? r?.dado ?? null : null} parcelas={c.teste === "Tecnomagia" ? r?.parcelas ?? [] : []}
-            total={c.teste === "Tecnomagia" ? String(r?.total ?? "") : c.teste ? String(c.cd) : ""} nota={c.teste && c.teste !== "Tecnomagia" ? "CD da Vertente" : null} forte={pegou} />
+            total={c.teste === "Tecnomagia" ? String(r?.total ?? "") : c.teste ? String(c.cd) : ""} nota={c.teste && c.teste !== "Tecnomagia" ? (c.golpe ? "CD do teste" : "CD da Vertente") : null} forte={pegou} />
           <div className="cen" style={estiloVar({ "--ac": margem === null ? "#5cc8ff" : pegou ? "#22d3aa" : "#ff9c42" })}>
             {margem !== null ? <><b>{sinal(margem)}</b><span>{margem < 0 ? "Falha" : "Sucesso"}</span></> : <IconeDaMagia magia={c.magia} tam={28} traco={1.6} />}
           </div>

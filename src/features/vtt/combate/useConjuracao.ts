@@ -47,6 +47,7 @@ export interface ConjuracaoNaTela {
   liberar: (c: ConjuracaoLida, mais?: { passou?: boolean }) => Promise<void>;
   rolarDado: (c: ConjuracaoLida, forca: number) => Promise<void>;
   levar: (c: ConjuracaoLida, destino: PontoAxial, metros: number) => Promise<void>;
+  /** Desarme: o que o alvo solta. */ soltarItem: (c: ConjuracaoLida, item: string) => Promise<void>;
   cancelar: (c: ConjuracaoLida) => Promise<void>;
   /** Narrador: para a magia sem devolver o custo, ou volta a esperar do mesmo ponto. Diz se deu certo. */
   encerrar: (id: string, reabrir?: boolean) => Promise<boolean>;
@@ -112,7 +113,7 @@ export function useConjuracao(p: {
   const sozinho = useCallback((c: ConjuracaoLida) => narrador && !!c.para?.pn && faseDe(c) === "resposta" && defesaAutomatica && !(c.teste === "Esquivar" && participantes.find((x) => x.id === c.para!.tokenId)?.defesaPreferida === "escolho"), [narrador, defesaAutomatica, participantes]);
   const { atual, comoEsta, fechadas } = useMemo(() => {
     const abertas = todas.filter((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && f !== "encerrada" && Math.abs(c.rodada - trilha.rodada) <= 1 && (!sozinha(c) || (prontas.current.ate.get(`${chaveDaVez(c)}:sozinha`) ?? c.mudou + RESULTADO_MS) > Math.max(agora, Date.now() - 500)); });
-    const pede = (c: ConjuracaoLida) => { const f = faseDe(c); return f === "teste" || pedeOVeredito(c) ? narrador : f === "freio" ? c.segura!.por.some((id) => meu({ tokenId: id, characterId: null, nome: "", pn: false })) : f === "resposta" ? !!c.para && meu(c.para) : f === "saida" ? !!c.para && (meu(c.para) || meu(c.sobressalto!.por)) : (f === "dano" || f === "destino") && meu(c.de) && !esperaOsOutros(c, todas); };
+    const pede = (c: ConjuracaoLida) => { const f = faseDe(c); return f === "teste" || pedeOVeredito(c) ? narrador : f === "freio" ? c.segura!.por.some((id) => meu({ tokenId: id, characterId: null, nome: "", pn: false })) : f === "resposta" ? !!c.para && meu(c.para) : f === "saida" ? !!c.para && (meu(c.para) || meu(c.sobressalto!.por)) : (f === "dano" || f === "destino" || f === "item") && meu(c.de) && !esperaOsOutros(c, todas); };
     const como = (c: ConjuracaoLida): Guardada => ({ fase: faseDe(c), pede: pede(c) && !sozinho(c) }), guardada = (c: ConjuracaoLida) => segueGuardada(guardadas.get(chaveDaFaixa(c)), como(c));
     const soltas = abertas.filter((c) => !guardada(c)), minhas = soltas.filter(pede), fora = abertas.filter((c) => guardada(c) && !soltas.some((x) => chaveDaFaixa(x) === chaveDaFaixa(c)));
     const aberta = (naFrente && (minhas.find((c) => chaveDaFaixa(c) === naFrente) ?? soltas.find((c) => chaveDaFaixa(c) === naFrente))) || (minhas[minhas.length - 1] ?? soltas[0]);
@@ -187,6 +188,7 @@ export function useConjuracao(p: {
     return r;
   }), [campaignId, passo, lancar, reler]);
   const levar = useCallback((c: ConjuracaoLida, destino: PontoAxial, metros: number) => passo(() => continuarConjuracaoAction({ campaignId, id: c.id, destino, metros })), [campaignId, passo]);
+  const soltarItem = useCallback((c: ConjuracaoLida, item: string) => passo(() => continuarConjuracaoAction({ campaignId, id: c.id, item })), [campaignId, passo]);
   const cancelar = useCallback((c: ConjuracaoLida) => passo(async () => {
     const r = await cancelarConjuracaoAction({ campaignId, id: c.id });
     if (c.grupo) void reler();
@@ -347,5 +349,5 @@ export function useConjuracao(p: {
     dentro.current = novo;
   }, [trilha, tokenPorId, narrador, meu, campaignId, sceneId, receber]);
 
-  return { atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, ativar, sobressalto, sair };
+  return { atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, soltarItem, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, ativar, sobressalto, sair };
 }

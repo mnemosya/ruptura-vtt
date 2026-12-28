@@ -937,3 +937,12 @@
 .cbt .srt .prc{min-height:30px;flex-wrap:wrap}
 .cbt .srt .prc>small:first-child{font:600 12.5px/1 var(--font-corpo),sans-serif;color:#ffb469;white-space:nowrap}
 .cbt .chs{padding:10px 14px;background:#0b1c29;box-shadow:inset 0 0 0 1px #1a3a4b}
+
+/* O item que o Desarme derrubou: o marcador redondo da prancheta ATR, com alvo de clique maior que ele. */
+.cbt .chao { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; margin: -20px 0 0 -20px; z-index: 16; pointer-events: auto; color: #e8f4fb }
+.cbt .chao.so { cursor: default }
+.cbt .chao .b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #0f2735; box-shadow: inset 0 0 0 1px rgba(226, 246, 255, .7); transition: background 120ms }
+.cbt .chao:not(.so):hover .b { background: #163447 }
+.cbt .chao .nm { position: absolute; left: 50%; top: 38px; transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; padding: 6px 9px; background: #0f2735; color: #eaf6ff; font: 600 12px/1 var(--font-corpo), sans-serif; white-space: nowrap; visibility: hidden; pointer-events: none; z-index: 1 }
+.cbt .chao .nm small { color: #8fb0c4; font: 500 11px/1 var(--font-corpo), sans-serif }
+.cbt .chao:is(:hover, :focus-visible) .nm { visibility: visible }

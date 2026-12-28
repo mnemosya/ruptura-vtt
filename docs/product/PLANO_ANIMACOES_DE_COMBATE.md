@@ -108,7 +108,7 @@ Para rever: `/dev/animacoes` tem uma cena por arma, com cada desfecho e cada arm
 
 Capacidades 6 e 7. Tem regra e desenho; a regra vem primeiro.
 
-- [ ] Aplicar no servidor, junto do dano, e guardar no registro o que aconteceu:
+- [x] Aplicar no servidor, junto do dano, e guardar no registro o que aconteceu:
 
 | Propriedade | O que a regra do 1.5 faz |
 | --- | --- |
@@ -119,15 +119,31 @@ Capacidades 6 e 7. Tem regra e desenho; a regra vem primeiro.
 | Empurrão | 2 m na direção oposta, parando na parede |
 | Precisão | Mais um dado de dano da arma |
 
-- [ ] Teste de Vigor na faixa que já existe para testes, sem gastar Reação.
-- [ ] Escolha do item no Desarme e marcador dele no chão, no ponto onde caiu.
-- [ ] Empurrão pelo cliente do narrador, como já é nas magias.
-- [ ] Alvo sem ficha recebe a condição no próprio token.
-- [ ] Gravar quem causou a condição (comando `ferir` com `condicao`), para a Caça Persistente do Assassino não depender do último golpe da rodada.
-- [ ] Sinal comum (`ATR`, opção B) e as oito cenas: `ATR` opção B e `ATS` opção E.
-- [ ] O Desfazer do dano retira condição, empurrão, item solto e dado a mais.
+- [x] Teste de Vigor na faixa que já existe para testes, sem gastar Reação.
+- [x] Escolha do item no Desarme e marcador dele no chão, no ponto onde caiu.
+- [x] Empurrão pelo cliente do narrador, como já é nas magias.
+- [x] Alvo sem ficha recebe a condição no próprio token.
+- [x] Gravar quem causou a condição (comando `ferir` com `condicao`), para a Caça Persistente do Assassino não depender do último golpe da rodada.
+- [x] Sinal comum (`ATR`, opção B) e as oito cenas: `ATR` opção B e `ATS` opção E.
+- [x] O Desfazer do dano retira condição, empurrão, item solto e dado a mais.
 
 **Pronto quando:** cada propriedade foi provocada na campanha de teste, tocou igual à prancheta e foi desfeita.
+
+O que ficou decidido no caminho, e vale para as próximas fases:
+
+- **Onde fica cada coisa.** A regra está em `combate/criticos.ts` e `combate/prazos.ts`, o servidor em `acoes/criticoServidor.ts`, os números das cenas em `animacao/criticos.ts` e o desenho em `animacao/tracoDosCriticos.ts`.
+- **A cena espera o crítico acabar.** Com Atordoamento ou Desarme, ela só toca depois do Vigor e da escolha do item. Com Empurrão, depois de o narrador levar o alvo. Sem a tela do narrador aberta, toca logo, já com Sangrando, Queimando, Contundido ou Ofuscado; o que depende de teste ou do Empurrão não aparece.
+- **Alvo que resiste.** Toca o golpe sem a condição.
+- **Alvo a 0 PV.** Quem cai com o golpe não testa Vigor.
+- **Etiqueta.** "Atingido (Tronco) –12" fica os 3,5 s combinados, e a da condição aparece logo acima. Na prancheta, uma troca pela outra.
+- **Prazo.** Ofuscado e Atordoado acabam no fim do próximo turno do alvo, na mesa e na ficha.
+- **Item no chão.** O marcador fica até quem perdeu o item pegar de volta, por 1 PA. Enquanto está lá, a arma não serve para Aparar.
+- **Desfazer.** Só mexe no que continua como o golpe deixou: uma condição que alguém mudou depois fica como está.
+- **Ofuscador e Incinerador.** O crítico toca por cima do feixe da categoria; a cena própria deles vem com as outras armas de energia.
+
+Fora desta fase: golpe de arma em token sem ficha mostra o número, mas não desconta da vida do token. Já era assim.
+
+Para rever: `/dev/animacoes` tem as nove cenas `critico-…`, e `SO=criticos npm run check:combate-animacoes` provoca, confere e desfaz cada propriedade. `CASO=desarme` roda uma só.
 
 ## Fase 4. Magias, primeira leva e Esferas de Impacto
 
