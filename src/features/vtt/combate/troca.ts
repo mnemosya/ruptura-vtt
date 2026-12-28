@@ -223,6 +223,9 @@ export interface Troca {
   arma: string;
   /** `null`: magia, arma feita pelo Arsenal Improvisado ou ataque de antes deste campo. */
   armaUsada: ArmaUsada | null;
+  /** O elemento da Rajada Elemental, na ordem das escolhas dela. */ elemento: number | null;
+  /** O efeito de onde saíram as Esferas de Impacto. */ esferasId: string | null;
+  /** Surto de Discrição: nada toca no mapa. */ discreta: boolean;
   corpoACorpo: boolean;
   /** Bala, flecha ou arma arremessada: o que o Prumo corrige. */
   projetil: boolean;
@@ -441,7 +444,7 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     if (fase === "fim" && so !== null && estado === "pendente") fase = "sobrecarga";
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
-      atacante, arma: txt(p, "armaNome") ?? "Ataque", armaUsada: armaUsadaDe(p.armaUsada), corpoACorpo: p.corpoACorpo === true, projetil: ehProjetil(p), quique: quiqueDe(p.quique), dado,
+      atacante, arma: txt(p, "armaNome") ?? "Ataque", armaUsada: armaUsadaDe(p.armaUsada), elemento: num((p.rajadaElemental ?? {}) as P, "escolha"), esferasId: txt(p, "esferasId"), discreta: p.discreta === true, corpoACorpo: p.corpoACorpo === true, projetil: ehProjetil(p), quique: quiqueDe(p.quique), dado,
       parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)], total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,

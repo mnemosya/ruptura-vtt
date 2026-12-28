@@ -194,6 +194,14 @@ teste("a cena espera o teste acabar e o Empurrão entrar", () => {
   assert.deepEqual(tocar(q, dois, agora), [0, APLICAR_MS]);
   assert.deepEqual(tocar(q, [...dois, ...novo([log("attack_pushed", { workflowId: "w1", empurrao: e })], agora + 200)], agora + 200), [0, ESPERA_MS]);
 });
+teste("conexão lenta: com teste de Vigor por vir, o dano que demora não solta a cena antes", () => {
+  const mesa = { narrador: true, decidindo: () => false }, agora = 1e6 + 900_000;
+  for (const [props, espera] of [[["atordoamento"], TESTE_MS], [["desarme"], TESTE_MS], [["contusao"], APLICAR_MS]] as const) {
+    const r = criarRoteiro(); r([], "s", agora, mesa);
+    const l = [log("attack_resolved", aplicado([...props], {}, { danoAplicado: false, critico: null }))].map((x) => ({ ...x, created_at: new Date(agora).toISOString() }));
+    assert.deepEqual([r(ler(...l), "s", agora, mesa).volta, props], [espera, props]);
+  }
+});
 teste("sem o que gravar, criticoDeJson não inventa", () => { assert.equal(criticoDeJson(null), null); assert.deepEqual(criticoDeJson({ propriedades: ["x"], testes: [{ id: 1 }] }), { propriedades: [], condicoes: [], testes: [] }); });
 teste("desfeito, o ataque volta a segurar o alvo", () => { segurar("g", ["v"]); soltar("g"); esquecer("g"); segurar("g", ["v"]); soltarTudo(); });
 

@@ -267,7 +267,7 @@ export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Respos
       if (efeito) return aplicarComando(e, { t: "mudarEfeito", efeitoId: efeito.id, mudar: { usadoEm: e.rodada } });
       if (absorvida) return aplicarComando(e, { t: "tirarEfeito", efeitoId: absorvida.id });
       if (!mover && esferas === null) return e;
-      return aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id, magia: m.slug, de: eu.id, em: eu.id, nivel, vertente, ...prazoDe(m.slug, e), ...(m.slug === EMBALO ? { ate: { rodada: e.rodada, janela: e.janela } } : {}), esferas, usadoEm: mover ? e.rodada : null, ...(impacto && esferas !== null ? { impacto: impacto.dados } : {}) }) });
+      return aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id, magia: m.slug, de: eu.id, em: eu.id, nivel, vertente, ...prazoDe(m.slug, e), ...(m.slug === EMBALO ? { ate: { rodada: e.rodada, janela: e.janela } } : {}), esferas, usadoEm: mover ? e.rodada : null, ...(impacto && esferas !== null ? { impacto: impacto.dados } : {}), ...(surtos.discricao ? { discreta: true as const } : {}) }) });
     };
     const pago = await cobrar(campaignId, sceneId, de, { pa: efeito ? 1 : m.pa - (absorvida ? 1 : 0) - surtos.urgencia, mana: efeito ? 0 : linha.mana + (m.quantidade?.de === "mana" ? quantidade : 0), reacao: pagaReacao(m) }, junto);
     if (!pago.ok) return pago;
@@ -664,7 +664,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
     if (deixa) {
       const efeito: Efeito = efeitoNovo({
         id: c.id, magia: c.magia, escolha: c.escolha, nivel: c.nivel, vertente: c.vertente, de: c.de.tokenId, ...prazoDe(c.magia, x),
-        em: para && !c.emObjeto ? para.tokenId : m.emSi || m.segue || c.emVolta || !c.lugar ? c.de.tokenId : null, lugar: m.segue || c.emVolta ? null : c.lugar, pd: pdDaBarreira, pdMax: pdDaBarreira, arma: c.arma, alvo: c.alvo, quem: c.quem ?? null, dispositivos: c.dispositivos,
+        em: para && !c.emObjeto ? para.tokenId : m.emSi || m.segue || c.emVolta || !c.lugar ? c.de.tokenId : null, lugar: m.segue || c.emVolta ? null : c.lugar, pd: pdDaBarreira, pdMax: pdDaBarreira, arma: c.arma, alvo: c.alvo, quem: c.quem ?? null, dispositivos: c.dispositivos, ...(c.discreta ? { discreta: true as const } : {}),
       });
       const alvo = c.magia === PARASITA ? x.participantes.find((y) => y.id === para?.tokenId) : null;
       // O parasita age no começo do turno: se o turno já passou, só na próxima rodada.

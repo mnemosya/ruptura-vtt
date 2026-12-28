@@ -35,8 +35,8 @@ function Area({ l, naTela, cor = AZUL, cheio = 0.1, linha = 1.8, dash }: { l: Lu
 
 export interface Marcado { efeitoId?: string; dispositivoId?: string }
 
-export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarDe, nomesDos, sinaisDe, quedaDe, rodada, mirando, mirada, todos, escolhido, circulo, marcado, onMarcar, onDispositivo }: {
-  efeitos: readonly Efeito[]; dispositivos: readonly Dispositivo[];
+export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, naTela, lugarDe, nomesDos, sinaisDe, quedaDe, rodada, mirando, mirada, todos, escolhido, circulo, marcado, onMarcar, onDispositivo }: {
+  efeitos: readonly Efeito[]; /** Têm a própria cena no mapa: dispensam o contorno. */ desenhadas: ReadonlySet<string>; dispositivos: readonly Dispositivo[];
   /** Quem conjurou é desta pessoa. */ donoDe: (e: Efeito) => boolean;
   /** Este token está na tela de quem olha. */ ve: (id: string) => boolean;
   naTela: NaTela; lugarDe: (id: string) => { centro: PontoAxial; raio: number } | null; nomesDos: readonly string[]; rodada: number;
@@ -66,14 +66,14 @@ export function MagiasNoMapa({ efeitos, dispositivos, donoDe, ve, naTela, lugarD
     const q = naTela(dispositivos[i].c);
     return !!q && dispositivos.some((o, k) => { const v = k < i ? naTela(o.c) : null; return !!v && Math.abs(v.x - q.x) < 170 && Math.abs(v.y - q.y) < 26 && !apertado(k); });
   };
-  const auras = efeitos.flatMap((e) => { const l = e.em && ve(e.em) ? lugarAgora(e, (id) => lugarDe(id)?.centro ?? null) : null; return l && !e.lugar ? [{ id: e.id, l }] : []; });
+  const auras = efeitos.flatMap((e) => { const l = e.em && ve(e.em) ? lugarAgora(e, (id) => lugarDe(id)?.centro ?? null) : null; return l && !e.lugar && !desenhadas.has(e.id) ? [{ id: e.id, l }] : []; });
   const termo = efeitos.filter((e) => e.magia === "energetica_termografia" && e.em && ve(e.em));
   return (
     <>
       <svg className="cbt-caminho" aria-hidden="true">
         {auras.map(({ id, l }) => <Area key={id} l={l} naTela={naTela} cheio={0.07} dash="5 5" />)}
         {[...areas.map((e) => e.lugar!), ...(mirada?.lugar ? [mirada.lugar] : [])].map((l, i) => { const a = l.forma === "ponto" && l.a && l.b ? [naTela(l.a), naTela(l.b)] : null; return a?.[0] && a[1] && <path key={i} d={`M${a[0].x} ${a[0].y}L${a[1].x} ${a[1].y}`} fill="none" stroke={AZUL} strokeWidth={1.8} strokeDasharray="2 7" strokeLinecap="round" />; })}
-        {areas.map((e) => e.lugar!.forma !== "ponto" && (
+        {areas.map((e) => e.lugar!.forma !== "ponto" && !desenhadas.has(e.id) && (
           <Area key={e.id} l={e.lugar!} naTela={naTela} cor={ehBarreira(e) ? "#cfe3ef" : AZUL} cheio={ehBarreira(e) ? (e.lugar!.forma === "domo" ? 0.1 : 0.62) : 0.1}
             linha={e.lugar!.forma === "domo" ? 5 : 1.8} dash={TRACEJADAS.includes(e.magia) && !e.feito ? "5 5" : undefined} />
         ))}

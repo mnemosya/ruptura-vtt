@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * As telas dos ataques: uma por cima dos tokens e do escuro, outra por baixo
- * dos tokens. Quem manda tocar é a mesa de combate, pelo pintor que esta
+ * As telas dos ataques: por cima dos tokens e do escuro e por baixo dos
+ * tokens, com as das magias atrás das dos ataques. Quem manda tocar é a mesa de combate, pelo pintor que esta
  * camada deixa em `pintor`.
  */
 
@@ -18,29 +18,38 @@ export type PropsDoCombate = Pick<NoMapaAgora, "acima" | "recorte"> & {
   iluminador: RefObject<Iluminador | null>;
   /** A tela de baixo, do `ChaoDoCombate`. */
   chao: RefObject<HTMLCanvasElement | null>;
+  /** A das magias, por baixo da dos ataques. */ chaoDasMagias: RefObject<HTMLCanvasElement | null>;
   tam: number;
   pan: { x: number; y: number };
   zoom: number;
 };
 
-export function ChaoDoCombate({ tela }: { tela: RefObject<HTMLCanvasElement | null> }) {
-  return (
-    <foreignObject className="rv-ataques" pointerEvents="none" style={{ display: "none" }}>
-      <canvas ref={tela} width={0} height={0} style={{ display: "block", width: "100%", height: "100%" }} aria-hidden="true" />
+const TELA = { display: "block", width: "100%", height: "100%" } as const;
+export function ChaoDoCombate({ tela, magias }: { tela: RefObject<HTMLCanvasElement | null>; magias: RefObject<HTMLCanvasElement | null> }) {
+  return [magias, tela].map((ref, i) => (
+    <foreignObject key={i} className="rv-ataques" pointerEvents="none" style={{ display: "none" }}>
+      <canvas ref={ref} width={0} height={0} style={TELA} aria-hidden="true" />
     </foreignObject>
-  );
+  ));
 }
 
-export function CamadaDoCombate({ pintor, olhar, iluminador, chao, acima, recorte, tam, pan, zoom }: PropsDoCombate) {
-  const aqui = useRef({ acima, recorte });
+export function CamadaDoCombate({ pintor, olhar, iluminador, chao, chaoDasMagias, acima, recorte, tam, pan, zoom }: PropsDoCombate) {
+  const aqui = useRef({ acima, recorte }), magias = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => { aqui.current = { acima, recorte }; });
-  const { quadroRef, pintorRef } = useTelaNoMapa((tela, svg) => criarPintorDoCombate(tela, () => chao.current, svg, tam, () => {
+  const { quadroRef, pintorRef } = useTelaNoMapa((tela, svg) => criarPintorDoCombate(tela, () => chao.current, { cima: magias.current!, chao: () => chaoDasMagias.current }, svg, tam, () => {
     const vista = olhar.current?.() ?? null;
     return { vista, luz: vista && (iluminador.current?.claridade() ?? null), ...aqui.current };
-  }), pan, zoom, chao);
+  }), pan, zoom, chao, chaoDasMagias, magias);
   useLayoutEffect(() => {
     pintor.current = pintorRef.current;
     return () => { pintor.current = null; };
   }, [pintor, pintorRef]);
-  return <foreignObject ref={quadroRef} className="rv-ataques" pointerEvents="none" style={{ display: "none" }} data-testid="vtt-ataques" />;
+  // O mapa mudou: uma magia parada na tela pode ter ficado à vista ou no escuro.
+  useLayoutEffect(() => { pintorRef.current?.revisar(); });
+  return (
+    <>
+      <foreignObject className="rv-ataques" pointerEvents="none" style={{ display: "none" }} data-testid="vtt-magias"><canvas ref={magias} width={0} height={0} style={TELA} aria-hidden="true" /></foreignObject>
+      <foreignObject ref={quadroRef} className="rv-ataques" pointerEvents="none" style={{ display: "none" }} data-testid="vtt-ataques" />
+    </>
+  );
 }

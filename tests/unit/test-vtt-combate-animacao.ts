@@ -5,7 +5,7 @@
 import type { TableLogEntry } from "../../src/lib/table";
 import { type CenaDeAtaque, type Desfecho, montarCena, posesDaCena, ROTULOS, RT } from "../../src/features/vtt/combate/animacao/motor";
 import { corridoAte, criarFila, tempoDaCena } from "../../src/features/vtt/combate/animacao/relogio";
-import { ESPERA_MS, ateAParede, cenaDaTroca, type Contexto, criarRoteiro, desfechoDe } from "../../src/features/vtt/combate/animacao/roteiro";
+import { ESPERA_MS, ateAParede, cenaDaTroca, type Contexto, criarRoteiro, desfechoDe, temCena } from "../../src/features/vtt/combate/animacao/roteiro";
 import { emMetros } from "../../src/features/vtt/combate/area";
 import { lerTrocas } from "../../src/features/vtt/combate/troca";
 
@@ -188,7 +188,8 @@ igual("o número: ao narrador, o que saiu da vida do PN; ao jogador, o que foi r
 igual("no personagem, todos veem o que saiu", [true, false].map((n) => cenaDaTroca(ler(defendido({ ...segurou, alvoOriginal: ilo })), ctx({ ...frente, i: lugar(2, 0) }, { narrador: n }))!.linhas[0].rotulo?.numero), [6, 6]);
 igual("a armadura segurou tudo: zero", numero(defendido({ ...segurou, dano: 0 }), true), 0);
 igual("sem dano, sem número", [numero(defendido(), true), numero(errou(), true), numero(errou({ defesaTipo: "bloquear", bloqueou: true, dano: 4 }), true)], [null, null, null]);
-igual("Esferas de Impacto têm desenho próprio", cenaDaTroca(ler(defendido({ armaNome: "Esferas de Impacto" })), ctx(frente)), null);
+igual("Esferas de Impacto e Rajada Elemental têm desenho próprio", [{ esferasId: "e" }, ...[0, 1, 2].map((escolha) => ({ rajadaElemental: { escolha } }))].map((x) => cenaDaTroca(ler(defendido(x)), ctx(frente))?.arma), ["esfera", "ignea", "gelida", "eletrica"]);
+igual("com o Surto de Discrição, o ataque não toca", temCena(ler(defendido({ discreta: true }))), false);
 
 const caixa = { id: "o", nome: "Caixa", pontos: [{ q: 0, r: 0 }], pd: 5, grande: true, grau: 2 as const };
 const naCaixa = cenaDaTroca(ler(errou({ naCobertura: { id: "o", nome: "Caixa" } })), ctx({ m: lugar(-3, 0), v: lugar(1, 0) }, { objetos: [caixa] }))!.linhas[0];

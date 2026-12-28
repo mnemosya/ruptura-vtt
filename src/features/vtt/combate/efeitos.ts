@@ -50,6 +50,7 @@ export interface Efeito {
   dispositivos: Dispositivo[];
   /** Surto de Impacto esperando o dano: quantos dados a mais ele rola. */
   impacto?: 1 | 2 | null;
+  /** Surto de Discrição: nada toca no mapa. */ discreta?: true;
 }
 
 export type MudancaDeEfeito = Partial<Pick<Efeito, "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma" | "impacto">>;
@@ -176,6 +177,6 @@ export function efeitoDeJson(v: unknown): Efeito | null {
     lugar: lugarDeJson(e.lugar), pd: num(e.pd), pdMax: num(e.pdMax), esferas: num(e.esferas),
     teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
     arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), quem: txt(e.quem), dispositivos: dispositivosDeJson(e.dispositivos),
-    ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}),
+    ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}),
   };
 }

@@ -9,11 +9,11 @@ interface Pintor { enquadrar(camera: CameraDaTela): void; parar(): void }
 /**
  * Uma tela do tamanho do que está à vista, não o da cena: fica no grupo da
  * câmera, na altura certa entre as camadas, e desfaz a câmera no próprio
- * lugar. Quem move o desenho com o mapa é o pintor. `outra` é uma segunda tela
- * do mesmo pintor, em outra altura.
+ * lugar. Quem move o desenho com o mapa é o pintor. `outras` são as demais
+ * telas do mesmo pintor, em outras alturas.
  */
 export function useTelaNoMapa<T extends Pintor>(
-  criar: (tela: HTMLCanvasElement, svg: SVGSVGElement) => T, pan: { x: number; y: number }, zoom: number, outra?: RefObject<HTMLCanvasElement | null>,
+  criar: (tela: HTMLCanvasElement, svg: SVGSVGElement) => T, pan: { x: number; y: number }, zoom: number, ...outras: RefObject<HTMLCanvasElement | null>[]
 ) {
   const quadroRef = useRef<SVGForeignObjectElement>(null);
   const pintorRef = useRef<T | null>(null);
@@ -29,7 +29,7 @@ export function useTelaNoMapa<T extends Pintor>(
       const { x, y, width, height } = svg.viewBox.baseVal, { pan: p, zoom: z } = cameraRef.current;
       const s = Math.min(svg.clientWidth / width, svg.clientHeight / height), l = svg.clientWidth / s, a = svg.clientHeight / s;
       const x0 = x + (width - l) / 2, y0 = y + (height - a) / 2;
-      for (const quadro of [embaixo, outra?.current?.parentElement]) {
+      for (const quadro of [embaixo, ...outras.map((o) => o.current?.parentElement)]) {
         if (!quadro) continue;
         quadro.setAttribute("transform", `scale(${1 / z}) translate(${-p.x} ${-p.y})`);
         for (const [nome, v] of [["x", x0], ["y", y0], ["width", l], ["height", a]] as const) quadro.setAttribute(nome, String(v));

@@ -189,6 +189,7 @@ export function MesaDeCombate(p: {
     },
   });
   const [feitico, setFeitico] = useState<Feitico | null>(null), [marcado, setMarcado] = useState<Marcado | null>(null), [trazido, setTrazido] = useState<AcoesDoCartao["trazido"]>(null);
+  const [desenhadas, setDesenhadas] = useState<ReadonlySet<string>>(new Set());
   const [recolhida, setRecolhida] = useState<string | null>(null);
   /** Arma escolhida pelo atalho, à espera do alvo; `""` = o alvo primeiro, a arma depois. */
   const [comArma, setComArma] = useState<string | null>(null);
@@ -800,7 +801,7 @@ export function MesaDeCombate(p: {
       {quemSai && <MiraDoMovimento onApontar={(x, y) => setIndo(chegada(x, y)?.ponto ?? null)} onConfirmar={escolherChegada} onLargar={() => setIndo(null)} />}
       <div className="cbt cbt-frente" ref={palco}>
         <div className="cbt-sob">
-          <MagiasNoMapa efeitos={trilha.efeitos} dispositivos={vistos} donoDe={donoDoEfeito} ve={(id) => p.tokenPorId.has(id)} naTela={noPalco} lugarDe={p.lugarDe} nomesDos={[...p.tokenPorId.keys()]} sinaisDe={sinaisDe} quedaDe={quedaDe} rodada={trilha.rodada}
+          <MagiasNoMapa efeitos={trilha.efeitos} desenhadas={desenhadas} dispositivos={vistos} donoDe={donoDoEfeito} ve={(id) => p.tokenPorId.has(id)} naTela={noPalco} lugarDe={p.lugarDe} nomesDos={[...p.tokenPorId.keys()]} sinaisDe={sinaisDe} quedaDe={quedaDe} rodada={trilha.rodada}
           mirando={noMapa ? (onde === "dispositivo" ? "dispositivo" : "outro") : armado || comArma !== null || quemSai ? "outro" : null} mirada={mirada} todos={!!magiaNoMapa?.todos} escolhido={noMapa?.disp?.id ?? null}
           circulo={quemSai && centroDe(quemSai) ? { c: centroDe(quemSai)!, metros: ateOnde } : noMapa && mostraPainel && eu && magiaNoMapa!.alcance > 1 && magiaNoMapa!.alcance <= 20 && pedeClique(magiaNoMapa!, noMapa.x) ? { c: eu, metros: magiaNoMapa!.alcance } : null} marcado={marcado} onMarcar={(m) => { fechar(); setMarcado(m); }}
           onDispositivo={(d) => setFeitico((f) => f && { ...f, centro: d.c, cliques: 1, disp: d })} />
@@ -868,7 +869,7 @@ export function MesaDeCombate(p: {
           const comum = { ancora: alvo.tela, folga: folgaDe(alvoToken.id), alvoId: alvoToken.id, nome: alvoToken.nome, metros: p.metrosAte(emAcao.id, alvo.ponto), bolso, acoes };
           return (alvoToken.lado === "pj") === (emAcao.lado === "pj") ? <CartaoDoAliado key={alvoToken.id} {...comum} quem={emAcao} corpo={corpoDe(alvoToken.id)} inicial={arma} onEscolher={setArma} pv={alvoToken.pv !== null && alvoToken.pvMax ? { atual: alvoToken.pv, max: alvoToken.pvMax } : null} /> : <CartaoDoAlvo key={alvoToken.id} {...comum} token={alvoToken} quem={emAcao} vizinhos={vizinhosDe(alvoToken.id)} inicial={arma} onEscolher={setArma} />;
         })()}
-        <AnimacoesDeCombate registro={tela.mesa.registro} sceneId={p.sceneId} pintor={p.ataques} palco={palco} corpos={p.corpos} objetos={p.objetos} paredes={segmentos} />
+        <AnimacoesDeCombate registro={tela.mesa.registro} sceneId={p.sceneId} pintor={p.ataques} palco={palco} corpos={p.corpos} objetos={p.objetos} paredes={segmentos} efeitos={trilha.efeitos} aoDesenhar={setDesenhadas} />
       </div>
     </>
   );

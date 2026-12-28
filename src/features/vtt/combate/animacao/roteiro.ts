@@ -15,6 +15,7 @@ import { CONDICAO_DA_PROPRIEDADE, condicoesDe } from "../criticos";
 import { type AlvoDaTroca, COBERTURA_TOTAL, type Troca } from "../troca";
 import { cenaDaArma, pecaDe } from "./armas";
 import type { CriticoNaCena } from "./criticos";
+import { ELEMENTOS } from "./magias/rajadas";
 import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque, mais, ROTULOS, type Rotulo, RT, rumo } from "./motor";
 
 const M = Math.sqrt(3);
@@ -36,8 +37,6 @@ export type Testes = ReadonlyMap<string, ConjuracaoLida>;
 /** Do centro ao contorno do token no mapa, em metros. A moldura da ficha passa do disco. */
 export const raioDoDesenho = (tamanho: TamanhoCriatura, moldura: boolean): number => (0.82 * TAMANHOS[tamanho].escala * (moldura ? 1.2 : 1)) / M;
 
-/** Têm desenho próprio, que ainda não está no VTT. */
-const SEM_CENA: ReadonlySet<string> = new Set(["Esferas de Impacto"]);
 /** Do centro da célula à face do objeto. */
 const FACE = 0.37;
 /** Passado este tempo, o ataque já é assunto velho e não toca mais. */
@@ -59,12 +58,12 @@ export function desfechoDe(a: AlvoDaTroca): { fim: Desfecho; rotulo: Rotulo } {
   return e(a.defesa?.tipo === "esquivar" && a.defesa.reacao ? "esquiva" : "erra");
 }
 
-/** Este ataque tem desenho no mapa. */
-export const temCena = (t: Troca): boolean => !SEM_CENA.has(t.arma);
+/** Este ataque tem desenho no mapa: com o Surto de Discrição, não. */
+export const temCena = (t: Troca): boolean => !t.discreta;
 
 /** Do fim do ataque à cena: o tempo de ler o número na faixa e olhar para o mapa. */
 export const ESPERA_MS = 1000;
-/** O dano rolado só entra na conta pela tela do narrador. Se ela está aberta mas não responde, a cena não espera mais que isto. */
+/** O dano rolado só entra na conta pela tela do narrador. Se ela está aberta mas não responde, a cena não espera mais que isto (se há teste de Vigor por vir, `TESTE_MS`). */
 export const APLICAR_MS = 6000;
 /** O dano chega avisando que há um teste de Vigor, e o teste chega logo atrás: até lá, a cena espera por ele. */
 export const TESTE_MS = 12_000;
@@ -74,6 +73,7 @@ const testesDe = (t: Troca, testes?: Testes): ConjuracaoLida[] => t.alvos.flatMa
 /** O teste de Vigor do Atordoamento ou do Desarme ainda corre: a cena mostra como ele acabou. */
 const emTeste = (t: Troca, testes?: Testes): boolean => testesDe(t, testes).some((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && f !== "encerrada"; });
 const faltaTeste = (t: Troca, testes?: Testes): boolean => t.alvos.some((a) => (a.doCritico?.testes ?? []).some((x) => !testes?.has(x.id)));
+const pedeTeste = (a: AlvoDaTroca): boolean => a.propriedades.some((x) => x === "atordoamento" || x === "desarme");
 /** O Empurrão entra logo depois do dano, pela tela do narrador. */
 export const faltaEmpurrar = (a: AlvoDaTroca): boolean => a.propriedades.includes("empurrao") && !a.empurrao;
 /** Quando o ataque mudou pela última vez, contando os testes dele. */
@@ -81,7 +81,8 @@ const mudouDe = (t: Troca, testes?: Testes): number => Math.max(t.mudou, ...test
 
 /** Quanto falta para a cena, ou `null` enquanto alguém ainda tem o que fazer. Quem errou e atacou de novo ficou com o dado que saiu. */
 function esperaDe(t: Troca, trocas: readonly Troca[], mesa: NaMesa): number | null {
-  if (t.fase === "dano") return t.alvos.some((a) => a.fase === "dano" && mesa.decidindo(a)) ? null : mesa.narrador ? APLICAR_MS : ESPERA_MS;
+  // O teste de Vigor só existe depois que o dano entra: com a conexão lenta, a cena não pode sair antes dele.
+  if (t.fase === "dano") return t.alvos.some((a) => a.fase === "dano" && mesa.decidindo(a)) ? null : !mesa.narrador ? ESPERA_MS : t.alvos.some(pedeTeste) ? TESTE_MS : APLICAR_MS;
   const largou = t.fase === "sobrecarga" && trocas.some((x) => x.em > t.em && x.fase !== "cancelada" && x.atacante.tokenId === t.atacante.tokenId);
   if (t.fase !== "fim" && !largou) return null;
   if (emTeste(t, mesa.testes)) return null;
@@ -98,7 +99,7 @@ const resultadoDe = (t: Troca): string => t.alvos.map((a) => `${a.chave}:${desfe
 export function criarRoteiro() {
   let cena: string | null | undefined, atraso = Infinity;
   const tocadas = new Map<string, string>(), prontas = new Map<string, { r: string; fase: Troca["fase"]; espera: number; em: number }>();
-  return (trocas: readonly Troca[], sceneId: string | null, agora: number, mesa: NaMesa): { tocar: Troca[]; tirar: string[]; /** Com dano ainda por mostrar. */ pesam: Troca[]; volta: number | null } => {
+  return (trocas: readonly Troca[], sceneId: string | null, agora: number, mesa: NaMesa): { tocar: Troca[]; tirar: string[]; /** Com dano ainda por mostrar. */ pesam: Troca[]; /** Já teve a vez dele, ou é de antes de a cena abrir. */ ja: (grupoId: string) => boolean; volta: number | null } => {
     const primeira = cena !== sceneId, tocar: Troca[] = [], tirar: string[] = [];
     if (primeira) { cena = sceneId; tocadas.clear(); prontas.clear(); }
     // O relógio desta máquina pode estar errado: a idade conta a partir do registro que chegou mais depressa.
@@ -122,7 +123,7 @@ export function criarRoteiro() {
       prontas.delete(id); tocadas.set(id, r); tocar.unshift(t);
     }
     return {
-      tocar, tirar, volta: prontas.size ? Math.min(...[...prontas.values()].map((x) => x.em)) - agora : null,
+      tocar, tirar, ja: (id) => tocadas.has(id), volta: prontas.size ? Math.min(...[...prontas.values()].map((x) => x.em)) - agora : null,
       pesam: trocas.filter((t) => t.fase !== "cancelada" && !tocadas.has(t.grupoId) && t.alvos.some((a) => a.fase === "dano" || a.aplicado)),
     };
   };
@@ -183,7 +184,7 @@ export function criticoDe(a: AlvoDaTroca, testes?: Testes): CriticoNaCena | null
   };
 }
 
-/** `null`: esta pessoa não vê nada deste ataque, ou ele ainda não tem desenho. */
+/** `null`: esta pessoa não vê nada deste ataque. */
 export function cenaDaTroca(t: Troca, c: Contexto): CenaDeAtaque | null {
   if (!temCena(t)) return null;
   const corpo = (id: string): (Corpo & { visto: boolean }) | null => { const l = c.mapa.get(id); return l ? { id, em: emMetros(l.centro), raio: l.raio, visto: l.visto } : null; };
@@ -207,5 +208,5 @@ export function cenaDaTroca(t: Troca, c: Contexto): CenaDeAtaque | null {
     const doMeio = (l: LinhaDeAtaque) => Math.atan2(Math.sin(ang(l) - meio), Math.cos(ang(l) - meio));
     linhas.sort((x, y) => doMeio(x) - doMeio(y));
   }
-  return { id: t.grupoId, golpe: t.corpoACorpo, de: de && linhas.every((l) => l.alvo.id !== de.id) ? de : null, linhas, arma: cenaDaArma(t.armaUsada, t.corpoACorpo) };
+  return { id: t.grupoId, golpe: t.corpoACorpo, de: de && linhas.every((l) => l.alvo.id !== de.id) ? de : null, linhas, arma: t.esferasId ? "esfera" : t.elemento !== null ? ELEMENTOS[t.elemento] ?? null : cenaDaArma(t.armaUsada, t.corpoACorpo) };
 }

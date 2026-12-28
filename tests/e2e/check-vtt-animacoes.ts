@@ -8,7 +8,9 @@
  *      SO=criticos o sucesso crítico: as oito propriedades, provocadas de verdade, tocadas nas duas telas e desfeitas
  *      SO=fila     ataques seguidos, cancelado no meio, só do narrador, e recarregar sem ver o que é velho
  *      SO=visao    parede e escuro: quem joga só vê o traço por onde enxerga
+ *      SO=magias   as nove magias, a Rajada Elemental e as Esferas nas duas telas: começo, o que fica, o fim, desfazer, Discrição e recarregar (CASO=barreira,troca só estas; CASO=resto o que vem depois delas)
  *      SO=fluidez  clima, luz e visão ligados: quanto leva cada quadro
+ *                  (CASO=cena, campo, esferas ou juntas)
  * Sem SO, uma parte depois da outra. Cada parte tem a própria campanha: podem correr duas por vez. Com mais, a máquina atrasa e o teste
  * acusa o que não é; a fluidez corre sozinha.
  */
@@ -16,9 +18,13 @@
 import { randomUUID } from "node:crypto";
 import { config as loadDotenv } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
+import sharp from "sharp";
 import { chromium, type Browser, type Page } from "playwright";
 import { BASE_URL } from "../../scripts/dev/authSession";
 import { recolherPainelDaSessao } from "../../scripts/dev/painelDaSessao";
+import { deMetros, emMetros } from "../../src/features/vtt/combate/area";
+import { efeitoNovo, type Efeito } from "../../src/features/vtt/combate/efeitos";
+import { coneDaMagia } from "../../src/features/vtt/combate/mira";
 import { personagemV12 } from "../fixtures/personagemV12";
 
 loadDotenv({ path: ".env.local" });
@@ -181,7 +187,11 @@ async function montarMesa(browser: Browser, parte: string) {
   await Promise.all([recolherPainelDaSessao(n), recolherPainelDaSessao(j)]);
   await n.keyboard.press("l");
   await n.locator('[data-testid="combate-comecar"]').click();
-  await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 25000 });
+  await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 25000 }).catch(async (e) => {
+    if (FOTOS) await Promise.all([n.screenshot({ path: `${FOTOS}/comeco-n.png` }), j.screenshot({ path: `${FOTOS}/comeco-j.png` })]);
+    console.error(`O combate não começou. Erros nas páginas: ${errosDePagina.slice(0, 5).join(" | ") || "nenhum"}`);
+    throw e;
+  });
   await n.waitForTimeout(600);
 
   /** Um ataque já decidido, escrito no registro como a mesa escreve. */
@@ -198,6 +208,21 @@ async function montarMesa(browser: Browser, parte: string) {
       },
     }))));
     return grupoId;
+  };
+  /** Uma magia já decidida, com o efeito que ela deixa na trilha. */
+  const conjurar = async (magia: string, x: { id?: string; de?: Nome; mae?: Record<string, unknown>; filhas?: [Nome, Record<string, unknown>][]; efeito?: Partial<Efeito> | null }) => {
+    const mae = x.id ?? randomUUID(), base = {
+      id: mae, passo: 1, sceneId, rodada: 1, tipo: "conjurar", de: lutador(x.de ?? "Corvo"), para: null, magia, escolha: 0, nivel: 1, vertente: 1, cd: 8, esferas: null, arma: null, emObjeto: false, lugar: null, alvo: null, porta: null, protegido: false, metros: null, destino: null,
+      origem: null, teste: null, testada: null, resposta: null, freio: 0, liberada: true, dados: [], custo: { pa: 0, mana: 0, temporaria: 0, reacao: false }, dispositivos: [], fim: { dano: null, feito: [], metros: null }, cancelada: false, desfeita: false, sobressalto: null, ...x.mae,
+    };
+    if (x.efeito) await naTrilha((l) => [...l, efeitoNovo({ id: mae, magia, escolha: base.escolha, de: id(x.de ?? "Corvo"), lugar: base.lugar, ...x.efeito })]);
+    const linhas = [base, ...(x.filhas ?? []).map(([q, muda]) => ({ ...base, id: randomUUID(), tipo: "atingir", grupo: mae, origem: mae, atingidos: undefined, juntos: undefined, lugar: null, para: lutador(q), ...muda }))];
+    await certo(admin.from("table_logs").insert(linhas.map((c) => ({ campaign_id: campaignId, character_id: null, type: "magia_passo", visibility: "public", created_by_user_id: narrador.id, payload: { workflowId: c.id, conjuracao: c } }))));
+    return { id: mae, base };
+  };
+  const naTrilha = async (muda: (l: Efeito[]) => Efeito[]) => {
+    const { estado, revision } = (await certo(admin.from("vtt_turn_tracks").select("estado, revision").eq("scene_id", sceneId).single())) as { estado: { efeitos?: Efeito[] }; revision: number };
+    await certo(admin.from("vtt_turn_tracks").update({ estado: { ...estado, efeitos: muda(estado.efeitos ?? []) }, revision: revision + 1 }).eq("scene_id", sceneId));
   };
   const quieta = async () => (await esperarAte(async () => limpa(await sobras(n)) && limpa(await sobras(j)), 15000)) !== null;
   const doMapa = async (p: Page) => {
@@ -222,12 +247,24 @@ async function montarMesa(browser: Browser, parte: string) {
       await gravar("Corvo", "Sentinela");
       const chegou = await esperarAte(async () => (await maquina(n, (m) => m.vistas.length)) > 0 && (await maquina(j, (m) => m.vistas.length)) > 0, 8000);
       await quieta();
-      await Promise.all([vistas(n), vistas(j)]);
-      if (chegou !== null) return;
+      const viu = (await Promise.all([vistas(n), vistas(j)])).map((v) => v.length);
+      if (chegou === null) continue;
+      // Com o banco lento, o ataque de antes ainda pode chegar: só começa com as telas paradas.
+      const tarde = [0, 0];
+      for (let k = 0; k < 6; k++) {
+        await n.waitForTimeout(2000); await quieta();
+        const mais = (await Promise.all([vistas(n), vistas(j)])).map((v) => v.length);
+        if (!mais.some(Boolean)) break;
+        mais.forEach((x, q) => { tarde[q] += x; });
+      }
+      // Cada ataque toca no máximo uma vez em cada tela.
+      if (i || tarde.some(Boolean)) console.log(`     aquecimento: ${i + 1} ataques, vistos ${viu.join(" e ")}, atrasados ${tarde.join(" e ")}`);
+      if (viu.some((x, q) => x + tarde[q] > i + 1)) registrar("aquecimento (nenhum ataque toca duas vezes)", false, JSON.stringify([i + 1, viu, tarde]));
+      return;
     }
     throw new Error("As telas não receberam nenhum ataque.");
   };
-  return { n, j, id, entrar, gravar, quieta, parados, vistas, aquecer, errosDePagina, campaignId, sceneId };
+  return { n, j, id, lutador, entrar, gravar, conjurar, naTrilha, quieta, parados, vistas, aquecer, errosDePagina, campaignId, sceneId };
 }
 type Mesa = Awaited<ReturnType<typeof montarMesa>>;
 
@@ -392,6 +429,7 @@ async function criticos(mesa: Mesa) {
       const magia = t(n, "combate-magia"), abriu = await magia.waitFor({ timeout: 15000 }).then(() => true, () => false);
       const cedo = (await Promise.all([vistas(n), vistas(j)])).map((v) => v.length);
       registrar(`C ${nome} (abre o teste de Vigor e a cena espera)`, abriu && cedo.join() === "0,0" && /Vigor/.test(await magia.innerText()), JSON.stringify(cedo));
+      if (!abriu) { const { dadosDano: _d, parcelasAtaque: _a, parcelasDefesa: _p, dadosAtaque: _x, ...resto } = (await ultimo("attack_damage_applied")) ?? {}; console.log(`     o golpe: ${JSON.stringify(resto)} erros: ${errosDePagina.slice(0, 3).join(" | ")}`); }
       if (FOTOS && abriu) await n.screenshot({ path: `${FOTOS}/critico-${nome}-teste.png` });
       // O PN rola o Vigor sozinho. Se resistir, a cena toca sem a condição; desfaz e rola de novo.
       type Teste = { id: string; resposta: { passou: boolean | null } | null };
@@ -585,7 +623,7 @@ async function fila({ n, j, gravar, quieta, vistas, aquecer, errosDePagina }: Me
 }
 
 /** A Vigia está atrás da parede, no escuro; a Sentinela, sob uma luz. */
-async function visao({ n, j, id, gravar, quieta, parados, vistas, errosDePagina }: Mesa) {
+async function visao({ n, j, id, gravar, conjurar, naTrilha, quieta, parados, vistas, errosDePagina }: Mesa) {
   const ve = (nome: Nome) => j.locator(`.rv-token[data-token-id="${id(nome)}"]`).count();
   registrar("V0 (o jogador vê a Sentinela e não vê a Vigia)", (await ve("Sentinela")) === 1 && (await ve("Vigia")) === 0, "");
   await n.waitForTimeout(500);
@@ -596,6 +634,17 @@ async function visao({ n, j, id, gravar, quieta, parados, vistas, errosDePagina 
   registrar("V2 (alvo escondido: só o narrador lê a etiqueta)", bn[0]?.rotulos.join() === "Atingido" && bj.every((x) => !x.rotulos.length && !x.mexeu.includes(id("Vigia"))), JSON.stringify([bn, bj].map((v) => v.map((x) => x.rotulos))));
   const [cn, cj] = await passo("vem-do-escuro", 0.12, () => gravar("Vigia", "Corvo"));
   registrar("V3 (tiro que vem do escuro: o jogador vê chegar)", [cn, cj].every((v) => v[0]?.rotulos.join() === "Atingido") && !cj[0]?.mexeu.includes(id("Vigia")), "");
+  // Uma magia que fica, onde o jogador não enxerga: gelo no chão e barreira em pé, em volta da Vigia.
+  const b = (await n.locator(`.rv-token[data-token-id="${id("Vigia")}"]`).first().boundingBox())!, clip = { x: b.x - 60, y: b.y - 10, width: b.width + 120, height: b.height + 60 };
+  const retrato = async () => Promise.all([n, j].map(async (p) => sharp(await p.screenshot({ clip })).removeAlpha().raw().toBuffer())), antes = await retrato();
+  const { data: vi } = await admin.from("vtt_tokens").select("q, r").eq("id", id("Vigia")).single(), c = emMetros(vi as { q: number; r: number }), ali = (dx: number, dy: number) => deMetros({ x: c.x + dx, y: c.y + dy });
+  await conjurar("energetica_crioforma", { mae: { lugar: { c: ali(0, 0.5), forma: "quadrado", tam: 2 }, escolha: 4 }, efeito: { pd: 5, pdMax: 5 } });
+  await conjurar("biotica_esporos", { mae: { lugar: { c: ali(0, 0.5), forma: "circulo", tam: 2 } }, efeito: {} });
+  await n.waitForTimeout(6000);
+  const depois = await retrato(), mudou = antes.map((x, i) => { let s = 0; for (let k = 0; k < x.length; k++) s += Math.abs(x[k] - depois[i][k]); return +(s / x.length).toFixed(2); });
+  if (FOTOS) await Promise.all([n.screenshot({ path: `${FOTOS}/visao-magia-n.png` }), j.screenshot({ path: `${FOTOS}/visao-magia-j.png` })]);
+  registrar("V7 (magia onde o jogador não enxerga: ele só vê o pino)", mudou[0] > 5 && mudou[1] < 4, JSON.stringify(mudou));
+  await naTrilha(() => []); await quieta(); await Promise.all([vistas(n), vistas(j)]);
   // As mesas de verdade abrem assim: o combate já começado e a visão ligada.
   let inteiras = 0;
   for (let i = 0; i < 2; i++) inteiras += (await Promise.all([n, j].map(async (p) => {
@@ -605,12 +654,94 @@ async function visao({ n, j, id, gravar, quieta, parados, vistas, errosDePagina 
   registrar("V4 (abrir do zero com combate e visão ligados)", inteiras === 4, `${inteiras} de 4`);
   // O que é gravado enquanto a tela ainda abre conta como antigo: aí vale o seguinte.
   const tocaNasDuas = async () => { await gravar("Corvo", "Sentinela"); return (await esperarAte(async () => (await maquina(j, (m) => m.vistas.length)) > 0 && (await maquina(n, (m) => m.vistas.length)) > 0, 9000)) !== null; };
-  registrar("V5 (e o próximo ataque toca)", (await tocaNasDuas()) || (await tocaNasDuas()));
+  registrar("V5 (e o próximo ataque toca)", (await tocaNasDuas()) || (await tocaNasDuas()), JSON.stringify(await Promise.all([n, j].map((p) => maquina(p, (m) => m.vistas.length)))));
   registrar("V6 (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
 }
 
+/** As magias de verdade são conferidas em `check-vtt-magias`; aqui, o que cada tela mostra delas. */
+async function magias({ n, j, id, lutador, gravar, conjurar, naTrilha, quieta, vistas, aquecer, errosDePagina }: Mesa) {
+  await aquecer();
+  const daMagia = (p: Page) => p.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>(".rv-ataques canvas")].some((c) => c.width > 0)), nasDuas = (qual: boolean, teto = 9000) => esperarAte(async () => (await Promise.all([n, j].map(daMagia))).every((x) => x === qual), teto);
+  const contornos = () => Promise.all([n, j].map((p) => p.locator("svg.cbt-caminho polygon, svg.cbt-caminho path").count()));
+  const lugarDe = async (q: Nome) => { const { data } = await admin.from("vtt_tokens").select("q, r").eq("id", id(q)).single(); return emMetros(data as { q: number; r: number }); };
+  const de = Object.fromEntries(await Promise.all((Object.keys(LUGARES) as Nome[]).map(async (q) => [q, await lugarDe(q)]))) as Record<Nome, { x: number; y: number }>, em = (q: Nome, dx = 0, dy = 0) => deMetros({ x: de[q].x + dx, y: de[q].y + dy });
+  const foto = async (nome: string) => { if (FOTOS) await Promise.all(([["n", n], ["j", j]] as const).map(([q, p]) => p.screenshot({ path: `${FOTOS}/magia-${nome}-${q}.png` }))); };
+  const falha = (teste: string, mais = {}) => ({ teste, testada: teste === "Resistir" ? "Vigor" : teste, resposta: { dado: 2, parcelas: [], total: 5, passou: false, reacao: false }, ...mais }), passa = (teste: string, mais = {}) => falha(teste, { resposta: { dado: 9, parcelas: [], total: 14, passou: true, reacao: false }, ...mais });
+  const dano = (d: number, metros: number | null = null) => ({ dados: [d], fim: { dano: d, feito: [], metros } });
+  const muro = { c: em("Corvo", 2, 0), forma: "parede" as const, tam: 3, a: em("Corvo", 2, -1.5), b: em("Corvo", 2, 1.5) }, circulo = (q: Nome, tam: number) => ({ c: em(q), forma: "circulo" as const, tam });
+  type Caso = [nome: string, palavras: string, foto: number, magia: string, x: Parameters<typeof conjurar>[1]];
+  const casos: Caso[] = [
+    ["barreira", "", 2200, "material_barreira", { mae: { lugar: muro }, efeito: { pd: 5, pdMax: 5 } }],
+    ["crioforma", "", 2200, "energetica_crioforma", { mae: { lugar: { c: em("Bento", 2.5, 0), forma: "quadrado", tam: 2 }, escolha: 4 }, efeito: { pd: 5, pdMax: 5 } }],
+    ["campo", "Insaturado", 1600, "energetica_campo_de_saturacao", { mae: { lugar: circulo("Vigia", 3), escolha: 1 }, efeito: {} }],
+    ["esporos", "Atingido,Ofuscado,Resistiu", 1700, "biotica_esporos", { mae: { lugar: circulo("Vigia", 4), atingidos: [id("Vigia"), id("Sentinela")] }, filhas: [["Vigia", falha("Resistir", dano(4))], ["Sentinela", passa("Resistir", dano(4))]], efeito: {} }],
+    ["giratoria", "Atingido,Caído", 1400, "cinetica_barreira_giratoria", { de: "Capanga", mae: { atingidos: [id("Corvo")] }, filhas: [["Corvo", falha("Resistir", dano(4))]], efeito: { em: id("Capanga"), lugar: null } }],
+    ["estase", "Agarrado", 1500, "cinetica_estase", { mae: { para: lutador("Sentinela"), ...falha("Resistir") }, efeito: { em: id("Sentinela"), lugar: null } }],
+    ["estilhacar", "Atingido,Sangrando,Esquivou", 1000, "material_estilhacar", { mae: { lugar: coneDaMagia(em("Corvo", 1, 0), em("Sentinela", 0, (de.Vigia.y - de.Sentinela.y) / 2), 6, []), atingidos: [id("Sentinela"), id("Vigia")] }, filhas: [["Sentinela", falha("Esquivar", { ...dano(6), resposta: { dado: 1, parcelas: [], total: 1, passou: false, reacao: false } })], ["Vigia", passa("Esquivar", dano(6))]] }],
+    ["enterrada", "Atingido,Caído", 1500, "cinetica_enterrada", { mae: { para: lutador("Vigia"), ...falha("Resistir", dano(5, 4)), destino: em("Vigia", 4, 0) } }],
+    ["troca", "", 250, "cinetica_troca", { mae: { juntos: [id("Bento"), id("Capanga")], atingidos: [id("Capanga")] }, filhas: [["Capanga", falha("Resistir")]] }],
+  ];
+  const semNumero = (l: string[]) => l.join();
+  const quais = process.env.CASO?.split(","), faz = (x: string) => !quais || quais.includes(x);
+  for (const [nome, palavras, quando, magia, x] of casos) {
+    if (!faz(nome)) continue;
+    const { id: qual } = await conjurar(magia, x), tocou = await nasDuas(true);
+    // A que passa logo sai em vários quadros seguidos.
+    if (FOTOS && !x.efeito) for (let i = 0; i < 12; i++) await j.screenshot({ path: `${FOTOS}/magia-${nome}-${i}.png`, clip: { x: 540, y: 280, width: 460, height: 300 } });
+    else { await n.waitForTimeout(quando); await foto(nome); }
+    if (palavras) await esperarAte(async () => (await Promise.all([n, j].map((p) => maquina(p, (m) => m.vistas.flatMap((v) => v.rotulos).length)))).every((k) => k >= palavras.split(",").length), 3000);
+    const lidas = await Promise.all([n, j].map((p) => maquina(p, (m) => m.vistas.flatMap((v) => v.rotulos))));
+    let ficou = true;
+    if (x.efeito) { ficou = (await nasDuas(true, 200)) !== null && (await contornos()).join() === "0,0"; await n.waitForTimeout(300); await naTrilha((l) => l.filter((e) => e.id !== qual)); }
+    const saiu = await quieta();
+    await Promise.all([vistas(n), vistas(j)]);
+    registrar(`M ${nome} (toca nas duas telas${x.efeito ? ", fica sem o contorno" : ""} e sai no fim)`, tocou !== null && ficou && saiu && lidas.every((l) => semNumero([...l].sort()) === palavras.split(",").filter(Boolean).sort().join()), JSON.stringify({ tocou, ficou, saiu, lidas, contornos: await contornos() }));
+  }
+  if (faz("enterrada") && faz("troca")) {
+    const vigia = await lugarDe("Vigia"), bento = await lugarDe("Bento"), capanga = await lugarDe("Capanga"), perto = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 0.8;
+    registrar("M (a Enterrada levou a Vigia e a Troca trocou os dois)", vigia.x > de.Vigia.x + 2 && perto(bento, de.Capanga) && perto(capanga, de.Bento), JSON.stringify([vigia, bento, capanga]));
+  }
+  if (faz("resto")) {
+
+    // Desfazer, com a magia no mapa.
+    const uma = await conjurar("material_barreira", { mae: { lugar: muro }, efeito: { pd: 5, pdMax: 5 } });
+    await nasDuas(true); await n.waitForTimeout(1500);
+    await conjurar("material_barreira", { id: uma.id, mae: { lugar: muro, passo: 2, desfeita: true } });
+    const t0 = Date.now(), limpou = await nasDuas(false, 4000);
+    registrar("M desfazer (some das duas telas)", limpou !== null, `${Date.now() - t0} ms`);
+    await naTrilha(() => []);
+
+    // Discrição: nada toca, e a parede fica marcada como antes.
+    await conjurar("material_barreira", { mae: { lugar: muro, discreta: true }, efeito: { pd: 5, pdMax: 5, discreta: true } });
+    const marcou = await esperarAte(async () => (await contornos()).every((x) => x > 0), 8000); await n.waitForTimeout(1200);
+    registrar("M discrição (nada toca, fica o contorno)", marcou !== null && (await Promise.all([n, j].map(daMagia))).every((x) => !x), JSON.stringify(await contornos()));
+    await naTrilha(() => []);
+
+    // A Rajada Elemental e as Esferas chegam como ataque.
+    for (const [escolha, nome] of ["ignea", "gelida", "eletrica"].entries()) {
+      await gravar("Corvo", "Sentinela", { armaNome: "Rajada Elemental", rajadaElemental: { escolha } });
+      const tocou = await nasDuas(true); await n.waitForTimeout(700); await foto(nome); const saiu = await quieta(), l = (await Promise.all([vistas(n), vistas(j)])).map((v) => v.flatMap((x) => x.rotulos).join());
+      registrar(`M ${nome} (como ataque, nas duas telas)`, tocou !== null && saiu && l.join("|") === "Atingido|Atingido", JSON.stringify(l));
+  }
+  const orbe = randomUUID();
+  await naTrilha(() => [efeitoNovo({ id: orbe, magia: "cinetica_esferas_de_impacto", de: id("Corvo"), em: id("Corvo"), esferas: 3 })]);
+  const emVolta = await nasDuas(true); await n.waitForTimeout(500); await foto("esferas-orbita");
+  await naTrilha((l) => l.map((e) => ({ ...e, esferas: 1 })));
+  await gravar("Corvo", "Sentinela", { armaNome: "Esferas de Impacto", esferasId: orbe, disparos: 2 });
+  await esperarAte(async () => (await maquina(j, (m) => m.vistas.length)) > 0 && (await maquina(n, (m) => m.vistas.length)) > 0, 9000); await n.waitForTimeout(150); await foto("esferas-batida");
+  await n.waitForTimeout(4500);
+  const l = (await Promise.all([vistas(n), vistas(j)])).map((v) => v.flatMap((x) => x.rotulos).join()), sobrou = await Promise.all([n, j].map(daMagia));
+  await j.reload({ waitUntil: "load", timeout: 30000 });
+  const voltou = await esperarAte(() => daMagia(j), 20000); await j.waitForTimeout(500); await foto("esferas-recarregou");
+  await naTrilha(() => []);
+  registrar("M esferas (em volta, duas saem e batem, a outra fica)", emVolta !== null && sobrou.every(Boolean) && l.every((x) => /^Atingido/.test(x)), JSON.stringify([l, sobrou]));
+  registrar("M recarregar (quem abre a mesa já vê o que está valendo, e o fim limpa)", voltou !== null && (await quieta()), `${voltou} ms ${JSON.stringify([await sobras(n), await sobras(j)])}`);
+  }
+  registrar("M (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+}
+
 /** Com chuva, tempestade, luz e visão: o ritmo dos quadros parado, com a faixa da troca e sem cena, e com a cena. */
-async function fluidez({ n, j, entrar, gravar }: Mesa) {
+async function fluidez({ n, j, id, entrar, gravar, naTrilha }: Mesa) {
   const resumo = (l: number[]) => { const q = [...l].sort((a, b) => a - b), de = (x: number) => +(q[Math.min(q.length - 1, Math.floor(q.length * x))] ?? 0).toFixed(1); return { quadros: q.length, meio: de(0.5), p95: de(0.95), pior: de(1) }; };
   const medir = async (p: Page, durante: () => Promise<void>) => {
     await maquina(p, (m) => { m.quadros.length = m.pintor.length = 0; m.medindo = true; });
@@ -618,22 +749,38 @@ async function fluidez({ n, j, entrar, gravar }: Mesa) {
     const r = await maquina(p, (m) => { m.medindo = false; return { quadros: m.quadros.slice(), pintor: m.pintor.slice() }; });
     return { ritmo: resumo(r.quadros), pintor: resumo(r.pintor) };
   };
-  const atacar = (p: Page, arma: string) => async () => { for (let i = 0; i < 3; i++) { await gravar("Corvo", "Sentinela", { disparos: 3, armaNome: arma, armaUsada: usada("armas_metralhadora") }); await p.waitForTimeout(1300); } await p.waitForTimeout(1500); };
+  const atacar = (p: Page, arma: string, mais = {}) => async () => { for (let i = 0; i < 3; i++) { await gravar("Corvo", "Sentinela", { disparos: 3, armaNome: arma, armaUsada: usada("armas_metralhadora"), ...mais }); await p.waitForTimeout(1300); } await p.waitForTimeout(1500); };
   // Uma mesa por vez, como na máquina de cada pessoa.
   await n.goto("about:blank");
   for (const [quem, p, outra] of [["jogador", j, n], ["narrador", n, j]] as const) {
     await outra.goto("about:blank");
     if (p === n) await entrar(p);
     await p.waitForTimeout(1500);
-    const parado = await medir(p, () => p.waitForTimeout(3000)), faixa = await medir(p, atacar(p, "Esferas de Impacto"));
-    await p.waitForTimeout(1000);
-    const cena = await medir(p, atacar(p, "Metralhadora"));
-    registrar(`F ${quem} (a cena não muda o ritmo)`, cena.ritmo.meio <= faixa.ritmo.meio * 1.2 + 1 && cena.ritmo.p95 <= faixa.ritmo.p95 * 1.2 + 8, JSON.stringify({ parado: parado.ritmo, "só a faixa": faixa.ritmo, "com a cena": cena.ritmo }));
-    registrar(`F ${quem} (o desenho cabe folgado no quadro)`, cena.pintor.quadros > 30 && faixa.pintor.quadros === 0 && cena.pintor.p95 < 4, `ms por quadro ${JSON.stringify(cena.pintor)}`);
+    const faz = (x: string) => !process.env.CASO || process.env.CASO.split(",").includes(x);
+    const parado = await medir(p, () => p.waitForTimeout(3000));
+    if (faz("cena")) {
+      const faixa = await medir(p, atacar(p, "Metralhadora", { discreta: true }));
+      await p.waitForTimeout(1000);
+      const cena = await medir(p, atacar(p, "Metralhadora"));
+      registrar(`F ${quem} (a cena não muda o ritmo)`, cena.ritmo.meio <= faixa.ritmo.meio * 1.2 + 1 && cena.ritmo.p95 <= faixa.ritmo.p95 * 1.2 + 8, JSON.stringify({ parado: parado.ritmo, "só a faixa": faixa.ritmo, "com a cena": cena.ritmo }));
+      registrar(`F ${quem} (o desenho cabe folgado no quadro)`, cena.pintor.quadros > 30 && faixa.pintor.quadros === 0 && cena.pintor.p95 < 4, `ms por quadro ${JSON.stringify(cena.pintor)}`);
+    }
+    // As mais pesadas redesenham o mapa em volta a cada quadro, e ficam na tela.
+    const { data } = await admin.from("vtt_tokens").select("q, r").eq("id", id("Sentinela")).single();
+    const campo = () => efeitoNovo({ id: randomUUID(), magia: "energetica_campo_de_saturacao", de: id("Corvo"), lugar: { c: data as { q: number; r: number }, forma: "circulo", tam: 8 } });
+    const orbita = () => efeitoNovo({ id: randomUUID(), magia: "cinetica_esferas_de_impacto", de: id("Corvo"), em: id("Corvo"), esferas: 6 });
+    for (const [nome, oque] of [["campo", () => [campo()]], ["esferas", () => [orbita()]], ["juntas", () => [campo(), orbita()]]] as const) {
+      if (!faz(nome)) continue;
+      await naTrilha(oque); await p.waitForTimeout(4500);
+      const magia = await medir(p, () => p.waitForTimeout(3000));
+      registrar(`F ${quem} (${nome} na tela)`, magia.pintor.quadros > 30 && magia.pintor.p95 < 9 && magia.ritmo.meio <= parado.ritmo.meio * 1.3 + 2, JSON.stringify({ parado: parado.ritmo, "com a magia": magia.ritmo, "ms por quadro": magia.pintor }));
+      if (FOTOS) await p.screenshot({ path: `${FOTOS}/fluidez-${nome}-${quem}.png` }).catch(() => console.log(`     ${nome}: a foto não saiu`));
+      await naTrilha(() => []); await p.waitForTimeout(1500);
+    }
   }
 }
 
-const PARTES = { troca, cenas, defesas, armas, golpes, criticos, fila, visao, fluidez };
+const PARTES = { troca, cenas, defesas, armas, golpes, criticos, fila, visao, magias, fluidez };
 async function main() {
   const so = process.env.SO as keyof typeof PARTES | undefined;
   for (const parte of so ? [so] : (Object.keys(PARTES) as (keyof typeof PARTES)[])) {

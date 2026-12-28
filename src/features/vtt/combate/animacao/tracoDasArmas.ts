@@ -7,6 +7,7 @@
 import { type Fogo, fogoDe, MORDE, naMaoDe, type NoCaminho, noCaminhoDe } from "./cenas";
 import { choque, estojo, flecha, haste, lamina, machado, martelo, motosserra } from "./figuras";
 import { acaso, type CenaMontada, deQuemAtaca, type Disparo, lim, mordida, sai, sv } from "./motor";
+import { ELEMENTOS, rajadaNoAr, rajadaNoChao, type TiroElemental } from "./magias/rajadas";
 import {
   AMB, AZU, baque, boca, BRA, chegou, CIN, clarao, curva, dali, desvio, escudo, faiscas, fio, GEL, INTEIRO, larguraDoTiro, linha, meio, naCobertura, type NaTela, noCaminho, nuvem, pegou, type Pt, QUE, rachas,
   rastro, rebate, resvala, risco, SAN, soma, type Tamanhos, type Tela, T2, virado, type Vista,
@@ -117,6 +118,17 @@ function objeto(g: Tela, arma: "faca" | "machadinha" | "flecha", voo: NoCaminho,
   if (onde) por(soma(p1, onde), l.angulo, o, true);
 }
 
+/** As magias da prancheta pintam em metros. */
+const emMetros = (g: Tela, v: Vista, fn: () => void) => { const [x, y] = v.P({ x: 0, y: 0 }); g.save(); g.translate(x, y); g.scale(v.k, v.k); fn(); g.restore(); };
+/** Um pixel da tela, em metros, como nas pranchetas de magia. */
+const pixel = (v: Vista) => 1 / v.k;
+const tiroElemental = (de: { em: { x: number; y: number }; raio: number }, h: Disparo, { l }: NaTela, v: Vista): TiroElemental => { const c = v.corpo?.(l) ?? l.alvo.em; return { l, h, de: [de.em.x, de.em.y], raioDe: de.raio, alvo: [c.x, c.y] }; };
+/** O que a Rajada Elemental deixa no chão, debaixo dos tokens. */
+export function pintarRajadaNoChao(g: Tela, m: CenaMontada, s: number, v: Vista, alvos: readonly NaTela[]) {
+  const el = ELEMENTOS.find((e) => e === m.arma), de = m.cena.de;
+  if (el && de) emMetros(g, v, () => { for (const { h, n } of naOrdem(alvos)) if (s >= h.t0) rajadaNoChao(g, el, tiroElemental(de, h, n, v), s, pixel(v)); });
+}
+
 function noAr(g: Tela, m: CenaMontada, voo: NoCaminho, s: number, t: Tamanhos, v: Vista, alvos: readonly NaTela[]) {
   const { arma } = m;
   for (const { h, n } of naOrdem(alvos)) {
@@ -127,6 +139,12 @@ function noAr(g: Tela, m: CenaMontada, voo: NoCaminho, s: number, t: Tamanhos, v
       else if (arma === "descarga") descarga(g, todo, t, st);
       else if (arma === "faca" || arma === "machadinha" || arma === "flecha") objeto(g, arma, voo, { h, n }, t, v, s);
     }
+    const el = ELEMENTOS.find((e) => e === arma);
+    if (el && m.cena.de && s < h.t0 + (fim === "acerta" ? voo.sobra! : 0.7)) {
+      const x = tiroElemental(m.cena.de, h, n, v);
+      emMetros(g, v, () => rajadaNoAr(g, el, x, s, pixel(v)));
+    }
+    if (!h.alem && voo.parado && fim === "acerta") continue;
     if (!h.alem) chegou(g, n, p1, fi, t, sh, arma === "feixe");
     else if (fim === "desvia") resvala(g, p1, fi, t, sh);
   }

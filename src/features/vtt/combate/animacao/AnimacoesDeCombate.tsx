@@ -6,7 +6,7 @@
  */
 
 import { BrickWall, type LucideIcon, Shield, Swords, Target, Wind } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import type { TableLogEntry } from "@/lib/table";
 import type { PontoAxial } from "../../dominio/escalaMapa";
@@ -14,11 +14,14 @@ import type { Segmento } from "../../dominio/visao";
 import type { ObjetoDaCena } from "../cobertura";
 import { emMetros } from "../area";
 import { lerConjuracoes } from "../conjuracao";
+import type { Efeito } from "../efeitos";
 import { IconeDaCondicao } from "../icones";
 import { lerTrocas } from "../troca";
 import { esquecer, segurar, soltar, soltarTudo } from "./ateOImpacto";
+import type { Pessoa } from "./magias/base";
+import { criarRoteiroDasMagias, orbitasDe } from "./magias/roteiroDasMagias";
 import type { CenaDeAtaque, Icone } from "./motor";
-import type { PintorDoCombate } from "./pintorDoCombate";
+import type { Palco, PintorDoCombate } from "./pintorDoCombate";
 import { cenaDaTroca, criarRoteiro, faltaEmpurrar, type NoMapa, temCena } from "./roteiro";
 
 const ICONES: Record<Icone, LucideIcon> = { alvo: Target, escudo: Shield, vento: Wind, espadas: Swords, parede: BrickWall };
@@ -26,9 +29,9 @@ const ICONES: Record<Icone, LucideIcon> = { alvo: Target, escudo: Shield, vento:
 /** As palavras da faixa sobre cada alvo. Apagadas até o pintor pôr no lugar. */
 export function EtiquetasDoAtaque({ cenas }: { cenas: readonly CenaDeAtaque[] }) {
   return cenas.flatMap((c) => c.linhas.map((l, i) => {
-    const Desenho = l.rotulo && ICONES[l.rotulo.icone], fica = l.rotulo && l.critico?.condicao;
+    const Desenho = l.rotulo && ICONES[l.rotulo.icone], fica = l.rotulo && (l.critico?.condicao ?? c.magia?.[i]?.condicao);
     return l.rotulo && Desenho && [
-      <span key={`${c.id}:${i}`} data-etiqueta={`${c.id}:${i}`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true"><Desenho size={13} strokeWidth={2.3} />{l.rotulo.texto}{l.rotulo.numero !== undefined && <b>{l.rotulo.numero > 0 ? `–${l.rotulo.numero}` : 0}</b>}</span>,
+      <span key={`${c.id}:${i}`} data-etiqueta={`${c.id}:${i}`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true">{l.rotulo.slug ? <IconeDaCondicao slug={l.rotulo.slug} tam={13} traco={2.3} /> : <Desenho size={13} strokeWidth={2.3} />}{l.rotulo.texto}{l.rotulo.numero !== undefined && <b>{l.rotulo.numero > 0 ? `–${l.rotulo.numero}` : 0}</b>}</span>,
       fica && <span key={`${c.id}:${i}:c`} data-etiqueta={`${c.id}:${i}:c`} className={`cbt-etq ${l.rotulo.tom}`} aria-hidden="true"><IconeDaCondicao slug={fica.slug} tam={13} traco={2.3} />{fica.texto}</span>,
     ];
   }));
@@ -39,8 +42,9 @@ export function AnimacoesDeCombate(p: {
   pintor: RefObject<PintorDoCombate | null>;
   /** O que fica por cima do mapa e acompanha os corpos. */ palco: RefObject<HTMLElement | null>;
   corpos: ReadonlyMap<string, NoMapa>; objetos: readonly ObjetoDaCena[]; paredes: readonly Segmento[];
+  efeitos: readonly Efeito[]; /** As magias que não precisam mais da marcação simples no mapa. */ aoDesenhar: (ids: ReadonlySet<string>) => void;
 }) {
-  const { registro, sceneId, pintor } = p;
+  const { registro, sceneId, pintor, efeitos, corpos: corposAgora, aoDesenhar } = p;
   const [cenas, setCenas] = useState<readonly CenaDeAtaque[]>([]);
   const [roteiro] = useState(criarRoteiro);
   /** Onde cada alvo estava quando o ataque apareceu. */
@@ -54,14 +58,25 @@ export function AnimacoesDeCombate(p: {
   const aqui = useRef({ ...p, narrador, isNarrator });
   useEffect(() => { aqui.current = { ...p, narrador, isNarrator }; });
 
+  const trocasLidas = useMemo(() => (sceneId ? lerTrocas(registro, sceneId) : []), [registro, sceneId]), conjuracoes = useMemo(() => (sceneId ? lerConjuracoes(registro, sceneId) : []), [registro, sceneId]);
+  /** Ataques cujas esferas saíram, ou vão sair, nesta tela. */
+  const tocados = useRef(new Set<string>()), jaTeve = useRef<(grupoId: string) => boolean>(() => true);
+  const [doPalco] = useState(() => (): Palco => ({
+    el: aqui.current.palco.current, paredes: aqui.current.paredes, aoAcertar: soltar,
+    lugarDe: (id) => { const l = aqui.current.corpos.get(id); return l ? emMetros(l.centro) : null; },
+    gente: () => [...aqui.current.corpos].flatMap(([id, l]): Pessoa[] => { const c = emMetros(l.centro); return l.visto ? [{ id, em: [c.x, c.y], raio: l.raio }] : []; }),
+    aoEsvaziar: () => { setCenas([]); noAr.current.forEach((id) => soltar(id)); noAr.current.clear(); },
+  }));
+
   useEffect(() => {
-    const { corpos, objetos, paredes, palco, narrador: comNarrador, isNarrator: souEu } = aqui.current, trocas = sceneId ? lerTrocas(registro, sceneId) : [], antes = lugares.current;
+    const { corpos, objetos, paredes, narrador: comNarrador, isNarrator: souEu } = aqui.current, trocas = trocasLidas, antes = lugares.current;
     for (const a of trocas.flatMap((t) => t.alvos)) { const l = corpos.get(a.alvo.tokenId); if (l && !antes.has(a.workflowId)) antes.set(a.workflowId, l.centro); }
     const decidem = new Set(registro.filter((l) => l.type === "attack_damage_waiting").map((l) => l.payload.workflowId));
-    const testes = new Map((sceneId ? lerConjuracoes(registro, sceneId) : []).filter((c) => c.golpe).map((c) => [c.id, c]));
-    const oPalco = { el: palco.current, paredes, lugarDe: (id: string) => { const l = aqui.current.corpos.get(id); return l ? emMetros(l.centro) : null; } };
-    const { tocar, tirar, pesam, volta } = roteiro(trocas, sceneId, Date.now(), { narrador: comNarrador, decidindo: (a) => decidem.has(a.workflowId), testes });
-    for (const id of tirar) { pintor.current?.tirar(id); soltar(id); esquecer(id); }
+    const testes = new Map(conjuracoes.filter((c) => c.golpe).map((c) => [c.id, c]));
+    const oPalco = doPalco();
+    const { tocar, tirar, pesam, ja, volta } = roteiro(trocas, sceneId, Date.now(), { narrador: comNarrador, decidindo: (a) => decidem.has(a.workflowId), testes });
+    jaTeve.current = ja;
+    for (const id of tirar) { pintor.current?.tirar(id); soltar(id); esquecer(id); tocados.current.delete(id); }
     for (const t of pesam) if (temCena(t)) {
       segurar(t.grupoId, t.alvos.map((a) => (a.bloqueou && a.defesa?.por ? a.defesa.por : a.alvo).tokenId));
       // O token muda de lugar antes de a cena o empurrar: até lá, continua onde estava.
@@ -79,17 +94,51 @@ export function AnimacoesDeCombate(p: {
     if (novas.length) setCenas((c) => [...c.filter((x) => !novas.some((n) => n.id === x.id)), ...novas]);
     for (const c of novas) {
       noAr.current.add(c.id);
-      pintor.current!.tocar(c, { ...oPalco, aoAcertar: soltar, aoEsvaziar: () => { setCenas([]); noAr.current.forEach((id) => soltar(id)); noAr.current.clear(); } });
+      tocados.current.add(c.id);
+      pintor.current!.tocar(c, oPalco);
     }
     if (volta === null) return;
     const x = setTimeout(() => setHora((n) => n + 1), volta);
     return () => clearTimeout(x);
-  }, [registro, sceneId, pintor, roteiro, hora]);
+  }, [registro, trocasLidas, conjuracoes, sceneId, pintor, roteiro, hora, doPalco]);
+
+  // ── As magias ─────────────────────────────────────────────────────
+  const dasMagias = useRef<{ pintor: PintorDoCombate | null; ler: ReturnType<typeof criarRoteiroDasMagias>; primeira: boolean }>({ pintor: null, ler: criarRoteiroDasMagias(), primeira: true });
+  const [horaDaMagia, setHoraDaMagia] = useState(0), semMarca = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const d = pintor.current, { paredes, narrador: comNarrador, isNarrator: souEu } = aqui.current, onde = lugares.current;
+    const deNovo = (ms: number) => { const x = setTimeout(() => setHoraDaMagia((n) => n + 1), ms); return () => clearTimeout(x); };
+    if (!d) return efeitos.length ? deNovo(250) : undefined;
+    // O mapa montou outra tela: o que está valendo entra pronto.
+    if (dasMagias.current.pintor !== d) dasMagias.current = { pintor: d, ler: criarRoteiroDasMagias(), primeira: true };
+    const { ler, primeira } = dasMagias.current, oPalco = doPalco();
+    dasMagias.current.primeira = false;
+    for (const c of conjuracoes) if (c.tipo === "conjurar") for (const id of [c.de.tokenId, c.para?.tokenId, ...(c.juntos ?? []), ...(c.atingidos ?? [])]) {
+      const l = id && corposAgora.get(id), chave = `${c.id}:${id}`;
+      if (l && !onde.has(chave)) onde.set(chave, l.centro);
+    }
+    const m = ler(conjuracoes, efeitos, sceneId, Date.now(), { mapa: corposAgora, paredes, narrador: souEu, comNarrador, antes: (c, id) => onde.get(`${c}:${id}`) ?? null });
+    for (const id of m.tirar) { d.tirarMagia(id); d.tirar(id); soltar(id); esquecer(id); }
+    for (const { cena, ids } of m.seguram) segurar(cena, ids);
+    for (const { cena, id, em } of m.prendem) d.prender(cena, id, emMetros(em), oPalco);
+    const etiquetas = m.tocar.flatMap((x) => (x.etiquetas ? [x.etiquetas] : []));
+    if (etiquetas.length) setCenas((c) => [...c.filter((x) => !etiquetas.some((n) => n.id === x.id)), ...etiquetas]);
+    for (const x of m.tocar) {
+      d.largar(x.id);
+      if (x.magia) { d.porMagia(x.id, x.magia, oPalco, x.pronta, x.golpeada); }
+      if (x.etiquetas) { noAr.current.add(x.etiquetas.id); d.tocar(x.etiquetas, oPalco); } else soltar(x.id);
+    }
+    for (const id of m.golpear) d.golpearMagia(id);
+    for (const id of m.acabar) d.acabarMagia(id);
+    d.porEsferas(orbitasDe(efeitos, conjuracoes, trocasLidas, (id) => jaTeve.current(id) && !tocados.current.has(id), corposAgora, primeira), oPalco);
+    if (m.semMarca.size !== semMarca.current.size || [...m.semMarca].some((id) => !semMarca.current.has(id))) aoDesenhar(semMarca.current = m.semMarca);
+    return m.volta === null ? undefined : deNovo(m.volta);
+  }, [conjuracoes, trocasLidas, efeitos, corposAgora, sceneId, pintor, horaDaMagia, doPalco, aoDesenhar]);
 
   // Outra cena, ou o combate acabou: nada fica no ar.
   useEffect(() => {
-    const antes = lugares.current, tocando = noAr.current;
-    return () => { antes.clear(); tocando.clear(); soltarTudo(); pintor.current?.limpar(); };
+    const antes = lugares.current, tocando = noAr.current, esferas = tocados.current;
+    return () => { antes.clear(); tocando.clear(); esferas.clear(); dasMagias.current.pintor = null; soltarTudo(); pintor.current?.limpar(); };
   }, [sceneId, pintor]);
 
   return <EtiquetasDoAtaque cenas={cenas} />;

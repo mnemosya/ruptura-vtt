@@ -34,13 +34,18 @@ export const FOGO = {
   metralhadora: { ...TIRO, rajada: true, passo: 0.075, coice: 0.16, boca: 1.2, largura: 1.3, forca: 0.8, estojo: 0.02, quieto: 0.25 },
 } satisfies Record<string, Fogo>;
 
-/** Feixe, flecha ou arma que sai da mão. */
+/** Feixe, flecha, arma que sai da mão ou magia que ataca. */
 export interface NoCaminho {
   /** Até chegar: um tempo fixo mais o que a velocidade (m/s) pede. */ voo: number; velocidade: number;
   coice: number;
   /** O braço vai antes de a arma sair da mão. */ arremesso: boolean;
   /** Quanto fica cravada, contando do disparo. */ crava: number;
   /** O instante mostrado a quem pediu menos movimento, contando do impacto. */ quieto: number;
+  /** Magia: quanto quem conjura leva antes de soltar. */ prepara?: number;
+  /** Entre um disparo e o próximo. */ passo?: number;
+  /** Até quando ainda se vê algo dela em quem foi pego, contando do disparo. */ sobra?: number;
+  /** O mesmo, quando ninguém foi pego: o que fica no chão do caminho. */ rastro?: number;
+  /** O alvo não recua nem cora: o desenho da magia já o marca. */ parado?: true;
 }
 export const NO_CAMINHO = {
   feixe: { voo: 0.02, velocidade: Infinity, coice: 0.24, arremesso: false, crava: 0, quieto: 0.05 },
@@ -48,6 +53,11 @@ export const NO_CAMINHO = {
   flecha: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 0, quieto: 0.09 },
   faca: { voo: 0.02, velocidade: 24, coice: 0, arremesso: true, crava: 0, quieto: 0.114 },
   machadinha: { voo: 0.22, velocidade: Infinity, coice: 0, arremesso: true, crava: 2.9, quieto: -0.1 },
+  // Rajada Elemental (MG1A) e Esferas de Impacto (ESA-Distorcao).
+  ignea: { voo: 0.16, velocidade: Infinity, coice: 0, arremesso: false, crava: 0, quieto: 0.04, prepara: 0.6, sobra: 4.5, parado: true },
+  gelida: { voo: 0.14, velocidade: Infinity, coice: 0, arremesso: false, crava: 0, quieto: 1.36, prepara: 0.6, sobra: 3.85, rastro: 3.1, parado: true },
+  eletrica: { voo: 0.02, velocidade: Infinity, coice: 0, arremesso: false, crava: 0, quieto: 0.01, prepara: 0.6, sobra: 1.12, parado: true },
+  esfera: { voo: 0.17, velocidade: 24, coice: 0, arremesso: false, crava: 0, quieto: 0.05, prepara: 0.1, passo: 0.1, sobra: 3, parado: true },
 } satisfies Record<string, NoCaminho>;
 
 /** Um golpe com a arma na mão. */

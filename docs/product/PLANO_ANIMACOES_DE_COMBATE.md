@@ -149,17 +149,37 @@ Para rever: `/dev/animacoes` tem as nove cenas `critico-…`, e `SO=criticos npm
 
 Capacidades 1, 2 e 13.
 
-- [ ] Portar o motor das magias, com as paredes vindas do mapa.
-- [ ] Ligar à conjuração e ao efeito ativo, com início, permanência e fim. Cancelada e desfeita limpam a tela. O Surto de Discrição não toca nada.
-- [ ] Rajada Elemental, que chega pelo ataque e não pela conjuração.
-- [ ] Barreira Giratória, Estilhaçar, Esporos, Estase, Troca, Enterrada, Barreira e Crioforma.
-- [ ] Distorção (13), começando por um teste isolado: redesenhar num canvas o pedaço do mapa em volta do efeito, com imagem, grade, terreno, objetos e tokens.
-- [ ] Esferas de Impacto e Campo de Saturação, que dependem da distorção.
-- [ ] Retirar a marcação provisória que cada animação substituir.
+- [x] Portar o motor das magias, com as paredes vindas do mapa.
+- [x] Ligar à conjuração e ao efeito ativo, com início, permanência e fim. Cancelada e desfeita limpam a tela. O Surto de Discrição não toca nada.
+- [x] Rajada Elemental, que chega pelo ataque e não pela conjuração.
+- [x] Barreira Giratória, Estilhaçar, Esporos, Estase, Troca, Enterrada, Barreira e Crioforma.
+- [x] Distorção (13), começando por um teste isolado: redesenhar num canvas o pedaço do mapa em volta do efeito, com imagem, grade, terreno, objetos e tokens. O teste passou: a diferença média para o mapa ficou abaixo de 0,4 em 255.
+- [x] Esferas de Impacto e Campo de Saturação, que dependem da distorção.
+- [x] Retirar a marcação provisória que cada animação substituir. O contorno some quando a cena começa; o pino com nome e duração continua.
 
-**Risco:** a distorção é a parte mais incerta do plano. Se o pedaço redesenhado não ficar igual ao mapa, paro e mostro o resultado antes de seguir. As outras oito não dependem dela.
+**Quando toca**
+- **Sem teste do alvo** (Barreira, Crioforma, Campo de Saturação): na hora em que a magia vale.
+- **Com teste** (Estase, Enterrada, Troca, Giratória, Estilhaçar, Esporos): um segundo depois do último teste, quando ninguém tem mais nada a escolher. O Desequilíbrio não segura a cena; se mudar o resultado, Estase, Enterrada e Troca tocam de novo, e nas áreas só a etiqueta de quem mudou aparece outra vez.
+- **Rajada Elemental e Esferas:** como qualquer ataque, depois do dano.
+- **Quem dura** (Barreira, Crioforma, Campo, Esporos, Giratória, Estase, Esferas): fica até o efeito sair da trilha e aí sai como na prancheta. Quem abre a mesa no meio já vê a magia pronta.
+- **Barra de vida, condição e lugar do token** esperam a cena.
 
-**Pronto quando:** as onze tocam iguais às pranchetas, e as que duram saem da tela no fim do efeito.
+**Quem não enxerga**
+- Conjurador oculto: a magia aparece sem o gesto e sem a direção. Na Barreira Giratória, que gira em volta dele, só aparece o que cada alvo sofreu.
+- Alvo oculto: Estase, Enterrada e Troca não tocam para quem não vê o alvo.
+- Escuro e parede: o jogador só vê a parte do desenho, no chão ou no ar, por onde enxerga. Quem está no escuro fica sem etiqueta. O pino da magia continua aparecendo.
+
+**Decisões do caminho**
+- **Sem a tela do narrador aberta**, os tokens não saem do lugar: a Troca não toca, a Enterrada bate no chão ali mesmo e a Giratória só derruba.
+- **Discrição.** Nada toca; a magia que dura fica com o contorno simples, para a mesa saber que ela está lá.
+- **Resistiu.** Só a prancheta da Troca mostra o alvo resistindo. Na Estase e na Enterrada, a força se fecha e se quebra em volta dele, com a etiqueta "Resistiu".
+- **Rajada Ígnea no crítico** usa o desenho da Queimadura. O gelo da Gélida se rompe 3,4 s depois. O salto da Elétrica para um segundo alvo não está no registro, então não toca.
+
+**Sobra da fase 3.** Com a conexão lenta, o dano entrava atrasado e a cena tocava antes do teste de Vigor. Corrigido: quando a arma pede teste, a cena espera por ele até 12 s. O Martelo pesado inteiro e o alvo sem ficha foram repetidos na mesa, com o Desfazer, e estão certos.
+
+**Fluidez.** Com chuva, tempestade, luz e visão ligadas, o Campo de Saturação e seis Esferas juntos mantêm 60 quadros por segundo, com cerca de 3 ms de desenho em cada um.
+
+Para rever: `/dev/animacoes/magias` tem todas as cenas, e `SO=magias npm run check:combate-animacoes` toca cada uma nas duas telas (`CASO=barreira,troca` só estas; `CASO=resto` para desfazer, Discrição, Rajada, Esferas e recarregar).
 
 ## Fase 5. Magias de nível 1 e 2 que faltam
 

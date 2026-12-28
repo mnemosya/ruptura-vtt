@@ -71,6 +71,11 @@ const CENAS = {
   descarga: daArma("descarga", [-2, -1], [2, 1], { ver: [0, 0] }),
   faca: daArma("faca", [-4, 0], [1, 0], { ver: [0, 0] }),
   flecha: daArma("flecha", [-1, 0], [3, 0], { ver: [-0.25, 0] }),
+  // MG1A e ESA: nos lugares da prancheta, em /dev/animacoes/magias
+  ignea: daArma("ignea", [-3, 1], [3, 0], { ver: [0, 0] }),
+  gelida: daArma("gelida", [-3, 1], [3, 0], { ver: [0, 0] }),
+  eletrica: daArma("eletrica", [-3, 1], [3, 0], { ver: [0, 0] }),
+  esfera: daArma("esfera", [-3, 1], [3, 0], { ver: [0, 0], disparos: 2 }),
   // ATR-CriticosOpcoes, opção B, e ATS-SangueEFogo, opção E
   "critico-sinal": daArma("pesada", [-2, 0], [2, 0], { critico: [] }),
   "critico-sangramento": daArma("pesada", [-2, 0], [2, 0], { critico: ["sangramento"] }),

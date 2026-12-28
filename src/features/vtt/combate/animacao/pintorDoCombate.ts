@@ -11,7 +11,10 @@ import type { VistaDeAgora } from "../../mapa/pintorDaLuz";
 import type { PM } from "../area";
 import type { Momento } from "./ateOImpacto";
 import { CAIU_EM, CONDICAO_EM } from "./criticos";
-import { type CenaDeAtaque, type CenaMontada, type LinhaMontada, montarCena, type Pose, posesDaCena } from "./motor";
+import { type CenaDeAtaque, type CenaMontada, type LinhaMontada, montarCena, type Pose, posesDaCena, RT } from "./motor";
+import type { Magia, Pessoa, Pt } from "./magias/base";
+import type { Orbita } from "./magias/esferas";
+import { criarPintorDasMagias } from "./magias/pintorDasMagias";
 import { criarFila, type NoAr, tempoDaCena } from "./relogio";
 import { ateAParede } from "./roteiro";
 import { caixaDaCena, deixaNoChao, pintarCena, pintarChao, type Vista } from "./traco";
@@ -33,6 +36,7 @@ export interface Palco {
   paredes: readonly Segmento[];
   /** Onde o token está de verdade: é dali que as marcas por cima do mapa contam. */ lugarDe?: (id: string) => PM | null;
   /** O golpe chegou neste alvo, a condição apareceu ou o item caiu. Repete a cada quadro. */ aoAcertar?: (cena: string, alvo: string, momento: Momento) => void;
+  /** Todos à vista, com o raio do desenho. */ gente?: () => readonly Pessoa[];
   /** Não há mais nada no ar. */ aoEsvaziar?: () => void;
 }
 export type PintorDoCombate = ReturnType<typeof criarPintorDoCombate>;
@@ -63,7 +67,7 @@ const passo = (el: Element | null | undefined): P => {
   return { x: m?.e ?? 0, y: m?.f ?? 0 };
 };
 
-export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCanvasElement | null, svg: SVGSVGElement, tam: number, mapa: () => NoMapaAgora) {
+export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCanvasElement | null, dasMagias: { cima: HTMLCanvasElement; chao: () => HTMLCanvasElement | null }, svg: SVGSVGElement, tam: number, mapa: () => NoMapaAgora) {
   /** Um metro em medidas do mapa. */
   const M = METRO * tam;
   const quadroDaTela = tela.parentElement!, folha = document.createElement("canvas"), g = tela.getContext("2d")!, f = folha.getContext("2d")!;
@@ -74,6 +78,8 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
   const erguidos = new Map<string, { peca: Element; depois: Element[] }>();
   /** Quem o Empurrão já levou, mas a cena ainda não: continua desenhado onde estava. */
   const presos = new Map<string, { id: string; em: PM; ate: number }>(), largados = new Set<string>();
+  /** Quem está voando, sem a barra e o nome. */
+  const semPlacas = new Set<string>();
   let posesAgora: ReadonlyMap<string, Pose> = new Map();
 
   const noToken = (id: string) => svg.querySelector<SVGGElement>(`g.rv-token[data-token-id="${CSS.escape(id)}"]`);
@@ -89,7 +95,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
       else {
         avatar.setAttribute("transform", `translate(${(pose.dx * M).toFixed(2)} ${(pose.dy * M).toFixed(2)})`);
         const a = pose.amassa, gi = a && (a.angulo * 180 / Math.PI).toFixed(2);
-        corpo.setAttribute("transform", `${a ? `rotate(${gi}) scale(${a.x.toFixed(4)} ${a.y.toFixed(4)}) rotate(-${gi}) `.replace("--", "") : ""}scale(${pose.esc.toFixed(4)})`);
+        corpo.setAttribute("transform", `${a ? `rotate(${gi}) scale(${a.x.toFixed(4)} ${a.y.toFixed(4)}) rotate(-${gi}) `.replace("--", "") : ""}${pose.rot ? `rotate(${(pose.rot * 180 / Math.PI).toFixed(2)}) ` : ""}scale(${(pose.esc * (1 + 0.1 * (pose.alt ?? 0))).toFixed(4)})`);
         const [tinta, anel] = golpe.children as unknown as SVGGraphicsElement[], aceso = pose.tinta > 0.01 || pose.anel > 0.01;
         if (aceso) golpe.removeAttribute("display"); else golpe.setAttribute("display", "none");
         tinta.setAttribute("opacity", pose.tinta.toFixed(3));
@@ -97,6 +103,10 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
         anel.setAttribute("opacity", pose.anel.toFixed(3));
         anel.setAttribute("stroke-width", (2 * (1 + 0.8 * pose.anel)).toFixed(2));
       }
+    }
+    if (t && semPlacas.has(id) !== !!pose?.semPlacas) {
+      if (pose?.semPlacas) semPlacas.add(id); else semPlacas.delete(id);
+      t.querySelectorAll<SVGElement>(POR_CIMA).forEach((el) => { el.style.visibility = pose?.semPlacas ? "hidden" : ""; });
     }
     if (t && avatar && corpo) porFantasmas(t, avatar, corpo, pose?.fantasmas ?? []);
     // Os anéis e símbolos por cima do mapa vão junto com o corpo.
@@ -223,7 +233,12 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
   function placasDe(m: CenaMontada): Placa[] {
     const prontas = placas.get(m);
     if (prontas) return prontas;
-    const c = caixaDaCena(m, { k: M, P: (p) => [p.x * M, p.y * M], dpr: 1 }), folga = 2 * tam, lista: Placa[] = [];
+    const lista = lerPlacas(caixaDaCena(m, { k: M, P: (p) => [p.x * M, p.y * M], dpr: 1 }));
+    placas.set(m, lista);
+    return lista;
+  }
+  function lerPlacas(c: Caixa): Placa[] {
+    const folga = 2 * tam, lista: Placa[] = [];
     for (const t of svg.querySelectorAll<SVGGElement>("g.rv-token[data-token-id]")) {
       const q = centroDe(t);
       if (q.x < c.x - folga || q.x > c.x + c.l + folga || q.y < c.y - folga || q.y > c.y + c.a + folga) continue;
@@ -236,15 +251,22 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
         });
       }
     }
-    placas.set(m, lista);
     return lista;
   }
-  function recortar(vivas: readonly CenaMontada[], poses: ReadonlyMap<string, Pose>, { x: X, y: Y, k: z }: CameraDaTela) {
+  let emVoltaDaMagia: { chave: string; ate: number; lista: Placa[] } | null = null;
+  /** As barras e os nomes perto das magias, em metros. Revê de segundo em segundo. */
+  function placasNaMagia(c: { x0: number; y0: number; x1: number; y1: number }): Placa[] {
+    const agora = performance.now() / 1000, chave = [c.x0, c.y0, c.x1, c.y1].map((v) => Math.round(v)).join();
+    if (emVoltaDaMagia?.chave !== chave || emVoltaDaMagia.ate < agora) emVoltaDaMagia = { chave, ate: agora + 1, lista: lerPlacas({ x: c.x0 * M, y: c.y0 * M, l: (c.x1 - c.x0) * M, a: (c.y1 - c.y0) * M }) };
+    return emVoltaDaMagia.lista;
+  }
+  function recortar(g: CanvasRenderingContext2D, lista: readonly Placa[], poses: ReadonlyMap<string, Pose>, { x: X, y: Y, k: z }: CameraDaTela) {
     const lugares = new Map<string, P | null>();
     g.globalCompositeOperation = "destination-out";
     g.fillStyle = g.strokeStyle = "#000";
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round"; g.lineWidth = 3;
-    for (const m of vivas) for (const c of placasDe(m)) {
+    for (const c of lista) {
+      if (poses.get(c.token)?.semPlacas) continue;
       if (!lugares.has(c.token)) { const t = noToken(c.token), p = poses.get(c.token), q = t && centroDe(t); lugares.set(c.token, q && { x: q.x + (p?.dx ?? 0) * M, y: q.y + (p?.dy ?? 0) * M }); }
       const o = lugares.get(c.token);
       if (!o) continue;
@@ -262,8 +284,9 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
   }
 
   /** Quem joga só vê o traço por onde enxerga: à vista, no claro e fora da fumaça. Em volta dos seus, sempre. */
-  function mascarar({ vista, luz, recorte, acima }: NoMapaAgora, vivas: readonly CenaMontada[], onde: Caixa, { x: X, y: Y, k: z }: CameraDaTela) {
+  function mascarar(telas: readonly CanvasRenderingContext2D[], { vista, luz, recorte, acima }: NoMapaAgora, corpos: readonly { id: string; em: PM; raio: number; folga: number }[], onde: Caixa, { x: X, y: Y, k: z }: CameraDaTela) {
     if (!vista && !recorte) return;
+    const tela = telas[0].canvas;
     if (folha.width !== tela.width || folha.height !== tela.height) { folha.width = tela.width; folha.height = tela.height; }
     const c = vista?.caixa, colar = (de: HTMLCanvasElement) => f.drawImage(de, X + c!.minX * tam * z, Y + c!.minY * tam * z, (c!.maxX - c!.minX) * tam * z, (c!.maxY - c!.minY) * tam * z);
     const redondo = (x: number, y: number, cheio: number, r: number) => {
@@ -292,16 +315,17 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
       f.fillStyle = "#fff"; f.fill();
     }
     f.globalCompositeOperation = "source-over";
-    for (const m of vivas) for (const b of [...(m.cena.de ? [m.cena.de] : []), ...m.linhas.map((l) => l.alvo)]) {
-      if (acima.has(b.id)) redondo(b.em.x * M, b.em.y * M, (b.raio + m.rt * 1.1) * M, (b.raio + m.rt * 2.2) * M);
-    }
+    for (const b of corpos) if (acima.has(b.id)) redondo(b.em.x * M, b.em.y * M, (b.raio + b.folga) * M, (b.raio + b.folga * 2) * M);
     f.restore();
-    g.save();
-    g.beginPath(); g.rect(onde.x, onde.y, onde.l, onde.a); g.clip();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = "destination-in";
-    g.drawImage(folha, 0, 0);
-    g.restore();
+    for (const g of telas) {
+      g.save();
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.beginPath(); g.rect(onde.x, onde.y, onde.l, onde.a); g.clip();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = "destination-in";
+      g.drawImage(folha, 0, 0);
+      g.restore();
+    }
   }
 
   // ── O quadro ──────────────────────────────────────────────────────
@@ -347,6 +371,14 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
       m.linhas.forEach((l, i) => { if (!l.critico?.condicao || !l.rotulo) return; const e = etiqueta(l, l.critico.t + CONDICAO_EM); porEtiqueta(m, l, i, e && quieto ? { ...e, desce: 0, escala: 1 } : e, true); });
     }
     for (const { id, em } of presos.values()) if (!poses.has(id)) poses.set(id, aqui(id, { dx: 0, dy: 0, esc: 1, tinta: 0, anel: 0, tom: "bom", base: em }));
+    const centro = (id: string): Pt | null => { const t = noToken(id), q = t && centroDe(t); return q && [q.x / M, q.y / M]; };
+    const daMagia = { camera, dpr, agora: performance.now() / 1000, M, calmo: calmo.matches, poses, centro, aqui, recortar: (cv: CanvasRenderingContext2D, onde: Parameters<typeof placasNaMagia>[0]) => recortar(cv, placasNaMagia(onde), poses, camera!), gente: () => palco.gente?.() ?? [], esferas: golpes.flatMap(({ m, em }) => (m.arma === "esfera" ? [{ m, s: em }] : [])) };
+    magias.mover(daMagia);
+    const tocada = magias.pintar(daMagia);
+    if (tocada && (visto.vista || visto.recorte)) {
+      const x = Math.max(0, Math.floor(X + tocada.x0 * k)), y = Math.max(0, Math.floor(Y + tocada.y0 * k)), l = Math.min(largura, Math.ceil(X + tocada.x1 * k)) - x, a = Math.min(altura, Math.ceil(Y + tocada.y1 * k)) - y;
+      if (l > 0 && a > 0) mascarar([magias.tela, dasMagias.chao()?.getContext("2d") ?? []].flat(), visto, daMagia.gente().map((p) => ({ id: p.id, em: { x: p.em[0], y: p.em[1] }, raio: p.raio, folga: RT * 1.1 })), { x, y, l, a }, camera);
+    }
     posesAgora = poses;
     for (const el of antes) if (!acesas.has(el)) el.style.opacity = "0";
     /** As cenas em que alguém ainda se mexe; das outras, só sobra fumaça, estojo ou a arma cravada. */
@@ -367,7 +399,7 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     if (suja) {
       const x = Math.max(0, Math.floor(suja.x)), y = Math.max(0, Math.floor(suja.y));
       suja = { x, y, l: Math.max(0, Math.min(largura, Math.ceil(suja.x + suja.l)) - x), a: Math.max(0, Math.min(altura, Math.ceil(suja.y + suja.a)) - y) };
-      if (suja.l && suja.a) { recortar(todas, poses, camera); mascarar(visto, todas, suja, camera); }
+      if (suja.l && suja.a) { recortar(g, todas.flatMap(placasDe), poses, camera); mascarar(b && sujo ? [g, b] : [g], visto, todas.flatMap((m) => [...(m.cena.de ? [m.cena.de] : []), ...m.linhas.map((l) => l.alvo)].map((b) => ({ ...b, folga: m.rt * 1.1 }))), suja, camera); }
     }
     mexer(poses, objetos);
     erguer(new Set(vivas.flatMap((m) => (m.cena.golpe && m.cena.de ? [m.cena.de.id] : []))));
@@ -378,23 +410,30 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     raf = 0;
     agora = ms / 1000;
     desenhar();
-    if (!fila.vazia() || presos.size) { raf = requestAnimationFrame(quadro); return; }
-    guardarTelas();
-    palco.aoEsvaziar?.();
+    const cheia = !fila.vazia() || presos.size > 0;
+    if (cheia || magias.mexe() || (magias.tem() && ms < reverAte)) raf = requestAnimationFrame(quadro);
+    if (cheia) { tinhaCena = true; return; }
+    if (!magias.mexe()) guardarTelas();
+    if (tinhaCena) { tinhaCena = false; palco.aoEsvaziar?.(); }
   }
+  let tinhaCena = false, reverAte = 0;
   /** As telas só ocupam memória enquanto há o que mostrar. */
   const guardarTelas = () => { for (const t of [tela, folha, embaixo]) if (t) t.width = t.height = 0; suja = sujo = null; };
   const largar = (cena: string, id?: string) => { for (const [chave, x] of presos) if (chave.startsWith(`${cena}:`) && (id === undefined || x.id === id)) { presos.delete(chave); largados.add(chave); } if (id === undefined) largados.add(cena); };
   const acordar = () => { if (!raf && !parada) raf = requestAnimationFrame(quadro); };
+  const magias = criarPintorDasMagias(dasMagias.cima, dasMagias.chao, svg, () => (parada ? desenhar() : acordar()));
   const montar = (c: CenaDeAtaque, p: Palco) => { palco = p; medirPalco(); return montarCena(c, { ateAParede: ateAParede(p.paredes) }); };
 
   return {
     enquadrar(c: CameraDaTela) {
       camera = c;
-      if (!parada && fila.vazia() && !presos.size) return;
+      if (!parada && fila.vazia() && !presos.size && !magias.tem()) return;
       medirPalco();
       desenhar();
+      if (magias.mexe()) acordar();
     },
+    /** O mapa em volta mudou; quem anda ainda leva um instante para chegar. */
+    revisar() { if (magias.tem()) { reverAte = performance.now() + 1200; acordar(); } },
     tocar(c: CenaDeAtaque, p: Palco) {
       parada = null;
       fila.por(montar(c, p), performance.now() / 1000);
@@ -421,18 +460,30 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
       desenhar();
       return m;
     },
+    /** Uma magia começa agora ou, `pronta`, já estava valendo. */
+    porMagia(id: string, m: Magia, p: Palco, pronta = false, golpeada = false) { palco = { ...palco, ...p }; medirPalco(); magias.por(id, m, performance.now() / 1000, pronta, golpeada); acordar(); },
+    /** O efeito acabou: sai como na prancheta. */
+    acabarMagia(id: string) { magias.acabar(id, performance.now() / 1000); acordar(); },
+    /** Perdeu Durabilidade. */
+    golpearMagia(id: string) { magias.golpear(id, performance.now() / 1000); acordar(); },
+    /** Cancelada ou desfeita: some na hora. */
+    tirarMagia(id: string) { if (magias.tirar(id)) acordar(); },
+    porEsferas(l: readonly Orbita[], p: Palco) { if (!l.length && !magias.tem()) return; palco = { ...palco, ...p }; magias.orbitas(l); acordar(); },
+    /** Uma magia congelada no instante `t` da prancheta dela. */
+    mostrarMagia(m: Magia, t: number, p: Palco, fim?: number, golpes?: number[]) { parada = null; palco = p; medirPalco(); magias.mostrar("parada", m, t, fim, golpes); acordar(); },
     /** Sai da tela; se o ataque acontecer de novo, prende de novo. */
     tirar(id: string) {
       const tinha = [...presos.keys()].filter((k) => k.startsWith(`${id}:`));
       for (const k of tinha) presos.delete(k);
       for (const k of largados) if (k === id || k.startsWith(`${id}:`)) largados.delete(k);
+      magias.esferasDe.voltar(id);
       if (fila.vazia() && !tinha.length) return;
       fila.tirar(id); acordar();
     },
-    limpar() { parada = null; fila.limpar(); presos.clear(); largados.clear(); acordar(); },
+    limpar() { parada = null; fila.limpar(); presos.clear(); largados.clear(); magias.limpar(); acordar(); },
     parar() {
       cancelAnimationFrame(raf);
-      fila.limpar(); presos.clear();
+      fila.limpar(); presos.clear(); magias.parar();
       mexer(new Map(), new Map());
       erguer(new Set());
       for (const el of escondidos) el.style.visibility = "";

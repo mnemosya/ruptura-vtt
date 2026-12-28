@@ -941,7 +941,7 @@ export function MapaHex({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const luzDoClimaRef = useRef<HTMLCanvasElement | null>(null);
   const olharRef = useRef<OlharDaVisao | null>(null);
-  const chaoDoCombateRef = useRef<HTMLCanvasElement | null>(null);
+  const chaoDoCombateRef = useRef<HTMLCanvasElement | null>(null), chaoDasMagiasRef = useRef<HTMLCanvasElement | null>(null);
   const [arrasto, setArrasto] = useState<EstadoArrasto | null>(null);
   const [pintando, setPintando] = useState(false);
   /* `useMemo` e não `terrenoReal ?? new Map()` solto: sem cena de
@@ -3750,7 +3750,7 @@ export function MapaHex({
           girando={rotacaoAlca && { token: rotacaoAlca.tokenId, direcao: rotacaoAlca.orientacaoAtual }}
           caixa={{ minX: minX / TAM, minY: minY / TAM, maxX: maxX / TAM, maxY: maxY / TAM }} />}
         {luz?.controles && <SalasDaLuz luz={luz.luz} tam={TAM} />}
-        {ataques && <ChaoDoCombate tela={chaoDoCombateRef} />}
+        {ataques && <ChaoDoCombate tela={chaoDoCombateRef} magias={chaoDasMagiasRef} />}
         {/* ── Tokens ───────────────────────────────────────────── */}
         {/* Terreno e Objetos trabalham no CHÃO: um token em pé numa
             célula não pode impedir de pintar aquela célula nem de
@@ -3919,7 +3919,7 @@ export function MapaHex({
           </g>
         )}
         {clima && <LuzDoClima tela={luzDoClimaRef} />}
-        {ataques && <CamadaDoCombate {...ataques} olhar={olharRef} iluminador={iluminadorRef} chao={chaoDoCombateRef} acima={acima} tam={TAM} pan={pan} zoom={zoom} />}
+        {ataques && <CamadaDoCombate {...ataques} olhar={olharRef} iluminador={iluminadorRef} chao={chaoDoCombateRef} chaoDasMagias={chaoDasMagiasRef} acima={acima} tam={TAM} pan={pan} zoom={zoom} />}
         {portas && portas.portas.length > 0 && <CamadaPortas {...portas} zoom={zoom} tam={TAM} onArrastar={arrastarTokenSobPorta} />}
         {salas && <CamadaSalas {...salas} zoom={zoom} tam={TAM} />}
         {luz?.controles && <FocosDaLuz luz={luz.luz} tokens={luz.controles.tokens} zoom={zoom} tam={TAM} pontoMundo={pontoMundo} caixa={{ x: minX, y: minY, l: maxX - minX, a: maxY - minY }} />}

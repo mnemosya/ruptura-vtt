@@ -10,7 +10,7 @@ import { corridoAte } from "./relogio";
 import { choque } from "./figuras";
 import { type CenaMontada, lim, type LinhaMontada, posesDaCena, sai, sv, VARRE } from "./motor";
 import { AMB, boca, chegou, escudo, faiscas, impacto, INTEIRO, larguraDoTiro, naCobertura, type NaTela, type Pt, QUE, resvala, risco, soma, type Tamanhos, type Tela, T2, VER, type Vista } from "./pincel";
-import { pintarArma, pintarNoChao } from "./tracoDasArmas";
+import { pintarArma, pintarNoChao, pintarRajadaNoChao } from "./tracoDasArmas";
 import { ardeNoChao, pintarCriticos, pintarCriticosNoChao } from "./tracoDosCriticos";
 
 export type { Vista } from "./pincel";
@@ -100,11 +100,12 @@ function golpear(g: Tela, m: CenaMontada, s: number, v: Vista, { t, alvos, fora 
 }
 /** A marreta racha o chão em volta de quem ela pegou, a menos que o jogue para longe: vai na tela de baixo. */
 const racha = (l: LinhaMontada) => l.fim === "acerta" && !l.parado && !l.critico?.empurra;
-export const deixaNoChao = (m: CenaMontada): boolean => (m.arma === "marreta" && m.linhas.some(racha)) || ardeNoChao(m);
+export const deixaNoChao = (m: CenaMontada): boolean => (m.arma === "marreta" && m.linhas.some(racha)) || m.arma === "ignea" || m.arma === "gelida" || ardeNoChao(m);
 export function pintarChao(g: Tela, m: CenaMontada, s: number, v: Vista) {
   if (!deixaNoChao(m)) return;
   const { t, alvos } = naTela(m, s, v);
   if (m.arma === "marreta") pintarNoChao(g, s, t, alvos.filter((n) => racha(n.l)));
+  pintarRajadaNoChao(g, m, s, v, alvos);
   pintarCriticosNoChao(g, m, s, t, v, alvos);
 }
 
@@ -122,9 +123,12 @@ export function caixaDaCena(m: CenaMontada, v: Vista): { x: number; y: number; l
     }
     // O arco dá a volta em quem ataca, e o que ficou cravado vai aonde o alvo for.
     if (l.arco && m.cena.de) cabe(m.cena.de.em, l.arco.raio);
-    const agora = noCaminhoDe(m.arma)?.crava && !l.parado ? v.corpo?.(l) : null;
+    const agora = (noCaminhoDe(m.arma)?.crava || noCaminhoDe(m.arma)?.sobra) && !l.parado ? v.corpo?.(l) : null;
     if (agora) cabe(agora, l.alvo.raio);
-    for (const h of l.tiros) for (const c of [h, ...(h.graos ?? [])]) for (const p of c.alem ? [...c.ida, c.alem] : c.ida) cabe(p);
+    // O raio entorta mais quanto mais longe vai, e as placas de gelo se abrem em volta dos pés.
+    const solto = m.arma === "eletrica" ? 0.22 * l.distancia : 0;
+    if (m.arma === "gelida") cabe(l.alvo.em, 2 * l.alvo.raio);
+    for (const h of l.tiros) for (const c of [h, ...(h.graos ?? [])]) for (const p of c.alem ? [...c.ida, c.alem] : c.ida) cabe(p, solto);
   }
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, l: Math.max(...xs) - x, a: Math.max(...ys) - y };

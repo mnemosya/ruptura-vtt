@@ -1,0 +1,139 @@
+"use client";
+
+/**
+ * As magias sobre o MapaHex real, nos lugares e na escala das pranchetas (44
+ * px por metro, com as paredes do galpão), para pôr as duas lado a lado.
+ * `?cena=estase&t=3` abre parada nesse instante; `k`, `x` e `y` mudam a escala
+ * e o centro; `limpo` tira a barra. Sem `t`, toca e encerra na hora da prancheta.
+ */
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Magia, Pessoa, Pt, Reta } from "@/features/vtt/combate/animacao/magias/base";
+import { esporos } from "@/features/vtt/combate/animacao/magias/biotica";
+import { enterrada, estase, giratoria, troca } from "@/features/vtt/combate/animacao/magias/cinetica";
+import { crioforma, encostar, type FormaDoGelo, saturacao } from "@/features/vtt/combate/animacao/magias/energetica";
+import { barreira, estilhacar } from "@/features/vtt/combate/animacao/magias/material";
+import type { CenaDeAtaque } from "@/features/vtt/combate/animacao/motor";
+import { ROTULOS, RT } from "@/features/vtt/combate/animacao/motor";
+import type { PintorDoCombate } from "@/features/vtt/combate/animacao/pintorDoCombate";
+import { deMetros } from "@/features/vtt/combate/area";
+import type { ParedeCena } from "@/features/vtt/dominio/paredes";
+import type { TokenApresentacao } from "@/features/vtt/dominio/tokenApresentacao";
+import { segmentosQueTapam } from "@/features/vtt/dominio/visao";
+import { type CenaMapa, type EstadoVisualToken, MapaHex } from "@/features/vtt/mapa/MapaHex";
+
+const M = Math.sqrt(3) * 26, nada = () => {};
+/** As paredes do galpão das pranchetas. */
+const PAREDES: Reta[] = [[1, 1, 41, 1], [41, 1, 41, 24], [41, 24, 1, 24], [1, 24, 1, 1], [14, 1, 14, 10.5], [28, 1, 28, 10.5], [17, 14.5, 17, 24], [30, 14.5, 30, 24],
+  ...([[10.5, [7, 9, 20, 22, 33, 35]], [14.5, [9, 11, 23, 25, 35, 37]]] as [number, number[]][]).flatMap(([y, v]) => { const s: Reta[] = []; let x = 1; for (let i = 0; i < v.length; i += 2) { s.push([x, y, v[i], y]); x = v[i + 1]; } return [...s, [x, y, 41, y] as Reta]; })];
+const p = (id: string, x: number, y: number): Pessoa => ({ id, em: [x, y], raio: RT });
+const KE = p("KE", 18.5, 12.3), VI = p("VI", 25, 11.6), BA = p("BA", 25.5, 12.466);
+
+interface Cena { gente: Pessoa[]; c: Pt; magia?: Magia; fim?: number; golpes?: number[]; /** Fim da volta. */ T: number; rajada?: "ignea" | "gelida" | "eletrica"; /** Quantas em órbita e quantas vão. */ esferas?: [number, number] }
+const gelo = (forma: FormaDoGelo, C: Pt): Cena => { const ke = p("KE", 19.5, 12.6), e = forma === "degraus" ? encostar(C, PAREDES) : null; return { gente: [ke, p("VI", 21, 8.5)], c: [21, 11.2], magia: crioforma({ de: ke, forma, centro: e?.centro ?? C, giro: e?.giro ?? 0 }), golpes: [5.5], fim: 6.3, T: 8 }; };
+const CENAS: Record<string, () => Cena> = {
+  ignea: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], rajada: "ignea", T: 5 }),
+  gelida: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], rajada: "gelida", T: 5 }),
+  eletrica: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], rajada: "eletrica", T: 3 }),
+  giratoria: () => { const ke = p("KE", 23.5, 19), vi = p("VI", 24.5, 19); return { gente: [ke, vi, p("BA", 19.2, 16.6)], c: [23.5, 19.2], magia: giratoria({ de: ke, empurrados: [{ quem: vi, ate: [27.5, 19] }] }), fim: 6.7, T: 8 }; },
+  estilhacar: () => { const ke = p("KE", 24.5, 8.8), vi = p("VI", 22, 4.6), ba = p("BA", 21.2, 6.2); return { gente: [ke, vi, ba], c: [22.5, 6.2], magia: estilhacar({ de: ke, fonte: [25.9, 5.2], rumo: Math.PI, alvos: [{ quem: vi, pega: true }, { quem: ba, pega: true }], paredes: PAREDES }), T: 7 }; },
+  esporos: () => ({ gente: [KE, VI, BA], c: [22.5, 13], magia: esporos({ de: KE, centro: [24, 13.2], ofuscados: [VI, BA], paredes: PAREDES }), fim: 6.2, T: 8 }),
+  estase: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], magia: estase({ de: KE, alvo: VI }), fim: 5.3, T: 7 }),
+  "estase-resistiu": () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], magia: estase({ de: KE, alvo: VI, resistiu: true }), T: 3 }),
+  troca: () => { const a = p("VE", 19.5, 17), b = p("BA", 27, 21.5), ke = p("KE", 22, 22); return { gente: [ke, b, a], c: [23.25, 19.25], magia: troca({ de: ke, a, b, resistiu: false }), T: 4 }; },
+  "troca-resistiu": () => { const a = p("VE", 19.5, 17), b = p("BA", 27, 21.5), ke = p("KE", 22, 22); return { gente: [ke, b, a], c: [23.25, 19.25], magia: troca({ de: ke, a, b, resistiu: true }), T: 4 }; },
+  "enterrada-parede": () => { const ke = p("KE", 20, 18.5), vi = p("VI", 25, 19); return { gente: [ke, vi], c: [24.5, 18.2], magia: enterrada({ de: ke, alvo: vi, ate: [29.5, 19], parede: true, resistiu: false }), T: 7 }; },
+  "enterrada-chao": () => { const ke = p("KE", 20, 18.5), vi = p("VI", 25, 19); return { gente: [ke, vi], c: [24.5, 18.2], magia: enterrada({ de: ke, alvo: vi, ate: null, parede: false, resistiu: false }), T: 7 }; },
+  "enterrada-resistiu": () => { const ke = p("KE", 20, 18.5), vi = p("VI", 25, 19); return { gente: [ke, vi], c: [24.5, 18.2], magia: enterrada({ de: ke, alvo: vi, ate: null, parede: false, resistiu: true }), T: 3 }; },
+  barreira: () => { const ke = p("KE", 18.5, 12.5); return { gente: [ke, VI, BA], c: [22, 12.5], magia: barreira({ de: ke, forma: { a: [22, 10.5], b: [22, 14.5] } }), golpes: [5], fim: 5.8, T: 8 }; },
+  domo: () => { const ke = p("KE", 19.6, 19.2); return { gente: [ke, p("VI", 27, 18.4)], c: [23.9, 19.2], magia: barreira({ de: ke, forma: { centro: [23.5, 19.2], raio: 2 } }), golpes: [5], fim: 5.8, T: 8 }; },
+  bloco: () => gelo("bloco", [21, 10.5]), coluna: () => gelo("coluna", [22.6, 12.45]), degraus: () => gelo("degraus", [23.15, 11.3]), rampa: () => gelo("rampa", [22.6, 12.45]), superficie: () => gelo("superficie", [22.6, 12.5]),
+  alta: () => { const ke = p("KE", 13.5, 12.4); return { gente: [ke, VI, BA, p("MV", 20.5, 13.2)], c: [22, 12.5], magia: saturacao({ de: ke, centro: [23.5, 12.5], alta: true }), fim: 6.4, T: 8 }; },
+  baixa: () => { const ke = p("KE", 13.5, 12.4); return { gente: [ke, VI, BA, p("MV", 20.5, 13.2)], c: [22, 12.5], magia: saturacao({ de: ke, centro: [23.5, 12.5], alta: false }), fim: 6.4, T: 8 }; },
+  esferas: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], esferas: [5, 2], T: 6 }),
+};
+
+const token = ({ id, em }: Pessoa): TokenApresentacao => ({
+  id, nome: id, sigla: id, lado: id === "KE" || id === "MV" || id === "VE" ? "pj" : "pn", vertente: "energetica", tamanho: "medio", pos: deMetros({ x: em[0], y: em[1] }), offset: { q: 0, r: 0 }, orientacao: 0, direcao: 0,
+  pegadaPersonalizada: null, retrato: null, retratoImageId: null, origemRetrato: "nenhum", pv: 14, pvMax: 20, pe: null, peMax: null, mana: null, manaMax: null,
+  condicoes: [], visivel: true, bloqueado: false, characterId: null, pvPublico: true, pePublico: false, manaPublica: true, podeControlar: true, revision: 1, estilo: null,
+} as unknown as TokenApresentacao);
+const PAREDES_DO_MAPA = PAREDES.map(([a, b, c, d], i) => ({ id: `p${i}`, sceneId: "bancada", tipo: "parede", bloqueiaMovimento: true, revision: 1, pontos: [deMetros({ x: a, y: b }), deMetros({ x: c, y: d })] })) as unknown as ParedeCena[];
+const SEGMENTOS = segmentosQueTapam(PAREDES_DO_MAPA, []);
+const ESTADO = { selecionado: false, sobCursor: false, turnoAtual: false, podeAgir: false, jaAgiu: false, fragmentado: false, alvo: false } as EstadoVisualToken;
+
+function ataque(nome: string, x: Cena, id: string): CenaDeAtaque {
+  const noAxial = (q: Pessoa) => ({ id: q.id, em: { x: q.em[0], y: q.em[1] }, raio: q.raio });
+  return { id, golpe: false, de: noAxial(KE), arma: x.rajada ?? "esfera", linhas: [{ alvo: noAxial(VI), fim: "acerta", disparos: x.esferas?.[1] ?? 1, lado: 1, rotulo: ROTULOS.acerta, quina: null, cobertura: null, apara: null, critico: null }] };
+}
+interface Pedido { cena: string; t: number | null; k: number; c: Pt | null }
+
+export function BancadaMagias({ inicial }: { inicial: Record<string, string | undefined> }) {
+  const [q, setQ] = useState<Pedido>({ cena: inicial.cena && inicial.cena in CENAS ? inicial.cena : "estase", t: inicial.t === undefined ? null : Number(inicial.t), k: Number(inicial.k ?? 44), c: inicial.x ? [Number(inicial.x), Number(inicial.y)] : null });
+  const [vez, setVez] = useState(0), [camera, setCamera] = useState({ zoom: 1, x: 0, y: 0 });
+  const raiz = useRef<HTMLDivElement>(null), palco = useRef<HTMLDivElement>(null), pintor = useRef<PintorDoCombate | null>(null);
+  const x = useMemo(() => CENAS[q.cena](), [q.cena]), [cx, cy] = q.c ?? x.c;
+  const mapa = useMemo(() => ({ nome: "Bancada das magias", largura: 44, altura: 29, tokens: x.gente.map(token), objetos: [] }) as unknown as CenaMapa, [x]);
+
+  useLayoutEffect(() => {
+    const svg = raiz.current?.querySelector<SVGSVGElement>("svg.rv-mapa");
+    if (!svg) return;
+    const enquadrar = () => {
+      const v = svg.viewBox.baseVal, k = Math.min(svg.clientWidth / v.width, svg.clientHeight / v.height);
+      if (k) setCamera({ zoom: q.k / M / k, x: v.x + v.width / 2 - (cx * q.k) / k, y: v.y + v.height / 2 - (cy * q.k) / k });
+    };
+    enquadrar();
+    const medida = new ResizeObserver(enquadrar);
+    medida.observe(svg);
+    return () => medida.disconnect();
+  }, [cx, cy, q.k]);
+
+  const noPalco = useCallback(() => ({ el: palco.current, paredes: SEGMENTOS, gente: () => x.gente }), [x]);
+  useEffect(() => {
+    const d = pintor.current;
+    if (!d) return;
+    if (q.t === null) d.limpar();
+    const orbita = (n: number, presas: { cena: string; alvos: { id: string; q: number }[] }[]) => d.porEsferas([{ id: "o", de: "KE", raio: RT, n, presas }], noPalco());
+    if (q.t !== null) {
+      if (x.magia) d.mostrarMagia(x.magia, q.t, noPalco(), x.fim, x.golpes?.filter((g) => g <= q.t!));
+      else if (x.rajada) d.mostrar(ataque(q.cena, x, "a"), q.t, noPalco());
+      return;
+    }
+    const horas: ReturnType<typeof setTimeout>[] = [], em = (s: number, fn: () => void) => horas.push(setTimeout(fn, s * 1000));
+    if (x.magia) {
+      const { inicio } = x.magia;
+      d.porMagia("m", x.magia, noPalco());
+      x.golpes?.forEach((g) => em(g - inicio, () => d.golpearMagia("m")));
+      if (x.fim) em(x.fim - inicio, () => d.acabarMagia("m"));
+    } else if (x.rajada) d.tocar(ataque(q.cena, x, `a${vez}`), noPalco());
+    else if (x.esferas) {
+      const [n, vao] = x.esferas;
+      orbita(n, []);
+      em(2, () => orbita(n - vao, [{ cena: "a", alvos: [{ id: "VI", q: vao }] }]));
+      em(3.2, () => d.tocar(ataque(q.cena, x, "a"), noPalco()));
+      em(5.5, () => orbita(0, []));
+    }
+    return () => horas.forEach(clearTimeout);
+  }, [q.cena, q.t, x, vez, noPalco]);
+  useEffect(() => { (window as unknown as { magias: unknown }).magias = { por: setQ, tocar: () => setVez((v) => v + 1) }; }, []);
+
+  const pan = useMemo(() => ({ x: camera.x, y: camera.y }), [camera]), estado = useCallback(() => ESTADO, []);
+  return (
+    <div className="rv-mesa an-raiz" ref={raiz}>
+      <div className="rv-palco">
+        <MapaHex key={q.cena} cena={mapa} zoom={camera.zoom} pan={pan} onPan={nada} selecionadoId={null} hoverId={null} alvoIds={[]} estadoPorToken={estado} celulasRealce={[]} tipoRealce="alcance"
+          onSelecionarToken={nada} ferramenta="interagir" onHoverToken={nada} onAtivarCartaoToken={nada} onFecharCartaoToken={nada}
+          paredesJogo={{ paredes: PAREDES_DO_MAPA, aberturas: [] }} ataques={{ pintor, recorte: null }} />
+      </div>
+      <div className="cbt cbt-frente" ref={palco} />
+      {inicial.limpo === undefined && (
+        <div className="an-barra">
+          <select aria-label="Magia" value={q.cena} onChange={(e) => setQ({ ...q, cena: e.target.value, t: null })}>{Object.keys(CENAS).map((n) => <option key={n}>{n}</option>)}</select>
+          <button type="button" onClick={() => { setQ({ ...q, t: null }); setVez((v) => v + 1); }}>Tocar</button>
+          <input type="range" aria-label="Instante" min={x.magia?.inicio ?? -0.6} max={x.T} step={0.01} value={q.t ?? 0} onChange={(e) => setQ({ ...q, t: Number(e.target.value) })} />
+          <output>{q.t === null ? "tocando" : `${q.t.toFixed(2)} s`}</output>
+        </div>
+      )}
+    </div>
+  );
+}
