@@ -158,6 +158,8 @@ export interface MovimentoVisualToken {
    * (a posição só vale quando quem arrasta soltar).
    */
   mola?: { resposta: number; aoVivo?: boolean };
+  /** Para onde o token olha enquanto está na mão de outra pessoa. */
+  direcao?: number;
 }
 
 /** O ponto exato em que o movimento termina. */

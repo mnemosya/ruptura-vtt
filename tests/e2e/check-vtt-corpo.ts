@@ -123,12 +123,13 @@ async function main(): Promise<void> {
   const vesperaId = await ficha("Véspera", jogador.id, { atributos: { corpo: 1 }, pericias: { reflexos: 2 }, inventario: [
     item("farmacia_kit_de_estabilizacao_pv", "Kit de Estabilização", "farmacia", { estado: "acesso_rapido" }), item("farmacia_injetor_nanocurativo", "Injetor nanocurativo", "farmacia", { estado: "acesso_rapido" })] });
   const capatazId = await ficha("Capataz", narrador.id, { atributos: { corpo: 2 }, pericias: { luta: 3, reflexos: 1 }, inventario: [item("armas_espada_longa", "Espada longa", "arma")] });
-  const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
+  // Os PN olham para os PJ: pelas costas, o Ponto cego entraria sozinho nas contas.
+  const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, direcao: 0, visivel: true };
   const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
     { ...comum, character_id: kestrelId, nome: "Kestrel", sigla: "KE", lado: "pj", q: 9, r: 9 },
     { ...comum, character_id: vesperaId, nome: "Véspera", sigla: "VE", lado: "pj", q: 8, r: 9 },
-    { ...comum, character_id: capatazId, nome: "Capataz", sigla: "CA", lado: "pn", q: 10, r: 9 },
-    { ...comum, character_id: null, nome: "Vigia", sigla: "VI", lado: "pn", q: 13, r: 7, pv_atual: 10, pv_max: 10 },
+    { ...comum, character_id: capatazId, nome: "Capataz", sigla: "CA", lado: "pn", q: 10, r: 9, direcao: 3 },
+    { ...comum, character_id: null, nome: "Vigia", sigla: "VI", lado: "pn", q: 13, r: 7, direcao: 3, pv_atual: 10, pv_max: 10 },
   ]).select("id, nome");
   if (e2) throw new Error(e2.message);
   const id = (nome: string) => tokens!.find((t) => t.nome === nome)!.id as string;
@@ -205,6 +206,9 @@ async function main(): Promise<void> {
     await n.waitForTimeout(300);
     await n.keyboard.press("l");
     await t(n, "combate-chave-liberacao").click();
+    // Sem esta espera a manobra se libera sozinha quando o servidor demora a gravar a chave.
+    const desligou = await esperarAte(async () => (await trilha() as { liberacaoAutomatica?: boolean } | undefined)?.liberacaoAutomatica === false, 15000);
+    if (desligou === null) throw new Error("A Liberação automática não desligou.");
     await n.waitForTimeout(800);
     await t(n, "combate-janela-narrador").getByRole("button", { name: "Fechar" }).click();
 

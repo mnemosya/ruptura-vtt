@@ -485,6 +485,8 @@ export interface EventoMovimentoToken {
   offset?: { q: number; r: number };
   /** Cena sem grade: o caminho de verdade, em pontos exatos. */
   trajeto?: { q: number; r: number }[];
+  /** Para onde o token fica olhando ao chegar, se virou. */
+  direcao?: number;
   revisionEsperada: number;
   autorId: string;
   /** `Date.now()` de quando o autor iniciou — quem recebe usa isto pra compensar o atraso de rede e sincronizar o relógio da própria animação. */
@@ -516,6 +518,8 @@ export interface EventoArrastoAoVivo {
   /** Ponta da trilha do líder. `null` = o gesto acabou sem mover: todos voltam pro lugar. */
   ponta: { q: number; r: number } | null;
   metros: number;
+  /** Para onde os tokens olham se forem soltos agora. Sem ela, para onde olhavam. */
+  direcao?: number;
   /** `Date.now()` do autor. */
   ts: number;
 }
@@ -529,6 +533,9 @@ function pontoDaRede(bruto: unknown): { q: number; r: number } | null {
   const { q, r } = bruto as Record<string, unknown>;
   return typeof q === "number" && typeof r === "number" && Math.abs(q) <= 10000 && Math.abs(r) <= 10000 ? { q, r } : null;
 }
+
+/** Uma direção vinda da rede: de 0 até antes de 6, ou nada. */
+export const direcaoDaRede = (d: unknown): number | undefined => (typeof d === "number" && d >= 0 && d < 6 ? d : undefined);
 
 /** O lugar exato e o caminho livre de um movimento: o que não presta é descartado, e vale a rota. */
 export function lugarExatoDoMovimento(e: { offset?: unknown; trajeto?: unknown }): Pick<EventoMovimentoToken, "offset" | "trajeto"> {
@@ -558,7 +565,8 @@ export function validarPayloadArrasto(bruto: unknown, esperado: { campaignId: st
     ponta = pontoDaRede(p.ponta);
     if (!ponta) return null;
   }
-  return { v: 1, campaignId: p.campaignId, sceneId: p.sceneId, autorId: p.autorId, tokenIds: p.tokenIds as string[], ponta, metros, ts: p.ts };
+  const direcao = direcaoDaRede(p.direcao);
+  return { v: 1, campaignId: p.campaignId, sceneId: p.sceneId, autorId: p.autorId, tokenIds: p.tokenIds as string[], ponta, metros, ...(direcao === undefined ? {} : { direcao }), ts: p.ts };
 }
 
 /** `troca`: mudou um ataque em andamento, que mora nos registros da mesa e não na trilha. */

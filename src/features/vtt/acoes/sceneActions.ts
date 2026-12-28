@@ -712,7 +712,9 @@ export async function moverTokenAction(params: {
   revisionEsperada: number;
   /** Onde dentro da célula final o token pousa — só desenho, e só com a grade escondida. */
   offset?: { q: number; r: number };
-}): Promise<ResultadoAcao<{ revision: number }>> {
+  /** Para onde o token fica olhando ao chegar. */
+  direcao?: number;
+}): Promise<ResultadoAcao<{ revision: number; direcao?: number }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
@@ -721,19 +723,26 @@ export async function moverTokenAction(params: {
     revisionEsperada: params.revisionEsperada, offset: params.offset,
   });
   if (!r.ok) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { revision: r.revision! } };
+  // O movimento já valeu: se o giro for recusado, o token só não vira.
+  const giro = params.direcao === undefined ? null : await apontarToken({ tokenId: params.tokenId, direcao: params.direcao, revisionEsperada: r.revision! });
+  return { ok: true, dados: giro?.ok ? { revision: giro.revision!, direcao: giro.token!.direcao } : { revision: r.revision! } };
 }
 
 export async function moverTokensAction(params: {
   campaignId: string;
-  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number; offset?: { q: number; r: number } }[];
-}): Promise<ResultadoAcao<{ revisoes: { id: string; revision: number }[] }>> {
+  movimentos: { tokenId: string; rota: { q: number; r: number }[]; revisionEsperada: number; offset?: { q: number; r: number }; direcao?: number }[];
+}): Promise<ResultadoAcao<{ revisoes: { id: string; revision: number; direcao?: number }[] }>> {
   const v = await exigirAcesso(params.campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
 
   const r = await moverTokens({ movimentos: params.movimentos });
   if (!r.ok) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { revisoes: r.revisoes! } };
+  const viram = new Map(params.movimentos.flatMap((m) => (m.direcao === undefined ? [] : [[m.tokenId, m.direcao] as const])));
+  const revisoes = await Promise.all(r.revisoes!.map(async (x) => {
+    const giro = viram.has(x.id) ? await apontarToken({ tokenId: x.id, direcao: viram.get(x.id)!, revisionEsperada: x.revision }) : null;
+    return giro?.ok ? { id: x.id, revision: giro.revision!, direcao: giro.token!.direcao } : x;
+  }));
+  return { ok: true, dados: { revisoes } };
 }
 
 /** VIRAR o token — só o olhar, sem colisão (0135). */

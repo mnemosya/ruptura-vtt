@@ -65,7 +65,8 @@ import { useAteOImpacto } from "../combate/animacao/ateOImpacto";
 import { paraMundo } from "../dominio/visao";
 import { CamadaUltimaPosicao, type PropsUltimaPosicao } from "./CamadaUltimaPosicao";
 import { CamadaQuemVe, type PropsQuemVe } from "./CamadaQuemVe";
-import { direcaoDoVetor, grausDaDirecao, normalizarDirecao } from "../dominio/direcao";
+import { direcaoDoCaminho, direcaoDoVetor, grausDaDirecao, normalizarDirecao } from "../dominio/direcao";
+import { criarGiros, type GirosDoOlhar } from "./girosDoOlhar";
 import { CamadaIluminacao, type PropsIluminacao } from "./luz/CamadaIluminacao";
 import { FocosDaLuz, SalasDaLuz, type TokenAlvo } from "./luz/ControlesDaLuz";
 import type { Iluminador } from "./luz/pintorDaIluminacao";
@@ -219,6 +220,8 @@ export interface EstadoVisualToken {
    * o halo frontal (que indica orientação). Ver `.rv-token-origem-aura`.
    */
   origemDeAura: boolean;
+  /** O cartão de ataque está aberto neste token: o ciano fica para o arco das costas. */
+  naMira?: boolean;
 }
 
 /* A PALETA DAS VERTENTES vem de `styles/coresVertente.ts`, a mesma
@@ -512,7 +515,7 @@ export interface PropsMapaHex {
    * (soltou onde pegou, Esc, janela perdeu o foco); `fim: "soltou"` quando
    * moveu — aí o movimento final já segue pela mesa via `onSoltarToken`.
    */
-  onArrastoAoVivo?: (e: { tokenIds: string[]; lider: string; ponta: Hex; metros: number } | { fim: "voltou" | "soltou" }) => void;
+  onArrastoAoVivo?: (e: { tokenIds: string[]; lider: string; ponta: Hex; metros: number; direcao?: number } | { fim: "voltou" | "soltou" }) => void;
   /** Combate novo: quanto custa em PA arrastar este token por tantos metros. `null` = etiqueta de sempre. */
   custoDoArrasto?: (tokenId: string, metros: number) => PlanoDoArrasto | null;
   /** Arrastos de OUTRAS pessoas em andamento: a distância aparece na ponta, como no arrasto de quem está aqui. */
@@ -1273,6 +1276,14 @@ export function MapaHex({
   // conta uma casa pra frente.
   const [naMao, setNaMao] = useState<string[] | null>(null);
   const maoRef = useRef<SVGGElement | null>(null);
+  const [giros] = useState(criarGiros);
+  /** Para onde cada token na mão olhava ao ser pego, em graus. */
+  const olharDaPegaRef = useRef<ReadonlyMap<string, number>>(new Map());
+  /** Os tokens na mão olham para onde vão ficar olhando se forem soltos agora. `null`: para onde olhavam. */
+  const virarNaMao = useCallback((direcao: number | null) => {
+    for (const [id, antes] of olharDaPegaRef.current) giros.apontar(`mao:${id}`, direcao === null ? antes : grausDaDirecao(direcao));
+  }, [giros]);
+  const direcaoDaMao = (pontos: readonly Hex[]) => direcaoDoCaminho(pontos.map((h) => hexParaPixel(h, TAM)), 2 * Math.sqrt(3) * TAM, !usaGrade);
   const devolucaoRef = useRef(0);
   const gestoMaoRef = useRef<{
     pointerId: number | null;
@@ -1311,6 +1322,9 @@ export function MapaHex({
     if (!naMao) return;
     const svg = svgRef.current;
     const NS = "http://www.w3.org/2000/svg";
+    const olhares = new Map(cena.tokens.filter((t) => naMao.includes(t.id)).map((t) => [t.id, grausDaDirecao(t.direcao)]));
+    olharDaPegaRef.current = olhares;
+    const desligar: (() => void)[] = [];
     for (const [i, id] of naMao.entries()) {
       const original = svg?.querySelector<SVGGElement>(`g.rv-token[data-token-id="${CSS.escape(id)}"]`);
       if (!original) continue;
@@ -1329,12 +1343,18 @@ export function MapaHex({
       erguer.append(copia);
       peca.append(erguer);
       camada.append(peca);
+      const olhar = copia.querySelector<SVGGElement>(".rv-token-olhar");
+      if (!olhar) continue;
+      const parar = giros.ligar(`mao:${id}`, olhar, olhares.get(id) ?? 0);
+      // Ao pousar, o token de verdade segue o giro de onde a cópia estava.
+      desligar.push(() => { giros.assumir(id, `mao:${id}`); parar(); });
     }
     const g = gestoMaoRef.current;
     if (g) camada.setAttribute("transform", `translate(${g.pos.x} ${g.pos.y})`);
     // Um quadro depois, pra subida ter de onde sair.
     const q = requestAnimationFrame(() => camada.classList.add("is-erguida"));
-    return () => cancelAnimationFrame(q);
+    return () => { cancelAnimationFrame(q); for (const f of desligar) f(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [naMao]);
 
   // A luz de um token vai na mão junto com ele: o pintor pergunta, a cada quadro, onde a cópia está.
@@ -1471,6 +1491,8 @@ export function MapaHex({
     valida: boolean;
     inicioClientXY: { x: number; y: number };
     moveuSignificativamente: boolean;
+    /** Graus entre o olhar e a alça, congelados no começo do gesto. */
+    desvio: number;
   };
   const [rotacaoAlca, setRotacaoAlca] = useState<EstadoRotacaoAlca | null>(null);
   const rotacaoAlcaRef = useRef<EstadoRotacaoAlca | null>(null);
@@ -1482,7 +1504,23 @@ export function MapaHex({
      virou uma ação própria no menu do token, onde a recusa faz
      sentido. */
 
-  const iniciarRotacaoAlca = useCallback((t: TokenApresentacao, e: React.PointerEvent) => {
+  /**
+   * Em que lado do olhar fica a alça, em graus: na frente, ou no lado livre
+   * mais perto. Quem anda até alguém termina olhando para ele, e ali a alça
+   * cobriria o vizinho e pegaria os cliques dele.
+   */
+  const desvioDaAlca = (t: (typeof cena.tokens)[number]): number => {
+    const disco = (x: typeof t) => TAM * 0.82 * TAMANHOS[x.tamanho].escala;
+    const centro = (x: typeof t) => hexParaPixel(corposNoMapa.get(x.id)?.centro ?? x.pos, TAM);
+    const c = centro(t), braco = disco(t) + 22, frente = grausDaDirecao(t.direcao);
+    const vizinhos = cena.tokens.filter((x) => x.id !== t.id).map((x) => ({ ...centro(x), r: disco(x) + 13 })).filter((v) => Math.hypot(v.x - c.x, v.y - c.y) < braco + v.r);
+    return [0, 60, -60, 120, -120, 180].find((d) => {
+      const a = ((frente + d) * Math.PI) / 180, x = c.x + Math.cos(a) * braco, y = c.y + Math.sin(a) * braco;
+      return vizinhos.every((v) => Math.hypot(v.x - x, v.y - y) >= v.r);
+    }) ?? 0;
+  };
+
+  const iniciarRotacaoAlca = useCallback((t: TokenApresentacao, e: React.PointerEvent, desvio: number) => {
     if (ferramenta !== "interagir") return;
     // Nunca deixa o MESMO gesto começar seleção/arrasto/pan por baixo
     // da alça — a captura de ponteiro sozinha não impede isso, porque
@@ -1499,7 +1537,7 @@ export function MapaHex({
     try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* segue sem captura */ }
     const inicial: EstadoRotacaoAlca = {
       tokenId: t.id, orientacaoInicial: t.direcao, orientacaoAtual: t.direcao, valida: true,
-      inicioClientXY: { x: e.clientX, y: e.clientY }, moveuSignificativamente: false,
+      inicioClientXY: { x: e.clientX, y: e.clientY }, moveuSignificativamente: false, desvio,
     };
     rotacaoAlcaRef.current = inicial;
     setRotacaoAlca(inicial);
@@ -1523,7 +1561,7 @@ export function MapaHex({
     // um tremor de poucos pixels não deve "escolher" uma direção
     // ainda; é exatamente o que permite distinguir clique de arrasto
     // no soltar (ver `soltarRotacaoAlca`).
-    const novaOrientacao = moveuSignificativamente ? direcaoDoVetor(dx, dy, !usaGrade) : atual.orientacaoAtual;
+    const novaOrientacao = moveuSignificativamente ? normalizarDirecao(direcaoDoVetor(dx, dy, !usaGrade) + atual.desvio / 60) : atual.orientacaoAtual;
     const novo: EstadoRotacaoAlca = { ...atual, orientacaoAtual: novaOrientacao, valida: true, moveuSignificativamente };
     rotacaoAlcaRef.current = novo;
     setRotacaoAlca(novo);
@@ -1889,11 +1927,12 @@ export function MapaHex({
       // rajada de movimentos no mesmo laço de eventos.
       arrastoRef.current = novo;
       setArrasto(novo);
-      const antes = posicaoVisual(a), depois = posicaoVisual(novo);
+      const antes = posicaoVisual(a), depois = posicaoVisual(novo), olha = direcaoDaMao(novo.rota);
+      virarNaMao(olha);
       if (onArrastoAoVivo && (!hexIguais(antes, depois) || a.rota.length !== novo.rota.length)) {
         onArrastoAoVivo({
           tokenIds: [novo.tokenId, ...acompanhantesRef.current.map((s) => s.tokenId)],
-          lider: novo.tokenId, ponta: depois, metros: novo.rota.length - 1,
+          lider: novo.tokenId, ponta: depois, metros: novo.rota.length - 1, ...(olha === null ? {} : { direcao: olha }),
         });
       }
     }
@@ -1942,7 +1981,8 @@ export function MapaHex({
       const t = estenderTrilha(antes, exato, trechos, g.atravessa, grupo);
       trilhaLivreRef.current = t;
       if (t.atravessou) g.atravessou = true;
-      const { alheios, medida } = medirTrilha(t);
+      const { alheios, caminho, medida } = medirTrilha(t), olha = direcaoDaMao(caminho);
+      virarNaMao(olha);
       const corpos = membros.map((m, i) => corpoDoToken({ q: t.ponta.q + grupo[i].q, r: t.ponta.r + grupo[i].r }, m.pegada));
       const segura = t.barrado
         ? { parede: "Parede", grade: "Grade", porta: "Porta fechada" }[oQueSegura(t.ponta, exato, trechos) ?? "parede"] : null;
@@ -1951,7 +1991,7 @@ export function MapaHex({
         obstaculo: segura && `${segura}${podeAtravessar ? " · Alt passa" : segura === "Porta fechada" ? "" : " no caminho"}`,
       });
       if (onArrastoAoVivo && Math.hypot(t.ponta.q - antes.ponta.q, t.ponta.r - antes.ponta.r) > 0.01) {
-        onArrastoAoVivo({ tokenIds: membros.map((m) => m.tokenId), lider: membros[0].tokenId, ponta: t.ponta, metros: medida.metros });
+        onArrastoAoVivo({ tokenIds: membros.map((m) => m.tokenId), lider: membros[0].tokenId, ponta: t.ponta, metros: medida.metros, ...(olha === null ? {} : { direcao: olha }) });
       }
       return t.barrado ? hexParaPixel(t.ponta, TAM) : mao;
     }
@@ -2044,6 +2084,7 @@ export function MapaHex({
       const g = gestoMaoRef.current;
       gestoMaoRef.current = null;
       if (g?.quadro) cancelAnimationFrame(g.quadro);
+      virarNaMao(null);
       const camada = maoRef.current;
       if (!g || !camada || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) { setNaMao(null); return; }
       camada.classList.remove("is-erguida");
@@ -3072,11 +3113,12 @@ export function MapaHex({
     const estadoAlcaDesteToken = rotacaoAlca?.tokenId === t.id
       ? { emGesto: true, orientacaoAtual: rotacaoAlca.orientacaoAtual, valida: rotacaoAlca.valida }
       : null;
+    const desvio = !elegívelParaAlca ? 0 : rotacaoAlca?.tokenId === t.id ? rotacaoAlca.desvio : desvioDaAlca(t);
     // Escondido pela fumaça ou pela névoa: só o pedaço à vista. O aliado que some deixa um anel.
     return (
       <g key={t.id} mask={naNevoa?.parciais.has(t.id) ? "url(#rv-na-nevoa)" : undefined} display={naNevoa?.sumidos.has(t.id) ? "none" : undefined}>
       <Token
-        token={t}
+        token={t} giros={giros}
         estado={est}
         semGrade={!usaGrade}
         opacoReduzido={emArrasto}
@@ -3091,9 +3133,10 @@ export function MapaHex({
         onIniciarMedicao={(clientX, clientY) => iniciarMedicao(usaGrade ? t.pos : arredondar(corposNoMapa.get(t.id)?.centro ?? t.pos), clientX, clientY, 0)}
         movimentoVisual={movimentoDesteToken}
         onAnimacaoConcluida={onAnimacaoConcluida}
+        desvioDaAlca={desvio}
         elegívelParaAlcaRotacao={onRotacaoAlcaSolta ? elegívelParaAlca : false}
         estadoAlcaRotacao={estadoAlcaDesteToken}
-        onIniciarAlcaRotacao={onRotacaoAlcaSolta ? (e) => iniciarRotacaoAlca(t, e) : undefined}
+        onIniciarAlcaRotacao={onRotacaoAlcaSolta ? (e) => iniciarRotacaoAlca(t, e, desvio) : undefined}
         onMoverAlcaRotacao={onRotacaoAlcaSolta ? moverRotacaoAlca : undefined}
         onSoltarAlcaRotacao={onRotacaoAlcaSolta ? soltarRotacaoAlca : undefined}
         onCancelarAlcaRotacao={onRotacaoAlcaSolta ? cancelarRotacaoAlca : undefined}
@@ -4307,7 +4350,7 @@ function estadoVisual(
  * carrega sozinha.
  */
 function Token({
-  token,
+  token, giros,
   estado,
   opacoReduzido, semGrade, naTrama,
   ferramenta,
@@ -4320,7 +4363,7 @@ function Token({
   onIniciarMedicao,
   movimentoVisual,
   onAnimacaoConcluida,
-  elegívelParaAlcaRotacao,
+  elegívelParaAlcaRotacao, desvioDaAlca = 0,
   estadoAlcaRotacao,
   onIniciarAlcaRotacao,
   onMoverAlcaRotacao,
@@ -4329,6 +4372,7 @@ function Token({
   onTeclaAlcaRotacao,
 }: {
   token: TokenApresentacao;
+  giros: GirosDoOlhar;
   estado: EstadoVisualToken;
   opacoReduzido?: boolean;
   naTrama?: boolean;
@@ -4354,6 +4398,8 @@ function Token({
   onAnimacaoConcluida?: (tokenId: string, movementId: string, destino?: Hex) => void;
   /** Já considera ferramenta/posicionamento/animação/seleção-única/autorização — só falta a checagem de SIMETRIA, que este componente já sabe fazer da própria pegada. */
   elegívelParaAlcaRotacao?: boolean;
+  /** Graus entre o olhar e a alça: outro token está na frente. */
+  desvioDaAlca?: number;
   /** Não-nulo só enquanto ESTE token específico está sendo arrastado pela alça. */
   estadoAlcaRotacao?: { emGesto: boolean; orientacaoAtual: number; valida: boolean } | null;
   onIniciarAlcaRotacao?: (e: React.PointerEvent) => void;
@@ -4402,8 +4448,18 @@ function Token({
      são decisão de posicionamento, e mexer nelas por causa de um olhar
      empurrava criatura grande pra fora do corredor. O que gira é a
      DIREÇÃO — a seta, o halo e a própria alça. */
-  const orientacaoExibida = emGestoDeRotacao ? estadoAlcaRotacao!.orientacaoAtual : token.direcao;
+  const orientacaoExibida = emGestoDeRotacao ? estadoAlcaRotacao!.orientacaoAtual : movimentoVisual?.direcao ?? token.direcao;
   const pegadaExibida = pegada;
+  // O giro é escrito direto no DOM; o React só põe o ângulo de quando o token aparece.
+  const olharRef = useRef<SVGGElement>(null);
+  const grausDoOlhar = grausDaDirecao(orientacaoExibida);
+  const [grausIniciais] = useState(`rotate(${grausDoOlhar})`);
+  const grausRef = useRef(grausDoOlhar);
+  grausRef.current = grausDoOlhar;
+  useLayoutEffect(() => giros.ligar(token.id, olharRef.current!, grausRef.current), [giros, token.id]);
+  // Sem grade, a alça segue a mão ponto a ponto: ali não há o que suavizar.
+  const olharNaMao = emGestoDeRotacao && !!semGrade;
+  useLayoutEffect(() => giros.apontar(token.id, grausDoOlhar, olharNaMao), [giros, token.id, grausDoOlhar, olharNaMao]);
   /* Nunca vermelho: virar não pode ser recusado. */
   const corGestoRotacao = emGestoDeRotacao ? "#00d4ff" : null;
   const origemMecanicaExibida = useMemo(() => origemMecanica(pegadaExibida), [pegadaExibida]);
@@ -4674,17 +4730,16 @@ function Token({
 
            Com o ângulo do olhar, farpa, halo e alça saem do mesmo
            ponto: as 6 direções vizinhas com grade, qualquer uma sem. */
-        const ang = grausDaDirecao(orientacaoExibida) * Math.PI / 180;
-        const ux = Math.cos(ang), uy = Math.sin(ang);
-        const perpX = Math.cos(ang + Math.PI / 2) * 3.5, perpY = Math.sin(ang + Math.PI / 2) * 3.5;
+        // Aqui tudo aponta para a direita: quem vira é o grupo inteiro
+        // (`girosDoOlhar`), para os três girarem juntos e sem saltar.
         // Ponto médio da aresta frontal, convertido pro referencial
         // LOCAL deste `<g>` (que já está transladado pra `origemLocal`
         // — ver o `<g transform=...>` logo acima na árvore).
-        const meioLocal = { x: ux * (raio + 5), y: uy * (raio + 5) };
-        const alcaLocal = { x: ux * (raio + 22), y: uy * (raio + 22) };
+        const meioLocal = { x: raio + 5, y: 0 };
+        const alcaLocal = { x: raio + 22, y: 0 };
         // Indicador: pequena farpa saindo da própria aresta, apontando
         // pela normal — nunca mais o "raio do corpo + 5px" solto.
-        const pontaX = meioLocal.x + ux * 5, pontaY = meioLocal.y + uy * 5;
+        const pontaX = meioLocal.x + 5;
 
         // Halo frontal — faixa curva translúcida ao redor da borda do
         // token, centralizada na MESMA direção da aresta frontal
@@ -4700,16 +4755,16 @@ function Token({
         const arcoHalo = circunferenciaHalo / 3; // 120°
         const dashHalo = `${arcoHalo} ${circunferenciaHalo - arcoHalo}`;
         // `stroke-dasharray` num círculo começa no ângulo 0 (leste) e
-        // segue no sentido horário — pra centralizar os 120° em `ang`,
+        // segue no sentido horário — pra centralizar os 120° no olhar,
         // o giro precisa começar 60° antes dele.
-        const anguloHaloGraus = (ang * 180) / Math.PI - 60;
+        const anguloHaloGraus = -60;
 
         const corAlca = corGestoRotacao ?? "#00d4ff";
-        // Com o mouse em cima, arco e farpa acendem no ciano do aro.
-        const corFrente = corGestoRotacao ?? (estado.sobCursor ? "#00d4ff" : cor);
+        // Com o mouse em cima, arco e farpa acendem no ciano do aro. Na mira, a cor é a do token.
+        const corFrente = corGestoRotacao ?? (estado.sobCursor && !estado.naMira ? "#00d4ff" : cor);
 
         return (
-          <>
+          <g ref={olharRef} className="rv-token-olhar" transform={grausIniciais}>
             {mostrarHalo && (
               <g className="rv-token-halo-frontal" pointerEvents="none">
                 {/* Contorno escuro por trás — garante contraste em terreno claro, escuro, colorido ou hachurado por baixo. */}
@@ -4736,7 +4791,7 @@ function Token({
             <path
               className="rv-token-orientacao"
               pointerEvents="none"
-              d={`M${pontaX} ${pontaY} L${meioLocal.x + perpX} ${meioLocal.y + perpY} L${meioLocal.x - perpX} ${meioLocal.y - perpY} Z`}
+              d={`M${pontaX} 0 L${meioLocal.x} 3.5 L${meioLocal.x} -3.5 Z`}
               fill={corFrente} stroke="#0b141c" strokeWidth="1"
             />
 
@@ -4757,6 +4812,7 @@ function Token({
             {mostrarAlca && onIniciarAlcaRotacao && (
               <g
                 className="rv-token-alca-rotacao"
+                transform={desvioDaAlca ? `rotate(${desvioDaAlca})` : undefined}
                 data-valida={emGestoDeRotacao ? estadoAlcaRotacao!.valida : undefined}
                 /* O CARTÃO DE HOVER SAI DA FRENTE DA ALÇA.
                    
@@ -4806,7 +4862,7 @@ function Token({
                 />
               </g>
             )}
-          </>
+          </g>
         );
       })()}
 

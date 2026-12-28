@@ -90,6 +90,8 @@ export interface PedidoDeProva {
   atributoId?: string | null;
   periciaId?: string | null;
   ajuste?: number;
+  /** Pelas costas, ou sem o alvo perceber. */
+  pontoCego?: boolean;
   /** Assistente, Compilação, Enlace… */
   chaves?: string[];
   dado: number;
@@ -123,7 +125,7 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
     const atributo = pedido.atributoId && ATRIBUTOS[pedido.atributoId] ? pedido.atributoId : def.atributo, pericia = pedido.periciaId || def.pericia;
     if (!/^[a-z_]{2,40}$/.test(pericia)) return nao("Perícia inválida.");
     const ficha = await fichaDe(campaignId, eu.character_id), meu = estadoDe(trilha, eu.id), rodada = trilha.rodada;
-    const conta = ajustesDaProva(meu, alvo ? estadoDe(trilha, alvo.id) : null, { acao, pericia, atributo, quemId: eu.id, alvoId: alvo?.id ?? null, rodada });
+    const conta = ajustesDaProva(meu, alvo ? estadoDe(trilha, alvo.id) : null, { acao, pericia, atributo, quemId: eu.id, alvoId: alvo?.id ?? null, rodada, pontoCego: pedido.pontoCego === true });
     const ajuste = modificador(pedido.ajuste ?? 0), ligadas = parcelasDasChaves(chavesDoTeste(trilha.efeitos, eu.id, { pericia, rodada, nomeDe: () => "" }), pedido.chaves), enlace = ligadas.some((x) => x.nome === "Enlace") ? valeEm(trilha.efeitos, eu.id, ENLACE) : null;
     const parcelas = [...parcelasDe(ficha, atributo, pericia), ...conta.ajustes, ...daMagia(trilha.efeitos, eu.id, pericia), ...ligadas, ...(ajuste ? [{ nome: "Ajuste", valor: ajuste }] : [])];
 

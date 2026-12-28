@@ -3,7 +3,7 @@
 /** O pé do cartão que pede uma rolagem: o que entra na conta, o ajuste e o botão. */
 
 import { type ReactNode, useState } from "react";
-import { ChevronDown, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ChevronDown, EyeOff, SlidersHorizontal, Sparkles } from "lucide-react";
 import type { Arsenal, AtributoId } from "./arsenal";
 import type { AcoesDoCartao, Bolso } from "./CartaoDeAcao";
 import { Passo, sinal } from "./FaixaDaTroca";
@@ -11,10 +11,10 @@ import { BotaoDeRolar } from "./mao";
 import type { Participante } from "./modelo";
 import { type Chave, daMagia, parcelasDasChaves } from "./noAtaque";
 import { Custo } from "./pecas";
-import { type AcaoDaProva, PROVAS, ajustesDaProva } from "./prova";
+import { type AcaoDaProva, PROVAS, ajustesDaProva, ehOfensiva } from "./prova";
 import type { Parcela } from "./troca";
 
-export interface Ajuste { cego?: boolean; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
+export interface Ajuste { /** Ponto cego escolhido à mão; sem isto, vale o que o mapa diz. */ cego?: boolean; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
 export const SEM_AJUSTE: Ajuste = { mod: 0, aberto: false, lista: false };
 export const conta = ({ saldo, livre }: Bolso, pa: number | null) => ({ pa: livre && pa !== null ? 0 : pa, falta: !livre && pa !== null && pa > saldo });
 
@@ -49,6 +49,20 @@ export const Chaves = <A extends { chaves?: string[] }>({ chaves, aj, onMudar }:
 export const Interruptor = ({ icone, nome, valor, on, testid, onClick }: { icone: ReactNode; nome: string; valor?: string; on: boolean; testid?: string; onClick: () => void }) => (
   <button type="button" className="u alv" aria-pressed={on} onClick={onClick} data-testid={testid}>{icone}{nome}{valor && <em>{valor}</em>}</button>
 );
+/** O mapa liga o Ponto cego quando o ataque vem de trás; a mão de quem joga vale mais. */
+export const comPontoCego = (aj: Ajuste, atras: boolean): boolean => aj.cego ?? atras;
+export const trocarPontoCego = (aj: Ajuste, atras: boolean): Ajuste => { const novo = !comPontoCego(aj, atras); return { ...aj, cego: novo === atras ? undefined : novo }; };
+interface PropsDoPontoCego { aj: Ajuste; atras: boolean; onMudar: (a: Ajuste) => void }
+/** Pelas costas: aparece sozinho, já ligado. */
+export const PontoCegoPelasCostas = ({ aj, atras, onMudar }: PropsDoPontoCego) => atras && (
+  <button type="button" className="u alv pcg" aria-pressed={comPontoCego(aj, atras)} onClick={() => onMudar(trocarPontoCego(aj, atras))} data-testid="combate-pelas-costas">
+    <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />Ponto cego<em>+1</em><span className="swv" aria-pressed={comPontoCego(aj, atras)}><i /></span>
+  </button>
+);
+/** De frente, no ajuste: o alvo não percebe o ataque. */
+export const PontoCegoNoAjuste = ({ aj, atras, onMudar }: PropsDoPontoCego) => !atras && (
+  <button type="button" className="u ajm" aria-pressed={!!aj.cego} onClick={() => onMudar(trocarPontoCego(aj, atras))} data-testid="combate-ponto-cego"><span>Ponto cego</span><span className="swv" aria-pressed={!!aj.cego}><i /></span></button>
+);
 export const BotaoDeAjustar = ({ aj, onMudar }: { aj: Ajuste; onMudar: (a: Ajuste) => void }) => (
   <button type="button" className="u ajb" aria-label="Ajustar rolagem" aria-expanded={aj.aberto} onClick={() => onMudar({ ...aj, aberto: !aj.aberto, lista: false })} data-testid="combate-ajustar"><SlidersHorizontal size={20} strokeWidth={1.8} /></button>
 );
@@ -58,22 +72,24 @@ export const ajusteInicial = (acao: AcaoDaProva): Ajuste => (acao === "pericia" 
 
 /** Uma ação menor com teste. `aj` mora no cartão: ele muda de altura quando o ajuste abre. */
 export function Teste({ acao, quem, alvoId, pa = PROVAS[acao].pa, aj, onAjuste, bolso, acoes, onRolar }: {
-  acao: AcaoDaProva; quem: Participante; alvoId: string | null; pa?: number; aj: Ajuste; onAjuste: (a: Ajuste) => void; bolso: Bolso; acoes: AcoesDoCartao; /** Quando o caminho vem junto. */ onRolar?: (escolha: { atributoId: string; periciaId: string; ajuste: number; chaves?: string[] }, forca: number) => void;
+  acao: AcaoDaProva; quem: Participante; alvoId: string | null; pa?: number; aj: Ajuste; onAjuste: (a: Ajuste) => void; bolso: Bolso; acoes: AcoesDoCartao; /** Quando o caminho vem junto. */ onRolar?: (escolha: { atributoId: string; periciaId: string; ajuste: number; chaves?: string[]; pontoCego?: boolean }, forca: number) => void;
 }) {
   const { arsenal } = acoes, def = PROVAS[acao];
   if (!arsenal) return null;
   const atributo = arsenal.atributos.find((x) => x.id === (aj.atributo ?? def.atributo)), pericia = arsenal.pericias.find((x) => x.id === (aj.pericia ?? (acao === "pericia" ? "" : def.pericia)));
   const chaves = acoes.chavesDe(pericia?.id ?? null);
+  const contra = ehOfensiva(acao) ? alvoId : null, atras = !!contra && acoes.pelasCostas(contra), pontoCego = !!contra && comPontoCego(aj, atras);
   const parcelas: Parcela[] = [
     ...(atributo ? [{ nome: atributo.nome, valor: atributo.valor }] : []), ...(pericia ? [{ nome: pericia.nome, valor: pericia.valor }] : []),
-    ...ajustesDaProva(quem.estado, alvoId ? acoes.estadoDe(alvoId) : null, { acao, pericia: pericia?.id ?? def.pericia, atributo: atributo?.id ?? def.atributo, quemId: quem.id, alvoId, rodada: acoes.rodada }).ajustes,
+    ...ajustesDaProva(quem.estado, alvoId ? acoes.estadoDe(alvoId) : null, { acao, pericia: pericia?.id ?? def.pericia, atributo: atributo?.id ?? def.atributo, quemId: quem.id, alvoId, rodada: acoes.rodada, pontoCego }).ajustes,
     ...daMagia(acoes.efeitos, quem.id, pericia?.id ?? null), ...parcelasDasChaves(chaves, aj.chaves),
     ...(aj.mod ? [{ nome: "Ajuste", valor: aj.mod }] : []),
   ];
-  const escolha = { atributoId: atributo?.id ?? def.atributo, periciaId: pericia?.id ?? def.pericia, ajuste: aj.mod, ...(aj.chaves?.length ? { chaves: aj.chaves } : {}) };
+  const escolha = { atributoId: atributo?.id ?? def.atributo, periciaId: pericia?.id ?? def.pericia, ajuste: aj.mod, ...(aj.chaves?.length ? { chaves: aj.chaves } : {}), ...(pontoCego ? { pontoCego: true } : {}) };
   return (
     <>
-      {aj.aberto && <AjustesDaRolagem arsenal={arsenal} aj={aj} atributo={atributo?.id} pericia={pericia?.id} onMudar={onAjuste} />}
+      <PontoCegoPelasCostas aj={aj} atras={atras} onMudar={onAjuste} />
+      {aj.aberto && <AjustesDaRolagem arsenal={arsenal} aj={aj} atributo={atributo?.id} pericia={pericia?.id} onMudar={onAjuste}>{contra && <PontoCegoNoAjuste aj={aj} atras={atras} onMudar={onAjuste} />}</AjustesDaRolagem>}
       <Chaves chaves={chaves} aj={aj} onMudar={onAjuste} />
       <div className="pf">
         <Conta parcelas={parcelas} />

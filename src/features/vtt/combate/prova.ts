@@ -56,6 +56,8 @@ export const PROVAS: Record<AcaoDaProva, Definicao> = {
 };
 export const MANOBRAS: readonly Manobra[] = ["agarrar", "derrubar", "desarmar", "empurrar"];
 export const ehManobra = (a: AcaoDaProva): a is Manobra => a === "estrangular" || (MANOBRAS as readonly string[]).includes(a);
+/** Vai contra alguém, como um ataque: conta de onde ela vem. */
+export const ehOfensiva = (a: AcaoDaProva): boolean => a === "fintar" || ehManobra(a);
 /** Mexe com o token: o caminho vem junto. */
 export const ehMovimento = (a: AcaoDaProva) => a === "manobrar" || a === "saltar" || a === "esconder";
 
@@ -206,11 +208,11 @@ export const metrosDaFalha = (acao: AcaoDaProva, metros: number, max: number) =>
 // ── O que entra na conta ────────────────────────────────────────────
 
 /** Postura, condições e bônus de quem age, e as marcas que este teste gasta. */
-export function ajustesDaProva(e: EstadoDoCorpo, alvo: EstadoDoCorpo | null, x: { acao: AcaoDaProva; pericia: string; atributo: string; quemId: string; alvoId: string | null; rodada: number }): { ajustes: Parcela[]; marcas: Marca[] } {
+export function ajustesDaProva(e: EstadoDoCorpo, alvo: EstadoDoCorpo | null, x: { acao: AcaoDaProva; pericia: string; atributo: string; quemId: string; alvoId: string | null; rodada: number; pontoCego?: boolean }): { ajustes: Parcela[]; marcas: Marca[] } {
   const doTeste = marcasDe(e, { onde: "teste", contra: x.alvoId }, x.rodada, x.atributo), soTeste = { pericia: x.pericia, atributo: x.atributo, contra: x.alvoId, rodada: x.rodada };
-  if (alvo && x.alvoId && (x.acao === "fintar" || ehManobra(x.acao))) {
+  if (alvo && x.alvoId && ehOfensiva(x.acao)) {
     // Ação ofensiva sem ser Atacar: a Mira e a Finta esperam o golpe.
-    const golpe = ajustesDeQuemAtaca({ ...e, marcas: [] }, alvo, { pericia: x.pericia, perto: true, quemId: x.quemId, alvoId: x.alvoId, rodada: x.rodada, atributo: x.atributo });
+    const golpe = ajustesDeQuemAtaca({ ...e, marcas: [] }, alvo, { pericia: x.pericia, perto: true, quemId: x.quemId, alvoId: x.alvoId, rodada: x.rodada, pontoCego: x.pontoCego, atributo: x.atributo });
     return { ajustes: [...doTeste.map((m) => ({ nome: m.nome, valor: m.valor })), ...golpe], marcas: doTeste };
   }
   if (x.acao !== "escapar") return { ajustes: ajustesDoTeste(e, soTeste), marcas: doTeste };
