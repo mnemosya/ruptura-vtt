@@ -51,13 +51,14 @@
 }
 .rv-root button { font-family: inherit; }
 
-/* Cursor HUD — só em ponteiro fino, e nunca quando o sistema pede menos movimento. */
-@media (pointer: fine) {
-  .rv-root { cursor: none; }
-  .rv-root button,
-  .rv-root a,
-  .rv-root input,
-  .rv-root label { cursor: none; }
+/* Cursor HUD — só em ponteiro fino, e nunca quando o sistema pede menos movimento.
+   O do sistema só some com o nosso já desenhado (`data-cursor-hud`, ver cursor.css). */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(html[data-cursor-hud]) .rv-root,
+  :where(html[data-cursor-hud]) .rv-root button,
+  :where(html[data-cursor-hud]) .rv-root a,
+  :where(html[data-cursor-hud]) .rv-root input,
+  :where(html[data-cursor-hud]) .rv-root label { cursor: none; }
 }
 
 /* ---------- Cursor ---------- */
@@ -519,7 +520,6 @@
     transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important;
   }
   .rv-cursor-dot, .rv-cursor-ring { display: none !important; }
-  .rv-root, .rv-root button, .rv-root a, .rv-root input, .rv-root label { cursor: auto; }
 }
 
 /* ---------- Botão de submit (build novo, só a partir da imagem de
@@ -883,7 +883,7 @@
   animation: rv-compendio-entra 0.6s cubic-bezier(0.23, 1, 0.32, 1) 0.35s both;
   transition: background-color 0.18s ease, scale 0.12s cubic-bezier(0.23, 1, 0.32, 1);
 }
-@media (pointer: fine) { .rv-root .rv-compendio { cursor: none; } }
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) { :where(html[data-cursor-hud]) .rv-root .rv-compendio { cursor: none; } }
 /* O contorno é um anel de 1px recortado na MESMA geometria do chanfro: um
    polígono só, com o contorno de fora e o de dentro (regra evenodd), então
    o fio segue as diagonais sem quebra nem emenda. O chanfro de dentro é
@@ -983,7 +983,7 @@ body:has(.fj-shell) :is(.rv-cursor-dot, .rv-cursor-ring) { display: none !import
   all: unset; cursor: pointer; padding: 4px 2px; color: #00d4ff; font-weight: 700; letter-spacing: 0.15em;
   border-bottom: 1px solid rgba(0, 212, 255, 0.35); transition: color 0.18s ease, border-color 0.18s ease;
 }
-@media (pointer: fine) { .rv-root .rv-troca-btn { cursor: none; } }
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) { :where(html[data-cursor-hud]) .rv-root .rv-troca-btn { cursor: none; } }
 @media (hover: hover) { .rv-troca-btn:hover { color: #e8f5fb; border-color: #e8f5fb; } }
 .rv-troca-btn:focus-visible { outline: 1px solid rgba(0, 212, 255, 0.7); outline-offset: 3px; }
 .rv-root[data-modo="register"] .rv-troca-btn { color: #ff8a1f; border-color: rgba(255, 138, 31, 0.4); }

@@ -14,31 +14,37 @@
  * aqui a implementação é um componente React único, não só CSS.
  */
 
-@media (pointer: fine) {
-  .ra-root:not(.ra-no-cursor),
-  .rc-cursor-scope:not(.ra-no-cursor),
-  .rm-root:not(.ra-no-cursor) { cursor: none; }
-  .ra-root:not(.ra-no-cursor) button,
-  .ra-root:not(.ra-no-cursor) a,
-  .ra-root:not(.ra-no-cursor) input,
-  .ra-root:not(.ra-no-cursor) select,
-  .ra-root:not(.ra-no-cursor) label,
-  .ra-root:not(.ra-no-cursor) [role="button"],
-  .ra-root:not(.ra-no-cursor) [data-cursor-action="true"],
-  .rc-cursor-scope:not(.ra-no-cursor) button,
-  .rc-cursor-scope:not(.ra-no-cursor) a,
-  .rc-cursor-scope:not(.ra-no-cursor) input,
-  .rc-cursor-scope:not(.ra-no-cursor) select,
-  .rc-cursor-scope:not(.ra-no-cursor) label,
-  .rc-cursor-scope:not(.ra-no-cursor) [role="button"],
-  .rc-cursor-scope:not(.ra-no-cursor) [data-cursor-action="true"],
-  .rm-root:not(.ra-no-cursor) button,
-  .rm-root:not(.ra-no-cursor) a,
-  .rm-root:not(.ra-no-cursor) input,
-  .rm-root:not(.ra-no-cursor) select,
-  .rm-root:not(.ra-no-cursor) label,
-  .rm-root:not(.ra-no-cursor) [role="button"],
-  .rm-root:not(.ra-no-cursor) [data-cursor-action="true"] { cursor: none; }
+/*
+ * O cursor do sistema só some com o nosso JÁ desenhado: `HudCursor` liga
+ * `data-cursor-hud` no <html> no primeiro movimento e desliga ao sair.
+ * Antes disso (página carregando, JavaScript que falhou, tela de erro sem
+ * a casca) vale o do sistema. O `:where()` mantém a especificidade.
+ */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor),
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor),
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) { cursor: none; }
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor) button,
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor) a,
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor) input,
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor) select,
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor) label,
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor) [role="button"],
+  :where(html[data-cursor-hud]) .ra-root:not(.ra-no-cursor) [data-cursor-action="true"],
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) button,
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) a,
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) input,
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) select,
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) label,
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) [role="button"],
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) [data-cursor-action="true"],
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) button,
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) a,
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) input,
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) select,
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) label,
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) [role="button"],
+  :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) [data-cursor-action="true"] { cursor: none; }
 }
 
 /* ── Cursor HUD ────────────────────────────────────────────────── */
@@ -72,6 +78,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ra-cursor-dot, .ra-cursor-ring { display: none !important; }
-  .ra-root, .ra-root button, .ra-root a, .ra-root input, .ra-root label,
-  .rc-cursor-scope, .rc-cursor-scope button, .rc-cursor-scope a, .rc-cursor-scope input, .rc-cursor-scope label { cursor: auto; }
 }

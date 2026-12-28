@@ -363,7 +363,7 @@
 .tm .rdm.direita { right: 0; cursor: nwse-resize; }
 .tm .rdm.direita::before { content: ""; position: absolute; transition: filter 120ms; right: 1px; bottom: 1px; width: 18px; height: 18px; background: repeating-linear-gradient(-45deg, transparent 0 3px, rgba(0, 212, 255, .55) 3px 4px); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .tm .rdm.esquerda { left: 0; width: 30px; height: 30px; cursor: nesw-resize; }
-@media (pointer: fine) { .rm-root:not(.ra-no-cursor) .tm .rdm { cursor: none; } }
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) { :where(html[data-cursor-hud]) .rm-root:not(.ra-no-cursor) .tm .rdm { cursor: none; } }
 .tm .rdm.direita:hover::before, .tm .rdm.direita:active::before { filter: brightness(1.5); }
 .tm .rdm:focus-visible { box-shadow: inset 0 0 0 1px #00d4ff; }
 .tm .ped .tx { min-width: 0; }

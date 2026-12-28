@@ -1107,7 +1107,7 @@
     animation-iteration-count: 1 !important;
     transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important;
   }
-  /* .ra-cursor-dot/.ra-cursor-ring e o fallback de cursor:auto ficam
+  /* .ra-cursor-dot/.ra-cursor-ring ficam
      em cursor.css (compartilhado com o Console). */
 }
 

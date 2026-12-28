@@ -225,8 +225,12 @@ function AuthCursor({ mundoRef }: { mundoRef: React.RefObject<HTMLDivElement | n
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const onMove = (e: MouseEvent) => {
+      // Primeiro movimento: o anel nasce no ponteiro, não vem do canto da tela.
+      if (ring.current.x <= -300) ring.current = { x: e.clientX, y: e.clientY };
       mouse.current = { x: e.clientX, y: e.clientY };
       if (dotRef.current) dotRef.current.style.transform = `translate(${e.clientX - 3}px, ${e.clientY - 3}px)`;
+      // Só agora o cursor do sistema pode sumir (ver cursor.css).
+      document.documentElement.dataset.cursorHud = "ativo";
       const target = e.target as HTMLElement | null;
       const hoverable = target?.closest?.("button, a, input, [role='tab'], label");
       if (hoverable && !hovering.current) {
@@ -277,6 +281,7 @@ function AuthCursor({ mundoRef }: { mundoRef: React.RefObject<HTMLDivElement | n
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("mouseup", onUp);
       cancelAnimationFrame(raf.current);
+      delete document.documentElement.dataset.cursorHud;
     };
   }, [mundoRef]);
 

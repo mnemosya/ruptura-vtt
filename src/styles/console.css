@@ -131,9 +131,9 @@
    label/[role=button] — a topbar (drag) e o canto de resize são <div>s
    com cursor nativo PRÓPRIO (grab/grabbing/nwse-resize) que, sem isso,
    apareceriam por baixo do anel/ponto customizados ao mesmo tempo. */
-@media (pointer: fine) {
-  .rc-cursor-scope:not(.ra-no-cursor) .rc-topbar[data-draggable="true"],
-  .rc-cursor-scope:not(.ra-no-cursor) .rc-resize { cursor: none; }
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) .rc-topbar[data-draggable="true"],
+  :where(html[data-cursor-hud]) .rc-cursor-scope:not(.ra-no-cursor) .rc-resize { cursor: none; }
 }
 
 /* ── Modo Evolução ─────────────────────────────────────────────
