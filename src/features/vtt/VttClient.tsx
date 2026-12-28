@@ -33,7 +33,9 @@ import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
 import type { PintorDoCombate } from "./combate/animacao/pintorDoCombate";
 import { type NoMapa, raioDoDesenho } from "./combate/animacao/roteiro";
 import { type EstadoTrilha, type FormaDeMover, custoDeMover, paDaProximaAcao } from "./combate/modelo";
-import { ehBarreira, linhasDaBarreira } from "./combate/efeitos";
+import { CAMPO_CONGELADO, FUMACA } from "./combate/arsenalNoMapa";
+import { type Lugar, dentroDoLugar, ehBarreira, linhasDaBarreira } from "./combate/efeitos";
+import type { AreaNaMesa } from "./mapa/nevoa/useNevoaDaCena";
 import { BARREIRA } from "./combate/magias";
 import type { ParedeCena } from "./dominio/paredes";
 import { guardarUltimoCombate, ultimoCombate, useCombate } from "./combate/useCombate";
@@ -42,7 +44,7 @@ import {
   ATALHO_FERRAMENTA, HISTORICO_VAZIO, ROTULO_FERRAMENTA,
   decidirTrocaFerramenta, elementoEhEditavel, ferramentasParaPapel, interpretarAtalho, prepararRedo, prepararUndo, registrarComando,
 } from "./ferramentas/controlador";
-import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota } from "./dominio/movimento";
+import { type MapaTerreno, type TipoTerreno, dentroDoMapa, pegadaBloqueada, expandirRota, montarRota, terrenoComCriaturas } from "./dominio/movimento";
 import { rotaDaPosicaoAtual } from "./dominio/pathfindingHex";
 import { criarFilaDoToken } from "./dominio/filaDoToken";
 import { useLugarDaLuz } from "./mapa/useLugarDaLuz";
@@ -1368,7 +1370,13 @@ export function VttClient({
   );
   const segmentosDoAr = useMemo(() => [...segmentosQueTapam(paredesCena.paredes, paredesCena.aberturas, aberturaDeixaFumaca), ...segmentosQueTapam(paredesMagicas)], [paredesCena.paredes, paredesCena.aberturas, paredesMagicas]);
   // Fumaça e névoa: o que está no ar e quanto cada token enxerga nelas.
-  const areasNoAr = useAreasNoAr(estadoCena?.areas, estadoCena?.tokens, atmosfera.efeitos, usaGrade);
+  const areasDaAtmosfera = useAreasNoAr(estadoCena?.areas, estadoCena?.tokens, atmosfera.efeitos, usaGrade);
+  // A Granada de Fumaça usa a mesma fumaça do Ambiente, pelo tempo que a trilha marca.
+  const granadasNoAr = JSON.stringify((trilha?.efeitos ?? []).flatMap((e) => (e.magia === FUMACA && e.lugar ? [{ id: `fumaca:${e.id}`, c: e.lugar.c, raio: e.lugar.tam }] : [])));
+  const areasNoAr = useMemo<readonly AreaNaMesa[]>(() => {
+    const granadas = JSON.parse(granadasNoAr) as { id: string; c: PontoAxial; raio: number }[];
+    return !granadas.length ? areasDaAtmosfera : [...areasDaAtmosfera, ...granadas.map((g): AreaNaMesa => ({ id: g.id, visivel: true, efeito: { tipo: "fumaca", rodadas: null, desde: null }, params: { tipo: "esfera", origem: g.c, raioM: g.raio, alturaM: null, nivelOrigemM: null } }))];
+  }, [areasDaAtmosfera, granadasNoAr]);
   const ar = useNevoaDaCena({
     areas: areasNoAr, atmosfera, clima: climaCena.clima, cobertas: climaCena.cobertas,
     paredes: paredesCena.paredes, aberturas: paredesCena.aberturas,
@@ -1768,9 +1776,13 @@ export function VttClient({
    * O servidor revalida por conta própria (`vtt_celula_bloqueada`,
    * migration 0085) — isto aqui é a prévia, nunca a verdade.
    */
+  const chaoCongelado = JSON.stringify((trilha?.efeitos ?? []).flatMap((e) => (e.magia === CAMPO_CONGELADO && e.lugar ? [e.lugar] : [])));
   const terrenoReal: MapaTerreno = useMemo(
-    () => montarMapaTatico({ terrenoPintado, objetos: objetosTaticos }).terrenoEfetivo,
-    [terrenoPintado, objetosTaticos],
+    () => {
+      const mapa = montarMapaTatico({ terrenoPintado, objetos: objetosTaticos }).terrenoEfetivo, gelo = JSON.parse(chaoCongelado) as Lugar[];
+      return gelo.length ? terrenoComCriaturas(mapa, celulasCena.filter((c) => gelo.some((l) => dentroDoLugar(c, l))).map(hexKey)) : mapa;
+    },
+    [terrenoPintado, objetosTaticos, chaoCongelado, celulasCena],
   );
   const terrenoRealRef = useRef(terrenoReal);
   useEffect(() => { terrenoRealRef.current = terrenoReal; }, [terrenoReal]);

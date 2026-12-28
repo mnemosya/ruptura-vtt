@@ -17,7 +17,7 @@ export interface Prazo {
   volta: number;
 }
 /** Um item arrancado da mão: de onde saiu e onde parou. */
-export interface ItemSolto { id: string; nome: string; de: { q: number; r: number }; para: { q: number; r: number } }
+export interface ItemSolto { id: string; nome: string; de: { q: number; r: number }; para: { q: number; r: number }; /** Arremessada em alguém: só aparece depois que chega. */ em?: string }
 
 const sem = <T>(o: Record<string, T>, slug: string): Record<string, T> => { const { [slug]: _fora, ...resto } = o; return resto; };
 
@@ -90,6 +90,6 @@ const ponto = (v: unknown) => { const p = objeto(v), q = num(p?.q), r = num(p?.r
 export function soltosDeJson(v: unknown): ItemSolto[] {
   return (Array.isArray(v) ? v : []).slice(0, 20).flatMap((x) => {
     const p = objeto(x), de = ponto(p?.de), para = ponto(p?.para);
-    return p && typeof p.id === "string" && p.id && typeof p.nome === "string" && de && para ? [{ id: p.id, nome: p.nome, de, para }] : [];
+    return p && typeof p.id === "string" && p.id && typeof p.nome === "string" && de && para ? [{ id: p.id, nome: p.nome, de, para, ...(typeof p.em === "string" ? { em: p.em } : {}) }] : [];
   });
 }

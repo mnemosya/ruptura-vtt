@@ -8,16 +8,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   aplicarConjuracaoAction, cancelarConjuracaoAction, conjurarAction, continuarConjuracaoAction, desequilibrarAction, desfazerConjuracaoAction, encerrarConjuracaoAction, escolherTesteAction, febreAction, frearAction, liberarConjuracaoAction, soltarEmpurraoAction,
-  parasitaAction, reacoesMagicasAction, responderConjuracaoAction, sairDaMagiaAction, sobressaltoNaMagiaAction, soltarAction, testarContraEfeitoAction, testesDaConjuracaoAction, type PedidoDeConjuracao, type TesteDisponivel,
+  detonarAction, escondidosAction, mudarEscondidoAction, parasitaAction, reacoesMagicasAction, responderConjuracaoAction, sairDaMagiaAction, sobressaltoNaMagiaAction, soltarAction, testarContraEfeitoAction, testesDaConjuracaoAction, type Escondido, type PedidoDeConjuracao, type TesteDisponivel,
 } from "../acoes/conjuracaoActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Guardada, segueGuardada } from "./guardadas";
 import { type ConjuracaoLida, type Testada, buscaNoMapa, chaveDaFaixa, chaveDaVez, chaveDoResultado, dadosDepois, esperaOsOutros, faseDe, lerConjuracao, lerConjuracoes, oQueContar, pedeOVeredito, podeDesequilibrar, trocaEspera, trocou } from "./conjuracao";
 import { condicaoAction } from "../acoes/corpoActions";
-import { type Dispositivo, dentroDoLugar, lugarAgora } from "./efeitos";
-import { PARASITA, TROCA, dadosDaConjuracao, magiaDoCombate, testaTecnomagia } from "./magias";
-import { type EstadoTrilha, reacoesRestantes } from "./modelo";
+import { ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, ESCONDIDA, MAR_DE_FOGO, METROS_DO_FILAMENTO, MINA, VERTENTE_DO_ARSENAL, dadosDoUso, ehInstalado } from "./arsenalNoMapa";
+import { metrosEntre } from "./area";
+import { type Dispositivo, type Efeito, type Lugar, dentroDoLugar, efeitoNovo, lugarAgora, metrosDentro, prazoDe } from "./efeitos";
+import { PARASITA, TROCA, dadosDaConjuracao, dadosDoGolpe, magiaDoCombate, testaTecnomagia } from "./magias";
+import { type EstadoTrilha, encerrouTurno, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
 import type { Lutador } from "./troca";
 import type { MesaDaTela } from "./useTroca";
@@ -28,7 +30,7 @@ const sozinha = (c: ConjuracaoLida): boolean => faseDe(c) === "aplicar" || (fase
 const COR = { magia: "#5cc8ff", teste: "#9fb4c7", dano: "#ff5f74" };
 const erroDe = (r: { erro?: string }) => r.erro ?? "Falha de rede.";
 
-export type PedidoDaMagia = Omit<PedidoDeConjuracao, "campaignId" | "sceneId" | "dados" | "teste" | "facesDosSurtos"> & { /** Quantos dados o Impacto põe junto com os da magia e quantos d4 de Integridade os Surtos pedem. */ impacto?: { lados: number; dados: number } | null; d4DosSurtos?: number };
+export type PedidoDaMagia = Omit<PedidoDeConjuracao, "campaignId" | "sceneId" | "dados" | "teste" | "facesDosSurtos" | "direcao" | "quedas"> & { /** Arremesso: onde cai com cada desvio, na direção do d6. */ cair?: (direcao: number) => { lugar: Lugar; atingidos: string[] }[]; /** Quantos dados o Impacto põe junto com os da magia e quantos d4 de Integridade os Surtos pedem. */ impacto?: { lados: number; dados: number } | null; d4DosSurtos?: number };
 export interface QuemReage { tokenId: string; nome: string; pn: boolean; magias: string[]; bonus: number; cinetica: number }
 export interface ConjuracaoNaTela {
   atual: ConjuracaoLida | null;
@@ -63,6 +65,9 @@ export interface ConjuracaoNaTela {
   /** O narrador diz que alguém pisou. */ ativar: (efeitoId: string, tokenId: string) => Promise<void>;
   sobressalto: (c: ConjuracaoLida, tokenId: string, forca: number) => Promise<void>;
   sair: (c: ConjuracaoLida, destino: PontoAxial | null, livre: boolean) => Promise<void>;
+  /** Minas e cargas que só esta pessoa (ou o narrador) sabe onde estão. */ escondidos: readonly Efeito[];
+  detonar: (objetoId: string, onde: { lugar: Lugar; atingidos: string[] }) => Promise<void>;
+  /** Passa a aparecer para todos ou sai do mapa. */ mudarEscondido: (objetoId: string, mostrar: boolean) => Promise<void>;
 }
 
 export function useConjuracao(p: {
@@ -70,7 +75,8 @@ export function useConjuracao(p: {
   tokenPorId: ReadonlyMap<string, TokenApresentacao>; lugarDe: (id: string) => { centro: PontoAxial } | null;
   guardadas: ReadonlyMap<string, Guardada>; /** A que o narrador acabou de reabrir. */ naFrente: string | null;
   /** Só o narrador vê: o que a Varredura da Sonda acha. */ dispositivosPerto: (c: PontoAxial, raio: number) => Dispositivo[];
-  /** Só o narrador: move o alvo, abre a porta. */ valer: (c: ConjuracaoLida) => void;
+  /** Só o narrador: move o alvo, abre a porta. */ valer: (c: ConjuracaoLida) => void; /** O narrador desfez: quem saiu do lugar volta. */ desvaler: (c: ConjuracaoLida) => void;
+  /** O que a explosão neste ponto pega. */ explosaoEm: (c: PontoAxial) => { lugar: Lugar; atingidos: string[] }; tirarEfeito: (id: string) => void;
   onErro: (e: string) => void; onAviso: (e: string) => void;
 }): ConjuracaoNaTela {
   const { campaignId, sceneId, trilha, narrador, mesa, meu } = p;
@@ -156,15 +162,15 @@ export function useConjuracao(p: {
     return null;
   }), [fazer, receber]);
 
-  const conjurar = useCallback(async ({ impacto, d4DosSurtos = 0, ...pedido }: PedidoDaMagia, forca: number) => {
+  const conjurar = useCallback(async ({ impacto, d4DosSurtos = 0, cair, ...pedido }: PedidoDaMagia, forca: number) => {
     let id: string | null = null;
     await fazer(async () => {
       const m = magiaDoCombate(pedido.magia);
       if (!sceneId || !m) return "Cena indisponível.";
       const daMagia = dadosDaConjuracao(m, pedido.escolha, pedido.emObjeto === true), lados = [...daMagia, ...Array.from({ length: daMagia.length ? impacto?.dados ?? 0 : 0 }, () => impacto!.lados)], lado = (id?: string | null) => ref.current.tokenPorId.get(id ?? "")?.lado === "pj", testa = testaTecnomagia(m, pedido.protegido === true, !!pedido.paraTokenId && lado(pedido.paraTokenId) !== lado(pedido.deTokenId));
-      const pontos = pedido.surtos ? pontosDos(pedido.surtos).length : 0;
-      const r = await surtos({ tokenId: pedido.deTokenId, forca, dados: [...lados, ...(testa ? [10] : [])].map((l) => ({ lados: l })), cor: COR.magia, pontos, d4: d4DosSurtos }, (faces, facesDosSurtos) =>
-        conjurarAction({ ...pedido, campaignId, sceneId, dados: faces.slice(0, lados.length), teste: testa ? faces[lados.length] : null, ...(pontos ? { facesDosSurtos } : {}) }));
+      const pontos = pedido.surtos ? pontosDos(pedido.surtos).length : 0, uso = testa ? [10] : dadosDoUso(m);
+      const r = await surtos({ tokenId: pedido.deTokenId, forca, dados: [...lados, ...uso].map((l) => ({ lados: l })), cor: COR.magia, pontos, d4: d4DosSurtos }, (faces, facesDosSurtos) =>
+        conjurarAction({ ...pedido, campaignId, sceneId, dados: faces.slice(0, lados.length), teste: uso.length ? faces[lados.length] : null, ...(m.arremesso ? { direcao: faces[lados.length + 1], quedas: cair?.(faces[lados.length + 1]) } : {}), ...(pontos ? { facesDosSurtos } : {}) }));
       if (!r.ok) return erroDe(r);
       receber([r.dados ?? null]);
       // Os testes de quem foi atingido são outras linhas do registro.
@@ -206,7 +212,13 @@ export function useConjuracao(p: {
     });
     return foi;
   }, [campaignId, fazer, receber]);
-  const desfazer = useCallback((c: ConjuracaoLida) => passo(() => desfazerConjuracaoAction({ campaignId, id: c.id })), [campaignId, passo]);
+  const desfazer = useCallback((c: ConjuracaoLida) => passo(async () => {
+    // Num ataque em área, a faixa é de um alvo só, mas o que se desfaz é o ataque.
+    const mae = magiaDoCombate(c.magia)?.vertente === VERTENTE_DO_ARSENAL && c.grupo ? todas.find((x) => x.id === c.grupo && !x.desfeita) : undefined;
+    const r = await desfazerConjuracaoAction({ campaignId, id: (mae ?? c).id });
+    if (mae) void reler();
+    return r;
+  }), [campaignId, passo, todas, reler]);
   const desequilibrar = useCallback((c: ConjuracaoLida, forca: number, d4: number) => passo(async () => {
     const r = await surtos({ tokenId: c.de.tokenId, forca, dados: [{ lados: 10 }], cor: COR.teste, pontos: 1, d4 }, ([dado], faces) => desequilibrarAction({ campaignId, id: c.id, dado, faces }));
     if (c.grupo) void reler();
@@ -247,7 +259,7 @@ export function useConjuracao(p: {
   const sozinhoRef = useRef(sozinho);
   sozinhoRef.current = sozinho;
   const [denovo, setDenovo] = useState(0), falhas = useRef(new Map<string, number>());
-  const tentadas = useRef(new Set<string>()), valeram = useRef(new Set<string>()), jaVistas = useRef<string | null>(null);
+  const tentadas = useRef(new Set<string>()), valeram = useRef(new Set<string>()), desvaleram = useRef(new Set<string>()), jaVistas = useRef<string | null>(null);
   useEffect(() => {
     if (!narrador) return;
     // O que já tinha acabado quando a tela abriu não empurra ninguém de novo.
@@ -256,6 +268,7 @@ export function useConjuracao(p: {
       const chave = `${c.id}:${c.passo}`, vez = chaveDaVez(c), f = faseDe(c);
       if (f === "fim" && c.magia === TROCA && c.tipo === "conjurar" && !c.desfeita && !valeram.current.has(vez) && trocou(c, todas) !== true) continue;
       if (f === "fim" && !valeram.current.has(vez)) { valeram.current.add(vez); if (!c.desfeita) ref.current.valer(c); }
+      if (c.desfeita && !desvaleram.current.has(vez)) { desvaleram.current.add(vez); if (Date.now() - c.mudou < 12_000 && magiaDoCombate(c.magia)?.vertente === VERTENTE_DO_ARSENAL) ref.current.desvaler(c); }
       if (Math.abs(c.rodada - trilha.rodada) > 1 || tentadas.current.has(chave)) continue;
       if (sozinha(c)) {
         tentadas.current.add(chave);
@@ -328,7 +341,7 @@ export function useConjuracao(p: {
     for (const e of trilha.efeitos) {
       const m = magiaDoCombate(e.magia);
       const area = lugarAgora(e, (id) => ref.current.lugarDe(id)?.centro ?? null), saturacao = m?.enquantoDentro?.[e.escolha];
-      if (!area || e.feito || (!saturacao && m?.slug !== "biotica_colonia_sentinela" && !m?.pisar?.[e.escolha])) continue;
+      if (!area || e.feito || m?.aoAndar || (!saturacao && m?.slug !== "biotica_colonia_sentinela" && !m?.pisar?.[e.escolha])) continue;
       for (const t of tokenPorId.values()) {
         const l = ref.current.lugarDe(t.id), chave = `${e.id}:${t.id}`;
         if (!l || (t.id === e.de && (e.em === e.de || m?.slug === "biotica_colonia_sentinela" || m?.slug === "material_armadilha"))) continue;
@@ -350,5 +363,70 @@ export function useConjuracao(p: {
     dentro.current = novo;
   }, [trilha, tokenPorId, narrador, meu, campaignId, sceneId, receber]);
 
-  return { atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, soltarItem, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, ativar, sobressalto, sair };
+  // ── Minas e cargas escondidas ─────────────────────────────────────
+  // Só chegam por esta leitura, que devolve apenas o que esta pessoa pode ler.
+  const [lidosDoMapa, setLidosDoMapa] = useState<{ cena: string; itens: Escondido[] } | null>(null);
+  const mexeuNosEscondidos = useMemo(() => registro.filter((l) => { const c = l.payload.conjuracao as { escondida?: boolean; magia?: string } | undefined; return l.type === "objeto_fora" || c?.escondida || c?.magia?.startsWith("explosao_"); }).map((l) => l.id).join(), [registro]);
+  useEffect(() => {
+    if (!sceneId) return;
+    let vale = true;
+    void escondidosAction({ campaignId, sceneId }).then((r) => { if (vale && r.ok && r.dados) setLidosDoMapa({ cena: sceneId, itens: r.dados }); }).catch(() => undefined);
+    return () => { vale = false; };
+  }, [campaignId, sceneId, mexeuNosEscondidos]);
+  const escondidos = useMemo(() => (lidosDoMapa?.cena !== sceneId ? [] : lidosDoMapa.itens.filter((x) => !trilha.efeitos.some((e) => e.id === x.id))
+    .map((x) => efeitoNovo({ id: x.id, magia: x.magia, de: x.de.tokenId, vertente: 0, escolha: ESCONDIDA, lugar: x.lugar, ...prazoDe(x.magia, trilha) }))), [lidosDoMapa, sceneId, trilha]);
+  const detonar = useCallback((objetoId: string, onde: { lugar: Lugar; atingidos: string[] }) => passo(async () => {
+    const r = await detonarAction({ campaignId, sceneId: sceneId!, objetoId, ...onde });
+    if (r.ok) void reler();
+    return r;
+  }), [campaignId, sceneId, passo, reler]);
+  const mudarEscondido = useCallback((objetoId: string, mostrar: boolean) => passo(() => mudarEscondidoAction({ campaignId, sceneId: sceneId!, objetoId, mostrar })), [campaignId, sceneId, passo]);
+
+  // ── Quem anda perto do que o Arsenal deixou no mapa ───────────────
+  const ondeEstavam = useRef(new Map<string, PontoAxial>()), jaNoMapa = useRef(new Set<string>()), encerrados = useRef(new Set<string>()), feitas = useRef(new Set<string>()), andaram = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!narrador || !sceneId) return;
+    const lugares = new Map([...tokenPorId.keys()].flatMap((id) => { const c = ref.current.lugarDe(id)?.centro; return c ? [[id, c] as const] : []; })), noMapaAgora = [...trilha.efeitos, ...escondidos];
+    const fecharam = new Set(trilha.participantes.filter(encerrouTurno).map((x) => `${x.id}:${trilha.rodada}`));
+    const pisar = (e: Efeito, tokenId: string, chave: string, dado?: string) => {
+      if (feitas.current.has(chave)) return;
+      feitas.current.add(chave);
+      void (async () => {
+        const dados = dado ? await lancar(dadosDoGolpe(dado).map((lados) => ({ lados })), COR.dano, 0.35) : undefined;
+        const r = await testarContraEfeitoAction({ campaignId, sceneId, efeitoId: e.id, tokenId, tipo: "pisar", ...(dados ? { dados } : {}) });
+        if (r.ok) receber([r.dados ?? null]);
+      })().catch(() => { feitas.current.delete(chave); });
+    };
+    for (const e of noMapaAgora) {
+      if (e.magia === ARPAO || e.magia === ARPAO_NO_PONTO) {
+        const a = lugares.get(e.de), b = e.em ? lugares.get(e.em) : e.lugar?.c;
+        if (a && b && metrosEntre(a, b) > METROS_DO_FILAMENTO + 0.5 && !feitas.current.has(e.id)) { feitas.current.add(e.id); ref.current.onAviso("O filamento do arpão rompeu"); ref.current.tirarEfeito(e.id); }
+        continue;
+      }
+      if (!e.lugar || !jaNoMapa.current.has(e.id) || (e.magia !== MINA && e.magia !== CAMPO_CONGELADO && e.magia !== MAR_DE_FOGO)) continue;
+      const m = magiaDoCombate(e.magia)!, area: Lugar = e.magia === MINA ? { c: e.lugar.c, forma: "circulo", tam: m.raio! } : e.lugar;
+      for (const [id, agora] of lugares) {
+        const antes = ondeEstavam.current.get(id), chave = `${e.id}:${id}:${trilha.rodada}`;
+        if (e.magia === MAR_DE_FOGO && fecharam.has(`${id}:${trilha.rodada}`) && !encerrados.current.has(`${id}:${trilha.rodada}`) && dentroDoLugar(agora, area)) pisar(e, id, chave, m.golpe!.dado);
+        const metros = antes && metrosEntre(antes, agora) > 0.05 ? metrosDentro(antes, agora, area) : 0;
+        if (!metros) continue;
+        if (e.magia === CAMPO_CONGELADO) {
+          const total = (andaram.current.get(chave) ?? 0) + metros;
+          andaram.current.set(chave, total);
+          if (total >= m.aoAndar! - 0.1) pisar(e, id, chave);
+        } else if (!dentroDoLugar(antes!, area)) {
+          if (e.magia === MAR_DE_FOGO) pisar(e, id, chave, m.golpe!.dado);
+          else if (!feitas.current.has(e.id)) {
+            feitas.current.add(e.id);
+            void detonarAction({ campaignId, sceneId, objetoId: e.id, ...ref.current.explosaoEm(e.lugar.c) }).then((r) => { if (r.ok) { receber([r.dados ?? null]); void reler(); } else ref.current.onErro(erroDe(r)); }, () => { feitas.current.delete(e.id); });
+          }
+        }
+      }
+    }
+    // A mina que voltou com o Desfazer pode explodir de novo.
+    for (const id of jaNoMapa.current) if (!noMapaAgora.some((e) => e.id === id)) feitas.current.delete(id);
+    ondeEstavam.current = lugares; jaNoMapa.current = new Set(noMapaAgora.filter((e) => e.lugar || ehInstalado(e.magia)).map((e) => e.id)); encerrados.current = fecharam;
+  }, [narrador, sceneId, trilha, escondidos, tokenPorId, campaignId, lancar, receber, reler]);
+
+  return { escondidos, detonar, mudarEscondido, atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, soltarItem, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, ativar, sobressalto, sair };
 }

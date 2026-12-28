@@ -6,7 +6,8 @@ import { FecharFaixa } from "./AbasDasFaixas";
 import { type ReactNode, useEffect, useState } from "react";
 import { Shield, SlidersHorizontal, Undo2, Wind } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
-import { type ConjuracaoLida, alcanceDoEmpurrao, dadosDepois, faseDe, fraseDe, funcionou, oQueContar } from "./conjuracao";
+import { VERTENTE_DO_ARSENAL, dadosDoUso } from "./arsenalNoMapa";
+import { type ConjuracaoLida, alcanceDoEmpurrao, alvoDoTeste, dadosDepois, faseDe, fraseDe, funcionou, oQueContar } from "./conjuracao";
 import { BotaoDeSurto, PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
 import { EscolhasDaMira, type MagiaDeQuem } from "./EscolhasDaMagia";
@@ -30,7 +31,7 @@ const DADO = "#5cc8ff", TESTE = "#9fb4c7", DANO = "#ff5f74";
 /** Os dados que o botão de conjurar põe na mão. */
 export function maoDaMagia(tokenId: string, m: MagiaDeQuem, x: Preparo, hostil = false, ficha?: Character | null, livre = false) {
   const daMagia = dadosDaConjuracao(m, x.escolha, x.noObjeto), surtos = surtosDoPreparo(m, x, livre), impacto = surtos.impacto && daMagia.length ? impactoNaMagia(m, x.escolha, x.noObjeto, ficha) : null;
-  const lados = [...daMagia, ...Array.from({ length: impacto?.dados ?? 0 }, () => impacto!.lados), ...(testaTecnomagia(m, x.protegido, hostil) ? [10] : [])];
+  const lados = [...daMagia, ...Array.from({ length: impacto?.dados ?? 0 }, () => impacto!.lados), ...(testaTecnomagia(m, x.protegido, hostil) ? [10] : dadosDoUso(m))];
   const dados = [...lados.map((l) => ({ lados: l, cor: DADO })), ...maoDosSurtos(ficha, surtos)];
   return dados.length ? { tokenId, dados } : undefined;
 }
@@ -63,7 +64,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
   const lugar = useLugarDaFaixa(livre), m = magiaDoCombate(c.magia)!, fase = faseDe(c), { para, resposta: r } = c;
   const [respondendo, setRespondendo] = useState(false), [reacao, setReacao] = useState(true), [ajuste, setAjuste] = useState(0), [ajustando, setAjustando] = useState(false);
   useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); setAjustando(false); }, [c.id, fase]);
-  const testes = tela.testes(c) ?? [], meu = tela.meu(c.de), op = m.escolhas?.[c.escolha]?.nome;
+  const doArsenal = m.vertente === VERTENTE_DO_ARSENAL, testes = tela.testes(c) ?? [], meu = tela.meu(c.de), op = m.escolhas?.[c.escolha]?.nome;
   const quem = trilha.participantes.find((x) => x.id === para?.tokenId), livres = quem ? reacoesRestantes(quem) : 1;
   const nome = c.tipo === "pisar" ? op ?? m.nome : c.tipo === "repetir" ? `Repetir ${c.testada ?? "o teste"}` : [m.nome, c.esferas ?? op].filter(Boolean).join(" · ");
   const gasto = plural(c.custo), comSurtos = nomesDosSurtos((c.surtos ?? []).map((s) => s.tipo));
@@ -100,7 +101,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
               </button>
             )}
             {testes.map((t) => {
-              const n = Math.max(1, c.cd - t.bonus - ajuste + (defende && !usa ? 2 : 0));
+              const n = Math.max(1, alvoDoTeste(c, t.testada) - t.bonus - ajuste + (defende && !usa ? 2 : 0));
               return (
                 <BotaoDeRolar key={t.testada} className="u opc t" disabled={ocupada} mao={{ tokenId: para.tokenId, dados: [{ lados: 10, cor: TESTE }] }} data-testid="magia-rolar-teste"
                   onRolar={(f) => void tela.responder(c, { testada: t.testada, reacao: usa, ajuste }, f)}>
@@ -128,7 +129,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
     );
   } else if (fase === "dano") {
     baixo = meu || (narrador && respondendo) ? (
-      <div className="inf p" style={{ justifyContent: "flex-end" }}><span className="rot2">Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{dadosDepois(c).length - (c.impacto === 2 ? 1 : 0)}d{dadosDepois(c)[0]}+{c.vertente}</b></span>
+      <div className="inf p" style={{ justifyContent: "flex-end" }}><span className="rot2">Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{doArsenal && m.golpe ? [m.golpe.dado, m.golpe.mais?.dado].filter(Boolean).join("+") : `${dadosDepois(c).length - (c.impacto === 2 ? 1 : 0)}d${dadosDepois(c)[0]}+${c.vertente}`}</b></span>
         <BotaoDeRolar className="u prim" style={{ height: 38 }} disabled={ocupada} mao={{ tokenId: c.de.tokenId, dados: dadosDepois(c).map((lados) => ({ lados, cor: DANO })) }} onRolar={(f) => void tela.rolarDado(c, f)} data-testid="magia-dano">Rolar o dano</BotaoDeRolar></div>
     ) : esperar(`${c.de.nome} rola o dano`, narrador ? c.de.nome : undefined);
   } else if (fase === "item") {
@@ -147,7 +148,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
     const dano = c.fim!.dano;
     baixo = (
       <div className="inf">
-        {c.desfeita ? frase(c.golpe ? "Teste desfeito" : "Magia desfeita", "") : dano && c.tipo !== "atingir" && !(m.golpe && !funcionou(c)) ? <span className="dnn"><b>{dano}</b><span><b>{fraseDe(c)}</b><small><span>de dano{gasto && <> · Gasta <em>{gasto}</em></>}</span></small></span></span> : frase((narrador && oQueContar(c)) || fraseDe(c))}
+        {c.desfeita ? frase(c.golpe ? "Teste desfeito" : doArsenal ? `${m.nome}: desfeito` : "Magia desfeita", "") : dano && c.tipo !== "atingir" && !(m.golpe && !funcionou(c)) ? <span className="dnn"><b>{dano}</b><span><b>{fraseDe(c)}</b><small><span>de dano{gasto && <> · Gasta <em>{gasto}</em></>}</span></small></span></span> : frase((narrador && oQueContar(c)) || fraseDe(c))}
         <Vao />{narrador && !c.desfeita && <button type="button" className="u bt" disabled={ocupada} onClick={() => void tela.desfazer(c)} data-testid="magia-desfazer"><Undo2 size={15} strokeWidth={2} />Desfazer</button>}
       </div>
     );
@@ -168,15 +169,15 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
 
   // Com um Surto a decidir, quem fecha é o Aceitar.
   const fecha = passaram.length ? undefined : onFechar;
-  const pegou = funcionou(c), margem = r?.total != null && c.teste !== "Tecnomagia" ? r.total - c.cd : null;
+  const pegou = funcionou(c), margem = r?.total != null && c.teste !== "Tecnomagia" ? r.total - alvoDoTeste(c, c.testada) : null, jogada = c.teste === "Tecnomagia" ? r : c.jogada ?? null;
   const forma = c.lugar?.forma === "parede" ? "Parede" : c.lugar?.forma === "domo" ? "Domo" : null, doLugar = c.alvo ?? forma ?? (c.emObjeto ? m.noObjeto?.nome : null) ?? op ?? m.nome;
   return (
     <div {...lugar} className={fecha ? "fa cx" : "fa"} role="status" data-testid="combate-magia" data-fase={fase}>
       {fecha && <FecharFaixa onFechar={fecha} />}
       <div className="jb"><div className="ji">
         <div className="duo">
-          <Lado l={c.de} sub={nome} tokens={tokens} dado={c.teste === "Tecnomagia" ? r?.dado ?? null : null} parcelas={c.teste === "Tecnomagia" ? r?.parcelas ?? [] : []}
-            total={c.teste === "Tecnomagia" ? String(r?.total ?? "") : c.teste ? String(c.cd) : ""} nota={c.teste && c.teste !== "Tecnomagia" ? (c.golpe ? "CD do teste" : "CD da Vertente") : null} forte={pegou} />
+          <Lado l={c.de} sub={nome} tokens={tokens} dado={jogada?.dado ?? null} parcelas={jogada?.parcelas ?? []}
+            total={jogada ? String(jogada.total ?? "") : c.teste ? String(c.cd) : ""} nota={c.teste && c.teste !== "Tecnomagia" ? (c.contraAtaque ? "Ataque" : c.golpe || doArsenal ? "CD do teste" : "CD da Vertente") : null} forte={pegou} />
           <div className="cen" style={estiloVar({ "--ac": margem === null ? "#5cc8ff" : pegou ? "#22d3aa" : "#ff9c42" })}>
             {margem !== null ? <><b>{sinal(margem)}</b><span>{margem < 0 ? "Falha" : "Sucesso"}</span></> : <IconeDaMagia magia={c.magia} tam={28} traco={1.6} />}
           </div>

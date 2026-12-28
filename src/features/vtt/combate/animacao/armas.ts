@@ -4,6 +4,7 @@
  * está nas tabelas toca a cena da categoria.
  */
 
+import { type Flecha, flechaDe } from "../arsenalNoMapa";
 import { type ArmaUsada, DESARMADO } from "../troca";
 import type { CenaDeArma, FOGO, NA_MAO, NO_CAMINHO, PecaNaMao } from "./cenas";
 
@@ -40,7 +41,14 @@ export const DE_LONGE = tabela<keyof typeof FOGO | keyof typeof NO_CAMINHO>({
     armas_arco_composto armas_vigilia_arco_recurvo armas_besta_leve armas_besta_pesada armas_sombra_besta_composta`,
   faca: "armas_facas_de_arremesso armas_armas_corpo_a_corpo_faca armas_rv_4_shiv_faca armas_shuriken armas_rv_12_razorstar_shuriken",
   machadinha: "armas_armas_corpo_a_corpo_machado_de_mao armas_rv_20_grudge_machado_de_mao armas_voragem_machadinha",
+  ofuscador: "armas_ofuscador",
+  jato: "armas_criojetor",
+  onda: "armas_ressonador",
+  plasma: "armas_canhao_de_plasma",
+  incinerador: "armas_incinerador",
 });
+/** A flecha escolhida muda a cena do arco. */
+const DA_FLECHA: Record<Flecha, CenaDeArma> = { arpao: "arpao", eletrica: "flecha_eletrica", explosiva: "flecha_explosiva", fixacao: "fixacao", flamejante: "flamejante", toxica: "toxica" };
 
 export type Categoria = "fogo" | "energia" | "branca" | "arremesso" | "disparo";
 /** O banco e o `content/` dão nomes diferentes às mesmas categorias. */
@@ -53,8 +61,8 @@ const DA_CATEGORIA: Record<Categoria, CenaDeArma> = { fogo: "pesada", energia: "
 export function cenaDaArma(a: ArmaUsada | null | undefined, corpoACorpo: boolean): CenaDeArma | null {
   if (!a) return null;
   if (corpoACorpo) return DE_PERTO.get(a.slug) ?? "corte";
-  const c = categoriaDe(a.subtipo);
-  return DE_LONGE.get(a.slug) ?? (c && DA_CATEGORIA[c]);
+  const c = categoriaDe(a.subtipo), cena = DE_LONGE.get(a.slug) ?? (c && DA_CATEGORIA[c]), especial = cena === "flecha" ? flechaDe(a.flecha) : null;
+  return especial ? DA_FLECHA[especial] : cena;
 }
 
 /** O que muda de figura em relação à cena do golpe. */

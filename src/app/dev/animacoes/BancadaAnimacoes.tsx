@@ -71,6 +71,18 @@ const CENAS = {
   descarga: daArma("descarga", [-2, -1], [2, 1], { ver: [0, 0] }),
   faca: daArma("faca", [-4, 0], [1, 0], { ver: [0, 0] }),
   flecha: daArma("flecha", [-1, 0], [3, 0], { ver: [-0.25, 0] }),
+  // ATG-Frio, ATJ-Energia e ATK-Flechas; o que fica no chão está em /dev/animacoes/magias
+  jato: daArma("jato", [-2, 0], [1, 0], { ver: [0.5, 0.2] }),
+  onda: daArma("onda", [-2, 0], [2, 0]),
+  plasma: daArma("plasma", [-2, 0], [1, 0], { ver: [0.5, 0.2] }),
+  incinerador: daArma("incinerador", [-2, 0], [1, 0], { ver: [0.5, 0.2] }),
+  ofuscador: daArma("ofuscador", [-2, 0], [2, 0]),
+  arpao: daArma("arpao", [-2, 0], [2, 0]),
+  flecha_eletrica: daArma("flecha_eletrica", [-2, 0], [2, 0]),
+  flecha_explosiva: daArma("flecha_explosiva", [-2, 0], [1, 0], { outro: [2, -1], ver: [0.5, 0.2] }),
+  fixacao: daArma("fixacao", [-1, -6], [-1, -3], { ver: [0, 0] }),
+  flamejante: daArma("flamejante", [-2, 0], [2, 0]),
+  toxica: daArma("toxica", [-2, 0], [2, 0]),
   // MG1A e ESA: nos lugares da prancheta, em /dev/animacoes/magias
   ignea: daArma("ignea", [-3, 1], [3, 0], { ver: [0, 0] }),
   gelida: daArma("gelida", [-3, 1], [3, 0], { ver: [0, 0] }),

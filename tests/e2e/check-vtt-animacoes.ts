@@ -464,7 +464,8 @@ async function criticos(mesa: Mesa) {
     const parou = await paradas;
     if (FOTOS) await Promise.all(([["n", n], ["j", j]] as const).map(([q, p]) => p.screenshot({ path: `${FOTOS}/critico-${nome}-${q}.png` })));
     await Promise.all([n, j].map((p) => maquina(p, (m) => m.ritmo(1))));
-    const limpou = await quieta(), [vn, vj] = await Promise.all([vistas(n), vistas(j)]), depois = await como(alvo);
+    // O Incinerador deixa o chão em chamas: ali o mapa só fica limpo depois do Desfazer.
+    const deixaFogo = nome === "queimadura", limpou = (await quieta()) !== deixaFogo, [vn, vj] = await Promise.all([vistas(n), vistas(j)]), depois = await como(alvo);
     registrar(`C ${nome} (toca uma vez, igual nas duas telas)`, parou.every((x) => x !== null) && limpou && [vn, vj].every((v) => v.length === 1 && v[0].rotulos.join() === palavras.join()), JSON.stringify([parou, limpou, [vn, vj].map((v) => v.map((x) => x.rotulos))]));
     registrar(`C ${nome} (o alvo ficou como a regra manda)`, depois.cond === condicoes && (alvo === "Vigia" || Number(depois.pv) < Number(antes.pv)) && depois.cond.split(",").filter(Boolean).every((x) => depois.por[x] === id("Corvo")), JSON.stringify({ antes, depois }));
     if (nome === "precisao") { const p = await ultimo("attack_resolved") ?? await ultimo("attack_damage_applied"); registrar("C precisao (rolou um dado a mais, com o nome dela)", JSON.stringify(p).includes('"Precisão"'), JSON.stringify(p?.dadosDano ?? p?.danoParcelas ?? null)); }
@@ -484,6 +485,7 @@ async function criticos(mesa: Mesa) {
       continue;
     }
     await t(n, "troca-desfazer").click({ timeout: 4000 });
+    if (deixaFogo) registrar("C queimadura (o chão em chamas sai com o Desfazer)", await quieta(), "");
     const voltou = await esperarAte(async () => semTempo(await como(alvo)) === semTempo(antes) && (await faixa(n, "regiao").count()) === 1 && (await faixa(j, "regiao").count()) === 1 && (await t(n, "item-no-chao").count()) === 0, 15000);
     registrar(`C ${nome} (desfeito: vida, condição, lugar e item voltam)`, voltou !== null, JSON.stringify({ antes, agora: await como(alvo) }));
     await n.waitForTimeout(700);

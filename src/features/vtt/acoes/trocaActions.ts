@@ -63,7 +63,10 @@ import { porMana, reagirCom, tirarMana } from "./magiaServidor";
 import { cobrarPacote, devolverPacote, esperar, gravarReacao, mandaNaReacao, naAcaoDe, pelaMesa, reagirNaAcao, travados, voltarReacao, voltarReacoes, type PedidoDeReacao } from "./reacaoServidor";
 import { cobrarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./surtoServidor";
 import { mudarFichaDoToken, trazerDaFicha } from "./corpoServidor";
-import { voltarTestesDoCritico } from "./conjuracaoActions";
+import { voltarDoTiro, voltarTestesDoCritico } from "./conjuracaoActions";
+import { ficaOndeCai, pecasNaMao } from "../combate/arremessadas";
+import { depoisDoTiro, rastroDeJson } from "./tiroServidor";
+import { DANO_DA_EXPLOSIVA, DA_FLECHA, flechaDe, type Rastro } from "../combate/arsenalNoMapa";
 import { voltarCondicoes } from "./criticoServidor";
 import { abrirToxina } from "./toxina";
 import { armaUsada, comQueSeDefende, defesasDoToken, estaIncapaz, estadoDe, lutadorDe, manda, modelo, mudarFicha, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
@@ -152,6 +155,7 @@ export interface PedidoDeAtaque {
   metal?: boolean;
   /** Assistente, Compilação, Enlace… */
   chaves?: string[];
+  /** O que este disparo pega em volta, medido por quem atira. */ rastro?: Rastro | null;
   /** Só com a Rajada Elemental, que é uma magia. */
   surtos?: SurtosAoConjurar;
   facesDosSurtos?: FacesDosSurtos;
@@ -189,7 +193,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const arma = pedido.armaInstanceId ? ficha.inventario?.find((i) => i.id === pedido.armaInstanceId) : null;
     if (pedido.armaInstanceId && !arma) return { ok: false, erro: "Arma não encontrada no inventário." };
     const item = arma ? await modelo(arma.itemSlug) : null, meu = estadoDe(trilha, eu.id);
-    if (arma && meu.caidas.includes(arma.id)) return { ok: false, erro: `${itemDisplayName(arma, item ?? undefined)} está no chão.` };
+    if (arma && !pecasNaMao(meu.caidas, arma)) return { ok: false, erro: `${itemDisplayName(arma, item ?? undefined)} está no chão.` };
     const segunda = pedido.secundario === true;
     if (segunda && (!meu.leve || !arma || arma.id === meu.leve.arma || !ehLeve(item) || alvos.length > 1 || !meu.leve.alvos.includes(alvos[0].tokenId))) return { ok: false, erro: "O Ataque Secundário pede outra arma leve, contra quem você acabou de atacar." };
     if (arma && !item) return { ok: false, erro: "Esta arma não está no catálogo." };
@@ -221,12 +225,15 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const disparos = alvos.reduce((s, a) => s + a.disparos, 0);
     const perfil = perfilDaRajada(item, modo);
     if (disparos > (orbe ? orbe.esferas! : perfil?.max ?? 1)) return { ok: false, erro: orbe ? "Não há tantas esferas suspensas." : "Esta arma não faz essa quantidade de disparos." };
+    if (arremesso && arma && disparos > pecasNaMao(meu.caidas, arma)) return { ok: false, erro: "Não há tantas na mão." };
     // O teste é um só: vale a distância do alvo mais longe.
     const maisLonge = distancias.some((d) => d === null) ? null : Math.max(...(distancias as number[]));
     const municao = item?.usesAmmunition ? disparos * municaoPorDisparo(item) : 0;
     const gasto = municao ? consumeAttackAmmo(ficha, [item!], { weaponInstanceId: arma!.id, quantidade: municao }) : null;
     if (gasto?.motivoFalha) return { ok: false, erro: SEM_MUNICAO[gasto.motivoFalha] ?? SEM_MUNICAO.sem_municao };
 
+    // A flecha escolhida muda o golpe; a Explosiva entra no lugar do dano do arco.
+    const flecha = flechaDe(gasto?.consumedFlechaSlug), daFlecha = flecha ? DA_FLECHA[flecha] : undefined, explode = flecha === "explosiva";
     const golpe = (n: number, d: number | null) => resolveAttackDetails(segunda ? { atributos: { ...ficha.atributos, corpo: 0 } } : ficha, (acao?.payload ?? {}) as CombatActionContent, item, modo,
       { disparos: n, bonusPorDisparo: efeitoDaRajada(perfil, n > 1 ? n : disparos, d).bonusPorDisparo });
     const base = golpe(1, null);
@@ -249,8 +256,10 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
       ...extrasDoRevestimento(efeitos, eu.id, atinge, rodada),
       ...extrasDoAtaque(efeitos, eu.id, { rodada, corpoACorpo, arremesso }),
       ...(raj?.escolha === 2 && pedido.metal ? [{ nome: "Condução", sinal: 1 as const, lados: 6, mod: 0, efeitoId: null }] : []),
+      ...(daFlecha?.extra ? [{ nome: daFlecha.extra, sinal: 1 as const, lados: 6, mod: 0, efeitoId: null }] : []),
     ];
-    const usada: ArmaUsada | null = item ? armaUsada(item, modo) : orbe || raj || materia ? null : { slug: DESARMADO, subtipo: null, modo: null, propriedades: [] };
+    const daArma = item ? armaUsada(item, modo) : null, mais = [...(daFlecha?.propriedade ? [daFlecha.propriedade] : []), ...(item?.slug === "armas_criojetor" ? ["congelamento"] : [])];
+    const usada: ArmaUsada | null = daArma ? { ...daArma, propriedades: explode ? [] : [...new Set([...daArma.propriedades, ...mais])], ...(gasto?.consumedFlechaSlug ? { flecha: gasto.consumedFlechaSlug } : {}) } : orbe || raj || materia ? null : { slug: DESARMADO, subtipo: null, modo: null, propriedades: [] };
     const pa = orbe ? (pedido.esferas!.gratis && !orbe.feito && disparos === 1 ? 0 : disparos) : segunda ? 1 : PA_DO_ATAQUE - (absorvida && pedido.rajada!.carga === "pa" ? 1 : 0) - surtos.urgencia;
     const manaMax = raj ? recursosDaFicha(registro.payload, await regras()).derived.mana_max : 0, mana = raj ? tirarMana(ficha, raj.m.mana, manaMax) : null;
     if (raj && !mana) return { ok: false, erro: "Mana insuficiente." };
@@ -292,6 +301,9 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
       corpo: corpo.ajustes, rajada: orbe ? 0 : efeitoDaRajada(perfil, disparos, maisLonge).penalidade, ajuste: Math.trunc(pedido.ajuste),
     })];
     const sobrecarga = !jaRolado && pedido.dadoSobrecarga !== null && ehMagista(ficha) ? pedido.dadoSobrecarga : null;
+    const doTiro = alvos.length === 1 && usada && item ? rastroDeJson(pedido.rastro, item.slug, gasto?.consumedFlechaSlug ?? null) : null;
+    // A arma arremessada fica onde cair.
+    const lancada = arremesso && arma && item && antes && ficaOndeCai(item.slug) ? { arma: null, flecha: null, lugar: null, perto: [], parede: null, peca: { id: arma.id, nome: itemDisplayName(arma, item) } } : null;
     const grupoId = crypto.randomUUID(), atacante = lutadorDe(eu, ctx[0].actorCharacterId);
     const visibility = ctx.some((c) => c.logVisibility === "gm") ? "gm" as const : "public" as const;
     // Com as duas chaves ligadas, a defesa do PN sai desta mesma tela, sem esperar a do narrador.
@@ -313,10 +325,10 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
           alvoOriginal: alvo, alvoTokenId: alvo.tokenId, alvoCharacterId: alvo.characterId, alvoNome: alvo.nome, ...defesaDe(t),
           armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? (arma && itemDisplayName(arma, item ?? undefined)) ?? "Desarmado", ...(usada ? { armaUsada: usada } : {}), projetil, armaInstanceId: arma?.id ?? null, extras: i === 0 && impacto ? [...extras, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extras, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(pedido.pontoCego ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
           ...(raj ? { rajadaElemental: { escolha: raj.escolha }, danoFormula: maisNoDano(danoDaRajada(raj.escolha, raj.vertente), maisDano), tipoDano: "energetico", subtipoDano: pedido.rajada!.carga === "tipo" ? absorvida!.subtipo : raj.subtipo }
-            : materia ? { danoFormula: maisNoDano(materia.dado, Math.trunc(ficha.atributos.corpo ?? 0) + maisDano), tipoDano: "fisico", subtipoDano: materia.subtipo } : orbe ? { danoFormula: maisNoDano(`${a.disparos}d4+${orbe.vertente}`, maisDano), tipoDano: "fisico", subtipoDano: "contundente" } : { danoFormula: dano.danoBase && maisNoDano(dano.danoBase, maisDano), tipoDano: dano.tipoDano, subtipoDano: dano.subtipoDano ?? item?.subtiposDanoPossiveis?.[0] ?? null }),
+            : materia ? { danoFormula: maisNoDano(materia.dado, Math.trunc(ficha.atributos.corpo ?? 0) + maisDano), tipoDano: "fisico", subtipoDano: materia.subtipo } : orbe ? { danoFormula: maisNoDano(`${a.disparos}d4+${orbe.vertente}`, maisDano), tipoDano: "fisico", subtipoDano: "contundente" } : explode ? { danoFormula: maisNoDano(DANO_DA_EXPLOSIVA, maisDano), tipoDano: "energetico", subtipoDano: "igneo" } : { danoFormula: dano.danoBase && maisNoDano(dano.danoBase, maisDano), tipoDano: dano.tipoDano, subtipoDano: dano.subtipoDano ?? item?.subtiposDanoPossiveis?.[0] ?? null }),
           // O gelo tira a Perfuração do que ele cobre.
-          ...(!extras.some((x) => x.nome === "Gélido") && (materia ? materia.perfuracao : !raj && !orbe && item?.propertySlugs.includes("perfuracao")) ? { perfuracao: true } : {}),
-          ...(espalha ? { dispersao: espalha } : {}),
+          ...(!extras.some((x) => x.nome === "Gélido") && (materia ? materia.perfuracao : !raj && !orbe && !explode && item?.propertySlugs.includes("perfuracao")) ? { perfuracao: true } : {}),
+          ...(espalha && !explode ? { dispersao: espalha } : {}), ...(doTiro ?? lancada ? { doTiro: doTiro ?? lancada } : {}),
           dadosAtaque: [dado], dadoNormal: dado, parcelasAtaque, ajustesAtaque, modificadorAtaque: somar(ajustesAtaque),
           periciaAtaque: pericia ? nomePericia(pericia) : null, totalAtaque: dado + somar(parcelasAtaque) + somar(ajustesAtaque),
           dadoSobrecarga: sobrecarga, sobrecarga: sobrecarga === null ? null : "pendente",
@@ -589,6 +601,8 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
     // O golpe interceptado é de quem bloqueou: escudo, armadura e PV dele.
     ...(por ? { alvoTokenId: por.tokenId, alvoCharacterId: por.characterId, alvoNome: por.nome } : {}),
   }), espelho, guarda]);
+  // Errou: o jato ainda deixa o chão congelado ou em chamas.
+  if (!r.acertou) await depoisDoTiro(campaignId, p, null, passo.visibility);
   return { ok: true, dados };
 }
 
@@ -659,6 +673,7 @@ export async function corrigirDefesaAction(pedido: { campaignId: string; workflo
       if (g.ok) espelho = espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
     }
     const [dados] = await Promise.all([escrever(campaignId, v.quem, passo, "attack_defended", nova), espelho]);
+    if (!nova.acertou) await depoisDoTiro(campaignId, nova, null, passo.visibility);
     return { ok: true, dados };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao corrigir a defesa.") };
@@ -706,6 +721,7 @@ export async function voltarAntesDoDanoAction(pedido: { campaignId: string; grup
         const r = await desfazerDanoAction({ campaignId, workflowId, sentido: "desfazer" });
         if (!r.ok) return { ok: false, erro: r.erro };
       } else {
+        if (p.doTiro) await voltarDoTiro(campaignId, sceneId, workflowId, null);
         await voltarTestesDoCritico(campaignId, p.critico);
         await voltarCondicoes(campaignId, p);
       }
@@ -1104,6 +1120,7 @@ export async function cancelarAtaqueAction(pedido: { campaignId: string; grupoId
         return devolverReacoes(aparouNoCritico(q) ? semAparadaCritica(x, txt(q, "actorTokenId")!, alvo.tokenId) : x, quem.tokenId, q.usouReacao === true ? (q.duas === true ? 2 : 1) : 0);
       }, e));
       if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
+      for (const l of feitas) if (l.payload.doTiro) await voltarDoTiro(campaignId, txt(p, "sceneId")!, txt(l.payload, "workflowId")!, null);
     }
     const custo = p.custo as Custo;
     await devolver(campaignId, txt(p, "sceneId")!, txt(p, "actorTokenId")!, txt(p, "atacanteCharacterId"), { ...custo, sobrecarga: lerCobranca(custo.sobrecarga) });

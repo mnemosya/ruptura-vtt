@@ -6,10 +6,11 @@
  * Nos textos, `{n}` é o nível da Vertente e `{cd}` a CD de quem conjura.
  */
 
+import { NO_ARSENAL, VERTENTE_DO_ARSENAL } from "./arsenalNoMapa";
 import { NIVEL_2 } from "./magias2";
 
 /** Como o alvo se opõe. Em Resistir, o narrador indica Vigor ou Mobilidade. */
-export type TesteDoAlvo = "Resistir" | "Lógica" | "Vontade" | "Esquivar" | "Vigor";
+export type TesteDoAlvo = "Resistir" | "Lógica" | "Vontade" | "Esquivar" | "Vigor" | "Reflexos";
 export interface Escolha {
   nome: string;
   texto?: string;
@@ -68,7 +69,7 @@ export interface MagiaDoCombate {
   /** A escolha também aparece quando a magia vai para o objeto. */
   escolhaNoObjeto?: true;
   /** O que testa quem pisa na área, por escolha. */
-  pisar?: readonly (("Esquivar" | "Mobilidade" | "Resistir" | "Vigor") | null)[];
+  pisar?: readonly (("Esquivar" | "Mobilidade" | "Resistir" | "Vigor" | "Reflexos") | null)[];
   /** O alvo pode repetir o teste; `"Vigor"` quando não é o mesmo da conjuração. */
   repete?: true | "Vigor";
   /** O sensor pode estar protegido. */
@@ -84,9 +85,9 @@ export interface MagiaDoCombate {
   unica?: true;
   // ── Nível 2 ──
   /** Dano mais o nível na Vertente; `sucesso` é o que sobra para quem passa no teste. */
-  golpe?: { dado: string; tipo: TipoDeDano; sucesso: "metade" | "nada" };
+  golpe?: { dado: string; tipo: TipoDeDano; /** Um segundo tipo no mesmo golpe. */ mais?: { dado: string; tipo: TipoDeDano }; sucesso: "metade" | "nada" };
   /** O que o alvo ganha ao falhar; `critica`: só com margem de 7 ou mais. */
-  condicao?: { slug: string; nivel?: number; critica?: true };
+  condicao?: { slug: string; nivel?: number; critica?: true; /** Até o fim do próximo turno de quem sofreu. */ prazo?: true };
   /** Dano no começo de cada rodada. */
   porRodada?: { dado: string; tipo: TipoDeDano };
   /** Todos na área testam, um a um. */
@@ -102,6 +103,8 @@ export interface MagiaDoCombate {
   emVolta?: true;
   /** Comprimento do cone, em metros. */
   cone?: number;
+  /** Linha de 1 m de largura que sai de quem usa, com este comprimento em metros. */
+  linha?: number;
   /** Por escolha: raio, comprimento da parede e PD do que fica no mapa. 0 = não é o caso. */
   raios?: readonly number[];
   muro?: readonly number[];
@@ -134,8 +137,36 @@ export interface MagiaDoCombate {
   contraTecnomagia?: true;
   /** O resultado quando a Tecnomagia de quem conjura não basta. */
   falha?: string;
+  // ── Arsenal ──
+  /** Vem de uma arma ou de um explosivo: o que se lê no botão. */
+  arsenal?: "Arremessar" | "Instalar" | "Atacar" | "Atirar" | "Detonar" | "Ancorar" | "Puxar";
+  /** CD fixa, no lugar da CD da Vertente. */
+  cd?: number;
+  /** Com margem de 7 ou mais, no lugar da condição e do PA. */
+  grave?: { slug: string; prazo?: true };
+  /** PA a menos no próximo turno de quem falha. */
+  perdePa?: number;
+  /** Cai no ponto só se o arremesso passar. */
+  arremesso?: true;
+  /** Um teste de Pontaria contra a defesa de cada um. */
+  pontaria?: true;
+  /** O cone nasce em quem usa, na direção do ponteiro. */
+  deMim?: true;
+  /** Também dá para Bloquear. */
+  bloqueia?: true;
+  /** Quem entra ou termina o turno na área sofre o golpe sem testar. */
+  arde?: true;
+  /** O teste de quem está na área só vem depois de andar isto dentro dela, em metros. */
+  aoAndar?: number;
+  /** O empurrão traz para perto. */
+  puxa?: true;
 }
-export type TipoDeDano = "tóxico" | "contundente" | "cortante" | "psíquico";
+export type TipoDeDano = "tóxico" | "contundente" | "cortante" | "psíquico" | "ígneo" | "gélido" | "elétrico" | "ácido";
+/** O que passa pela proteção de quem recebe; os outros vão direto aos PV. */
+export const NA_ARMADURA: Partial<Record<TipoDeDano, { tipoDano: string; subtipoDano: string }>> = {
+  contundente: { tipoDano: "fisico", subtipoDano: "contundente" }, cortante: { tipoDano: "fisico", subtipoDano: "cortante" }, "ácido": { tipoDano: "fisico", subtipoDano: "acido" },
+  "ígneo": { tipoDano: "energetico", subtipoDano: "igneo" }, "gélido": { tipoDano: "energetico", subtipoDano: "gelido" }, "elétrico": { tipoDano: "energetico", subtipoDano: "eletrico" },
+};
 
 const MINUTO: Duracao = { rodadas: 6 }, TRES: Duracao = { rodadas: 3 }, UMA: Duracao = { rodadas: 1 };
 const fica = (texto: string): Duracao => ({ texto });
@@ -308,7 +339,9 @@ const VERTENTES = { biotica: BIOTICA, cinetica: CINETICA, cognitiva: COGNITIVA, 
 export const MAGIAS: Readonly<Record<string, MagiaDoCombate>> = Object.fromEntries(
   Object.entries(VERTENTES).flatMap(([vertente, lista]) => Object.entries({ ...lista, ...NIVEL_2[vertente as keyof typeof NIVEL_2], ...(vertente === "biotica" ? { toxina: DA_PECONHA } : {}) }).map(([s, m]) => { const slug = `${vertente}_${s}`; return [slug, { ...m, slug, vertente }]; })),
 );
-export const magiaDoCombate = (slug: string | null | undefined): MagiaDoCombate | null => (slug ? MAGIAS[slug] ?? null : null);
+/** Explosivos, cones e flechas: a mesma descrição, sem ser magia. */
+const DO_ARSENAL: Readonly<Record<string, MagiaDoCombate>> = Object.fromEntries(Object.entries(NO_ARSENAL).map(([slug, m]) => [slug, { ...m, slug, vertente: VERTENTE_DO_ARSENAL }]));
+export const magiaDoCombate = (slug: string | null | undefined): MagiaDoCombate | null => (slug ? MAGIAS[slug] ?? DO_ARSENAL[slug] ?? null : null);
 
 export const ATORDOAR = "critico_atordoamento", DESARMAR = "critico_desarme";
 export const ARRANQUE = "cinetica_arranque", PROPULSAO = "cinetica_propulsao", ESFERAS = "cinetica_esferas_de_impacto", BARREIRA = "material_barreira";
@@ -316,6 +349,8 @@ export const PRUMO = "cinetica_prumo", SOBRESSALTO = "biotica_sobressalto", CONT
 
 /** CD da Vertente. */
 export const cdDaVertente = (nivel: number) => 6 + 2 * Math.max(0, Math.trunc(nivel));
+/** A CD contra esta magia ou explosivo. */
+export const cdDe = (m: MagiaDoCombate | null, nivel: number): number => m?.cd ?? cdDaVertente(nivel);
 
 /** O texto da escolha feita, com os números de quem conjura. */
 export function textoDe(t: string | readonly string[] | undefined, escolha: number, quem: { nivel: number }): string {
@@ -360,6 +395,6 @@ export function dadosDoGolpe(dado: string): number[] {
   return Array.from({ length: q }, () => l);
 }
 /** O que o alvo testa e com qual atributo soma. */
-export const ATRIBUTO_DO_TESTE = { "Lógica": "mente", Vontade: "animo", Vigor: "corpo", Mobilidade: "corpo", Esquivar: "corpo" } as const;
+export const ATRIBUTO_DO_TESTE = { "Lógica": "mente", Vontade: "animo", Vigor: "corpo", Mobilidade: "corpo", Esquivar: "corpo", Reflexos: "corpo" } as const;
 export type PericiaDoTeste = keyof typeof ATRIBUTO_DO_TESTE;
-export const PERICIA_DO_TESTE: Record<PericiaDoTeste, string> = { "Lógica": "logica", Vontade: "vontade", Vigor: "vigor", Mobilidade: "mobilidade", Esquivar: "reflexos" };
+export const PERICIA_DO_TESTE: Record<PericiaDoTeste, string> = { "Lógica": "logica", Vontade: "vontade", Vigor: "vigor", Mobilidade: "mobilidade", Esquivar: "reflexos", Reflexos: "reflexos" };

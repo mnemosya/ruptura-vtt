@@ -23,8 +23,8 @@ export function tirarMana(c: Character, mana: number, manaMax: number): { ficha:
 export const porMana = (c: Character, mana: number, temporaria: number): Character =>
   ({ ...c, recursos_atuais: { ...c.recursos_atuais, mana: (c.recursos_atuais?.mana ?? 0) + mana, mana_temporaria: (c.recursos_atuais?.mana_temporaria ?? 0) + temporaria } as Character["recursos_atuais"] });
 
-/** Cobra de quem conjura: PA ou Reação na trilha, Mana na ficha. `junto` entra na mesma gravação. */
-export async function cobrar(campaignId: string, sceneId: string, de: Lutador, preco: { pa: number; mana: number; reacao: boolean }, junto?: (e: EstadoTrilha) => EstadoTrilha) {
+/** Cobra de quem conjura: PA ou Reação na trilha, Mana na ficha. `junto` entra na mesma gravação da trilha, e `naFicha` na da ficha. */
+export async function cobrar(campaignId: string, sceneId: string, de: Lutador, preco: { pa: number; mana: number; reacao: boolean }, junto?: (e: EstadoTrilha) => EstadoTrilha, naFicha?: (c: Character) => Character) {
   const [registro, r] = await Promise.all([getCharacterForCampaign(campaignId, de.characterId!), regras()]);
   if (!registro) return nao("Você não controla este personagem.");
   const max = recursosDaFicha(registro.payload, r).derived.mana_max;
@@ -34,9 +34,9 @@ export async function cobrar(campaignId: string, sceneId: string, de: Lutador, p
   const g = await gravar(sceneId, (e) => { const x = aplicarComando(e, comando); return junto ? junto(x) : x; });
   if (!g.ok) return g;
   const antes = g.antes.participantes.find((p) => p.id === de.tokenId), depois = g.depois.participantes.find((p) => p.id === de.tokenId);
-  const mudar = (c: Character) => tirarMana(c, preco.mana, max)?.ficha ?? c;
-  if (antes) await espelharNasFichas(campaignId, g.antes, g.depois, preco.mana ? { tokenId: de.tokenId, mudar } : undefined);
-  else if (preco.mana) await mudarFicha(campaignId, de.characterId!, mudar);
+  const mudar = (c: Character) => { const x = tirarMana(c, preco.mana, max)?.ficha ?? c; return naFicha ? naFicha(x) : x; }, muda = !!preco.mana || !!naFicha;
+  if (antes) await espelharNasFichas(campaignId, g.antes, g.depois, muda ? { tokenId: de.tokenId, mudar } : undefined);
+  else if (muda) await mudarFicha(campaignId, de.characterId!, mudar);
   const ciclo = preco.reacao ? null : cicloUsado(g.antes, g.depois, de.tokenId);
   return {
     ok: true as const, trilha: g.depois,

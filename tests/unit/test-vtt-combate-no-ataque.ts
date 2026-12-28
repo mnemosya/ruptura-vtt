@@ -93,7 +93,7 @@ igual("sem magia, um tipo só", partesDoDano({ subtipoDano: "cortante" }, 6), [{
 igual("trocar de vaga", porNoAtalho(["x", "y", "z"], "z", 0), ["z", "y", "x"]);
 igual("entra no lugar de outra, que sai", porNoAtalho(["x", "y", "z"], "w", 1), ["x", "w", "z"]);
 const op = (chave: string): Opcao => ({ chave, categoria: "atacar", opcaoId: chave, nome: chave, pa: 2 } as Opcao);
-const arsenal = { armas: ["a1", "a2"].map(op), desarmado: op("nada"), magias: [op("m1"), op("m2")], acessoRapido: [op("i1")], mochila: [], ordem: ["m2", "sumiu"] } as unknown as Arsenal;
+const arsenal = { armas: ["a1", "a2"].map(op), desarmado: op("nada"), magias: [op("m1"), op("m2")], acessoRapido: [op("i1")], mochila: [], noLugarDoDisparo: [], ordem: ["m2", "sumiu"] } as unknown as Arsenal;
 igual("a ordem guardada vem primeiro, e a vaga vazia é preenchida", atalhosDaBarra(arsenal).map((o) => o.chave).slice(0, 2), ["m2", "a1"]);
 
 console.log(`\n${total - falhas}/${total}`);

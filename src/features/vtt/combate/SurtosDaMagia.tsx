@@ -23,7 +23,7 @@ export const d4DosSurtos = (ficha: Ficha, s: SurtosAoConjurar): number => (ficha
 export const maoDosSurtos = (ficha: Ficha, s: SurtosAoConjurar) => { const n = pontosDos(s).length; return Array.from({ length: n ? n + d4DosSurtos(ficha, s) : 0 }, () => ({ lados: 4, cor: BRASA })); };
 
 export function SurtosDaMagia({ m, x, ficha, livre = false, onMudar }: { m: MagiaDoCombate; x: Preparo; ficha: Ficha; livre?: boolean; onMudar: (x: Preparo) => void }) {
-  if (!ficha || !ehMagista(ficha)) return null;
+  if (!ficha || !ehMagista(ficha) || m.vertente === "arsenal") return null;
   const s = surtosDoPreparo(m, x, livre), max = urgenciaMaxima(m, x.carga === "pa", livre), impacto = impactoNaMagia(m, x.escolha, x.noObjeto, ficha), pontos = pontosDos(s).length;
   const por = (mudar: Partial<SurtosAoConjurar>) => onMudar({ ...x, surtos: { ...s, ...mudar } });
   const botao = (nome: string, on: boolean, mudar: Partial<SurtosAoConjurar>, efeito: string, id: string) => (

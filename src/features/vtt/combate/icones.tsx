@@ -3,14 +3,14 @@
 /** Os desenhos do combate: silhueta da arma, símbolo da magia ou do item. */
 
 import {
-  Activity, Anchor, Antenna, Anvil, ArrowBigDownDash, ArrowDownToLine, ArrowLeftRight, ArrowUpFromDot, AudioLines, AudioWaveform, Ban, BatteryCharging, BatteryLow,
-  BatteryPlus, BicepsFlexed, Blend, Bone, BookOpenCheck, Brain, BrickWall, BrickWallShield, Bug, ChartNetwork, ChevronsRight, ChevronsUp, CircleDot, CircleHelp,
-  CircleQuestionMark, CloudFog, CornerUpRight, Crosshair, Dices, Dna, Drama, Droplet, Droplets, Dumbbell, Ear, EarOff, Eraser, EyeOff, FastForward, Feather,
+  Activity, AlarmClock, Anchor, Antenna, Anvil, ArrowBigDownDash, ArrowDownToLine, ArrowLeftRight, ArrowUpFromDot, AudioLines, AudioWaveform, Ban, Beaker, BatteryCharging, BatteryLow,
+  BatteryPlus, BicepsFlexed, Blend, Bomb, Bone, BookOpenCheck, Brain, BrickWall, BrickWallShield, Bug, ChartNetwork, ChevronsRight, ChevronsUp, CircleDashed, CircleDot, CircleHelp,
+  CircleQuestionMark, CloudFog, CloudHail, CornerUpRight, Crosshair, Dices, Dna, Drama, Droplet, Droplets, Dumbbell, Ear, EarOff, Eraser, EyeOff, FastForward, Feather,
   FileSearch, Flame, FlameKindling, FlaskConical, Flower, Flower2, Focus, FoldHorizontal, Footprints, Gauge, Hammer, HandGrab, HeartHandshake, IdCard, Layers, Leaf,
-  LeafyGreen, Lightbulb, LocateFixed, Lock, Magnet, MapPin, MessageCircleDashed, Mic, MicSignal, Moon, MoveDiagonal, MoveRight, Network, OctagonPause, Orbit,
-  PackagePlus, Pointer, Puzzle, Radar, Radio, RadioTower, Rainbow, Recycle, RedoDot, RefreshCw, Repeat, Rocket, RotateCcw, RotateCcwClock, Scale, ScanEye, ScanFace,
+  Grab, LeafyGreen, Lightbulb, LocateFixed, Lock, Magnet, MapPin, MessageCircleDashed, Mic, MicSignal, Moon, MoveDiagonal, MoveRight, Network, OctagonPause, Orbit,
+  PackagePlus, Pin, Pointer, Puzzle, Radar, Radio, RadioTower, Rainbow, Recycle, RedoDot, RefreshCw, Repeat, Rocket, RotateCcw, RotateCcwClock, Scale, ScanEye, ScanFace,
   Shapes, ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldMinus, ShieldPlus, Shrink, Shuffle, Skull, Slice, SlidersVertical, Snail, Snowflake, Sparkle, Spline,
-  Sprout, Stamp, Stethoscope, SunDim, Syringe, TestTube, Thermometer, ThermometerSun, Tornado, TriangleAlert, TriangleDashed, Unlink, VenetianMask, Volume2,
+  Sprout, Stamp, Sun, Stethoscope, SunDim, Syringe, TestTube, Thermometer, ThermometerSun, Tornado, TriangleAlert, TriangleDashed, Unlink, VenetianMask, Volume2,
   WandSparkles, Waves, WavesHorizontal, Weight, WifiOff, Worm, Zap, ZapOff, type LucideIcon,
 } from "lucide-react";
 import { FilledIcon } from "@/components/icons/FilledIcon";
@@ -42,6 +42,10 @@ const MAGIA: Record<string, LucideIcon> = {
   isolar: WifiOff, pacote: PackagePlus, replay: Repeat, ultimo_ciclo: BatteryLow, marcador: MapPin,
   // Os testes do sucesso crítico
   atordoamento: Sparkle, desarme: Ban,
+  // O Arsenal no mapa
+  granada_explosiva: Bomb, granada_criogenica: Snowflake, granada_de_acido: Beaker, granada_de_choque: Zap, granada_de_fumaca: CloudFog, granada_de_luz: Sun, granada_irritante: CloudHail, granada_pem: ZapOff,
+  carga_explosiva_remota: AlarmClock, mina_de_proximidade: CircleDashed, explosao_carga: Bomb, explosao_mina: Bomb, clarao_difuso: SunDim, onda_ampla: Volume2,
+  campo_congelado: Snowflake, mar_de_fogo: Flame, expansao_termica: Flame, explosiva: Bomb, toxica: FlaskConical, arpao: Anchor, arpao_no_ponto: Anchor, fixacao: Pin, arpao_ancorar: ChevronsRight, arpao_puxar: Grab,
 };
 
 const CONDICAO: Record<string, LucideIcon> = {
@@ -55,7 +59,7 @@ export function IconeDaCondicao({ slug, tam, traco = 2 }: { slug: string; tam: n
 
 /** O ícone de uma magia pelo slug. */
 export function IconeDaMagia({ magia, tam, traco = 1.6 }: { magia: string; tam: number; traco?: number }) {
-  const Icone = MAGIA[magia.replace(/^[a-z]+_/, "")] ?? MAGIA[magia];
+  const Icone = MAGIA[magia] ?? MAGIA[magia.replace(/^[a-z]+_/, "")];
   return Icone ? <Icone size={tam} strokeWidth={traco} aria-hidden="true" /> : <IconeVertente vertente={magia.split("_")[0]} tam={tam} cor="currentColor" />;
 }
 const ACAO: Record<AcaoDaProva, LucideIcon> = {
@@ -70,7 +74,7 @@ export function IconeDaOpcao({ o, tam, tamArma = tam, traco }: { o: Pick<Opcao, 
   if (desarmado) return <FilledIcon icon="noun_punch_1240119" size={tam} />;
   if (arma) return <ItemCategoryIcon category="arma" weaponName={arma} width={tamArma} height={tamArma} />;
   if (magia) {
-    const Icone = MAGIA[magia.replace(/^[a-z]+_/, "")] ?? MAGIA[magia];
+    const Icone = MAGIA[magia] ?? MAGIA[magia.replace(/^[a-z]+_/, "")];
     return Icone ? <Icone size={tam} strokeWidth={traco} aria-hidden="true" /> : <IconeVertente vertente={vertente ?? ""} tam={tam} cor="currentColor" />;
   }
   if (/fuma[cç]a/i.test(item?.nome ?? "")) return <CloudFog size={tam} strokeWidth={traco} aria-hidden="true" />;

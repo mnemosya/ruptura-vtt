@@ -33,6 +33,7 @@ export interface Volta {
   tokenId: string; pv?: number; tirar?: string; por?: { slug: string; name: string }; item?: { id: string; tipo: "pd" | "mit"; regiao?: string; valor: number }[];
   mudancas?: MudancaFicha[];
   /** O item que o Desarme pôs no chão. */ solto?: { cena: string; id: string };
+  /** PA que o alvo perdeu: já gastos nesta rodada, ou a cobrar na próxima (o efeito). */ pa?: { cena: string; quanto: number }; semEfeito?: { cena: string; id: string };
   /** A Blindagem ou a Pele Escamada como estavam. */ efeitos?: { cena: string; lista: Efeito[] };
 }
 
@@ -115,6 +116,8 @@ export async function voltar(campaignId: string, l: Lutador, x: Volta): Promise<
   if (x.por) await condicao(campaignId, x.tokenId, x.por.slug, true);
   if (x.pv) await mudarPv(campaignId, l, x.pv);
   if (x.solto) await gravar(x.solto.cena, (e) => { const caidas = e.participantes.find((p) => p.id === x.tokenId)?.estado.caidas; return caidas?.includes(x.solto!.id) ? aplicarComando(e, { t: "mudarEstado", id: x.tokenId, mudar: { caidas: caidas.filter((i) => i !== x.solto!.id) } }) : e; });
+  if (x.pa) await gravar(x.pa.cena, (e) => { const p = e.participantes.find((q) => q.id === x.tokenId); return p ? aplicarComando(e, { t: "pa", id: p.id, gasto: Math.max(0, p.paGasto - x.pa!.quanto) }) : e; });
+  if (x.semEfeito) await gravar(x.semEfeito.cena, (e) => aplicarComando(e, { t: "tirarEfeito", efeitoId: x.semEfeito!.id }));
   if (x.efeitos) await gravar(x.efeitos.cena, (e) => x.efeitos!.lista.reduce((y, efeito) => aplicarComando(y, { t: "porEfeito", efeito }), e));
 }
 

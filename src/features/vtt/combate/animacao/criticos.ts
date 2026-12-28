@@ -33,7 +33,7 @@ export type CriticoMontado = CriticoNaCena & { /** O instante do golpe. */ t: nu
 const ASSENTA: Partial<Record<PropriedadeDeCritico, number>> = { atordoamento: 1.9, empurrao: 0.8 };
 const SOME: Partial<Record<PropriedadeDeCritico, number>> = { ofuscamento: 2.2, sangramento: 2.93, queimadura: 2.69, desarme: 0.8 };
 /** O instante mostrado a quem pediu menos movimento. */
-const QUIETO: Record<PropriedadeDeCritico, number> = { atordoamento: 0.42, contusao: 0.015, ofuscamento: 0.67, empurrao: 0.34, precisao: 0.035, desarme: 0.75, sangramento: 1.25, queimadura: 1 };
+const QUIETO: Record<PropriedadeDeCritico, number> = { atordoamento: 0.42, contusao: 0.015, ofuscamento: 0.67, empurrao: 0.34, precisao: 0.035, desarme: 0.75, sangramento: 1.25, queimadura: 1, congelamento: 0.67 };
 const maior = (l: readonly PropriedadeDeCritico[], de: Partial<Record<PropriedadeDeCritico, number>>) => Math.max(0, ...l.map((x) => de[x] ?? 0));
 export const assentaEm = (c: CriticoNaCena): number => maior(c.efeitos, ASSENTA);
 export const someEm = (c: CriticoNaCena): number => maior(c.efeitos, SOME);

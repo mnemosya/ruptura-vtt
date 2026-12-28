@@ -46,6 +46,8 @@ export interface NoCaminho {
   /** Até quando ainda se vê algo dela em quem foi pego, contando do disparo. */ sobra?: number;
   /** O mesmo, quando ninguém foi pego: o que fica no chão do caminho. */ rastro?: number;
   /** O alvo não recua nem cora: o desenho da magia já o marca. */ parado?: true;
+  /** Quanto o alvo é empurrado. */ forca?: number;
+  /** Depois do impacto, por quanto tempo ainda se vê algo em quem foi pego (s). */ resta?: number;
 }
 export const NO_CAMINHO = {
   feixe: { voo: 0.02, velocidade: Infinity, coice: 0.24, arremesso: false, crava: 0, quieto: 0.05 },
@@ -53,6 +55,19 @@ export const NO_CAMINHO = {
   flecha: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 0, quieto: 0.09 },
   faca: { voo: 0.02, velocidade: 24, coice: 0, arremesso: true, crava: 0, quieto: 0.114 },
   machadinha: { voo: 0.22, velocidade: Infinity, coice: 0, arremesso: true, crava: 2.9, quieto: -0.1 },
+  // ATG-Frio e ATJ-Energia.
+  ofuscador: { voo: 0.03, velocidade: Infinity, coice: 0.1, arremesso: false, crava: 0, quieto: 0.03, sobra: 0.3, resta: 0.56, forca: 0.5 },
+  jato: { voo: 0.02, velocidade: 30, coice: 0.24, arremesso: false, crava: 0, quieto: 0.18, sobra: 2, rastro: 2, resta: 1.2 },
+  onda: { voo: 0.02, velocidade: 70, coice: 0.24, arremesso: false, crava: 0, quieto: 0.05, forca: 1.52 },
+  plasma: { voo: 0.02, velocidade: 26, coice: 0.24, arremesso: false, crava: 0, quieto: 0.1, resta: 0.5, forca: 1.52 },
+  incinerador: { voo: 0.1, velocidade: Infinity, coice: 0.3, arremesso: false, crava: 0, quieto: 0.2, forca: 0.8 },
+  // ATK-Flechas.
+  arpao: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 0, quieto: 0.4, forca: 0.7 },
+  fixacao: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 0.35, quieto: 0.3, forca: 0.5 },
+  flecha_eletrica: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 2.9, quieto: 0.1, forca: 0.7 },
+  flecha_explosiva: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 0.3, quieto: 0.1, resta: 1.1, forca: 1.3 },
+  flamejante: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 2.9, quieto: 0.15, forca: 0.7 },
+  toxica: { voo: 0.02, velocidade: 60, coice: 0.16, arremesso: false, crava: 2.9, quieto: 0.8, forca: 0.7 },
   // Rajada Elemental (MG1A) e Esferas de Impacto (ESA-Distorcao).
   ignea: { voo: 0.16, velocidade: Infinity, coice: 0, arremesso: false, crava: 0, quieto: 0.04, prepara: 0.6, sobra: 4.5, parado: true },
   gelida: { voo: 0.14, velocidade: Infinity, coice: 0, arremesso: false, crava: 0, quieto: 1.36, prepara: 0.6, sobra: 3.85, rastro: 3.1, parado: true },

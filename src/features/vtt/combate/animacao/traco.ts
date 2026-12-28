@@ -10,7 +10,8 @@ import { corridoAte } from "./relogio";
 import { choque } from "./figuras";
 import { type CenaMontada, lim, type LinhaMontada, posesDaCena, sai, sv, VARRE } from "./motor";
 import { AMB, boca, chegou, escudo, faiscas, impacto, INTEIRO, larguraDoTiro, naCobertura, type NaTela, type Pt, QUE, resvala, risco, soma, type Tamanhos, type Tela, T2, VER, type Vista } from "./pincel";
-import { pintarArma, pintarNoChao, pintarRajadaNoChao } from "./tracoDasArmas";
+import { ALCANCE, ehDoArsenal } from "./estouros";
+import { pintarArma, pintarDisparoNoChao, pintarNoChao, pintarRajadaNoChao } from "./tracoDasArmas";
 import { ardeNoChao, pintarCriticos, pintarCriticosNoChao } from "./tracoDosCriticos";
 
 export type { Vista } from "./pincel";
@@ -100,12 +101,13 @@ function golpear(g: Tela, m: CenaMontada, s: number, v: Vista, { t, alvos, fora 
 }
 /** A marreta racha o chão em volta de quem ela pegou, a menos que o jogue para longe: vai na tela de baixo. */
 const racha = (l: LinhaMontada) => l.fim === "acerta" && !l.parado && !l.critico?.empurra;
-export const deixaNoChao = (m: CenaMontada): boolean => (m.arma === "marreta" && m.linhas.some(racha)) || m.arma === "ignea" || m.arma === "gelida" || ardeNoChao(m);
+export const deixaNoChao = (m: CenaMontada): boolean => (m.arma === "marreta" && m.linhas.some(racha)) || m.arma === "ignea" || m.arma === "gelida" || m.arma === "jato" || m.arma === "flecha_explosiva" || ardeNoChao(m);
 export function pintarChao(g: Tela, m: CenaMontada, s: number, v: Vista) {
   if (!deixaNoChao(m)) return;
   const { t, alvos } = naTela(m, s, v);
   if (m.arma === "marreta") pintarNoChao(g, s, t, alvos.filter((n) => racha(n.l)));
   pintarRajadaNoChao(g, m, s, v, alvos);
+  pintarDisparoNoChao(g, m, s, v, alvos);
   pintarCriticosNoChao(g, m, s, t, v, alvos);
 }
 
@@ -113,9 +115,10 @@ export function pintarChao(g: Tela, m: CenaMontada, s: number, v: Vista) {
 export function caixaDaCena(m: CenaMontada, v: Vista): { x: number; y: number; l: number; a: number } {
   const folga = (m.arma ? 3.4 : 2.2) * m.rt * v.k + 12, xs: number[] = [], ys: number[] = [];
   const cabe = (p: Parameters<Vista["P"]>[0], raio = 0) => { const [x, y] = v.P(p), r = raio * v.k + folga; xs.push(x - r, x + r); ys.push(y - r, y + r); };
-  if (m.cena.de) cabe(m.cena.de.em, m.cena.de.raio);
+  const vaiAte = ehDoArsenal(m.arma) ? ALCANCE[m.arma] : undefined;
+  if (m.cena.de) cabe(m.cena.de.em, Math.max(m.cena.de.raio, vaiAte?.de ?? 0));
   for (const l of m.linhas) {
-    cabe(l.alvo.em, l.alvo.raio);
+    cabe(l.alvo.em, Math.max(l.alvo.raio, vaiAte?.alvo ?? 0));
     if (l.critico) {
       const { empurra, cai, agulha } = l.critico, longe = 1.6 * Math.max(m.rt, l.alvo.raio), aqui = v.corpo?.(l);
       cabe(l.alvo.em, longe); cabe(agulha);

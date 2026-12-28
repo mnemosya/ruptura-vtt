@@ -1,6 +1,6 @@
 # Animações de combate: plano para levar ao VTT
 
-27/12/2026. As fases 1 e 2 estão no VTT. As outras não começaram.
+27/12/2026. As fases 1 a 7 estão no VTT, em 28/12/2026. Faltam a 8 e a 9.
 
 Aplica o [estudo das animações de combate](ESTUDO_ANIMACOES_DE_COMBATE.md). Os números entre parênteses, como (7), são as capacidades da lista "O que o VTT precisa ganhar" do estudo. A prancheta aprovada manda: onde o VTT não consegue fazer igual, constrói-se a capacidade.
 
@@ -252,10 +252,27 @@ Testado na mesa com `npm run check:vtt-arsenal` (Rajada, Dispersão, armas novas
 
 Capacidades 8 e 11.
 
-- [ ] Ataque em área com arma, reaproveitando a mira das magias: ponto, cone de 45° ou linha, cortados pelas paredes, com um resultado por criatura.
-- [ ] Objetos que ficam: arma longe, mina armada, carga remota, fio de arpão e fixação, área de fogo, gelo e ácido. Fumaça usa a Área que o Ambiente já tem.
-- [ ] Mina e carga podem ficar ocultas para um lado. O banco não pode entregar a posição delas a quem não sabe.
-- [ ] Cenas de `ATM`, `ATK` e `ATG`, o Clarão Difuso e a Faca arremessada que fica no chão.
+- [x] Ataque em área com arma, na mesma mira das magias: ponto ou cone de 45°, cortados pelas paredes, com um resultado por criatura.
+- [x] Objetos que ficam: arma arremessada, mina, carga remota, filamento de arpão e de fixação, chão gelado e em chamas. A fumaça usa a Área do Ambiente.
+- [x] Mina e carga podem ficar escondidas. Quem não sabe não recebe a posição, nem pela rede.
+- [x] Cenas de `ATM`, `ATK` e `ATG`, o Clarão Difuso, o Ofuscador e a faca arremessada, também em `/dev/animacoes`.
+
+**Decisões que valem para as próximas fases:**
+
+- **Um jeito só de mirar.** Granada, cone e arpão num ponto usam a faixa de aviso e o cartão do painel de conjurar. Cada um é descrito em `combate/arsenalNoMapa.ts` com os mesmos campos de uma magia (`vertente: "arsenal"`), e passa pelo mesmo teste por criatura e pelo mesmo Desfazer. Uma habilidade de família com área entra ali.
+- **O que o tiro faz depois.** `doTiroDe` diz o que cada arma ou flecha deixa. `acoes/tiroServidor.ts` aplica quando o golpe termina, e `voltarDoTiro` acha tudo pelo ataque. A tela de quem atira manda a área e quem está perto, porque o servidor não conhece as paredes.
+- **Desfazer de área.** Nas armas, o Desfazer da faixa vale para o ataque inteiro, e não só para o alvo que está nela.
+- **Arma arremessada.** Fica no chão até alguém pegar, por 1 PA. Um kit perde uma peça por arremesso. As da Revenant ainda voltam sozinhas: deixá-las no chão é do Retorno Vetorial, na fase 8.
+- **Escondida.** É um registro que só o narrador e quem instalou podem ler, sem mudança no banco. Quando é revelada ou explode, passa para o mapa de todos. Nasce escondida para PN e à vista para PJ.
+- **O que dispara sozinho** (mina, chão gelado, chão em chamas, filamento que rompe com 20 m) é visto pela tela do narrador. Com ela fechada, nada dispara.
+- **Chão gelado e em chamas** duram até o começo do próximo turno de quem atirou. O Mar de Fogo é redondo, com 1 m de raio, e não o quadrado da prancheta: mostra só as casas que a regra pega.
+- **Arremesso de granada.** CD 10. A falha desvia 1, 2 ou 3 m, numa das seis direções.
+
+**Fica com o narrador:** a imunidade à Granada Irritante, os drones e robôs na PEM e a Percepção para achar a mina.
+
+**Ficou de fora:** o ácido só fere quando estoura, porque a regra não diz que ele fica no chão. A troca de Precisão por Pontaria continua pendente. A mira em linha de 1 m existe (`linha` na descrição, com teste), mas nenhuma arma desta fase a usa: as que atravessam são da fase 8.
+
+Testado na mesa com `SO=<parte> npm run check:vtt-arsenal-no-mapa` (granada, mina, carga, cone, arpao e faca), uma parte por vez.
 
 **Pronto quando:** uma granada, uma mina, um cone e uma flecha de arpão foram usados, duraram o tempo certo e foram desfeitos.
 

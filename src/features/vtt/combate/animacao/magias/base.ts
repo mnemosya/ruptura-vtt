@@ -94,6 +94,7 @@ export interface Gesto {
   /** O mesmo, para as barras. */ alfaDaBarra?: number;
   /** Quanto perde a cor, de 0 a 1. */ cinza?: number;
   /** Quanto a seta gira a partir de onde ele olha, em radianos. */ vira?: number;
+  /** Quanto o corpo cora e o aro acende, de 0 a 1. */ tinta?: number; anel?: number; tom?: "ruim" | "bom";
 }
 
 /** O token numa tela só dele, com o centro no meio. */

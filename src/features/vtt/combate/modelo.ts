@@ -309,8 +309,10 @@ function trocar(e: EstadoTrilha, id: string, f: (p: Participante) => Participant
 
 /** Ação confirmada: o turno abre (ou reabre), sem fechar o de ninguém. Quem tinha encerrado antes só volta em outro turno, com o deslocamento do zero. */
 function abrir(e: EstadoTrilha, id: string): EstadoTrilha {
+  // O que durava até o próximo turno desta pessoa acaba aqui.
+  const novo = e.participantes.some((p) => p.id === id && !p.aberto) && e.efeitos.some((x) => x.ateAbrir === id);
   return {
-    ...e, agindoId: id,
+    ...e, agindoId: id, ...(novo ? { efeitos: e.efeitos.filter((x) => x.ateAbrir !== id) } : {}),
     participantes: e.participantes.map((p) => (p.id === id ? { ...p, aberto: true, encerrou: false, ...(p.reabre ? { fragmentouEm: null, reabre: false, estado: reabrirPrazos(p.estado, e.rodada) } : {}) }
       : p.reabre ? { ...p, reabre: false, mov: null, correu: false } : p)),
   };

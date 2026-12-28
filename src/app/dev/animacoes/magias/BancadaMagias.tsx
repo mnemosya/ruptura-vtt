@@ -8,7 +8,8 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { faixa, type Magia, mix, type Pessoa, type Pt, type Reta, rumoDe, vai } from "@/features/vtt/combate/animacao/magias/base";
+import { ateParede, em, faixa, type Magia, mix, type Pessoa, type Pt, type Reta, rumoDe, vai } from "@/features/vtt/combate/animacao/magias/base";
+import { arpao, campoCongelado, claraoDifuso, estouro, fixacao, instalado, marDeFogo, ondaAmpla, puxar } from "@/features/vtt/combate/animacao/magias/arsenal";
 import { esporos } from "@/features/vtt/combate/animacao/magias/biotica";
 import { enterrada, estase, giratoria, troca } from "@/features/vtt/combate/animacao/magias/cinetica";
 import { crioforma, encostar, type FormaDoGelo, saturacao } from "@/features/vtt/combate/animacao/magias/energetica";
@@ -35,8 +36,28 @@ const KE = p("KE", 18.5, 12.3), VI = p("VI", 25, 11.6), BA = p("BA", 25.5, 12.46
 interface Cena { gente: (Pessoa & { /** Graus. */ g?: number })[]; avisos?: [string, number][]; /** Magias que tocam depois da primeira. */ depois?: [number, Magia][]; c: Pt; magia?: Magia; fim?: number; golpes?: number[]; /** Fim da volta. */ T: number; rajada?: "ignea" | "gelida" | "eletrica"; /** Quantas em órbita e quantas vão. */ esferas?: [number, number] }
 const gelo = (forma: FormaDoGelo, C: Pt): Cena => { const ke = p("KE", 19.5, 12.6), e = forma === "degraus" ? encostar(C, PAREDES) : null; return { gente: [ke, p("VI", 21, 8.5)], c: [21, 11.2], magia: crioforma({ de: ke, forma, centro: e?.centro ?? C, giro: e?.giro ?? 0 }), golpes: [5.5], fim: 6.3, T: 8 }; };
 const g = (q: Pessoa, graus: number) => ({ ...q, g: graus }), graus = (a: Pt, b: Pt) => rumoDe(a, b) * 180 / Math.PI;
+/** Os lugares de ATM, ATG, ATJ e ATK: a célula `q, r` a partir do meio da sala de cima. */
+const H = (id: string, q: number, r: number): Pessoa => p(id, 19.5 + q + r / 2, 6.055 + r * Math.sqrt(3) / 2), naSala = (x: number, y: number): Pt => [19.5 + x, 6.055 + y];
+const explode = (tipo: Parameters<typeof estouro>[0]["tipo"], raio: number, de: Pessoa, centro: Pt, alvos: Pessoa[], c: Pt, T = 3.2): Cena => ({ gente: [de, ...alvos], c, magia: estouro({ tipo, de, centro, raio, alvos: alvos.map((quem) => ({ quem, leva: true })), paredes: PAREDES }), T });
+const dois = (tipo: "explosiva" | "luz" | "irritante" | "carga") => explode(tipo, 2, H("KE", -3, 0), naSala(0.5, 0), [H("VI", 1, -1), H("BA", 0, 1)], naSala(-0.2, 0.2));
+const tres = (tipo: "criogenica" | "acido" | "choque" | "pem") => explode(tipo, 3, H("KE", -3, 1), naSala(1.4, 0.866), [H("VI", 1, 0), H("BA", 1, 2)], naSala(0.9, 0.6));
+const abre = (c: Pt, a: number, R: number): Pt[] => [c, ...Array.from({ length: 31 }, (_, i) => { const x = a + (i / 30 - 0.5) * Math.PI / 4; return em(c, x, ateParede(c, x, R, PAREDES)); })];
 /** `t`: o instante pedido, para quem anda durante a cena; `null` ao tocar. */
 const CENAS: Record<string, (t: number | null) => Cena> = {
+  explosiva: () => dois("explosiva"), criogenica: () => tres("criogenica"), acido: () => tres("acido"), choque: () => tres("choque"), luz: () => dois("luz"), irritante: () => dois("irritante"), pem: () => tres("pem"), remota: () => dois("carga"),
+  fumaca: () => explode("fumaca", 5, H("KE", -3, 0), naSala(2.2, 0), [H("VI", 2, -1), H("BA", 3, 1)], naSala(1.7, -0.155)),
+  explodeMina: () => explode("mina", 2, H("KE", -3, 0), naSala(0.3, 0), [p("VI", 21.6, 6.055)], naSala(0.3, 0.2)),
+  mina: () => ({ gente: [H("KE", -3, 0)], c: naSala(0.3, 0.2), magia: instalado({ tipo: "mina", centro: naSala(0.3, 0), raio: 2, paredes: PAREDES, oculta: false }), fim: 3, T: 4 }),
+  minaOculta: () => ({ gente: [H("KE", -3, 0)], c: naSala(0.3, 0.2), magia: instalado({ tipo: "mina", centro: naSala(0.3, 0), raio: 2, paredes: PAREDES, oculta: true }), fim: 3, T: 4 }),
+  carga: () => ({ gente: [H("KE", -3, 0)], c: naSala(0.3, 0.2), magia: instalado({ tipo: "carga", centro: naSala(0.3, 0), raio: 2, paredes: PAREDES, oculta: false }), fim: 3, T: 4 }),
+  clarao: () => { const ke = p("KE", 19, 6.921), vi = p("VI", 21.5, 6.055), ba = p("BA", 21, 5.189), a = (rumoDe(ke.em, vi.em) + rumoDe(ke.em, ba.em)) / 2; return { gente: [ke, vi, ba], c: naSala(0.9, 0.2), magia: claraoDifuso({ de: ke, centro: ke.em, rumo: a, alcance: 4, area: abre(ke.em, a, 4), alvos: [vi, ba].map((quem) => ({ quem, leva: true })) }), T: 1.5 }; },
+  ampla: () => { const ke = H("KE", -2, 0), vi = H("VI", 1, 0); return { gente: [ke, vi], c: naSala(0, 0.2), magia: ondaAmpla({ de: ke, centro: ke.em, rumo: 0, alcance: 4, area: abre(ke.em, 0, 4), alvos: [{ quem: vi, leva: true, ate: null }] }), T: 1.5 }; },
+  amplaEmpurra: () => { const ke = H("KE", -2, 0), vi = H("VI", 1, 0); return { gente: [ke, vi], c: naSala(1, 0.2), magia: ondaAmpla({ de: ke, centro: ke.em, rumo: 0, alcance: 4, area: abre(ke.em, 0, 4), alvos: [{ quem: vi, leva: true, ate: [vi.em[0] + 3, vi.em[1]] }] }), T: 1.5 }; },
+  campo: () => { const ke = H("KE", -2, 0); return { gente: [ke, H("VI", 1, 0)], c: naSala(0, 0.2), magia: campoCongelado({ centro: ke.em, rumo: 0, alcance: 4, area: abre(ke.em, 0, 4) }), fim: 2.6, T: 3.2 }; },
+  marDeFogo: () => ({ gente: [H("KE", -2, 0), H("VI", 1, 0)], c: naSala(0, 0.2), magia: marDeFogo({ centro: naSala(1, 0), raio: 1, paredes: PAREDES }), fim: 2.6, T: 3.2 }),
+  arpao: () => { const de = H("KE", -2, 0), alvo = H("VI", 2, 0); return { gente: [de, alvo], c: naSala(0, 0.2), magia: arpao({ de, alvo, ponto: null }), fim: 2.6, T: 3.2 }; },
+  puxar: () => { const de = H("KE", -2, 0), alvo = H("VI", 2, 0); return { gente: [de, alvo], c: naSala(0, 0.2), magia: puxar({ de, alvo, ate: naSala(0, 0) }), T: 1.2 }; },
+  fixacao: () => { const de = p("KE", 17, 6.921), alvo = p("VI", 18.5, 9.519), dy = 10.47 - alvo.em[1]; return { gente: [de, alvo], c: [19, 8.35], magia: fixacao({ de, alvo, parede: [alvo.em[0] + dy / Math.sqrt(3), 10.47] }), fim: 2.6, T: 3.2 }; },
   fantasma: () => { const ke = p("KE", 18.2, 12.5), ba = p("BA", 23.6, 12.4); return { gente: [p("MV", 17, 13.6), g(p("CA", 25.5, 13.4), 180), ke, g(ba, 180)], c: [21.6, 12.5], magia: fantasma({ de: ke, alvo: ba }), T: 6.5 }; },
   hesitacao: () => { const ke = p("KE", 18.4, 11.6), ve = p("VE", 21.9, 12.9), ba = p("BA", 26, 12.35); return { gente: [g(ke, graus(ke.em, ba.em)), g(ve, graus(ve.em, ba.em)), g(p("CA", 28.5, 11.35), 176), g(ba, graus(ba.em, ve.em))], c: [23, 12.5], magia: hesitacao({ de: ke, alvo: ba }), T: 7 }; },
   tunel: (t) => {

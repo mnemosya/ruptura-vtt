@@ -225,7 +225,7 @@ export function montarCena(cena: CenaDeAtaque, { rt = RT, ateAParede = (_: PM, p
   // Antes do golpe: a arma se arma, o braço vai, a mira aparece, e quem não foi atingido já reage.
   const antes = mao ? mao.inicio : voo?.arremesso ? -BRACO : voo?.prepara ? -voo.prepara : fogo?.mira ? -0.42 : 0, inicio = propria(arma) ? Math.min(0, ...linhas.flatMap(({ fim, tiros: [h] }) => [h.t0 + antes, ...(fim === "acerta" ? [] : [h.t1 - ANTECIPA])])) : 0;
   const sobra = (l: LinhaMontada) => fogo ? 1 : voo?.sobra ? (l.fim === "acerta" ? voo.sobra : voo.rastro ?? 0.7) : l.fim === "acerta" || l.fim === "cobre" ? voo?.crava ?? (l.fim === "acerta" ? mao?.sobra : 0) ?? 0 : 0;
-  const limpo = Math.max(assenta, ...criticos.map((c) => c.t + someEm(c)), ...linhas.flatMap((l) => l.tiros.map((h) => h.t0 + sobra(l))));
+  const limpo = Math.max(assenta, ...criticos.map((c) => c.t + someEm(c)), ...linhas.flatMap((l) => l.tiros.map((h) => Math.max(h.t0 + sobra(l), voo?.resta && l.fim === "acerta" ? h.t1 + voo.resta : 0))));
   const fim = Math.max(limpo, ...linhas.filter((l) => l.rotulo).map((l) => l.tiros[0].t1 + ETIQUETA_FICA + ETIQUETA_SOME));
   const quieto = criticos.length ? criticos[0].t + quietoEm(criticos[0]) : fogo || mao ? (cheio ? (fogo ?? mao)!.quieto : primeiro + 0.05) : voo && !rajada ? primeiro + (cheio ? voo.quieto : 0.05) : golpe ? 0.12 : Math.max(0.16, primeiro + 0.055);
   return { cena, arma, rt, rajada, linhas, inicio, assenta, limpo, fim, quieto, paradas: [...new Set(criticos.map((c) => c.t))].sort((a, b) => a - b).map((em) => ({ em, dura: PARADA })) };
@@ -283,7 +283,7 @@ function reacao({ arma, rajada }: CenaMontada, l: LinhaMontada, s: number): [num
   const { fim, lado, tiros, arco, bote } = l, { t0, t1 } = tiros[0], z = s - t1, ultimo = tiros[tiros.length - 1].t1, ini = propria(arma) ? t1 - ANTECIPA : Math.max(t0, t1 - ANTECIPA), q = s - ini, fogo = fogoDe(arma);
   if (fim === "acerta") {
     if (noCaminhoDe(arma)?.parado) return [0, 0];
-    const forca = fogo ? 0.82 * fogo.forca * (rajada && !fogo.rajada ? NA_RAJADA.empurra : 1) : rajada ? 0.5 : 0.82 * (naMaoDe(arma)?.forca ?? 1);
+    const forca = fogo ? 0.82 * fogo.forca * (rajada && !fogo.rajada ? NA_RAJADA.empurra : 1) : rajada ? 0.5 : 0.82 * (naMaoDe(arma)?.forca ?? noCaminhoDe(arma)?.forca ?? 1);
     return [pancadas(arma, l).reduce((d, t) => d + tranco(l) * forca * mola(s - t, 3.1, 9.5), 0), 0];
   }
   if (q <= 0) return [0, 0];

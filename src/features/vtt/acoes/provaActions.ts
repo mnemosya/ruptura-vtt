@@ -9,6 +9,7 @@
 
 import "server-only";
 import { valeEm } from "../combate/efeitos";
+import { FIXACAO } from "../combate/arsenalNoMapa";
 import { ENLACE, HESITACAO, PACOTE } from "../combate/magias";
 import { type Chave, chavesDaResposta, chavesDoTeste, daMagia, parcelasDasChaves } from "../combate/noAtaque";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
@@ -149,7 +150,7 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
     const antes = g.antes.participantes.find((p) => p.id === eu.id), depois = g.depois.participantes.find((p) => p.id === eu.id), ciclo = cicloUsado(g.antes, g.depois, eu.id);
     const prova: Prova = {
       id: crypto.randomUUID(), passo: 0, sceneId, rodada: g.depois.rodada, acao, de: lutadorDe(eu), para: alvo ? lutadorDe(alvo) : null, nome: acao === "pericia" ? nomePericia(pericia) : def.nome,
-      dado: pedido.dado, parcelas, total: pedido.dado + somar(parcelas), cd: null, rivais: contra.map(rivalDe), item: null, caminho, muda: NA_CENA,
+      dado: pedido.dado, parcelas, total: pedido.dado + somar(parcelas), cd: acao === "escapar" && !contra.length && valeEm(trilha.efeitos, eu.id, FIXACAO) ? 10 : null, rivais: contra.map(rivalDe), item: null, caminho, muda: NA_CENA,
       custo: { pa: (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !!antes && !antes.aberto && !!depois?.aberto, mov: antes?.mov ?? null },
       liberada: false, dados: [], fim: null, cancelada: false, desfeita: false, ...(ciclo ? { ciclo } : {}),
     };
@@ -258,10 +259,11 @@ export async function liberarProvaAction(p: { campaignId: string; id: string; cd
     if (!u) return nao(FORA);
     const fase = faseDaProva(u.p);
     if (fase !== "liberar" && fase !== "cd") return nao(FORA);
-    if (pedeCd(u.p) && !cdValida(p.cd)) return nao("Escolha a CD.");
+    const cd = pedeCd(u.p) ? p.cd ?? u.p.cd : u.p.cd;
+    if (pedeCd(u.p) && !cdValida(cd)) return nao("Escolha a CD.");
     const armas = u.p.acao === "desarmar" ? await armasNaMao(await fichaDe(campaignId, u.p.para!.characterId), estadoDe(await trilhaDaCena(u.p.sceneId), u.p.para!.tokenId).caidas) : [];
     const muda: Muda = p.muda && ["cena", "mais", "menos"].includes(p.muda.tipo) ? { tipo: p.muda.tipo, quem: typeof p.muda.quem === "string" ? p.muda.quem : null } : NA_CENA;
-    const nova: Prova = { ...limpa(u.p), passo: u.p.passo + 1, liberada: true, cd: pedeCd(u.p) ? p.cd! : null, muda, item: armas.find((a) => a.id === p.itemId) ?? armas[0] ?? null };
+    const nova: Prova = { ...limpa(u.p), passo: u.p.passo + 1, liberada: true, cd, muda, item: armas.find((a) => a.id === p.itemId) ?? armas[0] ?? null };
     if (faseDaProva(nova) === "aplicar") return await aplicar(campaignId, v.quem, u.visibility, nova);
     return { ok: true, dados: await escrever(campaignId, v.quem, u.visibility, nova) };
   } catch (e) {
@@ -320,6 +322,9 @@ async function aplicar(campaignId: string, q: Quem, visibility: Visibilidade, p:
     }
   }
   if (ok && p.acao === "escapar") { await cond(de, "agarrado", false); await cond(de, "imobilizado", false); }
+  // Soltou-se da parede: a flecha não o prende mais.
+  const cravada = ok && p.acao === "escapar" ? valeEm((await trilhaDaCena(p.sceneId))?.efeitos ?? [], de.tokenId, FIXACAO) : null;
+  if (cravada) voltas.push({ tokenId: de.tokenId, efeitos: { cena: p.sceneId, lista: [cravada] } });
   if (!ok && p.acao === "saltar") await cond(de, "caido", true);
 
   // Resistir com folga: +1 no próximo teste de Corpo, até o fim do próximo turno.
@@ -341,7 +346,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: Visibilidade, p:
     }
     if (p.acao === "desarmar") return p.item ? mudarEstado(e, contra!, { caidas: [...new Set([...estadoDe(e, contra!).caidas, p.item.id])] }) : e;
     if (p.acao === "escapar") {
-      const x = mudarEstado(e, de.tokenId, { marcas: meu.marcas.filter((y) => y.onde !== "escapar") });
+      const s = cravada ? aplicarComando(e, { t: "tirarEfeito", efeitoId: cravada.id }) : e, x = mudarEstado(s, de.tokenId, { marcas: meu.marcas.filter((y) => y.onde !== "escapar") });
       return contra ? mudarEstado(x, contra, { agarra: null }) : x;
     }
     const mais = p.muda.tipo === "mais", quem = p.muda.quem;

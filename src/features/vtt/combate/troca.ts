@@ -21,7 +21,7 @@ export interface Parcela { nome: string; valor: number }
 /** O slug de quem ataca sem arma. */
 export const DESARMADO = "desarmado";
 /** A arma do catálogo que golpeou ou aparou: é ela que escolhe a cena no mapa. */
-export interface ArmaUsada { slug: string; /** A categoria no catálogo. */ subtipo: string | null; /** Só nas armas com mais de um. */ modo: string | null; propriedades: string[] }
+export interface ArmaUsada { slug: string; /** A categoria no catálogo. */ subtipo: string | null; /** Só nas armas com mais de um. */ modo: string | null; propriedades: string[]; /** A flecha ou o virote do disparo. */ flecha?: string }
 
 /** Quem não se defende é atingido com a margem contra 9, nunca abaixo de 0. */
 const SEM_DEFESA = 9;
@@ -281,7 +281,7 @@ function lutador(v: unknown): Lutador | null {
 const tipoDeDefesa = (v: unknown): TipoDeDefesa | null => (v === "esquivar" || v === "bloquear" || v === "aparar" ? v : null);
 const armaUsadaDe = (v: unknown): ArmaUsada | null => {
   const p = (v ?? {}) as P, slug = txt(p, "slug");
-  return slug ? { slug, subtipo: txt(p, "subtipo"), modo: txt(p, "modo"), propriedades: Array.isArray(p.propriedades) ? p.propriedades.filter((x): x is string => typeof x === "string") : [] } : null;
+  return slug ? { slug, subtipo: txt(p, "subtipo"), modo: txt(p, "modo"), propriedades: Array.isArray(p.propriedades) ? p.propriedades.filter((x): x is string => typeof x === "string") : [], ...(txt(p, "flecha") ? { flecha: txt(p, "flecha")! } : {}) } : null;
 };
 export const opcoesDeJson = (v: unknown): OpcaoDeDefesa[] => (Array.isArray(v) ? v : []).flatMap((x) => {
   const o = (x ?? {}) as P, tipo = tipoDeDefesa(o.tipo), arma = armaUsadaDe(o.arma);

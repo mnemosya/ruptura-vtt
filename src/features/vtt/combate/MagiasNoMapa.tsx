@@ -3,12 +3,13 @@
 /** O que as magias deixam à vista: áreas, marcadores, dispositivos achados e o símbolo ao lado de quem recebe. */
 
 import { type ReactNode, useRef } from "react";
-import { Camera, CircleX, Hand, Hexagon, Lightbulb, LockKeyhole, Minus, Monitor, Plus, Zap, type LucideIcon } from "lucide-react";
+import { Bomb, Camera, CircleX, Eye, Hand, Hexagon, Lightbulb, LockKeyhole, Minus, Monitor, Plus, Zap, type LucideIcon } from "lucide-react";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { formatarMetros } from "../dominio/paredes";
 import { deMetros, emMetros, metrosEntre } from "./area";
 import { usePresos } from "./animacao/ateOImpacto";
 import type { Arsenal, Opcao } from "./arsenal";
+import { ARPAO_NO_PONTO, CARGA_REMOTA, ESCONDIDA, MINA, VERTENTE_DO_ARSENAL, ehInstalado } from "./arsenalNoMapa";
 import { type Bolso, Linha, Moldura, conta } from "./CartaoDeAcao";
 import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, contorno, duracaoDe, ehBarreira, lugarAgora, noMapa, nomeDoEfeito } from "./efeitos";
 import { segmentos } from "./Colapso";
@@ -110,20 +111,23 @@ export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, na
 const SEM_BOLSO: Bolso = { saldo: 99, livre: true };
 
 /** O cartão de um marcador: quanto dura, a Durabilidade e como acaba. */
-export function CartaoDoEfeito({ ancora, e, rodada, narrador, meu, perto, onPd, onAtivar, onEncerrar, onFechar }: {
-  ancora: P; e: Efeito; rodada: number; narrador: boolean; meu: boolean; /** Quem está perto o bastante para ter pisado. */ perto: { id: string; nome: string }[];
+export function CartaoDoEfeito({ ancora, e, rodada, narrador, meu, perto, bolso = SEM_BOLSO, onPd, onAtivar, onDetonar, onMostrar, onEncerrar, onFechar }: {
+  /** Carga remota e mina. */ onDetonar?: () => void; /** Está escondida: passa a aparecer para todos. */ onMostrar?: () => void; bolso?: Bolso; ancora: P; e: Efeito; rodada: number; narrador: boolean; meu: boolean; /** Quem está perto o bastante para ter pisado. */ perto: { id: string; nome: string }[];
   onPd: (pd: number) => void; onAtivar: (tokenId: string) => void; onEncerrar: () => void; onFechar: () => void;
 }) {
-  const m = magiaDoCombate(e.magia)!, op = m.escolhas?.[e.escolha], manda = narrador || meu;
-  const sub = [e.magia === BARREIRA ? (e.lugar?.forma === "domo" ? "Domo" : "Parede") : e.feito ? "" : op?.nome, e.alvo, e.feito ? "" : duracaoDe(e, rodada)].filter(Boolean).join(" · ");
+  const m = magiaDoCombate(e.magia)!, objeto = ehInstalado(e.magia), op = objeto ? undefined : m.escolhas?.[e.escolha], manda = narrador || meu, doArsenal = m.vertente === VERTENTE_DO_ARSENAL;
+  const sub = [objeto && e.escolha === ESCONDIDA ? "Escondida" : "", e.magia === BARREIRA ? (e.lugar?.forma === "domo" ? "Domo" : "Parede") : e.feito ? "" : op?.nome, e.alvo, e.feito ? "" : duracaoDe(e, rodada)].filter(Boolean).join(" · ");
   const texto = e.feito ? "" : e.magia === BARREIRA ? "Bloqueia passagem e linha de efeito. Dá cobertura a quem está atrás." : textoDe(op?.texto ?? m.resumo ?? m.efeito, e.escolha, { nivel: e.vertente });
   const linhas = [
     ...(narrador && !e.feito && m.pisar?.[e.escolha] ? perto.map((t) => <Linha key={t.id} icone={<IconeDaMagia magia={e.magia} tam={18} traco={1.7} />} nome={`${t.nome} ativou`} sub={`Testa ${m.pisar![e.escolha]}`} pa={null} onClick={() => onAtivar(t.id)} />) : []),
     ...(manda && e.magia === "sinaptica_gatilho" ? [<Linha key="g" icone={<Zap size={18} strokeWidth={1.7} />} nome="A condição aconteceu" sub="O dispositivo executa a função" pa={null} onClick={onEncerrar} />] : []),
-    ...(manda ? [<Linha key="x" icone={<CircleX size={18} strokeWidth={1.7} />} nome={e.feito ? "Tirar do mapa" : "Encerrar a magia"} pa={null} onClick={onEncerrar} />] : []),
+    ...(narrador && m.arde ? perto.map((t) => <Linha key={t.id} icone={<IconeDaMagia magia={e.magia} tam={18} traco={1.7} />} nome={`${t.nome} está no fogo`} sub={`Sofre ${m.golpe!.dado} ${m.golpe!.tipo}`} pa={null} onClick={() => onAtivar(t.id)} />) : []),
+    ...(manda && onDetonar && (e.magia === CARGA_REMOTA || narrador) ? [<Linha key="d" icone={<Bomb size={18} strokeWidth={1.7} />} nome="Detonar" sub={m.escolhas ? "2 m em volta" : undefined} {...(e.magia === MINA ? { pa: null } : conta(bolso, 1))} onClick={onDetonar} />] : []),
+    ...(manda && onMostrar ? [<Linha key="v" icone={<Eye size={18} strokeWidth={1.7} />} nome="Mostrar a todos" pa={null} onClick={onMostrar} />] : []),
+    ...(manda ? [<Linha key="x" icone={<CircleX size={18} strokeWidth={1.7} />} nome={e.magia === ARPAO_NO_PONTO ? "Soltar o filamento" : e.feito || doArsenal ? "Tirar do mapa" : "Encerrar a magia"} pa={null} onClick={onEncerrar} />] : []),
   ];
   return (
-    <Moldura ancora={ancora} folga={20} abaixo tipo="vc" titulo={tituloDe(e)} sub={sub || undefined} refazer={String(linhas.length)} onFechar={onFechar}>
+    <Moldura ancora={ancora} folga={20} abaixo tipo="vc" titulo={doArsenal ? m.nome : tituloDe(e)} sub={sub || undefined} refazer={String(linhas.length)} onFechar={onFechar}>
       {texto && <p className="ntc">{texto.replace(/([^.])$/, "$1.")}</p>}
       {e.pd !== null && manda && (
         <div className="ajm pdm"><span>Durabilidade</span><span className="stp">

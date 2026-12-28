@@ -37,7 +37,8 @@ import { addLog } from "@/lib/table/storage";
 import { lerTrilhaDaCenaAtiva } from "@/lib/vtt/sceneStorage";
 import { comCondicao, condicao, mudarFichaDoToken, nomeDaCondicao } from "../../acoes/corpoServidor";
 import { concluirCritico, resumoDosTestes, testesDoCritico, voltarCondicoes } from "../../acoes/criticoServidor";
-import { voltarTestesDoCritico } from "../../acoes/conjuracaoActions";
+import { voltarDoTiro, voltarTestesDoCritico } from "../../acoes/conjuracaoActions";
+import { depoisDoTiro } from "../../acoes/tiroServidor";
 import { gravar } from "../../acoes/combateServidor";
 import { trilhaDaCena } from "../../acoes/trocaServidor";
 import { condicoesDe, propriedadesDoCritico, type Critico } from "../../combate/criticos";
@@ -222,6 +223,7 @@ export async function aplicarDanoDoAtaqueAction(params: {
           ...(blindagem ? { blindagem: { cena, efeito: blindagem.efeito, depois: blindagem.efeito.pd! - blindagem.segurou } } : {}) },
       }).catch(() => null);
       if (critico) await concluirCritico(params.campaignId, p, critico, testes, entrada.visibility);
+      await depoisDoTiro(params.campaignId, p, danoFinal, entrada.visibility);
       return { ok: true, dados: {
         aplicadoAgora: true, pvAntes: resultado.before, pvDepois: resultado.after, alvoNome: alvo.name, mitigado,
       } };
@@ -276,6 +278,7 @@ export async function avancarDanoAction(params: { campaignId: string; logId: str
       await addLog({ campaignId: params.campaignId, characterId, type: "attack_damage_applied", visibility: entrada.visibility,
         payload: { ...p, workflowId, ataqueLogId: entrada.id, danoAplicado: true, ...(golpe ? { critico: golpe.critico, ...(golpe.massivo ? { massivo: golpe.massivo } : {}) } : {}) } });
       if (golpe) await concluirCritico(params.campaignId, p, golpe.critico, golpe.testes, entrada.visibility);
+      await depoisDoTiro(params.campaignId, p, Number(p.dano) || 0, entrada.visibility);
       if (Number(p.dano) > 0) await lembrarQuemFeriu(params.campaignId, p);
     }
     return { ok: true };
@@ -345,7 +348,10 @@ export async function desfazerDanoAction(params: { campaignId: string; workflowI
 
     // O que veio depois do dano volta primeiro: os testes do sucesso crítico.
     const doGolpe = aplicado.payload as Record<string, unknown>;
-    if (params.sentido === "desfazer") await voltarTestesDoCritico(params.campaignId, doGolpe.critico);
+    if (params.sentido === "desfazer") {
+      if (doGolpe.doTiro && typeof doGolpe.sceneId === "string") await voltarDoTiro(params.campaignId, doGolpe.sceneId, params.workflowId, null);
+      await voltarTestesDoCritico(params.campaignId, doGolpe.critico);
+    }
     const alvo = await getCharacter(guardado.alvoCharacterId);
     if (!alvo || alvo.campaign_id !== params.campaignId) return { ok: false, erro: "O personagem alvo está indisponível nesta campanha." };
     const { data: gravado, error: erroGravar } = await client.from("characters")

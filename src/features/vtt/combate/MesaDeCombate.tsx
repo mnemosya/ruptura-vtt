@@ -17,7 +17,8 @@ import type { CaminhoPlanejado } from "./caminho";
 import { BarraDoTurno } from "./BarraDoTurno";
 import { CartaoDeRecursos, useRecursosDoToken } from "./CartaoDeRecursos";
 import { metrosEntre, adiante, deMetros } from "./area";
-import { type Arsenal, type Catalogos, type Opcao, atalhosDaBarra, daMateria, esferasSuspensas, montarArsenal, porNoAtalho } from "./arsenal";
+import { type Arsenal, type Catalogos, type Opcao, atalhosDaBarra, comMira, doArsenalNoMapa, daMateria, esferasSuspensas, montarArsenal, porNoAtalho } from "./arsenal";
+import { ANCORAR, ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, CARGA_REMOTA, ESCONDIDA, PUXAR, VERTENTE_DO_ARSENAL, type Rastro, doTiroDe, ehInstalado } from "./arsenalNoMapa";
 import type { Leitura } from "./JanelaDaDescricao";
 import { AbasDasFaixas } from "./AbasDasFaixas";
 import { type Lutador, type ReacaoNaAcao, esquivouComFolga, oQueFaltaNaTroca, teveDano, usaSistema } from "./troca";
@@ -30,14 +31,14 @@ import { ABSORVER, ARRANQUE, CONTRAVETOR, DEFLETIR, ESCUDO_INSTINTIVO, EMBALO, E
 import { CartaoDoDispositivo, CartaoDoEfeito, MagiasNoMapa, type Marcado, pertoDe } from "./MagiasNoMapa";
 import { d4DosSurtos, surtosDoPreparo } from "./SurtosDaMagia";
 import { impactoNaMagia, pontosDos } from "./surtos";
-import { type Preparo, PASSO_DO_GIRO, destinoDoEmpurrao, gira, limiteDaMira, mirar, ondeMirar, pararNaParede, preparoInicial, semMira } from "./mira";
+import { type Preparo, PASSO_DO_GIRO, areaDaMagia, coneDaMagia, destinoDoEmpurrao, gira, limiteDaMira, mirar, ondeMirar, pararNaParede, preparoInicial, quedasDoArremesso, semMira } from "./mira";
 import { ARSENAL, CAMA, GIRO, RICOCHETE, cargaDe, chavesDoTeste } from "./noAtaque";
 import { cruzaGiro, pelaSuperficie, superficies } from "./quique";
 import { type PedidoDaMagia, useConjuracao } from "./useConjuracao";
 import { envenenarAction } from "../acoes/conjuracaoActions";
 import { grausDaDirecao } from "../dominio/direcao";
 import type { EstadoPorta } from "../dominio/paredes";
-import { type PortaNoMapa, type Segmento, paraMundo, seVe } from "../dominio/visao";
+import { type PortaNoMapa, type Segmento, paraAxial, paraMundo, seVe } from "../dominio/visao";
 import { type AcoesDoCartao, CartaoDoAliado, CartaoDoAlvo, CartaoDoChao, CartaoDoPersonagem } from "./CartaoDeAcao";
 import { CartaoDaMagia, resumoDaMira } from "./CartaoDaMagia";
 import { FaixaDaProva } from "./FaixaDaProva";
@@ -71,6 +72,14 @@ interface Movimento { forma: FormaDeMover; caminho: CaminhoPlanejado | null; /**
 /** Uma magia sendo preparada: primeiro na faixa, mirando; depois no cartão. */
 interface Feitico { o: Opcao; x: Preparo; centro: PontoAxial | null; rumo: PontoAxial | null; /** Quanto a parede ou o cone já girou, em graus. */ giro: number; /** A mira está completa: o cartão abre. */ pronto: boolean; /** Transposição: a origem já foi escolhida. */ cliques: number; /** Quando começou a preparar. */ em: number; disp: Dispositivo | null; porta: { id: string; abrir: boolean } | null; /** Troca e Enlace: quem já foi escolhido. */ gente: string[] }
 const novoFeitico = (o: Opcao, x: Preparo, mais: Partial<Feitico> = {}): Feitico => ({ o, x, centro: null, rumo: null, giro: 0, pronto: semMira(o.magia!, x), cliques: 0, em: Date.now(), disp: null, porta: null, gente: [], ...mais });
+/** A parede ou o obstáculo ao lado de quem está em `c`: até 1 m do corpo. */
+function paredePerto(c: PontoAxial, segmentos: readonly Segmento[], objetos: readonly ObjetoDaCena[]): PontoAxial | null {
+  const o = paraMundo(c), pontos = segmentos.map((s) => {
+    const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, t = Math.max(0, Math.min(1, ((o.x - s.a.x) * dx + (o.y - s.a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return paraAxial({ x: s.a.x + dx * t, y: s.a.y + dy * t });
+  });
+  return [...pontos, ...objetos.flatMap((x) => x.pontos)].map((q) => ({ q, d: metrosEntre(c, q) })).filter((x) => x.d <= 1.5).sort((a, b) => a.d - b.d)[0]?.q ?? null;
+}
 /** Do ponteiro à porta que a Mão Invisível abre, em metros. */
 const PERTO_DA_PORTA = 1.5;
 
@@ -158,8 +167,15 @@ export function MesaDeCombate(p: {
     const de = daqui.current.lugarDe(id)?.centro, fim = de && pararNaParede(de, destino, max, daqui.current.segmentos), c = fim && fim.metros > 0 ? daqui.current.planejar(id, fim.ponto) : null;
     if (c) daqui.current.empurrar(id, c);
   };
+  /** De onde saiu quem o Arsenal moveu, para o Desfazer trazer de volta. */
+  const antesDoArsenal = useRef(new Map<string, { id: string; de: PontoAxial }>());
+  /** Quem está dentro de uma área, à vista desta tela. */
+  const dentroDe = (l: Parameters<typeof dentroDoLugar>[1]) => [...tokenPorId.keys()].filter((id) => { const c = centroDe(id); return !!c && dentroDoLugar(c, l); });
+  const explosaoEm = (c: PontoAxial) => { const lugar = areaDaMagia({}, c, "circulo", 2, daqui.current.segmentosDoAr); return { lugar, atingidos: dentroDe(lugar) }; };
   const conj = useConjuracao({
     campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, mesa: tela.mesa, meu: tela.meu, tokenPorId, lugarDe, onErro: p.onErro, onAviso, guardadas, naFrente,
+    explosaoEm, tirarEfeito: (id) => daqui.current.comandar({ t: "tirarEfeito", efeitoId: id }),
+    desvaler: (c) => { const x = antesDoArsenal.current.get(c.id); if (x) { antesDoArsenal.current.delete(c.id); pousar(x.id, x.de); } },
     dispositivosPerto: (c, raio) => dispositivos.filter((d) => pertoDe(d.c, c, raio)),
     valer: (c) => {
       if (!funcionou(c)) return;
@@ -168,12 +184,17 @@ export function MesaDeCombate(p: {
         return;
       }
       if (c.porta) daqui.current.usarPorta(c.porta.id, c.porta.abrir ? "aberta" : "fechada");
+      const m = magiaDoCombate(c.magia), move = m?.vertente !== VERTENTE_DO_ARSENAL ? null : c.magia === ANCORAR ? c.de.tokenId : c.para?.tokenId, antes = move && daqui.current.lugarDe(move)?.centro;
+      if (move && antes) antesDoArsenal.current.set(c.id, { id: move, de: antes });
+      if (c.magia === ANCORAR) { if (c.destino && c.metros) levar(c.de.tokenId, c.destino, c.metros); return; }
       const metros = c.fim?.metros ?? 0, de = daqui.current.lugarDe(c.de.tokenId)?.centro, alvo = c.para && daqui.current.lugarDe(c.para.tokenId)?.centro;
       if (!c.para || !metros || !alvo) return;
       if (c.destino) levar(c.para.tokenId, c.destino, metros);
-      else if (de) levar(c.para.tokenId, destinoDoEmpurrao(alvo, de, metros, c.escolha === 1), metros);
+      else if (de) levar(c.para.tokenId, destinoDoEmpurrao(alvo, de, metros, c.escolha === 1 || !!m?.puxa), metros);
     },
   });
+  /** O que está valendo na cena, com as minas e cargas que só esta pessoa conhece. */
+  const efeitosNaMesa = useMemo(() => (conj.escondidos.length ? [...trilha.efeitos, ...conj.escondidos] : trilha.efeitos), [trilha.efeitos, conj.escondidos]);
   /** De onde saiu quem foi empurrado, para poder voltar. */
   const antesDoEmpurrao = useRef(new Map<string, PontoAxial>());
   const prova = useProva({
@@ -285,7 +306,7 @@ export function MesaDeCombate(p: {
   }, [p, onAlvo]);
   const doOutroLado = (id: string) => { const t = p.tokenPorId.get(id); return !!t && !!emAcao && id !== emAcao.id && (t.lado === "pj") !== (emAcao.lado === "pj"); };
   /** Quem esta opção pode ter como alvo: magia de apoio serve em si e no próprio lado. */
-  const opcaoDe = (chave: string | null) => (chave ? arsenal?.magias.find((o) => o.chave === chave) ?? null : null);
+  const opcaoDe = (chave: string | null) => (chave && arsenal ? comMira(arsenal).find((o) => o.chave === chave) ?? null : null);
   const podeReceber = (chave: string | null, id: string) => {
     const m = opcaoDe(chave)?.magia;
     if (!m || m.ataque) return doOutroLado(id);
@@ -326,6 +347,12 @@ export function MesaDeCombate(p: {
     if (m.uso === "movimento") { fechar(); setArmado({ forma: "magia", caminho: null, magia: o }); return; }
     if (m.uso === "reacao" && m.slug !== CONTRAVETOR) { fechar(); onAviso(`${m.nome} aparece na faixa ${m.slug === HESITACAO || m.slug === PACOTE ? "da ação" : "do ataque"}`); return; }
     const novo = novoFeitico(o, { ...preparoInicial(m, m.naVertente), ...(disp && m.onde === "sonda" ? { escolha: 1 } : {}) }, { ...(disp ? { centro: disp.c, disp, pronto: true } : {}), gente: m.onde === "gente" ? [emAcao!.id] : [] });
+    if (doArsenalNoMapa(o)) {
+      // Clicado no cartão de alguém: a mira já vai para essa pessoa.
+      const x: Preparo = { ...novo.x, arma: o.opcaoId, escolha: ehInstalado(m.slug) && emAcao!.lado === "pn" ? ESCONDIDA : 0 }, c = alvoId ? centroDe(alvoId) : null, eu = centroDe(emAcao!.id), l = c && eu && !ehInstalado(m.slug) ? mirar(m, x, eu, c, null, 0, [], segmentos, p.segmentosDoAr) : null;
+      fechar(); setFeitico({ ...novo, x, ...(l && !l.fora ? { centro: c, pronto: true } : {}) });
+      return;
+    }
     if (m.uso !== "alvo" && m.uso !== "apoio") { fechar(); setFeitico(novo); return; }
     if (alvoId && podeReceber(o.chave, alvoId)) { setArma(o.chave); if (alvo?.tokenId !== alvoId) abrirNoToken(alvoId); return; }
     // Aberto no próprio token, uma magia contra os outros ainda espera o alvo.
@@ -360,13 +387,36 @@ export function MesaDeCombate(p: {
   // ── Conjurar ──────────────────────────────────────────────────────
   const conjurar = (o: Opcao, x: Preparo, forca: number, mais: Partial<PedidoDaMagia> = {}, surtos = surtosDoPreparo(o.magia!, x, livre)) => conj.conjurar({
     ...(pontosDos(surtos).length ? { surtos, d4DosSurtos: d4DosSurtos(personagem, surtos), impacto: surtos.impacto ? impactoNaMagia(o.magia!, x.escolha, x.noObjeto, personagem) : null } : {}),
-    deTokenId: emAcao!.id, magia: o.magia!.slug, escolha: x.escolha, nivel: x.nivel, esferas: o.magia!.slug === ESFERAS ? x.esferas : null, arma: x.arma, quantidade: x.quantidade, quem: x.quem, emVolta: x.emVolta, emObjeto: x.noObjeto && o.magia!.slug !== ESFERAS, protegido: x.protegido, ...(x.carga ? { carga: true } : {}), ...mais,
+    deTokenId: emAcao!.id, magia: o.magia!.slug, escolha: x.escolha, nivel: x.nivel, esferas: o.magia!.slug === ESFERAS ? x.esferas : null, arma: x.arma, quantidade: x.quantidade, quem: x.quem, emVolta: x.emVolta, emObjeto: x.noObjeto && o.magia!.slug !== ESFERAS, protegido: x.protegido, ...(x.carga ? { carga: true } : {}), ...(x.ajuste ? { ajuste: x.ajuste } : {}), ...mais,
   }, forca);
   const orbe = emAcao ? valeEm(trilha.efeitos, emAcao.id, ESFERAS) : null;
 
   const aliados = !emAcao ? [] : [...p.tokenPorId.values()].flatMap((t) => { const l = !doOutroLado(t.id) ? p.lugarDe(t.id) : null; return l && p.metrosAte(emAcao.id, l.centro) <= 10 ? [{ id: t.id, nome: t.nome }] : []; }).sort((a, b) => Number(b.id === emAcao.id) - Number(a.id === emAcao.id));
   const recursosDele = personagem?.recursos_atuais;
+  /** O que o disparo faz em volta do alvo. Só com um alvo: a Rajada dividida não tem um impacto só. */
+  const rastroDe = (pedido: Omit<PedidoDaTela, "atacanteTokenId">): Rastro | null => {
+    const o = pedido.alvos.length === 1 && pedido.armaInstanceId ? arsenal?.armas.find((x) => x.golpe?.armaInstanceId === pedido.armaInstanceId && (!pedido.modo || x.golpe.modo === pedido.modo)) : null, faz = o ? doTiroDe(o.itemSlug, o.golpe!.flecha ?? null) : {};
+    const a = emAcao && centroDe(emAcao.id), id = pedido.alvos[0]?.tokenId, b = id ? centroDe(id) : null;
+    if (!Object.keys(faz).length || !a || !b) return null;
+    const lugar = !faz.fica ? null : faz.fica === CAMPO_CONGELADO ? coneDaMagia(a, b, 4, p.segmentosDoAr) : areaDaMagia({}, b, "circulo", 1, p.segmentosDoAr);
+    const perto = !faz.emVolta ? [] : [...tokenPorId.keys()].filter((x) => { const c = x !== id ? centroDe(x) : null; return !!c && metrosEntre(b, c) <= faz.emVolta!.raio + 0.3 && seVe(paraMundo(b), paraMundo(c), segmentos); });
+    return { lugar, perto, parede: faz.flecha === "fixacao" ? paredePerto(b, segmentos, p.objetos) : null };
+  };
+  /** O filamento e a carga de quem age: usar daqui não pede mira. */
+  const semMirar = (magia: string, quem: string, mais: Partial<PedidoDaMagia> = {}) => { fechar(); void conj.conjurar({ deTokenId: emAcao!.id, magia, escolha: 0, nivel: 1, quem, ...mais }, 0.4); };
+  const deixou: AcoesDoCartao["noMapa"] = !emAcao ? [] : efeitosNaMesa.filter((e) => e.de === emAcao.id).flatMap((e): AcoesDoCartao["noMapa"][number][] => {
+    const eu = centroDe(emAcao.id), c = e.em ? centroDe(e.em) : e.lugar?.c ?? null, nome = e.em ? p.tokenPorId.get(e.em)?.nome ?? "alvo" : "o ponto";
+    if (e.magia === CARGA_REMOTA && c) return [{ chave: `${e.id}:detonar`, magia: e.magia, nome: "Detonar a carga", sub: eu ? `A ${Math.round(metrosEntre(eu, c))} m` : undefined, pa: 1, usar: () => { fechar(); void conj.detonar(e.id, explosaoEm(c)); } }];
+    if ((e.magia !== ARPAO && e.magia !== ARPAO_NO_PONTO) || !c || !eu) return [];
+    const metros = Math.min(3, Math.max(0, Math.round(metrosEntre(eu, c)) - (e.em ? 1 : 0)));
+    return [
+      ...(metros > 0 ? [{ chave: `${e.id}:ancorar`, magia: ANCORAR, nome: "Ancorar-se", sub: `${metros} m até ${nome}`, pa: 1, usar: () => semMirar(ANCORAR, e.id, { lugar: { c, forma: "ponto", tam: 0 }, metros }) }] : []),
+      ...(e.em ? [{ chave: `${e.id}:puxar`, magia: PUXAR, nome: `Puxar ${nome}`, sub: "Vigor contra Resistir", pa: 1, usar: () => semMirar(PUXAR, e.id, { paraTokenId: e.em }) }] : []),
+      { chave: `${e.id}:soltar`, magia: e.magia, nome: "Soltar o filamento", pa: null, usar: () => { fechar(); p.comandar({ t: "tirarEfeito", efeitoId: e.id }); } },
+    ];
+  });
   const acoes: AcoesDoCartao | null = emAcao && {
+    noMapa: deixou,
     ficha: personagem,
     aliados, emVoltaDe: (id) => { const c = p.lugarDe(id)?.centro; return [...p.tokenPorId.values()].flatMap((t) => { const l = t.id !== id && c ? p.lugarDe(t.id) : null; return l ? [{ id: t.id, nome: t.nome, d: metrosEntre(c!, l.centro) }] : []; }).sort((a, b) => a.d - b.d); }, temPara: { pv: recursosDele?.pv ?? 1, mana: (recursosDele?.mana ?? 0) + (recursosDele?.mana_temporaria ?? 0) },
     ocupada: tela.ocupada, trazido, onGuardar: (x) => setTrazido((t) => t && { ...t, x }), efeitos: emQuem(trilha.efeitos, emAcao.id), rodada: trilha.rodada,
@@ -402,10 +452,12 @@ export function MesaDeCombate(p: {
     onRepetir: (e) => { fechar(); void conj.repetir(e.id, emAcao.id); },
     arsenal, leitura,
     onUsar: usar,
-    onAtacar: (pedido, forca) => { fechar(); void tela.atacar({ ...pedido, atacanteTokenId: emAcao.id } satisfies PedidoDaTela, forca); },
+    onAtacar: (pedido, forca) => { fechar(); const rastro = rastroDe(pedido); void tela.atacar({ ...pedido, atacanteTokenId: emAcao.id, ...(rastro ? { rastro } : {}) } satisfies PedidoDaTela, forca); },
     onPreferir: p.narrador && emAcao.lado === "pn" ? (defesa) => p.comandar({ t: "preferida", id: emAcao.id, defesa }) : undefined,
     onRecarregar: (r) => { fechar(); p.pelaFicha((onde) => recarregarAction({ ...onde, tokenId: emAcao.id, armaId: r.id })); },
     onSacar: (i) => {
+      // O explosivo sai de onde está e é usado de uma vez, depois da mira.
+      if (i.opcao && i.faz === "usar" && doArsenalNoMapa(i.opcao)) { usarMagia(i.opcao); return; }
       fechar();
       // Do Acesso Rápido, sacar já vem no custo do uso.
       if (i.faz !== "usar" || i.pa > 1) p.pelaFicha((onde) => sacarAction({ ...onde, tokenId: emAcao.id, itemId: i.id, usar: i.faz === "usar" }));
@@ -634,16 +686,19 @@ export function MesaDeCombate(p: {
     if (feitico) setTrazido({ chave: feitico.o.chave, x: feitico.x });
     setComArma(null); setFeitico(null); setArma(chave || null); setApontado(null); abrirNoToken(id);
   };
-  const impedido = mirada?.fora ? "fora do alcance" : mirada?.ocupado ? "espaço ocupado" : null;
+  const impedido = noMapa?.o.semCarga ? "sem munição" : mirada?.fora ? "fora do alcance" : mirada?.ocupado ? "espaço ocupado" : null;
   const avisoDaMira = comArma !== null ? (apontado && longeDe(feitico?.o ?? null, feitico?.x, apontado) ? "fora do alcance" : "clique em quem vai receber") : !noMapa ? ""
     : onde === "dois" ? (!noMapa.gente.length ? "clique em dois alvos" : noMapa.gente.length < 2 ? `${nomes(noMapa.gente)} e mais um` : semCaminhoEntre(noMapa.gente) ? "não há caminho livre entre os dois" : nomes(noMapa.gente))
     : onde === "gente" ? (noMapa.gente.length < 2 ? "clique em quem vai participar" : nomes(noMapa.gente))
-    : impedido ?? (magiaNoMapa!.destino ? (noMapa.cliques ? "clique onde ele vai ser ouvido" : "clique onde o som nasce") : onde === "porta" ? "clique na porta ou no objeto" : onde === "dispositivo" ? "clique em um dispositivo" : "clique no mapa");
+    : impedido ?? (magiaNoMapa!.destino ? (noMapa.cliques ? "clique onde ele vai ser ouvido" : "clique onde o som nasce") : onde === "porta" ? "clique na porta ou no objeto" : onde === "dispositivo" ? "clique em um dispositivo" : (magiaNoMapa!.cone && magiaNoMapa!.deMim) || magiaNoMapa!.linha ? "clique para onde atirar" : magiaNoMapa!.arremesso ? "clique onde arremessar" : magiaNoMapa!.arsenal === "Instalar" ? "clique onde instalar" : "clique no mapa");
   const conjurarNoMapa = (x: Preparo, forca: number) => {
     if (!noMapa) return;
     const { o, disp, porta, gente } = noMapa;
+    const m = o.magia!, c = mirada?.lugar?.c;
     largarFeitico();
-    void conjurar(o, x, forca, { lugar: onde === "porta" && !porta ? null : mirada?.lugar ?? null, alvo: disp?.nome ?? null, porta, ...(naArea.length ? { atingidos: naArea } : {}), ...(escolheGente ? { juntos: gente } : {}) });
+    // Quem atira ou arremessa olha para onde mirou.
+    const cair = m.arremesso && c ? (direcao: number) => quedasDoArremesso(m, c, direcao, [...tokenPorId.keys()].flatMap((id) => { const q = centroDe(id); return q ? [{ id, c: q }] : []; }), segmentos, p.segmentosDoAr) : undefined;
+    void conjurar(o, x, forca, { ...(cair ? { cair } : {}), lugar: onde === "porta" && !porta ? null : mirada?.lugar ?? null, alvo: disp?.nome ?? null, porta, ...(naArea.length ? { atingidos: naArea } : {}), ...(escolheGente ? { juntos: gente } : {}) });
   };
 
   // ── Reações com magia, na faixa de outra pessoa ───────────────────
@@ -766,9 +821,9 @@ export function MesaDeCombate(p: {
   // ── O que as magias deixaram no mapa ──────────────────────────────
   const donoDoEfeito = (e: Efeito) => p.narrador || p.podeComandar(e.de);
   const vistos = trilha.efeitos.filter((e) => e.magia === "sinaptica_sonda" && donoDoEfeito(e)).flatMap((e) => e.dispositivos);
-  const efeitoMarcado = marcado?.efeitoId ? trilha.efeitos.find((e) => e.id === marcado.efeitoId) ?? null : null, dispMarcado = marcado?.dispositivoId ? vistos.find((d) => d.id === marcado.dispositivoId) ?? null : null;
+  const efeitoMarcado = marcado?.efeitoId ? efeitosNaMesa.find((e) => e.id === marcado.efeitoId) ?? null : null, dispMarcado = marcado?.dispositivoId ? vistos.find((d) => d.id === marcado.dispositivoId) ?? null : null;
   const pontoMarcado = efeitoMarcado?.lugar?.c ?? dispMarcado?.c ?? null, telaMarcada = pontoMarcado && p.naTela(pontoMarcado);
-  const desmarcar = useCallback(() => setMarcado(null), []);
+  const escondido = !!efeitoMarcado && conj.escondidos.some((e) => e.id === efeitoMarcado.id), desmarcar = useCallback(() => setMarcado(null), []);
   // Só o que começou depois do preparo passa na frente dele.
   const interrompe = !!feitico && (!!reaberta || (trocaAberta && troca!.em > feitico.em) || (magicaAberta && magicaAtual!.em > feitico.em) || (provaAberta && provaAtual!.em > feitico.em));
   const mostraPainel = !!feitico && !alvo && !!meuLutador && !interrompe, magiaDoPainel = feitico?.o.magia;
@@ -860,7 +915,7 @@ export function MesaDeCombate(p: {
       {quemSai && <MiraDoMovimento onApontar={(x, y) => setIndo(chegada(x, y)?.ponto ?? null)} onConfirmar={escolherChegada} onLargar={() => setIndo(null)} />}
       <div className="cbt cbt-frente" ref={palco}>
         <div className="cbt-sob">
-          <MagiasNoMapa efeitos={trilha.efeitos} desenhadas={desenhadas} dispositivos={vistos} donoDe={donoDoEfeito} ve={(id) => p.tokenPorId.has(id)} naTela={noPalco} lugarDe={p.lugarDe} nomesDos={[...p.tokenPorId.keys()]} sinaisDe={sinaisDe} quedaDe={quedaDe} rodada={trilha.rodada}
+          <MagiasNoMapa efeitos={efeitosNaMesa} desenhadas={desenhadas} dispositivos={vistos} donoDe={donoDoEfeito} ve={(id) => p.tokenPorId.has(id)} naTela={noPalco} lugarDe={p.lugarDe} nomesDos={[...p.tokenPorId.keys()]} sinaisDe={sinaisDe} quedaDe={quedaDe} rodada={trilha.rodada}
           mirando={noMapa ? (onde === "dispositivo" ? "dispositivo" : "outro") : armado || comArma !== null || quemSai || marcando ? "outro" : null} mirada={mirada} todos={!!magiaNoMapa?.todos} escolhido={noMapa?.disp?.id ?? null}
           circulo={quemSai && centroDe(quemSai) ? { c: centroDe(quemSai)!, metros: ateOnde } : null}
           alcance={!mirando || !eu || (noMapa && onde === "aura") ? null : { c: eu, metros: comArma !== null || escolheGente ? noNivel(magiaDoPainel!, feitico!.x.nivel).alcance + 0.5 : limiteDaMira(magiaDoPainel!, feitico!.x) }} marcado={marcado} onMarcar={(m) => { fechar(); setMarcado(m); }}
@@ -888,7 +943,8 @@ export function MesaDeCombate(p: {
           <CartaoDoEfeito key={efeitoMarcado.id} ancora={telaMarcada} e={efeitoMarcado} rodada={trilha.rodada} narrador={p.narrador} meu={donoDoEfeito(efeitoMarcado)}
             perto={[...tokenPorId.values()].filter((t) => { const c = centroDe(t.id); return c && efeitoMarcado.lugar && pertoDe(c, efeitoMarcado.lugar.c, 3.2); }).map((t) => ({ id: t.id, nome: t.nome }))}
             onPd={(pd) => { p.comandar({ t: "mudarEfeito", efeitoId: efeitoMarcado.id, mudar: { pd: Math.max(0, pd) } }); if (pd < 1) desmarcar(); }}
-            onAtivar={(id) => { desmarcar(); void conj.ativar(efeitoMarcado.id, id); }} onEncerrar={() => { desmarcar(); p.comandar({ t: "tirarEfeito", efeitoId: efeitoMarcado.id }); }} onFechar={desmarcar} />
+            onAtivar={(id) => { desmarcar(); void conj.ativar(efeitoMarcado.id, id); }} onEncerrar={() => { desmarcar(); if (escondido) void conj.mudarEscondido(efeitoMarcado.id, false); else p.comandar({ t: "tirarEfeito", efeitoId: efeitoMarcado.id }); }} onFechar={desmarcar} bolso={bolso}
+            onMostrar={escondido ? () => { desmarcar(); void conj.mudarEscondido(efeitoMarcado.id, true); } : undefined} onDetonar={ehInstalado(efeitoMarcado.magia) ? () => { desmarcar(); void conj.detonar(efeitoMarcado.id, explosaoEm(efeitoMarcado.lugar!.c)); } : undefined} />
         )}
         {dispMarcado && telaMarcada && (
           <CartaoDoDispositivo key={dispMarcado.id} ancora={telaMarcada} d={dispMarcado} metros={eu ? metrosEntre(eu, dispMarcado.c) : null} arsenal={arsenal} bolso={bolso}
@@ -938,7 +994,7 @@ export function MesaDeCombate(p: {
           const comum = { ancora: alvo.tela, folga: folgaDe(alvoToken.id), alvoId: alvoToken.id, nome: alvoToken.nome, metros: p.metrosAte(emAcao.id, alvo.ponto), bolso, acoes: doAlvo ? { ...acoes, onFechar: voltarAMirar } : acoes };
           return (alvoToken.lado === "pj") === (emAcao.lado === "pj") ? <CartaoDoAliado key={alvoToken.id} {...comum} quem={emAcao} corpo={corpoDe(alvoToken.id)} inicial={arma} onEscolher={escolherNoCartao} pv={alvoToken.pv !== null && alvoToken.pvMax ? { atual: alvoToken.pv, max: alvoToken.pvMax } : null} /> : <CartaoDoAlvo key={alvoToken.id} {...comum} token={alvoToken} quem={emAcao} vizinhos={vizinhosDe(alvoToken.id)} inicial={arma} onEscolher={escolherNoCartao} />;
         })()}
-        <AnimacoesDeCombate registro={tela.mesa.registro} sceneId={p.sceneId} pintor={p.ataques} palco={palco} corpos={p.corpos} objetos={p.objetos} paredes={segmentos} efeitos={trilha.efeitos} aoDesenhar={setDesenhadas}
+        <AnimacoesDeCombate registro={tela.mesa.registro} sceneId={p.sceneId} pintor={p.ataques} palco={palco} corpos={p.corpos} objetos={p.objetos} paredes={segmentos} efeitos={efeitosNaMesa} aoDesenhar={setDesenhadas}
           dispositivos={vistos} doJogador={(id) => p.tokenPorId.get(id)?.lado === "pj"} />
       </div>
     </>

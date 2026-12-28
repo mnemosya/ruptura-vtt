@@ -1,13 +1,13 @@
 /**
  * O que o sucesso crítico faz além do dano: as oito propriedades de arma do
- * Arsenal. Puro — quem lê a ficha é `criticoNaFicha`, quem grava é o servidor.
+ * Arsenal, e o Lento do Criojetor. Puro — quem lê a ficha é `criticoNaFicha`, quem grava é o servidor.
  */
 
-export const PROPRIEDADES_DE_CRITICO = ["precisao", "contusao", "sangramento", "queimadura", "ofuscamento", "empurrao", "atordoamento", "desarme"] as const;
+export const PROPRIEDADES_DE_CRITICO = ["precisao", "contusao", "sangramento", "queimadura", "ofuscamento", "empurrao", "atordoamento", "desarme", "congelamento"] as const;
 export type PropriedadeDeCritico = (typeof PROPRIEDADES_DE_CRITICO)[number];
-export const CONDICAO_DA_PROPRIEDADE: Partial<Record<PropriedadeDeCritico, string>> = { contusao: "contundido", sangramento: "sangrando", queimadura: "queimando", ofuscamento: "ofuscado" };
+export const CONDICAO_DA_PROPRIEDADE: Partial<Record<PropriedadeDeCritico, string>> = { contusao: "contundido", sangramento: "sangrando", queimadura: "queimando", ofuscamento: "ofuscado", congelamento: "lento" };
 /** Acabam no fim do próximo turno de quem sofreu. */
-export const COM_PRAZO: readonly string[] = ["ofuscado", "cego", "atordoado"];
+export const COM_PRAZO: readonly string[] = ["ofuscado", "cego", "atordoado", "lento"];
 export const METROS_DO_EMPURRAO = 2;
 export const CD_DO_CRITICO = 10;
 

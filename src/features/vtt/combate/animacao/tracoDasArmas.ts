@@ -7,6 +7,7 @@
 import { type Fogo, fogoDe, MORDE, naMaoDe, type NoCaminho, noCaminhoDe } from "./cenas";
 import { choque, estojo, flecha, haste, lamina, machado, martelo, motosserra } from "./figuras";
 import { acaso, type CenaMontada, deQuemAtaca, type Disparo, lim, mordida, sai, sv } from "./motor";
+import { disparoNoAr, disparoNoChao, ehDoArsenal, FLECHAS_ESPECIAIS, type TiroDoArsenal } from "./estouros";
 import { ELEMENTOS, rajadaNoAr, rajadaNoChao, type TiroElemental } from "./magias/rajadas";
 import {
   AMB, AZU, baque, boca, BRA, chegou, CIN, clarao, curva, dali, desvio, escudo, faiscas, fio, GEL, INTEIRO, larguraDoTiro, linha, meio, naCobertura, type NaTela, noCaminho, nuvem, pegou, type Pt, QUE, rachas,
@@ -91,7 +92,7 @@ function descarga(g: Tela, ps: readonly Pt[], t: Tamanhos, st: number) {
 }
 
 /** A faca, a machadinha ou a flecha: no ar, cravada ou batendo no escudo. */
-function objeto(g: Tela, arma: "faca" | "machadinha" | "flecha", voo: NoCaminho, { h, n }: Tiro, t: Tamanhos, v: Vista, s: number) {
+function objeto(g: Tela, arma: "faca" | "machadinha" | "flecha", voo: NoCaminho, { h, n }: Tiro, t: Tamanhos, v: Vista, s: number, especial = false) {
   const { l } = n, { rt, k } = t, st = s - h.t0, sh = s - h.t1, x = st / (h.t1 - h.t0), larg = larguraDoTiro(t), ida = h.ida.map(v.P), gira = arma !== "flecha";
   // A machadinha entra um pouco no alvo.
   if (arma === "machadinha" && l.fim === "acerta") ida[ida.length - 1] = dali(ida[ida.length - 1], virado(l.angulo), rt * 0.1);
@@ -102,6 +103,7 @@ function objeto(g: Tela, arma: "faca" | "machadinha" | "flecha", voo: NoCaminho,
     if (y >= 1) return;
     const { p, u, reto } = noCaminho(todo, y);
     if (arma === "machadinha") risco(g, todo, y, rt * 2, rt * 0.12, 0.7 * o);
+    else if (especial) risco(g, todo, y, rt * 3, rt * 0.1, o);
     else {
       const c = noCaminho(todo, Math.max(reto, y - (gira ? 0.1 : 0.16))).p, r = g.createLinearGradient(c[0], c[1], p[0], p[1]);
       r.addColorStop(0, `rgba(${GEL},0)`); r.addColorStop(1, `rgba(${GEL},${0.34 * o})`);
@@ -110,6 +112,7 @@ function objeto(g: Tela, arma: "faca" | "machadinha" | "flecha", voo: NoCaminho,
     return por(p, volta(angulo(u)), o, false);
   }
   if (arma === "machadinha" && sh < 0.1) risco(g, ida, 1, rt * 2, rt * 0.12, 0.7 * (1 - sh / 0.1));
+  if (especial && sh < 0.12) risco(g, ida, 1, rt * 3, rt * 0.1, 1 - sh / 0.12);
   if (l.fim === "bloqueia") return por(dali(p1, desvio(l.angulo), k * 1.35 * sai(sh / 0.3)), l.angulo + (gira ? st * 62 : sh * 25), 1 - sv((sh - 0.08) / 0.22), false);
   const o = voo.crava ? 1 - sv((st - voo.crava + 0.3) / 0.3) : 1 - sv((sh - 0.25) / 0.4);
   if (l.fim === "cobre") return por(soma(p1, n.dcv), l.angulo, o, true);
@@ -123,6 +126,15 @@ const emMetros = (g: Tela, v: Vista, fn: () => void) => { const [x, y] = v.P({ x
 /** Um pixel da tela, em metros, como nas pranchetas de magia. */
 const pixel = (v: Vista) => 1 / v.k;
 const tiroElemental = (de: { em: { x: number; y: number }; raio: number }, h: Disparo, { l }: NaTela, v: Vista): TiroElemental => { const c = v.corpo?.(l) ?? l.alvo.em; return { l, h, de: [de.em.x, de.em.y], raioDe: de.raio, alvo: [c.x, c.y] }; };
+const tiroDoArsenal = (h: Disparo, { l }: NaTela, v: Vista, s: number): TiroDoArsenal => {
+  const c = (!l.parado && v.corpo?.(l)) || l.alvo.em;
+  return { ida: h.ida.map((p): Pt => [p.x, p.y]), alem: h.alem && [h.alem.x, h.alem.y], st: s - h.t0, sh: s - h.t1, voo: h.t1 - h.t0, angulo: l.angulo, pegou: l.fim === "acerta", alvo: [c.x, c.y], raio: l.alvo.raio, ponto: pixel(v) };
+};
+/** O que os disparos do Arsenal deixam no chão. */
+export function pintarDisparoNoChao(g: Tela, m: CenaMontada, s: number, v: Vista, alvos: readonly NaTela[]) {
+  const { arma } = m;
+  if (ehDoArsenal(arma)) emMetros(g, v, () => { for (const { h, n } of naOrdem(alvos)) if (s >= h.t0) disparoNoChao(g, arma, tiroDoArsenal(h, n, v, s)); });
+}
 /** O que a Rajada Elemental deixa no chão, debaixo dos tokens. */
 export function pintarRajadaNoChao(g: Tela, m: CenaMontada, s: number, v: Vista, alvos: readonly NaTela[]) {
   const el = ELEMENTOS.find((e) => e === m.arma), de = m.cena.de;
@@ -138,6 +150,10 @@ function noAr(g: Tela, m: CenaMontada, voo: NoCaminho, s: number, t: Tamanhos, v
       if (arma === "feixe") feixe(g, todo, t, st);
       else if (arma === "descarga") descarga(g, todo, t, st);
       else if (arma === "faca" || arma === "machadinha" || arma === "flecha") objeto(g, arma, voo, { h, n }, t, v, s);
+      else if (ehDoArsenal(arma)) {
+        if (FLECHAS_ESPECIAIS.includes(arma)) objeto(g, "flecha", voo, { h, n }, t, v, s, true);
+        emMetros(g, v, () => disparoNoAr(g, arma, tiroDoArsenal(h, n, v, s)));
+      }
     }
     const el = ELEMENTOS.find((e) => e === arma);
     if (el && m.cena.de && s < h.t0 + (fim === "acerta" ? voo.sobra! : 0.7)) {

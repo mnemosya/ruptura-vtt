@@ -618,6 +618,7 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   attack_pushed: "para onde o Empurrão levou o alvo — o mapa mostra",
   attack_wound: "Ferimento escolhido num Dano Massivo — a faixa do combate mostra e a ficha guarda",
   magia_passo: "andamento de uma conjuração — a faixa do combate mostra; o cartão é o spell_cast",
+  objeto_fora: "mina ou carga escondida que saiu do mapa — só atualiza a mesa de quem sabia dela",
   prova_passo: "andamento de um teste do combate — a faixa do combate mostra",
   prova_snapshot: "o que a ação mudou na ficha, para o Desfazer — só do narrador",
   magia_snapshot: "o que a magia mudou na ficha, para o Desfazer — só do narrador",

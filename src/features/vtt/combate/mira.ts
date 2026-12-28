@@ -3,17 +3,18 @@
 import type { PontoAxial } from "../dominio/escalaMapa";
 import { type Segmento, ondeAVistaPara, paraAxial, paraMundo, poligonoVisivel, seVe } from "../dominio/visao";
 import { type PM, adiante, deMetros, emMetros, metrosEntre } from "./area";
-import type { Lugar } from "./efeitos";
+import { pontoDoDesvio } from "./arsenalNoMapa";
+import { type Lugar, dentroDoLugar } from "./efeitos";
 import { emAxiais, espalhar } from "./espalhar";
 import { BARREIRA, type MagiaDoCombate, type OndeNoMapa, noNivel } from "./magias";
 import { SEM_SURTOS, type SurtosAoConjurar } from "./surtos";
 
 /** O que a pessoa escolheu antes de conjurar. */
-export interface Preparo { escolha: number; nivel: number; esferas: number; forma: "parede" | "domo"; protegido: boolean; noObjeto: boolean; arma: string | null; /** PV ou Mana que se cede. */ quantidade: number; /** Em volta de quem conjura, e não num ponto. */ emVolta: boolean; /** Omissão: quem o alvo deixa de notar. */ quem: string | null; /** O que fazer com a energia absorvida. */ carga: "pa" | "tipo" | null; /** O que se anuncia ao conjurar. */ surtos: SurtosAoConjurar }
+export interface Preparo { escolha: number; nivel: number; esferas: number; forma: "parede" | "domo"; protegido: boolean; noObjeto: boolean; arma: string | null; /** PV ou Mana que se cede. */ quantidade: number; /** Em volta de quem conjura, e não num ponto. */ emVolta: boolean; /** Omissão: quem o alvo deixa de notar. */ quem: string | null; /** O que fazer com a energia absorvida. */ carga: "pa" | "tipo" | null; /** O que se anuncia ao conjurar. */ surtos: SurtosAoConjurar; /** Modificador no teste de quem usa uma arma ou um explosivo. */ ajuste?: number }
 export const preparoInicial = (m: MagiaDoCombate, naVertente: number, noObjeto = false): Preparo =>
   ({ escolha: 0, nivel: m.niveis ? Math.max(1, Math.min(m.niveis.length, naVertente)) : 1, esferas: 3, forma: "parede", protegido: false, noObjeto, arma: null, quantidade: 1, emVolta: false, quem: null, carga: null, surtos: SEM_SURTOS });
 /** Gira antes de pôr, pela faixa ou pela roda do mouse: parede e cone. */
-export const gira = (m: MagiaDoCombate, x: Preparo): boolean => (m.slug === BARREIRA && x.forma === "parede") || !!m.muro?.[x.escolha] || !!m.cone;
+export const gira = (m: MagiaDoCombate, x: Preparo): boolean => (m.slug === BARREIRA && x.forma === "parede") || !!m.muro?.[x.escolha] || (!!m.cone && !m.deMim);
 /** Quanto cada toque gira, em graus. */
 export const PASSO_DO_GIRO = 15;
 
@@ -31,7 +32,7 @@ export const limiteDaMira = (m: MagiaDoCombate, x: Preparo): number => { const {
 /** O raio da área destas escolhas; `null` quando ela não é um círculo. */
 export function raioDaMira(m: MagiaDoCombate, x: Preparo): number | null {
   const o = ondeMirar(m, x);
-  if ((o !== "area" && o !== "aura" && o !== "ponto") || m.lado || m.cone || m.slug === BARREIRA || m.muro?.[x.escolha] || (x.noObjeto && o === "ponto")) return null;
+  if ((o !== "area" && o !== "aura" && o !== "ponto") || m.lado || m.cone || m.linha || m.slug === BARREIRA || m.muro?.[x.escolha] || (x.noObjeto && o === "ponto")) return null;
   return noNivel(m, x.nivel).raio ?? (m.raios?.[x.escolha] || m.raio) ?? null;
 }
 
@@ -56,6 +57,17 @@ export function coneDaMagia(c: PontoAxial, rumo: PontoAxial, metros: number, seg
     return paraAxial(ondeAVistaPara(o, fim, segmentos)?.ponto ?? fim);
   });
   return { c, forma: "contorno", tam: metros, pol: [c, ...pol] };
+}
+
+/** Uma linha de 1 m de largura, de quem usa até a primeira parede de cada lado. */
+export function linhaDaMagia(c: PontoAxial, rumo: PontoAxial, metros: number, segmentos: readonly Segmento[]): Lugar {
+  const o = paraMundo(c), r = paraMundo(rumo), a = Math.atan2(r.y - o.y, r.x - o.x), N = 4;
+  const pontas = Array.from({ length: N + 1 }, (_, i) => {
+    const l = (i / N - 0.5) * METRO, de = { x: o.x - Math.sin(a) * l, y: o.y + Math.cos(a) * l }, fim = { x: de.x + Math.cos(a) * metros * METRO, y: de.y + Math.sin(a) * metros * METRO };
+    // Encostado numa parede, a beira da linha não começa do outro lado dela.
+    return seVe(o, de, segmentos) ? { de, ate: ondeAVistaPara(de, fim, segmentos)?.ponto ?? fim } : { de: o, ate: o };
+  });
+  return { c, forma: "contorno", tam: metros, pol: [pontas[0].de, ...pontas.map((x) => x.ate), pontas[N].de].map(paraAxial) };
 }
 
 /** Metade da parede: anda de 25 em 25 cm até bater em algo. */
@@ -85,6 +97,9 @@ export function mirar(m: MagiaDoCombate, x: Preparo, de: PontoAxial, centro: Pon
   if (onde === "nada" || onde === "dois" || onde === "gente") return nada;
   if (onde === "aura") return { ...nada, lugar: areaDaMagia(m, de, "circulo", m.raio ?? 1, doAr) };
   if (!centro) return nada;
+  // O cone da arma nasce em quem atira e segue o ponteiro: qualquer clique diz a direção.
+  if (m.cone && m.deMim) return { ...nada, lugar: coneDaMagia(de, centro, m.cone, doAr), metros: m.cone };
+  if (m.linha) return { ...nada, lugar: linhaDaMagia(de, centro, m.linha, doAr), metros: m.linha };
   const metros = metrosEntre(de, centro), limite = limiteDaMira(m, x), fora = metros > limite;
   const muro = m.muro?.[x.escolha] || 0;
   if (m.slug !== BARREIRA && !muro) {
@@ -117,4 +132,12 @@ export function pararNaParede(de: PontoAxial, para: PontoAxial, max: number, seg
   // Encostado na parede, o corpo fica do lado de cá.
   const metros = bateu ? Math.max(0, livre - 0.25) : ate;
   return { ponto: deMetros({ x: a.x + u.x * metros, y: a.y + u.y * metros }), metros: bateu ? Math.floor(metros) : Math.round(metros) };
+}
+
+/** Onde a granada cai com 0, 1, 2 e 3 m de desvio nesta direção, e quem cada queda pega. A parede segura o desvio e a explosão. */
+export function quedasDoArremesso(m: MagiaDoCombate, mira: PontoAxial, direcao: number, corpos: readonly { id: string; c: PontoAxial }[], segmentos: readonly Segmento[], doAr: readonly Segmento[]): { lugar: Lugar; atingidos: string[] }[] {
+  return [0, 1, 2, 3].map((desvio) => {
+    const c = desvio ? pararNaParede(mira, pontoDoDesvio(mira, desvio, direcao), desvio, segmentos).ponto : mira, lugar = areaDaMagia(m, c, "circulo", m.raio ?? 1, doAr);
+    return { lugar, atingidos: corpos.filter((q) => dentroDoLugar(q.c, lugar)).map((q) => q.id) };
+  });
 }

@@ -53,6 +53,7 @@ export interface Efeito {
   /** Surto de Impacto esperando o dano: quantos dados a mais ele rola. */
   impacto?: 1 | 2 | null;
   /** Surto de Discrição: nada toca no mapa. */ discreta?: true;
+  /** Acaba quando esta pessoa abre outro turno. */ ateAbrir?: string;
 }
 
 /** `giro`: para onde a pessoa marcada olhava, em graus na tela. */
@@ -76,6 +77,7 @@ export function prazoDe(slug: string, agora: { rodada: number; janela: Janela })
 }
 
 export function duracaoDe(e: Efeito, rodada: number): string {
+  if (e.ateAbrir) return "até o próximo turno de quem atirou";
   if (!e.ate) return e.texto ?? "";
   const faltam = e.ate.rodada - rodada;
   if (faltam > 0) return `mais ${faltam} ${faltam > 1 ? "rodadas" : "rodada"}`;
@@ -137,6 +139,14 @@ export function dentroDoLugar(p: PontoAxial, l: Lugar): boolean {
   return l.forma !== "parede" && l.forma !== "ponto" && Math.hypot(q.x - c.x, q.y - c.y) <= l.tam;
 }
 
+/** Quantos metros de um deslocamento em linha reta passam por dentro do lugar. */
+export function metrosDentro(de: PontoAxial, ate: PontoAxial, l: Lugar): number {
+  const a = emMetros(de), b = emMetros(ate), total = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(total / 0.1));
+  let dentro = 0;
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; if (dentroDoLugar(deMetros({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }), l)) dentro++; }
+  return (total * dentro) / n;
+}
+
 /** As linhas que a Barreira põe no mapa, para o movimento e a visão. */
 export function linhasDaBarreira(l: Lugar): PontoAxial[] {
   if (l.forma === "parede") return l.a && l.b ? [l.a, l.b] : [];
@@ -186,6 +196,6 @@ export function efeitoDeJson(v: unknown): Efeito | null {
     lugar: lugarDeJson(e.lugar), pd: num(e.pd), pdMax: num(e.pdMax), esferas: num(e.esferas),
     teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
     arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), quem: txt(e.quem), dispositivos: dispositivosDeJson(e.dispositivos),
-    ...(marcadorDeJson(e.marca) ? { marca: marcadorDeJson(e.marca) } : {}), ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}),
+    ...(marcadorDeJson(e.marca) ? { marca: marcadorDeJson(e.marca) } : {}), ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}), ...(txt(e.ateAbrir) ? { ateAbrir: txt(e.ateAbrir)! } : {}),
   };
 }

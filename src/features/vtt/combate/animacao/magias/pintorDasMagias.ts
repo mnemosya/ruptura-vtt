@@ -32,7 +32,7 @@ export const somar = (a: Pose | undefined, b: Pose): Pose => !a ? b : {
   rot: (a.rot ?? 0) + (b.rot ?? 0), alt: Math.max(a.alt ?? 0, b.alt ?? 0), semPlacas: a.semPlacas || b.semPlacas, base: a.base ?? b.base, amassa: a.amassa ?? b.amassa, fantasmas: a.fantasmas?.length ? a.fantasmas : b.fantasmas,
   alfa: Math.min(a.alfa ?? 1, b.alfa ?? 1), alfaDaBarra: Math.min(a.alfaDaBarra ?? 1, b.alfaDaBarra ?? 1), cinza: Math.max(a.cinza ?? 0, b.cinza ?? 0), vira: (a.vira ?? 0) + (b.vira ?? 0),
 };
-const poseDe = (x: Gesto): Pose => ({ dx: x.dx ?? 0, dy: x.dy ?? 0, esc: x.esc ?? 1, tinta: 0, anel: 0, tom: "bom", rot: x.rot, alt: x.alt, semPlacas: x.semPlacas, base: x.base && { x: x.base[0], y: x.base[1] }, amassa: x.amassa, fantasmas: x.fantasmas, alfa: x.alfa, alfaDaBarra: x.alfaDaBarra, cinza: x.cinza, vira: x.vira });
+const poseDe = (x: Gesto): Pose => ({ dx: x.dx ?? 0, dy: x.dy ?? 0, esc: x.esc ?? 1, tinta: x.tinta ?? 0, anel: x.anel ?? 0, tom: x.tom ?? "bom", rot: x.rot, alt: x.alt, semPlacas: x.semPlacas, base: x.base && { x: x.base[0], y: x.base[1] }, amassa: x.amassa, fantasmas: x.fantasmas, alfa: x.alfa, alfaDaBarra: x.alfaDaBarra, cinza: x.cinza, vira: x.vira });
 
 export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTMLCanvasElement | null, svg: SVGSVGElement, aoMudar: () => void) {
   const vivas = new Map<string, Viva>(), esferas = criarEsferas(), gc = cima.getContext("2d")!, vidro = document.createElement("canvas"), gv = vidro.getContext("2d")!;

@@ -22,7 +22,7 @@ const cheio = (armas: number, magias: number, itens: number): Arsenal => ({
   atributos: [], pericias: [], magista: false, defesas: [],
   armas: Array.from({ length: armas }, (_, i) => o(`a${i}`)), desarmado: o("mao", { corpoACorpo: true, cabeA: (m) => m <= 1 }),
   magias: Array.from({ length: magias }, (_, i) => o(`m${i}`, { categoria: "conjurar" })),
-  acessoRapido: Array.from({ length: itens }, (_, i) => o(`i${i}`, { categoria: "item" })), mochila: [], vertentes: "", ordem: [], objetos: [], noChao: [], paraSacar: { rapido: [], mochila: [] }, recargas: [],
+  acessoRapido: Array.from({ length: itens }, (_, i) => o(`i${i}`, { categoria: "item" })), mochila: [], vertentes: "", ordem: [], objetos: [], noChao: [], paraSacar: { rapido: [], mochila: [] }, recargas: [], noLugarDoDisparo: [],
 });
 const nomes = (l: readonly Opcao[]) => l.map((x) => x.chave).join(" ");
 igual("três armas, duas magias e um item", nomes(atalhosDaBarra(cheio(5, 5, 5))), "a0 a1 a2 m0 m1 i0");

@@ -52,7 +52,7 @@ function MagiasEItens({ arsenal, atalhos, leitura, onUsar, onAlternar }: { arsen
     { titulo: "Magias", nota: arsenal.vertentes, itens: arsenal.magias },
     { titulo: "Itens", nota: "Acesso Rápido", itens: arsenal.acessoRapido },
     { titulo: "Itens", nota: "Mochila", itens: arsenal.mochila },
-    { titulo: "Armas", nota: "", itens: arsenal.armas.filter((a) => !atalhos.includes(a)) },
+    { titulo: "Armas", nota: "", itens: [...arsenal.armas, ...arsenal.noLugarDoDisparo].filter((a) => !atalhos.includes(a)) },
   ];
   const linha = (o: Opcao): ReactNode => (
     <button key={o.chave} type="button" className={`u lg um${lida?.o.chave === o.chave ? " lndo" : ""}`} role="menuitem" {...ler.naLinha(o)} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (descricaoDe(o, leitura.catalogos)) ler.fixar(o); }} onClick={() => { setAberto(false); onUsar(o); }}>
@@ -88,7 +88,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
   /** O atalho com a descrição aberta. */
   const { aberto: lendo, setAberto: setLendo, caixa: caixaLida } = useAberto(), [chaveLida, setChaveLida] = useState<string | null>(null);
   const lido = lendo ? atalhos.find((o) => o.chave === chaveLida) ?? null : null;
-  const temMais = !!arsenal && arsenal.magias.length + arsenal.acessoRapido.length + arsenal.mochila.length > 0;
+  const temMais = !!arsenal && arsenal.magias.length + arsenal.acessoRapido.length + arsenal.mochila.length + arsenal.noLugarDoDisparo.length > 0;
   const tregua = trilha.modo === "tregua";
   const saldo = saldoDePa(trilha, p), teto = tetoDePa(trilha, p), reserva = Math.min(useReserva(p.id), Math.max(0, saldo));
   const reacoes = p.reacoesTotal ?? 0, reacoesLivres = Math.max(0, reacoes - (p.reacoesGastas ?? 0));

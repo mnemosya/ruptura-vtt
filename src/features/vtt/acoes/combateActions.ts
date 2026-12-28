@@ -24,6 +24,7 @@ import {
 } from "../combate/modelo";
 import type { EstadoTrilha, Lado } from "../combate/modelo";
 import { efeitoDeJson, marcadorDeJson } from "../combate/efeitos";
+import { magiaDoCombate } from "../combate/magias";
 import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken, estadoDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
 import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { trazerDaFicha } from "./corpoServidor";
@@ -56,6 +57,8 @@ async function quemEntra(tokens: readonly LinhaToken[]): Promise<QuemEntra[]> {
   });
 }
 
+/** Quanto este efeito tira do começo da rodada. */
+const paQueFalta = (magia: string): number => (magia === "cognitiva_ruido_mental" ? 1 : magiaDoCombate(magia)?.perdePa ?? 0);
 /** Zera a ficha de todos para a rodada e traz de volta o que ela disser (crédito do Caçador, condições que tiram PA). */
 async function virarRodadaNasFichas(campaignId: string, sceneId: string, estado: EstadoTrilha): Promise<TrilhaPersistida | null> {
   const tokens = await tokensDaCena(sceneId, estado.participantes.map((p) => p.id));
@@ -63,10 +66,10 @@ async function virarRodadaNasFichas(campaignId: string, sceneId: string, estado:
   if (characterIds.length === 0) return null;
   await renovarRecursosDaRodadaVtt({ campaignId, characterIds, rodada: estado.rodada });
   const fichas = new Map((await quemEntra(tokens)).map((q) => [q.id, q]));
-  // Ruído Mental em quem já tinha gastado tudo: a rodada começa com 1 PA a menos.
-  const atrasados = (e: EstadoTrilha) => e.efeitos.filter((x) => x.magia === "cognitiva_ruido_mental" && x.em).reduce((s, x) => {
+  // Ruído Mental ou granada em quem já tinha agido: a rodada começa com PA a menos.
+  const atrasados = (e: EstadoTrilha) => e.efeitos.filter((x) => x.em && paQueFalta(x.magia) > 0).reduce((s, x) => {
     const p = s.participantes.find((y) => y.id === x.em), y = aplicarComando(s, { t: "tirarEfeito", efeitoId: x.id });
-    return p ? aplicarComando(y, { t: "pa", id: p.id, gasto: p.paGasto + 1 }) : y;
+    return p ? aplicarComando(y, { t: "pa", id: p.id, gasto: Math.min(p.paTotal, p.paGasto + paQueFalta(x.magia)) }) : y;
   }, e);
   const r = await gravar(sceneId, (e) => atrasados(tokens.filter((t) => t.character_id).reduce((s, t) => {
     const q = fichas.get(t.id);

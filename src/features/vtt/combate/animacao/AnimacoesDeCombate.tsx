@@ -119,6 +119,7 @@ export function AnimacoesDeCombate(p: {
       if (l && !onde.has(chave)) onde.set(chave, l.centro);
     }
     const m = ler(conjuracoes, efeitos, sceneId, Date.now(), { mapa: corposAgora, paredes, narrador: souEu, comNarrador, antes: (c, id) => onde.get(`${c}:${id}`) ?? null, dispositivos: dispositivos.map((q) => q.c), doJogador,
+      tiros: new Map(trocasLidas.flatMap((t) => t.alvos.map((a) => [a.workflowId, tocados.current.has(t.grupoId) ? "agora" : jaTeve.current(t.grupoId) || t.fase === "cancelada" || t.encerrada ? "antes" : "espera"] as const))),
       ataques: trocasLidas.filter((t) => t.fase !== "cancelada" && !t.encerrada && (tocados.current.has(t.grupoId) || jaTeve.current(t.grupoId))).map((t) => ({ de: t.atacante.tokenId, para: t.alvos.map((a) => a.alvo.tokenId), em: t.mudou })) });
     for (const id of m.tirar) { d.tirarMagia(id); d.tirar(id); soltar(id); esquecer(id); }
     for (const { cena, ids } of m.seguram) segurar(cena, ids);
