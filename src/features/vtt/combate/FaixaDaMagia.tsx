@@ -1,6 +1,6 @@
 "use client";
 
-/** No lugar da faixa da troca: o preparo de uma magia que vai para o mapa e o que acontece depois de conjurada. */
+/** No lugar da faixa da troca: a mira de uma magia e o que acontece depois de conjurada. */
 
 import { FecharFaixa } from "./AbasDasFaixas";
 import { type ReactNode, useEffect, useState } from "react";
@@ -9,7 +9,7 @@ import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type ConjuracaoLida, alcanceDoEmpurrao, dadosDepois, faseDe, fraseDe, funcionou, oQueContar } from "./conjuracao";
 import { BotaoDeSurto, PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
-import { EscolhasDaMagia, type MagiaDeQuem } from "./EscolhasDaMagia";
+import { EscolhasDaMira, type MagiaDeQuem } from "./EscolhasDaMagia";
 import { Espera, Lado, Passo, Vao, sinal } from "./FaixaDaTroca";
 import { IconeDaMagia } from "./icones";
 import { dadosDaConjuracao, magiaDoCombate, noNivel, pagaReacao, testaTecnomagia } from "./magias";
@@ -19,7 +19,7 @@ import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Custo, estiloVar } from "./pecas";
 import type { Lutador } from "./troca";
 import type { Character } from "@/lib/character";
-import { SurtosDaMagia, maoDosSurtos, surtosDoPreparo } from "./SurtosDaMagia";
+import { maoDosSurtos, surtosDoPreparo } from "./SurtosDaMagia";
 import { impactoNaMagia, nomesDosSurtos } from "./surtos";
 import type { ConjuracaoNaTela } from "./useConjuracao";
 import { type Livre, useLugarDaFaixa } from "./useLugarDaFaixa";
@@ -35,63 +35,22 @@ export function maoDaMagia(tokenId: string, m: MagiaDeQuem, x: Preparo, hostil =
   return dados.length ? { tokenId, dados } : undefined;
 }
 
-export function PainelDaMagia({ quem, tokens, m, x, carga, ficha, aviso, pronto, alternativa, livre, falta, ocupada, onMudar, onConjurar, onCancelar }: {
-  quem: Lutador; tokens: Tokens; m: MagiaDeQuem; x: Preparo; carga?: { subtipo: string | null } | null;
-  ficha?: Character | null; aviso: string | null; pronto: boolean; /** Outro jeito de usar: num objeto, ou sem alvo. */ alternativa?: { nome: string; onClick: () => void };
-  livre: boolean; falta: boolean; ocupada: boolean; onMudar: (x: Preparo) => void; onConjurar: ((forca: number) => void) | null; onCancelar: () => void;
+/** Enquanto se aponta: o que falta fazer e o que muda a mira. O resto se escolhe no cartão, depois do clique. */
+export function FaixaDeMira({ m, x, aviso, alternativa, onMudar, onGirar, onCancelar }: {
+  m: MagiaDeQuem; x: Preparo; aviso: string; /** Outro jeito de usar: num objeto, ou sem alvo. */ alternativa?: { nome: string; onClick: () => void };
+  onMudar: (x: Preparo) => void; onGirar: (graus: number) => void; onCancelar: () => void;
 }) {
-  const lugar = useLugarDaFaixa(), reacao = pagaReacao(m), mana = noNivel(m, x.nivel, x.esferas).mana;
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCancelar(); } };
-    document.addEventListener("keydown", tecla, true);
-    return () => document.removeEventListener("keydown", tecla, true);
-  }, [onCancelar]);
+  const lugar = useLugarDaFaixa();
   return (
-    <div {...lugar} className="fa" role="dialog" aria-label={m.nome} data-testid="combate-preparo">
+    <div {...lugar} className="fa mi" role="dialog" aria-label={m.nome} data-testid="combate-preparo">
       <div className="jb"><div className="ji">
-        {/* Esperando o alvo, só o aviso: as escolhas ficam no cartão de quem vai receber. */}
-        {onConjurar && <div className="duo vs mo">
-          <Lado l={quem} sub={m.nome} dado={null} parcelas={[]} total="" forte={false} tokens={tokens} />
-          <div className="mop"><EscolhasDaMagia m={m} x={x} carga={carga} ficha={ficha} livre={livre} painel onMudar={onMudar} /></div>
-        </div>}
         <div className="inf">
-          {aviso && <Espera>{onConjurar ? aviso : `${m.nome}: ${aviso}`}</Espera>}<Vao />
+          <Espera>{m.nome}: {aviso}</Espera><Vao />
+          <EscolhasDaMira m={m} x={x} onMudar={onMudar} onGirar={onGirar} />
+          {alternativa && <button type="button" className="u bt" onClick={alternativa.onClick} data-testid="magia-alternativa">{alternativa.nome}</button>}
           <button type="button" className="u bt" onClick={onCancelar} data-testid="magia-cancelar">Cancelar</button>
-          {alternativa && <button type="button" className="u bt" disabled={ocupada} onClick={alternativa.onClick} data-testid="magia-alternativa">{alternativa.nome}</button>}
-          {onConjurar && (
-            <BotaoDeRolar className="u prim" disabled={!pronto || ocupada} mao={maoDaMagia(quem.tokenId, m, x, false, ficha, livre)} onRolar={onConjurar} data-testid="magia-conjurar">
-              Conjurar<Custo pa={livre ? 0 : m.pa - (x.carga ? 1 : 0) - surtosDoPreparo(m, x, livre).urgencia} mana={mana} falta={falta} reacao={reacao} />
-            </BotaoDeRolar>
-          )}
         </div>
       </div></div>
-    </div>
-  );
-}
-
-/** Área em que todos testam: não há o que escolher, então o botão fica colado nela. Esc larga. */
-export function RotuloDaArea({ quem, m, x, lugar, conta, pronto, livre, falta, ocupada, ficha, onMudar, onConjurar, onCancelar }: {
-  ficha?: Character | null; onMudar: (x: Preparo) => void; quem: Lutador; m: MagiaDeQuem; x: Preparo; lugar: { x: number; y: number; abaixo: boolean }; conta: string; pronto: boolean;
-  livre: boolean; falta: boolean; ocupada: boolean; onConjurar: (forca: number) => void; onCancelar: () => void;
-}) {
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCancelar(); } };
-    document.addEventListener("keydown", tecla, true);
-    return () => document.removeEventListener("keydown", tecla, true);
-  }, [onCancelar]);
-  const [aberto, setAberto] = useState(false);
-  return (
-    <div className={`cha${lugar.abaixo ? " bx" : ""}${pronto ? "" : " so"}`} style={{ left: lugar.x, top: lugar.y }} role="dialog" aria-label={m.nome} data-testid="combate-preparo">
-      <div className="chi">
-        <span className="cht"><em>{m.nome}</em><b>{conta}</b></span>
-        {pronto && !!ficha && <button type="button" className="u bt" aria-expanded={aberto} aria-pressed={aberto} onClick={() => setAberto((v) => !v)} data-testid="magia-abrir-surtos">Surtos</button>}
-        {pronto && (
-          <BotaoDeRolar className="u prim" disabled={ocupada} mao={maoDaMagia(quem.tokenId, m, x, false, ficha, livre)} onRolar={onConjurar} data-testid="magia-conjurar">
-            Conjurar<Custo pa={livre ? 0 : m.pa - surtosDoPreparo(m, x, livre).urgencia} mana={noNivel(m, x.nivel, x.esferas).mana} falta={falta} />
-          </BotaoDeRolar>
-        )}
-      </div>
-      {pronto && aberto && <div className="chs"><SurtosDaMagia m={m} x={x} ficha={ficha} livre={livre} painel onMudar={onMudar} /></div>}
     </div>
   );
 }

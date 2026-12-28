@@ -59,7 +59,7 @@ export interface AcoesDoCartao {
   /** Quem segura quem age. */ presoPor: { id: string; nome: string } | null;
   /** Magia escolhida para esta pessoa, já com as escolhas. */ onConjurar: (o: Opcao, x: Preparo, alvoId: string, forca: number) => void;
   /** Quem está por perto e do mesmo lado, começando por quem age. */ aliados: readonly { id: string; nome: string }[]; /** Todos à vista, dos mais perto desta pessoa aos mais longe. */ emVoltaDe: (id: string) => readonly { id: string; nome: string }[]; /** O que há para ceder. */ temPara: { pv: number; mana: number };
-  ocupada: boolean; /** O que já se escolheu no painel antes de clicar no alvo. */ trazido: { chave: string; x: Preparo } | null;
+  ocupada: boolean; /** A magia que veio da faixa de mira, com as escolhas dela: guardadas para voltar a mirar. */ trazido: { chave: string; x: Preparo } | null; onGuardar: (x: Preparo) => void;
   /** Magias que valem em quem age. */ efeitos: readonly Efeito[]; rodada: number;
   /** Paga `pa` e usa o efeito: `tirar` encerra, `marcar` conta como usado na rodada. */
   onEfeito: (e: Efeito, pa: number, fim: "tirar" | "marcar" | "feito" | null) => void;
@@ -94,8 +94,8 @@ function useLerNoCartao({ arsenal, leitura }: AcoesDoCartao) {
 }
 type LerNoCartao = ReturnType<typeof useLerNoCartao>;
 
-export function Moldura({ ancora, folga, tipo, titulo, sub, abaixo, refazer = "", ler, onVoltar, onFechar, children }: {
-  ler?: LerNoCartao;
+export function Moldura({ ancora, folga, tipo, titulo, sub, abaixo, refazer = "", ler, voltaAMirar, onFora, onVoltar, onFechar, children }: {
+  ler?: LerNoCartao; /** Fechar devolve a magia à faixa de mira. */ voltaAMirar?: boolean; /** Um clique fora do cartão; sem isto, ele fecha. */ onFora?: (direito: boolean) => void;
   /** Muda quando o cartão muda de altura: ele se ajeita de novo. */ refazer?: string;
    onVoltar?: () => void; ancora: { x: number; y: number }; folga: number; tipo: string; titulo: string; sub?: string; abaixo?: boolean; onFechar: (direito?: boolean) => void; children: ReactNode;
 }) {
@@ -117,8 +117,8 @@ export function Moldura({ ancora, folga, tipo, titulo, sub, abaixo, refazer = ""
     setLugar({ lado, left: lado === "d" ? x + folga + 9 : Math.max(m, x - folga - 9 - w), top, seta: prender(y - top - 8, h - 28) });
   }, [ancora.x, ancora.y, folga, abaixo, refazer]);
 
-  const fechar = useRef(onFechar);
-  fechar.current = onFechar;
+  const fechar = useRef(onFechar), deFora = useRef(onFora ?? onFechar);
+  fechar.current = onFechar; deFora.current = onFora ?? onFechar;
   const lerAgora = useRef(ler);
   lerAgora.current = ler;
   useEffect(() => () => lerAgora.current?.fechar(), []);
@@ -126,7 +126,7 @@ export function Moldura({ ancora, folga, tipo, titulo, sub, abaixo, refazer = ""
     const caixa = el.current;
     // `preventScroll`: o menu já está posicionado dentro da tela.
     caixa?.querySelector<HTMLElement>(".atk, .lg:not([disabled]), .tile:not([disabled])")?.focus({ preventScroll: true });
-    const fora = (e: PointerEvent) => { if (!caixa?.contains(e.target as Node)) fechar.current(e.button === 2); };
+    const fora = (e: PointerEvent) => { if (!caixa?.contains(e.target as Node)) deFora.current(e.button === 2); };
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (lerAgora.current?.lida) lerAgora.current.fechar(); else fechar.current(); return; }
       const passo = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
@@ -148,7 +148,7 @@ export function Moldura({ ancora, folga, tipo, titulo, sub, abaixo, refazer = ""
       <div className="cb">
         {onVoltar && <button type="button" className="u jf-mini vlt" aria-label="Voltar" onClick={onVoltar}><ChevronLeft size={16} strokeWidth={2} /></button>}
         <span><b>{titulo}</b>{sub && <small>{sub}</small>}</span>
-        <button type="button" className="u jf-mini" aria-label="Fechar" onClick={() => onFechar()}><X size={15} strokeWidth={2} /></button>
+        <button type="button" className="u jf-mini" aria-label={voltaAMirar ? "Voltar a mirar" : "Fechar"} onClick={() => onFechar()}><X size={15} strokeWidth={2} /></button>
       </div>
       {children}
       {ler?.janela}
@@ -381,25 +381,37 @@ export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: 
 
 const NOME_DA_PREFERIDA: Record<DefesaPreferida, string> = { esquivar: "Esquivar", bloquear: "Bloquear", aparar: "Aparar", escolho: "Eu escolho" };
 
+/** O nível escolhido na faixa de mira, para o topo do cartão. */
+const nivelNaMira = (o: Opcao, { trazido }: AcoesDoCartao) => (o.magia?.niveis && trazido ? `Nível ${trazido.x.nivel}` : null);
 const distancia = (metros: number | null) => (metros === null ? undefined : metros <= 1 ? "Ao seu lado" : formatarMetros(metros));
 
-/** A magia escolhida: o que muda nela, contra o quê e o botão. Troca de magia, volta ao começo. */
-function MagiaEscolhida({ o, alvoId, quemId, mesmoLado, armas, bolso, acoes }: { o: Opcao; alvoId: string; quemId: string; mesmoLado: boolean; armas?: readonly Objeto[]; bolso: Bolso; acoes: AcoesDoCartao }) {
-  const m = o.magia!, [x, setX] = useState<Preparo>(() => (acoes.trazido?.chave === o.chave ? acoes.trazido.x : preparoInicial(m, m.naVertente))), testa = !semTestar(m, mesmoLado);
+/** A magia escolhida para uma pessoa. Troca de magia, volta ao começo. */
+function MagiaEscolhida(p: { o: Opcao; alvoId: string; quemId: string; mesmoLado: boolean; armas?: readonly Objeto[]; bolso: Bolso; acoes: AcoesDoCartao }) {
+  const { o, acoes } = p, m = o.magia!, naMira = acoes.trazido?.chave === o.chave, [x, setX] = useState<Preparo>(() => (naMira ? acoes.trazido!.x : preparoInicial(m, m.naVertente)));
+  return <CorpoDaMagia {...p} x={x} naMira={naMira} onMudar={(novo) => { setX(novo); if (naMira) acoes.onGuardar(novo); }} onConjurar={(pronto, f) => acoes.onConjurar(o, pronto, p.alvoId, f)} />;
+}
+
+/** O que muda na magia, contra o quê e o botão. */
+export function CorpoDaMagia({ o, x, naMira, alvoId, quemId, mesmoLado, armas, impedido, semReacao, bolso, acoes, onMudar, onConjurar }: {
+  o: Opcao; x: Preparo; /** Nível, forma e centro já foram escolhidos na faixa. */ naMira: boolean; /** Em quem vai; sem isto, vai para o mapa. */ alvoId?: string; quemId: string; mesmoLado: boolean; armas?: readonly Objeto[];
+  /** Por que o lugar não serve mais com estas escolhas. */ impedido?: string | null; semReacao?: boolean; bolso: Bolso; acoes: AcoesDoCartao; onMudar: (x: Preparo) => void; onConjurar: (x: Preparo, forca: number) => void;
+}) {
+  const m = o.magia!, testa = !semTestar(m, mesmoLado);
   const linha = noNivel(m, x.nivel, x.esferas), esferas = m.slug === ESFERAS, precisao = acoes.arsenal?.pericias.find((p) => p.id === "precisao")?.valor ?? 0;
-  const tec = testaTecnomagia(m, x.protegido, !mesmoLado), surtos = surtosDoPreparo(m, x, bolso.livre), dadoDoPainel = maoDaMagia(quemId, m, x, !mesmoLado, acoes.ficha, bolso.livre), notados = m.presenca ? acoes.aliados : undefined, focos = m.foco ? acoes.emVoltaDe(alvoId) : undefined, reacao = pagaReacao(m);
+  const tec = testaTecnomagia(m, x.protegido, !mesmoLado), surtos = surtosDoPreparo(m, x, bolso.livre), dadoDoPainel = maoDaMagia(quemId, m, x, !mesmoLado, acoes.ficha, bolso.livre), notados = m.presenca ? acoes.aliados : undefined, focos = m.foco && alvoId ? acoes.emVoltaDe(alvoId) : undefined, reacao = pagaReacao(m);
+  const custo = conta(bolso, reacao ? null : (o.pa ?? 0) - (x.carga ? 1 : 0) - surtos.urgencia);
   const max = m.quantidade ? Math.max(1, Math.min(m.quantidade.max ?? 999, m.quantidade.de === "pv" ? acoes.temPara.pv - 1 : acoes.temPara.mana - m.mana)) : undefined;
   const dele = (nome: string, valor?: number) => <span>{nome} <b>{sinal(valor ?? 0)}</b></span>;
   return (
     <>
-      <div className="mgx"><EscolhasDaMagia m={m} x={x} armas={armas} notados={notados} focos={focos} max={max} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={setX} /></div>
+      <div className="mgx"><EscolhasDaMagia m={m} x={x} naMira={naMira} armas={armas} notados={notados} focos={focos} max={max} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={onMudar} />{impedido && <p className="ntc imp">{impedido}</p>}</div>
       <div className="pf">
-        {esferas ? <span className="fm"><span><b>1d10</b></span><span>Cinética <b>{sinal(m.naVertente)}</b></span><span>Precisão <b>{sinal(precisao)}</b></span></span>
+        {esferas ? !x.noObjeto && <span className="fm"><span><b>1d10</b></span><span>Cinética <b>{sinal(m.naVertente)}</b></span><span>Precisão <b>{sinal(precisao)}</b></span></span>
           : tec ? <span className="fm"><span><b>1d10</b></span>{dele("Mente", acoes.arsenal?.atributos.find((a) => a.id === "mente")?.valor)}{dele("Tecnomagia", acoes.arsenal?.pericias.find((p) => p.id === "tecnomagia")?.valor)}</span>
           : testa ? <span className="fm"><span>{m.teste} contra CD <b>{cdDaVertente(m.naVertente)}</b></span></span> : null}
         <span className="pfb">
-          <BotaoDeRolar className="u prim" disabled={acoes.ocupada} mao={esferas ? { tokenId: quemId, dados: [{ lados: 10, cor: "#00d4ff" }, ...maoDosSurtos(acoes.ficha, surtos)] } : dadoDoPainel} data-testid="combate-conjurar"
-            onRolar={(f) => acoes.onConjurar(o, { ...x, surtos, ...(armas?.length ? { arma: x.arma ?? armas[0].id } : {}), ...(notados?.length ? { quem: x.quem ?? notados[0].id } : {}) }, alvoId, f)}>Conjurar<Custo {...conta(bolso, reacao ? null : (o.pa ?? 0) - (x.carga ? 1 : 0) - surtos.urgencia)} reacao={reacao} mana={linha.mana + (m.quantidade?.de === "mana" ? x.quantidade : 0)} /></BotaoDeRolar>
+          <BotaoDeRolar className="u prim" disabled={acoes.ocupada || custo.falta || !!impedido} mao={esferas && !x.noObjeto ? { tokenId: quemId, dados: [{ lados: 10, cor: "#00d4ff" }, ...maoDosSurtos(acoes.ficha, surtos)] } : dadoDoPainel} data-testid="combate-conjurar"
+            onRolar={(f) => onConjurar({ ...x, surtos, ...(armas?.length ? { arma: x.arma ?? armas[0].id } : {}), ...(notados?.length ? { quem: x.quem ?? notados[0].id } : {}) }, f)}>Conjurar<Custo {...custo} falta={custo.falta || semReacao} reacao={reacao} mana={linha.mana + (m.quantidade?.de === "mana" ? x.quantidade : 0)} /></BotaoDeRolar>
         </span>
       </div>
     </>
@@ -451,6 +463,8 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
   const superficie = !rebate || !desvio ? null : desvio.por === "cama" ? cama : paredes?.[desvio.i % Math.max(1, paredes.length)] ?? null;
   const elemental = golpe?.elemental, preparo = elemental && escolhida?.opcao.magia ? el ?? (acoes.trazido?.chave === escolhida.opcao.chave ? acoes.trazido.x : preparoInicial(escolhida.opcao.magia, elemental.vertente)) : null;
   const surtos = preparo ? surtosDoPreparo(escolhida!.opcao.magia!, preparo, bolso.livre) : null, impacto = surtos?.impacto ? impactoNaMagia(escolhida!.opcao.magia!, preparo!.escolha, false, acoes.ficha) : null;
+  /** Veio da faixa de mira: fechar volta para ela, e só a Rajada mantém a linha da opção. */
+  const daMira = !!escolhida && acoes.trazido?.chave === escolhida.opcao.chave, soMagia = daMira && !golpe;
   const metrosDe = (id: string) => (id === alvoId ? (superficie ? Math.round(superficie.metros) : metros) : vizinhos.find((v) => v.token.id === id)?.metros ?? metros);
   const longe = Math.max(...Object.keys(alvos).map(metrosDe));
   const atributo = arsenal?.atributos.find((x) => x.id === (aj.atributo ?? golpe?.atributo)), pericia = arsenal?.pericias.find((x) => x.id === (aj.pericia ?? golpe?.pericia));
@@ -524,9 +538,9 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
   };
 
   return (
-    <Moldura ancora={ancora} folga={folga} tipo="of lx" ler={ler} titulo={nome} sub={distancia(metros)} refazer={`${uso}${!!raj}${Object.keys(alvos).length}${aj.aberto}${aj.lista}${acao}${preparo?.escolha}${JSON.stringify(preparo?.surtos ?? null)}${desvio?.por}${longeDemais}`}
-      onVoltar={escolhida ? () => escolher(null) : acao ? () => testar(null) : undefined} onFechar={acoes.onFechar}>
-      {opcoes.length > 0 && !acao && (
+    <Moldura ancora={ancora} folga={folga} tipo="of lx" ler={ler} voltaAMirar={daMira} onFora={daMira ? () => {} : undefined} titulo={nome} sub={[distancia(metros), soMagia && nivelNaMira(escolhida.opcao, acoes)].filter(Boolean).join(" · ")} refazer={`${uso}${!!raj}${Object.keys(alvos).length}${aj.aberto}${aj.lista}${acao}${preparo?.escolha}${JSON.stringify(preparo?.surtos ?? null)}${desvio?.por}${longeDemais}`}
+      onVoltar={soMagia ? undefined : escolhida ? () => escolher(null) : acao ? () => testar(null) : undefined} onFechar={acoes.onFechar}>
+      {opcoes.length > 0 && !acao && !soMagia && (
         <div className={!escolhida && opcoes.length + segundas.length > 7 ? "ats rol" : "ats"}>
           {(escolhida ? [] : segundas).map(({ opcao: o }) => (
             <div key={o.chave} className={`atw s2a${ler.lendo(o) ? " lndo" : ""}`}><button type="button" className="u atk" onContextMenu={ler.abrir(o)} onClick={() => escolher(o.chave)} data-testid={`combate-opcao-${o.chave}`}>
@@ -559,7 +573,7 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
       {escolhida?.opcao.magia && !golpe && <MagiaEscolhida key={escolhida.opcao.chave} o={escolhida.opcao} alvoId={alvoId} quemId={quem.id} mesmoLado={false} bolso={bolso} acoes={acoes} />}
       {escolhida && golpe && arsenal && (
         <>
-          {preparo && <div className="mgx"><EscolhasDaMagia m={escolhida.opcao.magia!} x={preparo} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={setEl} /></div>}
+          {preparo && <div className="mgx"><EscolhasDaMagia noAtaque m={escolhida.opcao.magia!} x={preparo} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={(novo) => { setEl(novo); if (daMira) acoes.onGuardar(novo); }} /></div>}
           {preparo?.escolha === 2 && <Interruptor icone={<Magnet size={16} strokeWidth={1.8} aria-hidden="true" />} nome="Portando metal ou molhado" valor="+1d6" on={metal} onClick={() => setMetal((v) => !v)} testid="combate-metal" />}
           {paredes && <Interruptor icone={<IconeDaMagia magia="cinetica_ricochete" tam={16} traco={1.8} />} nome="Ricochetear" valor={paredes.length ? undefined : "Nenhuma superfície"} on={desvio?.por === "ricochete"} onClick={() => paredes.length && setDesvio((d) => (d?.por === "ricochete" ? null : { por: "ricochete", i: 0 }))} testid="combate-ricochete" />}
           {desvio?.por === "ricochete" && paredes && paredes.length > 1 && <div className="ajm"><span>Superfície</span><Passo tam={14} valor={`${(desvio.i % paredes.length) + 1}/${paredes.length}`} rotulo="superfície" onMudar={(d) => setDesvio({ por: "ricochete", i: (desvio.i + d + paredes.length) % paredes.length })} /></div>}
@@ -627,15 +641,16 @@ export function CartaoDoAliado({ ancora, folga, alvoId, nome, metros, pv, bolso,
   const escolher = (chave: string | null) => { ler.fechar(); setUso(chave); onEscolher(chave); };
   // Escolhida antes de clicar na pessoa, qualquer magia serve.
   const o = opcoes.find((x) => x.chave === uso && x.magia) ?? (eu ? undefined : acoes.arsenal?.magias.find((x) => x.chave === uso && x.magia?.uso === "alvo"));
+  const daMira = !!o && acoes.trazido?.chave === o.chave;
   const armas = eu && o?.magia?.slug === "energetica_revestimento" ? acoes.arsenal?.objetos : undefined;
   return (
-    <Moldura ancora={ancora} folga={folga} abaixo tipo="apo" ler={ler} titulo={nome} sub={[eu ? "Em si" : distancia(metros), corpo && estaForaDeAcao(corpo) ? nomeDaQueda(corpo) : pv && `${pv.atual} de ${pv.max} PV`].filter(Boolean).join(" · ")} refazer={`${uso}${ajuda?.aberto}${ajuda?.lista}`}
-      onVoltar={o ? () => escolher(null) : ajuda ? () => setAjuda(null) : undefined} onFechar={acoes.onFechar}>
+    <Moldura ancora={ancora} folga={folga} abaixo tipo="apo" ler={ler} voltaAMirar={daMira} onFora={daMira ? () => {} : undefined} titulo={nome} sub={[eu ? "Em si" : distancia(metros), daMira && nivelNaMira(o, acoes), corpo && estaForaDeAcao(corpo) ? nomeDaQueda(corpo) : pv && `${pv.atual} de ${pv.max} PV`].filter(Boolean).join(" · ")} refazer={`${uso}${ajuda?.aberto}${ajuda?.lista}`}
+      onVoltar={daMira ? undefined : o ? () => escolher(null) : ajuda ? () => setAjuda(null) : undefined} onFechar={acoes.onFechar}>
       {o ? (
         <>
-          <div className="ats"><div className="atw on"><span className="u atk" onContextMenu={ler.abrir(o)}>
+          {!daMira && <div className="ats"><div className="atw on"><span className="u atk" onContextMenu={ler.abrir(o)}>
             <span className="ibx"><IconeDaOpcao o={o} tam={21} traco={1.6} /></span><span className="nm"><b>{o.nome}</b><small>{o.efeito ?? o.alcance}</small></span>
-            <span className="pav"><Custo {...conta(bolso, o.magia && pagaReacao(o.magia) ? null : o.pa)} reacao={!!o.magia && pagaReacao(o.magia)} mana={o.mana} /></span></span></div></div>
+            <span className="pav"><Custo {...conta(bolso, o.magia && pagaReacao(o.magia) ? null : o.pa)} reacao={!!o.magia && pagaReacao(o.magia)} mana={o.mana} /></span></span></div></div>}
           <MagiaEscolhida key={o.chave} o={o} alvoId={alvoId} quemId={quemId} mesmoLado armas={armas} bolso={bolso} acoes={acoes} />
         </>
       ) : ajuda ? (

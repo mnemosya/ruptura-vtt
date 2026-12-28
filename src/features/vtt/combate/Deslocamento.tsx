@@ -123,22 +123,38 @@ export function CaminhoNoPalco({ caminho, forma, ateAndar, naTela, raio, retrato
 const mapa = () => document.querySelector<SVGSVGElement>("svg.rv-mapa");
 /** O mesmo limiar do mapa: abaixo dele, o botão direito foi um clique. */
 const ARRASTO_PX = 6;
+/** Quanto o trackpad rola para valer um passo da roda. */
+const PASSO_DA_RODA = 40;
 
 /** A mão aponta, o clique confirma, Esc ou um clique direito parado larga. Arrastar com o direito e a roda movem o mapa, que está por baixo. */
-export function MiraDoMovimento({ onApontar, onConfirmar, onLargar, onSair, sobreAlvo }: {
+export function MiraDoMovimento({ onApontar, onConfirmar, onLargar, onSair, onRoda, sobreAlvo, comCartao }: {
   onApontar: (x: number, y: number) => void; onConfirmar: (x: number, y: number) => void; onLargar: () => void;
   /** O ponteiro saiu do mapa. */ onSair?: () => void; /** Há alguém clicável sob o ponteiro. */ sobreAlvo?: boolean;
+  /** A roda gira a mira em vez de aproximar o mapa: 1 para a direita, –1 para a esquerda. */ onRoda?: (lado: 1 | -1) => void; /** Há um cartão aberto: Esc é dele. */ comCartao?: boolean;
 }) {
   const [quadro] = useState({ id: 0 });
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onLargar(); } };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape" && !comCartao) { e.preventDefault(); e.stopPropagation(); onLargar(); } };
     document.addEventListener("keydown", tecla, true);
     return () => { document.removeEventListener("keydown", tecla, true); cancelAnimationFrame(quadro.id); };
-  }, [onLargar, quadro]);
+  }, [onLargar, quadro, comCartao]);
+  const rodaRef = useRef(onRoda);
+  rodaRef.current = onRoda;
   const camada = useRef<HTMLDivElement>(null), aperto = useRef<{ x: number; y: number; botao: number; arrastou: boolean } | null>(null);
   // Nativo e não passivo: sem isso a pinça ampliaria a página inteira.
   useEffect(() => {
-    const el = camada.current!, rolar = (e: WheelEvent) => { e.preventDefault(); mapa()?.dispatchEvent(new WheelEvent("wheel", e)); };
+    const el = camada.current!, gesto = { em: 0, lado: 0, soma: 0 };
+    const rolar = (e: WheelEvent) => {
+      e.preventDefault();
+      // A pinça do trackpad chega com Ctrl e continua aproximando o mapa.
+      if (!rodaRef.current || e.ctrlKey) { mapa()?.dispatchEvent(new WheelEvent("wheel", e)); return; }
+      const lado = Math.sign(e.deltaY) as 1 | -1 | 0, agora = performance.now();
+      if (!lado) return;
+      // Um clique da roda é um passo; o trackpad manda dezenas de eventos pequenos, e eles se somam.
+      gesto.soma = agora - gesto.em > 120 || lado !== gesto.lado ? PASSO_DA_RODA : gesto.soma + Math.abs(e.deltaY);
+      gesto.em = agora; gesto.lado = lado;
+      if (gesto.soma >= PASSO_DA_RODA) { gesto.soma = 0; rodaRef.current(lado); }
+    };
     el.addEventListener("wheel", rolar, { passive: false });
     return () => el.removeEventListener("wheel", rolar);
   }, []);

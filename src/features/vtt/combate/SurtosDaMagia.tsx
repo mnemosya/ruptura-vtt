@@ -22,15 +22,15 @@ export const d4DosSurtos = (ficha: Ficha, s: SurtosAoConjurar): number => (ficha
 /** Os d4 que os Surtos põem na mão de quem conjura. */
 export const maoDosSurtos = (ficha: Ficha, s: SurtosAoConjurar) => { const n = pontosDos(s).length; return Array.from({ length: n ? n + d4DosSurtos(ficha, s) : 0 }, () => ({ lados: 4, cor: BRASA })); };
 
-export function SurtosDaMagia({ m, x, ficha, livre = false, painel, onMudar }: { m: MagiaDoCombate; x: Preparo; ficha: Ficha; livre?: boolean; painel?: boolean; onMudar: (x: Preparo) => void }) {
+export function SurtosDaMagia({ m, x, ficha, livre = false, onMudar }: { m: MagiaDoCombate; x: Preparo; ficha: Ficha; livre?: boolean; onMudar: (x: Preparo) => void }) {
   if (!ficha || !ehMagista(ficha)) return null;
   const s = surtosDoPreparo(m, x, livre), max = urgenciaMaxima(m, x.carga === "pa", livre), impacto = impactoNaMagia(m, x.escolha, x.noObjeto, ficha), pontos = pontosDos(s).length;
   const por = (mudar: Partial<SurtosAoConjurar>) => onMudar({ ...x, surtos: { ...s, ...mudar } });
   const botao = (nome: string, on: boolean, mudar: Partial<SurtosAoConjurar>, efeito: string, id: string) => (
     <button type="button" className="u cmn" aria-pressed={on} onClick={() => por(mudar)} data-testid={`surto-${id}`}>{nome}<small>{efeito}</small></button>
   );
-  const corpo = (
-    <div className="srt">
+  return (
+    <div className="mgc"><span className="mh sgh">Surtos</span><div className="srt">
       <div className="seg" role="group" aria-label="Surtos de Sobrecarga">
         {max > 0 && botao("Urgência", s.urgencia > 0, { urgencia: s.urgencia ? 0 : 1 }, `–${Math.max(1, s.urgencia)} PA`, "urgencia")}
         {impacto && botao("Impacto", s.impacto, { impacto: !s.impacto }, `+1d${impacto.lados}`, "impacto")}
@@ -43,7 +43,6 @@ export function SurtosDaMagia({ m, x, ficha, livre = false, painel, onMudar }: {
         </span></div>
       )}
       {pontos > 0 && <div className="prc" data-testid="surtos-preco"><small>{pontos}d4 psíquico</small><PrecoDaSobrecarga ficha={ficha} pontos={pontos} /></div>}
-    </div>
+    </div></div>
   );
-  return painel ? <div className="mog"><span className="rot2">Surtos</span>{corpo}</div> : <div className="mgc"><span className="mh sgh">Surtos</span>{corpo}</div>;
 }

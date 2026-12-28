@@ -8,12 +8,14 @@ import { emAxiais, espalhar } from "./espalhar";
 import { BARREIRA, type MagiaDoCombate, type OndeNoMapa, noNivel } from "./magias";
 import { SEM_SURTOS, type SurtosAoConjurar } from "./surtos";
 
-/** O que a pessoa escolheu no painel antes de conjurar. */
+/** O que a pessoa escolheu antes de conjurar. */
 export interface Preparo { escolha: number; nivel: number; esferas: number; forma: "parede" | "domo"; protegido: boolean; noObjeto: boolean; arma: string | null; /** PV ou Mana que se cede. */ quantidade: number; /** Em volta de quem conjura, e não num ponto. */ emVolta: boolean; /** Omissão: quem o alvo deixa de notar. */ quem: string | null; /** O que fazer com a energia absorvida. */ carga: "pa" | "tipo" | null; /** O que se anuncia ao conjurar. */ surtos: SurtosAoConjurar }
 export const preparoInicial = (m: MagiaDoCombate, naVertente: number, noObjeto = false): Preparo =>
   ({ escolha: 0, nivel: m.niveis ? Math.max(1, Math.min(m.niveis.length, naVertente)) : 1, esferas: 3, forma: "parede", protegido: false, noObjeto, arma: null, quantidade: 1, emVolta: false, quem: null, carga: null, surtos: SEM_SURTOS });
-/** O segundo clique dá a direção: parede, cone ou o lugar para onde o som vai. */
-export const pedeRumo = (m: MagiaDoCombate, x: Preparo): boolean => (m.slug === BARREIRA && x.forma === "parede") || !!m.muro?.[x.escolha] || !!m.cone || !!m.destino;
+/** Gira antes de pôr, pela faixa ou pela roda do mouse: parede e cone. */
+export const gira = (m: MagiaDoCombate, x: Preparo): boolean => (m.slug === BARREIRA && x.forma === "parede") || !!m.muro?.[x.escolha] || !!m.cone;
+/** Quanto cada toque gira, em graus. */
+export const PASSO_DO_GIRO = 15;
 
 /** De que jeito se aponta com estas escolhas. */
 export function ondeMirar(m: MagiaDoCombate, x: Preparo): Exclude<OndeNoMapa, "sonda"> {
@@ -22,7 +24,16 @@ export function ondeMirar(m: MagiaDoCombate, x: Preparo): Exclude<OndeNoMapa, "s
   if (m.onde === "sonda") return x.escolha === 0 ? "aura" : "dispositivo";
   return m.onde ?? "nada";
 }
-export const pedeClique = (m: MagiaDoCombate, x: Preparo) => { const o = ondeMirar(m, x); return o !== "nada" && o !== "aura" && o !== "dois" && o !== "gente"; };
+/** Não há o que apontar: vai direto para o cartão. */
+export const semMira = (m: MagiaDoCombate, x: Preparo): boolean => { const o = ondeMirar(m, x); return o === "nada" || o === "aura"; };
+/** Até onde o clique vale, contando de quem conjura. */
+export const limiteDaMira = (m: MagiaDoCombate, x: Preparo): number => { const { alcance } = noNivel(m, x.nivel); return alcance + (m.onde === "porta" ? 0.5 : alcance === 1 ? (m.lado ? 1.4 : 0.6) : 0.3); };
+/** O raio da área destas escolhas; `null` quando ela não é um círculo. */
+export function raioDaMira(m: MagiaDoCombate, x: Preparo): number | null {
+  const o = ondeMirar(m, x);
+  if ((o !== "area" && o !== "aura" && o !== "ponto") || m.lado || m.cone || m.slug === BARREIRA || m.muro?.[x.escolha] || (x.noObjeto && o === "ponto")) return null;
+  return noNivel(m, x.nivel).raio ?? (m.raios?.[x.escolha] || m.raio) ?? null;
+}
 
 export interface Mirada { lugar: Lugar | null; metros: number; fora: boolean; ocupado: boolean }
 type Corpo = { c: PontoAxial };
@@ -62,29 +73,34 @@ const ateSegmento = (p: PM, a: PM, b: PM) => {
   return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
 };
 
-/** `centro`: onde clicou, ou onde o ponteiro está. `rumo`: com o centro já fixo, o ponteiro gira a parede. */
-export function mirar(m: MagiaDoCombate, x: Preparo, de: PontoAxial, centro: PontoAxial | null, rumo: PontoAxial | null, corpos: readonly Corpo[], segmentos: readonly Segmento[], /** O que segura o ar: a janela conta. */ doAr: readonly Segmento[] = segmentos): Mirada {
+/** O ponto `p` depois de girar em volta de `c`. */
+function girado(c: PontoAxial, p: PontoAxial, giro: number): PontoAxial {
+  const o = emMetros(c), q = emMetros(p), g = (giro * Math.PI) / 180, x = q.x - o.x, y = q.y - o.y;
+  return deMetros({ x: o.x + x * Math.cos(g) - y * Math.sin(g), y: o.y + x * Math.sin(g) + y * Math.cos(g) });
+}
+
+/** `centro`: onde clicou, ou onde o ponteiro está. `rumo`: o segundo ponto, para onde o som vai. `giro`: em graus; 0 deixa a parede deitada na tela e o cone para longe de quem conjura. */
+export function mirar(m: MagiaDoCombate, x: Preparo, de: PontoAxial, centro: PontoAxial | null, rumo: PontoAxial | null, giro: number, corpos: readonly Corpo[], segmentos: readonly Segmento[], /** O que segura o ar: a janela conta. */ doAr: readonly Segmento[] = segmentos): Mirada {
   const linha = noNivel(m, x.nivel), onde = ondeMirar(m, x), nada: Mirada = { lugar: null, metros: 0, fora: false, ocupado: false };
   if (onde === "nada" || onde === "dois" || onde === "gente") return nada;
   if (onde === "aura") return { ...nada, lugar: areaDaMagia(m, de, "circulo", m.raio ?? 1, doAr) };
   if (!centro) return nada;
-  const metros = metrosEntre(de, centro), folga = linha.alcance === 1 ? (m.lado ? 1.4 : 0.6) : 0.3, fora = metros > linha.alcance + folga;
+  const metros = metrosEntre(de, centro), limite = limiteDaMira(m, x), fora = metros > limite;
   const muro = m.muro?.[x.escolha] || 0;
   if (m.slug !== BARREIRA && !muro) {
-    const lugar: Lugar = m.cone ? coneDaMagia(centro, rumo ?? adiante(centro, de, -1), m.cone, doAr) : m.lado && !x.noObjeto ? areaDaMagia(m, centro, "quadrado", m.lado, doAr)
+    const lugar: Lugar = m.cone ? coneDaMagia(centro, girado(centro, adiante(centro, de, -1), giro), m.cone, doAr) : m.lado && !x.noObjeto ? areaDaMagia(m, centro, "quadrado", m.lado, doAr)
       : onde === "area" || linha.raio ? areaDaMagia(m, centro, "circulo", linha.raio ?? (m.raios?.[x.escolha] || m.raio) ?? 1, doAr) : { c: centro, forma: "ponto", tam: 0 };
     if (m.destino && rumo) { lugar.a = centro; lugar.b = rumo; lugar.c = rumo; }
-    if (m.destino) return { lugar, metros, fora: fora || (!!rumo && metrosEntre(de, rumo) > linha.alcance + folga), ocupado: false };
-    return { lugar, metros, fora: fora || !seVe(paraMundo(de), paraMundo(centro), segmentos), ocupado: false };
+    if (m.destino) return { lugar, metros, fora: fora || (!!rumo && metrosEntre(de, rumo) > limite), ocupado: false };
+    // A porta faz parte da parede: a linha até ela sempre esbarra nela mesma.
+    return { lugar, metros, fora: fora || (onde !== "porta" && !seVe(paraMundo(de), paraMundo(centro), segmentos)), ocupado: false };
   }
   const c = emMetros(centro);
   if (x.forma === "domo" && !muro) {
     const r = linha.domo ?? 1;
     return { lugar: { c: centro, forma: "domo", tam: r }, metros, fora, ocupado: corpos.some((q) => Math.abs(metrosEntre(q.c, centro) - r) < 0.42) };
   }
-  const eu = emMetros(de), alvo = rumo && metrosEntre(rumo, centro) > 0.35 ? emMetros(rumo) : null;
-  // Sem rumo, a parede nasce de frente para quem conjura.
-  const v = alvo ? { x: alvo.x - c.x, y: alvo.y - c.y } : { x: -(c.y - eu.y), y: c.x - eu.x }, n = Math.hypot(v.x, v.y) || 1, u = { x: v.x / n, y: v.y / n };
+  const graus = (giro * Math.PI) / 180, u = { x: Math.cos(graus), y: Math.sin(graus) };
   const meia = (muro || linha.parede?.[0] || 2) / 2, da = ateBater(c, { x: -u.x, y: -u.y }, meia, segmentos), db = ateBater(c, u, meia, segmentos);
   const a = { x: c.x - u.x * da, y: c.y - u.y * da }, b = { x: c.x + u.x * db, y: c.y + u.y * db }, tam = Math.round(da + db);
   return { lugar: { c: centro, forma: "parede", tam, a: deMetros(a), b: deMetros(b) }, metros, fora, ocupado: tam < 1 || corpos.some((q) => ateSegmento(emMetros(q.c), a, b) < 0.55) };

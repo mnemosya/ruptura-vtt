@@ -35,14 +35,14 @@ function Area({ l, naTela, cor = AZUL, cheio = 0.1, linha = 1.8, dash }: { l: Lu
 
 export interface Marcado { efeitoId?: string; dispositivoId?: string }
 
-export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, naTela, lugarDe, nomesDos, sinaisDe, quedaDe, rodada, mirando, mirada, todos, escolhido, circulo, marcado, onMarcar, onDispositivo }: {
+export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, naTela, lugarDe, nomesDos, sinaisDe, quedaDe, rodada, mirando, mirada, todos, escolhido, circulo, alcance, marcado, onMarcar, onDispositivo }: {
   efeitos: readonly Efeito[]; /** Têm a própria cena no mapa: dispensam o contorno. */ desenhadas: ReadonlySet<string>; dispositivos: readonly Dispositivo[];
   /** Quem conjurou é desta pessoa. */ donoDe: (e: Efeito) => boolean;
   /** Este token está na tela de quem olha. */ ve: (id: string) => boolean;
   naTela: NaTela; lugarDe: (id: string) => { centro: PontoAxial; raio: number } | null; nomesDos: readonly string[]; rodada: number;
   /** Condições, Postura e turno preparado, por cima do token. */ sinaisDe: (id: string) => { chave: string; icone: ReactNode; nome: string }[]; quedaDe: (id: string) => Queda | null;
   /** Apontando uma magia: os marcadores saem do caminho, menos os dispositivos quando é um deles que se escolhe. */ mirando: "dispositivo" | "outro" | null;
-  mirada: Mirada | null; /** Todos na área testam. */ todos?: boolean; escolhido: string | null; /** Até onde dá para ir ou alcançar. */ circulo: { c: PontoAxial; metros: number } | null;
+  mirada: Mirada | null; /** Todos na área testam. */ todos?: boolean; escolhido: string | null; /** Até onde dá para ir ou alcançar. */ circulo: { c: PontoAxial; metros: number } | null; /** Mirando: até onde a magia chega. Só a linha, por cima da escuridão. */ alcance: { c: PontoAxial; metros: number } | null;
   marcado: Marcado | null; onMarcar: (m: Marcado | null) => void; onDispositivo: (d: Dispositivo) => void;
 }) {
   // O relógio de quem cai espera o golpe aparecer no mapa; o de quem já estava caído fica.
@@ -79,7 +79,8 @@ export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, na
         ))}
         {termo.map((e) => { const l = lugarDe(e.em!); return l && <Area key={e.id} l={{ c: l.centro, forma: "circulo", tam: 4 }} naTela={naTela} cor={LARANJA} cheio={0.06} linha={1.6} dash="4 5" />; })}
         {circulo && <Area l={{ c: circulo.c, forma: "circulo", tam: circulo.metros }} naTela={naTela} cheio={0.03} linha={1.4} dash="4 6" />}
-        {mirada?.lugar && <Area l={mirada.lugar} naTela={naTela} cor={todos ? (mirada.fora ? APAGADO : VERMELHO) : mirada.fora || mirada.ocupado ? LARANJA : AZUL} cheio={mirada.lugar.forma === "parede" ? 0.4 : 0.14} linha={2} />}
+        {alcance && (() => { const d = traco({ c: alcance.c, forma: "circulo", tam: alcance.metros }, naTela); return d && <path d={d} fill="none" stroke="#00d4ff" strokeWidth={1.6} strokeOpacity={0.7} strokeDasharray="3 8" strokeLinecap="round" data-testid="magia-alcance" />; })()}
+        {mirada?.lugar && <Area l={mirada.lugar} naTela={naTela} cor={todos ? (mirada.fora ? APAGADO : VERMELHO) : mirada.fora || mirada.ocupado ? VERMELHO : AZUL} cheio={mirada.lugar.forma === "parede" ? 0.4 : 0.14} linha={2} />}
       </svg>
       {areas.map((e) => pino(e.id, e.lugar!.c, <IconeDaMagia magia={e.magia} tam={16} traco={1.9} />, tituloDe(e), "mgp", marcado?.efeitoId === e.id, () => onMarcar(marcado?.efeitoId === e.id ? null : { efeitoId: e.id }), !!mirando))}
       {areas.map((e) => { const l = e.magia === "sinaptica_marca" ? lugarDe(e.de) : null; return l && etiqueta(`m${e.id}`, e.lugar!.c, 30, formatarMetros(metrosEntre(l.centro, e.lugar!.c)), "met"); })}

@@ -763,21 +763,10 @@
 .cbt .inf.rxs .opc { flex: none; width: auto; gap: 9px; padding: 0 15px; white-space: nowrap }
 .cbt .inf.rxs .opc svg { flex: none }
 .cbt .inf.rxs .opc em { margin-left: 6px; text-transform: none }
-.cbt .duo.vs.mo { grid-template-columns: 318px minmax(0, 1fr) }
-.cbt .duo.mo .fl { grid-template-columns: 60px minmax(0, 1fr); padding-right: 10px }
-.cbt .duo.mo .fl .tt { display: none }
-.cbt .mop { display: flex; flex-direction: column; justify-content: center; gap: 11px; align-self: stretch; padding: 16px 18px; box-shadow: inset 1px 0 0 #17384a }
-.cbt .mog { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 12px }
-.cbt .mog .rot2 { font: 600 10px/1 var(--font-mono), monospace; letter-spacing: .12em; text-transform: uppercase; color: #8fb0c2; white-space: nowrap }
-.cbt .mog .seg { width: fit-content }
-.cbt .mog .seg .u { flex: none; height: 36px; min-width: 64px; padding: 0 14px; letter-spacing: .05em }
 /* Nível e Esferas: a Mana de cada opção fica debaixo do número. */
 .cbt .seg .u.cmn { flex-direction: column; gap: 5px; height: 46px; min-width: 68px; padding: 0 8px; font-size: 13px; line-height: 1 }
 .cbt .seg .u.cmn small { font: 600 10px/1 var(--font-mono), monospace; letter-spacing: .02em; text-transform: none; color: #7cc4ff }
 .cbt .ctz .seg .u.cmn { min-width: 0; padding: 0 2px }
-.cbt .mog .seg.q4, .cbt .mgc .seg.q4 { display: grid; width: auto; grid-template-columns: repeat(4, 1fr); gap: 2px }
-.cbt .mog .seg.q4 .u, .cbt .mgc .seg.q4 .u { min-width: 0; margin-left: 0; padding: 0 4px; font-size: 10px; letter-spacing: .02em }
-.cbt .mot { margin: 0; font: 500 14.5px/1.4 var(--font-corpo), sans-serif; color: #cfe3ef; text-wrap: pretty }
 .cbt .mgx { display: flex; flex-direction: column; gap: 12px }
 .cbt .mgx:empty { display: none }
 .cbt .mgc { display: flex; flex-direction: column; gap: 6px }
@@ -785,6 +774,29 @@
 .cbt .opl b { font: 600 14px/1.15 var(--font-corpo), sans-serif; color: #eaf6ff }
 .cbt .opl small { font: 500 12.5px/1.3 var(--font-corpo), sans-serif; color: #9fb8ca }
 .cbt .opl:hover, .cbt .opl[aria-pressed="true"] { background: #0b2230; box-shadow: inset 0 0 0 1px #00d4ff }
+/* Opções em cartões soltos: com texto, uma por linha; só com o nome, em grade. */
+.cbt .ol { display: flex; flex-direction: column; gap: 6px }
+.cbt .ol .opl:not(:hover, [aria-pressed="true"]) { background: none }
+.cbt .ol .opl b { font: 700 11px/1.2 var(--font-oxanium), sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #7f95b3; transition: color 120ms }
+.cbt .ol .opl:hover b, .cbt .ol .opl[aria-pressed="true"] b { color: #eaf6ff }
+.cbt .gde { display: grid; gap: 6px }
+.cbt .gde.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.cbt .gde.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.cbt .gde.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.cbt .gde .u { box-sizing: border-box; display: flex; align-items: center; justify-content: center; height: 36px; min-width: 0; padding: 0 6px; border: 1px solid #1a3a4b; background: none; color: #8fa6c0; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; transition: background 120ms, border-color 120ms, color 120ms }
+.cbt .gde .u > span { overflow: hidden; text-overflow: ellipsis }
+.cbt .gde .u:hover, .cbt .gde .u[aria-pressed="true"] { border-color: #00d4ff; background: #0b2230; color: #eaf6ff }
+/* A faixa de mira cresce com as escolhas; as outras têm largura fixa. */
+.cbt .fa.mi { width: max-content; min-width: 900px; max-width: 1120px }
+.cbt .fa.mi .agu2 { flex: 0 1 auto; min-width: 150px }
+.cbt .fa.mi .agu2 i { flex: none }
+.cbt .fa.mi .vao { flex: 1 0 0 }
+.cbt .fa.mi :is(.rot2, .seg, .bt) { flex: none }
+.cbt .fa.mi .gpm { display: contents }
+.cbt .fa.mi .gpm + .gpm .rot2 { margin-left: 8px }
+.cbt .fa.mi .gpm:has(+ .bt) .seg { margin-right: 14px }
+.cbt .fa.mi .seg .u.cmn { height: 46px; min-width: 52px; padding: 0 4px }
+.cbt .fa.mi .seg.gi .u { width: 38px; padding: 0 }
 .cbt .obl { display: flex; flex-direction: column; gap: 4px; max-height: clamp(98px, calc(100cqh - 600px), 174px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822 }
 .cbt .obj { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 11px; flex: none; width: 100%; height: 46px; padding: 0 12px 0 6px; background: #05101a; box-shadow: inset 0 0 0 1px #1a3a4b; text-align: left; transition: background 120ms, box-shadow 120ms }
 .cbt .obj .ibx { width: 34px; height: 34px }
@@ -797,6 +809,8 @@
 .cbt .ctz .pdm { height: 42px }
 .cbt .met.dv { font: 600 11.5px/1 var(--font-corpo), sans-serif; letter-spacing: 0; padding: 5px 8px }
 .cbt .prim .mnc, .cbt .u.on .mnc { color: inherit }
+.cbt .ctz .pfb .prim[disabled] { background: #12303c; box-shadow: none; color: #5f8496 }
+.cbt .prim[disabled] .ct.fal { color: #ff8a98 }
 .cbt .prim:not([disabled]) .ct.fal { color: #8a0f24 }
 .cbt .pin { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; z-index: 18; pointer-events: auto; color: #00d4ff }
 .cbt .pin > svg { position: relative }
@@ -923,25 +937,15 @@
 .cbt .alv em { margin-left: auto; font: 700 11px/1 var(--font-mono), monospace; font-style: normal; color: #5fe6c6 }
 .cbt .alv:hover, .cbt .alv[aria-pressed="true"] { background: #05212b; box-shadow: inset 0 0 0 1px #00d4ff }
 
-/* O rótulo colado na área em que todos testam. */
-.cbt .cha{position:absolute;z-index:7;transform:translate(-50%,-100%);pointer-events:auto;animation:cbt-cha 140ms cubic-bezier(.23,1,.32,1)}
-.cbt .cha.bx{transform:translate(-50%,0)}
-.cbt .cha.so{pointer-events:none}
-.cbt .chi{display:flex;align-items:center;gap:6px;min-height:54px;padding:6px 6px 6px 18px;background:#0b1c29;box-shadow:inset 0 0 0 1px #1a3a4b,0 14px 30px rgba(0,0,0,.6)}
-.cbt .cht{display:flex;align-items:center;gap:12px;margin-right:12px;font:600 14.5px/1 var(--font-corpo),sans-serif;color:#eaf6ff;white-space:nowrap}
-.cbt .cht em{font-style:normal}
-.cbt .cht b{padding-top:5px;font:600 24px/.75 var(--font-teko),sans-serif;letter-spacing:.01em;color:#8fb0c2}
-.cbt .chi .prim{width:auto;min-height:42px;padding:0 17px;font-size:11.5px;letter-spacing:.12em}
-@keyframes cbt-cha { from { opacity: 0; } }
 .cbt .srt{display:flex;flex-direction:column;gap:6px;min-width:0}
 .cbt .srt .seg .u.cmn{min-width:0;font-size:11px;letter-spacing:.05em}
 .cbt .srt .seg .u.cmn small{color:#ffb469}
 .cbt .srt .seg .u:hover,.cbt .srt .seg .u[aria-pressed="true"]{border-color:#ff8a1f;background:#2b1a0c}
+.cbt .srt .seg .u[aria-pressed="true"]{box-shadow:none;z-index:1}
+.cbt .srt .seg .u:hover{z-index:2}
 .cbt .mgc .srt .seg .u{flex:1 1 0;padding:0 4px}
-.cbt .mog .srt .seg .u.cmn{height:46px;min-width:92px}
 .cbt .srt .prc{min-height:30px;flex-wrap:wrap}
 .cbt .srt .prc>small:first-child{font:600 12.5px/1 var(--font-corpo),sans-serif;color:#ffb469;white-space:nowrap}
-.cbt .chs{padding:10px 14px;background:#0b1c29;box-shadow:inset 0 0 0 1px #1a3a4b}
 
 /* O item que o Desarme derrubou: o marcador redondo da prancheta ATR, com alvo de clique maior que ele. */
 .cbt .chao { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; margin: -20px 0 0 -20px; z-index: 16; pointer-events: auto; color: #e8f4fb }

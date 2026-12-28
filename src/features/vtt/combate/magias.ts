@@ -169,7 +169,7 @@ const CINETICA: Record<string, Linha> = {
     niveis: [n(2, 10, { carga: "250 kg" }), n(4, 15, { carga: "1 tonelada" }), n(6, 20, { carga: "2,5 toneladas" }), n(8, 30, { carga: "25 toneladas" }), n(10, 50, { carga: "250 toneladas" })],
     noObjeto: { nome: "Objeto solto", efeito: "O objeto para no ar por 1 rodada" },
   },
-  mao_invisivel: { nome: "Mão Invisível", pa: 1, mana: 2, alcance: 8, uso: "mapa", onde: "porta", emSi: true, diga: "Clique em uma porta, ou diga à mesa qual objeto e o que fazer com ele.", efeito: "O objeto se move sozinho", dura: MINUTO },
+  mao_invisivel: { nome: "Mão Invisível", pa: 1, mana: 2, alcance: 8, uso: "mapa", onde: "porta", emSi: true, diga: "Diga à mesa qual objeto e o que fazer com ele.", efeito: "O objeto se move sozinho", dura: MINUTO },
   propulsao: { nome: "Propulsão", pa: 1, mana: 2, alcance: 0, uso: "movimento", dura: TRES },
   prumo: { nome: "Prumo", pa: 0, mana: 2, alcance: 10, uso: "reacao" },
   telecinese: {

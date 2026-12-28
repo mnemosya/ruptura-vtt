@@ -33,11 +33,11 @@ igual("Febre testa até em aliado", semTestar(magiaDoCombate("biotica_febre")!, 
 
 // mira
 const barreira = magiaDoCombate(BARREIRA)!, x = preparoInicial(barreira, 1), eu = em(20, 20);
-const parede = mirar(barreira, x, eu, em(25, 20), null, [], []);
-igual("a parede nasce de frente para quem conjura", [parede.lugar?.forma, parede.lugar?.tam, parede.fora, parede.ocupado], ["parede", 2, false, false]);
-igual("fora do alcance", mirar(barreira, x, eu, em(30, 20), null, [], []).fora, true);
-igual("alguém no meio ocupa", mirar(barreira, x, eu, em(25, 20), null, [{ c: em(25, 20.5) }], []).ocupado, true);
-igual("domo cabe quem está dentro, não na borda", [em(25, 20), em(26, 20)].map((c) => mirar(barreira, { ...x, forma: "domo" }, eu, em(25, 20), null, [{ c }], []).ocupado), [false, true]);
+const parede = mirar(barreira, x, eu, em(25, 20), null, 90, [], []);
+igual("a parede fica onde se clicou", [parede.lugar?.forma, parede.lugar?.tam, parede.fora, parede.ocupado], ["parede", 2, false, false]);
+igual("fora do alcance", mirar(barreira, x, eu, em(30, 20), null, 0, [], []).fora, true);
+igual("alguém no meio ocupa", mirar(barreira, x, eu, em(25, 20), null, 90, [{ c: em(25, 20.5) }], []).ocupado, true);
+igual("domo cabe quem está dentro, não na borda", [em(25, 20), em(26, 20)].map((c) => mirar(barreira, { ...x, forma: "domo" }, eu, em(25, 20), null, 0, [{ c }], []).ocupado), [false, true]);
 const linhas = linhasDaBarreira(parede.lugar!), tapa = segmentosQueTapam([{ id: "m", sceneId: "", tipo: "parede", pontos: linhas, bloqueiaMovimento: true, revision: 0 }]);
 igual("a Barreira segura quem é empurrado", pararNaParede(eu, em(29, 20), 9, tapa).metros < 5, true);
 igual("sem parede, para no máximo da magia", Math.round(pararNaParede(eu, em(40, 20), 5, []).metros), 5);
