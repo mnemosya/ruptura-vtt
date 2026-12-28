@@ -32,5 +32,8 @@ export function objetoEntre(de: PontoAxial, ate: PontoAxial, objetos: readonly O
   return melhor?.o ?? null;
 }
 
+/** O objeto está encostado em quem ele protege. */
+export const coladoEm = (alvo: PontoAxial, o: ObjetoDaCena): boolean => o.pontos.some((q) => Math.round(metrosEntre(alvo, q)) <= 1);
+
 /** Errou por pouco: o golpe vai na cobertura. Num objeto Grande, errar por mais também. */
 export const acertaCobertura = (margem: number, grau: Grau, grande: boolean): boolean => grau > 0 && margem < 0 && margem >= (grande ? -6 : -2);

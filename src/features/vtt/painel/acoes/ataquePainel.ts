@@ -34,9 +34,10 @@ import { EMBALO } from "../../combate/magias";
 import { PECONHA } from "../../combate/noAtaque";
 import { type DadoExtra, dadosDosExtras, extrasDe, somaDosExtras } from "../../combate/troca";
 import { distanciaTokens } from "./distanciaTokens";
-import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
+import { somaCorpoNoDano, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import { danoDosDisparos, efeitoDaRajada, perfilDaRajada } from "@/lib/character/rajada";
-import { weaponRangeAt } from "@/lib/character/weaponRange";
+import { itemDisplayName } from "@/lib/character/itemDisplayName";
+import { comDispersao, dispersaoEm, weaponRangeAt } from "@/lib/character/weaponRange";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import {
@@ -132,10 +133,10 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
       const mode = modelo?.modosAtaque?.find(m => m.id === inst.modoAtaqueEscolhido) ?? modelo?.modosAtaque?.[0];
       danoFormula = mode?.dado_dano ?? modelo?.danoBase ?? null;
       if (danoFormula) danoFormula = danoDosDisparos(danoFormula, disparos, rajada.bonusPorDisparo);
-      if (danoFormula && ataqueCorpoACorpo(modelo, inst.modoAtaqueEscolhido)) danoFormula = somarCorpoNoDano(danoFormula, atacante.atributos.corpo ?? 0);
+      if (danoFormula && somaCorpoNoDano(modelo, inst.modoAtaqueEscolhido)) danoFormula = somarCorpoNoDano(danoFormula, atacante.atributos.corpo ?? 0);
       tipoDano = mode?.tipo_dano ?? modelo?.tipoDano ?? null;
       subtipoDano = mode?.subtipo_dano ?? modelo?.subtipoDano ?? modelo?.subtiposDanoPossiveis?.[0] ?? null;
-      armaNome = inst.itemNome;
+      armaNome = itemDisplayName(inst, modelo ?? undefined);
     } else if (params.desarmado) {
       const f = params.desarmado.danoFormula?.trim() ?? null;
       danoFormula = f && /^(\d{1,2}|\d{1,2}d\d{1,2}([+-]\d{1,2})?)$/.test(f.replace(/\s+/g, "")) ? f : null;
@@ -143,7 +144,7 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
       subtipoDano = params.desarmado.subtipoDano;
     }
 
-    const workflowId = crypto.randomUUID();
+    const workflowId = crypto.randomUUID(), espalha = dispersaoEm(rangeItem, distance, instRange?.modoAtaqueEscolhido);
     const entrada = await addLog({
       campaignId: params.campaignId,
       characterId: c.actorCharacterId,
@@ -164,6 +165,7 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
         tipoDano,
         subtipoDano,
         ...(rangeItem?.propertySlugs.includes("perfuracao") ? { perfuracao: true } : {}),
+        ...(espalha ? { dispersao: espalha } : {}),
         dadosAtaque: ataque.dados,
         parcelasAtaque: parcelasDoTeste(ataque, params.periciaId, atacante),
         modificadorAtaque: ataque.modificador,
@@ -338,7 +340,7 @@ export async function resolverDanoAction(params: {
     const servem = mandadas.length === todas && todas !== pedidos.length ? vieram.flatMap((x) => { const n = x.n ?? 1, dele = mandadas.slice(lida, lida + n); lida += n; return jaUsado(x) ? [] : dele; }) : mandadas;
     const facesExtras = pedidos.map((_, i) => Math.trunc(servem[i] ?? 0));
     if (facesExtras.some((d, i) => !(d >= 1 && d <= pedidos[i]))) return { ok: false, erro: `Role ${pedidos.map((l) => `1d${l}`).join(" + ")} de ${extras.map((x) => x.nome).join(" e ")} na mesa.` };
-    const comExtras = bruto + somaDosExtras(extras, facesExtras), dano = Math.max(0, comExtras + ajuste);
+    const comExtras = bruto + somaDosExtras(extras, facesExtras), dano = comDispersao(Math.max(0, comExtras + ajuste), p.dispersao);
     bruto = Math.max(0, comExtras);
 
     const [atacante, trilha] = await Promise.all([

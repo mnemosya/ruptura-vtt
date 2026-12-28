@@ -87,6 +87,10 @@ export interface ItemContent {
   classePorte: string | null;
   /** Porte pela seção do livro em que a arma está ("ARMAS LEVES"). Só para mostrar: `classePorte` falta em quase todas. */
   porteNoLivro?: "leve" | "média" | "pesada";
+  /** Seção própria no livro, à parte do tipo: "ARMAS DE CRISTALÍDEO". O `subtipo` segue o tipo de que a arma é (branca, disparo, fogo). */
+  linha?: string;
+  /** `estatisticas.unidades_separadas` — o kit entra no inventário como peças avulsas (um par de lâminas, uma por mão), não como pilha. */
+  unidadesSeparadas?: boolean;
   /**
    * `estatisticas.espacos_texto` — o custo em espaços de mochila como o
    * conteúdo publicado escreve ("3", "1 (kit)", "Carga", "Não aplicável").
@@ -289,6 +293,7 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
       return asStringArray(compat?.itens);
     })(),
     ammoKitQuantidade: parseKitQuantidade(estatisticas?.kit),
+    unidadesSeparadas: estatisticas?.unidades_separadas === true || undefined,
     posicaoMobilidade: estatisticas?.posicao_mobilidade === "estrutura_dorsal" || estatisticas?.posicao_mobilidade === "locomocao" ? estatisticas.posicao_mobilidade : null,
     capacidadeMochila: typeof estatisticas?.capacidade_mochila === "number" ? estatisticas.capacidade_mochila : null,
     classeArmadura: typeof estatisticas?.classe_armadura === "string" ? estatisticas.classe_armadura : null,
@@ -326,6 +331,7 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
     periciaUso: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
     alvoUso: typeof estatisticas?.alvo === "string" ? estatisticas.alvo : null,
     porteNoLivro: porteNoLivro(raw),
+    linha: asStringArray(asRecord(raw.dados_notion)?.secao).find((s) => /^ARMAS DE CRISTAL/i.test(s)),
     classePorte: typeof estatisticas?.classe_porte === "string" ? estatisticas.classe_porte : null,
     espacosTexto: typeof estatisticas?.espacos_texto === "string" ? estatisticas.espacos_texto
       : typeof estatisticas?.espacos_texto === "number" ? String(estatisticas.espacos_texto) : null,
@@ -1219,8 +1225,8 @@ export function purchaseItem(params: {
     };
   }
 
-  if (ehMochilaMk(item)) {
-    const novas = Array.from({length: quantidade}, () => ({id: crypto.randomUUID(), itemSlug: item.slug, itemNome: item.nome, categoria: item.categoria, quantidade: 1, estado: "mochila" as const, adquiridoEm: nowIso, precoPago: totalCost / quantidade}));
+  if (ehMochilaMk(item) || item.unidadesSeparadas) {
+    const novas = Array.from({length: quantidade}, () => ({id: crypto.randomUUID(), itemSlug: item.slug, itemNome: item.nome, categoria: item.categoria, ...(item.unidadesSeparadas ? {subtipo: item.subtipo, propriedadesTecnicas: [], estadosTecnicos: []} : {}), quantidade: 1, estado: "mochila" as const, adquiridoEm: nowIso, precoPago: totalCost / quantidade}));
     return {character: {...character, carteira: {...carteira, [walletId]: walletAfter}, inventario: [...(character.inventario ?? []), ...novas]}, ok: true, instance: novas[novas.length - 1], totalCost, walletBefore: saldoAtual, walletAfter, valorPago, saldoDevido};
   }
 

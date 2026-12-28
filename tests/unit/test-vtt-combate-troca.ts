@@ -4,8 +4,9 @@
  */
 import type { TableLogEntry } from "../../src/lib/table";
 import {
-  ajustesDaDefesa, ajustesDoAtaque, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
+  ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
 } from "../../src/features/vtt/combate/troca";
+import { coladoEm } from "../../src/features/vtt/combate/cobertura";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
 import { consumeAttackAmmo, devolverMunicaoDoAtaque } from "../../src/lib/character/ammunition";
 import { damageDice } from "../../src/lib/character/attack";
@@ -113,6 +114,9 @@ igual("dois alvos, um teste", lerTrocas(dois, "s").map((t) => [t.fase, t.alvos.m
 dois.unshift(log("attack_defended", { ...def, ...duplo, workflowId: "a", acertou: false, margem: -2 }));
 igual("um escapou, o outro ainda defende", lerTrocas(dois, "s")[0].alvos.map((a) => a.fase), ["fim", "defesa"]);
 igual("bloqueio falho volta ao alvo", (() => { const l = [log("attack_declared", { ...base, sobrecarga: null, bloqueioFalhou: ilo })]; const t = lerTrocas(l, "s")[0]; return [t.fase, t.alvos[0].bloqueioFalhou?.nome]; })(), ["defesa", "Ilo"]);
+igual("Dispersão além do alcance eficaz: metade em cada tipo de dano", componentesDoDano({ ...def, subtipoDano: "perfurante", tipoDano: "fisico", dispersao: "longe", extras: [{ nome: "Ígneo", sinal: 1, mod: 0, lados: 4 }], dadosExtras: [4] }, 5).map((x) => [x.subtipo, x.valor]), [["perfurante", 3], ["igneo", 2]]);
+igual("a troca diz o que a Dispersão faz", ["perto", "longe", "x"].map((dispersao) => lerTrocas([log("attack_declared", { ...base, dispersao })], "s")[0].alvos[0].dispersao), ["perto", "longe", null]);
+igual("só conta o que está colado no alvo", [1, 3].map((q) => coladoEm({ q: 4, r: 0 }, { id: "c", nome: "Caixa", pontos: [{ q: 4 - q, r: 0 }], pd: null, grande: false, grau: 1 })), [true, false]);
 igual("cancelado", lerTrocas([log("attack_cancelled", base)], "s")[0].fase, "cancelada");
 
 // Encerrar para o que espera alguém; reabrir volta ao mesmo ponto.

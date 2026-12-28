@@ -119,6 +119,7 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     if (family === "armas de energia") compatible = "celula_energia";
     else if (/virote/.test(text)) compatible = "virotes";
     else if (/flecha/.test(text)) compatible = "flecha_simples";
+    else if (/automatica/.test(text)) compatible = "mun_automatica";
     else if (/pistola/.test(text)) compatible = "mun_pistola";
     else if (/escopeta/.test(text)) compatible = "mun_escopeta";
     else if (/precisao/.test(text)) compatible = "mun_precisao";

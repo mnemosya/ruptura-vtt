@@ -24,7 +24,9 @@ const usada = (slug: string, subtipo: string | null = null): ArmaUsada => ({ slu
 
 // ── O catálogo inteiro tem cena
 interface Item { slug: string; nome: string; categoria: string; subtipo: string | null; estatisticas: unknown }
-const armas = (JSON.parse(readFileSync("content/v12/db_mercado_itens_v1_2.json", "utf8")) as { itens: Item[] }).itens.filter((i) => i.categoria === "arma"), slugs = new Set([...armas.map((a) => a.slug), DESARMADO]);
+const doArquivo = (f: string) => (JSON.parse(readFileSync(f, "utf8")) as { itens: Item[] }).itens.filter((i) => i.categoria === "arma");
+// O Arsenal 1.5 vale; as retiradas seguem com cena, porque há ataques gravados com elas.
+const novas = doArquivo("content/v15/db_arsenal_v1_5.json"), armas = [...novas, ...doArquivo("content/v12/db_mercado_itens_v1_2.json").filter((a) => !novas.some((n) => n.slug === a.slug))], slugs = new Set([...armas.map((a) => a.slug), DESARMADO]);
 const naTabela = (a: Item) => DE_PERTO.has(a.slug) || DE_LONGE.has(a.slug), soCategoria = armas.filter((a) => !naTabela(a));
 igual(`as ${armas.length} armas do catálogo têm cena ou categoria`, armas.length > 50 && armas.filter((a) => !naTabela(a) && !categoriaDe(a.subtipo)).map((a) => a.nome), []);
 console.log(`     só a da categoria: ${soCategoria.map((a) => a.nome).join(", ")}`);

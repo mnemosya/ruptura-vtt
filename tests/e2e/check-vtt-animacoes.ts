@@ -113,7 +113,8 @@ const LUGARES = { Corvo: [6, 9], Bento: [6, 11], Sentinela: [11, 8], Vigia: [11,
 type Nome = keyof typeof LUGARES;
 /** No crítico, os dois alvos encostam em quem ataca: a Sentinela tem para onde ser empurrada; a Vigia, uma parede às costas. */
 const LUGARES_DO_CRITICO: Record<Nome, readonly [number, number]> = { Corvo: [8, 9], Bento: [6, 14], Sentinela: [9, 9], Vigia: [7, 9], Capanga: [14, 4] };
-const ARMAS_DO_CRITICO = [["armas_adaga", "Adaga"], ["armas_fundidora", "Fundidora"], ["armas_ofuscador", "Ofuscador"], ["armas_arco_curto", "Arco curto"], ["armas_martelo_pesado", "Martelo pesado"], ["armas_corrente_leve", "Corrente leve"]] as const;
+/** Nas fichas, com o nome de antes do Arsenal 1.5; na mesa, com o de agora. */
+const ARMAS_DO_CRITICO = [["armas_adaga", "Adaga"], ["armas_incinerador", "Incinerador"], ["armas_ofuscador", "Ofuscador"], ["armas_arco_curto", "Arco curto"], ["armas_martelo_pesado", "Martelo pesado"], ["armas_corrente_leve", "Corrente leve"]] as const;
 
 async function montarMesa(browser: Browser, parte: string) {
   const conta = async (papel: string) => {
@@ -397,13 +398,13 @@ async function criticos(mesa: Mesa) {
 
   type Caso = [nome: string, arma: string, alvo: Nome, s: number, condicoes: string, palavras: string[]];
   const todos: Caso[] = [
-    ["sangramento", "Adaga", "Sentinela", 1.6, "sangrando", ["Atingido", "Sangrando"]],
-    ["queimadura", "Fundidora", "Sentinela", 1.4, "queimando", ["Atingido", "Queimando"]],
+    ["sangramento", "Faca de Combate", "Sentinela", 1.6, "sangrando", ["Atingido", "Sangrando"]],
+    ["queimadura", "Incinerador", "Sentinela", 1.4, "queimando", ["Atingido", "Queimando"]],
     ["ofuscamento", "Ofuscador", "Sentinela", 0.95, "ofuscado", ["Atingido", "Ofuscado"]],
-    ["precisao", "Arco curto", "Sentinela", 0.3, "", ["Atingido"]],
-    ["martelo", "Martelo pesado", "Sentinela", 0.75, "atordoado,contundido", ["Atingido", "Contundido e Atordoado"]],
-    ["desarme", "Corrente leve", "Sentinela", 0.95, "", ["Atingido"]],
-    ["sem-ficha", "Martelo pesado", "Vigia", 0.75, "atordoado,contundido", ["Atingido", "Contundido e Atordoado"]],
+    ["precisao", "Arco Recurvo", "Sentinela", 0.3, "", ["Atingido"]],
+    ["martelo", "Marreta", "Sentinela", 0.75, "atordoado,contundido", ["Atingido", "Contundido e Atordoado"]],
+    ["desarme", "Nunchaku", "Sentinela", 0.95, "", ["Atingido"]],
+    ["sem-ficha", "Marreta", "Vigia", 0.75, "atordoado,contundido", ["Atingido", "Contundido e Atordoado"]],
     ["prazo", "Ofuscador", "Sentinela", 0.95, "ofuscado", ["Atingido", "Ofuscado"]],
   ], casos = process.env.CASO ? todos.filter((c) => process.env.CASO!.split(",").includes(c[0])) : todos;
   for (const [nome, arma, alvo, s, condicoes, palavras] of casos) {
@@ -454,7 +455,7 @@ async function criticos(mesa: Mesa) {
       if (nome === "desarme") {
         await t(j, "critico-item").first().waitFor({ timeout: 9000 });
         if (FOTOS) await j.screenshot({ path: `${FOTOS}/critico-item-j.png` });
-        registrar("C desarme (quem atacou escolhe entre o que está na mão)", (await t(j, "critico-item").allInnerTexts()).join().toLowerCase() === "metralhadora,espada longa" && (await t(n, "critico-item").count()) === 0, JSON.stringify(await t(j, "critico-item").allInnerTexts()));
+        registrar("C desarme (quem atacou escolhe entre o que está na mão)", (await t(j, "critico-item").allInnerTexts()).join().toLowerCase() === "metralhadora,katana" && (await t(n, "critico-item").count()) === 0, JSON.stringify(await t(j, "critico-item").allInnerTexts()));
         await t(j, "critico-item").last().click();
       }
     }
@@ -472,7 +473,7 @@ async function criticos(mesa: Mesa) {
     if (nome === "desarme") {
       const chao = [await t(n, "item-no-chao").count(), await t(j, "item-no-chao").count()];
       if (FOTOS) await Promise.all([n.screenshot({ path: `${FOTOS}/critico-chao-n.png` }), j.screenshot({ path: `${FOTOS}/critico-chao-j.png` })]);
-      registrar("C desarme (a espada está no chão, nas duas telas)", depois.chao === "Espada longa" && chao.join() === "1,1", JSON.stringify([depois.chao, chao]));
+      registrar("C desarme (a espada está no chão, nas duas telas)", depois.chao === "Katana" && chao.join() === "1,1", JSON.stringify([depois.chao, chao]));
     }
     if (nome === "prazo") {
       await n.mouse.move(700, 300); await n.waitForTimeout(3500);
@@ -570,7 +571,7 @@ async function golpes(mesa: Mesa) {
   registrar("G machadinha (cravada com o corpo no lugar, sai ao desfazer)", cravada.every((x) => x.corpos === 0 && x.telas > 0) && saiu, `${ms} ms ${JSON.stringify(saiu ? cravada : [await sobras(n), await sobras(j)])}`);
   await Promise.all([vistas(n), vistas(j)]);
 
-  await atacarCom(n, mesa, "Capanga", "Corvo", "Espada longa", "Diminuir");
+  await atacarCom(n, mesa, "Capanga", "Corvo", "Katana", "Diminuir");
   await t(j, "troca-aparar").waitFor({ timeout: 15000 });
   await rolar(j, "troca-aparar");
   const tocou = await esperarAte(async () => (await Promise.all([n, j].map((p) => maquina(p, (m) => m.vistas.length)))).every((x) => x > 0), 15000);

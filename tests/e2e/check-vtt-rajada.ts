@@ -5,6 +5,7 @@ import { config } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Page } from "playwright";
 import { personagemV12 } from "../fixtures/personagemV12";
+import { expandirPainelDaSessao, recolherPainelDaSessao } from "../../scripts/dev/painelDaSessao";
 config({ path: ".env.local", quiet: true });
 const url = process.env.SUPABASE_URL!, key = process.env.SUPABASE_ANON_KEY!, FOTOS = process.env.FOTOS;
 const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -27,9 +28,9 @@ try {
     payload: personagemV12("Raven QA", { inventario: [
       arma("w-metra", "armas_metralhadora", "Metralhadora", 80),
       arma("w-cry", "armas_dl_8_cry_havoc_pistola_automatica", "DL-8 Cry Havoc (Pistola automática)", 18),
-      arma("w-pouca", "armas_metralhadora", "Metralhadora com pouca", 29),
-      arma("w-uma", "armas_metralhadora", "Metralhadora no fim", 15),
-      arma("w-nada", "armas_metralhadora", "Metralhadora sem um disparo", 5),
+      arma("w-pouca", "armas_metralhadora", "Metralhadora com pouca", 14),
+      arma("w-uma", "armas_metralhadora", "Metralhadora no fim", 9),
+      arma("w-nada", "armas_metralhadora", "Metralhadora sem um disparo", 4),
     ] }) }));
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 980 }, deviceScaleFactor: FOTOS ? 2 : 1 });
   await ctx.addCookies([{ name: "ruptura_auth", value: JSON.stringify({ access_token: sess.data.session!.access_token, refresh_token: sess.data.session!.refresh_token }), domain: "localhost", path: "/", httpOnly: true, secure: false, sameSite: "Lax" }]);
@@ -101,18 +102,18 @@ try {
   };
   const municaoNoBanco = async (id: string) => ((await admin.from("characters").select("payload").eq("id", personagem).single()).data!.payload.inventario as { id: string; municaoAtual: number }[]).find((i) => i.id === id)!.municaoAtual;
 
-  // Metralhadora: X = 4, 10 balas por disparo.
+  // Metralhadora: X = 4, 5 balas por disparo.
   await abrir();
-  assert(await painel.getByRole("button", { name: /sem um disparo/ }).isDisabled(), "5 balas não pagam um disparo de 10");
+  assert(await painel.getByRole("button", { name: /sem um disparo/ }).isDisabled(), "4 balas não pagam um disparo de 5");
   await painel.getByRole("button", { name: /^Metralhadora 1d8|^Metralhadora\s*Bal/i }).first().click();
   await mirar("Longe QA");
   await tem(/Rajada até 4 disparos/i, "desligada: diz até quantos disparos");
   await tem(/1d8/i, "desligada: dano de um disparo");
   await foto("1-desligada");
   await alternar();
-  await tem(/4d8.*−1 no teste.*Munição 80 → 40.*Confirmar rajada/i, "ligada: 4 disparos, –1 e 40 balas");
+  await tem(/4d8.*−3 no teste.*Munição 80 → 60.*Confirmar rajada/i, "ligada: 4 disparos, –3 e 20 balas");
   await gaveta.getByRole("button", { name: "Um disparo a menos" }).click();
-  await tem(/3d8.*−1 no teste.*Munição 80 → 50/i, "3 de 4: a quantidade é escolha de quem ataca");
+  await tem(/3d8.*−2 no teste.*Munição 80 → 65/i, "3 de 4: a quantidade é escolha de quem ataca");
   await foto("2-rajada");
   await mirar("Perto QA");
   await tem(/3d8.*À queima-roupa Munição/i, "alvo a 5 m: sem o –1");
@@ -143,27 +144,30 @@ try {
   await rolou();
   console.log("ok - segurar carrega, soltar rola direto");
   const a = await declarados(1);
-  assert.deepEqual([a.disparos, a.danoFormula, a.modificadorAtaque], [3, "3d8", -1]);
-  assert.equal(await municaoNoBanco("w-metra"), 50);
-  assert.equal(await municaoNoBanco("w-pouca"), 29);
-  console.log("ok - chat recebe 3d8 com –1 e a arma fica com 50 balas");
+  assert.deepEqual([a.disparos, a.danoFormula, a.modificadorAtaque], [3, "3d8", -2]);
+  assert.equal(await municaoNoBanco("w-metra"), 65);
+  assert.equal(await municaoNoBanco("w-pouca"), 14);
+  console.log("ok - chat recebe 3d8 com –2 e a arma fica com 65 balas");
+  // A mesa abre com o painel recolhido, e é nele que está o chat.
+  await expandirPainelDaSessao(p);
   await p.getByTestId("painel-feed-ataque").first().waitFor({ timeout: 20000 });
   assert.match(await p.getByTestId("painel-feed-ataque").first().innerText(), /3d8 · rajada de 3/i);
   if (FOTOS) await p.getByTestId("painel-feed-ataque").first().screenshot({ path: `${FOTOS}/chat.png` });
   console.log("ok - o cartão do ataque diz que foi rajada de 3");
   await rolarDano(1, 3, 0);
   await p.waitForTimeout(900);
+  await recolherPainelDaSessao(p);
 
-  // Pouca munição: 29 balas pagam 2; 15 pagam 1.
+  // Pouca munição: 14 balas pagam 2; 9 pagam 1.
   await abrir();
   await painel.getByRole("button", { name: /com pouca/ }).click();
   await alternar();
-  await tem(/2d8.*Munição 29 → 9/i, "29 balas: no máximo 2 disparos");
+  await tem(/2d8.*Munição 14 → 4/i, "14 balas: no máximo 2 disparos");
   assert(await gaveta.getByRole("button", { name: "Um disparo a mais" }).isDisabled());
   await foto("4-pouca");
   await painel.getByRole("button", { name: "Trocar" }).click();
   await painel.getByRole("button", { name: /no fim/ }).click();
-  await tem(/munição para 1 disparo/i, "15 balas: sem rajada");
+  await tem(/munição para 1 disparo/i, "9 balas: sem rajada");
   assert(await chave.isDisabled());
   await foto("5-uma");
 
@@ -191,6 +195,7 @@ try {
   const b = await declarados(2);
   assert.deepEqual([b.disparos, b.danoFormula, b.modificadorAtaque], [2, "2d6+2", 1]);
   assert.equal(await municaoNoBanco("w-cry"), 16);
+  await expandirPainelDaSessao(p);
   console.log("ok - Cry Havoc pelo ajuste (+1) chega ao chat com 2d6+2, sem –1, e gasta 2 balas");
   await rolarDano(2, 2, 2);
   assert.deepEqual(erros, []);

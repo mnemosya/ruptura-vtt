@@ -228,11 +228,23 @@ Fora dali: `src/app/dev/animacoes/magias/BancadaMagias.tsx`, `tests/e2e/check-vt
 
 Não é animação, mas as fases 7 e 8 dependem dela. Pode correr em sessão própria desde já.
 
-- [ ] Comparar arma por arma o capítulo do Notion com o banco: novas, renomeadas, mudadas e retiradas.
-- [ ] Mostrar a lista antes de publicar.
-- [ ] Manter o identificador das armas que só mudaram de nome, para não quebrar inventários.
-- [ ] Decidir com a lista na mão o que acontece com armas retiradas que estão no inventário de alguém.
-- [ ] Publicar e completar a tabela de cenas da fase 2.
+- [x] Comparar arma por arma o capítulo do Notion com o banco: novas, renomeadas, mudadas e retiradas.
+- [x] Mostrar a lista antes de publicar.
+- [x] Manter o identificador das armas que só mudaram de nome, para não quebrar inventários.
+- [x] Decidir com a lista na mão o que acontece com armas retiradas que estão no inventário de alguém.
+- [x] Publicar e completar a tabela de cenas da fase 2.
+
+Publicado em 28/12/2026: 78 armas e a munição Automática. As 12 retiradas foram arquivadas; ninguém as tinha. Lista e decisões em [ARSENAL_1_5_LISTA_DE_ARMAS.md](ARSENAL_1_5_LISTA_DE_ARMAS.md). A fonte é `content/v15/db_arsenal_v1_5.json`, e quem publica é `scripts/content/publicar-arsenal.ts`.
+
+Ficou de fora, só no texto da ficha:
+
+- As habilidades próprias das armas (Sintonia, Retorno Vetorial, Serpentina, cones, cristalídeo): fases 7 e 8.
+- As cargas da Motosserra e os 3 projéteis da Espectro: o VTT deixa atacar sem contar.
+- A troca de Precisão e Balística por Pontaria.
+
+As propriedades também seguem o livro desde 28/12/2026 (`content/v15/db_propriedades_arma_v1_5.json`). A Rajada custa –1 por disparo além do primeiro. A Dispersão ignora a cobertura parcial colada no alvo e, além do alcance eficaz, causa metade do dano. Congelamento e Disrupção foram arquivadas. Numa Rajada dividida, a distância do alvo mais longe ainda vale para todos.
+
+Testado na mesa com `npm run check:vtt-arsenal` (Rajada, Dispersão, armas novas e renomeadas, compra no Mercado), `check-vtt-rajada`, `check-vtt-animacoes` e as partes de manobra e bolsa de `check-vtt-corpo`.
 
 **Pronto quando:** toda arma do capítulo existe no VTT com dano, propriedades, alcance e modos iguais aos do livro.
 

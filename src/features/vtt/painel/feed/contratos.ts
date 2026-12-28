@@ -293,7 +293,7 @@ export interface CartaoAtaque extends CartaoComum {
   dano: number | null;
   danoTipo: string | null;
   /** Combate no mapa: do dano rolado ao que saiu da vida. `doPn`: quanto a armadura segurou é só do narrador. */
-  contaDoDano?: { partes: { valor: number; tipo: string }[]; rolado: number; mitigado: number; doPn: boolean };
+  contaDoDano?: { partes: { valor: number; tipo: string }[]; rolado: number; mitigado: number; doPn: boolean; /** Além do alcance eficaz, a Dispersão causou metade do dano. */ metade?: true };
   regiao: string | null;
   mitigacao: number | null;
   /** Preenchido quando o dano já foi aplicado — `PV anterior → PV atual`. */
@@ -1056,7 +1056,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     faixaMargem: txt(p, "faixaMargem", "margemRotulo", "banda"),
     dano,
     danoTipo: tipos.length > 1 ? tipos.join(" e ") : txt(p, "danoTipo", "tipoDano"),
-    ...(p.troca === true && rolado !== null ? { contaDoDano: { partes: partesDoDano(p, rolado), rolado, mitigado: num(p, "mitigado") ?? 0, doPn: (p.alvoOriginal as P | undefined)?.pn === true } } : {}),
+    ...(p.troca === true && rolado !== null ? { contaDoDano: { partes: partesDoDano(p, rolado), rolado, mitigado: num(p, "mitigado") ?? 0, doPn: (p.alvoOriginal as P | undefined)?.pn === true, ...(p.dispersao === "longe" ? { metade: true as const } : {}) } } : {}),
     regiao: txt(p, "regiaoRotulo", "regiao"),
     mitigacao: num(p, "mitigacao", "mit"),
     pvAntes,

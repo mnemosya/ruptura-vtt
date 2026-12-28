@@ -117,6 +117,11 @@ export const PECAS: Record<PecaNaMao, (g: Tela, p: Pt, gi: number, t: Tamanhos, 
   haste: (g, p, gi, t, o) => haste(g, dali(p, virado(gi), -t.rt * 0.9), dali(p, virado(gi), t.rt * 0.6), t, o),
   taco: (g, p, gi, t, o) => em(g, p, gi, o, () => forma(g, ([[-0.75, -0.06], [-0.05, -0.08], [0.55, -0.15], [0.72, -0.11], [0.77, 0], [0.72, 0.11], [0.55, 0.15], [-0.05, 0.08], [-0.75, 0.06]] as const).map(([x, y]): Pt => [x * t.rt, y * t.rt]), CABO, 1.6 * t.w)),
   tonfa: (g, p, gi, t, o) => em(g, p, gi, o, () => { g.strokeStyle = ESCURO; g.lineWidth = 1.6 * t.w; bloco(g, -t.rt * 0.42, 0, t.rt * 0.16, t.rt * 0.42, ACO); bloco(g, -t.rt * 0.7, -t.rt * 0.085, t.rt * 1.4, t.rt * 0.17, ACO); }),
+  /** Os dois bastões com a corrente esticada entre eles, que é o que segura o golpe. */
+  nunchaku: (g, p, gi, t, o) => em(g, p, gi, o, () => {
+    g.lineCap = "round"; g.setLineDash([t.rt * 0.05, t.rt * 0.09]); g.strokeStyle = ACO; g.lineWidth = t.rt * 0.06; linha(g, [-t.rt * 0.22, 0], [t.rt * 0.22, 0]); g.setLineDash([]);
+    cabo(g, [-t.rt * 0.8, 0], [-t.rt * 0.26, 0], t.rt); cabo(g, [t.rt * 0.26, 0], [t.rt * 0.8, 0], t.rt);
+  }),
 };
 
 /**

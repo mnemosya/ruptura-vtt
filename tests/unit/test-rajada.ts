@@ -38,14 +38,15 @@ assert.deepEqual(reparteDaRajada({ descricao_longa: "Texto.\n\n**Rede voltaica:*
 assert.equal(reparteDaRajada(cryHavoc), null);
 assert.equal(reparteDaRajada(null), null);
 
-/* –1, queima-roupa (6 m) e Controle Deadlock (10 m). */
+/* –1 por disparo além do primeiro, queima-roupa (6 m) e Controle Deadlock (10 m). */
 const p = perfilDaRajada(metralhadora), d = perfilDaRajada(cryHavoc);
 assert.deepEqual(efeitoDaRajada(p, 1, 20), { penalidade: 0, dispensa: null, regra: null, bonusPorDisparo: 0 }, "disparo simples não paga nada");
-assert.deepEqual(efeitoDaRajada(p, 3, 7), { penalidade: -1, dispensa: null, regra: "Com o alvo a mais de 6 m, a Rajada sofre −1 no teste.", bonusPorDisparo: 0 });
-assert.deepEqual(efeitoDaRajada(p, 3, 6), { penalidade: 0, dispensa: "À queima-roupa", regra: "Com o alvo a até 6 m, a Rajada não sofre −1 no teste.", bonusPorDisparo: 0 });
-assert.deepEqual(efeitoDaRajada(p, 3, null), { penalidade: -1, dispensa: null, regra: "Com o alvo a mais de 6 m, a Rajada sofre −1 no teste.", bonusPorDisparo: 0 }, "sem distância não há dispensa");
-assert.deepEqual(efeitoDaRajada(d, 2, 10), { penalidade: 0, dispensa: "Controle Deadlock", regra: "Com o alvo a até 10 m, a Rajada não sofre −1 no teste. Se acertar, cada disparo causa +1 de dano.", bonusPorDisparo: 1 });
-assert.deepEqual(efeitoDaRajada(d, 2, 11), { penalidade: -1, dispensa: null, regra: "Com o alvo a mais de 10 m, a Rajada sofre −1 no teste.", bonusPorDisparo: 0 });
+assert.deepEqual(efeitoDaRajada(p, 3, 7), { penalidade: -2, dispensa: null, regra: "Com o alvo a mais de 6 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 });
+assert.deepEqual(efeitoDaRajada(p, 3, 6), { penalidade: 0, dispensa: "À queima-roupa", regra: "Com o alvo a até 6 m, a Rajada não sofre desvantagem no teste.", bonusPorDisparo: 0 });
+assert.deepEqual(efeitoDaRajada(p, 3, null), { penalidade: -2, dispensa: null, regra: "Com o alvo a mais de 6 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 }, "sem distância não há dispensa");
+assert.deepEqual(efeitoDaRajada(d, 2, 10), { penalidade: 0, dispensa: "Controle Deadlock", regra: "Com o alvo a até 10 m, a Rajada não sofre desvantagem no teste. Se acertar, cada disparo causa +1 de dano.", bonusPorDisparo: 1 });
+assert.deepEqual(efeitoDaRajada(d, 2, 11), { penalidade: -1, dispensa: null, regra: "Com o alvo a mais de 10 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 });
+assert.deepEqual([2, 3, 4].map((n) => efeitoDaRajada(p, n, 20).penalidade), [-1, -2, -3], "cada disparo além do primeiro custa –1");
 assert.equal(efeitoDaRajada(d, 1, 5).bonusPorDisparo, 0, "o +1 do Deadlock é da Rajada");
 
 /* Dano somado; Corpo uma vez só. */

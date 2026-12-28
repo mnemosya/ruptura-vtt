@@ -22,6 +22,11 @@ const WEAPONS: Record<string, FilledIconName> = {
   repetidora_termica: "noun_Blaster_4232588", fuzil_voltaico: "noun_Blaster_4232594",
   disruptor: "noun_LaserGun_4232600", ressonador: "noun_LaserGun_4232596",
   incinerador: "noun_Blaster_4232601",
+  // Arsenal 1.5.
+  facas_de_combate: "noun_Knife_3238040", laminas_duplas: "dagger", katana: "noun_katana_4730056", lamina_pesada: "noun_greatsword_3547396",
+  marreta: "noun_Hammer_8067498", naginata: "halberd", motosserra: "longsword",
+  arco_recurvo: "bow", arco_composto_pesado: "compound bow double", besta_composta: "crossbow",
+  pistola: "pistol", fuzil_de_assalto: "assault rifle", fuzil_de_precisao: "sniper 1", fuzil_antimaterial: "sniper 2",
 };
 
 const CATEGORIES: Record<string, FilledIconName> = {
@@ -45,7 +50,7 @@ const CATEGORIES: Record<string, FilledIconName> = {
 export function filledWeaponIconForName(name?: string): FilledIconName | null {
   if (!name) return null;
   const model = normalizeIconKey(name.replace(/\s*\([^()]+\)\s*$/, "").trim());
-  if (model === "fl_2_edgelord" || model === "edgelord") return "noun_katana_4730056";
+  if (model === "fl_2_edgelord" || model === "fl_3_edgelord" || model === "edgelord") return "noun_katana_4730056";
   if (model === "facao") return "noun_Knife_3516440";
   if (model === "faca_de_combate") return "noun_Knife_3238040";
   if (model === "machadinha" || model === "rv_20_grudge") return "axe";

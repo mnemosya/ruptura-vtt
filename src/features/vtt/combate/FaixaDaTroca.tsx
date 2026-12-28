@@ -348,7 +348,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       const comRegiao = !varios && !a.bloqueou && !a.naCobertura;
       baixo = <>
         {comRegiao && <div className="inf ondx"><span className="rot2">Onde acertou</span>{seletorDeRegiao(a, "Onde acertou")}<Vao />
-          <span className="fdnx"><b>{formulaDe(a)}</b>dano{a.nomeDoTipo ? ` ${a.nomeDoTipo}` : ""}</span>{!trocaODado && rolar}</div>}
+          <span className="fdnx"><b>{formulaDe(a)}</b>dano{a.nomeDoTipo ? ` ${a.nomeDoTipo}` : ""}{a.dispersao === "longe" ? ", metade pela Dispersão" : ""}</span>{!trocaODado && rolar}</div>}
         {(trocaODado || !comRegiao) && <div className="inf">{comSobrecarga}<Vao />{rolar}</div>}
       </>;
     }

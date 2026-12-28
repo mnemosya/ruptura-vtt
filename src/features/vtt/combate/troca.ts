@@ -9,6 +9,7 @@
 
 import { resolveMarginBand, type BodyRegion } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
+import { comDispersao, type Dispersao } from "@/lib/character/weaponRange";
 import { ajusteDaCobertura, grauValido, type Grau } from "./cobertura";
 import { criticoDeJson, ehCritico, empurraoDeJson, propriedadesDoCritico, type Critico, type EmpurraoDoCritico, type PropriedadeDeCritico } from "./criticos";
 import type { Ferimento, Parte, TipoDeFerimento } from "./estado";
@@ -202,6 +203,8 @@ export interface AlvoDaTroca {
   dano: number | null;
   /** Dados a mais ou a menos que as magias põem no dano. */
   extras: DadoExtra[];
+  /** Arma com Dispersão: `perto` ignora a cobertura parcial colada no alvo; `longe` causa metade do dano. */
+  dispersao: Dispersao | null;
   sobressalto: Sobressalto | null;
   /** Alguém tentou desviar o projétil e não conseguiu. */
   defletir: Defletir | null;
@@ -321,7 +324,7 @@ export function componentesDoDano(p: P, dano: number): { valor: number; tipo?: s
   for (const x of extrasDe(p)) {
     const n = x.n ?? 1, tipo = TIPO_DO_EXTRA[x.nome], dele = faces.slice(i, i + n); i += n;
     if (!tipo || tipo === base || dele.length < n) continue;
-    const valor = Math.min(resta, Math.max(0, x.sinal * somaDe(dele) + x.mod));
+    const valor = Math.min(resta, comDispersao(Math.max(0, x.sinal * somaDe(dele) + x.mod), p.dispersao));
     resta -= valor; outros.set(tipo, (outros.get(tipo) ?? 0) + valor);
   }
   return [{ valor: resta, tipo: txt(p, "tipoDano") ?? undefined, subtipo: txt(p, "subtipoDano") ?? undefined }, ...[...outros].map(([subtipo, valor]) => ({ valor, tipo: "energetico", subtipo }))].filter((x) => x.valor > 0);
@@ -408,7 +411,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
       naCobertura, duas: p.duas === true, massivo, ferimento, critico: ehCritico(p), propriedades: propriedadesDoCritico(p), doCritico: aplicado ? criticoDeJson(p.critico) : null, empurrao: empurraoDeJson(logs.find((l) => l.type === "attack_pushed")?.payload.empurrao),
-      extras: extrasDe(p), sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
+      extras: extrasDe(p), dispersao: p.dispersao === "perto" || p.dispersao === "longe" ? p.dispersao : null, sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
       aplicado: aplicado ? {
         final: num(p, "dano") ?? 0, mitigado: num(p, "mitigado") ?? 0,
         protecao: prot && num(prot, "antes") !== null ? { tipo: prot.tipo === "pd" ? "pd" : "mit", antes: num(prot, "antes")!, depois: num(prot, "depois") ?? 0 } : null,

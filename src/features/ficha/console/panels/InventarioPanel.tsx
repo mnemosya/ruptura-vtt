@@ -30,7 +30,7 @@ import { ehMochilaMk } from "@/lib/character/backpacks";
 import { useCallback, useState, type ReactNode } from "react";
 import { espacosDaInstancia, espacosDoItem } from "@/lib/character/carga";
 import { ocupacao } from "@/lib/character/supportLoadout";
-import { ataqueCorpoACorpo, somarCorpoNoDano } from "@/lib/character/attackWeapon";
+import { somaCorpoNoDano, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import type { InventoryItemInstance, ItemContent, ItemLoadoutState } from "@/lib/character";
 import { TextoComRegras } from "../TextoComRegras";
 import { itemCabeNoSlot, type BodySlotId } from "../slots";
@@ -302,7 +302,7 @@ const ORDEM_PESO = ["leves", "dias", "dios", "pesadas", "pesados"];
 
 /** Ordem das subcategorias na lista lateral; as não listadas vêm depois. */
 const ORDEM_SUB = [
-  "Armas brancas", "Armas de disparo", "Armas corpo a corpo", "Armas de arremesso e disparo", "Armas de fogo", "Armas de energia",
+  "Armas brancas", "Armas de disparo", "Armas corpo a corpo", "Armas de arremesso e disparo", "Armas de fogo", "Armas de energia", "Armas de cristalídeo",
   "Equipamentos de mobilidade", "Veículos", "Módulos veiculares",
 ];
 
@@ -358,7 +358,7 @@ export function grupoESubDoModelo(modelo: ItemContent): Pick<ProdutoHud, "grupo"
   if (!g) return {};
   // Armas se dividem pelo subtipo do conteúdo ("ARMAS DE FOGO" → "Armas de fogo").
   const sub = (modelo.categoria === "arma" || modelo.categoria === "escalpo") && modelo.subtipo
-    ? frase(modelo.subtipo)
+    ? frase(modelo.linha ?? modelo.subtipo)
     : g.prefixo === "dispositivos_tecnologicos" ? null : SUB_DA_CATEGORIA[modelo.categoria] ?? null;
   const i = sub ? ORDEM_SUB.indexOf(sub) : -1;
   return { grupo: { id: g.prefixo, nome: g.nome }, sub, subOrdem: i >= 0 ? i : undefined,
@@ -615,8 +615,9 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
  */
 export function descricaoDoDano(modelo: ItemContent | undefined, corpo?: number, modoId?: string | null): { dado: string; tipo: string | null } | null {
   if (!modelo?.danoBase) return null;
-  // Na ficha (com o Corpo do personagem), corpo a corpo já mostra Corpo somado; no Mercado, o dado puro.
-  const dado = corpo != null && ataqueCorpoACorpo(modelo, modoId) ? somarCorpoNoDano(modelo.danoBase, corpo) : modelo.danoBase;
+  // Na ficha (com o Corpo do personagem), o dano já mostra Corpo somado; no Mercado, o dado puro.
+  const base = (modelo.modosAtaque?.find((m) => m.id === modoId) ?? modelo.modosAtaque?.[0])?.dado_dano ?? modelo.danoBase;
+  const dado = corpo != null && somaCorpoNoDano(modelo, modoId) ? somarCorpoNoDano(base, corpo) : base;
   if (modelo.subtipoDano) return { dado, tipo: modelo.subtipoDano };
   if (modelo.subtiposDanoPossiveis.length > 0) {
     return { dado, tipo: modelo.subtiposDanoPossiveis.join("/\n") };

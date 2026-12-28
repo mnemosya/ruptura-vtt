@@ -1,0 +1,627 @@
+{
+  "_meta": {
+    "fonte": "Capítulo 23. ARSENAL do livro 1.5, PROPRIEDADES (28/12/2026)",
+    "total": 15
+  },
+  "itens": [
+    {
+      "id": "alcance",
+      "nome": "Alcance",
+      "slug": "alcance",
+      "tags": [
+        "arma",
+        "ofensiva",
+        "movimento"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sempre_ao_atacar"
+      ],
+      "aplica_em": [
+        "corpo_a_corpo"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": null,
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Seus ataques corpo a corpo atingem criaturas a até 2 m.",
+      "descricao_longa": "Seus ataques corpo a corpo atingem criaturas a até 2 m.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "alterar_alcance_arma",
+            "alcance_m": 2,
+            "alvo_acoes": [
+              "atacar"
+            ],
+            "sem_penalidade": true
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "aparar",
+      "nome": "Aparar",
+      "slug": "aparar",
+      "tags": [
+        "arma",
+        "defensiva",
+        "reacao"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "enquanto_empunhada"
+      ],
+      "aplica_em": [
+        "corpo_a_corpo"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": null,
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Você pode utilizar Aparar com esta arma.",
+      "descricao_longa": "Você pode utilizar Aparar com esta arma.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "acao": "aparar",
+            "tipo": "habilitar_acao_defensiva",
+            "requisito": "arma_empunhada_com_propriedade_aparar"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "arremesso",
+      "nome": "Arremesso",
+      "slug": "arremesso",
+      "tags": [
+        "arma",
+        "ofensiva",
+        "dano"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "ao_escolher_modo_ataque"
+      ],
+      "aplica_em": [
+        "corpo_a_corpo",
+        "arremesso_disparo"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [
+        {
+          "id": "arremesso",
+          "tipo": "objeto_estatisticas",
+          "origem": "item.estatisticas.arremesso",
+          "obrigatorio_quando": "arma_corpo_a_corpo_com_arremesso"
+        }
+      ],
+      "updated_at": "2026-06-30",
+      "parametrica": true,
+      "margem_minima": null,
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Você pode arremessar a arma como ataque à distância, dentro do alcance indicado.",
+      "descricao_longa": "Você pode arremessar a arma como ataque à distância, dentro do alcance indicado.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "acao": "atacar",
+            "modo": "arremesso",
+            "tipo": "habilitar_modo_ataque",
+            "pericia_teste": "precisao",
+            "usa_estatisticas": "item.estatisticas.arremesso"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "atordoamento",
+      "nome": "Atordoamento",
+      "slug": "atordoamento",
+      "tags": [
+        "arma",
+        "dano",
+        "incapacitante"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "qualquer_arma"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": "sucesso_critico",
+      "aplica_condicao": "atordoado",
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Em um sucesso crítico, o alvo faz um teste de Vigor contra CD 10. Em caso de falha, fica Atordoado até o fim do próximo turno dele.",
+      "descricao_longa": "Em um sucesso crítico, o alvo faz um teste de Vigor contra CD 10. Em caso de falha, fica Atordoado até o fim do próximo turno dele.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "resistencia_critica_aplica_condicao",
+            "duracao": "fim_proximo_turno_alvo",
+            "condicao": "atordoado",
+            "resistencia": {
+              "cd": 10,
+              "pericia": "vigor"
+            },
+            "margem_minima": "sucesso_critico"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "contusao",
+      "nome": "Contusão",
+      "slug": "contusao",
+      "tags": [
+        "arma",
+        "dano",
+        "penalidade"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "qualquer_arma"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": "sucesso_critico",
+      "aplica_condicao": "contundido",
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Em um sucesso crítico, o alvo recebe Contundido.",
+      "descricao_longa": "Em um sucesso crítico, o alvo recebe Contundido.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "aplicar_condicao_critico",
+            "condicao": "contundido",
+            "margem_minima": "sucesso_critico"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "desarme",
+      "nome": "Desarme",
+      "slug": "desarme",
+      "tags": [
+        "arma",
+        "ofensiva",
+        "controle"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "corpo_a_corpo"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": "sucesso_critico",
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Em um sucesso crítico, o alvo faz um teste de Vigor contra CD 10. Em caso de falha, solta um item empunhado que você escolhe, que cai na célula dele.",
+      "descricao_longa": "Em um sucesso crítico, o alvo faz um teste de Vigor contra CD 10. Em caso de falha, solta um item empunhado que você escolhe, que cai na célula dele.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "alvo": "item_empunhado",
+            "tipo": "resistencia_critica_soltar_item",
+            "resistencia": {
+              "cd": 10,
+              "pericia": "vigor"
+            },
+            "margem_minima": "sucesso_critico"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "dispersao",
+      "nome": "Dispersão",
+      "slug": "dispersao",
+      "tags": [
+        "arma",
+        "ofensiva",
+        "dano"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "ao_atacar"
+      ],
+      "aplica_em": [
+        "fogo",
+        "arremesso_disparo"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": null,
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Dentro do alcance eficaz, seus ataques ignoram cobertura parcial adjacente ao alvo. Além dele, causam metade do dano.",
+      "descricao_longa": "Dentro do alcance eficaz, seus ataques ignoram cobertura parcial adjacente ao alvo. Além dele, causam metade do dano.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "grau": "parcial",
+            "tipo": "ignorar_cobertura",
+            "quando": "alvo_adjacente_a_cobertura_e_ataque_no_alcance_eficaz"
+          },
+          {
+            "tipo": "modificar_dano_alem_alcance_eficaz",
+            "multiplicador": 0.5,
+            "arredondamento": "baixo"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "empurrao",
+      "nome": "Empurrão",
+      "slug": "empurrao",
+      "tags": [
+        "arma",
+        "ofensiva",
+        "movimento"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "qualquer_arma"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": "sucesso_critico",
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Em um sucesso crítico, empurre o alvo 2 m para longe de você.",
+      "descricao_longa": "Em um sucesso crítico, empurre o alvo 2 m para longe de você.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "empurrar_critico",
+            "direcao": "oposta_ao_ataque",
+            "distancia_m": 2,
+            "margem_minima": "sucesso_critico"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "ofuscamento",
+      "nome": "Ofuscamento",
+      "slug": "ofuscamento",
+      "tags": [
+        "arma",
+        "ofensiva",
+        "critico"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "energia"
+      ],
+      "categoria": "propriedade_arma",
+      "parametros": [],
+      "parametrica": false,
+      "fonte_notion": {
+        "paginaNotionId": "9690a136355283c59bd8813acc4e4935"
+      },
+      "margem_minima": "sucesso_critico",
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Em um sucesso crítico, o alvo recebe Ofuscado até o fim do próximo turno dele.",
+      "descricao_longa": "Em um sucesso crítico, o alvo recebe Ofuscado até o fim do próximo turno dele.",
+      "payload_automacao": {
+        "efeitos": [],
+        "uso_manual": true
+      }
+    },
+    {
+      "id": "perfuracao",
+      "nome": "Perfuração",
+      "slug": "perfuracao",
+      "tags": [
+        "arma",
+        "dano",
+        "mit"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "ao_causar_dano"
+      ],
+      "aplica_em": [
+        "qualquer_arma"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": null,
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Ao causar dano, ignore 1 ponto da MIT da Região atingida.",
+      "descricao_longa": "Ao causar dano, ignore 1 ponto da MIT da Região atingida.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "ignorar_mit",
+            "valor": 1,
+            "quando": "ao_causar_dano"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "precisao",
+      "nome": "Precisão",
+      "slug": "precisao",
+      "tags": [
+        "arma",
+        "dano",
+        "margem"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "qualquer_arma"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": "sucesso_critico",
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Seus sucessos críticos concedem +2 dados de dano.",
+      "descricao_longa": "Seus sucessos críticos concedem +2 dados de dano.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "aumentar_dano_critico",
+            "dado_extra": "+2_dados",
+            "margem_minima": "sucesso_critico",
+            "acumula_com_critico_padrao": false
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "queimadura",
+      "nome": "Queimadura",
+      "slug": "queimadura",
+      "tags": [
+        "arma",
+        "dano",
+        "igneo"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "qualquer_arma"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": "sucesso_critico",
+      "aplica_condicao": "queimando",
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Em um sucesso crítico, o alvo recebe Queimando.",
+      "descricao_longa": "Em um sucesso crítico, o alvo recebe Queimando.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "aplicar_condicao_critico",
+            "condicao": "queimando",
+            "margem_minima": "sucesso_critico"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "rajada",
+      "nome": "Rajada",
+      "slug": "rajada",
+      "tags": [
+        "arma",
+        "ofensiva",
+        "pa"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "ao_declarar_ataque"
+      ],
+      "aplica_em": [
+        "fogo",
+        "arremesso_disparo"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [
+        {
+          "id": "x",
+          "tipo": "inteiro",
+          "fallback": "inferir_da_fonte_ou_definir_no_item",
+          "descricao": "número de disparos/projéteis da rajada",
+          "obrigatorio": true,
+          "origem_preferencial": "item.estatisticas.rajada_x"
+        },
+        {
+          "id": "municao_por_ataque",
+          "tipo": "inteiro",
+          "descricao": "munição consumida na ação",
+          "obrigatorio": false,
+          "origem_preferencial": "item.estatisticas.municao_por_ataque"
+        }
+      ],
+      "updated_at": "2026-06-30",
+      "parametrica": true,
+      "margem_minima": null,
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Ao realizar Atacar, você pode efetuar um disparo simples ou uma Rajada de até X disparos, com –1 de desvantagem para cada disparo além do primeiro. À queima-roupa: contra alvos a até 5 m, ignore a desvantagem da Rajada.",
+      "descricao_longa": "Ao realizar Atacar, você pode efetuar um disparo simples ou uma Rajada de até X disparos, com –1 de desvantagem para cada disparo além do primeiro. Consuma a munição de cada disparo.\n\nAntes do teste, concentre os disparos em uma criatura ou distribua-os entre ela e as criaturas adjacentes a ela.\n\nRealize um único teste de ataque. Para cada criatura, resolva separadamente a defesa, os modificadores, a Margem de Impacto e a Região atingida, somando o dano base dos disparos destinados a ela.\n\nEfeitos e danos adicionais concedidos uma vez por ataque afetam apenas um dos alvos, à sua escolha.\n\nÀ queima-roupa: contra alvos a até 5 m, ignore a desvantagem da Rajada.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "acao": "atacar",
+            "tipo": "executar_rajada",
+            "usa_parametro": "x",
+            "consumo_municao": "item.estatisticas.municao_por_ataque_ou_x",
+            "penalidade_por_disparo_alem_do_primeiro": -1,
+            "sem_penalidade_ate_m": 5
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "sangramento",
+      "nome": "Sangramento",
+      "slug": "sangramento",
+      "tags": [
+        "arma",
+        "dano",
+        "dano_continuo"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "sucesso_critico"
+      ],
+      "aplica_em": [
+        "qualquer_arma"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": "sucesso_critico",
+      "aplica_condicao": "sangrando",
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Em um sucesso crítico, o alvo recebe Sangrando.",
+      "descricao_longa": "Em um sucesso crítico, o alvo recebe Sangrando.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "aplicar_condicao_critico",
+            "condicao": "sangrando",
+            "margem_minima": "sucesso_critico"
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    },
+    {
+      "id": "silencioso",
+      "nome": "Silencioso",
+      "slug": "silencioso",
+      "tags": [
+        "arma",
+        "furtividade",
+        "sentido"
+      ],
+      "status": "published",
+      "versao": "1.5",
+      "gatilhos": [
+        "ao_atacar"
+      ],
+      "aplica_em": [
+        "arremesso_disparo",
+        "fogo"
+      ],
+      "categoria": "propriedade_arma",
+      "created_at": "2026-06-30",
+      "parametros": [],
+      "updated_at": "2026-06-30",
+      "parametrica": false,
+      "margem_minima": null,
+      "aplica_condicao": null,
+      "categoria_label": "Propriedade de Arma",
+      "descricao_curta": "Criaturas a 6 m ou mais de você não ouvem seus ataques à distância com esta arma, e o som deles não revela sua posição.",
+      "descricao_longa": "Criaturas a 6 m ou mais de você não ouvem seus ataques à distância com esta arma, e o som deles não revela sua posição.",
+      "payload_automacao": {
+        "efeitos": [
+          {
+            "tipo": "ocultar_origem_sonora",
+            "distancia_minima_m": 6,
+            "revela_posicao_por_ruido": false
+          }
+        ]
+      },
+      "custo_pa_adicional": null
+    }
+  ],
+  "arquivar": [
+    "congelamento",
+    "disrupcao"
+  ]
+}

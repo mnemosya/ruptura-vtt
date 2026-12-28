@@ -419,11 +419,11 @@ export function CorpoDaMagia({ o, x, naMira, alvoId, quemId, mesmoLado, armas, i
 }
 
 /** Quem está ao lado do alvo e também pode levar um disparo da Rajada. */
-export interface Vizinho { token: TokenApresentacao; metros: number }
+export interface Vizinho { token: TokenApresentacao; metros: number; /** Encostado no alvo; os outros só entram quando a arma reparte a Rajada. */ colado: boolean }
 /** O Ataque Secundário entra na lista como mais uma opção. */
 const SEGUNDA = "secundario:";
 
-/** Um nome da Rajada (o –1, a dispensa ou a habilidade da arma); parar em cima mostra a regra. */
+/** Um nome da Rajada (a desvantagem, a dispensa ou a habilidade da arma); parar em cima mostra a regra. */
 function RegraDaRajada({ texto, regra, tom, testid }: { texto: string; regra: string | null | undefined; tom: "am" | "ok"; testid: string }) {
   const { alvo, dica } = useDicaPortal(regra, { frase: true });
   return <span className={tom} data-testid={testid} {...(regra ? alvo : {})}>{texto}{regra && dica}</span>;
@@ -478,9 +478,10 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
   };
   const extras: DadoExtra[] = golpe ? [...extrasDo(golpe), ...(impacto ? [{ nome: "Impacto", sinal: 1 as const, lados: impacto.lados, mod: 0, efeitoId: null }] : [])] : [];
   /** O dano com o tipo e, embaixo, o que as magias somam. */
-  const danoDe = (valor: string, tipo: string | null | undefined, mais: DadoExtra[], embaixo = false) => (
+  const danoDe = (valor: string, tipo: string | null | undefined, mais: DadoExtra[], embaixo = false, metade = false) => (
     <span className="dnc" data-testid="combate-dano"><span className={embaixo ? "dnv emb" : "dnv"}><b>{valor}</b>{tipo ? nomeDoDano(tipo) : "dano"}</span>
-      {mais.map((e) => { const x = textoDoExtra(e); return <span key={e.nome} className="dnv ex"><b>{x.conta}</b>{x.de}</span>; })}</span>
+      {mais.map((e) => { const x = textoDoExtra(e); return <span key={e.nome} className="dnv ex"><b>{x.conta}</b>{x.de}</span>; })}
+      {metade && <span className="dnv ex"><b>metade</b>Dispersão</span>}</span>
   );
   const subtipoDoDano = !golpe ? null : orbe ? "contundente" : preparo ? (preparo.carga === "tipo" && acoes.carga?.subtipo) || RAJADAS[preparo.escolha]?.subtipo : golpe.tipoDano;
   const giro = projetil && Object.keys(alvos).some((id) => acoes.giro(id, id === alvoId ? superficie : null)), chaves = golpe ? acoes.chavesDe(pericia?.id ?? null) : [];
@@ -504,7 +505,7 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
 
   const rajada = () => {
     if (!golpe?.temRajada || !escolhida || segunda) return null;
-    const X = golpe.disparosMax, { municao } = escolhida.opcao, varios = Object.keys(alvos).length > 1, livres = vizinhos.filter((v) => !(v.token.id in alvos) && escolhida.opcao.cabeA(v.metros));
+    const X = golpe.disparosMax, { municao } = escolhida.opcao, varios = Object.keys(alvos).length > 1, livres = vizinhos.filter((v) => (v.colado || golpe.reparte) && !(v.token.id in alvos) && escolhida.opcao.cabeA(v.metros));
     const poe = (id: string, n: number) => setRaj((r) => repartir(r ?? raj ?? {}, id, id === alvoId ? Math.max(1, n) : n, X));
     const passo = (id: string) => <Passo valor={alvos[id]} rotulo="disparos" onMudar={(d) => poe(id, alvos[id] + d)} />;
     const rosto = (t: TokenApresentacao) => <span className="ps"><Retrato token={t} lado={t.lado === "pj" ? "pj" : "pn"} /></span>;
@@ -551,7 +552,7 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
           ))}
           {grupos.flatMap((g) => [
             g.nome && <span key={g.nome} className="mh">{g.nome}</span>, ...g.itens.map(({ opcao: o, fora }) => {
-            const tecla = atalhos.indexOf(o) + 1, on = escolhida?.opcao === o, vazia = !!o.golpe && !!o.municao && o.golpe.disparosMax < 1;
+            const tecla = atalhos.findIndex((x) => x.chave === o.chave) + 1, on = escolhida?.opcao === o, vazia = !!o.golpe && !!o.municao && o.golpe.disparosMax < 1;
             const dano = on && preparo ? danoDaRajada(preparo.escolha, elemental!.vertente) : on && segunda ? golpe!.danoSemCorpo : on && golpe ? golpe.dano(alvos[alvoId], metros, disparos) : o.dano;
             const teste = on && golpe && pericia && !orbe && !elemental ? `${pericia.nome} ${sinal((atributo?.valor ?? 0) + pericia.valor)}` : o.teste ?? o.alcance;
             return (
@@ -561,7 +562,7 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
                   <span className="ibx"><IconeDaOpcao o={o} tam={21} tamArma={22} traco={1.6} />{tecla > 0 && <kbd>{tecla}</kbd>}</span>
                   <span className="nm"><b>{on && segunda ? "Ataque Secundário" : o.nome}</b>{fora ? <small className="am">Fora do alcance</small> : vazia ? <small className="am">Sem munição</small>
                     : <small>{[on && segunda ? o.nome : teste, o.municao && `${o.municao.atual}/${o.municao.max}`].filter(Boolean).join(" · ")}</small>}</span>
-                  {dano && (on && golpe ? danoDe(dano, subtipoDoDano, extras) : danoDe(dano, o.golpe?.esferas ? "contundente" : o.golpe?.elemental ? null : o.golpe ? o.golpe.tipoDano : o.tipoDoDano, o.golpe ? extrasDo(o.golpe) : [], !o.golpe))}
+                  {dano && (on && golpe ? danoDe(dano, subtipoDoDano, extras, false, golpe.dispersao?.(metrosDe(alvoId)) === "longe") : danoDe(dano, o.golpe?.esferas ? "contundente" : o.golpe?.elemental ? null : o.golpe ? o.golpe.tipoDano : o.tipoDoDano, o.golpe ? extrasDo(o.golpe) : [], !o.golpe, !fora && o.golpe?.dispersao?.(metros) === "longe"))}
                   <span className="pav"><Custo {...conta(bolso, o.magia && pagaReacao(o.magia) ? null : o.pa)} reacao={!!o.magia && pagaReacao(o.magia)} mana={o.mana} /></span>
                 </button>
                 {on && rajada()}
@@ -592,7 +593,7 @@ export function CartaoDoAlvo({ ancora, folga, alvoId, nome, token, metros, bolso
                 mao={{ tokenId: quem.id, dados: [{ lados: 10, cor: quem.lado === "pj" ? "#00d4ff" : "#ff6b7d" }, ...(arsenal.magista ? [{ lados: 10, cor: "#ff8a1f", brasa: true as const }] : []), ...(surtos ? maoDosSurtos(acoes.ficha, surtos) : [])] }}
                 onRolar={(forca) => acoes.onAtacar({
                   ...(surtos ? { surtos, d4DosSurtos: d4DosSurtos(acoes.ficha, surtos) } : {}),
-                  alvos: Object.entries(alvos).map(([tokenId, n]) => ({ tokenId, disparos: n })), armaInstanceId: golpe.armaInstanceId,
+                  alvos: Object.entries(alvos).map(([tokenId, n]) => ({ tokenId, disparos: n })), armaInstanceId: golpe.armaInstanceId, ...(golpe.modo ? { modo: golpe.modo } : {}),
                   ...(aj.atributo ? { atributoId: aj.atributo } : {}), ...(aj.pericia ? { periciaId: aj.pericia } : {}), ajuste: aj.mod, ...(aj.cego ? { pontoCego: true } : {}), ...(segunda ? { secundario: true } : {}), magista: arsenal.magista, ...(orbe ? { esferas: { efeitoId: orbe.efeitoId, gratis: false } } : {}),
                   ...(preparo ? { rajada: { escolha: preparo.escolha, carga: preparo.carga }, metal: metal && preparo.escolha === 2 } : {}), ...(golpe.materia ? { arsenal: golpe.materia } : {}),
                   ...(superficie ? { quique: { ponto: superficie.ponto, por: desvio!.por, metros: superficie.metros } } : {}), ...(giro ? { giro: true } : {}), ...(aj.chaves?.length ? { chaves: aj.chaves } : {}),

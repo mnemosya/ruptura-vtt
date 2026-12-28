@@ -30,6 +30,7 @@ import { distanciaTokens } from "../painel/acoes/distanciaTokens";
 import { espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
 import { condicao, mudarPv, voltar, type Volta } from "./corpoServidor";
 import { cobrarPacote, devolverPacote, esperar, gravarReacao, mandaNaReacao, naAcaoDe, pelaMesa, reagirNaAcao, travados, voltarReacao, voltarReacoes, type PedidoDeReacao } from "./reacaoServidor";
+import { itemDisplayName } from "@/lib/character/itemDisplayName";
 import { comFichas, estadoDe, lutadorDe, manda, modelo, quemPede, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
 
 type Resposta = ResultadoPainel<TableLogEntry>;
@@ -202,7 +203,7 @@ function contaDaResposta(ficha: Character | null, trilha: EstadoTrilha | null, p
   return { parcelas: [...parcelasDe(ficha, r.atributo, r.pericia), ...x.ajustes, ...daMagia(trilha?.efeitos ?? [], quem.tokenId, r.pericia)], marcas: x.marcas };
 }
 async function armasNaMao(ficha: Character | null, caidas: readonly string[]): Promise<{ id: string; nome: string }[]> {
-  const l = await Promise.all((ficha?.inventario ?? []).filter((i) => i.estado === "empunhado" && !caidas.includes(i.id)).map(async (i) => ((await modelo(i.itemSlug))?.categoria === "arma" ? [{ id: i.id, nome: i.itemNome }] : [])));
+  const l = await Promise.all((ficha?.inventario ?? []).filter((i) => i.estado === "empunhado" && !caidas.includes(i.id)).map(async (i) => { const m = await modelo(i.itemSlug); return m?.categoria === "arma" ? [{ id: i.id, nome: itemDisplayName(i, m) }] : []; }));
   return l.flat();
 }
 

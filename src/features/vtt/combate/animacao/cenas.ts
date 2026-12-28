@@ -90,4 +90,4 @@ export const noCaminhoDe = (a: CenaDeArma | null | undefined): NoCaminho | null 
 export const naMaoDe = (a: CenaDeArma | null | undefined): NaMao | null => (a && a in NA_MAO ? NA_MAO[a as keyof typeof NA_MAO] : null);
 
 /** O que quem apara segura no caminho do golpe. */
-export type PecaNaMao = "faca" | "facao" | "espada" | "rapieira" | "taco" | "tonfa" | "manopla" | "haste" | "machado" | "martelo";
+export type PecaNaMao = "faca" | "facao" | "espada" | "rapieira" | "taco" | "tonfa" | "manopla" | "haste" | "machado" | "martelo" | "nunchaku";

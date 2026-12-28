@@ -67,9 +67,9 @@ function daMagia(s: SpellContent, naVertente: number): Descricao | null {
 }
 
 /** "ARMAS DE FOGO" e leve → "Arma de fogo leve". */
-export function classeDaArma(m: Pick<ItemContent, "subtipo" | "porteNoLivro" | "classePorte">): string {
+export function classeDaArma(m: Pick<ItemContent, "subtipo" | "porteNoLivro" | "classePorte" | "linha">): string {
   const porte = m.porteNoLivro ?? (m.classePorte === "media" ? "média" : m.classePorte);
-  const tipo = /^armas /i.test(m.subtipo ?? "") ? m.subtipo!.toLowerCase().replace(/^armas/, "Arma").replace(/^Arma brancas$/, "Arma branca") : "Arma";
+  const secao = m.linha ?? m.subtipo ?? "", tipo = /^armas /i.test(secao) ? secao.toLowerCase().replace(/^armas/, "Arma").replace(/^Arma brancas$/, "Arma branca") : "Arma";
   return porte ? `${tipo} ${porte}` : tipo;
 }
 
@@ -80,6 +80,11 @@ export function danoDaArma(m: Pick<ItemContent, "subtipoDano" | "subtiposDanoPos
   return [o.dano, tipos.map(nomeDoDano).join(" ou ")].filter(Boolean).join(" ");
 }
 
+const CAMPOS_DA_FICHA = /^(dano|mãos|ocultável|encaixes|kit|quantidade|munição|cargas|célula|propriedades|alcance|módulos compatíveis|espaços|raridade|preço)$/i;
+/** "**Controle Deadlock:** Suas Rajadas…": o que é próprio da arma, fora os campos da ficha. */
+export const habilidadesDe = (m: Pick<ItemContent, "descricao_longa">): BlocoDaDescricao[] =>
+  (m.descricao_longa ?? "").split(/\n\s*\n/).flatMap((p): BlocoDaDescricao[] => { const h = /^\*\*([^*:]{2,60}):\*\*\s*([\s\S]+)$/.exec(p.trim()); return h && !CAMPOS_DA_FICHA.test(h[1]) ? [{ c: "li", b: limpo(h[1]), t: limpo(h[2]) }] : []; });
+
 function doItem(m: ItemContent, o: Opcao, cat: Catalogos): Descricao | null {
   const arma = m.categoria === "arma", curta = m.descricao_curta?.trim();
   const fichas = ([["Dano", arma ? danoDaArma(m, o) : null], ["Alcance", o.alcance === "Adjacente" && arma ? null : o.alcance], ["Munição", m.municaoMax ? String(m.municaoMax) : null], ["Mãos", arma && m.maos ? String(m.maos) : null]] as [string, string | null][]).filter((f): f is [string, string] => !!f[1]);
@@ -88,7 +93,8 @@ function doItem(m: ItemContent, o: Opcao, cat: Catalogos): Descricao | null {
       const p = cat.properties?.find((x) => x.slug === slug), nome = slug === "rajada" && m.rajadaX ? `Rajada (${m.rajadaX})` : p?.nome;
       return p && nome ? [{ c: "li", b: nome, t: limpo(p.descricaoCurta ?? p.descricaoLonga ?? "").replace(/\bX\b/g, String(m.rajadaX ?? "X")) }] : [];
     });
-    return curta || propriedades.length ? { tipo: classeDaArma(m), fichas, blocos: [...(curta ? [{ c: "sb" as const, t: limpo(curta) }] : []), ...propriedades] } : null;
+    const habilidades = habilidadesDe(m);
+    return curta || habilidades.length || propriedades.length ? { tipo: classeDaArma(m), fichas, blocos: [...(curta ? [{ c: "sb" as const, t: limpo(curta) }] : []), ...habilidades, ...propriedades] } : null;
   }
   const blocos = blocosDe(itemDescription(m, ["alcance", "custo", "municao"]));
   const abre = blocos[0];

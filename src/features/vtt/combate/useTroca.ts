@@ -48,7 +48,7 @@ export type PedidoDaTela = Omit<PedidoDeAtaque, "campaignId" | "sceneId" | "dado
 export interface Resposta { defesa: TipoDeDefesa | null; reacao: boolean; ajuste: number; porTokenId?: string; cobertura?: Grau }
 export interface Correcao { defesa: TipoDeDefesa; reacao: boolean; ajuste: number; cobertura: Grau }
 /** O que há entre quem ataca e quem se defende, visto do mapa. */
-export interface NoMeio { grau: Grau; objeto: { id: string; nome: string; grande: boolean } | null }
+export interface NoMeio { grau: Grau; objeto: { id: string; nome: string; grande: boolean } | null; /** O objeto está encostado no alvo. */ colado?: boolean }
 
 export interface TrocaNaTela {
   troca: Troca | null;
@@ -309,7 +309,11 @@ export function useTroca(p: {
     return null;
   }), [campaignId, fazer, lancar, receber]);
 
-  const noMeio = useCallback((t: Troca, a: AlvoDaTroca): NoMeio => (t.corpoACorpo ? { grau: 0, objeto: null } : ref.current.noMeio(t.atacante.tokenId, a.alvo.tokenId, t.quique?.ponto ?? null)), []);
+  const noMeio = useCallback((t: Troca, a: AlvoDaTroca): NoMeio => {
+    const m: NoMeio = t.corpoACorpo ? { grau: 0, objeto: null } : ref.current.noMeio(t.atacante.tokenId, a.alvo.tokenId, t.quique?.ponto ?? null);
+    // Dispersão, no alcance eficaz: a cobertura parcial colada no alvo não segura.
+    return a.dispersao === "perto" && m.grau === 1 && m.colado ? { ...m, grau: 0 } : m;
+  }, []);
   const mandar = useCallback(async (respostas: { alvo: AlvoDaTroca; resposta: Resposta; dado: number | null }[]) => {
     let erro: string | null = null;
     for (const { alvo, resposta, dado } of respostas) {

@@ -53,7 +53,7 @@ import { readSelectedTokenHudAction } from "../acoes/hudActions";
 import { condicaoAction, estabilizarAction, ferimentoAction, mudarColapsoAction, resolverFimAction, testarColapsoAction } from "../acoes/corpoActions";
 import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
 import { CartaoDoCaido, FimDaRodada, estaForaDeAcao } from "./Colapso";
-import { type ObjetoDaCena, objetoEntre } from "./cobertura";
+import { type ObjetoDaCena, coladoEm, objetoEntre } from "./cobertura";
 import { CD_DO_VENENO, ESTADO_LIMPO, ajustesDoTeste, dadoDoFim, pendenteNoFim, ultimoTeste } from "./estado";
 import { IconeDaCondicao } from "./icones";
 import { type Etiqueta, IconeDaEtiqueta, etiquetasDe } from "./etiquetas";
@@ -140,7 +140,7 @@ export function MesaDeCombate(p: {
   const tela = useTroca({ campaignId, sceneId: p.sceneId, trilha, narrador: p.narrador, podeComandar: p.podeComandar, onErro: p.onErro, canal: p.canal, guardadas, naFrente,
     noMeio: (deId, ateId, desde) => {
       const de = desde ?? p.lugarDe(deId)?.centro, ate = p.lugarDe(ateId)?.centro, o = de && ate ? objetoEntre(de, ate, p.objetos) : null;
-      return o ? { grau: o.grau, objeto: { id: o.id, nome: o.nome, grande: o.grande } } : { grau: 0, objeto: null };
+      return o ? { grau: o.grau, objeto: { id: o.id, nome: o.nome, grande: o.grande }, colado: coladoEm(ate!, o) } : { grau: 0, objeto: null };
     },
     empurrao: (t, a) => {
       const id = a.alvo.tokenId, de = t.quique?.ponto ?? daqui.current.lugarDe(t.atacante.tokenId)?.centro, onde = daqui.current.lugarDe(id)?.centro;
@@ -481,10 +481,10 @@ export function MesaDeCombate(p: {
   };
 
   const lugarNoPalco = (id: string) => { const l = p.lugarDe(id), q = l && noPalco(l.centro); return q ? { ...q, raio: folgaDe(id), id } : null; };
-  /** Encostados no alvo e do mesmo lado que ele: quem pode dividir a Rajada. */
+  /** Do mesmo lado que o alvo: os encostados nele podem dividir a Rajada; os outros, só com a arma que a reparte. */
   const vizinhosDe = (id: string) => [...p.tokenPorId.values()].flatMap((t) => {
     const l = t.id !== id && doOutroLado(t.id) ? p.lugarDe(t.id) : null;
-    return l && p.metrosAte(id, l.centro) <= 1 ? [{ token: t, metros: p.metrosAte(emAcao!.id, l.centro) }] : [];
+    return l ? [{ token: t, metros: p.metrosAte(emAcao!.id, l.centro), colado: p.metrosAte(id, l.centro) <= 1 }] : [];
   });
 
   const avancoDe = (o: Opcao) => (emAcao && o.magia!.slug !== EMBALO ? valeEm(trilha.efeitos, emAcao.id, o.magia!.slug) : null);

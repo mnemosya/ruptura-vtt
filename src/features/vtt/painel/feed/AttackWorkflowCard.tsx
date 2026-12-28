@@ -230,6 +230,7 @@ export function AttackWorkflowCard({
                 <dt>Dano</dt>
                 <dd className="pn-ataque-conta-partes">
                   {conta.partes.length ? conta.partes.map((x) => <span key={x.tipo}>{x.tipo} <b>{x.valor}</b></span>) : <span>rolado <b>{conta.rolado}</b></span>}
+                  {conta.metade && <span>Dispersão <b>metade</b></span>}
                   {veArmadura && conta.mitigado > 0 && <span>mitigação <b>−{conta.mitigado}</b></span>}
                 </dd>
                 <dd className="pn-ataque-conta-total">= {dano}</dd>

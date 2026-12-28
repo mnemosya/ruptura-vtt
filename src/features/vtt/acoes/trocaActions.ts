@@ -15,6 +15,7 @@
  * munição e penalidades são relidos aqui.
  */
 
+import { itemDisplayName } from "@/lib/character/itemDisplayName";
 import "server-only";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
@@ -28,7 +29,7 @@ import { efeitoDaRajada, municaoPorDisparo, perfilDaRajada } from "@/lib/charact
 import { limiteSobrecarga } from "@/lib/character/rupturaV12";
 import { cobrarSobrecarga, d4DoProximoPonto, devolverSobrecarga, lerCobranca, type CobrancaDeSobrecarga } from "@/lib/character/sobrecargaCobranca";
 import { getCharacterForCampaign, updateCharacterSheetPayload } from "@/lib/character/storage";
-import { weaponRangeAt } from "@/lib/character/weaponRange";
+import { dispersaoEm, weaponRangeAt } from "@/lib/character/weaponRange";
 import { getCombatAction, getItem } from "@/lib/content";
 import { addLog } from "@/lib/table/storage";
 import type { TableLogEntry } from "@/lib/table";
@@ -125,6 +126,8 @@ export interface PedidoDeAtaque {
   alvos: { tokenId: string; disparos: number }[];
   /** `null` = desarmado. */
   armaInstanceId: string | null;
+  /** Na mão ou arremessada; sem ele, o da ficha. */
+  modo?: string;
   /** Trocados no ajuste; sem eles, os da arma. */
   atributoId?: string | null;
   periciaId?: string | null;
@@ -186,11 +189,11 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const arma = pedido.armaInstanceId ? ficha.inventario?.find((i) => i.id === pedido.armaInstanceId) : null;
     if (pedido.armaInstanceId && !arma) return { ok: false, erro: "Arma não encontrada no inventário." };
     const item = arma ? await modelo(arma.itemSlug) : null, meu = estadoDe(trilha, eu.id);
-    if (arma && meu.caidas.includes(arma.id)) return { ok: false, erro: `${arma.itemNome} está no chão.` };
+    if (arma && meu.caidas.includes(arma.id)) return { ok: false, erro: `${itemDisplayName(arma, item ?? undefined)} está no chão.` };
     const segunda = pedido.secundario === true;
     if (segunda && (!meu.leve || !arma || arma.id === meu.leve.arma || !ehLeve(item) || alvos.length > 1 || !meu.leve.alvos.includes(alvos[0].tokenId))) return { ok: false, erro: "O Ataque Secundário pede outra arma leve, contra quem você acabou de atacar." };
     if (arma && !item) return { ok: false, erro: "Esta arma não está no catálogo." };
-    const modo = arma?.modoAtaqueEscolhido;
+    const modo = item?.modosAtaque?.find((m) => m.id === pedido.modo)?.id ?? arma?.modoAtaqueEscolhido;
     const orbe = pedido.esferas ? trilha?.efeitos.find((e) => e.id === pedido.esferas!.efeitoId && e.de === eu.id && e.esferas !== null) : null;
     if (pedido.esferas && !orbe) return { ok: false, erro: "As esferas já se desfizeram." };
     const efeitos = trilha?.efeitos ?? [], raj = pedido.rajada && RAJADAS[Math.trunc(pedido.rajada.escolha)] ? { ...RAJADAS[Math.trunc(pedido.rajada.escolha)], escolha: Math.trunc(pedido.rajada.escolha), m: magiaDoCombate(RAJADA)!, vertente: Math.max(1, getVertenteLevel(ficha, "energetica") ?? 1) } : null;
@@ -302,17 +305,18 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     }
     try {
       const logs = await Promise.all(alvos.map((a, i) => {
-        const t = tokens.find((x) => x.id === a.tokenId)!, alvo = lutadorDe(t, ctx[i].alvoCharacterId), dano = golpe(a.disparos, distancias[i]);
+        const t = tokens.find((x) => x.id === a.tokenId)!, alvo = lutadorDe(t, ctx[i].alvoCharacterId), dano = golpe(a.disparos, distancias[i]), espalha = raj || orbe || materia ? null : dispersaoEm(item, distancias[i], modo);
         return escrever(campaignId, v.quem, { visibility }, "attack_declared", {
           troca: true, source: "vtt_ataque_contestado", sceneId, rodada: g.depois.rodada,
           workflowId: crypto.randomUUID(), grupoId, grupoIndice: i, grupoTamanho: alvos.length,
           atacante, atacanteCharacterId: atacante.characterId, atacanteNome: registro.name, actorTokenId: atacante.tokenId, atacanteEhPn: atacante.pn,
           alvoOriginal: alvo, alvoTokenId: alvo.tokenId, alvoCharacterId: alvo.characterId, alvoNome: alvo.nome, ...defesaDe(t),
-          armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? arma?.itemNome ?? "Desarmado", ...(usada ? { armaUsada: usada } : {}), projetil, armaInstanceId: arma?.id ?? null, extras: i === 0 && impacto ? [...extras, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extras, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(pedido.pontoCego ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
+          armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? (arma && itemDisplayName(arma, item ?? undefined)) ?? "Desarmado", ...(usada ? { armaUsada: usada } : {}), projetil, armaInstanceId: arma?.id ?? null, extras: i === 0 && impacto ? [...extras, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extras, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(pedido.pontoCego ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
           ...(raj ? { rajadaElemental: { escolha: raj.escolha }, danoFormula: maisNoDano(danoDaRajada(raj.escolha, raj.vertente), maisDano), tipoDano: "energetico", subtipoDano: pedido.rajada!.carga === "tipo" ? absorvida!.subtipo : raj.subtipo }
             : materia ? { danoFormula: maisNoDano(materia.dado, Math.trunc(ficha.atributos.corpo ?? 0) + maisDano), tipoDano: "fisico", subtipoDano: materia.subtipo } : orbe ? { danoFormula: maisNoDano(`${a.disparos}d4+${orbe.vertente}`, maisDano), tipoDano: "fisico", subtipoDano: "contundente" } : { danoFormula: dano.danoBase && maisNoDano(dano.danoBase, maisDano), tipoDano: dano.tipoDano, subtipoDano: dano.subtipoDano ?? item?.subtiposDanoPossiveis?.[0] ?? null }),
           // O gelo tira a Perfuração do que ele cobre.
           ...(!extras.some((x) => x.nome === "Gélido") && (materia ? materia.perfuracao : !raj && !orbe && item?.propertySlugs.includes("perfuracao")) ? { perfuracao: true } : {}),
+          ...(espalha ? { dispersao: espalha } : {}),
           dadosAtaque: [dado], dadoNormal: dado, parcelasAtaque, ajustesAtaque, modificadorAtaque: somar(ajustesAtaque),
           periciaAtaque: pericia ? nomePericia(pericia) : null, totalAtaque: dado + somar(parcelasAtaque) + somar(ajustesAtaque),
           dadoSobrecarga: sobrecarga, sobrecarga: sobrecarga === null ? null : "pendente",
