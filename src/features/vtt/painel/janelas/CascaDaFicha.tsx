@@ -17,6 +17,10 @@ import { TabRail } from "@/features/ficha/console/panels/TabRail";
 import { ABAS, type AbaId } from "@/features/ficha/console/tabs";
 import { BootPanel } from "@/components/layout/boundaries/BootPanel";
 import { DockCarregando } from "./DockCarregando";
+import "@/features/ficha/console/panels/hud/hud-base.css";
+import "@/features/ficha/console/panels/personagem/personagem.css";
+import "@/features/ficha/console/panels/personagem/aba.css";
+import "./CascaDaFicha.css";
 
 const ATALHOS: { id: AtalhoDaFicha; rotulo: string; Icone: LucideIcon }[] = [
   { id: "descanso", rotulo: "Descansar", Icone: Moon },
@@ -73,11 +77,14 @@ export default function CascaDaFicha({
         aoMudarModo={onMinimizada}
         testId="painel-console-shell"
       >
-        {erro ?? (
-          <div className="mo-boot-stage mo-scope" aria-busy="true" data-testid="painel-console-carregando">
-            <BootPanel label="Carregando ficha" />
-          </div>
-        )}
+        <div className="hx pf rc-fundo-modulo rc-casca">
+          {!erro && aba === "personagem" && <div className="pf-id" aria-hidden="true"><div className="pf-retrato" /></div>}
+          {erro ?? (
+            <div className="mo-boot-stage mo-scope" aria-busy="true" data-testid="painel-console-carregando">
+              <BootPanel label="Carregando ficha" />
+            </div>
+          )}
+        </div>
       </ConsoleWindow>
     </ConsoleCloseProvider>
   );
