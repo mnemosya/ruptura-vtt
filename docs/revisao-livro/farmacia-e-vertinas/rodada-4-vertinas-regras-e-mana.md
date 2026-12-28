@@ -54,7 +54,7 @@ O consumo frequente de Manta pode levar à dependência severa, dessensibilizaç
 | Ferro | Raiva |
 | Ouro | Euforia |
 
-<b>Efeito:</b> durante 30 minutos, a emoção predominante do usuário é substituída pela emoção artificial da variante consumida. O usuário recebe +2 de vantagem em testes sociais nos quais a expressão dessa emoção seja benéfica e sofre –2 de desvantagem quando precisar expressar ou sustentar uma resposta emocional incompatível.
+<b>Efeito:</b> durante 30 minutos, a emoção predominante do usuário é substituída pela emoção artificial da variante consumida. O usuário recebe <b>+2 de vantagem</b> em testes sociais nos quais a expressão dessa emoção seja benéfica e sofre –2 de desvantagem quando precisar expressar ou sustentar uma resposta emocional incompatível.
 
 <b>Uso:</b> <b><code>1 PA</code></b><br /><b>Usos:</b> 1<br /><b>Espaços:</b> 1<br /><b>Preço:</b> 50 Ⱥ
 </toggle>
@@ -160,7 +160,7 @@ NOVO
 
 <i>Incomum</i>
 
-Ampola de Mana sintética, relativamente popular nos mercados noturnos. Ao injetar, o corpo é tomado por uma onda de energia crua, intensa e elétrica, como se cada célula acordasse ao mesmo tempo. O usuário sente o fluxo arcano atravessar músculos e veias, clareando os sentidos e acelerando o pensamento, mas junto vem uma pressão incômoda na cabeça e nas juntas. Pouco depois, o efeito sensorial desaparece de repente, deixando um cansaço pesado e uma sensação de vazio interno.
+Ampola de Mana sintética, relativamente popular nos Mercados Noturnos. Ao injetar, o corpo é tomado por uma onda de energia crua, intensa e elétrica, como se cada célula acordasse ao mesmo tempo. O usuário sente o fluxo arcano atravessar músculos e veias, clareando os sentidos e acelerando o pensamento, mas junto vem uma pressão incômoda na cabeça e nas juntas. Pouco depois, o efeito sensorial desaparece de repente, deixando um cansaço pesado e uma sensação de vazio interno.
 
 <b>Efeito:</b> você recupera imediatamente <b>2d6 de Mana</b>.
 

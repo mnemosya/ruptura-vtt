@@ -66,7 +66,7 @@ NOVO
 | --- | --- | --- | --- | --- |
 | Aljava | 20 flechas. Cada virote conta como 2. | Comum | 1 | 70 |
 | Aljava Autoalimentadora | 20 flechas. Carrega o arco como parte de <b><code>Atacar</code></b>. | Incomum | 1 | 1.000 |
-| Cartucheira | 50 projéteis. Cada um de escopeta ou de precisão conta como 2. | Comum | 1 | 120 |
+| Cartucheira | 50 projéteis de armas de fogo. Cada um de escopeta ou de precisão conta como 2. | Comum | 1 | 120 |
 | Mochila MK-I | 10 espaços. | Comum | 2 (vazia) | 200 |
 | Mochila MK-II | 15 espaços. | Incomum | 2 (vazia) | 600 |
 | Mochila MK-III | 20 espaços. | Raro | 2 (vazia) | 1.500 |
@@ -213,7 +213,7 @@ NOVO
 
 Suporte modular de cintura ou torso, com compartimentos ajustáveis para munições de diferentes calibres.
 
-<b>Capacidade:</b> 50 projéteis de qualquer tipo. Cada projétil de escopeta ou de precisão conta como 2.
+<b>Capacidade:</b> 50 projéteis de armas de fogo. Cada projétil de escopeta ou de precisão conta como 2.
 
 - <b>SELEÇÃO DE MUNIÇÃO</b>
   <p>

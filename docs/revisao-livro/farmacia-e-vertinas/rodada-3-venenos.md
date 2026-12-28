@@ -173,7 +173,7 @@ Sedativo concentrado, derivado de anestésicos hospitalares, que reduz a ativida
 
 <i>Incomum</i>
 
-Mistura de resíduos industriais e peçonhas sintéticas que corrói os tecidos e contamina a corrente sanguínea. Barata e fácil de produzir, circula em ampolas sem rótulo nos mercados noturnos.
+Mistura de resíduos industriais e peçonhas sintéticas que corrói os tecidos e contamina a corrente sanguínea. Barata e fácil de produzir, circula em ampolas sem rótulo nos Mercados Noturnos.
 
 <b>Efeito:</b> o alvo faz um teste de <b><code>Vigor</code></b> contra CD 10. Em caso de falha, sofre <b>1d8 de dano tóxico</b> e recebe <b><code>Envenenado 1</code></b>. Em sucesso, sofre só metade do dano, arredondada para baixo.
 

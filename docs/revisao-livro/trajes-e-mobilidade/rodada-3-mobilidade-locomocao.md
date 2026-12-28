@@ -457,7 +457,7 @@ Seu desempenho depende de superfícies firmes e relativamente regulares, onde é
   </p>
 
   <p>
-  Ao percorrer pelo menos 6 m com Patinar, sem atravessar terreno difícil, você recebe <b>Embalo</b>. Enquanto tiver Embalo, Patinar permite percorrer até 3 × seu Andar.
+  Ao terminar um deslocamento de pelo menos 6 m com Patinar, sem atravessar terreno difícil, você recebe <b>Embalo</b>. Enquanto tiver Embalo, seu próximo uso de Patinar permite percorrer até 3 × seu Andar.
   </p>
 
   <p>

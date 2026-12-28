@@ -386,7 +386,7 @@ NOVO
 <toggle>
 <b>SILENCIOSO</b>
 
-Criaturas a 6 m ou mais de você não ouvem seus ataques à distância com esta arma, que não revelam sua posição a elas.
+Criaturas a 6 m ou mais de você não ouvem seus ataques à distância com esta arma, e o som deles não revela sua posição.
 </toggle>
 ```
 

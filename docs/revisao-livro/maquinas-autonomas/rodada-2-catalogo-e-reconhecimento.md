@@ -270,7 +270,7 @@ Drone voador compacto, equipado com câmeras estabilizadas, lentes de ampliaçã
   </p>
 - <b>INVESTIGAR</b> <b><code>1 PA</code></b>
   <p>
-  Examina um ponto de interesse com suas câmeras e lentes de ampliação, mesmo de longe. Observa detalhes, identifica movimentações e reconhece elementos visíveis, com testes de <b><code>Percepção</code></b> quando necessário. Para examinar uma área, usa <b><code>Vasculhar</code></b> <b><code>2 PA</code></b>.
+  Examina um ponto de interesse com suas câmeras e lentes de ampliação, mesmo de longe. Observa detalhes, identifica movimentações e reconhece elementos visíveis, com testes de <b><code>Percepção</code></b> quando necessário. Para procurar algo em uma área, usa <b><code>Vasculhar</code></b> <b><code>2 PA</code></b>.
   </p>
 
 <b>CARACTERÍSTICAS</b>
@@ -522,7 +522,7 @@ Robô terrestre de corpo baixo e alongado, equipado com sensores químicos, câm
   </p>
 - <b>INVESTIGAR</b> <b><code>1 PA</code></b>
   <p>
-  Examina um vestígio ou ponto de interesse com seus sensores e seu analisador. Detecta substâncias, identifica características químicas, reconhece resíduos compatíveis e observa variações térmicas imperceptíveis aos sentidos humanos, com testes de <b><code>Percepção</code></b> quando necessário. Para examinar uma área, usa <b><code>Vasculhar</code></b> <b><code>2 PA</code></b>.
+  Examina um vestígio ou ponto de interesse com seus sensores e seu analisador. Detecta substâncias, identifica características químicas, reconhece resíduos compatíveis e observa variações térmicas imperceptíveis aos sentidos humanos, com testes de <b><code>Percepção</code></b> quando necessário. Para procurar algo em uma área, usa <b><code>Vasculhar</code></b> <b><code>2 PA</code></b>.
   </p>
 
   <p>

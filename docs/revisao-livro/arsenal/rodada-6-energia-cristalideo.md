@@ -275,7 +275,7 @@ Arma longa equipada com lentes de focalização capazes de manter a descarga coe
 
 - <b>FEIXE CONCENTRADO</b> <b><code>+1 PA</code></b> <b><code>+1 CARGA</code></b>
   <p>
-  Ao <b><code>Atacar</code></b>, se você ainda não se deslocou neste turno, o disparo causa <b>+1d6 de dano ígneo</b> e a Perfuração ignora 2 pontos de MIT.
+  Ao <b><code>Atacar</code></b>, se você ainda não se deslocou neste turno, pode concentrar o feixe: o disparo causa <b>+1d6 de dano ígneo</b> e a Perfuração ignora 2 pontos de MIT.
   </p>
 
 <b>Dano:</b> 2d6 ígneo.
@@ -350,7 +350,7 @@ Contra um corpo sem componentes tecnológicos, o efeito é comparável ao de uma
   Em um sucesso crítico, escolha um escalpo, arma de energia ou equipamento eletrônico do alvo que você conheça. Ele fica inativo até o fim do próximo turno do alvo. Drones e robôs, em vez disso, perdem <b><code>1 PA</code></b> no próximo turno.
   </p>
   <p>
-  Ao <b><code>Atacar</code></b>, você pode gastar 2 cargas adicionais para disparar um pulso de interferência. Se acertar, aplique a Disrupção no lugar do dano. Drones e robôs podem <b><code>Resistir</code></b> contra o pulso.
+  Ao <b><code>Atacar</code></b>, você pode gastar 2 cargas adicionais para disparar um pulso de interferência. Se acertar, aplique a Disrupção no lugar do dano. Drones e robôs evitam o efeito com sucesso em um teste de <b><code>Vigor</code></b> contra o resultado do ataque.
   </p>
 
 <b>Dano:</b> 1d6 elétrico.
@@ -852,7 +852,7 @@ As armas de cristalídeo possuem circuitos rúnicos incorporados à sua estrutur
 NOVO
 
 ```
-As armas de cristalídeo possuem circuitos rúnicos incorporados à sua estrutura, capazes de produzir efeitos arcanos próprios de cada modelo. Os ataques utilizam a Perícia correspondente ao tipo de arma: <b><code>Luta</code></b> ou <b><code>Pontaria</code></b>.
+As armas de cristalídeo possuem circuitos rúnicos incorporados à sua estrutura, capazes de produzir efeitos arcanos próprios de cada modelo. Os ataques utilizam a Perícia correspondente ao tipo de arma: <b><code>Luta</code></b> ou <b><code>Pontaria</code></b>. O alcance é indicado como eficaz/máximo: além do eficaz, aplique <b>–2 de desvantagem</b>.
 ```
 
 ### 16. Tabela de Armas De Cristalídeo Leves
@@ -1290,7 +1290,7 @@ Uma lança de ponta bifurcada que abriga um cristal eletricamente instável entr
   </p>
 - <b>CONDUÇÃO CONTÍNUA</b> <b><code>1 PA</code></b>
   <p>
-  Uma vez por cena, logo após acertar uma criatura corpo a corpo, descarregue a lança nela. Ela sofre <b>1d6 de dano elétrico</b> e fica <b><code>Atordoada</code></b> até o fim do próximo turno dela, a menos que consiga <b><code>Resistir</code></b> contra o resultado do ataque.
+  Uma vez por cena, logo após acertar uma criatura corpo a corpo, descarregue a lança nela. Ela sofre <b>1d6 de dano elétrico</b> e fica <b><code>Atordoada</code></b> até o fim do próximo turno dela, a menos que tenha sucesso em um teste de <b><code>Vigor</code></b> contra o resultado do ataque.
   </p>
 
 <b>Dano:</b> 1d6 + <b><code>Corpo</code></b> perfurante.
@@ -1358,7 +1358,7 @@ Filamentos de cristalídeo percorrem a estrutura do arco e transferem inscriçõ
 
 - <b>PULSO BATEDOR</b> <b><code>+1 PA</code></b>
   <p>
-  Ao <b><code>Atacar</code></b>, inscreva um pulso na flecha. No ponto de impacto, ela revela a você a quantidade e a posição aproximada das criaturas a até 10 m.
+  Ao <b><code>Atacar</code></b>, você pode inscrever um pulso na flecha. No ponto de impacto, ela revela a você a quantidade e a posição aproximada das criaturas a até 10 m.
   </p>
 - <b>MARCA RASTREADORA</b>
   <p>
@@ -1494,7 +1494,7 @@ Uma lâmina escura atravessada por veios violetas de cristalídeo. Seus cortes d
 
 - <b>FERIDA PERSISTENTE</b>
   <p>
-  Uma criatura que sofrer dano aos PV de um ataque com a Ruína não recupera PV até o fim do seu próximo turno.
+  Uma criatura que sofrer dano aos PV de um ataque com a Ruína não recupera PV até o fim do próximo turno do portador.
   </p>
 
 <b>Dano:</b> 1d10 + <b><code>Corpo</code></b> cortante ou perfurante.

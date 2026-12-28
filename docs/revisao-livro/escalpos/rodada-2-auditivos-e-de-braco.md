@@ -92,7 +92,7 @@ NOVO
 ```
 O implante reproduz áudio digital diretamente no sistema auditivo. Você ouve músicas, vídeos, chamadas e notificações de dispositivos conectados sem usar fones de ouvido nem produzir som.
 
-Você também pode responder por comando neural, sem falar. A conexão alcança dispositivos vinculados ao seu ID sináptico a até 20 m.
+Você também pode transmitir sua voz por comando neural, sem falar. A conexão alcança dispositivos vinculados ao seu ID sináptico a até 20 m.
 ```
 
 ### 6. GRAVADOR DE ÁUDIO

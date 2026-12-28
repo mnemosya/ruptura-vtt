@@ -61,9 +61,9 @@ NOVO
 | Baia de Unidades | Transporta 2 Máquinas Autônomas de 1 a 3 Espaços ou 1 classificada como Carga. | Incomum | 800 |
 | Compartimento Oculto | Esconde até 15 Espaços, fora da Carga do veículo. | Incomum | 500 |
 | Módulo de Transporte | +4 ocupantes e –1 categoria de Carga. | Comum | 300 |
-| Módulo-Clínica | Infraestrutura médica. <b>+1 de vantagem</b> em <b><code>Medicina</code></b> e +2 PV por Medkit. | Incomum | 1.000 |
+| Módulo-Clínica | Infraestrutura médica. <b>+1 de vantagem</b> em <b><code>Medicina</code></b> e +2 PV por uso de Medkit. | Incomum | 1.000 |
 | Módulo-Gerador | Equipamentos conectados funcionam sem gastar autonomia. | Incomum | 600 |
-| Módulo-Oficina | Oficina equipada. <b>+1 de vantagem</b> em <b><code>Engenharia</code></b> e +2 PD ou MIT por Kit de Reparo. | Incomum | 700 |
+| Módulo-Oficina | Oficina equipada. <b>+1 de vantagem</b> em <b><code>Engenharia</code></b> e +2 PD ou MIT por uso de Kit de Reparo. | Incomum | 700 |
 ```
 
 ## FICHAS
@@ -255,7 +255,7 @@ O módulo transforma a baia em uma unidade médica compacta, equipada com maca e
   </p>
 
   <p>
-  Um Medkit utilizado no módulo recupera +2 PV.
+  Cada uso de um Medkit no módulo recupera +2 PV. Também serve para instalar, extrair e reparar Escalpos.
   </p>
 
 <b>Preço:</b> 1.000 Ⱥ
@@ -347,7 +347,7 @@ Bancadas retráteis, ferramentas pesadas, sistemas de diagnóstico, braços de s
   </p>
 
   <p>
-  Um Kit de Reparo utilizado no módulo restaura +2 PD ou MIT.
+  Cada uso de um Kit de Reparo no módulo restaura +2 PD ou MIT.
   </p>
 
 <b>Preço:</b> 700 Ⱥ

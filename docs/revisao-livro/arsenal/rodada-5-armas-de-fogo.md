@@ -1488,3 +1488,27 @@ Compatível com submetralhadoras e metralhadoras, incluindo suas variantes comer
 NOVO
 
 Remover o bloco. Nada entra no lugar.
+
+### 26. ESCOPETA CURTA
+
+O Silenciador não aceita armas com Dispersão.
+
+ATUAL
+
+```
+<b>Alcance:</b> 5/10 m.
+
+<b>Módulos compatíveis:</b> Crítica, Perfurante, Retrátil, Silenciador, Lanterna Tática, Mira Holográfica, Mira Térmica.
+
+<b>Espaços:</b> 2 · <b>Raridade:</b> Incomum · <b>Preço:</b> 1.000 Ⱥ.
+```
+
+NOVO
+
+```
+<b>Alcance:</b> 5/10 m.
+
+<b>Módulos compatíveis:</b> Crítica, Perfurante, Retrátil, Lanterna Tática, Mira Holográfica, Mira Térmica.
+
+<b>Espaços:</b> 2 · <b>Raridade:</b> Incomum · <b>Preço:</b> 1.000 Ⱥ.
+```

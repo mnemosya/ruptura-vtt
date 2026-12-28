@@ -60,7 +60,7 @@ Um Escalpo instalado conta como Equipado, mas não ocupa posição de Equipado n
 
 Cada módulo ocupa 1 encaixe e só pode ser instalado nos Escalpos indicados em sua seção. O mesmo módulo não é instalado duas vezes no mesmo Escalpo, salvo indicação na ficha. A instalação leva 10 minutos, com um biomecânico, e não exige teste. Depois de instalado, o módulo faz parte do Escalpo e não ocupa Espaços. Avulso, ocupa 1 espaço.
 
-A raridade de um módulo é a do Escalpo compatível.
+A raridade de um módulo é a do Escalpo compatível. Se ele tiver mais de uma versão, vale a menor raridade.
 ```
 
 ### 3. COMPATIBILIDADE CORPORAL

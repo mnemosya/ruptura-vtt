@@ -428,7 +428,7 @@ A presença de um escudo pode alterar a cobertura oferecida a outras criaturas, 
 NOVO
 
 ```
-Escudos oferecem cobertura móvel e permitem interceptar ataques com <b><code>Bloquear</code></b>. Enquanto empunhado e com pelo menos 1 PD, um escudo concede cobertura contra ataques direcionais cuja origem você perceba: parcial se for leve ou médio, maior se for pesado. Com 0 PD, ele deixa de conceder cobertura e de <b><code>Bloquear</code></b> até ser reparado.
+Escudos oferecem cobertura móvel e permitem interceptar ataques com <b><code>Bloquear</code></b>. Enquanto empunhado e com pelo menos 1 PD, um escudo concede cobertura contra ataques direcionais cuja origem você perceba e consiga interceptar: parcial se for leve ou médio, maior se for pesado. Com 0 PD, ele deixa de conceder cobertura e de <b><code>Bloquear</code></b> até ser reparado.
 
 As regras de interceptação e de desgaste dos PD estão em <b><mention url="https://app.notion.com/p/4310a136355281a384a5eec8b5dbe35b">14. DANO, PROTEÇÃO E RECUPERAÇÃO</mention></b>; as de Cobertura e ações defensivas, em <b><mention url="https://app.notion.com/p/4310a136355281fcb479dc4d6f54bf7b">21. COMBATE</mention></b>.
 ```

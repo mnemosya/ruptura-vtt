@@ -264,7 +264,7 @@ Pino de Kravita pouco maior que uma unha, com um cristalídeo engastado na ponta
 | Kravelha I | <b><code>1 Mana</code></b> | Raro | 1.000 |
 | Kravelha II | <b><code>2 Mana</code></b> | Muito Raro | 2.500 |
 
-Você tem 3 usos de Catálise Arcana por descanso longo, compartilhados entre todas as suas Kravelhas. Cada conjuração recebe uma única redução.
+Você tem 3 usos de Catálise Arcana por descanso longo, compartilhados entre todas as suas Kravelhas. Cada conjuração recebe uma única redução de Catálise Arcana.
 
 <b>Formas:</b> você escolhe onde encaixar a Kravelha. Em qualquer forma, o efeito é o mesmo e ela ocupa uma posição de Acessório.
 

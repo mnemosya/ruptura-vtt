@@ -404,9 +404,9 @@ Drone médico compacto, equipado com sensores biométricos, manipuladores de pre
   <p>
   Gasta 1 dos 3 usos do Medkit integrado e faz um teste de <b><code>Medicina</code></b> contra CD 10 para tratar uma criatura adjacente. Em sucesso, ela recupera <b>1d6 + 2 PV</b>. Em falha, recupera metade do total, arredondada para baixo.
   </p>
-- <b>ESTABILIZAR</b> <b><code>2 PA</code></b>
+- <b>ESTABILIZAR</b> <b><code>1 PA</code></b>
   <p>
-  Gasta o Kit de Estabilização (PV) integrado para estabilizar, sem teste, uma criatura adjacente em Colapso físico. O Marcador de Colapso para de avançar, mas a criatura não recupera PV nem deixa de estar <b><code>Morrendo</code></b>, conforme <b><mention url="https://app.notion.com/p/4310a13635528190b074d03af41b9825">13. VIDA, ESTRESSE E MANA</mention></b>.
+  Gasta o Kit de Estabilização (PV) integrado para estabilizar, sem teste, uma criatura adjacente em Colapso físico. O Marcador de Colapso para de avançar, mas a criatura não recupera PV nem deixa de estar <b><code>Morrendo</code></b>.
   </p>
 
 <b>CARACTERÍSTICAS</b>

@@ -76,7 +76,7 @@ NOVO
 ```
 A Imersão Mnemônica exige um Arquivo Mnemônico instalado ou uma Interface Mnemônica. Cabines mnemônicas já oferecem a interface.
 
-Você experimenta o que foi registrado pela perspectiva de quem viveu e pode interromper a reprodução a qualquer momento. A reprodução se limita ao que foi captado: você não explora livremente o ambiente gravado nem adquire conhecimentos, Perícias ou capacidades de outra pessoa. A dor registrada é sentida, mas não causa ferimentos.
+Você experimenta o que foi registrado pela perspectiva de quem o viveu e pode interromper a reprodução a qualquer momento. A reprodução se limita ao que foi captado: você não explora livremente o ambiente gravado nem adquire conhecimentos, Perícias ou capacidades de outra pessoa. A dor registrada é sentida, mas não causa ferimentos.
 
 Mnemos também podem ser recortados e modificados. Por isso, uma reprodução não comprova que o acontecimento ocorreu da maneira apresentada. Para analisar um Mnemo, siga <b><mention url="https://app.notion.com/p/4310a1363552811b8dc5e8d78d991e54">18. INVESTIGAÇÃO</mention></b>. Use <b><code>Percepção</code></b> para examinar os estímulos preservados, <b><code>Lógica</code></b> para correlacionar registros ou <b><code>Tecnomagia</code></b> para encontrar alterações na estrutura digital.
 ```

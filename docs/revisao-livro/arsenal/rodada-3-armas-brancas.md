@@ -196,7 +196,7 @@ A FL-1 Scizzors é o par de facas de combate da família Flatline. As duas lâmi
 
 - <b>RESSONÂNCIA CRUZADA</b>
   <p>
-  Empunhando o par, quando uma lâmina acerta uma criatura, a outra fica sintonizada com ela. Uma vez por rodada, cada lâmina causa <b>+1d4 de dano</b> ao acertar uma criatura com a qual esteja sintonizada.
+  Empunhando o par, quando uma lâmina acerta uma criatura, a outra fica sintonizada com ela. Uma vez por rodada, cada lâmina causa <b>+1d4 de dano</b> ao acertar uma criatura com a qual já esteja sintonizada.
   </p>
   <p>
   A Sintonia dura até a lâmina acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.
@@ -259,7 +259,7 @@ A FL-2 Razor é o facão da família Flatline. Sensores distribuídos ao longo d
 
 - <b>RESSONÂNCIA FINA</b>
   <p>
-  Ao acertar uma criatura, a Razor fica sintonizada com ela. Uma vez por rodada, causa <b>+1d4 de dano</b> ao acertar uma criatura sintonizada.
+  Ao acertar uma criatura, a Razor fica sintonizada com ela. Uma vez por rodada, causa <b>+1d4 de dano</b> ao acertar uma criatura já sintonizada.
   </p>
   <p>
   A Sintonia dura até a Razor acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.
@@ -368,7 +368,7 @@ A RV-4 Shiv é a faca de arremesso da família Revenant, comercializada em pares
   </p>
 - <b>CHAMAR</b> <b><code>REAÇÃO</code></b>
   <p>
-  Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, escolha uma delas e faça um único teste de <b><code>Pontaria</code></b>. Em acerto, cada arma que a atravessa causa seu dado de dano (<b>1d6 perfurante</b>, no caso da Shiv), e você soma <b><code>Corpo</code></b> uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.
+  Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, você pode escolher uma delas e fazer um único teste de <b><code>Pontaria</code></b>. Em acerto, cada arma que a atravessa causa seu dado de dano (<b>1d6 perfurante</b>, no caso da Shiv), e você soma <b><code>Corpo</code></b> uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.
   </p>
 
 <b>Dano:</b> 1d6 + <b><code>Corpo</code></b> perfurante.
@@ -388,8 +388,6 @@ A RV-4 Shiv é a faca de arremesso da família Revenant, comercializada em pares
 ```
 
 ### 10. RV-12 RAZORSTAR (SHURIKEN)
-
-Mover este toggle para ARMAS BRANCAS MÉDIAS, logo depois do toggle FACÃO.
 
 ATUAL
 
@@ -438,7 +436,7 @@ A RV-12 Razorstar é um kit de três lâminas de arremesso da família Revenant.
   </p>
 - <b>CHAMAR</b> <b><code>REAÇÃO</code></b>
   <p>
-  Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, escolha uma delas e faça um único teste de <b><code>Pontaria</code></b>. Em acerto, cada arma que a atravessa causa seu dado de dano (<b>1d4 cortante</b>, no caso da Razorstar), e você soma <b><code>Corpo</code></b> uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.
+  Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, você pode escolher uma delas e fazer um único teste de <b><code>Pontaria</code></b>. Em acerto, cada arma que a atravessa causa seu dado de dano (<b>1d4 cortante</b>, no caso da Razorstar), e você soma <b><code>Corpo</code></b> uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.
   </p>
 
 <b>Dano:</b> 1d4 + <b><code>Corpo</code></b> cortante.
@@ -813,7 +811,7 @@ A RV-20 Grudge é a machadinha da família Revenant. Seu mecanismo de retorno fo
   </p>
 - <b>CHAMAR</b> <b><code>REAÇÃO</code></b>
   <p>
-  Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, escolha uma delas e faça um único teste de <b><code>Pontaria</code></b>. Em acerto, cada arma que a atravessa causa seu dado de dano (<b>1d8 cortante</b>, no caso da Grudge), e você soma <b><code>Corpo</code></b> uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.
+  Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, você pode escolher uma delas e fazer um único teste de <b><code>Pontaria</code></b>. Em acerto, cada arma que a atravessa causa seu dado de dano (<b>1d8 cortante</b>, no caso da Grudge), e você soma <b><code>Corpo</code></b> uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.
   </p>
 
 <b>Dano:</b> 1d8 + <b><code>Corpo</code></b> cortante.
@@ -875,7 +873,7 @@ Contra o mesmo adversário, esses ajustes permitem que cada golpe aproveite as a
 
 - <b>CADÊNCIA RESSONANTE</b>
   <p>
-  Ao acertar uma criatura, a Edgelord fica sintonizada com ela. Uma vez por rodada, ao acertar uma criatura sintonizada, seu próximo <b><code>Atacar</code></b> com a Edgelord contra ela custa <b><code>1 PA</code></b> a menos, até o fim do seu próximo turno.
+  Ao acertar uma criatura, a Edgelord fica sintonizada com ela. Uma vez por rodada, ao acertar uma criatura já sintonizada, seu próximo <b><code>Atacar</code></b> com a Edgelord contra ela custa <b><code>1 PA</code></b> a menos, até o fim do seu próximo turno.
   </p>
   <p>
   A Sintonia dura até a Edgelord acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.
@@ -938,7 +936,7 @@ Quando encontra a frequência adequada, a lâmina força placas, juntas e fibras
 
 - <b>COLAPSO HARMÔNICO</b>
   <p>
-  Ao acertar uma criatura, a Guillotine fica sintonizada com ela. Ao acertar uma criatura sintonizada, se a armadura da Região atingida mitigar o dano, ela perde 3 MIT em vez de 1, mesmo que tenha Resistência.
+  Ao acertar uma criatura, a Guillotine fica sintonizada com ela. Ao acertar uma criatura já sintonizada, se a armadura da Região atingida mitigar o dano, ela perde 3 MIT em vez de 1, mesmo que tenha Resistência.
   </p>
   <p>
   A Sintonia dura até a Guillotine acertar outra criatura ou você encerrar um turno sem atacar a criatura sintonizada.

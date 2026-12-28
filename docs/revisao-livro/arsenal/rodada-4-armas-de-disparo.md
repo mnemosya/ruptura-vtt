@@ -255,7 +255,7 @@ Flechas simples e especiais são utilizadas por arcos. Bestas utilizam virotes. 
 NOVO
 
 ```
-Arcos disparam flechas; bestas, virotes. Toda munição especial pode ser comprada como flecha ou como virote, pelo mesmo preço e na mesma quantidade. Aljavas e Cartucheiras estão em <b><mention url="https://app.notion.com/p/4310a1363552816aad56fc0bb61a4bf2">24. UTILIDADES</mention></b>.
+Arcos disparam flechas; bestas, virotes. Toda munição especial pode ser comprada como flecha ou como virote, pelo mesmo preço e na mesma quantidade. Em uma Rajada, você pode combinar flechas de tipos diferentes; resolva os efeitos de cada uma separadamente. Aljavas e Cartucheiras estão em <b><mention url="https://app.notion.com/p/4310a1363552816aad56fc0bb61a4bf2">24. UTILIDADES</mention></b>.
 ```
 
 ### 8. Entradas de Flecha Simples e Virotes abaixo da tabela
@@ -390,7 +390,7 @@ Uma carga compacta substitui parte da ponta convencional e detona no impacto, es
 
 Ao atingir uma criatura, objeto ou superfície, a flecha explode e causa <b>2d6 de dano ígneo</b> no lugar do dano do disparo. Aplique a Margem de Impacto normalmente ao alvo atingido.
 
-As outras criaturas a até 1 m do ponto de impacto sofrem o mesmo dano, a menos que consigam <b><code>Esquivar</code></b> contra o resultado do ataque. Objetos na área também sofrem o dano. As propriedades do arco não se aplicam.
+As outras criaturas a até 1 m do ponto de impacto sofrem <b>2d6 de dano ígneo</b>, a menos que consigam <b><code>Esquivar</code></b> contra o resultado do ataque. Objetos na área também sofrem o dano. As propriedades do arco não se aplicam.
 
 <b>Quantidade:</b> 5
 
@@ -424,7 +424,7 @@ NOVO
 
 A ponta possui farpas expansíveis que se abrem depois da penetração. Quando há uma superfície logo atrás do alvo, o projétil atravessa tecido ou equipamento e se ancora nela.
 
-Ao acertar uma criatura a até 1 m de uma parede ou obstáculo sólido, você pode prendê-la a ele. Ela fica <b><code>Agarrada</code></b> até <b><code>Escapar</code></b> contra CD 10.
+Ao causar dano a uma criatura a até 1 m de uma parede ou obstáculo sólido, você pode prendê-la a ele. Ela fica <b><code>Agarrada</code></b> até <b><code>Escapar</code></b> contra CD 10.
 
 <b>Quantidade:</b> 5
 
