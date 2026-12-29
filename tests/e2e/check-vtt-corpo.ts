@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     return id;
   };
   const item = (itemSlug: string, itemNome: string, categoria: string, extra: object = {}) => ({ id: randomUUID(), itemSlug, itemNome, categoria, quantidade: 1, estado: "empunhado", adquiridoEm: "2026-12-01T00:00:00Z", ...extra });
-  const kestrelId = await ficha("Kestrel", jogador.id, { atributos: { corpo: 3, mente: 1 }, pericias: { luta: 2, reflexos: 1, balistica: 2, percepcao: 2, furtividade: 3 }, recursos_atuais: { pv: 13 }, inventario: [
+  const kestrelId = await ficha("Kestrel", jogador.id, { atributos: { corpo: 3, mente: 1 }, pericias: { luta: 2, reflexos: 1, pontaria: 2, percepcao: 2, furtividade: 3 }, recursos_atuais: { pv: 13 }, inventario: [
     item("armas_armas_corpo_a_corpo_faca", "Faca", "arma"), item("armas_pistola_pesada", "Pistola pesada", "arma", { municaoAtual: 6 }), item("armas_espada_longa", "Espada longa", "arma", { estado: "mochila" }), item("armas_pistola", "Munição de pistola", "municao", { estado: "mochila", quantidade: 20 })] });
   const vesperaId = await ficha("Véspera", jogador.id, { atributos: { corpo: 1 }, pericias: { reflexos: 2 }, inventario: [
     item("farmacia_kit_de_estabilizacao_pv", "Kit de Estabilização", "farmacia", { estado: "acesso_rapido" }), item("farmacia_injetor_nanocurativo", "Injetor nanocurativo", "farmacia", { estado: "acesso_rapido" })] });

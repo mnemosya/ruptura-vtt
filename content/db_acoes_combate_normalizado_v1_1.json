@@ -39,10 +39,10 @@
     "pericias": [
       "arcanismo",
       "artes",
-      "balistica",
       "biologia",
       "carisma",
       "engenharia",
+      "finesse",
       "furtividade",
       "influencia",
       "intimidacao",
@@ -50,7 +50,7 @@
       "luta",
       "mobilidade",
       "percepcao",
-      "precisao",
+      "pontaria",
       "psicologia",
       "reflexos",
       "robotica",
@@ -113,9 +113,11 @@
     ],
     "tags_rolagem": [
       "acao",
+      "finesse",
       "ofensiva",
       "defensiva",
       "movimento",
+      "pontaria",
       "visao",
       "audicao",
       "sentido",
@@ -134,7 +136,6 @@
       "malha",
       "arcanismo",
       "artes",
-      "balistica",
       "biologia",
       "carisma",
       "engenharia",
@@ -145,7 +146,6 @@
       "luta",
       "mobilidade",
       "percepcao",
-      "precisao",
       "psicologia",
       "reflexos",
       "robotica",
@@ -989,7 +989,7 @@
         {
           "id": "distancia_arremesso_disparo",
           "pericias": [
-            "precisao"
+            "pontaria"
           ],
           "defesas_permitidas": [
             "esquivar",
@@ -999,7 +999,7 @@
         {
           "id": "distancia_arma_fogo",
           "pericias": [
-            "balistica"
+            "pontaria"
           ],
           "defesas_permitidas": [
             "esquivar",

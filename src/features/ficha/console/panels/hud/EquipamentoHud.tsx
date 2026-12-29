@@ -23,7 +23,7 @@ import { FilledIcon } from "@/components/icons/FilledIcon";
  * callback. Quem lê o inventário é o `EquipmentPanel`.
  */
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BODY_PATHS, type BodyRegiao } from "@/features/ficha/console/bodySilhouette";
 import { oxanium } from "@/styles/oxanium";
@@ -49,8 +49,6 @@ export interface PecaHud {
   /** Nome do modelo preservado mesmo quando a instância é renomeada. */
   weaponName?: string;
   suporteMunicao?: boolean;
-  modosAtaque?: {id:string;dado_dano:string}[];
-  modoAtaqueEscolhido?: string;
   temaCategoria?: string;
   corTema?: string;
   /** Id da INSTÂNCIA no inventário. */
@@ -77,6 +75,8 @@ export interface PecaHud {
   /** Regiões cobertas ("cabeca", "tronco", "bracos", "pernas"). */
   regioes?: string[];
   dano?: { dado: string; tipo?: string | null } | null;
+  /** Arma que também se arremessa: o dano de cada jeito, no lugar de `dano`. */
+  danos?: { dado: string; nome: string }[] | null;
   municao?: [number, number] | null;
   /** Munição na arma agora: o nome, o dano que ela soma ("+1d6 ígneo") e a ficha dela. */
   municaoCarregada?: { nome: string; dano?: string | null; peca: PecaHud } | null;
@@ -91,7 +91,6 @@ export interface PropsEquipamentoHud {
   /** Peças da mochila/abrigo que cabem no encaixe. */
   candidatos: (e: EncaixeHud) => PecaHud[];
   somenteLeitura?: boolean;
-  onModoAtaque?: (id:string,modo:string) => void;
   onEquipar: (id: string, e: EncaixeHud) => void;
   onTirar: (id: string) => void;
   onTrazer: (id: string) => void;
@@ -455,11 +454,22 @@ function separarTipo(nome: string): { titulo: string; tipo: string | null } {
   return m ? { titulo: m[1], tipo: m[2] } : { titulo: nome, tipo: null };
 }
 
+/** Os dois danos numa linha só; iguais, um basta. */
+const dadoCurto = (p: PecaHud) => (p.danos ? [...new Set(p.danos.map((d) => d.dado))].join(" / ") : p.dano?.dado);
+/** Um dano por linha, com o jeito de usar a arma ao lado. */
+function DanosPorModo({ danos, tam }: { danos: { dado: string; nome: string }[]; tam: number }) {
+  return (
+    <span style={{ display: "grid", gridTemplateColumns: "auto 1fr", alignItems: "baseline", gap: "6px 8px", color: PERIGO }}>
+      {danos.map((d) => <Fragment key={d.nome}><span className="hx-display" style={{ fontSize: tam, fontWeight: 900, lineHeight: 1 }}>{d.dado}</span><Tag style={{ fontSize: 10, letterSpacing: ".12em", whiteSpace: "nowrap" }}>{d.nome}</Tag></Fragment>)}
+    </span>
+  );
+}
+
 function Encaixe({ peca, encaixe, ativo, quente, onClick, onMenu, lado = "e" }: { peca: PecaHud | null; encaixe: EncaixeHud; ativo: boolean; quente?: boolean; onClick: () => void; onMenu?: (ancora: AncoraMenuHud) => void; lado?: "e" | "d" }) {
   const previaId = useId();
   const cor = peca ? corDe(peca) : CY;
   const resumo = peca?.categoria === "arma" && peca.dano
-    ? `Dano ${peca.dano.dado}${peca.dano.tipo ? ` · ${abreviarDano(peca.dano.tipo)}` : ""}`
+    ? `Dano ${dadoCurto(peca)}${peca.dano.tipo ? ` · ${abreviarDano(peca.dano.tipo)}` : ""}`
     : peca?.categoria === "armadura" && peca.mit
       ? `MIT ${peca.mit[0]}/${peca.mit[1]}`
       : peca?.categoria === "escudo" && peca.pd
@@ -636,7 +646,8 @@ function Cartao({ p, acoes, comando, apagado, marca, pe, onVer, onVerPeca, ativo
               {/* Quanto de MIT a troca ganha — junto do número que ela muda. */}
               {ganho != null && ganho > 0 && <span className="hx-display" style={{ fontSize: 12, fontWeight: 900, color: OK }}>▲{ganho}</span>}
               {p.pd && <span className="hx-display" style={{ fontSize: 12, fontWeight: 700, opacity: .75 }}>PD {p.pd[0]}<span className="hx-dim">/{p.pd[1]}</span></span>}
-              {p.dano && <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span className="hx-display" style={{ fontSize: 15, fontWeight: 900, color: PERIGO }}>{p.dano.dado}</span>{p.dano.tipo && <Tag style={{ fontSize: 10, color: PERIGO, opacity: .7, whiteSpace: "pre-line", lineHeight: 1.25 }}>{p.dano.tipo}</Tag>}</span>}
+              {p.danos && <DanosPorModo danos={p.danos} tam={15} />}
+              {p.dano && !p.danos && <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span className="hx-display" style={{ fontSize: 15, fontWeight: 900, color: PERIGO }}>{p.dano.dado}</span>{p.dano.tipo && <Tag style={{ fontSize: 10, color: PERIGO, opacity: .7, whiteSpace: "pre-line", lineHeight: 1.25 }}>{p.dano.tipo}</Tag>}</span>}
               {!p.protecao && !p.dano && <Tag className="hx-dim" style={{ fontSize: 10 }}>{p.categoriaRotulo}</Tag>}
             </div>}
             {/* O dano que a munição carregada soma, logo abaixo do dano da arma. */}
@@ -752,29 +763,22 @@ function Gaveta(props: PropsEquipamentoHud & { sel: EncaixeHud; onFechar: () => 
 
   /* Sem nenhuma ação (armadura, traje…), a coluna não existe: vazia,
      ela sobrava como um retângulo morto no canto do cartão. */
-  const temComando = (p: PecaHud) => !!((ehArma(e) && (p.dano || p.modosAtaque?.length)) || p.municao || p.suporteMunicao || (!ehArma(e) && !ehArmadura(e) && p.usavel));
+  const temComando = (p: PecaHud) => !!((ehArma(e) && p.dano) || p.municao || p.suporteMunicao || (!ehArma(e) && !ehArmadura(e) && p.usavel));
   const comandoDoAtual = (p: PecaHud) => leitura || !temComando(p) ? undefined : (
     <>
-      {ehArma(e) && (p.dano || p.modosAtaque?.length) && <Comando primario rotulo="Atacar" icone={<Crosshair size={17} strokeWidth={1.8} />} onClick={() => props.onAtacar(e)} />}
+      {ehArma(e) && p.dano && <Comando primario rotulo="Atacar" icone={<Crosshair size={17} strokeWidth={1.8} />} onClick={() => props.onAtacar(e)} />}
       {(p.municao || p.suporteMunicao) && <Comando rotulo={(() => { const c = props.custoRecarga?.(p.id); return c ? `Recarregar · ${c}` : "Recarregar"; })()} icone={<RotateCcw size={17} strokeWidth={1.8} />} onClick={() => props.onRecarregar(p.id)} />}
       {!ehArma(e) && !ehArmadura(e) && p.usavel && <Comando primario rotulo="Usar" icone={<Hand size={17} strokeWidth={1.8} />} onClick={() => props.onUsar(p.id)} />}
     </>
   );
-  /* O modo de ataque é escolha, não ação: fica no pé, junto da munição. */
-  const modoDoAtual = (p: PecaHud) => !leitura && p.modosAtaque && p.modosAtaque.length > 1 ? (
-    <>
-      {p.modosAtaque && p.modosAtaque.length > 1 && <label style={{display:"grid",gap:6,fontSize:12}}>Modo de ataque<select aria-label="Modo de ataque" value={p.modoAtaqueEscolhido ?? p.modosAtaque[0].id} disabled={props.somenteLeitura} onChange={ev=>props.onModoAtaque?.(p.id,ev.target.value)} style={{background:CASCO,color:"inherit",border:"1px solid rgba(0,212,255,.25)",padding:8}}>{p.modosAtaque.map(m=><option key={m.id} value={m.id}>{m.id === "arremesso" ? "Arremesso" : "Corpo a corpo"} · Corpo + {m.dado_dano}</option>)}</select></label>}
-    </>
-  ) : null;
   const peDoAtual = (p: PecaHud) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {p.mit && <Passo rotulo="mit" atual={p.mit[0]} max={p.mit[1]} cor={corDe(p)} onMudar={leitura ? undefined : (v) => props.onDefinirMit(p.id, v, p.regiaoMit)} />}
       {p.pd && <Passo rotulo="pd" atual={p.pd[0]} max={p.pd[1]} cor={corDe(p)} onMudar={leitura ? undefined : (v) => props.onDefinirPd(p.id, v)} />}
-      {modoDoAtual(p)}
       {p.municao && <Municao atual={p.municao[0]} max={p.municao[1]} onMudar={leitura || !props.onDefinirMunicao ? undefined : (v) => props.onDefinirMunicao?.(p.id, v)} />}
     </div>
   );
-  const temPe = (p: PecaHud) => !!(p.mit || p.pd || p.municao || modoDoAtual(p));
+  const temPe = (p: PecaHud) => !!(p.mit || p.pd || p.municao);
 
   return (
     <>
@@ -871,7 +875,7 @@ function MenuDoItem({ p, x, y, encaixe, onFechar, onEquipar, onTrazer, onVer, on
         <span className="hx-menu-id">
           <span className="hx-menu-nome">{titulo}</span>
           <span className="hx-menu-meta">
-            {p.dano ? <><b>{p.dano.dado}</b>{p.dano.tipo && <span>{p.dano.tipo.replace(/\n/g, "")}</span>}</>
+            {p.dano ? <><b>{dadoCurto(p)}</b>{p.dano.tipo && <span>{p.dano.tipo.replace(/\n/g, "")}</span>}</>
               : p.mit ? <span>MIT {p.mit[0]}/{p.mit[1]}</span>
               : p.pd ? <span>PD {p.pd[0]}/{p.pd[1]}</span>
               : <span>{separarTipo(p.nome).tipo ?? p.categoriaRotulo}</span>}
@@ -972,7 +976,7 @@ export function FichaItemConteudo({ p, voltar }: { p: PecaHud; voltar?: () => vo
         {p.dano && (
           <div style={{ display: "flex", alignItems: "center", borderLeft: `2px solid ${PERIGO}`, background: "#0a1b26", padding: "10px 0 10px 12px" }}>
             <Tag className="hx-dim" style={{ fontSize: 10 }}>dano</Tag>
-            <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}><span className="hx-display" style={{ fontSize: 30, fontWeight: 900, lineHeight: 1, color: PERIGO }}>{p.dano.dado}</span>{p.dano.tipo && <Tag style={{ fontSize: 10, color: PERIGO, opacity: .7, whiteSpace: "pre-line", lineHeight: 1.25 }}>{p.dano.tipo}</Tag>}</span>
+            {p.danos ? <span style={{ marginLeft: "auto", paddingRight: 12 }}><DanosPorModo danos={p.danos} tam={22} /></span> : <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}><span className="hx-display" style={{ fontSize: 30, fontWeight: 900, lineHeight: 1, color: PERIGO }}>{p.dano.dado}</span>{p.dano.tipo && <Tag style={{ fontSize: 10, color: PERIGO, opacity: .7, whiteSpace: "pre-line", lineHeight: 1.25 }}>{p.dano.tipo}</Tag>}</span>}
           </div>
         )}
         {pr && (p.mit || p.pd) && (

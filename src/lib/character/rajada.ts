@@ -5,7 +5,7 @@
  * ataca escolhe de 1 até X disparos. É um teste só, com –1 por disparo
  * além do primeiro (Arsenal 1.5); o dano base de cada disparo é somado, e
  * Corpo, crítico, Precisão e MIT entram uma vez. Cada disparo gasta a
- * munição dele. À queima-roupa (alvo a até 6 m) não há desvantagem.
+ * munição dele. À queima-roupa (alvo a até 5 m) não há desvantagem.
  *
  * O que é próprio de uma arma (balas por disparo, Controle Deadlock) sai
  * do texto publicado dela, nunca do nome.
@@ -14,7 +14,7 @@
 import type { ItemContent } from "./inventory";
 
 /** Até esta distância a Rajada não impõe desvantagem. */
-export const QUEIMA_ROUPA_M = 6;
+export const QUEIMA_ROUPA_M = 5;
 
 type ArmaDeRajada = Pick<ItemContent, "rajadaX"> & { descricao_longa?: string };
 

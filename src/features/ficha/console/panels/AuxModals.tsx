@@ -765,7 +765,10 @@ export function AttackModal({
 }) {
   const [trocando, setTrocando] = useState(false);
   const candidatos = itensCompativeisComSlot(api.character.inventario ?? [], api.catalogo, slot);
-  const dano = [descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, instancia.modoAtaqueEscolhido)?.dado, modelo.subtipoDano ?? modelo.tipoDano].filter(Boolean).join(" ");
+  // Arma que também se arremessa: a escolha é do ataque, e troca perícia e dano.
+  const modos = modelo.modosAtaque ?? [], [modoId, setModoId] = useState<string | undefined>(modos.find((m) => m.id === "corpo_a_corpo")?.id);
+  const periciaAtaque = modos.find((m) => m.id === modoId)?.pericia_teste ?? modelo.periciaAtaque, nomeDaPericia = api.regras?.pericias.find((x) => x.id === periciaAtaque)?.nome ?? periciaAtaque;
+  const dano = [descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, modoId)?.dado, modelo.subtipoDano ?? modelo.tipoDano].filter(Boolean).join(" ");
   const rotuloSlot = slot === "arma_primaria" ? "Arma primária" : "Arma secundária";
 
   return (
@@ -805,10 +808,15 @@ export function AttackModal({
             )}
           </div>
 
+          {modos.length > 1 && (
+            <div className="rc-arma-modos" role="group" aria-label="Como atacar">
+              {["corpo_a_corpo", "arremesso"].map((id) => <button key={id} type="button" aria-pressed={modoId === id} onClick={() => setModoId(id)}>{id === "arremesso" ? "Arremesso" : "Corpo a corpo"}</button>)}
+            </div>
+          )}
           <div className="rc-arma-trilho">
             <div className="rc-arma-celula">
               <span className="rc-arma-rotulo">Perícia</span>
-              <span className="rc-arma-valor">{modelo.periciaAtaque ?? "—"}</span>
+              <span className="rc-arma-valor">{nomeDaPericia ?? "—"}</span>
             </div>
             <div className="rc-arma-celula">
               <span className="rc-arma-rotulo">Dano</span>
@@ -824,12 +832,12 @@ export function AttackModal({
             <button
               type="button"
               className="rc-arma-acao rc-arma-acao--primaria"
-              disabled={!modelo.periciaAtaque}
-              onClick={() => modelo.periciaAtaque && onRolarPericia(modelo.periciaAtaque)}
+              disabled={!periciaAtaque}
+              onClick={() => periciaAtaque && onRolarPericia(periciaAtaque)}
             >
               <span className="rc-arma-acao-titulo">Rolar ataque</span>
               <span className="rc-arma-acao-meta">
-                {modelo.periciaAtaque ? `Teste de ${modelo.periciaAtaque}` : "Sem perícia de ataque"}
+                {periciaAtaque ? `Teste de ${nomeDaPericia}` : "Sem perícia de ataque"}
               </span>
             </button>
             {/* O DANO é leitura, não botão: o Console só sabe rolar

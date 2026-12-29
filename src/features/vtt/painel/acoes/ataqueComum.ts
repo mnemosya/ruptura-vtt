@@ -69,6 +69,7 @@ export async function travarPasso(campaignId: string, workflowId: string, passo:
   throw new Error(error.message);
 }
 
+/** Balística e Precisão ficam só para o que o chat já registrou. */
 const PERICIA_COM_ACENTO: Record<string, string> = { balistica: "Balística", precisao: "Precisão", percepcao: "Percepção", logica: "Lógica", robotica: "Robótica", influencia: "Influência", intimidacao: "Intimidação" };
 export const nomePericia = (id: string) => PERICIA_COM_ACENTO[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
 

@@ -28,7 +28,7 @@ const base = { atributoId: "corpo", atributoNome: "Corpo", atributoValor: 3, mod
 
 // ── A conta: d10 + atributo + perícia + modificador ────────────────
 {
-  const r = resolverPericia({ ...base, periciaId: "balistica", periciaNome: "Balística", periciaValor: 3, modificador: 2 }, [7]);
+  const r = resolverPericia({ ...base, periciaId: "pontaria", periciaNome: "Pontaria", periciaValor: 3, modificador: 2 }, [7]);
   ok("1 (o d10 é o dado escolhido)", r.dadoEscolhido === 7 && r.dados.length === 1, `dados=${JSON.stringify(r.dados)}`);
   ok("2 (total = d10 + atributo + perícia + modificador)", r.total === 15, `7+3+3+2=${r.total}`);
 }

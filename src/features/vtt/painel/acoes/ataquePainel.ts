@@ -101,10 +101,10 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
     const docArma = instRange ? await getItem(instRange.itemSlug) : null;
     const rangeItem = docArma ? normalizeItemContent(docArma.payload as P) : null;
     const distance=await distanciaTokens(c.sceneId,params.actorTokenId,c.alvoTokenId);
-    const range=distance != null ? weaponRangeAt(rangeItem,distance,instRange?.modoAtaqueEscolhido) : null;
+    const range=distance != null ? weaponRangeAt(rangeItem,distance) : null;
     if(range && !range.allowed)return {ok:false,erro:`Alvo fora do alcance (${range.maximum} m).`};
     const disparos = Math.trunc(params.disparos ?? 1);
-    const perfilRajada = perfilDaRajada(rangeItem, instRange?.modoAtaqueEscolhido);
+    const perfilRajada = perfilDaRajada(rangeItem);
     if (!(disparos >= 1 && disparos <= (perfilRajada?.max ?? 1))) return { ok: false, erro: "Esta arma não faz essa quantidade de disparos." };
     const rajada = efeitoDaRajada(perfilRajada, disparos, distance);
     const modificador = Math.trunc(params.modificador) + (range?.penalty ?? 0) + rajada.penalidade;
@@ -130,10 +130,10 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
       const inst = (atacante.inventario ?? []).find((i) => i.id === params.armaInstanceId);
       if (!inst) return { ok: false, erro: "Arma não encontrada no inventário." };
       const modelo = rangeItem;
-      const mode = modelo?.modosAtaque?.find(m => m.id === inst.modoAtaqueEscolhido) ?? modelo?.modosAtaque?.[0];
+      const mode = modelo?.modosAtaque?.[0];
       danoFormula = mode?.dado_dano ?? modelo?.danoBase ?? null;
       if (danoFormula) danoFormula = danoDosDisparos(danoFormula, disparos, rajada.bonusPorDisparo);
-      if (danoFormula && somaCorpoNoDano(modelo, inst.modoAtaqueEscolhido)) danoFormula = somarCorpoNoDano(danoFormula, atacante.atributos.corpo ?? 0);
+      if (danoFormula && somaCorpoNoDano(modelo)) danoFormula = somarCorpoNoDano(danoFormula, atacante.atributos.corpo ?? 0);
       tipoDano = mode?.tipo_dano ?? modelo?.tipoDano ?? null;
       subtipoDano = mode?.subtipo_dano ?? modelo?.subtipoDano ?? modelo?.subtiposDanoPossiveis?.[0] ?? null;
       armaNome = itemDisplayName(inst, modelo ?? undefined);
@@ -144,7 +144,7 @@ export async function declararAtaqueAction(params: DeclararAtaqueParams): Promis
       subtipoDano = params.desarmado.subtipoDano;
     }
 
-    const workflowId = crypto.randomUUID(), espalha = dispersaoEm(rangeItem, distance, instRange?.modoAtaqueEscolhido);
+    const workflowId = crypto.randomUUID(), espalha = dispersaoEm(rangeItem, distance);
     const entrada = await addLog({
       campaignId: params.campaignId,
       characterId: c.actorCharacterId,

@@ -15,6 +15,7 @@
 
 import { ANTECEDENTE_PERSONALIZADO_ID, isCustomTraitIdV12, RANKINGS_V12, type AttributeIdV12, type RankingV12 } from "./contracts";
 import type { DraftAvancoV12 } from "./progressaoInicial";
+import { trocaDaFicha, trocarPericias } from "../character/periciasRenomeadas";
 
 export const DRAFT_V12_SCHEMA_VERSION = 2 as const;
 export const DRAFT_V12_STEPS = 5;
@@ -185,6 +186,11 @@ export function parseDraftV12(raw: unknown): DraftV12 | null {
     }
   }
 
+  // Rascunho de antes de Pontaria e Finesse: decide pelos totais, com os avanços somados.
+  const total = (id: string) => (pericias[id] ?? 0) + Object.values(avancos ?? {}).reduce((s, a) => s + (a?.pericias[id] ?? 0), 0);
+  const troca = trocaDaFicha({ balistica: total("balistica"), precisao: total("precisao") });
+  for (const a of Object.values(avancos ?? {})) if (a) a.pericias = trocarPericias(a.pericias, troca);
+
   return {
     ...(antecedentePersonalizado ? { antecedentePersonalizado } : {}),
     ...(forja ? { forja } : {}),
@@ -208,7 +214,7 @@ export function parseDraftV12(raw: unknown): DraftV12 | null {
     perfilAtributos: raw.perfilAtributos as string,
     atributos,
     perfilPericias: raw.perfilPericias as string,
-    pericias,
+    pericias: trocarPericias(pericias, troca),
     vertente: raw.vertente as string,
     compras,
   };

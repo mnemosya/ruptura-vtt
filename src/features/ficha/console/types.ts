@@ -197,7 +197,6 @@ export interface ConsoleApi {
   reordenarInventario?: (id: string, targetId: string, side: "antes" | "depois") => void;
   desequipar: (instanceId: string) => void;
   /** MIT (armadura) e PD (escudo) atuais da instância. */
-  definirModoAtaque?: (instanceId: string, modo: string) => void;
   /** Com `regiao`, a MIT só daquela região (armadura que cobre mais de uma). */
   definirMit: (instanceId: string, valor: number, regiao?: string) => void;
   /** Munição carregada na arma (0..municao_max) — edição direta, como os recursos. */

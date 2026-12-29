@@ -128,7 +128,7 @@ for(const w of weapons) {
  const fields=p.dados_notion.campos;
  const capacity=Number(/^\d+/.exec(fields["Munição"] ?? fields.Cargas ?? "")?.[0]);
  if (capacity > 0 && !p.estatisticas.municao_max) {p.estatisticas.municao_max=capacity;warnings.push({slug:p.slug,motivo:"Capacidade declarada; tipo de munição compatível não especificado no catálogo canônico."});}
- if (p.estatisticas.kit && p.estatisticas.propriedades?.includes("arremesso")) p.estatisticas.pericia_teste="precisao";
+ if (p.estatisticas.kit && p.estatisticas.propriedades?.includes("arremesso")) p.estatisticas.pericia_teste="pontaria";
  if (p.estatisticas.modos_ataque?.length) {
    const first=p.estatisticas.modos_ataque[0];
    p.estatisticas.dado_dano=first.dado_dano;p.estatisticas.tipo_dano=first.tipo_dano;p.estatisticas.subtipo_dano=first.subtipo_dano;p.estatisticas.soma_atributo=first.soma_atributo;

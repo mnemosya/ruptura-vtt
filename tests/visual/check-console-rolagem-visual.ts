@@ -80,7 +80,7 @@ async function main() {
   await admin.from("characters").insert({
     id: p1, name: "Mara Venn", status: "draft", campaign_id: campaignId, owner_id: narradorId,
     payload: personagemV12("Mara Venn", { atributos: { corpo: 3, mente: 2, animo: 3 },
-      pericias: { balistica: 2, reflexos: 1 } }),
+      pericias: { pontaria: 2, reflexos: 1 } }),
   });
 
   const anon = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -124,7 +124,7 @@ async function main() {
     // Retrato da tela inteira com a ferramenta aberta: é onde se vê se
     // o Console nasceu encostado no trilho e se a ferramenta abriu no
     // centro DELE, não no da tela.
-    await page.locator('[data-testid="console-pericia-balistica"]').click();
+    await page.locator('[data-testid="console-pericia-pontaria"]').click();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${ARTEFATOS}/console-rolagem-posicao.png` });
     await capturar(page, "pericia-aberto");

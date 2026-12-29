@@ -13,8 +13,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
+import type { AcaoDaMaquina } from "./substituir";
 import {
-  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, mudarCdDoAtaqueAction, defesaDosPnAction, desfazerReacaoNoAtaqueAction, reagirNoAtaqueAction, segundoDesfechoAction, escolherDesfechoAction, redirecionarAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, empurraoAction, toxinaAction, voltarAntesDoDanoAction,
+  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, mudarCdDoAtaqueAction, defesaDosPnAction, desfazerReacaoNoAtaqueAction, reagirNoAtaqueAction, segundoDesfechoAction, escolherDesfechoAction, redirecionarAction, acoesDaUsurpacaoAction, substituirAction, desfazerSubstituirAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, empurraoAction, toxinaAction, voltarAntesDoDanoAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -82,6 +83,10 @@ export interface TrocaNaTela {
   /** Laplace: o ataque ou uma defesa ganha outro dado, e depois se escolhe qual vale. */ segundo: (t: Troca, tokenId: string, x: { lado: "ataque" | "defesa"; golpe?: string; mao: string }, forca: number) => Promise<void>;
   escolherDesfecho: (t: Troca, id: string, vale: 0 | 1) => Promise<void>;
   /** Usurpação: quem a máquina ataca agora. */ redirecionar: (t: Troca, id: string, alvo: string) => Promise<void>;
+  /** Usurpação: o que a máquina pode fazer no lugar do ataque. */ acoesDaMaquina: (t: Troca, id: string) => Promise<AcaoDaMaquina[] | null>;
+  substituir: (t: Troca, id: string, x: { chave: string; alvo?: string; destino?: PontoAxial; origem?: PontoAxial }) => Promise<void>; desfazerSubstituir: (t: Troca) => Promise<void>;
+  /** Desta rodada: os ataques que deram lugar a outra ação, e os que voltaram a esperar. */ substituidas: readonly Troca[];
+  /** O ataque que a máquina fez no lugar deste. */ noLugarDe: (t: Troca) => Troca | null;
   /** Absorver Energia e Escudo Instintivo: depois da defesa, antes do dano. */ segurarDano: (a: AlvoDaTroca, tokenId: string, magia: string) => Promise<void>;
   /** Para onde o Sobressalto leva; `null` = fica no lugar. */
   sair: (a: AlvoDaTroca, destino: PontoAxial | null, livre: boolean) => Promise<void>;
@@ -474,6 +479,25 @@ export function useTroca(p: {
     receber(r.dados ?? []);
     return null;
   }), [campaignId, fazer, receber]);
+  const acoesDaMaquina = useCallback(async (t: Troca, id: string) => {
+    const r = await acoesDaUsurpacaoAction({ campaignId, grupoId: t.grupoId, id }).catch(() => null);
+    if (!r?.ok) ref.current.onErro(r?.erro ?? "Falha de rede.");
+    return r?.ok ? r.dados ?? [] : null;
+  }, [campaignId]);
+  const substituir = useCallback((t: Troca, id: string, x: { chave: string; alvo?: string; destino?: PontoAxial; origem?: PontoAxial }) => fazer(async () => {
+    const r = await substituirAction({ campaignId, grupoId: t.grupoId, id, ...x });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, receber]);
+  const desfazerSubstituir = useCallback((t: Troca) => fazer(async () => {
+    const r = await desfazerSubstituirAction({ campaignId, grupoId: t.grupoId, id: t.substituida!.id });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, receber]);
+  const substituidas = useMemo(() => trocas.filter((t) => (t.substituida || t.desfez) && t.rodada === trilha.rodada), [trocas, trilha.rodada]);
+  const noLugarDe = useCallback((t: Troca) => { const s = t.substituida ?? t.desfez; return s?.tipo === "arma" ? trocas.filter((x) => x.atacante.tokenId === t.atacante.tokenId && x.em > t.em && x.grupoId !== t.grupoId && x.fase !== "cancelada" && x.rodada === t.rodada).at(-1) ?? null : null; }, [trocas]);
   const segurarDano = useCallback((a: AlvoDaTroca, tokenId: string, magia: string) => fazer(async () => {
     const r = await segurarDanoAction({ campaignId, workflowId: a.workflowId, tokenId, magia });
     if (!r.ok) return erroDe(r);
@@ -639,5 +663,5 @@ export function useTroca(p: {
   }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber, reloadLogs, novaTentativa]);
 
   const mesa = useMemo<MesaDaTela>(() => ({ registro, receber, reler: reloadLogs, fazer, lancar, surtos }), [registro, receber, reloadLogs, fazer, lancar, surtos]);
-  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, mudarCd, dano, cancelar, encerrar, voltar, prumo, sobressalto, defletir, reagir, desfazerReacao, segundo, escolherDesfecho, redirecionar, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
+  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, mudarCd, dano, cancelar, encerrar, voltar, prumo, sobressalto, defletir, reagir, desfazerReacao, segundo, escolherDesfecho, redirecionar, acoesDaMaquina, substituir, desfazerSubstituir, substituidas, noLugarDe, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
 }

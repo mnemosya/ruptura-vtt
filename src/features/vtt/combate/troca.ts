@@ -7,6 +7,7 @@
  * em mais de um alvo é um teste só, então os ataques dividem o `grupoId`.
  */
 
+import { type Substituida, substituidaDeJson } from "./substituir";
 import { resolveMarginBand, type BodyRegion } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import { comDispersao, type Dispersao } from "@/lib/character/weaponRange";
@@ -49,6 +50,12 @@ export function ajustesDoAtaque(a: { corpoACorpo: boolean; correu: boolean; dist
     ...(a.corpo ?? []),
     { nome: "Ajuste", valor: a.ajuste },
   ].filter((x) => x.valor !== 0);
+}
+
+/** Um dado contra vários: as parcelas que valem para todos e as que são só de cada um, na mesma ordem das listas. */
+export function emComum(listas: readonly (readonly Parcela[])[]): { comuns: Parcela[]; proprias: Parcela[][] } {
+  const tem = (l: readonly Parcela[], p: Parcela) => l.some((q) => q.nome === p.nome && q.valor === p.valor), comuns = (listas[0] ?? []).filter((p) => listas.every((l) => tem(l, p)));
+  return { comuns, proprias: listas.map((l) => l.filter((p) => !tem(comuns, p))) };
 }
 
 /** O que entra na defesa além de Atributo e Perícia. */
@@ -206,6 +213,9 @@ export interface AlvoDaTroca {
   /** Quem foi atacado, mesmo se outro bloqueou por ele. */
   alvo: Lutador;
   disparos: number;
+  /** O resultado do ataque contra ele. Na Rajada dividida o dado é um só, e o que depende da distância é de cada alvo. */
+  total: number;
+  parcelas: Parcela[];
   danoFormula: string | null;
   fase: FaseDaTroca;
   /** Quem tentou bloquear por ele e não conseguiu. */
@@ -289,6 +299,7 @@ export interface Troca {
   pa: number;
   municao: number;
   /** As Reações que entraram neste ataque. */ reacoes: ReacaoNaAcao[];
+  /** Usurpação: o que a máquina fez no lugar deste ataque. */ substituida: Substituida | null; /** O mesmo, já desfeito. */ desfez: Substituida | null;
   /** Faltou o PA do Pacote: nada saiu da arma. */ engasgou: boolean;
   alvos: AlvoDaTroca[];
   fase: FaseDaTroca;
@@ -405,9 +416,9 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
   // `logs` vem do mais novo para o mais velho.
   let atual: TableLogEntry | undefined;
   for (const tipo of PASSOS) { atual = logs.find((l) => l.type === tipo); if (atual) break; }
-  // O Dado de Sobrecarga reabriu a defesa: o que vale é o ataque de novo, até alguém responder.
+  // O Dado de Sobrecarga, ou o Desfazer do Substituir, reabriu a defesa: o que vale é o ataque de novo, até alguém responder.
   const ultimo = logs.find((l) => (PASSOS as readonly string[]).includes(l.type));
-  if (atual?.type === "attack_defended" && ultimo?.type === "attack_declared" && (ultimo.payload as P).reabriu === true) atual = ultimo;
+  if ((atual?.type === "attack_defended" || atual?.type === "attack_cancelled") && ultimo?.type === "attack_declared" && (ultimo.payload as P).reabriu === true) atual = ultimo;
   if (!atual) return null;
   const p = atual.payload as P;
   const alvo = lutador(p.alvoOriginal);
@@ -444,6 +455,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
         parcelas: [...parcelas(p.parcelasDefesa), ...parcelas(p.ajustesDefesa)], total: num(p, "totalDefesa"), reacao: p.usouReacao === true, por: lutador(p.bloqueadoPor),
         arma: tipo === "aparar" ? armaUsadaDe(p.armaDaDefesa) : null,
       },
+      total: num(p, "totalAtaque") ?? 0, parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)],
       cd: cdDoAtaque(p), podeErrar: erraSemDefesa(p), margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
       naCobertura, duas: p.duas === true, massivo, ferimento, critico: ehCritico(p), propriedades: propriedadesDoCritico(p), doCritico: aplicado ? criticoDeJson(p.critico) : null, empurrao: empurraoDeJson(logs.find((l) => l.type === "attack_pushed")?.payload.empurrao),
@@ -510,10 +522,10 @@ export function lerTrocas(logs: readonly TableLogEntry[], sceneId: string): Troc
     return [{
       grupoId, sceneId, rodada: num(p, "rodada"), em: Math.min(...xs.map((x) => x.em)), mudou: Math.max(...xs.map((x) => x.mudou)),
       atacante, arma: txt(p, "armaNome") ?? "Ataque", armaUsada: armaUsadaDe(p.armaUsada), elemento: num((p.rajadaElemental ?? {}) as P, "escolha"), esferasId: txt(p, "esferasId"), discreta: p.discreta === true, corpoACorpo: p.corpoACorpo === true, projetil: ehProjetil(p), quique: quiqueDe(p.quique), dado,
-      parcelas: [...parcelas(p.parcelasAtaque), ...parcelas(p.ajustesAtaque)], total,
+      parcelas: alvos[0].parcelas, total,
       sobrecarga: so !== null && (estado === "pendente" || estado === "normal" || estado === "usada") ? { dado: so, estado } : null,
       dadoNormal: num(p, "dadoNormal") ?? dado, pa: num(p, "paGasto") ?? PA_DO_ATAQUE, municao: num(p, "municaoDoGrupo") ?? 0,
-      reacoes: reacoesDeJson(p.reacoes), engasgou: p.defesaNome === SEM_PA_DO_PACOTE, alvos, fase, encerrada,
+      reacoes: reacoesDeJson(p.reacoes), substituida: fase === "cancelada" ? substituidaDeJson(p.substituida) : null, desfez: fase === "cancelada" ? null : substituidaDeJson(p.desfez), engasgou: p.defesaNome === SEM_PA_DO_PACOTE, alvos, fase, encerrada,
     }];
   });
   return trocas.sort((a, b) => b.em - a.em);

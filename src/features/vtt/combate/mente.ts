@@ -82,6 +82,25 @@ export const sombraNaRodada = (e: Efeito, rodada: number): number => Math.max(0,
 export function respostasAoSusto(e: Efeito, rodada: number, podeFugir: boolean): RespostaAoSusto[] {
   return e.magia !== ASSOMBRAR || e.susto?.rodada !== rodada || e.susto.resposta ? [] : podeFugir ? ["fugir", "confrontar", "ignorar"] : ["confrontar", "ignorar"];
 }
+const PONTOS = ["do leste", "do sudeste", "do sul", "do sudoeste", "do oeste", "do noroeste", "do norte", "do nordeste"];
+/** "do nordeste", para um rumo em graus no mapa (0 = leste, 90 = sul). */
+export const ladoDaSombra = (rumo: number): string => PONTOS[((Math.round(rumo / 45) % 8) + 8) % 8];
+/** Quem conjurou ainda escolhe o lado nesta rodada: o alvo não encerrou o turno. */
+export const pedeOLado = (e: Efeito, p: Participante | null, rodada: number): boolean => e.magia === ASSOMBRAR && !!p && !encerrouTurno(p) && e.susto?.rodada !== rodada;
+/** Fugir e Confrontar custam 1 PA; o que a resposta deixou anotado serve ao Desfazer. */
+export function comResposta(e: EstadoTrilha, efeitoId: string, resposta: RespostaAoSusto, mais: { c?: PontoAxial; teste?: string } = {}): EstadoTrilha {
+  const x = e.efeitos.find((q) => q.id === efeitoId), p = e.participantes.find((q) => q.id === x?.em);
+  if (!x?.em || !x.susto || x.susto.rodada !== e.rodada || x.susto.resposta || !p) return e;
+  const y = resposta === "ignorar" ? e : aplicarComando(e, { t: "acao", id: x.em, pa: 1, inteiro: true });
+  return aplicarComando(y, { t: "mudarEfeito", efeitoId, mudar: { susto: { ...x.susto, resposta, volta: { ...mais, abriu: resposta !== "ignorar" && !p.aberto, gasto: y.participantes.find((q) => q.id === x.em)!.paGasto } } } });
+}
+/** A sombra volta a esperar a resposta, e o PA volta junto. */
+export function semResposta(e: EstadoTrilha, efeitoId: string): EstadoTrilha {
+  const x = e.efeitos.find((q) => q.id === efeitoId), s = x?.susto;
+  if (!x?.em || !s?.resposta) return e;
+  const y = aplicarComando(e, { t: "mudarEfeito", efeitoId, mudar: { susto: { rodada: s.rodada, rumo: s.rumo, resposta: null } } });
+  return s.resposta === "ignorar" || s.rodada !== e.rodada ? y : aplicarComando(y, { t: "devolverAcao", id: x.em, pa: 1, fecha: !!s.volta?.abriu });
+}
 /** Ignorou e o turno acabou: a mesa do narrador rola 1d6. */
 export const cobraDeQuemIgnorou = (e: Efeito, p: Participante | null, rodada: number): boolean => e.magia === ASSOMBRAR && e.susto?.rodada === rodada && e.susto.resposta === "ignorar" && e.usadoEm !== rodada && !!p && encerrouTurno(p);
 /** Cognitiva entra no dano do mesmo alvo uma vez por rodada. */

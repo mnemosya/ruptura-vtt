@@ -1,12 +1,15 @@
 /** As magias Cognitivas e Sinápticas de nível 3 ou mais: o que mudam na conta. Uso: npx tsx tests/unit/test-vtt-combate-nivel-3.ts */
 import { type Efeito, efeitoNovo, efeitoDeJson, laplaceDe, prazoDe } from "../../src/features/vtt/combate/efeitos";
 import { ASSOMBRAR, BLACKOUT, COMANDO, GAIOLA, GRITO, HESITACAO, LAPLACE, MANADA, MARIONETE, MURALHA_MENTAL, NUBLAR, REDLINE, ULTIMO_CICLO, USURPACAO, VEU, magiaDoCombate } from "../../src/features/vtt/combate/magias";
-import { acabaram, auraPerdida, cobraDeQuemIgnorou, contraMagia, contraOImpulso, devePuxar, ignora, noMesmoVeu, oQueEncerra, psiquicoEm, respostasAoSusto, revelar, sombraNaRodada, velar } from "../../src/features/vtt/combate/mente";
+import { acabaram, auraPerdida, cobraDeQuemIgnorou, comResposta, contraMagia, contraOImpulso, devePuxar, ignora, ladoDaSombra, noMesmoVeu, oQueEncerra, psiquicoEm, respostasAoSusto, revelar, semResposta, sombraNaRodada, velar } from "../../src/features/vtt/combate/mente";
 import { type Conjuracao, dadosDepois, danoDoGolpe } from "../../src/features/vtt/combate/conjuracao";
 import { estadoDeJson, nomeSemSentidos } from "../../src/features/vtt/combate/estado";
 import { chavesDoTeste, doLaplace } from "../../src/features/vtt/combate/noAtaque";
 import { reacoesDeJson } from "../../src/features/vtt/combate/troca";
-import { acaoSemCusto, aplicarComando, comecarCombate, doRedline, paDaProximaAcao, paSemCusto, reacoesRestantes, type ComandoCombate, type EstadoTrilha } from "../../src/features/vtt/combate/modelo";
+import type { Arsenal } from "../../src/features/vtt/combate/arsenal";
+import { pontoDaFuga } from "../../src/features/vtt/combate/mira";
+import { acoesDaMaquina, substituidaDeJson } from "../../src/features/vtt/combate/substituir";
+import { acaoSemCusto, andarDe, aplicarComando, comecarCombate, doRedline, paDaProximaAcao, paSemCusto, reacoesRestantes, type ComandoCombate, type EstadoTrilha } from "../../src/features/vtt/combate/modelo";
 
 let falhas = 0, total = 0;
 function igual(oQue: string, veio: unknown, esperado: unknown) {
@@ -66,6 +69,25 @@ const susto = ef(ASSOMBRAR, { em: "a", ate: { rodada: 4, janela: "rapidos" } as 
 igual("a sombra chega mais perto a cada rodada", [1, 2, 3].map((r) => sombraNaRodada(susto, r)), [0, 1, 2]);
 igual("só responde depois da direção da rodada", [respostasAoSusto(susto, 1, true), respostasAoSusto(susto, 1, false), respostasAoSusto(susto, 2, true)], [["fugir", "confrontar", "ignorar"], ["confrontar", "ignorar"], []]);
 igual("ignorar cobra só no fim do turno", cobraDeQuemIgnorou({ ...susto, susto: { rodada: 1, rumo: 2, resposta: "ignorar" } }, de(base), 1), false);
+
+const comSombra = faz(base, { t: "porEfeito", efeito: ef(ASSOMBRAR, { id: "s", em: "a", susto: { rodada: 1, rumo: 315, resposta: null } }) }), sombra = (e: EstadoTrilha) => e.efeitos.find((x) => x.id === "s")!.susto;
+const fugiu = comResposta(comSombra, "s", "fugir", { c: { q: 1, r: 2 } }), encara = comResposta(comSombra, "s", "confrontar", { teste: "t1" }), ignorou = comResposta(comSombra, "s", "ignorar");
+igual("Fugir e Confrontar custam 1 PA; Ignorar, nada", [fugiu, encara, ignorou].map((e) => de(e).paGasto - de(comSombra).paGasto), [1, 1, 0]);
+igual("a resposta guarda o que o Desfazer precisa", [sombra(fugiu)?.volta?.c, sombra(encara)?.volta?.teste, sombra(ignorou)?.resposta], [{ q: 1, r: 2 }, "t1", "ignorar"]);
+igual("só se responde uma vez", comResposta(fugiu, "s", "ignorar") === fugiu, true);
+igual("desfeita, a sombra espera de novo, o PA e o turno voltam", [fugiu, encara, ignorou].map((e) => { const v = semResposta(e, "s"); return [sombra(v), de(v).paGasto, de(v).aberto]; }), Array.from({ length: 3 }, () => [{ rodada: 1, rumo: 315, resposta: null }, de(comSombra).paGasto, de(comSombra).aberto]));
+igual("de que lado ela vem", [0, 90, 180, 315, -45, 359].map(ladoDaSombra), ["do leste", "do sul", "do oeste", "do nordeste", "do nordeste", "do leste"]);
+igual("a volta vai e volta do banco", efeitoDeJson(JSON.parse(JSON.stringify(fugiu.efeitos.find((x) => x.id === "s"))))?.susto, sombra(fugiu));
+igual("foge só para longe, o Andar inteiro", [pontoDaFuga({ q: 0, r: 0 }, 180, 0, 6, []) !== null, pontoDaFuga({ q: 0, r: 0 }, 30, 0, 6, []), pontoDaFuga({ q: 0, r: 0 }, 90, 0, 6, [])], [true, null, null]);
+
+// ── Substituir
+const golpe = (mais: object) => ({ chave: "m", nome: "Metralhadora", pa: 2, alcance: "30/60 m", golpe: { armaInstanceId: "i1", corpoACorpo: false, disparosMax: 3 }, municao: { atual: 5, max: 20 }, ...mais });
+const arsenalDe = (...armas: object[]) => ({ armas }) as unknown as Arsenal;
+igual("a máquina com ficha: arma, Mirar e Andar, dentro do PA já pago", acoesDaMaquina(arsenalDe(golpe({})), de(base), 2).map((a) => [a.nome, a.sub, a.pa, a.ate]), [["Metralhadora", "Um disparo", 2, 60], ["Mirar", "Percepção", 1, null], ["Andar", `Até ${andarDe(de(base))} m`, 1, andarDe(de(base))]]);
+igual("com 1 PA, a arma de 2 fica fora; sem munição, também", [acoesDaMaquina(arsenalDe(golpe({})), de(base), 1).map((a) => a.nome), acoesDaMaquina(arsenalDe(golpe({ municao: { atual: 0, max: 20 } })), de(base), 2).map((a) => a.nome)], [["Mirar", "Andar"], ["Andar"]]);
+igual("sem ficha, só anda", acoesDaMaquina(null, de(base), 2).map((a) => a.nome), ["Andar"]);
+const trocada = { id: "u", efeito: "u:substitui:0", nome: "Andar", tipo: "andar", destino: { q: 3, r: 1 }, origem: { q: 1, r: 1 }, ate: 10, mov: null };
+igual("o que ficou no lugar vai e volta do banco", [substituidaDeJson(JSON.parse(JSON.stringify(trocada))), substituidaDeJson({ id: "u" })], [trocada, null]);
 
 // ── Redline
 const linha = faz(base, { t: "porEfeito", efeito: ef(REDLINE, { id: "r", em: "a", feito: true }) });

@@ -53,13 +53,13 @@
     ],
     "pericias": [
       "arcanismo",
-      "balistica",
       "engenharia",
+      "finesse",
       "furtividade",
       "influencia",
       "logica",
       "percepcao",
-      "precisao",
+      "pontaria",
       "psicologia",
       "robotica",
       "tecnomagia",
@@ -584,8 +584,8 @@
             "margem",
             "ofensiva"
           ],
-          "descricao_curta": "Quando é bem sucedido na ação de Mirar, recebe +2 em Precisão ou Balística no próximo disparo até o fim da rodada (em vez de apenas +1).",
-          "descricao_longa": "Quando é bem sucedido na ação de **Mirar**, recebe +2 em **`Precisão`** ou **`Balística`** no próximo disparo até o fim da rodada (em vez de apenas +1). Se obtiver sucesso crítico, recebe +3.",
+          "descricao_curta": "Quando é bem sucedido na ação de Mirar, recebe +2 em Pontaria no próximo disparo até o fim da rodada (em vez de apenas +1).",
+          "descricao_longa": "Quando é bem sucedido na ação de **Mirar**, recebe +2 em **`Pontaria`** no próximo disparo até o fim da rodada (em vez de apenas +1). Se obtiver sucesso crítico, recebe +3.",
           "payload_automacao": {
             "efeitos": [
               {
@@ -596,8 +596,7 @@
                 "bonus_padrao": 2,
                 "bonus_critico": 3,
                 "alvo_tags": [
-                  "precisao",
-                  "balistica"
+                  "pontaria"
                 ],
                 "duracao": "fim_da_rodada"
               }
@@ -2474,7 +2473,7 @@
             "pericia"
           ],
           "descricao_curta": "Você possui 3 dados de gatilho, recuperados a cada descanso longo.",
-          "descricao_longa": "Você possui 3 dados de gatilho, recuperados a cada descanso longo. Sempre que fizer um ataque com pistola ou revólver, pode escolher usar um desses dados. O dado de gatilho é um d8 de cor diferente, rolado junto com os demais do teste.\n\nSe o resultado do dado de gatilho for 8, além do resultado normal do teste, você causa dano extra igual à sua perícia **`Balística`**. Em qualquer outro resultado, o dado de gatilho apenas conta normalmente como um dado normal do teste.\n\nVocê só pode usar 1 dado de gatilho por ataque.",
+          "descricao_longa": "Você possui 3 dados de gatilho, recuperados a cada descanso longo. Sempre que fizer um ataque com pistola ou revólver, pode escolher usar um desses dados. O dado de gatilho é um d8 de cor diferente, rolado junto com os demais do teste.\n\nSe o resultado do dado de gatilho for 8, além do resultado normal do teste, você causa dano extra igual à sua perícia **`Pontaria`**. Em qualquer outro resultado, o dado de gatilho apenas conta normalmente como um dado normal do teste.\n\nVocê só pode usar 1 dado de gatilho por ataque.",
           "payload_automacao": {
             "efeitos": [
               {
@@ -2488,7 +2487,7 @@
                 "gatilho_resultado": 8,
                 "efeito_resultado": {
                   "tipo": "dano_extra",
-                  "valor": "pericia_balistica"
+                  "valor": "pericia_pontaria"
                 }
               }
             ]
@@ -2562,7 +2561,7 @@
             "pericia"
           ],
           "descricao_curta": "Você ganha +1 dado de gatilho.",
-          "descricao_longa": "Você ganha +1 dado de gatilho.\n\nAlém disso, uma vez por cena, ao atacar com pistola ou revólver, pode gastar até 3 dados de gatilho de uma vez. Role todos junto à pool de ataque.\n\nPara cada dado de gatilho que tirar de 6 a 8, o alvo sofre um efeito à sua escolha:\n\n1. Sofre dano extra igual ao dobro da sua perícia **`Balística`**.\n2. Perde 1 PA nessa rodada ou na próxima, ao seu critério.\n3. Sofre −1 de desvantagem em todas as ações ofensivas e defensivas até o fim da rodada.\n4. É desarmado conforme as regras da ação **Desarmar**.\n\nOs efeitos são escolhidos separadamente para cada dado de gatilho que atingir o intervalo indicado.",
+          "descricao_longa": "Você ganha +1 dado de gatilho.\n\nAlém disso, uma vez por cena, ao atacar com pistola ou revólver, pode gastar até 3 dados de gatilho de uma vez. Role todos junto à pool de ataque.\n\nPara cada dado de gatilho que tirar de 6 a 8, o alvo sofre um efeito à sua escolha:\n\n1. Sofre dano extra igual ao dobro da sua perícia **`Pontaria`**.\n2. Perde 1 PA nessa rodada ou na próxima, ao seu critério.\n3. Sofre −1 de desvantagem em todas as ações ofensivas e defensivas até o fim da rodada.\n4. É desarmado conforme as regras da ação **Desarmar**.\n\nOs efeitos são escolhidos separadamente para cada dado de gatilho que atingir o intervalo indicado.",
           "payload_automacao": {
             "efeitos": [
               {
@@ -2588,7 +2587,7 @@
                     "id": "dano_extra",
                     "efeito": {
                       "tipo": "dano_extra",
-                      "valor": "2x_pericia_balistica"
+                      "valor": "2x_pericia_pontaria"
                     }
                   },
                   {

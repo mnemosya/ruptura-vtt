@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  aplicarConjuracaoAction, cancelarConjuracaoAction, cobrarAction, conjurarAction, continuarConjuracaoAction, desequilibrarAction, desfazerConjuracaoAction, encerrarConjuracaoAction, escolherTesteAction, febreAction, frearAction, liberarConjuracaoAction, soltarEmpurraoAction,
+  aplicarConjuracaoAction, assustarAction, desfazerSustoAction, cancelarConjuracaoAction, cobrarAction, conjurarAction, continuarConjuracaoAction, desequilibrarAction, desfazerConjuracaoAction, encerrarConjuracaoAction, escolherTesteAction, febreAction, frearAction, liberarConjuracaoAction, soltarEmpurraoAction,
   detonarAction, escondidosAction, mudarEscondidoAction, parasitaAction, reacoesMagicasAction, responderConjuracaoAction, sairDaMagiaAction, sobressaltoNaMagiaAction, soltarAction, terminarRedlineAction, testarContraEfeitoAction, testesDaConjuracaoAction, type Escondido, type PedidoDeConjuracao, type TesteDisponivel,
 } from "../acoes/conjuracaoActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -17,7 +17,7 @@ import { type ConjuracaoLida, type Testada, buscaNoMapa, chaveDaFaixa, chaveDaVe
 import { condicaoAction } from "../acoes/corpoActions";
 import { ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, ESCONDIDA, MAR_DE_FOGO, METROS_DO_FILAMENTO, MINA, VERTENTE_DO_ARSENAL, dadosDoUso, ehInstalado } from "./arsenalNoMapa";
 import { metrosEntre } from "./area";
-import { type Dispositivo, type Efeito, type Lugar, dentroDoLugar, efeitoNovo, lugarAgora, metrosDentro, prazoDe } from "./efeitos";
+import { type Dispositivo, type Efeito, type Lugar, type RespostaAoSusto, dentroDoLugar, efeitoNovo, lugarAgora, metrosDentro, prazoDe } from "./efeitos";
 import { acabaram, cobraDeQuemIgnorou } from "./mente";
 import { PARASITA, REDLINE, TROCA, dadosDaConjuracao, dadosDoGolpe, magiaDoCombate, testaTecnomagia } from "./magias";
 import { type EstadoTrilha, encerrouTurno, reacoesRestantes } from "./modelo";
@@ -64,6 +64,9 @@ export interface ConjuracaoNaTela {
   /** Deixar o empurrão seguir. */ soltar: (c: ConjuracaoLida) => Promise<void>;
   repetir: (efeitoId: string, tokenId: string) => Promise<void>;
   /** O narrador diz que alguém pisou. */ ativar: (efeitoId: string, tokenId: string) => Promise<void>;
+  /** Assombrar: de que lado a sombra vem, em graus no mapa. */ assustar: (efeitoId: string, rumo: number) => Promise<void>;
+  /** Fugir, Confrontar (rola na hora) ou Ignorar. Diz se valeu. */ responderSusto: (efeitoId: string, resposta: RespostaAoSusto, x?: { forca?: number; onde?: PontoAxial }) => Promise<boolean>;
+  desfazerSusto: (efeitoId: string) => Promise<boolean>;
   sobressalto: (c: ConjuracaoLida, tokenId: string, forca: number) => Promise<void>;
   sair: (c: ConjuracaoLida, destino: PontoAxial | null, livre: boolean) => Promise<void>;
   /** Minas e cargas que só esta pessoa (ou o narrador) sabe onde estão. */ escondidos: readonly Efeito[];
@@ -229,6 +232,23 @@ export function useConjuracao(p: {
   const soltar = useCallback((c: ConjuracaoLida) => passo(() => soltarEmpurraoAction({ campaignId, id: c.id })), [campaignId, passo]);
   const repetir = useCallback((efeitoId: string, tokenId: string) => passo(() => testarContraEfeitoAction({ campaignId, sceneId: sceneId!, efeitoId, tokenId, tipo: "repetir" })), [campaignId, sceneId, passo]);
 
+  const assustar = useCallback((efeitoId: string, rumo: number) => passo(() => assustarAction({ campaignId, sceneId: sceneId!, efeitoId, rumo })), [campaignId, sceneId, passo]);
+  const responderSusto = useCallback(async (efeitoId: string, resposta: RespostaAoSusto, x: { forca?: number; onde?: PontoAxial } = {}) => {
+    const veio: { foi: boolean; teste: ConjuracaoLida | null } = { foi: false, teste: null };
+    await passo(async () => {
+      const r = await assustarAction({ campaignId, sceneId: sceneId!, efeitoId, resposta, ...(x.onde ? { onde: x.onde } : {}) });
+      if (r.ok) { veio.foi = true; veio.teste = r.dados ? lerConjuracao(r.dados) : null; }
+      return r;
+    });
+    // O clique que paga já é o que rola; o PN com defesa automática rola sozinho.
+    if (veio.teste && !sozinho(veio.teste)) await responder(veio.teste, { testada: "Vontade", reacao: false, ajuste: 0 }, x.forca ?? 0.5);
+    return veio.foi;
+  }, [campaignId, sceneId, passo, responder, sozinho]);
+  const desfazerSusto = useCallback(async (efeitoId: string) => {
+    let foi = false;
+    await passo(async () => { const r = await desfazerSustoAction({ campaignId, sceneId: sceneId!, efeitoId }); foi = r.ok; return r; });
+    return foi;
+  }, [campaignId, sceneId, passo]);
   const ativar = useCallback((efeitoId: string, tokenId: string) => passo(() => testarContraEfeitoAction({ campaignId, sceneId: sceneId!, efeitoId, tokenId, tipo: "pisar", denovo: true })), [campaignId, sceneId, passo]);
   const sobressalto = useCallback((c: ConjuracaoLida, tokenId: string, forca: number) => passo(async () => {
     const [dado] = await lancar([{ lados: 10 }], COR.teste, forca, "public", { mao: tokenId });
@@ -468,5 +488,5 @@ export function useConjuracao(p: {
     ondeEstavam.current = lugares; jaNoMapa.current = new Set(noMapaAgora.filter((e) => e.lugar || ehInstalado(e.magia)).map((e) => e.id)); encerrados.current = fecharam;
   }, [narrador, sceneId, trilha, escondidos, tokenPorId, campaignId, lancar, receber, reler]);
 
-  return { escondidos, detonar, mudarEscondido, atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, soltarItem, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, ativar, sobressalto, sair };
+  return { escondidos, detonar, mudarEscondido, atual, comoEsta, fechadas, limpar, meu, testes: (c) => lidos[chaveDoTeste(c)] ?? null, sozinho, reagem, conjurar, escolherTeste, responder, liberar, rolarDado, levar, soltarItem, cancelar, encerrar, desfazer, passaram, desequilibrar, aceitar, esperando: (c) => trocaEspera(c, todas), frear, soltar, repetir, assustar, responderSusto, desfazerSusto, ativar, sobressalto, sair };
 }

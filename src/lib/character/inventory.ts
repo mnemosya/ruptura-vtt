@@ -2,6 +2,7 @@ import { aplicarComandoRpi, nivelDoModeloRpi } from "./identity";
 import { ehMochilaMk } from "./backpacks";
 import { resumoDeCarga } from "./carga";
 import { equipmentPositions, occupiedEquipmentPositions } from "./equipmentPositions";
+import { periciaAtual } from "./periciasRenomeadas";
 /**
  * Inventário, carteira e loja do Mercado Noturno — checkpoint v0.49
  * (PRD 13), modelo de slots de runa no v0.56. Catálogo inteiro de
@@ -163,7 +164,7 @@ export interface ItemContent {
    * nunca os dois.
    */
   subtiposDanoPossiveis: string[];
-  /** `estatisticas.pericia_teste` (ex.: "luta", "balistica", "precisao") — perícia declarada pelo conteúdo para o teste de ataque. `null` se ausente. */
+  /** `estatisticas.pericia_teste` (ex.: "luta", "pontaria") — perícia declarada pelo conteúdo para o teste de ataque. `null` se ausente. */
   periciaAtaque: string | null;
   /** `estatisticas.soma_atributo` (ex.: "corpo") — atributo somado ao teste de ataque, se o conteúdo declarar. `null` se ausente/não aplicável. */
   atributoAtaque: string | null;
@@ -300,13 +301,13 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
     compatibilidadeArmadura: asStringArray(estatisticas?.compatibilidade_armadura),
     maos: estatisticas?.maos === 1 || estatisticas?.maos === 2 ? estatisticas.maos : null,
     suporteMunicao: asRecord(estatisticas?.suporte_municao) as ItemContent["suporteMunicao"] ?? null,
-    modosAtaque: Array.isArray(estatisticas?.modos_ataque) ? estatisticas.modos_ataque as NonNullable<ItemContent["modosAtaque"]> : [],
+    modosAtaque: Array.isArray(estatisticas?.modos_ataque) ? (estatisticas.modos_ataque as NonNullable<ItemContent["modosAtaque"]>).map((m) => ({ ...m, pericia_teste: periciaAtual(m.pericia_teste) })) : [],
     inclui_na_compra: typeof estatisticas?.inclui_na_compra === "string" ? estatisticas.inclui_na_compra : undefined,
     danoBase: typeof estatisticas?.dado_dano === "string" ? estatisticas.dado_dano : null,
     tipoDano: typeof estatisticas?.tipo_dano === "string" ? estatisticas.tipo_dano : null,
     subtipoDano: typeof estatisticas?.subtipo_dano === "string" ? estatisticas.subtipo_dano : null,
     subtiposDanoPossiveis: asStringArray(estatisticas?.subtipos_dano_possiveis),
-    periciaAtaque: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
+    periciaAtaque: typeof estatisticas?.pericia_teste === "string" ? periciaAtual(estatisticas.pericia_teste) : null,
     atributoAtaque: typeof estatisticas?.soma_atributo === "string" ? estatisticas.soma_atributo : null,
     custoPaUso: typeof estatisticas?.custo_pa === "number" ? estatisticas.custo_pa : paDaTabela(estatisticas) ?? paDaDescricao(raw),
     custoPaUsoTexto: typeof estatisticas?.custo_pa === "string" ? estatisticas.custo_pa : null,
@@ -328,7 +329,7 @@ export function normalizeItemContent(raw: Record<string, unknown>): ItemContent 
     // "3 usos" sem cargas_max estruturado vira carga: o Medkit tem 3 usos por unidade.
     cargasMax: typeof estatisticas?.cargas_max === "number" ? estatisticas.cargas_max
       : (usosDoItem(raw, estatisticas) ?? 0) > 1 ? usosDoItem(raw, estatisticas) : null,
-    periciaUso: typeof estatisticas?.pericia_teste === "string" ? estatisticas.pericia_teste : null,
+    periciaUso: typeof estatisticas?.pericia_teste === "string" ? periciaAtual(estatisticas.pericia_teste) : null,
     alvoUso: typeof estatisticas?.alvo === "string" ? estatisticas.alvo : null,
     porteNoLivro: porteNoLivro(raw),
     linha: asStringArray(asRecord(raw.dados_notion)?.secao).find((s) => /^ARMAS DE CRISTAL/i.test(s)),
@@ -413,7 +414,6 @@ export interface InventoryItemInstance {
    * guardar o mesmo handout duas vezes. Ver `lib/campaign/handoutItem.ts`.
    */
   origemHandout?: string;
-  modoAtaqueEscolhido?: string;
   municaoCarregadaSlug?: string;
   /** Fonte de recarga marcada como padrão nesta arma (tipo + lugar) — ver `reloadSources.ts`. */
   fonteRecargaPadrao?: { local: "suporte" | "acesso_rapido" | "mochila"; contentSlug: string };

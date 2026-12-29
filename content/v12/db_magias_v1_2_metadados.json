@@ -1200,9 +1200,9 @@
       "alcance": "10 metros (1 criatura)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Em revisão",
@@ -1229,9 +1229,9 @@
       "alcance": "12 metros (linha —, 1–3 criaturas)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "Atacar à distância; Esquivar ou Bloquear",
       "status_editorial": "Rascunho",
@@ -1257,9 +1257,9 @@
       "alcance": "Variável (1 criatura ou objeto)",
       "duracao": "1 rodada",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -1285,9 +1285,9 @@
       "alcance": "8 metros",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "Perícia aplicável (–1 de desvantagem, se exigido)",
       "status_editorial": "Rascunho",
@@ -1340,9 +1340,9 @@
       "alcance": "10 metros (1 criatura)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1368,9 +1368,9 @@
       "alcance": "10 metros (1 criatura ou objeto)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -1423,9 +1423,9 @@
       "alcance": "5 metros",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Cinética + Reflexos vs. resultado do ataque",
       "status_editorial": "Rascunho",
@@ -1451,9 +1451,9 @@
       "alcance": "Pessoal",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1479,9 +1479,9 @@
       "alcance": "12 metros (1 criatura)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -1507,9 +1507,9 @@
       "alcance": "Pessoal",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1535,9 +1535,9 @@
       "alcance": "10 metros (1 criatura)",
       "duracao": "3 rodadas",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1563,9 +1563,9 @@
       "alcance": "Pessoal",
       "duracao": "1 rodada",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1591,9 +1591,9 @@
       "alcance": "20 metros (2 criaturas ou objetos)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "Resistir (CD de Cinética; hostis)",
       "status_editorial": "Rascunho",
@@ -1647,9 +1647,9 @@
       "alcance": "12 metros (1 criatura)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -1675,9 +1675,9 @@
       "alcance": "Pessoal",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1731,9 +1731,9 @@
       "alcance": "12 metros (esfera ◎, 3 m de raio)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -1759,9 +1759,9 @@
       "alcance": "10 metros (faixa ═, 4 × 2 metros)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1787,9 +1787,9 @@
       "alcance": "15 metros (1 criatura)",
       "duracao": "3 rodadas",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -1815,9 +1815,9 @@
       "alcance": "12 metros (faixa ═, 10 × 4 m)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -1843,9 +1843,9 @@
       "alcance": "10 metros",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "1d6 (interceptação)",
       "status_editorial": "Rascunho",
@@ -1871,9 +1871,9 @@
       "alcance": "5 metros (4 criaturas voluntárias)",
       "duracao": "3 rodadas",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Reflexos (dificuldade do narrador)",
       "status_editorial": "Rascunho",
@@ -1899,9 +1899,9 @@
       "alcance": "15 metros (esfera ◎, 8 m de raio)",
       "duracao": "1 rodada",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir",
       "status_editorial": "Rascunho",
@@ -1927,9 +1927,9 @@
       "alcance": "20 metros (esfera ◎, 10 metros de raio)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 5,
-        "texto": "Precisão 5"
+        "texto": "Pontaria 5"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Em revisão",
@@ -1955,9 +1955,9 @@
       "alcance": "1 quilômetro",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 5,
-        "texto": "Precisão 5"
+        "texto": "Pontaria 5"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -1983,9 +1983,9 @@
       "alcance": "15 metros (esfera ◎, 6 m de raio)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 5,
-        "texto": "Precisão 5"
+        "texto": "Pontaria 5"
       },
       "teste_defesa": "Resistir (CD de Cinética)",
       "status_editorial": "Rascunho",
@@ -3046,9 +3046,9 @@
       "alcance": "10 metros (esfera ◎ de 3 metros)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3102,9 +3102,9 @@
       "alcance": "15 metros",
       "duracao": "1 rodada",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 1,
-        "texto": "Precisão 1"
+        "texto": "Pontaria 1"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3130,9 +3130,9 @@
       "alcance": "15 metros",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 1,
-        "texto": "Precisão 1"
+        "texto": "Pontaria 1"
       },
       "teste_defesa": "Resistir (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3157,9 +3157,9 @@
       "alcance": "15 metros",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 1,
-        "texto": "Precisão 1"
+        "texto": "Pontaria 1"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3185,9 +3185,9 @@
       "alcance": "Toque",
       "duracao": "1 rodada",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 1,
-        "texto": "Precisão 1"
+        "texto": "Pontaria 1"
       },
       "teste_defesa": "Resistir (CD de Energética); Vigor",
       "status_editorial": "Rascunho",
@@ -3240,9 +3240,9 @@
       "alcance": "Pessoal",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3296,9 +3296,9 @@
       "alcance": "Toque",
       "duracao": "24 horas",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3324,9 +3324,9 @@
       "alcance": "10 metros",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3352,9 +3352,9 @@
       "alcance": "15 metros (esfera ◎, 3 m de raio)",
       "duracao": "10 minutos",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3464,9 +3464,9 @@
       "alcance": "20 metros (linha —, 1 criatura ou objeto em linha de efeito)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "Atacar à distância; Esquivar ou Bloquear",
       "status_editorial": "Rascunho",
@@ -3492,9 +3492,9 @@
       "alcance": "15 metros (esfera ◎, 3 m de raio) ou (aura ⊙, 3 m de raio)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3548,9 +3548,9 @@
       "alcance": "30 metros",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3576,9 +3576,9 @@
       "alcance": "25 metros (esfera ◎, 3 m de raio)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Esquivar (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3632,9 +3632,9 @@
       "alcance": "20 metros",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3660,9 +3660,9 @@
       "alcance": "10 metros (parede ▭, de 3 m de altura e 2 m de comprimento)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -3688,9 +3688,9 @@
       "alcance": "20 metros (linha —, 2 cm de largura)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Atacar à distância; Esquivar (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3716,9 +3716,9 @@
       "alcance": "25 metros (esfera ◎, 4 m de raio)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3744,9 +3744,9 @@
       "alcance": "Pessoal (cone ◢, 6 m)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3771,9 +3771,9 @@
       "alcance": "10 metros (1 criatura)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Bloquear",
       "status_editorial": "Rascunho",
@@ -3855,9 +3855,9 @@
       "alcance": "15 metros",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Esquivar (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3883,9 +3883,9 @@
       "alcance": "30 metros (parede ▭, 8 m x 2 m)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3911,9 +3911,9 @@
       "alcance": "30 metros (esfera ◎, 6 m de raio)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Resistir (CD de Energética); Esquivar (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -3939,9 +3939,9 @@
       "alcance": "30 metros (esfera ◎, 6 m de raio)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Esquivar (CD de Energética); Vigor",
       "status_editorial": "Rascunho",
@@ -3967,9 +3967,9 @@
       "alcance": "30 metros (esfera ◎, 15 m de raio)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 4,
-        "texto": "Precisão 4"
+        "texto": "Pontaria 4"
       },
       "teste_defesa": "Esquivar (CD de Energética)",
       "status_editorial": "Rascunho",
@@ -4414,9 +4414,9 @@
       "alcance": "20 m (cone ◢, 6 m)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "Esquivar (CD de Material)",
       "status_editorial": "Rascunho",
@@ -4470,9 +4470,9 @@
       "alcance": "10 metros (cubo ▢, 3 m)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 2,
-        "texto": "Precisão 2"
+        "texto": "Pontaria 2"
       },
       "teste_defesa": "—",
       "status_editorial": "Rascunho",
@@ -4582,9 +4582,9 @@
       "alcance": "15 m (esfera ◎, 5 m de raio)",
       "duracao": "1 minuto",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Esquivar; Mobilidade (CD de Material)",
       "status_editorial": "Rascunho",
@@ -4666,9 +4666,9 @@
       "alcance": "15 m (1 criatura sobre uma superfície sólida)",
       "duracao": "Instantâneo",
       "prerequisito": {
-        "pericia": "precisao",
+        "pericia": "pontaria",
         "valor": 3,
-        "texto": "Precisão 3"
+        "texto": "Pontaria 3"
       },
       "teste_defesa": "Esquivar (CD de Material)",
       "status_editorial": "Rascunho",

@@ -167,4 +167,16 @@ const rico = buildCharacterV2({
 assert.equal(rico.ok, true, rico.ok ? "" : rico.errors.join(" | "));
 if (rico.ok) assert.equal(rico.character.carteira?.aretz_informal, 6000 - 3200);
 
+// Pontaria e Finesse na criação: Infiltrador começa com Finesse 3; Combatente, com Pontaria 3.
+for (const [classe_id, valor_3, valor_2, finesse, pontaria] of [
+  ["infiltrador", ["finesse", "furtividade"], ["pontaria", "logica", "percepcao", "reflexos"], 3, 2],
+  ["combatente", ["pontaria", "luta"], ["finesse", "mobilidade", "percepcao", "reflexos"], 2, 3],
+] as const) {
+  const daClasse = JSON.parse(readFileSync(join(root, "v12", `db_classe_${classe_id}_v1_2.json`), "utf8")) as RulesetContentBundleV12;
+  const feito = buildCharacterV2({ ...base, classe_id, perfil_atributos: "equilibrada", atributos: { corpo: 2, mente: 1, animo: 1 }, perfil_pericias: "padrao",
+    pericias: { valor_3: [...valor_3], valor_2: [...valor_2], valor_1: ["influencia", "engenharia", "medicina", "sociedade", "vigor"] } }, { ...ctx, classe: daClasse.classes[0] });
+  assert.ok(feito.ok, JSON.stringify(feito));
+  if (feito.ok) assert.deepEqual([feito.character.pericias.finesse, feito.character.pericias.pontaria, "balistica" in feito.character.pericias], [finesse, pontaria, false]);
+}
+
 console.log("test-ruleset-v12-criacao — criação da Âncora validada.");

@@ -268,7 +268,7 @@ export function fixturesDoPainel(papel: "narrator" | "player") {
         { id: "luta", nome: "Luta", atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
         { id: "arcanismo", nome: "Arcanismo", atributoPrimario: "mente" },
         { id: "artes", nome: "Artes", atributoPrimario: "animo", atributosAlternativos: [{ atributo: "corpo", contexto: "uso contextual conforme ficção e foco da ação" }] },
-        { id: "balistica", nome: "Balística", atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
+        { id: "pontaria", nome: "Pontaria", atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
       ],
       opcoesComando: {
         acoes: [{ id: "combate:mirar", nome: "Mirar", detalhe: "Ofensiva", custo: { pa: "1 PA" }, identidade: { familia: "a" as const, cena: "combate", grupo: "ofensiva" } }, { id: "combate:atacar", nome: "Atacar", detalhe: "Ofensiva", custo: { pa: "2 PA" }, identidade: { familia: "a" as const, cena: "combate", grupo: "ofensiva" } }],
@@ -282,7 +282,7 @@ export function fixturesDoPainel(papel: "narrator" | "player") {
           { id: "luta", nome: "Luta", valor: 3, atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
           { id: "arcanismo", nome: "Arcanismo", valor: 1, atributoPrimario: "mente" },
           { id: "artes", nome: "Artes", valor: 1, atributoPrimario: "animo", atributosAlternativos: [{ atributo: "corpo", contexto: "uso contextual conforme ficção e foco da ação" }] },
-          { id: "balistica", nome: "Balística", valor: 0, atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
+          { id: "pontaria", nome: "Pontaria", valor: 0, atributoPrimario: "corpo", atributosAlternativos: [{ atributo: "mente", contexto: "uso contextual conforme ficção e foco da ação" }] },
         ],
       },
       personagens: narrador

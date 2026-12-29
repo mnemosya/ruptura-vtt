@@ -76,6 +76,7 @@ export interface Conjuracao {
   juntos?: string[];
   /** Omissão: quem o alvo deixa de notar. */
   quem?: string | null;
+  /** Usurpação: a máquina fez outra ação no lugar da dela. */ trocou?: boolean;
   /** PV ou Mana que se cedeu. */
   quantidade?: number;
   teste: TesteDoAlvo | "Tecnomagia" | null;

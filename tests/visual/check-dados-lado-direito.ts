@@ -47,7 +47,7 @@ async function main() {
   const { error: e1b } = await admin.from("characters").insert({
     id: randomUUID(), name: "Mara Venn", status: "draft", campaign_id: campaignId, owner_id: narradorId,
     payload: personagemV12("Mara Venn", { atributos: { corpo: 3, mente: 2, animo: 2 },
-      pericias: { balistica: 2 } }),
+      pericias: { pontaria: 2 } }),
   });
   if (e1b) throw new Error(`criar personagem: ${e1b.message}`);
 

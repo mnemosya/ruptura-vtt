@@ -4,7 +4,7 @@
  */
 import type { TableLogEntry } from "../../src/lib/table";
 import {
-  cdDoAtaque, erraSemDefesa, ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
+  cdDoAtaque, erraSemDefesa, ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, emComum, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
 } from "../../src/features/vtt/combate/troca";
 import { coladoEm } from "../../src/features/vtt/combate/cobertura";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
@@ -118,6 +118,11 @@ const dois = [log("attack_declared", { ...duplo, workflowId: "b", grupoIndice: 1
 igual("dois alvos, um teste", lerTrocas(dois, "s").map((t) => [t.fase, t.alvos.map((a) => a.alvo.nome)]), [["defesa", ["Vosek", "Ilo"]]]);
 dois.unshift(log("attack_defended", { ...def, ...duplo, workflowId: "a", acertou: false, margem: -2 }));
 igual("um escapou, o outro ainda defende", lerTrocas(dois, "s")[0].alvos.map((a) => a.fase), ["fim", "defesa"]);
+const longe6 = [{ nome: "Distância", valor: -2 }, { nome: "Rajada", valor: -1 }], repartida = lerTrocas([
+  log("attack_declared", { ...duplo, workflowId: "b", grupoIndice: 1, alvoOriginal: ilo, ajustesAtaque: longe6, totalAtaque: 8 }), log("attack_declared", { ...duplo, workflowId: "a", ajustesAtaque: [] })], "s")[0];
+igual("Rajada dividida: um dado, e a distância é de cada alvo", [repartida.dado, repartida.alvos.map((a) => a.total)], [8, [11, 8]]);
+igual("o que vale para todos fica com quem ataca; o resto, com cada um", emComum(repartida.alvos.map((a) => a.parcelas)), { comuns: [{ nome: "Corpo", valor: 3 }], proprias: [[], longe6] });
+igual("com a mesma conta, nada se separa", emComum([longe6, longe6]), { comuns: longe6, proprias: [[], []] });
 igual("bloqueio falho volta ao alvo", (() => { const l = [log("attack_declared", { ...base, sobrecarga: null, bloqueioFalhou: ilo })]; const t = lerTrocas(l, "s")[0]; return [t.fase, t.alvos[0].bloqueioFalhou?.nome]; })(), ["defesa", "Ilo"]);
 igual("Dispersão além do alcance eficaz: metade em cada tipo de dano", componentesDoDano({ ...def, subtipoDano: "perfurante", tipoDano: "fisico", dispersao: "longe", extras: [{ nome: "Ígneo", sinal: 1, mod: 0, lados: 4 }], dadosExtras: [4] }, 5).map((x) => [x.subtipo, x.valor]), [["perfurante", 3], ["igneo", 2]]);
 igual("a troca diz o que a Dispersão faz", ["perto", "longe", "x"].map((dispersao) => lerTrocas([log("attack_declared", { ...base, dispersao })], "s")[0].alvos[0].dispersao), ["perto", "longe", null]);

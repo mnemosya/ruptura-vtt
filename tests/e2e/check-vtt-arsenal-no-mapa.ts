@@ -52,7 +52,7 @@ async function main() {
   };
   const arpao = item("armas_arco_composto", "Arco Composto", "empunhado", { municaoAtual: 1, municaoCarregadaSlug: "armas_arpao" }), ofuscador = item("armas_ofuscador", "Ofuscador", "empunhado", { municaoAtual: 8 });
   const corvoId = await ficha("Corvo", jogador.id, {
-    atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, precisao: 3, luta: 3 }, recursos_atuais: { pv: 60 },
+    atributos: { corpo: 3, mente: 3 }, pericias: { pontaria: 3, finesse: 3, luta: 3 }, recursos_atuais: { pv: 60 },
     inventario: [SO === "arpao" ? arpao : SO === "faca" ? item("armas_facas_de_arremesso", "Facas de Arremesso", "empunhado") : ofuscador, item("explosivos_granada_explosiva", "Granada Explosiva", "acesso_rapido", { quantidade: 2 }), item("explosivos_granada_de_fumaca", "Granada de Fumaça", "acesso_rapido"), item("explosivos_carga_explosiva_remota", "Carga Explosiva Remota", "acesso_rapido", { quantidade: 2 })],
   });
   await certo(admin.from("character_controllers").insert({ character_id: corvoId, campaign_id: campaignId, user_id: jogador.id }));

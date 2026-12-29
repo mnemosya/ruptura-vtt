@@ -2,7 +2,7 @@
  * O ARSENAL 1.5 na mesa, com narrador e jogador ao mesmo tempo: a Rajada por
  * disparo, a Dispersão nos dois alcances, uma arma nova, uma renomeada e a compra.
  *
- * Uso: npx tsx tests/e2e/check-vtt-arsenal.ts   (FOTOS=<pasta> guarda telas; SO=rajada, dispersao, armas ou mercado roda só essa parte)
+ * Uso: npx tsx tests/e2e/check-vtt-arsenal.ts   (FOTOS=<pasta> guarda telas; SO=rajada, dispersao, armas, modo, dividida ou mercado roda só essa parte; separe por vírgula)
  */
 
 import { randomUUID } from "node:crypto";
@@ -50,9 +50,9 @@ async function main() {
     return id;
   };
   const corvoId = await ficha("Corvo", jogador.id, {
-    atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, precisao: 3, luta: 3 }, recursos_atuais: { pv: 60 }, carteira: { aretz_informal: 9000, cdi: 0, cdi_craqueada: 0 },
+    atributos: { corpo: 3, mente: 3 }, pericias: { pontaria: 3, finesse: 3, luta: 3 }, recursos_atuais: { pv: 60 }, carteira: { aretz_informal: 9000, cdi: 0, cdi_craqueada: 0 },
     // O Arco foi comprado antes da troca de nome.
-    inventario: [arma("metralhadora", "Metralhadora", 100), arma("dl_8_cry_havoc_pistola_automatica", "DL-8 Cry Havoc (Pistola automática)", 18), arma("escopeta_curta", "Escopeta curta", 6), arma("arco_curto", "Arco curto", 1), arma("arco_composto", "Arco Composto", 1)],
+    inventario: [arma("metralhadora", "Metralhadora", 100), arma("dl_8_cry_havoc_pistola_automatica", "DL-8 Cry Havoc (Pistola automática)", 18), arma("escopeta_curta", "Escopeta curta", 6), arma("arco_curto", "Arco curto", 1), arma("arco_composto", "Arco Composto", 1), arma("facas_de_arremesso", "Facas de Arremesso", 0)],
   });
   await certo(admin.from("character_controllers").insert({ character_id: corvoId, campaign_id: campaignId, user_id: jogador.id }));
   // A 3, 8 e 12 m de quem atira. A mureta está colada na Sentinela, e no caminho dos outros dois.
@@ -105,7 +105,7 @@ async function main() {
       await j.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: "right" });
       await cartao.waitFor();
       const nomes = await texto();
-      await cartao.locator(".atk", { hasText: qual }).click();
+      await cartao.locator(".atk", { hasText: qual }).locator(".nm b").click();
       return nomes;
     };
     const rolar = async (p: Page, qual: string) => {
@@ -141,6 +141,15 @@ async function main() {
     };
     /** Quanto o texto do cartão diz que a Rajada custa. */
     const custo = async () => { const r = t(j, "combate-rajada-regra"); return (await r.count()) ? (await r.innerText()).replace(/\s+/g, " ").trim() : ""; };
+
+    /** Muda a coluna de alguns tokens e reabre a mesa nas duas telas. */
+    const por = async (onde: Record<string, number>) => {
+      for (const [nome, q] of Object.entries(onde)) await certo(admin.from("vtt_tokens").update({ q }).eq("id", id(nome)).select("id"));
+      await Promise.all([n, j].map(async (p) => { await p.reload({ waitUntil: "load", timeout: 90000 }); await p.waitForSelector('[data-testid="cortina-da-mesa"]', { state: "detached", timeout: 60000 }); await p.waitForSelector(`[data-testid="combate-placa-${id("Corvo")}"]`, { timeout: 25000 }); }));
+      await n.waitForTimeout(2500); await Promise.all([recolherPainelDaSessao(n), recolherPainelDaSessao(j)]);
+    };
+    /** Os últimos ataques gravados, por alvo: o total e o que veio da distância. */
+    const porAlvo = async (n: number) => Object.fromEntries((await logs("attack_declared")).slice(-n).map((p) => [p.alvoNome as string, { total: p.totalAtaque as number, dado: (p.dadosAtaque as number[])[0], ajustes: (p.ajustesAtaque as { nome: string; valor: number }[]).filter((x) => x.nome !== "Ajuste" && x.nome !== "Ponto cego").map((x) => `${x.nome} ${x.valor}`).join(", ") }]));
 
     const PARTES: Record<string, () => Promise<void>> = {
       async rajada() {
@@ -190,7 +199,7 @@ async function main() {
         await t(n, "troca-corrigida").click();
         const m = await rolarDano();
         registrar("D8 (metade do dano, para baixo)", m.dano === Math.floor(m.soma / 2), m);
-        await t(n, "painel-expandir").click(); const c = n.getByTestId("painel-feed-ataque").last(), conta = c.getByTestId("painel-feed-conta-do-dano"); await c.waitFor(); await c.getByTestId("painel-cartao-expandir").click(); await conta.waitFor(); await foto("d8-chat", n);
+        await t(n, "painel-expandir").click(); const c = n.getByTestId("painel-feed-ataque").last(), conta = c.getByTestId("painel-feed-conta-do-dano"); await c.waitFor(); await esperarAte(async () => !/Aplicando|Aguardando/i.test(await texto(c))); await c.getByTestId("painel-cartao-expandir").click(); await conta.waitFor(); await foto("d8-chat", n);
         registrar("D9 (a conta no chat mostra a metade)", /Dispersão ?metade/i.test(await texto(conta)), await texto(conta));
         await recolherPainelDaSessao(n);
       },
@@ -203,9 +212,42 @@ async function main() {
         const d = await rolarDano();
         registrar("A3 (no crítico, a Precisão soma +2 dados no total)", d.dados.length === 3 && d.dano === d.soma + 3, d);
         await vez();
-        await mirar("Vigia", /Arco Recurvo/i);
+        await mirar("Capanga", /Arco Recurvo/i); // a Vigia pode ter saído Atordoada do crítico, sem defesa para corrigir
         const velha = await atacar();
         registrar("A4 (arma renomeada: Arco Recurvo, 1d6 + Corpo)", /Arco Recurvo/i.test(String(velha.armaNome)) && velha.danoFormula === "1d6+3", [velha.armaNome, velha.danoFormula]);
+        await recusar();
+      },
+      async modo() {
+        await por({ Sentinela: 4, Vigia: 11 }); await vez();
+        const lista = await mirar("Sentinela", /Facas de Arremesso/), mao = t(j, "combate-modo-corpo_a_corpo"), solta = t(j, "combate-modo-arremesso");
+        registrar("O1 (ao lado, a faca é uma linha só)", lista.match(/Facas de Arremesso/gi)?.length === 1 && !/, (arremesso|corpo a corpo)/i.test(lista), lista.slice(0, 300));
+        const linha = () => texto(cartao.locator(".atw.on .atk"));
+        registrar("O2 (abre no corpo a corpo: Luta, 1d4+3, sem Rajada)", (await mao.getAttribute("aria-pressed")) === "true" && /Luta \+6/.test(await linha()) && /1d4\+3/.test(await linha()) && (await t(j, "combate-rajada").count()) === 0, await linha()); await foto("o2-mao", j);
+        await solta.click();
+        registrar("O3 (Arremesso: Pontaria, 1d6+3 e a Rajada)", (await solta.getAttribute("aria-pressed")) === "true" && /Pontaria \+6/.test(await linha()) && /1d6\+3/.test(await linha()) && (await t(j, "combate-rajada").count()) === 1, await linha()); await foto("o3-arremesso", j);
+        const longe = await atacar(); registrar("O4 (o servidor grava o arremesso)", longe.corpoACorpo === false && longe.projetil === true && longe.danoFormula === "1d6+3" && longe.periciaAtaque === "Pontaria", [longe.danoFormula, longe.periciaAtaque, longe.projetil]); await recusar();
+        await vez(); await mirar("Sentinela", /Facas de Arremesso/); const perto = await atacar();
+        registrar("O5 (e o corpo a corpo)", perto.corpoACorpo === true && perto.danoFormula === "1d4+3" && perto.periciaAtaque === "Luta", [perto.danoFormula, perto.periciaAtaque]); await recusar();
+        await vez(); await mirar("Vigia", /Facas de Arremesso/);
+        registrar("O6 (de longe, só o arremesso, sem os botões)", (await mao.count()) + (await solta.count()) === 0 && /1d6\+3/.test(await linha()), await linha()); await foto("o6-longe", j);
+      },
+      async dividida() {
+        await por({ Vigia: 8, Capanga: 9 }); await vez();
+        const dividir = async (qual: RegExp) => { await mirar("Vigia", qual); await t(j, "combate-rajada").click(); await cartao.locator(".rjd button", { hasText: "Capanga" }).click(); return (await cartao.locator(".rjl").allInnerTexts()).map((x) => x.replace(/\s+/g, " ")); };
+        const linhas = await dividir(/Metralhadora/); await foto("v1-cartao", j);
+        registrar("V1 (a 5 e a 6 m: só o segundo leva a desvantagem)", linhas.length === 2 && !/Rajada/i.test(linhas[0]) && /Rajada [–-]3/i.test(linhas[1]), linhas);
+        await atacar(); const a = await porAlvo(2);
+        registrar("V2 (um dado, dois totais)", a.Vigia.dado === a.Capanga.dado && a.Vigia.total - a.Capanga.total === 3 && a.Vigia.ajustes === "" && a.Capanga.ajustes === "Rajada -3", a);
+        const totais = async (p: Page) => (await p.locator('[data-testid="troca-total-do-alvo"]').allInnerTexts()).map(Number);
+        registrar("V3 (a faixa mostra o total de cada um, nas duas telas)", JSON.stringify(await totais(j)) === JSON.stringify([a.Vigia.total, a.Capanga.total]) && JSON.stringify(await totais(n)) === JSON.stringify(await totais(j)), [await totais(j), await totais(n)]); await foto("v3-jogador", j); await foto("v3-narrador", n);
+        const margens = (await logs("attack_defended")).slice(-2).map((p) => [p.alvoNome, (p.totalAtaque as number) - (p.totalDefesa as number), p.margem]);
+        registrar("V4 (a margem sai do total de cada um)", margens.length === 2 && margens.every(([, conta, margem]) => conta === margem), margens);
+        await recusar();
+        await por({ Vigia: 13, Capanga: 14 }); await vez();
+        const facas = await dividir(/Facas de Arremesso/); await foto("v5-cartao", j);
+        registrar("V5 (a 10 e a 11 m, –2 só além do alcance eficaz)", !/Distância/i.test(facas[0]) && /Distância [–-]2/i.test(facas[1]), facas);
+        await atacar(); const b = await porAlvo(2);
+        registrar("V6 (e o servidor grava igual)", b.Vigia.total - b.Capanga.total === 2 && b.Vigia.ajustes === "Rajada -1" && b.Capanga.ajustes === "Distância -2, Rajada -1", b); await foto("v6-faixa", j);
         await recusar();
       },
       async mercado() {
@@ -228,7 +270,7 @@ async function main() {
     };
     const so = process.env.SO;
     if (so !== "mercado") await comecar();
-    for (const [nome, parte] of Object.entries(PARTES)) if (!so || so === nome) await parte();
+    for (const [nome, parte] of Object.entries(PARTES)) if (!so || so.split(",").includes(nome)) await parte();
     registrar("fim (nenhum erro nas páginas)", erros.length === 0, erros.slice(0, 4));
   } catch (e) {
     if (FOTOS) for (const [i, p] of paginas.entries()) await p.screenshot({ path: `${FOTOS}/erro-${i ? "j" : "n"}.png` }).catch(() => {});

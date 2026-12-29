@@ -14,6 +14,7 @@ import type { ItemContent } from "./inventory";
 import type { CombatActionContent } from "./actionConsole";
 import { itemDisplayName } from "./itemDisplayName";
 import { danoDosDisparos } from "./rajada";
+import { periciaAtual } from "./periciasRenomeadas";
 
 export interface AttackWeaponCandidate {
   /** id da instância de inventário, ou null para "Ataque desarmado". */
@@ -62,7 +63,7 @@ function findModoDesarmado(action: CombatActionContent): Record<string, unknown>
 /**
  * Resolve perícia/atributo/dano para o ataque. `weaponItem` null = desarmado.
  * Fallbacks (só quando o modelo não declara pericia_teste): corpo_a_corpo -> luta,
- * arremesso_disparo -> precisao, fogo -> balistica.
+ * arremesso_disparo e fogo -> pontaria.
  */
 export function resolveAttackDetails(
   character: Pick<Character, "atributos">,
@@ -98,17 +99,15 @@ export function resolveAttackDetails(
     const f = base && rajada ? danoDosDisparos(base, rajada.disparos, rajada.bonusPorDisparo) : base;
     return f && somaCorpoNoDano(weaponItem, modeId) ? somarCorpoNoDano(f, character.atributos.corpo ?? 0) : f;
   };
-  if (mode) return {skill: mode.pericia_teste, attribute:mode.soma_atributo, danoBase:comCorpo(mode.dado_dano),tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
+  if (mode) return {skill: periciaAtual(mode.pericia_teste), attribute:mode.soma_atributo, danoBase:comCorpo(mode.dado_dano),tipoDano:mode.tipo_dano,subtipoDano:mode.subtipo_dano,danoEstruturado:true};
 
   const skill =
-    weaponItem.periciaAtaque ??
+    periciaAtual(weaponItem.periciaAtaque) ??
     ((weaponItem.subtipo === "corpo_a_corpo" || weaponItem.subtipo === "ARMAS BRANCAS")
       ? "luta"
-      : (weaponItem.subtipo === "arremesso_disparo" || weaponItem.subtipo === "ARMAS DE DISPARO")
-        ? "precisao"
-        : ["fogo", "energia", "ARMAS DE FOGO", "ARMAS DE ENERGIA"].includes(weaponItem.subtipo ?? "")
-          ? "balistica"
-          : null);
+      : ["arremesso_disparo", "ARMAS DE DISPARO", "fogo", "energia", "ARMAS DE FOGO", "ARMAS DE ENERGIA"].includes(weaponItem.subtipo ?? "")
+        ? "pontaria"
+        : null);
   const attribute = weaponItem.atributoAtaque ?? ((weaponItem.subtipo === "corpo_a_corpo" || weaponItem.subtipo === "ARMAS BRANCAS") ? "corpo" : null);
   return {
     skill,

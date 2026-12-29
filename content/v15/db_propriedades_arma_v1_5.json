@@ -124,7 +124,7 @@
             "acao": "atacar",
             "modo": "arremesso",
             "tipo": "habilitar_modo_ataque",
-            "pericia_teste": "precisao",
+            "pericia_teste": "pontaria",
             "usa_estatisticas": "item.estatisticas.arremesso"
           }
         ]

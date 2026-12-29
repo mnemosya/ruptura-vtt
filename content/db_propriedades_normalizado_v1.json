@@ -120,10 +120,10 @@
     "pericias": [
       "arcanismo",
       "artes",
-      "balistica",
       "biologia",
       "carisma",
       "engenharia",
+      "finesse",
       "furtividade",
       "influencia",
       "intimidacao",
@@ -131,7 +131,7 @@
       "luta",
       "mobilidade",
       "percepcao",
-      "precisao",
+      "pontaria",
       "psicologia",
       "reflexos",
       "robotica",
@@ -345,7 +345,7 @@
             "tipo": "habilitar_modo_ataque",
             "modo": "arremesso",
             "acao": "atacar",
-            "pericia_teste": "precisao",
+            "pericia_teste": "pontaria",
             "usa_estatisticas": "item.estatisticas.arremesso"
           }
         ]

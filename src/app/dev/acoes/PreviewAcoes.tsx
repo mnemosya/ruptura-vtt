@@ -15,7 +15,7 @@ const arma = (id: string, itemSlug: string) => ({ id, itemSlug, itemNome: catalo
 /** Kael: Brutalista C, sem deck, em combate, com Postura ofensiva. */
 function kael(): Character {
   const c = createInitialCharacter(regras, "Kael Voss");
-  Object.assign(c.pericias, { luta: 3, atletismo: 3, balistica: 1, reflexos: 2, percepcao: 2, vigor: 2 });
+  Object.assign(c.pericias, { luta: 3, atletismo: 3, pontaria: 1, reflexos: 2, percepcao: 2, vigor: 2 });
   c.estado_jogo = { pa_gastos: 1, reacoes_usadas: 0 };
   c.inventario = [arma("w1", "armas_machado_de_guerra"), arma("w2", "armas_pistola_pesada")];
   c.condicoes_ativas = [{ id: "p1", conditionId: "postura_ofensiva", nome: "Postura ofensiva", aplicadaEm: agora, ativa: true }];

@@ -53,7 +53,7 @@ async function main() {
   await admin.from("characters").insert({
     id: p1, name: "Mara Venn", status: "draft", campaign_id: campaignId, owner_id: narradorId,
     payload: personagemV12("Mara Venn", { atributos: { corpo: 3, mente: 2, animo: 3 },
-      pericias: { balistica: 2 },
+      pericias: { pontaria: 2 },
       pm_total: 6, pm_disponivel: 4 }),
   });
 
@@ -114,7 +114,7 @@ async function main() {
     ok("5 (o passo + sobe Corpo de 3 para 4 na tela)", apareceu && valorDepois.trim() === "4", `visivel=${apareceu}, valor=${valorDepois.trim()}`);
 
     // 6 — perícia também ganha passo e sobe.
-    const passoPericia = page.locator('[data-testid="console-pericia-passo-balistica"]');
+    const passoPericia = page.locator('[data-testid="console-pericia-passo-pontaria"]');
     const temPericia = await passoPericia.count();
     if (temPericia > 0) {
       await passoPericia.locator("button").last().click();
@@ -148,13 +148,13 @@ async function main() {
     for (let i = 0; i < 40; i++) {
       const { data } = await admin.from("characters").select("payload").eq("id", p1).maybeSingle();
       payload = (data?.payload ?? {}) as { atributos?: Record<string, number>; pericias?: Record<string, number> };
-      if (payload.atributos?.corpo === 4 && payload.pericias?.balistica === 3) break;
+      if (payload.atributos?.corpo === 4 && payload.pericias?.pontaria === 3) break;
       await page.waitForTimeout(250);
     }
     ok(
       "8 (a evolução foi GRAVADA no banco, não só na tela)",
-      payload.atributos?.corpo === 4 && payload.pericias?.balistica === 3,
-      `corpo=${payload.atributos?.corpo}, balistica=${payload.pericias?.balistica}`,
+      payload.atributos?.corpo === 4 && payload.pericias?.pontaria === 3,
+      `corpo=${payload.atributos?.corpo}, pontaria=${payload.pericias?.pontaria}`,
     );
 
     // 9 — recarregar a página traz o valor gravado de volta.

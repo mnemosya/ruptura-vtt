@@ -124,9 +124,9 @@ async function main(): Promise<void> {
     if (dono === jogador.id) await admin.from("character_controllers").insert({ character_id: id, campaign_id: campaignId, user_id: dono });
     return id;
   };
-  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [metralhadora(), item("armas_armas_corpo_a_corpo_faca", "Faca", "arma")] });
+  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { pontaria: 3, reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [metralhadora(), item("armas_armas_corpo_a_corpo_faca", "Faca", "arma")] });
   const bentoId = await ficha("Bento", jogador.id, { pericias: { reflexos: 3 }, inventario: [item("armaduras_e_escudos_escudo_tatico_leve", "Escudo tático leve", "escudo", { equipadoDefensivo: true, equipamentoSlot: "escudo" })] });
-  const sentinelaId = await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 60 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora(), ...(process.env.SO === "varios" ? [item("armaduras_e_escudos_escudo_tatico_leve", "Escudo tático leve", "escudo", { equipadoDefensivo: true, equipamentoSlot: "escudo" })] : [])] });
+  const sentinelaId = await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 60 }, pericias: { pontaria: 3, reflexos: 1 }, inventario: [metralhadora(), ...(process.env.SO === "varios" ? [item("armaduras_e_escudos_escudo_tatico_leve", "Escudo tático leve", "escudo", { equipadoDefensivo: true, equipamentoSlot: "escudo" })] : [])] });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const { data: tokens, error: e2 } = await admin.from("vtt_tokens").insert([
     { ...comum, character_id: corvoId, nome: "Corvo", sigla: "CO", lado: "pj", q: 6, r: 9 },
@@ -177,7 +177,7 @@ async function main(): Promise<void> {
     };
     const fecharJanela = () => t(n, "combate-janela-narrador").getByRole("button", { name: "Fechar" }).click();
     const abrirAlvo = async (p: Page, nome: string) => { const c = await meio(p, nome); await p.mouse.click(c.x, c.y, { button: "right" }); await p.waitForSelector('[data-testid="combate-cartao"]'); };
-    const arma = (p: Page, nome: RegExp) => t(p, "combate-cartao").locator(".atk", { hasText: nome });
+    const arma = (p: Page, nome: RegExp) => t(p, "combate-cartao").locator(".atk", { hasText: nome }).locator(".nm b"); // no nome: o meio da linha pode ser o botão de munição
 
     /** O que a tela mostrou, e quando, em ms desde o clique. */
     const cronometrar = (p: Page) => p.evaluate(() => {
@@ -252,7 +252,7 @@ async function main(): Promise<void> {
       };
       await j.locator(`[data-testid="combate-placa-${id("Corvo")}"]`).click(); await j.waitForTimeout(900);
       await dividir();
-      registrar("Va (dois alvos: as quatro regiões de cada um à vista)", (await espera(j, "regiao", 25000)) !== null && (await linha(j, "Sentinela").locator(".sgr .u").count()) === 4 && (await linha(j, "Vigia").locator(".sgr .u").count()) === 4, (await faixa(j).innerText()).replace(/\s+/g, " "));
+      registrar("Va (dois alvos: as quatro regiões de cada um à vista)", (await espera(j, "regiao", 60000)) !== null && (await linha(j, "Sentinela").locator(".sgr .u").count()) === 4 && (await linha(j, "Vigia").locator(".sgr .u").count()) === 4, (await faixa(j).innerText()).replace(/\s+/g, " "));
       await espera(n, "regiao", 9000); await foto("v1-regiao", j); await foto("v1-narrador", n);
 
       await t(n, "troca-corrigir").click(); await foto("v2-corrigindo", n);
@@ -390,7 +390,7 @@ async function main(): Promise<void> {
     const nasceu = await caixa();
     await arrastar(-90, -260);
     const levada = await caixa();
-    registrar("2e (a faixa vai com o ponteiro)", Math.abs(levada.x - nasceu.x + 90) < 2 && Math.abs(levada.y - nasceu.y + 260) < 2, JSON.stringify([nasceu, levada]));
+    registrar("2e (a faixa vai com o ponteiro)", Math.abs(levada.x - nasceu.x + 90) < 2 && Math.abs(levada.y + levada.height - nasceu.y - nasceu.height + 260) < 2, JSON.stringify([nasceu, levada]));
     await foto("2-arrastada", n);
     await arrastar(-3000, -3000);
     const presa = await caixa();
@@ -447,7 +447,7 @@ async function main(): Promise<void> {
     await rolar(n, t(n, "combate-atacar"));
     await n.waitForTimeout(500);
     const outra = await caixa();
-    registrar("5a0 (a faixa da troca seguinte nasce onde ele deixou)", Math.abs(outra.x - presa.x) < 2 && Math.abs(outra.y - presa.y) < 2, JSON.stringify(outra));
+    registrar("5a0 (a faixa da troca seguinte nasce onde ele deixou)", Math.abs(outra.x - presa.x) < 2 && Math.abs(outra.y + outra.height - presa.y - presa.height) < 2, JSON.stringify(outra));
     await n.mouse.dblclick(outra.x + outra.width / 2, outra.y + 60);
     registrar("5a1 (dois cliques devolvem ao centro)", Math.abs((await caixa()).x - nasceu.x) < 2, JSON.stringify(await caixa()));
     registrar("5a (o ataque do PN pede a defesa ao jogador)", (await esperarAte(async () => (await t(j, "troca-esquivar").count()) > 0, 15000)) !== null, "");

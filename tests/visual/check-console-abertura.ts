@@ -47,7 +47,7 @@ async function main() {
   await admin.from("characters").insert({
     id: p1, name: "Mara Venn", status: "draft", campaign_id: campaignId, owner_id: narradorId,
     payload: personagemV12("Mara Venn", { atributos: { corpo: 3, mente: 2, animo: 3 },
-      pericias: { balistica: 2 } }),
+      pericias: { pontaria: 2 } }),
   });
 
   const anon = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });

@@ -217,7 +217,7 @@ export function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): It
   const modelo = api.catalogo.get(instancia.itemSlug);
   const objeto = !!instancia.origemHandout && ehObjetoDeHandout(instancia.itemSlug);
   const categoria = modelo?.categoria ?? instancia.categoria;
-  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, instancia.modoAtaqueEscolhido);
+  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0);
   const alcance = descricaoDoAlcance(modelo);
   const ocultavel = descricaoDeOcultavel(modelo);
 
@@ -623,6 +623,12 @@ export function descricaoDoDano(modelo: ItemContent | undefined, corpo?: number,
     return { dado, tipo: modelo.subtiposDanoPossiveis.join("/\n") };
   }
   return { dado, tipo: modelo.tipoDano };
+}
+
+/** Arma que também se arremessa: o dano de cada jeito, já com o Corpo. Quem escolhe é o ataque. */
+export function danosPorModo(modelo: ItemContent | undefined, corpo: number): { dado: string; nome: string }[] | null {
+  const modos = modelo?.modosAtaque ?? [];
+  return modos.length < 2 ? null : modos.map((m) => ({ dado: descricaoDoDano(modelo, corpo, m.id)?.dado ?? m.dado_dano, nome: m.id === "arremesso" ? "Arremesso" : "Corpo a corpo" }));
 }
 
 /** O alcance como se lê: "Adjacente", "Adjacente (até 2 m)", "10 m (máx 20 m)". */

@@ -77,8 +77,8 @@ assert.equal(getLearnedSpells(aprende(c, ["sinaptica_mergulho"])).length, 1, "n�
 assert.ok(!isSpellLearned(ficha({ energetica: 1 }, []), "sinaptica_mergulho"));
 
 // Pré-requisito.
-assert.ok(faltaPreRequisito("Precisão 2", { precisao: 1 }));
-assert.ok(!faltaPreRequisito("Precisão 2", { precisao: 2 }));
+assert.ok(faltaPreRequisito("Pontaria 2", { pontaria: 1 }));
+assert.ok(!faltaPreRequisito("Pontaria 2", { pontaria: 2 }));
 assert.ok(faltaPreRequisito("Biologia 1", {}));
 assert.ok(!faltaPreRequisito(null, {}));
 // Todo pré-requisito publicado é lido (com Perícias altas, nenhum reprova; zeradas, todos reprovam).

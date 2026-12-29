@@ -594,7 +594,7 @@ export interface Character {
   /**
    * Malabarista › Espetáculo Mortal (N3, checkpoint talentos, Fase 10) — sequência
    * armada (3 armas leves de Arremesso já consumidas do inventário); promove
-   * falha_limitada→sucesso_limitado no PRÓXIMO teste de Precisão, consumido por
+   * falha_limitada→sucesso_limitado no PRÓXIMO teste de Pontaria, consumido por
    * confirmação em RollsTab.
    */
   espetaculo_mortal_ativo?: { opcao: "convergencia" | "dispersao"; concedidoEm: string };
@@ -875,7 +875,6 @@ export interface Character {
         guardado fora do corpo (não pesa) — ver carga.ts. */
     estado: "equipado" | "empunhado" | "acesso_rapido" | "mochila" | "abrigo";
     /** Encaixe escolhido no Equipamento (mão/posição) — ver `setItemEmEncaixe`. */
-    modoAtaqueEscolhido?: string;
     municaoCarregadaSlug?: string;
     /** Fonte de recarga padrão da arma (tipo + lugar) — ver `reloadSources.ts`. */
     fonteRecargaPadrao?: { local: "suporte" | "acesso_rapido" | "mochila"; contentSlug: string };

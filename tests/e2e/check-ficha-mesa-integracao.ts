@@ -94,7 +94,7 @@ async function main() {
   await admin.from("characters").insert({
     id: p1, name: "Mara Venn", status: "draft", campaign_id: campaignId, owner_id: narradorId,
     payload: personagemV12("Mara Venn", { atributos: { corpo: 3, mente: 2, animo: 3 },
-      pericias: { balistica: 2, reflexos: 1 } }),
+      pericias: { pontaria: 2, reflexos: 1 } }),
   });
 
   const anon = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -116,7 +116,7 @@ async function main() {
     await abrirConsole(page, campaignId, p1);
     await page.waitForTimeout(500);
 
-    const cardPericia = page.locator('[data-testid="console-pericia-balistica"]');
+    const cardPericia = page.locator('[data-testid="console-pericia-pontaria"]');
     await cardPericia.waitFor({ timeout: 15000 });
     await cardPericia.click();
     // Clicar numa perícia ABRE a ferramenta já preenchida; quem rola é
@@ -136,7 +136,7 @@ async function main() {
     );
     ok(
       "A2 (a rolagem publicada tem o formato que o feed já sabe desenhar)",
-      rolagem?.pericia === "Balística" &&
+      rolagem?.pericia === "Pontaria" &&
         rolagem?.atributoValor === 3 &&
         Array.isArray(rolagem?.dados) && (rolagem.dados as number[]).length === 3 &&
         typeof rolagem?.total === "number" &&

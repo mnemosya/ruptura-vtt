@@ -164,11 +164,11 @@ async function lerReacao(campaignId: string, id: string) {
   return { lida: cena ? lerConjuracoes(logs, cena)[0] : null, visibility: logs.find((l) => l.type === "spell_cast")?.visibility ?? "public" as const };
 }
 /** Usurpação: para quem a ação foi. É com isso que a cena do mapa começa. */
-export async function anotarUsurpacao(campaignId: string, q: Quem, id: string, em: Lutador): Promise<TableLogEntry | null> {
+export async function anotarUsurpacao(campaignId: string, q: Quem, id: string, em: Lutador | null, trocou = false): Promise<TableLogEntry | null> {
   const { lida, visibility } = await lerReacao(campaignId, id);
   if (!lida) return null;
   const { logId: _l, em: _e, mudou: _m, ...c } = lida;
-  return addLog({ campaignId, characterId: manda(q, c.de.characterId) ? c.de.characterId ?? undefined : undefined, type: "magia_passo", visibility, payload: { workflowId: id, conjuracao: { ...c, passo: c.passo + 1, quem: em.tokenId, alvo: em.nome } } });
+  return addLog({ campaignId, characterId: manda(q, c.de.characterId) ? c.de.characterId ?? undefined : undefined, type: "magia_passo", visibility, payload: { workflowId: id, conjuracao: { ...c, passo: c.passo + 1, quem: em?.tokenId ?? null, alvo: em?.nome ?? null, ...(trocou || c.trocou ? { trocou } : {}) } } });
 }
 
 /** A Reação e a Mana de quem reagiu voltam, e a magia fica desfeita no registro. */

@@ -571,7 +571,7 @@ function RupturaTest({ s }: { s: ReturnType<typeof useTest> }) {
           "Teste de Ruptura" saiu: o título da janela já diz o que é, e
           o nome da ficha ali repetia o que o "Rolando como" acima
           mostra. A perícia leva mais espaço que o atributo porque os
-          nomes dela são mais longos (Balística, Engenharia…). */}
+          nomes dela são mais longos (Intimidação, Engenharia…). */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.35fr) auto", gap: 8, alignItems: "end" }}>
         <Select label="Atributo" value={s.atributoId} onChange={s.setAtributoId} options={opcoesAtributo} />
         <Select label="Perícia" value={s.periciaId} onChange={s.setPericiaId} options={opcoesPericia} />

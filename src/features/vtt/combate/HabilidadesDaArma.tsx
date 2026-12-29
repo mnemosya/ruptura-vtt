@@ -12,7 +12,7 @@ import {
 } from "./familias";
 import { Passo } from "./FaixaDaTroca";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
-import type { DadoExtra, Parcela } from "./troca";
+import type { DadoExtra } from "./troca";
 
 const ICONE: Record<IdDaEscolha, LucideIcon> = {
   sobretensao_1: ChevronsUp, sobretensao_2: ChevronsUp, feixe: Focus, neurochoque: Zap, pulso: Radar, rastreadora: MapPin, fica: CircleDot, varredura: Swords, uppercut: ChevronsUp, ariete: MoveRight, martelo: Hammer, sismico: Waves, aberto: Triangle, labareda: Flame,
@@ -24,7 +24,6 @@ export interface NaHabilidade {
   /** PA a mais; a Cadência tira 1. */
   pa: number;
   extras: DadoExtra[];
-  ajustes: Parcela[];
   /** Quem mais entra no golpe, quando a habilidade diz. */
   alvos: Record<string, number> | null;
   cone: number | null;
@@ -46,7 +45,7 @@ export function naHabilidade(x: {
   const juntos = Object.entries(x.junto).filter(([id]) => juntar?.quem.some((v) => v.token.id === id));
   const desvios = juntar?.faz !== "desvio" ? [] : juntos.map(([tokenId, n]) => ({ tokenId, disparos: reparteOsDesvios(slug) ? Math.min(n, x.disparos) : x.disparos }));
   return {
-    opcoes, ativas, cone, juntar: juntar?.quem.length ? juntar : null, pa: validas.reduce((s, o) => s + o.pa, 0) - (cadencia ? 1 : 0), extras: danoDaArea(ativas) ? [] : g.extras.filter((e) => e.n !== 0), ajustes: longe ? ajustesDaArma(modelo, x.metros) : [],
+    opcoes, ativas, cone, juntar: juntar?.quem.length ? juntar : null, pa: validas.reduce((s, o) => s + o.pa, 0) - (cadencia ? 1 : 0), extras: danoDaArea(ativas) ? [] : g.extras.filter((e) => e.n !== 0),
     alvos: cone ? Object.fromEntries([x.alvoId, ...x.noCone(x.alvoId, cone).filter((id) => id !== x.alvoId)].slice(0, 12).map((id) => [id, 1])) : varre ? Object.fromEntries([x.alvoId, ...juntos.map(([id]) => id)].slice(0, 2).map((id) => [id, 1])) : null,
     notas: [...(cadencia ? ["Cadência Ressonante: 1 PA a menos"] : []), ...(g.gastaMit ? [`Ressonância: a Perfuração gasta ${g.gastaMit} de MIT`] : []), ...(acelerou(slug, x.metros) ? [`Segunda etapa: ignora ${g.ignoraMit} de MIT${g.dobraPd ? " e dobra o dano na cobertura" : ""}`] : [])],
     pedido: { ...(ativas.length ? { habilidades: ativas } : {}), ...(desvios.length ? { desvios } : {}) },

@@ -87,10 +87,10 @@
     "pericias": [
       "arcanismo",
       "artes",
-      "balistica",
       "biologia",
       "carisma",
       "engenharia",
+      "finesse",
       "furtividade",
       "influencia",
       "intimidacao",
@@ -98,7 +98,7 @@
       "luta",
       "mobilidade",
       "percepcao",
-      "precisao",
+      "pontaria",
       "psicologia",
       "reflexos",
       "robotica",
@@ -709,7 +709,7 @@
           "sustentavel": false
         },
         "resolucao": "ataque",
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "atributo_ataque": "vertente",
         "area": {
           "tipo": "linha",
@@ -1620,7 +1620,7 @@
           "sustentavel": false
         },
         "resolucao": "ataque",
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "atributo_ataque": "vertente",
         "area": {
           "tipo": "linha",
@@ -1680,7 +1680,7 @@
           "sustentavel": false
         },
         "resolucao": "ataque",
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "atributo_ataque": "vertente",
         "area": {
           "tipo": "linha",
@@ -1740,7 +1740,7 @@
           "sustentavel": false
         },
         "resolucao": "ataque",
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "atributo_ataque": "vertente",
         "area": {
           "tipo": "linha",
@@ -2166,7 +2166,7 @@
           "sustentavel": false
         },
         "resolucao": "ataque",
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "atributo_ataque": "vertente",
         "area": {
           "tipo": "linha",
@@ -2928,7 +2928,7 @@
       "vertente": "material",
       "vertente_label": "Material",
       "descricao_curta": "Você molda matéria inorgânica em peças ou estruturas simples, como recipientes, ferramentas improvisadas, portas ou esculturas.",
-      "descricao_longa": "Você molda matéria inorgânica em peças ou estruturas simples, como recipientes, ferramentas improvisadas, portas ou esculturas. O objeto criado recebe PD conforme o material usado + bônus pelo nível em Material, mantendo suas resistências e vulnerabilidades naturais e permanece até ser destruído ou desmontado. *Para peças funcionais, use Engenharia; para encaixes finos, use Precisão; para ornamentos e acabamento estético, use Artes.*",
+      "descricao_longa": "Você molda matéria inorgânica em peças ou estruturas simples, como recipientes, ferramentas improvisadas, portas ou esculturas. O objeto criado recebe PD conforme o material usado + bônus pelo nível em Material, mantendo suas resistências e vulnerabilidades naturais e permanece até ser destruído ou desmontado. *Para peças funcionais, use Engenharia; para encaixes finos, use Finesse; para ornamentos e acabamento estético, use Artes.*",
       "tags": [
         "magia",
         "arcano",
@@ -4310,7 +4310,7 @@
       "vertente": "somatica",
       "vertente_label": "Somática",
       "descricao_curta": "Você estabiliza e potencializa a condução nervosa do alvo, afinando a resposta muscular e o controle motor.",
-      "descricao_longa": "Você estabiliza e potencializa a condução nervosa do alvo, afinando a resposta muscular e o controle motor. A coordenação entre olho e mão se torna mais firme, favorecendo ações que exigem foco e mira precisa. - Enquanto a magia durar, o alvo recebe +1 em testes de **`Precisão`** e **`Balística`**.",
+      "descricao_longa": "Você estabiliza e potencializa a condução nervosa do alvo, afinando a resposta muscular e o controle motor. A coordenação entre olho e mão se torna mais firme, favorecendo ações que exigem foco e mira precisa. - Enquanto a magia durar, o alvo recebe +1 em testes de **`Pontaria`**.",
       "tags": [
         "magia",
         "arcano",
@@ -4339,7 +4339,7 @@
             "tipo": "modificador",
             "valor": 1,
             "alvo_tags": [
-              "precisao"
+              "pontaria"
             ]
           }
         ]

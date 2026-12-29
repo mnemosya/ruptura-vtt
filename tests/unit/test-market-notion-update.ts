@@ -59,7 +59,7 @@ const knife=find("Facas de Arremesso");const action={} as Parameters<typeof reso
 // Arsenal 1.5: a arma arremessada também soma Corpo.
 assert.equal(resolveAttackDetails(character,action,knife,"arremesso").danoBase,`1d6+${character.atributos.corpo}`);
 assert(character.atributos.corpo>0);assert.equal(resolveAttackDetails(character,action,knife,"corpo_a_corpo").danoBase,`1d4+${character.atributos.corpo}`);
-assert.equal(resolveAttackDetails(character,action,knife,"arremesso").skill,"precisao");
+assert.equal(resolveAttackDetails(character,action,knife,"arremesso").skill,"pontaria");
 for(const name of ["Crioagulha","Criojetor","Lança-crio"])assert(find(name).propertySlugs.includes("congelamento"));
 assert(find("Ofuscador").propertySlugs.includes("ofuscamento"));assert(find("Disruptor").propertySlugs.includes("disrupcao"));
 console.log("✓ Notion atual: 78 armas, mãos exclusivas, kits, dois ataques, suportes mistos, recarga e células preservadas");

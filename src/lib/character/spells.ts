@@ -34,6 +34,7 @@ import { getOverloadMaxPerDay } from "./overload";
 import { somarPaGastos } from "./paGastos";
 import { resolverPericia, rollPericia } from "../dice";
 import type { Character, OverloadRulesPayload } from "./types";
+import { periciaAtual } from "./periciasRenomeadas";
 
 // ---------------------------------------------------------------------
 // Conteúdo bruto (subconjunto lido de content_documents.payload)
@@ -57,7 +58,7 @@ export interface SpellStatistics {
   /** `estatisticas.pre_requisito` (ex.: "Medicina 5") — só exibido; `null` quando ausente. */
   preRequisito?: string | null;
   resolucao: string;
-  /** `estatisticas.pericia_teste` (ex.: "precisao" em magias de ataque) — perícia do teste de acerto. `null` quando ausente. */
+  /** `estatisticas.pericia_teste` (ex.: "pontaria" em magias de ataque) — perícia do teste de acerto. `null` quando ausente. */
   periciaTeste: string | null;
   /** `estatisticas.atributo_ataque` (ex.: "vertente" em magias de ataque) — o que determina a quantidade de dados do teste de ataque mágico. `null` quando ausente. */
   atributoAtaque: string | null;
@@ -137,7 +138,7 @@ export function normalizeSpellContent(raw: Record<string, unknown>): SpellConten
       escolhasConjuracao: normalizarEscolhasConjuracao(estatisticasRaw.escolhas_conjuracao),
       preRequisito: typeof estatisticasRaw.pre_requisito === "string" && estatisticasRaw.pre_requisito.trim() ? estatisticasRaw.pre_requisito.trim() : null,
       resolucao: typeof estatisticasRaw.resolucao === "string" ? estatisticasRaw.resolucao : "",
-      periciaTeste: typeof estatisticasRaw.pericia_teste === "string" ? estatisticasRaw.pericia_teste : null,
+      periciaTeste: typeof estatisticasRaw.pericia_teste === "string" ? periciaAtual(estatisticasRaw.pericia_teste) : null,
       atributoAtaque: typeof estatisticasRaw.atributo_ataque === "string" ? estatisticasRaw.atributo_ataque : null,
       alcanceTexto: (() => {
         const alcance = asRecord(estatisticasRaw.alcance);

@@ -9,8 +9,8 @@ const arma = (nome: string, est: Record<string, unknown>, longa: string) =>
   normalizeItemContent({ slug: nome, nome, categoria: "arma", estatisticas: est, descricao_longa: longa });
 const deadlock = (x: number) => `**Controle Deadlock:** ao utilizar Rajada (${x}) contra uma criatura a até 10 m, a arma não sofre a desvantagem imposta por Rajada. Outras fontes de desvantagem continuam funcionando normalmente. Se o ataque acertar, cada disparo causa +1 de dano, totalizando +${x} de dano na Rajada.`;
 
-const metralhadora = arma("Metralhadora", { rajada_x: 4, dado_dano: "1d8", tipo_dano: "fisico", municao_max: 80, municao_compativel: "mun_fuzil", pericia_teste: "balistica" }, "**Munição:** 80 (10 balas por disparo)\n\n**Mãos:** 2");
-const cryHavoc = arma("Cry Havoc", { rajada_x: 2, dado_dano: "1d6", tipo_dano: "fisico", municao_max: 18, municao_compativel: "mun_pistola", pericia_teste: "balistica" }, `${deadlock(2)}\n\n**Munição:** 18`);
+const metralhadora = arma("Metralhadora", { rajada_x: 4, dado_dano: "1d8", tipo_dano: "fisico", municao_max: 80, municao_compativel: "mun_fuzil", pericia_teste: "pontaria" }, "**Munição:** 80 (10 balas por disparo)\n\n**Mãos:** 2");
+const cryHavoc = arma("Cry Havoc", { rajada_x: 2, dado_dano: "1d6", tipo_dano: "fisico", municao_max: 18, municao_compativel: "mun_pistola", pericia_teste: "pontaria" }, `${deadlock(2)}\n\n**Munição:** 18`);
 const maelstrom = arma("Maelstrom", { campos_tabela: { Dano: "1d8 perfurante", "Munição": "80", Propriedades: "Sangramento, Rajada (4)" } },
   "- **Controle Deadlock:** ao utilizar Rajada (4) contra uma criatura a até **10 m**, a Maelstrom não sofre a desvantagem imposta por Rajada. Se o ataque acertar, cada disparo causa **+1 de dano**, totalizando **+4 de dano** na Rajada.\n\n**Munição:** 80. Cada disparo consome 10 balas. Rajada (4) consome 40 balas.");
 
@@ -38,12 +38,12 @@ assert.deepEqual(reparteDaRajada({ descricao_longa: "Texto.\n\n**Rede voltaica:*
 assert.equal(reparteDaRajada(cryHavoc), null);
 assert.equal(reparteDaRajada(null), null);
 
-/* –1 por disparo além do primeiro, queima-roupa (6 m) e Controle Deadlock (10 m). */
+/* –1 por disparo além do primeiro, queima-roupa (5 m) e Controle Deadlock (10 m). */
 const p = perfilDaRajada(metralhadora), d = perfilDaRajada(cryHavoc);
 assert.deepEqual(efeitoDaRajada(p, 1, 20), { penalidade: 0, dispensa: null, regra: null, bonusPorDisparo: 0 }, "disparo simples não paga nada");
-assert.deepEqual(efeitoDaRajada(p, 3, 7), { penalidade: -2, dispensa: null, regra: "Com o alvo a mais de 6 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 });
-assert.deepEqual(efeitoDaRajada(p, 3, 6), { penalidade: 0, dispensa: "À queima-roupa", regra: "Com o alvo a até 6 m, a Rajada não sofre desvantagem no teste.", bonusPorDisparo: 0 });
-assert.deepEqual(efeitoDaRajada(p, 3, null), { penalidade: -2, dispensa: null, regra: "Com o alvo a mais de 6 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 }, "sem distância não há dispensa");
+assert.deepEqual(efeitoDaRajada(p, 3, 6), { penalidade: -2, dispensa: null, regra: "Com o alvo a mais de 5 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 });
+assert.deepEqual(efeitoDaRajada(p, 3, 5), { penalidade: 0, dispensa: "À queima-roupa", regra: "Com o alvo a até 5 m, a Rajada não sofre desvantagem no teste.", bonusPorDisparo: 0 });
+assert.deepEqual(efeitoDaRajada(p, 3, null), { penalidade: -2, dispensa: null, regra: "Com o alvo a mais de 5 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 }, "sem distância não há dispensa");
 assert.deepEqual(efeitoDaRajada(d, 2, 10), { penalidade: 0, dispensa: "Controle Deadlock", regra: "Com o alvo a até 10 m, a Rajada não sofre desvantagem no teste. Se acertar, cada disparo causa +1 de dano.", bonusPorDisparo: 1 });
 assert.deepEqual(efeitoDaRajada(d, 2, 11), { penalidade: -1, dispensa: null, regra: "Com o alvo a mais de 10 m, a Rajada sofre −1 no teste por disparo além do primeiro.", bonusPorDisparo: 0 });
 assert.deepEqual([2, 3, 4].map((n) => efeitoDaRajada(p, n, 20).penalidade), [-1, -2, -3], "cada disparo além do primeiro custa –1");

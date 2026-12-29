@@ -240,9 +240,10 @@ Ficou de fora, só no texto da ficha:
 
 - As habilidades próprias das armas (Sintonia, Retorno Vetorial, Serpentina, cones, cristalídeo): fases 7 e 8.
 - As cargas da Motosserra e os 3 projéteis da Espectro: o VTT deixa atacar sem contar.
-- A troca de Precisão e Balística por Pontaria.
 
-As propriedades também seguem o livro desde 28/12/2026 (`content/v15/db_propriedades_arma_v1_5.json`). A Rajada custa –1 por disparo além do primeiro. A Dispersão ignora a cobertura parcial colada no alvo e, além do alcance eficaz, causa metade do dano. Congelamento e Disrupção foram arquivadas. Numa Rajada dividida, a distância do alvo mais longe ainda vale para todos.
+Desde 29/12/2026, Pontaria e Finesse substituem as Perícias Balística e Precisão no VTT, na ficha, na Forja e no banco (`scripts/content/publicar-pontaria-finesse.ts`). Precisão continua como propriedade de arma.
+
+As propriedades também seguem o livro desde 28/12/2026 (`content/v15/db_propriedades_arma_v1_5.json`). A Rajada custa –1 por disparo além do primeiro. A Dispersão ignora a cobertura parcial colada no alvo e, além do alcance eficaz, causa metade do dano. Congelamento e Disrupção foram arquivadas. Numa Rajada dividida, o dado é um só e cada alvo usa a própria distância: a dispensa à queima-roupa e a desvantagem além do alcance eficaz são de cada um. Arma que também se arremessa é uma linha só no cartão de ataque, e quem ataca escolhe Corpo a corpo ou Arremesso ali; a ficha só mostra os dois danos.
 
 Testado na mesa com `npm run check:vtt-arsenal` (Rajada, Dispersão, armas novas e renomeadas, compra no Mercado), `check-vtt-rajada`, `check-vtt-animacoes` e as partes de manobra e bolsa de `check-vtt-corpo`.
 
@@ -265,12 +266,12 @@ Capacidades 8 e 11.
 - **Arma arremessada.** Fica no chão até alguém pegar, por 1 PA. Um kit perde uma peça por arremesso. As da Revenant ainda voltam sozinhas: deixá-las no chão é do Retorno Vetorial, na fase 8.
 - **Escondida.** É um registro que só o narrador e quem instalou podem ler, sem mudança no banco. Quando é revelada ou explode, passa para o mapa de todos. Nasce escondida para PN e à vista para PJ.
 - **O que dispara sozinho** (mina, chão gelado, chão em chamas, filamento que rompe com 20 m) é visto pela tela do narrador. Com ela fechada, nada dispara.
-- **Chão gelado e em chamas** duram até o começo do próximo turno de quem atirou. O Mar de Fogo é redondo, com 1 m de raio, e não o quadrado da prancheta: mostra só as casas que a regra pega.
+- **Chão gelado e em chamas** duram até o começo do próximo turno de quem atirou. O Mar de Fogo é redondo, com 1 m de raio, e não o quadrado da prancheta: mostra só as casas que a regra pega. A autora confirmou o formato, a mina escondida de PN e o disparo só com a tela do narrador aberta.
 - **Arremesso de granada.** CD 10. A falha desvia 1, 2 ou 3 m, numa das seis direções.
 
 **Fica com o narrador:** a imunidade à Granada Irritante, os drones e robôs na PEM e a Percepção para achar a mina.
 
-**Ficou de fora:** o ácido só fere quando estoura, porque a regra não diz que ele fica no chão. A troca de Precisão por Pontaria continua pendente. A mira em linha de 1 m existe (`linha` na descrição, com teste), mas nenhuma arma desta fase a usa: as que atravessam são da fase 8.
+**Ficou de fora:** o ácido só fere quando estoura, porque a regra não diz que ele fica no chão. A mira em linha de 1 m existe (`linha` na descrição, com teste), mas nenhuma arma desta fase a usa: as que atravessam são da fase 8.
 
 Testado na mesa com `SO=<parte> npm run check:vtt-arsenal-no-mapa` (granada, mina, carga, cone, arpao e faca), uma parte por vez.
 
@@ -307,7 +308,7 @@ Capacidades 9, 10 e 12. É a fase com mais regra nova; anda uma família por vez
 
 **Fica com o narrador:** se a criatura é "viva", para a Colheita da Voragem; o abate de um PN sem ficha, para o Impulso da Frenesi; e a Ferida da Ruína quando um item de cura é usado num aliado pela ficha.
 
-**Ficou de fora:** invisibilidade da Espectro, que não está na regra. A troca de Precisão e Balística por Pontaria continua pendente.
+**Ficou de fora:** invisibilidade da Espectro, que não está na regra.
 
 Testado na mesa com `SO=<parte> npm run check:vtt-familias`, com narrador e jogador, duas partes por vez no máximo. As partes são os nomes em `MONTAGEM`. A regra e as cenas têm `tests/unit/test-vtt-combate-familias.ts`.
 
@@ -323,8 +324,8 @@ Capacidades 14, 15, 17 e o resto da 16.
 - [x] Reações na faixa aberta: Usurpação (Redirecionar) e Laplace.
 - [x] Máquinas e aparelhos no mapa (17), depois Blackout, Redline e a parte de máquinas da fase 5.
 - [x] Desenhar uma proposta para o que não tem prancheta: `PROPOSTA_ASSOMBRAR_E_SUBSTITUIR.html`, nesta pasta.
-- [ ] Aprovar a proposta e ligar na mesa o **Substituir** da Usurpação e as **escolhas do Assombrar**.
-- [ ] Canal: não existe no livro 1.5, só no conteúdo antigo (`content/v12`). Falta decidir se volta ao livro ou sai do plano.
+- [x] Ligar na mesa o **Substituir** da Usurpação e as **escolhas do Assombrar**, com as telas aprovadas da proposta.
+- **Canal saiu do plano** por decisão da autora: não existe no livro 1.5, só no conteúdo antigo (`content/v12`).
 
 **Onde está cada coisa:**
 
@@ -336,7 +337,8 @@ Capacidades 14, 15, 17 e o resto da 16.
 
 **Como cada uma funciona na mesa:**
 
-- **Assombrar.** O dano, a sombra e a perda das Reações estão prontos. A regra de Fugir, Confrontar e Ignorar e da direção da sombra também (`assustarAction`), mas sem tela até a aprovação.
+- **Assombrar.** O dano, a sombra e a perda das Reações estão prontos. A regra de Fugir, Confrontar e Ignorar e da direção da sombra também (`assustarAction`). As telas ficam em `combate/Assombrar.tsx`: quem conjurou clica o lado no mapa e pode mudá-lo até o alvo responder; o alvo responde no turno dele. Fugir anda o Andar inteiro para longe da sombra e só aparece ligado quando há caminho livre; Confrontar paga o PA e rola no mesmo clique. Cada resposta tem Desfazer; a de um teste já rolado é do narrador.
+- **Substituir.** `combate/substituir.ts` diz o que a máquina pode fazer (armas na mão, Mirar e Andar, até o PA já gasto; sem ficha, só Andar) e `combate/SubstituirNaMesa.tsx` tem o cartão, a mira e a linha com o Desfazer. A tela do narrador conduz a máquina. O Desfazer vale até o dano da ação nova sair.
 - **Manada, Atração.** Quem foi pego tem a linha "Aproximar-se de X" no próprio cartão. Ela gasta 1 PA, e a tela do narrador leva o token. O +1 PA e o dano de quem vai contra o impulso entram sozinhos, com Desfazer próprio.
 - **Gaiola, Manada e Marionete.** O teste repetido é um botão no cartão de quem está preso. O +1 da Gaiola a cada rodada entra sozinho.
 - **Marionete e Comando.** Quem controla o token segue a ordem dita em voz alta. "Ordem cumprida" encerra o Comando.

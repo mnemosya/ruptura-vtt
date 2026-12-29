@@ -25,7 +25,7 @@ import type { ConsoleApi } from "../types";
 import { TextoComRegras } from "../TextoComRegras";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { EquipamentoHud, type EncaixeHud, type PecaHud } from "./hud/EquipamentoHud";
-import { grupoESubDoModelo, temaDoModelo, VERTENTE_DA_CATEGORIA, descricaoDeOcultavel, descricaoDoPorte, descricaoDaMunicao, descricaoDoAlcance, descricaoDoDano } from "./InventarioPanel";
+import { grupoESubDoModelo, temaDoModelo, VERTENTE_DA_CATEGORIA, descricaoDeOcultavel, descricaoDoPorte, descricaoDaMunicao, descricaoDoAlcance, descricaoDoDano, danosPorModo } from "./InventarioPanel";
 
 /** Item do inventário → peça do HUD de equipamento (também alimenta o modal de item do Inventário). */
 /** Encaixe do corpo → região da armadura. */
@@ -43,7 +43,7 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance, encaixe?: B
   const doEncaixe = encaixe ? REGIAO_DO_ENCAIXE[encaixe] : undefined;
   const regiao = proprias.length === 0 ? undefined
     : doEncaixe && proprias.includes(doEncaixe) ? doEncaixe : proprias.includes("tronco") ? "tronco" : proprias[0];
-  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0, inst.modoAtaqueEscolhido);
+  const dano = descricaoDoDano(modelo, api.character.atributos.corpo ?? 0);
   const alcance = descricaoDoAlcance(modelo);
   const ocultavel = descricaoDeOcultavel(modelo);
   const linhas: { rotulo: string; valor: string }[] = [];
@@ -68,7 +68,6 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance, encaixe?: B
     weaponName: modelo?.nome,
     tipo: modelo ? grupoESubDoModelo(modelo).tipo : null,
     suporteMunicao: !!modelo?.suporteMunicao,
-    modosAtaque: modelo?.modosAtaque, modoAtaqueEscolhido: inst.modoAtaqueEscolhido,
     temaCategoria: modelo ? temaDoModelo(modelo, "equipamentos") : undefined,
     duasMaos: modelo?.maos === 2,
     // "Ocultável" já tem linha própria (Sim/Parcial/Não) — como etiqueta, contradizia o "Não".
@@ -85,6 +84,7 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance, encaixe?: B
     pd: modelo?.pdMax != null ? [inst.pdAtual ?? modelo.pdMax, modelo.pdMax+workshopDefenseBonus(inst,"pd")] : null,
     regioes: modelo?.regioes ?? [],
     dano: dano ? { dado: dano.dado, tipo: dano.tipo } : null,
+    danos: danosPorModo(modelo, api.character.atributos.corpo ?? 0),
     municao: modelo?.municaoMax != null ? [inst.municaoAtual ?? modelo.municaoMax, modelo.municaoMax] : null,
     municaoCarregada: municaoCarregadaDe(api, inst),
     usavel: modelo != null && (modelo.custoPaUso != null || modelo.cargasMax != null),
@@ -155,7 +155,6 @@ export function EquipmentPanel({
             onTrazer={(id) => api.moverItemPara(id, "mochila")}
             onMover={(id, estado) => api.moverItemPara(id, estado)}
             onDescartar={(id) => api.descartarItem(id)}
-            onModoAtaque={(id, modo) => api.definirModoAtaque?.(id, modo)}
             onDefinirMit={(id, v, regiao) => api.definirMit(id, v, regiao)}
             onDefinirPd={(id, v) => api.definirPd(id, v)}
             onDefinirMunicao={(id, v) => api.definirMunicao(id, v)}

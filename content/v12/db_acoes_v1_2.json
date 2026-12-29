@@ -324,14 +324,13 @@
           "custo": {
             "pa": 2
           },
-          "funcao": "Arremesso e disparo usam Precisão; armas de fogo, Balística.",
+          "funcao": "Todo ataque à distância usa Pontaria.",
           "teste": {
             "pericias": [
-              "precisao",
-              "balistica"
+              "pontaria"
             ]
           },
-          "descricao": "> **Terreno elevado:** quando há diferença de 3 ou mais metros entre atacante e alvo (em altura), ataques à distância feitos de cima recebem +1 de vantagem.\n\nPara executar o ataque, faça um teste de **`Precisão`** para armas arremessáveis e de disparo, ou **`Balística`** para armas de fogo. Para que o alvo seja válido, é necessário que o atacante tenha linha de visão e linha de efeito, ou seja, o inimigo deve estar visível e não pode haver barreiras bloqueando a trajetória do disparo. Se o ataque for realizado sem enxergar o alvo, trata-se de um teste simples, com CD definida pelo narrador.\n\n> *Ataques à distância podem ser evitados por duas formas de defesa: Esquivar ou Bloquear.*"
+          "descricao": "> **Terreno elevado:** quando há diferença de 3 ou mais metros entre atacante e alvo (em altura), ataques à distância feitos de cima recebem +1 de vantagem.\n\nPara executar o ataque, faça um teste de **`Pontaria`**. Para que o alvo seja válido, é necessário que o atacante tenha linha de visão e linha de efeito, ou seja, o inimigo deve estar visível e não pode haver barreiras bloqueando a trajetória do disparo. Se o ataque for realizado sem enxergar o alvo, trata-se de um teste simples, com CD definida pelo narrador.\n\n> *Ataques à distância podem ser evitados por duas formas de defesa: Esquivar ou Bloquear.*"
         },
         {
           "slug": "secundario",

@@ -652,6 +652,7 @@
 .cbt .duo.vs.tc { grid-template-columns: 400px minmax(0, 1fr) }
 .cbt .mrw .nmx { display: flex; flex-direction: column; gap: 6px; min-width: 0 }
 .cbt .mrw .nmx b { font: 600 15px/1 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cbt .mrw .nmx b i { margin-left: 9px; font: 600 11px/1 var(--font-mono), monospace; color: #ffb45e }
 .cbt .mrw .nmx small { font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca; white-space: nowrap }
 .cbt .mrw .nmx small.at { color: #ff8a98 }
 .cbt .mrw .nmx small.es { color: #5fe6c6 }
@@ -662,7 +663,8 @@
 .cbt .fa .sgr:not(.sgd) .u[disabled] { color: #54758a; background: none; border-color: #1a3a4b; cursor: not-allowed }
 .cbt .fa .sgd .u { gap: 8px; padding: 0 10px }
 .cbt .fa .sgd.tres .u { gap: 5px; padding: 0 6px; letter-spacing: .02em }
-.cbt .mrw:has(.tres) .av { display: none }
+.cbt .mrw:has(.tres) .av, .cbt .mrw:has(.t2):has(.seg) .av { display: none }
+.cbt .mrw:has(.seg) .nmx b i { display: none }
 .cbt .fa .sgd em { font: 600 25px/.75 var(--font-teko), sans-serif; font-style: normal; letter-spacing: 0; padding-top: 4px }
 .cbt .duo.tc .mrw .vv { text-align: right }
 .cbt .inf.ondx { min-height: 60px }
@@ -718,7 +720,12 @@
 .cbt .atw.on .ibx { background: #0b3344; color: #00d4ff }
 .cbt .atw.on .ibx, .cbt .atw.on .nm b, .cbt .atw.on .dnv, .cbt .atw.on .pav { opacity: 1 }
 .cbt .rjv { display: flex; flex-direction: column; gap: 2px; margin: 0 14px 0 64px; padding: 0 0 12px }
+/* Com outra opção embaixo, o espaço entre os blocos do cartão já basta. */
+.cbt .ats:not(:has(+ .pf)) .rjv { padding-bottom: 0 }
 .cbt .rjt { display: flex; align-items: center; height: 36px }
+/* Corpo a corpo ou arremesso, embaixo da arma escolhida. */
+.cbt .atw > .seg { margin: 0 14px 4px 64px }
+.cbt .atw > .seg:has(+ .rjv) { margin-bottom: 0 }
 .cbt .rjb { display: flex; align-items: center; gap: 11px; margin-right: auto; font: 700 11px/1 var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #eaf6ff }
 .cbt .rjb .swv { padding: 0 }
 .cbt .rjb[disabled] { opacity: .5 }
@@ -726,6 +733,7 @@
 .cbt .rjt .stp+small { margin-left: 4px }
 .cbt .rjl { display: flex; align-items: center; gap: 10px; height: 38px; box-shadow: inset 0 1px 0 #123243 }
 .cbt .rjl b { flex: 1; font: 600 13.5px/1 var(--font-corpo), sans-serif; color: #eaf6ff }
+.cbt .rjl b small { display: block; margin-top: 5px; font: 600 11px/1 var(--font-mono), monospace; color: #ffb45e }
 .cbt .rjl .stp b { flex: none; font: 700 17px var(--font-oxanium), sans-serif }
 .cbt .rjv .ps, .cbt .rjv .ps svg { width: 26px; height: 26px }
 .cbt .rjd { display: flex; align-items: center; gap: 8px; height: 40px; box-shadow: inset 0 1px 0 #123243 }

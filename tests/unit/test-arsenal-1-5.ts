@@ -6,7 +6,7 @@ import { normalizeItemContent, purchaseItem } from "../../src/lib/character/inve
 import { itemDisplayName } from "../../src/lib/character/itemDisplayName";
 import { efeitoDaRajada, municaoPorDisparo, perfilDaRajada, reparteDaRajada } from "../../src/lib/character/rajada";
 import { weaponRangeAt } from "../../src/lib/character/weaponRange";
-import { type Catalogos, montarArsenal, opcoesContra } from "../../src/features/vtt/combate/arsenal";
+import { type Catalogos, montarArsenal, noModo, opcoesContra } from "../../src/features/vtt/combate/arsenal";
 import { comDispersao, dispersaoEm } from "../../src/lib/character/weaponRange";
 import { normalizeCharacter } from "../../src/lib/character";
 import { classeDaArma, habilidadesDe } from "../../src/features/vtt/combate/descricao";
@@ -31,13 +31,18 @@ assert.deepEqual([10, 11, 21].map((m) => { const r = weaponRangeAt(de("fulminant
 assert.equal(weaponRangeAt(de("ko_7_overreach_manoplas"), 4).allowed, true);
 assert.equal(weaponRangeAt(de("alabarda"), 3).allowed, false);
 
-// Contra um alvo, a arma que também se arremessa aparece do jeito que alcança; quando os dois alcançam, aparecem os dois.
+// Contra um alvo, cada arma é uma linha só, do jeito que alcança; quando os dois alcançam, começa no corpo a corpo e o arremesso fica para escolher.
 const armado = normalizeCharacter({ nome: "T", atributos: { corpo: 3, mente: 1, animo: 1 }, inventario: ["fulminante_lanca", "facas_de_arremesso"].map((s) => ({ id: s, itemSlug: `armas_${s}`, itemNome: de(s).nome, categoria: "arma", quantidade: 1, estado: "empunhado" })) } as never);
 const arsenal = montarArsenal(armado, { items: itens, spells: [], combatActions: [{ slug: "atacar" }], regras: { pericias: [], atributos: [] } } as unknown as Catalogos);
 const jeitos = (m: number) => opcoesContra(arsenal, m).filter((o) => !o.fora && o.opcao.golpe?.modo).map((o) => `${o.opcao.golpe!.armaInstanceId!.slice(0, 5)} ${o.opcao.golpe!.modo}`);
-assert.deepEqual(jeitos(2), ["fulmi corpo_a_corpo", "fulmi arremesso", "facas arremesso"]);
+assert.deepEqual(jeitos(2), ["fulmi corpo_a_corpo", "facas arremesso"]);
 assert.deepEqual(jeitos(15), ["fulmi arremesso", "facas arremesso"]);
-assert.deepEqual(jeitos(1).slice(0, 2), ["fulmi corpo_a_corpo", "facas corpo_a_corpo"]);
+assert.deepEqual(jeitos(1), ["fulmi corpo_a_corpo", "facas corpo_a_corpo"]);
+const facas = (m: number) => opcoesContra(arsenal, m).find((o) => o.opcao.golpe?.armaInstanceId === "facas_de_arremesso")!.opcao;
+assert.deepEqual([1, 2].map((m) => facas(m).outro?.golpe?.modo), ["arremesso", undefined]);
+assert.deepEqual([null, "corpo_a_corpo", "arremesso"].map((m) => { const o = noModo(facas(1), m); return [o.nome, o.golpe!.modo, o.outro!.golpe!.modo, o.dano, o.chave]; }), [
+  [de("facas_de_arremesso").nome, "corpo_a_corpo", "arremesso", "1d4+3", "arma:facas_de_arremesso"], [de("facas_de_arremesso").nome, "corpo_a_corpo", "arremesso", "1d4+3", "arma:facas_de_arremesso"],
+  [de("facas_de_arremesso").nome, "arremesso", "corpo_a_corpo", "1d6+3", "arma:facas_de_arremesso"]]);
 
 // Munição por disparo, Controle Deadlock e a Rajada repartida saem do texto.
 assert.deepEqual(["metralhadora", "submetralhadora", "carabina"].map((s) => [de(s).municaoMax, municaoPorDisparo(de(s)), de(s).municaoCompativelSlug]), [[100, 5, "mun_automatica"], [30, 2, "mun_automatica"], [20, 1, "mun_fuzil"]]);

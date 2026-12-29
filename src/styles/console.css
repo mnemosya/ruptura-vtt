@@ -4770,6 +4770,18 @@ span.rc-ncond-abrir { cursor: default; }
 }
 .rc-arma-valor { font-family: var(--font-corpo), sans-serif; font-size: 16px; font-weight: 600; line-height: 1; color: #c3d0d6; letter-spacing: var(--corpo-espaco); }
 
+/* Corpo a corpo ou arremesso: as duas opções à vista, como no cartão de ataque do combate. */
+.rc-arma-modos { display: flex; padding: 12px 16px; border-bottom: 1px solid var(--rc-fio-sutil); }
+.rc-arma-modos button {
+  position: relative; flex: 1 1 0; height: 32px; border: 1px solid #1a3a4b; background: none; color: #7f95b3; cursor: pointer;
+  font: 700 10px/1 var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+.rc-arma-modos button + button { margin-left: -1px; }
+.rc-arma-modos button:hover { z-index: 1; border-color: #00d4ff; background: #0f2735; color: #eaf6ff; }
+.rc-arma-modos button[aria-pressed="true"] { z-index: 1; border-color: #00d4ff; background: #05212b; color: #eaf6ff; }
+.rc-arma-modos button:focus-visible { z-index: 2; outline: 1px solid var(--rc-cy); outline-offset: 1px; }
+
 .rc-arma-acoes { display: grid; grid-template-columns: 1fr 1fr; }
 .rc-arma-acao {
   position: relative; min-height: 62px;

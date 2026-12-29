@@ -160,7 +160,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "perfurante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           }
         ],
         "campos_tabela": {
@@ -263,7 +263,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "perfurante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           }
         ],
         "campos_tabela": {
@@ -364,7 +364,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "cortante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           }
         ],
         "campos_tabela": {
@@ -689,7 +689,7 @@
           "atordoamento",
           "dispersao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -774,7 +774,7 @@
           "sangramento",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -882,7 +882,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "cortante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           }
         ],
         "campos_tabela": {
@@ -962,7 +962,7 @@
           "sangramento",
           "perfuracao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -1050,7 +1050,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -1135,7 +1135,7 @@
           "sangramento",
           "dispersao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -1222,7 +1222,7 @@
           "atordoamento",
           "dispersao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -1309,7 +1309,7 @@
           "empurrao",
           "queimadura"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "igneo",
@@ -1396,7 +1396,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -1482,7 +1482,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "igneo",
@@ -1567,7 +1567,7 @@
         "propriedades": [
           "dispersao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "gelido",
@@ -1652,7 +1652,7 @@
         "propriedades": [
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "eletrico",
@@ -1738,7 +1738,7 @@
           "sangramento",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -1827,7 +1827,7 @@
           "precisao",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -1913,7 +1913,7 @@
           "sangramento",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -2002,7 +2002,7 @@
           "atordoamento",
           "dispersao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -2088,7 +2088,7 @@
           "sangramento",
           "dispersao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -2174,7 +2174,7 @@
           "silencioso",
           "rajada"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -2189,7 +2189,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "perfurante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           },
           {
             "id": "corpo_a_corpo",
@@ -2278,7 +2278,7 @@
           "dispersao",
           "queimadura"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "igneo",
@@ -2689,7 +2689,7 @@
           "sangramento",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -2775,7 +2775,7 @@
         "propriedades": [
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "eletrico",
@@ -2862,7 +2862,7 @@
           "ofuscamento",
           "silencioso"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "igneo",
@@ -2947,7 +2947,7 @@
         "propriedades": [
           "sangramento"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -3033,7 +3033,7 @@
           "sangramento",
           "perfuracao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -3118,7 +3118,7 @@
         "propriedades": [
           "atordoamento"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "eletrico",
@@ -3285,7 +3285,7 @@
           "contusao",
           "empurrao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "contundente",
@@ -3371,7 +3371,7 @@
           "sangramento",
           "perfuracao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -3457,7 +3457,7 @@
           "sangramento",
           "rajada"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "cortante",
@@ -3472,7 +3472,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "cortante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           },
           {
             "id": "corpo_a_corpo",
@@ -3562,7 +3562,7 @@
           "silencioso",
           "rajada"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "cortante",
@@ -3577,7 +3577,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "cortante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           },
           {
             "id": "corpo_a_corpo",
@@ -3747,7 +3747,7 @@
           "sangramento",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -3834,7 +3834,7 @@
           "sangramento",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -3922,7 +3922,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -4008,7 +4008,7 @@
           "sangramento",
           "perfuracao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -4175,7 +4175,7 @@
           "silencioso",
           "precisao"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -4640,7 +4640,7 @@
         ],
         "campos": {
           "Arma": "RV-4 Shiv (Facas de Arremesso)",
-          "Dano": "Corpo + 1d6 perfurante",
+          "Dano": "Corpo + 1d6 perfurante (arremesso); Corpo + 1d4 perfurante (corpo a corpo)",
           "Mãos": "1",
           "Espaços": "1 (par)",
           "Raridade": "Incomum",
@@ -4667,7 +4667,7 @@
           "silencioso",
           "rajada"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -4682,11 +4682,11 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "perfurante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           },
           {
             "id": "corpo_a_corpo",
-            "dado_dano": "1d6",
+            "dado_dano": "1d4",
             "tipo_dano": "fisico",
             "subtipo_dano": "perfurante",
             "soma_atributo": "corpo",
@@ -4695,7 +4695,7 @@
         ],
         "campos_tabela": {
           "Arma": "RV-4 Shiv (Facas de Arremesso)",
-          "Dano": "Corpo + 1d6 perfurante",
+          "Dano": "Corpo + 1d6 perfurante (arremesso); Corpo + 1d4 perfurante (corpo a corpo)",
           "Mãos": "1",
           "Espaços": "1 (par)",
           "Raridade": "Incomum",
@@ -4711,7 +4711,7 @@
       "raridade_label": "Incomum",
       "categoria_label": "Arma",
       "descricao_curta": "A RV-4 Shiv é a faca de arremesso da família Revenant, comercializada em pares. Um sistema de vínculo acompanha sua posição depois do arremesso e permite que a lâmina refaça o caminho até o portador. Pequena e discreta, pode ser recuperada logo após o ataque ou deixada no ambiente para criar outro ângulo de retorno.",
-      "descricao_longa": "A RV-4 Shiv é a faca de arremesso da família Revenant, comercializada em pares. Um sistema de vínculo acompanha sua posição depois do arremesso e permite que a lâmina refaça o caminho até o portador. Pequena e discreta, pode ser recuperada logo após o ataque ou deixada no ambiente para criar outro ângulo de retorno.\n\n**Retorno Vetorial:** Depois de resolver um arremesso, a Shiv pode retornar imediatamente à sua mão, sem custo, ou ficar onde caiu. Ela permanece vinculada enquanto estiver a até 30 m de você. Você mantém até 3 armas Revenant vinculadas.\n\n**Chamar (Reação):** Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, você pode escolher uma delas e fazer um único teste de Pontaria. Em acerto, cada arma que a atravessa causa seu dado de dano (1d6 perfurante, no caso da Shiv), e você soma Corpo uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.\n\n**Dano:** 1d6 + Corpo perfurante.\n\n**Mãos:** 1 · **Ocultável:** Sim · **Encaixes:** 1.\n\n**Propriedades:** Arremesso, Silencioso, Rajada (2).\n\n**Alcance:** 15/30 m.\n\n**Módulos compatíveis:** Balanceada, Crítica, Perfurante, Retrátil, Alongada, Farpado.\n\n**Quantidade:** 2.\n\n**Espaços:** 1 (par) · **Raridade:** Incomum · **Preço:** 1.000 Ⱥ pelo par.",
+      "descricao_longa": "A RV-4 Shiv é a faca de arremesso da família Revenant, comercializada em pares. Um sistema de vínculo acompanha sua posição depois do arremesso e permite que a lâmina refaça o caminho até o portador. Pequena e discreta, pode ser recuperada logo após o ataque ou deixada no ambiente para criar outro ângulo de retorno.\n\n**Retorno Vetorial:** Depois de resolver um arremesso, a Shiv pode retornar imediatamente à sua mão, sem custo, ou ficar onde caiu. Ela permanece vinculada enquanto estiver a até 30 m de você. Você mantém até 3 armas Revenant vinculadas.\n\n**Chamar (Reação):** Todas as suas armas Revenant vinculadas retornam em linha reta até você. Se alguma trajetória atravessar uma criatura, você pode escolher uma delas e fazer um único teste de Pontaria. Em acerto, cada arma que a atravessa causa seu dado de dano (1d6 perfurante, no caso da Shiv), e você soma Corpo uma vez. As propriedades das armas que retornam se aplicam uma vez ao ataque. As armas retornam mesmo se o ataque falhar.\n\n**Dano:** 1d6 + Corpo perfurante (arremesso) / 1d4 + Corpo perfurante (corpo a corpo).\n\n**Mãos:** 1 · **Ocultável:** Sim · **Encaixes:** 1.\n\n**Propriedades:** Arremesso, Silencioso, Rajada (2).\n\n**Alcance:** 15/30 m.\n\n**Módulos compatíveis:** Balanceada, Crítica, Perfurante, Retrátil, Alongada, Farpado.\n\n**Quantidade:** 2.\n\n**Espaços:** 1 (par) · **Raridade:** Incomum · **Preço:** 1.000 Ⱥ pelo par.",
       "payload_automacao": {
         "efeitos": []
       },
@@ -4773,7 +4773,7 @@
           "precisao",
           "rajada"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -4863,7 +4863,7 @@
           "precisao",
           "rajada"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -4952,7 +4952,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5039,7 +5039,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5127,7 +5127,7 @@
           "precisao",
           "rajada"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5215,7 +5215,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5302,7 +5302,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5388,7 +5388,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5476,7 +5476,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5563,7 +5563,7 @@
           "perfuracao",
           "precisao"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5650,7 +5650,7 @@
           "silencioso",
           "precisao"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",
@@ -5957,7 +5957,7 @@
           "silencioso",
           "precisao"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -6119,7 +6119,7 @@
         "propriedades": [
           "sangramento"
         ],
-        "pericia_teste": "balistica",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 1,
         "classe_porte": "leve",
         "subtipo_dano": "perfurante",
@@ -6376,7 +6376,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "cortante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           }
         ],
         "campos_tabela": {
@@ -6476,7 +6476,7 @@
             "tipo_dano": "fisico",
             "subtipo_dano": "perfurante",
             "soma_atributo": "corpo",
-            "pericia_teste": "precisao"
+            "pericia_teste": "pontaria"
           }
         ],
         "campos_tabela": {
@@ -6553,7 +6553,7 @@
           "silencioso",
           "precisao"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "media",
         "subtipo_dano": "perfurante",
@@ -6638,7 +6638,7 @@
           "silencioso",
           "precisao"
         ],
-        "pericia_teste": "precisao",
+        "pericia_teste": "pontaria",
         "slots_runa_max": 2,
         "classe_porte": "pesada",
         "subtipo_dano": "perfurante",

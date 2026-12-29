@@ -1,5 +1,6 @@
 import type { Character } from "./types";
 import { canonicalVertenteId, getVertenteLevel, MAGIAS_AUTOMATICAS, type SpellContent } from "./spells";
+import { periciaAtual } from "./periciasRenomeadas";
 
 /**
  * Magias que a personagem ainda pode aprender.
@@ -88,5 +89,5 @@ const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 export function faltaPreRequisito(preRequisito: string | null | undefined, pericias: Record<string, number | undefined>): boolean {
   const partes = preRequisito?.trim().match(/^(\D+?)\s+(\d+)$/);
   if (!partes) return false;
-  return (pericias[semAcento(partes[1])] ?? 0) < Number(partes[2]);
+  return (pericias[periciaAtual(semAcento(partes[1]))] ?? 0) < Number(partes[2]);
 }

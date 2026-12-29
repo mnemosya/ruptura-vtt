@@ -771,7 +771,7 @@ export default function CharacterSheetClient({
       ? (character.inventario ?? []).find((i) => i.id === effectiveSelectedAttackWeaponId) ?? null
       : null;
     const weaponModel = weaponInstance ? itemsIniciais.find((m) => m.slug === weaponInstance.itemSlug) ?? null : null;
-    return resolveAttackDetails(character, attackActionContent, weaponModel, weaponInstance?.modoAtaqueEscolhido);
+    return resolveAttackDetails(character, attackActionContent, weaponModel);
   }, [attackActionContent, character, effectiveSelectedAttackWeaponId, itemsIniciais]);
 
   /**
@@ -1050,7 +1050,7 @@ export default function CharacterSheetClient({
    *
    * O Console rolava só no log local (`addLogEntry`) — volátil, da
    * sessão da ficha, invisível pra todo mundo. Quem estava na mesa não
-   * via a pessoa rolar Balística; o rolador 3D do VTT, sim, porque
+   * via a pessoa rolar Pontaria; o rolador 3D do VTT, sim, porque
    * chama `registrarRolagemPericiaAction`. Agora o Console chama a
    * MESMA ação: um vocabulário só de rolagem no `table_logs`, com o
    * mesmo payload que o feed já sabe desenhar.
@@ -3756,8 +3756,8 @@ export default function CharacterSheetClient({
 
     let attackLogFields: Record<string, unknown> = {};
     if (temEfeitoAtaque) {
-      const rajada = efeitoDaRajada(perfilDaRajada(attackWeaponModel, attackWeaponInstance?.modoAtaqueEscolhido), disparos, contexto?.distanciaMetros);
-      const resolved = resolveAttackDetails(characterRef.current, actionContent, attackWeaponModel, attackWeaponInstance?.modoAtaqueEscolhido, { disparos, bonusPorDisparo: rajada.bonusPorDisparo });
+      const rajada = efeitoDaRajada(perfilDaRajada(attackWeaponModel), disparos, contexto?.distanciaMetros);
+      const resolved = resolveAttackDetails(characterRef.current, actionContent, attackWeaponModel, undefined, { disparos, bonusPorDisparo: rajada.bonusPorDisparo });
 
       let ammoConsumed = false;
       let ammoBefore: number | null = null;
@@ -4471,12 +4471,6 @@ export default function CharacterSheetClient({
       if (instancia?.equipadoDefensivo) handleUnequipDefensive(instanceId);
       else handleSetItemEstado(instanceId, "mochila");
     },
-    definirModoAtaque: (id, modo) => {
-      const instance = characterRef.current.inventario?.find(i => i.id === id);
-      if (!instance || !catalogoItens.get(instance.itemSlug)?.modosAtaque?.some(m => m.id === modo)) return;
-      const next = {...characterRef.current,inventario:characterRef.current.inventario?.map(i=>i.id===id?{...i,modoAtaqueEscolhido:modo}:i)};
-      characterRef.current=next;setCharacter(next);
-    },
     definirMit: handleSetMitAtual,
     definirMunicao: handleSetMunicaoAtual,
     definirPd: handleSetPdAtual,
@@ -4591,10 +4585,10 @@ export default function CharacterSheetClient({
       opcoes = attackWeaponCandidates.map(c => {
         const modelo = itemsIniciais.find(i => i.slug === c.itemSlug) ?? null;
         const instancia = character.inventario?.find(i => i.id === c.instanceId);
-        const resolucao = resolveAttackDetails(character, attackActionContent, modelo, instancia?.modoAtaqueEscolhido);
+        const resolucao = resolveAttackDetails(character, attackActionContent, modelo);
         const porDisparo = municaoPorDisparo(modelo);
         const municao = c.instanceId && modelo?.usesAmmunition ? checkAttackAmmoBlock(character, itemsIniciais, { weaponInstanceId: c.instanceId, quantidade: porDisparo }) : null;
-        const perfilRajada = perfilDaRajada(modelo, instancia?.modoAtaqueEscolhido);
+        const perfilRajada = perfilDaRajada(modelo);
         const municaoAtual = c.instanceId && modelo?.usesAmmunition ? municaoParaAtaque(character, itemsIniciais, c.instanceId) : null;
         return { id: c.instanceId ?? "__desarmado__", nome: c.nome, custo: acao?.custoLabel ?? "Custo indisponível", aviso: acao?.warning, alvo: "obrigatorio", pericia: resolucao.skill,
           fatos: [{ rotulo: "Dano-base", valor: resolucao.danoBase ?? "—" }, { rotulo: "Perícia", valor: regras?.pericias.find(p => p.id === resolucao.skill)?.nome ?? resolucao.skill ?? "—" }],
@@ -4611,7 +4605,7 @@ export default function CharacterSheetClient({
             max: perfilRajada.max, possiveis: disparosPossiveis(perfilRajada.max, municaoAtual, porDisparo), municao: municaoAtual, porDisparo,
             resolver: (disparos, distancia) => {
               const efeito = efeitoDaRajada(perfilRajada, disparos, distancia);
-              return { ...efeito, dano: resolveAttackDetails(character, attackActionContent, modelo, instancia?.modoAtaqueEscolhido, { disparos, bonusPorDisparo: efeito.bonusPorDisparo }).danoBase };
+              return { ...efeito, dano: resolveAttackDetails(character, attackActionContent, modelo, undefined, { disparos, bonusPorDisparo: efeito.bonusPorDisparo }).danoBase };
             },
           } : undefined,
           detalhe: "Confirmar já rola o ataque. Com alvo, o ataque segue no chat: o alvo defende, você escolhe a região pela margem e o narrador aplica o dano.",
@@ -4653,7 +4647,7 @@ export default function CharacterSheetClient({
         if (!attackActionContent || !getAttackWeaponCandidates(antes, itemsIniciais).some(c => (c.instanceId ?? "__desarmado__") === opcao.id)) throw new Error("Arma indisponível.");
         const weaponInst=antes.inventario?.find(i=>i.id===opcao.id);
         const arma=weaponInst ? catalogoItens.get(weaponInst.itemSlug) ?? null : null;
-        const range=r.dados.distanciaMetros != null ? weaponRangeAt(arma,r.dados.distanciaMetros,weaponInst?.modoAtaqueEscolhido) : null;
+        const range=r.dados.distanciaMetros != null ? weaponRangeAt(arma,r.dados.distanciaMetros) : null;
         if(range && !range.allowed) throw new Error(`Alvo fora do alcance (${range.maximum} m).`);
         const ctx = r.dados;
         const recibo = { pago: false };
@@ -4670,8 +4664,8 @@ export default function CharacterSheetClient({
           recibo,
           ...(rolagem === "ajustar" ? { antesDeRolar: pagar } : { forca: rolagem.forca }),
           penalidadeAlcance: range?.penalty ?? 0,
-          penalidadeRajada: efeitoDaRajada(perfilDaRajada(arma, weaponInst?.modoAtaqueEscolhido), disparos, r.dados.distanciaMetros).penalidade,
-          aDistancia: !!arma && !ataqueCorpoACorpo(arma, weaponInst?.modoAtaqueEscolhido),
+          penalidadeRajada: efeitoDaRajada(perfilDaRajada(arma), disparos, r.dados.distanciaMetros).penalidade,
+          aDistancia: !!arma && !ataqueCorpoACorpo(arma),
           nome: `${disparos > 1 ? `Rajada de ${disparos}` : "Atacar"} · ${opcao.nome}${ctx.alvoNome ? ` → ${ctx.alvoNome}` : ""}`,
           visibilidade: ctx.logVisibility,
           // Com alvo, a rolagem abre o ATAQUE CONTESTADO no chat: a

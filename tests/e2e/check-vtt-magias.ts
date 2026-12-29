@@ -132,7 +132,7 @@ async function main(): Promise<void> {
   };
   const NIVEIS = { cinetica: 2, cognitiva: 1, material: 1, biotica: 1, sinaptica: 1, ...(process.env.NIVEL === "2" ? { energetica: 2, biotica: 2, material: 2 } : {}), ...(doPainel ? { sinaptica: 2, cognitiva: 2 } : {}) };
   const facas = process.env.PARTES !== "" && nivel2 && (!process.env.PARTES || process.env.PARTES.includes("V")) ? [{ id: randomUUID(), itemSlug: "armas_facas_de_arremesso", itemNome: "Facas de Arremesso", categoria: "arma", quantidade: 4, estado: "empunhado" }] : [];
-  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { precisao: 3, reflexos: 3 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias, ...(nivel2 ? { inventario: [...armas.inventario!, ...facas, ...daMochila] } : {}) });
+  const corvoId = await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { pontaria: 3, reflexos: 3 }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias, ...(nivel2 ? { inventario: [...armas.inventario!, ...facas, ...daMochila] } : {}) });
   const pnId = await ficha("Sentinela", narrador.id, { token_moldura: { moldura: "duplo", cor: "neutra", brilho: false }, atributos: process.env.PARTES === "S" && !nivel2 ? { corpo: 3, mente: 3, animo: 3 } : { corpo: 1 }, pericias: { reflexos: 1, ...(process.env.PARTES === "S" && !nivel2 ? { vigor: 3, vontade: 3 } : {}) }, niveis_vertente: NIVEIS, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: magias.filter((m) => /telecinese/.test(m.spellSlug)), ...armas,
     ...(process.env.PARTES === "V" ? { inventario: [...(armas.inventario ?? []), { id: randomUUID(), itemSlug: "armaduras_e_escudos_colete_composto", itemNome: "Colete Composto", categoria: "armadura", quantidade: 1, estado: "equipado", equipadoDefensivo: true, equipamentoSlot: "armadura" }] } : {}) });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
@@ -658,8 +658,8 @@ async function main(): Promise<void> {
         registrar("R3 (acertou: a Blindagem gasta; errou: fica inteira)", fim !== null && (feito.acertou ? /Blindagem/.test(JSON.stringify(aplicado)) && (pd?.pd ?? 0) < 8 : pd?.pd === 8), JSON.stringify([feito.acertou, aplicado.resumoDefesa, pd?.pd]));
         await j.keyboard.press("Escape");
         await folego(); await valendo({ magia: "material_arsenal", escolha: 1, pd: 10, pdMax: 10 }); await abrirAlvo(j, "Vigia"); await foto("r4-arsenal", j);
-        registrar("R4 (a Lança do Arsenal aparece para arremessar)", await nomeNoCartao(j, "Lança, arremesso").waitFor().then(() => true, () => false), "");
-        await nomeNoCartao(j, "Lança, arremesso").click(); await rolar(j, t(j, "combate-atacar"));
+        registrar("R4 (a Lança do Arsenal aparece para arremessar)", await nomeNoCartao(j, "Lança").waitFor().then(() => true, () => false), "");
+        await nomeNoCartao(j, "Lança").click(); if (await t(j, "combate-modo-arremesso").count()) await t(j, "combate-modo-arremesso").click(); await rolar(j, t(j, "combate-atacar"));
         await esperarAte(async () => (await ultimo("attack_declared")).armaNome === "Lança", 10000);
         registrar("R5 (e o arremesso é um projétil)", (await ultimo("attack_declared")).projetil === true, String((await ultimo("attack_declared")).danoFormula));
       }

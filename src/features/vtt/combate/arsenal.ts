@@ -103,7 +103,7 @@ export interface Opcao {
   cabeA: (metros: number) => boolean;
   /** Só armas e Desarmado. */
   golpe?: Golpe;
-  /** A mesma arma do outro jeito: na mão ou arremessada. */
+  /** A mesma arma do outro jeito, na mão ou arremessada. Contra um alvo, só vem quando os dois alcançam. */
   outro?: Opcao;
   /** Magia que o combate conduz, com o nível de quem conjura na Vertente. */
   magia?: MagiaDoCombate & { naVertente: number };
@@ -187,8 +187,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
   };
 
   const ataques = getAttackWeaponCandidates(c, cat.items).filter((x) => { const i = x.instanceId && c.inventario?.find((y) => y.id === x.instanceId); return !i || pecasNaMao(caidas, i) > 0; }).map((x): Opcao => {
-    const modelo = cat.items.find((i) => i.slug === x.itemSlug) ?? null, modos = modelo?.modosAtaque ?? [];
-    const escolhido = c.inventario?.find((i) => i.id === x.instanceId)?.modoAtaqueEscolhido, principal = modos.find((m) => m.id === escolhido) ?? modos[0], segundo = modos.find((m) => m !== principal);
+    const modelo = cat.items.find((i) => i.slug === x.itemSlug) ?? null, [principal, segundo] = modelo?.modosAtaque ?? [];
     const emUso = (modo: string | undefined): Opcao => {
       const r = atacar ? resolveAttackDetails(c, atacar, modelo, modo) : null;
       const a = modelo?.alcance;
@@ -199,7 +198,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
       const flecha = !perto && modelo?.usesAmmunition && x.instanceId ? flechaDe(consumeAttackAmmo(c, [modelo], { weaponInstanceId: x.instanceId }).consumedFlechaSlug) : null;
       return {
         chave: `arma:${x.instanceId ?? "desarmado"}`, categoria: "atacar", opcaoId: x.instanceId ?? "__desarmado__",
-        nome: !modelo ? "Desarmado" : modo === principal?.id ? x.nome : `${x.nome}, ${modo === "arremesso" ? "arremesso" : "corpo a corpo"}`, pa: custoDoAtaque, mana: null,
+        nome: modelo ? x.nome : "Desarmado", pa: custoDoAtaque, mana: null,
         alcance: perto ? (a?.estendidoM && a.estendidoM > 1 ? `${a.estendidoM} m` : "Adjacente")
           : [a?.eficazM, a?.maxM].filter((n, i, l) => n != null && l.indexOf(n) === i).join("/") + (a?.eficazM ?? a?.maxM ? " m" : ""),
         teste: pericia(r?.skill ?? null), dano: flecha === "explosiva" ? DANO_DA_EXPLOSIVA : r?.danoBase ?? null,
@@ -218,7 +217,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
         },
       };
     };
-    return { ...emUso(principal?.id), ...(segundo ? { outro: { ...emUso(segundo.id), chave: `arma:${x.instanceId}:${segundo.id}` } } : {}) };
+    return { ...emUso(principal?.id), ...(segundo ? { outro: emUso(segundo.id) } : {}) };
   });
 
   const magias = cat.spells.filter((s) => s.status === "published" && isSpellLearned(c, s.slug)).map((s: SpellContent): Opcao => {
@@ -233,7 +232,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
         teste: m.teste ? `${m.teste}, CD ${cdDaVertente(nivel ?? 1)}` : null, dano: m.dano || m.golpe ? `${m.dano ?? m.golpe!.dado}+${nivel ?? 1}` : null, tipoDoDano: m.golpe?.tipo ?? m.tipoDoDano, municao: null, tipo: e.tipo_magia ? maiuscula(e.tipo_magia.toLowerCase()) : null,
         icone: { magia: s.slug, vertente: canonicalVertenteId(s.vertente) }, apoio: m.uso === "apoio", pessoal, corpoACorpo: m.alcance === 1, efeito: m.resumo ? textoDe(m.resumo, 0, { nivel: nivel ?? 1 }) : null,
         ...(m.ataque ? { golpe: {
-          armaInstanceId: null, atributo: "mente" as const, pericia: "precisao", corpoACorpo: false, temRajada: false, disparosMax: 1, municaoPorDisparo: 1, distancia: () => 0, danoSemCorpo: null, leve: false, subtipo: "energia",
+          armaInstanceId: null, atributo: "mente" as const, pericia: "pontaria", corpoACorpo: false, temRajada: false, disparosMax: 1, municaoPorDisparo: 1, distancia: () => 0, danoSemCorpo: null, leve: false, subtipo: "energia",
           rajada: () => SEM_EFEITO, dano: () => danoDaRajada(0, Math.max(1, nivel ?? 1)), elemental: { vertente: Math.max(1, nivel ?? 1) },
         } } : {}),
         // O nível mais alto que dá para empregar é o que chega mais longe.
@@ -344,17 +343,22 @@ function atalhosAutomaticos(a: Arsenal): Opcao[] {
   return grupos.flatMap((g, i) => g.slice(0, cota[i]));
 }
 
-/** Na mão e arremessada: contra um alvo valem as que alcançam. Sozinha, a outra responde pela arma na barra. */
-function jeitosDaArma(o: Opcao, metros: number): Opcao[] {
-  if (!o.outro?.cabeA(metros)) return [o];
-  return o.cabeA(metros) ? [o, o.outro] : [{ ...o.outro, chave: o.chave }];
+/** Na mão ou arremessada: contra um alvo, o jeito que alcança. Quando os dois alcançam, começa no corpo a corpo e o outro fica para escolher. */
+export function noAlcance({ outro, ...um }: Opcao, metros: number): Opcao {
+  const [a = um, b] = [um, ...(outro ? [outro] : [])].filter((x) => x.cabeA(metros)).sort((x, y) => Number(y.corpoACorpo) - Number(x.corpoACorpo));
+  return b ? { ...a, outro: b } : a;
+}
+/** A mesma opção no jeito escolhido no cartão. */
+export function noModo(o: Opcao, modo: string | null): Opcao {
+  const { outro, ...um } = o;
+  return modo && outro?.golpe?.modo === modo ? { ...outro, outro: um } : o;
 }
 /** O que a flecha especial soma ao dano. */
 export const extraDaFlecha = (g: Pick<Golpe, "flecha">): DadoExtra[] => { const x = g.flecha && DA_FLECHA[g.flecha]?.extra; return x ? [{ nome: x, sinal: 1, lados: 6, mod: 0, efeitoId: null }] : []; };
 /** Contra um alvo: o que alcança vem antes; ao lado, o corpo a corpo primeiro. */
 export function opcoesContra(a: Arsenal, metros: number): { opcao: Opcao; fora: boolean }[] {
   const perto = metros <= 1;
-  const todas = [...a.armas.flatMap((o) => jeitosDaArma(o, metros)), ...a.noLugarDoDisparo, a.desarmado, ...a.magias.filter((m) => (m.magia ? m.magia.uso === "alvo" : !m.pessoal && !m.apoio)), ...a.acessoRapido.filter((i) => !i.apoio && !i.magia?.escolhas)]
+  const todas = [...a.armas.map((o) => noAlcance(o, metros)), ...a.noLugarDoDisparo, a.desarmado, ...a.magias.filter((m) => (m.magia ? m.magia.uso === "alvo" : !m.pessoal && !m.apoio)), ...a.acessoRapido.filter((i) => !i.apoio && !i.magia?.escolhas)]
     .map((opcao, i) => ({ opcao, fora: !opcao.cabeA(metros), i, frente: opcao.categoria === "atacar" ? (perto === opcao.corpoACorpo || (opcao.corpoACorpo && opcao.cabeA(metros)) ? 0 : 1) : 2 }));
   return todas.sort((x, y) => Number(x.fora) - Number(y.fora) || x.frente - y.frente || x.i - y.i).map(({ opcao, fora }) => ({ opcao, fora }));
 }
@@ -370,25 +374,25 @@ export const esferasSuspensas = (efeitoId: string, quantas: number, vertente: nu
   chave: "esferas", categoria: "conjurar", opcaoId: ESFERAS, nome: "Esferas de Impacto", pa: 1, mana: null, alcance: "12 m", teste: `${quantas} ${quantas > 1 ? "suspensas" : "suspensa"}`, dano: `1d4+${vertente}`, municao: null, tipo: null,
   icone: { magia: ESFERAS, vertente: "cinetica" }, apoio: false, pessoal: false, corpoACorpo: false, efeito: null, cabeA: (d) => d <= 12,
   golpe: {
-    armaInstanceId: null, atributo: "corpo", pericia: "precisao", corpoACorpo: false, temRajada: quantas > 1, disparosMax: quantas, municaoPorDisparo: 1, distancia: () => 0, danoSemCorpo: null, leve: false,
+    armaInstanceId: null, atributo: "corpo", pericia: "pontaria", corpoACorpo: false, temRajada: quantas > 1, disparosMax: quantas, municaoPorDisparo: 1, distancia: () => 0, danoSemCorpo: null, leve: false,
     rajada: () => ({ penalidade: 0, dispensa: "Ignora cobertura parcial", regra: null, bonusPorDisparo: 0 }), dano: (n) => `${n}d4+${vertente}`, esferas: { efeitoId, vertente },
   },
 });
 
 /** A arma que o Arsenal pôs na mão; a Lança também se arremessa. */
-export function daMateria(e: Efeito | null, corpo: number, luta: number, precisao: number): Opcao[] {
+export function daMateria(e: Efeito | null, corpo: number, luta: number, pontaria: number): Opcao[] {
   const a = armaDoArsenal(e);
   if (!e || !a) return [];
   const uma = (arremesso: boolean): Opcao => {
-    const longe = arremesso ? a.arremesso! : null, max = longe?.max ?? a.metros, total = corpo + (arremesso ? precisao : luta);
+    const longe = arremesso ? a.arremesso! : null, max = longe?.max ?? a.metros, total = corpo + (arremesso ? pontaria : luta);
     return {
-      chave: `materia:${arremesso ? "arremesso" : "mao"}`, categoria: "atacar", opcaoId: `${ARSENAL}:${e.id}`, nome: arremesso ? `${a.nome}, arremesso` : a.nome, pa: 2, mana: null, alcance: longe ? `${longe.eficaz}/${longe.max} m` : a.metros > 1 ? `${a.metros} m` : "Adjacente",
-      teste: `${arremesso ? "Precisão" : "Luta"} ${total < 0 ? "–" : "+"}${Math.abs(total)}`, dano: maisNoDano(a.dado, corpo), municao: null, tipo: null, icone: { magia: ARSENAL, vertente: "material" }, apoio: false, pessoal: false, corpoACorpo: !arremesso, efeito: null, cabeA: (m) => m <= max,
+      chave: "materia", categoria: "atacar", opcaoId: `${ARSENAL}:${e.id}`, nome: a.nome, pa: 2, mana: null, alcance: longe ? `${longe.eficaz}/${longe.max} m` : a.metros > 1 ? `${a.metros} m` : "Adjacente",
+      teste: `${arremesso ? "Pontaria" : "Luta"} ${total < 0 ? "–" : "+"}${Math.abs(total)}`, dano: maisNoDano(a.dado, corpo), municao: null, tipo: null, icone: { magia: ARSENAL, vertente: "material" }, apoio: false, pessoal: false, corpoACorpo: !arremesso, efeito: null, cabeA: (m) => m <= max,
       golpe: {
-        armaInstanceId: null, atributo: "corpo", pericia: arremesso ? "precisao" : "luta", corpoACorpo: !arremesso, temRajada: false, disparosMax: 1, municaoPorDisparo: 1, danoSemCorpo: a.dado, leve: false, subtipo: arremesso ? "ARMAS BRANCAS" : null, tipoDano: a.subtipo,
+        armaInstanceId: null, modo: arremesso ? "arremesso" : "corpo_a_corpo", atributo: "corpo", pericia: arremesso ? "pontaria" : "luta", corpoACorpo: !arremesso, temRajada: false, disparosMax: 1, municaoPorDisparo: 1, danoSemCorpo: a.dado, leve: false, subtipo: arremesso ? "ARMAS BRANCAS" : null, tipoDano: a.subtipo,
         distancia: (m) => (longe && m > longe.eficaz ? -2 : 0), rajada: () => SEM_EFEITO, dano: () => maisNoDano(a.dado, corpo), materia: { efeitoId: e.id, arremesso },
       },
     };
   };
-  return [uma(false), ...(a.arremesso ? [uma(true)] : [])];
+  return [{ ...uma(false), ...(a.arremesso ? { outro: uma(true) } : {}) }];
 }

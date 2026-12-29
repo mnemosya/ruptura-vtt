@@ -303,8 +303,8 @@ export function criarRoteiroDasMagias() {
 
     for (const c of todas) {
       if (c.tipo !== "conjurar" || !COM_CENA.has(c.magia) || c.naAcao?.laplace) continue;
-      // A máquina obedece, mas ainda não se sabe em quem ela vai atirar.
-      if (c.magia === USURPACAO && c.naAcao && !c.quem && funcionou(c) && !c.desfeita && !c.cancelada) continue;
+      // A máquina obedece, mas ainda não se sabe em quem ela vai atirar, nem se vai.
+      if (c.magia === USURPACAO && c.naAcao && !c.quem && !c.trocou && funcionou(c) && !c.desfeita && !c.cancelada) continue;
       if (c.discreta) { caladas.add(c.id); continue; }
       const { id } = c, filhas = todas.filter((q) => q.grupo === id), vez = [c, ...filhas], ja = tocadas.get(id);
       const nada = c.cancelada || c.desfeita || faseDe(c) === "encerrada" || (c.magia === TROCA && filhas.some((q) => q.desfeita || q.cancelada || q.encerrada));

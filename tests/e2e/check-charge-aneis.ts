@@ -83,7 +83,7 @@ async function limpar() {
  */
 async function abrirRolador(page: Page): Promise<boolean> {
   await page.waitForSelector('[data-testid="console-window"]', { timeout: 30000 });
-  const pericia = page.locator('[data-testid="console-pericia-balistica"]');
+  const pericia = page.locator('[data-testid="console-pericia-pontaria"]');
   if (await pericia.count() > 0) await pericia.click();
   else await page.locator('[data-testid^="console-attr-"]').first().click();
   return await page.waitForSelector('[data-testid="charge-lancar"]', { timeout: 15000 })
@@ -102,7 +102,7 @@ async function main() {
     // rolagem nasce desabilitado, e o teste mediria a ausência da carga
     // em vez do recorte dos anéis.
     payload: personagemV12("PJ do charge", { atributos: { corpo: 3, mente: 2, animo: 3 },
-      pericias: { balistica: 2, reflexos: 1 } }),
+      pericias: { pontaria: 2, reflexos: 1 } }),
     campaign_id: campaignId, owner_id: dono.id,
   });
   criados.ch.push(characterId);

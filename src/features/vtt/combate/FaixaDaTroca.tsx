@@ -14,7 +14,7 @@ import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 import {
   type AlvoDaTroca, type DefesaFeita, type Lutador, type OpcaoDeDefesa, type Parcela, type TipoDeDefesa, type Troca,
-  COBERTURA_TOTAL, SEM_DEFESA, cdDoAtaqueValida, nomeDaDefesa, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, semDefesaPossivel, somar,
+  COBERTURA_TOTAL, SEM_DEFESA, cdDoAtaqueValida, nomeDaDefesa, ajustesDaDefesa, dadosDosExtras, desfecho, emComum, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, semDefesaPossivel, somar,
 } from "./troca";
 import { type Grau, NOMES_DA_COBERTURA, ajusteDaCobertura } from "./cobertura";
 import { type LadoDoCorpo, ROTULO_DO_FERIMENTO, nomeSemSentidos } from "./estado";
@@ -159,10 +159,10 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     if (r.cobertura === 3) return { margem: null, acertou: false, bloqueou: false, regioes: [], defesa: { tipo: null, nome: COBERTURA_TOTAL, dado: null, parcelas: [], total: null, reacao: false, por: null } };
     if (!x.proposta || !op) {
       const parcelas = ajusteDaCobertura(grauDe(x), 0, daCobertura(x).ignoraParcial);
-      return { ...desfecho(t.total, null, false, { cd: cdDe(x) + somar(parcelas), podeErrar: x.podeErrar }), defesa: { tipo: null, nome: SEM_DEFESA, dado: null, parcelas, total: null, reacao: false, por: null } };
+      return { ...desfecho(x.total, null, false, { cd: cdDe(x) + somar(parcelas), podeErrar: x.podeErrar }), defesa: { tipo: null, nome: SEM_DEFESA, dado: null, parcelas, total: null, reacao: false, por: null } };
     }
     const parcelas = [...op.parcelas, ...ajustesDaDefesa({ ...r, ...daCobertura(x) })], total = x.proposta.dado + somar(parcelas);
-    return { ...desfecho(t.total, { tipo: op.tipo, total }), defesa: { tipo: op.tipo, nome: nomeDaDefesa(op), dado: x.proposta.dado, parcelas, total, reacao: r.reacao, por: null } };
+    return { ...desfecho(x.total, { tipo: op.tipo, total }), defesa: { tipo: op.tipo, nome: nomeDaDefesa(op), dado: x.proposta.dado, parcelas, total, reacao: r.reacao, por: null } };
   };
   const lida = ler(a), l: Leitura = semDefesaPossivel(lida.defesa?.nome) ? { ...lida, margem: null } : lida, vence = l.margem === null ? null : !l.bloqueou && l.margem >= 0;
   const inconsciente = (x: Lutador) => !!tokens.get(x.tokenId)?.condicoes?.includes("inconsciente");
@@ -204,13 +204,13 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     </div>
   );
   const linhaDoAjuste = linhaDeAjuste(grauDe(a), ajuste, setCobertura, setAjuste);
-  const minimo = (o: OpcaoDeDefesa, usa: boolean, mais = 0) => {
-    const n = minimoNoDado(t.total, o.tipo, o.bonus + mais, usa);
+  const minimo = (x: AlvoDaTroca, o: OpcaoDeDefesa, usa: boolean, mais = 0) => {
+    const n = minimoNoDado(x.total, o.tipo, o.bonus + mais, usa);
     return n === null ? "" : n >= 10 ? "10" : `${n}+`;
   };
   const maoDaDefesa = (tokenId: string) => ({ tokenId, dados: [{ lados: 10, cor: COR_DO_DADO.defesa }] });
   const doAliado = (x: AlvoDaTroca) => tela.opcoes(x)?.aliados.map((q) => {
-    const min = minimo(q.opcoes[0], true);
+    const min = minimo(x, q.opcoes[0], true);
     return (
       <BotaoDeRolar key={q.tokenId} className="u opc t pj" disabled={tela.ocupada} mao={maoDaDefesa(q.tokenId)} data-testid="troca-proteger"
         onRolar={(f) => void tela.defender(t, [{ alvo: x, resposta: { defesa: "bloquear", reacao: true, ajuste: 0, porTokenId: q.tokenId } }], f)}>
@@ -229,7 +229,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
           {!total && chaveDaReacao(x.alvo, usa, () => setReacao((v) => !v), x.duas ? 2 : 1)}
           {total && <Vao />}
           {!total && opcoesDe(x).map((o) => {
-            const Icone = ICONE[o.tipo], min = minimo(o, usa, ajuste + somaDaCobertura(x));
+            const Icone = ICONE[o.tipo], min = minimo(x, o, usa, ajuste + somaDaCobertura(x));
             return (
               <BotaoDeRolar key={o.tipo} className="u opc t" disabled={tela.ocupada} mao={maoDaDefesa(x.alvo.tokenId)} onRolar={(f) => responder(o.tipo, f)} data-testid={`troca-${o.tipo}`}>
                 <Icone size={19} strokeWidth={1.7} />{nomeDaDefesa(o)}<em>{min}</em><small>{min ? "no dado" : "Não alcança"}</small>
@@ -338,9 +338,11 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       <button type="button" className="u bt" style={BAIXO} onClick={() => setRespondendo(true)} data-testid="troca-responder">Responder por {quem}</button>{recusa && botaoRecusar(true)}</div>
   );
   // Lado a lado, o preço é o mesmo: aparece uma vez, no último.
+  /** Uma Rajada dividida pode ter um total por alvo: "8 / 7". */
+  const totais = (mais = 0) => [...new Set(t.alvos.map((x) => x.total + mais))].join(" / ");
   const comSobrecarga = <>
     {trocaODado && <button type="button" className="u opc so sbl" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, true, 0)} data-testid="troca-sobrecarga">
-      <i className="lo1" />Usar o Dado de Sobrecarga<b className="pas">{t.total}<ArrowRight size={11} strokeWidth={3} aria-hidden="true" />{t.total - t.dado + t.sobrecarga!.dado}</b><PrecoDaSobrecarga ficha={ficha} />
+      <i className="lo1" />Usar o Dado de Sobrecarga<b className="pas">{totais()}<ArrowRight size={11} strokeWidth={3} aria-hidden="true" />{totais(t.sobrecarga!.dado - t.dado)}</b><PrecoDaSobrecarga ficha={ficha} />
     </button>}
   </>;
   let baixo: ReactNode = null, espera = false;
@@ -363,7 +365,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   } else if (fase === "sobrecarga") {
     baixo = (
       <div className="inf">
-        <button type="button" className="u opc" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, false, 0)} data-testid="troca-ficar">Ficar com {t.total}</button>
+        <button type="button" className="u opc" disabled={tela.ocupada} onClick={() => void tela.sobrecarga(t, false, 0)} data-testid="troca-ficar">Ficar com {totais()}</button>
         {comSobrecarga}
       </div>
     );
@@ -423,7 +425,9 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     };
   };
 
-  const linhaDeAlvo = (x: AlvoDaTroca) => {
+  // Se a distância mudou a conta de alguém, o total sai do lado de quem ataca e vai para a linha de cada um.
+  const contas = emComum(t.alvos.map((x) => x.parcelas)), separados = contas.proprias.some((l) => l.length > 0);
+  const linhaDeAlvo = (x: AlvoDaTroca, i: number) => {
     const y = ler(x), quem = y.defesa?.por ?? x.alvo, defesas = defesasDe(x), semDefesa = contraCd(x, y);
     const decidir = fase === "defesa" && x.fase === "defesa" && !automatica(x) && (tela.meu(x.alvo) || (narrador && respondendo)) && !sozinho(x);
     const usa = temReacao(x), golpe = fase === "regiao" && x.fase === "regiao" && decide && !corrige && !x.bloqueou && !x.naCobertura;
@@ -432,7 +436,8 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     return (
       <div key={x.workflowId} className="mrw" style={corDe(x.alvo)}>
         <Rosto l={x.alvo} tokens={tokens} />
-        <span className="nmx"><b>{x.alvo.nome}</b>
+        {separados && <span className="t2" aria-label={`Ataque ${x.total}`} data-testid="troca-total-do-alvo">{x.total}</span>}
+        <span className="nmx"><b>{x.alvo.nome}{contas.proprias[i].map((q) => <i key={q.nome}>{q.nome} {sinal(q.valor)}</i>)}</b>
           {defesas ? (
             <span className="lsb">
               <button type="button" className="u sw2 swr" aria-pressed={defesas.reacao} disabled={defesas.semReacao || tela.ocupada} onClick={defesas.trocar}><i />Reação</button>
@@ -450,7 +455,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
         {y.defesa && !defesas && !golpe && <span className={y.acertou ? "vv" : "vv ok"}>{saiu}</span>}
         {y.defesa && !defesas && !golpe && (dano !== null || (!y.acertou && !y.bloqueou)) && <span className="d2">{dano ? `–${dano}` : "0"}<small>dano{dano && x.partes.length ? ` ${lista(x.partes.map((p) => p.tipo))}` : ""}</small></span>}
         {decidir && opcoesDe(x).map((o) => (
-          <BotaoDeRolar key={o.tipo} className="u opc" disabled={tela.ocupada} mao={maoDaDefesa(x.alvo.tokenId)} onRolar={(f) => void tela.defender(t, [{ alvo: x, resposta: { defesa: o.tipo, reacao: usa, ajuste: 0 } }], f)}>{nomeDaDefesa(o)}<em>{minimo(o, usa, somaDaCobertura(x))}</em></BotaoDeRolar>
+          <BotaoDeRolar key={o.tipo} className="u opc" disabled={tela.ocupada} mao={maoDaDefesa(x.alvo.tokenId)} onRolar={(f) => void tela.defender(t, [{ alvo: x, resposta: { defesa: o.tipo, reacao: usa, ajuste: 0 } }], f)}>{nomeDaDefesa(o)}<em>{minimo(x, o, usa, somaDaCobertura(x))}</em></BotaoDeRolar>
         ))}
         {decidir && <button type="button" className="u opc" disabled={tela.ocupada} onClick={() => void tela.defender(t, [{ alvo: x, resposta: { defesa: null, reacao: false, ajuste: 0 } }], 0)}>Nada</button>}
       </div>
@@ -466,7 +471,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       {espera && !magicas && !onFechar && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
       <div className="jb"><div className="ji">
         <div className={varios ? "duo vs tc" : "duo"}>
-          <Lado l={t.atacante} sub={t.arma.replace(/\s*\([^()]*\)$/, "")} resto={disparos > 1 ? ` · ${disparos} disparos` : undefined} dado={t.dado} sobrecarga={t.sobrecarga?.estado === "usada"} parcelas={t.parcelas} total={String(t.total)} forte={varios || vence !== false} tokens={tokens} />
+          <Lado l={t.atacante} sub={t.arma.replace(/\s*\([^()]*\)$/, "")} resto={disparos > 1 ? ` · ${disparos} disparos` : undefined} dado={t.dado} sobrecarga={t.sobrecarga?.estado === "usada"} parcelas={contas.comuns} total={separados ? "" : String(t.total)} forte={varios || vence !== false} tokens={tokens} />
           {varios ? <div className="mts">{t.alvos.map(linhaDeAlvo)}</div> : (
             <>
               <div className="cen" style={estiloVar({ "--ac": margem?.cor ?? "#54758a" })}>{margem ? <><b>{margem.n}</b><span>{margem.nome}</span></> : <Swords size={26} strokeWidth={1.6} aria-hidden="true" />}</div>

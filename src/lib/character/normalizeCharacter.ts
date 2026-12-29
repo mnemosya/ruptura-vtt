@@ -1,6 +1,7 @@
 import { characterDerivedFormulas, computeDerivedStats } from "./derived";
 import { estiloTokenDe } from "../vtt/estiloToken";
 import { normalizeItemTechnicalState } from "./inventory";
+import { periciaAtual, trocaDaFicha, trocarNaProgressao, trocarNoBriefing, trocarPericias } from "./periciasRenomeadas";
 import type {
   ActiveCondition,
   Character,
@@ -51,7 +52,7 @@ export function normalizeCharacter(character: unknown, derived?: DerivedStats): 
   const raw = isPlainObject(character) ? character : {};
   // Maquinista foi substituído por Roboticista no livro v1.2. Personagens
   // antigos conservam seu Ranking, mas passam a usar a subclasse vigente.
-  const progressao = isPlainObject(raw.progressao) && raw.progressao.classe_id === "tecnico" && raw.progressao.subclasse_id === "maquinista"
+  const progressaoSalva = isPlainObject(raw.progressao) && raw.progressao.classe_id === "tecnico" && raw.progressao.subclasse_id === "maquinista"
     ? { ...raw.progressao, subclasse_id: "roboticista" }
     : raw.progressao;
 
@@ -64,11 +65,16 @@ export function normalizeCharacter(character: unknown, derived?: DerivedStats): 
     animo: typeof atributosRaw.animo === "number" ? atributosRaw.animo : 1,
   };
 
-  const pericias: Record<string, number> = isPlainObject(raw.pericias)
-    ? { ...(raw.pericias as Record<string, number>) }
-    : {};
+  // Balística e Precisão viraram Pontaria (o maior valor) e Finesse (o menor).
+  const periciasSalvas = isPlainObject(raw.pericias) ? (raw.pericias as Record<string, number>) : {};
+  const troca = trocaDaFicha(periciasSalvas);
+  const pericias = trocarPericias(periciasSalvas, troca);
+  const progressao = trocarNaProgressao(progressaoSalva, troca);
+  const briefing = isPlainObject(raw.briefing_campo_ativo) && typeof raw.briefing_campo_ativo.periciaId === "string"
+    ? { ...raw.briefing_campo_ativo, periciaId: periciaAtual(raw.briefing_campo_ativo.periciaId) }
+    : null;
 
-  const metadadosRaw = isPlainObject(raw.metadados) ? raw.metadados : {};
+  const metadadosRaw = isPlainObject(raw.metadados) ? trocarNoBriefing(raw.metadados) : {};
   const metadados: CharacterMetadata = {
     ...metadadosRaw,
     schema_version: typeof metadadosRaw.schema_version === "number" ? metadadosRaw.schema_version : 1,
@@ -243,6 +249,7 @@ export function normalizeCharacter(character: unknown, derived?: DerivedStats): 
   return {
     ...raw,
     progressao,
+    ...(briefing ? { briefing_campo_ativo: briefing } : {}),
     nome,
     atributos,
     pericias,

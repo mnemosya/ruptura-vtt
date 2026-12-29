@@ -65,7 +65,9 @@ export interface Efeito {
 }
 
 export type RespostaAoSusto = "fugir" | "confrontar" | "ignorar";
-export interface Susto { rodada: number; rumo: number; resposta: RespostaAoSusto | null }
+export interface Susto { rodada: number; rumo: number; resposta: RespostaAoSusto | null; /** Só depois de responder: o que o Desfazer precisa saber. */ volta?: VoltaDoSusto }
+/** De onde a pessoa fugiu, o teste que ela abriu, se a resposta abriu o turno e quantos PA ela tinha gasto logo depois. */
+export interface VoltaDoSusto { c?: PontoAxial; teste?: string; abriu: boolean; gasto: number }
 /** `giro`: para onde a pessoa marcada olhava, em graus na tela. */
 export interface Marca { c: PontoAxial; token: string | null; giro: number }
 export function marcadorDeJson(v: unknown): Marca | null {
@@ -101,6 +103,14 @@ export function nomeDoEfeito(e: Efeito): string {
   if (e.magia === "biotica_peconha" && e.arma) return `Toxina em ${e.arma.nome}`;
   if (e.magia === "arma_sintonia" && e.arma) return `Sintonia com ${e.arma.nome}`;
   return `${m?.nome ?? "Magia"}${e.esferas !== null ? ` ${e.esferas}` : op ? ` ${op.toLowerCase()}` : ""}${e.arma ? ` em ${e.arma.nome}` : ""}`;
+}
+/** Os sinais sobre o token. As duas lâminas de um par, sintonizadas com a mesma pessoa, são um sinal só, e a Sintonia diz só o nome. */
+export function sinaisDosEfeitos(nele: readonly Efeito[], rodada: number): { id: string; magia: string; dica: string }[] {
+  const par = (a: Efeito, b: Efeito) => a.magia === "arma_sintonia" && b.magia === a.magia && a.de === b.de && a.em === b.em && a.arma?.nome === b.arma?.nome;
+  return nele.filter((e, i) => !nele.some((o, k) => k < i && par(o, e))).map((e) => ({
+    id: e.id, magia: e.magia,
+    dica: e.magia === "arma_sintonia" ? nomeDoEfeito(e).replace(/\s*\([^)]*\)$/, "") : [nomeDoEfeito(e), duracaoDe(e, rodada)].filter(Boolean).join(" · "),
+  }));
 }
 
 export const SEM_SUSTENTO = "Sem sustentação arcana";
@@ -215,7 +225,9 @@ export function dispositivosDeJson(v: unknown): Dispositivo[] {
 }
 function doSusto(v: unknown): { susto?: Susto } {
   const s = obj(v), rodada = num(s?.rodada), rumo = num(s?.rumo);
-  return s && rodada !== null && rumo !== null ? { susto: { rodada, rumo, resposta: s.resposta === "fugir" || s.resposta === "confrontar" || s.resposta === "ignorar" ? s.resposta : null } } : {};
+  if (!s || rodada === null || rumo === null) return {};
+  const resposta = s.resposta === "fugir" || s.resposta === "confrontar" || s.resposta === "ignorar" ? s.resposta : null, m = resposta ? obj(s.volta) : null, c = ponto(m?.c), teste = txt(m?.teste);
+  return { susto: { rodada, rumo, resposta, ...(m ? { volta: { ...(c ? { c } : {}), ...(teste ? { teste } : {}), abriu: m.abriu === true, gasto: num(m.gasto) ?? 0 } } : {}) } };
 }
 function daDivida(v: unknown): { deve?: { rodada: number; dado: string } } {
   const d = obj(v), rodada = num(d?.rodada), dado = txt(d?.dado);

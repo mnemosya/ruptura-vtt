@@ -90,7 +90,7 @@ function ataquesDaFicha(api: AcoesApi, nomePericia: (id: string) => string): Ata
     const modo = modelo.modosAtaque?.[0];
     const subtipo = (modelo.subtipo ?? "").toLowerCase();
     const corpo = subtipo.includes("corpo") || subtipo.includes("branca");
-    const pericia = modo?.pericia_teste ?? modelo.periciaAtaque ?? (corpo ? "luta" : subtipo.includes("fogo") ? "balistica" : "precisao");
+    const pericia = modo?.pericia_teste ?? modelo.periciaAtaque ?? (corpo ? "luta" : "pontaria");
     out.push({
       instanceId: inst.id,
       nome: inst.itemNome || modelo.nome,

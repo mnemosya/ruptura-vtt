@@ -97,7 +97,7 @@ async function main() {
   const montagem = MONTAGEM[SO];
   if (!montagem) throw new Error(`Parte desconhecida: ${SO}. Há: ${Object.keys(MONTAGEM).join(", ")}`);
   const corvoId = await ficha("Corvo", jogador.id, {
-    atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, precisao: SO === "chamada" ? 12 : 3, luta: 3 }, recursos_atuais: { pv: 60 },
+    atributos: { corpo: 3, mente: 3 }, pericias: { pontaria: SO === "chamada" ? 12 : 3, luta: 3 }, recursos_atuais: { pv: 60 },
     inventario: montagem.armas.map(([slug, nome, mais]) => item(slug, nome, "empunhado", mais)),
   });
   await certo(admin.from("character_controllers").insert({ character_id: corvoId, campaign_id: campaignId, user_id: jogador.id }));

@@ -134,6 +134,15 @@ export function pararNaParede(de: PontoAxial, para: PontoAxial, max: number, seg
   return { ponto: deMetros({ x: a.x + u.x * metros, y: a.y + u.y * metros }), metros: bateu ? Math.floor(metros) : Math.round(metros) };
 }
 
+const abertura = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+
+/** Onde a fuga termina nesta direção: o Andar inteiro, para longe da sombra. `null` = não dá para completar. */
+export function pontoDaFuga(de: PontoAxial, direcao: number, rumo: number, metros: number, segmentos: readonly Segmento[]): PontoAxial | null {
+  if (metros < 1 || abertura(direcao, rumo) <= 90) return null;
+  const a = emMetros(de), r = (direcao * Math.PI) / 180, fim = pararNaParede(de, deMetros({ x: a.x + Math.cos(r) * metros, y: a.y + Math.sin(r) * metros }), metros, segmentos);
+  return fim.metros >= metros ? fim.ponto : null;
+}
+
 /** Onde a granada cai com 0, 1, 2 e 3 m de desvio nesta direção, e quem cada queda pega. A parede segura o desvio e a explosão. */
 export function quedasDoArremesso(m: MagiaDoCombate, mira: PontoAxial, direcao: number, corpos: readonly { id: string; c: PontoAxial }[], segmentos: readonly Segmento[], doAr: readonly Segmento[]): { lugar: Lugar; atingidos: string[] }[] {
   return [0, 1, 2, 3].map((desvio) => {

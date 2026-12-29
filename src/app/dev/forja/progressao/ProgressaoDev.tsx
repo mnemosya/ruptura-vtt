@@ -7,7 +7,7 @@ import { ProgressaoFluxo } from "@/features/forja/progressao/ProgressaoFluxo";
 import { oxanium } from "@/styles/oxanium";
 
 /** Os níveis de perícia da prancheta de Perícias. */
-const PERICIAS_BASE = { arcanismo: 2, balistica: 1, intimidacao: 2, luta: 3, mobilidade: 1, percepcao: 1, precisao: 1, reflexos: 3, vigor: 1 };
+const PERICIAS_BASE = { arcanismo: 2, finesse: 1, intimidacao: 2, luta: 3, mobilidade: 1, percepcao: 1, pontaria: 1, reflexos: 3, vigor: 1 };
 
 const CASOS: Record<string, { partida: PartidaProgressaoV12; alvo: RankingV12 }> = {
   // Primeira vez no E: escolhe a subclasse.

@@ -99,7 +99,7 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     set("maos", integer(declared("Mãos")));
     const sections = Array.isArray(notion.secao) ? notion.secao as string[] : [];
     const family = sections.map(key).find(v => /^(armas brancas|armas de disparo|armas de fogo|armas de energia)$/.test(v));
-    const skills: Record<string,string> = { "armas brancas": "luta", "armas de disparo": "precisao", "armas de fogo": "balistica", "armas de energia": "balistica" };
+    const skills: Record<string,string> = { "armas brancas": "luta", "armas de disparo": "pontaria", "armas de fogo": "pontaria", "armas de energia": "pontaria" };
     if (family) set("pericia_teste", skills[family]);
     const size = sections.map(key).find(v => /armas (leves|medias|pesadas)/.test(v));
     if (size) set("slots_runa_max", size.includes("leves") ? 1 : size.includes("medias") ? 2 : 3);
@@ -111,7 +111,7 @@ export function normalizeMarketTechnicalFields(raw: Raw): { raw: Raw; warnings: 
     const included=/\((\d+\s+(?:flechas simples|virotes)) inclus[oa]s?\)/i.exec(description)?.[1];
     if (included) set("inclui_na_compra", included);
     const modes = typeof fields.dano === "string" ? fields.dano.split(";").map(part => /Corpo\s*\+\s*(\d+d\d+)\s+perfurante\s*\((arremesso|corpo a corpo)\)/i.exec(part)) : [];
-    if (modes.length === 2 && modes.every(Boolean)) set("modos_ataque", modes.map(m => ({ id: m![2] === "arremesso" ? "arremesso" : "corpo_a_corpo", dado_dano: m![1], tipo_dano: "fisico", subtipo_dano: "perfurante", soma_atributo: "corpo", pericia_teste: m![2] === "arremesso" ? "precisao" : "luta" })));
+    if (modes.length === 2 && modes.every(Boolean)) set("modos_ataque", modes.map(m => ({ id: m![2] === "arremesso" ? "arremesso" : "corpo_a_corpo", dado_dano: m![1], tipo_dano: "fisico", subtipo_dano: "perfurante", soma_atributo: "corpo", pericia_teste: m![2] === "arremesso" ? "pontaria" : "luta" })));
     const ammo = declared("Munição") ?? declared("Cargas");
     const capacity = integer(fields.municao ?? fields.cargas) ?? (ammo ? Number(/^(\d+)/.exec(ammo)?.[1]) : undefined);
     const text = key(ammo ?? "");

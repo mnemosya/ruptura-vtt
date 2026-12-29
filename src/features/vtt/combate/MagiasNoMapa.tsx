@@ -11,7 +11,7 @@ import { usePresos } from "./animacao/ateOImpacto";
 import type { Arsenal, Opcao } from "./arsenal";
 import { ARPAO_NO_PONTO, CARGA_REMOTA, ESCONDIDA, MINA, VERTENTE_DO_ARSENAL, ehInstalado } from "./arsenalNoMapa";
 import { type Bolso, Linha, Moldura, conta } from "./CartaoDeAcao";
-import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, aVista, contorno, duracaoDe, ehBarreira, lugarAgora, noMapa, nomeDoEfeito } from "./efeitos";
+import { type Dispositivo, type Efeito, type Lugar, type TipoDeDispositivo, aVista, contorno, duracaoDe, ehBarreira, lugarAgora, noMapa, sinaisDosEfeitos } from "./efeitos";
 import { segmentos } from "./Colapso";
 import type { Queda } from "./estado";
 import { IconeDaCondicao, IconeDaMagia, IconeDaOpcao } from "./icones";
@@ -99,7 +99,7 @@ export function MagiasNoMapa({ efeitos, desenhadas, dispositivos, donoDe, ve, na
           {queda && (!presos.has(id) || caidos.current.has(id)) && <span className="tcl" data-corpo-de={id} style={{ left: q.x, top: q.y + r + 11 }}>{segmentos(queda).map((c, i) => <i key={i} className={c || undefined} />)}</span>}
           <span className="efs" data-corpo-de={id} style={{ left: q.x, top: q.y - r - 13 }}>
             {sinais.map((s) => <span key={s.chave} className="ef">{s.icone}<span className="bal">{s.nome}</span></span>)}
-            {nele.map((e) => <span key={e.id} className="ef"><IconeDaMagia magia={e.magia} tam={12} traco={2} /><span className="bal">{[nomeDoEfeito(e), duracaoDe(e, rodada)].filter(Boolean).join(" · ")}</span></span>)}
+            {sinaisDosEfeitos(nele, rodada).map((s) => <span key={s.id} className="ef"><IconeDaMagia magia={s.magia} tam={12} traco={2} /><span className="bal">{s.dica}</span></span>)}
           </span>
           </span>
         );

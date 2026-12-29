@@ -9,7 +9,7 @@ import { ArteJanela, JanelaFicha } from "./JanelaFicha";
 type Regra = ConsoleApi["condicoesDisponiveis"][number];
 
 const TIPO_DANO: Record<string, string> = { igneo: "Ígneo", fisico: "Físico", toxico: "Tóxico", eletrico: "Elétrico", criogenico: "Criogênico", psiquico: "Psíquico", arcano: "Arcano" };
-const ALVO_TAG: Record<string, string> = { luta: "Luta", mobilidade: "Mobilidade", reflexos: "Reflexos", vigor: "Vigor", percepcao: "Percepção", precisao: "Precisão" };
+const ALVO_TAG: Record<string, string> = { luta: "Luta", mobilidade: "Mobilidade", reflexos: "Reflexos", vigor: "Vigor", percepcao: "Percepção", pontaria: "Pontaria", finesse: "Finesse" };
 const lista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : xs[0] ?? "");
 const maiuscula = (t: string) => t.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 

@@ -1501,6 +1501,8 @@ export function projetarFeed(logsCronologicos: readonly TableLogEntry[]): Cartao
       cancelados.add(txt(entry.payload as P, "workflowId") ?? "");
       continue;
     }
+    // Desfeito o Substituir, o ataque da máquina volta a valer.
+    if (entry.type === "attack_declared" && (entry.payload as P).reabriu === true) cancelados.delete(txt(entry.payload as P, "workflowId") ?? "");
     /* A troca pelo Dado de Sobrecarga não vira card: muda o da rolagem. */
     if (entry.type === "sobrecarga_troca") {
       const t = entry.payload as P;

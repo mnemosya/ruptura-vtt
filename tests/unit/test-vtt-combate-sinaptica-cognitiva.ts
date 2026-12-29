@@ -21,7 +21,7 @@ const chaves = (efeitos: Efeito[], pericia: string | null, id = "a") => chavesDo
 
 // ── Ruído
 const ruido = ef(RUIDO, { lugar: { forma: "circulo", c: { q: 0, r: 0 }, tam: 5 } });
-igual("Ruído aparece em Percepção e em Lógica, e em mais nada", ["percepcao", "logica", "furtividade", "precisao", null].map((p) => chaves([ruido], p)), [["ruido"], ["ruido"], [], [], []]);
+igual("Ruído aparece em Percepção e em Lógica, e em mais nada", ["percepcao", "logica", "furtividade", "pontaria", null].map((p) => chaves([ruido], p)), [["ruido"], ["ruido"], [], [], []]);
 igual("sem Ruído na cena, nada aparece", chaves([], "percepcao"), []);
 const doRuido = chavesDoTeste([ruido], "a", { pericia: "percepcao", rodada: 1, nomeDe: (x) => x });
 igual("ligada tira 2; desligada não muda nada", [parcelasDasChaves(doRuido, ["ruido"]), parcelasDasChaves(doRuido, [])], [[{ nome: "Ruído", valor: -2 }], []]);

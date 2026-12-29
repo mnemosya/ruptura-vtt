@@ -43,7 +43,7 @@ const nivel = (vertente: string, n: number) => ({ tipo: "magias_nivel_vertente",
 function payload(nome: string, niveis: Record<string, number>, pendentes: unknown[]) {
   const p = personagemV12(nome) as unknown as { magia: object; magias_aprendidas: unknown[]; niveis_vertente: object; pericias: Record<string, number> };
   p.niveis_vertente = niveis;
-  p.pericias = { ...p.pericias, precisao: 1 }; // Condensação pede 2: fica apagada; as outras sete de Energética 1 cabem
+  p.pericias = { ...p.pericias, pontaria: 1 }; // Condensação pede 2: fica apagada; as outras sete de Energética 1 cabem
   p.magia = { ...p.magia, vertente_primaria: "energetica", niveis_vertente: niveis, magias_aprendidas: [], escolhas_pendentes: pendentes };
   p.magias_aprendidas = [];
   return p;
@@ -99,11 +99,11 @@ async function main() {
       const secoes = await p.locator(".cm-secao .hx-display").allInnerTexts();
       registrar("3 (o catálogo abre na Vertente e no nível certos)", secoes.length === 1 && /energética · nível 1/i.test(secoes[0]) && /^0 de 3$/i.test(await conta(p)), secoes);
       const exige = await p.locator(".mp-exige").allInnerTexts();
-      registrar("4 (sem o pré-requisito, o card diz o que falta)", exige.length === 1 && /^exige precisão 2$/i.test(exige[0]), exige);
+      registrar("4 (sem o pré-requisito, o card diz o que falta)", exige.length === 1 && /^exige pontaria 2$/i.test(exige[0]), exige);
       const bloqueada = async () => {
         await p.locator(".cm-carta[data-sem]", { hasText: /condensação/i }).click();
         const b = p.locator(".cm-aprender");
-        return (await b.isDisabled()) && /^exige precisão 2$/i.test((await b.innerText()).trim());
+        return (await b.isDisabled()) && /^exige pontaria 2$/i.test((await b.innerText()).trim());
       };
       registrar("4b (e não deixa aprender)", await bloqueada());
       await foto(p, "2b-bloqueada");

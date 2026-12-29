@@ -117,7 +117,7 @@ export const nomeDoCodigo = formatAccessCode;
 export const rolarCodigo = rollAccessCode;
 export const rolarPosicao = (faces: number) => rollAccessCode([faces])[0];
 export const requisitos = (mecanica: boolean) => mecanica
-  ? { kit: "Kit de Lockpicking", kitSlug: "kit_lock_picking", pericia: "Precisão", periciaSlug: "precisao" }
+  ? { kit: "Kit de Lockpicking", kitSlug: "kit_lock_picking", pericia: "Finesse", periciaSlug: "finesse" }
   : { kit: "Kit de Intrusão Digital", kitSlug: "kit_intrusao_digital", pericia: "Tecnomagia", periciaSlug: "tecnomagia" };
 export const tentativasPorAcao = (nivel: number, auxilios: number) =>
   accessAttemptsPerAction(nivel, Math.max(0, Math.min(AUXILIOS_MAX, Math.trunc(auxilios) || 0)));

@@ -65,7 +65,7 @@ export interface LinhaVisibilidade {
 }
 
 /** Perícias cujo teste já é disparo ou magia direcional (arma de fogo; arremesso e mira). */
-const PERICIAS_DE_DISPARO: readonly string[] = ["balistica", "precisao"];
+const PERICIAS_DE_DISPARO: readonly string[] = ["pontaria"];
 
 /**
  * O que a visibilidade do token sugere para ESTE teste. Só os que a regra

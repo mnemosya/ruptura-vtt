@@ -92,7 +92,7 @@ vanguarda = classe(
     criacao(
         perfis_pericias((8, 5, 1), (5, 4, 2), (4, 2, 3)),
         ["intimidacao", "luta", "mobilidade", "reflexos", "vigor", "biologia"],
-        ["arcanismo", "balistica", "biologia", "engenharia", "intimidacao", "luta", "mobilidade", "percepcao", "precisao", "reflexos", "vigor", "vontade"],
+        ["arcanismo", "biologia", "engenharia", "finesse", "intimidacao", "luta", "mobilidade", "percepcao", "pontaria", "reflexos", "vigor", "vontade"],
         recursos_padrao(13, 12, 10),
         {"biotica": 5, "cinetica": 5, "cognitiva": 3, "energetica": 4, "material": 4, "sinaptica": 1},
     ),
