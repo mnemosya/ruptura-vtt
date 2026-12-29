@@ -110,7 +110,6 @@
   letter-spacing: 1.6px; text-transform: uppercase; white-space: nowrap; pointer-events: none;
 }
 .rv-ferr-tooltip[hidden] { display: none; }
-.rv-menu-mesa { max-height: calc(100dvh - 16px); overflow-y: auto; }
 @media (max-width: 800px) {
   .rv-mesa > .rv-ferramentas { bottom: 8px; max-width: var(--rv-ferr-largura,calc(100% - var(--rv-painel-aberto-ocupa,0px) - 16px)); }
 }

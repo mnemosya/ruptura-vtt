@@ -13,6 +13,8 @@ import { espacoDe, xy } from "../../dominio/trama";
 import { avancar, cartaoDe, controleDe, opcao, perto, rotaAoEspaco, rotaPara, type Olhar, type OpcaoDaPeca } from "../../dominio/tramaDoOperador";
 import { GRANDE } from "../../dominio/tramaDesenho";
 import { emEspacos, type OrdemTrama } from "../../dominio/tramaSessao";
+import { Caixa } from "../../combate/Cartao";
+import { LinhaDaTrama } from "./CartaoDaTrama";
 import { CartaoDaPeca } from "./CartaoDaPeca";
 import { JanelaControle } from "./JanelaControle";
 import { limitesDaMalha, MalhaVista, useAvatarAndando } from "./MalhaVista";
@@ -20,7 +22,7 @@ import type { OrdemPossivel } from "./ordens";
 import { Botao, Custo, Deteccao, ICONE_DA_ACAO, useAreaLivre, type Rosto } from "./pecas";
 import { useCameraDaMalha, type CameraDaMalha } from "./useCameraDaMalha";
 
-const D = GRANDE.d, LARGURA_DO_CARTAO = 336;
+const D = GRANDE.d, LARGURA_DO_CARTAO = 372;
 /** A barra fica no meio, desvia do relógio da campanha e perde os rótulos quando o painel aperta a tela. */
 function useLugarDaBarra(meio: number, dir: number, x0: number) {
   const ref = useRef<HTMLDivElement>(null), larga = useRef(0), [em, setEm] = useState({ x: meio + 22, curta: false });
@@ -155,7 +157,7 @@ export function TelaDaTrama({ trama: v, olhar: o, rosto, pedido, ocupado, contro
   return (
     <>
       <div className="tm-tela" data-testid="trama-tela" data-parado={parado || undefined}>
-        <div ref={quadro} className={`trf en${aberto ? " jn" : ""}`} style={{ ["--a" as string]: `${esq}px`, ["--b" as string]: `${tam.w - dir}px` }} onPointerDown={apertar} onPointerMove={mover} onPointerUp={largar} onPointerCancel={largar}
+        <div ref={quadro} data-junto-do-cartao="malha" className={`trf en${aberto ? " jn" : ""}`} style={{ ["--a" as string]: `${esq}px`, ["--b" as string]: `${tam.w - dir}px` }} onPointerDown={apertar} onPointerMove={mover} onPointerUp={largar} onPointerCancel={largar}
           onPointerLeave={() => setHov(null)} onContextMenu={(e) => e.preventDefault()} onClick={clicar}>
           <MalhaVista o={o} medidas={GRANDE} cam={cam} parada={mexendo || solta} avatar={avatar} rosto={rosto} rota={rota} sel={sel} tituloMin={(104 - cam.y) / cam.z} />
         </div>
@@ -176,18 +178,17 @@ export function TelaDaTrama({ trama: v, olhar: o, rosto, pedido, ocupado, contro
           <div style={{ position: "relative" }}>
             <Botao className="ba" aria-label="Sair" aria-haspopup="menu" aria-expanded={sair} onClick={() => { setSair(!sair); setSel(null); }} data-testid="trama-sair"><LogOut size={20} strokeWidth={1.7} aria-hidden /><span className="nb">Sair</span><ChevronUp size={13} strokeWidth={2.6} aria-hidden /></Botao>
             {sair && (
-              <div className="men" role="menu"><div>
-                {SAIDAS.map(([acao, t]) => { const x = opcao(o, acao, undefined, t), Icone = ICONE_DA_ACAO[acao]; return (
-                  <Botao key={acao} className="lg" role="menuitem" disabled={acao === "desligar" ? parado : ocupado} data-acao={acao} onClick={() => { setSair(false); agir({ acao, titulo: x.titulo }); }}>
-                    <Icone size={18} strokeWidth={1.7} aria-hidden /><span><b>{x.titulo}</b><small>{t}</small></span><Custo custo={x.custo!} />
-                  </Botao>
+              <div className="cbt"><Caixa className="mnu tm-sair" role="menu"><div className="ls">
+                {SAIDAS.map(([acao, t]) => { const x = opcao(o, acao, undefined, t); return (
+                  <LinhaDaTrama key={acao} role="menuitem" icone={ICONE_DA_ACAO[acao]} nome={x.titulo} sub={t} custo={x.custo} acao={acao} desligada={acao === "desligar" ? parado : ocupado}
+                    onClick={() => { setSair(false); agir({ acao, titulo: x.titulo }); }} />
                 ); })}
-              </div></div>
+              </div></Caixa></div>
             )}
           </div>
         </div>
       </div>
-      {cartao && p && <CartaoDaPeca key={sel} dados={cartao} ponto={{ x: p.x + tam.x, y: p.y + tam.y }} folga={48 * cam.z} fuga={fuga} parado={parado} onEscolher={escolher} onFechar={() => setSel(null)} />}
+      {cartao && p && <CartaoDaPeca key={sel} dados={cartao} ponto={{ x: p.x + tam.x, y: p.y + tam.y }} folga={48 * cam.z - 9} aEsquerda={fuga === "direita"} junto="malha" parado={parado} onEscolher={escolher} onFechar={() => setSel(null)} />}
       {aberto && !cartao && <JanelaControle controle={aberto} ordens={ordens} rodada={o.rodada} parado={parado} monitor={monitor} mirando={mirando} onOrdem={onOrdem} onFechar={() => onControle(null)} />}
     </>
   );

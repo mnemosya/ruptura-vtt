@@ -5,14 +5,16 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Ban, ChartPie, Check, ChevronLeft, ChevronRight, Cpu, Dices, DoorOpen, Eye, EyeOff, FingerprintPattern, List, Lock, LockKeyhole, LockOpen,
-  Pencil, RefreshCw, RotateCcw, ShieldAlert, Siren, SlidersHorizontal, Trash2, Undo2, Wrench, X, type LucideIcon,
+  Pencil, RefreshCw, RotateCcw, ShieldAlert, Siren, SlidersHorizontal, Trash2, Undo2, Wrench, type LucideIcon,
 } from "lucide-react";
 import {
   CONTRAMEDIDAS, type Contramedida, DADOS_DO_CODIGO, type DesafioAcesso, desafioDoModelo, type DesafioGravado, DO_ZERO, geometriaDoCaminho,
   type LeituraFeita, MODELOS_DE_PORTA, type ModeloDeDesafio, nomeDaLeitura, nomeDoCodigo, POSICOES_MAX, POSICOES_MIN, rolarCodigo, rolarPosicao, TOLERANCIA_MAX,
 } from "../../dominio/desafioAcesso";
 import type { EstadoPorta } from "../../dominio/paredes";
-import { Botao, CartaoDaPorta, Hexagono, IconeHex, JanelaDesafio, Leituras, Meta, Passo } from "./pecas";
+import { Linha } from "../../combate/Cartao";
+import { CartaoNoPalco } from "../CartaoNoPalco";
+import { Botao, Hexagono, IconeHex, JanelaDesafio, Leituras, Meta, Passo } from "./pecas";
 import { NomesDosDados } from "./JanelaAcessar";
 
 type Ponto = { x: number; y: number };
@@ -63,7 +65,7 @@ export function ListaDeModelos({ desafio, porta, temDesfazer, onEscolher, onVolt
   );
 }
 
-/** O que fazer com a Contramedida disparada — na janela e no cartão ao lado da porta. */
+/** O que fazer com a Contramedida disparada, dentro da janela. */
 function AcoesDaContramedida({ desafio: d, temMarcador, onGravar, onMarcador }: {
   desafio: DesafioAcesso; temMarcador: boolean; onGravar: GravarDesafio; onMarcador: () => void;
 }) {
@@ -84,20 +86,19 @@ function AcoesDaContramedida({ desafio: d, temMarcador, onGravar, onMarcador }: 
 export function CartaoContramedida({ desafio, porta, temMarcador, onGravar, onMarcador, onVer, onFechar }: {
   desafio: DesafioAcesso; porta: Ponto; temMarcador: boolean; onGravar: GravarDesafio; onMarcador: () => void; onVer: () => void; onFechar: () => void;
 }) {
+  const c = desafio.narrador?.contramedida ?? "outra";
+  const icone = (Icone: LucideIcon) => <Icone size={18} strokeWidth={1.7} aria-hidden="true" />;
+  // Avisa sozinho: um clique no mapa não leva o aviso embora.
   return (
-    <CartaoDaPorta porta={porta} largura={340} borda="#7a2f3d" rotulo="Contramedida" testId="desafio-contramedida">
-      <div className="nar" style={{ display: "contents" }}>
-        <div className="da-cartao-cab" style={{ marginBottom: -8 }}>
-          <span className="jtit" style={{ fontSize: 13, color: "#ff8a98" }}>Contramedida</span>
-          <Botao className="jf-mini" onClick={onFechar} aria-label="Fechar"><X size={16} strokeWidth={2} aria-hidden /></Botao>
-        </div>
-        <div style={{ font: "14px/1.45 var(--font-corpo), 'Exo 2', sans-serif", color: "#eaf6ff" }}>{desafio.contramedida}</div>
-        <div className="duo">
-          <AcoesDaContramedida desafio={desafio} temMarcador={temMarcador} onGravar={onGravar} onMarcador={onMarcador} />
-          <Botao className="sec" onClick={onVer}>Ver tentativas</Botao>
-        </div>
+    <CartaoNoPalco ancora={porta} folga={37} tipo="of" titulo="Contramedida" refazer={`${temMarcador}`} onFora={() => {}} onFechar={() => onFechar()} testId="desafio-contramedida">
+      <p className="ctm">{desafio.contramedida}</p>
+      <div className="ls">
+        {c === "alarme" && <Linha icone={icone(ChartPie)} nome={temMarcador ? "Marcador de Pressão criado" : "Criar Marcador de Pressão"} desligada={temMarcador} fim={temMarcador ? <Check size={16} strokeWidth={2.2} aria-hidden="true" /> : null} onClick={onMarcador} />}
+        {c === "alterar" && <Linha icone={icone(RefreshCw)} nome="Alterar o Código" onClick={() => onGravar(codigoAlterado(desafio), { desfazivel: true })} />}
+        {(desafio.presa || c !== "alterar") && <Linha icone={icone(RotateCcw)} nome="Repor Tolerância" onClick={() => onGravar(toleranciaReposta(desafio), { desfazivel: true })} />}
+        <Linha icone={icone(List)} nome="Ver tentativas" onClick={onVer} />
       </div>
-    </CartaoDaPorta>
+    </CartaoNoPalco>
   );
 }
 

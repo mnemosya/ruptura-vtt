@@ -5,7 +5,8 @@
 import { HeartCrack } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
-import { Linha, Moldura } from "./CartaoDeAcao";
+import { Linha } from "./Cartao";
+import { Moldura } from "./CartaoDeAcao";
 import { type EstadoDoCorpo, type Queda, type ResultadoDoFim, dadoDoFim, emColapso, minimoDoColapso, nomeSemSentidos, pendenteNoFim, testaNoFim, ultimoTeste } from "./estado";
 import { BotaoDeRolar } from "./mao";
 import type { EstadoTrilha, Participante } from "./modelo";

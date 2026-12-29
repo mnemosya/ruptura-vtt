@@ -267,7 +267,7 @@
 .da .v:focus-visible .dhxs polygon { stroke: #eaf6ff; }
 .da .acao { padding-top: 16px; }
 .da .prim[disabled] .jf-kbd { display: none; }
-.da .jan .prim, .da .cc .prim { min-height: 54px; font-size: 13px; }
+.da .jan .prim { min-height: 54px; font-size: 13px; }
 .da .hist {
   display: flex;
   flex-direction: column;
@@ -337,19 +337,8 @@
   text-transform: uppercase;
   color: #ff8a98;
 }
-.da .cc { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-.da .cc h2 { margin: 0; font: 700 17px/1 var(--font-oxanium), "Oxanium", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #eaf6ff; }
-.da .cc .meta { padding: 0; }
-.da .rq { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 46px; }
-.da .rq b { display: block; font: 600 14.5px/1.2 var(--font-corpo), "Exo 2", sans-serif; color: #eaf6ff; }
-.da .rq small {
-  display: block;
-  margin-top: 5px;
-  font: 600 10.5px/1 var(--font-mono), "JetBrains Mono", monospace;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: #8fb0c2;
-}
+.da.cc { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.da.cc .meta { padding: 0; }
 .da .st { display: flex; align-items: center; margin-right: -10px; }
 .da .st button { width: 36px; height: 36px; display: grid; place-items: center; color: #a9c2d6; transition: background 120ms, color 120ms; }
 .da .st button:hover { background: #112a39; color: #fff; }
@@ -519,18 +508,10 @@
 .da-janela .jcab:active { cursor: grabbing; }
 .da-janela .jcorpo { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
 .da-janela .jcorpo > * { flex: none; }
-/* Cartão ao lado da porta */
-.da-cartao {
-  position: fixed; z-index: 22; padding: 18px; display: flex; flex-direction: column; gap: 16px;
-  border: 1px solid var(--da-borda, #1a3a4b); background: linear-gradient(175deg, #0b1c29, #081724 60%); box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
-}
-.da-cartao-cab { display: flex; align-items: center; justify-content: space-between; margin: -6px -7px -10px 0; }
-.da-cartao .seta { border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
-.da-cartao .seta.dentro { border-width: 7px 0; margin-top: 1px; }
-.da-cartao[data-lado="direita"] .seta { left: -9px; border-right: 9px solid var(--da-borda, #1a3a4b); }
-.da-cartao[data-lado="direita"] .seta.dentro { left: -7px; border-right: 8px solid #081724; }
-.da-cartao[data-lado="esquerda"] .seta { right: -9px; border-left: 9px solid var(--da-borda, #1a3a4b); }
-.da-cartao[data-lado="esquerda"] .seta.dentro { right: -7px; border-left: 8px solid #081724; }
+/* Cartão ao lado da porta: a caixa e as linhas são as do combate; aqui, só o que ele tem de próprio. */
+.cbt .ctz > .da.cc { gap: 12px; }
+.cbt .ctz > .da .cm { margin: 0 -16px -12px; padding: 14px 16px; }
+.cbt .ctz > .ctm { margin: 0; font: 14px/1.45 var(--font-corpo), "Exo 2", sans-serif; color: #eaf6ff; }
 
 @media (prefers-reduced-motion: reduce) { .da, .da * { transition: none !important; animation: none !important; } }
 

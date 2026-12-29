@@ -7,8 +7,9 @@
  */
 
 import { type PointerEvent as ToqueNaLinha, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, MessageSquare, X } from "lucide-react";
+import { Check, MessageSquare } from "lucide-react";
 import { type Catalogos, type Opcao, VAGAS } from "./arsenal";
+import { Cabecalho, Caixa } from "./Cartao";
 import { descricaoDe } from "./descricao";
 import { IconeDaOpcao } from "./icones";
 import { pagaReacao } from "./magias";
@@ -104,32 +105,25 @@ export function JanelaDaDescricao({ o, atalhos, leitura, solta, aoLado, onFechar
   if (!d) return null;
   const vaga = atalhos.findIndex((x) => x.chave === o.chave), ok = enviada === o.chave;
   return (
-    <div className={`men lei${solta ? " lsolta" : aoLado ? " llado" : ""}`} ref={caixa} style={solta ? { left: `calc(50% - 180px + ${desvio}px)` } : aoLado ? lugar ?? { visibility: "hidden" } : undefined} role="dialog" aria-label={o.nome} data-testid="combate-descricao" {...toque}>
-      <div>
-        <div className="lh">
-          <span className="li0"><IconeDaOpcao o={o} tam={22} traco={1.7} /></span>
-          <span className="lt"><b>{o.nome}</b><small>{d.tipo}</small></span>
-          <span className="lq"><Custo pa={o.pa} mana={o.mana} reacao={!!o.magia && pagaReacao(o.magia)} /></span>
-          <button type="button" className="u jf-mini" aria-label="Fechar" onClick={onFechar}><X size={15} strokeWidth={2} /></button>
-        </div>
-        <div className="lr" key={o.chave}>
-          {d.fichas.length > 0 && <dl>{d.fichas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-          {d.blocos.map((b, i) => ("cabeca" in b ? (
-            <table key={i} className="ltb"><thead><tr>{b.cabeca.map((c, j) => <th key={j} scope="col">{c}</th>)}</tr></thead><tbody>{b.linhas.map((l, j) => <tr key={j}>{l.map((c, n) => <td key={n}>{c}</td>)}</tr>)}</tbody></table>
-          ) : <p key={i} className={b.c}>{b.b && <b>{b.b}</b>}{b.t && <span>{b.t}</span>}</p>))}
-        </div>
-        <div className="lp">
-          <span className="lpa">Atalho</span>
-          <div className="nms" role="group" aria-label="Atalho">
-            {Array.from({ length: VAGAS }, (_, i) => (
-              <button key={i} type="button" className="u" aria-pressed={i === vaga} aria-label={i === vaga ? `Está no atalho ${i + 1}` : atalhos[i] ? `Trocar com ${atalhos[i].nome}` : `Pôr no atalho ${i + 1}`} onClick={() => { if (i !== vaga) leitura.onAtalho(o, i); }}>{i + 1}</button>
-            ))}
-          </div>
-          <button type="button" className="u mi" disabled={enviando} onClick={() => { setEnviando(true); void leitura.onChat(o).then((foi) => { if (foi) setEnviada(o.chave); }).finally(() => setEnviando(false)); }} data-testid="combate-descricao-chat">
-            {ok ? <Check size={16} strokeWidth={2.4} aria-hidden="true" /> : <MessageSquare size={16} strokeWidth={1.8} aria-hidden="true" />}<span>{ok ? "Está no chat" : "Enviar ao chat"}</span>
-          </button>
-        </div>
+    <Caixa className={`lei${solta ? " lsolta" : aoLado ? " llado" : ""}`} ref={caixa} style={solta ? { left: `calc(50% - 180px + ${desvio}px)` } : aoLado ? lugar ?? { visibility: "hidden" } : undefined} role="dialog" aria-label={o.nome} data-testid="combate-descricao" {...toque}>
+      <Cabecalho icone={<IconeDaOpcao o={o} tam={22} traco={1.7} />} titulo={o.nome} sub={d.tipo} fim={<Custo pa={o.pa} mana={o.mana} reacao={!!o.magia && pagaReacao(o.magia)} />} onFechar={onFechar} />
+      <div className="lr" key={o.chave}>
+        {d.fichas.length > 0 && <dl>{d.fichas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+        {d.blocos.map((b, i) => ("cabeca" in b ? (
+          <table key={i} className="ltb"><thead><tr>{b.cabeca.map((c, j) => <th key={j} scope="col">{c}</th>)}</tr></thead><tbody>{b.linhas.map((l, j) => <tr key={j}>{l.map((c, n) => <td key={n}>{c}</td>)}</tr>)}</tbody></table>
+        ) : <p key={i} className={b.c}>{b.b && <b>{b.b}</b>}{b.t && <span>{b.t}</span>}</p>))}
       </div>
-    </div>
+      <div className="lp">
+        <span className="lpa">Atalho</span>
+        <div className="nms" role="group" aria-label="Atalho">
+          {Array.from({ length: VAGAS }, (_, i) => (
+            <button key={i} type="button" className="u" aria-pressed={i === vaga} aria-label={i === vaga ? `Está no atalho ${i + 1}` : atalhos[i] ? `Trocar com ${atalhos[i].nome}` : `Pôr no atalho ${i + 1}`} onClick={() => { if (i !== vaga) leitura.onAtalho(o, i); }}>{i + 1}</button>
+          ))}
+        </div>
+        <button type="button" className="u mi" disabled={enviando} onClick={() => { setEnviando(true); void leitura.onChat(o).then((foi) => { if (foi) setEnviada(o.chave); }).finally(() => setEnviando(false)); }} data-testid="combate-descricao-chat">
+          {ok ? <Check size={16} strokeWidth={2.4} aria-hidden="true" /> : <MessageSquare size={16} strokeWidth={1.8} aria-hidden="true" />}<span>{ok ? "Está no chat" : "Enviar ao chat"}</span>
+        </button>
+      </div>
+    </Caixa>
   );
 }

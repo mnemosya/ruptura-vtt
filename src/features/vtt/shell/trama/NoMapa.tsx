@@ -35,7 +35,7 @@ export function PontosDeAcesso({ pontos, naTela, paraHex, selecionado, onClicar,
     const em = naTela(arrasto?.chave === ch(p) ? arrasto.ponto : p.ponto);
     if (!em) return null;
     return (
-      <Pino key={ch(p)} hexa em={em} icone={SquareTerminal} nome={p.nome} data-testid="trama-ponto" className={`${selecionado === p.id ? "sl" : ""}${arrasto?.chave === ch(p) ? " arr" : ""}`}
+      <Pino key={ch(p)} hexa em={em} icone={SquareTerminal} nome={p.nome} data-junto-do-cartao={p.id} data-testid="trama-ponto" className={`${selecionado === p.id ? "sl" : ""}${arrasto?.chave === ch(p) ? " arr" : ""}`}
         onPointerDown={(e: ReactPointerEvent<HTMLButtonElement>) => {
           e.stopPropagation(); engolir.current = false;
           if (!onMover || e.button !== 0) return;

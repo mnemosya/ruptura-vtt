@@ -18,11 +18,12 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Check } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
+import { Cabecalho, Caixa, Linha } from "../combate/Cartao";
 
 export interface ItemMenuContextual {
   id: string;
   rotulo: string;
-  /** Um dado curto depois do rótulo, mais apagado (ex.: o alcance). */
+  /** Uma frase curta embaixo do rótulo (ex.: o alcance). */
   detalhe?: string;
   onSelecionar: () => void;
   /** Ação destrutiva (ex.: remover) — estilo visual distinto, nunca só cor (ver `vtt.css`). */
@@ -34,11 +35,7 @@ export interface ItemMenuContextual {
   dica?: string;
   /** Glifo à esquerda do rótulo (ícone `lucide-react`, ex.: `<Pencil size={14} />`) — decorativo, `aria-hidden` por conta do próprio ícone. Opcional: um item sem ícone só perde a coluna, nunca desalinha os outros (grid fixo, ver CSS). */
   icone?: ReactNode;
-  /**
-   * Teclas do atalho, uma por entrada (ex.: `["Shift", "A"]`) — mostradas
-   * só no hover/foco, na dica padrão (`.rv-dica`) com `<kbd>`. Nunca
-   * escrever o atalho dentro do `rotulo`.
-   */
+  /** Teclas do atalho, uma por entrada (ex.: `["Shift", "A"]`), à direita da linha. Nunca dentro do `rotulo`. */
   atalho?: string[];
   /** Liga e desliga: mostra o visto quando `true`, e o menu continua aberto depois do clique. */
   marcado?: boolean;
@@ -55,7 +52,7 @@ export function MenuContextual({
   onFechar: () => void;
   /** Botão que alterna o menu e recebe o foco de volta ao fechar por Esc. */
   gatilhoRef?: RefObject<HTMLElement | null>;
-  /** Sobre o que este menu age (nome do token ou do objeto) — vira o cabe\u00e7alho em mono. Sem ele o cabe\u00e7alho n\u00e3o aparece. */
+  /** Sobre o que este menu age (nome do token ou do objeto) — vira o título. Sem ele o cabe\u00e7alho n\u00e3o aparece. */
   alvo?: string;
   /** Abre para cima: `posicao.y` é onde o menu termina. */
   acima?: boolean;
@@ -127,7 +124,7 @@ export function MenuContextual({
   return (
     <div
       ref={ref}
-      className="rv-menu-contextual"
+      className="cbt rv-menu-contextual"
       role="menu"
       tabIndex={-1}
       // O clique direito do mapa abre no pointerup. Se o navegador
@@ -135,34 +132,27 @@ export function MenuContextual({
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
       style={{ outline: "none" }}
     >
-      {alvo && <p className="rv-menu-cab">{alvo}</p>}
-      {itens.map((item) => (
-        <div key={item.id}>
-          {item.separadorAntes && <span className="rv-menu-sep" role="separator" />}
-          <button
-            type="button"
-            role={item.marcado === undefined ? "menuitem" : "menuitemcheckbox"}
-            aria-checked={item.marcado}
-            className={`rv-menu-item${item.perigoso ? " rv-menu-item--perigoso" : ""}`}
-            disabled={item.desabilitado}
-            title={item.dica}
-            onClick={() => { item.onSelecionar(); if (item.marcado === undefined) onFechar(); }}
-          >
-            <span className="rv-menu-item-icone" aria-hidden="true">{item.icone}</span>
-            {item.rotulo}
-            {item.detalhe && <em className="rv-menu-item-detalhe">{item.detalhe}</em>}
-            {item.marcado && <Check className="rv-menu-item-visto" size={13} strokeWidth={2.5} aria-hidden="true" />}
-            {/* O atalho não disputa espaço com o rótulo: aparece só no
-                hover/foco, na dica padrão da mesa (a mesma da barra de
-                ferramentas), com as teclas em `<kbd>`. */}
-            {item.atalho && (
-              <span className="rv-dica rv-menu-item-dica" role="tooltip">
-                Atalho {item.atalho.map((tecla) => <kbd key={tecla}>{tecla}</kbd>)}
-              </span>
-            )}
-          </button>
+      <Caixa className="mnu solto">
+        {alvo && <Cabecalho titulo={alvo} />}
+        <div className="ls">
+          {itens.map((item, i) => (
+            <Linha
+              key={item.id}
+              role={item.marcado === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={item.marcado}
+              icone={<span className="rv-menu-item-icone" aria-hidden="true">{item.icone}</span>}
+              nome={item.rotulo}
+              sub={item.detalhe}
+              tipo={["rv-menu-item", item.perigoso && "pg", item.separadorAntes && i > 0 && "sp"].filter(Boolean).join(" ")}
+              desligada={item.desabilitado}
+              title={item.dica}
+              fim={item.marcado ? <Check className="rv-menu-item-visto" size={16} strokeWidth={2.2} aria-hidden="true" />
+                : item.atalho ? <span className="tkq" aria-hidden="true">{item.atalho.join(" ")}</span> : null}
+              onClick={() => { item.onSelecionar(); if (item.marcado === undefined) onFechar(); }}
+            />
+          ))}
         </div>
-      ))}
+      </Caixa>
     </div>
   );
 }

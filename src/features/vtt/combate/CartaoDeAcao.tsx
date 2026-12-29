@@ -4,10 +4,11 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  ArrowBigRightDash, ChevronLeft, ChevronRight, ArrowLeftRight, ArrowUpFromDot, ArrowUpFromLine, Dices, Droplet, EyeOff, Flame, Footprints, Hand,
-  CircleUserRound, RefreshCcw, ShieldHalf, Spline, Timer, Undo2, Unlink, X, type LucideIcon,
+  ArrowBigRightDash, ChevronRight, ArrowLeftRight, ArrowUpFromDot, ArrowUpFromLine, Dices, Droplet, EyeOff, Flame, Footprints, Hand,
+  CircleUserRound, RefreshCcw, ShieldHalf, Spline, Timer, Undo2, Unlink, type LucideIcon,
   BrickWall, Magnet, Sparkles,
 } from "lucide-react";
+import { Cabecalho, Caixa, type CorDoSub, Linha } from "./Cartao";
 import { formatarMetros } from "../dominio/paredes";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Arsenal, type Golpe, type NaBolsa, type Objeto, type Opcao, type Recarga, atalhosDaBarra, doArsenalNoMapa, extraDaFlecha, magiasNoCartao, opcoesContra, noAlcance, noModo, opcoesDeApoio, opcoesEmSi } from "./arsenal";
@@ -108,13 +109,14 @@ function useLerNoCartao({ arsenal, leitura }: AcoesDoCartao) {
 }
 type LerNoCartao = ReturnType<typeof useLerNoCartao>;
 
-export function Moldura({ ancora, folga, livrar, tipo, titulo, sub, abaixo, aEsquerda, refazer = "", alturaDeAntes, ler, voltaAMirar, onFora, onVoltar, onFechar, children }: {
+export function Moldura({ ancora, folga, livrar, tipo = "", titulo, sub, corDoSub, junto, abaixo, aEsquerda, refazer = "", alturaDeAntes, ler, voltaAMirar, onFora, onVoltar, onFechar, children }: {
   ler?: LerNoCartao; /** Fechar devolve a magia à faixa de mira. */ voltaAMirar?: boolean; /** Um clique fora do cartão; sem isto, ele fecha. */ onFora?: (direito: boolean) => void;
   /** Altura do cartão de onde este veio: fica no mesmo lugar, e o que não couber rola. */ alturaDeAntes?: number;
   /** Quanto mais longe abrir, de cada lado, para não cobrir quem está ali. */ livrar?: { d: number; e: number };
   /** Prefere abrir à esquerda; sem espaço de um lado, vai para o outro. */ aEsquerda?: boolean;
   /** Muda quando o cartão muda de altura: ele se ajeita de novo. */ refazer?: string;
-   onVoltar?: () => void; ancora: { x: number; y: number }; folga: number; tipo: string; titulo: string; sub?: string; abaixo?: boolean; onFechar: (direito?: boolean) => void; children: ReactNode;
+   onVoltar?: () => void; ancora: { x: number; y: number }; folga: number; /** `vc`, `of` e `apo` põem a faixa de cor no topo; sem eles, não há faixa. */ tipo?: string; titulo: string; sub?: string; corDoSub?: CorDoSub; abaixo?: boolean;
+  /** O que abriu este cartão, em `data-junto-do-cartao`: clicar ali não conta como clicar fora. */ junto?: string; onFechar: (direito?: boolean) => void; children: ReactNode;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const [lugar, setLugar] = useState<{ left: number; top: number; lado: "b" | "d" | "e"; seta: number; alto?: number } | null>(null);
@@ -136,22 +138,32 @@ export function Moldura({ ancora, folga, livrar, tipo, titulo, sub, abaixo, aEsq
     setLugar({ lado, left: lado === "d" ? Math.min(x + fd + 9, Math.max(x + folga + 9, palco.width - m - w)) : Math.max(m, x - fe - 9 - w), top, seta: prender(y - top - 8, h - 28), alto: alto(top) });
   }, [ancora.x, ancora.y, folga, livrar?.d, livrar?.e, abaixo, aEsquerda, refazer, alturaDeAntes]);
 
+  // Campo que já abre pronto para escrever: só recebe o foco depois que o cartão tem lugar e aparece.
+  const visivel = lugar !== null;
+  useEffect(() => { if (visivel) el.current?.querySelector<HTMLElement>("[data-foco]")?.focus({ preventScroll: true }); }, [visivel]);
+
   const fechar = useRef(onFechar), deFora = useRef(onFora ?? onFechar);
   fechar.current = onFechar; deFora.current = onFora ?? onFechar;
+  const deQuem = useRef(junto);
+  deQuem.current = junto;
   const lerAgora = useRef(ler);
   lerAgora.current = ler;
   useEffect(() => () => lerAgora.current?.fechar(), []);
   useEffect(() => {
     const caixa = el.current;
     // `preventScroll`: o menu já está posicionado dentro da tela.
-    caixa?.querySelector<HTMLElement>(".atk, .lg:not([disabled]), .tile:not([disabled])")?.focus({ preventScroll: true });
-    const fora = (e: PointerEvent) => { if (!caixa?.contains(e.target as Node) && !(e.target as Element).closest?.("[data-junto-do-cartao]")) deFora.current(e.button === 2); };
+    caixa?.querySelector<HTMLElement>(".atk, button.lg:not([disabled]), .tile:not([disabled])")?.focus({ preventScroll: true });
+    const fora = (e: PointerEvent) => {
+      const dono = (e.target as Element).closest?.("[data-junto-do-cartao]")?.getAttribute("data-junto-do-cartao");
+      if (!caixa?.contains(e.target as Node) && dono !== "" && (!dono || dono !== deQuem.current)) deFora.current(e.button === 2);
+    };
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (lerAgora.current?.lida) lerAgora.current.fechar(); else fechar.current(); return; }
       const passo = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
       if (!passo || !caixa?.contains(document.activeElement)) return;
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && document.activeElement?.matches("input[type=text]")) return;
       e.preventDefault(); e.stopPropagation();
-      const itens = [...caixa.querySelectorAll<HTMLElement>(".atk, .lg:not([disabled]), .tile:not([disabled])")];
+      const itens = [...caixa.querySelectorAll<HTMLElement>(".atk, button.lg:not([disabled]), .tile:not([disabled])")];
       itens[(itens.indexOf(document.activeElement as HTMLElement) + passo + itens.length) % itens.length]?.focus();
     };
     document.addEventListener("pointerdown", fora, true);
@@ -161,30 +173,16 @@ export function Moldura({ ancora, folga, livrar, tipo, titulo, sub, abaixo, aEsq
 
   const seta = lugar?.lado === "b" ? { left: lugar.seta } : { top: lugar?.seta };
   return (
-    <div ref={el} className={`ctz ${lugar?.lado ?? "d"} ${tipo}`} role="dialog" aria-label={titulo} data-testid="combate-cartao"
+    <Caixa ref={el} className={`${lugar?.lado ?? "d"} ${tipo}`} role="dialog" aria-label={titulo} data-testid="combate-cartao"
       style={lugar ? { left: lugar.left, top: lugar.top, maxHeight: lugar.alto } : { visibility: "hidden" }} onContextMenu={(e) => e.preventDefault()}>
       <span className="st" style={seta} /><span className="st i" style={seta} />
-      <div className="cb">
-        {onVoltar && <button type="button" className="u jf-mini vlt" aria-label="Voltar" onClick={onVoltar}><ChevronLeft size={16} strokeWidth={2} /></button>}
-        <span><b>{titulo}</b>{sub && <small>{sub}</small>}</span>
-        <button type="button" className="u jf-mini" aria-label={voltaAMirar ? "Voltar a mirar" : "Fechar"} onClick={() => onFechar()}><X size={15} strokeWidth={2} /></button>
-      </div>
+      <Cabecalho titulo={titulo} sub={sub} corDoSub={corDoSub} onVoltar={onVoltar} rotuloDoFechar={voltaAMirar ? "Voltar a mirar" : "Fechar"} onFechar={() => onFechar()} />
       {children}
       {ler?.janela}
-    </div>
+    </Caixa>
   );
 }
 
-export function Linha({ icone, nome, sub, pa, mana, falta, reacao, tipo = "", desligada, onPassar, onLer, onClick }: {
-  /** Botão direito: abre a descrição. */ onLer?: () => void;
-  icone: ReactNode; nome: string; sub?: string | null; pa: number | null; mana?: number | null; falta?: boolean; reacao?: boolean; tipo?: string; desligada?: boolean; onPassar?: () => void; onClick: () => void;
-}) {
-  return (
-    <button type="button" className={`u lg um${tipo && ` ${tipo}`}`} disabled={desligada} onPointerEnter={onPassar} onFocus={onPassar} onContextMenu={onLer} onClick={onClick}>
-      {icone}<span><b>{nome}</b>{sub && <small>{sub}</small>}</span><Custo pa={pa} mana={mana} falta={falta} reacao={reacao} />
-    </button>
-  );
-}
 const lucide = (Icone: LucideIcon) => <Icone size={18} strokeWidth={1.7} aria-hidden="true" />;
 
 /** O que cada cartão sabe sobre o PA de quem age. Na trégua ninguém gasta. */
@@ -211,13 +209,13 @@ export function CartaoDoChao({ ancora, p, metros, bolso, semCaminho, acoes, onPr
 }) {
   const ler = useLerNoCartao(acoes), [forma, setForma] = useState(inicial), [aj, setAj] = useState<Ajuste>(SEM_AJUSTE), acao = forma && pedeTeste(forma), o = acao && !semCaminho ? opcoesDeMover(p, metros).find((x) => x.forma === forma && !x.longe) : null;
   if (acao && o) return (
-    <Moldura key="teste" ancora={ancora} folga={26} tipo="apo lx" titulo={formatarMetros(metros)} refazer={`${aj.aberto}${aj.lista}`} onVoltar={() => { setForma(null); setAj(SEM_AJUSTE); }} onFechar={acoes.onFechar}>
+    <Moldura key="teste" ancora={ancora} folga={26} tipo="apo lx" titulo="Mover" sub={formatarMetros(metros)} refazer={`${aj.aberto}${aj.lista}`} onVoltar={() => { setForma(null); setAj(SEM_AJUSTE); }} onFechar={acoes.onFechar}>
       <AcaoEscolhida acao={acao} sub={o.sub} pa={o.pa} bolso={bolso} />
       <Teste acao={acao} quem={p} alvoId={null} pa={o.pa} aj={aj} onAjuste={setAj} bolso={bolso} acoes={acoes} onRolar={(e, f) => onTestar(o.forma, acao, e, f)} />
     </Moldura>
   );
   return (
-    <Moldura ancora={ancora} folga={26} tipo="vc ch" titulo={semCaminho ? "Sem caminho livre" : formatarMetros(metros)} ler={ler} onFechar={acoes.onFechar}>
+    <Moldura ancora={ancora} folga={26} tipo="vc" titulo="Mover" sub={semCaminho ? "Sem caminho livre" : formatarMetros(metros)} ler={ler} onFechar={acoes.onFechar}>
       <div className="ls">
         <Levantar bolso={bolso} acoes={acoes} />
         {opcoesDeMover(p, metros).map((o) => (

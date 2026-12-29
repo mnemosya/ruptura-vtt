@@ -53,6 +53,12 @@ const ficha = { ...createInitialCharacter(null, "Teste"), inventario: [inst("x",
 const deFicha = montarArsenal(ficha, { items: [granada], spells: [], combatActions: [], regras: null } as unknown as Catalogos);
 igual("Acesso Rápido e Mochila separados, sem o Abrigo nem o que acabou", [nomes(deFicha.acessoRapido), nomes(deFicha.mochila)], ["item:x", "item:y"]);
 igual("a granada soma o saque ao uso e mostra o alcance", [deFicha.acessoRapido[0].pa, deFicha.acessoRapido[0].alcance, deFicha.acessoRapido[0].cabeA(10), deFicha.acessoRapido[0].cabeA(11)], [3, "10 m", true, false]);
+igual("da Mochila, tirar custa 2 PA a mais", deFicha.mochila[0].pa, 4);
+const remedio = (slug: string, pa: string) => normalizeItemContent({ slug, nome: slug, categoria: "farmacia", descricao_longa: "Recupera 1d6 PV.", estatisticas: { campos_tabela: { PA: pa } }, payload_automacao: { efeitos: [] } });
+const comRemedio = { ...ficha, inventario: ["acesso_rapido", "mochila", "empunhado"].flatMap((estado) => ["dose", "kit"].map((slug) => ({ ...inst(`${slug}-${estado}`, estado), itemSlug: slug, itemNome: slug, categoria: "farmacia" }))) } as unknown as Character;
+const paDe = (naMao: string[]) => { const a = montarArsenal(comRemedio, { items: [remedio("dose", "1"), remedio("kit", "2")], spells: [], combatActions: [], regras: null } as unknown as Catalogos, { caidas: [], naMao }); return Object.fromEntries([...a.acessoRapido, ...a.mochila].map((o) => [o.opcaoId, [o.pa, o.saque]])); };
+igual("sacar e usar: 1 PA de uso vem junto, 2 PA somam", paDe([]), { "dose-acesso_rapido": [1, 0], "kit-acesso_rapido": [3, 1], "dose-empunhado": [1, 0], "kit-empunhado": [2, 0], "dose-mochila": [2, 1], "kit-mochila": [4, 2] });
+igual("já sacado paga só o uso", [paDe(["kit-mochila"])["kit-mochila"], paDe(["dose-mochila"])["dose-mochila"]], [[2, 0], [1, 0]]);
 igual("sem arma, sobra o ataque desarmado", [deFicha.armas.length, deFicha.desarmado.nome], [0, "Desarmado"]);
 
 const faca = normalizeItemContent({ slug: "faca", nome: "Faca", categoria: "arma" });

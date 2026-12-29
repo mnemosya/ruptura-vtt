@@ -19,7 +19,7 @@
  */
 
 /* ── Etiquetas: só o título ──────────────────────────────────────── */
-:is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica):is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica):is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica) {
+:is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint):is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint):is(.rv-dica, .rv-dica--portal, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint) {
   padding: 9px 12px; border: 0; border-radius: 0;
   background: #0c1c26; backdrop-filter: none;
   box-shadow: inset 0 0 0 1px #1c3645, inset 2px 0 0 var(--dica-cor, #ff8a1f), 0 14px 30px rgba(0, 0, 0, .55);
@@ -28,7 +28,7 @@
   letter-spacing: 1.6px; text-transform: uppercase;
 }
 /* A tecla de atalho segue o acento da dica. */
-:is(.rv-dica, .rv-menu-item-dica):is(.rv-dica, .rv-menu-item-dica) kbd { color: var(--dica-cor, #ff8a1f); }
+:is(.rv-dica):is(.rv-dica) kbd { color: var(--dica-cor, #ff8a1f); }
 
 /* ── Balões com texto corrido: mesma caixa, o texto fica como está ── */
 :is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-tooltip-terreno, .rv-mk-dica, .rv-dica-frase):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-tooltip-terreno, .rv-mk-dica, .rv-dica-frase):is(.ca-dica, .cr-dica, .rc-pericia-dica, .fj-campo__tooltip, .rv-tooltip-terreno, .rv-mk-dica, .rv-dica-frase) {
@@ -46,13 +46,13 @@
    das regras de cada peça, que davam .35s ou nada.
    O foco do teclado não abre mais o balão: com foco e sem mouse em cima,
    ele fica escondido. */
-:hover > :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
+:hover > :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
 :hover + :is(.fj-campo__tooltip):not(#_),
 :is(.cr-no, .cr-bonus):hover .cr-dica:not(#_) { transition-delay: .6s; }
-:is(:focus-visible, :focus):not(:hover) :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
+:is(:focus-visible, :focus):not(:hover) :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
 :is(:focus-visible, :focus):not(:hover) + :is(.fj-campo__tooltip):not(#_) { opacity: 0; visibility: hidden; transition-delay: 0s; }
 /* Aquecida (`components/ui/dicaQuente.ts`): com uma dica aberta ou recém-fechada,
    a do controle vizinho abre sem esperar. */
-html[data-dica-quente] :hover > :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rv-menu-item-dica, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
+html[data-dica-quente] :hover > :is(.rv-dica, .rc-winbtn-dica, .rc-ndesl-dica, .og-dica, .rm-navrail-hint, .rc-tabrail-hint, .ca-dica, .cr-dica, .rc-pericia-dica, .rv-mk-dica):not(#_),
 html[data-dica-quente] :hover + :is(.fj-campo__tooltip):not(#_),
 html[data-dica-quente] :is(.cr-no, .cr-bonus):hover .cr-dica:not(#_) { transition-delay: 0s; }

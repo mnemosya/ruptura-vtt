@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Activity, ChevronRight, CircleUserRound, Copy, CopyPlus, FilePlus, FileText, Hexagon, ImageUp, Minimize2, Pencil, Swords, Trash2, type LucideIcon } from "lucide-react";
 import { TAMANHOS, type TamanhoCriatura } from "@/lib/vtt/hex";
 import { pegadaEfetiva } from "../dominio/pegada";
+import { Linha as LinhaDoCartao } from "../combate/Cartao";
 import { Moldura } from "../combate/CartaoDeAcao";
 import { IconeDaCondicao } from "../combate/icones";
 import { estiloVar } from "../combate/pecas";
@@ -57,14 +58,9 @@ function Campo({ valor, rotulo, numero, className, onGuardar }: { valor: string;
   );
 }
 
-function Linha({ Icone, nome, sub, fim, teclas, tipo = "", onClick }: { Icone: LucideIcon; nome: string; sub?: string; /** Abre outra tela; o texto vem antes da seta. */ fim?: string; teclas?: string; tipo?: string; onClick: () => void }) {
-  return (
-    <button type="button" className={`u lg um${tipo && ` ${tipo}`}`} onClick={onClick}>
-      <Icone size={18} strokeWidth={1.7} aria-hidden="true" /><span><b>{nome}</b>{sub && <small>{sub}</small>}</span>
-      {fim !== undefined && <span className="tkq">{fim}<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></span>}
-      {teclas && <span className="tkq" aria-hidden="true">{teclas}</span>}
-    </button>
-  );
+function Linha({ Icone, fim, teclas, ...linha }: { Icone: LucideIcon; nome: string; sub?: string; /** Abre outra tela; o texto vem antes da seta. */ fim?: string; teclas?: string; tipo?: string; onClick: () => void }) {
+  return <LinhaDoCartao {...linha} icone={<Icone size={18} strokeWidth={1.7} aria-hidden="true" />}
+    fim={fim !== undefined ? <span className="tkq">{fim}<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></span> : teclas ? <span className="tkq" aria-hidden="true">{teclas}</span> : null} />;
 }
 function Ladrilho({ icone, nome, ligado, onClick }: { icone: ReactNode; nome: string; ligado: boolean; onClick: () => void }) {
   return <button type="button" className="u tile" aria-pressed={ligado} onClick={onClick}>{icone}<span className="nq">{nome}</span></button>;

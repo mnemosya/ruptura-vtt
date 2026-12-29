@@ -138,7 +138,7 @@ async function main() {
       const rotulos = (await pn.locator(".rv-menu-item").allTextContents()).map((r) => r.trim());
       await pn.keyboard.press("Escape");
       registrar("2 (o menu do conjunto indica a quantidade em cada ação)",
-        rotulos.length > 0 && rotulos.every((r) => /\(3\)(Atalho .+)?$/.test(r)), JSON.stringify(rotulos));
+        rotulos.length > 0 && rotulos.every((r) => /\(3\)((⌘|Ctrl|Shift|Delete).*)?$/.test(r)), JSON.stringify(rotulos));
     }
 
     // --- 3. A visibilidade marca os três e o menu continua aberto ---

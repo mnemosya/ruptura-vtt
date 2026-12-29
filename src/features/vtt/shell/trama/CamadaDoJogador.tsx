@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Cctv, Network, Settings, X } from "lucide-react";
+import { Cctv, Eye, EyeOff, Network, Settings } from "lucide-react";
 import { ACOES_TRAMA, CLASSES_TRAMA, PA_DA_ORDEM_DE_SISTEMA, RODADAS_DE_UM_MINUTO, type AcaoTramaId } from "@/lib/rulesetV12/trama";
 import { useRolarNaMesa } from "../../dados3d/ContextoMesaDados";
 import { lerOperadoresDaTramaAction, type AcaoDoOperador, type OperadorDaTrama, type TramaDoJogador } from "../../acoes/tramaActions";
@@ -15,11 +15,12 @@ import { controlesVivos, olhar, testeDe, type Olhar } from "../../dominio/tramaD
 import { restam, type OrdemTrama, type SessaoVista } from "../../dominio/tramaSessao";
 import { ApontarNoMapa, ConeNoMapa, Monitor } from "./Camera";
 import { CartaoConectar } from "./CartaoConectar";
+import { CartaoDaTrama, LinhaDaTrama } from "./CartaoDaTrama";
 import { JanelaAssistir } from "./JanelaAssistir";
 import { JanelaControle } from "./JanelaControle";
 import { FaixaDaTarefa, Pino, PontosDeAcesso, type PontoNoMapa } from "./NoMapa";
 import { ordensDe, type EstadoNoMapa } from "./ordens";
-import { Botao, Cartao, Custo, iconeDaLigacao, Mini, Segmentos, TokenDaRede, useAreaLivre } from "./pecas";
+import { Botao, iconeDaLigacao, Segmentos, TokenDaRede, useAreaLivre } from "./pecas";
 import { Resultado, useResultado } from "./Resultado";
 import { TelaDaTrama } from "./TelaDaTrama";
 import { meioDoToken, type MesaDaTrama } from "./useTramaNaMesa";
@@ -218,15 +219,14 @@ export function CamadaDoJogador({ mesa, dados, estadoDe }: { mesa: MesaDaTrama; 
         )}
         {ordensSoltas.map((x) => {
           const em = mesa.naTela(x.ponto);
-          return em && <Pino key={x.chave} em={em} icone={iconeDaLigacao(x.liga, x)} nome={x.nome} className={`vv${pino === x.chave ? " sl" : ""}`} data-coisa={x.chave} onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPonto(null); setControle(null); setPino(pino === x.chave ? null : x.chave); }} />;
+          return em && <Pino key={x.chave} em={em} icone={iconeDaLigacao(x.liga, x)} nome={x.nome} className={`vv${pino === x.chave ? " sl" : ""}`} data-coisa={x.chave} data-junto-do-cartao={x.chave} onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPonto(null); setControle(null); setPino(pino === x.chave ? null : x.chave); }} />;
         })}
         {oPino && (() => {
           const em = mesa.naTela(oPino.ponto);
           return em && (
-            <Cartao ponto={em} folga={34} largura={216} className="q" rotulo={oPino.nome}>
-              <div className="cb"><span><b>{oPino.nome}</b><small className={oPino.cor === "tr" ? "am" : oPino.cor}>{oPino.estado}</small></span><Mini rotulo="Fechar" icone={X} onClick={() => setPino(null)} /></div>
-              <div className="bl"><Botao className="prim" disabled={parado} onClick={() => ordenar(oPino.titulo, oPino.ordem)}>{oPino.rotulo}<Custo custo={{ pa: PA_DA_ORDEM_DE_SISTEMA, ram: 0 }} /></Botao></div>
-            </Cartao>
+            <CartaoDaTrama ancora={em} folga={25} className="q" junto={oPino.chave} titulo={oPino.nome} sub={oPino.estado} corDoSub={oPino.cor === "tr" ? "am" : oPino.cor} onFechar={() => setPino(null)}>
+              <div className="ls"><LinhaDaTrama icone={iconeDaLigacao(oPino.liga, oPino)} nome={oPino.rotulo} custo={{ pa: PA_DA_ORDEM_DE_SISTEMA, ram: 0 }} desligada={parado} onClick={() => ordenar(oPino.titulo, oPino.ordem)} /></div>
+            </CartaoDaTrama>
           );
         })()}
         {janela && <JanelaControle controle={janela} ordens={ordensDe(janela, estadoDe, solto.s.privado?.vendo ?? null)} rodada={rodada} parado={parado}
@@ -234,10 +234,9 @@ export function CamadaDoJogador({ mesa, dados, estadoDe }: { mesa: MesaDaTrama; 
       </>}
 
       {cartaDe && emCarta && (
-        <Cartao ponto={emCarta} folga={34} largura={216} className="q" rotulo={cartaDe.s.nome} testId="trama-carta">
-          <div className="cb"><span><b>{cartaDe.s.nome}</b><small className="vv">Em Sessão</small></span><Mini rotulo="Fechar" icone={X} onClick={() => setCarta(null)} /></div>
-          <div className="bl"><Botao className={assiste === cartaDe.s.token ? "sec" : "prim"} onClick={() => { setAssiste(assiste === cartaDe.s.token ? null : cartaDe.s.token); setCarta(null); }}>{assiste === cartaDe.s.token ? "Parar de assistir" : "Assistir"}</Botao></div>
-        </Cartao>
+        <CartaoDaTrama ancora={emCarta} folga={25} className="q" titulo={cartaDe.s.nome} sub="Em Sessão" corDoSub="vv" onFora={() => {}} onFechar={() => setCarta(null)} testId="trama-carta">
+          <div className="ls"><LinhaDaTrama icone={assiste === cartaDe.s.token ? EyeOff : Eye} nome={assiste === cartaDe.s.token ? "Parar de assistir" : "Assistir"} onClick={() => { setAssiste(assiste === cartaDe.s.token ? null : cartaDe.s.token); setCarta(null); }} /></div>
+        </CartaoDaTrama>
       )}
       {vendo && oVendo && !naTela && <JanelaAssistir key={vendo.s.token} trama={vendo.v} olhar={oVendo} rosto={mesa.rosto(vendo.s.token, vendo.s)} onParar={() => setAssiste(null)} />}
 

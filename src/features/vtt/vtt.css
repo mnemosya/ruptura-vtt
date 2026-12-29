@@ -816,67 +816,14 @@
 /* ── Menu contextual (clique direito no mapa) ────────────────────
    `position: fixed` — as coordenadas que `VttClient.tsx` passa já são
    de TELA (`clientX/clientY`), nunca relativas ao palco. */
-/* Mesma moldura dos cards do chat: fio de 1px em `--rv-line-2`, raio
-   de 2px e o gradiente vertical do painel. */
-.rv-menu-contextual {
-  --jf-acento: var(--rv-cy, var(--cy));
-  position: fixed; z-index: 70; min-width: 180px; max-width: calc(100vw - 16px); padding: 6px;
-  border: 1px solid var(--rv-line-2, var(--rv-line-2, #16233a)); border-radius: var(--rv-r);
-  background: linear-gradient(180deg, var(--fj-fundo-3, #0b1322), var(--fj-fundo-2, #080e19));
-  box-shadow: var(--sombra);
-  display: flex; flex-direction: column; gap: 1px;
-}
-/* Quando há mais itens que espaço, o menu pode rolar. */
-.rv-menu-contextual:not(:has(.rv-menu-item-dica)) { max-height: calc(100dvh - 16px); overflow-y: auto; }
-/* Cabeçalho: sobre O QUE o menu age. Mesma régua dos cards do chat —
-   mono 8.5px, caixa alta, `letter-spacing: .12em`, em `--rv-ink-faint`. */
-.rv-menu-cab {
-  margin: 2px 2px 5px; padding-bottom: 6px;
-  border-bottom: 1px solid var(--rv-line-2, var(--rv-line-2, #16233a));
-  color: var(--rv-ink-faint); font: 8.5px var(--font-mono), monospace;
-  letter-spacing: .12em; text-transform: uppercase;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.rv-menu-sep { display: block; height: 1px; margin: 5px 2px; background: var(--rv-line-2, rgba(255,255,255,.08)); }
-.rv-menu-item {
-  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
-  padding: 7px 9px; border: none; border-radius: var(--rv-r);
-  background: transparent; color: var(--rv-ink-dim, var(--txt));
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: none;
-  cursor: pointer;
-  transition: color .14s, border-color .14s, background .14s;
-}
-.rv-menu-item-icone {
-  display: flex; align-items: center; justify-content: center; flex: none;
-  width: 14px; height: 14px; color: var(--txt-dim);
-}
-.rv-menu-item:hover .rv-menu-item-icone, .rv-menu-item:focus-visible .rv-menu-item-icone { color: var(--jf-acento); }
-/* O ícone do item destrutivo segue o RÓTULO, nunca o acento do menu.
-   A regra de hover acima tem uma classe a mais (`:hover` conta), então
-   vencia esta e pintava a lixeira de ciano justamente no momento em que
-   o item está vermelho — por isso o par mirado/focado vem declarado
-   aqui também, e não só o estado de repouso. */
-.rv-menu-item--perigoso .rv-menu-item-icone,
-.rv-menu-item--perigoso:hover .rv-menu-item-icone,
-.rv-menu-item--perigoso:focus-visible .rv-menu-item-icone { color: inherit; }
-.rv-menu-item:disabled .rv-menu-item-icone { color: var(--txt-dim); }
-.rv-menu-item:hover:not(:disabled), .rv-menu-item:focus-visible {
-  background: color-mix(in srgb, var(--jf-acento) 12%, transparent);
-  color: var(--jf-acento);
-}
-.rv-menu-item:focus-visible { outline: 2px solid var(--jf-acento); outline-offset: -2px; }
-/* Opção ligada: mesma tinta do item mirado, com o visto à direita. */
-.rv-menu-item[aria-checked="true"], .rv-menu-item[aria-checked="true"] .rv-menu-item-icone { color: var(--jf-acento); }
-.rv-menu-item-visto { flex: none; margin-left: auto; }
-.rv-menu-item-detalhe { margin-left: -4px; font-style: normal; font-weight: 500; opacity: .72; }
-.rv-menu-item:disabled { opacity: .4; cursor: not-allowed; background: transparent; border-color: transparent; }
-.rv-menu-item:disabled:hover { background: transparent; border-color: transparent; color: var(--rv-ink-dim, var(--txt)); }
-.rv-menu-item--perigoso { color: #ff8a97; }
-.rv-menu-item--perigoso:hover, .rv-menu-item--perigoso:focus-visible {
-  background: var(--rv-dg-soft); color: #ffb3bd;
-}
-.rv-menu-item--perigoso:focus-visible { outline-color: var(--dg); }
+/* A caixa e as linhas são as dos cartões do combate (`.ctz` e `.lg`, em
+   `combate.css`); aqui, só o que é de menu: sem seta, sem ✕, e rola. */
+.rv-menu-contextual { position: fixed; z-index: 70; max-width: calc(100vw - 16px); }
+.cbt.rv-menu-contextual > .ctz.solto { width: max-content; min-width: 240px; max-width: 340px; }
+.rv-menu-item-icone { display: grid; place-items: center; }
+.cbt .rv-menu-item-icone > svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.cbt .lg.pg .rv-menu-item-icone { color: #ff8a98; }
+.cbt .rv-menu-item[aria-checked="true"] { color: #00d4ff; }
 
 /* ── Modal (formulário de token, confirmação de remoção) ─────────── */
 .rv-modal-fundo {
@@ -4427,43 +4374,9 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 /* ── MENU DA MESA ────────────────────────────────────────────────────
    `fixed` e posicionado por medição, como os outros menus do VTT: o
    trilho flutua sobre o mapa e nada aqui pode depender do fluxo. */
-.rv-menu-mesa {
-  position: fixed; z-index: 95;
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 8px; border-radius: var(--rv-r-md);
-  background: var(--rv-panel-grad);
-  border: 1px solid var(--linha-forte);
-  box-shadow: var(--sombra);
-}
-/* O cabeçalho é IDENTIDADE, não ação: nome da mesa e papel, que
-   perderam o lugar junto com o cabeçalho da casca. */
-.rv-menu-mesa-cab {
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 10px 8px 0;
-}
-.rv-menu-mesa-identidade { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rv-menu-mesa-eyebrow, .rv-menu-mesa-section {
-  font-family: var(--rv-display), sans-serif; font-size: 11px; font-weight: 600;
-  letter-spacing: .14em; text-transform: uppercase; color: var(--txt-dim);
-}
-.rv-menu-mesa-section { padding: 10px 8px 3px; }
-.rv-menu-mesa-nome {
-  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: var(--rv-display), sans-serif; font-size: 20px; font-weight: 700;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--txt-forte);
-}
-.rv-menu-mesa-papel {
-  flex: none; padding: 2px 7px; border-radius: var(--rv-r-pill);
-  border: 1px solid color-mix(in srgb, var(--cy) 40%, transparent);
-  color: var(--cy);
-  font-family: var(--font-mono), monospace; font-size: 8.5px;
-  letter-spacing: .1em; text-transform: uppercase;
-}
-.rv-menu-mesa-papel[data-papel="narrator"] {
-  border-color: color-mix(in srgb, var(--am) 45%, transparent); color: var(--am);
-}
-.rv-menu-mesa-grupo { display: flex; flex-direction: column; gap: 2px; }
-.rv-session { border-top: 1px solid var(--linha-2); border-bottom: 1px solid var(--linha-2); padding: 12px 0; }
+/* A caixa e as linhas são as dos cartões (`combate/Cartao.tsx`). */
+.rv-menu-mesa { position: fixed; z-index: 95; }
+.rv-session { padding: 2px 0 14px; }
 .rv-session-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rv-session-status { display: flex; align-items: center; gap: 7px; font-family: var(--rv-display), sans-serif; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--txt-dim); }
 .rv-session-status[data-online="true"] { color: #77cdb5; }
@@ -4494,46 +4407,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
 .rv-session-button--danger:not(:disabled):hover { background: #5b303c; border-color: #ba7383; color: #ffe5ea; }
 .rv-session button:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
 .rv-session button:disabled { opacity: .55; cursor: wait; }
-.rv-menu-mesa-sep { height: 1px; margin: 2px 6px; background: var(--linha-2); }
-.rv-menu-mesa-item {
-  width: 100%; display: flex; align-items: center; gap: 10px;
-  padding: 7px 8px; border-radius: var(--rv-r);
-  background: none; text-align: left;
-  color: var(--txt-dim); text-decoration: none; cursor: pointer;
-  font-family: var(--rv-display), sans-serif;
-  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: none;
-  transition: background .14s, color .14s;
-}
-/* O QUE AINDA NÃO TEM JANELA aparece, apagado, com o selo. Esconder
-   daria a entender que aquilo não existe; linkar pra página velha
-   mandaria embora da mesa. Dizer "em breve" é a única das três
-   respostas que é verdade. */
-.rv-menu-mesa-item[data-por-vir] { cursor: default; color: var(--rv-ink-faint); }
-.rv-menu-mesa-item[data-por-vir]:hover { background: none; color: var(--rv-ink-faint); }
-.rv-menu-mesa-item[data-por-vir] svg { opacity: .55; }
-.rv-menu-mesa-selo {
-  margin-left: auto; flex: none;
-  font-family: var(--font-mono), monospace; font-size: 8px;
-  letter-spacing: .1em; text-transform: uppercase; color: var(--rv-ink-faint);
-  opacity: .8;
-}
-.rv-menu-mesa-item svg { flex: none; color: var(--txt-dim); transition: color .14s; }
-.rv-menu-mesa-item { border: 0; }
-.rv-menu-mesa-item:hover:not(:disabled):not([data-por-vir]) {
-  background: color-mix(in srgb, var(--cy) 12%, transparent);
-  color: var(--cy);
-}
-.rv-menu-mesa-item:hover svg { color: var(--cy); }
-.rv-menu-mesa-item:focus-visible { outline: 2px solid var(--cy); outline-offset: -2px; }
-/* A Mesa é onde já se está — marcada, e sem o convite de hover. */
-.rv-menu-mesa-item[aria-current="page"] { color: var(--cy); }
-.rv-menu-mesa-item[aria-current="page"] svg { color: var(--cy); }
-/* A nota é rodapé, não item: ela explica o preço dos itens acima. */
-.rv-menu-mesa-nota {
-  margin: 2px 2px 0; padding: 7px 6px 2px;
-  border-top: 1px solid var(--linha-2);
-  color: var(--rv-ink-faint); font-size: 10.5px; line-height: 1.45;
-}
 
 /* O AVISO DE SINCRONIZAÇÃO. Topo do palco, porque o rodapé já é do chip
    da cena e do aviso comum — e porque é pra cima que se olha quando
@@ -5887,13 +5760,6 @@ button.rv-cartao-token__val:focus-visible { outline: 2px solid var(--cy); outlin
 }
 .rv-dica-frase[data-lado="abaixo"] { transform: translate(-50%, 8px); }
 .rv-dica-frase[data-lado="direita"] { transform: translate(8px, -50%); }
-
-/* Atalho do item do menu de contexto: a `.rv-dica` de sempre, ao lado
-   do menu, só no hover/foco do item. */
-.rv-menu-item { position: relative; }
-.rv-menu-item-dica { left: calc(100% + 14px); }
-.rv-menu-item:hover .rv-menu-item-dica,
-.rv-menu-item:focus-visible .rv-menu-item-dica { opacity: 1; transition-delay: .35s; }
 
 /* ── "Rolando como": cartões de personagem (gatilho + lista) ──────────
    Mesmo desenho do cartão de alvo da ação do token (`.rv-alvo-cartao`,

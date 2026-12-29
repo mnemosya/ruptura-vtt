@@ -83,8 +83,10 @@ export const ehExplosivo = (slug: string | null | undefined): boolean => !!slug 
 export const ehInstalado = (slug: string): boolean => slug in EXPLODE;
 export const ESCONDIDA = 1;
 
-/** PA para tirar o explosivo de onde está. O uso custa mais de 1 PA, então os dois se somam. */
+/** PA para tirar um item de onde está. */
 export const paDeTirar = (estado: string, sacado: boolean): number => (sacado || estado === "empunhado" ? 0 : estado === "mochila" ? 2 : 1);
+/** O que tirar soma ao uso (cap. 21): um uso de 1 PA já vem na ação de sacar; acima disso, os dois se somam. */
+export const paDoSaque = (estado: string, sacado: boolean, uso: number): number => { const tirar = paDeTirar(estado, sacado); return tirar && uso < 2 ? tirar - 1 : tirar; };
 
 /** O explosivo volta para onde estava. */
 export function devolverItem<C extends { inventario?: { id: string; quantidade: number }[] | null }>(ficha: C, x: { id: string; antes: Record<string, unknown> }): C {

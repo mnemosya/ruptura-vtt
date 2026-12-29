@@ -147,7 +147,7 @@ export function CamadaPortas({ portas, narrador, zoom, tam, desafios, interrupto
             )}
             <g key={balanca ? `b${aviso.n}` : "p"} className={`rv-porta${balanca ? " is-balanca" : ""}`}
               role="button" aria-label={desafio ? `${ROTULO[estado]}, Tolerância ${desafio.tolerancia} de ${desafio.toleranciaMax}` : ROTULO[estado]}
-              data-testid="vtt-porta" data-estado={estado} style={{ cursor: "pointer" }}
+              data-testid="vtt-porta" data-estado={estado} data-junto-do-cartao={ab.id} style={{ cursor: "pointer" }}
               onPointerDown={(e) => {
                 if (e.button === 0 || (e.button === 2 && narrador)) e.stopPropagation();
                 if (e.button === 0) apertar(e);

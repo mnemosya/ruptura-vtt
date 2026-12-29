@@ -12,6 +12,7 @@ import "server-only";
 import { consumeItemCharge, normalizeCharacter, normalizeItemContent, type Character } from "@/lib/character";
 import { MAX_COLLAPSE_SEGMENTS, stabilizeCollapse } from "@/lib/character/collapse";
 import { getItemUsePaCost } from "@/lib/character/itemUse";
+import { paDoSaque } from "../combate/arsenalNoMapa";
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import { getItem } from "@/lib/content";
 import { addLog } from "@/lib/table/storage";
@@ -193,8 +194,7 @@ export async function estabilizarAction(p: { campaignId: string; sceneId: string
     const c = registro && normalizeCharacter(registro.payload), inst = c?.inventario?.find((i) => i.id === p.itemId), doc = inst && await getItem(inst.itemSlug);
     if (!inst || !doc) return nao("Você não tem mais este item.");
     const item = normalizeItemContent(doc.payload as Record<string, unknown>), uso = getItemUsePaCost(item) ?? 1, sacado = de(await trilhaDaCena(p.sceneId), p.deTokenId)?.estado.naMao.includes(inst.id);
-    // Sacar e usar só é uma ação quando o uso custa 1 PA.
-    const pa = uso + (sacado || inst.estado === "mochila" || uso < 2 ? 0 : 1);
+    const pa = uso + paDoSaque(inst.estado, !!sacado, uso);
     if (!consumeItemCharge(c!, inst.id, item)) return nao("Este item acabou.");
     const g = await gravar(p.sceneId, (e) => aplicarComando(e, { t: "pedir", id: p.deTokenId, alvo: p.alvoTokenId, pa, pedido: { id: crypto.randomUUID(), faz: "estabilizar", slug: null } }));
     if (!g.ok) return g;

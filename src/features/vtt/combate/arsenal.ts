@@ -5,7 +5,7 @@
 
 import { itemDisplayName } from "@/lib/character/itemDisplayName";
 import { pecasNaMao, pecasNoChao } from "./arremessadas";
-import { ARPAO_NO_PONTO, CONES, DANO_DA_EXPLOSIVA, DA_FLECHA, type Flecha, VERTENTE_DO_ARSENAL, ehExplosivo, flechaDe, paDeTirar } from "./arsenalNoMapa";
+import { ARPAO_NO_PONTO, CONES, DANO_DA_EXPLOSIVA, DA_FLECHA, type Flecha, VERTENTE_DO_ARSENAL, ehExplosivo, flechaDe, paDeTirar, paDoSaque } from "./arsenalNoMapa";
 import { type MagiaDoCombate, ESFERAS, cdDaVertente, cdDe, magiaDoCombate, noNivel, pedePainel, serveAoAliado, textoDe } from "./magias";
 import {
   canonicalVertenteId, consumeAttackAmmo, getActionCost, getEquippedDefenseProfile, getAttackWeaponCandidates, getSpellDamageEffect, getSpellHealEffect, getVertenteLevel, isSpellLearned,
@@ -254,8 +254,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
     if (!m || !uso || i.quantidade <= 0 || i.estado === "abrigo") return [];
     const max = m.alcanceArremessoMetros ?? 1, nome = itemDisplayName(i, m), sacado = naMao.includes(i.id), uso1 = getItemUsePaCost(m);
     if (ehExplosivo(m.slug)) return [{ ...doArsenal(m.slug, { chave: `item:${i.id}`, opcaoId: i.id, categoria: "item", itemSlug: m.slug, tipo: i.quantidade > 1 ? `${i.quantidade} un.` : null, icone: { item: { nome, categoria: m.categoria } } }, paDeTirar(i.estado, sacado)), nome, rapido: sacado || i.estado !== "mochila" }];
-    // Sacar e usar é uma ação só quando o uso custa 1 PA; acima disso, os custos se somam.
-    const saque = sacado || i.estado === "mochila" || (uso1 ?? 1) < 2 ? 0 : 1;
+    const saque = uso1 === null ? 0 : paDoSaque(i.estado, sacado, uso1);
     return [{
       chave: `item:${i.id}`, categoria: "item", opcaoId: i.id, itemSlug: m.slug, nome, pa: uso1 === null ? null : uso1 + saque, mana: null, saque,
       alcance: m.alcanceArremessoMetros != null ? `${m.alcanceArremessoMetros} m` : "Adjacente", teste: null, dano: null, municao: null,
@@ -271,7 +270,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
   const paraSacar = (de: "acesso_rapido" | "mochila"): NaBolsa[] => (c.inventario ?? []).flatMap((i): (NaBolsa & { ordem: number })[] => {
     const m = porSlug.get(i.itemSlug), mao = m?.categoria === "arma" || m?.categoria === "escudo", opcao = itens.find((x) => x.opcaoId === i.id) ?? null;
     if (i.estado !== de || !m || i.quantidade <= 0 || naMao.includes(i.id) || !(mao || opcao)) return [];
-    const nome = itemDisplayName(i, m), emSi = !mao && opcao!.apoio && opcao!.pa === 1 && !opcao!.estabiliza;
+    const nome = itemDisplayName(i, m), emSi = !mao && opcao!.apoio && opcao!.pa !== null && opcao!.pa - (opcao!.saque ?? 0) === 1 && !opcao!.estabiliza;
     return [{ id: i.id, nome, icone: m.categoria === "arma" ? { arma: nome } : { item: { nome, categoria: m.categoria } }, pa: paDeSacar(de), faz: mao ? (trocaDeMao(c, i.id, porSlug) ? "troca" : "mao") : emSi ? "usar" : "mao", opcao: emSi ? opcao : null, ordem: mao ? 0 : 1 }];
   }).sort((a, b) => a.ordem - b.ordem).map(({ ordem: _ordem, ...x }) => x);
   const objetos = (c.inventario ?? []).flatMap((i): (Objeto & { ordem: number })[] => {

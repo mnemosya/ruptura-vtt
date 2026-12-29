@@ -438,7 +438,8 @@ export function MesaDeCombate(p: {
     fechar(); setItens(null);
     if (!fora && doArsenalNoMapa(o)) { usarMagia(o); return; }
     void (async () => {
-      if (o.saque && !jaSacado) await p.pelaFicha((onde) => sacarAction({ ...onde, tokenId: id, itemId: o.opcaoId }));
+      // Sem combate não há PA a cobrar.
+      if (o.saque && !jaSacado && !fora) await p.pelaFicha((onde) => sacarAction({ ...onde, tokenId: id, itemId: o.opcaoId, usar: true }));
       p.onUsarItem(id, o, alvoId);
     })();
   };

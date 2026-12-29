@@ -21,7 +21,6 @@ import { ACOES_TRAMA, type AcaoTramaId, type ClasseTramaV12 } from "@/lib/rulese
 import type { LigacaoMapa, ModeloTrama, TipoElemento } from "../../dominio/trama";
 import type { AcaoPedida, CustoTrama, EfeitoTrama } from "../../dominio/tramaSessao";
 import type { TokenApresentacao } from "../../dominio/tokenApresentacao";
-import { limitarPosicaoJanela } from "../../ferramentas/janelasPreferencias";
 import { RetratoMoldurado } from "../../mapa/RetratoMoldurado";
 import { areaUtilDoMapa } from "../AcoesAreaFlutuantes";
 
@@ -273,33 +272,3 @@ export function useAreaLivre(sobreABarra = false) {
   return area;
 }
 export const Chevron = ({ recolhida }: { recolhida: boolean }) => <span className={`chv${recolhida ? " r" : ""}`}><ChevronDown size={17} strokeWidth={2} aria-hidden /></span>;
-
-/** Cartão preso a um ponto da tela, com a ponta virada para ele. `fuga` manda abrir para o lado oposto. */
-export function Cartao({ ponto, folga, largura = 336, className = "", rotulo, fuga, children, testId }: {
-  ponto: { x: number; y: number }; folga: number; largura?: number; className?: string; rotulo: string; fuga?: "direita" | "esquerda"; children: ReactNode; testId?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [altura, setAltura] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const medir = () => setAltura(el.offsetHeight);
-    medir();
-    const obs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
-    obs?.observe(el);
-    return () => obs?.disconnect();
-  }, []);
-  const a = typeof window === "undefined" ? { esquerda: 0, topo: 0, direita: 1440, base: 900 } : areaLivre();
-  const cabeD = ponto.x + folga + largura <= a.direita - 8, cabeE = ponto.x - folga - largura >= a.esquerda + 8;
-  const direita = fuga === "esquerda" ? cabeD || !cabeE : fuga === "direita" ? !cabeE && cabeD : cabeD || !cabeE;
-  const left = Math.max(a.esquerda + 8, Math.min(direita ? ponto.x + folga : ponto.x - folga - largura, a.direita - 8 - largura));
-  const top = Math.max(a.topo + 8, Math.min(ponto.y - 60, a.base - 8 - altura)), seta = Math.max(12, Math.min(altura - 28, ponto.y - top - 8));
-  return (
-    <div ref={ref} className={`ctz ${direita ? "d" : "e"} ${className}`} role="dialog" aria-label={rotulo} data-testid={testId}
-      onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}
-      style={{ left, top, width: largura, visibility: altura ? undefined : "hidden" }}>
-      <span className="st" style={{ top: seta }} /><span className="st i" style={{ top: seta }} />
-      {children}
-    </div>
-  );
-}

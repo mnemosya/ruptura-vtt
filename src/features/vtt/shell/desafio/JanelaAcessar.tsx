@@ -3,14 +3,17 @@
 /** O que o jogador vê na porta com desafio: o cartão "Porta trancada" e a janela "Acessar". */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleStop, CircleUserRound, DoorOpen, Lock, LockOpen, MouseRight, Toolbox, UsersRound, X } from "lucide-react";
+import { Check, CircleStop, CircleUserRound, DoorOpen, Lock, LockOpen, Minus, MouseRight, Plus, Toolbox, UsersRound, X, type LucideIcon } from "lucide-react";
 import { ACCESS_ACTION_PA } from "@/lib/rulesetV12/accessChallenge";
 import {
   AUXILIOS_MAX, type DesafioAcesso, geometriaDoCaminho, type LeituraFeita, requisitos, tentativasPorAcao, valoresDescartados, valoresSabidos,
 } from "../../dominio/desafioAcesso";
 import type { OperadorDaPorta } from "../../acoes/desafioActions";
-import { Botao, CartaoDaPorta, Hexagono, IconeHex, JanelaDesafio, Leituras, Meta, Passo } from "./pecas";
+import { Linha } from "../../combate/Cartao";
+import { CartaoNoPalco } from "../CartaoNoPalco";
+import { Botao, Hexagono, IconeHex, JanelaDesafio, Leituras, Meta } from "./pecas";
 
+const icone = (Icone: LucideIcon) => <Icone size={18} strokeWidth={1.7} aria-hidden="true" />;
 const ordinal = (i: number) => `${i + 1}ª posição`;
 
 export function CartaoPortaTrancada({ desafio: d, porta, operador, auxilios, onAuxilios, onAcessar, onFechar }: {
@@ -23,36 +26,28 @@ export function CartaoPortaTrancada({ desafio: d, porta, operador, auxilios, onA
   const req = requisitos(d.mecanica);
   const max = operador ? tentativasPorAcao(operador.nivel, auxilios) : null;
   return (
-    <CartaoDaPorta porta={porta} largura={360} rotulo="Porta trancada" testId="acesso-cartao">
-      <div className="cc">
-        <div className="da-cartao-cab"><h2>Porta trancada</h2>
-          <Botao className="jf-mini" onClick={onFechar} aria-label="Fechar"><X size={16} strokeWidth={2} aria-hidden /></Botao>
-        </div>
+    <CartaoNoPalco ancora={porta} folga={37} junto={d.id} titulo="Porta trancada" refazer={`${!!operador}${d.tolerancia}`} onFechar={() => onFechar()} testId="acesso-cartao">
+      <div className="da cc">
         <Meta desafio={d} travada />
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div className="rq">
-            <IconeHex icone={Toolbox} />
-            <span><b>{req.kit}</b><small>Exigido</small></span>
-            {operador && (operador.temKit
-              ? <Check size={18} strokeWidth={2.4} color="#22d3aa" aria-label="No inventário" />
-              : <X size={18} strokeWidth={2.4} color="#ff5f74" aria-label="Fora do inventário" />)}
-          </div>
-          <div className="rq">
-            <IconeHex icone={CircleUserRound} />
-            <span><b>{req.pericia}{operador ? ` ${operador.nivel}` : ""}</b><small>{max ? `${max} ${max === 1 ? "tentativa" : "tentativas"}` : "…"}</small></span>
-          </div>
-          <div className="rq">
-            <IconeHex icone={UsersRound} />
-            <span><b>Auxílios</b><small>+1 tentativa cada</small></span>
-            <Passo valor={auxilios} rotulo="Auxílios" menos={() => onAuxilios(Math.max(0, auxilios - 1))} mais={() => onAuxilios(Math.min(AUXILIOS_MAX, auxilios + 1))} />
-          </div>
-        </div>
-        {d.tolerancia === 0 && d.contramedida && (
-          <div className="cm" style={{ margin: "0 -18px", padding: "14px 18px" }}><b>Contramedida</b>{d.contramedida}</div>
-        )}
-        <Botao className="prim" onClick={onAcessar} disabled={d.presa || !operador} data-testid="acesso-acessar">Acessar</Botao>
+        {d.tolerancia === 0 && d.contramedida && <div className="cm"><b>Contramedida</b>{d.contramedida}</div>}
       </div>
-    </CartaoDaPorta>
+      <div className="ls">
+        <div className="lg um">{icone(Toolbox)}<span><b>{req.kit}</b><small>Exigido</small></span>
+          {operador && (operador.temKit
+            ? <Check size={18} strokeWidth={2.4} style={{ color: "#22d3aa" }} aria-label="No inventário" />
+            : <X size={18} strokeWidth={2.4} style={{ color: "#ff5f74" }} aria-label="Fora do inventário" />)}
+        </div>
+        <div className="lg um">{icone(CircleUserRound)}<span><b>{req.pericia}{operador ? ` ${operador.nivel}` : ""}</b><small>{max ? `${max} ${max === 1 ? "tentativa" : "tentativas"}` : "…"}</small></span></div>
+        <div className="lg um">{icone(UsersRound)}<span><b>Auxílios</b><small>+1 tentativa cada</small></span>
+          <span className="stp">
+            <button type="button" className="u" aria-label="Menos Auxílios" disabled={auxilios <= 0} onClick={() => onAuxilios(auxilios - 1)}><Minus size={14} strokeWidth={2.4} aria-hidden="true" /></button>
+            <b>{auxilios}</b>
+            <button type="button" className="u" aria-label="Mais Auxílios" disabled={auxilios >= AUXILIOS_MAX} onClick={() => onAuxilios(auxilios + 1)}><Plus size={14} strokeWidth={2.4} aria-hidden="true" /></button>
+          </span>
+        </div>
+        <Linha icone={icone(LockOpen)} nome="Acessar" pa={ACCESS_ACTION_PA} desligada={d.presa || !operador} data-testid="acesso-acessar" onClick={onAcessar} />
+      </div>
+    </CartaoNoPalco>
   );
 }
 

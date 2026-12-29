@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { TAMANHOS } from "@/lib/vtt/hex";
+import { Caixa, Linha } from "../combate/Cartao";
 import { estiloVar, fundo } from "../combate/pecas";
 import { porNome } from "../dominio/serieDeTokens";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
@@ -48,20 +49,18 @@ export function ListaDeTokens({ botao, tokens, onNovo, onEditar, onFechar }: {
   }, [botao]);
 
   return (
-    <div ref={el} className="men tk-men" role="dialog" aria-label="Tokens da cena" data-testid="lista-de-tokens"
-      style={lugar ? { left: lugar.left, bottom: lugar.bottom, ...estiloVar({ "--tk-alto": `${lugar.alto}px` }) } : { visibility: "hidden" }}>
-      <div>
-        <button type="button" className="u lg um" onClick={onNovo}><Plus size={18} strokeWidth={1.7} aria-hidden="true" /><span><b>Novo</b><small>Sem ficha · o nome se escreve no mapa</small></span></button>
-        {tokens.length > 0 && <span className="tkr">Nesta cena</span>}
+    <Caixa ref={el} className="mnu tk-men" role="dialog" aria-label="Tokens da cena" data-testid="lista-de-tokens"
+      style={lugar ? { left: lugar.left, bottom: lugar.bottom, maxHeight: lugar.alto } : { visibility: "hidden" }}>
+      <div className="ls">
+        <Linha icone={<Plus size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Novo" sub="Sem ficha · o nome se escreve no mapa" fim={null} onClick={onNovo} />
+        {tokens.length > 0 && <span className="mh">Nesta cena</span>}
         {porNome(tokens).map((t) => (
-          <button key={t.id} type="button" className="u lg um" onClick={() => onEditar(t.id)}>
-            <span className="tkd" style={{ ...estiloVar({ "--k": COR_DO_TOKEN[t.lado] }), ...(t.retrato ? fundo(t.retrato) : {}) }}>{!t.retrato && t.sigla.slice(0, 2)}</span>
-            <span><b>{t.nome}</b><small>{[LADO[t.lado], TAMANHOS[t.tamanho].rotulo, t.pvMax && `PV ${t.pvMax}`].filter(Boolean).join(" · ")}</small></span>
-            <span className="tkq"><Pencil size={15} strokeWidth={1.8} aria-hidden="true" /></span>
-          </button>
+          <Linha key={t.id} icone={<i className="tkd" style={{ ...estiloVar({ "--k": COR_DO_TOKEN[t.lado] }), ...(t.retrato ? fundo(t.retrato) : {}) }}>{!t.retrato && t.sigla.slice(0, 2)}</i>}
+            nome={t.nome} sub={[LADO[t.lado], TAMANHOS[t.tamanho].rotulo, t.pvMax && `PV ${t.pvMax}`].filter(Boolean).join(" · ")}
+            fim={<span className="tkq"><Pencil size={15} strokeWidth={1.8} aria-hidden="true" /></span>} onClick={() => onEditar(t.id)} />
         ))}
       </div>
-    </div>
+    </Caixa>
   );
 }
 

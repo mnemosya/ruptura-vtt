@@ -17,6 +17,7 @@ import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
 import { IconeDaOpcao } from "./icones";
 import { nomeDoEfeito } from "./efeitos";
 import { pagaReacao } from "./magias";
+import { Caixa } from "./Cartao";
 import { LinhaDaOpcao } from "./LinhaDaOpcao";
 import type { EstadoTrilha, Participante } from "./modelo";
 import { type ComandoCombate, acaoSemCusto, encerrouTurno, guardouPa, paSemCusto, reacoesRestantes, saldoDePa, surpreso, tetoDePa } from "./modelo";
@@ -48,7 +49,7 @@ function MagiasEItens({ arsenal, atalhos, leitura, onUsar, onAlternar }: { arsen
   // Sem espaço à direita da lista, a janela abre à esquerda.
   const [esquerda, setEsquerda] = useState(false), lsw = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const lista = lsw.current?.querySelector(".men.gr")?.getBoundingClientRect(), mesa = lsw.current?.closest(".cbt-mesa")?.getBoundingClientRect();
+    const lista = lsw.current?.querySelector(".gr")?.getBoundingClientRect(), mesa = lsw.current?.closest(".cbt-mesa")?.getBoundingClientRect();
     if (lista && mesa) setEsquerda(lista.right + 8 + 360 > mesa.right - 8);
   }, [aberto, lida]);
   const grupos: { titulo: string; nota: string; itens: Opcao[] }[] = [
@@ -65,9 +66,9 @@ function MagiasEItens({ arsenal, atalhos, leitura, onUsar, onAlternar }: { arsen
       <button type="button" className={`u fb${aberto ? " on" : ""}`} aria-label="Magias e itens" aria-haspopup="menu" aria-expanded={aberto} onClick={() => { onAlternar(); setAberto((v) => !v); }} data-testid="combate-magias-e-itens"><Ellipsis size={22} strokeWidth={2.2} /></button>
       {!aberto && <span className="di2 ac">Magias e itens</span>}
       {aberto && (
-        <div className={esquerda ? "lsw esq" : "lsw"} ref={lsw}><div className="men gr" role="menu" onPointerLeave={ler.sair}><div className="ats">
+        <div className={esquerda ? "lsw esq" : "lsw"} ref={lsw}><Caixa className="mnu gr" role="menu" onPointerLeave={ler.sair}><div className="ats">
           {grupos.map((g) => g.itens.length > 0 && <span key={g.titulo + g.nota} style={{ display: "contents" }}><span className="mh">{g.titulo}<em>{g.nota}</em></span>{g.itens.map(linha)}</span>)}
-        </div></div>
+        </div></Caixa>
           {lida && <JanelaDaDescricao o={lida.o} atalhos={atalhos} leitura={leitura} onFechar={fechar} {...ler.naJanela} />}
         </div>
       )}

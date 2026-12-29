@@ -157,33 +157,3 @@ export function JanelaDesafio({ titulo, largura, classe, estilo, porta, onFechar
     </div></div>
   );
 }
-
-/** Cartão pequeno preso à porta, com a ponta virada para ela. */
-export function CartaoDaPorta({ porta, largura, borda, rotulo, children, testId }: {
-  porta: { x: number; y: number }; largura: number; borda?: string; rotulo: string; children: ReactNode; testId?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [altura, setAltura] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const medir = () => setAltura(el.offsetHeight);
-    medir();
-    const obs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
-    obs?.observe(el);
-    return () => obs?.disconnect();
-  }, []);
-  const area = typeof window === "undefined" ? { esquerda: 0, topo: 0, direita: 1440, base: 900 } : areaUtilDoMapa();
-  const cabeDireita = porta.x + 46 + largura <= area.direita - 8;
-  const lado = cabeDireita || porta.x - 46 - largura < area.esquerda + 8 ? "direita" : "esquerda";
-  const left = lado === "direita" ? Math.min(porta.x + 46, area.direita - 8 - largura) : porta.x - 46 - largura;
-  const top = Math.max(area.topo + 8, Math.min(porta.y - 60, area.base - 8 - altura));
-  const seta = Math.max(10, Math.min(altura - 26, porta.y - top - 8));
-  return (
-    <div ref={ref} className="da da-cartao" role="dialog" aria-label={rotulo} data-testid={testId} data-lado={lado}
-      style={{ left, top, width: largura, visibility: altura ? undefined : "hidden", ...(borda ? { ["--da-borda" as string]: borda } : {}) }}>
-      {children}
-      <span className="seta" style={{ top: seta }} /><span className="seta dentro" style={{ top: seta }} />
-    </div>
-  );
-}
