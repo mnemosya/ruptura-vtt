@@ -62,6 +62,8 @@ igual("combate antigo: ganha Reações e deslocamento padrão", aberto.participa
 igual("combate antigo: nada de declaração sobra", "declaracao" in aberto.participantes[0] || "ultimoLado" in aberto, false);
 igual("combate antigo: dá para jogar em cima", aplicarComando(aberto, { t: "acao", id: "v", pa: 1 }).participantes[1].paGasto, 1);
 igual("exploração vira combate", trilhaDeJson({ ...antigo, modo: "exploracao" })?.modo, "combate");
+const comChaves = idaEVolta(comecarCombate([{ id: "a", nome: "A", lado: "pj" }], null, { defesaAutomatica: false, liberacaoAutomatica: false }));
+igual("começar com as chaves desligadas", [comChaves?.defesaAutomatica, comChaves?.liberacaoAutomatica], [false, false]);
 igual("começar e gravar", idaEVolta(comecarCombate([{ id: "a", nome: "A", lado: "pj" }], "pj"))?.ladoSurpresa, "pj");
 
 console.log(`\n${total - falhas}/${total}`);

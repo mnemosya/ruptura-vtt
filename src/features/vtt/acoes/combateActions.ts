@@ -19,7 +19,7 @@ import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
 import { carregarTrilha, expirarMarcasDaCena, iniciarTrilha, type TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import {
-  DEFESAS_PREFERIDAS, alvoDoComando, aplicarComando, comecarCombate, ehDeEfeito, ehDoNarrador, participanteNovo, receberDaFicha,
+  DEFESAS_PREFERIDAS, type ChavesDoCombate, alvoDoComando, aplicarComando, comecarCombate, ehDeEfeito, ehDoNarrador, participanteNovo, receberDaFicha,
   type ComandoCombate, type QuemEntra,
   doRedline,
 } from "../combate/modelo";
@@ -82,7 +82,7 @@ async function virarRodadaNasFichas(campaignId: string, sceneId: string, estado:
 }
 
 export async function comecarCombateAction(params: {
-  campaignId: string; sceneId: string; tokenIds: string[]; surpreende: Lado | null;
+  campaignId: string; sceneId: string; tokenIds: string[]; surpreende: Lado | null; chaves: ChavesDoCombate;
 }): Promise<Resultado> {
   if ((await papel(params.campaignId)) !== "narrator") return falha("Só o narrador começa o combate.");
   try {
@@ -92,7 +92,9 @@ export async function comecarCombateAction(params: {
     // A ordem é a que o narrador vê na janela; ela não muda durante o combate.
     const ordem = new Map(params.tokenIds.map((id, i) => [id, i]));
     tokens.sort((a, b) => ordem.get(a.id)! - ordem.get(b.id)!);
-    const estado = comecarCombate((await quemEntra(tokens)).map((q) => ({ ...q, paGasto: 0 })), params.surpreende);
+    const estado = comecarCombate((await quemEntra(tokens)).map((q) => ({ ...q, paGasto: 0 })), params.surpreende, {
+      defesaAutomatica: params.chaves?.defesaAutomatica !== false, liberacaoAutomatica: params.chaves?.liberacaoAutomatica !== false,
+    });
     const r = await iniciarTrilha({ sceneId: params.sceneId, estado: trilhaParaJson(estado) });
     if (!r.ok) return falha(r.erro ?? "Falha ao começar o combate.");
     await registrar(params.campaignId, null, estado);

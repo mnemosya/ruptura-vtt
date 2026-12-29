@@ -1,21 +1,18 @@
 "use client";
 
-/** A janela Combate: quem entra, a emboscada, e depois a trégua e o fim. */
+/** A janela Combate: quem entra, o que é automático, a emboscada, e depois a trégua e o fim. */
 
 import { useState } from "react";
 import { Flag, X } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
-import type { EstadoTrilha, Lado } from "./modelo";
+import type { ChavesDoCombate, EstadoTrilha, Lado } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 
 export interface JanelaDoCombateProps {
   tokens: readonly TokenApresentacao[];
   trilha: EstadoTrilha | null;
   ocupado: boolean;
-  /** Rodada do combate encerrado que dá para retomar. */
-  retomavel: number | null;
-  onComecar: (tokenIds: string[], surpreende: Lado | null) => void;
-  onRetomar: () => void;
+  onComecar: (tokenIds: string[], surpreende: Lado | null, chaves: ChavesDoCombate) => void;
   onElenco: (id: string, entra: boolean) => void;
   onTregua: (ligar: boolean) => void;
   onChave: (qual: "defesa" | "liberacao", ligada: boolean) => void;
@@ -23,7 +20,7 @@ export interface JanelaDoCombateProps {
   onFechar: () => void;
 }
 
-const CHAVES = [["defesa", "Defesa automática", "Os PN rolam a defesa na hora"], ["liberacao", "Liberação automática", "Ataques e testes vão direto para a mesa"]] as const;
+const CHAVES = [["defesa", "defesaAutomatica", "Defesa automática", "Os PN rolam a defesa na hora"], ["liberacao", "liberacaoAutomatica", "Liberação automática", "Ataques e testes vão direto para a mesa"]] as const;
 const LADOS = [["pj", "PJ"], ["pn", "PN"]] as const;
 
 export function JanelaDoCombate(p: JanelaDoCombateProps) {
@@ -31,7 +28,10 @@ export function JanelaDoCombate(p: JanelaDoCombateProps) {
   const [fora, setFora] = useState<ReadonlySet<string>>(new Set());
   const [emboscada, setEmboscada] = useState(false);
   const [surpreende, setSurpreende] = useState<Lado>("pj");
+  // As duas começam sempre ligadas.
+  const [escolhidas, setEscolhidas] = useState<ChavesDoCombate>({ defesaAutomatica: true, liberacaoAutomatica: true });
   const { trilha } = p;
+  const chaves: ChavesDoCombate = trilha ?? escolhidas;
   const dentro = new Set(trilha ? trilha.participantes.map((x) => x.id) : p.tokens.filter((t) => !fora.has(t.id)).map((t) => t.id));
   const alternar = (id: string) => {
     if (!trilha) { setFora((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); return; }
@@ -64,10 +64,11 @@ export function JanelaDoCombate(p: JanelaDoCombateProps) {
                 </div>
               );
             })}
-            {trilha && CHAVES.map(([qual, nome, sub]) => {
-              const ligada = qual === "defesa" ? trilha.defesaAutomatica : trilha.liberacaoAutomatica;
+            {CHAVES.map(([qual, campo, nome, sub]) => {
+              const ligada = chaves[campo];
               return (
-                <button key={qual} type="button" className="u emb" aria-pressed={ligada} onClick={() => p.onChave(qual, !ligada)} data-testid={`combate-chave-${qual}`}>
+                <button key={qual} type="button" className="u emb" aria-pressed={ligada}
+                  onClick={() => { if (trilha) p.onChave(qual, !ligada); else setEscolhidas((v) => ({ ...v, [campo]: !ligada })); }} data-testid={`combate-chave-${qual}`}>
                   <span><b>{nome}</b><small>{sub}</small></span><span className="swv" aria-pressed={ligada}><i /></span>
                 </button>
               );
@@ -88,12 +89,7 @@ export function JanelaDoCombate(p: JanelaDoCombateProps) {
                     {LADOS.map(([l, rotulo]) => <button key={l} type="button" className="u" aria-pressed={surpreende === l} onClick={() => setSurpreende(l)}>{rotulo} surpreendem</button>)}
                   </div>
                 )}
-                <button type="button" className="u prim" disabled={p.ocupado || dentro.size === 0} onClick={() => p.onComecar([...dentro], emboscada ? surpreende : null)} data-testid="combate-comecar">Começar</button>
-                {p.retomavel !== null && (
-                  <div className="du" style={{ gridTemplateColumns: "1fr", marginTop: -6 }}>
-                    <button type="button" className="u bt" disabled={p.ocupado} onClick={p.onRetomar} data-testid="combate-retomar">Retomar rodada {p.retomavel}</button>
-                  </div>
-                )}
+                <button type="button" className="u prim" disabled={p.ocupado || dentro.size === 0} onClick={() => p.onComecar([...dentro], emboscada ? surpreende : null, chaves)} data-testid="combate-comecar">Começar</button>
               </>
             )}
           </div>

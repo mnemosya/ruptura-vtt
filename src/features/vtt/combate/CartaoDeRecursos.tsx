@@ -67,7 +67,7 @@ export function useRecursosDoToken(campaignId: string, tokenId: string | null, r
     });
   }, [campaignId, ler, onErro]);
 
-  return { dados: dados?.tokenId === tokenId ? dados : null, mudar };
+  return { dados: dados?.tokenId === tokenId ? dados : null, mudar, reler: ler };
 }
 
 /** "13" troca; "-4" e "+2" somam ao que está lá. `null` = não é número. */

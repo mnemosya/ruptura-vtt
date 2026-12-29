@@ -311,7 +311,7 @@ async function main(): Promise<void> {
     const sinc = await esperarAte(async () => { const p = await no("Corvo"); return p?.paGasto === 2 && p.aberto === true; });
     registrar("8 (PA gasto pela ficha aparece no combate)", sinc !== null, `${sinc}ms`);
 
-    // 9. Trégua, encerrar e retomar.
+    // 9. Trégua e encerrar.
     await n.keyboard.press("Escape");
     const abrir = async () => { if ((await n.locator('[data-testid="combate-janela-narrador"]').count()) === 0) await n.keyboard.press("l"); await n.waitForSelector('[data-testid="combate-janela-narrador"]'); };
     await abrir();
@@ -322,10 +322,6 @@ async function main(): Promise<void> {
     await n.locator('[data-testid="combate-encerrar"]').click();
     const fim = await esperarAte(async () => (await j.locator('[data-testid="combate-mesa"]').count()) === 0);
     registrar("9b (encerrar some dos dois)", fim !== null, `${fim}ms`);
-    await abrir();
-    await n.locator('[data-testid="combate-retomar"]').click();
-    const ret = await esperarAte(async () => (await estado())?.rodada === 2 && (await j.locator('[data-testid="combate-mesa"]').count()) === 1);
-    registrar("9c (retomar volta à mesma rodada)", ret !== null, `${ret}ms`);
 
     registrar("10 (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 3).join(" | ") || "nenhum");
   } catch (e) {

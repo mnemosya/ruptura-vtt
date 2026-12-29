@@ -39,7 +39,7 @@ import { type Lugar, dentroDoLugar, ehBarreira, linhasDaBarreira } from "./comba
 import type { AreaNaMesa } from "./mapa/nevoa/useNevoaDaCena";
 import { BARREIRA } from "./combate/magias";
 import type { ParedeCena } from "./dominio/paredes";
-import { guardarUltimoCombate, ultimoCombate, useCombate } from "./combate/useCombate";
+import { useCombate } from "./combate/useCombate";
 import {
   type Comando, type EstadoHistorico, type FerramentaId,
   ATALHO_FERRAMENTA, HISTORICO_VAZIO, ROTULO_FERRAMENTA,
@@ -1833,11 +1833,10 @@ export function VttClient({
     if (!sceneId) return;
     setTrilhaOcupada(true);
     // Guardado no clique: o aviso do encerramento pode chegar antes da resposta e já ter esvaziado a mesa.
-    const encerrado = trilhaRef.current, rodadaFinal = encerrado?.rodada;
+    const rodadaFinal = trilhaRef.current?.rodada;
     void encerrarTrilhaAction({ campaignId, sceneId })
       .then((r) => {
         if (r.ok) {
-          guardarUltimoCombate(sceneId, encerrado);
           const a = atmosferaRef.current;
           if (rodadaFinal !== undefined && (a.nevoaDaCena?.rodadas != null || Object.values(a.efeitos).some((e) => e.rodadas !== null))) void gravarAtmosferaRef.current(pararPrazos(a, rodadaFinal));
           adotarTrilha(null);
@@ -8976,9 +8975,7 @@ export function VttClient({
 
         {ferramenta === "rodadas" && ehNarrador && (
           <JanelaDoCombate tokens={tokensApresentacao} trilha={trilha} ocupado={trilhaOcupada}
-            retomavel={trilha ? null : ultimoCombate(estadoCena?.cena.id ?? null)?.rodada ?? null}
-            onComecar={(ids, surpreende) => void naJanelaDoCombate(() => combate.comecar(ids, surpreende))}
-            onRetomar={() => void naJanelaDoCombate(combate.retomarEncerrado)}
+            onComecar={(ids, surpreende, chaves) => void naJanelaDoCombate(() => combate.comecar(ids, surpreende, chaves))}
             onElenco={(id, entra) => combate.mudarElenco(entra ? { entram: [id] } : { saem: [id] })}
             onTregua={(ligar) => combate.comandar({ t: ligar ? "tregua" : "retomar" })}
             onChave={(qual, ligada) => combate.comandar({ t: "chave", qual, ligada })}

@@ -193,7 +193,9 @@ async function main(): Promise<void> {
       await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up();
     };
     const cartao = (p: Page) => t(p, "combate-cartao");
-    const abrirAlvo = async (p: Page, nome: string) => { if (p === j) { await p.keyboard.press("Escape"); await p.waitForTimeout(250); } const c = await meio(p, nome); await p.mouse.click(c.x, c.y, { button: "right" }); await cartao(p).waitFor(); await p.waitForTimeout(200); };
+    const abrirMenu = async (p: Page, nome: string) => { if (p === j) { await p.keyboard.press("Escape"); await p.waitForTimeout(250); } const c = await meio(p, nome); await p.mouse.click(c.x, c.y, { button: "right" }); await cartao(p).waitFor(); await p.waitForTimeout(200); };
+    /** No próprio cartão, as magias ficam em tela própria. */
+    const abrirAlvo = async (p: Page, nome: string) => { await abrirMenu(p, nome); if (p === j && nome === "Corvo") { await t(p, "combate-magias").click(); await p.waitForTimeout(200); } };
     /** Um ponto do mapa, contado do token. */
     const ponto = async (p: Page, nome: string, dx: number, dy: number) => { const c = await meio(p, nome); return { x: c.x + dx, y: c.y + dy }; };
     const clicar = async (p: Page, q: { x: number; y: number }) => { await p.mouse.move(q.x, q.y); await p.waitForTimeout(120); await p.mouse.click(q.x, q.y); await p.waitForTimeout(200); };
@@ -718,7 +720,7 @@ async function main(): Promise<void> {
 
       // A janela de descrição.
       if (quer("J")) {
-        const janela = t(j, "combate-descricao"), lista = () => j.locator('[data-testid^="combate-lista-"], .lsw .lg, .lsw button').filter({ hasText: /Barreira/ }).first();
+        const janela = t(j, "combate-descricao"), lista = () => j.locator('[data-testid^="combate-lista-"], .lsw button').filter({ hasText: /Barreira/ }).first();
         await t(j, "combate-magias-e-itens").click(); await j.waitForTimeout(350);
         await lista().hover(); await j.waitForTimeout(150); const cedo = await janela.count(); await janela.waitFor(); await j.waitForTimeout(250); await foto("j1-hover", j);
         registrar("J1 (parar o mouse na linha abre a descrição, sem piscar antes)", cedo === 0 && /Barreira/i.test(await janela.innerText()), "");
@@ -757,6 +759,27 @@ async function main(): Promise<void> {
 
     // 1. Quem conjura: as magias no próprio cartão.
     if (parte("1")) {
+    await abrirMenu(j, "Corvo"); await t(j, "combate-magias").waitFor(); await foto("m1-menu", j);
+    const menu = (await cartao(j).boundingBox())!, noMenu = await nomeNoCartao(j, "Barreira").count();
+    await t(j, "combate-magias").click(); await j.waitForTimeout(250);
+    const lista = (await cartao(j).boundingBox())!, linhas = await cartao(j).locator(".ats .atk").evaluateAll((g) => g.map((x) => [...x.querySelectorAll("b, small, .ct")].map((y) => y.textContent).join(" | ")));
+    registrar("1a (o menu tem só a linha Magias, e a lista abre no mesmo lugar, com tipo, alcance e custo em cada linha)", noMenu === 0 && Math.abs(menu.x - lista.x) < 1 && linhas.length > 0 && linhas.every((x) => /^.+ \| .+ \| .*(PA|Livre|Reação)/.test(x)), JSON.stringify({ noMenu, menu, lista, linhas }));
+    await cartao(j).getByRole("button", { name: "Voltar" }).click();
+    registrar("1b (Voltar mostra o menu de novo)", await t(j, "combate-magias").isVisible() && await cartao(j).getByRole("button", { name: "Andar" }).isVisible(), "");
+    const { data: turno } = await admin.from("vtt_turn_tracks").select("estado").eq("scene_id", sceneId).single(), comUm = turno!.estado as { participantes: { paGasto: number }[] };
+    for (const x of comUm.participantes) x.paGasto = 2;
+    await admin.from("vtt_turn_tracks").update({ estado: comUm }).eq("scene_id", sceneId);
+    await esperarAte(async () => /^1 PA/.test((await t(j, "combate-pa").getAttribute("aria-label")) ?? ""), 8000);
+    await abrirAlvo(j, "Corvo"); await foto("m1-um-pa", j);
+    const custos = await cartao(j).locator(".ats .atk .ct").evaluateAll((g) => g.map((x) => ({ pa: x.querySelectorAll("i").length, falta: x.classList.contains("fal") })));
+    registrar("1c (com 1 PA, só as de 2 PA avisam, e continuam clicáveis)", custos.some((x) => x.falta) && custos.every((x) => x.falta === x.pa > 1) && await nomeNoCartao(j, "Barreira").isEnabled(), JSON.stringify(custos));
+    await folego();
+    const tela = j.viewportSize()!; await j.setViewportSize({ width: tela.width, height: 520 }); await j.waitForTimeout(600);
+    await abrirAlvo(j, "Corvo"); await foto("m1-baixa", j);
+    const baixa = (await cartao(j).boundingBox())!, barra = (await t(j, "combate-barra").boundingBox())!, rola = await cartao(j).locator(".ats").evaluate((x) => x.scrollHeight > x.clientHeight + 1);
+    await nomeNoCartao(j, "Contravetor").scrollIntoViewIfNeeded(); const ultima = (await nomeNoCartao(j, "Contravetor").boundingBox())!;
+    registrar("1d (tela baixa: a lista rola e o cartão não cobre a barra)", rola && baixa.y >= 0 && baixa.y + baixa.height <= barra.y + 1 && ultima.y + ultima.height <= baixa.y + baixa.height + 1, JSON.stringify({ baixa, barra, ultima }));
+    await j.setViewportSize(tela); await j.waitForTimeout(600);
     await abrirAlvo(j, "Corvo"); await foto("m1-proprio", j);
     registrar("1 (o próprio cartão lista as magias do mapa e em si)", await nomeNoCartao(j, "Barreira").isVisible() && await nomeNoCartao(j, "Armadilha").isVisible() && await nomeNoCartao(j, "Aguçar").isVisible(), "");
     }
@@ -881,7 +904,7 @@ async function main(): Promise<void> {
     // B. Alguém pisa na Armadilha: o narrador diz quem, e o PN testa.
     if (parte("B")) {
     await folego(); await abrirAlvo(j, "Corvo"); await nomeNoCartao(j, "Armadilha").click(); await t(j, "combate-preparo").waitFor();
-    await clicar(j, await ponto(j, "Corvo", 45, 25)); await rolar(j, t(j, "combate-conjurar"));
+    await clicar(j, await ponto(j, "Corvo", 45, -25)); await rolar(j, t(j, "combate-conjurar"));
     await esperarAte(async () => !!(await efeito("material_armadilha")), 10000); await n.waitForTimeout(800);
     await t(n, "magia-marcador-mgp").click(); await nomeNoCartao(n, " ativou").click();
     const abriu = await espera(n, "resposta"); await foto("mB-n", n);

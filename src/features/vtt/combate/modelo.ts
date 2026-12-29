@@ -330,6 +330,9 @@ function deslocar(p: Participante, metros: number, forma?: FormaDeMover): { pa: 
 
 const LIMPO_NA_RODADA = { paGasto: 0, fragmentouEm: null, reabre: false, encerrou: false, aberto: false, reacoesGastas: 0, mov: null, correu: false, andou: 0 } as const;
 
+/** Quem age ou encerra não desfaz mais a recarga de antes. */
+const semRecibo = (p: Participante): Participante => (p.estado.recarga ? { ...p, estado: { ...p.estado, recarga: null } } : p);
+
 function trocar(e: EstadoTrilha, id: string, f: (p: Participante) => Participante): EstadoTrilha {
   return { ...e, participantes: e.participantes.map((p) => (p.id === id ? f(p) : p)) };
 }
@@ -343,7 +346,7 @@ function abrir(e: EstadoTrilha, id: string): EstadoTrilha {
   return {
     // A Sintonia pede um ataque por turno: a conta recomeça.
     ...e, agindoId: id, ...(novo ? { efeitos: recuperaFantasma(e.efeitos, id).filter((x) => x.ateAbrir !== id).map((x) => (x.magia === SINTONIA && x.de === id && x.feito ? { ...x, feito: false } : x)) } : {}),
-    participantes: e.participantes.map((p) => (p.id === id ? { ...p, aberto: true, encerrou: false, ...(p.reabre ? { fragmentouEm: null, reabre: false, estado: reabrirPrazos(p.estado, e.rodada) } : {}) }
+    participantes: e.participantes.map((p) => (p.id === id ? { ...semRecibo(p), aberto: true, encerrou: false, ...(p.reabre ? { fragmentouEm: null, reabre: false, estado: reabrirPrazos(semRecibo(p).estado, e.rodada) } : {}) }
       : p.reabre ? { ...p, reabre: false, mov: null, correu: false } : p)),
   };
 }
@@ -355,7 +358,7 @@ function fechar(e: EstadoTrilha, id: string, guarda = false): EstadoTrilha {
   const janela: Janela = e.janela === "lentos" || p.paGasto > PA_RAPIDO ? "lentos" : "rapidos";
   // Sem gastar nada não houve turno: a pessoa só passou a vez.
   const primeiro = guarda && !p.fragmentouEm && p.paGasto > 0, sobra = primeiro && saldoDePa(e, { ...p, fragmentouEm: janela, reabre: false }) > 0;
-  const n = trocar(trocar(e, id, (x) => { const estado = vencerPrazos(x.estado, e.rodada, false); return estado === x.estado ? x : { ...x, estado }; }), id, (x) => ({
+  const n = trocar(trocar(e, id, (x) => { const y = semRecibo(x), estado = vencerPrazos(y.estado, e.rodada, false); return estado === y.estado ? y : { ...y, estado }; }), id, (x) => ({
     ...x, aberto: false, encerrou: !sobra, reabre: primeiro,
     fragmentouEm: primeiro ? janela : x.fragmentouEm,
     agiuEm: x.agiuEm.includes(janela) ? x.agiuEm : [...x.agiuEm, janela],
@@ -377,7 +380,7 @@ const semReabrir = (e: EstadoTrilha): EstadoTrilha =>
 const comReacoes = (e: EstadoDoCorpo, fica: (m: { por: string; desde: number; ate: number }) => boolean): Pick<EstadoDoCorpo, "semReacao"> => { const l = e.semReacao?.filter(fica); return { semReacao: l?.length ? l : undefined }; };
 /** O que passa de uma rodada para a outra. */
 const virarEstado = (e: EstadoDoCorpo, rodada: number): EstadoDoCorpo =>
-  ({ ...e, ...(e.semReacao ? comReacoes(e, (m) => m.ate >= rodada) : {}), preparado: null, limite: null, leve: null, secundario: false, vencidas: [], marcas: e.marcas.filter((m) => m.ate >= rodada) });
+  ({ ...e, ...(e.semReacao ? comReacoes(e, (m) => m.ate >= rodada) : {}), preparado: null, limite: null, leve: null, secundario: false, recarga: null, vencidas: [], marcas: e.marcas.filter((m) => m.ate >= rodada) });
 const noEstado = (e: EstadoTrilha, id: string, mudar: (x: EstadoDoCorpo) => Partial<EstadoDoCorpo>): EstadoTrilha =>
   trocar(e, id, (p) => ({ ...p, estado: { ...p.estado, ...mudar(p.estado) } }));
 /** O desfazer do turno devolve o que a pessoa pegou nele e não devolve à mão o que arrancaram dela depois. */
@@ -438,7 +441,7 @@ function mudar(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
     if (c.rodada !== e.rodada) return e;
     const n = trocar(e, id, (x) => ({ ...c.participante, nome: x.nome, lado: x.lado, incapaz: x.incapaz,
       // Condições, Colapso e Ferimentos são da ficha: o desfazer do turno não mexe neles.
-      estado: { ...c.participante.estado, ...desvencer(x.estado, c.participante.estado), ...juntarSoltos(x.estado, c.participante.estado), ferido: x.estado.ferido, queda: x.estado.queda, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos } }));
+      estado: { ...c.participante.estado, ...desvencer(x.estado, c.participante.estado), ...juntarSoltos(x.estado, c.participante.estado), ferido: x.estado.ferido, queda: x.estado.queda, ferimentos: x.estado.ferimentos, pedidos: x.estado.pedidos, recarga: null } }));
     const agindo = c.participante.aberto ? id : e.agindoId === id ? null : e.agindoId;
     return { ...n, agindoId: agindo ?? n.participantes.filter((x) => x.aberto).pop()?.id ?? null };
   }
@@ -520,7 +523,7 @@ function mudar(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
   if (c.t === "encerrar") return fechar(e, id, true);
   if (c.t === "pa") {
     const gasto = limitar(c.gasto, p.paTotal);
-    const n = trocar(e, id, (x) => ({ ...x, paGasto: gasto }));
+    const n = trocar(e, id, (x) => ({ ...semRecibo(x), paGasto: gasto }));
     return gasto > p.paGasto ? abrir(n, id) : n;
   }
   const deGraca = c.t === "acao" && !c.inteiro ? semCusto(e, id, c.pa) : null;
@@ -564,11 +567,14 @@ export function participanteNovo(t: QuemEntra): Participante {
   };
 }
 
-export function comecarCombate(quem: readonly QuemEntra[], surpreende: Lado | null): EstadoTrilha {
+/** O que acontece sozinho na mesa: escolhido antes de começar, mudado a qualquer hora. */
+export type ChavesDoCombate = Pick<EstadoTrilha, "defesaAutomatica" | "liberacaoAutomatica">;
+
+export function comecarCombate(quem: readonly QuemEntra[], surpreende: Lado | null, chaves?: ChavesDoCombate): EstadoTrilha {
   return {
     modo: surpreende ? "emboscada" : "combate", rodada: 1, janela: "rapidos",
     agindoId: null, ladoSurpresa: surpreende,
-    defesaAutomatica: true, liberacaoAutomatica: true, participantes: quem.map(participanteNovo), efeitos: [], fim: null,
+    defesaAutomatica: chaves?.defesaAutomatica ?? true, liberacaoAutomatica: chaves?.liberacaoAutomatica ?? true, participantes: quem.map(participanteNovo), efeitos: [], fim: null,
   };
 }
 
@@ -603,6 +609,7 @@ export function receberDaFicha(
   const reacoesGastas = limitar(ficha.reacoesGastas, ficha.reacoesTotal);
   if (p.paTotal === ficha.paTotal && p.paGasto === ficha.paGasto && p.reacoesTotal === ficha.reacoesTotal
     && p.reacoesGastas === reacoesGastas && p.desloc === ficha.desloc) return e;
-  const n = trocar(e, id, (x) => ({ ...x, paTotal: ficha.paTotal, paGasto: ficha.paGasto, reacoesTotal: ficha.reacoesTotal, reacoesGastas, desloc: ficha.desloc }));
+  // PA mexido pela ficha: desfazer a recarga devolveria o mesmo PA duas vezes.
+  const n = trocar(e, id, (x) => ({ ...(x.paGasto === ficha.paGasto ? x : semRecibo(x)), paTotal: ficha.paTotal, paGasto: ficha.paGasto, reacoesTotal: ficha.reacoesTotal, reacoesGastas, desloc: ficha.desloc }));
   return abre && ficha.paGasto > p.paGasto && e.modo !== "tregua" ? abrir(n, id) : n;
 }

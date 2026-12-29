@@ -54,7 +54,7 @@ import { useProva } from "./useProva";
 import { guardarAtalhosAction } from "../acoes/atalhosActions";
 import { enviarItemAoChatAction } from "../acoes/itemChatActions";
 import { enviarMagiaAoChatAction } from "../acoes/magiaChatActions";
-import { recarregarAction, sacarAction } from "../acoes/bolsaActions";
+import { desfazerRecargaAction, recarregarAction, sacarAction } from "../acoes/bolsaActions";
 import { CaminhoNoPalco, EtiquetaDeMover, MiraDoMovimento } from "./Deslocamento";
 import { readSelectedTokenHudAction } from "../acoes/hudActions";
 import { condicaoAction, estabilizarAction, ferimentoAction, mudarColapsoAction, resolverFimAction, testarColapsoAction } from "../acoes/corpoActions";
@@ -538,8 +538,12 @@ export function MesaDeCombate(p: {
     onUsar: usar,
     onAtacar: (pedido, forca) => { fechar(); encarar(pedido.alvos[0]?.tokenId); const rastro = rastroDe(pedido); void tela.atacar({ ...pedido, atacanteTokenId: emAcao.id, ...(rastro ? { rastro } : {}) } satisfies PedidoDaTela, forca); },
     onPreferir: p.narrador && emAcao.lado === "pn" ? (defesa) => p.comandar({ t: "preferida", id: emAcao.id, defesa }) : undefined,
-    onRecarregar: (r) => { fechar(); p.pelaFicha((onde) => recarregarAction({ ...onde, tokenId: emAcao.id, armaId: r.id })); },
     onMaquina: p.narrador ? (maquina) => p.comandar({ t: "maquina", id: emAcao.id, maquina }) : undefined,
+    onRecarregar: (r, fica) => {
+      if (!fica) fechar();
+      return p.pelaFicha((onde) => recarregarAction({ ...onde, tokenId: emAcao.id, armaId: r.id })).then(recursos.reler);
+    },
+    onDesfazerRecarga: () => p.pelaFicha((onde) => desfazerRecargaAction({ ...onde, tokenId: emAcao.id })).then(recursos.reler),
     onSacar: (i) => {
       // O explosivo sai de onde está e é usado de uma vez, depois da mira.
       if (i.opcao && i.faz === "usar" && doArsenalNoMapa(i.opcao)) { usarMagia(i.opcao); return; }
@@ -997,8 +1001,9 @@ export function MesaDeCombate(p: {
           onSegmento={(seg) => p.pelaFicha((onde) => mudarColapsoAction({ ...onde, tokenId: token.id, mudar: { seg } }))} onTirarFerimento={(tirar) => p.pelaFicha((onde) => ferimentoAction({ ...onde, tokenId: token.id, tirar }))} efeitos={emQuem(trilha.efeitos, token.id).filter(aVista)} rodada={trilha.rodada} onEncerrar={(e) => p.comandar({ t: "tirarEfeito", efeitoId: e.id })} onMudar={recursos.mudar}
           onAbrirFicha={token.characterId && token.podeControlar ? () => p.onAbrirFicha(token.characterId!) : undefined} onAquecerFicha={p.onAquecerFicha} />}
         {emAcao && (
-          <BarraDoTurno trilha={trilha} p={emAcao} token={token} narrador={p.narrador} arsenal={arsenal} leitura={leitura}
-            ferramentas={p.ferramentas} onComando={p.comandar} onUsar={(o) => usar(o)} escolhida={armado?.magia?.chave ?? feitico?.o.chave ?? comArma ?? (alvoAberto ? arma : null)} onMenu={p.onMenu} onFerramentas={p.onFerramentas} />
+          <BarraDoTurno trilha={trilha} p={emAcao} token={token} arsenal={arsenal} leitura={leitura}
+            ferramentas={p.ferramentas} onComando={p.comandar} onUsar={(o) => usar(o)} escolhida={armado?.magia?.chave ?? feitico?.o.chave ?? comArma ?? (alvoAberto ? arma : null)} onMenu={p.onMenu} onFerramentas={p.onFerramentas}
+            onAbrirFicha={token?.characterId && token.podeControlar ? () => p.onAbrirFicha(token.characterId!) : undefined} onAquecerFicha={p.onAquecerFicha} />
         )}
         <AbasDasFaixas abas={abas} encerradas={encerradas} ocupada={tela.ocupada} onAbrir={reabrir} onCancelar={cancelarAba} onEncerrar={(chave) => void encerrarAba(chave)} onDesfazer={(chave) => void reabrirEncerrada(chave)} onSumir={esquecerEncerrada} />
         {subst.faixa ? subst.faixa : mostraFim ? (

@@ -16,6 +16,8 @@ import { descricaoDe } from "./descricao";
 import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
 import { IconeDaOpcao } from "./icones";
 import { nomeDoEfeito } from "./efeitos";
+import { pagaReacao } from "./magias";
+import { LinhaDaOpcao } from "./LinhaDaOpcao";
 import type { EstadoTrilha, Participante } from "./modelo";
 import { type ComandoCombate, acaoSemCusto, encerrouTurno, guardouPa, paSemCusto, reacoesRestantes, saldoDePa, surpreso, tetoDePa } from "./modelo";
 import { useReserva } from "./reserva";
@@ -56,18 +58,14 @@ function MagiasEItens({ arsenal, atalhos, leitura, onUsar, onAlternar }: { arsen
     { titulo: "Armas", nota: "", itens: [...arsenal.armas, ...arsenal.noLugarDoDisparo].filter((a) => !atalhos.includes(a)) },
   ];
   const linha = (o: Opcao): ReactNode => (
-    <button key={o.chave} type="button" className={`u lg um${lida?.o.chave === o.chave ? " lndo" : ""}`} role="menuitem" {...ler.naLinha(o)} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (descricaoDe(o, leitura.catalogos)) ler.fixar(o); }} onClick={() => { setAberto(false); onUsar(o); }}>
-      <IconeDaOpcao o={o} tam={18} traco={1.7} />
-      <span><b>{o.nome}</b><small>{[o.tipo, o.alcance].filter(Boolean).join(" · ")}</small></span>
-      <Custo pa={o.pa} mana={o.mana} reacao={o.magia?.uso === "reacao"} /><kbd>{atalhos.includes(o) ? atalhos.indexOf(o) + 1 : ""}</kbd>
-    </button>
+    <LinhaDaOpcao key={o.chave} o={o} lendo={lida?.o.chave === o.chave} role="menuitem" {...ler.naLinha(o)} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (descricaoDe(o, leitura.catalogos)) ler.fixar(o); }} onClick={() => { setAberto(false); onUsar(o); }} />
   );
   return (
     <div className="cd" ref={caixa}>
       <button type="button" className={`u fb${aberto ? " on" : ""}`} aria-label="Magias e itens" aria-haspopup="menu" aria-expanded={aberto} onClick={() => { onAlternar(); setAberto((v) => !v); }} data-testid="combate-magias-e-itens"><Ellipsis size={22} strokeWidth={2.2} /></button>
       {!aberto && <span className="di2 ac">Magias e itens</span>}
       {aberto && (
-        <div className={esquerda ? "lsw esq" : "lsw"} ref={lsw}><div className="men gr" role="menu" onPointerLeave={ler.sair}><div>
+        <div className={esquerda ? "lsw esq" : "lsw"} ref={lsw}><div className="men gr" role="menu" onPointerLeave={ler.sair}><div className="ats">
           {grupos.map((g) => g.itens.length > 0 && <span key={g.titulo + g.nota} style={{ display: "contents" }}><span className="mh">{g.titulo}<em>{g.nota}</em></span>{g.itens.map(linha)}</span>)}
         </div></div>
           {lida && <JanelaDaDescricao o={lida.o} atalhos={atalhos} leitura={leitura} onFechar={fechar} {...ler.naJanela} />}
@@ -77,13 +75,14 @@ function MagiasEItens({ arsenal, atalhos, leitura, onUsar, onAlternar }: { arsen
   );
 }
 
-export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, escolhida, ferramentas, onComando, onUsar, onMenu, onFerramentas }: {
-  trilha: EstadoTrilha; p: Participante; token: TokenApresentacao | undefined; narrador: boolean;
+export function BarraDoTurno({ trilha, p, token, arsenal, leitura, escolhida, ferramentas, onComando, onUsar, onMenu, onFerramentas, onAbrirFicha, onAquecerFicha }: {
+  trilha: EstadoTrilha; p: Participante; token: TokenApresentacao | undefined;
   /** `null` = sem ficha ligada, ou de outra pessoa. */ arsenal: Arsenal | null; leitura: Leitura | null;
   /** Chave da arma já escolhida, à espera do alvo ou no cartão. */ escolhida: string | null;
   ferramentas: boolean;
   onComando: (c: ComandoCombate) => void; onUsar: (o: Opcao) => void;
   onMenu: (botao: HTMLElement) => void; onFerramentas: () => void;
+  /** Sem ela, o retrato é só leitura. */ onAbrirFicha?: () => void; onAquecerFicha?: () => void;
 }) {
   const atalhos = arsenal ? atalhosDaBarra(arsenal) : [];
   /** O atalho com a descrição aberta. */
@@ -103,11 +102,11 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
         {!ferramentas && <span className="di2 ac">Ferramentas</span>}
       </span>
       <span className="fs" />
-      {narrador && (
-        <>
-          <span className="quem" style={estiloVar({ "--k": corDoLado(p.lado) })}><span className="ps"><Retrato token={token} lado={p.lado} /></span><span className="qn">{p.nome}</span></span>
-        </>
-      )}
+      {onAbrirFicha
+        ? <button type="button" className="u cd quem" style={estiloVar({ "--k": corDoLado(p.lado) })} aria-label={`Abrir a ficha de ${p.nome}`} data-testid="combate-barra-ficha" onPointerEnter={onAquecerFicha} onFocus={onAquecerFicha} onClick={onAbrirFicha}>
+            <span className="ps"><Retrato token={token} lado={p.lado} /></span><span className="di2 ac">Abrir ficha</span>
+          </button>
+        : <span className="quem" style={estiloVar({ "--k": corDoLado(p.lado) })}><span className="ps"><Retrato token={token} lado={p.lado} /></span></span>}
       {fora && <EstadoNaBarra e={p.estado} />}
       {ciclo && <div className="rec" data-testid="combate-ultimo-ciclo"><b>{paSemCusto(trilha, p.id)}</b><span>PA<span>{nomeDoEfeito(ciclo)}</span></span></div>}
       {!fora && !ciclo && !tregua && guardou === null && !surpreso(trilha, p) && (
@@ -170,7 +169,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
                   <IconeDaOpcao o={o} tam={22} tamArma={23} traco={1.7} /><kbd>{i + 1}</kbd>
                   {o.municao && <span className="mub"><i style={{ width: `${Math.min(100, (o.municao.atual / Math.max(1, o.municao.max)) * 100)}%` }} /></span>}
                 </button>
-                <span className="di2 ac">{o.nome}<span className="r2">{o.alcance}</span><Custo pa={o.pa} mana={o.mana} reacao={o.magia?.uso === "reacao"} /></span>
+                <span className="di2 ac">{o.nome}<span className="r2">{o.alcance}</span><Custo pa={o.pa} mana={o.mana} reacao={!!o.magia && pagaReacao(o.magia)} /></span>
                 {lido === o && leitura && <JanelaDaDescricao o={o} atalhos={atalhos} leitura={leitura} solta onFechar={() => setLendo(false)} />}
               </div>
             ))}

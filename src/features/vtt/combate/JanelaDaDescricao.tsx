@@ -11,6 +11,7 @@ import { Check, MessageSquare, X } from "lucide-react";
 import { type Catalogos, type Opcao, VAGAS } from "./arsenal";
 import { descricaoDe } from "./descricao";
 import { IconeDaOpcao } from "./icones";
+import { pagaReacao } from "./magias";
 import { Custo } from "./pecas";
 
 /** O que a barra precisa para mostrar uma descrição. */
@@ -108,7 +109,7 @@ export function JanelaDaDescricao({ o, atalhos, leitura, solta, aoLado, onFechar
         <div className="lh">
           <span className="li0"><IconeDaOpcao o={o} tam={22} traco={1.7} /></span>
           <span className="lt"><b>{o.nome}</b><small>{d.tipo}</small></span>
-          <span className="lq"><Custo pa={o.pa} mana={o.mana} reacao={o.magia?.uso === "reacao"} /></span>
+          <span className="lq"><Custo pa={o.pa} mana={o.mana} reacao={!!o.magia && pagaReacao(o.magia)} /></span>
           <button type="button" className="u jf-mini" aria-label="Fechar" onClick={onFechar}><X size={15} strokeWidth={2} /></button>
         </div>
         <div className="lr" key={o.chave}>

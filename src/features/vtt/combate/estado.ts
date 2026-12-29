@@ -9,6 +9,7 @@
 
 import type { Character } from "@/lib/character";
 import { type ItemSolto, type Prazo, prazosDeJson, soltosDeJson } from "./prazos";
+import { type ReciboDeRecarga, reciboDeJson } from "./recarga";
 
 export type Postura = "defensiva" | "ofensiva";
 export type Parte = "braco" | "perna" | "cabeca";
@@ -112,6 +113,8 @@ export interface EstadoDoCorpo {
   contido: number | null;
   /** O que outra pessoa fez por este e só a mesa do narrador escreve na ficha. */
   pedidos: Pedido[];
+  /** A última recarga, enquanto dá para desfazer. */
+  recarga: ReciboDeRecarga | null;
   /** Sem Reações até abrir um turno a partir da rodada `desde`; `por` é a magia. */
   semReacao?: { por: string; desde: number; ate: number }[];
   /** Rodada em que o primeiro PA foi para chegar perto da fonte da Manada. */
@@ -124,9 +127,9 @@ export interface Pedido { id: string; faz: "estabilizar" | "reduzir"; slug: stri
 export interface ResultadoDoFim { id: string; slug: string; valor: number | null; nivel: number; /** Teste de quem está Envenenado. */ total: number | null }
 
 export const ESTADO_LIMPO: EstadoDoCorpo = {
-  semPe: false, cond: {}, condEm: {}, condDe: {}, prazos: {}, vencidas: [], ferido: null, queda: null, ferimentos: [], postura: null, preparado: null, limite: null, marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], soltos: [], naMao: [], contido: null, pedidos: [],
+  semPe: false, cond: {}, condEm: {}, condDe: {}, prazos: {}, vencidas: [], ferido: null, queda: null, ferimentos: [], postura: null, preparado: null, limite: null, marcas: [], oculto: [], agarra: null, leve: null, secundario: false, caidas: [], soltos: [], naMao: [], contido: null, pedidos: [], recarga: null,
 };
-export type MudancaDeEstado = Partial<Pick<EstadoDoCorpo, "marcas" | "oculto" | "agarra" | "leve" | "secundario" | "caidas" | "naMao" | "contido">> & { /** Só junto de `caidas`: volta com o que saiu da mão. */ soltos?: EstadoDoCorpo["soltos"] };
+export type MudancaDeEstado = Partial<Pick<EstadoDoCorpo, "marcas" | "oculto" | "agarra" | "leve" | "secundario" | "caidas" | "naMao" | "contido" | "recarga">> & { /** Só junto de `caidas`: volta com o que saiu da mão. */ soltos?: EstadoDoCorpo["soltos"] };
 
 export const marcaNova = (m: Pick<Marca, "id" | "nome" | "valor" | "onde" | "ate"> & Partial<Marca>): Marca =>
   ({ contra: null, atributo: null, dano: 0, d4: false, duas: false, noTurno: false, fica: false, ...m });
@@ -385,7 +388,7 @@ export function estadoDeJson(v: unknown): EstadoDoCorpo {
     ferido: ehObjeto(v.ferido) && texto(v.ferido.por) ? { por: v.ferido.por as string, rodada: inteiro(v.ferido.rodada) ?? 0 } : null, queda: quedaDeJson(v.queda), ferimentos: (Array.isArray(v.ferimentos) ? v.ferimentos : []).flatMap(ferimentoDeJson),
     postura: umDe(v.postura, ["defensiva", "ofensiva"] as const), preparado: inteiro(v.preparado), limite: inteiro(v.limite),
     marcas: (Array.isArray(v.marcas) ? v.marcas : []).slice(0, 40).flatMap(marcaDeJson), oculto: textos(v.oculto), agarra: texto(v.agarra), leve, secundario: v.secundario === true, caidas: textos(v.caidas), soltos: soltosDeJson(v.soltos), naMao: textos(v.naMao), contido: inteiro(v.contido),
-    pedidos: (Array.isArray(v.pedidos) ? v.pedidos : []).slice(0, 20).flatMap(pedidoDeJson),
+    pedidos: (Array.isArray(v.pedidos) ? v.pedidos : []).slice(0, 20).flatMap(pedidoDeJson), recarga: reciboDeJson(v.recarga),
     ...(Array.isArray(v.semReacao) && v.semReacao.length ? { semReacao: v.semReacao.slice(0, 10).flatMap((m) => (ehObjeto(m) && texto(m.por) ? [{ por: m.por as string, desde: inteiro(m.desde) ?? 0, ate: inteiro(m.ate) ?? 0 }] : [])) } : {}),
     ...(inteiro(v.puxado) ? { puxado: inteiro(v.puxado)! } : {}), ...(maquinaDeJson(v.maquina) ? { maquina: maquinaDeJson(v.maquina)! } : {}),
   };

@@ -1,6 +1,9 @@
 /** Ações menores, Sacar, Recarregar e armas leves: as regras puras. */
 import assert from "node:assert/strict";
-import { ehLeve, paDeSacar, recarregar, sacarNaFicha, trocaDeMao } from "../../src/features/vtt/combate/bolsa";
+import { ehLeve, motivoSemRecarga, paDeSacar, recarregar, sacarNaFicha, trocaDeMao } from "../../src/features/vtt/combate/bolsa";
+import { aplicarComando, comecarCombate, receberDaFicha } from "../../src/features/vtt/combate/modelo";
+import { desfazerRecarga, itensMexidos, refazerRecarga, type ReciboDeRecarga } from "../../src/features/vtt/combate/recarga";
+import { trilhaDeJson, trilhaParaJson } from "../../src/features/vtt/combate/serializacao";
 import { ESTADO_LIMPO, marcaNova, type EstadoDoCorpo } from "../../src/features/vtt/combate/estado";
 import {
   ESCAPA_LIVRE, NA_CENA, ajustesDaProva, conseguiu, dadosDoEstrangular, faseDaProva, fimDe, lerProvas, margemDe, metrosDaFalha, paDeEscapar, pontoEm, recuo, textoDaProva, type Prova, type Rival,
@@ -102,5 +105,53 @@ teste("recarregar custa pelo lugar da munição", () => {
   assert.deepEqual(com("mochila")?.ficha.inventario?.map((i) => (i.id === "r" ? i.municaoAtual : i.quantidade)), [6, 6]);
   assert.equal(com("mochila", 6), null);
   assert.equal(com("abrigo"), null);
+});
+teste("a recarga diz de onde a munição sai, e por que não dá", () => {
+  const perfis = [{ slug: "bala", nome: "Bala", familia: "rifle", armasCompativeis: [], kitQuantidade: null }], rifle = cat.get("armas_rifle")!, arma = inst("r", "armas_rifle", "empunhado", { municaoAtual: 2 });
+  const bala = (onde: string) => inst("b", "bala", onde, { quantidade: 10, categoria: "municao" }), suporte = (onde: string, quantidade = 9, tipo = "cartucheira") => inst("s", "suporte", onde, { aljava: { tipo, capacidade: 50, autoalimentadora: false, stacks: quantidade ? [{ contentSlug: "bala", nome: "Bala", quantidade }] : [] } });
+  const origem = (...itens: ReturnType<typeof inst>[]) => recarregar(ficha(arma, ...itens), "r", rifle, perfis)?.origem, motivo = (...itens: ReturnType<typeof inst>[]) => motivoSemRecarga(ficha(arma, ...itens), "r", rifle, perfis);
+  assert.deepEqual([origem(bala("acesso_rapido")), origem(bala("mochila")), origem(suporte("equipado")), origem(suporte("equipado", 9, "aljava"))], ["do Acesso Rápido", "da mochila", "da cartucheira", "da aljava"]);
+  assert.equal(origem(bala("mochila"), suporte("equipado")), "da cartucheira");
+  assert.equal(origem(bala("mochila"), suporte("mochila")), "da mochila");
+  assert.equal(origem(suporte("mochila")), undefined);
+  assert.deepEqual([motivo(suporte("mochila")), motivo(suporte("mochila", 9, "aljava")), motivo(suporte("mochila", 0)), motivo(suporte("abrigo")), motivo()], ["Cartucheira não equipada", "Aljava não equipada", "Sem munição no inventário", "Sem munição no inventário", "Sem munição no inventário"]);
+});
+// O banco guarda as chaves noutra ordem.
+const noBanco = <T,>(v: T): T => (Array.isArray(v) ? v.map(noBanco) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? 1 : -1)).filter(([, x]) => x !== undefined).map(([k, x]) => [k, noBanco(x)])) : v) as T;
+teste("desfazer a recarga devolve a munição ao lugar", () => {
+  const perfis = [{ slug: "bala", nome: "Bala", familia: "rifle", armasCompativeis: [], kitQuantidade: null }], rifle = cat.get("armas_rifle")!;
+  const casos = [
+    ficha(inst("r", "armas_rifle", "empunhado", { municaoAtual: 2 }), inst("b", "bala", "mochila", { quantidade: 10, categoria: "municao" })),
+    // A pilha acaba e some da ficha.
+    ficha(inst("b", "bala", "acesso_rapido", { quantidade: 3, categoria: "municao" }), inst("r", "armas_rifle", "empunhado", { municaoAtual: 0 })),
+    ficha(inst("r", "armas_rifle", "empunhado", { municaoAtual: 1 }), inst("s", "cartucheira", "equipado", { aljava: { tipo: "cartucheira", capacidade: 20, autoalimentadora: false, stacks: [{ contentSlug: "bala", nome: "Bala", quantidade: 9 }] } })),
+  ];
+  for (const c of casos) {
+    const depois = recarregar(c, "r", rifle, perfis)!.ficha, itens = noBanco(itensMexidos(c, depois));
+    assert.deepEqual(noBanco(refazerRecarga(c, itens)), noBanco(depois));
+    assert.deepEqual(noBanco(desfazerRecarga(depois, itens)), noBanco(c));
+    // Já atirou: não volta.
+    assert.equal(desfazerRecarga({ ...depois, inventario: depois.inventario!.map((i) => (i.id === "r" ? { ...i, municaoAtual: i.municaoAtual! - 1 } : i)) }, itens), null);
+  }
+});
+teste("trocar a célula de energia também se desfaz", () => {
+  const arma = { ...cat.get("armas_rifle")!, slug: "armas_feixe", municaoMax: 6, municaoCompativelSlug: "celula_energia" }, perfis = [{ slug: "celula", nome: "Célula", familia: "celula_energia", armasCompativeis: ["armas_feixe"], kitQuantidade: null }];
+  const c = ficha(inst("f", "armas_feixe", "empunhado", { municaoAtual: 1 }), inst("c", "celula", "mochila", { quantidade: 2, categoria: "municao" })), r = recarregar(c, "f", arma, perfis)!;
+  const itens = noBanco(itensMexidos(c, r.ficha));
+  assert.equal(r.origem, "da mochila");
+  assert.equal(r.ficha.inventario!.length, 3);
+  assert.deepEqual(noBanco(desfazerRecarga(r.ficha, itens)), noBanco(c));
+});
+teste("o recibo da recarga dura até a próxima ação", () => {
+  const recarga: ReciboDeRecarga = { arma: "r", itens: [{ id: "r", ordem: 0, antes: { municaoAtual: 0 }, depois: { municaoAtual: 6 } }], pa: 1, abriu: true, mudou: null, tirou: null };
+  const e = aplicarComando(aplicarComando(comecarCombate([{ id: "a", nome: "A", lado: "pj" }, { id: "b", nome: "B", lado: "pn" }], null), { t: "acao", id: "a", pa: 1 }), { t: "mudarEstado", id: "a", mudar: { recarga } });
+  const de = (x: typeof e) => x.participantes.find((p) => p.id === "a")!;
+  assert.deepEqual(de(trilhaDeJson(noBanco(trilhaParaJson(e)))!).estado.recarga, recarga);
+  assert.deepEqual(de(aplicarComando(e, { t: "acao", id: "b", pa: 1 })).estado.recarga, recarga);
+  for (const c of [{ t: "acao", id: "a", pa: 1 }, { t: "mover", id: "a", metros: 3 }, { t: "encerrar", id: "a" }, { t: "pa", id: "a", gasto: 0 }, { t: "rodada" }] as const) assert.equal(de(aplicarComando(e, c)).estado.recarga, null, c.t);
+  const daFicha = (paGasto: number, reacoesGastas = 0) => de(receberDaFicha(e, "a", { paTotal: de(e).paTotal, paGasto, reacoesTotal: 2, reacoesGastas, desloc: 10 }, true)).estado.recarga;
+  assert.deepEqual([daFicha(1, 1), daFicha(0)], [recarga, null]);
+  const volta = de(aplicarComando(e, { t: "devolverAcao", id: "a", pa: 1, fecha: true }));
+  assert.deepEqual([volta.paGasto, volta.aberto], [0, false]);
 });
 console.log(`${n} de ${n} ok`);

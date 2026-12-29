@@ -12,7 +12,7 @@ import {
 import { atenderPedidoAction } from "../acoes/corpoActions";
 import type { Comando } from "../ferramentas/controlador";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
-import type { EstadoTrilha, Lado } from "./modelo";
+import type { ChavesDoCombate, EstadoTrilha, Lado } from "./modelo";
 import { IMPULSO } from "./arsenalNoMapa";
 import { CONDICOES_DO_COMBATE, type Espelho, espelhoDaFicha, mesmoEspelho } from "./estado";
 import { trilhaDeJson, trilhaParaJson } from "./serializacao";
@@ -23,19 +23,6 @@ export type RespostaDoServidor = { ok: true; dados: TrilhaPersistida | null } | 
 const lida = (r: RespostaDoServidor): Resposta => r.ok
   ? { ok: true, guardada: { estado: r.dados ? trilhaDeJson(r.dados.estado) : null, revisao: r.dados?.revision ?? 0 } }
   : r;
-
-const chaveDoUltimo = (sceneId: string) => `rv-combate-encerrado:v1:${sceneId}`;
-/** O último combate encerrado nesta cena, por este navegador — a janela oferece voltar a ele. */
-export function ultimoCombate(sceneId: string | null): EstadoTrilha | null {
-  if (!sceneId || typeof window === "undefined") return null;
-  try { return trilhaDeJson(JSON.parse(window.localStorage.getItem(chaveDoUltimo(sceneId)) ?? "null")); } catch { return null; }
-}
-export function guardarUltimoCombate(sceneId: string, estado: EstadoTrilha | null): void {
-  try {
-    if (estado) window.localStorage.setItem(chaveDoUltimo(sceneId), JSON.stringify(trilhaParaJson(estado)));
-    else window.localStorage.removeItem(chaveDoUltimo(sceneId));
-  } catch { /* sem armazenamento, só não oferece voltar */ }
-}
 
 const ROTULO: Partial<Record<ComandoCombate["t"], string>> = {
   pa: "PA", reacoes: "Reações", acao: "ação", mover: "deslocamento", encerrar: "encerrar turno",
@@ -118,24 +105,11 @@ export function useCombate(p: {
     );
   }, [campaignId, fila]);
 
-  const comecar = useCallback(async (tokenIds: string[], surpreende: Lado | null): Promise<string | null> => {
+  const comecar = useCallback(async (tokenIds: string[], surpreende: Lado | null, chaves: ChavesDoCombate): Promise<string | null> => {
     const { sceneId } = ref.current;
     if (!sceneId) return "Cena indisponível.";
-    const r = lida(await comecarCombateAction({ campaignId, sceneId, tokenIds, surpreende }));
+    const r = lida(await comecarCombateAction({ campaignId, sceneId, tokenIds, surpreende, chaves }));
     if (!r.ok) return r.erro;
-    guardarUltimoCombate(sceneId, null);
-    fila.receber(r.guardada);
-    fila.avisar();
-    return null;
-  }, [campaignId, fila]);
-
-  const retomarEncerrado = useCallback(async (): Promise<string | null> => {
-    const { sceneId } = ref.current;
-    const estado = ultimoCombate(sceneId);
-    if (!sceneId || !estado) return "Não há combate para retomar.";
-    const r = lida(await restaurarCombateAction({ campaignId, sceneId, estado: trilhaParaJson(estado) }));
-    if (!r.ok) return r.erro;
-    guardarUltimoCombate(sceneId, null);
     fila.receber(r.guardada);
     fila.avisar();
     return null;
@@ -203,5 +177,5 @@ export function useCombate(p: {
     }
   }, [p.trilha, p.narrador, p.carregada, p.tokenPorId, pelaFicha]);
 
-  return { pelaFicha, comandar, fazer, mudarElenco, comecar, retomarEncerrado, voltarPara };
+  return { pelaFicha, comandar, fazer, mudarElenco, comecar, voltarPara };
 }

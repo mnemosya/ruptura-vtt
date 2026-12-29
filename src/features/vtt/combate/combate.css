@@ -186,6 +186,7 @@
 .cbt .ctz .cb small { margin-top: 6px; }
 .cbt .ctz .ls { margin: 0 -16px -12px; }
 .cbt .ctz .lg { padding: 7px 16px; min-height: 46px; }
+.cbt .ctz:is(.of, .apo) .lg { padding-block: 10px; min-height: 52px; }
 .cbt .ctz.ch .lg { min-height: 47px; }
 .cbt .ctz .lg[aria-pressed="true"] { background: #05212b; box-shadow: #00d4ff 0 0 0 1px inset; color: #00d4ff; }
 .cbt .ctz .lg.sp { margin-top: 0; box-shadow: #17384a 0 2px 0 inset; }
@@ -199,6 +200,23 @@
 .cbt .ctz .mbs.t3 .tile { height: 66px; gap: 6px; font-size: 9px; letter-spacing: .05em; padding: 0 3px; }
 .cbt .ctz .mbs.t3 .tile .ct { margin-top: -2px; font-size: 9.5px; color: #cfeff4; }
 .cbt .ctz .mbs.t3 .tile .ct em { font-size: 9.5px; }
+.cbt .ctz .mbs.t3 .tile .ct.fal { color: #ff8a98; }
+/* Magias no menu de quem age: uma linha que abre a tela delas. */
+.cbt .ctz .ent { margin-top: 3px; }
+.cbt .ctz .ent .lg { min-height: 54px; box-shadow: #17384a 0 1px 0 inset; }
+.cbt .ctz .ent .lg > svg { color: #35c7d8; }
+.cbt .ctz .ent .lg:hover > svg { color: #00d4ff; }
+.cbt .ctz .ent .qt { display: flex; align-items: center; gap: 8px; font: 700 12px / 1 var(--font-mono), monospace; color: #8fb0c2; }
+.cbt .ctz.pgm { gap: 9px; padding-top: 12px; border-color: transparent; background: none; box-shadow: none; }
+.cbt .ctz.pgm::before, .cbt .ctz.pgm::after { content: ""; position: absolute; z-index: -1; inset: -1px; background: #1a3a4b; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.cbt .ctz.pgm::after { inset: 0; background: #0b1c29; }
+.cbt .ctz.pgm .st.i { border-right-color: #0b1c29; border-left-color: #0b1c29; }
+.cbt .ctz.pgm.b .st.i { border-left-color: transparent; border-right-color: transparent; }
+.cbt .ctz.pgm .cb { flex: none; align-items: center; margin-top: 0; }
+.cbt .ctz.pgm .cb b { font: 600 10px / 1 var(--font-mono), monospace; letter-spacing: .14em; color: #8fb0c2; }
+.cbt .ctz.pgm .ats { min-height: 0; margin-bottom: -8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
+.cbt :is(.ctz.pgm, .men.gr) .atw { flex: none; }
+.cbt :is(.ctz, .men.gr) .atk:focus-visible { outline-offset: -2px; }
 .cbt .bs.d .lz { gap: 1px; height: 16px; padding: 0; margin-left: -4px; }
 .cbt .bs.d .lz u { margin: 0 3px; }
 .cbt .bs.d .lz .u { position: relative; display: grid; place-items: center; width: 17px; height: 18px; }
@@ -341,7 +359,12 @@
 .cbt .bs { position: absolute; left: calc(50% + 55px); bottom: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; height: 46px; z-index: 7; pointer-events: auto; }
 .cbt .bs::before { content: ""; position: absolute; inset: -14px -40px; z-index: -1; background: rgba(3, 10, 15, .93); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); pointer-events: none; }
 .cbt .rec { display: flex; align-items: center; height: 46px; }
-.cbt .quem { white-space: nowrap; display: flex; align-items: center; gap: 12px; padding-right: 8px; font: 600 15px / 1 var(--font-corpo), sans-serif; color: #eaf6ff; }
+.cbt .quem { display: flex; align-items: center; margin-right: 8px; }
+.cbt button.quem { border-radius: 50%; }
+/* O mesmo efeito dos retratos da janela Combate. */
+.cbt button.quem .ps { transition: transform 220ms cubic-bezier(.23, 1, .32, 1), filter 160ms; }
+@media (hover: hover) { .cbt button.quem:hover .ps { transform: scale(1.05); filter: brightness(1.18); } }
+.cbt button.quem:focus-visible .ps { transform: scale(1.05); filter: brightness(1.18); }
 .cbt .ps { position: relative; width: 46px; height: 46px; flex: none; }
 .cbt .ps svg, .cbt .pr .av svg { width: 100%; height: 100%; overflow: visible; }
 .cbt .pr .av { position: relative; display: block; width: 44px; height: 44px; border-radius: 50%; transition: opacity 160ms; }
@@ -390,7 +413,6 @@
 .cbt .ps { position: relative; }
 .cbt .ps svg { width: 46px; height: 46px; overflow: visible; }
 .cbt .quem .ps { width: 46px; height: 46px; }
-.cbt .quem .qn { max-width: 160px; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 
 .cbt .ba { display: flex; align-items: center; gap: 11px; height: 46px; padding: 0 15px 0 12px; background: #0f2430; color: #cfeff4; font: 700 11px / 1 var(--font-oxanium), sans-serif; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); transition: color .15s, background .15s; }
 .cbt .ba:hover, .cbt .ba[aria-expanded="true"] { background: #0c3a49; color: #eaf6ff; }
@@ -401,20 +423,16 @@
 .cbt .par .ba:first-child:last-of-type { margin: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
 .cbt .par .ba.fim { justify-content: center; width: 46px; margin: 0; padding: 0; }
 .cbt .bs .men.gr { width: 368px; right: 0; left: auto; }
-.cbt .men.gr > div { max-height: min(560px, calc(100cqh - 190px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; }
+.cbt .men.gr > .ats { margin: 0; max-height: min(560px, calc(100cqh - 190px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; }
 .cbt .mh { display: flex; justify-content: space-between; padding: 15px 16px 9px; font: 600 10px / 1 var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: #8fb0c2; }
 .cbt .mh em { font-style: normal; color: #cfeff4; letter-spacing: .06em; }
-.cbt .men.gr .lg { min-height: 50px; grid-template-columns: 22px minmax(0, 1fr) auto 18px; }
-.cbt .gr .lg svg { color: #35c7d8; }
-.cbt .gr .lg kbd { box-sizing: border-box; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #2c5165; border-radius: 3px; font: 700 10px / 1 var(--font-mono), monospace; color: #9fb8ca; }
-.cbt .gr .lg kbd:empty { visibility: hidden; }
+.cbt .men.gr .ats > span:first-child > .mh { box-shadow: none; }
 
 /* Ler a descrição: ao lado da lista, ou solta acima do atalho. */
 .cbt .lsw { position: absolute; right: 0; bottom: 56px; width: 368px; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
 .cbt .lsw.esq { flex-direction: row-reverse; }
 .cbt .lsw > * { pointer-events: auto; }
 .cbt.cbt-mesa .bs .lsw .men.gr { position: static; flex: none; }
-.cbt .gr .lg.lndo { background: #0c2431; }
 .cbt .men.lei { position: static; align-self: flex-start; flex: none; width: 360px; box-sizing: border-box; animation: cbt-le-en 140ms cubic-bezier(.23, 1, .32, 1); transform-origin: 0 24px; }
 .cbt .lsw.esq .men.lei { transform-origin: 100% 24px; }
 .cbt .men.lei > div { max-height: min(702px, calc(100cqh - 110px)); padding: 0; overflow: hidden; }
@@ -458,24 +476,49 @@
 .cbt .slt.lndo > .fb { background: #0c3a49; color: #eaf6ff; }
 
 .cbt .ats { display: flex; flex-direction: column; margin: 0 -16px; }
+/* A lista emenda nas linhas de baixo: sem o vão entre blocos do cartão. */
+.cbt .ctz .ats + .ls { margin-top: -13px; }
 .cbt .ats.rol { max-height: 512px; overflow-y: scroll; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822; }
 .cbt .ats.rol .atk { padding-right: 8px; }
-.cbt .atw { box-shadow: #10293a 0 1px 0 inset; }
-.cbt .atk { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 47px; align-items: center; gap: 11px; width: 100%; min-height: 52px; padding: 0 14px 0 16px; transition: background 120ms; }
+.cbt .atw { display: grid; box-shadow: #10293a 0 1px 0 inset; }
+.cbt .atw > * { grid-column: 1; min-width: 0; }
+.cbt .atw > .atk { grid-row: 1; }
+.cbt .atk { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 47px; align-items: center; gap: 11px; width: 100%; min-height: 58px; padding: 11px 14px 11px 16px; transition: background 120ms; }
 .cbt .atk:hover { background: #0c2431; }
 .cbt .ibx { position: relative; display: grid; place-items: center; width: 36px; height: 36px; background: #0b2331; color: #8fdcec; }
 .cbt .ibx kbd { position: absolute; left: 3px; top: 3px; font: 700 8.5px / 1 var(--font-mono), monospace; color: #7f95b3; }
 .cbt .atk .nm b { display: block; font: 600 14.5px / 1.15 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cbt .atk .nm small { display: block; margin-top: 5px; font: 500 12px / 1 var(--font-corpo), sans-serif; color: #8fb0c2; white-space: nowrap; }
+/* O respiro de 2px guarda as pernas das letras no corte, sem mudar a altura da linha. */
+.cbt .atk .nm small { display: block; margin: 3px 0 -2px; padding: 2px 0; font: 500 12px / 1 var(--font-corpo), sans-serif; color: #8fb0c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cbt .atk .nm small.am { color: #ffb45e; }
-.cbt .dnv { position: relative; top: -2px; display: flex; align-items: baseline; gap: 5px; font: 500 12px / 1 var(--font-corpo), sans-serif; color: #b98791; white-space: nowrap; }
+/* A munição da linha é um botão por cima do cartão da arma: 10.8px abaixo do meio é a altura da segunda linha do nome. */
+.cbt .mnl { grid-row: 1; align-self: center; justify-self: start; display: flex; align-items: center; margin-left: 63px; transform: translateY(10.8px); font: 500 12px / 1 var(--font-corpo), sans-serif; white-space: nowrap; pointer-events: none; }
+/* O balão passa por cima do ícone e da munição das linhas de baixo. */
+.cbt .mnl:is(:hover, :focus-within) { z-index: 2; }
+.cbt .mnl > i { font-style: normal; white-space: pre; visibility: hidden; }
+.cbt .mun { position: relative; display: flex; align-items: center; gap: 5px; margin: -6px; padding: 6px; font-variant-numeric: tabular-nums; color: #8fb0c2; pointer-events: auto; transition: background 120ms, color 120ms, box-shadow 120ms; }
+.cbt .mun::before { content: ""; position: absolute; inset: -3px -5px -4px; }
+.cbt .mun svg { color: #35c7d8; }
+.cbt .mun.am { color: #ffb45e; }
+.cbt .mun:hover, .cbt .mun:focus-visible { background: #05212b; box-shadow: inset 0 0 0 1px #00d4ff; color: #eaf6ff; }
+.cbt .mun.am:hover, .cbt .mun.am:focus-visible { color: #ffb45e; }
+.cbt .mun:is(:hover, :focus-visible) svg { color: #00d4ff; }
+/* Sem munição para repor: só o ícone apaga, o balão continua opaco. */
+.cbt .mun.sf { cursor: default; }
+.cbt .mun.sf:is(:hover, :focus-visible) { background: none; box-shadow: none; color: #8fb0c2; }
+.cbt .mun.sf.am:is(:hover, :focus-visible) { color: #ffb45e; }
+.cbt .mun.sf svg, .cbt .mun.sf:is(:hover, :focus-visible) svg { color: #8fb0c2; opacity: .45; }
+.cbt .mun[aria-busy="true"] { cursor: progress; }
+.cbt .mun[aria-busy="true"] > :not(.di2) { opacity: .5; }
+.cbt .mun .di2 { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 13px; font-size: 10.5px; }
+.cbt .dnv { position: relative; top: -2px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font: 500 12px / 1 var(--font-corpo), sans-serif; color: #b98791; white-space: nowrap; }
 .cbt .dnv b { font: 700 16px / 1 var(--font-corpo), sans-serif; font-variant-numeric: tabular-nums; color: #ff7486; }
 .cbt .pav { grid-column: 4; }
 .cbt .pav .ct { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 7px; color: #cfeff4; }
 .cbt .pav .ct.fal { color: #ff8a98; }
 .cbt .pav .ct .r { flex-basis: 100%; text-align: right; font-size: 10px; }
 .cbt .dnc { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
-.cbt .dnv.emb { flex-direction: column; align-items: flex-end; gap: 6px; }
+.cbt .dnv.ex { flex-direction: row; align-items: baseline; gap: 5px; }
 .cbt .dnv.ex, .cbt .dnv.ex b { color: #ffb45e; }
 .cbt .dnv.ex b { font-size: 13px; }
 .cbt .lg0 :is(.ibx, .nm b, .dnv, .pav) { opacity: .42; }
@@ -638,12 +681,6 @@
 .cbt .inf .stp em { letter-spacing: .1em; text-transform: uppercase }
 .cbt .mrw .opc { flex: none; height: 38px; padding: 0 13px; font-size: 10.5px }
 .cbt .mrw .opc em { font: 600 25px/.75 var(--font-teko), sans-serif; font-style: normal; letter-spacing: 0; color: #00d4ff; padding-top: 4px }
-.cbt .inf { display: flex; align-items: center; gap: 10px; min-height: 74px; padding: 0 14px 0 24px; box-shadow: inset 0 1px 0 #17384a; background: rgba(3, 13, 20, .45) }
-.cbt .inf.p { min-height: 52px; justify-content: center; padding: 0 14px }
-.cbt .inf .vao { flex: 1 }
-.cbt .inf.rna { justify-content: flex-start; gap: 10px; padding: 0 14px 0 24px; color: #7cc4ff }
-.cbt .inf.rna b { font: 600 13px/1 var(--font-corpo), sans-serif; color: #eaf6ff }
-.cbt .inf.rna small { font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
 /* Escolhas à vista: a região e a defesa de cada alvo. */
 .cbt .fl small.armx { display: flex; min-width: 0 }
 .cbt .fl small.armx i { font-style: normal; overflow: hidden; text-overflow: ellipsis }
@@ -672,6 +709,12 @@
 .cbt .inf.ondx:last-child { min-height: 74px }
 .cbt .inf .fdnx { display: flex; align-items: baseline; gap: 8px; font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca; white-space: nowrap }
 .cbt .inf .fdnx b { font: 600 25px/.75 var(--font-teko), sans-serif; color: #eaf6ff }
+.cbt .inf { display: flex; align-items: center; gap: 10px; min-height: 74px; padding: 0 14px 0 24px; box-shadow: inset 0 1px 0 #17384a; background: rgba(3, 13, 20, .45) }
+.cbt .inf.p { min-height: 52px; justify-content: center; padding: 0 14px }
+.cbt .inf .vao { flex: 1 }
+.cbt .inf.rna { justify-content: flex-start; gap: 10px; padding: 0 14px 0 24px; color: #7cc4ff }
+.cbt .inf.rna b { font: 600 13px/1 var(--font-corpo), sans-serif; color: #eaf6ff }
+.cbt .inf.rna small { font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
 .cbt .inf .rot2 { margin-right: 8px; font: 600 10px/1 var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: #8fb0c2; white-space: nowrap }
 .cbt .inf .agu2 { display: flex; align-items: center; gap: 10px; font: 600 11px/1 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; color: #ffb45e; white-space: nowrap }
 .cbt .inf .agu2 i { width: 7px; height: 7px; background: #ff9c42; transform: rotate(45deg); animation: cbt-esp 1.4s ease-in-out infinite }
@@ -744,7 +787,7 @@
 .cbt .rjr { display: flex; flex-direction: column; align-items: flex-start; gap: 9px }
 .cbt .rjn .am { color: #ffb45e }
 .cbt .rjn .ok { color: #5fe6c6 }
-.cbt .pf { display: flex; flex-direction: column; gap: 12px; margin: 0 -16px -12px; padding: 13px 16px 14px; box-shadow: inset 0 1px 0 #17384a; background: rgba(3, 13, 20, .5) }
+.cbt .pf { display: flex; flex-direction: column; gap: 12px; margin: 0 -16px -12px; padding: 13px 16px 16px; box-shadow: inset 0 1px 0 #17384a; background: rgba(3, 13, 20, .5) }
 .cbt .fm { display: flex; flex-wrap: wrap; gap: 7px 13px; font: 500 11px/1 var(--font-mono), monospace; letter-spacing: 0; color: #8fb0c2 }
 .cbt .fm b { font-weight: 700; color: #eaf6ff }
 .cbt .pfb { display: flex; gap: 6px }
@@ -773,11 +816,11 @@
 .cbt .opc.t2o[aria-pressed="true"] em { color: #eaf6ff }
 .cbt .sw2[disabled] { opacity: .5 }
 .cbt .opc.so.sbn { flex: 1.7; gap: 10px }
+.cbt .fa .inf .opc.so.sbl { flex: none; height: 46px; padding: 0 16px; gap: 10px }
 .cbt .inf[data-testid="magia-surtos"] { flex-wrap: wrap; padding-block: 13px }
 .cbt .prc { display: flex; align-items: center; gap: 10px }
 .cbt .prc .rpt { padding: 6px 9px; background: #4a1420; font: 600 12.5px/1 var(--font-corpo), sans-serif; color: #ffb3bd }
 .cbt .opc.so .dv, .cbt .prc .dv { width: 1px; height: 20px; margin: 0 3px; background: rgba(255, 138, 31, .4) }
-.cbt .fa .inf .opc.so.sbl { flex: none; height: 46px; padding: 0 16px; gap: 10px }
 .cbt .opc.so .pas { display: flex; align-items: center; gap: 6px; margin-left: -3px; font: 600 25px/.75 var(--font-teko), sans-serif; letter-spacing: 0; color: #ffcf9f }
 .cbt .opc.so .pas svg { margin-top: -4px; color: #ff8a1f }
 .cbt .opc.so em+.dv { margin-left: 4px }
@@ -949,13 +992,13 @@
 .cbt .na-mao { position: relative; outline: none !important; }
 .cbt .prim, .cbt .opc { user-select: none; -webkit-user-select: none; }
 .cbt .prim.na-mao { background: var(--cg); color: #041018; filter: drop-shadow(0 0 var(--br) var(--cg)); animation: na-mao-pulsa .5s ease-in-out infinite; }
+/* Cabe "Solte para lançar!" com folga: o botão não muda de tamanho ao ser segurado. */
+.cbt .inf .prim[data-mao] { min-width: 208px; }
+.cbt .prim.na-mao::after { white-space: nowrap; }
 .cbt .prim.na-mao > * { visibility: hidden; }
 .cbt .prim.na-mao::after { content: "Solte para lançar!"; position: absolute; inset: 0; display: grid; place-items: center; background: var(--cg); }
 .cbt :is(.opc, .bt).na-mao { box-shadow: inset 0 0 0 2px var(--cg); color: var(--cg); filter: drop-shadow(0 0 var(--br) var(--cg)); }
 .cbt :is(.prim, .opc, .bt).na-mao.mx { animation: na-mao-treme .09s linear infinite; }
-/* Cabe "Solte para lançar!" com folga: o botão não muda de tamanho ao ser segurado. */
-.cbt :is(.inf, .chi) .prim[data-mao] { min-width: 208px; }
-.cbt .prim.na-mao::after { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .cbt :is(.prim, .opc, .bt).na-mao { animation: none !important; } }
 
 /* Ações menores: O que muda, Ataque Secundário e o que pede atenção no cartão. */
@@ -1003,6 +1046,15 @@
 .cbt .mgc .srt .seg .u{flex:1 1 0;padding:0 4px}
 .cbt .srt .prc{min-height:30px;flex-wrap:wrap}
 .cbt .srt .prc>small:first-child{font:600 12.5px/1 var(--font-corpo),sans-serif;color:#ffb469;white-space:nowrap}
+
+/* Avatares da janela Combate: o mesmo hover do retrato da barra do turno. */
+.cbt .cm .pr .av { transition: transform 220ms cubic-bezier(.23, 1, .32, 1), filter 160ms, opacity 160ms; }
+.cbt .cm .pr:hover .av svg { filter: none; }
+@media (hover: hover) {
+  .cbt .cm .pr:hover .av { transform: scale(1.05); filter: brightness(1.18); }
+  .cbt .cm .pr.fo:hover .av { filter: grayscale(1) brightness(1.18); }
+}
+.cbt .cm .pr:focus-visible .av { transform: scale(1.05); filter: brightness(1.18); }
 
 /* O item que o Desarme derrubou: o marcador redondo da prancheta ATR, com alvo de clique maior que ele. */
 .cbt .chao { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; margin: -20px 0 0 -20px; z-index: 16; pointer-events: auto; color: #e8f4fb }

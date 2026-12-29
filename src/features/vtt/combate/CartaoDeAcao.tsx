@@ -4,8 +4,8 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  ArrowBigRightDash, ChevronLeft, ArrowLeftRight, ArrowUpFromDot, ArrowUpFromLine, Dices, Droplet, EyeOff, Flame, Footprints, Hand,
-  RefreshCcw, ShieldHalf, Spline, Timer, Unlink, X, type LucideIcon,
+  ArrowBigRightDash, ChevronLeft, ChevronRight, ArrowLeftRight, ArrowUpFromDot, ArrowUpFromLine, Dices, Droplet, EyeOff, Flame, Footprints, Hand,
+  RefreshCcw, ShieldHalf, Spline, Timer, Undo2, Unlink, X, type LucideIcon,
   BrickWall, Magnet, Sparkles,
 } from "lucide-react";
 import { formatarMetros } from "../dominio/paredes";
@@ -18,8 +18,10 @@ import { JanelaDaDescricao, type Leitura } from "./JanelaDaDescricao";
 import { descricaoDe } from "./descricao";
 import { maoDaMagia } from "./FaixaDaMagia";
 import { IconeDaAcao, IconeDaMagia, IconeDaOpcao } from "./icones";
+import { LinhaDaOpcao, danoDaOpcao } from "./LinhaDaOpcao";
 import { type Chave, PECONHA, daMagia, doLaplace, RAJADAS, danoDaRajada, ehDeArremesso, ehProjetilFisico, extrasDoAtaque, extrasDoRevestimento, parcelasDasChaves, penalidadeDoGiro, textoDoExtra } from "./noAtaque";
 import type { Superficie } from "./quique";
+import { desfazerRecarga } from "./recarga";
 import { Passo, sinal } from "./FaixaDaTroca";
 import { COMANDO, EMBALO, ENLACE, ESFERAS, MANADA, NUBLAR, cdDe, magiaDoCombate, noNivel, pagaReacao, semTestar, testaTecnomagia } from "./magias";
 import { Segmentos, estaForaDeAcao, nomeDaQueda } from "./Colapso";
@@ -57,7 +59,8 @@ export interface AcoesDoCartao {
   /** Postura e turno preparado: fecha o cartão e manda. */ onComando: (c: ComandoCombate) => void;
   /** Gasta PA em algo que a mesa resolve falando. */
   onGastar: (pa: number) => void;
-  onRecarregar: (r: Recarga) => void;
+  /** `fica`: o cartão continua aberto. Termina com a munição nova na tela. */ onRecarregar: (r: Recarga, fica?: boolean) => Promise<void>;
+  onDesfazerRecarga: () => Promise<void>;
   onSacar: (i: NaBolsa) => void;
   /** Interagir: a arma volta do chão para a mão. */ onPegar: (itemId: string) => void;
   /** Mirar, Fintar, as manobras e o que mais pede um teste. */ onTentar: (p: PedidoDaAcao, forca: number) => void;
@@ -105,29 +108,33 @@ function useLerNoCartao({ arsenal, leitura }: AcoesDoCartao) {
 }
 type LerNoCartao = ReturnType<typeof useLerNoCartao>;
 
-export function Moldura({ ancora, folga, tipo, titulo, sub, abaixo, aEsquerda, refazer = "", ler, voltaAMirar, onFora, onVoltar, onFechar, children }: {
+export function Moldura({ ancora, folga, livrar, tipo, titulo, sub, abaixo, aEsquerda, refazer = "", alturaDeAntes, ler, voltaAMirar, onFora, onVoltar, onFechar, children }: {
   ler?: LerNoCartao; /** Fechar devolve a magia à faixa de mira. */ voltaAMirar?: boolean; /** Um clique fora do cartão; sem isto, ele fecha. */ onFora?: (direito: boolean) => void;
+  /** Altura do cartão de onde este veio: fica no mesmo lugar, e o que não couber rola. */ alturaDeAntes?: number;
+  /** Quanto mais longe abrir, de cada lado, para não cobrir quem está ali. */ livrar?: { d: number; e: number };
   /** Prefere abrir à esquerda; sem espaço de um lado, vai para o outro. */ aEsquerda?: boolean;
   /** Muda quando o cartão muda de altura: ele se ajeita de novo. */ refazer?: string;
    onVoltar?: () => void; ancora: { x: number; y: number }; folga: number; tipo: string; titulo: string; sub?: string; abaixo?: boolean; onFechar: (direito?: boolean) => void; children: ReactNode;
 }) {
   const el = useRef<HTMLDivElement>(null);
-  const [lugar, setLugar] = useState<{ left: number; top: number; lado: "b" | "d" | "e"; seta: number } | null>(null);
+  const [lugar, setLugar] = useState<{ left: number; top: number; lado: "b" | "d" | "e"; seta: number; alto?: number } | null>(null);
   useLayoutEffect(() => {
     const caixa = el.current, palco = caixa?.offsetParent?.getBoundingClientRect();
     if (!caixa || !palco) return;
     const w = caixa.offsetWidth, h = caixa.offsetHeight, m = 12, piso = palco.height - 90; // a barra do turno fica livre
     const x = ancora.x - palco.left, y = ancora.y - palco.top;
     const prender = (v: number, max: number) => Math.max(m, Math.min(max, v));
-    if (abaixo && y + folga + 9 + h <= piso) {
-      const left = prender(x - w / 2, palco.width - w - m);
-      setLugar({ lado: "b", left, top: y + folga + 9, seta: x - left - 8 });
+    const alto = (top: number) => (alturaDeAntes === undefined ? undefined : piso - top);
+    if (abaixo && y + folga + 9 + (alturaDeAntes ?? h) <= piso) {
+      const left = prender(x - w / 2, palco.width - w - m), top = y + folga + 9;
+      setLugar({ lado: "b", left, top, seta: x - left - 8, alto: alto(top) });
       return;
     }
-    const cabeD = x + folga + 9 + w <= palco.width - m, cabeE = x - folga - 9 - w >= m, lado = cabeD && !(aEsquerda && cabeE) ? "d" : "e";
+    const fd = Math.max(folga, livrar?.d ?? 0), fe = Math.max(folga, livrar?.e ?? 0);
+    const cabeD = x + fd + 9 + w <= palco.width - m, cabeE = x - fe - 9 - w >= m, lado = cabeD && !(aEsquerda && cabeE) ? "d" : "e";
     const top = prender(y - Math.min(70, h / 2), piso - h);
-    setLugar({ lado, left: lado === "d" ? x + folga + 9 : Math.max(m, x - folga - 9 - w), top, seta: prender(y - top - 8, h - 28) });
-  }, [ancora.x, ancora.y, folga, abaixo, aEsquerda, refazer]);
+    setLugar({ lado, left: lado === "d" ? Math.min(x + fd + 9, Math.max(x + folga + 9, palco.width - m - w)) : Math.max(m, x - fe - 9 - w), top, seta: prender(y - top - 8, h - 28), alto: alto(top) });
+  }, [ancora.x, ancora.y, folga, livrar?.d, livrar?.e, abaixo, aEsquerda, refazer, alturaDeAntes]);
 
   const fechar = useRef(onFechar), deFora = useRef(onFora ?? onFechar);
   fechar.current = onFechar; deFora.current = onFora ?? onFechar;
@@ -155,7 +162,7 @@ export function Moldura({ ancora, folga, tipo, titulo, sub, abaixo, aEsquerda, r
   const seta = lugar?.lado === "b" ? { left: lugar.seta } : { top: lugar?.seta };
   return (
     <div ref={el} className={`ctz ${lugar?.lado ?? "d"} ${tipo}`} role="dialog" aria-label={titulo} data-testid="combate-cartao"
-      style={lugar ? { left: lugar.left, top: lugar.top } : { visibility: "hidden" }} onContextMenu={(e) => e.preventDefault()}>
+      style={lugar ? { left: lugar.left, top: lugar.top, maxHeight: lugar.alto } : { visibility: "hidden" }} onContextMenu={(e) => e.preventDefault()}>
       <span className="st" style={seta} /><span className="st i" style={seta} />
       <div className="cb">
         {onVoltar && <button type="button" className="u jf-mini vlt" aria-label="Voltar" onClick={onVoltar}><ChevronLeft size={16} strokeWidth={2} /></button>}
@@ -305,14 +312,31 @@ function PrepararTurno({ ancora, folga, p, bolso, acoes, onVoltar }: { ancora: {
   );
 }
 
+/** As magias de quem age, com as linhas da lista dos três pontos. Sem PA que chegue, o custo fica vermelho e a magia continua valendo. */
+function TelaDeMagias({ ancora, folga, p, magias, alturaDeAntes, bolso, acoes, onVoltar }: { ancora: { x: number; y: number }; folga: number; p: Participante; magias: readonly Opcao[]; alturaDeAntes: number; bolso: Bolso; acoes: AcoesDoCartao; onVoltar: () => void }) {
+  const ler = useLerNoCartao(acoes);
+  return (
+    <Moldura ancora={ancora} folga={folga} abaixo tipo="pgm" titulo="Magias" alturaDeAntes={alturaDeAntes} ler={ler} onVoltar={onVoltar} onFechar={acoes.onFechar}>
+      <div className="ats">
+        {magias.map((o) => {
+          const m = o.magia!, avanco = m.uso === "movimento" && m.slug !== EMBALO && acoes.efeitos.some((e) => e.magia === m.slug);
+          return <LinhaDaOpcao key={o.chave} o={o} lendo={ler.lendo(o)} custo={{ ...conta(bolso, pagaReacao(m) ? null : avanco ? 1 : o.pa), mana: avanco ? null : o.mana }}
+            onContextMenu={ler.abrir(o)} onClick={() => acoes.onUsar(o, m.uso === "apoio" ? p.id : undefined)} />;
+        })}
+      </div>
+    </Moldura>
+  );
+}
+
 export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: {
   ancora: { x: number; y: number }; folga: number; p: Participante; bolso: Bolso; acoes: AcoesDoCartao; onArmar: (f: FormaDeMover) => void;
 }) {
   const ler = useLerNoCartao(acoes), um = () => acoes.onGastar(1), { arsenal, presoPor } = acoes, magias = acoes.arsenal ? magiasNoCartao(acoes.arsenal) : [];
-  const [parte, setParte] = useState<"preparar" | "sacar" | "recarregar" | "escapar" | "pericia" | null>(null), [aj, setAj] = useState<Ajuste>(SEM_AJUSTE), { postura } = p.estado;
+  const [parte, setParte] = useState<"preparar" | "sacar" | "recarregar" | "escapar" | "pericia" | "magias" | null>(null), [alturaDoMenu, setAlturaDoMenu] = useState(0), [aj, setAj] = useState<Ajuste>(SEM_AJUSTE), { postura } = p.estado;
   /** A que está em uso se encerra; a outra entra no lugar. */
   const assumir = (qual: "defensiva" | "ofensiva") => acoes.onComando({ t: "postura", id: p.id, qual: postura === qual ? null : qual });
   if (parte === "preparar") return <PrepararTurno ancora={ancora} folga={folga} p={p} bolso={bolso} acoes={acoes} onVoltar={() => setParte(null)} />;
+  if (parte === "magias") return <TelaDeMagias key={parte} ancora={ancora} folga={folga} p={p} magias={magias} alturaDeAntes={alturaDoMenu} bolso={bolso} acoes={acoes} onVoltar={() => setParte(null)} />;
   const comum = { ancora, folga, titulo: p.nome, onVoltar: () => setParte(null), onFechar: acoes.onFechar };
   if (parte === "escapar" || parte === "pericia") {
     const pa = parte === "escapar" ? paDeEscapar(p.estado) : 1;
@@ -325,7 +349,7 @@ export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: 
   }
   if (parte === "recarregar") return (
     <Moldura key={parte} {...comum} tipo="vc lx" sub="Recarregar">
-      <div className="ats">{arsenal?.recargas.map((r) => <LinhaDaBolsa key={r.id} icone={r.icone} nome={r.nome} sub={`${r.atual}/${r.max}`} pa={r.pa} bolso={bolso} testid={`combate-recarregar-${r.id}`} onClick={() => acoes.onRecarregar(r)} />)}</div>
+      <div className="ats">{arsenal?.recargas.map((r) => <LinhaDaBolsa key={r.id} icone={r.icone} nome={r.nome} sub={`${r.atual}/${r.max}`} pa={r.pa} bolso={bolso} testid={`combate-recarregar-${r.id}`} onClick={() => void acoes.onRecarregar(r)} />)}</div>
     </Moldura>
   );
   if (parte === "sacar" && arsenal) {
@@ -370,7 +394,7 @@ export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: 
           <Ladrilho icone={pequeno(ShieldHalf)} nome="Postura defensiva" ativo={postura === "defensiva"} onClick={() => assumir("defensiva")} />
           <Ladrilho icone={pequeno(Flame)} nome="Postura ofensiva" ativo={postura === "ofensiva"} onClick={() => assumir("ofensiva")} />
           <Ladrilho icone={pequeno(Hand)} nome="Interagir" onClick={um} />
-          {!!arsenal?.recargas.length && <Ladrilho icone={pequeno(RefreshCcw)} nome="Recarregar" onClick={() => (arsenal.recargas.length === 1 ? acoes.onRecarregar(arsenal.recargas[0]) : setParte("recarregar"))}
+          {!!arsenal?.recargas.length && <Ladrilho icone={pequeno(RefreshCcw)} nome="Recarregar" onClick={() => (arsenal.recargas.length === 1 ? void acoes.onRecarregar(arsenal.recargas[0]) : setParte("recarregar"))}
             custo={arsenal.recargas.length === 1 && arsenal.recargas[0].pa === 2 ? <Custo {...conta(bolso, 2)} /> : undefined} />}
           {temBolsa && <Ladrilho icone={pequeno(ArrowLeftRight)} nome="Sacar ou trocar" onClick={() => setParte("sacar")} />}
           {acoes.arsenal && opcoesEmSi(acoes.arsenal).map((o) => (
@@ -382,15 +406,10 @@ export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: 
         </div>
       </div>
       {magias.length > 0 && (
-        <div className="pzg">
-          <span className="grp"><span>Magias</span></span>
-          <div className="mbs t3">
-            {magias.map((o) => {
-              const avanco = o.magia!.uso === "movimento" && o.magia!.slug !== EMBALO && acoes.efeitos.some((e) => e.magia === o.magia!.slug);
-              return <Ladrilho key={o.chave} icone={<IconeDaOpcao o={o} tam={19} traco={1.6} />} nome={o.nome} tipo={ler.lendo(o) ? "lndo" : ""} onLer={ler.abrir(o)} onClick={() => acoes.onUsar(o, o.magia!.uso === "apoio" ? p.id : undefined)}
-                custo={<Custo {...conta(bolso, pagaReacao(o.magia!) ? null : avanco ? 1 : o.pa)} reacao={pagaReacao(o.magia!)} mana={avanco ? null : o.mana} />} />;
-            })}
-          </div>
+        <div className="ls ent">
+          <button type="button" className="u lg um" aria-label={`Magias, ${magias.length}`} data-testid="combate-magias" onClick={(e) => { setAlturaDoMenu(e.currentTarget.closest<HTMLElement>(".ctz")?.offsetHeight ?? 0); setParte("magias"); }}>
+            {lucide(Sparkles)}<span><b>Magias</b></span><span className="qt">{magias.length}<ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></span>
+          </button>
         </div>
       )}
     </Moldura>
@@ -466,6 +485,24 @@ function RegraDaRajada({ texto, regra, tom, testid }: { texto: string; regra: st
   return <span className={tom} data-testid={testid} {...(regra ? alvo : {})}>{texto}{regra && dica}</span>;
 }
 
+/** A munição na linha da arma é o botão: recarrega e, até a próxima ação, desfaz. Sem munição para repor, o ícone fica apagado e o balão diz por quê. `antes`: o texto que vem na frente, para os dois ficarem alinhados. */
+function BotaoDaMunicao({ antes, o, vazia, recarga, semFonte, bolso, acoes }: { antes: string; o: Opcao; vazia: boolean; recarga: Recarga | null; /** Por que não dá para recarregar. */ semFonte: string | null; bolso: Bolso; acoes: AcoesDoCartao }) {
+  const agora = { conta: `${o.municao!.atual}/${o.municao!.max}`, vazia, semFonte, pa: recarga?.pa ?? null, origem: recarga?.origem ?? "" };
+  // Enquanto o servidor responde, a linha não muda pela metade.
+  const [indo, setIndo] = useState<typeof agora | null>(null), x = indo ?? agora, desfaz = x.pa === null && !x.semFonte;
+  const mandar = () => { if (indo || semFonte) return; setIndo(agora); void (recarga ? acoes.onRecarregar(recarga, true) : acoes.onDesfazerRecarga()).finally(() => setIndo(null)); };
+  return (
+    <span className="mnl">
+      {antes && <i aria-hidden="true">{antes}</i>}
+      <button type="button" className={`u cd mun${x.vazia ? " am" : ""}${x.semFonte ? " sf" : ""}`} aria-busy={!!indo} aria-disabled={!!x.semFonte || undefined} onClick={mandar} data-testid={`combate-municao-${o.opcaoId}`}
+        aria-label={x.semFonte ? `${o.nome}, ${x.conta}. ${x.semFonte}` : desfaz ? `Desfazer a recarga de ${o.nome}` : `Recarregar ${o.nome} ${x.origem}, ${x.conta}, ${x.pa} PA`}>
+        {x.conta}{desfaz ? <Undo2 size={12} strokeWidth={2.2} aria-hidden="true" /> : <RefreshCcw size={12} strokeWidth={2.2} aria-hidden="true" />}
+        <span className="di2">{x.semFonte ?? (desfaz ? "Desfazer" : <>Recarregar {x.origem}<Custo {...conta(bolso, x.pa)} /></>)}</span>
+      </button>
+    </span>
+  );
+}
+
 /** Do outro lado: com o que atacar, da arma que alcança para a que não alcança. */
 export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, token, metros, bolso, acoes, quem, vizinhos, inicial, onEscolher }: {
   ancora: { x: number; y: number }; folga: number; alvoId: string; nome: string; token: TokenApresentacao; metros: number; bolso: Bolso; acoes: AcoesDoCartao;
@@ -524,9 +561,9 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
       ...extrasDoAtaque(acoes.efeitos, quem.id, { rodada: acoes.rodada, corpoACorpo: g.corpoACorpo, arremesso }), ...extraDaFlecha(g)];
   };
   const extras: DadoExtra[] = golpe ? [...(danoDaArea(hab?.ativas) ? [] : extrasDo(golpe)), ...(hab?.extras ?? []), ...(impacto ? [{ nome: "Impacto", sinal: 1 as const, lados: impacto.lados, mod: 0, efeitoId: null }] : [])] : [];
-  /** O dano com o tipo e, embaixo, o que as magias somam. */
-  const danoDe = (valor: string, tipo: string | null | undefined, mais: DadoExtra[], embaixo = false, metade = false) => (
-    <span className="dnc" data-testid="combate-dano"><span className={embaixo ? "dnv emb" : "dnv"}><b>{valor}</b>{tipo ? nomeDoDano(tipo) : "dano"}</span>
+  /** O número em cima, o tipo embaixo e, por último, o que as magias somam. */
+  const danoDe = (valor: string, tipo: string | null | undefined, mais: DadoExtra[], metade = false) => (
+    <span className="dnc" data-testid="combate-dano"><span className="dnv"><b>{valor}</b>{tipo ? nomeDoDano(tipo) : "dano"}</span>
       {mais.map((e) => { const x = textoDoExtra(e); return <span key={e.nome} className="dnv ex"><b>{x.conta}</b>{x.de}</span>; })}
       {metade && <span className="dnv ex"><b>metade</b>Dispersão</span>}</span>
   );
@@ -597,7 +634,7 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
           {(escolhida ? [] : segundas).map(({ opcao: o }) => (
             <div key={o.chave} className={`atw s2a${ler.lendo(o) ? " lndo" : ""}`}><button type="button" className="u atk" onContextMenu={ler.abrir(o)} onClick={() => escolher(o.chave)} data-testid={`combate-opcao-${o.chave}`}>
               <span className="ibx"><IconeDaOpcao o={o} tam={21} tamArma={22} traco={1.6} /></span>
-              <span className="nm"><b>Ataque Secundário</b><small>{secundario ? "Já usado nesta rodada" : `${o.nome}, ${o.golpe!.corpoACorpo ? "–1" : "–2"} no teste`}</small></span>
+              <span className="nm"><b>Ataque Secundário</b><small>{secundario ? "Já usado nesta rodada" : o.nome}</small>{!secundario && <small>{o.golpe!.corpoACorpo ? "–1" : "–2"} no teste</small>}</span>
               {o.golpe!.danoSemCorpo && danoDe(o.golpe!.danoSemCorpo, o.golpe!.tipoDano, extrasDo(o.golpe!))}<span className="pav"><Custo {...conta(bolso, 1)} /></span>
             </button></div>
           ))}
@@ -605,17 +642,22 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
             g.nome && <span key={g.nome} className="mh">{g.nome}</span>, ...g.itens.map(({ opcao: o, fora: longe }) => {
             const tecla = atalhos.findIndex((x) => x.chave === o.chave) + 1, on = escolhida?.opcao === o, fora = longe && !(on && hab?.alvos && metros <= (hab.cone ? hab.cone + 1 : METROS_DA_VARREDURA)), vazia = !!o.golpe && !!o.municao && o.golpe.disparosMax < 1;
             const dano = on && preparo ? danoDaRajada(preparo.escolha, elemental!.vertente) : on && segunda ? golpe!.danoSemCorpo : on && golpe ? danoDaArea(hab?.ativas) ? danoDaArea(hab?.ativas)!.dado : golpe.dano(alvos[alvoId], metros, disparos, hab?.ativas) : o.golpe?.dano(1, metros) ?? o.dano;
+            const recibo = o.municao && quem.estado.recarga?.arma === o.opcaoId && acoes.ficha && desfazerRecarga(acoes.ficha, quem.estado.recarga.itens) ? quem.estado.recarga : null, recarga = recibo ? null : o.municao && arsenal?.recargas.find((r) => r.id === o.opcaoId) || null;
             const teste = on && golpe && pericia && !orbe && !elemental ? `${pericia.nome} ${sinal((atributo?.valor ?? 0) + pericia.valor)}` : o.teste ?? o.alcance;
+            // No Ataque Secundário, o nome da arma já ocupa a linha: a munição só vira botão quando acaba.
+            const semFonte = (!recibo && !!o.municao && arsenal?.semRecarga[o.opcaoId]) || null;
+            const mexe = (!!recibo || !!recarga || !!semFonte) && !fora && (!(on && segunda) || vazia), antes = on && segunda ? "" : `${teste ? `${teste} · ` : ""}`;
             return (
               <div key={o.chave} className={`atw${on ? " on" : ""}${fora ? " lg0" : ""}${ler.lendo(o) ? " lndo" : ""}`}>
                 <button type="button" className="u atk" aria-pressed={o.golpe || (o.magia && !doArsenalNoMapa(o)) ? on : undefined} data-testid={`combate-opcao-${o.chave}`} onContextMenu={ler.abrir(o)}
                   onClick={() => (o.golpe || (o.magia && !doArsenalNoMapa(o)) ? escolher(on ? null : o.chave) : acoes.onUsar(o, alvoId))}>
                   <span className="ibx"><IconeDaOpcao o={o} tam={21} tamArma={22} traco={1.6} />{tecla > 0 && <kbd>{tecla}</kbd>}</span>
-                  <span className="nm"><b>{on && segunda ? "Ataque Secundário" : o.nome}</b>{fora ? <small className="am">Fora do alcance</small> : vazia || o.semCarga ? <small className="am">Sem munição</small>
+                  <span className="nm"><b>{on && segunda ? "Ataque Secundário" : o.nome}</b>{fora ? <small className="am">Fora do alcance</small> : mexe ? <small>{antes || "\u00a0"}</small> : vazia || o.semCarga ? <small className="am">Sem munição</small>
                     : <small>{[on && segunda ? o.nome : teste, o.municao && `${o.municao.atual}/${o.municao.max}`].filter(Boolean).join(" · ")}</small>}</span>
-                  {dano && (on && golpe ? danoDe(dano, subtipoDoDano, extras, false, !cone && golpe.dispersao?.(metrosDe(alvoId)) === "longe") : danoDe(dano, o.golpe?.esferas ? "contundente" : o.golpe?.elemental ? null : o.golpe ? o.golpe.tipoDano : o.tipoDoDano, o.golpe ? extrasDo(o.golpe) : [], !o.golpe, !fora && o.golpe?.dispersao?.(metros) === "longe"))}
+                  {dano && (on && golpe ? danoDe(dano, subtipoDoDano, extras, !cone && golpe.dispersao?.(metrosDe(alvoId)) === "longe") : danoDe(dano, danoDaOpcao(o), o.golpe ? extrasDo(o.golpe) : [], !fora && o.golpe?.dispersao?.(metros) === "longe"))}
                   <span className="pav"><Custo {...conta(bolso, o.magia && pagaReacao(o.magia) ? null : o.pa)} reacao={!!o.magia && pagaReacao(o.magia)} mana={o.mana} /></span>
                 </button>
+                {mexe && <BotaoDaMunicao antes={antes} o={o} vazia={vazia} recarga={recarga} semFonte={semFonte} bolso={bolso} acoes={acoes} />}
                 {on && o.outro?.golpe && golpe && (
                   <div className="seg" role="group" aria-label="Como atacar">
                     {[golpe, o.outro.golpe].sort((x, y) => Number(y.corpoACorpo) - Number(x.corpoACorpo)).map((g) => (

@@ -192,7 +192,7 @@ async function main(): Promise<void> {
     const naLista = (p: Page, nome: string) => cartao(p).locator("button", { hasText: new RegExp(nome, "i") }).first();
     /** Mexe direto na trilha, para montar a situação. */
     const montar = async (f: (e: Trilha) => void) => { const e = (await trilha())!; f(e); await admin.from("vtt_turn_tracks").update({ estado: e }).eq("scene_id", sceneId); await n.waitForTimeout(700); };
-    const porPv = async (charId: string, mudar: (c: Record<string, any>) => Record<string, any>) => { const c = await fichaDe(charId); await admin.from("characters").update({ payload: mudar(c) }).eq("id", charId); };
+    const porPv = async (charId: string, mudar: (c: Record<string, any>) => Record<string, any>) => { const c = await fichaDe(charId); const { error } = await admin.from("characters").update({ payload: mudar(c) }).eq("id", charId); if (error) console.log(`   (a ficha não gravou: ${error.message})`); };
     const fichaCheia = (c: Record<string, any>) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 13 }, colapso: null, condicoes_ativas: [] });
     const derruba = (seg = 0) => (c: Record<string, any>) => ({ ...c, recursos_atuais: { ...c.recursos_atuais, pv: 0 }, colapso: { ativo: true, tipo: "pv", segmentos: seg, estabilizado: false, iniciadoEm: new Date().toISOString() },
       condicoes_ativas: [{ id: randomUUID(), conditionId: "inconsciente", nome: "Inconsciente", ativa: true, aplicadaEm: new Date().toISOString() }] });
@@ -202,7 +202,8 @@ async function main(): Promise<void> {
     await t(n, "combate-comecar").click();
     await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 25000 });
     // Aqui o narrador confere cada defesa antes: sem a Liberação automática.
-    await t(n, "combate-comecar").waitFor({ state: "hidden" });
+    // A janela só fecha quando o servidor responde, às vezes depois de o combate aparecer.
+    await t(n, "combate-janela-narrador").waitFor({ state: "hidden" });
     await n.waitForTimeout(300);
     await n.keyboard.press("l");
     await t(n, "combate-chave-liberacao").click();
@@ -535,6 +536,48 @@ async function main(): Promise<void> {
       const abriu = await t(n, "troca-esquivar").waitFor({ timeout: 25000 }).then(() => true, () => false); await foto("ins2-narrador", n);
       registrar("ins2 (se não chega, o narrador escolhe a defesa)", abriu, "");
       await n.unroute("**/*"); if (abriu) { await rolar(n, t(n, "troca-esquivar")); registrar("ins3 (e a troca segue)", (await esperarAte(async () => (await t(n, "troca-esquivar").count()) === 0, 15000)) !== null, ""); }
+    }
+    if (parte("mun")) {
+      const inv = (c: Record<string, any>, nome: string) => c.inventario.find((i: any) => i.itemNome === nome), botao = t(j, `combate-municao-${inv(await fichaDe(kestrelId), "Pistola pesada").id}`);
+      // O PA mora também na ficha, e ela manda no combate quando muda.
+      const pistola = (atual: number, onde: string, quantidade = 20) => (c: Record<string, any>) => ({ ...fichaCheia(c), estado_jogo: { ...c.estado_jogo, pa_gastos: 0, reacoes_usadas: 0 }, inventario: c.inventario.map((i: any) => (i.itemNome === "Pistola pesada" ? { ...i, municaoAtual: atual } : i.itemNome === "Munição de pistola" ? { ...i, estado: onde, quantidade } : i)) });
+      const agora = async () => { const c = await fichaDe(kestrelId), x = await de("Kestrel"); return [inv(c, "Pistola pesada").municaoAtual, inv(c, "Munição de pistola")?.quantidade ?? 0, x.paGasto, (x as any).aberto]; };
+      const eh = async (nome: string, quer: unknown[]) => registrar(nome, (await esperarAte(async () => JSON.stringify(await agora()) === JSON.stringify(quer), 12000)) !== null, JSON.stringify([await agora(), quer]));
+      /** Deixa a pistola assim, com o turno fechado, e só segue quando a ficha e a mesa ficaram quietas. */
+      const preparar = async (atual: number, onde: string, quantidade?: number) => {
+        await porPv(kestrelId, pistola(atual, onde, quantidade)); await n.waitForTimeout(2600); await limparEstado(); await novoTurno("Kestrel");
+        await montar((e) => { (e.participantes.find((x) => x.id === id("Kestrel")) as any).aberto = false; }); await n.waitForTimeout(800);
+        const c = await fichaDe(kestrelId), x = await de("Kestrel"); if (inv(c, "Pistola pesada").municaoAtual !== atual || x.paGasto) console.log(`   (a preparação não ficou: ${JSON.stringify([await agora(), c.estado_jogo])})`);
+      };
+      await preparar(0, "acesso_rapido");
+      await abrir(j, "Capataz"); await botao.waitFor(); const max = Number((await botao.innerText()).split("/")[1].match(/\d+/)![0]);
+      registrar("mun1 (vazia: a munição em laranja, no lugar do aviso)", /^0\//.test(await botao.innerText()) && !/Sem munição/.test(await cartao(j).innerText()) && (await botao.evaluate((e) => getComputedStyle(e).color)) === "rgb(255, 180, 94)", (await cartao(j).innerText()).replace(/\s+/g, " "));
+      await foto("mun1-vazia", j); registrar("mun1b (o balão diz que sai do Acesso Rápido)", /Recarregar do Acesso Rápido/.test((await botao.textContent()) ?? ""), (await botao.textContent()) ?? ""); await botao.hover(); await j.waitForTimeout(300); await foto("mun2-passando", j);
+      await botao.click(); await eh("mun2 (1 PA do Acesso Rápido e a arma cheia)", [max, 20 - max, 1, true]);
+      const cheia = await esperarAte(async () => /Desfazer/.test((await botao.getAttribute("aria-label")) ?? "") && (await botao.innerText()).startsWith(`${max}/`), 6000);
+      registrar("mun3 (o cartão continua aberto e oferece desfazer)", cheia !== null, await botao.getAttribute("aria-label").catch(() => "sem botão") ?? "");
+      await j.mouse.move(5, 5); await foto("mun3-cheia", j);
+      await botao.click(); await eh("mun4 (desfazer devolve munição, PA e turno)", [0, 20, 0, false]);
+      await esperarAte(async () => (await botao.innerText()).startsWith("0/"), 6000); await foto("mun4-desfeita", j);
+      // Um clique na linha segue abrindo a arma.
+      await naLista(j, "Pistola pesada").click(); await t(j, "combate-atacar").waitFor(); registrar("mun5 (arma aberta e vazia: Atacar apagado, a munição ao lado)", await t(j, "combate-atacar").isDisabled() && await botao.isVisible(), ""); await foto("mun5-aberta", j);
+      await botao.click(); registrar("mun6 (recarregou, Atacar acende)", (await esperarAte(async () => !(await t(j, "combate-atacar").isDisabled()), 12000)) !== null, ""); await foto("mun6-pronta", j);
+      await rolar(j, t(j, "combate-atacar")); registrar("mun7 (atacar encerra o desfazer)", (await esperarAte(async () => (await de("Kestrel")).paGasto === 3 && !(await de("Kestrel")).estado.recarga, 15000)) !== null, JSON.stringify([(await de("Kestrel")).paGasto, (await de("Kestrel")).estado.recarga]));
+      await t(n, "combate-troca").getByRole("button", { name: /recusar/i }).click({ timeout: 25000 });
+      registrar("mun7b (recusado: volta o PA do ataque, fica o da recarga)", (await esperarAte(async () => (await de("Kestrel")).paGasto === 1, 12000)) !== null, `${(await de("Kestrel")).paGasto} PA`); await n.waitForTimeout(1000);
+      await preparar(2, "mochila", 3);
+      await abrir(j, "Capataz"); await botao.hover(); await j.waitForTimeout(300); await foto("mun7-metade", j); registrar("mun7c (e aqui, da mochila)", /Recarregar da mochila/.test((await botao.textContent()) ?? ""), (await botao.textContent()) ?? ""); await botao.click(); await eh("mun8 (da Mochila: 2 PA, e a pilha acaba)", [5, 0, 2, true]);
+      await esperarAte(async () => /Desfazer/.test((await botao.getAttribute("aria-label")) ?? ""), 6000); await botao.click(); await eh("mun9 (a pilha que acabou volta)", [2, 3, 0, false]);
+      await j.keyboard.press("Escape"); await porPv(kestrelId, (c) => { const x = pistola(0, "mochila")(c); return { ...x, inventario: x.inventario.filter((i: any) => i.itemNome !== "Munição de pistola") }; }); await n.waitForTimeout(1500);
+      await abrir(j, "Capataz"); await botao.waitFor(); await botao.hover(); await j.waitForTimeout(300); await foto("mun8-sem", j);
+      const apagado = await botao.evaluate((e) => ({ icone: getComputedStyle(e.querySelector("svg")!).opacity, balao: getComputedStyle(e.querySelector(".di2")!).opacity, texto: e.querySelector(".di2")!.textContent, conta: e.textContent }));
+      registrar("mun10 (sem munição para repor: o ícone apaga e o balão diz por quê)", (await botao.getAttribute("aria-disabled")) === "true" && apagado.icone === "0.45" && apagado.balao === "1" && apagado.texto === "Sem munição no inventário" && !!apagado.conta?.startsWith("0/"), JSON.stringify(apagado));
+      await botao.click({ force: true }); await j.waitForTimeout(800); registrar("mun11 (clicar nele não gasta PA nem abre a arma)", (await de("Kestrel")).paGasto === 0 && (await t(j, "combate-atacar").count()) === 0, `${(await de("Kestrel")).paGasto} PA`); await j.keyboard.press("Escape");
+      const cartucheira = (estado: string) => (c: Record<string, any>) => { const x = pistola(0, "mochila")(c); return { ...x, inventario: [...x.inventario.filter((i: any) => i.itemNome !== "Munição de pistola" && i.itemNome !== "Cartucheira"), { ...item("ferramentas_cartucheira", "Cartucheira", "ferramenta", { estado }), aljava: { tipo: "cartucheira", capacidade: 50, autoalimentadora: false, stacks: [{ contentSlug: "armas_pistola", nome: "Munição de pistola", quantidade: 20 }] } }] }; };
+      for (const [estado, texto] of [["mochila", "Cartucheira não equipada"], ["equipado", "Recarregar da cartucheira"]]) {
+        await porPv(kestrelId, cartucheira(estado)); await n.waitForTimeout(1500); await abrir(j, "Capataz"); await botao.waitFor(); await botao.hover();
+        registrar(`mun12 (${texto})`, (await esperarAte(async () => ((await botao.textContent()) ?? "").includes(texto), 6000)) !== null, (await botao.textContent()) ?? ""); await j.waitForTimeout(300); await foto(`mun12-${estado}`, j); await j.keyboard.press("Escape");
+      }
     }
 //MAIS
     registrar("Z (sem erro nas páginas)", errosDePagina.length === 0 && N.errosDeCanal.length + J.errosDeCanal.length === 0, [...errosDePagina, ...N.errosDeCanal, ...J.errosDeCanal].slice(0, 5).join(" | "));

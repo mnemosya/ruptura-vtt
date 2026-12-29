@@ -17,7 +17,7 @@ import { disparosPossiveis, efeitoDaRajada, municaoPorDisparo, perfilDaRajada, r
 import { type Dispersao, dispersaoEm, weaponRangeAt } from "@/lib/character/weaponRange";
 import type { DadosConsole } from "@/lib/console/dadosConsole";
 import type { CategoriaAcaoToken } from "../dominio/targets";
-import { ehLeve, municaoDoTiro, municoesDe, paDeSacar, perfisDeMunicao, recarregar, trocaDeMao } from "./bolsa";
+import { ehLeve, motivoSemRecarga, municaoDoTiro, municoesDe, paDeSacar, perfisDeMunicao, recarregar, trocaDeMao } from "./bolsa";
 import type { Efeito } from "./efeitos";
 import type { EstadoDoCorpo } from "./estado";
 import { AUTONOMIA_MAX, ESPECTRO, PROJETEIS_FANTASMA, autonomiaDe, comODado } from "./familias";
@@ -120,12 +120,12 @@ export interface Valor { id: string; nome: string; valor: number }
 export interface Arsenal { atributos: (Valor & { id: AtributoId })[]; pericias: Valor[]; magista: boolean; /** O que uma arma na mão faz no mapa em vez de disparar: um cone, um arpão numa superfície. */ noLugarDoDisparo: Opcao[]; /** Além de Esquivar: pede escudo inteiro ou arma de aparar na mão. */ defesas: ("bloquear" | "aparar")[]; armas: Opcao[]; desarmado: Opcao; magias: Opcao[]; acessoRapido: Opcao[]; mochila: Opcao[]; vertentes: string;
   /** A ordem escolhida para a barra; vazia = automática. */ ordem: readonly string[];
   /** O que está à mão ou guardado, com o lugar; armas primeiro. */ objetos: Objeto[];
-  /** Armas que caíram. */ noChao: { id: string; nome: string }[]; paraSacar: Record<"rapido" | "mochila", NaBolsa[]>; /** Armas que não estão cheias e têm munição. */ recargas: Recarga[] }
+  /** Armas que caíram. */ noChao: { id: string; nome: string }[]; paraSacar: Record<"rapido" | "mochila", NaBolsa[]>; /** Armas que não estão cheias e têm munição. */ recargas: Recarga[]; /** As que não estão cheias e não têm com o que recarregar, com o motivo. */ semRecarga: Record<string, string> }
 /** Uma linha de Sacar ou trocar. */
 export interface NaBolsa { id: string; nome: string; icone: Opcao["icone"]; pa: number; faz: "troca" | "mao" | "usar"; /** O uso que vem junto. */ opcao: Opcao | null }
 /** Um objeto do inventário e onde ele está. */
 export interface Objeto { id: string; nome: string; icone: Opcao["icone"]; onde: string; naMao: boolean; /** Revestido, é ele que atinge o alvo: arma branca, arma lançada ou munição. */ atinge: boolean; quantidade: number }
-export interface Recarga { id: string; nome: string; atual: number; max: number; pa: number; icone: Opcao["icone"] }
+export interface Recarga { id: string; nome: string; atual: number; max: number; pa: number; /** "da cartucheira", "do Acesso Rápido", "da mochila". */ origem: string; icone: Opcao["icone"] }
 
 const ATRIBUTOS: [AtributoId, string][] = [["corpo", "Corpo"], ["mente", "Mente"], ["animo", "Ânimo"]];
 /** Quem tem Vertente rola também o Dado de Sobrecarga. */
@@ -287,8 +287,12 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
   })).sort((a, b) => a.ordem - b.ordem).map(({ ordem: _ordem, ...x }) => x);
   const perfis = perfisDeMunicao(cat.items), recargas = ataques.flatMap((o): Recarga[] => {
     const inst = c.inventario?.find((i) => i.id === o.opcaoId), m = inst && porSlug.get(inst.itemSlug), r = inst && m ? recarregar(c, inst.id, m, perfis) : null;
-    return r ? [{ id: inst!.id, nome: o.nome, atual: autonomiaDe(inst) ?? inst!.municaoAtual ?? 0, max: m!.municaoMax ?? AUTONOMIA_MAX, pa: r.pa, icone: o.icone }] : [];
+    return r ? [{ id: inst!.id, nome: o.nome, atual: autonomiaDe(inst) ?? inst!.municaoAtual ?? 0, max: m!.municaoMax ?? AUTONOMIA_MAX, pa: r.pa, origem: r.origem, icone: o.icone }] : [];
   });
+  const semRecarga = Object.fromEntries(ataques.flatMap(({ opcaoId: id }) => {
+    const inst = c.inventario?.find((i) => i.id === id), m = inst && porSlug.get(inst.itemSlug);
+    return inst && m && ((autonomiaDe(inst) ?? AUTONOMIA_MAX) < AUTONOMIA_MAX || (m.municaoMax && (inst.municaoAtual ?? 0) < m.municaoMax)) && !recargas.some((r) => r.id === id) ? [[id, motivoSemRecarga(c, id, m, perfis)]] : [];
+  }));
 
   const nomes = [...new Set(magias.map((x) => x.icone.vertente!))].map((id) => {
     const rotulo = cat.spells.find((s) => canonicalVertenteId(s.vertente) === id)?.vertente_label ?? maiuscula(id), n = getVertenteLevel(c, id);
@@ -306,7 +310,7 @@ export function montarArsenal(c: Character, cat: Catalogos, corpo?: Pick<EstadoD
     acessoRapido: itens.filter((x) => x.rapido), mochila: itens.filter((x) => !x.rapido), vertentes: nomes.length <= 2 ? nomes.join(" · ") : "",
     ordem: c.atalhos_combate ?? [], objetos,
     noChao: (c.inventario ?? []).filter((i) => i.estado === "empunhado").flatMap((i) => { const x = caidas.includes(i.id) ? i.id : pecasNoChao(caidas, i.id)[0]; return x ? [{ i, x }] : []; }).map(({ i, x }) => ({ id: x, nome: itemDisplayName(i, porSlug.get(i.itemSlug)) })),
-    paraSacar: { rapido: paraSacar("acesso_rapido"), mochila: paraSacar("mochila") }, recargas,
+    paraSacar: { rapido: paraSacar("acesso_rapido"), mochila: paraSacar("mochila") }, recargas, semRecarga,
   };
 }
 

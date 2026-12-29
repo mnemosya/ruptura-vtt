@@ -61,6 +61,17 @@ export function municaoDoTiro(c: Character, m: ItemContent, armaId: string): str
   return !g.consumedFromInstanceId ? null : g.consumedFromInstanceId === armaId ? municaoCarregada(armaId) : `${g.consumedFromInstanceId}:${g.consumedFlechaSlug}`;
 }
 
+const nomeDoSuporte = (i: NonNullable<Character["inventario"]>[number]) => (i.aljava?.tipo === "cartucheira" ? "cartucheira" : "aljava");
+/** Por que esta arma, que não está cheia, não tem com o que recarregar. */
+export function motivoSemRecarga(c: Character, armaId: string, m: ItemContent, perfis: AmmoItemProfile[]): string {
+  if (autonomiaDe(m && { itemSlug: m.slug }) !== null) return "Sem Bateria Rúnica no inventário";
+  // A munição de um suporte só vale com ele equipado: conta o que haveria se os que estão com a pessoa estivessem.
+  const guardado = (i: NonNullable<Character["inventario"]>[number]) => !!i.aljava && (i.estado === "mochila" || i.estado === "acesso_rapido");
+  const f = listarFontesRecarga({ ...c, inventario: c.inventario?.map((i) => (guardado(i) ? { ...i, estado: "equipado" as const } : i)) }, armaId, m, perfis).find((x) => x.local === "suporte");
+  const suporte = f && c.inventario!.find((i) => i.id === f.instanceId);
+  return !suporte ? "Sem munição no inventário" : nomeDoSuporte(suporte) === "cartucheira" ? "Cartucheira não equipada" : "Aljava não equipada";
+}
+
 const BATERIA = "ferramentas_e_utilidades_bateria_runica", CARGAS_DA_BATERIA = 3;
 /** Uma carga de Bateria Rúnica devolve toda a autonomia da Motosserra. */
 function recarregarMotor(c: Character, armaId: string): ReturnType<typeof recarregar> {
@@ -69,16 +80,18 @@ function recarregarMotor(c: Character, armaId: string): ReturnType<typeof recarr
   if (!b) return null;
   const resta = (b.cargasAtual ?? CARGAS_DA_BATERIA) - 1, quantas = b.quantidade ?? 1, longe = b.estado === "mochila";
   const inventario = c.inventario!.flatMap((i) => (i.id === armaId ? [{ ...i, municaoAtual: AUTONOMIA_MAX }] : i.id !== b.id ? [i] : resta > 0 ? [{ ...i, cargasAtual: resta }] : quantas > 1 ? [{ ...i, quantidade: quantas - 1, cargasAtual: CARGAS_DA_BATERIA }] : []));
-  return { pa: longe ? 2 : 1, ficha: { ...c, inventario }, de: b.id, trocou: false };
+  return { pa: longe ? 2 : 1, ficha: { ...c, inventario }, origem: longe ? "da mochila" : "do Acesso Rápido", de: b.id, trocou: false };
 }
 
 /** Recarregar esta arma agora: da fonte padrão dela ou da mais barata. `null`: cheia ou sem munição. */
-export function recarregar(c: Character, armaId: string, m: ItemContent, perfis: AmmoItemProfile[]): { pa: 1 | 2; ficha: Character; /** De onde a munição saiu. */ de: string | null; /** Nada do que estava na arma ficou. */ trocou: boolean } | null {
+export function recarregar(c: Character, armaId: string, m: ItemContent, perfis: AmmoItemProfile[]): { pa: 1 | 2; ficha: Character; /** O lugar, para ler depois de "Recarregar". */ origem: string; /** De onde a munição saiu. */ de: string | null; /** Nada do que estava na arma ficou. */ trocou: boolean } | null {
   const inst = c.inventario?.find((i) => i.id === armaId);
   const motor = autonomiaDe(inst);
   if (motor !== null) return motor >= AUTONOMIA_MAX ? null : recarregarMotor(c, armaId);
   if (!inst || !m.municaoMax || (inst.municaoAtual ?? 0) >= m.municaoMax) return null;
   const fontes = ehCelulaDeEnergia(m) ? [] : listarFontesRecarga(c, armaId, m, perfis), fonte = fonteDoPadrao(fontes, inst.fonteRecargaPadrao) ?? fontes[0];
   const r = ehCelulaDeEnergia(m) ? reloadMagazineWeapon(c, armaId, m, perfis) : fonte ? recarregarDaFonte(c, armaId, m, fonte) : null;
-  return r && !r.motivoFalha ? { pa: r.custoPa ?? 1, ficha: r.character, de: !fonte ? null : fonte.local === "suporte" ? `${fonte.instanceId}:${fonte.contentSlug}` : fonte.instanceId, trocou: !fonte || !inst.municaoAtual } : null;
+  // A célula de energia não vem com a fonte: o custo diz de onde ela saiu.
+  const local = fonte?.local ?? (r?.custoPa === 2 ? "mochila" : "acesso_rapido"), suporte = local === "suporte" && c.inventario?.find((i) => i.id === fonte!.instanceId);
+  return r && !r.motivoFalha ? { pa: r.custoPa ?? 1, ficha: r.character, origem: suporte ? `da ${nomeDoSuporte(suporte)}` : local === "mochila" ? "da mochila" : "do Acesso Rápido", de: !fonte ? null : fonte.local === "suporte" ? `${fonte.instanceId}:${fonte.contentSlug}` : fonte.instanceId, trocou: !fonte || !inst.municaoAtual } : null;
 }
