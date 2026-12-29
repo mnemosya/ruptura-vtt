@@ -4,7 +4,7 @@
  */
 import type { TableLogEntry } from "../../src/lib/table";
 import {
-  cdDoAtaque, erraSemDefesa, ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, emComum, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
+  cdDoAtaque, erraSemDefesa, ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, daCriatura, emComum, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
 } from "../../src/features/vtt/combate/troca";
 import { coladoEm } from "../../src/features/vtt/combate/cobertura";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
@@ -122,6 +122,8 @@ const longe6 = [{ nome: "Distância", valor: -2 }, { nome: "Rajada", valor: -1 }
   log("attack_declared", { ...duplo, workflowId: "b", grupoIndice: 1, alvoOriginal: ilo, ajustesAtaque: longe6, totalAtaque: 8 }), log("attack_declared", { ...duplo, workflowId: "a", ajustesAtaque: [] })], "s")[0];
 igual("Rajada dividida: um dado, e a distância é de cada alvo", [repartida.dado, repartida.alvos.map((a) => a.total)], [8, [11, 8]]);
 igual("o que vale para todos fica com quem ataca; o resto, com cada um", emComum(repartida.alvos.map((a) => a.parcelas)), { comuns: [{ nome: "Corpo", valor: 3 }], proprias: [[], longe6] });
+const deCostas = [...longe6, { nome: "Ponto cego", valor: 1 }];
+igual("o que é de cada criatura fica com ela, mesmo se todas têm", emComum([deCostas, deCostas], daCriatura), { comuns: longe6, proprias: [[deCostas.at(-1)], [deCostas.at(-1)]] });
 igual("com a mesma conta, nada se separa", emComum([longe6, longe6]), { comuns: longe6, proprias: [[], []] });
 igual("bloqueio falho volta ao alvo", (() => { const l = [log("attack_declared", { ...base, sobrecarga: null, bloqueioFalhou: ilo })]; const t = lerTrocas(l, "s")[0]; return [t.fase, t.alvos[0].bloqueioFalhou?.nome]; })(), ["defesa", "Ilo"]);
 igual("Dispersão além do alcance eficaz: metade em cada tipo de dano", componentesDoDano({ ...def, subtipoDano: "perfurante", tipoDano: "fisico", dispersao: "longe", extras: [{ nome: "Ígneo", sinal: 1, mod: 0, lados: 4 }], dadosExtras: [4] }, 5).map((x) => [x.subtipo, x.valor]), [["perfurante", 3], ["igneo", 2]]);

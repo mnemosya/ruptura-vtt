@@ -1,7 +1,7 @@
 /** Colapso, condições, Ferimentos, cobertura e turno preparado: as regras puras. */
 import assert from "node:assert/strict";
 import {
-  ESTADO_LIMPO, ajustesDeQuemAtaca, ajustesDeQuemDefende, ajustesDoTeste, deslocamento, ehMassivo, espelhar, espelhoDaFicha, estadoDeJson, ferimentosPossiveis, marcaNova, marcasDe,
+  ESTADO_LIMPO, ajustesDeQuemAtaca, ajustesDeQuemDefende, ajustesDoGolpe, ajustesDoTeste, deslocamento, ehMassivo, espelhar, espelhoDaFicha, estadoDeJson, ferimentosPossiveis, marcaNova, marcasDe,
   dadoDoFim, golpeEmQuemCaiu, mesmoEspelho, pendenteNoFim, minimoDoColapso, nomeDoFerimento, semLutar, semMarcas, testaNoFim, testarQueda, ultimoTeste, type EstadoDoCorpo, type Queda,
 } from "../../src/features/vtt/combate/estado";
 import { acertaCobertura, ajusteDaCobertura, objetoEntre } from "../../src/features/vtt/combate/cobertura";
@@ -73,6 +73,11 @@ teste("condições entram com nome nas contas", () => {
   assert.deepEqual(ajustesDeQuemAtaca(estado({ cond: { contundido: 2 } }), estado({ cond: { caido: 1 } }), x), [{ nome: "Contundido 2", valor: -2 }, { nome: "Alvo Caído", valor: 1 }]);
   assert.equal(soma(ajustesDeQuemAtaca(estado({ postura: "ofensiva", oculto: ["b"] }), estado({ cond: { cego: 1 } }), x)), 3);
   assert.equal(soma(ajustesDeQuemAtaca(estado({ oculto: ["b"] }), estado(), { ...x, pontoCego: true })), 1);
+ // Um teste só contra vários: os modificadores são de cada criatura.
+  const mira = marcaNova({ id: "mira:b", nome: "Mira", valor: 1, onde: "ataque", contra: "b", ate: 2 });
+  const golpe = ajustesDoGolpe(estado({ marcas: [mira] }), [{ id: "b", estado: estado() }, { id: "c", estado: estado({ cond: { caido: 1 } }), pontoCego: true }], { pericia: "pontaria", perto: false, quemId: "a", rodada: 1 });
+  assert.deepEqual(golpe.contra.map((c) => c.ajustes), [[{ nome: "Mira", valor: 1 }], [{ nome: "Alvo Caído", valor: 1 }, { nome: "Ponto cego", valor: 1 }]]);
+  assert.deepEqual([golpe.ajustes, golpe.marcas, golpe.usadas.map((m) => m.id)], [[], [], ["mira:b"]]);
   assert.equal(soma(ajustesDeQuemDefende(estado({ semPe: true, postura: "defensiva", cond: { lento: 1, agarrado: 1 } }), { pericia: "reflexos", contra: "b", rodada: 1 })), -3);
   assert.equal(soma(ajustesDeQuemDefende(estado({ cond: { lento: 1 } }), { pericia: "luta", contra: "b", rodada: 1 })), 0);
   assert.equal(soma(ajustesDoTeste(estado({ cond: { cego: 1 } }), { pericia: "vigor", rodada: 1 })), 0);

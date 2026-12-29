@@ -15,7 +15,7 @@ import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import type { AcaoDaMaquina } from "./substituir";
 import {
-  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, mudarCdDoAtaqueAction, defesaDosPnAction, desfazerReacaoNoAtaqueAction, reagirNoAtaqueAction, segundoDesfechoAction, escolherDesfechoAction, redirecionarAction, acoesDaUsurpacaoAction, substituirAction, desfazerSubstituirAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, empurraoAction, toxinaAction, voltarAntesDoDanoAction,
+  atacarAction, desviarAction, voltarDesvioAction, cancelarAtaqueAction, corrigirDefesaAction, mudarCdDoAtaqueAction, defesaDosPnAction, desfazerReacaoNoAtaqueAction, reagirNoAtaqueAction, segundoDesfechoAction, escolherDesfechoAction, redirecionarAction, acoesDaUsurpacaoAction, substituirAction, desfazerSubstituirAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, empurraoAction, toxinaAction, voltarAntesDoDanoAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -31,6 +31,7 @@ import type { Ferimento, LadoDoCorpo, TipoDeFerimento } from "./estado";
 import type { EmpurraoDoCritico } from "./criticos";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
+import type { Desvio } from "./serpentina";
 import { type AlvoDaTroca, type Lutador, type TipoDeDefesa, type Troca, dadosDosExtras, extrasDosGolpes, defesaAutomaticaDe, esquivouComFolga, lerTrocas, teveDano } from "./troca";
 
 /** O resultado fica à vista por este tempo. */
@@ -75,6 +76,8 @@ export interface TrocaNaTela {
   /** Narrador: o ataque que acabou de tirar vida e ainda dá para desfazer. */ desfazivel: Troca | null;
   /** Narrador: a vida volta e o ataque espera de novo a Região, com a defesa por corrigir. */
   voltar: (t: Troca) => Promise<void>;
+  /** Trajetória Serpentina: para onde os disparos seguem; `null` = volta a escolher. */
+  desviar: (t: Troca, desvios: Desvio[] | null) => Promise<void>;
   prumo: (t: Troca, tokenId: string) => Promise<void>;
   sobressalto: (a: AlvoDaTroca, tokenId: string, forca: number) => Promise<void>;
   defletir: (t: Troca, tokenId: string, forca: number) => Promise<void>;
@@ -350,6 +353,13 @@ export function useTroca(p: {
     receber([r.dados ?? null]);
     return null;
   }), [campaignId, fazer, receber, noMeio]);
+
+  const desviar = useCallback((t: Troca, desvios: Desvio[] | null) => fazer(async () => {
+    const r = desvios ? await desviarAction({ campaignId, grupoId: t.grupoId, desvios }) : await voltarDesvioAction({ campaignId, grupoId: t.grupoId });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, receber]);
 
   const mudarCd = useCallback((a: AlvoDaTroca, cd: number) => fazer(async () => {
     const r = await mudarCdDoAtaqueAction({ campaignId, workflowId: a.workflowId, cd });
@@ -663,5 +673,5 @@ export function useTroca(p: {
   }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber, reloadLogs, novaTentativa]);
 
   const mesa = useMemo<MesaDaTela>(() => ({ registro, receber, reler: reloadLogs, fazer, lancar, surtos }), [registro, receber, reloadLogs, fazer, lancar, surtos]);
-  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, mudarCd, dano, cancelar, encerrar, voltar, prumo, sobressalto, defletir, reagir, desfazerReacao, segundo, escolherDesfecho, redirecionar, acoesDaMaquina, substituir, desfazerSubstituir, substituidas, noLugarDe, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
+  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, mudarCd, dano, cancelar, encerrar, voltar, desviar, prumo, sobressalto, defletir, reagir, desfazerReacao, segundo, escolherDesfecho, redirecionar, acoesDaMaquina, substituir, desfazerSubstituir, substituidas, noLugarDe, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
 }

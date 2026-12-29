@@ -281,11 +281,17 @@ export function ajustesDeQuemAtaca(e: EstadoDoCorpo, alvo: EstadoDoCorpo, x: { p
     { nome: "Alvo Caído", valor: nivel(alvo, "caido") || nivel(alvo, "inconsciente") ? 1 : 0 }, semVer,
   ]);
 }
-/** Um teste só contra vários: vale o que vale contra todos. */
-export function ajustesDoGolpe(e: EstadoDoCorpo, alvos: readonly { id: string; estado: EstadoDoCorpo }[], x: { pericia: string | null; perto: boolean; quemId: string; rodada: number; pontoCego?: boolean; atributo?: string | null; arma?: string | null }): { ajustes: Ajuste[]; marcas: Marca[] } {
-  const [primeiro, ...outros] = alvos.map((a) => ajustesDeQuemAtaca(e, a.estado, { ...x, alvoId: a.id }));
-  const marcas = alvos.length ? marcasDe(e, { onde: "ataque", perto: x.perto, contra: alvos[0].id, arma: x.arma }, x.rodada, x.atributo).filter((m) => alvos.every((a) => !m.contra || m.contra === a.id)) : [];
-  return { ajustes: (primeiro ?? []).filter((a) => outros.every((l) => l.some((b) => b.nome === a.nome))), marcas };
+/**
+ * Um teste só contra vários. `contra`: o que vale com cada um, na ordem dos alvos, porque os modificadores são de cada
+ * criatura; `ajustes` e `marcas`: o que vale contra todos; `usadas`: as marcas que este golpe gasta.
+ */
+export function ajustesDoGolpe(e: EstadoDoCorpo, alvos: readonly { id: string; estado: EstadoDoCorpo; pontoCego?: boolean }[], x: { pericia: string | null; perto: boolean; quemId: string; rodada: number; atributo?: string | null; arma?: string | null }): { ajustes: Ajuste[]; marcas: Marca[]; usadas: Marca[]; contra: { ajustes: Ajuste[]; marcas: Marca[] }[] } {
+  const contra = alvos.map((a) => ({ ajustes: ajustesDeQuemAtaca(e, a.estado, { ...x, alvoId: a.id, pontoCego: a.pontoCego }), marcas: marcasDe(e, { onde: "ataque", perto: x.perto, contra: a.id, arma: x.arma }, x.rodada, x.atributo) }));
+  const [primeiro, ...outros] = contra;
+  return {
+    contra, ajustes: (primeiro?.ajustes ?? []).filter((a) => outros.every((l) => l.ajustes.some((b) => b.nome === a.nome && b.valor === a.valor))),
+    marcas: (primeiro?.marcas ?? []).filter((m) => outros.every((l) => l.marcas.some((q) => q.id === m.id))), usadas: e.marcas.filter((m) => contra.some((c) => c.marcas.some((q) => q.id === m.id))),
+  };
 }
 export function ajustesDeQuemDefende(e: EstadoDoCorpo, x: { pericia: string; contra: string; rodada: number }): Ajuste[] {
   return com([

@@ -14,7 +14,7 @@ import { Custo } from "./pecas";
 import { type AcaoDaProva, PROVAS, ajustesDaProva, ehOfensiva } from "./prova";
 import type { Parcela } from "./troca";
 
-export interface Ajuste { /** Ponto cego escolhido à mão; sem isto, vale o que o mapa diz. */ cego?: boolean; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
+export interface Ajuste { /** Ponto cego escolhido à mão; sem isto, vale o que o mapa diz. */ cego?: boolean; /** O mesmo, por alvo, no ataque. */ cegos?: Record<string, boolean>; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
 export const SEM_AJUSTE: Ajuste = { mod: 0, aberto: false, lista: false };
 export const conta = ({ saldo, livre }: Bolso, pa: number | null) => ({ pa: livre && pa !== null ? 0 : pa, falta: !livre && pa !== null && pa > saldo });
 
@@ -52,6 +52,13 @@ export const Interruptor = ({ icone, nome, valor, on, testid, onClick }: { icone
 /** O mapa liga o Ponto cego quando o ataque vem de trás; a mão de quem joga vale mais. */
 export const comPontoCego = (aj: Ajuste, atras: boolean): boolean => aj.cego ?? atras;
 export const trocarPontoCego = (aj: Ajuste, atras: boolean): Ajuste => { const novo = !comPontoCego(aj, atras); return { ...aj, cego: novo === atras ? undefined : novo }; };
+/** Contra um dos alvos: cada um pode estar de costas ou não. */
+export const cegoContra = (aj: Ajuste, id: string, atras: boolean): boolean => aj.cegos?.[id] ?? atras;
+export const trocarCegoContra = (aj: Ajuste, id: string, atras: boolean): Ajuste => { const { [id]: _, ...outros } = aj.cegos ?? {}, novo = !cegoContra(aj, id, atras); return { ...aj, cegos: novo === atras ? outros : { ...outros, [id]: novo } }; };
+/** Na linha de um dos alvos. */
+export const PontoCegoDoAlvo = ({ on, nome, onClick, testid }: { on: boolean; nome: string; onClick: () => void; testid?: string }) => (
+  <button type="button" className="u pcl" aria-pressed={on} aria-label={`Ponto cego contra ${nome}`} onClick={onClick} data-testid={testid}>Ponto cego<em>+1</em><span className="swv" aria-pressed={on}><i /></span></button>
+);
 interface PropsDoPontoCego { aj: Ajuste; atras: boolean; onMudar: (a: Ajuste) => void }
 /** Pelas costas: aparece sozinho, já ligado. */
 export const PontoCegoPelasCostas = ({ aj, atras, onMudar }: PropsDoPontoCego) => atras && (

@@ -54,7 +54,7 @@ import { trilhaDeJson } from "../combate/serializacao";
 import { impactoNaMagia, pontosDos, surtosDeJson, urgenciaMaxima, type SurtosAoConjurar } from "../combate/surtos";
 import type { SurtoCobrado } from "@/lib/character/surtoCobranca";
 import {
-  CD_SEM_DEFESA, SEM_DEFESA, cdDoAtaque, cdDoAtaqueValida, erraSemDefesa, COBERTURA_TOTAL, DESARMADO, SEM_PA_DO_PACOTE, chaveDaDefesa, ehProjetil, reacoesDeJson, semDefesaPossivel, usaSistema, vezDaDefesa, nomeDaDefesa, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, encerradosDe, trocadosPorOutro, type NaCobertura,
+  CD_SEM_DEFESA, SEM_DEFESA, atingiu, podeSeguir, cdDoAtaque, cdDoAtaqueValida, erraSemDefesa, COBERTURA_TOTAL, DESARMADO, SEM_PA_DO_PACOTE, chaveDaDefesa, ehProjetil, reacoesDeJson, semDefesaPossivel, usaSistema, vezDaDefesa, nomeDaDefesa, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, encerradosDe, trocadosPorOutro, type NaCobertura,
   type ArmaUsada, type DadoExtra, type LaplaceFeita, type Lutador, type OpcaoDeDefesa, type ReacaoNaAcao, type Sobressalto, type Parcela, type TipoDeDefesa,
 } from "../combate/troca";
 import { ATRIBUTOS, MODIFICADOR_MAX, dadoNormalValido, nomePericia, num, travarPasso, txt, type P, ultimaDefesa } from "../painel/acoes/ataqueComum";
@@ -69,11 +69,12 @@ import { cobrarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./
 import { mudarFichaDoToken, trazerDaFicha } from "./corpoServidor";
 import { voltarDoTiro, voltarTestesDoCritico } from "./conjuracaoActions";
 import { ficaOndeCai, pecasNaMao } from "../combate/arremessadas";
+import { type Desvio, erroNosDesvios, juntarDesvios } from "../combate/serpentina";
 import { depoisDoTiro, rastroDeJson } from "./tiroServidor";
 import { AUTONOMIA, DANO_DA_EXPLOSIVA, FANTASMA, DA_FLECHA, SINTONIA, flechaDe, type Rastro } from "../combate/arsenalNoMapa";
 import { voltarCondicoes } from "./criticoServidor";
 import {
-  BRASA, ENTRE_OS_DA_VARREDURA, ESPECTRO, SOMBRA, VELADA, VELADA_NO_REGISTRO, PROJETEIS_FANTASMA, fantasmaDe, projeteisDe, METROS_DA_VARREDURA, METROS_DO_DESVIO, SCIZZORS, acelerou, danoDaArea, soResiste, METROS_DO_VINCULO, acesaDe, ajustesDaArma, autonomiaDe, cadenciaDe, comODado, coneDasEscolhas, doGolpe, ehFlatline, ehRevenant, ehSidewinder, extrasDaChamada, semAsPecas, escolhasValidas, habilidadeDeJson, ignoraParcial, jaGastouAutonomia, outraDoPar, semSeDeslocar, sintoniaDe,
+  BRASA, ENTRE_OS_DA_VARREDURA, ESPECTRO, SOMBRA, VELADA, VELADA_NO_REGISTRO, PROJETEIS_FANTASMA, fantasmaDe, projeteisDe, METROS_DA_VARREDURA, METROS_DO_DESVIO, SCIZZORS, acelerou, danoDaArea, soResiste, METROS_DO_VINCULO, acesaDe, ajustesDaArma, autonomiaDe, cadenciaDe, comODado, coneDasEscolhas, doGolpe, ehFlatline, ehRevenant, ehSidewinder, reparteOsDesvios, extrasDaChamada, semAsPecas, escolhasValidas, habilidadeDeJson, ignoraParcial, jaGastouAutonomia, outraDoPar, semSeDeslocar, sintoniaDe,
   type HabilidadeDoGolpe,
 } from "../combate/familias";
 import { ajustarDesvios, depoisDaHabilidade } from "./habilidadeServidor";
@@ -143,7 +144,7 @@ export interface PedidoDeAtaque {
   sceneId: string;
   atacanteTokenId: string;
   /** O primeiro é o alvo principal; mais de um só com Rajada. */
-  alvos: { tokenId: string; disparos: number; /** Pelas costas deste, mesmo sem ser pelas de todos: o escudo dele não cobre. */ costas?: boolean }[];
+  alvos: { tokenId: string; disparos: number; /** Pelas costas deste, ou sem ele perceber: +1 contra ele, e o escudo dele não cobre. */ pontoCego?: boolean }[];
   /** `null` = desarmado. */
   armaInstanceId: string | null;
   /** Na mão ou arremessada; sem ele, o primeiro da arma. */
@@ -156,8 +157,6 @@ export interface PedidoDeAtaque {
   dadoSobrecarga: number | null;
   /** Em vez da arma: as Esferas de Impacto suspensas. `gratis`: a que sai com a conjuração. */
   esferas?: { efeitoId: string; gratis: boolean } | null;
-  /** Pelas costas, ou sem o alvo perceber. */
-  pontoCego?: boolean;
   /** Com outra arma leve, em um dos mesmos alvos: 1 PA. */
   secundario?: boolean;
   /** Rajada Elemental. `carga`: o que fazer com a energia absorvida. */
@@ -175,8 +174,6 @@ export interface PedidoDeAtaque {
   /** O que este disparo pega em volta, medido por quem atira. */ rastro?: Rastro | null;
   /** O que se escolheu das habilidades da arma. */
   habilidades?: string[];
-  /** Trajetória Serpentina: para quem cada projétil segue se acertar. */
-  desvios?: { tokenId: string; disparos: number }[];
   /** Revenant: as peças no chão que voltam e passam por dentro do alvo, e as que voltam sem passar. Gasta 1 Reação, sem PA. */
   chamada?: { passam: string[]; voltam: string[] };
   /** Só com a Rajada Elemental, que é uma magia. */
@@ -282,11 +279,10 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const impulso = corpoACorpo && pericia === "luta" ? meus("biotica_carga_muscular") : undefined, carga = impulso && impulso.usadoEm !== trilha!.rodada && (trilha!.participantes.find((q) => q.id === eu.id)?.andou ?? 0) >= 2 ? impulso : null;
     // Condições, Postura, Mira e o resto do que cada um carrega.
     const rodada = trilha?.rodada ?? 0;
-    const corpo = ajustesDoGolpe(meu, alvos.map((a) => ({ id: a.tokenId, estado: estadoDe(trilha, a.tokenId) })), { pericia, perto: corpoACorpo, quemId: eu.id, rodada, pontoCego: pedido.pontoCego === true, atributo, arma: arma?.id });
-    const maisDano = corpo.marcas.reduce((s, m) => s + m.dano, 0), duas = corpo.marcas.some((m) => m.duas);
+    const corpo = ajustesDoGolpe(meu, alvos.map((a) => ({ id: a.tokenId, estado: estadoDe(trilha, a.tokenId), pontoCego: a.pontoCego === true })), { pericia, perto: corpoACorpo, quemId: eu.id, rodada, atributo, arma: arma?.id });
+    const maisDanoEm = (i: number) => corpo.contra[i].marcas.reduce((s, m) => s + m.dano, 0);
     const atinge = orbe || raj ? undefined : corpoACorpo || arremesso ? arma?.id ?? null : (projetil && item && arma && municaoDoTiro(ficha, item, arma.id)) || undefined;
     const extras: DadoExtra[] = area ? [] : [
-      ...corpo.marcas.filter((m) => m.d4).map((m) => ({ nome: m.nome, sinal: 1 as const, mod: 0, efeitoId: null })),
       ...(carga ? [{ nome: "Carga Muscular", sinal: 1 as const, mod: 0, efeitoId: null }] : []),
       ...extrasDoRevestimento(efeitos, eu.id, atinge, rodada),
       ...extrasDoAtaque(efeitos, eu.id, { rodada, corpoACorpo, arremesso }),
@@ -295,7 +291,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
       ...(daFlecha?.extra ? [{ nome: daFlecha.extra, sinal: 1 as const, lados: 6, mod: 0, efeitoId: null }] : []),
     ];
     // A habilidade da arma, contra cada alvo.
-    const daHabilidade = (tokenId: string, d: number | null) => doGolpe({ item: orbe || raj || materia ? null : item, metros: d, escolhas: ids, mira: corpo.marcas.some((m) => m.nome === "Mira"), efeitos, de: eu.id, alvo: tokenId, arma: arma?.id ?? null });
+    const daHabilidade = (tokenId: string, d: number | null) => doGolpe({ item: orbe || raj || materia ? null : item, metros: d, escolhas: ids, mira: corpo.contra[alvos.findIndex((a) => a.tokenId === tokenId)].marcas.some((m) => m.nome === "Mira"), efeitos, de: eu.id, alvo: tokenId, arma: arma?.id ?? null });
     const habilidades = alvos.map((a, i) => daHabilidade(a.tokenId, distancias[i])), outra = outraDoPar(ficha.inventario, arma, meu.caidas), cadencia = cadenciaDe(efeitos, eu.id, arma?.id ?? null, alvos[0].tokenId);
     const lamina = arma && item ? (outra && item.slug === SCIZZORS ? { id: outra.id, nome: itemDisplayName(outra, item) } : ehFlatline(item.slug) && item.slug !== SCIZZORS ? { id: arma.id, nome: itemDisplayName(arma, item) } : null) : null;
     const autonomia = autonomiaDe(arma), ligaMotor = autonomia !== null && !jaGastouAutonomia(efeitos, eu.id, arma!.id, rodada);
@@ -317,9 +313,9 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
       let x = pa ? aplicarComando(e, { t: "acao", id: eu.id, pa }) : e;
       if (chama) x = aplicarComando(aplicarComando(x, { t: "reagir", id: eu.id }), { t: "mudarEstado", id: eu.id, mudar: semAsPecas(estadoDe(x, eu.id), minhas.map((s) => s.id)) });
       if (orbe) x = aplicarComando(x, { t: "mudarEfeito", efeitoId: orbe.id, mudar: { esferas: orbe.esferas! - disparos, feito: true, teste: { rodada: x.rodada, dado, sobrecarga: jaRolado?.sobrecarga ?? false }, ...(orbe.impacto ? { impacto: null } : {}) } });
-      if (corpo.marcas.length || meu.oculto.length) {
+      if (corpo.usadas.length || meu.oculto.length) {
         const agora = estadoDe(x, eu.id);
-        x = aplicarComando(x, { t: "mudarEstado", id: eu.id, mudar: { marcas: semMarcas(agora, corpo.marcas), oculto: agora.oculto.filter((q) => !alvos.some((a) => a.tokenId === q)) } });
+        x = aplicarComando(x, { t: "mudarEstado", id: eu.id, mudar: { marcas: semMarcas(agora, corpo.usadas), oculto: agora.oculto.filter((q) => !alvos.some((a) => a.tokenId === q)) } });
       }
       // Uma arma leve abre o Ataque Secundário contra os mesmos alvos.
       const leve = !segunda && !chama && arma && ehLeve(item) ? { arma: arma.id, alvos: alvos.map((a) => a.tokenId) } : null;
@@ -351,7 +347,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const ajustesContra = (i: number): Parcela[] => [...(segunda ? [{ nome: "Secundário", valor: corpoACorpo ? -1 : -2 }] : []), ...(carga ? [{ nome: "Carga Muscular", valor: 1 }] : []), ...daMagia(efeitos, eu.id, pericia ?? null), ...doLaplace(efeitos, eu.id), ...ligadas, ...(corpoACorpo ? [] : ajustesDaArma(item, distancias[i])),
       ...(quique?.por === "cama" ? [{ nome: "Cama Elástica", valor: -1 }] : []), ...(pedido.giro && projetil && penalidadeDoGiro(item?.subtipo) ? [{ nome: "Barreira Giratória", valor: lanca ? -2 : penalidadeDoGiro(item?.subtipo) }] : []), ...ajustesDoAtaque({
       corpoACorpo, correu: antes?.correu === true, distancia: Math.min(0, alcances[i]?.penalty ?? 0),
-      corpo: corpo.ajustes, rajada: orbe ? 0 : efeitoDaRajada(perfil, tiros, distancias[i]).penalidade, ajuste: Math.trunc(pedido.ajuste),
+      corpo: corpo.contra[i].ajustes, rajada: orbe ? 0 : efeitoDaRajada(perfil, tiros, distancias[i]).penalidade, ajuste: Math.trunc(pedido.ajuste),
     })];
     const sobrecarga = !jaRolado && pedido.dadoSobrecarga !== null && ehMagista(ficha) ? pedido.dadoSobrecarga : null;
     const doTiro = alvos.length === 1 && usada && item ? rastroDeJson(pedido.rastro, item.slug, gasto?.consumedFlechaSlug ?? null) : null;
@@ -359,9 +355,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const lancada = arremesso && !chama && arma && item && antes && (ficaOndeCai(item.slug) || ids.includes("fica")) ? { arma: null, flecha: null, lugar: null, perto: [], parede: null, peca: { id: arma.id, nome: itemDisplayName(arma, item) } } : null;
     const grupoId = crypto.randomUUID(), atacante = lutadorDe(eu, ctx[0].actorCharacterId);
     const visibility = ctx.some((c) => c.logVisibility === "gm") ? "gm" as const : "public" as const;
-    // Com as duas chaves ligadas, a defesa do PN sai desta mesma tela, sem esperar a do narrador.
-    const direto = g.depois.defesaAutomatica && g.depois.liberacaoAutomatica && (v.quem.narrador || temMesa());
-    const defesaDe = (t: LinhaToken): P => (!direto || t.lado === "pj" || g.depois.participantes.find((x) => x.id === t.id)?.defesaPreferida === "escolho" ? {} : { defesaSozinha: estaIncapaz(t, g.depois) ? "nada" : "rola" });
+    const defesaDe = (t: LinhaToken): P => pelaPropriaMesa(g.depois, v.quem, t);
     const desistir = () => devolver(campaignId, sceneId, eu.id, ctx[0].actorCharacterId, custo).catch(() => undefined);
     if (pontos.length) {
       const s = await cobrarSurtos(campaignId, visibility, ctx[0].actorCharacterId, pontos, pedido.facesDosSurtos).catch((e: unknown) => ({ ok: false as const, erro: mensagemDeErro(e, "Falha ao usar o Surto.") }));
@@ -371,12 +365,8 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const velado = !corpoACorpo && item?.slug === SOMBRA && !!usada;
     try {
       if (velado) await addLog({ campaignId, characterId: ctx[0].actorCharacterId ?? undefined, type: VELADA_NO_REGISTRO, visibility: "gm", payload: { grupoId, sceneId, armaUsada: usada } });
-      // Os segundos impactos da Trajetória Serpentina ficam prontos: saem quando o primeiro acertar.
-      const desvios = !ehSidewinder(item?.slug) || alvos.length > 1 ? [] : (await Promise.all((Array.isArray(pedido.desvios) ? pedido.desvios : []).slice(0, 6).map(async (d) => {
-        const t = tokens.find((x) => x.id === d.tokenId && x.id !== alvos[0].tokenId && x.id !== eu.id), n = Math.trunc(d.disparos), longe = t && n >= 1 ? await distanciaTokens(sceneId, alvos[0].tokenId, t.id) : null;
-        return t && n >= 1 && (longe === null || longe <= METROS_DO_DESVIO) ? [{ t, disparos: n, characterId: ((await client.rpc("read_vtt_action_context", { p_actor_id: eu.id, p_target_id: t.id })).data as Ctx | null)?.alvoCharacterId ?? null }] : [];
-      }))).flat();
-      if (desvios.reduce((s, d) => s + d.disparos, 0) > disparos) desvios.length = 0;
+      // Trajetória Serpentina: quanto cada disparo que desviar leva daqui, de 1 a todos. Para onde, quem atacou diz depois de acertar.
+      const danosDoDesvio = (i: number, n: number): P => (projetil && !explode && ehSidewinder(item?.slug) ? { danosDoDesvio: Array.from({ length: Math.max(n, disparos) }, (_, k) => golpe(k + 1, distancias[i]).danoBase) } : {});
       const nomes = arma ? itemDisplayName(arma, item ?? undefined) : "";
       const habilidadeDe = (a: { tokenId: string }, i: number): HabilidadeDoGolpe | null => {
         const s = sintoniaDe(efeitos, eu.id, arma?.id ?? ""), h: HabilidadeDoGolpe = {
@@ -387,16 +377,16 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
         return ids.length || Object.keys(h).length > 1 ? h : null;
       };
       const logs = await Promise.all(alvos.map((a, i) => {
-        const t = tokens.find((x) => x.id === a.tokenId)!, alvo = lutadorDe(t, ctx[i].alvoCharacterId), dano = golpe(a.disparos, distancias[i]), espalha = raj || orbe || materia ? null : dispersaoEm(item, distancias[i], modo), ajustesAtaque = ajustesContra(i);
+        const t = tokens.find((x) => x.id === a.tokenId)!, alvo = lutadorDe(t, ctx[i].alvoCharacterId), dano = golpe(a.disparos, distancias[i]), espalha = raj || orbe || materia ? null : dispersaoEm(item, distancias[i], modo), ajustesAtaque = ajustesContra(i), maisDano = maisDanoEm(i), duas = corpo.contra[i].marcas.some((m) => m.duas);
+        const extrasDele: DadoExtra[] = [...(area ? [] : corpo.contra[i].marcas.filter((m) => m.d4).map((m) => ({ nome: m.nome, sinal: 1 as const, mod: 0, efeitoId: null }))), ...extras];
         return escrever(campaignId, v.quem, { visibility }, "attack_declared", {
           troca: true, source: "vtt_ataque_contestado", sceneId, rodada: g.depois.rodada,
           workflowId: crypto.randomUUID(), grupoId, grupoIndice: i, grupoTamanho: alvos.length,
           atacante, atacanteCharacterId: atacante.characterId, atacanteNome: registro.name, actorTokenId: atacante.tokenId, atacanteEhPn: atacante.pn,
           alvoOriginal: alvo, alvoTokenId: alvo.tokenId, alvoCharacterId: alvo.characterId, alvoNome: alvo.nome, ...defesaDe(t),
-          ...(habilidadeDe(a, i) || desvios.length ? { habilidade: { ...(habilidadeDe(a, i) ?? { escolhas: [] }), ...(desvios.length ? { desvios: desvios.map((d) => ({ tokenId: d.t.id, disparos: d.disparos })) } : {}) } } : {}),
+          ...(habilidadeDe(a, i) ? { habilidade: habilidadeDe(a, i) } : {}), ...danosDoDesvio(i, a.disparos),
           ...(habilidades[i].ignoraMit ? { ignoraMit: habilidades[i].ignoraMit } : {}), ...(habilidades[i].gastaMit ? { gastaMit: habilidades[i].gastaMit } : {}), ...(habilidades[i].dobraPd ? { dobraPd: true } : {}),
-          ...(desvios.length ? { segundos: desvios.map((d) => { const quem = lutadorDe(d.t, d.characterId); return { alvoOriginal: quem, alvoTokenId: quem.tokenId, alvoCharacterId: quem.characterId, alvoNome: quem.nome, ...defesaDe(d.t), disparos: d.disparos, danoFormula: golpe(d.disparos, distancias[0]).danoBase }; }) } : {}),
-          armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? (arma && itemDisplayName(arma, item ?? undefined)) ?? "Desarmado", ...(usada ? { armaUsada: velado ? { ...usada, slug: VELADA, subtipo: null, modo: null } : usada } : {}), ...(velado ? { velado: true } : {}), projetil, armaInstanceId: arma?.id ?? null, extras: habilidades[i].extras.length ? [...extras, ...habilidades[i].extras] : i === 0 && impacto ? [...extras, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extras, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(pedido.pontoCego || a.costas ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
+          armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? (arma && itemDisplayName(arma, item ?? undefined)) ?? "Desarmado", ...(usada ? { armaUsada: velado ? { ...usada, slug: VELADA, subtipo: null, modo: null } : usada } : {}), ...(velado ? { velado: true } : {}), projetil, armaInstanceId: arma?.id ?? null, extras: habilidades[i].extras.length ? [...extrasDele, ...habilidades[i].extras] : i === 0 && impacto ? [...extrasDele, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extrasDele, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(a.pontoCego === true ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
           ...(soResiste(ids) ? { resiste: true } : {}), ...(area || cone ? { emArea: true } : {}),
           ...(area ? { danoFormula: area.dado, tipoDano: area.tipo, subtipoDano: area.subtipo } : raj ? { rajadaElemental: { escolha: raj.escolha }, danoFormula: maisNoDano(danoDaRajada(raj.escolha, raj.vertente), maisDano), tipoDano: "energetico", subtipoDano: pedido.rajada!.carga === "tipo" ? absorvida!.subtipo : raj.subtipo }
             : materia ? { danoFormula: maisNoDano(materia.dado, Math.trunc(ficha.atributos.corpo ?? 0) + maisDano), tipoDano: "fisico", subtipoDano: materia.subtipo } : orbe ? { danoFormula: maisNoDano(`${a.disparos}d4+${orbe.vertente}`, maisDano), tipoDano: "fisico", subtipoDano: "contundente" } : explode ? { danoFormula: maisNoDano(DANO_DA_EXPLOSIVA, maisDano), tipoDano: "energetico", subtipoDano: "igneo" } : { danoFormula: dano.danoBase && maisNoDano(dano.danoBase, maisDano), tipoDano: dano.tipoDano, subtipoDano: dano.subtipoDano ?? item?.subtiposDanoPossiveis?.[0] ?? null }),
@@ -434,6 +424,10 @@ async function devolver(campaignId: string, sceneId: string, tokenId: string, ch
   else if (muda && characterId) await mudarFicha(campaignId, characterId, mudar);
 }
 
+/** Com as duas chaves ligadas, a defesa do PN sai da tela de quem atacou, sem esperar a do narrador. */
+const pelaPropriaMesa = (e: EstadoTrilha, q: Quem, t: LinhaToken): { defesaSozinha?: "nada" | "rola" } =>
+  (!(e.defesaAutomatica && e.liberacaoAutomatica && (q.narrador || temMesa())) || t.lado === "pj" || e.participantes.find((x) => x.id === t.id)?.defesaPreferida === "escolho" ? {} : { defesaSozinha: estaIncapaz(t, e) ? "nada" : "rola" });
+
 // ── 2. Dado de Sobrecarga ───────────────────────────────────────────
 
 /** O que a defesa registrou e sai se ela tiver que ser feita de novo. */
@@ -443,9 +437,11 @@ interface DaDefesa { grau: Grau; objeto: { id: string; nome: string; grande: boo
 
 /** O Prumo e a Trajetória Serpentina passam pela cobertura parcial. */
 const semParcial = (p: P): boolean => ignoraParcial(txt((p.armaUsada ?? {}) as P, "slug"), (p.ajustesAtaque as Parcela[] | undefined) ?? []);
-/** O segundo impacto da Trajetória Serpentina entra ou sai conforme o primeiro acertou. */
-const desviar = async (campaignId: string, q: Quem, log: TableLogEntry): Promise<TableLogEntry[]> => (!Array.isArray(log.payload.segundos) && !habilidadeDeJson(log.payload.habilidade)?.desvioDe ? []
-  : ajustarDesvios(campaignId, q, await lerPassos(campaignId, "grupoId", txt(log.payload, "grupoId")!), escrever, (p) => {
+/** Os desvios da Trajetória Serpentina entram ou saem conforme quem desviava foi atingido. */
+const desviar = async (campaignId: string, q: Quem, log: TableLogEntry): Promise<TableLogEntry[]> => (!ehSidewinder(txt((log.payload.armaUsada ?? {}) as P, "slug")) ? []
+  : porDesvios(campaignId, q, await lerPassos(campaignId, "grupoId", txt(log.payload, "grupoId")!)));
+const porDesvios = (campaignId: string, q: Quem, grupo: readonly TableLogEntry[]): Promise<TableLogEntry[]> => (
+  ajustarDesvios(campaignId, q, grupo, escrever, (p) => {
     const dela = p.daDefesa as DaDefesa | undefined, extras = Array.isArray(p.extras) ? p.extras : [];
     return { ...Object.fromEntries(Object.entries(p).filter(([k]) => !DA_DEFESA.includes(k))), extras: dela ? extras.slice(0, dela.extras[0]) : extras };
   }, async (l) => {
@@ -543,6 +539,66 @@ export async function decidirSobrecargaAction(pedido: { campaignId: string; grup
     return { ok: true, dados: [...dados, ...await desviar(campaignId, v.quem, dados[0])] };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao decidir o Dado de Sobrecarga.") };
+  }
+}
+
+// ── Trajetória Serpentina ───────────────────────────────────────────
+
+/** Depois de acertar: para onde os disparos seguem. O resto do dano só sai quando os novos alvos se defenderem. */
+export async function desviarAction(pedido: { campaignId: string; grupoId: string; desvios: Desvio[] }): Promise<ResultadoPainel<TableLogEntry[]>> {
+  const { campaignId, grupoId } = pedido;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    const passos = await lerPassos(campaignId, "grupoId", grupoId), p = passos[0]?.payload as P | undefined;
+    if (!p) return { ok: false, erro: "Este ataque não está mais disponível." };
+    if (!manda(v.quem, txt(p, "atacanteCharacterId"))) return { ok: false, erro: "Só quem atacou (ou o narrador) desvia os disparos." };
+    if (passos.some((l) => l.type !== "attack_declared" && l.type !== "attack_defended")) return { ok: false, erro: "O dano deste ataque já saiu." };
+    if (passos.some((l) => l.type === "attack_declared")) return { ok: false, erro: "O resultado deste ataque ainda não saiu." };
+    const quemE = (l: TableLogEntry) => (l.payload.alvoOriginal as Lutador).tokenId, origens = passos.filter((l) => podeSeguir(l.payload));
+    if (!origens.length) return { ok: false, erro: "Os disparos já foram desviados." };
+    const desvios = juntarDesvios((Array.isArray(pedido.desvios) ? pedido.desvios : []).slice(0, 12).map((d) => ({ de: String(d.de), para: String(d.para), disparos: Math.trunc(Number(d.disparos)) })));
+    const erro = erroNosDesvios(origens.map((l) => ({ tokenId: quemE(l), disparos: num(l.payload, "disparos") ?? 1 })), reparteOsDesvios(txt((p.armaUsada ?? {}) as P, "slug")), desvios);
+    if (erro) return { ok: false, erro };
+    const sceneId = txt(p, "sceneId")!, eu = txt(p, "actorTokenId")!, client = await getScopedTableClient(), [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]);
+    if (!trilha) return { ok: false, erro: "O combate acabou." };
+    const alvos = new Map<string, { alvo: Lutador; defesaSozinha?: "nada" | "rola" }>();
+    for (const para of new Set(desvios.map((d) => d.para))) {
+      const t = tokens.find((x) => x.id === para && x.id !== eu), ja = passos.find((l) => quemE(l) === para);
+      if (!t) return { ok: false, erro: "Este alvo não está mais na cena." };
+      if (ja && !atingiu(ja.payload)) return { ok: false, erro: `${t.nome} já escapou deste ataque.` };
+      const { data } = await client.rpc("read_vtt_action_context", { p_actor_id: eu, p_target_id: para });
+      if (!data) return { ok: false, erro: "Este alvo não está mais na cena." };
+      alvos.set(para, { alvo: lutadorDe(t, (data as { alvoCharacterId?: string | null }).alvoCharacterId ?? null), ...pelaPropriaMesa(trilha, v.quem, t) });
+    }
+    const longes = await Promise.all(desvios.map((d) => distanciaTokens(sceneId, d.de, d.para))), longe = desvios.find((_, i) => (longes[i] ?? 0) > METROS_DO_DESVIO);
+    if (longe) return { ok: false, erro: `${alvos.get(longe.para)!.alvo.nome} está a mais de ${METROS_DO_DESVIO} m.` };
+    if (!(await travarPasso(campaignId, `${grupoId}:desvio:${origens[0].id}`, "defesa", origens[0].id, { desvios }))) return { ok: false, erro: "Os disparos já foram desviados." };
+    const feitas = await Promise.all(origens.map((l) => escrever(campaignId, v.quem, l, l.type, { ...l.payload, segundos: desvios.filter((d) => d.de === quemE(l)).map((d) => ({ ...alvos.get(d.para)!, disparos: d.disparos })) })));
+    return { ok: true, dados: [...feitas, ...await porDesvios(campaignId, v.quem, passos.map((l) => feitas[origens.indexOf(l)] ?? l))] };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao desviar os disparos.") };
+  }
+}
+
+/** Volta a escolher para onde os disparos seguem, enquanto ninguém respondeu ao desvio. O narrador volta até o dano sair. */
+export async function voltarDesvioAction(pedido: { campaignId: string; grupoId: string }): Promise<ResultadoPainel<TableLogEntry[]>> {
+  const { campaignId, grupoId } = pedido;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    const passos = await lerPassos(campaignId, "grupoId", grupoId), p = passos[0]?.payload as P | undefined;
+    if (!p) return { ok: false, erro: "Este ataque não está mais disponível." };
+    if (!manda(v.quem, txt(p, "atacanteCharacterId"))) return { ok: false, erro: "Só quem atacou (ou o narrador) muda o desvio." };
+    if (passos.some((l) => l.type !== "attack_declared" && l.type !== "attack_defended")) return { ok: false, erro: "O dano deste ataque já saiu." };
+    if (!v.quem.narrador && passos.some((l) => l.type === "attack_defended" && habilidadeDeJson(l.payload.habilidade)?.desvioDe)) return { ok: false, erro: "A defesa já foi registrada." };
+    const origens = passos.filter((l) => Array.isArray(l.payload.segundos));
+    if (!origens.length) return { ok: true, dados: [] };
+    if (!(await travarPasso(campaignId, `${grupoId}:volta:${origens[0].id}`, "defesa", origens[0].id, {}))) return { ok: false, erro: "O desvio já foi desfeito." };
+    const feitas = await Promise.all(origens.map((l) => escrever(campaignId, v.quem, l, l.type, Object.fromEntries(Object.entries(l.payload).filter(([k]) => k !== "segundos")))));
+    return { ok: true, dados: [...feitas, ...await porDesvios(campaignId, v.quem, passos.map((l) => feitas[origens.indexOf(l)] ?? l))] };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao desfazer o desvio.") };
   }
 }
 

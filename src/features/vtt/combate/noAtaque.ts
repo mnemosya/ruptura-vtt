@@ -39,7 +39,7 @@ export function extrasDoRevestimento(efeitos: readonly Efeito[], tokenId: string
 /** "+1d4+1 ígneo", "–1d4 Gélido". */
 export const textoDoExtra = (x: DadoExtra): { conta: string; de: string } => {
   const n = x.maior ? 1 : x.n ?? 1, tipo = TIPO_DO_EXTRA[x.nome];
-  return { conta: `${n ? `${x.sinal < 0 ? "–" : "+"}${n}d${x.lados ?? 4}` : ""}${x.mod ? `${x.mod < 0 ? "–" : "+"}${Math.abs(x.mod)}` : ""}`, de: tipo ? nomeDoDano(tipo) : x.maior ? `${x.nome}, maior de ${x.n ?? 2}` : x.nome };
+  return { conta: `${n ? `${x.sinal < 0 ? "–" : "+"}${n}d${x.lados ?? 4}` : ""}${x.mod ? `${x.mod < 0 ? "–" : "+"}${Math.abs(x.mod)}` : ""}`, de: tipo ? nomeDoDano(tipo) : x.maior ? `${x.nome}, maior de ${x.n ?? 2}` : x.metade ? `${x.nome}, metade` : x.nome };
 };
 /** Embalo e Hiperforça só entram no corpo a corpo; o Embalo também no arremesso. */
 export function extrasDoAtaque(efeitos: readonly Efeito[], tokenId: string, x: { rodada: number; corpoACorpo: boolean; arremesso: boolean }): DadoExtra[] {

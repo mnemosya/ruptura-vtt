@@ -4,7 +4,7 @@
 
 import { FecharFaixa } from "./AbasDasFaixas";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronUp, Minus, Plus, Shield, SlidersHorizontal, Swords, Wind, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, Minus, Plus, Shield, SlidersHorizontal, Swords, Undo2, Wind, type LucideIcon } from "lucide-react";
 import { BODY_REGIONS, type BodyRegion, damageDice, resolveMarginBand } from "@/lib/character/attack";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { PrecoDaSobrecarga } from "./BotaoDeSurto";
@@ -18,7 +18,8 @@ import {
 } from "./troca";
 import { type Grau, NOMES_DA_COBERTURA, ajusteDaCobertura } from "./cobertura";
 import { type LadoDoCorpo, ROTULO_DO_FERIMENTO, nomeSemSentidos } from "./estado";
-import { ignoraParcial } from "./familias";
+import { ignoraParcial, reparteOsDesvios } from "./familias";
+import { quaisDisparos, vagasDecididas } from "./serpentina";
 import { type Livre, useLugarDaFaixa } from "./useLugarDaFaixa";
 import type { Correcao, Resposta, TrocaNaTela } from "./useTroca";
 
@@ -103,8 +104,9 @@ export const BAIXO = { height: 34 };
 /** O que a defesa daria com estas escolhas: é o que o narrador vê antes de liberar. */
 interface Leitura { defesa: DefesaFeita | null; margem: number | null; acertou: boolean; bloqueou: boolean; regioes: BodyRegion[] }
 
-export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, recolhida, magicas, feitas, livre, onRecolher, onFechar, onErro }: {
+export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, onMudarDesvio, onDesviarPor, recolhida, magicas, feitas, livre, onRecolher, onFechar, onErro }: {
   tela: TrocaNaTela; troca: Troca; trilha: EstadoTrilha; narrador: boolean; tokens: ReadonlyMap<string, TokenApresentacao>; campaignId: string;
+  /** Trajetória Serpentina: volta a escolher para onde desvia. */ onMudarDesvio?: () => void; /** O narrador escolhe o desvio por quem atacou. */ onDesviarPor?: () => void;
   recolhida: boolean; /** Prumo e Sobressalto de quem olha. */ magicas?: ReactNode; /** Hesitação e Pacote já usados. */ feitas?: ReactNode; livre: Livre | null; onRecolher: () => void; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void; onErro: (e: string) => void;
 }) {
   const [respondendo, setRespondendo] = useState(false);
@@ -394,14 +396,18 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     }
   } else if (fase === "regiao") {
     const texto = a.naCobertura && !varios ? `${t.atacante.nome} rola o dano` : `${t.atacante.nome} escolhe a Região`, abertos = t.alvos.filter((x) => x.fase === "regiao");
-    if (!decide) baixo = narrador ? responderPor(texto, t.atacante.nome, false) : esperar(texto);
+    if (onDesviarPor && !decide) {
+      const texto = `${t.atacante.nome} escolhe para onde desvia`;
+      baixo = narrador ? <div className="inf p" style={{ justifyContent: "flex-start", paddingLeft: 24 }}><Espera>{texto}</Espera><Vao />{botaoCorrigir}<button type="button" className="u bt" style={BAIXO} onClick={onDesviarPor} data-testid="troca-desviar-por">Responder por {t.atacante.nome}</button></div> : esperar(texto);
+    } else if (!decide) baixo = narrador ? responderPor(texto, t.atacante.nome, false) : esperar(texto);
     else {
       const rolar = golpear(abertos.map((x) => ({ alvo: x, regiao: regiaoDe(x) })), "Rolar o dano", "rolar-dano");
+      const mudar = onMudarDesvio && <button type="button" className="u bt" disabled={tela.ocupada} onClick={onMudarDesvio} data-testid="troca-mudar-desvio"><Undo2 size={14} strokeWidth={2} aria-hidden="true" />Mudar o desvio</button>;
       const comRegiao = !varios && !a.bloqueou && !a.naCobertura;
       baixo = <>
         {comRegiao && <div className="inf ondx"><span className="rot2">Onde acertou</span>{seletorDeRegiao(a, "Onde acertou")}<Vao />
           <span className="fdnx"><b>{formulaDe(a)}</b>dano{a.nomeDoTipo ? ` ${a.nomeDoTipo}` : ""}{a.dispersao === "longe" ? ", metade pela Dispersão" : ""}</span>{!trocaODado && rolar}</div>}
-        {(trocaODado || !comRegiao) && <div className="inf">{comSobrecarga}<Vao />{rolar}</div>}
+        {(trocaODado || !comRegiao || mudar) && <div className="inf">{comSobrecarga}{mudar}<Vao />{(trocaODado || !comRegiao) && rolar}</div>}
       </>;
     }
   }
@@ -427,9 +433,13 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
 
   // Se a distância mudou a conta de alguém, o total sai do lado de quem ataca e vai para a linha de cada um.
   const contas = emComum(t.alvos.map((x) => x.parcelas)), separados = contas.proprias.some((l) => l.length > 0);
+  const desvios = vagasDecididas(t.alvos, reparteOsDesvios(t.armaUsada?.slug));
   const linhaDeAlvo = (x: AlvoDaTroca, i: number) => {
     const y = ler(x), quem = y.defesa?.por ?? x.alvo, defesas = defesasDe(x), semDefesa = contraCd(x, y);
     const decidir = fase === "defesa" && x.fase === "defesa" && !automatica(x) && (tela.meu(x.alvo) || (narrador && respondendo)) && !sozinho(x);
+    // Quem só recebe o desvio sofre metade; em quem o tiro já acertou, o desvio soma.
+    const chegam = (x.habilidade?.origens ?? []).reduce((s, o) => s + o.disparos, 0), deQual = quaisDisparos(desvios, x.alvo.tokenId);
+    const doDesvio = x.habilidade?.desvioDe ? `metade ${deQual ?? "do dano"}` : chegam ? `+ metade ${deQual ?? "do dano"}` : "";
     const usa = temReacao(x), golpe = fase === "regiao" && x.fase === "regiao" && decide && !corrige && !x.bloqueou && !x.naCobertura;
     const dano = x.aplicado ? (x.aplicado.desfeito ? 0 : ver(quem) ? x.aplicado.final : x.dano) : x.dano;
     const saiu = t.engasgou ? "Sem ataque" : y.acertou ? "Atingido" : y.bloqueou ? "Bloqueou" : x.naCobertura ? "Coberto" : "Escapou";
@@ -444,6 +454,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
               <small className={y.acertou ? "at" : "es"}>{y.defesa?.nome === COBERTURA_TOTAL ? COBERTURA_TOTAL : saiu}</small>
             </span>
           ) : semDefesa ? <span className="co">{semDefesa.nota}</span> : <small>{y.defesa ? [y.defesa.nome, y.defesa.total ?? "", y.defesa.por ? `· ${y.defesa.por.nome}` : ""].filter((q) => q !== "").join(" ") : plural(x.disparos, "disparo", "disparos")}</small>}
+          {doDesvio && <small className="dsd" data-testid="troca-do-desvio">{doDesvio}</small>}
         </span>
         <span className="vao" />
         {defesas && (
@@ -470,7 +481,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       {onFechar && <FecharFaixa onFechar={onFechar} />}
       {espera && !magicas && !onFechar && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
       <div className="jb"><div className="ji">
-        <div className={varios ? "duo vs tc" : "duo"}>
+        <div className={!varios ? "duo" : t.alvos.some((x) => x.habilidade?.origens) ? "duo vs tc cds" : "duo vs tc"}>
           <Lado l={t.atacante} sub={t.arma.replace(/\s*\([^()]*\)$/, "")} resto={disparos > 1 ? ` · ${disparos} disparos` : undefined} dado={t.dado} sobrecarga={t.sobrecarga?.estado === "usada"} parcelas={contas.comuns} total={separados ? "" : String(t.total)} forte={varios || vence !== false} tokens={tokens} />
           {varios ? <div className="mts">{t.alvos.map(linhaDeAlvo)}</div> : (
             <>

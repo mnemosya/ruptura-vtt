@@ -52,9 +52,11 @@ export function ajustesDoAtaque(a: { corpoACorpo: boolean; correu: boolean; dist
   ].filter((x) => x.valor !== 0);
 }
 
-/** Um dado contra vários: as parcelas que valem para todos e as que são só de cada um, na mesma ordem das listas. */
-export function emComum(listas: readonly (readonly Parcela[])[]): { comuns: Parcela[]; proprias: Parcela[][] } {
-  const tem = (l: readonly Parcela[], p: Parcela) => l.some((q) => q.nome === p.nome && q.valor === p.valor), comuns = (listas[0] ?? []).filter((p) => listas.every((l) => tem(l, p)));
+/** Vem da criatura atacada, e não de quem ataca. */
+export const daCriatura = (p: Parcela): boolean => p.nome === "Ponto cego" || p.nome.startsWith("Alvo ");
+/** Um dado contra vários: as parcelas que valem para todos e as que são só de cada um, na mesma ordem das listas. `deCada`: as que ficam com cada um mesmo quando todos têm. */
+export function emComum(listas: readonly (readonly Parcela[])[], deCada: (p: Parcela) => boolean = () => false): { comuns: Parcela[]; proprias: Parcela[][] } {
+  const tem = (l: readonly Parcela[], p: Parcela) => l.some((q) => q.nome === p.nome && q.valor === p.valor), comuns = (listas[0] ?? []).filter((p) => !deCada(p) && listas.every((l) => tem(l, p)));
   return { comuns, proprias: listas.map((l) => l.filter((p) => !tem(comuns, p))) };
 }
 
@@ -200,7 +202,7 @@ export interface DanoAplicado {
   podeDesfazer: boolean;
 }
 /** O que soma ou tira do dano do golpe: 1d4, se `n` e `lados` não disserem outra coisa. `mod` já vem com o sinal. */
-export interface DadoExtra { nome: string; sinal: 1 | -1; mod: number; efeitoId: string | null; lados?: number; n?: number; /** Vale só o maior dos `n` dados. */ maior?: true }
+export interface DadoExtra { nome: string; sinal: 1 | -1; mod: number; efeitoId: string | null; lados?: number; n?: number; /** Vale só o maior dos `n` dados. */ maior?: true; /** Só metade dos dados e do `mod` entra. */ metade?: true }
 /** Um projétil que não vai em linha reta. */
 export interface Quique { ponto: { q: number; r: number }; por: "ricochete" | "cama" }
 /** `aberto`: passou no teste e ainda não disse para onde sai. */
@@ -244,6 +246,10 @@ export interface AlvoDaTroca {
   dispersao: Dispersao | null;
   /** A habilidade da arma neste golpe, e o que ela pôs nele. */
   habilidade: HabilidadeDoGolpe | null;
+  /** Trajetória Serpentina: acertou, e quem atacou ainda não disse se o projétil segue. */
+  desvia: boolean;
+  /** Para onde ele já mandou os disparos. Lista vazia = não desviou. */
+  segue: { tokenId: string; disparos: number }[] | null;
   sobressalto: Sobressalto | null;
   /** Alguém tentou desviar o projétil e não conseguiu. */
   defletir: Defletir | null;
@@ -333,7 +339,7 @@ const ehRegiao = (v: unknown): v is BodyRegion => typeof v === "string" && REGIO
 export const extrasDe = (p: P): DadoExtra[] => (Array.isArray(p.extras) ? p.extras : []).flatMap((x) => {
   const e = (x ?? {}) as P, nome = txt(e, "nome");
   const n = num(e, "n"), lados = num(e, "lados");
-  return nome ? [{ nome, sinal: e.sinal === -1 ? -1 as const : 1 as const, mod: num(e, "mod") ?? 0, efeitoId: txt(e, "efeitoId"), ...(lados && lados > 1 ? { lados: Math.trunc(lados) } : {}), ...(n !== null ? { n: Math.max(0, Math.min(10, Math.trunc(n))) } : {}), ...(e.maior === true ? { maior: true as const } : {}) }] : [];
+  return nome ? [{ nome, sinal: e.sinal === -1 ? -1 as const : 1 as const, mod: num(e, "mod") ?? 0, efeitoId: txt(e, "efeitoId"), ...(lados && lados > 1 ? { lados: Math.trunc(lados) } : {}), ...(n !== null ? { n: Math.max(0, Math.min(10, Math.trunc(n))) } : {}), ...(e.maior === true ? { maior: true as const } : {}), ...(e.metade === true ? { metade: true as const } : {}) }] : [];
 });
 /** O que cada golpe do grupo soma: o que vale uma vez por rodada entra só no primeiro que acerta. */
 export function extrasDosGolpes(alvos: readonly Pick<AlvoDaTroca, "workflowId" | "dano" | "extras">[], golpes: readonly Pick<AlvoDaTroca, "workflowId" | "extras">[]): DadoExtra[][] {
@@ -346,7 +352,7 @@ export const dadosDosExtras = (extras: readonly DadoExtra[]): number[] => extras
 /** Quanto os extras mudam no dano, com as faces na ordem de `dadosDosExtras`. */
 export function somaDosExtras(extras: readonly DadoExtra[], faces: readonly number[]): number {
   let i = 0;
-  return extras.reduce((t, x) => { const n = x.n ?? 1, dele = faces.slice(i, i + n), soma = x.maior ? Math.max(0, ...dele) : dele.reduce((s, f) => s + f, 0); i += n; return t + x.sinal * soma + x.mod; }, 0);
+  return extras.reduce((t, x) => { const n = x.n ?? 1, dele = faces.slice(i, i + n), soma = x.maior ? Math.max(0, ...dele) : dele.reduce((s, f) => s + f, 0); i += n; return t + (x.metade ? x.sinal * Math.floor(Math.max(0, soma + x.mod) / 2) : x.sinal * soma + x.mod); }, 0);
 }
 export interface ParteDoDano { valor: number; tipo: string }
 const NOME_DO_DANO: Record<string, string> = {
@@ -411,6 +417,9 @@ export const cdDoAtaque = (p: P): number => (cdDoAtaqueValida(p.cdDoAtaque) ? p.
 /** Área, segundo impacto e o que só se resiste pegam quem não se defende; o tiro e o arremesso podem errar. */
 export const erraSemDefesa = (p: P): boolean => p.corpoACorpo !== true && p.emArea !== true && p.metade !== true && p.resiste !== true;
 
+/** O golpe acertou alguém e o projétil pode seguir: a Trajetória Serpentina, uma vez por disparo. */
+export const atingiu = (p: P): boolean => p.acertou === true && p.bloqueou !== true && !p.naCobertura;
+export const podeSeguir = (p: P): boolean => Array.isArray(p.danosDoDesvio) && !Array.isArray(p.segundos) && !habilidadeDeJson(p.habilidade)?.desvioDe && atingiu(p);
 
 function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: number; mudou: number; fechado: boolean } | null {
   // `logs` vem do mais novo para o mais velho.
@@ -459,7 +468,7 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       cd: cdDoAtaque(p), podeErrar: erraSemDefesa(p), margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
       naCobertura, duas: p.duas === true, massivo, ferimento, critico: ehCritico(p), propriedades: propriedadesDoCritico(p), doCritico: aplicado ? criticoDeJson(p.critico) : null, empurrao: empurraoDeJson(logs.find((l) => l.type === "attack_pushed")?.payload.empurrao),
-      extras: extrasDe(p), dispersao: p.dispersao === "perto" || p.dispersao === "longe" ? p.dispersao : null, habilidade: habilidadeDeJson(p.habilidade), sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
+      extras: extrasDe(p), dispersao: p.dispersao === "perto" || p.dispersao === "longe" ? p.dispersao : null, habilidade: habilidadeDeJson(p.habilidade), desvia: fase === "regiao" && podeSeguir(p), segue: Array.isArray(p.danosDoDesvio) && Array.isArray(p.segundos) && atingiu(p) ? (p.segundos as P[]).flatMap((s) => { const l = lutador(s.alvo), n = num(s, "disparos"); return l && n ? [{ tokenId: l.tokenId, disparos: n }] : []; }) : null, sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,
       aplicado: aplicado ? {
         final: num(p, "dano") ?? 0, mitigado: num(p, "mitigado") ?? 0,
         protecao: prot && num(prot, "antes") !== null ? { tipo: prot.tipo === "pd" ? "pd" : "mit", antes: num(prot, "antes")!, depois: num(prot, "depois") ?? 0 } : null,
@@ -536,6 +545,7 @@ export function oQueFaltaNaTroca(t: Troca): string {
   const faltam = t.alvos.filter((a) => a.fase === "defesa");
   if (t.fase === "sobrecarga") return `${t.atacante.nome} escolhe o dado`;
   if (t.fase === "ferimento") return `${t.atacante.nome} escolhe o Ferimento`;
+  if (t.fase === "regiao" && t.alvos.some((a) => a.desvia)) return `${t.atacante.nome} escolhe para onde desvia`;
   if (t.fase === "defesa") return faltam.length > 1 ? `${faltam.length} alvos se defendem` : `${faltam[0]?.alvo.nome ?? t.alvos[0].alvo.nome} se defende`;
   return `${t.atacante.nome} ${t.alvos.length > 1 || t.alvos[0].naCobertura ? "rola o dano" : "escolhe a Região"}`;
 }

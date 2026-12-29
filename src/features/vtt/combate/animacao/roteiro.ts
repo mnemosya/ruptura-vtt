@@ -194,7 +194,7 @@ export function cenaDaTroca(troca: Troca, c: Contexto): CenaDeAtaque | null {
   if (!temCena(t)) return null;
   const corpo = (id: string): (Corpo & { visto: boolean }) | null => { const l = c.mapa.get(id); return l ? { id, em: emMetros(l.centro), raio: l.raio, visto: l.visto } : null; };
   const de = corpo(t.atacante.tokenId), quina = t.quique && !t.corpoACorpo ? emMetros(t.quique.ponto) : null;
-  // O segundo impacto da Trajetória Serpentina sai de quem levou o primeiro.
+  // O segundo impacto da Trajetória Serpentina sai de quem levou o primeiro; os ataques antigos não dizem quem foi.
   const primeiro = t.alvos.find((a) => !a.habilidade?.desvioDe), meio = primeiro ? corpo(primeiro.alvo.tokenId) : null;
   const linhas = t.alvos.flatMap((a): LinhaDeAtaque[] => {
     const { fim, rotulo } = desfechoDe(a), numero = danoDe(a, c.narrador === true), agora = corpo((a.bloqueou && a.defesa?.por ? a.defesa.por : a.alvo).tokenId);
@@ -202,7 +202,7 @@ export function cenaDaTroca(troca: Troca, c: Contexto): CenaDeAtaque | null {
     const saiu = a.defesa?.nome === "Sobressalto" ? c.antes(a.workflowId) : null, critico = fim === "acerta" ? criticoDe(a, c.testes) : null;
     // Empurrado, ele leva o golpe onde estava e sai dali.
     const alvo = saiu ? { ...agora, em: emMetros(saiu) } : critico?.empurra ? { ...agora, em: emMetros(a.empurrao!.de) } : agora;
-    const vemDe = a.habilidade?.desvioDe && de ? meio : null, origem = vemDe?.em ?? quina ?? de?.em ?? alvo.em;
+    const vemDe = a.habilidade?.desvioDe && de ? corpo(a.habilidade.origens?.[0]?.tokenId ?? "") ?? meio : null, origem = vemDe?.em ?? quina ?? de?.em ?? alvo.em;
     return [{
       alvo, fim, disparos: Math.max(1, a.disparos), lado: ladoDe(origem, alvo, fim, c), rotulo: !agora.visto ? null : numero === undefined ? rotulo : { ...rotulo, numero }, quina: vemDe ? null : quina, vemDe, fica: fim === "acerta" && derruba(a) ? { slug: "caido", texto: "Caído" } : null,
       cobertura: fim === "cobre" ? coberturaDe(a, origem, alvo, c) : null, parado: !agora.visto || !!saiu, apara: fim === "apara" ? pecaDe(a.defesa?.arma) : null, critico,

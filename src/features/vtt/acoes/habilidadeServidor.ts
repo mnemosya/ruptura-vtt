@@ -19,7 +19,8 @@ import { marcaNova } from "../combate/estado";
 import { ARCO_VOLTAICO, CADENCIA_NO_GOLPE, FULMINANTE, MAXIMO_VITALIDADE, METROS_DO_PULSO, RUINA, VIBORA, VORAGEM, derrubam, habilidadeDeJson, sintonizar, vitalidadeDe } from "../combate/familias";
 import { cdDe, magiaDoCombate } from "../combate/magias";
 import { type EstadoTrilha, aplicarComando, reacoesRestantes } from "../combate/modelo";
-import { type Lutador, extrasDe } from "../combate/troca";
+import { DESVIO_NO_DANO, type Origem, extraDoDesvio, porDestino } from "../combate/serpentina";
+import { type DadoExtra, type Lutador, atingiu, extrasDe } from "../combate/troca";
 import { espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
 import { condicao, trazerDaFicha } from "./corpoServidor";
 import { type Quem, estadoDe, lutadorDe } from "./trocaServidor";
@@ -102,23 +103,50 @@ async function pulsar(campaignId: string, sceneId: string, wf: string, de: strin
   await comoMesa(campaignId, sceneId, fazer);
 }
 
+/** Para onde quem atacou mandou os disparos deste golpe. */
+interface Segundo { alvo: Lutador; disparos: number; defesaSozinha?: string }
+const segundosDe = (p: P): Segundo[] => (Array.isArray(p.segundos) ? p.segundos as Segundo[] : []);
+/** O que é só do golpe direto e não passa para o segundo impacto. */
+const SO_DO_DIRETO = ["segundos", "danosDoDesvio", "doTiro", "paGasto", "municaoGasta", "defesaSozinha", "pontoCego", "quique", "vez", "reabriu", "sobressalto", "defletir", "gastos"];
+
 /**
- * Trajetória Serpentina: acertou, o projétil segue para o segundo alvo; deixou
- * de acertar, o desvio sai de cena. `grupo`: o passo mais novo de cada golpe.
+ * Trajetória Serpentina: põe na mesa o que os desvios escolhidos pedem agora. Quem só recebe o
+ * desvio ganha um golpe com metade do dano; em quem o tiro já acertou, a metade soma no golpe dele.
+ * Se quem desviava deixa de ser atingido, o desvio sai de cena. `grupo`: o passo mais novo de cada golpe.
  */
 export async function ajustarDesvios(campaignId: string, q: Quem, grupo: readonly TableLogEntry[], escrever: (campaignId: string, q: Quem, base: Pick<TableLogEntry, "visibility">, type: string, payload: P) => Promise<TableLogEntry>, semDefesa: (p: P) => P, voltar: (l: TableLogEntry) => Promise<void>): Promise<TableLogEntry[]> {
-  const primeiro = grupo.find((l) => !habilidadeDeJson(l.payload.habilidade)?.desvioDe), p = primeiro?.payload as P | undefined, segundos = Array.isArray(p?.segundos) ? p.segundos as P[] : [];
-  if (!primeiro || !p || !segundos.length || primeiro.type !== "attack_defended") return [];
-  const vivos = grupo.filter((l) => l !== primeiro && l.type !== "attack_cancelled"), quer = p.acertou === true && p.bloqueou !== true;
-  if (quer && !vivos.length) {
-    const grupoId = txt(p, "grupoId")!, base = semDefesa(p), ficam = Object.fromEntries(Object.entries(base).filter(([k]) => !["segundos", "doTiro", "paGasto", "municaoGasta", "defesaSozinha", "pontoCego", "quique", "vez", "reabriu", "sobressalto", "defletir", "gastos"].includes(k)));
-    return Promise.all(segundos.map((s, i) => escrever(campaignId, q, primeiro, "attack_declared", { ...ficam, ...s, workflowId: crypto.randomUUID(), grupoIndice: i + 1, metade: true, habilidade: { escolhas: [], desvioDe: grupoId } })));
+  if (grupo.some((l) => l.type !== "attack_declared" && l.type !== "attack_defended")) return [];
+  const doDesvio = (l: TableLogEntry) => !!habilidadeDeJson(l.payload.habilidade)?.desvioDe, quemE = (l: TableLogEntry) => (l.payload.alvoOriginal as Lutador).tokenId;
+  const diretos = grupo.filter((l) => !doDesvio(l)), segundos = grupo.filter(doDesvio);
+  const origens = diretos.filter((l) => l.type === "attack_defended" && atingiu(l.payload));
+  const pedidos = porDestino(origens.flatMap((l) => segundosDe(l.payload).map((s) => ({ de: quemE(l), para: s.alvo.tokenId, disparos: s.disparos })))), novos: TableLogEntry[] = [];
+  const formulaDe = (d: { disparos: number; origens: Origem[] }): string | null => { const f = origens.find((l) => quemE(l) === d.origens[0].tokenId)?.payload.danosDoDesvio; return Array.isArray(f) ? (f as string[])[d.disparos - 1] ?? null : null; };
+  const habilidadeCom = (p: P, dele: Origem[] | null): P => { const { origens: _saem, ...h } = (p.habilidade ?? { escolhas: [] }) as P; return { ...h, ...(dele ? { origens: dele } : {}) }; };
+
+  for (const l of diretos) {
+    if (l.type !== "attack_defended") continue;
+    const p = l.payload, d = atingiu(p) ? pedidos.find((x) => x.para === quemE(l)) ?? null : null, extra = d && extraDoDesvio(formulaDe(d));
+    const outros = (Array.isArray(p.extras) ? p.extras as DadoExtra[] : []).filter((x) => x.nome !== DESVIO_NO_DANO), extras = extra ? [...outros, extra] : outros, dele = extra ? d!.origens : null;
+    if (JSON.stringify([p.extras ?? [], (p.habilidade as P | null)?.origens ?? null]) === JSON.stringify([extras, dele])) continue;
+    novos.push(await escrever(campaignId, q, l, l.type, { ...p, extras, habilidade: habilidadeCom(p, dele) }));
   }
-  if (!quer && vivos.length) {
-    for (const l of vivos) await voltar(l);
-    return Promise.all(vivos.map((l) => escrever(campaignId, q, l, "attack_cancelled", { ...l.payload })));
+  const soDesvio = pedidos.filter((d) => !diretos.some((l) => quemE(l) === d.para));
+  for (const l of segundos) {
+    const d = soDesvio.find((x) => x.para === quemE(l));
+    if (!d) { await voltar(l); novos.push(await escrever(campaignId, q, l, "attack_cancelled", { ...l.payload })); continue; }
+    if (JSON.stringify(habilidadeDeJson(l.payload.habilidade)?.origens ?? []) !== JSON.stringify(d.origens)) novos.push(await escrever(campaignId, q, l, l.type, { ...l.payload, disparos: d.disparos, danoFormula: formulaDe(d), habilidade: habilidadeCom(l.payload, d.origens) }));
   }
-  return [];
+  let indice = Math.max(...grupo.map((l) => num(l.payload, "grupoIndice") ?? 0));
+  for (const d of soDesvio) {
+    if (segundos.some((l) => quemE(l) === d.para)) continue;
+    const base = origens.find((l) => quemE(l) === d.origens[0].tokenId)!, s = segundosDe(base.payload).find((x) => x.alvo.tokenId === d.para)!;
+    const ficam = Object.fromEntries(Object.entries(semDefesa(base.payload)).filter(([k]) => !SO_DO_DIRETO.includes(k)));
+    novos.push(await escrever(campaignId, q, base, "attack_declared", {
+      ...ficam, workflowId: crypto.randomUUID(), grupoIndice: ++indice, alvoOriginal: s.alvo, alvoTokenId: s.alvo.tokenId, alvoCharacterId: s.alvo.characterId, alvoNome: s.alvo.nome,
+      ...(s.defesaSozinha ? { defesaSozinha: s.defesaSozinha } : {}), disparos: d.disparos, danoFormula: formulaDe(d), metade: true, habilidade: { escolhas: [], desvioDe: txt(base.payload, "grupoId"), origens: d.origens },
+    }));
+  }
+  return novos;
 }
 
 /** O que a habilidade tirou de alguém volta junto com o golpe. `sairam`: os efeitos que o Desfazer está tirando. */

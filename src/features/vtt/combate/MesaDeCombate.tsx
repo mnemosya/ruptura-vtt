@@ -48,6 +48,9 @@ import { type PortaNoMapa, type Segmento, paraAxial, paraMundo, seVe } from "../
 import { type AcoesDoCartao, CartaoDoAliado, CartaoDoAlvo, CartaoDoChao, CartaoDoPersonagem } from "./CartaoDeAcao";
 import { CartaoDaMagia, resumoDaMira } from "./CartaoDaMagia";
 import { FaixaDaProva } from "./FaixaDaProva";
+import { ArcosDoDesvio, FaixaDoDesvio, quemDesvia, useDesvio } from "./DesvioNoMapa";
+import { METROS_DO_DESVIO, reparteOsDesvios } from "./familias";
+import { vagasDecididas } from "./serpentina";
 import { FaixaDaTroca } from "./FaixaDaTroca";
 import { type AcaoDaProva, conseguiu, ehOfensiva, faseDaProva, margemContra, metrosDaFalha, pontoEm } from "./prova";
 import { useProva } from "./useProva";
@@ -405,9 +408,11 @@ export function MesaDeCombate(p: {
 
   const abrirRef = useRef(abrirNoToken);
   abrirRef.current = abrirNoToken;
+  /** Escolhendo no mapa para onde o disparo desvia: Enter não encerra o turno. */
+  const desviando = !!tela.troca && quemDesvia(tela.troca).length > 0 && tela.meu(tela.troca.atacante);
   const ocupado = !!alvo || !!armado || comArma !== null || !!feitico || !!marcado;
   useEffect(() => {
-    if (!idEmAcao || ocupado) return;
+    if (!idEmAcao || ocupado || desviando) return;
     const tecla = (e: KeyboardEvent) => {
       // O campo que grava no Enter já perdeu o foco quando a tecla chega aqui: vale também onde ela foi apertada.
       const foco = document.activeElement as HTMLElement | null, de = e.target as HTMLElement | null;
@@ -418,7 +423,7 @@ export function MesaDeCombate(p: {
     };
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
-  }, [idEmAcao, ocupado]);
+  }, [idEmAcao, ocupado, desviando]);
 
   // ── Conjurar ──────────────────────────────────────────────────────
   const conjurar = (o: Opcao, x: Preparo, forca: number, mais: Partial<PedidoDaMagia> = {}, surtos = surtosDoPreparo(o.magia!, x, livre)) => conj.conjurar({
@@ -629,10 +634,13 @@ export function MesaDeCombate(p: {
     return { costas: { x: q.x, y: q.y, raio: raioDele, escala, graus: grausDaDirecao(t.direcao) }, aEsquerda: !!de && de.x > q.x + 1, folga: raioDele + 10 * escala + 8 };
   };
   const lugarNoPalco = (id: string) => { const l = p.lugarDe(id), q = l && noPalco(l.centro); return q ? { ...q, raio: folgaDe(id), id } : null; };
+  const pontaNoPalco = (id: string) => { const q = lugarNoPalco(id); return q && { ...q, graus: grausDaDirecao(p.tokenPorId.get(id)?.direcao) }; };
+  /** Até onde o disparo desvia, em pixels, a partir do centro de quem foi atingido. */
+  const raioDoDesvio = (de: string) => { const l = p.lugarDe(de), a = l && p.naTela(l.centro), b = l && p.naTela({ q: l.centro.q + METROS_DO_DESVIO, r: l.centro.r }); return a && b ? Math.hypot(b.x - a.x, b.y - a.y) : null; };
   /** Do mesmo lado que o alvo: os encostados nele podem dividir a Rajada; os outros, só com a arma que a reparte. */
   const vizinhosDe = (id: string) => [...p.tokenPorId.values()].flatMap((t) => {
     const l = t.id !== id && doOutroLado(t.id) ? p.lugarDe(t.id) : null;
-    return l ? [{ token: t, metros: p.metrosAte(emAcao!.id, l.centro), doAlvo: p.metrosAte(id, l.centro), colado: p.metrosAte(id, l.centro) <= 1 }] : [];
+    return l ? [{ token: t, metros: p.metrosAte(emAcao!.id, l.centro), doAlvo: p.metrosAte(id, l.centro), colado: p.metrosAte(id, l.centro) <= 1, lugar: lugarNoPalco(t.id), costas: ladoLivre(t).costas }] : [];
   });
 
   const avancoDe = (o: Opcao) => (emAcao && o.magia!.slug !== EMBALO ? valeEm(trilha.efeitos, emAcao.id, o.magia!.slug) : null);
@@ -894,14 +902,27 @@ export function MesaDeCombate(p: {
   ]);
   const SAIR = "Clique para onde sair, até 3 m";
 
+  // Trajetória Serpentina: acertou, e quem atacou diz no mapa para onde cada disparo segue.
+  const aoAlcance = (de: string) => [...p.tokenPorId.values()].flatMap((t) => {
+    const c = t.id !== de && (t.lado === "pn") !== troca!.atacante.pn && !troca!.alvos.some((a) => a.alvo.tokenId === t.id && a.acertou === false) ? centroDe(t.id) : null;
+    return c && p.metrosAte(de, c) <= METROS_DO_DESVIO ? [t.id] : [];
+  });
+  const desvio = useDesvio(troca, aoAlcance), [desviaPor, setDesviaPor] = useState<string | null>(null);
+
   // Escolher um ponto: sair com o Sobressalto ou levar com a Telecinese.
   const ficar = () => setFicaram((l) => [...l, passo!.chave]), linhaDoPasso = passo && <LinhaDeReacoes texto="Clique para onde ir, até 1 m" itens={[]} ocupada={tela.ocupada} ficar={ficar} />;
   const quemSai = minhaSaida ? minhaSaida.alvo.tokenId : saidaMagica ? saidaMagica.para!.tokenId : minhaCarga ? minhaCarga.para!.tokenId : passo?.id ?? null;
   const ateOnde = minhaCarga && !minhaSaida && !saidaMagica ? alcanceDoEmpurrao(minhaCarga) : passo && !minhaSaida && !saidaMagica ? 1 : 3;
+  const pedeDesvio = desvio.aberta && !quemSai, escolheDesvio = pedeDesvio && (tela.meu(troca!.atacante) || (p.narrador && desviaPor === troca!.grupoId));
   const [indo, setIndo] = useState<PontoAxial | null>(null);
   useEffect(() => setIndo(null), [quemSai]);
   /** A faixa sai de cima de onde a pessoa vai clicar. */
   const espacoDaSaida = (() => {
+    if (escolheDesvio) {
+      const l = [...desvio.vagas.map((v) => v.de), ...desvio.destinos].flatMap((id) => { const c = centroDe(id), q = c && p.naTela(c); return q ? [q] : []; }), xs = l.map((q) => q.x), ys = l.map((q) => q.y);
+      const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2;
+      return { x, y, raio: Math.max(...l.map((q) => Math.hypot(q.x - x, q.y - y))) + folgaDe(desvio.vagas[0].de) };
+    }
     const c = quemSai ? centroDe(quemSai) : null, q = c && p.naTela(c), perto = Math.min(3, ateOnde), b = c && p.naTela({ q: c.q + perto, r: c.r });
     return q && b ? { x: q.x, y: q.y, raio: Math.hypot(b.x - q.x, b.y - q.y) } : null;
   })();
@@ -1014,8 +1035,11 @@ export function MesaDeCombate(p: {
             magicas={reacoesDaProva.length > 0 ? <LinhaDeReacoes texto={`${provaAtual!.de.nome}: ${provaAtual!.nome}`} itens={reacoesDaProva} ocupada={tela.ocupada} /> : undefined}
             feitas={<ReacoesNaAcao feitas={provaAtual!.reacoes ?? []} ocupada={tela.ocupada} podeDesfazer={(r) => podeDesfazerReacao(r) && !provaAtual!.desfeita && (!provaAtual!.fim || !!r.faltou)} onDesfazer={(id) => void prova.desfazerReacao(provaAtual!, id)} />}
             adversarios={(x) => { const fim = x.caminho?.destino; return !fim ? [] : trilha.participantes.flatMap((q) => { const c = (q.lado === "pj") !== !x.de.pn ? centroDe(q.id) : null; return c && metrosEntre(c, fim) <= 1.6 ? [{ tokenId: q.id, characterId: tokenPorId.get(q.id)?.characterId ?? null, nome: q.nome, pn: q.lado === "pn" }] : []; }); }} />
+        ) : mostraTroca && troca && escolheDesvio ? (
+          <FaixaDoDesvio key={`${troca.grupoId}:desvio`} arma={troca.arma.replace(/\s*\([^()]*\)$/, "")} d={desvio} tokens={p.tokenPorId} ocupada={tela.ocupada} livre={espacoDaSaida} onDesviar={(l) => void tela.desviar(troca, l)} onFechar={p.narrador ? fecharTroca : undefined}
+            quem={(id) => { const t = p.tokenPorId.get(id); return troca.alvos.find((a) => a.alvo.tokenId === id)?.alvo ?? (t ? { tokenId: id, characterId: t.characterId ?? null, nome: t.nome, pn: t.lado === "pn" } : null); }} />
         ) : mostraTroca && troca ? (
-          <FaixaDaTroca key={troca.grupoId} livre={espacoDaSaida} tela={tela} troca={troca} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} campaignId={campaignId}
+          <FaixaDaTroca key={troca.grupoId} onDesviarPor={pedeDesvio ? () => setDesviaPor(troca.grupoId) : undefined} onMudarDesvio={troca.fase === "regiao" && !teveDano(troca) && (p.narrador || !troca.alvos.some((a) => a.habilidade?.desvioDe)) && troca.alvos.some((a) => a.segue && aoAlcance(a.alvo.tokenId).length > 0) ? () => void tela.desviar(troca, null) : undefined} livre={espacoDaSaida} tela={tela} troca={troca} trilha={trilha} narrador={p.narrador} tokens={p.tokenPorId} campaignId={campaignId}
             feitas={<>{subst.naNova(troca.grupoId)}<ReacoesNaAcao feitas={troca.reacoes} ocupada={tela.ocupada} podeDesfazer={(r) => podeDesfazerReacao(r) && !teveDano(troca)} onDesfazer={(id) => void tela.desfazerReacao(troca, id)}
               alvosDe={mirarDeNovo} onAlvo={(id, alvo) => void tela.redirecionar(troca, id, alvo)} podeSubstituir={usurpou} pa={troca.pa} onSubstituir={(r) => subst.abrir(troca, r)}
               podeEscolher={(r) => !teveDano(troca) && (troca.sobrecarga?.estado !== "usada" || r.laplace?.lado === "defesa") && (podeDesfazerReacao(r) || (!!r.laplace && p.podeComandar(r.laplace.para.tokenId)))} onEscolher={(id, vale) => void tela.escolherDesfecho(troca, id, vale)} /></>}
@@ -1041,6 +1065,8 @@ export function MesaDeCombate(p: {
       {armado && <MiraDoMovimento onApontar={apontar} onConfirmar={confirmar} onLargar={largar} />}
       {noMapa && (mirando || (comCartao && !semMira(magiaNoMapa!, noMapa.x))) && <MiraDoMovimento comCartao={comCartao} onApontar={apontarMagia} onConfirmar={clicarMagia} onLargar={comCartao ? voltarAMirar : largarFeitico} onSair={() => setApontado(null)} sobreAlvo={escolheGente && !!apontado}
         onRoda={gira(magiaNoMapa!, noMapa.x) && onde === "area" ? (lado) => girar(lado * PASSO_DO_GIRO) : undefined} />}
+      {escolheDesvio && mostraTroca && !ocupado && !marcando && <MiraDoMovimento onApontar={(x, y) => { const id = tokenEm(x, y); setApontado(id && desvio.pode(id) ? id : null); }} onSair={() => setApontado(null)} sobreAlvo={!!apontado && desvio.pode(apontado)}
+        onConfirmar={(x, y) => { const id = tokenEm(x, y); if (id && desvio.pode(id)) desvio.escolher(id); }} onLargar={desvio.voltar} />}
       {subst.mira ?? sombra.mira}
       {quemSai && <MiraDoMovimento onApontar={(x, y) => setIndo(chegada(x, y)?.ponto ?? null)} onConfirmar={escolherChegada} onLargar={() => setIndo(null)} />}
       <div className="cbt cbt-frente" ref={palco}>
@@ -1089,7 +1115,11 @@ export function MesaDeCombate(p: {
           return q && <DesfazerNoMapa key={t.grupoId} em={q} aEsquerda={!!de && de.x > q.x + 1} ocupada={tela.ocupada} onSegurar={tela.segurar} onDesfazer={() => void tela.voltar(t)} />;
         })()}
         {tela.troca && tela.troca.fase !== "fim" && <LinhasDaTroca de={lugarNoPalco(tela.troca.atacante.tokenId)} cor={corDosTracos(tela.troca.atacante.pn ? "pn" : "pj")}
-          por={tela.troca.quique && noPalco(tela.troca.quique.ponto)} ate={tela.troca.alvos.map((a) => lugarNoPalco((a.defesa?.por ?? a.alvo).tokenId))} />}
+          por={tela.troca.quique && noPalco(tela.troca.quique.ponto)} ate={tela.troca.alvos.map((a) => lugarNoPalco((a.defesa?.por ?? a.alvo).tokenId))} semTraco={tela.troca.alvos.map((a) => !!a.habilidade?.origens && !!a.habilidade.desvioDe)} suave={escolheDesvio || tela.troca.alvos.some((a) => a.segue?.length)} />}
+        {troca && troca.fase !== "fim" && (escolheDesvio || troca.alvos.some((a) => a.segue?.length)) && <ArcosDoDesvio lugar={pontaNoPalco} metros={(a, b) => { const c = centroDe(b), d = centroDe(a); return c && d ? metrosEntre(d, c) : 1; }}
+          {...(!escolheDesvio ? { vagas: vagasDecididas(troca.alvos, reparteOsDesvios(troca.armaUsada?.slug)) } : { vagas: desvio.vagas, ativo: desvio.ativo, alcanca: desvio.alcanca, apontado, nomeDe: (id) => p.tokenPorId.get(id)?.nome ?? "",
+            longe: desvio.ativo === null ? [] : [...p.tokenPorId.values()].filter((t) => (t.lado === "pn") !== troca.atacante.pn && !desvio.alcanca.includes(t.id) && !desvio.vagas.some((v) => v.de === t.id || v.para === t.id)).map((t) => t.id),
+            circulo: desvio.ativo === null ? null : raioDoDesvio(desvio.vagas[desvio.ativo].de) })} />}
         {comArma !== null && apontado && emAcao && lugarEmAcao && (() => {
           const l = p.lugarDe(apontado);
           return l && <AlvoEscolhido de={noPalco(lugarEmAcao.centro)} ate={noPalco(l.centro)} raio={folgaDe(apontado)} metros={p.metrosAte(emAcao.id, l.centro)} papel={doOutroLado(apontado) ? "al" : "ver"} cor={corDosTracos(emAcao.lado)} />;
@@ -1162,7 +1192,7 @@ function AlvoEscolhido({ de, ate, raio, metros, papel, cor }: { de: { x: number;
 
 interface NoPalco { id: string; x: number; y: number; raio: number }
 /** Do atacante a cada alvo, enquanto a troca não acaba. */
-function LinhasDaTroca({ de, ate, por, cor }: { /** Onde o projétil rebate. */ por?: { x: number; y: number } | null; de: NoPalco | null; ate: (NoPalco | null)[]; cor: string }) {
+function LinhasDaTroca({ de, ate, por, cor, semTraco, suave }: { /** A estes o tiro chegou por outro caminho. */ semTraco?: readonly boolean[]; /** Mais apagado, atrás dos arcos do desvio. */ suave?: boolean; /** Onde o projétil rebate. */ por?: { x: number; y: number } | null; de: NoPalco | null; ate: (NoPalco | null)[]; cor: string }) {
   const anel = (q: NoPalco, papel: "am" | "al", chave: string | number) => (
     <span key={chave} data-corpo-de={q.id} className={`cbt-alvo ${papel}`} style={{ left: q.x - q.raio, top: q.y - q.raio, width: q.raio * 2, height: q.raio * 2 }} aria-hidden="true" />
   );
@@ -1176,9 +1206,9 @@ function LinhasDaTroca({ de, ate, por, cor }: { /** Onde o projétil rebate. */ 
               return <path key={i} d={`M${de.x + ((por.x - de.x) / la) * ra} ${de.y + ((por.y - de.y) / la) * ra}L${por.x} ${por.y}L${q.x + ((por.x - q.x) / lb) * rb} ${q.y + ((por.y - q.y) / lb) * rb}`} fill="none" stroke={cor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.95} />;
             }
             const n = q ? Math.hypot(q.x - de.x, q.y - de.y) : 0, r = (q?.raio ?? 0) * 1.5;
-            if (!q || n <= 2.2 * r) return null;
+            if (!q || semTraco?.[i] || n <= 2.2 * r) return null;
             const u = { x: (q.x - de.x) / n, y: (q.y - de.y) / n };
-            return <path key={i} d={`M${de.x + u.x * r} ${de.y + u.y * r}L${q.x - u.x * r} ${q.y - u.y * r}`} fill="none" stroke={cor} strokeWidth={1.8} strokeLinecap="round" strokeOpacity={0.95} />;
+            return <path key={i} d={`M${de.x + u.x * r} ${de.y + u.y * r}L${q.x - u.x * r} ${q.y - u.y * r}`} fill="none" stroke={cor} strokeWidth={1.8} strokeLinecap="round" strokeOpacity={suave ? 0.6 : 0.95} />;
           })}
         </svg>
       )}

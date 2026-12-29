@@ -155,10 +155,10 @@ export interface HabilidadeDoGolpe {
   ressoa?: true;
   /** O projétil chegou na segunda etapa. */
   acelera?: true;
-  /** Para quem o projétil segue se acertar. */
-  desvios?: { tokenId: string; disparos: number }[];
-  /** Este é o segundo impacto de outro golpe. */
+  /** Este é o segundo impacto de outro golpe do mesmo ataque. */
   desvioDe?: string;
+  /** De quem os disparos vieram: no segundo impacto, ou somados a um golpe direto. */
+  origens?: { tokenId: string; disparos: number }[];
   /** Armas chamadas de volta: onde cada uma estava. */
   chamada?: PontoAxial[];
   /** A outra lâmina do par. */
@@ -173,11 +173,11 @@ export function habilidadeDeJson(v: unknown): HabilidadeDoGolpe | null {
   const x = obj(v);
   if (!x) return null;
   const sintoniza = coisa(x.sintoniza), outra = coisa(x.outra), de = txt(x.desvioDe);
-  const desvios = (Array.isArray(x.desvios) ? x.desvios : []).slice(0, 12).flatMap((y) => { const d = obj(y), tokenId = txt(d?.tokenId), n = Math.trunc(Number(d?.disparos)); return tokenId && n >= 1 ? [{ tokenId, disparos: n }] : []; });
+  const origens = (Array.isArray(x.origens) ? x.origens : []).slice(0, 12).flatMap((y) => { const d = obj(y), tokenId = txt(d?.tokenId), n = Math.trunc(Number(d?.disparos)); return tokenId && n >= 1 ? [{ tokenId, disparos: n }] : []; });
   const chamada = (Array.isArray(x.chamada) ? x.chamada : []).slice(0, 6).flatMap((y) => { const p = obj(y), q = p?.q, r = p?.r; return typeof q === "number" && typeof r === "number" ? [{ q, r }] : []; });
   return {
     escolhas: (Array.isArray(x.escolhas) ? x.escolhas : []).filter((y): y is string => typeof y === "string"), ...(sintoniza ? { sintoniza } : {}), ...(outra ? { outra } : {}), ...(de ? { desvioDe: de } : {}),
-    ...(desvios.length ? { desvios } : {}), ...(chamada.length ? { chamada } : {}), ...(x.ressoa === true ? { ressoa: true as const } : {}), ...(x.acelera === true ? { acelera: true as const } : {}), ...(x.acesa === true ? { acesa: true as const } : {}),
+    ...(origens.length ? { origens } : {}), ...(chamada.length ? { chamada } : {}), ...(x.ressoa === true ? { ressoa: true as const } : {}), ...(x.acelera === true ? { acelera: true as const } : {}), ...(x.acesa === true ? { acesa: true as const } : {}),
   };
 }
 

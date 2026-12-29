@@ -652,6 +652,9 @@
 .cbt .cda label:focus-within { background: #0a1a25; box-shadow: inset 0 0 0 1px #00d4ff }
 .cbt .mrw .co { display: flex; align-items: center; gap: 8px; font: 500 10px/1 var(--font-mono), monospace; letter-spacing: .02em; text-transform: uppercase; color: #7f95b3; white-space: nowrap }
 .cbt .mrw .nmx:has(.cda) { gap: 2px }
+/* De onde vem o desvio, com o número que o disparo tem no mapa. */
+.cbt .mrw:has(.dsd) { height: 70px }
+.cbt .mrw .nmx small.dsd { color: #35c7d8 }
 .cbt .mrw .co .cda { margin-left: -6px }
 .cbt .mrw .co>span>b { font: 700 11px/1 var(--font-mono), monospace; color: #cfeff4 }
 .cbt .fl.d .co:has(.cda) { align-items: center; margin-top: 5px }
@@ -687,8 +690,11 @@
 .cbt .fl small.armx span { flex: none; white-space: pre }
 .cbt .fl>span>b, .cbt .fl small { overflow: hidden; text-overflow: ellipsis }
 .cbt .duo.vs.tc { grid-template-columns: 400px minmax(0, 1fr) }
+/* Com desvio, a linha de cada alvo diz mais: a coluna de quem atacou cede o lugar. */
+.cbt .duo.vs.tc.cds { grid-template-columns: 344px minmax(0, 1fr); min-height: 132px }
+.cbt .duo.vs.cds .fl { gap: 14px; padding-right: 12px }
 .cbt .mrw .nmx { display: flex; flex-direction: column; gap: 6px; min-width: 0 }
-.cbt .mrw .nmx b { font: 600 15px/1 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cbt .mrw .nmx b { margin: -2px 0; font: 600 15px/19px var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .cbt .mrw .nmx b i { margin-left: 9px; font: 600 11px/1 var(--font-mono), monospace; color: #ffb45e }
 .cbt .mrw .nmx small { font: 500 13px/1 var(--font-corpo), sans-serif; color: #9fb8ca; white-space: nowrap }
 .cbt .mrw .nmx small.at { color: #ff8a98 }
@@ -774,14 +780,29 @@
 .cbt .rjb[disabled] { opacity: .5 }
 .cbt .rjv small { font: 500 12.5px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
 .cbt .rjt .stp+small { margin-left: 4px }
-.cbt .rjl { display: flex; align-items: center; gap: 10px; height: 38px; box-shadow: inset 0 1px 0 #123243 }
-.cbt .rjl b { flex: 1; font: 600 13.5px/1 var(--font-corpo), sans-serif; color: #eaf6ff }
-.cbt .rjl b small { display: block; margin-top: 5px; font: 600 11px/1 var(--font-mono), monospace; color: #ffb45e }
+.cbt .rjl { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 0; box-shadow: inset 0 1px 0 #123243 }
+.cbt .rjm { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px }
+/* O Ponto cego de um dos alvos, na linha dele. */
+.cbt .pcl { display: flex; align-items: center; gap: 6px; height: 18px; font: 600 11px/1 var(--font-mono), monospace; color: #7f95b3; white-space: nowrap }
+.cbt .pcl em { font-style: normal }
+.cbt .pcl[aria-pressed="true"] { color: #5fe6c6 }
+.cbt .pcl:hover { color: #eaf6ff }
+.cbt .pcl .swv { height: auto; padding: 0 }
+.cbt .pcl .swv i { width: 26px; height: 14px }
+.cbt .pcl .swv i::after { width: 10px; height: 10px }
+.cbt .pcl .swv[aria-pressed="true"] i::after { transform: translateX(12px) }
+.cbt .alvs { display: flex; flex-direction: column }
+.cbt .alvs .ps, .cbt .alvs .ps svg { width: 26px; height: 26px }
+.cbt .rjl b { flex: 0 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13.5px/1.3 var(--font-corpo), sans-serif; color: #eaf6ff }
+.cbt .rjl .rjm small { font: 600 11px/1 var(--font-mono), monospace; color: #ffb45e }
 .cbt .rjl .stp b { flex: none; font: 700 17px var(--font-oxanium), sans-serif }
-.cbt .rjv .ps, .cbt .rjv .ps svg { width: 26px; height: 26px }
-.cbt .rjd { display: flex; align-items: center; gap: 8px; height: 40px; box-shadow: inset 0 1px 0 #123243 }
-.cbt .rjd small { margin-right: auto }
-.cbt .rjd .u { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 11px 0 4px; background: #0b2331; color: #eaf6ff; font: 600 12.5px/1 var(--font-corpo), sans-serif; transition: background 120ms, box-shadow 120ms }
+.cbt :is(.rjv, .hbj) .ps, .cbt :is(.rjv, .hbj) .ps svg { width: 26px; height: 26px }
+/* Sem lugar ao lado do rótulo, os nomes descem juntos para a linha de baixo e quebram ali. */
+.cbt .rjd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px 0; box-shadow: inset 0 1px 0 #123243 }
+.cbt .rjd small { flex: 1 0 auto; line-height: 32px }
+.cbt .rjq { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; max-height: 146px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822 }
+.cbt .rjq .u > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3 }
+.cbt .rjd .u { display: flex; align-items: center; gap: 8px; max-width: 100%; box-sizing: border-box; height: 32px; padding: 0 11px 0 4px; background: #0b2331; color: #eaf6ff; font: 600 12.5px/1 var(--font-corpo), sans-serif; transition: background 120ms, box-shadow 120ms }
 .cbt .rjd .u:hover { box-shadow: inset 0 0 0 1px #00d4ff }
 .cbt .rjn { display: flex; justify-content: space-between; padding-top: 11px; box-shadow: inset 0 1px 0 #123243; font: 600 11px/1 var(--font-mono), monospace; color: #8fb0c2 }
 .cbt .rjr { display: flex; flex-direction: column; align-items: flex-start; gap: 9px }
@@ -865,6 +886,27 @@
 .cbt .gde .u { box-sizing: border-box; display: flex; align-items: center; justify-content: center; height: 36px; min-width: 0; padding: 0 6px; border: 1px solid #1a3a4b; background: none; color: #8fa6c0; font: 700 10px var(--font-oxanium), sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; transition: background 120ms, border-color 120ms, color 120ms }
 .cbt .gde .u > span { overflow: hidden; text-overflow: ellipsis }
 .cbt .gde .u:hover, .cbt .gde .u[aria-pressed="true"] { border-color: #00d4ff; background: #0b2230; color: #eaf6ff }
+/* Trajetória Serpentina: o disparo que segue até outra criatura. */
+.cbt-alvo.pd { box-shadow: 0 0 0 1.5px rgba(255, 107, 125, .8) }
+.cbt-alvo.sb { background: rgba(255, 107, 125, .2); box-shadow: 0 0 0 2.5px #ff6b7d }
+.cbt-alvo.longe { background: rgba(7, 15, 21, .62); box-shadow: 0 0 0 5px rgba(7, 15, 21, .62) }
+.cbt-desvio .alc { fill: none; stroke: #00d4ff; stroke-width: 1.6; stroke-opacity: .7; stroke-dasharray: 3 8; stroke-linecap: round }
+.cbt-alvo.sai { background: rgba(0, 212, 255, .16); box-shadow: 0 0 0 2.5px #00d4ff, 0 0 18px rgba(0, 212, 255, .55) }
+/* O contorno escuro separa o arco do anel dos tokens por onde ele passa. */
+.cbt-desvio .cur { fill: #00d4ff; stroke: #06121c; stroke-width: 3; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 5px rgba(0, 212, 255, .65)) }
+.cbt-desvio .prv { fill: none; stroke: #00d4ff; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .5; transition: opacity 120ms }
+.cbt-desvio .prv[data-on] { opacity: 1 }
+.cbt .cbt-ndp { position: absolute; display: grid; place-items: center; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-radius: 50%; background: #06121c; box-shadow: 0 0 0 1.5px #00d4ff; font: 800 11px/1 var(--font-oxanium), sans-serif; color: #eaf6ff; pointer-events: none }
+.cbt .cbt-ndp.cpr { width: auto; min-width: 19px; padding: 0 6px; margin-left: 0; border-radius: 10px; transform: translateX(-50%); white-space: nowrap; letter-spacing: 0 }
+.cbt .cbt-nom { position: absolute; transform: translateX(-50%); font: 700 10px/1 var(--font-mono), monospace; letter-spacing: .1em; color: #cfeff4; white-space: nowrap; pointer-events: none; text-shadow: 0 0 3px #0a1a24, 0 0 3px #0a1a24, 0 0 4px #0a1a24, 0 0 5px #0a1a24, 0 0 6px #0a1a24, 0 1px 2px #000 }
+.cbt .fa.dsv .dsp .u { height: 46px; padding: 0 10px 0 13px; gap: 9px; font-size: 13px; letter-spacing: 0 }
+.cbt .fa.dsv .dsp .ps, .cbt .fa.dsv .dsp .ps :is(.av, svg) { display: block; width: 28px; height: 28px; overflow: visible }
+.cbt .fa.dsv .dsp .vz { width: 24px; height: 24px; margin: 2px; border-radius: 50%; border: 1.5px dashed #3c6176; box-sizing: border-box }
+.cbt .fa.dsv .dsp .u[aria-pressed="true"] .vz { border-color: #00d4ff }
+.cbt .fa.dsv .dsp .u > svg { color: #5b7d92 }
+.cbt .fa.dsv .sai { flex: none; width: 208px; min-height: 46px; height: 46px; margin-left: 6px; padding: 0 }
+.cbt .fa.dsv .ttl { font: 600 15px/1 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap }
+.cbt .fa.dsv.cx .inf { padding-right: 44px }
 /* A faixa de mira cresce com as escolhas; as outras têm largura fixa. */
 .cbt .fa.mi { width: max-content; min-width: 900px; max-width: 1120px }
 .cbt .fa.mi .agu2 { flex: 0 1 auto; min-width: 150px }
@@ -1028,7 +1070,7 @@
 .cbt .hbj > small { font: 600 12px/1 var(--font-corpo), sans-serif; color: #9fb8ca }
 .cbt .hbj > div { display: flex; flex-wrap: wrap; gap: 8px }
 .cbt .hbp { display: inline-flex; align-items: center; gap: 8px }
-.cbt .hbp > .u:first-child { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px 0 4px; background: #0b2331; color: #eaf6ff; font: 600 12.5px/1 var(--font-corpo), sans-serif; transition: background 120ms, box-shadow 120ms }
+.cbt .hbp > .u:first-child { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 13px 0 6px; background: rgba(5, 16, 26, .6); box-shadow: inset 0 0 0 1px #1a3a4b; color: #eaf6ff; font: 600 13px/1 var(--font-corpo), sans-serif; transition: background 120ms, box-shadow 120ms }
 .cbt .hbp > .u:first-child:is(:hover, [aria-pressed="true"]) { background: #05212b; box-shadow: inset 0 0 0 1px #00d4ff }
 .cbt .alv.pcg svg { transition: color 120ms }
 .cbt .alv.pcg .swv { height: auto; padding: 0 }

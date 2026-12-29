@@ -28,7 +28,7 @@ const certo = async <T,>(q: PromiseLike<{ data: T; error: { message: string } | 
 type Casa = [number, number];
 const L = "armas_", M = (slug: string, nome: string, mais: Record<string, unknown> = {}): [string, string, Record<string, unknown>] => [L + slug, nome, mais], TIROS = { municaoAtual: 20 };
 /** O que o Corvo (casa 4, 9) empunha em cada parte e onde está cada um. */
-const MONTAGEM: Record<string, { armas: [string, string, Record<string, unknown>][]; onde?: Record<string, Casa> }> = {
+const MONTAGEM: Record<string, { armas: [string, string, Record<string, unknown>][]; onde?: Record<string, Casa>; /** O que muda no token. */ token?: Record<string, Record<string, unknown>> }> = {
   sintonia: { armas: [M("fl_1_razor_adaga", "FL-1 Razor")], onde: { Sentinela: [5, 9] } },
   flatline: { armas: [M("fl_1_razor_adaga", "FL-1 Razor")], onde: { Sentinela: [5, 9] } },
   tesouras: { armas: [M("fl_1_scizzors_facas_de_combate", "FL-1 Scizzors"), M("fl_1_scizzors_facas_de_combate", "FL-1 Scizzors")], onde: { Sentinela: [5, 9] } },
@@ -38,6 +38,8 @@ const MONTAGEM: Record<string, { armas: [string, string, Record<string, unknown>
   revenant_fica: { armas: [M("rv_4_shiv_faca", "RV-4 Shiv")], onde: { Sentinela: [8, 9], Vigia: [6, 9] } },
   striker: { armas: [M("sk_24_blue_hawk_arco_composto", "SK-24 Blue Hawk", { municaoAtual: 1 })] },
   sidewinder: { armas: [M("sw_9_ghostline_pistola_pesada", "SW-9 Ghostline", TIROS)], onde: { Vigia: [11, 11] } },
+  spiral: { armas: [M("sw_22_spiral_submetralhadora", "SW-22 Spiral", TIROS)], onde: { Vigia: [11, 11], Capanga: [12, 7] } },
+  spiral_dividida: { armas: [M("sw_22_spiral_submetralhadora", "SW-22 Spiral", TIROS)], onde: { Vigia: [11, 9], Capanga: [12, 7] }, token: { Vigia: { direcao: 3, condicoes: ["inconsciente"] } } },
   aftershock: { armas: [M("as_10_overdrive_pistola_pesada", "AS-10 Overdrive", TIROS)], onde: { Sentinela: [16, 9] } },
   wrecker: { armas: [M("as_127_wrecker_rifle_antimaterial", "AS-127 Wrecker", TIROS)], onde: { Corvo: [1, 9], Sentinela: [33, 9] } },
   deadlock: { armas: [M("dl_21_reaper_submetralhadora", "DL-21 Reaper", TIROS)] },
@@ -104,7 +106,7 @@ async function main() {
   const sentinelaId = await ficha("Sentinela", narrador.id, { atributos: { corpo: 1 }, pericias: { reflexos: 1 }, recursos_atuais: { pv: 60 }, inventario: [] });
   const comum = { scene_id: sceneId, campaign_id: campaignId, vertente: "nenhuma", tamanho: "medio", orientacao: 0, visivel: true };
   const ONDE: Record<string, [number, number]> = { Corvo: [4, 9], Sentinela: [10, 9], Vigia: [11, 9], Capanga: [17, 5], ...MONTAGEM[SO]?.onde };
-  const tokens = await certo(admin.from("vtt_tokens").insert(Object.entries(ONDE).map(([nome, [q, r]]) => ({ ...comum, q, r, nome, sigla: nome.slice(0, 2).toUpperCase(), lado: nome === "Corvo" ? "pj" : "pn", character_id: nome === "Corvo" ? corvoId : nome === "Sentinela" ? sentinelaId : null }))).select("id, nome")) as { id: string; nome: string }[];
+  const tokens = await certo(admin.from("vtt_tokens").insert(Object.entries(ONDE).map(([nome, [q, r]]) => ({ ...comum, q, r, nome, sigla: nome.slice(0, 2).toUpperCase(), lado: nome === "Corvo" ? "pj" : "pn", character_id: nome === "Corvo" ? corvoId : nome === "Sentinela" ? sentinelaId : null, direcao: 0, condicoes: [], ...montagem.token?.[nome] }))).select("id, nome")) as { id: string; nome: string }[];
   const id = (nome: string) => tokens.find((x) => x.nome === nome)!.id;
 
   const logs = async (type: string) => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", type).order("created_at")).data ?? []).map((l) => l.payload as Record<string, unknown>);
@@ -153,7 +155,7 @@ async function main() {
 
     const comecar = async () => {
       await n.keyboard.press("l"); await t(n, "combate-comecar").click();
-      await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 25000 });
+      await j.waitForSelector('[data-testid="combate-barra"]', { timeout: 75000 });
       await n.waitForTimeout(600);
     };
     /** A vez vai para alguém, com os PA inteiros e a rodada seguinte. */
@@ -189,20 +191,34 @@ async function main() {
       w.__olho = new MutationObserver(() => { const e = document.querySelector<HTMLElement>(".cbt-etq"); if (e) w.__cenas.push(e.dataset.familia ?? "comum"); }); w.__olho.observe(document.body, { childList: true, subtree: true });
     })));
     const quemTocou = (p: Page) => p.evaluate(() => (window as unknown as { __cenas?: string[] }).__cenas?.[0] ?? null);
-    const atacar = async (x: { alvo?: string; arma?: RegExp; marcar?: string[]; junto?: string[]; rajada?: boolean; /** Mais gente na mesma Rajada. */ repartir?: string[]; /** Danos que o golpe faz. */ quantos?: number; foto?: string; /** A cena que tem que tocar. */ cena?: string } = {}) => {
-      await abrir2(j, x.alvo ?? "Sentinela"); await cartao.locator(".atk", { hasText: x.arma ?? new RegExp(montagem.armas[0][1].replace(/ \(.*/, "").split(" ").pop()!, "i") }).first().click({ position: { x: 24, y: 20 } });
+    const atacar = async (x: { alvo?: string; arma?: RegExp; marcar?: string[]; junto?: string[]; rajada?: boolean; /** Mais gente na mesma Rajada. */ repartir?: string[]; /** Com as Regiões à vista. */ noDano?: () => Promise<void>; /** Com o cartão pronto, antes de atacar. */ noCartao?: () => Promise<void>; /** Trajetória Serpentina: o que se faz no mapa depois de acertar. */ desvia?: () => Promise<void>; mudaDeIdeia?: boolean; /** Danos que o golpe faz. */ quantos?: number; foto?: string; /** A cena que tem que tocar. */ cena?: string } = {}) => {
+      await abrir2(j, x.alvo ?? "Sentinela"); const arma = cartao.locator(".atk", { hasText: x.arma ?? new RegExp(montagem.armas[0][1].replace(/ \(.*/, "").split(" ").pop()!, "i") }).first();
+      // Com a máquina ocupada, a ficha chega depois do mapa: o cartão enche quando ela chega.
+      await arma.waitFor({ timeout: 60000 }); await arma.click({ position: { x: 24, y: 20 } });
       for (const m of x.marcar ?? []) await t(j, `combate-habilidade-${m}`).click();
       for (const nome of x.junto ?? []) await t(j, `combate-junto-${id(nome)}`).click();
       if (x.rajada) { await t(j, "combate-rajada").click(); for (const nome of x.repartir ?? []) await cartao.locator("button", { hasText: nome }).first().click(); }
       if (x.foto) await foto(`${SO}-${x.foto}-cartao-j`, j);
+      await x.noCartao?.();
       await anotar();
       const lido = await texto(), quantosDanos = (await danos()).length;
       await t(j, "combate-ajustar").click(); for (let i = 0; i < 12; i++) await j.getByRole("button", { name: "Aumentar modificador" }).click();
       await rolar(j, "combate-atacar");
+      if (x.desvia) {
+        // Duas quedas de dados antes daqui: sem placa de vídeo, cada uma leva até 30 s.
+        await t(j, "combate-desvio").waitFor({ timeout: 150000 });
+        if (x.foto) { await foto(`${SO}-${x.foto}-desvio-j`, j); await foto(`${SO}-${x.foto}-desvio-n`, n); }
+        // Não desviar tem volta: o mesmo passo abre de novo.
+        if (x.mudaDeIdeia) { await t(j, "desvio-confirmar").click(); await t(j, "troca-mudar-desvio").waitFor({ timeout: 20000 }); await foto(`${SO}-naodesviou-j`, j); await t(j, "troca-mudar-desvio").click(); await t(j, "combate-desvio").waitFor({ timeout: 20000 }); }
+        await x.desvia(); if (x.foto) await foto(`${SO}-${x.foto}-escolhido-j`, j);
+        await t(j, "desvio-confirmar").click();
+      }
       const rola = t(j, "troca-rolar-dano").first(), regiao = t(j, "troca-regiao-tronco").first();
-      if (!(await esperarAte(async () => (await regiao.count()) + (await rola.count()) > 0, 60000))) throw new Error(`${SO}: o ataque não chegou ao dano`);
+      if (!(await esperarAte(async () => (await regiao.count()) + (await rola.count()) > 0, 150000))) throw new Error(`${SO}: o ataque não chegou ao dano`);
       if (await regiao.count()) await regiao.click();
       if (x.foto) await foto(`${SO}-${x.foto}-dano-j`, j);
+      if (x.noDano) await x.noDano();
+      if (x.desvia) registrar("com a defesa feita, o jogador não muda mais o desvio", (await t(j, "troca-mudar-desvio").count()) === 0);
       await rolar(j, "troca-rolar-dano");
       // Quem é atingido em separado tem o próprio dano.
       for (let feitos = 1; feitos < (x.quantos ?? 1); feitos++) {
@@ -259,16 +275,62 @@ async function main() {
     };
     /** Caído: na ficha de quem tem uma; nos outros, no combate. */
     const caido = async (nome: string) => /"(slug|id|nome|tipo)":"ca[ií]do"[^}]*"ativa":true|"ativa":true[^}]*"ca[ií]do"/i.test(JSON.stringify(((await certo(admin.from("characters").select("payload").eq("id", nome === "Corvo" ? corvoId : sentinelaId).single()))!.payload as { condicoes_ativas?: unknown }).condicoes_ativas ?? [])) || /"cond":\{[^}]*"caido":true/.test(JSON.stringify((await trilha())!.participantes.find((x) => x.id === id(nome))));
+    const noMapa = async (nome: string) => { const q = await meio(j, nome); await j.mouse.move(q.x, q.y); await j.waitForTimeout(250); await j.mouse.click(q.x, q.y); await j.waitForTimeout(250); };
     const PARTES: Record<string, () => Promise<void>> = {
       striker: async () => { await vez("Corvo"); await jogar({ nome: "Sobretensão 1d10", marcar: ["sobretensao_1"], pa: 3, cena: "striker" }); },
       async sidewinder() {
         await vez("Corvo");
-        const r = await jogar({ nome: "Ghostline desvia para o Vigia", junto: ["Vigia"], quantos: 2, cena: "serpentina", confere: async () => (await logs("attack_declared")).some((l) => (l.habilidade as { desvioDe?: string } | undefined)?.desvioDe) });
+        const r = await jogar({ nome: "Ghostline desvia para o Vigia", desvia: () => noMapa("Vigia"), mudaDeIdeia: true, quantos: 2, cena: "serpentina", confere: async () => (await logs("attack_declared")).some((l) => (l.habilidade as { desvioDe?: string } | undefined)?.desvioDe) });
         registrar("um dano só no primeiro, metade no segundo", r.danos.length === 2, r.danos.map((d) => [(d.alvo as { nome?: string })?.nome, d.danoBruto, d.dano]));
+      },
+      async spiral() {
+        await vez("Corvo");
+        const botao = async () => (await t(j, "desvio-confirmar").innerText()).trim(), arcos = () => t(j, "desvio-arco").count();
+        const r = await jogar({
+          nome: "Spiral: três disparos, dois destinos", rajada: true, quantos: 3, cena: "serpentina",
+          async desvia() {
+            const antes = await botao();
+            await noMapa("Vigia"); const um = [await botao(), await arcos()];
+            await noMapa("Capanga"); await noMapa("Capanga"); const tres = await arcos(), calmo = await t(j, `desvio-pode-${id("Vigia")}`).count();
+            await noMapa("Capanga"); const volta = await arcos();
+            await noMapa("Capanga");
+            registrar("escolher, desfazer e escolher de novo", /não desviar/i.test(antes) && /^desviar$/i.test(String(um[0])) && um[1] === 1 && tres === 3 && calmo === 0 && volta === 2 && (await arcos()) === 3, { antes, um, tres, calmo, volta });
+          },
+          confere: async () => (await logs("attack_declared")).filter((l) => (l.habilidade as { desvioDe?: string } | undefined)?.desvioDe).length === 2,
+        });
+        registrar("dois na mesma criatura somam num golpe só, com metade do dano", JSON.stringify((await logs("attack_damage_applied")).filter((l) => l.metade === true).map((l) => l.disparos).sort()) === "[1,2]", r.danos.map((d) => [(d.alvoOriginal as { nome?: string })?.nome, d.danoFormula, d.danoBruto, d.dano]));
+      },
+      async spiral_dividida() {
+        await vez("Corvo");
+        const r = await jogar({
+          nome: "Spiral na Rajada dividida", rajada: true, repartir: ["Vigia"], quantos: 3, cena: "serpentina",
+          // Dois disparos acertaram a Sentinela e um, o Vigia: um segue para o Capanga, e os outros dois trocam de alvo.
+          async noCartao() {
+            const chave = (nome: string) => t(j, `combate-cego-${id(nome)}`), marcada = async (nome: string) => ((await chave(nome).count()) ? await chave(nome).getAttribute("aria-pressed") : null);
+            registrar("o outro alvo também fica marcado no mapa", (await t(j, `combate-tambem-${id("Vigia")}`).count()) === 1);
+            const vi = (await j.locator(`.rv-token[data-token-id="${id("Vigia")}"]`).first().boundingBox())!, c = (await cartao.boundingBox())!;
+            registrar("o cartão não cobre quem divide a Rajada", c.x >= vi.x + vi.width - 8, [vi.x + vi.width, c.x]);
+            const antes = [await marcada("Sentinela"), await marcada("Vigia")]; await chave("Sentinela").click(); const sem = await marcada("Sentinela"); await chave("Sentinela").click();
+            registrar("o Ponto cego é de cada um: só quem está de costas", JSON.stringify([antes, sem, await marcada("Sentinela")]) === '[["true",null],"false","true"]', { antes, sem });
+          },
+          async noDano() {
+            const linhas = async (p: Page) => (await faixa(p).locator(".mrw").allInnerTexts()).map((x) => x.replace(/\s+/g, " ")), l = await linhas(j);
+            registrar("a faixa diz de que disparo vem cada metade", /\+ metade do disparo 3/.test(l[0]) && /\+ metade do disparo 2/.test(l[1]) && /metade do disparo 1/.test(l[2]) && !/\+/.test(l[2].replace(/CD.*?\+/, "")), l);
+            await n.getByRole("button", { name: /^Responder por/ }).first().click(); await n.waitForTimeout(400); await foto(`${SO}-responde-n`, n);
+            const vaza = await faixa(n).locator(".mrw").evaluateAll((ls) => ls.flatMap((e) => { const a = e.querySelector(".nmx")!, b = e.querySelector(".sgr"), fim = Math.max(...[...a.querySelectorAll("*")].map((q) => q.getBoundingClientRect().right)); return b && fim > b.getBoundingClientRect().left ? [`${e.textContent} ${fim}`] : []; }));
+            registrar("o nome, a CD e o desvio não encostam nas Regiões", vaza.length === 0, vaza);
+          },
+          async desvia() { for (const nome of ["Capanga", "Vigia"]) await noMapa(nome); const azul = await t(j, "desvio-sai").evaluate((e) => ({ l: e.getBoundingClientRect().left, fim: e.nextElementSibling === null || !e.nextElementSibling.matches(".cbt-alvo.al") })), v = (await j.locator(`.rv-token[data-token-id="${id("Vigia")}"]`).first().boundingBox())!;
+            registrar("quem desvia agora fica azul mesmo tendo recebido um disparo", Math.abs(azul.l - v.x) < 16 && azul.fim, [azul, v.x]); await foto(`${SO}-azul-j`, j); await noMapa("Sentinela"); const n3 = await t(j, "desvio-arco").count(); registrar("um arco por disparo, cada um de quem ele acertou", n3 === 3, n3); },
+          confere: async () => (await logs("attack_damage_applied")).filter((l) => ((l.extras ?? []) as { nome: string }[]).some((q) => q.nome === "Desvio")).length === 2,
+        });
+        const cegos = (await logs("attack_declared")).filter((l) => !(l.habilidade as { desvioDe?: string } | undefined)?.desvioDe).map((l) => [(l.alvoOriginal as { nome: string }).nome, l.pontoCego === true, ((l.ajustesAtaque ?? []) as { nome: string }[]).some((q) => q.nome === "Ponto cego")]);
+        registrar("o +1 do Ponto cego entra só contra quem está de costas", JSON.stringify(cegos.slice(0, 2).sort((p, q) => String(p[0]).localeCompare(String(q[0])))) === '[["Sentinela",true,true],["Vigia",false,false]]', cegos);
+        registrar("em quem já foi atingido o desvio soma no golpe", r.danos.length === 3, r.danos.map((d) => [(d.alvoOriginal as { nome?: string })?.nome, d.danoFormula, d.danoBruto, d.dano, JSON.stringify(d.extras ?? [])]));
       },
       aftershock: async () => { await vez("Corvo"); await jogar({ nome: "Overdrive a 12 m", cena: "aftershock", confere: (r) => /"acelera":true/.test(JSON.stringify(r.golpe)) && /1d12/.test(r.cartao) }); },
       deadlock: async () => { await vez("Corvo"); await jogar({ nome: "Reaper em Rajada", rajada: true, cena: "deadlock" }); },
-      blackbloom: async () => { await vez("Corvo"); const r = await jogar({ nome: "Sprawl em cone", marcar: ["aberto"], quantos: 2, cena: "aberto" }); registrar("um resultado por criatura no cone", r.danos.length === 2, r.danos.map((d) => [(d.alvo as { nome?: string })?.nome, d.dano])); },
+      blackbloom: async () => { await vez("Corvo"); const r = await jogar({ nome: "Sprawl em cone", marcar: ["aberto"], quantos: 2, cena: "aberto" }); registrar("o Ponto cego fica na linha de cada um e sai da conta de baixo", /Sentinela Ponto cego \+1/.test(r.cartao) && !/1d10 .*Ponto cego/.test(r.cartao.replace(/\s+/g, " ")), r.cartao.replace(/\s+/g, " ").slice(-160)); registrar("um resultado por criatura no cone", r.danos.length === 2, r.danos.map((d) => [(d.alvo as { nome?: string })?.nome, d.dano])); },
       concentrado: async () => { await vez("Corvo"); await jogar({ nome: "Sprawl concentrado", cena: "concentrado" }); },
       varredura: async () => { await vez("Corvo"); const r = await jogar({ nome: "Varredura Extensível", marcar: ["varredura"], junto: ["Vigia"], quantos: 2, cena: "varredura", pa: 3 }); registrar("acerta as duas criaturas", r.danos.length === 2, r.danos.length); },
       overreach: async () => { await vez("Corvo"); await jogar({ nome: "Overreach a 2 m", cena: "punho" }); },
@@ -430,6 +492,10 @@ async function main() {
   } catch (e) {
     if (FOTOS) for (const [i, p] of paginas.entries()) await p.screenshot({ path: `${FOTOS}/${SO}-erro-${i ? "j" : "n"}.png` }).catch(() => {});
     if (erros.length) console.error(erros.slice(0, 4).join("\n"));
+    // Onde a troca parou, e a que horas: separa a mesa lenta do ataque que sumiu.
+    const { data: ficou } = await admin.from("table_logs").select("type, created_at, payload").eq("campaign_id", campaignId).like("type", "attack_%").order("created_at");
+    console.error(`parou às ${new Date().toISOString().slice(11, 19)}`);
+    for (const l of ficou ?? []) { const q = l.payload as Record<string, unknown>; console.error(`   ${String(l.created_at).slice(11, 19)} ${l.type} ${(q.alvoOriginal as { nome?: string })?.nome} ${JSON.stringify(Object.fromEntries(["dadosAtaque", "totalAtaque", "totalDefesa", "margem", "acertou", "bloqueou", "naCobertura", "disparos", "grupoIndice", "grupoTamanho", "danosDoDesvio", "encerrado"].filter((k) => q[k] !== undefined && q[k] !== null).map((k) => [k, q[k]])))}`); }
     throw e;
   } finally { await browser.close(); await limpar(); }
 }
