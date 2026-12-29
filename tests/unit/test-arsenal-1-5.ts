@@ -69,6 +69,19 @@ assert.deepEqual(habilidadesDe(de("espectro_pistola")).map((h) => "b" in h && h.
 const comprar = (slug: string) => { const r = purchaseItem({ character: { atributos: {}, carteira: { aretz_informal: 9999, cdi: 0, cdi_craqueada: 0 }, inventario: [] } as never, item: de(slug), quantidade: 1, walletId: "aretz_informal", nowIso: "2026-12-28" }); assert(r.ok); return r.character.inventario!.map((i) => i.quantidade); };
 assert.deepEqual([comprar("fl_1_scizzors_facas_de_combate"), comprar("frenesi_laminas_duplas"), comprar("rv_4_shiv_faca"), comprar("automatica")], [[1, 1], [1, 1], [2], [100]]);
 
+// Toda arma que usa munição vem com ela: fogo e energia cheias; arco e besta com um pacote simples, mesmo quando se compram duas.
+const compraDe = (item: (typeof itens)[number], quantidade: number, inventario: unknown[] = []) => { const r = purchaseItem({ character: { atributos: {}, carteira: { aretz_informal: 99999, cdi: 0, cdi_craqueada: 0 }, inventario } as never, item, quantidade, walletId: "aretz_informal", nowIso: "2026-12-28", catalog: itens }); assert(r.ok); return r.character.inventario!; };
+for (const a of armas) if (a.municaoMax) for (const n of [1, 2]) {
+  const inv = compraDe(a, n), minhas = inv.filter((i) => i.itemSlug === a.slug), pacotes = inv.filter((i) => i.categoria === "municao").map((i) => [i.itemNome, i.quantidade]);
+  assert.deepEqual(minhas.map((i) => i.quantidade), Array(n).fill(1), a.nome);
+  const disparo = a.municaoCompativelSlug === "flecha_simples" ? ["Flecha simples", 10 * n] : a.municaoCompativelSlug === "virotes" ? ["Virotes", 5 * n] : null;
+  assert.deepEqual([minhas.every((i) => (i.municaoAtual ?? 0) === (disparo ? 0 : a.municaoMax)), pacotes], [true, disparo ? [disparo] : []], a.nome);
+}
+// O pacote soma à pilha que já está na mochila, e a arma que a pessoa já tinha fica como estava.
+const arco = de("arco_curto"), pistola = de("pistola_pesada"), vazia = { ...compraDe(pistola, 1)[0], municaoAtual: 0 };
+assert.deepEqual(compraDe(arco, 1, compraDe(arco, 1)).filter((i) => i.categoria === "municao").map((i) => i.quantidade), [20]);
+assert.deepEqual(compraDe(pistola, 1, [vazia]).map((i) => i.municaoAtual), [0, pistola.municaoMax]);
+
 // Quem já tinha a arma a vê com o nome novo; nome dado pelo jogador fica.
 const nome = (slug: string, itemNome: string) => itemDisplayName({ itemSlug: `armas_${slug}`, itemNome }, de(slug));
 assert.deepEqual([nome("arco_curto", "Arco curto"), nome("as_762_redshift_rifle_de_assalto", "AS-762 Redshift (Rifle de assalto)"), nome("arco_curto", "Vento Frio"), nome("escopeta_curta", "Escopeta curta"), nome("escopeta_curta", "Escopeta Curta (da Mara)")], ["Arco Recurvo", "AS-762 Redshift (Fuzil de Assalto)", "Vento Frio", "Escopeta Curta", "Escopeta Curta (da Mara)"]);

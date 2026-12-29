@@ -1145,10 +1145,8 @@ export function purchaseItem(params: {
   precoUnitario?: number;
   nowIso: string;
   /**
-   * Catálogo completo (opcional) — usado só para achar o nome exibível
-   * real da munição de fábrica (`inclui_na_compra` de arma de fogo/besta)
-   * quando o excedente cria uma instância nova de estoque. Sem isso,
-   * cai num fallback humanizado do slug (ex.: "mun_pistola" → "Mun pistola").
+   * Catálogo completo (opcional) — de onde sai o pacote de munição simples
+   * que acompanha arcos e bestas. Sem ele, a arma vem sem o pacote.
    */
   catalog?: ItemContent[];
   /** Mercador › Caderneta de Dívida (checkpoint talentos, Fase 12) — permite concluir a compra mesmo com saldo insuficiente; a carteira cai a 0 e o restante vira `saldoDevido` no resultado (o CHAMADOR persiste a dívida — esta função só resolve a compra em si). */
@@ -1232,8 +1230,7 @@ export function purchaseItem(params: {
 
   // Munição: derivar modo antes de criar instância.
   const modoMunicao = deriveModoMunicao(item.subtipo, item.municaoMax, item.municaoCompativelSlug);
-  const isArco = modoMunicao === "aljava";
-  const isCarregador = modoMunicao === "carregador" || modoMunicao === "virote";
+  const vemComPacote = modoMunicao === "aljava" || modoMunicao === "virote";
   const isMunicao = item.categoria === "municao";
 
   // Munição: unificar com stack existente do mesmo tipo em vez de criar
@@ -1261,83 +1258,34 @@ export function purchaseItem(params: {
         // — nunca inventado quando o campo está ausente (fica undefined).
         mitAtual: item.mitMax ?? undefined,
         pdAtual: item.pdMax ?? undefined,
-        // Munição atual (checkpoint v0.61): arma de fogo/besta nasce DESCARREGADA
-        // (0) por padrão — comprar a arma não cria munição do nada. Só carrega
-        // de fábrica se o modelo declarar `inclui_na_compra` (ver bloco abaixo,
-        // que também lida com o excedente indo para o estoque). Arcos usam Aljava.
-        municaoAtual: isCarregador && item.municaoMax != null ? 0 : undefined,
+        // Arma de fogo e de energia vem cheia. Arco e besta vêm descarregados,
+        // com um pacote de munição simples na mochila (abaixo).
+        municaoAtual: modoMunicao === "carregador" ? item.municaoMax ?? undefined : modoMunicao === "virote" ? 0 : undefined,
       };
 
-  // Suportes são adquiridos à parte. Um pacote explicitamente incluído vai para o estoque.
-  let nextCharacterBase: Character = {
-    ...character,
-    carteira: { ...carteira, [walletId]: walletAfter },
-    inventario: existingStack
-      ? (character.inventario ?? []).map((i) => (i.id === existingStack.id ? instance : i))
-      : [...(character.inventario ?? []), instance],
-  };
+  // Cada arma tem a sua munição: comprar duas cria duas, não uma pilha.
+  const armas = modoMunicao && quantidade > 1
+    ? Array.from({ length: quantidade }, (_, i) => ({ ...instance, id: i ? crypto.randomUUID() : instance.id, quantidade: 1, precoPago: precoUnitario }))
+    : [instance];
+  let inventario = existingStack
+    ? (character.inventario ?? []).map((i) => (i.id === existingStack.id ? instance : i))
+    : [...(character.inventario ?? []), ...armas];
 
-  if (isArco) {
-    const kit = parseKitQuantidade(item.inclui_na_compra);
-    const ammo = params.catalog?.find(m => m.categoria === "municao" && m.ammoFamilia === item.municaoCompativelSlug);
-    if (kit && ammo) nextCharacterBase = {...nextCharacterBase,inventario:[...(nextCharacterBase.inventario ?? []),{id:crypto.randomUUID(),itemSlug:ammo.slug,itemNome:ammo.nome,categoria:"municao",quantidade:kit,estado:"mochila",adquiridoEm:nowIso}]};
+  // Aljava e Cartucheira são compradas à parte; o pacote vai para a mochila.
+  const pacote = vemComPacote
+    ? params.catalog?.find((m) => m.categoria === "municao" && m.disponivelCatalogo !== false && m.ammoFamilia === item.municaoCompativelSlug)
+    : undefined;
+  const unidades = (parseKitQuantidade(item.inclui_na_compra) ?? pacote?.ammoKitQuantidade ?? 0) * quantidade;
+  if (pacote && unidades > 0) {
+    const pilha = inventario.find((i) => i.itemSlug === pacote.slug && i.categoria === "municao" && i.estado === "mochila");
+    inventario = pilha
+      ? inventario.map((i) => (i.id === pilha.id ? { ...i, quantidade: i.quantidade + unidades } : i))
+      : [...inventario, { id: crypto.randomUUID(), itemSlug: pacote.slug, itemNome: pacote.nome, categoria: "municao", subtipo: pacote.subtipo, quantidade: unidades,
+          estado: "mochila", adquiridoEm: nowIso, precoPago: 0, propriedadesTecnicas: [], estadosTecnicos: [] }];
   }
 
-  // Arma de fogo/besta (checkpoint v0.61): só carrega de fábrica se o
-  // modelo declarar `inclui_na_compra` (ex.: besta_leve → "6 virotes").
-  // A munição inicial vai PRIMEIRO para a própria arma (até municaoMax);
-  // o excedente vira estoque comum — nunca cria munição além do declarado.
-  if (isCarregador && !existingStack) {
-    const kitInicial = parseKitQuantidade(item.inclui_na_compra);
-    const municaoSlug = item.municaoCompativelSlug;
-    if (kitInicial && kitInicial > 0 && municaoSlug) {
-      const municaoMax = item.municaoMax ?? 0;
-      const carregada = Math.min(kitInicial, municaoMax);
-      const excedente = kitInicial - carregada;
-
-      nextCharacterBase = {
-        ...nextCharacterBase,
-        inventario: (nextCharacterBase.inventario ?? []).map((i) =>
-          i.id === instance.id ? { ...i, municaoAtual: carregada } : i,
-        ),
-      };
-
-      if (excedente > 0) {
-        const municaoNome =
-          params.catalog?.find((i) => i.slug === municaoSlug)?.nome ??
-          municaoSlug.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-        const existingAmmo = nextCharacterBase.inventario!.find((i) => i.itemSlug === municaoSlug && i.categoria === "municao");
-        if (existingAmmo) {
-          nextCharacterBase = {
-            ...nextCharacterBase,
-            inventario: nextCharacterBase.inventario!.map((i) =>
-              i.id === existingAmmo.id ? { ...i, quantidade: i.quantidade + excedente } : i,
-            ),
-          };
-        } else {
-          const ammoInst: InventoryItemInstance = {
-            id: crypto.randomUUID(),
-            itemSlug: municaoSlug,
-            itemNome: municaoNome,
-            categoria: "municao",
-            subtipo: "municao",
-            quantidade: excedente,
-            estado: "mochila",
-            adquiridoEm: nowIso,
-            precoPago: 0,
-            propriedadesTecnicas: [],
-            estadosTecnicos: [],
-          };
-          nextCharacterBase = {
-            ...nextCharacterBase,
-            inventario: [...nextCharacterBase.inventario!, ammoInst],
-          };
-        }
-      }
-    }
-  }
-
-  return { character: nextCharacterBase, ok: true, totalCost, walletBefore: saldoAtual, walletAfter, instance, valorPago, saldoDevido };
+  const nextCharacterBase: Character = { ...character, carteira: { ...carteira, [walletId]: walletAfter }, inventario };
+  return { character: nextCharacterBase, ok: true, totalCost, walletBefore: saldoAtual, walletAfter, instance: armas[0], valorPago, saldoDevido };
 }
 
 // ---------------------------------------------------------------------

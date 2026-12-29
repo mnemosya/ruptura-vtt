@@ -64,11 +64,11 @@ export function guardarNaMochila(params: {
 
   const item = catalogo.get(itemSlug);
   if (!item || !podeSerHandout(item)) return { ok: false, erro: "Esse item não está mais no Mercado." };
-  // A compra monta a instância certa (Aljava, mochila, munição na arma…);
-  // daqui só se aproveita ela. Carteira e brindes da compra ficam de fora.
+  // A compra monta a instância certa (Aljava, mochila…); daqui só se
+  // aproveita ela. Carteira e munição que vêm com a compra ficam de fora.
   const compra = purchaseItem({ character, item, quantidade: 1, walletId: "aretz_informal", precoUnitario: 0, nowIso, catalog: [...catalogo.values()] });
   if (!compra.ok || !compra.instance) return { ok: false, erro: compra.reason ?? "Não foi possível guardar o item." };
-  const instancia: InventoryItemInstance = { ...compra.instance, itemNome: titulo || item.nome, precoPago: 0, origemHandout: entryId };
+  const instancia: InventoryItemInstance = { ...compra.instance, itemNome: titulo || item.nome, precoPago: 0, origemHandout: entryId, ...(compra.instance.municaoAtual != null ? { municaoAtual: 0 } : {}) };
   return { ok: true, instancia, character: { ...character, inventario: [...(character.inventario ?? []), instancia] } };
 }
 
