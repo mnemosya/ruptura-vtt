@@ -7,7 +7,8 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Backpack, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { MochilaIcon } from "@/features/ficha/console/tabs";
 import { guardarItemDoHandout, itemDoHandoutNaMesa, type ItemDoHandoutNaMesa } from "@/lib/campaign/handoutItemActions";
 
 export function GuardarItem({ campaignId, entryId }: { campaignId: string; entryId: string }) {
@@ -44,7 +45,7 @@ export function GuardarItem({ campaignId, entryId }: { campaignId: string; entry
       ) : estado.personagens.map((p) => (
         <div key={p.id} className="gi-linha">
           <button type="button" className="u prim ch6" disabled={ocupado} data-testid="handout-item-guardar-botao" onClick={() => void agir(p.id, false)}>
-            <Backpack size={14} strokeWidth={2} aria-hidden="true" />{varios ? `Guardar na mochila de ${p.nome}` : "Guardar na mochila"}
+            <MochilaIcon size={18} aria-hidden="true" />{varios ? `Guardar na mochila de ${p.nome}` : "Guardar na mochila"}
           </button>
         </div>
       ))}
