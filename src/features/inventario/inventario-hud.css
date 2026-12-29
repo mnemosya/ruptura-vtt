@@ -349,6 +349,21 @@ button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
 .ih-modal-acoes-item[data-confirmando], .ih-modal-acoes-item[data-confirmando] svg { color: #ff5f74; }
 .ih-modal-acoes-sep { display: block; height: 1px; margin: 4px 8px; background: #16303f; }
 @media (prefers-reduced-motion: reduce) { .ih-modal-acoes-menu { animation: none; } }
+
+/* Editar preço, dentro do menu do item (botão direito e "⋯"). O menu vive
+   fora do `.ih`, então as cores são as do próprio menu. */
+.ih-preco { display: grid; gap: 6px; padding: 8px; }
+.ih-preco-rotulo { font: 500 10px var(--font-mono), monospace; letter-spacing: 1.3px; text-transform: uppercase; color: #7f95b3; }
+.ih-preco-linha { display: flex; gap: 6px; }
+.ih-preco-campo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; box-sizing: border-box; background: #06121c; border: 1px solid #1a3646; color: #ff8a1f; font: 700 14px var(--font-chakra), sans-serif; transition: border-color .2s; }
+.ih-preco-campo:focus-within { border-color: #00d4ff; }
+.ih-preco-campo input { flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: #e6f6ff; font: inherit; font-variant-numeric: tabular-nums; }
+.ih-preco-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; box-sizing: border-box; border: 1px solid #1a3646; background: transparent; color: #9fb2c8; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.ih-preco-btn svg { width: 15px; height: 15px; stroke-width: 2; }
+.ih-preco-btn:hover, .ih-preco-btn:focus-visible { border-color: #00d4ff; color: #00d4ff; outline: none; }
+.ih-preco-btn[data-principal] { background: #00d4ff; border-color: #00d4ff; color: #06121c; }
+.ih-preco-btn[data-principal]:hover, .ih-preco-btn[data-principal]:focus-visible { background: #45e0ff; color: #06121c; }
+.ih-preco-btn:disabled { opacity: .4; cursor: default; }
 /* Retos como o "Usar": a regra global do chassi dá raio/chanfro a botões de
    ícone — aqui não. E o valor só tem fio em cima e embaixo; os lados são
    os fios do − e do +, senão a borda dobrava. */

@@ -1,5 +1,5 @@
 "use client";
-import { getItemMitBase, regioesComMitPropria, workshopDefenseBonus } from "@/lib/character/inventory";
+import { getItemMitBase, precoDaInstancia, regioesComMitPropria, workshopDefenseBonus } from "@/lib/character/inventory";
 import { itemDescription } from "@/lib/character/itemDescription";
 import { itemDisplayName } from "@/lib/character/itemDisplayName";
 import { itemPropertyPresentation } from "@/lib/character/itemPropertyPresentation";
@@ -57,7 +57,8 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance, encaixe?: B
   if (inst.aljava) linhas.push({rotulo:"Munição armazenada",valor:`${inst.aljava.stacks.reduce((n,s)=>n+s.quantidade*(s.pesoCapacidade??1),0)}/${inst.aljava.capacidade}`});
   if (ocultavel) linhas.push({ rotulo: "Ocultável", valor: ocultavel });
   // Valor do item (o mesmo "Ⱥ 1.500" da coluna Valor da lista do Inventário).
-  if (modelo?.preco) linhas.push({ rotulo: "Valor", valor: `Ⱥ ${modelo.preco.toLocaleString("pt-BR")}` });
+  const preco = precoDaInstancia(inst, modelo);
+  if (preco || inst.precoProprio != null) linhas.push({ rotulo: "Valor", valor: `Ⱥ ${(preco ?? 0).toLocaleString("pt-BR")}` });
   const propriedades = api.propriedadesDoItem(inst.id).filter(t => !/ocult/i.test(`${t.slug} ${t.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "")}`)).map(t => itemPropertyPresentation(t, modelo));
   const descricao = itemDescription(modelo, [...linhas.map(l => l.rotulo), ...(dano ? ["Dano"] : []),
     ...(propriedades.length ? ["Propriedades"] : []), ...(modelo?.mitMax != null ? ["MIT", "Proteção"] : []),

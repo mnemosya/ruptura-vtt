@@ -32,6 +32,7 @@ import { espacosDaInstancia, espacosDoItem } from "@/lib/character/carga";
 import { ocupacao } from "@/lib/character/supportLoadout";
 import { somaCorpoNoDano, somarCorpoNoDano } from "@/lib/character/attackWeapon";
 import type { InventoryItemInstance, ItemContent, ItemLoadoutState } from "@/lib/character";
+import { precoDaInstancia } from "@/lib/character/inventory";
 import { TextoComRegras } from "../TextoComRegras";
 import { itemCabeNoSlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
@@ -254,7 +255,9 @@ export function itemDoHud(api: ConsoleApi, instancia: InventoryItemInstance): It
     tipo: modelo ? grupoESubDoModelo(modelo).tipo ?? null : null,
     espacosPorItem: objeto ? 0 : espacosDoItem(modelo),
     ocupa: espacosDaInstancia(instancia, modelo),
-    preco: modelo?.preco ?? null,
+    preco: precoDaInstancia(instancia, modelo),
+    precoDoLivro: modelo?.preco ?? null,
+    precoEditado: instancia.precoProprio != null,
     descricao: descricao ? <TextoComRegras texto={descricao} glossario={api.glossario} /> : null,
     destaque: dano ? { rotulo: "Dano", valor: dano.dado, sufixo: dano.tipo } : null,
     pa: modelo?.custoPaUso ?? null,
@@ -569,6 +572,7 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
               if (d?.slot) api.equiparNoSlot(id, d.slot);
               else if (d?.estado) api.moverItemPara(id, d.estado);
             }}
+            onDefinirPreco={api.somenteLeitura ? undefined : api.definirPrecoDoItem}
             onDescartar={(id) => api.descartarItem(id)}
             onGerenciarSuporte={api.somenteLeitura ? undefined : onGerenciarSuporte}
             // O modal de item é o MESMO da aba Equipamentos.

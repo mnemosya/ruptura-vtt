@@ -881,6 +881,8 @@ export interface Character {
     encaixeEscolhido?: import("./inventory").EncaixeEscolhido;
     adquiridoEm: string;
     precoPago?: number;
+    /** Preço por unidade editado na ficha — ver `precoDaInstancia`. */
+    precoProprio?: number;
     /**
      * Runas instaladas nesta instância de item (checkpoint v0.56) —
      * referência ao MODELO publicado (content_type="rune") por slug,

@@ -232,6 +232,8 @@ export interface ConsoleApi {
   usarItem: (instanceId: string) => void;
   /** Ajusta a quantidade da pilha. Nunca abaixo de 1 — para zerar, `descartarItem`. */
   ajustarQuantidade: (instanceId: string, delta: number) => void;
+  /** Preço por unidade desta instância; `null` volta ao preço do modelo. */
+  definirPrecoDoItem?: (instanceId: string, preco: number | null) => void;
   /** Remove a instância inteira do inventário. */
   descartarItem: (instanceId: string) => void;
   /** Espaços ocupados e capacidade — a regra vive em `lib/character/carga.ts`. */

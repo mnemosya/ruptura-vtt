@@ -428,6 +428,8 @@ export interface InventoryItemInstance {
   encaixeEscolhido?: EncaixeEscolhido;
   adquiridoEm: string;
   precoPago?: number;
+  /** Preço por unidade editado na ficha; vale no lugar do preço do modelo. Ausente = o do modelo. */
+  precoProprio?: number;
   /** Runas instaladas nesta instância (checkpoint v0.56) — ausente = nenhuma ainda. */
   runasInstaladas?: InstalledRune[];
   /** Camada textual/rastreável da instância; nunca gera ActiveEffect por si só. */
@@ -1014,7 +1016,7 @@ export function juntarPilhasNaMochila(next: Character, antes: Character): Charac
   const simples = (i: InventoryItemInstance) => i.estado === "mochila" && !i.aljava && i.cargasAtual == null;
   let lista = next.inventario ?? [];
   for (const voltou of lista.filter(i => simples(i) && !estavaNaMochila.has(i.id))) {
-    const pilha = lista.find(i => i.id !== voltou.id && simples(i) && i.itemSlug === voltou.itemSlug);
+    const pilha = lista.find(i => i.id !== voltou.id && simples(i) && i.itemSlug === voltou.itemSlug && i.precoProprio === voltou.precoProprio);
     if (!pilha) continue;
     lista = lista.filter(i => i.id !== voltou.id).map(i => i.id === pilha.id ? { ...i, quantidade: i.quantidade + voltou.quantidade } : i);
   }
@@ -1042,6 +1044,22 @@ export function adjustItemQuantity(character: Character, instanceId: string, del
   const next = atual.map((item) =>
     item.id === instanceId ? { ...item, quantidade: Math.max(1, item.quantidade + delta) } : item,
   );
+  return { ...character, inventario: next };
+}
+
+/** Preço por unidade: o editado na ficha ou, sem ele, o do modelo. `null` = sem preço. */
+export function precoDaInstancia(instance: Pick<InventoryItemInstance, "precoProprio">, item: Pick<ItemContent, "preco"> | undefined): number | null {
+  return instance.precoProprio ?? item?.preco ?? null;
+}
+
+/** Grava o preço por unidade de UMA instância; `null` volta ao preço do modelo. */
+export function setItemPreco(character: Character, instanceId: string, preco: number | null): Character {
+  if (preco != null && !Number.isFinite(preco)) return character;
+  const next = (character.inventario ?? []).map((item) => {
+    if (item.id !== instanceId) return item;
+    const { precoProprio: _anterior, ...resto } = item;
+    return preco == null ? resto : { ...resto, precoProprio: Math.max(0, Math.round(preco)) };
+  });
   return { ...character, inventario: next };
 }
 
@@ -2082,6 +2100,7 @@ export function splitInventoryInstance(
     estado: instance.estado,
     adquiridoEm: nowIso,
     precoPago: instance.precoPago,
+    ...(instance.precoProprio != null ? { precoProprio: instance.precoProprio } : {}),
   };
   const sourceRemainder: InventoryItemInstance = { ...instance, quantidade: instance.quantidade - qty };
   return { ok: true, movedInstance, sourceRemainder };

@@ -55,6 +55,7 @@
     "test:realtime-publication": "tsx tests/integration/test-realtime-publication.ts",
     "test:attack-resolution": "tsx tests/unit/test-attack-resolution.ts",
     "test:inventory": "tsx tests/unit/test-inventory.ts",
+    "test:item-preco": "tsx tests/unit/test-item-preco.ts",
     "test:inventario-console": "tsx tests/unit/test-inventario-console.ts",
     "test:spells": "tsx tests/unit/test-spells.ts",
     "test:escolhas-magia": "tsx tests/unit/test-escolhas-magia.ts",

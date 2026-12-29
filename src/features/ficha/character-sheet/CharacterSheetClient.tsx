@@ -91,6 +91,7 @@ import {
   deriveActiveEffectsFromItemTemporaryEffects,
   removeItemFromInventory,
   adjustItemQuantity,
+  setItemPreco,
   deriveItemProperties,
   removeQuantityFromInventory,
   useItemOnCharacter,
@@ -4537,6 +4538,11 @@ export default function CharacterSheetClient({
     },
     ajustarQuantidade: (instanceId, delta) => {
       const next = adjustItemQuantity(characterRef.current, instanceId, delta);
+      characterRef.current = next;
+      setCharacter(next);
+    },
+    definirPrecoDoItem: (instanceId, preco) => {
+      const next = setItemPreco(characterRef.current, instanceId, preco);
       characterRef.current = next;
       setCharacter(next);
     },
