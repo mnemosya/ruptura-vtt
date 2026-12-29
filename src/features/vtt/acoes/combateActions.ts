@@ -13,50 +13,27 @@
  * Console, chat) é `sincronizarCombateAction`.
  */
 
+import { comCorpos, largarTudo, noCombate } from "../combate/fora";
 import "server-only";
-import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { renovarRecursosDaRodadaVtt } from "@/lib/table/renovarRodadaVtt";
 import { carregarTrilha, expirarMarcasDaCena, iniciarTrilha, type TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import {
-  DEFESAS_PREFERIDAS, type ChavesDoCombate, alvoDoComando, aplicarComando, comecarCombate, ehDeEfeito, ehDoNarrador, participanteNovo, receberDaFicha,
-  type ComandoCombate, type QuemEntra,
+  DEFESAS_PREFERIDAS, type ChavesDoCombate, alvoDoComando, aplicarComando, comecarCombate, ehDeEfeito, ehDoNarrador, participanteNovo, receberDaFicha, valeSemCombate,
+  type ComandoCombate,
   doRedline,
 } from "../combate/modelo";
 import type { EstadoTrilha, Lado } from "../combate/modelo";
 import { efeitoDeJson, marcadorDeJson } from "../combate/efeitos";
 import { magiaDoCombate } from "../combate/magias";
-import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken, estadoDeJson, maquinaDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
+import { estadoDeJson, maquinaDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
 import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { trazerDaFicha } from "./corpoServidor";
 import { levarPrazos } from "./criticoServidor";
-import { cenaEhDaCampanha, espelharNasFichas, gravar, papel, recursosDaFicha, registrar, regras, tokensDaCena, type LinhaToken } from "./combateServidor";
+import { cenaEhDaCampanha, espelharNasFichas, gravar, conferirFora, gravarNaCena, guardarFora, linhasFora, papel, quemEntra, registrar, tokensDaCena, valendoFora, trilhaOuLivre, type LinhaFora } from "./combateServidor";
 
 type Resultado = { ok: true; dados: TrilhaPersistida | null } | { ok: false; erro: string };
 const falha = (erro: string): Resultado => ({ ok: false, erro });
-
-async function quemEntra(tokens: readonly LinhaToken[]): Promise<QuemEntra[]> {
-  const ids = [...new Set(tokens.map((t) => t.character_id).filter((id): id is string => !!id))];
-  const fichas = new Map<string, unknown>();
-  if (ids.length > 0) {
-    const client = await getScopedTableClient();
-    const { data } = await client.from("characters").select("id, payload").in("id", ids);
-    for (const f of (data as { id: string; payload: unknown }[] | null) ?? []) fichas.set(f.id, f.payload);
-  }
-  const r = ids.length > 0 ? await regras() : null;
-  return tokens.map((t) => {
-    const base: QuemEntra = {
-      id: t.id, nome: t.nome, lado: t.lado,
-      incapaz: t.condicoes?.includes("inconsciente") ? { motivo: "Inconsciente" } : null, estado: espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 1, false).estado,
-    };
-    const payload = t.character_id ? fichas.get(t.character_id) : undefined;
-    if (!payload) return base;
-    try {
-      const x = recursosDaFicha(payload, r), f = x.trilha, estado = espelhar(ESTADO_LIMPO, espelhoDaFicha(x.character, x.derived.pe_max), t.lado === "pj", 1, false).estado;
-      return { ...base, estado, incapaz: estado.queda || estado.cond.inconsciente ? { motivo: "Inconsciente" } : base.incapaz, paTotal: f.paTotal, paGasto: f.paGasto, reacoesTotal: f.reacoesTotal, desloc: f.desloc };
-    } catch { return base; }
-  });
-}
 
 /** Quanto este efeito tira do começo da rodada. */
 const paQueFalta = (magia: string): number => (magia === "cognitiva_ruido_mental" ? 1 : magiaDoCombate(magia)?.perdePa ?? 0);
@@ -92,11 +69,14 @@ export async function comecarCombateAction(params: {
     // A ordem é a que o narrador vê na janela; ela não muda durante o combate.
     const ordem = new Map(params.tokenIds.map((id, i) => [id, i]));
     tokens.sort((a, b) => ordem.get(a.id)! - ordem.get(b.id)!);
-    const estado = comecarCombate((await quemEntra(tokens)).map((q) => ({ ...q, paGasto: 0 })), params.surpreende, {
+    // O que já estava valendo entra no combate e passa a contar rodadas.
+    const [quem, { efeitos, corpos }] = await Promise.all([quemEntra(tokens), valendoFora(params.sceneId)]);
+    const estado: EstadoTrilha = comCorpos({ ...comecarCombate(quem.map((q) => ({ ...q, paGasto: 0 })), params.surpreende, {
       defesaAutomatica: params.chaves?.defesaAutomatica !== false, liberacaoAutomatica: params.chaves?.liberacaoAutomatica !== false,
-    });
+    }), efeitos }, noCombate(corpos));
     const r = await iniciarTrilha({ sceneId: params.sceneId, estado: trilhaParaJson(estado) });
     if (!r.ok) return falha(r.erro ?? "Falha ao começar o combate.");
+    await guardarFora(params.sceneId, efeitos, [], largarTudo(corpos));
     await registrar(params.campaignId, null, estado);
     const renovada = await virarRodadaNasFichas(params.campaignId, params.sceneId, estado).catch(() => null);
     return { ok: true, dados: renovada ?? r.trilha ?? null };
@@ -160,6 +140,15 @@ function comandoValido(c: unknown): ComandoCombate | null {
   }
 }
 
+/** As magias que duram e foram lançadas sem combate. */
+export async function linhasForaAction(p: { campaignId: string; sceneId: string }): Promise<LinhaFora[]> {
+  return (await papel(p.campaignId)) && (await cenaEhDaCampanha(p.campaignId, p.sceneId)) ? linhasFora(p.sceneId) : [];
+}
+
+export async function conferirForaAction(p: { campaignId: string; sceneId: string }): Promise<void> {
+  if ((await papel(p.campaignId)) === "narrator" && (await cenaEhDaCampanha(p.campaignId, p.sceneId))) await conferirFora(p.sceneId);
+}
+
 export async function aplicarNoCombateAction(params: {
   campaignId: string; sceneId: string; comando: ComandoCombate;
 }): Promise<Resultado> {
@@ -174,14 +163,15 @@ export async function aplicarNoCombateAction(params: {
       const meus = await fetchControlledCharacterIdsStrict(params.campaignId);
       let ids = [alvoDoComando(comando)].filter((x): x is string => !!x);
       if (ehDeEfeito(comando)) {
-        const e = comando.t === "porEfeito" ? comando.efeito : trilhaDeJson((await carregarTrilha(params.sceneId))?.estado)?.efeitos.find((x) => x.id === comando.efeitoId);
+        const e = comando.t === "porEfeito" ? comando.efeito : (await trilhaOuLivre(params.sceneId, [])).efeitos.find((x) => x.id === comando.efeitoId);
         ids = e ? [e.de, ...(e.em ? [e.em] : [])] : [];
       }
       const tokens = ids.length ? await tokensDaCena(params.sceneId, ids) : [];
       if (!tokens.some((t) => t.character_id && meus.includes(t.character_id))) return falha("Você só pode agir pelos personagens que controla.");
     }
-    const r = await gravar(params.sceneId, (e) => aplicarComando(e, comando));
+    const mudar = (e: EstadoTrilha) => aplicarComando(e, comando), r = await (ehDeEfeito(comando) ? gravarNaCena(params.sceneId, [], mudar) : valeSemCombate(comando) ? gravarNaCena(params.sceneId, [alvoDoComando(comando)!], mudar) : gravar(params.sceneId, mudar));
     if (!r.ok) return falha(r.erro);
+    if (!r.trilha) return { ok: true, dados: null };
     if (r.depois === r.antes) return { ok: true, dados: r.trilha };
     await registrar(params.campaignId, r.antes, r.depois);
     if (comando.t === "rodada") {

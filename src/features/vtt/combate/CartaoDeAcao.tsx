@@ -5,7 +5,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowBigRightDash, ChevronLeft, ChevronRight, ArrowLeftRight, ArrowUpFromDot, ArrowUpFromLine, Dices, Droplet, EyeOff, Flame, Footprints, Hand,
-  RefreshCcw, ShieldHalf, Spline, Timer, Undo2, Unlink, X, type LucideIcon,
+  CircleUserRound, RefreshCcw, ShieldHalf, Spline, Timer, Undo2, Unlink, X, type LucideIcon,
   BrickWall, Magnet, Sparkles,
 } from "lucide-react";
 import { formatarMetros } from "../dominio/paredes";
@@ -145,7 +145,7 @@ export function Moldura({ ancora, folga, livrar, tipo, titulo, sub, abaixo, aEsq
     const caixa = el.current;
     // `preventScroll`: o menu já está posicionado dentro da tela.
     caixa?.querySelector<HTMLElement>(".atk, .lg:not([disabled]), .tile:not([disabled])")?.focus({ preventScroll: true });
-    const fora = (e: PointerEvent) => { if (!caixa?.contains(e.target as Node)) deFora.current(e.button === 2); };
+    const fora = (e: PointerEvent) => { if (!caixa?.contains(e.target as Node) && !(e.target as Element).closest?.("[data-junto-do-cartao]")) deFora.current(e.button === 2); };
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (lerAgora.current?.lida) lerAgora.current.fechar(); else fechar.current(); return; }
       const passo = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
@@ -188,7 +188,7 @@ export function Linha({ icone, nome, sub, pa, mana, falta, reacao, tipo = "", de
 const lucide = (Icone: LucideIcon) => <Icone size={18} strokeWidth={1.7} aria-hidden="true" />;
 
 /** O que cada cartão sabe sobre o PA de quem age. Na trégua ninguém gasta. */
-export interface Bolso { saldo: number; livre: boolean }
+export interface Bolso { saldo: number; livre: boolean; /** Sem combate: o custo em PA nem aparece. */ fora?: boolean }
 export { conta };
 
 function Levantar({ bolso, acoes }: { bolso: Bolso; acoes: AcoesDoCartao }) {
@@ -313,16 +313,61 @@ function PrepararTurno({ ancora, folga, p, bolso, acoes, onVoltar }: { ancora: {
 }
 
 /** As magias de quem age, com as linhas da lista dos três pontos. Sem PA que chegue, o custo fica vermelho e a magia continua valendo. */
-function TelaDeMagias({ ancora, folga, p, magias, alturaDeAntes, bolso, acoes, onVoltar }: { ancora: { x: number; y: number }; folga: number; p: Participante; magias: readonly Opcao[]; alturaDeAntes: number; bolso: Bolso; acoes: AcoesDoCartao; onVoltar: () => void }) {
+export function TelaDeMagias({ ancora, folga, p, magias, alturaDeAntes, bolso, acoes, onVoltar }: { ancora: { x: number; y: number }; folga: number; p: Participante; magias: readonly Opcao[]; alturaDeAntes?: number; bolso: Bolso; acoes: AcoesDoCartao; /** Aberta direto pelo anel, não há para onde voltar. */ onVoltar?: () => void }) {
   const ler = useLerNoCartao(acoes);
   return (
     <Moldura ancora={ancora} folga={folga} abaixo tipo="pgm" titulo="Magias" alturaDeAntes={alturaDeAntes} ler={ler} onVoltar={onVoltar} onFechar={acoes.onFechar}>
       <div className="ats">
+        {!magias.length && <span className="mh">Nenhuma magia aprendida</span>}
         {magias.map((o) => {
-          const m = o.magia!, avanco = m.uso === "movimento" && m.slug !== EMBALO && acoes.efeitos.some((e) => e.magia === m.slug);
+          // As que o combate ainda não conduz abrem pela ficha.
+          const m = o.magia;
+          if (!m) return <LinhaDaOpcao key={o.chave} o={o} lendo={ler.lendo(o)} custo={{ ...conta(bolso, o.pa), mana: o.mana }} onContextMenu={ler.abrir(o)} onClick={() => acoes.onUsar(o)} />;
+          const avanco = m.uso === "movimento" && m.slug !== EMBALO && acoes.efeitos.some((e) => e.magia === m.slug);
           return <LinhaDaOpcao key={o.chave} o={o} lendo={ler.lendo(o)} custo={{ ...conta(bolso, pagaReacao(m) ? null : avanco ? 1 : o.pa), mana: avanco ? null : o.mana }}
-            onContextMenu={ler.abrir(o)} onClick={() => acoes.onUsar(o, m.uso === "apoio" ? p.id : undefined)} />;
+            onContextMenu={ler.abrir(o)} onClick={() => acoes.onUsar(o, m.uso === "apoio" && onVoltar ? p.id : undefined)} />;
         })}
+      </div>
+    </Moldura>
+  );
+}
+
+/** Enquanto a ficha de quem age não chega. */
+export const TelaCarregando = ({ ancora, folga, titulo, onFechar }: { ancora: { x: number; y: number }; folga: number; titulo: string; onFechar: () => void }) => (
+  <Moldura key="carregando" ancora={ancora} folga={folga} abaixo tipo="pgm" titulo={titulo} onFechar={onFechar}><div className="ats" role="status"><span className="mh">Carregando…</span></div></Moldura>
+);
+/** Quem pode receber um item daqui. */
+export interface Recebedor { id: string; nome: string; metros: number }
+/** Os itens que se usam e, escolhido um, em quem. */
+export function TelaDeItens({ ancora, folga, p, arsenal, bolso, acoes, inicial, para, perto, onUsar }: {
+  ancora: { x: number; y: number }; folga: number; p: Participante; arsenal: Arsenal; bolso: Bolso; acoes: AcoesDoCartao;
+  /** Já escolhido em outro lugar. */ inicial: string | null; para: string | null; perto: readonly Recebedor[]; onUsar: (o: Opcao, alvoId: string) => void;
+}) {
+  const ler = useLerNoCartao(acoes), [chave, setChave] = useState(inicial), [quem, setQuem] = useState(para);
+  const o = [...arsenal.acessoRapido, ...arsenal.mochila].find((x) => x.chave === chave), recebem = o?.apoio ? perto.filter((x) => x.id === p.id || o.cabeA(x.metros)) : [];
+  const escolhido = recebem.find((x) => x.id === quem) ?? recebem.find((x) => x.id === p.id) ?? null;
+  const linha = (x: Opcao) => <LinhaDaOpcao key={x.chave} o={x} lendo={ler.lendo(x)} custo={{ ...conta(bolso, x.pa), mana: null }} onContextMenu={ler.abrir(x)} onClick={() => { ler.fechar(); setChave(x.chave); }} />;
+  if (o) return (
+    <Moldura key="item" ancora={ancora} folga={folga} abaixo tipo="apo" ler={ler} titulo="Usar item" refazer={o.chave} onVoltar={inicial ? undefined : () => { ler.fechar(); setChave(null); }} onFechar={acoes.onFechar}>
+      <div className="ats"><div className="atw on"><span className="u atk" onContextMenu={ler.abrir(o)}>
+        <span className="ibx"><IconeDaOpcao o={o} tam={21} traco={1.6} /></span><span className="nm"><b>{o.nome}</b><small>{[o.efeito ?? o.alcance, o.tipo].filter(Boolean).join(" · ")}</small></span></span></div></div>
+      {recebem.length > 1 && (
+        <>
+          <span className="mh sgh">Em quem</span>
+          <div className="seg" role="group" aria-label="Em quem">
+            {recebem.map((x) => <button key={x.id} type="button" className="u" aria-pressed={escolhido?.id === x.id} onClick={() => setQuem(x.id)} data-testid={`item-em-${x.id}`}>{x.nome}</button>)}
+          </div>
+        </>
+      )}
+      <div className="pf"><span className="pfb"><button type="button" className="u prim" disabled={acoes.ocupada} onClick={() => onUsar(o, escolhido?.id ?? p.id)} data-testid="item-usar">Usar<Custo {...conta(bolso, o.pa)} /></button></span></div>
+    </Moldura>
+  );
+  return (
+    <Moldura key="itens" ancora={ancora} folga={folga} abaixo tipo="pgm" titulo="Usar item" ler={ler} onFechar={acoes.onFechar}>
+      <div className={arsenal.acessoRapido.length + arsenal.mochila.length > 7 ? "ats rol" : "ats"}>
+        {!arsenal.acessoRapido.length && !arsenal.mochila.length && <span className="mh">Nenhum item para usar</span>}
+        {arsenal.acessoRapido.length > 0 && <span className="mh">Acesso Rápido</span>}{arsenal.acessoRapido.map(linha)}
+        {arsenal.mochila.length > 0 && <span className="mh">Mochila</span>}{arsenal.mochila.map(linha)}
       </div>
     </Moldura>
   );
@@ -375,28 +420,28 @@ export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: 
           </div>
         </>
       )}
-      {acoes.onMaquina && <MarcaDeMaquina m={p.estado.maquina ?? null} onMudar={acoes.onMaquina} />}
-      {(p.estado.cond.sangrando || p.estado.cond.queimando || !!arsenal?.noChao.length) && <div className="ls" style={{ marginBottom: 0 }}>
+      {!bolso.fora && acoes.onMaquina && <MarcaDeMaquina m={p.estado.maquina ?? null} onMudar={acoes.onMaquina} />}
+      {((!bolso.fora && (p.estado.cond.sangrando || p.estado.cond.queimando)) || !!arsenal?.noChao.length) && <div className="ls" style={{ marginBottom: 0 }}>
         {arsenal?.noChao.map((a) => <Linha key={a.id} icone={<IconeDaOpcao o={{ icone: { arma: a.nome } }} tam={18} traco={1.7} />} nome={`Pegar ${a.nome}`} sub="No chão" {...conta(bolso, 1)} tipo="ja" onClick={() => acoes.onPegar(a.id)} />)}
-        <Socorro alvoId={p.id} bolso={bolso} acoes={acoes} /></div>}
-      <LinhasDosEfeitos bolso={bolso} acoes={acoes} />
-      <div className="pzg">
+        {!bolso.fora && <Socorro alvoId={p.id} bolso={bolso} acoes={acoes} />}</div>}
+      {!bolso.fora && <LinhasDosEfeitos bolso={bolso} acoes={acoes} />}
+      {(!bolso.fora || levantar || p.estado.cond.agarrado) && <div className="pzg">
         <span className="grp"><span>Movimento</span><Custo {...conta(bolso, 1 + (p.mov?.vezes ?? 0))} /></span>
         <div className="mbs t3">
           {levantar && <Ladrilho icone={pequeno(ArrowUpFromLine)} nome="Levantar" tipo="ja" onClick={levantar} custo={(p.mov?.vezes ?? 0) > 0 ? <Custo {...conta(bolso, 1)} /> : undefined} />}
           {(presoPor || p.estado.cond.agarrado) && <Ladrilho icone={pequeno(Unlink)} nome="Escapar" tipo="ja" onClick={() => testar("escapar")} custo={<Custo {...conta(bolso, paDeEscapar(p.estado))} />} />}
-          {(Object.keys(ICONE) as FormaDeMover[]).filter((f) => f !== "magia").map((f) => <Ladrilho key={f} icone={pequeno(ICONE[f])} nome={NOME_DA_FORMA[f]} onClick={() => onArmar(f)} />)}
+          {!bolso.fora && (Object.keys(ICONE) as FormaDeMover[]).filter((f) => f !== "magia").map((f) => <Ladrilho key={f} icone={pequeno(ICONE[f])} nome={NOME_DA_FORMA[f]} onClick={() => onArmar(f)} />)}
         </div>
-      </div>
+      </div>}
       <div className="pzg">
-        <span className="grp"><span>Preparo</span><Custo {...conta(bolso, 1)} /></span>
+        <span className="grp"><span>{bolso.fora ? "Ações" : "Preparo"}</span><Custo {...conta(bolso, 1)} /></span>
         <div className="mbs t3">
           <Ladrilho icone={pequeno(ShieldHalf)} nome="Postura defensiva" ativo={postura === "defensiva"} onClick={() => assumir("defensiva")} />
           <Ladrilho icone={pequeno(Flame)} nome="Postura ofensiva" ativo={postura === "ofensiva"} onClick={() => assumir("ofensiva")} />
-          <Ladrilho icone={pequeno(Hand)} nome="Interagir" onClick={um} />
+          {!bolso.fora && <Ladrilho icone={pequeno(Hand)} nome="Interagir" onClick={um} />}
           {!!arsenal?.recargas.length && <Ladrilho icone={pequeno(RefreshCcw)} nome="Recarregar" onClick={() => (arsenal.recargas.length === 1 ? void acoes.onRecarregar(arsenal.recargas[0]) : setParte("recarregar"))}
             custo={arsenal.recargas.length === 1 && arsenal.recargas[0].pa === 2 ? <Custo {...conta(bolso, 2)} /> : undefined} />}
-          {temBolsa && <Ladrilho icone={pequeno(ArrowLeftRight)} nome="Sacar ou trocar" onClick={() => setParte("sacar")} />}
+          {temBolsa && !bolso.fora && <Ladrilho icone={pequeno(ArrowLeftRight)} nome="Sacar ou trocar" onClick={() => setParte("sacar")} />}
           {acoes.arsenal && opcoesEmSi(acoes.arsenal).map((o) => (
             <Ladrilho key={o.chave} icone={<IconeDaOpcao o={o} tam={19} traco={1.6} />} nome={o.nome} tipo={ler.lendo(o) ? "lndo" : ""} onLer={ler.abrir(o)} onClick={() => acoes.onUsar(o)}
               custo={o.pa === 1 && !o.mana ? undefined : <Custo {...conta(bolso, o.pa)} mana={o.mana} />} />
@@ -467,7 +512,7 @@ export function CorpoDaMagia({ o, x, naMira, alvoId, quemId, mesmoLado, armas, i
           : doUso ? <Conta parcelas={doUso} /> : testa ? <span className="fm"><span>{m.teste} contra CD <b>{cdDe(m, m.naVertente)}</b></span></span> : null}
         <span className="pfb">
           <BotaoDeRolar className="u prim" disabled={acoes.ocupada || custo.falta || !!impedido} mao={esferas && !x.noObjeto ? { tokenId: quemId, dados: [{ lados: 10, cor: "#00d4ff" }, ...maoDosSurtos(acoes.ficha, surtos)] } : dadoDoPainel} data-testid="combate-conjurar"
-            onRolar={(f) => onConjurar({ ...x, surtos, ...(armas?.length ? { arma: x.arma ?? armas[0].id } : {}), ...((notados ?? fontes)?.length ? { quem: x.quem && (notados ?? fontes)!.some((q) => q.id === x.quem) ? x.quem : (notados ?? fontes)![0].id } : {}) }, f)}>{m.arsenal ?? "Conjurar"}<Custo {...custo} falta={custo.falta || semReacao} reacao={reacao} mana={linha.mana + (m.quantidade?.de === "mana" ? x.quantidade : 0)} /></BotaoDeRolar>
+            onRolar={(f) => onConjurar({ ...x, surtos, ...(armas?.length ? { arma: x.arma ?? armas[0].id } : {}), ...((notados ?? fontes)?.length ? { quem: x.quem && (notados ?? fontes)!.some((q) => q.id === x.quem) ? x.quem : (notados ?? fontes)![0].id } : {}) }, f)}>{m.arsenal ?? "Conjurar"}<Custo {...custo} falta={custo.falta || semReacao} reacao={reacao && !bolso.fora} mana={linha.mana + (m.quantidade?.de === "mana" ? x.quantidade : 0)} /></BotaoDeRolar>
         </span>
       </div>
     </>
@@ -495,7 +540,7 @@ function BotaoDaMunicao({ antes, o, vazia, recarga, semFonte, bolso, acoes }: { 
     <span className="mnl">
       {antes && <i aria-hidden="true">{antes}</i>}
       <button type="button" className={`u cd mun${x.vazia ? " am" : ""}${x.semFonte ? " sf" : ""}`} aria-busy={!!indo} aria-disabled={!!x.semFonte || undefined} onClick={mandar} data-testid={`combate-municao-${o.opcaoId}`}
-        aria-label={x.semFonte ? `${o.nome}, ${x.conta}. ${x.semFonte}` : desfaz ? `Desfazer a recarga de ${o.nome}` : `Recarregar ${o.nome} ${x.origem}, ${x.conta}, ${x.pa} PA`}>
+        aria-label={x.semFonte ? `${o.nome}, ${x.conta}. ${x.semFonte}` : desfaz ? `Desfazer a recarga de ${o.nome}` : `Recarregar ${o.nome} ${x.origem}, ${x.conta}${bolso.fora ? "" : `, ${x.pa} PA`}`}>
         {x.conta}{desfaz ? <Undo2 size={12} strokeWidth={2.2} aria-hidden="true" /> : <RefreshCcw size={12} strokeWidth={2.2} aria-hidden="true" />}
         <span className="di2">{x.semFonte ?? (desfaz ? "Desfazer" : <>Recarregar {x.origem}<Custo {...conta(bolso, x.pa)} /></>)}</span>
       </button>
@@ -504,7 +549,8 @@ function BotaoDaMunicao({ antes, o, vazia, recarga, semFonte, bolso, acoes }: { 
 }
 
 /** Do outro lado: com o que atacar, da arma que alcança para a que não alcança. */
-export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, token, metros, bolso, acoes, quem, vizinhos, inicial, onEscolher }: {
+export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, token, metros, bolso, acoes, quem, vizinhos, inicial, onEscolher, onVerRetrato }: {
+  onVerRetrato?: () => void;
   ancora: { x: number; y: number }; folga: number; alvoId: string; nome: string; token: TokenApresentacao; metros: number; bolso: Bolso; acoes: AcoesDoCartao;
   quem: Participante; vizinhos: Vizinho[]; /** O cartão abre do lado oposto a quem ataca. */ aEsquerda: boolean; /** Onde o arco das costas fica no palco. */ costas: LugarDasCostas | null;
   /** Veio do atalho: a arma já entra escolhida. */ inicial: string | null;
@@ -646,6 +692,7 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
     {cone && <ConeNoPalco pontos={cone} />}
     <Moldura ancora={ancora} folga={folga} livrar={livrar} aEsquerda={aEsquerda} tipo="of lx" ler={ler} voltaAMirar={daMira} onFora={daMira ? () => {} : undefined} titulo={nome} sub={[distancia(metros), soMagia && nivelNaMira(escolhida.opcao, acoes)].filter(Boolean).join(" · ")} refazer={`${uso}${modo}${!!raj}${Object.keys(alvos).length}${aj.aberto}${aj.lista}${acao}${preparo?.escolha}${JSON.stringify(preparo?.surtos ?? null)}${desvio?.por}${longeDemais}${quais.map((id) => `${acoes.pelasCostas(id)}${cego(id)}`)}${hab?.ativas}${hab?.notas.length}${JSON.stringify(junto)}`}
       onVoltar={soMagia ? undefined : escolhida ? () => escolher(null) : acao ? () => testar(null) : undefined} onFechar={acoes.onFechar}>
+      {!arsenal && <p className="ntc">Carregando…</p>}
       {opcoes.length > 0 && !acao && !soMagia && (
         <div className={!escolhida && opcoes.length + segundas.length > 7 ? "ats rol" : "ats"}>
           {(escolhida ? [] : segundas).map(({ opcao: o }) => (
@@ -666,13 +713,13 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
             const mexe = (!!recibo || !!recarga || !!semFonte) && !fora && (!(on && segunda) || vazia), antes = on && segunda ? "" : `${teste ? `${teste} · ` : ""}`;
             return (
               <div key={o.chave} className={`atw${on ? " on" : ""}${fora ? " lg0" : ""}${ler.lendo(o) ? " lndo" : ""}`}>
-                <button type="button" className="u atk" aria-pressed={o.golpe || (o.magia && !doArsenalNoMapa(o)) ? on : undefined} data-testid={`combate-opcao-${o.chave}`} onContextMenu={ler.abrir(o)}
+                <button type="button" className={bolso.fora ? "u atk sp" : "u atk"} aria-pressed={o.golpe || (o.magia && !doArsenalNoMapa(o)) ? on : undefined} data-testid={`combate-opcao-${o.chave}`} onContextMenu={ler.abrir(o)}
                   onClick={() => (o.golpe || (o.magia && !doArsenalNoMapa(o)) ? escolher(on ? null : o.chave) : acoes.onUsar(o, alvoId))}>
                   <span className="ibx"><IconeDaOpcao o={o} tam={21} tamArma={22} traco={1.6} />{tecla > 0 && <kbd>{tecla}</kbd>}</span>
                   <span className="nm"><b>{on && segunda ? "Ataque Secundário" : o.nome}</b>{fora ? <small className="am">Fora do alcance</small> : mexe ? <small>{antes || "\u00a0"}</small> : vazia || o.semCarga ? <small className="am">Sem munição</small>
                     : <small>{[on && segunda ? o.nome : teste, o.municao && `${o.municao.atual}/${o.municao.max}`].filter(Boolean).join(" · ")}</small>}</span>
                   {dano && (on && golpe ? danoDe(dano, subtipoDoDano, extras, !cone && golpe.dispersao?.(metrosDe(alvoId)) === "longe") : danoDe(dano, danoDaOpcao(o), o.golpe ? extrasDo(o.golpe) : [], !fora && o.golpe?.dispersao?.(metros) === "longe"))}
-                  <span className="pav"><Custo {...conta(bolso, o.magia && pagaReacao(o.magia) ? null : o.pa)} reacao={!!o.magia && pagaReacao(o.magia)} mana={o.mana} /></span>
+                  {!bolso.fora && <span className="pav"><Custo {...conta(bolso, o.magia && pagaReacao(o.magia) ? null : o.pa)} reacao={!!o.magia && pagaReacao(o.magia)} mana={o.mana} /></span>}
                 </button>
                 {mexe && <BotaoDaMunicao antes={antes} o={o} vazia={vazia} recarga={recarga} semFonte={semFonte} bolso={bolso} acoes={acoes} />}
                 {on && o.outro?.golpe && golpe && (
@@ -742,6 +789,11 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
           {perto && !fintou && <Linha icone={<IconeDaAcao acao="fintar" tam={18} traco={1.7} />} nome="Fintar" sub="+1 no próximo ataque corpo a corpo" {...conta(bolso, 1)} onClick={() => testar("fintar")} />}
           {!perto && podeMirar && <Linha icone={<IconeDaAcao acao="mirar" tam={18} traco={1.7} />} nome="Mirar" sub={mira ? "Soma mais +1, até +2" : "+1 no próximo ataque à distância"} {...conta(bolso, 1)} onClick={() => testar("mirar")} />}
           <Linha icone={lucide(Dices)} nome="Usar Perícia" {...conta(bolso, 1)} onClick={() => testar("pericia")} />
+        </div>
+      )}
+      {!escolhida && !acao && onVerRetrato && (
+        <div className="ls">
+          <Linha icone={lucide(CircleUserRound)} nome="Ver retrato" pa={null} onClick={() => { acoes.onFechar(); onVerRetrato(); }} />
         </div>
       )}
       {acao && !ehManobra(acao) && <AcaoEscolhida acao={acao} sub={acao === "fintar" ? "+1 no próximo ataque corpo a corpo" : acao === "mirar" ? "+1 no próximo ataque à distância" : undefined} bolso={bolso} />}

@@ -10,6 +10,7 @@ import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
 import { BotaoDeRolar } from "./mao";
+import { ehFora } from "./fora";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 import {
@@ -104,10 +105,11 @@ export const BAIXO = { height: 34 };
 /** O que a defesa daria com estas escolhas: é o que o narrador vê antes de liberar. */
 interface Leitura { defesa: DefesaFeita | null; margem: number | null; acertou: boolean; bloqueou: boolean; regioes: BodyRegion[] }
 
-export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, onMudarDesvio, onDesviarPor, recolhida, magicas, feitas, livre, onRecolher, onFechar, onErro }: {
+export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaignId, onMudarDesvio, onDesviarPor, recolhida, magicas, feitas, livre, onRecolher, onFechar, onComecar, onErro }: {
   tela: TrocaNaTela; troca: Troca; trilha: EstadoTrilha; narrador: boolean; tokens: ReadonlyMap<string, TokenApresentacao>; campaignId: string;
   /** Trajetória Serpentina: volta a escolher para onde desvia. */ onMudarDesvio?: () => void; /** O narrador escolhe o desvio por quem atacou. */ onDesviarPor?: () => void;
-  recolhida: boolean; /** Prumo e Sobressalto de quem olha. */ magicas?: ReactNode; /** Hesitação e Pacote já usados. */ feitas?: ReactNode; livre: Livre | null; onRecolher: () => void; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void; onErro: (e: string) => void;
+  recolhida: boolean; /** Prumo e Sobressalto de quem olha. */ magicas?: ReactNode; /** Hesitação e Pacote já usados. */ feitas?: ReactNode; livre: Livre | null; onRecolher: () => void; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void;
+  /** Narrador, sem combate: começa um com quem está nesta troca. */ onComecar?: () => void; onErro: (e: string) => void;
 }) {
   const [respondendo, setRespondendo] = useState(false);
   const [reacao, setReacao] = useState(true);
@@ -123,7 +125,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   /** Narrador: trocando a defesa que o PN já fez. */
   const [corrigindo, setCorrigindo] = useState(false), corrigindoRef = useRef(false);
   corrigindoRef.current = corrigindo;
-  const lugar = useLugarDaFaixa(livre);
+  const lugar = useLugarDaFaixa(livre), fora = ehFora(trilha);
   const { fase } = t, varios = t.alvos.length > 1, a = t.alvos[0], minhaVez = tela.meu(t.atacante), decide = minhaVez || (narrador && respondendo);
   useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); if (!corrigindoRef.current) setAjustando(false); setCobertura(null); }, [t.grupoId, fase]);
   useEffect(() => { setCorrigindo(false); setAjustando(false); }, [t.grupoId]);
@@ -188,6 +190,8 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   const botaoRecusar = (baixo?: boolean) => <button type="button" className="u bt" style={baixo ? BAIXO : undefined} disabled={tela.ocupada} onClick={() => void tela.cancelar(t)}>Recusar</button>;
   /** `gastou`: o que esta defesa já levou, e volta se a chave desligar. */
   const chaveDaReacao = (quem: Lutador, usa: boolean, onTrocar: () => void, preco: number, gastou = 0) => {
+    // Sem rodada, a Reação não acaba: não há o que escolher.
+    if (fora) return <Vao />;
     const { total, livres: sobram } = conta(quem), livres = sobram + gastou;
     return (
       <button type="button" className="u sw2" aria-pressed={usa} disabled={livres < preco || tela.ocupada} onClick={onTrocar} data-testid="troca-reacao">
@@ -317,7 +321,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   /** A conta do dano já com a margem: "1d6 + 2". */
   const formulaDe = (x: AlvoDaTroca) => x.danoFormula && (maisNoDano(x.danoFormula, resolveMarginBand(x.margem ?? 0).flatModifier) + dadoDoCritico(x)).replace(/\s*([+-])\s*/g, (_, s: string) => (s === "-" ? " – " : " + "));
 
-  const gasto = <><span>Gasta <em>{t.pa} PA</em></span>{t.municao > 0 && <span>e <em>{plural(t.municao, "munição", "munições")}</em></span>}</>;
+  const gasto = <>{!fora && <span>Gasta <em>{t.pa} PA</em></span>}{t.municao > 0 && <span>{fora ? "Gasta" : "e"} <em>{plural(t.municao, "munição", "munições")}</em></span>}</>;
   // "de dano cortante e ígneo"; com mais de um tipo, quanto veio de cada.
   const deDano = (x: AlvoDaTroca) => `de dano${x.partes.length ? ` ${lista(x.partes.map((p) => p.tipo))}` : ""}`;
   const resultado = () => {
@@ -450,7 +454,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
         <span className="nmx"><b>{x.alvo.nome}{contas.proprias[i].map((q) => <i key={q.nome}>{q.nome} {sinal(q.valor)}</i>)}</b>
           {defesas ? (
             <span className="lsb">
-              <button type="button" className="u sw2 swr" aria-pressed={defesas.reacao} disabled={defesas.semReacao || tela.ocupada} onClick={defesas.trocar}><i />Reação</button>
+              {!fora && <button type="button" className="u sw2 swr" aria-pressed={defesas.reacao} disabled={defesas.semReacao || tela.ocupada} onClick={defesas.trocar}><i />Reação</button>}
               <small className={y.acertou ? "at" : "es"}>{y.defesa?.nome === COBERTURA_TOTAL ? COBERTURA_TOTAL : saiu}</small>
             </span>
           ) : semDefesa ? <span className="co">{semDefesa.nota}</span> : <small>{y.defesa ? [y.defesa.nome, y.defesa.total ?? "", y.defesa.por ? `· ${y.defesa.por.nome}` : ""].filter((q) => q !== "").join(" ") : plural(x.disparos, "disparo", "disparos")}</small>}
@@ -478,6 +482,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   const recolher = espera && recolhida && !magicas && !onFechar;
   return (
     <div {...lugar} className={recolher ? "fa mn" : onFechar ? "fa cx" : "fa"} role="status" data-testid="combate-troca" data-fase={fase} onPointerEnter={() => tela.segurar(true)} onPointerLeave={() => tela.segurar(prende)}>
+      {onComecar && <button type="button" className="u bt cmc" onClick={onComecar} data-testid="troca-comecar-combate"><Swords size={14} strokeWidth={2} aria-hidden="true" />Começar combate</button>}
       {onFechar && <FecharFaixa onFechar={onFechar} />}
       {espera && !magicas && !onFechar && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
       <div className="jb"><div className="ji">

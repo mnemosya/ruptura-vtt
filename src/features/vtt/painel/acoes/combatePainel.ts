@@ -40,7 +40,7 @@ import { concluirCritico, resumoDosTestes, testesDoCritico, voltarCondicoes } fr
 import { voltarDoTiro, voltarTestesDoCritico } from "../../acoes/conjuracaoActions";
 import { depoisDaHabilidade } from "../../acoes/habilidadeServidor";
 import { depoisDoTiro } from "../../acoes/tiroServidor";
-import { gravar } from "../../acoes/combateServidor";
+import { gravar, gravarNaCena, trilhaOuLivre } from "../../acoes/combateServidor";
 import { trilhaDaCena } from "../../acoes/trocaServidor";
 import { condicoesDe, propriedadesDoCritico, type Critico } from "../../combate/criticos";
 import { causarNaFicha } from "../../combate/criticoNaFicha";
@@ -168,7 +168,7 @@ export async function aplicarDanoDoAtaqueAction(params: {
       }
       const agoraIso = new Date().toISOString();
       // A Blindagem gasta os próprios PD antes da armadura.
-      const cena = typeof p.sceneId === "string" ? p.sceneId : null, efeitosDaCena = cena && p.bloqueou !== true ? (await trilhaDaCena(cena).catch(() => null))?.efeitos ?? [] : [];
+      const cena = typeof p.sceneId === "string" ? p.sceneId : null, efeitosDaCena = cena && p.bloqueou !== true ? (await trilhaOuLivre(cena, []).catch(() => null))?.efeitos ?? [] : [];
       const blindagem = blindar(efeitosDaCena, typeof p.alvoTokenId === "string" ? p.alvoTokenId : "", typeof p.tipoDano === "string" ? p.tipoDano : null, dano);
       const calc = await calcularDano(normalizeCharacter(alvo.payload), p, blindagem?.resto ?? dano, {
         cena: v.acesso.campaign.current_scene,
@@ -329,7 +329,7 @@ async function lembrarQuemFeriu(campaignId: string, p: Record<string, unknown>):
 
 /** Sem PD, a Blindagem se desfaz. */
 async function gastarBlindagem(cena: string, efeito: Efeito, pd: number): Promise<void> {
-  await gravar(cena, (e) => aplicarComando(e, pd > 0 ? { t: "porEfeito", efeito: { ...efeito, pd } } : { t: "tirarEfeito", efeitoId: efeito.id })).catch(() => null);
+  await gravarNaCena(cena, [], (e) => aplicarComando(e, pd > 0 ? { t: "porEfeito", efeito: { ...efeito, pd } } : { t: "tirarEfeito", efeitoId: efeito.id })).catch(() => null);
 }
 
 /** Devolve o que o dano tirou (PV, proteção, Ímpeto) ou aplica de novo. Só o narrador. */

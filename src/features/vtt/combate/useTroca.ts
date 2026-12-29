@@ -29,6 +29,7 @@ import { lerConjuracoes } from "./conjuracao";
 import { HESITACAO, LAPLACE } from "./magias";
 import type { Ferimento, LadoDoCorpo, TipoDeFerimento } from "./estado";
 import type { EmpurraoDoCritico } from "./criticos";
+import { aindaEspera } from "./fora";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
 import type { Desvio } from "./serpentina";
@@ -214,7 +215,7 @@ export function useTroca(p: {
   const { troca, comoEsta, fechadas, desfazivel } = useMemo(() => {
     const pede = (t: Troca) => (t.fase === "sobrecarga" || t.fase === "regiao" || t.fase === "ferimento" ? meu(t.atacante) : t.alvos.some((a) => a.fase === "defesa" && (meu(a.alvo) || (!!a.sobressalto?.aberto && meu(a.sobressalto.por)))));
     // Um ataque deixado para trás há mais de uma rodada não prende a faixa.
-    const abertas = trocas.filter((t) => !passou(t) && t.fase !== "cancelada" && !(t.fase === "regiao" && t.alvos.some((a) => noAr.has(a.workflowId))) && (t.rodada === null || (t.rodada <= trilha.rodada && t.rodada >= trilha.rodada - 1)));
+    const abertas = trocas.filter((t) => !passou(t) && t.fase !== "cancelada" && !(t.fase === "regiao" && t.alvos.some((a) => noAr.has(a.workflowId))) && aindaEspera(t, trilha.rodada) && (t.rodada === null || t.rodada <= trilha.rodada));
     // O PN que ainda está rolando não pede nada a ninguém; o que já rolou espera ser liberado.
     const rolando = (a: AlvoDaTroca) => (!!a.sozinha && !a.proposta && !desistiu.has(a.logId)) || (narrador && a.alvo.pn && rolamSozinhos && !a.proposta && !desistiu.has(a.logId) && lidas[a.logId]?.alvo?.opcoes.length !== 0 && participantes.find((x) => x.id === a.alvo.tokenId)?.defesaPreferida !== "escolho");
     const como = (t: Troca): Guardada => ({ fase: `${t.fase}:${t.alvos.filter((a) => a.proposta).length}`, pede: pede(t) && !(t.fase === "defesa" && t.alvos.every((a) => a.fase !== "defesa" || !meu(a.alvo) || rolando(a)) && !t.alvos.some((a) => a.sobressalto?.aberto)) });

@@ -104,6 +104,19 @@ export async function condicaoAction(p: { campaignId: string; sceneId: string; t
   });
 }
 
+/** A mesma mudança numa cena sem combate. */
+export async function condicaoSemCombateAction(p: { campaignId: string; sceneId: string; tokenId: string; slug: string; por: boolean; nivel?: number | null }): Promise<{ ok: true } | { ok: false; erro: string }> {
+  try {
+    const v = await entrar(p.campaignId, p.sceneId, p.tokenId);
+    if (!v.ok) return v;
+    const [t] = await tokensDaCena(p.sceneId, [p.tokenId]);
+    if (!t) return nao("Token indisponível.");
+    if (typeof p.slug !== "string" || !/^[a-z_]{2,40}$/.test(p.slug)) return nao("Condição inválida.");
+    await condicao(p.campaignId, p.tokenId, p.slug, p.por === true, t.character_id && face(p.nivel, 3) ? p.nivel : null);
+    return { ok: true };
+  } catch (e) { return nao(mensagemDeErro(e, "Falha ao mudar a condição.")); }
+}
+
 const PARTES = ["braco", "perna", "cabeca"] as const, TIPOS = ["ferido", "decepado", "cegueira", "surdez"] as const, LADOS = ["esquerdo", "direito"] as const;
 const comFerimento = (c: Character, f: Omit<Ferimento, "id">, id: string): Character => ({ ...c, condicoes_ativas: [...(c.condicoes_ativas ?? []), { id, nome: nomeDoFerimento(f), aplicadaEm: new Date().toISOString(), removidaEm: null, ativa: true, ferimento: f }] });
 

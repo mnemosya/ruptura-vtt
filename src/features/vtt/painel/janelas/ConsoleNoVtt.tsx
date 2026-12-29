@@ -251,6 +251,9 @@ export function ConsoleNoVtt({
    * quando a ficha avisa que já foi desenhada por cima: trocar uma pela
    * outra no mesmo render deixava um quadro sem janela nenhuma.
    */
+  // Escolhido no mapa, o item é usado sem janela: a falha volta para quem pediu.
+  const direto = acaoToken?.direto;
+  useEffect(() => { if (direto && erro) { direto.aoTerminar(erro); onFechar(); } }, [direto, erro, onFechar]);
   const [cascaDe, setCascaDe] = useState<string | null>(null);
   useEffect(() => {
     if (!characterId || acaoToken) setCascaDe(null);
@@ -328,6 +331,7 @@ export function ConsoleNoVtt({
   );
 
   if (acaoToken && !pronto) {
+    if (direto) return null;
     return (
       <JanelaInterna aberta modal={false} titulo="Ações do token" largura={420} altura={460} onFechar={onFechar} testId="painel-console-shell">
         {mensagemDeErro || <EstadoCarregando rotulo="Carregando ações…" />}

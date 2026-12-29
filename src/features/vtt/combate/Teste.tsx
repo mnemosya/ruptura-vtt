@@ -16,7 +16,7 @@ import type { Parcela } from "./troca";
 
 export interface Ajuste { /** Ponto cego escolhido à mão; sem isto, vale o que o mapa diz. */ cego?: boolean; /** O mesmo, por alvo, no ataque. */ cegos?: Record<string, boolean>; atributo?: AtributoId; pericia?: string; mod: number; aberto: boolean; lista: boolean; /** Assistente, Compilação, Enlace… */ chaves?: string[] }
 export const SEM_AJUSTE: Ajuste = { mod: 0, aberto: false, lista: false };
-export const conta = ({ saldo, livre }: Bolso, pa: number | null) => ({ pa: livre && pa !== null ? 0 : pa, falta: !livre && pa !== null && pa > saldo });
+export const conta = ({ saldo, livre, fora }: Bolso, pa: number | null) => ({ pa: fora ? null : livre && pa !== null ? 0 : pa, falta: !livre && pa !== null && pa > saldo });
 
 export function AjustesDaRolagem({ arsenal, aj, atributo, pericia, semAtributo, onMudar, children }: {
   arsenal: Arsenal; aj: Ajuste; atributo?: string; pericia?: string; semAtributo?: boolean; onMudar: (a: Ajuste) => void; children?: ReactNode;

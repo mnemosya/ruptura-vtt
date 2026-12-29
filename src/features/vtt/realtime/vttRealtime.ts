@@ -871,7 +871,7 @@ export function subscribeToVttPing(params: {
  * momento da entrega, e não existe substituto automático (não vira um
  * DELETE sintético). Este canal é o complemento: avisa que ALGO mudou
  * pra esta cena, sem revelar O QUÊ, e quem recebe relê a cena inteira
- * pela mesma leitura sujeita à RLS (`lerCenaAtiva`) — o que É
+ * pela mesma leitura sujeita à RLS (`lerTokensDaCenaAction`) — o que É
  * observável nessa releitura (a lista de tokens autorizados) já é,
  * por definição, tudo que este usuário tem permissão de ver.
  *

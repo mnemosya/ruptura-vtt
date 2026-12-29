@@ -46,7 +46,7 @@ import type { PontoAxial } from "../dominio/escalaMapa";
 import { ATRIBUTOS, MODIFICADOR_MAX, nomePericia, travarPasso, type P } from "../painel/acoes/ataqueComum";
 import { mensagemDeErro, type ResultadoPainel } from "../painel/acoes/comum";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
-import { espelharNasFichas, gravar, regras, tokensDaCena } from "./combateServidor";
+import { espelharNasFichas, gravar, gravarNaCena, gravarOuCalcular, regras, tokensDaCena, trilhaOuLivre } from "./combateServidor";
 import { itemNoChao } from "./criticoServidor";
 import { devolverDaHabilidade } from "./habilidadeServidor";
 import { condicao, curar, mudarFichaDoToken, mudarPv, trazerDaFicha, voltar, type Volta } from "./corpoServidor";
@@ -120,7 +120,7 @@ async function seguir(campaignId: string, q: Quem, visibility: TableLogEntry["vi
   let nova: Conjuracao = { ...c, passo: c.passo + 1 };
   // Grito Psíquico: quem falhou perde uma magia que sustenta, e só escolhe se tiver mais de uma saída.
   if (magiaDoCombate(c.magia)?.encerra && c.para && c.resposta) {
-    const itens = funcionou(c) ? oQueEncerra((await trilhaDaCena(c.sceneId))?.efeitos ?? [], c.para.tokenId) : [];
+    const itens = funcionou(c) ? oQueEncerra((await trilhaOuLivre(c.sceneId, [])).efeitos, c.para.tokenId) : [];
     nova = { ...nova, itens: itens.length ? itens : undefined, item: itens.length === 1 ? itens[0].id : itens.some((x) => x.id === c.item) ? c.item : undefined };
   }
   if (faseDe(nova) === "aplicar") return concluir(campaignId, q, visibility, nova);
@@ -131,7 +131,7 @@ async function seguir(campaignId: string, q: Quem, visibility: TableLogEntry["vi
 
 async function devolver(campaignId: string, c: Conjuracao): Promise<void> {
   const { custo, de } = c;
-  const g = await gravar(c.sceneId, (e) => {
+  const g = await gravarNaCena(c.sceneId, [de.tokenId, ...(c.para ? [c.para.tokenId] : [])], (e) => {
     const eu = e.participantes.find((p) => p.id === de.tokenId);
     let x = custo.reacao ? (eu ? aplicarComando(e, { t: "reacoes", id: de.tokenId, gastas: Math.max(0, eu.reacoesGastas - 1) }) : e)
       : aplicarComando(e, { t: "devolverAcao", id: de.tokenId, pa: custo.pa, fecha: custo.abriu });
@@ -238,12 +238,12 @@ export async function envenenarAction(p: { campaignId: string; sceneId: string; 
   try {
     const v = await quemPede(p.campaignId);
     if (!v.ok) return v;
-    const [tokens, trilha] = await Promise.all([tokensDaCena(p.sceneId), trilhaDaCena(p.sceneId)]), e = trilha?.efeitos.find((x) => x.id === p.efeitoId && x.magia === PECONHA && !x.arma), t = tokens.find((x) => x.id === e?.em);
+    const daCena = tokensDaCena(p.sceneId), [tokens, trilha] = await Promise.all([daCena, trilhaOuLivre(p.sceneId, [], daCena)]), e = trilha.efeitos.find((x) => x.id === p.efeitoId && x.magia === PECONHA && !x.arma), t = tokens.find((x) => x.id === e?.em);
     if (!e || !t?.character_id || (e.pd ?? 0) < 1) return nao("Não há mais doses.");
     if (!manda(v.quem, t.character_id)) return nao("Você não controla este personagem.");
     const r = await getCharacterForCampaign(p.campaignId, t.character_id), arma = r && normalizeCharacter(r.payload).inventario?.find((i) => i.id === p.armaId);
     if (!arma) return nao("Arma não encontrada no inventário.");
-    const g = await gravar(p.sceneId, (x) => {
+    const g = await gravarNaCena(p.sceneId, [], (x) => {
       const pagou = aplicarComando(x, { t: "acao", id: t.id, pa: 1 }), dose = aplicarComando(pagou, { t: "mudarEfeito", efeitoId: e.id, mudar: { pd: (e.pd ?? 1) - 1 } });
       return aplicarComando(dose, { t: "porEfeito", efeito: efeitoNovo({ id: crypto.randomUUID(), magia: PECONHA, de: e.de, em: t.id, nivel: e.nivel, vertente: e.vertente, texto: e.texto, ate: e.ate, arma: { id: arma.id, nome: arma.itemNome } }) });
     });
@@ -263,11 +263,10 @@ export async function conjurarAction(pedido: PedidoDeConjuracao): Promise<Respos
     const m = magiaDoCombate(pedido.magia);
     const arsenal = m?.vertente === VERTENTE_DO_ARSENAL;
     if (!m || NO_ATAQUE.includes(m.slug) || (arsenal && !ehExplosivo(m.slug) && !USA_DIRETO.includes(m.slug))) return nao("Magia inválida.");
-    const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]);
+    const daCenaToda = tokensDaCena(sceneId), [tokens, trilha] = await Promise.all([daCenaToda, trilhaOuLivre(sceneId, [pedido.deTokenId], daCenaToda)]);
     const eu = tokens.find((t) => t.id === pedido.deTokenId), outro = pedido.paraTokenId ? tokens.find((t) => t.id === pedido.paraTokenId) : null;
     if (!eu?.character_id || !manda(v.quem, eu.character_id)) return nao("Você não controla este personagem.");
     if (pedido.paraTokenId && !outro) return nao("Alvo indisponível.");
-    if (!trilha) return nao("O combate acabou.");
     const registro = await getCharacterForCampaign(campaignId, eu.character_id);
     if (!registro || registro.campaign_id !== campaignId) return nao("Você não controla este personagem.");
     const ficha = normalizeCharacter(registro.payload);
@@ -422,9 +421,9 @@ export async function testarContraEfeitoAction(pedido: { campaignId: string; sce
   try {
     const v = await quemPede(campaignId);
     if (!v.ok) return v;
-    const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]);
-    const e = trilha?.efeitos.find((x) => x.id === pedido.efeitoId), m = magiaDoCombate(e?.magia), alvo = tokens.find((t) => t.id === pedido.tokenId), dono = tokens.find((t) => t.id === e?.de);
-    if (!trilha || !e || !m || !alvo) return nao(FORA);
+    const daCena = tokensDaCena(sceneId), [tokens, trilha] = await Promise.all([daCena, trilhaOuLivre(sceneId, [], daCena)]);
+    const e = trilha.efeitos.find((x) => x.id === pedido.efeitoId), m = magiaDoCombate(e?.magia), alvo = tokens.find((t) => t.id === pedido.tokenId), dono = tokens.find((t) => t.id === e?.de);
+    if (!e || !m || !alvo) return nao(FORA);
     if (!manda(v.quem, pedido.tipo === "pisar" ? null : alvo.character_id)) return nao("Só quem controla o alvo (ou o narrador) testa.");
     const teste = pedido.tipo === "pisar" ? m.pisar?.[e.escolha] : m.repete === "Vigor" ? "Vigor" : m.teste;
     const arde = pedido.tipo === "pisar" && !!m.arde;
@@ -432,7 +431,7 @@ export async function testarContraEfeitoAction(pedido: { campaignId: string; sce
     if (arde && (!v.quem.narrador || pedido.dados?.length !== dadosDoGolpe(m.golpe!.dado).length || !pedido.dados.every((d) => face(d, 6)))) return nao(FORA);
     const id = crypto.randomUUID();
     // A mesma pisada não abre dois testes.
-    if (pedido.tipo === "pisar" && !(pedido.denovo && v.quem.narrador) && !(await travarPasso(campaignId, chaveDaPisada(e.id, alvo.id, e.magia, trilha.rodada), "pisar", null, {}))) return nao(FORA);
+    if (pedido.tipo === "pisar" && !(pedido.denovo && v.quem.narrador) && !(await travarPasso(campaignId, chaveDaPisada(e.id, alvo.id, e.magia, trilha.rodada || Math.floor(Date.now() / 6000)), "pisar", null, {}))) return nao(FORA);
     const c: Conjuracao = {
       id, passo: 0, sceneId, rodada: trilha.rodada, tipo: pedido.tipo, de: dono ? lutadorDe(dono) : { tokenId: e.de, characterId: null, nome: m.nome, pn: true }, para: lutadorDe(alvo),
       magia: e.magia, escolha: e.escolha, nivel: e.nivel, vertente: e.vertente, cd: cdDe(m, e.vertente), esferas: null, arma: null, emObjeto: false, lugar: null, alvo: null, porta: null, protegido: false,
@@ -454,13 +453,13 @@ async function testesDoAlvo(campaignId: string, c: Conjuracao): Promise<TesteDis
   if (!para || !c.teste || c.teste === "Tecnomagia") return [];
   const pronto = (testada: Testada, parcelas: Parcela[]): TesteDisponivel => ({ testada, parcelas, bonus: somar(parcelas) });
   if (c.teste === "Esquivar") {
-    const [tokens, trilha] = await Promise.all([tokensDaCena(c.sceneId), trilhaDaCena(c.sceneId)]);
+    const [tokens, trilha] = await Promise.all([tokensDaCena(c.sceneId), trilhaOuLivre(c.sceneId, [para.tokenId])]);
     const defesas = await defesasDoToken(campaignId, para.characterId, estaIncapaz(tokens.find((t) => t.id === para.tokenId), trilha), false, c.contraAtaque ? { estado: estadoDe(trilha, para.tokenId), contra: c.de.tokenId, rodada: trilha?.rodada ?? 0, laplace: !!laplaceDe(trilha?.efeitos ?? [], para.tokenId) } : undefined);
     return defesas.flatMap((d) => (d.tipo === "esquivar" ? [pronto("Esquivar", d.parcelas)] : d.tipo === "bloquear" && (c.magia === ARRANQUE || magiaDoCombate(c.magia)?.bloqueia) ? [pronto("Bloquear", d.parcelas)] : []));
   }
   const registro = para.characterId ? await getCharacterForCampaign(campaignId, para.characterId) : null, ficha = registro ? normalizeCharacter(registro.payload) : null;
   const quais: PericiaDoTeste[] = c.teste === "Resistir" ? (c.testada ? [c.testada as PericiaDoTeste] : ["Vigor", "Mobilidade"]) : [c.teste];
-  const efeitos = (await trilhaDaCena(c.sceneId))?.efeitos ?? [];
+  const efeitos = (await trilhaOuLivre(c.sceneId, [])).efeitos;
   return quais.map((t) => pronto(t, [...parcelasDe(ficha, ATRIBUTO_DO_TESTE[t], PERICIA_DO_TESTE[t]), ...daMagia(efeitos, para.tokenId, PERICIA_DO_TESTE[t]), ...contraMagia(efeitos, para.tokenId, c.magia, c.tipo === "repetir" ? c.origem : null)]));
 }
 
@@ -503,10 +502,10 @@ export async function responderConjuracaoAction(p: { campaignId: string; id: str
     if ((p.dado !== null && !face(p.dado, 10)) || !Number.isFinite(p.ajuste) || Math.abs(p.ajuste) > MODIFICADOR_MAX) return nao("O teste rola 1d10.");
     const op = (await testesDoAlvo(campaignId, c)).find((t) => t.testada === p.testada), defende = c.teste === "Esquivar";
     if (p.dado !== null && !op) return nao(`${para.nome} não pode fazer este teste agora.`);
-    const reacao = defende && p.dado !== null && p.reacao && reacoesDe(await trilhaDaCena(c.sceneId), para.tokenId) > 0;
+    const trilha = await trilhaOuLivre(c.sceneId, [para.tokenId]), reacao = defende && p.dado !== null && p.reacao && reacoesDe(trilha, para.tokenId) > 0;
     if (!(await travarPasso(campaignId, c.id, "defesa", u.c.logId, { dado: p.dado }))) return nao("O teste já foi feito.");
     if (reacao) {
-      const g = await gravar(c.sceneId, (e) => aplicarComando(e, { t: "reagir", id: para.tokenId }));
+      const g = await gravarOuCalcular(c.sceneId, trilha, (e) => aplicarComando(e, { t: "reagir", id: para.tokenId }));
       if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
     }
     const parcelas = p.dado === null ? [] : [...op!.parcelas, ...[{ nome: "Ajuste", valor: Math.trunc(p.ajuste) }, { nome: "Sem Reação", valor: defende && !reacao ? SEM_REACAO : 0 }].filter((x) => x.valor !== 0)];
@@ -678,7 +677,7 @@ async function quemSente(sceneId: string, efeitos: readonly Efeito[], tokenId: s
 }
 /** Cada pessoa da área ganha o próprio teste; o dano, quando há, sai de uma rolagem só. */
 async function atingir(campaignId: string, q: Quem, visibility: TableLogEntry["visibility"], mae: Conjuracao): Promise<void> {
-  const m = magiaDoCombate(mae.magia)!, tokens = await tokensDaCena(mae.sceneId), efeitos = m.vertente === "cognitiva" ? (await trilhaDaCena(mae.sceneId))?.efeitos ?? [] : [];
+  const m = magiaDoCombate(mae.magia)!, tokens = await tokensDaCena(mae.sceneId), efeitos = m.vertente === "cognitiva" ? (await trilhaOuLivre(mae.sceneId, [])).efeitos : [];
   await Promise.all(mae.atingidos!.map(async (tokenId) => {
     const t = tokens.find((x) => x.id === tokenId);
     if (!t || !(await travarPasso(campaignId, chaveDaPisada(mae.id, tokenId, mae.magia, mae.rodada), "pisar", null, {}))) return;
@@ -697,7 +696,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
   let dano: number | null = null, metros: number | null = null;
   const cond = async (slug: string, por: boolean, nivelDela: number | null = null) => {
     // Sangue Depurador.
-    if (para && por && slug === "envenenado" && valeEm((await trilhaDaCena(c.sceneId))?.efeitos ?? [], para.tokenId, PLASTICIDADE)?.escolha === 3) return;
+    if (para && por && slug === "envenenado" && valeEm((await trilhaOuLivre(c.sceneId, [])).efeitos, para.tokenId, PLASTICIDADE)?.escolha === 3) return;
     if (para) voltas.push(await condicao(campaignId, para.tokenId, slug, por, nivelDela));
   };
   /** O golpe da magia e a condição de quem falhou. */
@@ -711,7 +710,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
   };
   const golpear = async () => {
     for (const x of para ? partesDoGolpe(c) : []) {
-      const na = c.magia === REDLINE ? null : NA_ARMADURA[x.tipo], valor = x.tipo === "psíquico" ? psiquicoEm((await trilhaDaCena(c.sceneId))?.efeitos ?? [], para!.tokenId, x.valor) : x.valor, r = await mudarPv(campaignId, para!, -valor, na ? { rodada: c.rodada, ...na, cena: c.sceneId } : null);
+      const na = c.magia === REDLINE ? null : NA_ARMADURA[x.tipo], valor = x.tipo === "psíquico" ? psiquicoEm((await trilhaOuLivre(c.sceneId, [])).efeitos, para!.tokenId, x.valor) : x.valor, r = await mudarPv(campaignId, para!, -valor, na ? { rodada: c.rodada, ...na, cena: c.sceneId } : null);
       dano = (dano ?? 0) + r.final; voltas.push(r.volta);
     }
     if (para && dano) comandos.push({ t: "doeu", id: para.tokenId });
@@ -746,7 +745,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
     }
   }
   else if (c.tipo === "repetir") {
-    const preso = c.origem ? (await trilhaDaCena(c.sceneId))?.efeitos.find((x) => x.id === c.origem) : undefined;
+    const preso = c.origem ? (await trilhaOuLivre(c.sceneId, [])).efeitos.find((x) => x.id === c.origem) : undefined;
     if (pegou && preso?.traz && para && (await condicao(campaignId, para.tokenId, preso.traz, false))) voltas.push({ tokenId: para.tokenId, por: { slug: preso.traz, name: preso.traz } });
     if (c.origem) comandos.push(pegou ? { t: "tirarEfeito", efeitoId: c.origem } : { t: "mudarEfeito", efeitoId: c.origem, mudar: { ferido: undefined } });
     if (c.depois) await cobrarDepois();
@@ -758,7 +757,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
     if (pegou && alcanceDoEmpurrao(c) > 0) metros = c.metros ?? alcanceDoEmpurrao(c);
     if (pegou && m.semReacao) semReacoes(0);
     if (pegou && m.encerra && c.item) {
-      const saem = ((await trilhaDaCena(c.sceneId))?.efeitos ?? []).filter((x) => conjuracaoDe(x.id) === c.item);
+      const saem = (await trilhaOuLivre(c.sceneId, [])).efeitos.filter((x) => conjuracaoDe(x.id) === c.item);
       for (const x of saem) comandos.push({ t: "tirarEfeito", efeitoId: x.id });
       if (saem.length) voltas.push({ tokenId: para!.tokenId, efeitos: { cena: c.sceneId, lista: saem } });
     }
@@ -802,7 +801,7 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
   }
   let tirado: Efeito | undefined, tirouPa: Volta | null = null;
   const perde = para ? sofreu(c).pa : 0;
-  const g = await gravar(c.sceneId, (e) => {
+  const g = await gravarNaCena(c.sceneId, [c.de.tokenId, ...(para ? [para.tokenId] : [])], (e) => {
     tirado = (c.tipo === "repetir" && pegou) || EXPLOSOES.includes(c.magia) ? e.efeitos.find((x) => x.id === c.origem) : undefined;
     let x = comandos.reduce(aplicarComando, e);
     if (deixa) {
@@ -838,7 +837,8 @@ async function aplicar(campaignId: string, q: Quem, visibility: TableLogEntry["v
     }
     return x;
   });
-  if (!g.ok && (deixa || comandos.length > 0)) return nao(g.erro);
+  // Sem combate, a condição já está na ficha e não há onde guardar o resto.
+  if (!g.ok && c.rodada !== 0 && (deixa || comandos.length > 0)) return nao(g.erro);
   if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
 
   if (c.tipo === "conjurar" && c.atingidos?.length && m.teste) await atingir(campaignId, q, visibility, c);
@@ -926,7 +926,7 @@ export async function desfazerConjuracaoAction(p: { campaignId: string; id: stri
     }
     // A trilha acompanha a condição que voltou, sem esperar uma tela aberta.
     for (const id of new Set(voltas.flatMap((x) => (x.mudancas || x.tirar || x.por ? [x.tokenId] : [])))) await trazerDaFicha(campaignId, c.sceneId, id).catch(() => undefined);
-    if (c.origem && c.tipo === "pisar") await gravar(c.sceneId, (e) => aplicarComando(e, { t: "mudarEfeito", efeitoId: c.origem!, mudar: { feito: false } }));
+    if (c.origem && c.tipo === "pisar") await gravarNaCena(c.sceneId, [], (e) => aplicarComando(e, { t: "mudarEfeito", efeitoId: c.origem!, mudar: { feito: false } }));
     if (c.tipo === "conjurar" || c.tipo === "avancar") await devolver(campaignId, c);
     await voltarResposta(campaignId, c);
     await devolverSurtos(campaignId, c);
@@ -959,7 +959,7 @@ export async function febreAction(p: { campaignId: string; sceneId: string; efei
     const [trilha, tokens] = await Promise.all([trilhaDaCena(p.sceneId), tokensDaCena(p.sceneId)]);
     const e = trilha?.efeitos.find((x) => x.id === p.efeitoId), alvo = tokens.find((t) => t.id === e?.em);
     if (!trilha || !e || !alvo || e.usadoEm === trilha.rodada) return nao(FORA);
-    const g = await gravar(p.sceneId, (x) => aplicarComando(x, { t: "mudarEfeito", efeitoId: e.id, mudar: { usadoEm: x.rodada } }));
+    const g = await gravarNaCena(p.sceneId, [], (x) => aplicarComando(x, { t: "mudarEfeito", efeitoId: e.id, mudar: { usadoEm: x.rodada } }));
     if (!g.ok) return g;
     const dano = p.dado + e.vertente;
     await mudarPv(p.campaignId, lutadorDe(alvo), -dano);
@@ -978,7 +978,7 @@ export async function parasitaAction(p: { campaignId: string; sceneId: string; e
     const [trilha, tokens] = await Promise.all([trilhaDaCena(p.sceneId), tokensDaCena(p.sceneId)]);
     const e = trilha?.efeitos.find((x) => x.id === p.efeitoId && x.magia === PARASITA), alvo = tokens.find((t) => t.id === e?.em), dono = tokens.find((t) => t.id === e?.de);
     if (!trilha || !e || !alvo || e.usadoEm === trilha.rodada || p.dados.length !== 1 + (e.impacto ?? 0) || !(await travarPasso(p.campaignId, `${e.id}:${trilha.rodada}`, "parasita", null, {}))) return nao(FORA);
-    const g = await gravar(p.sceneId, (x) => aplicarComando(x, { t: "mudarEfeito", efeitoId: e.id, mudar: { usadoEm: x.rodada, impacto: null } }));
+    const g = await gravarNaCena(p.sceneId, [], (x) => aplicarComando(x, { t: "mudarEfeito", efeitoId: e.id, mudar: { usadoEm: x.rodada, impacto: null } }));
     if (!g.ok) return g;
     const quanto = somaComImpacto(p.dados, e.impacto) + e.vertente, antes = await pvDe(alvo.id), r = await mudarPv(p.campaignId, lutadorDe(alvo), -quanto), depois = await pvDe(alvo.id);
     const dano = antes !== null && depois !== null ? Math.max(0, antes - depois) : r.final, cura = dono ? (await curar(p.campaignId, p.sceneId, lutadorDe(dono), Math.floor(dano / 2))).final : 0;
@@ -1264,7 +1264,7 @@ export async function detonarAction(p: { campaignId: string; sceneId: string; ob
   try {
     const v = await quemPede(campaignId);
     if (!v.ok) return v;
-    const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]), o = await instalado(campaignId, sceneId, p.objetoId, trilha), dono = tokens.find((t) => t.id === o?.de), lugar = lugarDeJson(p.lugar);
+    const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaOuLivre(sceneId, [])]), o = await instalado(campaignId, sceneId, p.objetoId, trilha), dono = tokens.find((t) => t.id === o?.de), lugar = lugarDeJson(p.lugar);
     if (!o || !trilha) return nao("Este explosivo não está mais no mapa.");
     if (o.magia === MINA ? !v.quem.narrador : !manda(v.quem, dono?.character_id)) return nao(o.magia === MINA ? "A mina explode quando alguém chega perto." : "Só quem instalou aciona o detonador.");
     if (!lugar || metrosEntre(lugar.c, o.lugar.c) > 0.6) return nao("Lugar inválido.");
@@ -1304,7 +1304,7 @@ export async function mudarEscondidoAction(p: { campaignId: string; sceneId: str
     const x = (await escondidos(p.campaignId, p.sceneId)).find((y) => y.id === p.objetoId);
     if (!x) return nao("Este explosivo não está mais no mapa.");
     if (p.mostrar) {
-      const g = await gravar(p.sceneId, (e) => aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id: x.id, magia: x.magia, de: x.de.tokenId, vertente: 0, lugar: x.lugar, ...prazoDe(x.magia, e) }) }));
+      const g = await gravarNaCena(p.sceneId, [], (e) => aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id: x.id, magia: x.magia, de: x.de.tokenId, vertente: 0, lugar: x.lugar, ...prazoDe(x.magia, e) }) }));
       if (!g.ok) return g;
     }
     return { ok: true, dados: await tirarDaMesa(p.campaignId, x.id) };
@@ -1325,7 +1325,7 @@ export async function voltarDoTiro(campaignId: string, sceneId: string, workflow
     await (u.c.fim ? desfazerConjuracaoAction({ campaignId, id }) : cancelarUma(campaignId, v.quem, u));
   }
   let preso: string | null = null, sairam: Efeito[] = [];
-  await gravar(sceneId, (e) => (sairam = e.efeitos.filter((x) => x.id.startsWith(`${workflowId}:`)), e).efeitos.filter((x) => x.id.startsWith(`${workflowId}:`) || (grupoId && x.id.startsWith(`${grupoId}:`))).reduce((y, x) => { if (x.magia === FIXACAO && x.feito) preso = x.em; return aplicarComando(y, { t: "tirarEfeito", efeitoId: x.id, volta: true }); }, e.participantes.reduce((y, x) => {
+  await gravarNaCena(sceneId, [], (e) => (sairam = e.efeitos.filter((x) => x.id.startsWith(`${workflowId}:`)), e).efeitos.filter((x) => x.id.startsWith(`${workflowId}:`) || (grupoId && x.id.startsWith(`${grupoId}:`))).reduce((y, x) => { if (x.magia === FIXACAO && x.feito) preso = x.em; return aplicarComando(y, { t: "tirarEfeito", efeitoId: x.id, volta: true }); }, e.participantes.reduce((y, x) => {
     const ficam = x.estado.caidas.filter((i) => !lancadaPor(i, workflowId)), marcas = x.estado.marcas.filter((m) => !m.id.startsWith(`${workflowId}:`));
     return ficam.length === x.estado.caidas.length && marcas.length === x.estado.marcas.length ? y : aplicarComando(y, { t: "mudarEstado", id: x.id, mudar: { caidas: ficam, marcas } });
   }, e)));

@@ -269,7 +269,7 @@ async function main(): Promise<void> {
       const caixa = await sessaoN.page.locator('.rv-token[data-token-id]').first().boundingBox();
       // O cartão abre com clique no token.
       if (caixa) await sessaoN.page.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
-      const linhaPv = sessaoN.page.locator('.rv-cartao-token__linha[data-recurso="pv"]');
+      const linhaPv = sessaoN.page.locator('[data-testid="combate-recursos"] .z.pv');
       const ms = await esperarAte(async () => {
         const t = ((await linhaPv.textContent().catch(() => "")) ?? "");
         return t.includes(String(pvInicial - DANO));

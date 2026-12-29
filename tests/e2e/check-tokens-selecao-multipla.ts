@@ -119,15 +119,16 @@ async function main() {
     await pn.waitForSelector(".rv-camada-tokens .rv-token", { timeout: 20000 });
     registrar("0 (fixture: três tokens na cena)", true, `campanha=${campaignId}`);
 
-    // --- 1. Com UM selecionado, o menu segue sendo o de um token ---
+    // --- 1. Com UM selecionado, abre o cartão do token ---
     {
       await selecionar(pn, ["AU"]);
-      await abrirMenuEm(pn, "AU");
-      const rotulos = await pn.locator(".rv-menu-item").allTextContents();
+      const box = await sigla(pn, "AU").boundingBox();
+      await pn.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2, { button: "right" });
+      const cartao = pn.locator('[data-testid="combate-cartao"]');
+      await cartao.waitFor({ timeout: 8000 });
+      const texto = await cartao.innerText();
       await pn.keyboard.press("Escape");
-      registrar("1 (seleção de um mantém o menu de token único)",
-        rotulos.some((r) => /^Editar$/.test(r.trim())) && !rotulos.some((r) => /\(\d+\)/.test(r)),
-        `${rotulos.length} itens`);
+      registrar("1 (seleção de um abre o cartão dele)", /Alfa Um/i.test(texto) && /Editar/.test(texto) && (await pn.locator(".rv-menu-item").count()) === 0, texto.slice(0, 60));
     }
 
     // --- 2. Com três selecionados, o menu opera o conjunto e diz quantos ---
@@ -137,7 +138,7 @@ async function main() {
       const rotulos = (await pn.locator(".rv-menu-item").allTextContents()).map((r) => r.trim());
       await pn.keyboard.press("Escape");
       registrar("2 (o menu do conjunto indica a quantidade em cada ação)",
-        rotulos.length > 0 && rotulos.every((r) => /\(3\)$/.test(r)), JSON.stringify(rotulos));
+        rotulos.length > 0 && rotulos.every((r) => /\(3\)(Atalho .+)?$/.test(r)), JSON.stringify(rotulos));
     }
 
     // --- 3. A visibilidade marca os três e o menu continua aberto ---

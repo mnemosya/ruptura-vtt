@@ -257,12 +257,15 @@ export function semToken(l: LuzDaCena, token: string): LuzDaCena {
   if (!l.focos.some((f) => f.token === token) && ![l.runica, l.tatica, l.veNoEscuro].some((v) => v.includes(token))) return l;
   return { ...l, focos: l.focos.filter((f) => f.token !== token), runica: semId(l.runica, token), tatica: semId(l.tatica, token), veNoEscuro: semId(l.veNoEscuro, token) };
 }
-/** A cópia de um token leva a luz do original. */
-export function comCopiaDoToken(l: LuzDaCena, de: string, para: string): LuzDaCena {
-  const copiar = (v: readonly string[]) => v.includes(de) ? [...v, para] : [...v];
-  const focos = l.focos.filter((f) => f.token === de).map((f) => ({ ...f, id: idDeFoco(), token: para }));
-  const nova = { ...l, focos: [...l.focos, ...focos], runica: copiar(l.runica), tatica: copiar(l.tatica), veNoEscuro: copiar(l.veNoEscuro) };
-  return JSON.stringify(nova) === JSON.stringify(l) ? l : nova;
+/** O que um token carrega de luz: vai junto quando ele é copiado, até para outra cena. */
+export interface LuzDoToken { focos: Foco[]; runica: boolean; tatica: boolean; veNoEscuro: boolean }
+export const luzDoToken = (l: LuzDaCena, id: string): LuzDoToken => ({
+  focos: l.focos.filter((f) => f.token === id), runica: l.runica.includes(id), tatica: l.tatica.includes(id), veNoEscuro: l.veNoEscuro.includes(id),
+});
+export function comLuzDoToken(l: LuzDaCena, d: LuzDoToken, id: string): LuzDaCena {
+  if (!d.focos.length && !d.runica && !d.tatica && !d.veNoEscuro) return l;
+  const com = (v: string[], tem: boolean) => (tem ? [...v, id] : v);
+  return { ...l, focos: [...l.focos, ...d.focos.map((f) => ({ ...f, id: idDeFoco(), token: id }))], runica: com(l.runica, d.runica), tatica: com(l.tatica, d.tatica), veNoEscuro: com(l.veNoEscuro, d.veNoEscuro) };
 }
 
 // ── A planta: salas e vãos ──────────────────────────────────────────

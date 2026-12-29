@@ -172,6 +172,9 @@ export function ehDoNarrador(c: ComandoCombate): boolean {
 }
 export const ehDeEfeito = (c: ComandoCombate): c is Extract<ComandoCombate, { t: "porEfeito" | "mudarEfeito" | "tirarEfeito" }> =>
   c.t === "porEfeito" || c.t === "mudarEfeito" || c.t === "tirarEfeito";
+/** O que também se manda sem combate, além das magias que duram. */
+export const valeSemCombate = (c: ComandoCombate): c is Extract<ComandoCombate, { t: "postura" | "marca" | "tirarMarca" | "mudarEstado" }> =>
+  c.t === "postura" || c.t === "marca" || c.t === "tirarMarca" || c.t === "mudarEstado";
 export function alvoDoComando(c: ComandoCombate): string | null {
   return c.t === "restaurar" ? c.participante.id : "id" in c ? c.id : null;
 }

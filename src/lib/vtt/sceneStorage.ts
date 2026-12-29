@@ -1125,6 +1125,17 @@ export async function carregarCena(sceneId: string): Promise<EstadoCena | null> 
 }
 
 /**
+ * Só os tokens. Um pedido, sem conferir acesso antes: `read_vtt_scene_tokens`
+ * recusa quem não pode ver a cena e já deixa de fora o que está escondido.
+ */
+export async function lerTokensDaCena(sceneId: string): Promise<TokenVtt[]> {
+  const client = await getScopedTableClient();
+  const { data, error } = await client.rpc("read_vtt_scene_tokens", { p_scene_id: sceneId });
+  if (error) throw new VttStorageError(`Falha ao ler tokens: ${error.message}`, error);
+  return (Array.isArray(data) ? data : []).map((t) => linhaParaTokenVtt(t as Record<string, unknown>));
+}
+
+/**
  * Carrega a cena em que os JOGADORES estão.
  *
  * É o ponto de entrada de quem não escolhe cena: o jogador ao abrir a
@@ -1624,28 +1635,12 @@ export async function redimensionarToken(params: {
   return { ok: true, revision: token.revision, token };
 }
 
-/**
- * Duplica — a posição já vem escolhida por quem chama (busca
- * determinística por anel hexagonal, ver `VttClient.tsx`); o servidor
- * só VALIDA aquela posição, nunca escolhe uma sozinho nem confia que o
- * cliente já garantiu que cabe.
- */
-export async function duplicarToken(params: {
-  tokenId: string;
-  q: number;
-  r: number;
-}): Promise<ResultadoEscritaToken> {
+/** Liga um arquivo que já está na campanha como retrato do token. */
+export async function ligarRetrato(tokenId: string, imageId: string, revisionEsperada: number): Promise<{ retratoImageId: string; retratoUrl: null; revision: number }> {
   const client = await getScopedTableClient();
-  const { data, error } = await client.rpc("duplicate_vtt_token", {
-    p_token_id: params.tokenId,
-    p_q: params.q,
-    p_r: params.r,
-  }).single();
-  if (error) return { ok: false, erro: error.message };
-  if (!data) return { ok: false, erro: "Duplicação recusada pelo servidor." };
-  const token = linhaParaTokenVtt(data as Record<string, unknown>);
-  const completo = await comRetratoEfetivo(client, token);
-  return { ok: true, revision: completo.revision, token: completo };
+  const { data, error } = await client.rpc("set_vtt_token_portrait_image", { p_token_id: tokenId, p_image_id: imageId, p_expected_revision: revisionEsperada });
+  if (error) throw new Error(error.message);
+  return { retratoImageId: imageId, retratoUrl: null, revision: (data as { revision: number }).revision };
 }
 
 /**

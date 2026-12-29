@@ -25,6 +25,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { fetchControlledCharacterIdsStrict } from "@/lib/campaign/session";
 import { listCharactersForNarratorCampaign } from "@/lib/character/storage";
 import { addLog } from "@/lib/table/storage";
+import { setSelectedTokenHudVisibility } from "@/lib/vtt/hudStorage";
 import { lerVisibilidade, type MarcaVisibilidade } from "@/lib/vtt/visibilidade";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
 import { abrirCena, abrirMinhaCena, type CenaAberta } from "./cargaCena";
@@ -64,6 +65,7 @@ import {
   criarMedicao,
   apagarMedicao,
   limparMedicoesDaCena,
+  lerTokensDaCena,
   moverToken,
   moverTokens,
   pintarTerrenoLote,
@@ -75,7 +77,7 @@ import {
   atualizarToken,
   editarToken,
   redimensionarToken,
-  duplicarToken,
+  ligarRetrato,
   removerToken,
   enviarPing,
   criarArea,
@@ -189,6 +191,18 @@ export async function lerCenaAtiva(campaignId: string): Promise<ResultadoAcao<Ce
     return { ok: true, dados: estado };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao carregar a cena." };
+  }
+}
+
+/**
+ * A releitura que cada aviso de token pede. Continua sendo action, e não rota:
+ * a fila do Next é o que garante que ela veja a escrita feita antes dela aqui.
+ */
+export async function lerTokensDaCenaAction(sceneId: string): Promise<ResultadoAcao<{ tokens: TokenVtt[] }>> {
+  try {
+    return { ok: true, dados: { tokens: await lerTokensDaCena(sceneId) } };
+  } catch (e) {
+    return { ok: false, erro: e instanceof Error ? e.message : "Falha ao ler os tokens." };
   }
 }
 
@@ -906,7 +920,7 @@ export async function obterControleAction(campaignId: string): Promise<Resultado
  * cara do personagem: sem o campo, o token só ganhava rosto depois de
  * criado, e escolher a célula era feito olhando uma sigla.
  */
-export async function listarPersonagensAction(campaignId: string): Promise<ResultadoAcao<{ id: string; nome: string; avatarImageId: string | null }[]>> {
+export async function listarPersonagensAction(campaignId: string): Promise<ResultadoAcao<{ id: string; nome: string; avatarImageId: string | null; pn: boolean }[]>> {
   const v = await exigirAcesso(campaignId);
   if (v.erro) return { ok: false, erro: v.erro };
   if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador vincula personagens a tokens." };
@@ -916,7 +930,7 @@ export async function listarPersonagensAction(campaignId: string): Promise<Resul
       ok: true,
       dados: personagens
         .filter((p) => !p.archived_at)
-        .map((p) => ({ id: p.id, nome: p.name, avatarImageId: p.avatar_image_id ?? null })),
+        .map((p) => ({ id: p.id, nome: p.name, avatarImageId: p.avatar_image_id ?? null, pn: p.payload?.metadados?.tipo_personagem === "pn" })),
     };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Falha ao listar personagens." };
@@ -1057,20 +1071,44 @@ export async function redimensionarTokenAction(params: {
   return { ok: true, dados: { token: r.token } };
 }
 
-export async function duplicarTokenAction(params: {
-  campaignId: string;
-  tokenId: string;
-  q: number;
-  r: number;
-  pouso?: PousoExato;
-}): Promise<ResultadoAcao<{ token: TokenVtt }>> {
-  const v = await exigirAcesso(params.campaignId);
-  if (v.erro) return { ok: false, erro: v.erro };
-  if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador duplica tokens." };
+export interface TokenParaColar extends Omit<CriarTokenParams, "campaignId" | "sceneId"> {
+  /** `direcao` só tem os seis lados; esta é para onde ele olha de verdade. */
+  olhar: number;
+  retratoImageId: string | null;
+  visibilidade: MarcaVisibilidade[] | null;
+  pvPublico: boolean;
+}
+const MAX_COLADOS = 60;
 
-  const r = await duplicarToken(params);
-  if (!r.ok || !r.token) return { ok: false, erro: r.erro };
-  return { ok: true, dados: { token: await noPontoExato(r.token, params.pouso) } };
+/**
+ * Põe cópias de tokens com tudo que os originais tinham. Uma ida só, seja um
+ * ou um grupo. `tokens` volta na ordem pedida, `null` em quem não entrou.
+ */
+export async function colarTokensAction(params: { campaignId: string; sceneId: string; tokens: TokenParaColar[] }): Promise<ResultadoAcao<{ tokens: (TokenVtt | null)[]; recusas: string[] }>> {
+  const { campaignId, sceneId } = params;
+  const v = await exigirAcesso(campaignId);
+  if (v.erro) return { ok: false, erro: v.erro };
+  if (v.acesso!.role !== "narrator") return { ok: false, erro: "Só o narrador cola tokens." };
+  if (!Array.isArray(params.tokens) || !params.tokens.length || params.tokens.length > MAX_COLADOS) return { ok: false, erro: `Cole de 1 a ${MAX_COLADOS} tokens por vez.` };
+
+  const recusas: string[] = [];
+  const feitos = await Promise.all(params.tokens.map(async (p): Promise<TokenVtt | null> => {
+    const r = await criarToken({ ...p, campaignId, sceneId });
+    if (!r.ok || !r.token) { recusas.push(`${p.nome}: ${r.erro ?? "criação recusada pelo servidor."}`); return null; }
+    let t = await noPontoExato(r.token, p.pouso);
+    const falta = async (o_que: string, f: () => Promise<TokenVtt>) => { try { t = await f(); } catch { recusas.push(`${p.nome} foi colado sem ${o_que}.`); } };
+    const { retratoImageId } = p;
+    if (retratoImageId) await falta("o retrato", async () => ({ ...t, ...(await ligarRetrato(t.id, retratoImageId, t.revision)) }));
+    if (Math.abs(p.olhar - t.direcao) > 0.001) await falta("a direção", async () => { const a = await apontarToken({ tokenId: t.id, direcao: p.olhar, revisionEsperada: t.revision }); if (!a.ok) throw new Error(a.erro); return { ...t, direcao: p.olhar, revision: a.revision! }; });
+    if (p.pvPublico) await falta("o PV à vista", async () => { await setSelectedTokenHudVisibility({ tokenId: t.id, resource: "pv", public: true }); return { ...t, pvPublico: true }; });
+    return t;
+  }));
+  const marcas = Object.fromEntries(feitos.flatMap((t, i) => { const m = lerVisibilidade(params.tokens[i].visibilidade); return t && m ? [[t.id, m]] : []; }));
+  if (Object.keys(marcas).length) { const r = await definirVisibilidadeTokens(sceneId, marcas); if (!r.ok) recusas.push(r.erro); }
+
+  // Relidos no fim: a revisão e o retrato que valem são os do banco.
+  const lidos = new Map((await lerTokensDaCena(sceneId).catch(() => [])).map((t) => [t.id, t]));
+  return { ok: true, dados: { tokens: feitos.map((t) => t && (lidos.get(t.id) ?? t)), recusas } };
 }
 
 export async function removerTokenAction(params: { campaignId: string; tokenId: string }): Promise<ResultadoAcao> {

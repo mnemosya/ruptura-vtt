@@ -72,13 +72,13 @@ assert.match(vttClient, /<CartaoTokenHover/, "A mesa monta o cartão de hover.")
 // com `<SelectedTokenHud` e não é montagem nenhuma.
 assert.doesNotMatch(vttClient, /<SelectedTokenHud[\s/>]/, "O HUD antigo não pode voltar a ser montado.");
 // Na Luz, o clique num token com foco abre os ajustes do foco; em todo o resto, o cartão.
-assert.match(vttClient, /onAtivarCartaoToken=\{\(id, ancora\) => \{[^}]*\}[^}]*else aoAtivarCartaoToken\(id, ancora\);/, "Clique normal preserva a abertura do cartão de status.");
+assert.match(vttClient, /onAtivarCartaoToken=\{\(id, ancora\) => \{[^}]*\}[^}]*else if \(!trilha\) setTokenNoCanto\(id\); else aoAtivarCartaoToken\(id, ancora\);/, "Fora do combate, o clique mostra os recursos no canto; em combate, o balão de quem não age.");
 // NUNCA meio cartão: o de "só o nome" é o estado de quem não tem
 // permissão nenhuma, então mostrá-lo enquanto a leitura está em voo
 // diria a quem TEM permissão que ela não tem. Sem dados, o gesto fica
 // esperando em vez de abrir.
 assert.match(vttClient, /aguardandoCartaoRef/, "Gesto sem dados espera, não abre um cartão incompleto.");
-assert.match(vttClient, /\{cartaoHover && dadosCartao && \(/, "A montagem exige os dados.");
+assert.match(vttClient, /cartaoHover && dadosCartao && cartaoHover\.tokenId !== emAcao\?\.id && \(/, "A montagem exige os dados.");
 assert.match(cartao, /dados: SelectedTokenHudData;/, "E o tipo do componente proíbe montar sem eles — a regra vira tipo, não convenção.");
 assert.match(vttClient, /fecharCartaoToken/, "O cartão por clique tem fechamento explícito, não depende de hover.");
 

@@ -4,7 +4,7 @@
 
 import { FecharFaixa } from "./AbasDasFaixas";
 import { type ReactNode, useEffect, useState } from "react";
-import { Shield, SlidersHorizontal, Undo2, Wind } from "lucide-react";
+import { Shield, SlidersHorizontal, Swords, Undo2, Wind } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { VERTENTE_DO_ARSENAL, dadosDoUso } from "./arsenalNoMapa";
 import { type ConjuracaoLida, alcanceDoEmpurrao, alvoDoTeste, dadosDepois, faseDe, fraseDe, funcionou, oQueContar, quemEscolhe } from "./conjuracao";
@@ -12,6 +12,7 @@ import { BotaoDeSurto, PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
 import { EscolhasDaMira, type MagiaDeQuem } from "./EscolhasDaMagia";
 import { Espera, Lado, Passo, Vao, sinal } from "./FaixaDaTroca";
+import { ehFora } from "./fora";
 import { IconeDaMagia } from "./icones";
 import { dadosDaConjuracao, magiaDoCombate, noNivel, pagaReacao, testaTecnomagia } from "./magias";
 import { BotaoDeRolar } from "./mao";
@@ -58,10 +59,10 @@ export function FaixaDeMira({ m, x, aviso, alternativa, onMudar, onGirar, onCanc
 
 const plural = (c: ConjuracaoLida["custo"]) => [c.reacao ? "1 Reação" : c.pa ? `${c.pa} PA` : "", c.mana + c.temporaria ? `${c.mana + c.temporaria} Mana` : ""].filter(Boolean).join(" e ");
 
-export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignId, ocupada, magicas, livre, onFechar, onErro }: {
-  tela: ConjuracaoNaTela; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void; c: ConjuracaoLida; trilha: EstadoTrilha; narrador: boolean; tokens: Tokens; ocupada: boolean; /** Contravetor e Sobressalto de quem olha. */ magicas?: ReactNode; livre: Livre | null; campaignId: string; onErro: (e: string) => void;
+export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignId, ocupada, magicas, livre, onFechar, onComecar, onErro }: {
+  tela: ConjuracaoNaTela; /** Narrador, sem combate: começa um com quem está nesta magia. */ onComecar?: () => void; /** O X: tira da frente, sem decidir nada. */ onFechar?: () => void; c: ConjuracaoLida; trilha: EstadoTrilha; narrador: boolean; tokens: Tokens; ocupada: boolean; /** Contravetor e Sobressalto de quem olha. */ magicas?: ReactNode; livre: Livre | null; campaignId: string; onErro: (e: string) => void;
 }) {
-  const lugar = useLugarDaFaixa(livre), m = magiaDoCombate(c.magia)!, fase = faseDe(c), { para, resposta: r } = c;
+  const lugar = useLugarDaFaixa(livre), fora = ehFora(trilha), m = magiaDoCombate(c.magia)!, fase = faseDe(c), { para, resposta: r } = c;
   const [respondendo, setRespondendo] = useState(false), [reacao, setReacao] = useState(true), [ajuste, setAjuste] = useState(0), [ajustando, setAjustando] = useState(false);
   useEffect(() => { setRespondendo(false); setReacao(true); setAjuste(0); setAjustando(false); }, [c.id, fase]);
   const doArsenal = m.vertente === VERTENTE_DO_ARSENAL, testes = tela.testes(c) ?? [], meu = tela.meu(c.de), op = m.escolhas?.[c.escolha]?.nome;
@@ -95,7 +96,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
       baixo = (
         <>
           <div className="inf">
-            {defende && (
+            {defende && !fora && (
               <button type="button" className="u sw2" aria-pressed={usa} disabled={livres < 1} onClick={() => setReacao((v) => !v)}>
                 <i /><span className="x">Reação<span className="rq">{Array.from({ length: quem?.reacoesTotal ?? 1 }, (_, i) => <i key={i} className={i < livres - (usa ? 1 : 0) ? "c" : i < livres ? "p" : ""} />)}</span></span>
               </button>
@@ -174,6 +175,7 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
   const forma = c.lugar?.forma === "parede" ? "Parede" : c.lugar?.forma === "domo" ? "Domo" : null, doLugar = c.alvo ?? forma ?? (c.emObjeto ? m.noObjeto?.nome : null) ?? op ?? m.nome;
   return (
     <div {...lugar} className={fecha ? "fa cx" : "fa"} role="status" data-testid="combate-magia" data-fase={fase}>
+      {onComecar && <button type="button" className="u bt cmc" onClick={onComecar} data-testid="troca-comecar-combate"><Swords size={14} strokeWidth={2} aria-hidden="true" />Começar combate</button>}
       {fecha && <FecharFaixa onFechar={fecha} />}
       <div className="jb"><div className="ji">
         <div className="duo">

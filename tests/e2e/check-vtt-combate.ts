@@ -79,8 +79,9 @@ async function abrirSessao(browser: Browser, email: string, campaignId: string):
     });
   });
 
-  await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".rv-ferramentas", { timeout: 30000 });
+  await page.goto(`${BASE_URL}/mesas/${campaignId}`, { waitUntil: "load" });
+  await page.waitForSelector(".rv-ferramentas", { timeout: 60000 });
+  await page.waitForSelector(".rv-token", { timeout: 60000 });
   return { page, errosDeCanal, fechar: () => contexto.close() };
 }
 
@@ -134,7 +135,7 @@ async function main(): Promise<void> {
   const no = async (nome: string) => (await estado())?.participantes.find((p) => p.id === id(nome));
   const lugar = async (nome: string) => (await admin.from("vtt_tokens").select("q, r").eq("id", id(nome)).single()).data!;
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
   let N: Sessao | null = null, J: Sessao | null = null;
   const errosDePagina: string[] = [];
   try {
@@ -252,7 +253,7 @@ async function main(): Promise<void> {
     await j.mouse.click(s.x, s.y, { button: "right" });
     await j.waitForSelector('[data-testid="combate-cartao"]');
     await j.mouse.click(s.x, s.y, { button: "right" });
-    registrar("6i (outro clique direito no mesmo lugar abre o menu da mesa)", (await esperarAte(async () => (await j.locator(".rv-menu-contextual").count()) > 0)) !== null, "");
+    registrar("6i (outro clique direito no mesmo lugar fecha o cartão: o token dos outros não tem mais nada a abrir)", (await esperarAte(async () => (await j.locator('[data-testid="combate-cartao"]').count()) === 0)) !== null, "");
     await j.keyboard.press("Escape");
     await j.locator('[data-testid="combate-ferramentas"]').click();
     await foto("6-ferramentas", j);

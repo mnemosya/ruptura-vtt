@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { ATMOSFERA_PADRAO, atmosferaDeJson } from "../../src/features/vtt/dominio/atmosfera";
 import { mundoParaAxial } from "../../src/features/vtt/dominio/escalaMapa";
 import {
-  comCopiaDoToken, comFormato, comNivel, corDaLuz, estaClaro, FOCO_NOVO, FORA, iluminar, ligarOuDesligar, LUZ_PADRAO, luzDaSala, luzDeixaVer, luzDeJson, luzEmUso, lugarMexido,
+  comFormato, comLuzDoToken, comNivel, corDaLuz, estaClaro, FOCO_NOVO, FORA, iluminar, ligarOuDesligar, LUZ_PADRAO, luzDaSala, luzDeixaVer, luzDeJson, luzDoToken, luzEmUso, lugarMexido,
   interruptoresDaLuz, levaLuz, levarDosJogadores, pontoDaSala, usarInterruptor, mudarSalas, plantaDaLuz, pontosDoTraco, quantaLuz, salaDoPonto, semToken, type Foco, type LuzDaCena, type TokenNaLuz,
 } from "../../src/features/vtt/dominio/luz";
 import type { AberturaParede, ParedeCena } from "../../src/features/vtt/dominio/paredes";
@@ -97,11 +97,11 @@ teste("preso ao token: anda e vira com ele, e some se ele sair", () => {
   assert.deepEqual([[40, 44], [44, 40]].map(([x, y]) => cena({ fora, focos }, [tk("t", 40, 40, { direcao: 90 })]).claro(x, y)), [true, false]);
   assert.equal(cena({ fora, focos }).il.luzes.length, 0);
   const l = { ...LUZ_PADRAO, focos, runica: ["t"], veNoEscuro: ["t", "u"] };
-  const copia = comCopiaDoToken(l, "t", "v");
+  const copia = comLuzDoToken(l, luzDoToken(l, "t"), "v");
   assert.deepEqual([copia.focos.map((f) => f.token), copia.runica, copia.veNoEscuro, new Set(copia.focos.map((f) => f.id)).size], [["t", "v"], ["t", "v"], ["t", "u", "v"], 2]);
   assert.deepEqual(semToken(copia, "t"), { ...LUZ_PADRAO, focos: [copia.focos[1]], runica: ["v"], veNoEscuro: ["u", "v"] });
   assert.equal(semToken(l, "z"), l);
-  assert.equal(comCopiaDoToken(l, "z", "v"), l);
+  assert.equal(comLuzDoToken(l, luzDoToken(l, "z"), "v"), l);
 });
 teste("lanternas do livro, à frente do token: rúnica até 10 m, tática até 15 m e mais estreita", () => {
   const fora = { nivel: 0, cor: "branca" } as const, t = [tk("t", 40, 40)];

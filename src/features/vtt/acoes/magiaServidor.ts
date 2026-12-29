@@ -10,7 +10,7 @@ import { auraPerdida } from "../combate/mente";
 import { aplicarComando, cicloUsado, type ComandoCombate, type EstadoTrilha } from "../combate/modelo";
 import type { Lutador } from "../combate/troca";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
-import { espelharNasFichas, gravar, recursosDaFicha, regras, tokensDaCena } from "./combateServidor";
+import { espelharNasFichas, gravarNaCena, recursosDaFicha, regras, tokensDaCena } from "./combateServidor";
 import { lutadorDe, manda, mudarFicha, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
 
 const nao = (erro: string): { ok: false; erro: string } => ({ ok: false, erro });
@@ -24,7 +24,7 @@ export function tirarMana(c: Character, mana: number, manaMax: number): { ficha:
 export const porMana = (c: Character, mana: number, temporaria: number): Character =>
   ({ ...c, recursos_atuais: { ...c.recursos_atuais, mana: (c.recursos_atuais?.mana ?? 0) + mana, mana_temporaria: (c.recursos_atuais?.mana_temporaria ?? 0) + temporaria } as Character["recursos_atuais"] });
 
-/** Cobra de quem conjura: PA ou Reação na trilha, Mana na ficha. `junto` entra na mesma gravação da trilha, e `naFicha` na da ficha. */
+/** Cobra de quem conjura: PA ou Reação na trilha, Mana na ficha. Sem combate, só a Mana. `junto` entra na mesma gravação da trilha, e `naFicha` na da ficha. */
 export async function cobrar(campaignId: string, sceneId: string, de: Lutador, preco: { pa: number; mana: number; reacao: boolean }, junto?: (e: EstadoTrilha) => EstadoTrilha, naFicha?: (c: Character) => Character) {
   const [registro, r] = await Promise.all([getCharacterForCampaign(campaignId, de.characterId!), regras()]);
   if (!registro) return nao("Você não controla este personagem.");
@@ -32,7 +32,7 @@ export async function cobrar(campaignId: string, sceneId: string, de: Lutador, p
   const gasto = tirarMana(normalizeCharacter(registro.payload), preco.mana, max);
   if (!gasto) return nao("Mana insuficiente.");
   const comando: ComandoCombate = preco.reacao ? { t: "reagir", id: de.tokenId } : { t: "acao", id: de.tokenId, pa: preco.pa };
-  const g = await gravar(sceneId, (e) => { const x = aplicarComando(e, comando); return junto ? junto(x) : x; });
+  const g = await gravarNaCena(sceneId, [de.tokenId], (e) => { const x = aplicarComando(e, comando); return junto ? junto(x) : x; });
   if (!g.ok) return g;
   const antes = g.antes.participantes.find((p) => p.id === de.tokenId), depois = g.depois.participantes.find((p) => p.id === de.tokenId);
   const mudar = (c: Character) => { const x = tirarMana(c, preco.mana, max)?.ficha ?? c; return naFicha ? naFicha(x) : x; }, muda = !!preco.mana || !!naFicha;

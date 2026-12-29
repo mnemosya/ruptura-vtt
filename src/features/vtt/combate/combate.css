@@ -485,6 +485,7 @@
 .cbt .atw > .atk { grid-row: 1; }
 .cbt .atk { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 47px; align-items: center; gap: 11px; width: 100%; min-height: 58px; padding: 11px 14px 11px 16px; transition: background 120ms; }
 .cbt .atk:hover { background: #0c2431; }
+.cbt .atk.sp { grid-template-columns: 36px minmax(0, 1fr) auto; }
 .cbt .ibx { position: relative; display: grid; place-items: center; width: 36px; height: 36px; background: #0b2331; color: #8fdcec; }
 .cbt .ibx kbd { position: absolute; left: 3px; top: 3px; font: 700 8.5px / 1 var(--font-mono), monospace; color: #7f95b3; }
 .cbt .atk .nm b { display: block; font: 600 14.5px / 1.15 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -600,6 +601,9 @@
 .cbt .fa .fx { position: absolute; right: 4px; top: 4px; z-index: 2; width: 32px; height: 32px; display: grid; place-items: center; color: #6a8aa0; cursor: pointer; transition: color 120ms }
 .cbt .fa .fx:hover { color: #eaf6ff }
 .cbt .fa.cx .duo.vs { padding-right: 24px }
+/* Sem combate, o narrador começa um dali. */
+.cbt .fa .cmc { position: absolute; left: 0; bottom: calc(100% + 8px); background: #0b1c29 }
+.cbt .fa .cmc:hover { background: #0f2735 }
 .cbt-mesa[data-abas] .fa { bottom: 138px }
 .cbt .abas { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; pointer-events: auto }
 .cbt .aba { padding: 1px; background: #1a3a4b; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); transition: background 120ms; animation: cbt-aba-en 160ms cubic-bezier(.23, 1, .32, 1) }

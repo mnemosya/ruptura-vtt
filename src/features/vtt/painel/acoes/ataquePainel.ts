@@ -26,8 +26,7 @@
  * do que o cliente manda é confiado sem reconferir.
  */
 
-import { gravar } from "../../acoes/combateServidor";
-import { trilhaDaCena } from "../../acoes/trocaServidor";
+import { gravarNaCena, trilhaOuLivre } from "../../acoes/combateServidor";
 import { aplicarComando } from "../../combate/modelo";
 import type { Efeito } from "../../combate/efeitos";
 import { EMBALO } from "../../combate/magias";
@@ -332,7 +331,7 @@ export async function resolverDanoAction(params: {
       ajuste = critico ? rollExtraMarginDie(formula) ?? 0 : fixoDaMargem;
     }
     // Uma vez por rodada: se outro golpe já usou o efeito, este vai sem ele, e o dado que veio a mais não conta.
-    const cena = txt(p, "sceneId"), naCena = cena ? await trilhaDaCena(cena) : null;
+    const cena = txt(p, "sceneId"), naCena = cena ? await trilhaOuLivre(cena, []) : null;
     const vieram = extrasDe(p), jaUsado = (x: DadoExtra) => !!x.efeitoId && !!naCena?.efeitos.some((e) => e.id === x.efeitoId && e.usadoEm === naCena.rodada);
     const extras = vieram.filter((x) => !jaUsado(x)), pedidos = dadosDosExtras(extras);
     const mandadas = params.extras ?? [], todas = dadosDosExtras(vieram).length;
@@ -353,7 +352,7 @@ export async function resolverDanoAction(params: {
     // Uma vez por rodada: o Revestimento já deu o que tinha a dar.
     const usados = extras.flatMap((x) => (x.efeitoId ? [x.efeitoId] : []));
     let toxina: { de: string; vertente: number } | null = null, gastos: Efeito[] = [];
-    if (cena && (usados.length || txt(p, "armaInstanceId"))) await gravar(cena, (e) => {
+    if (cena && (usados.length || txt(p, "armaInstanceId"))) await gravarNaCena(cena, [], (e) => {
       // O Embalo e a dose na arma acabam quando o golpe acerta; o resto vale de novo na próxima rodada.
       const x = usados.reduce((y, efeitoId) => aplicarComando(y, y.efeitos.some((q) => q.id === efeitoId && q.magia === EMBALO) ? { t: "tirarEfeito", efeitoId } : { t: "mudarEfeito", efeitoId, mudar: { usadoEm: y.rodada } }), e);
       const dose = regiao ? x.efeitos.find((q) => q.magia === PECONHA && !!q.arma && q.arma.id === txt(p, "armaInstanceId") && q.em === txt(p, "actorTokenId")) : undefined;

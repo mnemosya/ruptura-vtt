@@ -46,13 +46,13 @@ interface ApiConsoleDaMesa {
   definirVisibilidadeNoMapa: (tokens: VisibilidadeNoMapa[]) => void;
   fecharAcaoToken: () => void;
   /**
-   * Atacar com UMA arma a partir da ficha: abre o mesmo painel do atalho
-   * Shift+Q, já na arma, esperando o alvo. `false` quando não há mapa
+   * Atacar com UMA arma a partir da ficha: a ficha fecha e o mapa fica com
+   * a arma já escolhida, esperando o alvo. `false` quando não há mapa
    * (fora do VTT) ou o personagem não tem um token só nesta cena.
    */
   atacarCom: (characterId: string, armaId: string) => boolean;
-  /** O VTT diz qual token é do personagem nesta cena (ou `null`). */
-  registrarTokenDoPersonagem: (achar: ((characterId: string) => string | null) | null) => void;
+  /** O VTT começa o ataque no mapa; `false` quando não há um token só do personagem na cena. */
+  registrarAtaqueNoMapa: (atacar: ((characterId: string, armaId: string) => boolean) | null) => void;
   registrarRodapeConsole: (rodape: HTMLDivElement | null) => void;
   /** Aquecimento (hover/foco) — baixa bundle e catálogos antes do clique. */
   aquecer: () => void;
@@ -107,14 +107,14 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
     setDe(characterId);
   }, []);
   const [fechadaEm, setFechadaEm] = useState(0);
-  const acharTokenRef = useRef<((characterId: string) => string | null) | null>(null);
-  const registrarTokenDoPersonagem = useCallback((achar: ((characterId: string) => string | null) | null) => { acharTokenRef.current = achar; }, []);
+  const atacarNoMapaRef = useRef<((characterId: string, armaId: string) => boolean) | null>(null);
+  const registrarAtaqueNoMapa = useCallback((atacar: ((characterId: string, armaId: string) => boolean) | null) => { atacarNoMapaRef.current = atacar; }, []);
   const atacarCom = useCallback((characterId: string, armaId: string) => {
-    const tokenId = acharTokenRef.current?.(characterId) ?? null;
-    if (!tokenId) return false;
-    abrirAcaoToken(characterId, { tokenId, categoria: "atacar", opcaoId: armaId });
+    if (!atacarNoMapaRef.current?.(characterId, armaId)) return false;
+    setAcaoToken(null);
+    setDe(null);
     return true;
-  }, [abrirAcaoToken]);
+  }, []);
 
   const [abaInicial, setAbaInicial] = useState<string | null>(null);
   const abrir = useCallback((characterId: string, aba?: string, minimizado = false) => {
@@ -152,8 +152,8 @@ export function ProvedorConsoleDaMesa({ campaignId, children }: { campaignId: st
   const aquecer = useCallback(() => precarregarConsole(campaignId), [campaignId]);
 
   const api = useMemo(
-    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, definirVisibilidadeNoMapa, atacarCom, registrarTokenDoPersonagem, registrarRodapeConsole, aquecer, aberto: de !== null, fechadaEm }),
-    [abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, atacarCom, registrarTokenDoPersonagem, aquecer, de, fechadaEm],
+    () => ({ abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, definirAlvosNoMapa, definirVisibilidadeNoMapa, atacarCom, registrarAtaqueNoMapa, registrarRodapeConsole, aquecer, aberto: de !== null, fechadaEm }),
+    [abrir, abrirComando, abrirAcaoToken, fecharAcaoToken, atacarCom, registrarAtaqueNoMapa, aquecer, de, fechadaEm],
   );
 
   /**

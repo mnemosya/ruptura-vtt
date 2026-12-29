@@ -17,6 +17,8 @@ import "@/features/ficha/console/panels/hud/hud-base.css";
 import type { AlvoAcaoToken, PedidoAcaoToken } from "../dominio/targets";
 
 export interface OpcaoAcaoToken {
+  /** Sem combate, o custo em PA não aparece. */
+  semPa?: boolean;
   id: string;
   nome: string;
   custo: string;
@@ -271,7 +273,7 @@ function CartaoVisual({ o, onClick, disabled }: { o: OpcaoAcaoToken; onClick: ()
         <span className="hx-ch-hex" style={{ position: "absolute", inset: 1.5, background: "#081925" }} />
         <span style={{ position: "relative", display: "grid" }}><Glifo v={vert} tam={16} /></span>
       </span>} subtitulo={v.tipoMagia || "—"} cor={corTipo(v.tipoMagia)} nota={nota} disabled={disabled} opacidade={o.bloqueio ? .55 : 1} onClick={onClick}
-      metricas={[{ valor: v.mana ?? "—", unidade: "mana", cor: CY }, { valor: v.acao.valor, unidade: v.acao.unidade || "ação", cor: AMB, tamanho: numerico ? 18 : 11 }]} />;
+      metricas={[{ valor: v.mana ?? "—", unidade: "mana", cor: CY }, ...(o.semPa && v.acao.unidade === "PA" ? [] : [{ valor: v.acao.valor, unidade: v.acao.unidade || "ação", cor: AMB, tamanho: numerico ? 18 : 11 }])]} />;
   }
   if (v.tipo === "arma") {
     const c = corCategoria(v.categoria) ?? "#ff5f74";

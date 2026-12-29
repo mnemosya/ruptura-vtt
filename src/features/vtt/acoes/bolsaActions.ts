@@ -10,10 +10,11 @@ import { listItems } from "@/lib/content/queries";
 import type { TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import { municaoCarregada, paDeSacar, perfisDeMunicao, recarregar, sacarNaFicha } from "../combate/bolsa";
 import { revestimentoAoRecarregar } from "../combate/efeitos";
+import { ehFora } from "../combate/fora";
 import { type EstadoTrilha, aplicarComando } from "../combate/modelo";
-import { type ReciboDeRecarga, desfazerRecarga, itensMexidos, refazerRecarga } from "../combate/recarga";
+import { type ReciboDeRecarga, desfazerRecarga, itensMexidos, reciboDeJson, refazerRecarga } from "../combate/recarga";
 import { mensagemDeErro } from "../painel/acoes/comum";
-import { cenaEhDaCampanha, espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
+import { cenaEhDaCampanha, espelharNasFichas, gravar, gravarOuCalcular, tokensDaCena, trilhaOuLivre } from "./combateServidor";
 import { estadoDe, manda, modelo, quemPede } from "./trocaServidor";
 
 type Resultado = { ok: true; dados: TrilhaPersistida | null } | { ok: false; erro: string };
@@ -53,7 +54,8 @@ export async function sacarAction(p: { campaignId: string; sceneId: string; toke
   }
 }
 
-export async function recarregarAction(p: { campaignId: string; sceneId: string; tokenId: string; armaId: string }): Promise<Resultado> {
+/** `recibo`: sem combate, é a tela que o guarda para o Desfazer. */
+export async function recarregarAction(p: { campaignId: string; sceneId: string; tokenId: string; armaId: string }): Promise<Resultado & { recibo?: ReciboDeRecarga | null }> {
   try {
     const a = await abrir(p.campaignId, p.sceneId, p.tokenId);
     if (!a.ok) return a;
@@ -62,7 +64,7 @@ export async function recarregarAction(p: { campaignId: string; sceneId: string;
     const perfis = perfisDeMunicao(municoes.map((d) => normalizeItemContent(d.payload as Record<string, unknown>))), r = recarregar(a.ficha, inst.id, m, perfis);
     if (!r) return nao("Não há munição para esta arma.");
     const carregada = { id: municaoCarregada(inst.id), nome: `Munição de ${inst.itemNome}` }, itens = itensMexidos(a.ficha, r.ficha), quem = (e: EstadoTrilha) => e.participantes.find((x) => x.id === p.tokenId);
-    const g = await gravar(p.sceneId, (e) => {
+    const g = await gravarOuCalcular(p.sceneId, await trilhaOuLivre(p.sceneId, [p.tokenId]), (e) => {
       const { mudar, tirar } = revestimentoAoRecarregar(e.efeitos, p.tokenId, { ...r, carregada });
       let x = aplicarComando(e, { t: "acao", id: p.tokenId, pa: r.pa });
       const recarga: ReciboDeRecarga = {
@@ -75,20 +77,20 @@ export async function recarregarAction(p: { campaignId: string; sceneId: string;
     });
     if (!g.ok) return g;
     await espelharNasFichas(p.campaignId, g.antes, g.depois, { tokenId: p.tokenId, mudar: (c) => refazerRecarga(c, itens) ?? recarregar(c, inst.id, m, perfis)?.ficha ?? c });
-    return { ok: true, dados: g.trilha };
+    return { ok: true, dados: g.trilha, ...(ehFora(g.depois) ? { recibo: estadoDe(g.depois, p.tokenId).recarga } : {}) };
   } catch (e) {
     return nao(mensagemDeErro(e, "Falha ao recarregar."));
   }
 }
 
 /** Devolve a munição, os PA e o Revestimento da última recarga, enquanto a pessoa não fez outra coisa. */
-export async function desfazerRecargaAction(p: { campaignId: string; sceneId: string; tokenId: string }): Promise<Resultado> {
+export async function desfazerRecargaAction(p: { campaignId: string; sceneId: string; tokenId: string; recibo?: ReciboDeRecarga | null }): Promise<Resultado> {
   try {
     const a = await abrir(p.campaignId, p.sceneId, p.tokenId);
     if (!a.ok) return a;
     let itens: ReciboDeRecarga["itens"] = [];
-    const g = await gravar(p.sceneId, (e) => {
-      const recibo = estadoDe(e, p.tokenId).recarga;
+    const g = await gravarOuCalcular(p.sceneId, await trilhaOuLivre(p.sceneId, [p.tokenId]), (e) => {
+      const recibo = ehFora(e) ? reciboDeJson(p.recibo) : estadoDe(e, p.tokenId).recarga;
       if (!recibo || !desfazerRecarga(a.ficha, recibo.itens)) return e;
       const { pa, abriu, mudou, tirou } = recibo;
       itens = recibo.itens;
@@ -98,7 +100,7 @@ export async function desfazerRecargaAction(p: { campaignId: string; sceneId: st
       return tirou ? aplicarComando(x, { t: "porEfeito", efeito: tirou }) : x;
     });
     if (!g.ok) return g;
-    if (g.antes === g.depois) return nao("Esta recarga não dá mais para desfazer.");
+    if (!itens.length) return nao("Esta recarga não dá mais para desfazer.");
     await espelharNasFichas(p.campaignId, g.antes, g.depois, { tokenId: p.tokenId, mudar: (c) => desfazerRecarga(c, itens) ?? c });
     return { ok: true, dados: g.trilha };
   } catch (e) {

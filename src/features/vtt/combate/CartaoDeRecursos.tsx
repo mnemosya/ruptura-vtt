@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bandage, Minus, Plus, X } from "lucide-react";
+import { Bandage, HeartCrack, Minus, Plus, X } from "lucide-react";
 import { type Etiqueta, IconeDaEtiqueta } from "./etiquetas";
 import { limiteSobrecarga } from "@/lib/character";
 import { subscribeToCharacterRealtime } from "@/lib/realtime/tableRealtime";
@@ -17,12 +17,17 @@ import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { MarcadorNoCartao } from "./Colapso";
 import { type EstadoDoCorpo, nomeDoFerimento } from "./estado";
 import { type Efeito, duracaoDe, nomeDoEfeito } from "./efeitos";
+import { EFEITO_VISIBILIDADE, NOME_VISIBILIDADE } from "@/lib/vtt/visibilidade";
+import { IconeVisibilidade } from "../shell/VisibilidadeToken";
 import { IconeDaCondicao, IconeDaMagia } from "./icones";
 import { corDoLado, estiloVar, fundo } from "./pecas";
 
-/** Recursos de um token, em dia com a ficha; escreve em fila para dois cliques rápidos somarem. */
-export function useRecursosDoToken(campaignId: string, tokenId: string | null, revisao: number, onErro: (e: string) => void) {
-  const [dados, setDados] = useState<SelectedTokenHudData | null>(null);
+/** Recursos de um token, em dia com a ficha; escreve em fila para dois cliques rápidos somarem. `guardar`: quem já foi lido volta na hora, e a releitura corrige. */
+export function useRecursosDoToken(campaignId: string, tokenId: string | null, revisao: number, onErro: (e: string) => void, guardar = false) {
+  const [lido, setDados] = useState<SelectedTokenHudData | null>(null);
+  const guardados = useRef(new Map<string, SelectedTokenHudData>());
+  useEffect(() => { if (guardar && lido) guardados.current.set(lido.tokenId, lido); }, [guardar, lido]);
+  const dados = lido?.tokenId === tokenId ? lido : (tokenId && guardados.current.get(tokenId)) || null;
   const atualRef = useRef(tokenId);
   atualRef.current = tokenId;
   const dadosRef = useRef(dados);
@@ -38,7 +43,7 @@ export function useRecursosDoToken(campaignId: string, tokenId: string | null, r
   }, [campaignId]);
   useEffect(() => { void ler(); }, [ler, tokenId, revisao]);
 
-  const characterId = dados?.tokenId === tokenId ? dados?.characterId ?? null : null;
+  const characterId = dados?.characterId ?? null;
   useEffect(() => {
     if (!characterId) return;
     let t: ReturnType<typeof setTimeout> | undefined;
@@ -50,8 +55,10 @@ export function useRecursosDoToken(campaignId: string, tokenId: string | null, r
     const id = atualRef.current;
     if (!id) return;
     if (mutation.type === "resource") {
-      setDados((d) => (d && d.tokenId === id && d.resources[mutation.resource]
-        ? { ...d, resources: { ...d.resources, [mutation.resource]: { ...d.resources[mutation.resource]!, atual: mutation.value } } } : d));
+      setDados((atual) => {
+        const d = atual?.tokenId === id ? atual : guardados.current.get(id);
+        return d?.resources[mutation.resource] ? { ...d, resources: { ...d.resources, [mutation.resource]: { ...d.resources[mutation.resource]!, atual: mutation.value } } } : atual;
+      });
     }
     pendentes.current++;
     fila.current = fila.current.then(async () => {
@@ -67,7 +74,7 @@ export function useRecursosDoToken(campaignId: string, tokenId: string | null, r
     });
   }, [campaignId, ler, onErro]);
 
-  return { dados: dados?.tokenId === tokenId ? dados : null, mudar, reler: ler };
+  return { dados, mudar, reler: ler };
 }
 
 /** "13" troca; "-4" e "+2" somam ao que está lá. `null` = não é número. */
@@ -136,7 +143,7 @@ export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtique
       <b className="no">{token.nome}</b>
     </>
   );
-  const ativas = (c?.condicoes_ativas ?? []).filter((x) => x.ativa !== false);
+  const ativas = (c?.condicoes_ativas ?? []).filter((x) => x.ativa !== false), visibilidade = token.visibilidade ?? [], metade = token.pvMetade === true;
   return (
     <div className={`cr ra so${queda ? " caiu" : ""}`} role="group" aria-label={`Recursos de ${token.nome}`} data-testid="combate-recursos" style={estiloVar({ "--k": corDoLado(token.lado) })}>
       {recurso("pv")}
@@ -152,7 +159,7 @@ export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtique
           <span className="bl3">Sobrecarga: {usada} de {limite}</span>
         </div>
       )}
-      {(token.condicoes.length + efeitos.length + ferimentos.length + etiquetas.length > 0 || queda) && (
+      {(visibilidade.length + Number(metade) + token.condicoes.length + efeitos.length + ferimentos.length + etiquetas.length > 0 || queda) && (
         <div className="chs">
           {queda && <MarcadorNoCartao q={queda} onMudar={editavel ? onSegmento : undefined} />}
           {token.condicoes.map((slug: CondicaoSlug) => {
@@ -164,6 +171,8 @@ export function CartaoDeRecursos({ token, dados, corpo, etiquetas, onTirarEtique
               ? <button key={slug} type="button" className="u ch" onClick={tirar} aria-label={`Tirar ${nome}`}><IconeDaCondicao slug={slug} tam={13} />{nome}<X size={11} strokeWidth={2.6} aria-hidden="true" /></button>
               : <span key={slug} className="ch"><IconeDaCondicao slug={slug} tam={13} />{nome}</span>;
           })}
+          {metade && <span className="ch"><HeartCrack size={13} strokeWidth={2} aria-hidden="true" />Metade dos PV ou menos</span>}
+          {visibilidade.map((m) => <span key={m} className="ch mg"><IconeVisibilidade marca={m} size={13} strokeWidth={2} />{NOME_VISIBILIDADE[m]}<span className="bal">{EFEITO_VISIBILIDADE[m]}</span></span>)}
           {etiquetas.map((e) => {
             const dentro = <><IconeDaEtiqueta e={e} tam={13} />{e.nome}{e.sobre && <span className="bal">{e.sobre}</span>}</>;
             return editavel && e.tira

@@ -23,9 +23,9 @@ import { ATORDOAR, DESARMAR } from "../combate/magias";
 import { aplicarComando, type EstadoTrilha } from "../combate/modelo";
 import { mudancasDePrazo, type ItemSolto } from "../combate/prazos";
 import type { Lutador } from "../combate/troca";
-import { estadoDe, lutadorDe, modelo, trilhaDaCena } from "./trocaServidor";
+import { estadoDe, lutadorDe, modelo } from "./trocaServidor";
 import { itemDisplayName } from "@/lib/character/itemDisplayName";
-import { gravar, tokensDaCena } from "./combateServidor";
+import { gravar, tokensDaCena, trilhaOuLivre } from "./combateServidor";
 import { comCondicao, condicao, mudarFichaDoToken, semCondicao, trazerDaFicha } from "./corpoServidor";
 
 type P = Record<string, unknown>;
@@ -46,9 +46,9 @@ async function naMao(campaignId: string, alvo: Lutador, trilha: EstadoTrilha): P
 export async function testesDoCritico(campaignId: string, p: P, propriedades: readonly PropriedadeDeCritico[], caiu: boolean): Promise<Conjuracao[]> {
   const faz = propriedades.filter((x) => x === "atordoamento" || x === "desarme"), sceneId = texto(p, "sceneId"), quem = lutador(p.alvoOriginal);
   if (!faz.length || !sceneId || !quem || caiu) return [];
-  const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]);
+  const daCena = tokensDaCena(sceneId), [tokens, trilha] = await Promise.all([daCena, trilhaOuLivre(sceneId, [quem.tokenId], daCena)]);
   const alvo = tokens.find((t) => t.id === quem.tokenId), atacante = tokens.find((t) => t.id === texto(p, "actorTokenId"));
-  if (!trilha || !alvo || !atacante) return [];
+  if (!alvo || !atacante) return [];
   const de = lutadorDe(atacante), para = lutadorDe(alvo), itens = faz.includes("desarme") ? await naMao(campaignId, para, trilha) : [];
   return faz.filter((x) => x !== "desarme" || itens.length > 0).map((x): Conjuracao => ({
     id: crypto.randomUUID(), passo: 0, sceneId, rodada: trilha.rodada, tipo: "atingir", de, para, magia: x === "desarme" ? DESARMAR : ATORDOAR, escolha: 0, nivel: 1, vertente: 0, cd: CD_DO_CRITICO, esferas: null, arma: null, emObjeto: false,

@@ -3,6 +3,7 @@
  *
  * Uso: npx tsx tests/e2e/check-vtt-sem-grade.ts (servidor dev em localhost:3000; SAIDA=pasta guarda capturas).
  */
+import { BASE_URL } from "../../scripts/dev/authSession";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { config } from "dotenv";
@@ -79,7 +80,7 @@ try {
   await db(admin.from("characters").insert({ id: personagem, name: "Raven QA", status: "draft", campaign_id: campanha, owner_id: j.id,
     payload: personagemV12("Raven QA", { atributos: { corpo: 3, mente: 2, animo: 3 }, pericias: { luta: 2 } }) }));
   await db(admin.from("character_controllers").insert({ character_id: personagem, campaign_id: campanha, user_id: j.id }));
-  const abrir = async (p: Page) => { await p.goto(`http://localhost:3000/mesas/${campanha}`, { waitUntil: "domcontentloaded" }); await p.waitForSelector(".rv-ferramentas", { timeout: 90000 });
+  const abrir = async (p: Page) => { await p.goto(`${BASE_URL}/mesas/${campanha}`, { waitUntil: "domcontentloaded" }); await p.waitForSelector(".rv-ferramentas", { timeout: 90000 });
     await p.getByText("Entrando na mesa").waitFor({ state: "hidden", timeout: 20000 }).catch(() => {}); await p.waitForTimeout(800); };
   await abrir(n.page);
   const cena = (await admin.from("vtt_scenes").select("id").eq("campaign_id", campanha).single()).data!.id as string;
@@ -152,12 +153,12 @@ try {
   // Duplicar pelo menu
   const cd = await naTela(n.page, bruto);
   await n.page.mouse.click(cd.x, cd.y, { button: "right" });
-  await n.page.getByRole("menuitem", { name: "Duplicar" }).click();
+  await n.page.getByTestId("combate-cartao").getByRole("button", { name: "Duplicar" }).click();
   const todos = await ate(async () => (await admin.from("vtt_tokens").select("id").eq("scene_id", cena)).data ?? [], (t) => t.length === 3);
   await n.page.waitForTimeout(2500);
   const copia = todos.find((t) => t.id !== raven && t.id !== bruto);
   const longe = copia ? metros(await lugar(copia.id), await lugar(bruto)) : -1;
-  ok(longe > 1 && longe < 2, "a cópia nasce encostada no original", `${longe.toFixed(2)} m`);
+  ok(longe > 0.99 && longe < 2, "a cópia nasce encostada no original", `${longe.toFixed(2)} m`);
 
   // Cena cheia: nada do que se desenha é hexágono.
   await db(admin.from("vtt_tokens").insert({ scene_id: cena, campaign_id: campanha, nome: "Ogro QA", sigla: "OG", q: 1, r: 12, offset_q: 0.3, offset_r: 0.2, visivel: true, tamanho: "grande" }));

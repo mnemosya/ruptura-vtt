@@ -10,13 +10,13 @@
 
 import { esperaDeDica } from "@/components/ui/dicaQuente";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, RotateCcw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ScrollText, ChevronDown, Type, Palette, ScanEye } from "lucide-react";
+import { MousePointer2, Ruler, PaintBucket, MapPin, Images, Menu, Hexagon, Swords, Undo2, Redo2, Loader2, UserPlus, Box, Radio, Focus, ClipboardPaste, DoorOpen, Move, Pencil, Copy, CopyPlus, RotateCcw, Eye, EyeOff, Lock, Unlock, Trash2, Dices, ImageUp, ChevronDown, Type, Palette, ScanEye } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import { CamadaModal } from "@/components/ui/CamadaModal";
 import { MapaHex, TAM, type EstadoVisualToken, type CenaMapa } from "./mapa/MapaHex";
 import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
-import { ChartPie, ChevronRight, HeartPulse, CircleUserRound, CloudRainWind, Crosshair, DoorClosed, FilePlus, Flashlight, Footprints, Lightbulb, LockKeyhole, Minimize2 } from "lucide-react";
+import { ChartPie, ChevronRight, HeartPulse, CloudRainWind, DoorClosed, FilePlus, Flashlight, Footprints, Lightbulb, LockKeyhole, MoonStar } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
 import type { CategoriaAcaoToken } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
@@ -24,18 +24,31 @@ import { type Hex, type TamanhoCriatura, hexDistancia, hexKey, hexNoRaio, hexIgu
 import { type ObjetoCena } from "./dados/cenaDemo";
 import { buscarCatalogos } from "./painel/janelas/ConsoleNoVtt";
 import type { ObjetoDaCena } from "./combate/cobertura";
+import { etiquetasDe } from "./combate/etiquetas";
+import { cenaSemCombate } from "./combate/fora";
+import { useEfeitosFora } from "./combate/useEfeitosFora";
 import { trilhaDeJson } from "./combate/serializacao";
 import { JanelaDoCombate } from "./combate/JanelaDoCombate";
 import { criarFilaDoCombate } from "./combate/fila";
 import type { CanalDaTroca } from "./combate/useTroca";
 import { planejarCaminho } from "./combate/caminho";
 import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
+import { CartaoDeRecursos, useRecursosDoToken } from "./combate/CartaoDeRecursos";
+import { condicaoAction, condicaoSemCombateAction } from "./acoes/corpoActions";
+import { CartaoDoToken, type Chave as ChaveDoToken, type EdicaoDoToken, temCartao } from "./token/CartaoDoToken";
+import { DicaDoLugar, ListaDeTokens, NomeNoMapa } from "./token/CriarToken";
+import { ESTADO_LIMPO, espelhar, espelhoDoToken } from "./combate/estado";
+import type { CondicaoSlug } from "./dados/cenaDemo";
+import { type CopiaDeToken, comSentidosDaCopia, copiaDoToken, passoDaColagem } from "./dominio/copiaDeToken";
+import { nomeLivre } from "./dominio/serieDeTokens";
+import { juntarAvisos } from "./dominio/avisosJuntos";
+import { encaixarRelidos } from "./dominio/tokensRelidos";
 import type { PintorDoCombate } from "./combate/animacao/pintorDoCombate";
 import { type NoMapa, raioDoDesenho } from "./combate/animacao/roteiro";
 import { contraOImpulso, manadaEm } from "./combate/mente";
-import { type EstadoTrilha, type FormaDeMover, custoDeMover, paDaProximaAcao } from "./combate/modelo";
+import { type EstadoTrilha, type FormaDeMover, custoDeMover, ehDeEfeito, paDaProximaAcao, valeSemCombate } from "./combate/modelo";
 import { CAMPO_CONGELADO, FUMACA } from "./combate/arsenalNoMapa";
-import { type Lugar, dentroDoLugar, ehBarreira, linhasDaBarreira } from "./combate/efeitos";
+import { type Lugar, dentroDoLugar, ehBarreira, emQuem, linhasDaBarreira } from "./combate/efeitos";
 import type { AreaNaMesa } from "./mapa/nevoa/useNevoaDaCena";
 import { BARREIRA } from "./combate/magias";
 import type { ParedeCena } from "./dominio/paredes";
@@ -52,7 +65,7 @@ import { useLugarDaLuz } from "./mapa/useLugarDaLuz";
 import { usePosicoesEmMovimento } from "./mapa/usePosicoesEmMovimento";
 import { type ObjetoTatico, montarMapaTatico } from "./dominio/mapaTatico";
 import { PRESETS_OBJETO, valoresIniciaisDoPreset } from "./dominio/presetsObjeto";
-import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt } from "@/lib/vtt/sceneStorage";
+import { type PresetObjeto, type AcaoAbertura, type GrauCoberturaObjeto, type CategoriaObjeto, type ObjetoVtt, type TokenVtt } from "@/lib/vtt/sceneStorage";
 import {
   type MovimentoVisualToken,
   DURACAO_ENCAIXE, DURACAO_FALLBACK_SEM_BROADCAST, DURACAO_RECONCILIACAO, DISTANCIA_MAXIMA_FALLBACK_RETO,
@@ -64,13 +77,13 @@ import {
   decidirNovoMovimento, proximaExpiracao, removerProtecoesExpiradas,
 } from "./dominio/reconciliacaoPosicao";
 import {
-  garantirCenaSemente, lerCenaAtiva, lerCenaAction, lerCenaApresentadaAction, lerPalcoAction,
+  garantirCenaSemente, lerCenaAtiva, lerTokensDaCenaAction, lerCenaAction, lerCenaApresentadaAction, lerPalcoAction,
   lerMinhaCenaAction,
   moverTokenAction, moverTokensAction,
   pintarTerrenoAction, criarMarcaAction, apagarMarcaAction, rotacionarTokenAction, apontarTokenAction,
   criarMedicaoAction, apagarMedicaoAction, limparMedicoesAction,
   criarTokenAction, editarTokenAction,
-  duplicarTokenAction, removerTokenAction, definirFlagsTokenAction, definirVisibilidadeTokensAction, criarFichaDoTokenAction, enviarPingAction, listarPersonagensAction,
+  colarTokensAction, removerTokenAction, definirFlagsTokenAction, definirVisibilidadeTokensAction, criarFichaDoTokenAction, enviarPingAction, listarPersonagensAction,
   criarAreaAction, atualizarAreaAction, removerAreaAction, lerObjetosCenaAction,
   encerrarTrilhaAction, lerTrilhaAction,
   interagirAberturaAction, criarObjetoAction, removerObjetoAction, atualizarObjetoAction, moverObjetoAction, danificarObjetoAction,
@@ -105,7 +118,7 @@ import { useLuzDaCena } from "./shell/luz/useLuzDaCena";
 import { useLanternas } from "./shell/luz/useLanternas";
 import { usarInterruptorAction, usarLanternaAction } from "./acoes/luzActions";
 import type { Lanterna } from "@/lib/character/lanternas";
-import { comCopiaDoToken, idDeFoco, levaLuz, interruptoresDaLuz, levarDosJogadores, pontoDaSala, usarInterruptor, luzDeixaVer, METRO, porFoco, semToken, type LuzDaCena } from "./dominio/luz";
+import { idDeFoco, levaLuz, interruptoresDaLuz, levarDosJogadores, pontoDaSala, usarInterruptor, luzDeixaVer, METRO, porFoco, semToken, type LuzDaCena } from "./dominio/luz";
 import { ATMOSFERA_PADRAO, atmosferaDeJson, rodadasQueFaltam, type Atmosfera, type ClimaDaCena, type TipoEfeito } from "./dominio/atmosfera";
 import { alcancaNaNevoa } from "./dominio/nevoa";
 import { bordaDoObjeto } from "./dominio/objetosOpacos";
@@ -129,7 +142,7 @@ import {
 } from "./ferramentas/areasEstado";
 import { PainelAreas } from "./shell/PainelAreas";
 import { BarraAnotar, BarraMedir, BarraMarcar } from "./shell/BarrasContextuais";
-import { IconeVisibilidade } from "./shell/VisibilidadeToken";
+import { ICONE_VISIBILIDADE, IconeVisibilidade } from "./shell/VisibilidadeToken";
 import { MARCAS_VISIBILIDADE, NOME_VISIBILIDADE, comMarca, type MarcaVisibilidade, type VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 import { useOrdemCamadas } from "./ferramentas/camadasPreferencias";
 import { categoriaDoPd, PainelObjetos, type AjustePdObjeto } from "./shell/PainelObjetos";
@@ -198,7 +211,7 @@ import {
   lerImagemInteiraAction,
   reservarUploadAction,
 } from "@/lib/vtt/imageActions";
-import { dadosDaInteira, enviarParaUrlAssinada, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
+import { dadosDaInteira, enviarParaUrlAssinada, prepararRetrato, type ImagemPreparada } from "@/lib/vtt/imagePreparation";
 import { PainelVtt } from "./painel/PainelVtt";
 import {
   MIME_PERSONAGEM_ARRASTADO,
@@ -233,8 +246,12 @@ type LeituraDeCena = Awaited<ReturnType<typeof lerCenaAtiva>>;
 /**
  * Promessas de cena já usadas. Voltar à mesa pelo histórico do navegador
  * reaproveita a página guardada, com a cena de quando ela foi lida.
+ *
+ * Fica fora do módulo: em desenvolvimento, salvar este arquivo o avalia de
+ * novo, e a lista vazia trazia de volta um combate já encerrado.
  */
-const cenasIniciaisUsadas = new WeakSet<object>();
+const naPagina = globalThis as typeof globalThis & { cenasIniciaisUsadas?: WeakSet<object> };
+const cenasIniciaisUsadas = (naPagina.cenasIniciaisUsadas ??= new WeakSet<object>());
 
 const COR_MARCA_HEX: Record<string, string> = {
   vermelho: "#e0455f", laranja: "#f07a1f", ambar: "#f5a200", verde: "#3ccf6e", ciano: "#35c7d8", roxo: "#8b5cf6", branco: "#eafcff",
@@ -313,7 +330,11 @@ const MAX_DELTA_WHEEL_NORMALIZADO = 140;
 type FluxoToken =
   | { fase: "configurando"; modo: "criar"; valoresIniciais: ValoresFormularioToken; ancoraPreservada: Hex | null; orientacaoPreservada: number }
   | { fase: "configurando"; modo: "editar"; tokenId: string; valoresIniciais: ValoresFormularioToken }
-  | { fase: "posicionando"; rascunho: ValoresFormularioToken; ancora: Hex | null; orientacao: number }
+  /** A lista da ferramenta Token está aberta. */
+  | { fase: "escolhendo" }
+  | { fase: "posicionando"; rascunho: ValoresFormularioToken; ancora: Hex | null; orientacao: number; /** Sem ficha e sem nome ainda: o clique abre o nome no lugar. */ novo?: boolean }
+  /** O lugar já foi escolhido e o nome está sendo escrito nele. Nada foi gravado. */
+  | { fase: "nomeando"; rascunho: ValoresFormularioToken; ancora: Hex; orientacao: number }
   | { fase: "enviando"; rascunho: ValoresFormularioToken; ancora: Hex; orientacao: number }
   | { fase: "erro"; rascunho: ValoresFormularioToken; ancora: Hex; orientacao: number; mensagem: string };
 
@@ -380,6 +401,12 @@ const corpoDe = (t: ComLugar): Corpo => corpoDoToken(
   { q: t.pos.q + (t.offset?.q ?? 0), r: t.pos.r + (t.offset?.r ?? 0) },
   pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada }),
 );
+
+/** Lugar e nome de um token pedido que ainda não voltou do servidor: colar duas vezes seguidas não repete nenhum dos dois. */
+interface Reserva { nome: string; celulas: string[]; corpo: Corpo }
+const RAIO_DA_COLAGEM = 6;
+const NO_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
+const teclasDe = (letra: string) => (NO_MAC ? ["⌘", letra] : ["Ctrl", letra]);
 
 /** Balão único da barra de ferramentas e das abas do painel: espera + aquecimento. */
 const ESPERA_DICA_FERR = esperaDeDica();
@@ -479,7 +506,10 @@ export function VttClient({
   const [vendoRetratoDe, setVendoRetratoDe] = useState<string | null>(null);
   /** Imagem inteira do retrato aberto; `undefined` enquanto procura, `null` quando só há o recorte. */
   const [retratoInteiro, setRetratoInteiro] = useState<string | null | undefined>(undefined);
-  /** Cartão de detalhes do token — aberto por clique, nunca por hover. */
+  /** Fora do combate: o token clicado, com os recursos no canto. Segue a seleção. */
+  const [tokenNoCanto, setTokenNoCanto] = useState<string | null>(null);
+  useEffect(() => { setTokenNoCanto((id) => (id === selecionadoId ? id : null)); }, [selecionadoId]);
+  /** Em combate, o balão de quem não está agindo: o canto é de quem age. Aberto por clique, nunca por hover. */
   const [cartaoHover, setCartaoHover] = useState<{ tokenId: string; ancora: { x: number; y: number; width: number; height: number } } | null>(null);
   /**
    * Recursos por token, já lidos. Existe por causa de uma coisa que se
@@ -653,6 +683,7 @@ export function VttClient({
   // de realtime e não de um clique local.
   useEffect(() => {
     fecharCartaoToken();
+    setTokenNoCanto(null);
   }, [ferramenta, estadoCena?.cena.id, fecharCartaoToken]);
 
   /**
@@ -666,7 +697,7 @@ export function VttClient({
      ainda não foi declarado. Subir dois `useState` custa menos que
      abrir uma segunda leva de assinatura só pro fantasma. */
   const [fluxoToken, setFluxoToken] = useState<FluxoToken | null>(null);
-  const [personagensNarrador, setPersonagensNarrador] = useState<{ id: string; nome: string; avatarImageId: string | null }[]>([]);
+  const [personagensNarrador, setPersonagensNarrador] = useState<{ id: string; nome: string; avatarImageId: string | null; pn: boolean }[]>([]);
   /** O avatar da ficha vinculada no rascunho — ver `imagemDoFantasma`. */
   const avatarDoRascunho = useMemo(() => {
     const id = fluxoToken && "rascunho" in fluxoToken ? fluxoToken.rascunho.characterId : null;
@@ -854,7 +885,7 @@ export function VttClient({
   const orientacaoPedidaRef = useRef<Map<string, { de: number; para: number }>>(new Map());
   const usuarioIdRef = useRef(usuarioId);
   /** Releitura dos tokens, para quem é declarado antes dela (movimento recusado). */
-  const recarregarTokensRef = useRef<() => void>(() => {});
+  const recarregarTokensRef = useRef<() => Promise<void>>(() => Promise.resolve());
   /** Escritas do mesmo token, uma de cada vez — ver `dominio/filaDoToken.ts`. */
   const [filaDoToken] = useState(criarFilaDoToken);
   /** O último gesto de movimento de cada token nesta janela: só ele pode reposicionar ao responder. */
@@ -1328,8 +1359,11 @@ export function VttClient({
   // `vtt_tokens_select`, migration 0065: `visivel or is_campaign_owner`)
   // — uma linha oculta nem chega em `estadoCena.tokens` pra um jogador,
   // então não há filtro de visibilidade a refazer aqui.
+  /** As magias que duram e foram lançadas sem combate. */
+  const registrarMagiaForaRef = useRef<(c: Comando) => void>(() => {});
+  const magiasFora = useEfeitosFora({ campaignId, sceneId: estadoCena?.cena.id ?? null, emCombate: !!trilha || carregandoCena, usuarioId, condicoesDe: ehNarrador ? (id) => estadoCena?.tokens.find((t) => t.id === id)?.condicoes ?? null : null, registrar: (c) => registrarMagiaForaRef.current(c), onErro: setErroAcao });
   // A Barreira barra o passo e a vista enquanto a magia vale.
-  const linhasDeBarreira = JSON.stringify((trilha?.efeitos ?? []).flatMap((e) => (ehBarreira(e) && e.lugar ? [{ id: `magia:${e.id}`, pontos: linhasDaBarreira(e.lugar) }] : [])));
+  const linhasDeBarreira = JSON.stringify((trilha?.efeitos ?? magiasFora.efeitos).flatMap((e) => (ehBarreira(e) && e.lugar ? [{ id: `magia:${e.id}`, pontos: linhasDaBarreira(e.lugar) }] : [])));
   const paredesMagicas = useMemo<ParedeCena[]>(() => (JSON.parse(linhasDeBarreira) as { id: string; pontos: PontoAxial[] }[]).filter((b) => b.pontos.length > 1)
     .map((b) => ({ ...b, sceneId: "", tipo: "parede", bloqueiaMovimento: true, revision: 0 })), [linhasDeBarreira]);
   const paredesCena = useParedesDaCena(campaignId, estadoCena?.cena.id ?? null, estadoCena?.inicial ?? null, paredesMagicas);
@@ -1675,14 +1709,15 @@ export function VttClient({
   const tokenPorId = useMemo(() => new Map(tokensApresentacao.map((t) => [t.id, t])), [tokensApresentacao]);
   const idsTargetsVisiveis = useMemo(() => new Set(tokenPorId.keys()), [tokenPorId]);
   const targets = useTargets(campaignId, estadoCena?.cena.id ?? null, usuarioId, idsTargetsVisiveis);
-  const meusAlvos = useMemo(() => targets.meus.flatMap(id => {
+  // Os outros tokens vão sem a distância, para a ficha não se redesenhar a cada passo no mapa.
+  const meusAlvos = useMemo(() => [...targets.meus.flatMap(id => {
     const t = tokenPorId.get(id);
     if (!t) return [];
     const celulas = (x: typeof t) => projetarPegada(x.pos, pegadaEfetiva({ categoria: x.tamanho, orientacao: x.orientacao, pegadaPersonalizada: x.pegadaPersonalizada }));
     const distancias = Object.fromEntries(tokensApresentacao.filter((x) => x.podeControlar && x.characterId && x.id !== id)
       .map((x) => [x.id, usaGrade ? distanciaEntrePegadas(celulas(x), celulas(t)) : distanciaEntreCorpos(corpoDe(x), corpoDe(t))]));
-    return [{ tokenId: id, characterId: t.characterId ?? null, nome: t.nome, lado: t.lado, retrato: t.retrato ?? null, sigla: t.sigla, distancias }];
-  }), [targets.meus, tokenPorId, tokensApresentacao, usaGrade]);
+    return [{ tokenId: id, marcado: true, characterId: t.characterId ?? null, nome: t.nome, lado: t.lado, retrato: t.retrato ?? null, sigla: t.sigla, distancias }];
+  }), ...tokensApresentacao.filter((t) => !targets.meus.includes(t.id)).map((t) => ({ tokenId: t.id, marcado: false, characterId: t.characterId ?? null, nome: t.nome, lado: t.lado }))], [targets.meus, tokenPorId, tokensApresentacao, usaGrade]);
   // Realtime pode remover/ocultar um token enquanto o cartão dele está
   // aberto. Sem esta guarda, sobrava um cartão órfão ancorado onde o
   // token existia antes.
@@ -1889,6 +1924,7 @@ export function VttClient({
     carregada: !carregandoCena, podeComandar: (id) => podeMoverTokenRef.current(id), registrar: executarComando, onErro: setErroAcao,
   });
   const { fazer: fazerNoCombate } = combate;
+  registrarMagiaForaRef.current = executarComando;
   const naJanelaDoCombate = async (pedido: () => Promise<string | null>) => {
     setTrilhaOcupada(true);
     const erro = await pedido().catch(() => "Falha de rede: o combate não mudou.").finally(() => setTrilhaOcupada(false));
@@ -2603,12 +2639,12 @@ export function VttClient({
     const daTela = estadoCenaRef.current?.tokens.find((t) => t.id === tokenId)?.revision ?? 0;
     let r = await chamar(filaDoToken.revisao(tokenId, daTela));
     if (!r.ok && r.erro?.includes("desatualizada")) {
-      const t = (await lerCenaAtiva(campaignId)).dados?.tokens.find((x) => x.id === tokenId);
+      const cena = estadoCenaRef.current?.cena.id, t = cena ? (await lerTokensDaCenaAction(cena)).dados?.tokens.find((x) => x.id === tokenId) : undefined;
       if (t && aindaCabe(t)) r = await chamar(t.revision);
     }
     if (r.ok && r.dados) filaDoToken.confirmarRevisao(tokenId, r.dados.revision);
     return r;
-  }, [campaignId, filaDoToken]);
+  }, [filaDoToken]);
 
   /**
    * O token pode mudar de lugar ENTRE pegar e soltar (outra janela moveu,
@@ -3198,7 +3234,7 @@ export function VttClient({
     });
   }, []);
 
-  const [menuContextual, setMenuContextual] = useState<{ clientX: number; clientY: number; tokenId: string | null; objetoId?: string; hex: Hex } | null>(null);
+  const [menuContextual, setMenuContextual] = useState<{ clientX: number; clientY: number; tokenId: string | null; objetoId?: string; hex: Hex; /** O cartão já abre em Editar. */ editar?: boolean } | null>(null);
   /**
    * O Console (ficha) aberto POR CIMA da mesa, sem navegar. `null` fora
    * da casca da campanha — aí "Abrir ficha" cai no link direto pra
@@ -3220,8 +3256,10 @@ export function VttClient({
   useEffect(() => { definirVisibilidadeNoMapa?.(JSON.parse(visibilidadeDosMeus) as VisibilidadeNoMapa[]); }, [definirVisibilidadeNoMapa, visibilidadeDosMeus]);
   useEffect(() => () => definirVisibilidadeNoMapa?.([]), [definirVisibilidadeNoMapa]);
   useEffect(() => { setRadialTokenId(null); }, [estadoCena?.cena.id]);
-  const [pedidoDeAtaque, setPedidoDeAtaque] = useState(0);
-  const atacarNoCombateRef = useRef<(tokenId: string) => boolean>(() => false);
+  const [pedidoDeAtaque, setPedidoDeAtaque] = useState({ n: 0, arma: "" }), [pedidoDeTela, setPedidoDeTela] = useState<{ n: number; faz: "conjurar" | "item" | "acoes" }>({ n: 0, faz: "conjurar" });
+  const filaDeItens = useRef<Promise<void>>(Promise.resolve());
+  /** Atacar, Conjurar, Usar item e Ações usam as telas do combate, com ou sem ele. `false`: não é a vez deste token. */
+  const agirNaMesaRef = useRef<(tokenId: string, categoria: CategoriaAcaoToken | "acoes", arma?: string) => boolean>(() => false);
   const abrirRadial = useCallback((id: string) => {
     const t = tokenPorId.get(id);
     if (!t?.characterId || !t.podeControlar || !consoleDaMesa) return;
@@ -3232,12 +3270,12 @@ export function VttClient({
   }, [tokenPorId, consoleDaMesa, fecharCartaoToken]);
   const escolherAcaoToken = (categoria: CategoriaAcaoToken) => {
     const t = radialTokenId ? tokenPorId.get(radialTokenId) : null;
-    if (t?.characterId && t.podeControlar && !(categoria === "atacar" && atacarNoCombateRef.current(t.id))) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: t.id, categoria });
+    if (t?.characterId && t.podeControlar && !agirNaMesaRef.current(t.id, categoria)) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: t.id, categoria });
     fecharRadial();
   };
   const abrirAbaAcoesDoToken = () => {
     const t = radialTokenId ? tokenPorId.get(radialTokenId) : null;
-    if (t?.characterId && t.podeControlar) consoleDaMesa?.abrir(t.characterId, "acoes");
+    if (t?.characterId && t.podeControlar && !agirNaMesaRef.current(t.id, "acoes")) consoleDaMesa?.abrir(t.characterId, "acoes");
     fecharRadial();
   };
   useEffect(() => {
@@ -3263,12 +3301,11 @@ export function VttClient({
       if (!token?.characterId || !token.podeControlar || !consoleDaMesa) return;
       e.preventDefault();
       if (tecla === "a") { abrirRadial(tokenId); return; }
-      if (tecla === "r") { fecharCartaoToken(); setMenuContextual(null); fecharRadial(); consoleDaMesa.abrir(token.characterId, "acoes"); return; }
+      if (tecla === "r") { fecharCartaoToken(); setMenuContextual(null); fecharRadial(); if (!agirNaMesaRef.current(token.id, "acoes")) consoleDaMesa.abrir(token.characterId, "acoes"); return; }
       fecharCartaoToken();
       setMenuContextual(null);
       fecharRadial();
-      // No combate, atacar é pelo cartão do alvo.
-      if (categoria === "atacar" && atacarNoCombateRef.current(token.id)) return;
+      if (categoria && agirNaMesaRef.current(token.id, categoria)) return;
       consoleDaMesa.aquecer();
       consoleDaMesa.abrirAcaoToken(token.characterId, { tokenId: token.id, categoria });
     };
@@ -3278,11 +3315,15 @@ export function VttClient({
   // O botão Atacar da ficha precisa saber qual token é do personagem.
   useEffect(() => {
     if (!consoleDaMesa) return;
-    consoleDaMesa.registrarTokenDoPersonagem((characterId) => {
+    consoleDaMesa.registrarAtaqueNoMapa((characterId, armaId) => {
       const dele = [...tokenPorId.values()].filter((t) => t.characterId === characterId && t.podeControlar);
-      return dele.length === 1 ? dele[0].id : null;
+      if (dele.length !== 1) return false;
+      // Em combate age quem está selecionado: primeiro seleciona, depois ataca.
+      setSelecionadoId(dele[0].id);
+      requestAnimationFrame(() => agirNaMesaRef.current(dele[0].id, "atacar", `arma:${armaId}`));
+      return true;
     });
-    return () => consoleDaMesa.registrarTokenDoPersonagem(null);
+    return () => consoleDaMesa.registrarAtaqueNoMapa(null);
   }, [consoleDaMesa, tokenPorId]);
   const fluxoTokenRef = useRef(fluxoToken);
   useEffect(() => { fluxoTokenRef.current = fluxoToken; }, [fluxoToken]);
@@ -3336,15 +3377,8 @@ export function VttClient({
 
   const abrirCriarToken = useCallback(() => {
     fecharJanelasDeBotao();
-    setFluxoToken({ fase: "configurando", modo: "criar", valoresIniciais: naCamadaAtual(valoresPadraoNovoToken()), ancoraPreservada: null, orientacaoPreservada: 0 });
+    setFluxoToken({ fase: "escolhendo" });
   }, [fecharJanelasDeBotao]);
-  const abrirEditarToken = useCallback((tokenId: string) => {
-    const t = tokenPorId.get(tokenId);
-    if (!t) return;
-    fecharJanelasDeBotao();
-    setFluxoToken({ fase: "configurando", modo: "editar", tokenId, valoresIniciais: valoresDeToken(t) });
-  }, [tokenPorId, fecharJanelasDeBotao]);
-
   /**
    * "Adicionar à cena" / soltar um personagem do diretório no mapa —
    * entra no fluxo CANÔNICO de criação de token já na fase de
@@ -3390,13 +3424,13 @@ export function VttClient({
   }, [tokensApresentacao]);
 
   /** Cena sem grade: cabe um token neste ponto exato? Devolve também como o banco registra o lugar. */
-  const lugarLivre = useCallback((exato: PontoAxial, pegada: ReturnType<typeof pegadaEfetiva>) => {
+  const lugarLivre = useCallback((exato: PontoAxial, pegada: ReturnType<typeof pegadaEfetiva>, reservados: Iterable<Reserva> = []) => {
     const corpo = corpoDoToken(exato, pegada);
     const cena = estadoCena?.cena;
-    const ocupados = ocupadosExcluindo(null);
+    const fora = [...reservados], ocupados = new Set([...ocupadosExcluindo(null), ...fora.flatMap((x) => x.celulas)]);
     const cabe = !!cena && dentroDoMapa(celulaDe(exato), cena.largura, cena.altura)
       && !pegadaBloqueada(terrenoReal, [celulaDe(corpo.centro)])
-      && !tokensApresentacao.some((t) => corposSobrepostos(corpo, corpoDe(t)));
+      && !tokensApresentacao.some((t) => corposSobrepostos(corpo, corpoDe(t))) && !fora.some((x) => corposSobrepostos(corpo, x.corpo));
     const lugar = cabe ? ancorar(exato, pegada, ocupados) : null;
     const rota = lugar && rotaLogica(lugar.ancora, lugar.ancora, pegada, ocupados);
     return { corpo, pouso: lugar && rota ? { ...lugar, rota } : null };
@@ -3460,9 +3494,8 @@ export function VttClient({
 
   // ── Editar (modo "editar" — nunca reposiciona/rotaciona; ver
   // cabeçalho de `_shell/GerenciadorToken.tsx`) ─────────────────────
-  const confirmarEdicaoToken = useCallback(async (valores: ValoresFormularioToken): Promise<{ ok: boolean; erro?: string }> => {
+  const editarToken = useCallback(async (tokenId: string, original: ValoresFormularioToken, valores: ValoresFormularioToken): Promise<{ ok: boolean; erro?: string; token?: NonNullable<EstadoCenaVtt>["tokens"][number] }> => {
     if (!estadoCena) return { ok: false, erro: "Cena ainda não carregou." };
-    if (!fluxoToken || fluxoToken.fase !== "configurando" || fluxoToken.modo !== "editar") return { ok: false, erro: "Nada pra confirmar." };
 
     // UMA chamada — `edit_vtt_token` (migration 0076) aplica campos de
     // identidade/estado E tamanho (quando mudou) na MESMA transação no
@@ -3471,8 +3504,6 @@ export function VttClient({
     // aqui — sem UI pra isso — o servidor revalida a pegada nova
     // contra a orientação/âncora JÁ PERSISTIDAS, não recebe nenhuma
     // das duas como parâmetro.
-    const tokenId = fluxoToken.tokenId;
-    const original = fluxoToken.valoresIniciais;
     const tokenAtual = tokenPorId.get(tokenId);
     if (!tokenAtual) return { ok: false, erro: "Token não encontrado." };
 
@@ -3527,10 +3558,50 @@ export function VttClient({
       // O retrato volta antes: a edição seguinte relê o token inteiro.
       desfazer: () => (imagemNova ? ligarImagem(imagemAnterior) : Promise.resolve()).then(() => aplicarEdicao(original)).then(() => {}).catch((e: unknown) => setErroAcao(e instanceof Error ? `Falha de rede ao desfazer: ${e.message}` : "Falha de rede ao desfazer a edição.")),
     });
-    if (erroImagem) return { ok: false, erro: erroImagem };
+    if (erroImagem) return { ok: false, erro: erroImagem, token: resultado.token };
     if (valores.retratoArquivo) URL.revokeObjectURL(valores.retratoArquivo.previewUrl);
-    return { ok: true };
-  }, [campaignId, estadoCena, filaDoToken, fluxoToken, tokenPorId, mesclarTokenNoEstado, executarComando, usuarioId, enviarRetratoDoToken, aplicarRetratoSalvo]);
+    return { ok: true, token: resultado.token };
+  }, [campaignId, estadoCena, filaDoToken, tokenPorId, mesclarTokenNoEstado, executarComando, usuarioId, enviarRetratoDoToken, aplicarRetratoSalvo]);
+  const confirmarEdicaoToken = useCallback((valores: ValoresFormularioToken): Promise<{ ok: boolean; erro?: string }> => (
+    !fluxoToken || fluxoToken.fase !== "configurando" || fluxoToken.modo !== "editar"
+      ? Promise.resolve({ ok: false, erro: "Nada pra confirmar." })
+      : editarToken(fluxoToken.tokenId, fluxoToken.valoresIniciais, valores)
+  ), [fluxoToken, editarToken]);
+
+  type TokenDaCena = NonNullable<EstadoCenaVtt>["tokens"][number];
+  /** O último que o servidor devolveu: a tela ainda pode não ter redesenhado. */
+  const tokenLido = useRef(new Map<string, TokenDaCena>());
+  const filaDeEdicoes = useRef<Promise<unknown>>(Promise.resolve());
+  const editarTokenRef = useRef(editarToken);
+  editarTokenRef.current = editarToken;
+  /** Muda só o que veio, uma edição por vez e sempre sobre o token mais novo. Devolve o que o servidor recusou. */
+  const editarCampos = (tokenId: string, e: EdicaoDoToken & { retratoArquivo?: ImagemPreparada }): Promise<string | null> => {
+    const cheio = (max: number | null | undefined, velho: number | null, atual: number | null) => (max === undefined ? atual : max === null ? null : velho === null || atual === null ? max : Math.min(atual, max));
+    const fazer = async (): Promise<string | null> => {
+      await filaDeCondicoes.current;
+      for (let vez = 0; ; vez++) {
+        const naTela = estadoCenaRef.current?.tokens.find((t) => t.id === tokenId), lido = tokenLido.current.get(tokenId);
+        const t = lido && (!naTela || lido.revision > naTela.revision) ? lido : naTela;
+        if (!t) return "Token não encontrado.";
+        const antes = valoresDeToken(tokenApresentacaoDe(t, {}));
+        const r = await editarTokenRef.current(tokenId, antes, {
+          ...antes, ...e, retratoArquivo: e.retratoArquivo ?? null, ...(e.nome !== undefined ? { sigla: sugerirSigla(e.nome) } : {}),
+          pvAtual: cheio(e.pvMax, antes.pvMax, antes.pvAtual), peAtual: cheio(e.peMax, antes.peMax, antes.peAtual), manaAtual: cheio(e.manaMax, antes.manaMax, antes.manaAtual),
+        });
+        if (r.token) tokenLido.current.set(tokenId, r.token);
+        if (r.ok) return null;
+        // Mudou no servidor no meio do caminho: relê e tenta mais uma vez. Se não mudou, a recusa é de verdade.
+        const cena = estadoCenaRef.current?.cena.id, lidos = vez || r.token || !cena ? null : await lerTokensDaCenaAction(cena), novo = lidos?.dados?.tokens.find((x) => x.id === tokenId);
+        if (!novo || novo.revision <= t.revision) return r.erro ?? "Mudança recusada.";
+        tokenLido.current.set(tokenId, novo);
+        filaDoToken.confirmarRevisao(tokenId, novo.revision);
+        mesclarTokenNoEstado(novo);
+      }
+    };
+    const feito = filaDeEdicoes.current.then(fazer).catch(() => "Falha de rede: a mudança não foi salva.");
+    filaDeEdicoes.current = feito;
+    return feito;
+  };
 
   // ── Fechamento do formulário de configurar (`GerenciadorToken`,
   // fase "configurando") — PONTO ÚNICO, chamado por X/Cancelar/
@@ -3610,7 +3681,7 @@ export function VttClient({
     const decisao = decidirTrocaFerramenta(fase, nova, ferramenta);
     if (decisao === "bloqueada") return;
     if (decisao === "cancelar-e-trocar") cancelarPosicionamento();
-    if (f?.fase === "configurando" && f.modo === "criar") fecharGerenciador();
+    if ((f?.fase === "configurando" && f.modo === "criar") || f?.fase === "escolhendo" || f?.fase === "nomeando") fecharGerenciador();
     // Trocar de ferramenta descarta a seleção e o rascunho do objeto.
     if (nova !== "objetos") {
       setObjetoSelecionadoId(null);
@@ -3633,10 +3704,7 @@ export function VttClient({
   const alternarCriarToken = useCallback(() => {
     const fluxo = fluxoTokenRef.current;
     if (!estadoCenaRef.current || fluxo?.fase === "enviando") return;
-    if (fluxo?.fase === "configurando" && fluxo.modo === "criar") {
-      fecharGerenciador();
-      return;
-    }
+    if (fluxo?.fase === "escolhendo") { fecharGerenciador(); return; }
     trocarFerramenta("interagir");
     abrirCriarToken();
   }, [abrirCriarToken, fecharGerenciador, trocarFerramenta]);
@@ -3740,6 +3808,22 @@ export function VttClient({
     }
   }, [enviarRetratoDoToken]);
 
+  /** Cabe aqui? `null` = não. Sem grade, devolve também o ponto exato. */
+  const lugarParaCriar = useCallback((v: ValoresFormularioToken, hex: Hex, orientacao: number) => {
+    if (!estadoCena) return null;
+    if (!usaGrade) { const { pouso } = lugarLivre(hex, pegadaEfetiva({ categoria: v.tamanho, orientacao, pegadaPersonalizada: null })); return pouso && { pouso }; }
+    return validarPosicaoToken({
+      tamanho: v.tamanho, orientacao, ancora: hex, largura: estadoCena.cena.largura, altura: estadoCena.cena.altura, terreno: terrenoReal, ocupadosPorOutros: ocupadosExcluindo(null),
+    }).valida ? { pouso: null } : null;
+  }, [estadoCena, usaGrade, lugarLivre, terrenoReal, ocupadosExcluindo]);
+  /** Nasce olhando para o lado que a forma aponta. */
+  const paraCriar = useCallback((sceneId: string, v: ValoresFormularioToken, hex: Hex, orientacao: number, pouso: ReturnType<typeof lugarLivre>["pouso"]) => ({
+    campaignId, sceneId, nome: v.nome, sigla: v.sigla, lado: v.lado, vertente: v.vertente, tamanho: v.tamanho, orientacao, direcao: orientacao, pegadaPersonalizada: null,
+    q: pouso?.ancora.q ?? hex.q, r: pouso?.ancora.r ?? hex.r, pouso: pouso ? { rota: pouso.rota, offset: pouso.offset } : undefined,
+    characterId: v.characterId, visivel: v.visivel, bloqueado: v.bloqueado, retratoUrl: v.retratoUrl,
+    pvAtual: v.pvAtual, pvMax: v.pvMax, peAtual: v.peAtual, peMax: v.peMax, manaAtual: v.manaAtual, manaMax: v.manaMax, condicoes: v.condicoes,
+  }), [campaignId]);
+
   /**
    * CRIA O TOKEN numa âncora — a única porta pra `create_vtt_token`.
    *
@@ -3754,36 +3838,14 @@ export function VttClient({
     if (!estadoCena) return;
     if (confirmandoPosicaoRef.current) return;
 
-    const pouso = usaGrade ? null
-      : lugarLivre(hex, pegadaEfetiva({ categoria: f.rascunho.tamanho, orientacao: f.orientacao, pegadaPersonalizada: null })).pouso;
     // Posição inválida — nunca chama a RPC.
-    if (usaGrade ? !validarPosicaoToken({
-      tamanho: f.rascunho.tamanho, orientacao: f.orientacao, ancora: hex,
-      largura: estadoCena.cena.largura, altura: estadoCena.cena.altura,
-      terreno: terrenoReal, ocupadosPorOutros: ocupadosExcluindo(null),
-    }).valida : !pouso) return;
+    const lugar = lugarParaCriar(rascunho, hex, orientacao);
+    if (!lugar) return;
 
     confirmandoPosicaoRef.current = true;
     setFluxoToken({ fase: "enviando", rascunho: f.rascunho, ancora: hex, orientacao: f.orientacao });
 
-    criarTokenAction({
-      campaignId, sceneId: estadoCena.cena.id,
-      nome: f.rascunho.nome, sigla: f.rascunho.sigla, lado: f.rascunho.lado, vertente: f.rascunho.vertente,
-      tamanho: f.rascunho.tamanho, orientacao: f.orientacao,
-      // Nasce OLHANDO pro mesmo lado que a forma aponta: no
-      // posicionamento o Q/E gira a criatura inteira — forma e olhar
-      // juntos —, e separá-los ali faria o token nascer torto em
-      // relação ao fantasma que a pessoa acabou de mirar.
-      direcao: f.orientacao,
-      pegadaPersonalizada: null,
-      q: pouso?.ancora.q ?? hex.q, r: pouso?.ancora.r ?? hex.r, pouso: pouso ? { rota: pouso.rota, offset: pouso.offset } : undefined,
-      characterId: f.rascunho.characterId,
-      visivel: f.rascunho.visivel, bloqueado: f.rascunho.bloqueado, retratoUrl: f.rascunho.retratoUrl,
-      pvAtual: f.rascunho.pvAtual, pvMax: f.rascunho.pvMax,
-      peAtual: f.rascunho.peAtual, peMax: f.rascunho.peMax,
-      manaAtual: f.rascunho.manaAtual, manaMax: f.rascunho.manaMax,
-      condicoes: f.rascunho.condicoes,
-    }).then((r) => {
+    criarTokenAction(paraCriar(estadoCena.cena.id, rascunho, hex, orientacao, lugar.pouso)).then((r) => {
       confirmandoPosicaoRef.current = false;
       if (!r.ok || !r.dados) {
         // Falha: preserva rascunho/posição/orientação, mantém o modo
@@ -3824,7 +3886,7 @@ export function VttClient({
       confirmandoPosicaoRef.current = false;
       setFluxoToken({ fase: "erro", rascunho: f.rascunho, ancora: hex, orientacao: f.orientacao, mensagem: e instanceof Error ? `Falha de rede: ${e.message}` : "Falha de rede ao criar o token. Tente novamente." });
     });
-  }, [campaignId, estadoCena, terrenoReal, ocupadosExcluindo, mesclarTokenNoEstado, usaGrade, lugarLivre]);
+  }, [estadoCena, lugarParaCriar, paraCriar, mesclarTokenNoEstado, enviarRetratoDoRascunho]);
 
   const aoSoltarNoMapa = useCallback((e: React.DragEvent) => {
     setArrastandoPersonagem(false);
@@ -3884,8 +3946,12 @@ export function VttClient({
   const confirmarPosicionamento = useCallback((hex: Hex) => {
     const f = fluxoTokenRef.current;
     if (!f || (f.fase !== "posicionando" && f.fase !== "erro")) return;
+    if (f.fase === "posicionando" && f.novo) {
+      if (lugarParaCriar(f.rascunho, hex, f.orientacao)) setFluxoToken({ fase: "nomeando", rascunho: f.rascunho, ancora: hex, orientacao: f.orientacao });
+      return;
+    }
     criarTokenEm(f.rascunho, hex, f.orientacao);
-  }, [criarTokenEm]);
+  }, [criarTokenEm, lugarParaCriar]);
 
   // Esc cancela; Q/E gira (só quando a pegada é assimétrica) — ativo
   // só durante "posicionando"/"erro" (nunca durante "enviando": uma
@@ -3928,7 +3994,7 @@ export function VttClient({
   // cada mudança de âncora/orientação/terreno, nunca calculado dentro
   // de `MapaHex` (que só desenha o que o domínio já decidiu).
   const posicionamentoTokenProp = useMemo(() => {
-    if (!fluxoToken || (fluxoToken.fase !== "posicionando" && fluxoToken.fase !== "enviando" && fluxoToken.fase !== "erro") || !estadoCena) return null;
+    if (!fluxoToken || (fluxoToken.fase !== "posicionando" && fluxoToken.fase !== "nomeando" && fluxoToken.fase !== "enviando" && fluxoToken.fase !== "erro") || !estadoCena) return null;
     // Todo token tem orientação e pode girar durante o posicionamento —
     // mesmo pegada simétrica, que só muda pra qual direção o fantasma
     // aponta, nunca as células ocupadas.
@@ -3952,54 +4018,6 @@ export function VttClient({
       sigla: fluxoToken.rascunho.sigla, imagemUrl: imagemDoFantasma,
     };
   }, [fluxoToken, estadoCena, terrenoReal, ocupadosPorOutros, imagemDoFantasma, usaGrade, lugarLivre]);
-
-  // ── Duplicar — busca DETERMINÍSTICA de posição livre por anéis
-  // hexagonais crescentes a partir da âncora original (`hexNoRaio`), a
-  // MESMA função de `_mapa/hex.ts` que já serve áreas circulares —
-  // nunca reimplementa geometria. Testa cada candidato com o MESMO
-  // domínio que valida qualquer pegada (bounds/bloqueio/colisão),
-  // excluindo só o próprio token de origem da checagem de colisão (a
-  // cópia obviamente vai ocupar espaço NOVO, não o do original).
-  const duplicarTokenHandler = useCallback(async (tokenId: string) => {
-    const t = tokenPorId.get(tokenId);
-    if (!t || !estadoCena) return;
-    const pegada = pegadaEfetiva({ categoria: t.tamanho, orientacao: t.orientacao, pegadaPersonalizada: t.pegadaPersonalizada });
-    const ocupados = ocupadosExcluindo(tokenId);
-    const RAIO_MAXIMO = 6;
-    let alvo: Hex | null = null;
-    let pouso: ReturnType<typeof lugarLivre>["pouso"] = null;
-    if (!usaGrade) {
-      // Ao lado, encostado; sem espaço, um passo mais longe, em volta.
-      const { raio } = corpoDe(t);
-      const m = axialParaMundo({ q: t.pos.q + (t.offset?.q ?? 0), r: t.pos.r + (t.offset?.r ?? 0) }, 1);
-      for (let d = raio * 2 + 0.1; d <= raio * 2 + RAIO_MAXIMO && !pouso; d += 0.5) for (let i = 0; i < 12 && !pouso; i++) {
-        const a = (Math.PI / 6) * i;
-        pouso = lugarLivre(arredondar(mundoParaAxial(m.x + Math.cos(a) * d * Math.sqrt(3), m.y + Math.sin(a) * d * Math.sqrt(3), 1)), pegada).pouso;
-      }
-      alvo = pouso?.ancora ?? null;
-    }
-    for (let raio = 1; usaGrade && raio <= RAIO_MAXIMO && !alvo; raio++) {
-      for (const candidato of hexNoRaio(t.pos, raio)) {
-        if (hexIguais(candidato, t.pos)) continue;
-        const celulas = projetarPegada(candidato, pegada);
-        if (!celulas.every((c) => dentroDoMapa(c, estadoCena.cena.largura, estadoCena.cena.altura))) continue;
-        if (pegadaBloqueada(terrenoReal, celulas)) continue;
-        if (pegadasSobrepoem(celulas, [...ocupados].map((k) => { const [q, r] = k.split(",").map(Number); return { q, r }; }))) continue;
-        alvo = candidato;
-        break;
-      }
-    }
-    if (!alvo) { setErroAcao(`Sem espaço livre perto de ${t.nome} pra duplicar (raio de ${RAIO_MAXIMO} m).`); return; }
-
-    const r = await duplicarTokenAction({ campaignId, tokenId, q: alvo.q, r: alvo.r, pouso: pouso ? { rota: pouso.rota, offset: pouso.offset } : undefined });
-    if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Duplicação recusada pelo servidor."); return; }
-    mesclarTokenNoEstado(r.dados.token);
-    setErroAcao(null);
-    const luz = comCopiaDoToken(atmosferaRef.current.luz, tokenId, r.dados.token.id);
-    if (ehNarrador && luz !== atmosferaRef.current.luz) void gravarLuz(luz);
-    // Duplicação NÃO entra em undo/redo — mesmo motivo de criação: id
-    // novo a cada chamada, redo não restauraria a MESMA cópia.
-  }, [campaignId, tokenPorId, estadoCena, terrenoReal, ocupadosExcluindo, mesclarTokenNoEstado, usaGrade, lugarLivre, ehNarrador, gravarLuz]);
 
   /**
    * TOK-01 — "Criar ficha" de um token avulso. Um fluxo só, chamado pelo
@@ -4037,6 +4055,8 @@ export function VttClient({
   // ── Ocultar/revelar e travar/destravar — `set_vtt_token_flags`
   // (narrador-only). Entram em undo/redo (reversão exata: flag volta
   // ao valor de antes, sempre revalidado pelo servidor).
+  /** Os dois sinais vão juntos ao servidor: um segundo clique parte do que já foi pedido. */
+  const flagsEmCurso = useRef(new Map<string, { visivel: boolean; bloqueado: boolean }>());
   const definirFlagsHandler = useCallback((
     tokenId: string,
     campo: "visivel" | "bloqueado",
@@ -4050,20 +4070,26 @@ export function VttClient({
   ): Promise<boolean> => {
     const t = tokenPorId.get(tokenId);
     if (!t) return Promise.resolve(false);
-    async function aplicar(visivel: boolean, bloqueado: boolean): Promise<boolean> {
-      const r = await definirFlagsTokenAction({ campaignId, tokenId, visivel, bloqueado });
-      if (!r.ok) { setErroAcao(r.erro ?? "Alteração recusada."); return false; }
-      setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((x) => x.id === tokenId ? { ...x, visivel, bloqueado, revision: r.dados!.revision } : x) } : c);
+    const pintar = (x: { visivel: boolean; bloqueado: boolean; revision?: number }) => setEstadoCena((c) => c ? { ...c, tokens: c.tokens.map((y) => y.id === tokenId ? { ...y, ...x } : y) } : c);
+    async function aplicar(visivel: boolean, bloqueado: boolean, volta?: { visivel: boolean; bloqueado: boolean }): Promise<boolean> {
+      const pedido = { visivel, bloqueado };
+      flagsEmCurso.current.set(tokenId, pedido);
+      pintar(pedido);
+      const r = await filaDoToken.enfileirar([tokenId], () => definirFlagsTokenAction({ campaignId, tokenId, visivel, bloqueado })).catch(() => ({ ok: false as const, erro: "Falha de rede: a mudança não foi salva.", dados: undefined }));
+      const ultimo = flagsEmCurso.current.get(tokenId) === pedido;
+      if (ultimo) flagsEmCurso.current.delete(tokenId);
+      if (!r.ok) { if (ultimo && volta) pintar(volta); setErroAcao(r.erro ?? "Alteração recusada."); return false; }
+      if (ultimo) pintar({ ...pedido, revision: r.dados!.revision });
       setErroAcao(null);
       return true;
     }
-    const antes = { visivel: t.visivel, bloqueado: t.bloqueado };
+    const antes = flagsEmCurso.current.get(tokenId) ?? { visivel: t.visivel, bloqueado: t.bloqueado };
     const depois = { ...antes, [campo]: alvo ?? !antes[campo] };
     if (depois[campo] === antes[campo]) return Promise.resolve(true); // já está como se quer
     // Devolve a promessa: quem aplica a VÁRIOS tokens precisa esperar
     // um terminar antes do próximo, senão as chamadas partem todas do
     // mesmo instantâneo e só a última sobrevive no estado.
-    return aplicar(depois.visivel, depois.bloqueado).then((sucesso) => {
+    return aplicar(depois.visivel, depois.bloqueado, antes).then((sucesso) => {
       if (!sucesso) return false;
       executarComando({
         rotulo: `${campo === "visivel" ? (depois.visivel ? "revelar" : "ocultar") : (depois.bloqueado ? "travar" : "destravar")} ${t.nome}`,
@@ -4216,6 +4242,102 @@ export function VttClient({
     if (ehNarrador && luz !== atmosferaRef.current.luz) void gravarLuz(luz);
   }, [campaignId, limparReferenciasToken, ehNarrador, gravarLuz]);
 
+  // ── Copiar, colar e duplicar ──────────────────────────────────
+  const reservas = useRef(new Map<symbol, Reserva>());
+  const nomesNaCena = () => [...(estadoCenaRef.current?.tokens ?? []).map((t) => t.nome), ...[...reservas.current.values()].map((x) => x.nome)];
+  /** O lugar livre mais perto de um ponto: ele mesmo ou em volta. */
+  const lugarPerto = (ponto: PontoAxial, pegada: ReturnType<typeof pegadaEfetiva>) => {
+    const cena = estadoCena?.cena, fora = [...reservas.current.values()];
+    if (!cena) return null;
+    const em = (ancora: Hex) => ({ ancora, celulas: projetarPegada(ancora, pegada).map(hexKey), corpo: corpoDoToken(ancora, pegada) });
+    if (usaGrade) {
+      const ocupados = new Set([...ocupadosExcluindo(null), ...fora.flatMap((x) => x.celulas)]), meio = celulaDe(ponto);
+      const livre = hexNoRaio(meio, RAIO_DA_COLAGEM).sort((a, b) => hexDistancia(a, meio) - hexDistancia(b, meio)).find((c) => {
+        const celulas = projetarPegada(c, pegada);
+        return celulas.every((k) => dentroDoMapa(k, cena.largura, cena.altura) && !ocupados.has(hexKey(k))) && !pegadaBloqueada(terrenoReal, celulas);
+      });
+      return livre ? { ...em(livre), pouso: null } : null;
+    }
+    const m = axialParaMundo(ponto, 1);
+    for (let d = 0; d <= RAIO_DA_COLAGEM; d += 0.5) for (let i = 0; i < (d ? 12 : 1); i++) {
+      const a = (Math.PI / 6) * i, exato = arredondar(mundoParaAxial(m.x + Math.cos(a) * d * Math.sqrt(3), m.y + Math.sin(a) * d * Math.sqrt(3), 1));
+      const { corpo, pouso } = lugarLivre(exato, pegada, fora);
+      if (pouso) return { ...em(pouso.ancora), corpo, pouso };
+    }
+    return null;
+  };
+  /** Põe as cópias com tudo que os originais tinham. Sem destino, cada uma o mais perto possível de onde estava. */
+  const porCopias = async (copias: readonly CopiaDeToken[], destino: PontoAxial | null): Promise<string[]> => {
+    const cena = estadoCenaRef.current;
+    if (!cena || !copias.length) return [];
+    const sceneId = cena.cena.id, passo = destino ? passoDaColagem(copias, destino, usaGrade) : { q: 0, r: 0 };
+    const jaNaCena = new Set(cena.tokens.map((t) => t.characterId)), minhas: symbol[] = [], semLugar: string[] = [];
+    const pedidos = copias.flatMap((c) => {
+      const lugar = lugarPerto({ q: c.ponto.q + passo.q, r: c.ponto.r + passo.r }, pegadaEfetiva({ categoria: c.tamanho, orientacao: c.orientacao, pegadaPersonalizada: c.pegadaPersonalizada }));
+      if (!lugar) { semLugar.push(c.nome); return []; }
+      // Uma ficha, um token por cena: onde ele já está, a cópia é só a aparência.
+      const characterId = jaNaCena.has(c.characterId) ? null : c.characterId;
+      if (characterId) jaNaCena.add(characterId);
+      const nome = characterId ? c.nome : nomeLivre(c.nome, nomesNaCena()), eu = Symbol(nome);
+      reservas.current.set(eu, { nome, celulas: lugar.celulas, corpo: lugar.corpo });
+      minhas.push(eu);
+      return [{ copia: c, token: {
+        nome, sigla: nome === c.nome ? c.sigla : sugerirSigla(nome), lado: c.lado, vertente: c.vertente, tamanho: c.tamanho, orientacao: c.orientacao, direcao: Math.round(c.direcao) % 6, olhar: c.direcao,
+        pegadaPersonalizada: c.pegadaPersonalizada, q: lugar.ancora.q, r: lugar.ancora.r, pouso: lugar.pouso ? { rota: lugar.pouso.rota, offset: lugar.pouso.offset } : undefined, characterId, visivel: c.visivel && !camadaNarradorRef.current, bloqueado: c.bloqueado,
+        retratoUrl: c.retratoUrl, retratoImageId: c.retratoImageId ?? (!characterId && !c.retratoUrl ? c.retratoEfetivoId : null), pvPublico: c.pvPublico === true, visibilidade: c.visibilidade ?? null,
+        pvAtual: c.pvAtual, pvMax: c.pvMax, peAtual: c.peAtual, peMax: c.peMax, manaAtual: c.manaAtual, manaMax: c.manaMax, condicoes: c.condicoes,
+      } }];
+    });
+    try {
+      if (!pedidos.length) { setErroAcao("Sem espaço livre aí."); return []; }
+      const r = await colarTokensAction({ campaignId, sceneId, tokens: pedidos.map((p) => p.token) }).catch(() => ({ ok: false as const, erro: "Falha de rede: nada foi colado.", dados: undefined }));
+      if (!r.ok || !r.dados) { setErroAcao(r.erro ?? "Os tokens não foram colados."); return []; }
+      const { tokens, recusas } = r.dados, avisos = [...recusas, ...(semLugar.length ? [`Sem espaço livre para ${semLugar.join(", ")}.`] : [])];
+      setErroAcao(avisos.length ? avisos.join(" ") : null);
+      if (estadoCenaRef.current?.cena.id === sceneId) {
+        let a = atmosferaRef.current;
+        tokens.forEach((t, i) => { if (t) { mesclarTokenNoEstado(t); a = comSentidosDaCopia(a, pedidos[i].copia, t.id); } });
+        if (a !== atmosferaRef.current && !await gravarAtmosferaRef.current(a)) setErroAcao("A luz e os sentidos não foram junto.");
+      }
+      return tokens.flatMap((t) => (t ? [t.id] : []));
+    } finally { minhas.forEach((k) => reservas.current.delete(k)); }
+  };
+  const copiasDe = (ids: readonly string[]) => ids.flatMap((id) => { const t = estadoCenaRef.current?.tokens.find((x) => x.id === id); return t ? [copiaDoToken(t, atmosferaRef.current)] : []; });
+  const colarCopias = async (copias: readonly CopiaDeToken[], destino: PontoAxial | null, verbo: string) => {
+    const sceneId = estadoCenaRef.current?.cena.id;
+    let vivos = await porCopias(copias, destino), guardadas = copias;
+    if (!vivos.length) return;
+    setObjetoSelecionadoId(null);
+    setSelecionadosIds(new Set(vivos));
+    setSelecionadoId(vivos[vivos.length - 1]);
+    const outraCena = () => { const outra = estadoCenaRef.current?.cena.id !== sceneId; if (outra) setErroAcao("Volte à cena em que os tokens foram colados."); return outra; };
+    executarComando({
+      rotulo: `${verbo} · ${copias.length === 1 ? copias[0].nome : `${copias.length} tokens`}`, autorId: usuarioId ?? "",
+      // Guarda como estão agora: refazer devolve também o que mudou neles depois de colados.
+      desfazer: async () => { if (outraCena()) return; guardadas = copiarRef.current.copiasDe(vivos); await Promise.all(vivos.map((id) => copiarRef.current.remover(id))); vivos = []; },
+      executar: async () => { if (!outraCena()) vivos = await copiarRef.current.porCopias(guardadas, null); },
+    });
+  };
+  /** O que está copiado. O texto é o que foi para a área de transferência: se ela mudou, não é mais isto que se cola. */
+  const copiados = useRef<{ texto: string; copias: CopiaDeToken[] } | null>(null);
+  const copiarTokens = (ids: readonly string[]): string => {
+    const copias = copiasDe(ids), texto = copias.map((c) => c.nome).join(", ");
+    copiados.current = { texto, copias };
+    setAvisoPalco(copias.length === 1 ? `Copiado: ${texto}` : `${copias.length} tokens copiados`);
+    return texto;
+  };
+  const copiarPeloMenu = (ids: readonly string[]) => { void navigator.clipboard?.writeText(copiarTokens(ids)).catch(() => undefined); };
+  const colarEm = (destino: PontoAxial | null) => { if (copiados.current) void colarCopias(copiados.current.copias, destino, "colar"); };
+  const duplicarTokens = (ids: readonly string[]) => void colarCopias(copiasDe(ids), null, "duplicar");
+  /** O cartão aberto diz de quem é; sem ele, a seleção. */
+  const paraCopiar = (): string[] => {
+    const doMenu = menuContextual?.tokenId;
+    if (doMenu && !selecionadosIds.has(doMenu)) return [doMenu];
+    return (ferramenta === "interagir" ? [...selecionadosIds] : []).filter((id) => tokenPorId.has(id));
+  };
+  const copiarRef = useRef({ copiasDe, porCopias, remover: removerTokenHandler, copiarTokens, colarEm, paraCopiar });
+  copiarRef.current = { copiasDe, porCopias, remover: removerTokenHandler, copiarTokens, colarEm, paraCopiar };
+
   // ── Invalidação sanitizada (migration 0075) — sincroniza CRUD e
   // ocultar/revelar entre sessões sem depender de `postgres_changes`
   // sobre uma linha que a RLS ocultou do destinatário (ver comentário
@@ -4223,79 +4345,30 @@ export function VttClient({
   // não carrega NENHUM dado de token — só dispara esta releitura, que
   // passa pela MESMA RLS que qualquer outra leitura de cena.
   //
-  // Esta releitura diz respeito SÓ a tokens — `lerCenaAtiva` devolve a
-  // cena inteira (cena/terreno/marcas/tokens) porque é a única leitura
-  // que existe, mas SÓ `dados.tokens` é aplicado. Cena/terreno/marcas
-  // do estado atual são preservados sempre — uma invalidação de token
-  // NUNCA sobrescreve o que outra sessão pintou/marcou nesse meio-
-  // tempo (achado de auditoria: a versão anterior fazia
-  // `setEstadoCena(r.dados)` por inteiro, um "last write wins" que
-  // apagava terreno/marcas mais recentes que a própria snapshot desta
-  // releitura).
+  // Lê SÓ os tokens, e só eles mudam: cena, terreno e marcas da tela ficam
+  // como estão, então o que outra sessão pintou nesse meio-tempo não se perde.
   const montadoRef = useRef(true);
   useEffect(() => { montadoRef.current = true; return () => { montadoRef.current = false; }; }, []);
 
-  // Sequenciado (`tokensReadSeqRef`) contra respostas fora de ordem: se
-  // duas invalidações chegam próximas, só o resultado da releitura MAIS
-  // RECENTE é aplicado — uma resposta antiga que volta depois de uma
-  // mais nova (rede lenta, retry) é descartada, nunca sobrescreve o
-  // estado com um snapshot velho.
-  const tokensReadSeqRef = useRef(0);
-  const recarregarTokensAutorizados = useCallback(() => {
-    const campaignIdNaHora = campaignId;
-    const sceneIdAssinado = estadoCenaRef.current?.cena.id;
-    if (!sceneIdAssinado) return;
-    const meuSeq = ++tokensReadSeqRef.current;
-    lerCenaAtiva(campaignId).then((r) => {
-      // Cinco guardas, todas obrigatórias, nesta ordem — qualquer uma
-      // falhando descarta a resposta inteira sem tocar em nada:
-      if (!montadoRef.current) return; // componente desmontado no meio da requisição
-      if (meuSeq !== tokensReadSeqRef.current) return; // superada por uma releitura mais nova
-      if (campaignId !== campaignIdNaHora) return; // campanha mudou (defesa; normalmente implica remount)
-      if (!r.ok || !r.dados) return; // falha de rede: mantém o último estado conhecido, nunca apaga por causa de um erro
-      if (r.dados.cena.id !== sceneIdAssinado) return; // a RPC devolveu uma cena diferente da que foi assinada
-      if (estadoCenaRef.current?.cena.id !== sceneIdAssinado) return; // a cena ativa TROCOU enquanto a releitura estava em voo
-
-      const tokensNovos = r.dados.tokens;
-
-      // IDs removidos calculados contra o estado MAIS RECENTE (via
-      // ref), agora, no instante do commit — nunca contra um snapshot
-      // capturado antes do `await`, que já estaria velho se qualquer
-      // outra coisa tiver mudado `estadoCena` nesse meio-tempo (ex.:
-      // um movimento otimista, outro `onToken` de `postgres_changes`).
-      const idsAntes = new Set(estadoCenaRef.current?.tokens.map((t) => t.id) ?? []);
-      const idsDepois = new Set(tokensNovos.map((t) => t.id));
-      const removidos = [...idsAntes].filter((id) => !idsDepois.has(id));
-
-      // Só `tokens` é substituído — cena/terreno/marcas do estado ATUAL
-      // (não do snapshot da releitura) são preservados. Nenhum outro
-      // `setState` roda de dentro deste updater — a limpeza de
-      // referências acontece DEPOIS, como passo explicitamente
-      // separado.
-      //
-      // E nunca RETROCEDE: as cinco guardas acima ordenam RESPOSTAS
-      // entre si, mas não impedem que uma leitura DISPARADA antes da
-      // nossa escrita chegue depois dela. Quando isso acontece, o
-      // snapshot traz a linha antiga daquele token e apaga o que o
-      // servidor já confirmou — a orientação volta visualmente, e,
-      // pior, a `revision` volta junto, fazendo a PRÓXIMA escrita ser
-      // recusada por concorrência. `revision` é monotônica por token no
-      // servidor, então compará-la resolve o caso inteiro (orientação,
-      // flags, nome, tamanho), não só a rotação.
-      setEstadoCena((c) => {
-        if (!c || c.cena.id !== sceneIdAssinado) return c;
-        const conhecidos = new Map(c.tokens.map((t) => [t.id, t]));
-        const mesclados = tokensNovos.map((novo) => {
-          const atual = conhecidos.get(novo.id);
-          if (atual && (atual.revision > novo.revision || filaDoToken.pendente(novo.id))) return atual;
-          return atual && olharPrevistoRef.current.has(novo.id) ? { ...novo, direcao: atual.direcao } : novo;
-        });
-        return { ...c, tokens: mesclados };
-      });
-
-      for (const id of removidos) limparReferenciasToken(id);
-    });
-  }, [campaignId, limparReferenciasToken]);
+  const lerTokensAgora = async () => {
+    const pedida = estadoCenaRef.current;
+    if (!pedida) return;
+    const sceneId = pedida.cena.id, noPedido = new Set(pedida.tokens.map((t) => t.id));
+    const r = await lerTokensDaCenaAction(sceneId);
+    // Desmontou, falhou (fica o último estado conhecido) ou a cena trocou enquanto a leitura vinha.
+    if (!montadoRef.current || !r.ok || !r.dados || estadoCenaRef.current?.cena.id !== sceneId) return;
+    const { tokens } = r.dados;
+    // Quem acabou de virar aqui continua olhando para onde a tela já mostra, até o servidor alcançar.
+    const olhando = (naTela: readonly TokenVtt[]) => tokens.map((novo) => { const atual = olharPrevistoRef.current.has(novo.id) ? naTela.find((t) => t.id === novo.id) : null; return atual ? { ...novo, direcao: atual.direcao } : novo; });
+    setEstadoCena((c) => (c?.cena.id === sceneId ? { ...c, tokens: encaixarRelidos(c.tokens, olhando(c.tokens), noPedido, filaDoToken.pendente).tokens } : c));
+    for (const id of encaixarRelidos(estadoCenaRef.current.tokens, tokens, noPedido, filaDoToken.pendente).removidos) limparReferenciasToken(id);
+  };
+  const lerTokensAgoraRef = useRef(lerTokensAgora);
+  lerTokensAgoraRef.current = lerTokensAgora;
+  /** Avisos seguidos viram uma leitura; a promessa termina quando ela entra na tela. */
+  const [avisosDeTokens] = useState(() => juntarAvisos(() => lerTokensAgoraRef.current()));
+  useEffect(() => () => avisosDeTokens.cancelar(), [avisosDeTokens]);
+  const recarregarTokensAutorizados = avisosDeTokens.avisar;
   recarregarTokensRef.current = recarregarTokensAutorizados;
 
   /**
@@ -6321,15 +6394,16 @@ export function VttClient({
     // "Adicionar token" recursivamente ou editar outro token no meio
     // da escolha de posição (fora do escopo de "não deve iniciar
     // acidentalmente" da seção 17, mesmo espírito).
-    if (fluxoToken && fluxoToken.fase !== "configurando") return;
+    if (fluxoToken && fluxoToken.fase !== "configurando" && fluxoToken.fase !== "escolhendo") return;
     // Aquece o Console assim que o menu ABRE, não quando o item é
     // clicado: é o que faz a ficha abrir instantânea, e é o mesmo que
     // `AbrirFicha` faz no hover dos outros quatro pontos de entrada.
     const t = info.tokenId ? tokenPorId.get(info.tokenId) : null;
     if (t?.characterId && t.podeControlar) { consoleDaMesa?.aquecer(); relerLanternas(); }
     if (abrirMenuDoCombateRef.current(info)) return;
+    if (t && !temCartao(t, ehNarrador)) return;
     setMenuContextual(info);
-  }, [fluxoToken, tokenPorId, consoleDaMesa, relerLanternas]);
+  }, [fluxoToken, ehNarrador, tokenPorId, consoleDaMesa, relerLanternas]);
 
   function abrirFichaDoPersonagem(characterId: string) {
     if (consoleDaMesa) { consoleDaMesa.abrir(characterId); return; }
@@ -6430,11 +6504,10 @@ export function VttClient({
           onSelecionar: () => onPingCelula(hex, true),
         },
         { id: "marcar", rotulo: "Marcar", icone: <MapPin size={14} />, separadorAntes: true, onSelecionar: () => marcarCelula(hex) },
-        {
-          id: "colar", rotulo: "Colar", icone: <ClipboardPaste size={14} />, desabilitado: true,
-          dica: "Ainda não há nada pra colar — ferramenta futura de copiar/recortar.",
-          onSelecionar: () => {},
-        },
+        ...(ehNarrador ? [{
+          id: "colar", rotulo: "Colar", icone: <ClipboardPaste size={14} />, atalho: teclasDe("V"), desabilitado: !copiados.current, dica: copiados.current ? undefined : "Nenhum token copiado.",
+          onSelecionar: () => colarEm(paraHex(menuContextual.clientX, menuContextual.clientY) ?? hex),
+        }] : []),
         { id: "desfazer", rotulo: "Desfazer", icone: <Undo2 size={14} />, separadorAntes: true, desabilitado: historico.desfazer.length === 0, onSelecionar: () => desfazer() },
         { id: "refazer", rotulo: "Refazer", icone: <Redo2 size={14} />, desabilitado: historico.refazer.length === 0, onSelecionar: () => refazer() },
       );
@@ -6531,8 +6604,8 @@ export function VttClient({
       ];
       if (ehNarrador) {
         itensLote.push(
-          { id: "lote-duplicar", rotulo: `Duplicar (${n})`, icone: <Copy size={14} />, separadorAntes: true,
-            onSelecionar: () => void emLote("Duplicar", (a) => duplicarTokenHandler(a.id)) },
+          { id: "lote-copiar", rotulo: `Copiar (${n})`, icone: <Copy size={14} />, atalho: teclasDe("C"), separadorAntes: true, onSelecionar: () => copiarPeloMenu(alvos.map((a) => a.id)) },
+          { id: "lote-duplicar", rotulo: `Duplicar (${n})`, icone: <CopyPlus size={14} />, onSelecionar: () => duplicarTokens(alvos.map((a) => a.id)) },
           /* O rótulo diz o que VAI acontecer, não o estado atual: com
              a seleção misturada, "Ocultar" some com todos em vez de
              inverter cada um — inverter faria o resultado depender do
@@ -6550,77 +6623,8 @@ export function VttClient({
       return itensLote;
     }
 
-    /* GIRAR A FORMA só existe onde muda alguma coisa: o
-       triângulo do Grande (e pegadas personalizadas) é a única forma
-       que ocupa células diferentes ao rodar — pequeno/médio/enorme/
-       colossal são simétricos, e ali a ação seria um botão que não faz
-       nada. Aqui a recusa faz sentido: mudar a forma pode esbarrar em
-       terreno ou noutro token, e o servidor valida. */
-    const formaGira = t.pegadaPersonalizada !== null || tamanhoTemOrientacaoVariavel(t.tamanho);
-    const itensForma: ItemMenuContextual[] = formaGira && ehNarrador
-      ? [{
-          id: "girar-forma",
-          rotulo: "Girar a forma",
-          icone: <Hexagon size={14} />,
-          onSelecionar: () => void girarFormaDoToken(tokenId),
-        }]
-      : [];
-    // ABRIR FICHA — só quando ESTE token tem ficha ligada e a pessoa
-    // controla o personagem. É a mesma condição que o HUD usava pra
-    // mostrar o botão "Ficha" (`characterId` + `canControl`), e a
-    // autorização de verdade continua sendo a do Console/servidor:
-    // isto só evita oferecer o que seria recusado.
-    const itemFicha: ItemMenuContextual[] = t.characterId && t.podeControlar
-      ? [{
-          id: "ficha", rotulo: "Abrir ficha", icone: <ScrollText size={14} />,
-          onSelecionar: () => abrirFichaDoPersonagem(t.characterId!),
-        }]
-      : [];
-
-    // Ficha é navegação; ações/targets formam sua própria seção.
-    const { characterId } = t;
-    const temAcoesRapidas = Boolean(characterId && t.podeControlar && consoleDaMesa);
-    if (characterId && t.podeControlar && consoleDaMesa && !fichaCompacta) {
-      itemFicha.push({
-        id: "abrir-no-canto", rotulo: "Abrir no canto", icone: <Minimize2 size={14} />,
-        onSelecionar: () => consoleDaMesa.abrir(characterId, undefined, true),
-      });
-    }
-    const temFicha = itemFicha.length > 0;
-    if (temAcoesRapidas) itemFicha.push({
-      id: "acoes-rapidas", rotulo: "Ações rápidas", atalho: ["Shift", "A"], icone: <Swords size={14} />, separadorAntes: temFicha,
-      onSelecionar: () => abrirRadial(tokenId),
-    });
-    itemFicha.push({ id: "target", rotulo: targets.meus.includes(tokenId) ? "Desmarcar alvo" : "Marcar alvo",
-      icone: <Crosshair size={14} />, separadorAntes: temFicha && !temAcoesRapidas,
-      onSelecionar: () => { void targets.alternar(tokenId); } });
-
-    // VER RETRATO — só olhar, então vale pra qualquer token do mapa.
-    const itemVerRetrato: ItemMenuContextual = {
-      id: "ver-retrato", rotulo: "Ver retrato", icone: <CircleUserRound size={14} />,
-      desabilitado: !t.retrato, dica: t.retrato ? undefined : "Este token não tem retrato.",
-      onSelecionar: () => setVendoRetratoDe(tokenId),
-    };
-
-    if (ehNarrador) {
-      return [
-        ...itemFicha,
-        { id: "editar", rotulo: "Editar", icone: <Pencil size={14} />, onSelecionar: () => abrirEditarToken(tokenId), separadorAntes: itemFicha.length > 0 },
-        ...(t.characterId ? [] : [{
-          id: "criar-ficha", rotulo: "Criar ficha", icone: <FilePlus size={14} />,
-          onSelecionar: () => { void criarFichaDoTokenHandler(tokenId); },
-        }]),
-        itemVerRetrato,
-        { id: "duplicar", rotulo: "Duplicar", icone: <Copy size={14} />, onSelecionar: () => duplicarTokenHandler(tokenId) },
-        ...itensForma,
-        ...[...itensVisibilidade([t]), itemVeFumaca([t]), ...itensPv([t]), ...itensDaLuz([t])].map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)),
-        { id: "ocultar", rotulo: t.visivel ? "Mover para a camada do narrador" : "Mover para a camada de tokens", icone: t.visivel ? <EyeOff size={14} /> : <Eye size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "visivel"), separadorAntes: true },
-        { id: "bloquear", rotulo: t.bloqueado ? "Desbloquear" : "Bloquear", icone: t.bloqueado ? <Unlock size={14} /> : <Lock size={14} />, onSelecionar: () => definirFlagsHandler(tokenId, "bloqueado") },
-        { id: "remover", rotulo: "Remover", icone: <Trash2 size={14} />, perigoso: true, onSelecionar: () => setConfirmandoRemocao(t), separadorAntes: true },
-      ];
-    }
-    if (!podeMoverToken(tokenId)) return [...itemFicha, itemVerRetrato];
-    return [...itemFicha, ...itensDaLuz([t]).map((item, i) => (i === 0 ? { ...item, separadorAntes: true } : item)), { ...itemVerRetrato, separadorAntes: true }];
+    // Um token só tem o cartão dele, do narrador e do jogador.
+    return [];
   }
 
   // Cada célula responde durante o arrasto. Guardamos o valor original
@@ -7148,6 +7152,46 @@ export function VttClient({
     return () => window.removeEventListener("paste", aoColar);
   }, [ehNarrador, ancoraParaImagem]);
 
+  // Copiar e colar TOKENS. Fora de campo de texto e de janela aberta; texto
+  // marcado na tela continua sendo copiado como texto.
+  useEffect(() => {
+    if (!ehNarrador) return;
+    let mouse: { x: number; y: number } | null = null;
+    const livre = () => !elementoEhEditavel(document.activeElement as HTMLElement | null) && !document.querySelector('[aria-modal="true"]');
+    /** Embaixo do mouse; fora do mapa, no meio do que se vê. Com uma janela na frente (a gaveta de Cenas), lugar nenhum. */
+    const destino = () => {
+      const palco = document.querySelector(".rv-palco")?.getBoundingClientRect();
+      if (mouse && document.elementFromPoint(mouse.x, mouse.y)?.closest("svg.rv-mapa")) return paraHex(mouse.x, mouse.y);
+      if (!palco) return null;
+      const meio = { x: palco.left + palco.width / 2, y: palco.top + palco.height / 2 };
+      return document.elementFromPoint(meio.x, meio.y)?.closest('[role="dialog"]:not([data-testid="combate-cartao"])') ? undefined : paraHex(meio.x, meio.y);
+    };
+    const mover = (e: PointerEvent) => { mouse = { x: e.clientX, y: e.clientY }; };
+    const copiar = (e: ClipboardEvent) => {
+      if (!livre() || window.getSelection()?.toString().trim()) return;
+      const ids = copiarRef.current.paraCopiar();
+      if (!ids.length || !e.clipboardData) return;
+      e.preventDefault();
+      e.clipboardData.setData("text/plain", copiarRef.current.copiarTokens(ids));
+    };
+    const colar = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || !livre() || !copiados.current || e.clipboardData?.getData("text/plain") !== copiados.current.texto) return;
+      if (fluxoTokenRef.current && fluxoTokenRef.current.fase !== "escolhendo") return;
+      e.preventDefault();
+      const onde = destino();
+      if (onde === undefined) return;
+      setMenuContextual(null);
+      copiarRef.current.colarEm(onde);
+    };
+    /** Tecla presa não enche o mapa. */
+    const presa = (e: KeyboardEvent) => { if (e.repeat && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v" && livre()) e.preventDefault(); };
+    window.addEventListener("pointermove", mover, { passive: true });
+    window.addEventListener("copy", copiar);
+    window.addEventListener("paste", colar);
+    window.addEventListener("keydown", presa);
+    return () => { window.removeEventListener("pointermove", mover); window.removeEventListener("copy", copiar); window.removeEventListener("paste", colar); window.removeEventListener("keydown", presa); };
+  }, [ehNarrador, paraHex]);
+
   // Soltar um arquivo do sistema. `dragover` precisa do `preventDefault`
   // para o `drop` chegar — sem ele o navegador abre a imagem numa aba e
   // o VTT some da tela.
@@ -7674,17 +7718,27 @@ export function VttClient({
   const [alvoDoMenu, setAlvoDoMenu] = useState<AlvoDoMenu | null>(null);
   const [ferramentasNoTurno, setFerramentasNoTurno] = useState(false);
   podeMoverTokenRef.current = podeMoverToken;
+  /** Sem combate: quem escolheu algo no anel e ainda não o fez. */
+  const [agindoFora, setAgindoFora] = useState<{ id: string; faz: "atacar" | "conjurar" | "item" | "acoes" | "alvo" } | null>(null);
+  useEffect(() => { setAgindoFora(null); }, [trilha === null, estadoCena?.cena.id]);
+  const semCombate = useMemo(() => cenaSemCombate(tokensApresentacao.map((t) => ({ id: t.id, nome: t.nome, lado: t.lado, estado: espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 0, false).estado })), magiasFora.efeitos, magiasFora.corpos), [tokensApresentacao, magiasFora.efeitos, magiasFora.corpos]);
   const emAcao = (() => {
-    if (!trilha) return null;
+    if (!trilha) return (agindoFora && podeMoverToken(agindoFora.id) && semCombate.participantes.find((x) => x.id === agindoFora.id)) || null;
     const do_ = (id: string | null) => trilha.participantes.find((x) => x.id === id && tokenPorId.has(x.id) && podeMoverToken(x.id)) ?? null;
     return do_(selecionadoId) ?? (ehNarrador ? null : trilha.participantes.find((x) => tokenPorId.has(x.id) && podeMoverToken(x.id)) ?? null);
   })();
-  const barraDoTurno = emAcao !== null;
+  const barraDoTurno = trilha !== null && emAcao !== null;
   const naMiraId = emAcao && alvoDoMenu?.tokenId && (tokenPorId.get(alvoDoMenu.tokenId)?.lado === "pj") !== (emAcao.lado === "pj") ? alvoDoMenu.tokenId : null;
   const estadoNoMapa = useCallback((t: TokenApresentacao): EstadoVisualToken => ({ ...estadoPorToken(t), naMira: t.id === naMiraId }), [estadoPorToken, naMiraId]);
-  atacarNoCombateRef.current = (id) => {
-    if (emAcao?.id !== id) return false;
-    setPedidoDeAtaque((n) => n + 1);
+  agirNaMesaRef.current = (id, faz, arma = "") => {
+    if (!trilha && podeMoverToken(id)) setAgindoFora({ id, faz });
+    else if (emAcao?.id !== id) {
+      // Em combate, atacar e usar item são só de quem está nele.
+      if (faz !== "atacar" && faz !== "item") return false;
+      setErroAcao(`${tokenPorId.get(id)?.nome ?? "Este token"} não está no combate.`);
+      return true;
+    }
+    if (faz === "atacar") setPedidoDeAtaque((x) => ({ n: x.n + 1, arma })); else setPedidoDeTela((x) => ({ n: x.n + 1, faz }));
     return true;
   };
   // Botão direito de novo no mesmo lugar abre o menu de sempre (ficha, camada, apagar).
@@ -7693,15 +7747,22 @@ export function VttClient({
     cartaoFechadoRef.current = !a && atual && direito ? { alvo: atual, em: performance.now() } : null;
     return a;
   }), []);
+  /** Sem combate, o token do jogador que age contra quem ele clicou: o selecionado ou, se só tem um na cena, ele. O narrador fica com o cartão do token. */
+  const meusNaCena = ehNarrador ? [] : tokensApresentacao.filter((t) => t.characterId && podeMoverToken(t.id)).map((t) => t.id);
+  const meuAgente = selecionadoId && meusNaCena.includes(selecionadoId) ? selecionadoId : meusNaCena.length === 1 ? meusNaCena[0] : null;
+  const quemAtacaFora = (id: string | null) => { const alvo = id ? tokenPorId.get(id) : null; return alvo && alvo.lado !== "pj" && !podeMoverToken(alvo.id) ? meuAgente : null; };
   abrirMenuDoCombateRef.current = (info) => {
     const lote = selecionadosIds.size > 1 && !!info.tokenId && selecionadosIds.has(info.tokenId);
-    if (!emAcao || info.objetoId || lote) return false;
+    if (info.objetoId || lote) return false;
+    const atacante = trilha ? null : quemAtacaFora(info.tokenId);
+    if (trilha ? !emAcao : !atacante) return false;
     const corpo = info.tokenId ? lugarDoToken(info.tokenId) : null;
     const ponto = corpo?.centro ?? (usaGrade ? info.hex : paraHex(info.clientX, info.clientY) ?? info.hex);
     const antes = cartaoFechadoRef.current;
     if (antes && performance.now() - antes.em < 700 && antes.alvo.tokenId === info.tokenId
       && Math.hypot(antes.alvo.toque.x - info.clientX, antes.alvo.toque.y - info.clientY) < 8) return false;
     setMenuContextual(null);
+    if (atacante) setAgindoFora({ id: atacante, faz: "alvo" });
     setAlvoDoMenu({ toque: { x: info.clientX, y: info.clientY }, tokenId: info.tokenId, ponto, tela: (info.tokenId || usaGrade ? mundoParaTela(axialParaMundo(ponto, TAM)) : null) ?? { x: info.clientX, y: info.clientY } });
     return true;
   };
@@ -7712,6 +7773,81 @@ export function VttClient({
     if (!t) return null;
     const { centro, raio } = corpoDe(t), c = mundoParaTela(axialParaMundo(centro, TAM)), b = mundoParaTela(axialParaMundo({ q: centro.q + raio, r: centro.r }, TAM));
     return c && b ? { x: c.x, y: c.y, raio: Math.hypot(b.x - c.x, b.y - c.y), ...(t.visivel === false ? { oculto: true } : {}) } : null;
+  };
+  // ── Cartão do token (um só) ─────────────────────
+  const tokenDoCartao = menuContextual?.tokenId && !(ehNarrador && selecionadosIds.size > 1 && selecionadosIds.has(menuContextual.tokenId)) ? tokenPorId.get(menuContextual.tokenId) ?? null : null;
+  /** O narrador, em todos; o jogador, no que é dele. */
+  const mandaNoCartao = !!tokenDoCartao && (ehNarrador || (!!tokenDoCartao.characterId && podeMoverToken(tokenDoCartao.id)));
+  const recursosDoCartao = useRecursosDoToken(campaignId, mandaNoCartao ? tokenDoCartao.id : null, tokenDoCartao?.revision ?? 0, setErroAcao);
+  const [retratoDoToken, setRetratoDoToken] = useState<{ id: string; enviando: boolean; erro: string | null } | null>(null);
+  /** Marcadas aqui e ainda não gravadas. */
+  const [condicoesPedidas, setCondicoesPedidas] = useState<{ tokenId: string; niveis: Partial<Record<CondicaoSlug, number>> } | null>(null);
+  const doCanto = !trilha && tokenNoCanto ? tokenPorId.get(tokenNoCanto) ?? null : null;
+  const recursosDoCanto = useRecursosDoToken(campaignId, doCanto?.id ?? null, doCanto?.revision ?? 0, setErroAcao, true);
+  const condicoesDe = (t: TokenApresentacao | null, dados: SelectedTokenHudData | null): Partial<Record<CondicaoSlug, number>> => {
+    if (!t) return {};
+    const c = t.characterId ? dados?.character : null;
+    const base = c ? Object.fromEntries((c.condicoes_ativas ?? []).filter((x) => x.ativa !== false).map((x) => [x.conditionId ?? x.id, Math.max(1, Math.trunc(x.nivel ?? 1))])) : Object.fromEntries(t.condicoes.map((x) => [x, 1]));
+    return { ...base, ...(condicoesPedidas?.tokenId === t.id ? condicoesPedidas.niveis : {}) };
+  };
+  const condicoesDoCartao = condicoesDe(tokenDoCartao, recursosDoCartao.dados);
+  const filaDeCondicoes = useRef<Promise<void>>(Promise.resolve());
+  const pedidosDeCondicao = useRef(0);
+  const mudarCondicaoDoToken = (tokenId: string, slug: CondicaoSlug, nivel: number) => {
+    const sceneId = estadoCena?.cena.id;
+    if (!sceneId) return;
+    setCondicoesPedidas((c) => ({ tokenId, niveis: { ...(c?.tokenId === tokenId ? c.niveis : {}), [slug]: nivel } }));
+    pedidosDeCondicao.current++;
+    const p = { campaignId, sceneId, tokenId, slug, por: nivel > 0, nivel: nivel || null }, lutando = trilha?.participantes.some((x) => x.id === tokenId);
+    filaDeCondicoes.current = filaDeCondicoes.current.then(async () => {
+      if (lutando) await combate.pelaFicha((onde) => condicaoAction({ ...p, ...onde }));
+      else {
+        const r = await condicaoSemCombateAction(p).catch(() => ({ ok: false as const, erro: "Falha de rede: a condição não mudou." }));
+        if (!r.ok) setErroAcao(r.erro);
+      }
+      if (--pedidosDeCondicao.current) return;
+      await Promise.all([recarregarTokensRef.current(), recursosDoCartao.reler(), recursosDoCanto.reler()]);
+      // Outra pode ter sido pedida durante a leitura: a última é que limpa.
+      if (!pedidosDeCondicao.current) setCondicoesPedidas(null);
+    });
+  };
+  const gruposDoCartao = (t: TokenApresentacao): { nome: string; chaves: ChaveDoToken[] }[] => {
+    if (!ehNarrador) {
+      const chaves = ([["runica", "Lanterna rúnica", Lightbulb], ["tatica", "Lanterna tática", Flashlight]] as const).flatMap(([campo, nome, icone]) => {
+        const ligada = atmosfera.luz[campo].includes(t.id), tem = !!t.characterId && !!lanternas[t.characterId]?.[campo];
+        return mandaNoCartao && (tem || ligada) ? [{ id: campo, nome, icone, ligada, onMudar: () => void usarMinhaLanterna(t.id, campo, !ligada) }] : [];
+      });
+      return chaves.length ? [{ nome: "Luz", chaves }] : [];
+    }
+    const naLuz = (campo: "runica" | "tatica" | "veNoEscuro", nome: string, icone: ChaveDoToken["icone"]): ChaveDoToken => {
+      const ligada = atmosfera.luz[campo].includes(t.id);
+      return { id: campo, nome, icone, ligada, onMudar: () => luzCena.mexer((l) => ({ ...l, [campo]: [...l[campo].filter((id) => id !== t.id && tokenPorId.has(id)), ...(ligada ? [] : [t.id])] }), `${nome.toLowerCase()} · ${t.nome}`) };
+    };
+    const tem = t.characterId ? lanternas[t.characterId] : undefined;
+    const dele = ([["runica", "Lanterna rúnica"], ["tatica", "Lanterna tática"]] as const).filter(([c]) => tem?.[c] || (c === "tatica" && atmosfera.luz.tatica.includes(t.id)));
+    const veFumaca = atmosfera.veFumaca.includes(t.id);
+    return [
+      { nome: "Na mesa", chaves: [
+        { id: "visivel", nome: "Visível aos jogadores", icone: Eye, ligada: t.visivel, onMudar: () => void definirFlagsHandler(t.id, "visivel") },
+        ...(t.lado === "pj" ? [] : [{ id: "pv", nome: "PV à vista", icone: HeartPulse, ligada: t.pvPublico === true, onMudar: () => alternarPvAosJogadores([t]) }]),
+        { id: "bloqueado", nome: "Travado no lugar", icone: Lock, ligada: t.bloqueado, onMudar: () => void definirFlagsHandler(t.id, "bloqueado") },
+      ] },
+      ...(t.visibilidade ? [{ nome: "Onde está", chaves: MARCAS_VISIBILIDADE.map((m) => ({ id: m, nome: NOME_VISIBILIDADE[m], icone: ICONE_VISIBILIDADE[m], ligada: t.visibilidade!.includes(m), onMudar: () => alternarVisibilidade([t.id], m) })) }] : []),
+      { nome: "Sentidos", chaves: [
+        naLuz("veNoEscuro", "Vê no escuro", MoonStar),
+        { id: "fumaca", nome: "Enxerga na fumaça e na névoa", icone: ScanEye, ligada: veFumaca, onMudar: () => alternarNaAtmosfera("veFumaca", [t.id], !veFumaca, `${veFumaca ? "não enxergar" : "enxergar"} na fumaça · ${t.nome}`) },
+        ...(dele.length ? dele : [["runica", "Lanterna"] as const]).map(([c, nome]) => naLuz(c, nome, Flashlight)),
+      ] },
+    ];
+  };
+  /** Da lista de tokens: escolhe, traz para a vista se estiver fora dela e abre em Editar. */
+  const editarPelaLista = (id: string) => {
+    const t = tokenPorId.get(id), em = ondeNaTela(id), palco = document.querySelector(".rv-palco")?.getBoundingClientRect();
+    if (!t) return;
+    setFluxoToken(null);
+    const painel = document.elementFromPoint(em?.x ?? -1, em?.y ?? -1);
+    if (!em || !palco || em.x < palco.left + 60 || em.x > palco.right - 60 || em.y < palco.top + 60 || em.y > palco.bottom - 60 || !palcoRef.current?.contains(painel)) focarToken(id); else onSelecionarToken(id, false);
+    setMenuContextual({ clientX: em?.x ?? 0, clientY: em?.y ?? 0, tokenId: id, hex: t.pos, editar: true });
   };
   const planejarNoCombate = (id: string, destino: PontoAxial) => {
     const t = tokenPorId.get(id), cena = estadoCena?.cena;
@@ -8067,9 +8203,10 @@ export function VttClient({
   /** Ferramentas de todos que abrem uma faixa ou janela logo acima da barra: enquanto estão em uso, ela toma o lugar da fileira do narrador. As do narrador abrem por cima da própria fileira ou no meio do mapa. */
   const faixaAcima = ["dados", "areas", "medir", "marcar", "desenhar", "texto"].includes(ferramenta);
   const fileiraVisivel = narradorAberta && !faixaAcima;
+  const criandoToken = fluxoToken?.fase === "escolhendo" || fluxoToken?.fase === "nomeando" || (fluxoToken?.fase === "posicionando" && !!fluxoToken.novo);
   /** Com a fileira recolhida, o chevron acende se algo dela está ligado. */
   const narradorEmUso = montarAtivo || ferramenta === "ambiente" || ferramenta === "luz" || ferramenta === "rodadas" || ferramentasDoNarrador.includes(ferramenta)
-    || painelCamadasAberto || camadaNarrador || tramaNaMesa.aberta || (fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar");
+    || painelCamadasAberto || camadaNarrador || tramaNaMesa.aberta || criandoToken;
   const botaoDeFerramenta = (id: FerramentaId) => {
     const Icone = ICONE_FERRAMENTA[id];
     const anotarAtivo = id === "desenhar" && (ferramenta === "desenhar" || ferramenta === "texto");
@@ -8199,7 +8336,7 @@ export function VttClient({
             data-recolhida={!fileiraVisivel || undefined}>
             {botaoDeFerramenta("rodadas")}
             <button type="button" className="rv-ferr-btn" data-janela-id="token" aria-label="Adicionar token (N)"
-              aria-pressed={fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar"} onClick={alternarCriarToken}>
+              aria-pressed={criandoToken} onClick={alternarCriarToken}>
               {iconeCompacto("adicionar-token-v2")}
               <span className="rv-ferr-tecla" aria-hidden="true">N</span>
               <span className="rv-dica">Adicionar token<kbd>N</kbd></span>
@@ -8287,7 +8424,7 @@ export function VttClient({
             aria-label="Menu da mesa" aria-haspopup="menu" aria-expanded={menuMesa !== null}
             data-testid="vtt-menu-mesa-btn"
             onClick={() => {
-              if (!menuMesa && fluxoToken?.fase === "configurando" && fluxoToken.modo === "criar") fecharGerenciador();
+              if (!menuMesa && fluxoToken?.fase === "escolhendo") fecharGerenciador();
               disparadorMenuRef.current = botaoMenuMesaRef.current;
               setMenuMesa((a) => (a ? null : posicaoAoLadoDe(botaoMenuMesaRef.current)));
             }}
@@ -8370,7 +8507,7 @@ export function VttClient({
             onAtivarCartaoToken={(id, ancora) => {
               // Na Luz, o token que carrega um foco abre os ajustes dele.
               const foco = ferramenta === "luz" ? atmosfera.luz.focos.find((f) => f.token === id) : null;
-              if (foco) luzCena.setEscolha({ tipo: "foco", id: foco.id }); else aoAtivarCartaoToken(id, ancora);
+              if (foco) luzCena.setEscolha({ tipo: "foco", id: foco.id }); else if (!trilha) setTokenNoCanto(id); else aoAtivarCartaoToken(id, ancora);
             }}
             onFecharCartaoToken={fecharCartaoToken}
             terrenoReal={terrenoReal}
@@ -8435,7 +8572,7 @@ export function VttClient({
             } : null}
             quemVe={cenaDeQuemVe && !cartaoHover ? { cena: cenaDeQuemVe, tokens: tokensDeQuemVe, apontado: apontadoNoMenu } : null}
             ultimaPosicao={ultimaPosicaoNoMapa}
-            ataques={trilha ? { pintor: ataquesNoMapa, recorte: recorteNaNevoa } : null}
+            ataques={{ pintor: ataquesNoMapa, recorte: recorteNaNevoa }}
             tokensAcimaDoEscuro={tokensAcimaDoEscuro}
             tokensNaTrama={tramaNaMesa.emSessao}
             luz={luzCena.montada && !aguardandoVisao ? {
@@ -8939,20 +9076,32 @@ export function VttClient({
           />
         )}
 
-        {trilha && (
-          <MesaDeCombate canal={canalDaTroca} campaignId={campaignId} sceneId={estadoCena?.cena.id ?? null} podeComandar={podeMoverToken} pedidoDeAtaque={pedidoDeAtaque} marcado={targets.meus.length === 1 ? targets.meus[0] : null} trilha={trilha} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao}
+        {estadoCena && (
+          <MesaDeCombate key={trilha ? "combate" : "livre"} aquecer={radialTokenId ?? meuAgente}
+            verRetrato={(id) => (tokenPorId.get(id)?.retrato ? () => setVendoRetratoDe(id) : undefined)} faz={agindoFora?.faz} onParar={() => setAgindoFora(null)}
+            onComecar={(ids) => void naJanelaDoCombate(() => combate.comecar(ids, null, { defesaAutomatica: true, liberacaoAutomatica: true }))}
+            canal={canalDaTroca} campaignId={campaignId} sceneId={estadoCena?.cena.id ?? null} podeComandar={podeMoverToken} pedidoDeAtaque={pedidoDeAtaque} pedidoDeTela={pedidoDeTela} marcado={targets.meus.length === 1 ? targets.meus[0] : null} trilha={trilha ?? semCombate} narrador={ehNarrador} tokenPorId={tokenPorId} emAcao={emAcao}
             alvo={alvoDoMenu} onAlvo={trocarAlvoDoMenu} buscarCatalogos={buscarCatalogos}
             ferramentas={ferramentasNoTurno || faixaAcima}
             // Com uma faixa aberta a fileira fica escondida: o botão larga a ferramenta e fecha tudo.
             onFerramentas={() => { if (faixaAcima) trocarFerramenta("interagir"); setFerramentasNoTurno(!(ferramentasNoTurno || faixaAcima)); }} onMenu={abrirMenuPor}
-            comandar={combate.comandar} pelaFicha={combate.pelaFicha} voltarPara={combate.voltarPara}
+            comandar={(c) => { if (trilha) combate.comandar(c); else if (ehDeEfeito(c) || valeSemCombate(c)) magiasFora.comandar(c); }} pelaFicha={combate.pelaFicha} voltarPara={combate.voltarPara}
+            onUsarItem={(id, o, alvoId) => {
+              const dono = tokenPorId.get(id)?.characterId;
+              if (!dono || !consoleDaMesa) return;
+              // Um de cada vez: a ficha só atende um pedido por vez.
+              filaDeItens.current = filaDeItens.current.then(() => new Promise<void>((pronto) => {
+                const fim = setTimeout(pronto, 30000);
+                consoleDaMesa.abrirAcaoToken(dono, { tokenId: id, categoria: "item", opcaoId: o.opcaoId, semPa: !trilha, direto: { alvoId: alvoId === id ? null : alvoId, aoTerminar: (erro) => { clearTimeout(fim); if (erro) setErroAcao(erro); pronto(); } } });
+              }));
+            }}
             onUsar={(id, o, alvoId) => {
               const t = tokenPorId.get(id);
               if (alvoId && !targets.meus.includes(alvoId)) void targets.alternar(alvoId);
-              if (t?.characterId) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: id, categoria: o.categoria, opcaoId: o.opcaoId });
+              if (t?.characterId) consoleDaMesa?.abrirAcaoToken(t.characterId, { tokenId: id, categoria: o.categoria, opcaoId: o.opcaoId, semPa: !trilha });
             }}
             onAbrirFicha={abrirFichaDoPersonagem} onAquecerFicha={() => consoleDaMesa?.aquecer()}
-            onFocar={focarToken} onMenuDoToken={(id, clientX, clientY) => { const t = tokenPorId.get(id); if (t) setMenuContextual({ clientX, clientY, tokenId: id, hex: t.pos }); }} onErro={setErroAcao}
+            onFocar={focarToken} onMenuDoToken={(id, clientX, clientY) => { const t = tokenPorId.get(id); if (t && temCartao(t, ehNarrador)) setMenuContextual({ clientX, clientY, tokenId: id, hex: t.pos }); }} onErro={setErroAcao}
             naTela={(p) => mundoParaTela(axialParaMundo(p, TAM))} paraPonto={paraHex} lugarDe={lugarDoToken} metrosAte={metrosDoToken} virarPara={virarPara}
             planejar={planejarNoCombate} mover={(id, c, forma) => onSoltarToken(id, c.rota, c.offset, undefined, c.trajeto, forma)}
             empurrar={(id, c) => {
@@ -8971,6 +9120,58 @@ export function VttClient({
             }}
             objetos={objetosDoCombate} segmentos={segmentosVisao} segmentosDoAr={segmentosDoAr} portas={portasCena} usarPorta={(id, estado) => { void usarPorta(id, estado).then((r) => { if (!r.ok) setErroAcao(r.erro ?? "A porta não mudou."); }); }}
             dispositivos={tramaNaMesa.dispositivos} onAviso={setAvisoPalco} ataques={ataquesNoMapa} corpos={corposDoCombate} />
+        )}
+
+        {/* ── Token: recursos no canto, cartão e criação ── */}
+        {doCanto && recursosDoCanto.dados && (
+          <div className="cbt cbt-mesa" data-junto-do-cartao="">
+            <CartaoDeRecursos token={doCanto} dados={recursosDoCanto.dados} etiquetas={etiquetasDe(doCanto.id, semCombate.participantes.find((x) => x.id === doCanto.id)?.estado ?? ESTADO_LIMPO, 0, (id) => tokenPorId.get(id)?.nome ?? null)} onTirarEtiqueta={(e) => { if (e.tira && valeSemCombate(e.tira)) magiasFora.comandar(e.tira); }} efeitos={emQuem(magiasFora.efeitos, doCanto.id)} rodada={0} onEncerrar={(e) => magiasFora.comandar({ t: "tirarEfeito", efeitoId: e.id })} onSegmento={() => {}} onTirarFerimento={() => {}}
+              corpo={{ ...ESTADO_LIMPO, cond: condicoesDe(doCanto, recursosDoCanto.dados) as Record<string, number> }} onMudar={recursosDoCanto.mudar} onAquecerFicha={consoleDaMesa ? () => consoleDaMesa.aquecer() : undefined}
+              onAbrirFicha={doCanto.characterId && doCanto.podeControlar ? () => { fecharMenuContextual(); abrirFichaDoPersonagem(doCanto.characterId!); } : undefined} />
+          </div>
+        )}
+        <div className="cbt cbt-frente">
+          {tokenDoCartao && (() => {
+            const t = tokenDoCartao, em = ondeNaTela(t.id) ?? { x: menuContextual!.clientX, y: menuContextual!.clientY, raio: 20 }, { characterId } = t;
+            return (
+              <CartaoDoToken key={`${t.id}${menuContextual!.editar ? "-editar" : ""}`} token={t} ancora={em} folga={em.raio} telaInicial={menuContextual!.editar ? "editar" : "menu"} grupos={gruposDoCartao(t)}
+                condicoes={condicoesDoCartao} onCondicao={mandaNoCartao ? (slug, nivel) => mudarCondicaoDoToken(t.id, slug, nivel) : undefined}
+                onRetrato={mandaNoCartao ? () => setRetratoDoToken({ id: t.id, enviando: false, erro: null }) : undefined} onVerRetrato={t.retrato ? () => setVendoRetratoDe(t.id) : undefined}
+                onAbrirFicha={characterId && t.podeControlar ? () => abrirFichaDoPersonagem(characterId) : undefined}
+                onAcoesRapidas={characterId && t.podeControlar && consoleDaMesa ? () => abrirRadial(t.id) : undefined}
+                onAbrirNoCanto={characterId && t.podeControlar && consoleDaMesa && !fichaCompacta ? () => consoleDaMesa.abrir(characterId, undefined, true) : undefined}
+                narrador={ehNarrador ? {
+                  onEditar: (e) => editarCampos(t.id, e), onGirarForma: t.pegadaPersonalizada !== null || tamanhoTemOrientacaoVariavel(t.tamanho) ? () => void girarFormaDoToken(t.id) : undefined,
+                  onCriarFicha: characterId ? undefined : () => void criarFichaDoTokenHandler(t.id), onCopiar: () => copiarPeloMenu([t.id]), teclasDeCopiar: teclasDe("C").join(" "),
+                  onDuplicar: characterId ? undefined : () => duplicarTokens([t.id]), onRemover: () => setConfirmandoRemocao(t),
+                } : undefined} onFechar={fecharMenuContextual} />
+            );
+          })()}
+          {fluxoToken?.fase === "escolhendo" && (
+            <ListaDeTokens botao='[data-janela-id="token"]' tokens={tokensApresentacao} onFechar={fecharGerenciador} onEditar={editarPelaLista}
+              onNovo={() => { setSelecionadoId(null); setFluxoToken({ fase: "posicionando", novo: true, rascunho: naCamadaAtual(valoresPadraoNovoToken()), ancora: null, orientacao: 0 }); }} />
+          )}
+          {(fluxoToken?.fase === "posicionando" || fluxoToken?.fase === "nomeando") && fluxoToken.ancora && !arrastandoPersonagem && (() => {
+            const { centro, raio } = corpoDoToken(fluxoToken.ancora, pegadaEfetiva({ categoria: fluxoToken.rascunho.tamanho, orientacao: fluxoToken.orientacao, pegadaPersonalizada: null }));
+            const em = mundoParaTela(axialParaMundo(centro, TAM)), borda = mundoParaTela(axialParaMundo({ q: centro.q + raio, r: centro.r }, TAM));
+            if (!em || !borda) return null;
+            const r = Math.hypot(borda.x - em.x, borda.y - em.y), f = fluxoToken;
+            return f.fase === "nomeando"
+              ? <NomeNoMapa em={em} raio={r} onCancelar={fecharGerenciador} onConfirmar={(escrito) => { const nome = nomeLivre(escrito, nomesNaCena()); criarTokenEm({ ...f.rascunho, nome, sigla: sugerirSigla(nome) }, f.ancora, f.orientacao); }} />
+              : <DicaDoLugar em={em} raio={r} nome={f.novo ? "Novo" : f.rascunho.nome} fim="Esc cancela" />;
+          })()}
+        </div>
+        {retratoDoToken && tokenPorId.has(retratoDoToken.id) && (
+          <EnvioImagem titulo="RETRATO DO TOKEN" canal="UPLOAD://RETRATO" forma="circulo" atual={tokenPorId.get(retratoDoToken.id)!.retrato} erro={retratoDoToken.erro} enviando={retratoDoToken.enviando} rotuloUsar="USAR NO TOKEN"
+            onUsar={async (arquivo, recorte) => {
+              const { id } = retratoDoToken;
+              if (!recorte) return false;
+              setRetratoDoToken({ id, enviando: true, erro: null });
+              const erro = await prepararRetrato(arquivo, recorte).then((retratoArquivo) => (ehNarrador ? editarCampos(id, { retratoArquivo }) : enviarRetratoDoToken(id, tokenPorId.get(id)?.revision ?? 0, retratoArquivo).then(() => null))).catch((e: unknown) => (e instanceof Error ? e.message : "A imagem não subiu."));
+              setRetratoDoToken((r) => (r?.id !== id ? r : erro ? { id, enviando: false, erro } : null));
+              return !erro;
+            }}
+            fechar={() => setRetratoDoToken(null)} />
         )}
 
         {ferramenta === "rodadas" && ehNarrador && (
@@ -9004,7 +9205,7 @@ export function VttClient({
             passou a tapar mapa pra repetir o que já estava na tela ao
             lado. O que sobrou é o que só o mapa responde: quem é este
             token e como ele está — e só enquanto se olha pra ele. */}
-        {cartaoHover && dadosCartao && (
+        {trilha && cartaoHover && dadosCartao && cartaoHover.tokenId !== emAcao?.id && (
           <CartaoTokenHover
             key={cartaoHover.tokenId}
             campaignId={campaignId}
@@ -9088,7 +9289,7 @@ export function VttClient({
             `.rv-palco` já é `position: relative; overflow: hidden`, o
             recorte natural pro overlay: nunca vaza por cima da barra de
             ferramentas nem do painel lateral. */}
-        <MesaDadosOverlay zoomMapa={zoom} canal={canalDeDados} onde={trilha ? ondeNaTela : undefined} />
+        <MesaDadosOverlay zoomMapa={zoom} canal={canalDeDados} onde={ondeNaTela} />
       </main>
 
       {/* ═══ DIREITA — painel da sessão (Chat/Personagens/Participantes/
@@ -9176,7 +9377,7 @@ export function VttClient({
       />
 
       <MenuContextual
-        posicao={menuContextual ? { x: menuContextual.clientX, y: menuContextual.clientY } : null}
+        posicao={menuContextual && !tokenDoCartao ? { x: menuContextual.clientX, y: menuContextual.clientY } : null}
         itens={itensMenuContextual()}
         onFechar={fecharMenuContextual}
         /* O cabeçalho diz QUAL token ou objeto; célula vazia não tem cabeçalho. */

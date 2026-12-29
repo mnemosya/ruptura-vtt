@@ -53,6 +53,11 @@ export function useCombate(p: {
   const pelaFicha = useCallback((enviar: (onde: { campaignId: string; sceneId: string }) => Promise<RespostaDoServidor>): Promise<void> => new Promise((pronto) => {
     const { sceneId } = ref.current;
     if (!sceneId) { pronto(); return; }
+    // Sem combate não há trilha para adotar: só a ficha muda.
+    if (!fila.atual()) {
+      void enviar({ campaignId, sceneId }).then((r) => { if (!r.ok) ref.current.onErro(r.erro); }, () => ref.current.onErro("Falha de rede: nada mudou.")).finally(pronto);
+      return;
+    }
     const entrou = fila.pedir((e) => e, async () => {
       try {
         const r = await enviar({ campaignId, sceneId });

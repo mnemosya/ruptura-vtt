@@ -1,5 +1,5 @@
 /**
- * Trocar o retrato de um token existente pela janela Editar.
+ * Trocar o retrato de um token existente pelo cartão, e levá-lo para os próximos da série.
  *
  * Uso: npx tsx tests/e2e/check-vtt-token-retrato-edicao.ts
  */
@@ -43,13 +43,9 @@ async function abrirEditar(page: Page) {
   const box = await page.locator(".rv-camada-tokens .rv-token").first().boundingBox();
   if (!box) throw new Error("token fora da tela");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
-  await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
-  await page.locator(".rv-tok-vitrine").waitFor();
+  await page.locator('[data-testid="combate-cartao"]').getByRole("button", { name: /^Editar/ }).click();
+  await page.locator('.tk-corpo[data-tela="editar"]').waitFor();
 }
-const salvar = async (page: Page) => {
-  await page.getByRole("button", { name: "Salvar alterações" }).click();
-  await page.locator(".rv-tok-vitrine").waitFor({ state: "detached", timeout: 15000 });
-};
 
 async function limpar() {
   for (const cid of criados.c) {
@@ -107,15 +103,12 @@ async function main() {
 
     // 1. Escolher a imagem em Editar e salvar
     await abrirEditar(page);
-    const botao = page.locator(".rv-tok-img-btn");
-    if (!(await botao.isVisible())) await page.getByRole("button", { name: /Retrato e vida/ }).click();
-    await botao.click();
+    await page.getByRole("button", { name: /^Pôr retrato/ }).click();
     const janela = page.locator(".ev-jan");
     await janela.locator('input[type="file"]').setInputFiles({ name: "retrato.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
     await janela.locator(".ev-fj-primario").click();
-    await janela.waitFor({ state: "detached" });
-    registrar("1 (o texto fala em salvar)", /enviada ao salvar/i.test(await botao.innerText()), await botao.innerText());
-    await salvar(page);
+    await janela.waitFor({ state: "detached", timeout: 20000 });
+    registrar("1 (a janela fecha quando a imagem entra)", true, "fechou");
     const comImagem = await esperar((t) => t.retrato_image_id !== null);
     const imagem = comImagem.retrato_image_id;
     registrar("2 (o retrato foi gravado)", imagem !== null && comImagem.retrato_url === null, JSON.stringify(comImagem));
@@ -124,10 +117,11 @@ async function main() {
 
     // 2. Editar só o nome não mexe no retrato nem grava o link assinado
     await abrirEditar(page);
-    registrar("4 (Editar mostra o retrato atual)", await page.locator(".rv-tok-disco img").count() === 1, "imagem no disco");
-    await page.getByLabel("Nome do token").fill("Alfa Dois");
-    await salvar(page);
+    registrar("4 (com imagem, oferece trocar e ver)", await page.getByRole("button", { name: /^Trocar retrato/ }).count() === 1 && await page.getByRole("button", { name: "Ver retrato" }).count() === 1, "duas linhas");
+    await page.getByLabel("Nome", { exact: true }).fill("Alfa Dois");
+    await page.keyboard.press("Escape");
     const renomeado = await esperar((t) => t.nome === "Alfa Dois");
+    await page.waitForTimeout(1000); // o Desfazer só existe depois que a resposta volta
     registrar("5 (renomear preserva o retrato)", renomeado.nome === "Alfa Dois" && renomeado.retrato_image_id === imagem && renomeado.retrato_url === null, JSON.stringify(renomeado));
 
     // 3. Desfazer as duas edições e refazer a primeira
@@ -141,6 +135,17 @@ async function main() {
     await page.keyboard.press("ControlOrMeta+Shift+z");
     const refeito = await esperar((t) => t.retrato_image_id === imagem);
     registrar("7 (refazer devolve o retrato)", refeito.retrato_image_id === imagem, JSON.stringify(refeito));
+
+    // 4. Copiar e colar leva a imagem
+    const box = (await page.locator(".rv-camada-tokens .rv-token").first().boundingBox())!, meio = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.click(meio.x, meio.y); await page.waitForTimeout(200);
+    await page.keyboard.press("ControlOrMeta+c");
+    await page.mouse.move(meio.x + box.width * 4, meio.y, { steps: 4 });
+    await page.keyboard.press("ControlOrMeta+v");
+    const copia = async () => (await admin.from("vtt_tokens").select("nome, retrato_image_id").eq("campaign_id", campaignId).neq("id", tokenId)).data ?? [];
+    for (let i = 0; i < 40 && !(await copia())[0]?.retrato_image_id; i++) await page.waitForTimeout(300);
+    const nova = await copia();
+    registrar("8 (a cópia leva a imagem)", nova.length === 1 && nova[0].retrato_image_id === imagem, JSON.stringify(nova));
   } finally {
     await b.close();
   }

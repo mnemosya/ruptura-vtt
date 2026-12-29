@@ -62,7 +62,7 @@ import { desfazerDanoAction } from "../painel/acoes/combatePainel";
 import { exigirAcessoPainel, mensagemDeErro, type ResultadoPainel } from "../painel/acoes/comum";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
 import { comoMesa, temMesa } from "@/lib/vtt/comoMesa";
-import { espelharNasFichas, gravar, recursosDaFicha, regras, tokensDaCena, type LinhaToken } from "./combateServidor";
+import { espelharNasFichas, gravar, gravarNaCena, gravarOuCalcular, recursosDaFicha, regras, tokensDaCena, trilhaOuLivre, type LinhaToken } from "./combateServidor";
 import { porMana, reagirCom, tirarMana } from "./magiaServidor";
 import { anotarUsurpacao, cobrarPacote, devolverPacote, esperar, gravarReacao, mandaNaReacao, naAcaoDe, pelaMesa, reagirComLaplace, reagirNaAcao, travados, voltarReacao, voltarReacoes, type PedidoDeReacao } from "./reacaoServidor";
 import { cobrarSurtos, prepararSurtos, semSurtos, type FacesDosSurtos } from "./surtoServidor";
@@ -201,9 +201,10 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
       if (c.campaignId !== campaignId || c.sceneId !== sceneId) return { ok: false, erro: "O token não é desta cena." };
       ctx.push(c);
     }
+    const daCena = tokensDaCena(sceneId);
     const [trilha, registro, tokens, distancias, acao] = await Promise.all([
-      trilhaDaCena(sceneId),
-      getCharacterForCampaign(campaignId, ctx[0].actorCharacterId), tokensDaCena(sceneId),
+      trilhaOuLivre(sceneId, [pedido.atacanteTokenId, ...alvos.map((a) => a.tokenId)], daCena),
+      getCharacterForCampaign(campaignId, ctx[0].actorCharacterId), daCena,
       Promise.all(alvos.map((a) => distanciaTokens(sceneId, pedido.atacanteTokenId, a.tokenId))), getCombatAction("atacar"),
     ]);
     const eu = tokens.find((t) => t.id === pedido.atacanteTokenId);
@@ -308,7 +309,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
     const gastos = [ricochete, absorvida?.efeito, segunda || chama ? null : cadencia, fio].filter((e): e is Efeito => !!e);
     // A Sintonia continua: este turno já teve um ataque contra ela.
     const sintonias = efeitos.filter((e) => e.magia === SINTONIA && e.de === eu.id && !e.feito && alvos.some((a) => a.tokenId === e.em));
-    const g = await gravar(sceneId, (inicio) => {
+    const g = await gravarOuCalcular(sceneId, trilha, (inicio) => {
       const e = revelar(inicio, eu.id, alvos.map((a) => a.tokenId));
       let x = pa ? aplicarComando(e, { t: "acao", id: eu.id, pa }) : e;
       if (chama) x = aplicarComando(aplicarComando(x, { t: "reagir", id: eu.id }), { t: "mudarEstado", id: eu.id, mudar: semAsPecas(estadoDe(x, eu.id), minhas.map((s) => s.id)) });
@@ -412,7 +413,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
 
 /** Devolve PA, munição e Sobrecarga de um ataque que não aconteceu. */
 async function devolver(campaignId: string, sceneId: string, tokenId: string, characterId: string | null, custo: Custo): Promise<void> {
-  const g = await gravar(sceneId, (inicio) => { const e = velar(inicio, tokenId, custo.aura); return (custo.efeitos ?? []).reduce((x, efeito) => aplicarComando(x, { t: "porEfeito", efeito }), aplicarComando(custo.autonomia ? aplicarComando(custo.estado ? aplicarComando(e, { t: "mudarEstado", id: tokenId, mudar: custo.estado }) : e, { t: "tirarEfeito", efeitoId: custo.autonomia }) : custo.estado ? aplicarComando(e, { t: "mudarEstado", id: tokenId, mudar: custo.estado }) : e, { t: "devolverAcao", id: tokenId, pa: custo.pa, fecha: custo.abriu })); }), h = custo.reacao ? await gravar(sceneId, (e) => devolverReacoes(e, tokenId, custo.reacao!)) : null;
+  const g = await gravarNaCena(sceneId, [tokenId], (inicio) => { const e = velar(inicio, tokenId, custo.aura); return (custo.efeitos ?? []).reduce((x, efeito) => aplicarComando(x, { t: "porEfeito", efeito }), aplicarComando(custo.autonomia ? aplicarComando(custo.estado ? aplicarComando(e, { t: "mudarEstado", id: tokenId, mudar: custo.estado }) : e, { t: "tirarEfeito", efeitoId: custo.autonomia }) : custo.estado ? aplicarComando(e, { t: "mudarEstado", id: tokenId, mudar: custo.estado }) : e, { t: "devolverAcao", id: tokenId, pa: custo.pa, fecha: custo.abriu })); }), h = custo.reacao ? await gravar(sceneId, (e) => devolverReacoes(e, tokenId, custo.reacao!)) : null;
   if (h?.ok && g.ok) g.depois = h.depois;
   const mudar = (c: Character) => {
     const m = custo.municao ? devolverMunicaoDoAtaque(c, custo.municao) : c;
@@ -495,11 +496,11 @@ const semAparadaCritica = (e: EstadoTrilha, atacante: string, quem: string): Est
 
 /** A mesma defesa contra o total novo de cada golpe já respondido; o que ainda espera a defesa só troca o total. */
 async function regravarComTotal(campaignId: string, q: Quem, passos: readonly TableLogEntry[], mudar: (p: P) => P): Promise<TableLogEntry[]> {
-  const sceneId = txt(passos[0].payload, "sceneId")!, trilha = await trilhaDaCena(sceneId), atacante = txt(passos[0].payload, "actorTokenId")!;
+  const sceneId = txt(passos[0].payload, "sceneId")!, trilha = await trilhaOuLivre(sceneId, []), atacante = txt(passos[0].payload, "actorTokenId")!;
   const novos = passos.map((l) => (l.type === "attack_declared" ? { l, p: mudar(l.payload), reabre: true } : { l, ...contraOutroTotal(mudar(l.payload), trilha?.efeitos ?? [], trilha?.rodada ?? 0) }));
   for (const x of novos) {
     const antes = aparouNoCritico(x.l.payload), depois = aparouNoCritico(x.p), quem = (x.l.payload.alvoOriginal as Lutador).tokenId;
-    if (antes !== depois) await gravar(sceneId, (e) => (depois ? aparadaCritica(e, atacante, quem) : semAparadaCritica(e, atacante, quem)));
+    if (antes !== depois) await gravarNaCena(sceneId, [atacante, quem], (e) => (depois ? aparadaCritica(e, atacante, quem) : semAparadaCritica(e, atacante, quem)));
   }
   return Promise.all(novos.map((x) => escrever(campaignId, q, x.l, x.reabre ? "attack_declared" : "attack_defended", x.p)));
 }
@@ -532,7 +533,7 @@ export async function decidirSobrecargaAction(pedido: { campaignId: string; grup
     if (!(await travarPasso(campaignId, pedido.grupoId, "defesa", passos[0].id, { usar: pedido.usar }))) return { ok: false, erro: "O Dado de Sobrecarga já foi decidido." };
     if (ficha) await updateCharacterSheetPayload(characterId, ficha);
     const orbe = txt(p, "esferasId");
-    if (orbe && pedido.usar) await gravar(txt(p, "sceneId")!, (e) => aplicarComando(e, { t: "mudarEfeito", efeitoId: orbe, mudar: { teste: { rodada: e.rodada, dado: novo, sobrecarga: true } } }));
+    if (orbe && pedido.usar) await gravarNaCena(txt(p, "sceneId")!, [], (e) => aplicarComando(e, { t: "mudarEfeito", efeitoId: orbe, mudar: { teste: { rodada: e.rodada, dado: novo, sobrecarga: true } } }));
     if (!pedido.usar) return { ok: true, dados: await Promise.all(passos.map((l) => escrever(campaignId, v.quem, l, l.type, { ...l.payload, sobrecarga: "normal" }))) };
     // O resultado já saiu: a mesma defesa, contra o total novo.
     const dados = await regravarComTotal(campaignId, v.quem, passos, (x) => ({ ...x, custo, sobrecarga: "usada", dadosAtaque: [novo], totalAtaque: num(x, "totalAtaque")! - ((x.dadosAtaque as number[] | undefined)?.[0] ?? normal) + novo }));
@@ -560,8 +561,7 @@ export async function desviarAction(pedido: { campaignId: string; grupoId: strin
     const desvios = juntarDesvios((Array.isArray(pedido.desvios) ? pedido.desvios : []).slice(0, 12).map((d) => ({ de: String(d.de), para: String(d.para), disparos: Math.trunc(Number(d.disparos)) })));
     const erro = erroNosDesvios(origens.map((l) => ({ tokenId: quemE(l), disparos: num(l.payload, "disparos") ?? 1 })), reparteOsDesvios(txt((p.armaUsada ?? {}) as P, "slug")), desvios);
     if (erro) return { ok: false, erro };
-    const sceneId = txt(p, "sceneId")!, eu = txt(p, "actorTokenId")!, client = await getScopedTableClient(), [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]);
-    if (!trilha) return { ok: false, erro: "O combate acabou." };
+    const sceneId = txt(p, "sceneId")!, eu = txt(p, "actorTokenId")!, client = await getScopedTableClient(), daCena = tokensDaCena(sceneId), [tokens, trilha] = await Promise.all([daCena, trilhaOuLivre(sceneId, desvios.map((d) => d.para), daCena)]);
     const alvos = new Map<string, { alvo: Lutador; defesaSozinha?: "nada" | "rola" }>();
     for (const para of new Set(desvios.map((d) => d.para))) {
       const t = tokens.find((x) => x.id === para && x.id !== eu), ja = passos.find((l) => quemE(l) === para);
@@ -614,7 +614,7 @@ export async function opcoesDeDefesaAction(params: { campaignId: string; workflo
     const p = (await lerPassos(campaignId, "workflowId", params.workflowId))[0]?.payload as P | undefined;
     if (!p) return { ok: false, erro: "Este ataque não está mais disponível." };
     const sceneId = txt(p, "sceneId")!, alvo = p.alvoOriginal as Lutador, corpoACorpo = p.corpoACorpo === true, atacante = txt(p, "actorTokenId");
-    const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]);
+    const daCena = tokensDaCena(sceneId), [tokens, trilha] = await Promise.all([daCena, trilhaOuLivre(sceneId, [alvo.tokenId], daCena)]);
     const contra = (id: string) => ({ resiste: p.resiste === true, velado: p.velado === true, estado: estadoDe(trilha, id), contra: atacante!, rodada: trilha?.rodada ?? 0, feito: valeEm(trilha?.efeitos ?? [], id, ARSENAL), laplace: !!laplaceDe(trilha?.efeitos ?? [], id) });
     const doAlvo = manda(v.quem, alvo.characterId)
       ? { tokenId: alvo.tokenId, nome: alvo.nome, ...comEscudo(p, await comQueSeDefende(campaignId, alvo.characterId, estaIncapaz(tokens.find((t) => t.id === alvo.tokenId), trilha), corpoACorpo, contra(alvo.tokenId))) } : null;
@@ -664,15 +664,15 @@ export async function defenderAction(pedido: PedidoDeDefesa): Promise<ResultadoP
 /** `sozinho`: é o PN respondendo por conta própria, com a defesa que ele prefere, na cena já conferida. */
 async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { sceneId: string }): Promise<ResultadoPainel<TableLogEntry>> {
   const { campaignId, workflowId } = pedido;
-  const daCena = (id: string) => Promise.all([tokensDaCena(id), trilhaDaCena(id)]), adiantado = sozinho ? daCena(sozinho.sceneId) : null;
-  adiantado?.catch(() => undefined);
+  const linhas = sozinho ? tokensDaCena(sozinho.sceneId) : null;
+  linhas?.catch(() => undefined);
   const [[passo], guardado] = await Promise.all([lerPassos(campaignId, "workflowId", workflowId), q.narrador ? dadoProposto(campaignId, workflowId) : null]), p = passo?.payload as P | undefined;
   if (!p || passo.type === "attack_cancelled") return { ok: false, erro: "Este ataque não está mais disponível." };
   if (passo.type !== "attack_declared") return { ok: false, erro: "A defesa já foi registrada." };
   if ((p.sobressalto as Sobressalto | undefined)?.aberto) return { ok: false, erro: "O Sobressalto ainda está em curso." };
   if (!ajusteValido(pedido.ajuste)) return { ok: false, erro: "Modificador fora da faixa." };
   const sceneId = txt(p, "sceneId")!, alvo = p.alvoOriginal as Lutador;
-  const [tokens, trilha] = await (adiantado ?? daCena(sceneId));
+  const daCena = linhas ?? tokensDaCena(sceneId), [tokens, trilha] = await Promise.all([daCena, trilhaOuLivre(sceneId, [alvo.tokenId, ...(pedido.porTokenId ? [pedido.porTokenId] : [])], daCena)]);
 
   let por: Lutador | null = null;
   if (pedido.porTokenId) {
@@ -731,9 +731,9 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
   // Defesa crítica: a pessoa ganha mais do que não ser atingida.
   const critica = !por && defesa && r.margem <= -7 ? defesa : null;
   let espelho: Promise<void> | undefined;
-  if (critica === "aparar") await gravar(sceneId, (e) => aparadaCritica(e, contra, quem.tokenId));
+  if (critica === "aparar") await gravarOuCalcular(sceneId, trilha, (e) => aparadaCritica(e, contra, quem.tokenId));
   if (reacao || usadas.length) {
-    const g = await gravar(sceneId, (e) => {
+    const g = await gravarOuCalcular(sceneId, trilha, (e) => {
       const x = reacao ? aplicarComando(e, { t: "reagir", id: quem.tokenId, vezes: preco }) : e;
       return usadas.length ? aplicarComando(x, { t: "mudarEstado", id: quem.tokenId, mudar: { marcas: semMarcas(estadoDe(x, quem.tokenId), usadas) } }) : x;
     });
@@ -803,7 +803,7 @@ export async function corrigirDefesaAction(pedido: { campaignId: string; workflo
     const guardada = ((guardadas.data ?? []) as { payload: P }[]).find((x) => Array.isArray(x.payload.opcoes))?.payload, alvo = p.alvoOriginal as Lutador;
     const op = opcoesDeJson(guardada?.opcoes).find((o) => o.tipo === pedido.defesa), dado = guardada ? num(guardada, "dado") : null;
     if (!alvo.pn || p.bloqueadoPor || !op || dado === null) return { ok: false, erro: `${alvo.nome} não pode trocar esta defesa.` };
-    const sceneId = txt(p, "sceneId")!, contra = txt(p, "actorTokenId")!, trilha = await trilhaDaCena(sceneId), preco = p.duas === true ? 2 : 1, tinha = p.usouReacao === true, grau = grauValido(pedido.cobertura);
+    const sceneId = txt(p, "sceneId")!, contra = txt(p, "actorTokenId")!, trilha = await trilhaOuLivre(sceneId, [alvo.tokenId]), preco = p.duas === true ? 2 : 1, tinha = p.usouReacao === true, grau = grauValido(pedido.cobertura);
     const reacao = grau !== 3 && pedido.reacao && reacoesDe(trilha, alvo.tokenId) + (tinha ? preco : 0) >= preco;
     const extras = Array.isArray(p.extras) ? p.extras : [], [vinham, dessa] = (p.daDefesa as DaDefesa | undefined)?.extras ?? [extras.length, 0], antes = extras.slice(0, vinham), depois = extras.slice(vinham + dessa);
     const ajustes = grau === 3 ? [] : ajustesDaDefesa({ reacao, ajuste: Math.trunc(pedido.ajuste), cobertura: grau, escudo: guardada!.escudo === 1 || guardada!.escudo === 2 ? guardada!.escudo : 0, ignoraParcial: semParcial(p) });
@@ -818,7 +818,7 @@ export async function corrigirDefesaAction(pedido: { campaignId: string; workflo
     const mais = (reacao ? preco : 0) - (tinha ? preco : 0), era = aparouNoCritico(p), ficou = aparouNoCritico(nova);
     let espelho: Promise<void> | undefined;
     if (mais || era !== ficou) {
-      const g = await gravar(sceneId, (e) => devolverReacoes(era === ficou ? e : ficou ? aparadaCritica(e, contra, alvo.tokenId) : semAparadaCritica(e, contra, alvo.tokenId), alvo.tokenId, -mais));
+      const g = await gravarOuCalcular(sceneId, trilha, (e) => devolverReacoes(era === ficou ? e : ficou ? aparadaCritica(e, contra, alvo.tokenId) : semAparadaCritica(e, contra, alvo.tokenId), alvo.tokenId, -mais));
       if (g.ok) espelho = espelharNasFichas(campaignId, g.antes, g.depois).catch(() => undefined);
     }
     const [dados] = await Promise.all([escrever(campaignId, v.quem, passo, "attack_defended", nova), espelho]);
@@ -841,7 +841,7 @@ export async function mudarCdDoAtaqueAction(pedido: { campaignId: string; workfl
     const passo = (await lerPassos(campaignId, "workflowId", workflowId))[0], p = passo?.payload as P | undefined;
     if (!p || passo.type !== "attack_defended") return { ok: false, erro: p ? "O dano deste ataque já saiu." : "Este ataque não está mais disponível." };
     if (p.defesaNome !== SEM_DEFESA) return { ok: false, erro: "Este ataque foi contra uma defesa." };
-    const trilha = await trilhaDaCena(txt(p, "sceneId")!), { p: nova } = contraOutroTotal({ ...p, cdDoAtaque: cd }, trilha?.efeitos ?? [], trilha?.rodada ?? 0);
+    const trilha = await trilhaOuLivre(txt(p, "sceneId")!, []), { p: nova } = contraOutroTotal({ ...p, cdDoAtaque: cd }, trilha?.efeitos ?? [], trilha?.rodada ?? 0);
     const dados = await escrever(campaignId, v.quem, passo, "attack_defended", nova);
     if (!nova.acertou) { await depoisDoTiro(campaignId, nova, null, passo.visibility); await depoisDaHabilidade(campaignId, nova, null); }
     await desviar(campaignId, v.quem, dados);
@@ -906,7 +906,7 @@ export async function voltarAntesDoDanoAction(pedido: { campaignId: string; grup
         await trazerDaFicha(campaignId, sceneId, quem.tokenId);
       }
       const gastos = Array.isArray(p.gastos) ? (p.gastos as Efeito[]) : [];
-      if (gastos.length) await gravar(sceneId, (e) => gastos.reduce((x, efeito) => aplicarComando(x, { t: "porEfeito", efeito }), e));
+      if (gastos.length) await gravarNaCena(sceneId, [], (e) => gastos.reduce((x, efeito) => aplicarComando(x, { t: "porEfeito", efeito }), e));
       const defesa = await ultimaDefesa(campaignId, l), novo = { workflowId: crypto.randomUUID(), voltouDe: workflowId };
       if (proposta) novos.push(await addLog({ campaignId, type: "attack_defense_proposed", visibility: "gm", payload: { ...proposta.payload, workflowId: novo.workflowId } }));
       novos.push(await escrever(campaignId, v.quem, defesa, "attack_defended", { ...defesa.payload, ...novo }));
@@ -1379,7 +1379,7 @@ export async function segurarDanoAction(pedido: { campaignId: string; workflowId
     const r = await reagirCom(campaignId, v.quem, sceneId, pedido.tokenId, alvo, pedido.magia);
     if (!r.ok) return r;
     // A carga vale até o fim do próximo turno.
-    if (absorve) await gravar(sceneId, (e) => aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id: `${workflowId}:absorver`, magia: ABSORVER, de: alvo, em: alvo, vertente: r.vertente, alvo: txt(p, "subtipoDano"), ate: { rodada: e.rodada + 1, janela: "lentos" } }) }));
+    if (absorve) await gravarNaCena(sceneId, [], (e) => aplicarComando(e, { t: "porEfeito", efeito: efeitoNovo({ id: `${workflowId}:absorver`, magia: ABSORVER, de: alvo, em: alvo, vertente: r.vertente, alvo: txt(p, "subtipoDano"), ate: { rodada: e.rodada + 1, janela: "lentos" } }) }));
     // Outra Reação pode ter chegado enquanto esta era paga.
     const agora = (await lerPassos(campaignId, "workflowId", workflowId))[0];
     if (agora?.type !== "attack_defended") return { ok: false, erro: "O dano deste ataque já saiu." };
@@ -1492,7 +1492,7 @@ export async function cancelarAtaqueAction(pedido: { campaignId: string; grupoId
       if (!(await travarPasso(campaignId, feita ? txt(l.payload, "workflowId")! : chaveDaDefesa(l.payload), feita ? "dano_rolado" : "defesa", l.id, { cancelado: true }))) return { ok: false, erro: feita ? "O dano deste ataque já saiu." : "A defesa já foi registrada." };
     }
     if (feitas.length) {
-      const g = await gravar(txt(p, "sceneId")!, (e) => feitas.reduce((x, l) => {
+      const g = await gravarNaCena(txt(p, "sceneId")!, [txt(p, "actorTokenId")!, ...feitas.map((l) => (l.payload.alvoOriginal as Lutador).tokenId)], (e) => feitas.reduce((x, l) => {
         const q = l.payload, alvo = q.alvoOriginal as Lutador, quem = (q.bloqueadoPor as Lutador | null) ?? alvo;
         return devolverReacoes(aparouNoCritico(q) ? semAparadaCritica(x, txt(q, "actorTokenId")!, alvo.tokenId) : x, quem.tokenId, q.usouReacao === true ? (q.duas === true ? 2 : 1) : 0);
       }, e));

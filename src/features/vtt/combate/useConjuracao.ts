@@ -14,12 +14,13 @@ import type { PontoAxial } from "../dominio/escalaMapa";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Guardada, segueGuardada } from "./guardadas";
 import { type ConjuracaoLida, type Testada, buscaNoMapa, chaveDaFaixa, chaveDaVez, chaveDoResultado, dadosDepois, esperaOsOutros, faseDe, lerConjuracao, lerConjuracoes, oQueContar, pedeOVeredito, podeDesequilibrar, quemEscolhe, trocaEspera, trocou } from "./conjuracao";
-import { condicaoAction } from "../acoes/corpoActions";
+import { condicaoAction, condicaoSemCombateAction } from "../acoes/corpoActions";
 import { ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, ESCONDIDA, MAR_DE_FOGO, METROS_DO_FILAMENTO, MINA, VERTENTE_DO_ARSENAL, dadosDoUso, ehInstalado } from "./arsenalNoMapa";
 import { metrosEntre } from "./area";
 import { type Dispositivo, type Efeito, type Lugar, type RespostaAoSusto, dentroDoLugar, efeitoNovo, lugarAgora, metrosDentro, prazoDe } from "./efeitos";
 import { acabaram, cobraDeQuemIgnorou } from "./mente";
 import { PARASITA, REDLINE, TROCA, dadosDaConjuracao, dadosDoGolpe, magiaDoCombate, testaTecnomagia } from "./magias";
+import { aindaEspera } from "./fora";
 import { type EstadoTrilha, encerrouTurno, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
 import type { Lutador } from "./troca";
@@ -123,7 +124,7 @@ export function useConjuracao(p: {
   /** O PN rola sozinho: não é a vez de ninguém clicar. */
   const sozinho = useCallback((c: ConjuracaoLida) => narrador && !!c.para?.pn && faseDe(c) === "resposta" && defesaAutomatica && !(c.teste === "Esquivar" && participantes.find((x) => x.id === c.para!.tokenId)?.defesaPreferida === "escolho"), [narrador, defesaAutomatica, participantes]);
   const { atual, comoEsta, fechadas } = useMemo(() => {
-    const abertas = todas.filter((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && f !== "encerrada" && Math.abs(c.rodada - trilha.rodada) <= 1 && (!sozinha(c) || (prontas.current.ate.get(`${chaveDaVez(c)}:sozinha`) ?? c.mudou + RESULTADO_MS) > Math.max(agora, Date.now() - 500)); });
+    const abertas = todas.filter((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && f !== "encerrada" && aindaEspera(c, trilha.rodada) && (!sozinha(c) || (prontas.current.ate.get(`${chaveDaVez(c)}:sozinha`) ?? c.mudou + RESULTADO_MS) > Math.max(agora, Date.now() - 500)); });
     const pede = (c: ConjuracaoLida) => { const f = faseDe(c); return f === "teste" || pedeOVeredito(c) ? narrador : f === "freio" ? c.segura!.por.some((id) => meu({ tokenId: id, characterId: null, nome: "", pn: false })) : f === "resposta" ? !!c.para && meu(c.para) : f === "saida" ? !!c.para && (meu(c.para) || meu(c.sobressalto!.por)) : (f === "dano" || f === "destino" || f === "item") && meu(f === "item" ? quemEscolhe(c) : c.de) && !esperaOsOutros(c, todas); };
     const como = (c: ConjuracaoLida): Guardada => ({ fase: faseDe(c), pede: pede(c) && !sozinho(c) }), guardada = (c: ConjuracaoLida) => segueGuardada(guardadas.get(chaveDaFaixa(c)), como(c));
     const soltas = abertas.filter((c) => !guardada(c)), minhas = soltas.filter(pede), fora = abertas.filter((c) => guardada(c) && !soltas.some((x) => chaveDaFaixa(x) === chaveDaFaixa(c)));
@@ -260,6 +261,8 @@ export function useConjuracao(p: {
   const [reagem, setReagem] = useState<QuemReage[]>([]);
   const quantos = trilha.participantes.length;
   useEffect(() => {
+    // Sem combate ninguém reage com magia, e o que restou da última luta sai.
+    if (trilha.rodada === 0) { setReagem((l) => (l.length ? [] : l)); return; }
     if (!sceneId) return;
     let vale = true;
     void reacoesMagicasAction({ campaignId, sceneId }).then((r) => { if (vale && r.ok && r.dados) setReagem(r.dados); }).catch(() => undefined);
@@ -290,7 +293,7 @@ export function useConjuracao(p: {
       if (f === "fim" && c.magia === TROCA && c.tipo === "conjurar" && !c.desfeita && !valeram.current.has(vez) && trocou(c, todas) !== true) continue;
       if (f === "fim" && !valeram.current.has(vez)) { valeram.current.add(vez); if (!c.desfeita) ref.current.valer(c); }
       if (c.desfeita && !desvaleram.current.has(vez)) { desvaleram.current.add(vez); if (Date.now() - c.mudou < 12_000 && magiaDoCombate(c.magia)?.vertente === VERTENTE_DO_ARSENAL) ref.current.desvaler(c); }
-      if (Math.abs(c.rodada - trilha.rodada) > 1 || tentadas.current.has(chave)) continue;
+      if (!aindaEspera(c, trilha.rodada) || tentadas.current.has(chave)) continue;
       if (sozinha(c)) {
         tentadas.current.add(chave);
         const eu = f === "liberar" && buscaNoMapa(c) ? ref.current.lugarDe(c.de.tokenId) : null;
@@ -398,6 +401,7 @@ export function useConjuracao(p: {
   const { tokenPorId } = p;
   useEffect(() => {
     const novo = new Map<string, boolean>(), antes = dentro.current;
+    const daArea = async (x: { campaignId: string; sceneId: string; tokenId: string; slug: string; por: boolean }) => (trilha.rodada === 0 ? condicaoSemCombateAction({ ...x, nivel: null }) : condicaoAction(x));
     for (const e of trilha.efeitos) {
       const m = magiaDoCombate(e.magia);
       const area = lugarAgora(e, (id) => ref.current.lugarDe(id)?.centro ?? null), saturacao = m?.enquantoDentro?.[e.escolha];
@@ -409,7 +413,7 @@ export function useConjuracao(p: {
         novo.set(chave, esta);
         if (estava === undefined || esta === estava) continue;
         if (saturacao) {
-          if (narrador && sceneId) { condicoesDaArea.current.set(chave, { tokenId: t.id, slug: saturacao }); void condicaoAction({ campaignId, sceneId, tokenId: t.id, slug: saturacao, por: esta }).catch(() => undefined); }
+          if (narrador && sceneId) { condicoesDaArea.current.set(chave, { tokenId: t.id, slug: saturacao }); void daArea({ campaignId, sceneId, tokenId: t.id, slug: saturacao, por: esta }).catch(() => undefined); }
         } else if (m!.slug === "biotica_colonia_sentinela") {
           const dono = trilha.participantes.find((x) => x.id === e.de);
           if (narrador || (dono && meu({ tokenId: dono.id, characterId: null, nome: dono.nome, pn: dono.lado === "pn" }))) ref.current.onAviso(`Colônia Sentinela: ${t.nome} ${esta ? "entrou" : "saiu"}`);
@@ -419,7 +423,7 @@ export function useConjuracao(p: {
       }
     }
     // A área acabou: a saturação que ela dava também.
-    for (const [chave, x] of condicoesDaArea.current) if (antes?.get(chave) && !novo.has(chave)) { condicoesDaArea.current.delete(chave); if (narrador && sceneId) void condicaoAction({ campaignId, sceneId, tokenId: x.tokenId, slug: x.slug, por: false }).catch(() => undefined); }
+    for (const [chave, x] of condicoesDaArea.current) if (antes?.get(chave) && !novo.has(chave)) { condicoesDaArea.current.delete(chave); if (narrador && sceneId) void daArea({ campaignId, sceneId, tokenId: x.tokenId, slug: x.slug, por: false }).catch(() => undefined); }
     dentro.current = novo;
   }, [trilha, tokenPorId, narrador, meu, campaignId, sceneId, receber]);
 

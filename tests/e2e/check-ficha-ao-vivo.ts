@@ -127,7 +127,7 @@ async function limpar(): Promise<void> {
 
 /** PV que a HUD do token mostra na sessão do narrador, lido do cartão de hover. */
 async function pvNoCartao(page: Page): Promise<string | null> {
-  const linha = page.locator('.rv-cartao-token__linha[data-recurso="pv"]');
+  const linha = page.locator('[data-testid="combate-recursos"] .z.pv');
   if ((await linha.count()) === 0) return null;
   return (await linha.first().innerText()).replace(/\s+/g, " ").trim();
 }

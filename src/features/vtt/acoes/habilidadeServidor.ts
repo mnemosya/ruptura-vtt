@@ -18,10 +18,11 @@ import { type Efeito, efeitoNovo } from "../combate/efeitos";
 import { marcaNova } from "../combate/estado";
 import { ARCO_VOLTAICO, CADENCIA_NO_GOLPE, FULMINANTE, MAXIMO_VITALIDADE, METROS_DO_PULSO, RUINA, VIBORA, VORAGEM, derrubam, habilidadeDeJson, sintonizar, vitalidadeDe } from "../combate/familias";
 import { cdDe, magiaDoCombate } from "../combate/magias";
+import { ehFora } from "../combate/fora";
 import { type EstadoTrilha, aplicarComando, reacoesRestantes } from "../combate/modelo";
 import { DESVIO_NO_DANO, type Origem, extraDoDesvio, porDestino } from "../combate/serpentina";
 import { type DadoExtra, type Lutador, atingiu, extrasDe } from "../combate/troca";
-import { espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
+import { espelharNasFichas, gravar, gravarNaCena, tokensDaCena } from "./combateServidor";
 import { condicao, trazerDaFicha } from "./corpoServidor";
 import { type Quem, estadoDe, lutadorDe } from "./trocaServidor";
 
@@ -43,9 +44,11 @@ export async function depoisDaHabilidade(campaignId: string, p: P, golpe: { dano
     let derrubou = false;
     if (derrubam(h?.escolhas ?? []) && (p.faixaMargem === "standard" || p.faixaMargem === "critical")) derrubou = !!(await condicao(campaignId, para, "caido", true));
     let toxina = false;
-    const g = await gravar(sceneId, (e) => {
+    const g = await gravarNaCena(sceneId, [de, para], (e) => {
       toxina = false;
-      const novo = (nome: string) => `${wf}:${nome}`, tem = (nome: string) => e.efeitos.some((x) => x.id === novo(nome)), por = (x: EstadoTrilha, efeito: Efeito | null): EstadoTrilha => (efeito ? aplicarComando(x, { t: "porEfeito", efeito }) : x);
+      const fora = ehFora(e);
+      const novo = (nome: string) => `${wf}:${nome}`, tem = (nome: string) => e.efeitos.some((x) => x.id === novo(nome)), // Sem combate não há rodada que encerre: só fica o que dura a cena, e o que o Desfazer precisa achar.
+        por = (x: EstadoTrilha, efeito: Efeito | null): EstadoTrilha => (efeito && (!fora || !efeito.ate || efeito.magia === UPPERCUT) ? aplicarComando(x, { t: "porEfeito", efeito }) : x);
       const ateODele = { rodada: e.rodada + 1, janela: "lentos" as const };
       let x = e;
       if (h?.sintoniza && !tem("sintonia")) x = por(x, sintonizar(x.efeitos, { id: novo("sintonia"), de, alvo: para, golpeou: arma, fica: h.sintoniza }));
@@ -57,7 +60,7 @@ export async function depoisDaHabilidade(campaignId: string, p: P, golpe: { dano
         x = por(x, efeitoNovo({ id: novo("neurochoque"), magia: NEUROCHOQUE, de, em: para, vertente: 0, feito: perde, ate: { rodada: e.rodada, janela: "lentos" } }));
       }
       if (derrubam(h?.escolhas ?? []) && !tem("uppercut") && derrubou) x = por(x, efeitoNovo({ id: novo("uppercut"), magia: UPPERCUT, de, em: para, vertente: 0, feito: true, ate: { rodada: e.rodada, janela: "lentos" } }));
-      if (slug === ARCO_VOLTAICO && ((num(p, "disparos") ?? 1) > 1 || (num(p, "grupoTamanho") ?? 1) > 1) && x.participantes.some((q) => q.id === para) && !estadoDe(x, para).marcas.some((m) => m.nome === "Varredura Voltaica"))
+      if (!fora && slug === ARCO_VOLTAICO && ((num(p, "disparos") ?? 1) > 1 || (num(p, "grupoTamanho") ?? 1) > 1) && x.participantes.some((q) => q.id === para) && !estadoDe(x, para).marcas.some((m) => m.nome === "Varredura Voltaica"))
         x = aplicarComando(x, { t: "marca", id: para, marca: marcaNova({ id: novo("voltaica"), nome: "Varredura Voltaica", valor: -1, onde: "defesa", ate: e.rodada + 1, fica: true, noInicio: true }) });
       if (slug === FULMINANTE && p.corpoACorpo === true && !tem("conducao")) x = por(x, efeitoNovo({ id: novo("conducao"), magia: CONDUCAO, de, em: para, vertente: 0, nivel: num(p, "totalAtaque") ?? 10, arma: laDele, ate: { rodada: e.rodada, janela: "lentos" } }));
       if (feriu && slug === RUINA && !tem("ferida")) { const antes = x.efeitos.filter((q) => q.magia === FERIDA && q.em === para); x = por(x, efeitoNovo({ id: novo("ferida"), magia: FERIDA, de, em: para, vertente: 0, ate: ateODele, ...(antes.length ? { antes } : {}) })); }

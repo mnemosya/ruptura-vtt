@@ -23,7 +23,7 @@ import { daMagia } from "../combate/noAtaque";
 import { somar, type Lutador, type Parcela, type ReacaoNaAcao } from "../combate/troca";
 import { ATRIBUTOS, nomePericia, travarPasso } from "../painel/acoes/ataqueComum";
 import { distanciaAoPonto, distanciaTokens } from "../painel/acoes/distanciaTokens";
-import { espelharNasFichas, gravar, tokensDaCena } from "./combateServidor";
+import { espelharNasFichas, gravar, tokensDaCena, trilhaOuLivre } from "./combateServidor";
 import { porMana, reagirCom } from "./magiaServidor";
 import { comFichas, estadoDe, lutadorDe, manda, mudarFicha, reacoesDe, trilhaDaCena, type Quem } from "./trocaServidor";
 
@@ -189,7 +189,7 @@ export async function voltarReacao(campaignId: string, q: Quem, id: string): Pro
 }
 /** Isolar: não envia nem recebe sinais de fora. */
 export async function semComunicacao(sceneId: string, tokenId: string): Promise<boolean> {
-  const efeitos = (await trilhaDaCena(sceneId))?.efeitos ?? [];
+  const efeitos = (await trilhaOuLivre(sceneId, [])).efeitos;
   if (valeEm(efeitos, tokenId, "sinaptica_isolar")) return true;
   // Blackout: nenhum sinal entra, sai ou circula na área.
   for (const { magia, lugar } of efeitos) if (magia === BLACKOUT && lugar) { const d = await distanciaAoPonto(sceneId, tokenId, lugar.c); if (d !== null && d <= lugar.tam) return true; }

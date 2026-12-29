@@ -118,7 +118,7 @@ async function principal() {
       const tk = (p: Page, q: string) => p.locator(`.rv-token[data-token-id="${id(q)}"]`).first(), barra = (p: Page, q: string) => tk(p, q).locator(".rv-token-pv").count(), marca = (p: Page) => tk(p, "Capanga").locator('[data-marca="metade"]').count();
       const foto = async (p: Page, nome: string, q = "Capanga") => { if (!FOTOS) return; const b = (await tk(p, q).boundingBox())!; await p.screenshot({ path: `${FOTOS}/${nome}.png`, clip: { x: Math.max(0, b.x - 130), y: Math.max(0, b.y - 100), width: 420, height: 320 } }); };
       registrar("M1 (narrador vê a barra do PN, o jogador não)", (await barra(n, "Capanga")) === 1 && (await barra(a, "Capanga")) === 0 && (await marca(a)) === 0 && (await barra(a, "Assa")) === 1);
-      const clicar = async () => { const b = (await tk(n, "Capanga").boundingBox())!; await n.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: "right" }); const i = n.getByText("Mostrar PV aos jogadores", { exact: true }); await i.waitFor(); if (FOTOS) await n.screenshot({ path: `${FOTOS}/menu.png` }); await i.click(); };
+      const clicar = async () => { const b = (await tk(n, "Capanga").boundingBox())!; await n.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: "right" }); const i = n.getByRole("button", { name: "PV à vista" }); await i.waitFor(); if (FOTOS) await n.screenshot({ path: `${FOTOS}/menu.png` }); await i.click(); };
       await clicar();
       registrar("M2 (ligou no menu: a barra aparece para o jogador)", await esperarAte(async () => (await barra(a, "Capanga")) === 1));
       const nome = await tk(a, "Capanga").getAttribute("aria-label"); await foto(a, "barra-jogador");

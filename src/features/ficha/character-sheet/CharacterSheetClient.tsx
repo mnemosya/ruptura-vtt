@@ -207,7 +207,7 @@ import { canonicalVertenteId } from "@/lib/character/spells";
 import { PainelRolagem } from "@/features/ficha/console/panels/PainelRolagem";
 import { contextoAcaoTokenAction, usarItemEmAliadoAction } from "@/features/vtt/painel/acoes/targetsPainel";
 import { declararAtaqueAction } from "@/features/vtt/painel/acoes/ataquePainel";
-import type { AlvoAcaoToken, ContextoAcaoToken, PedidoAcaoToken } from "@/features/vtt/dominio/targets";
+import { type AlvoAcaoToken, type ContextoAcaoToken, inimigosDaFicha, type PedidoAcaoToken } from "@/features/vtt/dominio/targets";
 import type { VisibilidadeNoMapa } from "@/lib/vtt/visibilidade";
 import { ataqueCorpoACorpo } from "@/lib/character/attackWeapon";
 import { deriveItemUseKind, getItemUsePreview, getItemUsePaCost, formulasRoladasDoItem, dadosDaFormula, rngDeFaces } from "@/lib/character/itemUse";
@@ -356,6 +356,26 @@ function parseRecursoAtual(rawValue: number, piso = 0): number {
 
 /** Rótulo do tooltip de uma ação de combate, pelo `tipo` do conteúdo. */
 const ROTULO_DA_ACAO: Record<string, string> = { acao: "ação", reacao: "reação", acao_reacao: "ação ou reação", acao_livre: "ação livre" };
+
+const comPaGastos = (c: Character, pa: number): Character => ((c.estado_jogo?.pa_gastos ?? 0) === pa ? c : { ...c, estado_jogo: { ...c.estado_jogo, pa_gastos: pa } });
+
+/** O que já foi escolhido no mapa: espera a ficha carregar, executa uma vez e devolve o erro, se houver. */
+function AcaoDireta({ pedido, opcao, erro, executar, aoTerminar }: { pedido: object; opcao: OpcaoAcaoToken | null; erro: string | null; executar: (o: OpcaoAcaoToken) => Promise<void>; aoTerminar: (erro: string | null) => void }) {
+  const foi = useRef<object | null>(null), ref = useRef({ executar, aoTerminar });
+  ref.current = { executar, aoTerminar };
+  useEffect(() => {
+    if (foi.current === pedido) return;
+    if (erro || opcao?.bloqueio) { foi.current = pedido; ref.current.aoTerminar(erro ?? opcao!.bloqueio!); return; }
+    if (opcao) {
+      foi.current = pedido;
+      ref.current.executar(opcao).then(() => ref.current.aoTerminar(null), (e) => ref.current.aoTerminar(e instanceof Error ? e.message : "Não foi possível usar."));
+      return;
+    }
+    const prazo = setTimeout(() => { if (foi.current !== pedido) { foi.current = pedido; ref.current.aoTerminar("Este item não está mais com você."); } }, 12000);
+    return () => clearTimeout(prazo);
+  }, [pedido, opcao, erro]);
+  return null;
+}
 
 export default function CharacterSheetClient({
   acaoToken,
@@ -2319,9 +2339,10 @@ export default function CharacterSheetClient({
 
     const nowIso = new Date().toISOString();
     const faces = await facesNaMesa(formulasRoladasDoItem(itemModelo), "#22d3aa", undefined, contexto?.logVisibility);
+    const paAntes = current.estado_jogo?.pa_gastos ?? 0, semPa = contexto?.semPa === true;
     const result = useItemOnCharacter({
       rng: faces ? rngDeFaces(faces) : undefined,
-      character: current,
+      character: semPa ? comPaGastos(current, 0) : current,
       instance,
       item: itemModelo,
       paMax: derivados.pa_max,
@@ -2333,8 +2354,9 @@ export default function CharacterSheetClient({
 
     if (!result.ok) {
       addLogEntry("recurso", result.reason ?? "Não foi possível usar o item.");
-      return;
+      return result.reason ?? undefined;
     }
+    if (semPa) { result.character = comPaGastos(result.character, paAntes); result.paCost = null; }
 
     characterRef.current = result.character;
     setCharacter(result.character);
@@ -3017,12 +3039,14 @@ export default function CharacterSheetClient({
       addLogEntry("recurso", `${spell.nome} ainda não foi aprendida.`);
       return;
     }
-    const result = castSpell({ character: current, spell, paMax: derivados.pa_max, manaMax: derivados.mana_max, custoManaEscolhido });
+    const semPa = contexto?.semPa === true;
+    const result = castSpell({ character: semPa ? comPaGastos(current, 0) : current, spell, paMax: derivados.pa_max, manaMax: derivados.mana_max, custoManaEscolhido });
     if (!result.ok) {
       addLogEntry("recurso", result.reason ?? "Conjuração não realizada.");
       return;
     }
     if (result.reason) addLogEntry("recurso", result.reason);
+    if (semPa) result.character = comPaGastos(result.character, current.estado_jogo?.pa_gastos ?? 0);
     const characterAposMagia = result.character;
     characterRef.current = characterAposMagia;
     setCharacter(characterAposMagia);
@@ -3042,7 +3066,7 @@ export default function CharacterSheetClient({
     const manaTexto = result.manaCostUnknown
       ? `Mana não descontada (custo ${spell.estatisticas.custoManaTexto ?? "variável"} — desconte à mão)`
       : `Mana ${result.manaBefore} → ${result.manaAfter}${temporariaConsumida > 0 ? ` (${temporariaConsumida} da Mana temporária)` : ""}`;
-    const partes: string[] = [`PA ${result.paBefore} → ${result.paAfter}`, manaTexto];
+    const partes: string[] = [...(semPa ? [] : [`PA ${result.paBefore} → ${result.paAfter}`]), manaTexto];
     if (spell.estatisticas.conjuracaoTexto && spell.estatisticas.custo_pa === 0) partes.unshift(`conjuração: ${spell.estatisticas.conjuracaoTexto.toLowerCase()}`);
     partes.unshift(...escolhaAplicada.rotulos);
     partes.push(...avulsas);
@@ -3105,7 +3129,7 @@ export default function CharacterSheetClient({
             manaPaga: result.manaCostUnknown ? null : (custoManaEscolhido ?? spell.estatisticas.custo_mana ?? null),
             resolucao: resolution.resolucao,
             usaReacao: spell.estatisticas.usa_reacao,
-            paCost: spell.estatisticas.custo_pa,
+            paCost: semPa ? null : spell.estatisticas.custo_pa,
             paBefore: result.paBefore,
             paAfter: result.paAfter,
             manaCost: spell.estatisticas.custo_mana,
@@ -4203,9 +4227,9 @@ export default function CharacterSheetClient({
           condicoes: (a.character.condicoes_ativas ?? []).filter(c => c.ativa).map(c => c.nome),
           ...vitaisPorAliado.get(a.id),
         })),
-        ...alvosNoMapa.filter(a => a.characterId !== characterId && !alliesAtivos.some(b => b.id === a.characterId) &&
+        ...inimigosDaFicha(alvosNoMapa, characterId).filter(a => !alliesAtivos.some(b => b.id === a.characterId) &&
           !(a.characterId && vitaisPorAliado.has(a.characterId)))
-          .map(a => ({ id: a.characterId ?? a.tokenId, nome: a.nome, aliado: a.lado === "aliado" })),
+          .map(a => ({ id: a.characterId ?? a.tokenId, nome: a.nome, aliado: false })),
       ],
       executar: (comando) => {
         if (somenteLeitura || curaClasseEmVooRef.current) return;
@@ -4613,8 +4637,8 @@ export default function CharacterSheetClient({
       });
     } else if (acaoToken.categoria === "conjurar") {
       opcoes = spellsIniciais.filter(s => s.status === "published" && isSpellLearned(character, s.slug)).map(s => {
-        const teste = castSpell({ character, spell: s, paMax: derivados.pa_max, manaMax: derivados.mana_max });
-        return { id: s.slug, nome: s.nome, custo: `${s.estatisticas.custo_pa} PA · ${s.estatisticas.custo_mana ?? "não definido"} Mana`, alvo: "opcional",
+        const teste = castSpell({ character: acaoToken.semPa ? comPaGastos(character, 0) : character, spell: s, paMax: derivados.pa_max, manaMax: derivados.mana_max });
+        return { id: s.slug, nome: s.nome, semPa: acaoToken.semPa, custo: `${acaoToken.semPa ? "" : `${s.estatisticas.custo_pa} PA · `}${s.estatisticas.custo_mana ?? "não definido"} Mana`, alvo: "opcional",
           fatos: [{ rotulo: "Alcance", valor: s.estatisticas.alcanceTexto ?? "—" }],
           visual: { tipo: "magia", nivel: s.estatisticas.nivel, vertente: canonicalVertenteId(s.vertente), tipoMagia: s.estatisticas.tipo_magia ?? "", mana: s.estatisticas.custo_mana,
             acao: acaoDaMagia({ pa: s.estatisticas.custo_pa, conjuracao: s.estatisticas.custo_pa === 0 && s.estatisticas.conjuracaoTexto && !/\bPA$/i.test(s.estatisticas.conjuracaoTexto) ? s.estatisticas.conjuracaoTexto : null }) },
@@ -4642,6 +4666,7 @@ export default function CharacterSheetClient({
       const r = await contextoAcaoTokenAction(acaoToken.tokenId, alvoId);
       if (!r.ok || !r.dados) throw new Error(r.erro ?? "Contexto indisponível.");
       if (r.dados.actorCharacterId !== characterId || r.dados.campaignId !== selectedCampaignId) throw new Error("O personagem mudou. Reabra as ações do token.");
+      if (acaoToken.semPa) r.dados.semPa = true;
       const antes = characterRef.current;
       if (acaoToken.categoria === "atacar") {
         if (!attackActionContent || !getAttackWeaponCandidates(antes, itemsIniciais).some(c => (c.instanceId ?? "__desarmado__") === opcao.id)) throw new Error("Arma indisponível.");
@@ -4692,9 +4717,11 @@ export default function CharacterSheetClient({
         const uso = await usarItemEmAliadoAction(acaoToken.tokenId, r.dados.alvoTokenId, opcao.id, faces?.map(f => f.value) ?? null);
         if (!uso.ok || !uso.dados) throw new Error(uso.erro ?? "Não foi possível usar o item.");
         const u = uso.dados;
-        const depois = normalizeCharacter(u.source.payload);
+        const semPa = r.dados.semPa === true, salvo = normalizeCharacter(u.source.payload);
+        const depois = semPa ? comPaGastos(salvo, antes.estado_jogo?.pa_gastos ?? 0) : salvo;
         characterRef.current = depois;
         setCharacter(depois);
+        if (semPa) { u.paCusto = null; await persistAutomatedActionExecution(depois); }
         const partes = [
           ...(u.paCusto != null ? [`PA ${u.paAntes} → ${u.paDepois}`] : []),
           ...(u.consumido ? [`quantidade ${u.quantidadeAntes} → ${u.quantidadeDepois}`] : []),
@@ -4709,11 +4736,16 @@ export default function CharacterSheetClient({
             dadosRolados: faces?.map(f => f.value) ?? [], formulaRolada: u.mudancas.map(m => m.dado).join(" + ") || null, targetRemovedConditions: u.removidas, reminders: u.lembretes, ...r.dados } }).catch(() => {});
         return;
       } else if (alvoId && !r.dados.alvoCharacterId) throw new Error("Itens só podem ser usados em personagens. Desmarque o alvo para usar em si mesmo.");
-      else await handleUseItem(opcao.id, undefined, r.dados);
+      else { const motivo = await handleUseItem(opcao.id, undefined, r.dados); if (motivo) throw new Error(motivo); }
       if (characterRef.current === antes) throw new Error("Ação não executada. Confira os recursos e as condições de uso na ficha.");
     };
+    if (acaoToken.direto) {
+      const erroDoCatalogo = acaoToken.categoria === "conjurar" ? spellsError : itemsError;
+      return <AcaoDireta pedido={acaoToken} opcao={opcoes.find((o) => o.id === acaoToken.opcaoId) ?? null} erro={erroDoCatalogo ?? null}
+        executar={(o) => executar(o, acaoToken.direto!.alvoId)} aoTerminar={(erro) => { acaoToken.direto!.aoTerminar(erro); consoleCloseOverride?.(); }} />;
+    }
     return <>
-      <PainelAcaoToken key={`${acaoToken.tokenId}:${acaoToken.categoria}`} pedido={acaoToken} nome={character.nome} opcoes={opcoes} alvos={alvosNoMapa}
+      <PainelAcaoToken key={`${acaoToken.tokenId}:${acaoToken.categoria}`} pedido={acaoToken} nome={character.nome} opcoes={opcoes} alvos={alvosNoMapa.filter((a) => a.marcado)}
         erroCatalogo={acaoToken.categoria === "atacar" ? combatActionsError : acaoToken.categoria === "conjurar" ? spellsError : itemsError}
         erroGravacao={consoleApi.erro} onExecutar={executar} oculto={!!rolagemToken}
         onRecarregar={acaoToken.categoria === "atacar" ? (opcaoId, fonteId) => recarregarDaFonteEscolhida(opcaoId, fonteId) : undefined}

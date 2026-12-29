@@ -1,4 +1,5 @@
 /** Rajada na janela Atacar: escolher disparos, gastar munição, –1 por distância e dano somado no chat. */
+import { BASE_URL } from "../../scripts/dev/authSession";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { config } from "dotenv";
@@ -38,7 +39,7 @@ try {
   const erros: string[] = [];
   pagina = p;
   p.on("pageerror", (e) => erros.push(e.message));
-  await p.goto(`http://localhost:3000/mesas/${campanha}`, { waitUntil: "domcontentloaded" });
+  await p.goto(`${BASE_URL}/mesas/${campanha}`, { waitUntil: "domcontentloaded" });
   await p.waitForSelector(".rv-ferramentas", { timeout: 60000 });
   const cena = (await admin.from("vtt_scenes").select("id").eq("campaign_id", campanha).single()).data!.id;
   for (const [id, nome, q, character_id] of [[ator, "Raven QA", 0, personagem], [longe, "Longe QA", 8, null], [perto, "Perto QA", -5, null]] as const)
@@ -57,7 +58,7 @@ try {
   const painel = p.getByTestId("token-acao-painel"), gaveta = p.getByTestId("token-acao-rajada"), chave = p.getByTestId("token-acao-rajada-chave");
   const abrir = async () => {
     await abrirMenu(ator);
-    await p.getByRole("menuitem", { name: /Ações rápidas/ }).click();
+    await p.getByTestId("combate-cartao").getByRole("button", { name: /^Ações rápidas/ }).click();
     await p.getByTestId("token-acoes-radial").getByRole("button", { name: "Atacar", exact: true }).click();
     await painel.waitFor({ timeout: 30000 });
   };

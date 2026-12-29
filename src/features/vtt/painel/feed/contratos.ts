@@ -623,6 +623,7 @@ export const EXCLUIDOS_DO_FEED: Record<string, string> = {
   objeto_fora: "mina ou carga escondida que saiu do mapa — só atualiza a mesa de quem sabia dela",
   prova_passo: "andamento de um teste do combate — a faixa do combate mostra",
   prova_snapshot: "o que a ação mudou na ficha, para o Desfazer — só do narrador",
+  magia_fora: "magia que dura, lançada sem combate — o mapa mostra",
   magia_snapshot: "o que a magia mudou na ficha, para o Desfazer — só do narrador",
   arma_pulso: "onde o Pulso Batedor achou gente — só quem atirou e o narrador, no mapa",
   arma_velada: "de que arma saiu o Disparo Velado — só quem atirou e o narrador, no mapa",

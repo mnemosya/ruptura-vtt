@@ -13,7 +13,10 @@ import { getCharacterRules } from "@/lib/content";
 import { addLog } from "@/lib/table/storage";
 import { readSelectedTokenHud, updateLinkedSelectedTokenCharacter } from "@/lib/vtt/hudStorage";
 import { atualizarTrilha, carregarTrilha, type TrilhaPersistida } from "@/lib/vtt/sceneStorage";
-import { gastosParaFicha, paDaFicha, type EstadoTrilha } from "../combate/modelo";
+import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken } from "../combate/estado";
+import type { Efeito } from "../combate/efeitos";
+import { MAGIA_FORA, type Corpos, sobrou, cenaSemCombate, corposQueMudaram, ehFora, mudancaFora, somarMudancas } from "../combate/fora";
+import { gastosParaFicha, paDaFicha, type EstadoTrilha, type QuemEntra } from "../combate/modelo";
 import { trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { diffTrilha, paraComparavel, payloadDoEvento } from "../painel/feed/eventosCombate";
 
@@ -57,6 +60,30 @@ export function recursosDaFicha(payload: unknown, r: CharacterRulesPayload | nul
   };
 }
 
+/** Cada token como entra no combate: PA, Reações e condições de agora. */
+export async function quemEntra(tokens: readonly LinhaToken[]): Promise<QuemEntra[]> {
+  const ids = [...new Set(tokens.map((t) => t.character_id).filter((id): id is string => !!id))];
+  const fichas = new Map<string, unknown>();
+  if (ids.length > 0) {
+    const client = await getScopedTableClient();
+    const { data } = await client.from("characters").select("id, payload").in("id", ids);
+    for (const f of (data as { id: string; payload: unknown }[] | null) ?? []) fichas.set(f.id, f.payload);
+  }
+  const r = ids.length > 0 ? await regras() : null;
+  return tokens.map((t) => {
+    const base: QuemEntra = {
+      id: t.id, nome: t.nome, lado: t.lado,
+      incapaz: t.condicoes?.includes("inconsciente") ? { motivo: "Inconsciente" } : null, estado: espelhar(ESTADO_LIMPO, espelhoDoToken(t.condicoes), t.lado === "pj", 1, false).estado,
+    };
+    const payload = t.character_id ? fichas.get(t.character_id) : undefined;
+    if (!payload) return base;
+    try {
+      const x = recursosDaFicha(payload, r), f = x.trilha, estado = espelhar(ESTADO_LIMPO, espelhoDaFicha(x.character, x.derived.pe_max), t.lado === "pj", 1, false).estado;
+      return { ...base, estado, incapaz: estado.queda || estado.cond.inconsciente ? { motivo: "Inconsciente" } : base.incapaz, paTotal: f.paTotal, paGasto: f.paGasto, reacoesTotal: f.reacoesTotal, desloc: f.desloc };
+    } catch { return base; }
+  });
+}
+
 /** Best-effort: a jogada já foi gravada, o registro não pode desfazê-la. */
 export async function registrar(campaignId: string, antes: unknown, depois: unknown): Promise<void> {
   try {
@@ -69,11 +96,12 @@ export async function registrar(campaignId: string, antes: unknown, depois: unkn
 /**
  * Leva PA e Reações da trilha para a ficha de quem mudou. `mais` entra na
  * mesma gravação (a munição do ataque), para a ficha nunca ficar pela metade.
+ * Sem combate, só `mais` vale: PA e Reações da ficha ficam como estão.
  */
 export async function espelharNasFichas(
   campaignId: string, antes: EstadoTrilha, depois: EstadoTrilha, mais?: { tokenId: string; mudar: (c: Character) => Character },
 ): Promise<void> {
-  const velho = new Map(antes.participantes.map((p) => [p.id, p]));
+  const fora = ehFora(depois), velho = new Map(antes.participantes.map((p) => [p.id, p]));
   const mudou = depois.participantes.filter((p) => {
     const v = velho.get(p.id);
     return p.id === mais?.tokenId || (v && (v.paGasto !== p.paGasto || v.paTotal !== p.paTotal || (v.reacoesGastas ?? 0) !== (p.reacoesGastas ?? 0)));
@@ -90,16 +118,16 @@ export async function espelharNasFichas(
         const pa = gastosParaFicha(derived.pa_max, p);
         const reacoes = p.reacoesGastas ?? 0;
         const extra = p.id === mais?.tokenId ? mais.mudar : null;
-        if (!extra && (jogo.pa_gastos ?? 0) === pa && (jogo.reacoes_usadas ?? 0) === reacoes) return;
+        if (fora ? !extra : !extra && (jogo.pa_gastos ?? 0) === pa && (jogo.reacoes_usadas ?? 0) === reacoes) return;
         await updateLinkedSelectedTokenCharacter({
           tokenId: p.id, expectedUpdatedAt: hud.characterUpdatedAt,
           payload: normalizeCharacter({
             ...(extra ? extra(character) : character),
-            estado_jogo: {
+            ...(fora ? {} : { estado_jogo: {
               ...jogo, pa_gastos: pa, reacoes_usadas: reacoes,
               // Mesma limpeza do Console ao devolver uma Reação.
               ...(reacoes < (jogo.reacoes_usadas ?? 0) && (jogo.defesas_sem_reacao ?? 0) > 0 ? { defesas_sem_reacao: 0 } : {}),
-            },
+            } }),
           }, derived),
         });
         return;
@@ -110,13 +138,13 @@ export async function espelharNasFichas(
 
 /** Lê, transforma e grava, repetindo se outra pessoa gravou no meio. */
 export async function gravar(sceneId: string, transicao: (e: EstadoTrilha) => EstadoTrilha): Promise<
-  { ok: true; trilha: TrilhaPersistida; antes: EstadoTrilha; depois: EstadoTrilha } | { ok: false; erro: string }
+  { ok: true; trilha: TrilhaPersistida; antes: EstadoTrilha; depois: EstadoTrilha } | { ok: false; erro: string; semCombate?: true }
 > {
   let erro = "Outra pessoa mexeu no combate ao mesmo tempo. Tente de novo.";
   for (let i = 0; i < TENTATIVAS; i++) {
     const atual = await carregarTrilha(sceneId);
     const antes = trilhaDeJson(atual?.estado);
-    if (!atual || !antes) return { ok: false, erro: "Não há combate nesta cena." };
+    if (!atual || !antes) return { ok: false, erro: "Não há combate nesta cena.", semCombate: true };
     const depois = transicao(antes);
     if (depois === antes) return { ok: true, trilha: atual, antes, depois };
     const r = await atualizarTrilha({ sceneId, estado: trilhaParaJson(depois), revisionEsperada: atual.revision });
@@ -126,6 +154,65 @@ export async function gravar(sceneId: string, transicao: (e: EstadoTrilha) => Es
     if (nova?.revision === atual.revision) { erro = r.erro ?? erro; break; }
   }
   return { ok: false, erro };
+}
+
+const campanhas = new Map<string, string>();
+async function campanhaDaCena(sceneId: string): Promise<string | null> {
+  const ja = campanhas.get(sceneId);
+  if (ja) return ja;
+  const client = await getScopedTableClient(), { data } = await client.from("vtt_scenes").select("campaign_id").eq("id", sceneId).maybeSingle();
+  if (data?.campaign_id) campanhas.set(sceneId, data.campaign_id as string);
+  return (data?.campaign_id as string | undefined) ?? null;
+}
+
+export interface LinhaFora { id: string; created_at: string; payload: Record<string, unknown> }
+/** As magias que duram, lançadas sem combate: cada mudança, da mais antiga para a mais nova. */
+export async function linhasFora(sceneId: string): Promise<LinhaFora[]> {
+  const campaignId = await campanhaDaCena(sceneId);
+  if (!campaignId) return [];
+  const client = await getScopedTableClient();
+  const { data, error } = await client.from("table_logs").select("id, created_at, payload").eq("campaign_id", campaignId).eq("type", MAGIA_FORA).eq("payload->>sceneId", sceneId).order("created_at", { ascending: false }).limit(1000);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as LinhaFora[]).reverse();
+}
+export const valendoFora = async (sceneId: string): Promise<{ efeitos: Efeito[]; corpos: Corpos }> => somarMudancas((await linhasFora(sceneId)).map((l) => l.payload));
+
+/** Guarda o que mudou nas magias que duram e no que cada um carrega, sem combate. */
+export async function guardarFora(sceneId: string, antes: readonly Efeito[], depois: readonly Efeito[], corpos: Corpos = {}): Promise<void> {
+  const mudou = mudancaFora(antes, depois, corpos), campaignId = mudou && await campanhaDaCena(sceneId);
+  if (mudou && campaignId) await addLog({ campaignId, type: MAGIA_FORA, visibility: "public", payload: { sceneId, ...mudou } });
+}
+
+/** Sem combate: tira o que ficou guardado de uma condição que já saiu da ficha. Só na mesa do narrador, que lê todas. */
+export async function conferirFora(sceneId: string): Promise<void> {
+  const { corpos } = await valendoFora(sceneId), tokens = await tokensDaCena(sceneId), x = sobrou(corpos, (id) => tokens.find((t) => t.id === id)?.condicoes ?? null);
+  if (Object.keys(x).length && !trilhaDeJson((await carregarTrilha(sceneId))?.estado)) await guardarFora(sceneId, [], [], x);
+}
+
+/** O combate da cena ou, sem ele, uma trilha com `ids` e com quem carrega algo guardado. */
+export async function trilhaOuLivre(sceneId: string, ids: readonly string[], daCena: Promise<LinhaToken[]> = tokensDaCena(sceneId)): Promise<EstadoTrilha> {
+  const [atual, tokens] = await Promise.all([carregarTrilha(sceneId), daCena]);
+  const emCombate = trilhaDeJson(atual?.estado);
+  if (emCombate) return emCombate;
+  const [quem, x] = await Promise.all([quemEntra(tokens.filter((t) => ids.includes(t.id))), valendoFora(sceneId)]);
+  // Quem segura alguém conta mesmo sem ter sido chamado; a ficha dele não interessa aqui.
+  const outros = await quemEntra(tokens.filter((t) => x.corpos[t.id] && !ids.includes(t.id)).map((t) => ({ ...t, character_id: null })));
+  return cenaSemCombate([...quem, ...outros], x.efeitos, x.corpos);
+}
+
+/** `gravar`, que sem combate calcula o que mudaria e guarda só as magias que duram. */
+export async function gravarOuCalcular(sceneId: string, trilha: EstadoTrilha, transicao: (e: EstadoTrilha) => EstadoTrilha): Promise<
+  { ok: true; trilha: TrilhaPersistida | null; antes: EstadoTrilha; depois: EstadoTrilha } | { ok: false; erro: string }
+> {
+  if (!ehFora(trilha)) return gravar(sceneId, transicao);
+  const depois = transicao(trilha);
+  await guardarFora(sceneId, trilha.efeitos, depois.efeitos, corposQueMudaram(trilha, depois));
+  return { ok: true, trilha: null, antes: trilha, depois };
+}
+/** O mesmo, para quem não leu a trilha antes. `ids`: quem a mudança toca. */
+export async function gravarNaCena(sceneId: string, ids: readonly string[], transicao: (e: EstadoTrilha) => EstadoTrilha): ReturnType<typeof gravarOuCalcular> {
+  const g = await gravar(sceneId, transicao);
+  return g.ok || !g.semCombate ? g : gravarOuCalcular(sceneId, await trilhaOuLivre(sceneId, ids), transicao);
 }
 
 export async function cenaEhDaCampanha(campaignId: string, sceneId: string): Promise<boolean> {

@@ -10,6 +10,7 @@ import {
   acordarAction, aplicarProvaAction, cancelarProvaAction, danoDaProvaAction, desfazerProvaAction, desfazerReacaoNaProvaAction, liberarProvaAction, opcoesDaProvaAction, reagirNaProvaAction, responderProvaAction, soltarAgarradoAction, tentarAction,
   type PedidoDeProva, type QuemResponde,
 } from "../acoes/provaActions";
+import { aindaEspera } from "./fora";
 import { reacoesRestantes, type EstadoTrilha } from "./modelo";
 import { PROVAS, dadosDoEstrangular, ehManobra, faseDaProva, lerProvas, margemDe, pedeCd, type Muda, type ProvaLida, type RespostaDaProva } from "./prova";
 import type { Lutador } from "./troca";
@@ -68,7 +69,7 @@ export function useProva(p: {
     return () => clearTimeout(r);
   }, [agora]);
   const atual = useMemo(() => {
-    const abertas = todas.filter((x) => { const f = faseDaProva(x); return f !== "fim" && f !== "cancelada" && Math.abs(x.rodada - trilha.rodada) <= 1; });
+    const abertas = todas.filter((x) => { const f = faseDaProva(x); return f !== "fim" && f !== "cancelada" && aindaEspera(x, trilha.rodada); });
     const pede = (x: ProvaLida) => { const f = faseDaProva(x); return f === "cd" || f === "liberar" ? narrador : f === "resposta" ? x.rivais.some((r) => !r.respondeu && meu(r.quem)) : f === "dano" && meu(x.de); };
     const minhas = abertas.filter(pede);
     return minhas[minhas.length - 1] ?? abertas[0] ?? todas.find((x) => x.fim && (prontas.current.em.get(chaveDoFim(x)) ?? 0) + RESULTADO_MS > Math.max(agora, Date.now() - 500)) ?? null;
@@ -154,7 +155,7 @@ export function useProva(p: {
       const chave = `${x.id}:${x.passo}`, f = faseDaProva(x);
       if (x.fim && !x.desfeita && !valeram.current.has(x.id)) { valeram.current.add(x.id); ref.current.valer(x); }
       if ((x.desfeita || x.cancelada) && !voltaram.current.has(x.id)) { voltaram.current.add(x.id); ref.current.valer(x); }
-      if (Math.abs(x.rodada - trilha.rodada) > 1 || tentadas.current.has(chave)) continue;
+      if (!aindaEspera(x, trilha.rodada) || tentadas.current.has(chave)) continue;
       const mandar = (acao: Promise<{ ok: boolean; erro?: string; dados?: Parameters<typeof receber>[0][number] }>) =>
         void acao.then((r) => (r.ok ? receber([r.dados ?? null]) : void reler()), () => { tentadas.current.delete(chave); });
       if (f === "aplicar") { tentadas.current.add(chave); mandar(aplicarProvaAction({ campaignId, id: x.id })); }

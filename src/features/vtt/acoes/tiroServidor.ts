@@ -19,9 +19,9 @@ import { cdDe, magiaDoCombate } from "../combate/magias";
 import { idDaPeca, ondeFicaCaida } from "../combate/arremessadas";
 import { aplicarComando } from "../combate/modelo";
 import type { Lutador } from "../combate/troca";
-import { gravar, tokensDaCena } from "./combateServidor";
+import { gravarNaCena, tokensDaCena, trilhaOuLivre } from "./combateServidor";
 import { condicao, trazerDaFicha } from "./corpoServidor";
-import { lutadorDe, trilhaDaCena } from "./trocaServidor";
+import { lutadorDe } from "./trocaServidor";
 
 type P = Record<string, unknown>;
 const txt = (p: P, k: string): string | null => (typeof p[k] === "string" && p[k] ? p[k] as string : null);
@@ -40,11 +40,11 @@ export async function depoisDoTiro(campaignId: string, p: P, dano: number | null
   if (!tiro || !sceneId || !wf || !de || !para) return;
   try {
     const faz = doTiroDe(tiro.arma, flechaDe(tiro.flecha)), acertou = dano !== null, noCorpo = acertou && p.bloqueou !== true && !p.naCobertura;
-    const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaDaCena(sceneId)]), eu = tokens.find((t) => t.id === de), alvo = tokens.find((t) => t.id === para);
-    if (!trilha || !eu || !alvo) return;
+    const [tokens, trilha] = await Promise.all([tokensDaCena(sceneId), trilhaOuLivre(sceneId, [de, para])]), eu = tokens.find((t) => t.id === de), alvo = tokens.find((t) => t.id === para);
+    if (!eu || !alvo) return;
     if (tiro.peca) {
       const [a, b] = [eu, alvo].map((t) => linhaParaTokenVtt(t as unknown as Record<string, unknown>)), centro = (t: typeof a) => emMetros({ q: t.q + (t.offsetQ ?? 0), r: t.r + (t.offsetR ?? 0) }), { id, nome } = tiro.peca;
-      await gravar(sceneId, (e) => Array.from({ length: Math.max(1, Math.trunc(Number(p.disparos) || 1)) }, (_, i) => i).reduce((x, i) => aplicarComando(x, { t: "soltar", id: de,
+      await gravarNaCena(sceneId, [de, para], (e) => Array.from({ length: Math.max(1, Math.trunc(Number(p.disparos) || 1)) }, (_, i) => i).reduce((x, i) => aplicarComando(x, { t: "soltar", id: de,
         item: { id: idDaPeca(id, wf, i), nome, em: para, de: deMetros(centro(a)), para: deMetros(ondeFicaCaida(centro(a), centro(b), RT * TAMANHOS[b.tamanho].escala, acertou, i)) } }), e));
       return;
     }
@@ -56,7 +56,7 @@ export async function depoisDoTiro(campaignId: string, p: P, dano: number | null
       prendeu = !!(await condicao(campaignId, para, "agarrado", true));
       novos.push(efeitoNovo({ id: `${wf}:fixa`, magia: FIXACAO, de, em: para, vertente: 0, texto: "até Escapar, CD 10", feito: prendeu, marca: { c: tiro.parede, token: null, giro: 0 } }));
     }
-    if (novos.length) await gravar(sceneId, (e) => novos.reduce((x, efeito) => (x.efeitos.some((y) => y.id === efeito.id) ? x : aplicarComando(x, { t: "porEfeito", efeito })), e));
+    if (novos.length) await gravarNaCena(sceneId, [de, para], (e) => novos.reduce((x, efeito) => (x.efeitos.some((y) => y.id === efeito.id) ? x : aplicarComando(x, { t: "porEfeito", efeito })), e));
     if (prendeu) await trazerDaFicha(campaignId, sceneId, para);
 
     const pede = !acertou ? null : faz.emVolta ? { magia: faz.emVolta.magia, quem: tiro.perto.filter((id) => id !== para) } : faz.flecha === "toxica" && noCorpo ? { magia: FLECHA_TOXICA, quem: [para] } : null;
