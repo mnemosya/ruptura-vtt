@@ -69,7 +69,7 @@ export function AnimacoesDeCombate(p: {
     el: aqui.current.palco.current, paredes: aqui.current.paredes,
     aoAcertar: (cena, alvo, m) => { soltar(cena, alvo, m); if (m === "golpe") objetosDe.current.get(cena)?.forEach((id) => soltar(cena, id)); },
     lugarDe: (id) => { const l = aqui.current.corpos.get(id); return l ? emMetros(l.centro) : null; },
-    gente: () => [...aqui.current.corpos].flatMap(([id, l]): Pessoa[] => { const c = emMetros(l.centro); return l.visto ? [{ id, em: [c.x, c.y], raio: l.raio }] : []; }),
+    gente: () => [...aqui.current.corpos].flatMap(([id, l]): Pessoa[] => { const c = emMetros(l.centro); return l.visto ? [{ id, em: [c.x, c.y], raio: l.raio, ...(l.olhos ? { olhos: l.olhos } : {}), ...(l.maquina ? { maquina: true } : {}) }] : []; }),
     aoEsvaziar: () => { setCenas([]); noAr.current.forEach((id) => soltar(id)); noAr.current.clear(); },
   }));
 

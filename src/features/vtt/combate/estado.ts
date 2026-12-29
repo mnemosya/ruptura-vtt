@@ -65,6 +65,14 @@ export interface Marca {
   arma?: string;
 }
 
+/** `cd`: a do sistema, quando ninguém opera a máquina. `null`: vale a Tecnomagia de quem opera. */
+export interface Maquina { cd: number | null; /** Já teve o Último Ciclo nesta cena. */ ciclo?: true }
+export function maquinaDeJson(v: unknown): Maquina | null {
+  if (!ehObjeto(v)) return null;
+  const cd = inteiro(v.cd);
+  return { cd: cd === null ? null : Math.max(1, Math.min(40, cd)), ...(v.ciclo === true ? { ciclo: true as const } : {}) };
+}
+
 export interface EstadoDoCorpo {
   /** PE em 0 ou menos: –2 em todos os testes. */
   semPe: boolean;
@@ -104,6 +112,12 @@ export interface EstadoDoCorpo {
   contido: number | null;
   /** O que outra pessoa fez por este e só a mesa do narrador escreve na ficha. */
   pedidos: Pedido[];
+  /** Sem Reações até abrir um turno a partir da rodada `desde`; `por` é a magia. */
+  semReacao?: { por: string; desde: number; ate: number }[];
+  /** Rodada em que o primeiro PA foi para chegar perto da fonte da Manada. */
+  puxado?: number;
+  /** Só em quem é máquina. */
+  maquina?: Maquina;
 }
 export interface Pedido { id: string; faz: "estabilizar" | "reduzir"; slug: string | null }
 /** Fim da rodada: o que já foi resolvido em cada um. */
@@ -286,7 +300,9 @@ export function ajustesDoTeste(e: EstadoDoCorpo, x: { pericia: string | null; at
 }
 
 /** Por que não pode agir, atacar ou reagir. `null` = pode. */
-export const semAgir = (e: EstadoDoCorpo): string | null => (e.queda || nivel(e, "inconsciente") ? "Inconsciente" : nivel(e, "atordoado") ? "Atordoado" : null);
+/** A 0 PD, a máquina não desmaia: fica Inativa. */
+export const nomeSemSentidos = (e: { maquina?: Maquina }): string => (e.maquina ? "Inativa" : "Inconsciente");
+export const semAgir = (e: EstadoDoCorpo): string | null => (e.queda || nivel(e, "inconsciente") ? nomeSemSentidos(e) : nivel(e, "atordoado") ? "Atordoado" : null);
 export const semLutar = (e: EstadoDoCorpo): string | null => semAgir(e) ?? (nivel(e, "imobilizado") ? "Imobilizado" : null);
 
 /** Metros de um Andar agora: as reduções multiplicam. */
@@ -370,5 +386,7 @@ export function estadoDeJson(v: unknown): EstadoDoCorpo {
     postura: umDe(v.postura, ["defensiva", "ofensiva"] as const), preparado: inteiro(v.preparado), limite: inteiro(v.limite),
     marcas: (Array.isArray(v.marcas) ? v.marcas : []).slice(0, 40).flatMap(marcaDeJson), oculto: textos(v.oculto), agarra: texto(v.agarra), leve, secundario: v.secundario === true, caidas: textos(v.caidas), soltos: soltosDeJson(v.soltos), naMao: textos(v.naMao), contido: inteiro(v.contido),
     pedidos: (Array.isArray(v.pedidos) ? v.pedidos : []).slice(0, 20).flatMap(pedidoDeJson),
+    ...(Array.isArray(v.semReacao) && v.semReacao.length ? { semReacao: v.semReacao.slice(0, 10).flatMap((m) => (ehObjeto(m) && texto(m.por) ? [{ por: m.por as string, desde: inteiro(m.desde) ?? 0, ate: inteiro(m.ate) ?? 0 }] : [])) } : {}),
+    ...(inteiro(v.puxado) ? { puxado: inteiro(v.puxado)! } : {}), ...(maquinaDeJson(v.maquina) ? { maquina: maquinaDeJson(v.maquina)! } : {}),
   };
 }

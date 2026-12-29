@@ -7,6 +7,8 @@ import { crioforma, saturacao } from "../../src/features/vtt/combate/animacao/ma
 import { barreira, chegaOCaco, estilhacar } from "../../src/features/vtt/combate/animacao/magias/material";
 import { enlace, isolar, marcador, pacote, ruidoso, ultimoCiclo } from "../../src/features/vtt/combate/animacao/magias/sinaptica";
 import { resistida } from "../../src/features/vtt/combate/animacao/magias/vertentes";
+import { assombrar, chaveDoSusto, comando, gaiola, grito, manada, marionete, nublar, veu } from "../../src/features/vtt/combate/animacao/magias/cognitiva3";
+import { blackout, chaveDoEvitado, laplace, redline, usurpacao } from "../../src/features/vtt/combate/animacao/magias/sinaptica3";
 import { type ContextoDasMagias, criarRoteiroDasMagias, orbitasDe, type Passo } from "../../src/features/vtt/combate/animacao/magias/roteiroDasMagias";
 import type { NoMapa } from "../../src/features/vtt/combate/animacao/roteiro";
 import { deMetros } from "../../src/features/vtt/combate/area";
@@ -167,6 +169,23 @@ const efeito = (p: Partial<Efeito> = {}) => efeitoNovo({ id: "m", magia: "materi
   igual("com Discrição, nenhuma aparece", ver([{ ...orbe, discreta: true }], []), []);
 }
 const rotulos = (p: Passo) => p.tocar.flatMap((x) => x.etiquetas?.linhas.map((l) => `${l.alvo.id}:${l.rotulo?.texto}${l.rotulo?.numero === undefined ? "" : ` ${l.rotulo.numero}`}`) ?? []);
+{ // Laplace e Usurpação dentro da ação de alguém
+  const naAcao = { tipo: "troca", id: "t" } as const;
+  { const m = mesa(); m.le(0, []);
+    const c = conj({ magia: "sinaptica_laplace", para: quem("ke"), mudou: m.agora }), vale = efeito({ magia: "sinaptica_laplace", em: "ke", lugar: null, pd: null, pdMax: null });
+    m.le(0.1, [c], [vale]); m.le(2, [c], [vale]);
+    const antes = conj({ id: "r", magia: "sinaptica_laplace", para: quem("ba"), em: 5, mudou: m.agora, naAcao: { ...naAcao, laplace: { modo: "antecipa", usadoEm: null } } } as Partial<ConjuracaoLida>);
+    const p = m.le(0.5, [c, antes], [vale, efeito({ id: "r:antecipa", magia: "sinaptica_laplace", em: "ba", lugar: null, pd: null, pdMax: null, livre: 1 })]), q = m.le(3, [c, antes], [vale, efeito({ id: "r:antecipa", magia: "sinaptica_laplace", em: "ba", lugar: null, pd: null, pdMax: null, livre: 1 })]);
+    igual("a Antecipação só avisa a cena do Laplace: nada toca em quem age antes", [resumo(p), p.avisar.map((x) => x.id), resumo(q)], [NADA, ["m"], NADA]);
+  }
+  { const m = mesa(); m.le(0, []);
+    const c = conj({ magia: "sinaptica_usurpacao", teste: "Tecnomagia", testada: "Tecnomagia", para: quem("vi"), resposta: resposta(true), naAcao, mudou: m.agora } as Partial<ConjuracaoLida>);
+    igual("a Usurpação que pegou espera o novo alvo", [resumo(m.le(1.5, [c])), resumo(m.le(4, [c]))], [NADA, NADA]);
+    const d = { ...c, quem: "ba", mudou: m.agora } as ConjuracaoLida; m.le(0.1, [d]);
+    igual("dito o alvo, ela toca", resumo(m.le(1.5, [d])), COMECA);
+    igual("e desfeita some", resumo(m.le(1, [{ ...d, desfeita: true }])), { ...NADA, tira: ["m"] });
+  }
+}
 { // Sináptica e Cognitiva
   for (const [magia, nome] of [["cognitiva_hesitacao", "Hesitação"], ["sinaptica_pacote", "Pacote"], ["sinaptica_isolar", "Isolar"], ["cognitiva_tunel_atencional", "Túnel Atencional"]] as const) for (const passou of [false, true]) {
     const m = mesa(); m.le(0, []);
@@ -221,6 +240,36 @@ const rotulos = (p: Passo) => p.tocar.flatMap((x) => x.etiquetas?.linhas.map((l)
     const c = conj({ magia: "sinaptica_ruido", discreta: true, lugar: { c: em(5, 0), forma: "circulo", tam: 5 }, mudou: m.agora } as Partial<ConjuracaoLida>);
     igual("com Discrição, nada toca", resumo(m.le(1, [c], [efeito({ magia: "sinaptica_ruido", discreta: true, lugar: c.lugar })])), NADA); }
 }
+{ // nível 3 ou mais
+  const feita = (id: string, magia: string, alvo: string, passou: boolean, agora: number, mais = {}) => conj({ id, grupo: "m", tipo: "atingir", magia, para: quem(alvo), teste: "Vontade", testada: "Vontade", resposta: resposta(passou), mudou: agora, ...mais } as Partial<ConjuracaoLida>);
+  const em1 = (magia: string, id: string, alvo: string, mais: Partial<Efeito> = {}) => efeito({ id, magia, lugar: null, em: alvo, pd: null, pdMax: null, ...mais });
+  { const m = mesa(); m.le(0, []); // Manada
+    const mae = conj({ magia: "cognitiva_manada", quem: "ke", escolha: 0, atingidos: ["vi", "ba"], mudou: m.agora } as Partial<ConjuracaoLida>), fs = [feita("f1", "cognitiva_manada", "vi", false, m.agora), feita("f2", "cognitiva_manada", "ba", false, m.agora)];
+    const es = [em1("cognitiva_manada", "m:vi", "vi", { quem: "ke" }), em1("cognitiva_manada", "m:ba", "ba", { quem: "ke" })];
+    igual("Manada: espera um segundo depois do último teste", resumo(m.le(0.1, [mae, ...fs], es)), NADA);
+    igual("e toca uma vez para todos", resumo(m.le(1.1, [mae, ...fs], es)), COMECA);
+    const dano = conj({ id: "s", tipo: "sofrer", magia: "cognitiva_manada", origem: "m:vi", para: quem("vi"), fim: { dano: 3, feito: [], metros: null }, mudou: m.agora } as Partial<ConjuracaoLida>);
+    igual("o dano do impulso sacode quem sofreu", m.le(1, [mae, ...fs, dano], es).avisar.map((a) => a.chave), ["bate:vi"]);
+    igual("um se livrou: só ele sai", (({ avisar, acabar }) => [avisar.map((a) => a.chave), acabar])(m.le(1, [mae, ...fs, dano], [es[1]])), [["fim:vi"], []]);
+    igual("o último se livrou: a cena acaba", m.le(1, [mae, ...fs, dano], []).acabar, ["m"]);
+    igual("quem abre no meio vê pronta", resumo(mesa().le(0, [], es)).toca, ["pronta"]); }
+  { const m = mesa(); m.le(0, []); // Nublar
+    const mae = conj({ magia: "cognitiva_nublar", juntos: ["ke", "ba"], mudou: m.agora } as Partial<ConjuracaoLida>), aura = em1("cognitiva_nublar", "m", "ke", { gente: ["ke", "ba"] });
+    m.le(0.1, [mae], [aura]);
+    igual("Nublar: quem se revela volta a aparecer", m.le(3, [mae], [{ ...aura, gente: ["ke"] }]).avisar.map((a) => a.chave), ["sai:ba"]);
+    igual("protegido de novo, some outra vez", m.le(1, [mae], [aura]).avisar.map((a) => a.chave), ["entra:ba"]);
+    igual("desfeito, some na hora", m.le(1, [{ ...mae, desfeita: true }], []).tirar, ["m"]); }
+  { const m = mesa(); m.le(0, []); // Véu
+    const c = conj({ magia: "cognitiva_veu", juntos: ["ke", "vi"], mudou: m.agora } as Partial<ConjuracaoLida>), es = [em1("cognitiva_veu", "m", "ke"), em1("cognitiva_veu", "m:1", "vi")];
+    igual("o Véu toca uma vez para todos", resumo(m.le(0.1, [c], es)), COMECA);
+    const golpe = conj({ id: "g", magia: "cognitiva_hesitacao", para: quem("vi"), sentem: ["ke"], resposta: resposta(false), teste: "Vontade", testada: "Vontade", mudou: m.agora } as Partial<ConjuracaoLida>);
+    igual("os outros sentem o golpe em um deles", m.le(1, [c, golpe], es).avisar.map((a) => a.chave), ["bate:vi"]); }
+  { const m = mesa(); m.le(0, []); // Assombrar
+    const c = conj({ magia: "cognitiva_assombrar", para: quem("vi"), teste: "Vontade", testada: "Vontade", resposta: resposta(false), fim: { dano: 3, feito: [], metros: null }, mudou: m.agora } as Partial<ConjuracaoLida>), e = em1("cognitiva_assombrar", "m", "vi");
+    m.le(0.1, [c], [e]); m.le(1.1, [c], [e]);
+    const com = { ...e, susto: { rodada: 1, rumo: 90, resposta: null } } as Efeito;
+    igual("a direção escolhida move a sombra, uma vez", [m.le(1, [c], [com]).avisar.length, m.le(1, [c], [com]).avisar.length], [1, 0]); }
+}
 { // todas, do começo ao fim, com e sem hora para acabar
   let defeito = "";
   const cor = /NaN|Infinity|undefined/, olhar = (onde: string, x: unknown[]) => { if (!defeito && x.some((v) => (typeof v === "number" && !Number.isFinite(v)) || (typeof v === "string" && cor.test(v)))) defeito = `${onde}(${x.map(String).join()})`; };
@@ -235,14 +284,17 @@ const rotulos = (p: Passo) => p.tocar.flatMap((x) => x.etiquetas?.linhas.map((l)
     ...Object.fromEntries((["bloco", "coluna", "degraus", "rampa", "superficie"] as const).map((forma) => [forma, crioforma({ de: a, forma, centro: [3, 0], giro: 0.4 })])), alta: saturacao({ de: a, centro: [3, 0], alta: true }), fantasma: fantasma({ de: a, alvo: b }), hesitacao: hesitacao({ de: null, alvo: b }), tunel: tunel({ de: a, alvo: b, foco: "c" }), "tunel sem foco": tunel({ de: a, alvo: b, foco: null }), muralha: muralha({ de: a, alvo: b }), "muralha usada": muralhaUsada({ de: c, alvo: b }),
     ruido: ruidoso({ de: a, centro: [5, 0], raio: 5, pol: null }), "ruido cortado": ruidoso({ de: null, centro: [5, 0], raio: 5, pol: [[1, -3], [7, -3], [7, 3], [1, 3]] }), isolar: isolar({ de: a, alvo: b, fontes: [[7, 2], [3, -2]] }), "isolar sem fonte": isolar({ de: a, alvo: b, fontes: [] }), pacote: pacote({ de: a, alvo: b }), "ultimo ciclo": ultimoCiclo({ de: a, alvo: b }),
     enlace: enlace({ de: a, gente: [a, b] }), marcador: marcador({ quem: "a", gente: [a, b], em: [6, 2], alvo: c, giro: 1 }), "marcador sem ninguem": marcador({ quem: "a", gente: [a], em: [6, 2], alvo: null, giro: 0 }), "sinaptica resistida": resistida({ de: a, alvo: b, vertente: "sinaptica" }), "cognitiva resistida": resistida({ de: null, alvo: b, vertente: "cognitiva" }), baixa: saturacao({ de: null, centro: [3, 0], raio: 3, alta: false }),
+    grito: grito({ de: a, alvos: [{ quem: b, pega: true }, { quem: c, pega: false }] }), assombrar: assombrar({ de: a, alvo: b }), gaiola: gaiola({ de: a, alvo: b }), marionete: marionete({ de: a, alvo: b }), comando: comando({ de: a, alvos: [{ quem: b, pega: true }] }),
+    atracao: manada({ de: a, fonte: a, alvos: [{ quem: b, pega: true }, { quem: c, pega: false }], medo: false }), medo: manada({ de: null, fonte: null, alvos: [{ quem: b, pega: true }], medo: true }), veu: veu({ de: a, alvos: [a, b] }), nublar: nublar({ de: a, raio: 3, protegidos: [a, b], pegos: [{ quem: c, pega: true }] }), "nublar sem quem conjurou": nublar({ de: null, raio: 3, protegidos: [b], pegos: [] }),
+    blackout: blackout({ de: a, centro: [5, 0], raio: 15, aparelhos: [[7, 2], [60, 0]] }), usurpacao: usurpacao({ de: a, alvo: { ...b, maquina: true }, novo: c }), "usurpacao sem alvo novo": usurpacao({ de: null, alvo: b, novo: null }), laplace: laplace({ de: a }), redline: redline({ de: a, alvo: { ...b, maquina: true } }),
   };
   const ruins: string[] = [];
   for (const [nome, m] of Object.entries(todas)) for (const fim of m.dura === undefined ? [Infinity, 6] : [Infinity]) for (const golpes of [[], [4], [-1e6]]) {
     defeito = "";
     const gente = [a, b, c], onde = (id: string): Pt | null => gente.find((q) => q.id === id)?.em ?? null, ate = m.dura ?? (fim === 6 ? 6 + m.saida : 8);
     for (let t = m.inicio; t <= ate && !defeito; t += 0.09) {
-      const S = { t, fim, golpes, px: 1 / 40, K: 80, chao: tela(), cima: tela(), corpo: onde, lugar: onde, gente: () => gente, avisos: new Map([[`${VOLTA}a`, 4]]), rumo: () => 0.5, folha: () => ({ cv: folha(), m: 0.8 }), foto: () => ({ cv: folha(), x: 0, y: 0, K: 80 }) } as unknown as Quadro;
-      try { m.pinta(S); m.corpos?.(S).forEach((q) => olhar("corpo", [q.dx, q.dy, q.esc, q.rot, q.alt, q.alfa, q.alfaDaBarra, q.cinza, q.vira].filter((v) => v !== undefined))); olhar("caixa", Object.values(m.caixa({ corpo: onde }) satisfies Caixa)); } catch (e) { defeito ||= String(e); }
+      const S = { t, fim, golpes, px: 1 / 40, K: 80, chao: tela(), cima: tela(), corpo: onde, lugar: onde, gente: () => gente, avisos: new Map([[`${VOLTA}a`, 4], ["fim:b", 5], ["bate:b", 4], ["sai:b", 4], ["entra:c", 5], [chaveDoSusto(1, 1), 3], [chaveDoSusto(2, 4), 4.5], ["antecipa:b", 4], [chaveDoEvitado("x", "a", [5, 0], [0, 0]), 4]]), rumo: () => 0.5, folha: () => ({ cv: folha(), m: 0.8 }), foto: () => ({ cv: folha(), x: 0, y: 0, K: 80 }) } as unknown as Quadro;
+      try { m.pinta(S); m.corpos?.(S).forEach((q) => olhar("corpo", [q.dx, q.dy, q.esc, q.rot, q.alt, q.alfa, q.alfaDaBarra, q.cinza, q.vira].filter((v) => v !== undefined))); olhar("caixa", Object.values(m.caixa(S) satisfies Caixa)); } catch (e) { defeito ||= String(e); }
       if (defeito) ruins.push(`${nome}, fim ${fim}, golpes ${golpes}: ${defeito} em ${t.toFixed(2)}`);
     }
   }

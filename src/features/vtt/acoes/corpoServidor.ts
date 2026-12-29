@@ -35,6 +35,8 @@ export interface Volta {
   mudancas?: MudancaFicha[];
   /** O item que o Desarme pôs no chão. */ solto?: { cena: string; id: string };
   /** PA que o alvo perdeu: já gastos nesta rodada, ou a cobrar na próxima (o efeito). */ pa?: { cena: string; quanto: number }; semEfeito?: { cena: string; id: string };
+  /** O Último Ciclo desta cena volta a valer para a máquina. */ ciclo?: { cena: string };
+  /** A magia que tirou as Reações desta pessoa. */ semReacao?: { cena: string; por: string };
   /** A Blindagem ou a Pele Escamada como estavam. */ efeitos?: { cena: string; lista: Efeito[] };
 }
 
@@ -123,6 +125,8 @@ export async function voltar(campaignId: string, l: Lutador, x: Volta): Promise<
   if (x.solto) await gravar(x.solto.cena, (e) => { const caidas = e.participantes.find((p) => p.id === x.tokenId)?.estado.caidas; return caidas?.includes(x.solto!.id) ? aplicarComando(e, { t: "mudarEstado", id: x.tokenId, mudar: { caidas: caidas.filter((i) => i !== x.solto!.id) } }) : e; });
   if (x.pa) await gravar(x.pa.cena, (e) => { const p = e.participantes.find((q) => q.id === x.tokenId); return p ? aplicarComando(e, { t: "pa", id: p.id, gasto: Math.max(0, p.paGasto - x.pa!.quanto) }) : e; });
   if (x.semEfeito) await gravar(x.semEfeito.cena, (e) => aplicarComando(e, { t: "tirarEfeito", efeitoId: x.semEfeito!.id }));
+  if (x.ciclo) await gravar(x.ciclo.cena, (e) => { const m = e.participantes.find((p) => p.id === x.tokenId)?.estado.maquina; return m?.ciclo ? aplicarComando(e, { t: "maquina", id: x.tokenId, maquina: { cd: m.cd } }) : e; });
+  if (x.semReacao) await gravar(x.semReacao.cena, (e) => aplicarComando(e, { t: "comReacao", id: x.tokenId, por: x.semReacao!.por }));
   if (x.efeitos) await gravar(x.efeitos.cena, (e) => x.efeitos!.lista.reduce((y, efeito) => aplicarComando(y, { t: "porEfeito", efeito }), e));
 }
 

@@ -6,6 +6,7 @@ import { getVertenteLevel, isSpellLearned, normalizeCharacter, type Character } 
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import type { CustoDaMagia } from "../combate/conjuracao";
 import { magiaDoCombate } from "../combate/magias";
+import { auraPerdida } from "../combate/mente";
 import { aplicarComando, cicloUsado, type ComandoCombate, type EstadoTrilha } from "../combate/modelo";
 import type { Lutador } from "../combate/troca";
 import { distanciaTokens } from "../painel/acoes/distanciaTokens";
@@ -37,10 +38,10 @@ export async function cobrar(campaignId: string, sceneId: string, de: Lutador, p
   const mudar = (c: Character) => { const x = tirarMana(c, preco.mana, max)?.ficha ?? c; return naFicha ? naFicha(x) : x; }, muda = !!preco.mana || !!naFicha;
   if (antes) await espelharNasFichas(campaignId, g.antes, g.depois, muda ? { tokenId: de.tokenId, mudar } : undefined);
   else if (muda) await mudarFicha(campaignId, de.characterId!, mudar);
-  const ciclo = preco.reacao ? null : cicloUsado(g.antes, g.depois, de.tokenId);
+  const ciclo = preco.reacao ? null : cicloUsado(g.antes, g.depois, de.tokenId), aura = auraPerdida(g.antes, g.depois, de.tokenId);
   return {
     ok: true as const, trilha: g.depois,
-    custo: { ...(ciclo ? { ciclo } : {}), pa: preco.reacao ? 0 : (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !preco.reacao && !!antes && !antes.aberto && !!depois?.aberto, mana: gasto.mana, temporaria: gasto.temporaria, reacao: preco.reacao },
+    custo: { ...(ciclo ? { ciclo } : {}), ...(aura ? { aura } : {}), pa: preco.reacao ? 0 : (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !preco.reacao && !!antes && !antes.aberto && !!depois?.aberto, mana: gasto.mana, temporaria: gasto.temporaria, reacao: preco.reacao },
   };
 }
 

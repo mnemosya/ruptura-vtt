@@ -34,6 +34,8 @@ function feita(f: Folha, chave: string, fn: (g: G) => void): Folha {
 }
 /** A mesma folha numa cor só. */
 export const tinge = (f: Folha, rgb: string): Folha => feita(f, rgb, (g) => { g.globalCompositeOperation = "source-in"; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, f.cv.width, f.cv.height); });
+/** A mesma folha sem cor nenhuma. */
+export const semTom = (f: Folha): Folha => feita(f, "cinza", (g) => { g.globalCompositeOperation = "saturation"; g.fillStyle = "#808080"; g.fillRect(0, 0, f.cv.width, f.cv.height); g.globalCompositeOperation = "destination-in"; g.drawImage(f.cv, 0, 0); });
 /** O retrato apagado: sem cor e escuro. A borda e a seta ficam. */
 export const apagada = (f: Folha, RT: number): Folha => feita(f, "apagada", (g) => {
   const c = f.cv.width / 2, r = (c / f.m) * RT * 0.95;
@@ -77,9 +79,10 @@ export function semCor(g: G, ft: Foto, [x, y]: Pt, r: number, a: number): void {
 
 // ── Quem conjura ────────────────────────────────────────────────────
 
-/** O brilho no olhar: um risco curto na altura dos olhos do retrato, com dois pontos. */
-export const olhar = (g0: G, [x, y]: Pt, RT: number, px: number, rgb: string, a: number, dy = 0.16): void => {
+/** O brilho no olhar: um risco curto na altura dos olhos do retrato, com dois pontos. `olhos`: a altura, ou o ponto marcado no retrato, em raios. */
+export const olhar = (g0: G, [x0, y]: Pt, RT: number, px: number, rgb: string, a: number, olhos: number | Pt = 0.16): void => {
   if (a <= 0) return;
+  const [ox, dy] = typeof olhos === "number" ? [0, olhos] : olhos, x = x0 + RT * ox;
   soma(g0, (g) => {
     const w = RT * 0.62, yy = y - RT * dy, h = g.createLinearGradient(x - w, 0, x + w, 0), cor = luzNoRetrato(rgb);
     h.addColorStop(0, `rgba(${cor},0)`); h.addColorStop(0.5, `rgba(${cor},${0.85 * a})`); h.addColorStop(1, `rgba(${cor},0)`);
@@ -88,7 +91,7 @@ export const olhar = (g0: G, [x, y]: Pt, RT: number, px: number, rgb: string, a:
   });
 };
 /** O olhar de quem conjura, onde quer que ele esteja agora. */
-export const olharDe = (S: Quadro, de: Pessoa | null, rgb: string, a: number, dy?: number): void => { if (de && a > 0) olhar(S.cima, S.corpo(de.id) ?? de.em, de.raio, S.px, rgb, a, dy); };
+export const olharDe = (S: Quadro, de: Pessoa | null, rgb: string, a: number, dy?: number): void => { if (de && a > 0) olhar(S.cima, S.corpo(de.id) ?? de.em, de.raio, S.px, rgb, a, de.olhos ?? dy); };
 /** Sináptica: o olhar e a mão, virados para `para`. A magia vale em `TL`. */
 export function sinapse(S: Quadro, de: Pessoa | null, para: Pt, TL: number): void {
   const u = faixa(S.t, TL - 0.75, TL - 0.15) * (1 - faixa(S.t, TL + 0.25, TL + 0.9));
@@ -102,6 +105,12 @@ export const tremor = (t: number, amp: number, s = 0, passo = 30): Pt => { const
 
 /** Quando a força se quebra em quem resistiu. */
 export const RESISTE = 1.36;
+/** A força se fecha em volta de quem resistiu e se quebra em `T`. */
+export function resistiu(S: Quadro, alvo: Pessoa, T: number, claro: string): void {
+  const { t, px, chao: g } = S, RT = alvo.raio, c = S.corpo(alvo.id) ?? alvo.em, u = faixa(t, T - 0.05, T + 0.22);
+  if (u > 0 && u < 1) { g.strokeStyle = `rgba(${claro},${0.8 * Math.sin(u * Math.PI)})`; g.lineWidth = 1.6 * px; g.beginPath(); g.arc(c[0], c[1], mix(3.5 * RT, RT * 1.12, sai(u)), 0, T2); g.stroke(); }
+  quebra(g, c, RT, px, faixa(t, T + 0.16, T + 0.55), 0, claro);
+}
 /** Ninguém foi pego: a força se fecha em volta do alvo e se quebra. */
 export function resistida({ de, alvo, vertente }: { de: Pessoa | null; alvo: Pessoa; vertente: "sinaptica" | "cognitiva" }): Magia {
   const TL = 1.2, RT = alvo.raio, cor = vertente === "sinaptica" ? SIN : COG, forte = vertente === "sinaptica" ? SIN.tur : COG.vio;
@@ -109,10 +118,8 @@ export function resistida({ de, alvo, vertente }: { de: Pessoa | null; alvo: Pes
     inicio: TL - 0.6, pronta: TL + 0.6, saida: 0, dura: TL + 0.7, quieto: TL + 0.24,
     caixa: (S) => unir(emVolta(S.corpo(alvo.id) ?? alvo.em, 4 * RT), emVolta((de && S.corpo(de.id)) ?? alvo.em, 1.2)),
     pinta(S) {
-      const { t, px, chao: g } = S, c = S.corpo(alvo.id) ?? alvo.em, u = faixa(t, TL - 0.05, TL + 0.22);
-      olharDe(S, de, forte, 0.9 * faixa(t, TL - 0.6, TL - 0.1) * (1 - faixa(t, TL + 0.1, TL + 0.5)));
-      if (u > 0 && u < 1) { g.strokeStyle = `rgba(${cor.claro},${0.8 * Math.sin(u * Math.PI)})`; g.lineWidth = 1.6 * px; g.beginPath(); g.arc(c[0], c[1], mix(3.5 * RT, RT * 1.12, sai(u)), 0, T2); g.stroke(); }
-      quebra(g, c, RT, px, faixa(t, TL + 0.16, TL + 0.55), 0, cor.claro);
+      olharDe(S, de, forte, 0.9 * faixa(S.t, TL - 0.6, TL - 0.1) * (1 - faixa(S.t, TL + 0.1, TL + 0.5)));
+      resistiu(S, alvo, TL, cor.claro);
     },
   };
 }

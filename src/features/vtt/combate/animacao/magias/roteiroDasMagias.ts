@@ -11,7 +11,8 @@ import { emMetros } from "../../area";
 import { ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, CARGA_REMOTA, CLARAO, CONDUCAO, ESCONDIDA, EXPANSAO, EXPLODE, FIXACAO, FLECHA_EXPLOSIVA, FLECHA_TOXICA, FUMACA, MAR_DE_FOGO, MINA, ONDA, PEM, PUXAR } from "../../arsenalNoMapa";
 import { type ConjuracaoLida, danoDoGolpe, faseDe, funcionou, margemDaFalha, sofreu, trocou } from "../../conjuracao";
 import { dentroDoLugar, type Efeito, type Lugar } from "../../efeitos";
-import { BARREIRA, ENLACE, ESFERAS, HESITACAO, ISOLAR, magiaDoCombate, PACOTE, RUIDO, TROCA, ULTIMO_CICLO } from "../../magias";
+import { ASSOMBRAR, BARREIRA, BLACKOUT, COMANDO, ENLACE, ESFERAS, GAIOLA, GRITO, HESITACAO, ISOLAR, LAPLACE, magiaDoCombate, MANADA, MARIONETE, NUBLAR, PACOTE, REDLINE, RUIDO, TROCA, ULTIMO_CICLO, USURPACAO, VEU } from "../../magias";
+import { conjuracaoDe, MEDO, sombraNaRodada } from "../../mente";
 import { grupoDoEnlace } from "../../noAtaque";
 import type { Troca } from "../../troca";
 import type { CenaDeAtaque, Rotulo } from "../motor";
@@ -21,32 +22,36 @@ import { ateParede, longe, type Magia, type Pessoa, type Pt, type Reta, rumoDe }
 import { esporos } from "./biotica";
 import { ENTERRADA, enterrada, estase, giratoria, troca } from "./cinetica";
 import { DUVIDA, fantasma, hesitacao, muralha, muralhaUsada, TALHO, TUNEL, tunel, VOLTA } from "./cognitiva";
+import { APAGA, ASSOMBRA, assombrar, BATE_EM, chaveDoSusto, comando, ENTRA, FIM_DE, gaiola, GRITA, grito, IMPULSO_TOMA, manada, marionete, NUBLA, nublar, type Pego, SAI, TOMA, VELA, veu } from "./cognitiva3";
 import { crioforma, encostar, type FormaDoGelo, saturacao } from "./energetica";
 import type { Orbita } from "./esferas";
 import { barreira, chegaOCaco, estilhacar } from "./material";
+import { ANTECIPA, blackout, chaveDoEvitado, FRAGMENTA, laplace, LIMITE, redline, usurpacao } from "./sinaptica3";
 import { DESMONTA, enlace, FECHA, isolar, MALHA, marcador, pacote, ruidoso, TRAVA, ultimoCiclo } from "./sinaptica";
 import { RESISTE, resistida } from "./vertentes";
 
 const ESTASE = "cinetica_estase", GIRATORIA = "cinetica_barreira_giratoria", LANCADA = "cinetica_enterrada", ESTILHACAR = "material_estilhacar", ESPOROS = "biotica_esporos", CRIOFORMA = "energetica_crioforma", SATURACAO = "energetica_campo_de_saturacao";
 const FANTASMA = "cognitiva_ataque_fantasma", TUNEL_ATENCIONAL = "cognitiva_tunel_atencional", MURALHA = "cognitiva_muralha_mental";
 const ESTOUROS = Object.keys(TIPO_DO_EXPLOSIVO);
-const COM_CENA: ReadonlySet<string> = new Set([...ESTOUROS, MINA, CARGA_REMOTA, CLARAO, ONDA, ARPAO, ARPAO_NO_PONTO, PUXAR, CONDUCAO, FIXACAO, CAMPO_CONGELADO, MAR_DE_FOGO, ESTASE, GIRATORIA, TROCA, LANCADA, BARREIRA, ESTILHACAR, ESPOROS, CRIOFORMA, SATURACAO, FANTASMA, TUNEL_ATENCIONAL, MURALHA, HESITACAO, PACOTE, RUIDO, ISOLAR, ULTIMO_CICLO, ENLACE]);
+const COM_CENA: ReadonlySet<string> = new Set([...ESTOUROS, MINA, CARGA_REMOTA, CLARAO, ONDA, ARPAO, ARPAO_NO_PONTO, PUXAR, CONDUCAO, FIXACAO, CAMPO_CONGELADO, MAR_DE_FOGO, ESTASE, GIRATORIA, TROCA, LANCADA, BARREIRA, ESTILHACAR, ESPOROS, CRIOFORMA, SATURACAO, FANTASMA, TUNEL_ATENCIONAL, MURALHA, HESITACAO, PACOTE, RUIDO, ISOLAR, ULTIMO_CICLO, ENLACE, GRITO, ASSOMBRAR, GAIOLA, MANADA, VEU, NUBLAR, COMANDO, MARIONETE, BLACKOUT, REDLINE, USURPACAO, LAPLACE]);
+/** Uma cena só para vários efeitos, um em cada pessoa: vive enquanto restar algum. */
+const EM_GRUPO: ReadonlySet<string> = new Set([MANADA, VEU, NUBLAR, COMANDO]);
 /** Ficam em alguém: quando essa pessoa sai da vista, a magia vai junto. */
-const EM_ALGUEM: ReadonlySet<string> = new Set([ESTASE, TUNEL_ATENCIONAL, ISOLAR, ULTIMO_CICLO, MURALHA, ARPAO, FIXACAO]);
+const EM_ALGUEM: ReadonlySet<string> = new Set([ESTASE, TUNEL_ATENCIONAL, ISOLAR, ULTIMO_CICLO, MURALHA, ARPAO, FIXACAO, ASSOMBRAR, GAIOLA, MARIONETE, REDLINE, LAPLACE]);
 /** A cena acaba e o efeito continua: quem o mostra é a fumaça do Ambiente ou o contorno. */
 const SO_A_CHEGADA: ReadonlySet<string> = new Set([FUMACA, PEM]);
 /** Testes que vêm do disparo ou de pisar no que ele deixou: não têm uma conjuração acima deles. */
 const AVULSOS: ReadonlySet<string> = new Set([EXPANSAO, FLECHA_EXPLOSIVA, FLECHA_TOXICA, CAMPO_CONGELADO, MAR_DE_FOGO]);
 /** Se o alvo resiste, a força se quebra em volta dele. */
-const RESISTIVEIS: ReadonlySet<string> = new Set([FANTASMA, TUNEL_ATENCIONAL, HESITACAO, PACOTE, ISOLAR]);
+const RESISTIVEIS: ReadonlySet<string> = new Set([FANTASMA, TUNEL_ATENCIONAL, HESITACAO, PACOTE, ISOLAR, ASSOMBRAR, GAIOLA, MARIONETE, USURPACAO]);
 /** O nome aparece em quem recebeu, no instante em que a magia pega. */
-const COM_NOME: Record<string, { em: number; bom?: true }> = { [TUNEL_ATENCIONAL]: { em: TUNEL }, [HESITACAO]: { em: DUVIDA }, [PACOTE]: { em: TRAVA }, [ISOLAR]: { em: FECHA }, [MURALHA]: { em: 1.4, bom: true }, [ULTIMO_CICLO]: { em: 1.95, bom: true }, [ENLACE]: { em: MALHA, bom: true } };
+const COM_NOME: Record<string, { em: number; bom?: true }> = { [TUNEL_ATENCIONAL]: { em: TUNEL }, [HESITACAO]: { em: DUVIDA }, [PACOTE]: { em: TRAVA }, [ISOLAR]: { em: FECHA }, [MURALHA]: { em: 1.4, bom: true }, [ULTIMO_CICLO]: { em: 1.95, bom: true }, [ENLACE]: { em: MALHA, bom: true }, [GAIOLA]: { em: APAGA }, [MANADA]: { em: IMPULSO_TOMA }, [VEU]: { em: VELA, bom: true }, [NUBLAR]: { em: NUBLA + 0.1 }, [COMANDO]: { em: TOMA }, [MARIONETE]: { em: TOMA }, [REDLINE]: { em: LIMITE, bom: true }, [USURPACAO]: { em: FRAGMENTA } };
 /** Até onde se vê um dispositivo mandar sinal ao alvo do Isolar (m). */
 const SINAL = 8;
 /** Quanto se espera pelo teste repetido depois que a Muralha se gasta. */
 const GOLPE_MS = 8000;
 /** Uma área com testes de várias pessoas: refeito o de uma, a área fica como está e só ela mostra o novo resultado. */
-const DE_TODOS: ReadonlySet<string> = new Set([GIRATORIA, ESTILHACAR, ESPOROS, ...ESTOUROS, CLARAO, ONDA]);
+const DE_TODOS: ReadonlySet<string> = new Set([GIRATORIA, ESTILHACAR, ESPOROS, ...ESTOUROS, CLARAO, ONDA, GRITO]);
 /** Passado este tempo, a magia já é assunto velho. */
 const VELHO_MS = 15_000;
 /** O efeito e o registro chegam separados: quanto um espera pelo outro. */
@@ -85,8 +90,8 @@ const acabou = (c: ConjuracaoLida) => { const f = faseDe(c); return f === "fim" 
 const valeu = (c: ConjuracaoLida) => faseDe(c) === "fim" && !c.desfeita;
 
 /** O que uma magia precisa para ser desenhada, venha do registro ou do efeito que ficou. */
-interface Fonte { id: string; magia: string; escolha: number; de: string; em: string | null; lugar: Lugar | null; quem: string | null; /** O ponto onde a flecha cravou. */ marca?: PontoAxial; c: ConjuracaoLida | null; filhas: readonly ConjuracaoLida[] }
-const doEfeito = (e: Efeito): Fonte => ({ id: e.id, magia: e.magia, escolha: e.escolha, de: e.de, em: e.em, lugar: e.lugar, quem: e.quem, ...(e.marca ? { marca: e.marca.c } : {}), c: null, filhas: [] });
+interface Fonte { id: string; magia: string; escolha: number; de: string; em: string | null; lugar: Lugar | null; quem: string | null; /** O ponto onde a flecha cravou. */ marca?: PontoAxial; /** Um efeito em cada pessoa. */ grupo?: readonly Efeito[]; /** Nublar: quem está protegido. */ gente?: readonly string[]; c: ConjuracaoLida | null; filhas: readonly ConjuracaoLida[] }
+const doEfeito = (e: Efeito): Fonte => ({ id: e.id, magia: e.magia, escolha: e.escolha, de: e.de, em: e.em, lugar: e.lugar, quem: e.quem, ...(e.marca ? { marca: e.marca.c } : {}), ...(e.gente ? { gente: e.gente } : {}), c: null, filhas: [] });
 const daConjuracao = (c: ConjuracaoLida, filhas: readonly ConjuracaoLida[]): Fonte => ({ id: c.id, magia: c.magia, escolha: c.escolha, de: c.de.tokenId, em: c.para?.tokenId ?? null, lugar: c.lugar, quem: c.quem ?? null, c, filhas });
 
 /** O lado para onde os estilhaços voam: o miolo do leque, mesmo que uma parede o tenha cortado. */
@@ -100,11 +105,13 @@ function rumoDoCone(l: Lugar): number {
 function desenhar(f: Fonte, x: ContextoDasMagias): Magia | null {
   const gente = (id: string | null, antes = false): Pessoa | null => {
     const l = id === null ? undefined : x.mapa.get(id);
-    return l ? { id: id!, em: metros((antes && f.c && x.antes(f.id, id!)) || l.centro), raio: l.raio } : null;
+    return l ? { id: id!, em: metros((antes && f.c && x.antes(f.id, id!)) || l.centro), raio: l.raio, ...(l.olhos ? { olhos: l.olhos } : {}), ...(l.maquina ? { maquina: true as const } : {}) } : null;
   };
   const agora = (id: string): Pt => metros(x.mapa.get(id)!.centro), de = gente(f.de), { lugar } = f, centro = lugar && metros(lugar.c), paredes = retas(x.paredes), pegou = !f.c || funcionou(f.c);
   if (RESISTIVEIS.has(f.magia) && !pegou) { const alvo = gente(f.em); return alvo && resistida({ de: de?.id === alvo.id ? null : de, alvo, vertente: f.magia.startsWith("cognitiva") ? "cognitiva" : "sinaptica" }); }
   const tipo = TIPO_DO_EXPLOSIVO[f.magia], pegos = (antes = false) => f.filhas.filter(valeu).flatMap((c) => { const quem = c.para && gente(c.para.tokenId, antes); return quem ? [{ quem, leva: funcionou(c) || (c.fim?.dano ?? 0) > 0, c }] : []; });
+  /** Quem a magia alcançou, tenha resistido ou não; sem o registro, quem ainda a carrega. */
+  const foram = (): Pego[] => (f.c ? f.filhas.filter(valeu).flatMap((c) => { const quem = c.para && gente(c.para.tokenId); return quem ? [{ quem, pega: funcionou(c) }] : []; }) : (f.grupo ?? []).flatMap((e) => { const quem = e.em !== e.de && gente(e.em); return quem ? [{ quem, pega: true }] : []; }));
   if (tipo) return centro && estouro({ tipo, de, centro, raio: lugar!.tam, alvos: pegos(), paredes });
   switch (f.magia) {
     case MINA: case CARGA_REMOTA: return centro && instalado({ tipo: f.magia === MINA ? "mina" : "carga", centro, raio: 2, paredes, oculta: f.escolha === ESCONDIDA });
@@ -161,6 +168,19 @@ function desenhar(f: Fonte, x: ContextoDasMagias): Magia | null {
     case RUIDO: return centro && ruidoso({ de, centro, raio: lugar!.tam, pol: lugar!.forma === "contorno" ? (lugar!.pol ?? []).map(metros) : null });
     // Só a chegada: o que fica são os marcadores.
     case ENLACE: { const todos = (f.c?.juntos ?? []).flatMap((id) => gente(id) ?? []); return f.c && (de || todos.length) ? enlace({ de, gente: todos }) : null; }
+    case GRITO: { const alvos = foram(); return alvos.length ? grito({ de, alvos }) : null; }
+    case MANADA: { const alvos = foram(); return alvos.length ? manada({ de, fonte: gente(f.quem), alvos, medo: f.escolha === MEDO }) : null; }
+    case COMANDO: { const alvos = foram(); return alvos.length ? comando({ de, alvos }) : null; }
+    case VEU: { const todos = (f.c?.juntos ?? f.grupo?.map((e) => e.em) ?? []).flatMap((id) => gente(id) ?? []); return todos.length ? veu({ de, alvos: todos }) : null; }
+    case NUBLAR: { const todos = (f.c?.juntos ?? f.gente ?? []).flatMap((id) => gente(id) ?? []); return de || todos.length ? nublar({ de, raio: magiaDoCombate(NUBLAR)!.raio ?? 3, protegidos: todos, pegos: f.c ? foram() : [] }) : null; }
+    case ASSOMBRAR: case GAIOLA: case MARIONETE: case REDLINE: {
+      const alvo = gente(f.em), quem = de?.id === f.em ? null : de;
+      if (!alvo) return null;
+      return f.magia === ASSOMBRAR ? assombrar({ de: quem, alvo }) : f.magia === GAIOLA ? gaiola({ de: quem, alvo }) : f.magia === MARIONETE ? marionete({ de: quem, alvo }) : redline({ de: quem, alvo });
+    }
+    case USURPACAO: { const alvo = gente(f.em); return alvo && usurpacao({ de, alvo, novo: gente(f.quem) }); }
+    case BLACKOUT: return centro && blackout({ de, centro, raio: lugar!.tam, aparelhos: (x.dispositivos ?? []).map(metros) });
+    case LAPLACE: return de && laplace({ de });
     case SATURACAO: return centro && saturacao({ de, centro, raio: lugar!.tam, alta: f.escolha === 0 });
   }
   return null;
@@ -173,10 +193,12 @@ const nomeDa = (magia: string): Rotulo => ({ texto: magiaDoCombate(magia)?.nome 
 function rotuloDe(c: ConjuracaoLida, narrador: boolean): { rotulo: Rotulo; condicao: { slug: string; texto: string } | null } {
   const m = magiaDoCombate(c.magia), pegou = funcionou(c), quanto = c.fim?.dano == null ? undefined : narrador || !c.para?.pn ? c.fim.dano : danoDoGolpe(c), numero = m?.golpe && quanto ? { numero: quanto } : {};
   if (!pegou) return { rotulo: { ...(c.testada === "Esquivar" ? { texto: "Esquivou", tom: "bom", icone: "vento" } : c.testada === "Bloquear" ? { texto: "Bloqueou", tom: "bom", icone: "escudo" } : c.testada === "Sobressalto" ? { texto: "Escapou", tom: "bom", icone: "vento" } : RESISTIU), ...numero }, condicao: null };
+  if (c.tipo === "sofrer" || (c.tipo === "repetir" && c.magia === ASSOMBRAR)) return { rotulo: { texto: "Atingido", tom: "ruim", icone: "alvo", ...(quanto ? { numero: quanto } : {}) }, condicao: null };
   if (c.magia === PUXAR) return { rotulo: { texto: "Puxado", tom: "ruim", icone: "alvo" }, condicao: null };
   const tira = !m?.golpe ? sofreu(c) : null;
   if (tira?.pa && !tira.condicao) return { rotulo: { texto: `–${tira.pa} PA`, tom: "ruim", icone: "alvo" }, condicao: null };
   const slug = m?.grave && tira?.condicao ? tira.condicao.slug : c.magia === ESTASE ? "agarrado" : m?.condicao && (!m.condicao.critica || margemDaFalha(c) >= 7) ? m.condicao.slug : null, condicao = slug ? { slug, texto: CONDICOES[slug] ?? slug } : null;
+  if (m?.traz) return { rotulo: { texto: CONDICOES[m.traz] ?? m.nome, tom: "ruim", icone: "alvo", slug: m.traz }, condicao: null };
   if (COM_NOME[c.magia]) return { rotulo: nomeDa(c.magia), condicao: null };
   // Sem golpe, a condição é a própria notícia.
   return m?.golpe || !condicao ? { rotulo: { texto: "Atingido", tom: "ruim", icone: "alvo", ...numero }, condicao } : { rotulo: { texto: condicao.texto, tom: "ruim", icone: "alvo", slug: condicao.slug }, condicao: null };
@@ -188,6 +210,8 @@ function etiquetasDe(id: string, f: Fonte, m: Pick<Magia, "inicio">, so: readonl
     if (so) return m.inicio;
     if (RESISTIVEIS.has(f.magia) && !funcionou(c)) return RESISTE;
     if (f.magia === FANTASMA) return TALHO;
+    if (f.magia === GRITO) return GRITA;
+    if (f.magia === ASSOMBRAR) return ASSOMBRA;
     if (COM_NOME[f.magia]) return COM_NOME[f.magia].em;
     if (TIPO_DO_EXPLOSIVO[f.magia]) return PEGA_NO_ESTOURO(f.magia);
     if (f.magia === CLARAO) return PEGA_NO_CLARAO;
@@ -205,7 +229,7 @@ function etiquetasDe(id: string, f: Fonte, m: Pick<Magia, "inicio">, so: readonl
   const deQuem = (so ?? (f.filhas.length ? f.filhas.filter((c) => f.magia !== TROCA || !funcionou(c)) : f.c ? [f.c] : [])).filter((c) => c.para);
   const lista: Uma[] = f.magia === SATURACAO && lugar
     ? [...x.mapa].filter(([, l]) => l.visto && dentroDoLugar(l.centro, lugar)).map(([quem]) => { const slug = f.escolha === 0 ? "saturado" : "insaturado"; return { quem, em: PEGA.saturacao, rotulo: { texto: CONDICOES[slug], tom: "ruim", icone: "alvo", slug }, condicao: null }; })
-    : f.magia === ENLACE ? (f.c?.juntos ?? []).map((quem) => ({ quem, em: MALHA, rotulo: nomeDa(ENLACE), condicao: null }))
+    : f.magia === ENLACE || f.magia === VEU ? (f.c?.juntos ?? []).map((quem) => ({ quem, em: COM_NOME[f.magia].em, rotulo: nomeDa(f.magia), condicao: null }))
     : deQuem.flatMap((c) => um(c, quando(c)));
   const linhas = lista.flatMap((l) => { const n = x.mapa.get(l.quem); return n ? [{ l, n }] : []; });
   if (!linhas.length) return null;
@@ -234,7 +258,7 @@ export interface Passo {
   /** Já têm desenho, ou ele vem logo: a marcação simples não aparece. */ semMarca: ReadonlySet<string>;
   /** Quantos ms até ler de novo. */ volta: number | null;
 }
-interface Viva { desde: number; /** O efeito já foi visto na trilha. */ visto: boolean; pd: number | null; magia: string; escolha: number; em: string | null; /** Quem já atacou o alvo do Túnel. */ avisados: Set<string> }
+interface Viva { desde: number; /** O efeito já foi visto na trilha. */ visto: boolean; pd: number | null; magia: string; escolha: number; em: string | null; /** O que a cena já soube: quem atacou o alvo do Túnel, quem saiu do grupo, a sombra de cada rodada. */ avisados: Set<string>; /** Quem está nela agora. */ dentro: ReadonlySet<string> }
 /** Quem já ameaçou esta pessoa: um ataque, ou uma magia do outro lado. */
 function ameacas(e: Efeito, todas: readonly ConjuracaoLida[], x: ContextoDasMagias): string[] {
   const c = todas.find((q) => q.id === e.id);
@@ -245,6 +269,8 @@ function ameacas(e: Efeito, todas: readonly ConjuracaoLida[], x: ContextoDasMagi
     ...todas.filter((q) => q.tipo === "conjurar" && q.id !== c.id && q.mudou > c.mudou && valeu(q) && q.de.pn !== lado && (q.para?.tokenId === alvo || q.atingidos?.includes(alvo))).map((q) => q.de.tokenId),
   ])].filter((id) => id !== alvo);
 }
+/** Quem carrega uma magia de grupo: os protegidos do Nublar, ou cada um que tem o efeito dela. */
+const dentroDe = (f: Pick<Fonte, "magia" | "gente" | "grupo">): Set<string> => new Set(f.magia === NUBLAR ? f.gente ?? [] : (f.grupo ?? []).flatMap((e) => e.em ?? []));
 /** `giro`: em graus, como na tela. */
 const rotuloSolto = (id: string, quem: string, em: number, rotulo: Rotulo, x: ContextoDasMagias): CenaDeAtaque | null => {
   const n = x.mapa.get(quem);
@@ -262,18 +288,23 @@ export function criarRoteiroDasMagias() {
     const jaVem = new Set<string>();
     if (primeira) { cena = sceneId; tocadas.clear(); prontas.clear(); vivas.clear(); vistos.clear(); sozinhos.clear(); iniciados.clear(); avulsas.clear(); marcas.clear(); enlaces.clear(); gastas.clear(); golpes.clear(); }
     for (const c of todas) atraso = Math.min(atraso, agora - c.mudou);
-    const doMapa = new Map(efeitos.filter((e) => COM_CENA.has(e.magia) && e.magia !== ENLACE && !SO_A_CHEGADA.has(e.magia)).map((e) => [e.id, e]));
+    const doMapa = new Map(efeitos.filter((e) => COM_CENA.has(e.magia) && !e.livre && e.magia !== ENLACE && !SO_A_CHEGADA.has(e.magia) && !EM_GRUPO.has(e.magia)).map((e) => [e.id, e])), grupos = new Map<string, Efeito[]>();
+    for (const e of efeitos) if (EM_GRUPO.has(e.magia)) grupos.set(conjuracaoDe(e.id), [...(grupos.get(conjuracaoDe(e.id)) ?? []), e]);
+    // Do Nublar, quem manda é a aura: sem ela, quem ignorava volta a notar.
+    for (const [id, l] of grupos) { const e = l[0].magia === NUBLAR ? l.find((q) => q.em === q.de) : l[0]; if (e) doMapa.set(id, { ...e, id }); }
     for (const id of doMapa.keys()) vistos.add(id);
     const sumir = (id: string) => { p.tirar.push(id); vivas.delete(id); };
     const comecar = (f: Fonte, m: Magia, etiquetas: CenaDeAtaque | null, pronta: boolean, e: Efeito | undefined) => {
       p.tocar.push({ id: f.id, magia: m, etiquetas, pronta, golpeada: pronta && !!e && (e.pd ?? 0) < (e.pdMax ?? 0) });
-      if (m.dura === undefined) vivas.set(f.id, { desde: agora, visto: !!e, pd: e?.pd ?? null, magia: f.magia, escolha: f.escolha, em: f.em, avisados: new Set() });
+      if (m.dura === undefined) vivas.set(f.id, { desde: agora, visto: !!e, pd: e?.pd ?? null, magia: f.magia, escolha: f.escolha, em: f.em, avisados: new Set(), dentro: dentroDe(f) });
     };
     /** Ainda não é a hora: o efeito espera pela cena dele. */
     const esperando = new Set<string>(), caladas = new Set<string>();
 
     for (const c of todas) {
-      if (c.tipo !== "conjurar" || !COM_CENA.has(c.magia)) continue;
+      if (c.tipo !== "conjurar" || !COM_CENA.has(c.magia) || c.naAcao?.laplace) continue;
+      // A máquina obedece, mas ainda não se sabe em quem ela vai atirar.
+      if (c.magia === USURPACAO && c.naAcao && !c.quem && funcionou(c) && !c.desfeita && !c.cancelada) continue;
       if (c.discreta) { caladas.add(c.id); continue; }
       const { id } = c, filhas = todas.filter((q) => q.grupo === id), vez = [c, ...filhas], ja = tocadas.get(id);
       const nada = c.cancelada || c.desfeita || faseDe(c) === "encerrada" || (c.magia === TROCA && filhas.some((q) => q.desfeita || q.cancelada || q.encerrada));
@@ -311,7 +342,8 @@ export function criarRoteiroDasMagias() {
     }
 
     for (const c of todas) {
-      if (c.tipo === "conjurar" || !AVULSOS.has(c.magia) || c.discreta) continue;
+      const daMente = c.tipo === "sofrer" || (c.tipo === "repetir" && c.magia === ASSOMBRAR);
+      if (c.tipo === "conjurar" || !(AVULSOS.has(c.magia) || daMente) || c.discreta) continue;
       const { id } = c, r = `${faseDe(c)}:${funcionou(c)}:${c.fim?.dano ?? ""}`, ja = avulsas.get(id);
       if (c.cancelada || c.desfeita) { if (ja !== undefined) p.tirar.push(id); avulsas.set(id, r); continue; }
       if (!valeu(c) || ja === r) continue;
@@ -320,10 +352,26 @@ export function criarRoteiroDasMagias() {
       if (c.golpe && x.tiros?.get(c.golpe.workflowId) === "espera") { if (c.para) p.seguram.push({ cena: id, ids: [c.para.tokenId] }); continue; }
       avulsas.set(id, r);
       const alvo = c.para && x.mapa.get(c.para.tokenId), de = x.mapa.get(c.de.tokenId), pega = funcionou(c);
-      const m = alvo && pega && c.magia !== CAMPO_CONGELADO ? atingidoPorPerto({ alvo: { id: c.para!.tokenId, em: metros(alvo.centro), raio: alvo.raio }, de: c.golpe && de ? metros(de.centro) : null, cor: c.magia === FLECHA_TOXICA ? "veneno" : "fogo" }) : null;
+      const m = alvo && pega && !daMente && c.magia !== CAMPO_CONGELADO ? atingidoPorPerto({ alvo: { id: c.para!.tokenId, em: metros(alvo.centro), raio: alvo.raio }, de: c.golpe && de ? metros(de.centro) : null, cor: c.magia === FLECHA_TOXICA ? "veneno" : "fogo" }) : null;
       const etiquetas = etiquetasDe(id, daConjuracao(c, [c]), SEM_DESENHO, [c], x);
       if (m || etiquetas) p.tocar.push({ id, magia: m, etiquetas, pronta: false, golpeada: false });
     }
+    /** O que acontece com uma magia que já está no mapa: a sombra que chega, o tranco de quem foi contra o impulso, o golpe que o Véu sente. */
+    const bater = (id: string, e: Efeito, v: Viva | undefined, antigo: boolean) => {
+      if (!v) return;
+      const uma = (marca: string, chave: string) => { if (v.avisados.has(marca)) return; v.avisados.add(marca); p.avisar.push({ id, chave, antigo }); };
+      if (e.magia === ASSOMBRAR && e.susto) uma(`susto:${e.susto.rodada}:${e.susto.rumo}`, chaveDoSusto(sombraNaRodada(e, e.susto.rodada), e.susto.rumo * Math.PI / 180));
+      if (e.magia === MANADA) for (const c of todas) if (c.tipo === "sofrer" && c.para && c.origem && conjuracaoDe(c.origem) === id && valeu(c)) uma(c.id, BATE_EM + c.para.tokenId);
+      if (e.magia === VEU) for (const c of todas) if (c.sentem?.length && c.para && v.dentro.has(c.para.tokenId) && acabou(c) && !c.desfeita && !c.cancelada) uma(c.id, BATE_EM + c.para.tokenId);
+      const nasceu = e.magia === LAPLACE ? todas.find((c) => c.id === id)?.em ?? 0 : 0;
+      if (e.magia === LAPLACE) for (const c of todas) {
+        const l = c.naAcao?.laplace;
+        if (!l || c.de.tokenId !== e.em || c.desfeita || c.em < nasceu) continue;
+        const [a, b] = (l.trilho ?? []).map((q) => x.mapa.get(q));
+        if (l.modo === "antecipa") uma(c.id, ANTECIPA + c.id);
+        else if (a && b && c.para) uma(c.id, chaveDoEvitado(c.id, c.para.tokenId, metros(a.centro), metros(b.centro)));
+      }
+    };
     for (const e of doMapa.values()) {
       const { id } = e;
       // Passou a aparecer para todos: muda de cara, sem instalar de novo.
@@ -335,6 +383,17 @@ export function criarRoteiroDasMagias() {
         v.pd = e.pd;
         // Quem a carrega saiu da vista: a magia vai junto.
         if ((e.magia === GIRATORIA && !x.mapa.has(e.de)) || (EM_ALGUEM.has(e.magia) && !e.lugar && e.em !== null && !x.mapa.has(e.em))) { sumir(id); sozinhos.set(id, 0); continue; }
+        if (EM_GRUPO.has(e.magia)) {
+          const dentro = dentroDe({ magia: e.magia, gente: e.gente, grupo: grupos.get(id) });
+          // Quem saiu da magia sai da cena; o do Nublar pode voltar.
+          for (const q of v.dentro) if (!dentro.has(q)) p.avisar.push({ id, chave: (e.magia === NUBLAR ? SAI : FIM_DE) + q, antigo: false });
+          const novos = [...dentro].filter((q) => !v.dentro.has(q)), chegou = v.dentro.size > 0;
+          if (e.magia === NUBLAR && chegou) for (const q of novos) p.avisar.push({ id, chave: ENTRA + q, antigo: false });
+          v.dentro = dentro;
+          bater(id, e, v, false);
+          continue;
+        }
+        if (e.magia === ASSOMBRAR || e.magia === LAPLACE) { bater(id, e, v, false); continue; }
         if (e.magia !== TUNEL_ATENCIONAL) continue;
         const quem = ameacas(e, todas, x);
         for (const q of quem) if (!v.avisados.has(q)) { v.avisados.add(q); p.avisar.push({ id, chave: VOLTA + q, antigo: false }); }
@@ -350,10 +409,11 @@ export function criarRoteiroDasMagias() {
         sozinhos.set(id, desde);
         if (agora - desde < DESENCONTRO_MS) { horas.push(desde + DESENCONTRO_MS); jaVem.add(id); continue; }
       }
-      const f = { ...doEfeito(e), filhas: todas.filter((q) => q.grupo === id) }, m = desenhar(f, x);
+      const f = { ...doEfeito(e), filhas: todas.filter((q) => q.grupo === id), grupo: grupos.get(id) }, m = desenhar(f, x);
       if (!m) continue;
       comecar(f, m, null, primeira || tiro !== "agora" || iniciados.has(id), e);
       iniciados.add(id);
+      bater(id, e, vivas.get(id), true);
       if (e.magia === TUNEL_ATENCIONAL) for (const q of ameacas(e, todas, x)) { vivas.get(id)!.avisados.add(q); p.avisar.push({ id, chave: VOLTA + q, antigo: true }); }
     }
     for (const [id, v] of vivas) {

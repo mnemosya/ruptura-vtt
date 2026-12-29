@@ -11,7 +11,8 @@ import "server-only";
 import { valeEm } from "../combate/efeitos";
 import { FIXACAO } from "../combate/arsenalNoMapa";
 import { naoSeDesarma } from "../combate/familias";
-import { ENLACE, HESITACAO, PACOTE } from "../combate/magias";
+import { ENLACE, HESITACAO, LAPLACE, PACOTE, USURPACAO } from "../combate/magias";
+import { auraPerdida, revelar, velar } from "../combate/mente";
 import { type Chave, chavesDaResposta, chavesDoTeste, daMagia, parcelasDasChaves } from "../combate/noAtaque";
 import { getScopedTableClient } from "@/lib/auth/scopedClient";
 import { normalizeCharacter, type Character } from "@/lib/character";
@@ -140,8 +141,8 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
     };
     const contra = acao === "esconder" ? tokens.filter((t) => (pedido.rivais ?? []).includes(t.id) && t.id !== eu.id && t.lado !== eu.lado) : def.contra.length && alvo ? [alvo] : [];
 
-    const g = await gravar(sceneId, (e) => {
-      const x = caminho && caminho.metros > 0 && ehMovimento(acao)
+    const g = await gravar(sceneId, (inicio) => {
+      const e = acao !== "esconder" && def.contra.length && alvo && alvo.lado !== eu.lado ? revelar(inicio, eu.id, [alvo.id]) : inicio, x = caminho && caminho.metros > 0 && ehMovimento(acao)
         ? aplicarComando(e, { t: "mover", id: eu.id, metros: caminho.metros, forma: acao as "manobrar" | "saltar" | "esconder" })
         : aplicarComando(e, { t: "acao", id: eu.id, pa: acao === "escapar" ? paDeEscapar(meu) : def.pa });
       const y = enlace ? aplicarComando(x, { t: "mudarEfeito", efeitoId: enlace.id, mudar: { usadoEm: x.rodada } }) : x;
@@ -154,7 +155,7 @@ export async function tentarAction(pedido: PedidoDeProva): Promise<Resposta> {
     const prova: Prova = {
       id: crypto.randomUUID(), passo: 0, sceneId, rodada: g.depois.rodada, acao, de: lutadorDe(eu), para: alvo ? lutadorDe(alvo) : null, nome: acao === "pericia" ? nomePericia(pericia) : def.nome,
       dado: pedido.dado, parcelas, total: pedido.dado + somar(parcelas), cd: acao === "escapar" && !contra.length && valeEm(trilha.efeitos, eu.id, FIXACAO) ? 10 : null, rivais: contra.map(rivalDe), item: null, caminho, muda: NA_CENA,
-      custo: { pa: (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !!antes && !antes.aberto && !!depois?.aberto, mov: antes?.mov ?? null },
+      custo: { pa: (depois?.paGasto ?? 0) - (antes?.paGasto ?? 0), abriu: !!antes && !antes.aberto && !!depois?.aberto, mov: antes?.mov ?? null, ...(auraPerdida(g.antes, g.depois, eu.id) ? { aura: auraPerdida(g.antes, g.depois, eu.id) } : {}) },
       liberada: false, dados: [], fim: null, cancelada: false, desfeita: false, ...(ciclo ? { ciclo } : {}),
     };
     try {
@@ -173,7 +174,7 @@ async function devolver(campaignId: string, p: Prova): Promise<void> {
   const g = await gravar(p.sceneId, (e) => p.rivais.reduce((x, r) => {
     const quem = r.reacao ? x.participantes.find((q) => q.id === r.quem.tokenId) : null;
     return quem ? aplicarComando(x, { t: "reacoes", id: quem.id, gastas: Math.max(0, quem.reacoesGastas - 1) }) : x;
-  }, aplicarComando(p.ciclo ? aplicarComando(e, { t: "porEfeito", efeito: p.ciclo }) : e, { t: "devolverAcao", id: p.de.tokenId, pa: p.custo.pa, fecha: p.custo.abriu, ...(p.caminho ? { mov: p.custo.mov } : {}) })));
+  }, aplicarComando(velar(p.ciclo ? aplicarComando(e, { t: "porEfeito", efeito: p.ciclo }) : e, p.de.tokenId, p.custo.aura), { t: "devolverAcao", id: p.de.tokenId, pa: p.custo.pa, fecha: p.custo.abriu, ...(p.caminho ? { mov: p.custo.mov } : {}) })));
   if (g.ok) await espelharNasFichas(campaignId, g.antes, g.depois);
 }
 
@@ -433,8 +434,10 @@ export async function reagirNaProvaAction(pedido: PedidoDeReacao & { id: string 
     if (!v.ok) return v;
     const u0 = await lerUltima(campaignId, id);
     if (!u0 || !aberta(u0.p)) return nao(FORA);
-    if (magia === PACOTE && u0.p.acao !== "pericia") return nao("Pacote só alcança uma ação feita por um sistema.");
+    if (magia === USURPACAO) return nao("Usurpação, na mesa, só muda um ataque.");
+    if (magia === LAPLACE && u0.p.rivais.some((r) => r.respondeu)) return nao("Esta ação já foi respondida.");
     const { sceneId, de } = u0.p;
+    if (magia === PACOTE && u0.p.acao !== "pericia" && !estadoDe(await trilhaDaCena(sceneId), de.tokenId).maquina) return nao("Pacote só alcança uma ação feita por um sistema.");
     return await pelaMesa<ResultadoPainel<TableLogEntry[]>>(campaignId, v.quem, sceneId, async () => {
       const r = await reagirNaAcao(v.quem, pedido, { sceneId, rodada: u0.p.rodada, visibility: u0.visibility, quem: de, naAcao: { tipo: "prova", id }, feitas: u0.p.reacoes ?? [] });
       if (!r.ok) return r;

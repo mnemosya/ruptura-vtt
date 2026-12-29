@@ -53,13 +53,13 @@ export async function mudarFicha(campaignId: string, characterId: string, mudar:
 export const estadoDe = (trilha: EstadoTrilha | null, tokenId: string): EstadoDoCorpo => trilha?.participantes.find((x) => x.id === tokenId)?.estado ?? ESTADO_LIMPO;
 
 /** Condições, Postura e o que foi guardado entram junto de Atributo e Perícia. */
-const comEstado = (l: OpcaoDeDefesa[], x?: { estado: EstadoDoCorpo; contra: string; rodada: number; velado?: boolean }): OpcaoDeDefesa[] => (!x ? l : l.map((o) => {
-  const mais = [...(x.velado ? [DISPARO_VELADO] : []), ...ajustesDeQuemDefende(x.estado, { pericia: o.nome ? (o.parcelas.some((q) => q.nome === "Mobilidade") ? "mobilidade" : "vigor") : o.tipo === "aparar" ? "luta" : "reflexos", contra: x.contra, rodada: x.rodada })];
+const comEstado = (l: OpcaoDeDefesa[], x?: { estado: EstadoDoCorpo; contra: string; rodada: number; velado?: boolean; laplace?: boolean; resiste?: boolean }): OpcaoDeDefesa[] => (!x ? l : l.map((o) => {
+  const mais = [...(x.velado ? [DISPARO_VELADO] : []), ...(x.laplace && !x.resiste ? [{ nome: "Laplace", valor: 1 }] : []), ...ajustesDeQuemDefende(x.estado, { pericia: o.nome ? (o.parcelas.some((q) => q.nome === "Mobilidade") ? "mobilidade" : "vigor") : o.tipo === "aparar" ? "luta" : "reflexos", contra: x.contra, rodada: x.rodada })];
   return { ...o, parcelas: [...o.parcelas, ...mais], bonus: o.bonus + mais.reduce((s, a) => s + a.valor, 0) };
 }));
 
 /** `feito`: o que o Arsenal pôs na mão dele. */
-export interface QuemDefende { /** O virote não se vê chegar. */ velado?: boolean; estado: EstadoDoCorpo; contra: string; rodada: number; feito?: Efeito | null; /** Contra o que é de área e só se resiste. */ resiste?: boolean }
+export interface QuemDefende { /** O virote não se vê chegar. */ velado?: boolean; estado: EstadoDoCorpo; contra: string; rodada: number; feito?: Efeito | null; /** Contra o que é de área e só se resiste. */ resiste?: boolean; /** Vê o golpe um instante antes. */ laplace?: boolean }
 /** Com que este token pode se defender. Sem ficha, só Esquivar, sem somar nada. */
 export async function defesasDoToken(campaignId: string, characterId: string | null, incapaz: boolean, corpoACorpo: boolean, corpo?: QuemDefende): Promise<OpcaoDeDefesa[]> {
   return (await comQueSeDefende(campaignId, characterId, incapaz, corpoACorpo, corpo)).opcoes;

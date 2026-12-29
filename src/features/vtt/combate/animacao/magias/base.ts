@@ -9,7 +9,7 @@ export type Pt = readonly [number, number];
 export type G = CanvasRenderingContext2D;
 /** Uma parede, em metros. */
 export type Reta = readonly [number, number, number, number];
-export interface Pessoa { id: string; em: Pt; /** Do centro ao contorno do token. */ raio: number }
+export interface Pessoa { id: string; em: Pt; /** Do centro ao contorno do token. */ raio: number; /** Onde ficam os olhos no retrato, a partir do centro: para a direita e para cima, em raios. Sem isto, na altura de sempre. */ olhos?: Pt; /** O token é uma máquina. */ maquina?: true }
 /** Em metros. */
 export interface Caixa { x0: number; y0: number; x1: number; y1: number }
 
@@ -93,6 +93,7 @@ export interface Gesto {
   /** Quanto o corpo e a seta aparecem; 0 quando é a magia que os desenha. */ alfa?: number;
   /** O mesmo, para as barras. */ alfaDaBarra?: number;
   /** Quanto perde a cor, de 0 a 1. */ cinza?: number;
+  /** A seta do olhar perde a cor junto com o corpo. */ setaCinza?: boolean;
   /** Quanto a seta gira a partir de onde ele olha, em radianos. */ vira?: number;
   /** Quanto o corpo cora e o aro acende, de 0 a 1. */ tinta?: number; anel?: number; tom?: "ruim" | "bom";
 }
@@ -126,7 +127,7 @@ export interface Magia {
   /** Não dura: some sozinha neste instante. */ dura?: number;
   /** O instante mostrado a quem pediu menos movimento. */ quieto: number;
   /** Pinta por cima dos tokens uma cópia do que está ali. */ redesenha?: true;
-  caixa: (S: Pick<Quadro, "corpo">) => Caixa;
+  caixa: (S: Pick<Quadro, "corpo" | "t" | "fim" | "avisos" | "gente">) => Caixa;
   pinta: (S: Quadro) => void;
   corpos?: (S: Quadro) => ReadonlyMap<string, Gesto>;
   /** Nada se mexe neste instante: não precisa de outro quadro. */ parada?: (S: Pick<Quadro, "t" | "fim" | "golpes" | "avisos">) => boolean;

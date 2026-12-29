@@ -3,7 +3,7 @@
 import { bolha, type Caixa, em, emVolta, faixa, type G, type Gesto, linha, lista, lim, luz, type Magia, mix, type Pessoa, type Pt, type Quadro, rnd, rumoDe, sai, soma, T2, unir, vai } from "./base";
 import { COG, dif, olhar, olharDe, poe, semCor, tinge, tremor } from "./vertentes";
 
-const dosDois = (S: Pick<Quadro, "corpo">, alvo: Pessoa, de: Pessoa | null, r = 1.6): Caixa => unir(emVolta(S.corpo(alvo.id) ?? alvo.em, r * Math.max(1, alvo.raio / 0.48)), emVolta((de && S.corpo(de.id)) ?? de?.em ?? alvo.em, 1.2));
+export const dosDois = (S: Pick<Quadro, "corpo">, alvo: Pessoa, de: Pessoa | null, r = 1.6): Caixa => unir(emVolta(S.corpo(alvo.id) ?? alvo.em, r * Math.max(1, alvo.raio / 0.48)), emVolta((de && S.corpo(de.id)) ?? de?.em ?? alvo.em, 1.2));
 
 // ── Ataque Fantasma ─────────────────────────────────────────────────
 
@@ -47,7 +47,7 @@ export function fantasma({ de, alvo }: { de: Pessoa | null; alvo: Pessoa }): Mag
         g.restore();
       }
       if (f) poe(g, tinge(f, COG.vio), [X - NX[0] * 0.05, Y - NX[1] * 0.05], { a: 0.3 * faixa(h, 0.02, 0.1) * (1 - faixa(h, 0.2, 0.8)), modo: "screen" });
-      olhar(g, [X + AX[0] * s + NX[0] * w, Y + AX[1] * s + NX[1] * w], RT, S.px, COG.vio, faixa(h, 0, 0.05) * (1 - faixa(h, 0.3, 0.9)) * 0.85);
+      olhar(g, [X + AX[0] * s + NX[0] * w, Y + AX[1] * s + NX[1] * w], RT, S.px, COG.vio, faixa(h, 0, 0.05) * (1 - faixa(h, 0.3, 0.9)) * 0.85, alvo.olhos);
     },
   };
 }
@@ -70,7 +70,7 @@ export function hesitacao({ de, alvo }: { de: Pessoa | null; alvo: Pessoa }): Ma
       const { t, cima: g } = S, d = pesa(t), m = mole(t), c = S.corpo(alvo.id) ?? alvo.em, f = S.folha(alvo.id, d > 0 ? vira(t) : 0);
       olharDe(S, de, COG.vio, faixa(t, TR - 0.12, TR + 0.05) * (1 - faixa(t, TR + 0.35, TR + 1.2)));
       if (f && m > 0) for (let i = 0; i < 5; i++) { const a = i / 5 * T2 + t * 2; poe(g, f, em(c, a, 0.075 * m), { a: 0.24 * m, e: 1 + 0.05 * m }); }
-      olhar(g, c, RT, S.px, COG.vio, d * 0.8);
+      olhar(g, c, RT, S.px, COG.vio, d * 0.8, alvo.olhos);
     },
   };
 }
@@ -105,16 +105,16 @@ export function tunel({ de, alvo, foco }: { de: Pessoa | null; alvo: Pessoa; foc
         cima.strokeStyle = `rgba(190,200,214,${0.5 * u})`; cima.lineWidth = px; cima.beginPath(); cima.arc(c[0], c[1], q.raio, 0, T2); cima.stroke();
       }
       const c = S.corpo(alvo.id);
-      if (c) olhar(cima, c, alvo.raio, px, COG.vio, 0.9 * liga(S));
+      if (c) olhar(cima, c, alvo.raio, px, COG.vio, 0.9 * liga(S), alvo.olhos);
     },
   };
 }
 
 // ── Muralha Mental ──────────────────────────────────────────────────
 
-const ALTO = -Math.PI / 2;
+export const ALTO = -Math.PI / 2;
 /** Um arco em volta do token. `ab`: meia abertura; `f`: a força do clarão. */
-function arco(g0: G, S: Quadro, p: Pt, RT: number, dir: number, ab: number, a: number, f = 0, r = 1.24): void {
+export function arco(g0: G, S: Quadro, p: Pt, RT: number, dir: number, ab: number, a: number, f = 0, r = 1.24): void {
   if (a <= 0 || ab <= 0) return;
   const rr = RT * (r + 0.05 * f), vio = luz(COG.vio);
   soma(g0, (g) => {
@@ -137,9 +137,11 @@ export function muralha({ de, alvo }: { de: Pessoa | null; alvo: Pessoa }): Magi
     },
   };
 }
+/** Sobe seco e cai devagar. */
+export const pancada = (d: number): number => (d < 0 ? 0 : d < 0.06 ? d / 0.06 : Math.exp(-(d - 0.06) * 3));
 /** Usada: o arco acende do lado de quem invadiu, trinca em seis pedaços e se desfaz. */
 export function muralhaUsada({ de, alvo }: { /** De quem é a magia que ela segura. */ de: Pessoa | null; alvo: Pessoa }): Magia {
-  const TG = 3.3, TQ = 4.5, RT = alvo.raio, pancada = (d: number) => (d < 0 ? 0 : d < 0.06 ? d / 0.06 : Math.exp(-(d - 0.06) * 3));
+  const TG = 3.3, TQ = 4.5, RT = alvo.raio;
   const lado = (S: Pick<Quadro, "corpo">) => (de ? rumoDe(S.corpo(alvo.id) ?? alvo.em, S.corpo(de.id) ?? de.em) : ALTO);
   return {
     inicio: TG - 0.4, pronta: 6.7, saida: 0, dura: 6.7, quieto: 3.42,

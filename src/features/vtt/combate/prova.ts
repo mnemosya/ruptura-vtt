@@ -111,7 +111,7 @@ export interface Prova {
   /** De onde saiu, aonde queria ir e onde (e com quantos metros) para se falhar. */
   caminho: { origem: PontoAxial; destino: PontoAxial; metade: PontoAxial; metros: number; ate: number } | null;
   muda: Muda;
-  custo: { pa: number; abriu: boolean; mov: Deslocamento | null };
+  custo: { pa: number; abriu: boolean; mov: Deslocamento | null; /** A aura de Nublar que esta ação tirou de quem agiu. */ aura?: string };
   liberada: boolean;
   /** Estrangular: as faces do dano. */
   dados: number[];

@@ -11,7 +11,7 @@ export async function gravarEstiloTokenAction(characterId: string, estilo: Estil
     const record = await getCharacter(characterId);
     if (!record) return { ok: false, erro: "Personagem não encontrado." };
     const atual = normalizeCharacter(record.payload);
-    await updateCharacterSheetPayload(characterId, { ...atual, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho } });
+    await updateCharacterSheetPayload(characterId, { ...atual, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho, ...(estilo.olhos ? { olhos: estilo.olhos } : {}) } });
     return { ok: true };
   } catch (e) {
     return { ok: false, erro: e instanceof Error ? e.message : "Não foi possível gravar a moldura." };

@@ -6,7 +6,7 @@ import { HeartCrack } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { CONDICOES, type CondicaoSlug } from "../dados/cenaDemo";
 import { Linha, Moldura } from "./CartaoDeAcao";
-import { type EstadoDoCorpo, type Queda, type ResultadoDoFim, dadoDoFim, emColapso, minimoDoColapso, pendenteNoFim, testaNoFim, ultimoTeste } from "./estado";
+import { type EstadoDoCorpo, type Queda, type ResultadoDoFim, dadoDoFim, emColapso, minimoDoColapso, nomeSemSentidos, pendenteNoFim, testaNoFim, ultimoTeste } from "./estado";
 import { BotaoDeRolar } from "./mao";
 import type { EstadoTrilha, Participante } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
@@ -16,7 +16,7 @@ import { useLugarDaFaixa } from "./useLugarDaFaixa";
 export const segmentos = (q: Queda) => [0, 1, 2].map((i) => (i >= q.seg ? "v" : q.estavel ? "e" : ""));
 export const Segmentos = ({ q }: { q: Queda }) => <span className="sgc" aria-label={`${q.seg} de 3`}>{segmentos(q).map((c, i) => <i key={i} className={c || undefined} />)}</span>;
 const atributo = (q: Queda) => (q.dim === "mente" ? "Mente" : "Corpo");
-export const nomeDaQueda = (e: EstadoDoCorpo) => (e.queda?.fim === "morte" ? "Morte" : e.queda?.fim === "coma" ? "Coma" : e.queda?.marcador ? "Em Colapso" : "Inconsciente");
+export const nomeDaQueda = (e: EstadoDoCorpo) => (e.queda?.fim === "morte" ? "Morte" : e.queda?.fim === "coma" ? "Coma" : e.queda?.marcador ? "Em Colapso" : nomeSemSentidos(e));
 export const estaForaDeAcao = (e: EstadoDoCorpo) => !!e.queda || !!e.cond.inconsciente;
 const bonus = (n: number) => (n < 0 ? `–${-n}` : `+${n}`);
 

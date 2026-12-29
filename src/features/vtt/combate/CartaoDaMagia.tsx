@@ -19,14 +19,14 @@ export function resumoDaMira(m: NonNullable<Opcao["magia"]>, x: Preparo, onde: {
   ].filter(Boolean).join(" · ");
 }
 
-export function CartaoDaMagia({ ancora, folga, o, x, sub, quemId, voltaAMirar, seguraFora, impedido, semReacao, bolso, acoes, onMudar, onConjurar, onFechar }: {
+export function CartaoDaMagia({ ancora, folga, o, x, sub, quemId, voltaAMirar, seguraFora, impedido, semReacao, bolso, acoes, fontes, onMudar, onConjurar, onFechar }: {
   ancora: { x: number; y: number }; folga: number; o: Opcao; x: Preparo; sub: string; quemId: string; /** Há uma mira para onde voltar. */ voltaAMirar: boolean;
-  /** O clique no mapa muda o ponto em vez de fechar. */ seguraFora: boolean; impedido: string | null; semReacao: boolean; bolso: Bolso; acoes: AcoesDoCartao;
+  /** O clique no mapa muda o ponto em vez de fechar. */ seguraFora: boolean; impedido: string | null; semReacao: boolean; bolso: Bolso; acoes: AcoesDoCartao; /** Manada: de quem os alvos fogem ou se aproximam. */ fontes?: readonly { id: string; nome: string }[];
   onMudar: (x: Preparo) => void; onConjurar: (x: Preparo, forca: number) => void; onFechar: () => void;
 }) {
   return (
     <Moldura ancora={ancora} folga={folga} tipo="vc" titulo={o.nome} sub={sub} refazer={`${JSON.stringify(x)}${impedido}`} voltaAMirar={voltaAMirar} onFora={seguraFora ? () => {} : undefined} onFechar={() => onFechar()}>
-      <CorpoDaMagia o={o} x={x} naMira quemId={quemId} mesmoLado={false} impedido={impedido} semReacao={semReacao} bolso={bolso} acoes={acoes} onMudar={onMudar} onConjurar={onConjurar} />
+      <CorpoDaMagia o={o} x={x} naMira quemId={quemId} mesmoLado={false} impedido={impedido} semReacao={semReacao} bolso={bolso} acoes={acoes} fontes={fontes} onMudar={onMudar} onConjurar={onConjurar} />
     </Moldura>
   );
 }

@@ -14,7 +14,7 @@ import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtime
 import { type BodyRegion, damageDice } from "@/lib/character/attack";
 import type { TableLogEntry } from "@/lib/table";
 import {
-  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, desfazerReacaoNoAtaqueAction, reagirNoAtaqueAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, empurraoAction, toxinaAction, voltarAntesDoDanoAction,
+  atacarAction, cancelarAtaqueAction, corrigirDefesaAction, defesaDosPnAction, desfazerReacaoNoAtaqueAction, reagirNoAtaqueAction, segundoDesfechoAction, escolherDesfechoAction, redirecionarAction, danoNaCoberturaAction, escolherFerimentoAction, decidirSobrecargaAction, defenderAction, encerrarAtaqueAction, opcoesDeDefesaAction, proporDefesaAction, prumoAction, sairAction, sobressaltoAction, defletirAction, segurarDanoAction, empurraoAction, toxinaAction, voltarAntesDoDanoAction,
   type DefesaDisponivel, type PedidoDeAtaque,
 } from "../acoes/trocaActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
@@ -25,7 +25,7 @@ import { avancarDanoAction } from "../painel/acoes/combatePainel";
 import { ferimentoAction } from "../acoes/corpoActions";
 import type { Grau } from "./cobertura";
 import { lerConjuracoes } from "./conjuracao";
-import { PACOTE } from "./magias";
+import { HESITACAO, LAPLACE } from "./magias";
 import type { Ferimento, LadoDoCorpo, TipoDeFerimento } from "./estado";
 import type { EmpurraoDoCritico } from "./criticos";
 import { type EstadoTrilha, reacoesRestantes } from "./modelo";
@@ -75,8 +75,11 @@ export interface TrocaNaTela {
   prumo: (t: Troca, tokenId: string) => Promise<void>;
   sobressalto: (a: AlvoDaTroca, tokenId: string, forca: number) => Promise<void>;
   defletir: (t: Troca, tokenId: string, forca: number) => Promise<void>;
-  /** Hesitação e Pacote: uma Reação contra o ataque de outra pessoa. */ reagir: (t: Troca, tokenId: string, magia: string, forca: number) => Promise<void>;
+  /** Hesitação e Pacote: uma Reação contra o ataque de outra pessoa. */ reagir: (t: Troca, tokenId: string, magia: string, forca: number, mais?: MaisDaReacao) => Promise<void>;
   desfazerReacao: (t: Troca, id: string) => Promise<void>;
+  /** Laplace: o ataque ou uma defesa ganha outro dado, e depois se escolhe qual vale. */ segundo: (t: Troca, tokenId: string, x: { lado: "ataque" | "defesa"; golpe?: string; mao: string }, forca: number) => Promise<void>;
+  escolherDesfecho: (t: Troca, id: string, vale: 0 | 1) => Promise<void>;
+  /** Usurpação: quem a máquina ataca agora. */ redirecionar: (t: Troca, id: string, alvo: string) => Promise<void>;
   /** Absorver Energia e Escudo Instintivo: depois da defesa, antes do dano. */ segurarDano: (a: AlvoDaTroca, tokenId: string, magia: string) => Promise<void>;
   /** Para onde o Sobressalto leva; `null` = fica no lugar. */
   sair: (a: AlvoDaTroca, destino: PontoAxial | null, livre: boolean) => Promise<void>;
@@ -107,9 +110,11 @@ const passou = (t: Troca) => t.fase === "fim" || t.fase === "dano";
 const chaveDoFim = (t: Troca) => `${t.grupoId}:${t.fase}:${t.sobrecarga?.estado === "usada"}:${teveDano(t) ? t.alvos.map((a) => a.workflowId).join() : ""}`;
 
 const DADO_DA_MAGIA = "#5cc8ff";
-/** Na Hesitação rola o alvo; no Pacote, quem reage e quem opera o sistema. */
-export const maoDaReacao = (magia: string): { lados: number; cor: string }[] => [...(magia === PACOTE ? [{ lados: 10, cor: DADO_DA_MAGIA }] : []), { lados: 10, cor: COR.defesa }];
-export const dadosDaReacao = (magia: string, tokenId: string, alvo: string, forca: number) => [maoDaReacao(magia), COR.defesa, forca, "public" as const, { mao: magia === PACOTE ? tokenId : alvo }] as const;
+/** `semOperador`: o sistema responde com a própria CD, sem dado. `para`: quem age antes, na Antecipação. */
+export interface MaisDaReacao { semOperador?: boolean; para?: string }
+/** Na Hesitação rola o alvo; no Pacote e na Usurpação, quem reage e quem opera o sistema. */
+export const maoDaReacao = (magia: string, semOperador = false): { lados: number; cor: string }[] => (magia === HESITACAO ? [{ lados: 10, cor: COR.defesa }] : [{ lados: 10, cor: DADO_DA_MAGIA }, ...(semOperador ? [] : [{ lados: 10, cor: COR.defesa }])]);
+export const dadosDaReacao = (magia: string, tokenId: string, alvo: string, forca: number, semOperador = false) => [maoDaReacao(magia, semOperador), COR.defesa, forca, "public" as const, { mao: magia === HESITACAO ? alvo : tokenId }] as const;
 
 /** `avisar`: o ataque mudou aqui, as outras telas conferem. `conferir`: o que esta faz ao ser avisada. */
 export interface CanalDaTroca { avisar: () => void; conferir: () => void; /** Conta às outras telas que o dado de dano destes golpes saiu da mão. */ lancou: (golpes: string[]) => void; /** O mesmo, vindo delas. */ lancaram: (golpes: string[]) => void }
@@ -427,14 +432,33 @@ export function useTroca(p: {
     receber(r.dados ?? []);
     return null;
   }), [campaignId, fazer, lancar, receber]);
-  const reagir = useCallback((t: Troca, tokenId: string, magia: string, forca: number) => fazer(async () => {
-    const r = await reagirNoAtaqueAction({ campaignId, grupoId: t.grupoId, tokenId, magia, dados: await lancar(...dadosDaReacao(magia, tokenId, t.atacante.tokenId, forca)) });
+  const reagir = useCallback((t: Troca, tokenId: string, magia: string, forca: number, mais: MaisDaReacao = {}) => fazer(async () => {
+    const r = await reagirNoAtaqueAction({ campaignId, grupoId: t.grupoId, tokenId, magia, ...(mais.para ? { para: mais.para } : {}), dados: magia === LAPLACE ? [] : await lancar(...dadosDaReacao(magia, tokenId, t.atacante.tokenId, forca, mais.semOperador)) });
     if (!r.ok) return erroDe(r);
     receber(r.dados ?? []);
     return null;
   }), [campaignId, fazer, lancar, receber]);
   const desfazerReacao = useCallback((t: Troca, id: string) => fazer(async () => {
     const r = await desfazerReacaoNoAtaqueAction({ campaignId, grupoId: t.grupoId, id });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, receber]);
+  const segundo = useCallback((t: Troca, tokenId: string, x: { lado: "ataque" | "defesa"; golpe?: string; mao: string }, forca: number) => fazer(async () => {
+    const [dado] = await lancar([{ lados: 10 }], x.lado === "ataque" ? COR.ataque : COR.defesa, forca, "public", { mao: x.mao });
+    const r = await segundoDesfechoAction({ campaignId, grupoId: t.grupoId, tokenId, lado: x.lado, ...(x.golpe ? { golpe: x.golpe } : {}), dado });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, lancar, receber]);
+  const escolherDesfecho = useCallback((t: Troca, id: string, vale: 0 | 1) => fazer(async () => {
+    const r = await escolherDesfechoAction({ campaignId, grupoId: t.grupoId, id, vale });
+    if (!r.ok) return erroDe(r);
+    receber(r.dados ?? []);
+    return null;
+  }), [campaignId, fazer, receber]);
+  const redirecionar = useCallback((t: Troca, id: string, alvo: string) => fazer(async () => {
+    const r = await redirecionarAction({ campaignId, grupoId: t.grupoId, id, alvoTokenId: alvo });
     if (!r.ok) return erroDe(r);
     receber(r.dados ?? []);
     return null;
@@ -604,5 +628,5 @@ export function useTroca(p: {
   }, [narrador, defesaAutomatica, liberacaoAutomatica, trocas, trilha.rodada, lerOpcoes, lancar, mandar, campaignId, receber, reloadLogs, novaTentativa]);
 
   const mesa = useMemo<MesaDaTela>(() => ({ registro, receber, reler: reloadLogs, fazer, lancar, surtos }), [registro, receber, reloadLogs, fazer, lancar, surtos]);
-  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, dano, cancelar, encerrar, voltar, prumo, sobressalto, defletir, reagir, desfazerReacao, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
+  return { troca, comoEsta, fechadas, desfazivel, limpar, meu, opcoes: (a) => lidas[a.logId] ?? null, ocupada, atacar, sobrecarga, defender, liberar, corrigir, dano, cancelar, encerrar, voltar, prumo, sobressalto, defletir, reagir, desfazerReacao, segundo, escolherDesfecho, redirecionar, segurarDano, sair, ferir, noMeio, segurar, mesa, desistiu: (a) => desistiu.has(a.logId) };
 }

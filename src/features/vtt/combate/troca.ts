@@ -151,16 +151,25 @@ export const COBERTURA_TOTAL = "Cobertura Total";
 export const SEM_PA_DO_PACOTE = "Pacote";
 /** Outro dado no ataque não muda nada. */
 export const semDefesaPossivel = (nome: string | null | undefined): boolean => nome === COBERTURA_TOTAL || nome === SEM_PA_DO_PACOTE;
-/** Hesitação ou Pacote nesta ação. `pegou`: mudou alguma coisa nela. */
+/** `golpe`: o ataque de que esta defesa é. `dados`: o que tinha caído e o que caiu agora; vale o da posição `vale`. */
+export interface LaplaceFeita { modo: "antecipa" | "segundo"; para: Lutador; lado?: "ataque" | "defesa"; golpe?: string; dados?: [number, number]; vale?: 0 | 1 }
+/** Hesitação, Pacote, Usurpação ou Laplace nesta ação. `pegou`: mudou alguma coisa nela. */
 export interface ReacaoNaAcao {
   id: string; magia: string; por: Lutador; pegou: boolean;
   /** O que o Pacote cobrou de quem agiu. */ pa?: number;
   /** Faltou esse PA: a ação falhou. */ faltou?: true;
+  /** Usurpação: para quem a ação foi, e para quem ela ia. */ novo?: Lutador; era?: Lutador;
+  laplace?: LaplaceFeita;
   desfeita?: true;
+}
+function laplaceFeita(v: unknown): LaplaceFeita | null {
+  const p = (v ?? {}) as P, para = lutador(p.para), modo = p.modo === "antecipa" || p.modo === "segundo" ? p.modo : null, d = Array.isArray(p.dados) ? p.dados.filter((n): n is number => typeof n === "number") : [];
+  return para && modo ? { modo, para, ...(p.lado === "ataque" || p.lado === "defesa" ? { lado: p.lado } : {}), ...(txt(p, "golpe") ? { golpe: txt(p, "golpe")! } : {}), ...(d.length === 2 ? { dados: [d[0], d[1]] as [number, number], vale: p.vale === 1 ? 1 as const : 0 as const } : {}) } : null;
 }
 export const reacoesDeJson = (v: unknown): ReacaoNaAcao[] => (Array.isArray(v) ? v : []).flatMap((x) => {
   const p = (x ?? {}) as P, id = txt(p, "id"), magia = txt(p, "magia"), por = lutador(p.por);
-  return id && magia && por ? [{ id, magia, por, pegou: p.pegou === true, ...(num(p, "pa") ? { pa: num(p, "pa")! } : {}), ...(p.faltou === true ? { faltou: true as const } : {}), ...(p.desfeita === true ? { desfeita: true as const } : {}) }] : [];
+  return id && magia && por ? [{ id, magia, por, pegou: p.pegou === true, ...(num(p, "pa") ? { pa: num(p, "pa")! } : {}), ...(p.faltou === true ? { faltou: true as const } : {}), ...(p.desfeita === true ? { desfeita: true as const } : {}),
+    ...(lutador(p.novo) ? { novo: lutador(p.novo)! } : {}), ...(lutador(p.era) ? { era: lutador(p.era)! } : {}), ...(laplaceFeita(p.laplace) ? { laplace: laplaceFeita(p.laplace)! } : {}) }] : [];
 });
 /** Uma arma que depende de um sistema para atirar: o que o Pacote alcança. */
 export const usaSistema = (arma: Pick<ArmaUsada, "subtipo"> | null | undefined): boolean => arma?.subtipo === "ARMAS DE FOGO" || arma?.subtipo === "ARMAS DE ENERGIA";
@@ -378,6 +387,7 @@ function ferimentoDe(l: TableLogEntry | undefined): AlvoDaTroca["ferimento"] {
   const f = (l.payload as P).ferimento as P | null, parte = PARTES.find((x) => x === f?.parte), tipo = TIPOS.find((x) => x === f?.tipo);
   return f && parte && tipo ? { parte, tipo, lado: f.lado === "esquerdo" || f.lado === "direito" ? f.lado : null } : false;
 }
+
 
 function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: number; mudou: number; fechado: boolean } | null {
   // `logs` vem do mais novo para o mais velho.

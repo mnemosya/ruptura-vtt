@@ -11,7 +11,7 @@ import type { PontoAxial } from "../dominio/escalaMapa";
 import { AUTONOMIA, CONDUCAO, FANTASMA, IMPULSO, NEUROCHOQUE, SECRECAO, UPPERCUT } from "./arsenalNoMapa";
 import { noPoligono } from "./espalhar";
 import type { Janela } from "./modelo";
-import { BARREIRA, magiaDoCombate } from "./magias";
+import { BARREIRA, NUBLAR, magiaDoCombate } from "./magias";
 
 export type FormaDoLugar = "circulo" | "quadrado" | "parede" | "domo" | "ponto" | "contorno";
 /** Um lugar do mapa. `tam`: raio, lado ou comprimento em metros. `a` e `b`: as pontas da parede. `pol`: o desenho de uma área que para na parede ou se espalha. */
@@ -55,9 +55,17 @@ export interface Efeito {
   impacto?: 1 | 2 | null;
   /** Surto de Discrição: nada toca no mapa. */ discreta?: true;
   /** Acaba quando esta pessoa abre outro turno. */ ateAbrir?: string;
+  /** A condição que a magia trouxe, e que sai junto com ela. */ traz?: string;
+  /** Nublar: quem está protegido. */ gente?: string[];
+  /** Sofreu dano desde o último teste. */ ferido?: true;
+  /** Dano a rolar pela mesa do narrador. */ deve?: { rodada: number; dado: string };
+  /** Assombrar: de que lado vem a sombra nesta rodada, em graus no mapa, e o que o alvo respondeu. */ susto?: Susto;
   /** Habilidade de arma: o que este efeito encerrou, para o Desfazer devolver. */ antes?: Efeito[];
+  /** A próxima ação, de até tantos PA, não gasta nenhum. */ livre?: number;
 }
 
+export type RespostaAoSusto = "fugir" | "confrontar" | "ignorar";
+export interface Susto { rodada: number; rumo: number; resposta: RespostaAoSusto | null }
 /** `giro`: para onde a pessoa marcada olhava, em graus na tela. */
 export interface Marca { c: PontoAxial; token: string | null; giro: number }
 export function marcadorDeJson(v: unknown): Marca | null {
@@ -65,7 +73,7 @@ export function marcadorDeJson(v: unknown): Marca | null {
   return m && c ? { c, token: txt(m.token), giro: num(m.giro) ?? 0 } : null;
 }
 
-export type MudancaDeEfeito = Partial<Pick<Efeito, "marca" | "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma" | "impacto">>;
+export type MudancaDeEfeito = Partial<Pick<Efeito, "marca" | "pd" | "esferas" | "teste" | "usadoEm" | "feito" | "texto" | "ate" | "arma" | "impacto" | "gente" | "deve" | "ferido" | "susto">>;
 
 export function efeitoNovo(e: Pick<Efeito, "id" | "magia" | "de"> & Partial<Efeito>): Efeito {
   return { escolha: 0, nivel: 1, vertente: 1, em: null, ate: null, texto: null, lugar: null, pd: null, pdMax: null, esferas: null, teste: null, arma: null, usadoEm: null, feito: false, alvo: null, quem: null, dispositivos: [], ...e };
@@ -75,6 +83,7 @@ export function efeitoNovo(e: Pick<Efeito, "id" | "magia" | "de"> & Partial<Efei
 export function prazoDe(slug: string, agora: { rodada: number; janela: Janela }): Pick<Efeito, "ate" | "texto"> {
   const d = magiaDoCombate(slug)?.dura;
   if (!d) return { ate: null, texto: null };
+  if ("rodadas" in d && d.ateAgir) return { ate: { rodada: agora.rodada, janela: "lentos" }, texto: null };
   return "rodadas" in d ? { ate: { rodada: agora.rodada + d.rodadas, janela: agora.janela }, texto: null } : { ate: null, texto: d.texto };
 }
 
@@ -87,6 +96,7 @@ export function duracaoDe(e: Efeito, rodada: number): string {
 }
 /** "Túnel Atencional", "Revestimento ígneo em Facão", "Esferas de Impacto 3". */
 export function nomeDoEfeito(e: Efeito): string {
+  if (e.livre && e.magia === "sinaptica_laplace") return "Antecipação";
   const m = magiaDoCombate(e.magia), op = m?.escolhas?.[e.escolha]?.nome;
   if (e.magia === "biotica_peconha" && e.arma) return `Toxina em ${e.arma.nome}`;
   if (e.magia === "arma_sintonia" && e.arma) return `Sintonia com ${e.arma.nome}`;
@@ -128,6 +138,8 @@ export function semEfeito(efeitos: readonly Efeito[], id: string): Efeito[] {
 const SO_DA_MESA: readonly string[] = [AUTONOMIA, FANTASMA, NEUROCHOQUE, SECRECAO, UPPERCUT, CONDUCAO];
 export const aVista = (e: Efeito): boolean => !SO_DA_MESA.includes(e.magia) && !(e.magia === IMPULSO && e.feito);
 export const emQuem = (efeitos: readonly Efeito[], tokenId: string) => efeitos.filter((e) => e.em === tokenId);
+/** A Laplace desta pessoa, e não a ação que ela deu a alguém. */
+export const laplaceDe = (efeitos: readonly Efeito[], tokenId: string): Efeito | null => efeitos.find((e) => e.em === tokenId && e.magia === "sinaptica_laplace" && !e.livre) ?? null;
 export const valeEm = (efeitos: readonly Efeito[], tokenId: string, magia: string) => efeitos.find((e) => e.em === tokenId && e.magia === magia) ?? null;
 export const noMapa = (efeitos: readonly Efeito[]) => efeitos.filter((e) => e.lugar && !e.em);
 
@@ -172,7 +184,8 @@ export function linhasDaBarreira(l: Lugar): PontoAxial[] {
 export const ehBarreira = (e: Efeito): boolean => !!e.lugar && (e.magia === BARREIRA || (e.lugar.forma === "parede" && (e.pd ?? 0) > 0));
 /** Onde a magia age agora: a aura acompanha quem conjurou. */
 export function lugarAgora(e: Efeito, centro: (id: string) => PontoAxial | null): Lugar | null {
-  const m = e.em && !e.lugar ? magiaDoCombate(e.magia) : null, c = m?.segue || m?.emVolta ? centro(e.em!) : null;
+  // Quem deixou de notar os protegidos do Nublar não carrega a área.
+  const m = e.em && !e.lugar && !(e.magia === NUBLAR && e.em !== e.de) ? magiaDoCombate(e.magia) : null, c = m?.segue || m?.emVolta ? centro(e.em!) : null;
   return c ? { c, forma: "circulo", tam: (m!.raio ?? 1) + 0.3 } : e.lugar;
 }
 
@@ -200,6 +213,14 @@ export function dispositivosDeJson(v: unknown): Dispositivo[] {
     return d && id && c && TIPOS.includes(d.tipo as string) ? [{ id, c, tipo: d.tipo as TipoDeDispositivo, nome: txt(d.nome) ?? "Dispositivo", estado: txt(d.estado) ?? "", sensor: d.sensor === true }] : [];
   });
 }
+function doSusto(v: unknown): { susto?: Susto } {
+  const s = obj(v), rodada = num(s?.rodada), rumo = num(s?.rumo);
+  return s && rodada !== null && rumo !== null ? { susto: { rodada, rumo, resposta: s.resposta === "fugir" || s.resposta === "confrontar" || s.resposta === "ignorar" ? s.resposta : null } } : {};
+}
+function daDivida(v: unknown): { deve?: { rodada: number; dado: string } } {
+  const d = obj(v), rodada = num(d?.rodada), dado = txt(d?.dado);
+  return d && rodada !== null && dado && /^\dd\d+$/.test(dado) ? { deve: { rodada, dado } } : {};
+}
 export const efeitoDeJson = (v: unknown): Efeito | null => lerEfeito(v, false);
 function lerEfeito(v: unknown, dentro: boolean): Efeito | null {
   const e = obj(v), id = txt(e?.id), magia = txt(e?.magia), de = txt(e?.de);
@@ -213,5 +234,6 @@ function lerEfeito(v: unknown, dentro: boolean): Efeito | null {
     teste: teste && num(teste.rodada) !== null && num(teste.dado) !== null ? { rodada: num(teste.rodada)!, dado: num(teste.dado)!, sobrecarga: teste.sobrecarga === true } : null,
     arma: armaId ? { id: armaId, nome: txt(arma!.nome) ?? "Arma" } : null, usadoEm: num(e.usadoEm), feito: e.feito === true, alvo: txt(e.alvo), quem: txt(e.quem), dispositivos: dispositivosDeJson(e.dispositivos),
     ...(marcadorDeJson(e.marca) ? { marca: marcadorDeJson(e.marca) } : {}), ...(e.impacto === 1 || e.impacto === 2 ? { impacto: e.impacto } : {}), ...(e.discreta === true ? { discreta: true as const } : {}), ...(txt(e.ateAbrir) ? { ateAbrir: txt(e.ateAbrir)! } : {}), ...(antes.length ? { antes } : {}),
+    ...(txt(e.traz) ? { traz: txt(e.traz)! } : {}), ...(Array.isArray(e.gente) ? { gente: e.gente.flatMap((x) => txt(x) ?? []).slice(0, 40) } : {}), ...(e.ferido === true ? { ferido: true as const } : {}), ...doSusto(e.susto), ...daDivida(e.deve), ...((num(e.livre) ?? 0) > 0 ? { livre: num(e.livre)! } : {}),
   };
 }

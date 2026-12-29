@@ -4423,7 +4423,7 @@ export default function CharacterSheetClient({
     },
     definirEstiloToken: (estilo) => {
       if (somenteLeitura) return;
-      const next = { ...characterRef.current, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho } };
+      const next = { ...characterRef.current, token_moldura: { moldura: estilo.moldura, cor: estilo.cor, brilho: estilo.brilho, ...(estilo.olhos ? { olhos: estilo.olhos } : {}) } };
       characterRef.current = next;
       setCharacter(next);
     },

@@ -10,6 +10,7 @@ import { getConditionLevelCap } from "@/lib/character/conditionState";
 import { getCharacterForCampaign } from "@/lib/character/storage";
 import type { TableLogEntry } from "@/lib/table";
 import { addLog } from "@/lib/table/storage";
+import { comoMesa } from "@/lib/vtt/comoMesa";
 import { TAMANHOS } from "@/lib/vtt/hex";
 import { linhaParaTokenVtt, type TrilhaPersistida } from "@/lib/vtt/sceneStorage";
 import { RT } from "../combate/animacao/motor";
@@ -112,6 +113,14 @@ export async function levarPrazos(campaignId: string, sceneId: string, antes: Es
       const r = await trazerDaFicha(campaignId, sceneId, id);
       if (r.ok) trilha = r.trilha;
     } catch (e) { console.error("[critico] o prazo não chegou à ficha:", e); }
+  }
+  // A Gaiola acabou, e o que ela trouxe sai junto.
+  for (const e of antes.efeitos) {
+    const { em, traz } = e;
+    if (!em || !traz || depois.efeitos.some((x) => x.em === em && x.traz === traz)) continue;
+    const tirar = async () => { await condicao(campaignId, em, traz, false); return trazerDaFicha(campaignId, sceneId, em); };
+    const r = await comoMesa(campaignId, sceneId, tirar).then((x) => x ?? tirar()).catch((erro: unknown) => { console.error("[magia] a condição não saiu:", erro); return null; });
+    if (r?.ok) trilha = r.trilha;
   }
   return trilha;
 }

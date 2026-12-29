@@ -8,6 +8,7 @@
 
 import { NO_ARSENAL, SORVER, VERTENTE_DO_ARSENAL } from "./arsenalNoMapa";
 import { NIVEL_2 } from "./magias2";
+import { NIVEL_3 } from "./magias3";
 
 /** Como o alvo se opõe. Em Resistir, o narrador indica Vigor ou Mobilidade. */
 export type TesteDoAlvo = "Resistir" | "Lógica" | "Vontade" | "Esquivar" | "Vigor" | "Reflexos";
@@ -30,7 +31,7 @@ export interface NivelDaMagia {
   domo?: number;
   pd?: number;
 }
-export type Duracao = { rodadas: number } | { texto: string };
+export type Duracao = { rodadas: number; /** Até o fim da rodada em que o alvo agir. */ ateAgir?: true } | { texto: string };
 /** Onde se clica: numa área, num ponto, em ninguém… */
 export type OndeNoMapa = "area" | "ponto" | "aura" | "dispositivo" | "sonda" | "porta" | "dois" | "gente" | "nada";
 
@@ -132,6 +133,21 @@ export interface MagiaDoCombate {
   destino?: true;
   naMateria?: string;
   ate?: number;
+  // ── Nível 3 ou mais ──
+  /** Com quantas pessoas a escolha já vale; sem isto, duas. */
+  minimo?: number;
+  /** Cada pessoa escolhida testa por si. */
+  varios?: true;
+  /** Escolhe a criatura que assusta ou atrai os alvos. */
+  fonte?: true;
+  /** Quem vê e não foi escolhido testa. */
+  observa?: true;
+  /** A condição dura o mesmo que a magia. */
+  traz?: string;
+  /** Quem falha fica sem Reações até começar outro turno. */
+  semReacao?: "turno";
+  /** Quem falha encerra uma magia cognitiva que sustente. */
+  encerra?: true;
   protecao?: { nome: string; opcoes: readonly [string, string] };
   sempreTesta?: true;
   contraTecnomagia?: true;
@@ -337,7 +353,7 @@ const DO_CRITICO: Record<string, Omit<MagiaDoCombate, "slug" | "vertente">> = {
 
 const VERTENTES = { biotica: BIOTICA, cinetica: CINETICA, cognitiva: COGNITIVA, energetica: ENERGETICA, material: MATERIAL, sinaptica: SINAPTICA, critico: DO_CRITICO };
 export const MAGIAS: Readonly<Record<string, MagiaDoCombate>> = Object.fromEntries(
-  Object.entries(VERTENTES).flatMap(([vertente, lista]) => Object.entries({ ...lista, ...NIVEL_2[vertente as keyof typeof NIVEL_2], ...(vertente === "biotica" ? { toxina: DA_PECONHA } : {}) }).map(([s, m]) => { const slug = `${vertente}_${s}`; return [slug, { ...m, slug, vertente }]; })),
+  Object.entries(VERTENTES).flatMap(([vertente, lista]) => Object.entries({ ...lista, ...NIVEL_2[vertente as keyof typeof NIVEL_2], ...(NIVEL_3 as Record<string, typeof COGNITIVA>)[vertente], ...(vertente === "biotica" ? { toxina: DA_PECONHA } : {}) }).map(([s, m]) => { const slug = `${vertente}_${s}`; return [slug, { ...m, slug, vertente }]; })),
 );
 /** Explosivos, cones e flechas: a mesma descrição, sem ser magia. */
 const DO_ARSENAL: Readonly<Record<string, MagiaDoCombate>> = Object.fromEntries(Object.entries(NO_ARSENAL).map(([slug, m]) => [slug, { ...m, slug, vertente: VERTENTE_DO_ARSENAL }]));
@@ -370,7 +386,10 @@ export const niveisPossiveis = (m: MagiaDoCombate, naVertente: number): number[]
 export const DEFLETIR = "cinetica_defletir_projetil", ABSORVER = "energetica_absorver_energia", ESCUDO_INSTINTIVO = "material_escudo_instintivo", RAJADA = "energetica_rajada_elemental", EMBALO = "cinetica_embalo";
 /** Entram na ação de outra pessoa, na faixa dela. */
 export const HESITACAO = "cognitiva_hesitacao", PACOTE = "sinaptica_pacote", RUIDO = "sinaptica_ruido", ISOLAR = "sinaptica_isolar", ULTIMO_CICLO = "sinaptica_ultimo_ciclo";
-export const NO_ATAQUE: readonly string[] = [PRUMO, SOBRESSALTO, DEFLETIR, ABSORVER, ESCUDO_INSTINTIVO, RAJADA, HESITACAO, PACOTE];
+export const GRITO = "cognitiva_grito_psiquico", ASSOMBRAR = "cognitiva_assombrar", GAIOLA = "cognitiva_gaiola_de_pesadelos", MANADA = "cognitiva_manada", VEU = "cognitiva_veu", NUBLAR = "cognitiva_nublar", COMANDO = "cognitiva_comando", MARIONETE = "cognitiva_marionete";
+export const BLACKOUT = "sinaptica_blackout", REDLINE = "sinaptica_redline", USURPACAO = "sinaptica_usurpacao", LAPLACE = "sinaptica_laplace";
+export const MURALHA_MENTAL = "cognitiva_muralha_mental";
+export const NO_ATAQUE: readonly string[] = [PRUMO, SOBRESSALTO, DEFLETIR, ABSORVER, ESCUDO_INSTINTIVO, RAJADA, HESITACAO, PACOTE, USURPACAO];
 /** Custa 1 Reação. */
 export const pagaReacao = (m: MagiaDoCombate): boolean => m.uso === "reacao" || !!m.reacao;
 /** O que muda no mapa enquanto a parede de gelo ou de raízes está de pé. */
@@ -381,6 +400,8 @@ export const testaTecnomagia = (m: MagiaDoCombate, protegido: boolean, hostil: b
 /** Precisa do painel no lugar da faixa: vai para o mapa, para um objeto ou para quem conjura. */
 export const pedePainel = (m: MagiaDoCombate): boolean => m.uso === "mapa" || m.slug === CONTRAVETOR || m.slug === ESFERAS || !!m.noObjeto;
 /** Aparece no cartão de uma pessoa. */
+/** Até onde Laplace alcança quem age, quem ajuda e quem refaz o teste. */
+export const METROS_DE_LAPLACE = 20;
 export const vaiEmPessoa = (m: MagiaDoCombate): boolean => m.uso === "alvo" || m.uso === "apoio";
 /** Também ajuda quem é do mesmo lado, que aceita sem testar. */
 export const serveAoAliado = (m: MagiaDoCombate): boolean => m.uso === "apoio" || (m.uso === "alvo" && !!m.efeito && !m.dano && !m.golpe);

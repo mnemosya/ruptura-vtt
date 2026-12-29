@@ -12,6 +12,8 @@
  *      SO=reacoes  Hesitação e Pacote usados na faixa de um ataque, desfeitos e cancelados
  *      SO=consequencias  a chave do Ruído, o Isolar, o Pacote sem PA para pagar e a ação do Último Ciclo
  *      SO=escolhas o foco do Túnel no cartão e o marcador do Enlace no mapa
+ *      SO=cognitiva3 e SO=sinaptica3  as magias de nível 3 ou mais conjuradas de verdade, com o efeito, o que elas pedem a quem as carrega e o Desfazer
+ *                  (CASO=grito, veu, gaiola, manada, comando, nublar, marionete, assombrar; e maquina, blackout, isolar, redline, laplace, usurpacao, desfecho)
  *      SO=fluidez  clima, luz e visão ligados: quanto leva cada quadro
  *                  (CASO=cena, campo, esferas, juntas, ruido ou tunel)
  * Sem SO, uma parte depois da outra. Cada parte tem a própria campanha: podem correr duas por vez. Com mais, a máquina atrasa e o teste
@@ -116,6 +118,10 @@ const LUGARES_DO_CRITICO: Record<Nome, readonly [number, number]> = { Corvo: [8,
 /** Nas fichas, com o nome de antes do Arsenal 1.5; na mesa, com o de agora. */
 const ARMAS_DO_CRITICO = [["armas_adaga", "Adaga"], ["armas_incinerador", "Incinerador"], ["armas_ofuscador", "Ofuscador"], ["armas_arco_curto", "Arco curto"], ["armas_martelo_pesado", "Martelo pesado"], ["armas_corrente_leve", "Corrente leve"]] as const;
 
+const DE_NIVEL_3 = {
+  cognitiva3: ["grito_psiquico", "assombrar", "gaiola_de_pesadelos", "manada", "veu", "nublar", "comando", "marionete"].map((x) => `cognitiva_${x}`),
+  sinaptica3: ["blackout", "redline", "usurpacao", "laplace", "isolar", "ultimo_ciclo"].map((x) => `sinaptica_${x}`),
+};
 async function montarMesa(browser: Browser, parte: string) {
   const conta = async (papel: string) => {
     const email = `${PREFIXO}-${papel}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@ruptura.dev`;
@@ -146,10 +152,11 @@ async function montarMesa(browser: Browser, parte: string) {
     return id;
   };
   const aprendidas = (...slugs: string[]) => slugs.map((spellSlug) => ({ id: randomUUID(), spellSlug, aprendidaEm: "2026-12-01T00:00:00Z" }));
+  const nivel3 = parte in DE_NIVEL_3;
   const fichas: Partial<Record<Nome, string>> = {
-    Corvo: await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1, ...(parte === "criticos" ? { luta: 3, precisao: 3 } : {}) }, recursos_atuais: { pv: 60 }, inventario: parte === "criticos" ? ARMAS_DO_CRITICO.map(([s, nome]) => item(s, nome, "arma", { municaoAtual: 20, municaoMax: 20 })) : [parte === "golpes" ? item("armas_tonfa", "Tonfa", "arma") : metralhadora()], ...(parte === "escolhas" ? { niveis_vertente: { cognitiva: 5, sinaptica: 5 }, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: aprendidas("cognitiva_tunel_atencional", "sinaptica_enlace") } : {}) }),
+    Corvo: await ficha("Corvo", jogador.id, { atributos: { corpo: 3, mente: 3 }, pericias: { balistica: 3, reflexos: 1, ...(parte === "criticos" ? { luta: 3, precisao: 3 } : {}) }, recursos_atuais: { pv: 60 }, inventario: parte === "criticos" ? ARMAS_DO_CRITICO.map(([s, nome]) => item(s, nome, "arma", { municaoAtual: 20, municaoMax: 20 })) : [parte === "golpes" ? item("armas_tonfa", "Tonfa", "arma") : metralhadora()], ...(parte === "escolhas" ? { niveis_vertente: { cognitiva: 5, sinaptica: 5 }, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: aprendidas("cognitiva_tunel_atencional", "sinaptica_enlace") } : {}), ...(nivel3 ? { atributos: { corpo: 3, mente: 4 }, pericias: { balistica: 3, reflexos: 1, tecnomagia: 3 }, niveis_vertente: { cognitiva: 5, sinaptica: 5 }, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: aprendidas(...DE_NIVEL_3[parte as "cognitiva3"]) } : {}) }),
     ...(parte === "golpes" ? { Capanga: await ficha("Capanga", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: 13 }, inventario: [item("armas_espada_longa", "Espada longa", "arma")] }) } : {}),
-    Sentinela: await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: parte === "criticos" ? 60 : 13 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora(), ...(parte === "criticos" ? [item("armas_espada_longa", "Espada longa", "arma")] : [])], ...(parte === "reacoes" || parte === "consequencias" ? { atributos: { corpo: 1, mente: 4 }, pericias: { reflexos: 1, tecnomagia: 3 }, niveis_vertente: { cognitiva: 5, sinaptica: 5 }, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: aprendidas("cognitiva_hesitacao", "sinaptica_pacote") } : {}) }),
+    Sentinela: await ficha("Sentinela", narrador.id, { niveis_vertente: {}, recursos_atuais: { pv: parte === "criticos" || nivel3 ? 60 : 13 }, pericias: { balistica: 3, reflexos: 1 }, inventario: [metralhadora(), ...(parte === "criticos" ? [item("armas_espada_longa", "Espada longa", "arma")] : [])], ...(parte === "reacoes" || parte === "consequencias" ? { atributos: { corpo: 1, mente: 4 }, pericias: { reflexos: 1, tecnomagia: 3 }, niveis_vertente: { cognitiva: 5, sinaptica: 5 }, recursos_atuais: { pv: 60, mana: 60 }, magias_aprendidas: aprendidas("cognitiva_hesitacao", "sinaptica_pacote") } : {}) }),
   };
   const lugares = parte === "criticos" ? LUGARES_DO_CRITICO : LUGARES;
   const nomes = Object.keys(LUGARES) as Nome[], ehPj = (n: Nome) => n === "Corvo" || n === "Bento";
@@ -697,6 +704,17 @@ async function magias({ n, j, id, lutador, gravar, conjurar, naTrilha, quieta, v
     ["isolar", "Isolar", 1800, "sinaptica_isolar", { mae: { para: lutador("Sentinela"), ...passa("Tecnomagia") }, efeito: { em: id("Sentinela"), lugar: null } }],
     ["ciclo", "Último Ciclo", 1300, "sinaptica_ultimo_ciclo", { mae: { para: lutador("Bento") }, efeito: { em: id("Bento"), lugar: null } }],
     ["enlace", "Enlace", 900, "sinaptica_enlace", { mae: { juntos: [id("Corvo"), id("Bento")] } }],
+    ["grito", "Atingido,Resistiu", 900, "cognitiva_grito_psiquico", { mae: { juntos: [id("Sentinela"), id("Vigia")], atingidos: [id("Sentinela"), id("Vigia")] }, filhas: [["Sentinela", falha("Vontade", dano(6))], ["Vigia", passa("Vontade", dano(3))]] }],
+    ["assombrar", "Atingido", 1800, "cognitiva_assombrar", { mae: { para: lutador("Sentinela"), ...falha("Vontade", dano(4)) }, efeito: { em: id("Sentinela"), lugar: null } }],
+    ["gaiola", "Atordoado", 1800, "cognitiva_gaiola_de_pesadelos", { mae: { para: lutador("Sentinela"), ...falha("Vontade") }, efeito: { em: id("Sentinela"), lugar: null } }],
+    ["marionete", "Marionete", 1800, "cognitiva_marionete", { mae: { para: lutador("Sentinela"), ...falha("Vontade") }, efeito: { em: id("Sentinela"), lugar: null } }],
+    ["marionete-resistiu", "Resistiu", 800, "cognitiva_marionete", { mae: { para: lutador("Sentinela"), ...passa("Vontade") } }],
+    ["veu", "Véu", 2200, "cognitiva_veu", { mae: { juntos: [id("Corvo"), id("Bento")] }, efeito: { em: id("Bento"), lugar: null } }],
+    ["nublar", "", 3000, "cognitiva_nublar", { mae: { juntos: [id("Corvo"), id("Bento")] }, efeito: { em: id("Corvo"), lugar: null } }],
+    ["blackout", "", 2500, "sinaptica_blackout", { mae: { lugar: circulo("Sentinela", 15) }, efeito: {} }],
+    ["redline", "Redline", 1800, "sinaptica_redline", { mae: { para: lutador("Sentinela") }, efeito: { em: id("Sentinela"), lugar: null } }],
+    ["laplace", "", 2000, "sinaptica_laplace", { mae: {}, efeito: { em: id("Corvo"), lugar: null } }],
+    ["usurpacao", "Usurpação", 2200, "sinaptica_usurpacao", { mae: { para: lutador("Sentinela"), quem: id("Vigia"), ...passa("Tecnomagia"), naAcao: { tipo: "troca", id: randomUUID() } } }],
   ];
   const semNumero = (l: string[]) => l.join();
   const quais = process.env.CASO?.split(","), faz = (x: string) => !quais || quais.includes(x);
@@ -951,7 +969,200 @@ async function fluidez({ n, j, id, entrar, gravar, naTrilha }: Mesa) {
   }
 }
 
-const PARTES = { troca, cenas, defesas, armas, golpes, criticos, fila, visao, magias, reacoes, consequencias, escolhas, fluidez };
+/** Tudo o que as duas partidas de nível 3 repetem: conjurar pela interface, responder pelo narrador e desfazer. */
+function deNivel3(mesa: Mesa, k: string) {
+  const { n, j, id, sceneId, campaignId, naTrilha, quieta } = mesa, cartao = (p: Page) => t(p, "combate-cartao");
+  type Part = { id: string; paGasto: number; paTotal: number; reacoesGastas: number; maquina?: { cd: number | null }; cond?: Record<string, boolean> };
+  type Conj = { id: string; magia: string; tipo: string; fim: { dano: number | null } | null; desfeita: boolean; quem?: string | null };
+  const estado = async () => (await admin.from("vtt_turn_tracks").select("estado").eq("scene_id", sceneId).single()).data!.estado as { rodada: number; participantes: Part[]; efeitos?: Efeito[] };
+  const parte = async (q: Nome): Promise<Part> => { const x = (await estado()).participantes.find((y) => y.id === id(q))! as Part & { estado?: Partial<Part> }; return { ...x.estado, ...x }; }, efeitos = async (magia: string) => ((await estado()).efeitos ?? []).filter((e) => e.magia === magia);
+  const conjuracoes = async () => (((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).in("type", ["spell_cast", "magia_passo"]).order("created_at", { ascending: false }).limit(12)).data ?? []) as { payload: { conjuracao?: Conj } }[]).flatMap((x) => x.payload.conjuracao ?? []);
+  const recurso = async (nome: string, qual: "mana" | "pv") => ((await admin.from("characters").select("payload").eq("campaign_id", campaignId).eq("name", nome).single()).data!.payload as { recursos_atuais: Record<string, number> }).recursos_atuais[qual];
+  const casa = async (q: Nome) => { const { data } = await admin.from("vtt_tokens").select("q, r").eq("id", id(q)).single(); return emMetros(data as { q: number; r: number }); };
+  const condicoes = async (nome: string) => JSON.stringify(((await admin.from("characters").select("payload").eq("campaign_id", campaignId).eq("name", nome).single()).data!.payload as { condicoes_ativas?: unknown[] }).condicoes_ativas ?? []).slice(0, 200);
+  const meio = async (p: Page, q: Nome) => { const b = (await p.locator(`.rv-token[data-token-id="${id(q)}"] .rv-token-corpo`).first().boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const foto = (nome: string) => (FOTOS ? Promise.all([n, j].map((p, i) => p.screenshot({ path: `${FOTOS}/${k}-${nome}-${"nj"[i]}.png` }))) : null);
+  /** Turno aberto de novo para todos: ninguém fica sem PA nem Reação no meio do teste. */
+  const folego = async () => {
+    const { data } = await admin.from("vtt_turn_tracks").select("estado, revision").eq("scene_id", sceneId).single(), e = data!.estado as { participantes: Part[] };
+    for (const x of e.participantes) { x.paGasto = 0; x.reacoesGastas = 0; }
+    await admin.from("vtt_turn_tracks").update({ estado: e, revision: (data!.revision as number) + 1 }).eq("scene_id", sceneId); await j.waitForTimeout(900);
+  };
+  const largar = async (p: Page) => { for (let v = 0; v < 4 && (await cartao(p).count()) + (await t(p, "combate-preparo").count()) > 0; v++) { await p.keyboard.press("Escape"); await p.waitForTimeout(200); } };
+  const escolher = async (p: Page, q: Nome) => { await largar(p); await t(p, `combate-placa-${id(q)}`).click(); await p.waitForTimeout(800); };
+  const menu = async (p: Page, q: Nome) => { await largar(p); const c = await meio(p, q); await p.mouse.click(c.x, c.y, { button: "right" }); await cartao(p).waitFor(); await p.waitForTimeout(250); };
+  const clicar = async (q: Nome) => { const c = await meio(j, q); await j.mouse.move(c.x, c.y); await j.waitForTimeout(120); await j.mouse.click(c.x, c.y); await j.waitForTimeout(300); };
+  /** Quem carrega a magia abre o próprio cartão: lá estão as linhas dela. */
+  const linha = async (q: Nome, texto: RegExp) => { await escolher(n, q); await menu(n, q); return cartao(n).locator("button", { hasText: texto }).first(); };
+  /** Conjura e responde por quem o narrador comanda, até a magia se resolver. */
+  const conjurar = async (nome: string, slug: string, mirar: () => Promise<unknown>, em: Nome = "Corvo") => {
+    await folego(); await escolher(j, "Corvo"); await menu(j, em); if (em === "Corvo" && (await t(j, "combate-magias").count())) { await t(j, "combate-magias").click(); await j.waitForTimeout(200); }
+    await cartao(j).locator("button", { hasText: new RegExp(nome, "i") }).first().click(); await j.waitForTimeout(300); await mirar();
+    await esperarAte(() => t(j, "combate-conjurar").isEnabled(), 6000); await foto(`${slug}-cartao`); await rolar(j, "combate-conjurar");
+    await esperarAte(async () => (await conjuracoes()).some((c) => c.magia === slug), 20000);
+    const foi = await esperarAte(async () => {
+      for (const p of [n, j]) for (const q of ["magia-teste-vontade", "magia-rolar-teste", "magia-dano"]) { const b = t(p, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) { await rolar(p, q).catch(() => {}); await p.waitForTimeout(500); } }
+      if (await t(j, "magia-aceitar").count()) await t(j, "magia-aceitar").click({ timeout: 1500 }).catch(() => {});
+      const l = await conjuracoes(), ult = new Map<string, Conj>(); for (const c of l) if (!ult.has(c.id)) ult.set(c.id, c);
+      const dela = [...ult.values()].filter((c) => c.magia === slug); return dela.length > 0 && dela.every((c) => c.fim !== null || c.desfeita);
+    }, 45000);
+    // O resultado fica 9 s na faixa, com o Desfazer: sem fotos, sobra tempo.
+    if (FOTOS) { await j.waitForTimeout(1200); await foto(slug); }
+    if (foi === null) console.log(`     ${nome} parou em: ${JSON.stringify((await conjuracoes()).filter((c) => c.magia === slug).slice(0, 2)).slice(0, 1500)}`);
+    return foi !== null;
+  };
+  /** Desfaz pela faixa do narrador; `limpou` diz se o que ela mudou voltou. */
+  const desfazer = async (limpou: () => Promise<boolean>) => {
+// A faixa se fecha sozinha: se já virou aba, abre de novo.
+    const b = t(n, "magia-desfazer").first(), clicou = await esperarAte(async () => {
+      if (!(await b.isVisible().catch(() => false))) { await t(n, "combate-aba-encerrada").first().click({ timeout: 800 }).catch(() => {}); return false; }
+      return b.click({ timeout: 1500 }).then(() => true, () => false);
+    }, 15000);
+    if (clicou === null) { console.log("     sem o botão Desfazer na tela do narrador"); await foto("sem-desfazer"); return false; }
+    const foi = await esperarAte(limpou, 15000); await n.waitForTimeout(600); return foi !== null;
+  };
+  const fim = async () => { for (const p of [n, j]) { const x = t(p, "faixa-fechar").first(); if (await x.isVisible().catch(() => false)) await x.click({ timeout: 1000 }).catch(() => {}); } await naTrilha(() => []); await quieta(); };
+  const quais = process.env.CASO?.split(","), faz = (x: string) => !quais || quais.includes(x);
+  return { estado, parte, efeitos, conjuracoes, recurso, condicoes, casa, meio, foto, folego, largar, escolher, menu, clicar, linha, conjurar, desfazer, fim, faz, cartao };
+}
+
+async function cognitiva3(mesa: Mesa) {
+  const { n, j, id, errosDePagina } = mesa, x = deNivel3(mesa, "cog"), { clicar } = x;
+  await semJanela(n);
+  const mana0 = async () => x.recurso("Corvo", "mana"), volta = (antes: number, magia: string) => async () => (await mana0()) === antes && (await x.efeitos(magia)).length === 0;
+  if (x.faz("grito")) {
+    const m = await mana0(), pv = await x.recurso("Sentinela", "pv"), foi = await x.conjurar("Grito", "cognitiva_grito_psiquico", async () => { await clicar("Sentinela"); await clicar("Vigia"); });
+    const pv1 = await x.recurso("Sentinela", "pv"), m1 = await mana0();
+    registrar("C1 (Grito em dois: dano e 5 de Mana)", foi && pv1 < pv && m1 === m - 5, JSON.stringify([foi, pv, pv1, m, m1]));
+    registrar("C1b (desfeito, o dano volta; a Mana é da magia inteira)", await x.desfazer(async () => (await x.recurso("Sentinela", "pv")) === pv), JSON.stringify([await x.recurso("Sentinela", "pv"), await mana0()])); await x.fim();
+  }
+  if (x.faz("veu")) {
+    const m = await mana0(), foi = await x.conjurar("Véu", "cognitiva_veu", () => clicar("Bento")), l = await x.efeitos("cognitiva_veu");
+    registrar("C2 (Véu em quem conjurou e em Bento)", foi && l.map((e) => e.em).sort().join() === [id("Corvo"), id("Bento")].sort().join(), JSON.stringify(l.map((e) => e.id.slice(-3))));
+    registrar("C2b (desfeito, sai dos dois)", await x.desfazer(volta(m, "cognitiva_veu")), ""); await x.fim();
+  }
+  if (x.faz("gaiola")) {
+    const m = await mana0(), foi = await x.conjurar("Gaiola", "cognitiva_gaiola_de_pesadelos", async () => {}, "Sentinela"), l = await x.efeitos("cognitiva_gaiola_de_pesadelos"), dela = async () => (await x.parte("Sentinela")).cond?.atordoado;
+    registrar("C3 (Gaiola: Atordoado)", foi && l.length === 1 && (await esperarAte(async () => !!(await dela()), 9000)) !== null, JSON.stringify([foi, l.length, await dela()]));
+    registrar("C3b (desfeita, Atordoado sai)", await x.desfazer(async () => (await volta(m, "cognitiva_gaiola_de_pesadelos")()) && !(await dela())), JSON.stringify([await dela(), m, await mana0(), await x.condicoes("Sentinela")]));
+    await mesa.naTrilha(() => [efeitoNovo({ ...l[0] })]); await n.waitForTimeout(1500);
+    const rep = await x.linha("Sentinela", /Repetir Vontade/i), tem = await rep.count(); await x.foto("gaiola-repetir"); await x.largar(n);
+    registrar("C3c (o teste se repete por um botão no cartão de quem está preso)", tem === 1, `${tem}`); await x.fim();
+  }
+  if (x.faz("manada")) {
+    const foi = await x.conjurar("Manada", "cognitiva_manada", async () => {
+      await clicar("Sentinela"); const op = x.cartao(j).locator(".opl, button", { hasText: /Atração/ }).first(); if (await op.count()) await op.click(); await j.waitForTimeout(200);
+    }), l = await x.efeitos("cognitiva_manada");
+    await x.folego(); const ir = await x.linha("Sentinela", /Aproximar-se de/i), tem = await ir.count(), antes = await x.casa("Sentinela"), fonte = (["Capanga", "Vigia"] as const).find((q) => id(q) === l[0]?.quem) ?? "Capanga", c = await x.casa(fonte); await x.foto("manada-atrair");
+    if (tem) await ir.click(); const d = (a: { x: number; y: number }) => Math.hypot(a.x - c.x, a.y - c.y);
+    const andou = tem ? await esperarAte(async () => d(await x.casa("Sentinela")) < d(antes) - 0.5, 15000) : null; await x.foto("manada-andou");
+    registrar("C4 (Manada, Atração: o primeiro PA leva para perto da fonte)", foi && l.length >= 1 && andou !== null && (await x.parte("Sentinela")).paGasto === 1, JSON.stringify([foi, fonte, l.map((e) => [e.escolha, e.em === id("Sentinela")]), tem, d(antes), d(await x.casa("Sentinela")), (await x.parte("Sentinela")).paGasto])); await x.fim();
+  }
+  if (x.faz("comando")) {
+    const foi = await x.conjurar("Comando", "cognitiva_comando", () => clicar("Sentinela")), l = await x.efeitos("cognitiva_comando"), ok = await x.linha("Sentinela", /Ordem cumprida/i), tem = await ok.count(); await x.foto("comando-ordem");
+    if (tem) await ok.click();
+    registrar("C5 (Comando: fica até a ordem ser cumprida)", foi && l.length === 1 && tem === 1 && (await esperarAte(async () => (await x.efeitos("cognitiva_comando")).length === 0, 9000)) !== null, JSON.stringify([foi, l.length, tem])); await x.fim();
+  }
+  if (x.faz("nublar")) {
+    const m = await mana0(), claro = () => Promise.all([n, j].map((p) => p.locator(`.rv-token[data-token-id="${id("Bento")}"] .rv-token-corpo`).first().evaluate((el) => { let o = 1; for (let e: Element | null = el; e && !e.matches("svg.rv-mapa"); e = e.parentElement) o *= +getComputedStyle(e).opacity; return +o.toFixed(2); })));
+    const foi = await x.conjurar("Nublar", "cognitiva_nublar", () => clicar("Bento")), l = await x.efeitos("cognitiva_nublar"), some = await esperarAte(async () => (await claro()).every((v) => v < 0.7), 9000);
+    registrar("C6 (Nublar: quem está protegido esmaece nas duas telas)", foi && l.length >= 2 && some !== null, JSON.stringify([foi, l.length, await claro()]));
+    // O Desfazer da faixa é de uma pessoa; o da aura inteira é a etiqueta de quem conjurou.
+    const antes = l.length; registrar("C6b (desfeito em uma pessoa, ela volta a notar)", await x.desfazer(async () => (await x.efeitos("cognitiva_nublar")).length === antes - 1), `${antes} → ${(await x.efeitos("cognitiva_nublar")).length} mana ${m} → ${await mana0()}`);
+    await mesa.naTrilha((e) => e.filter((q) => q.magia !== "cognitiva_nublar"));
+    registrar("C6c (acabou, todos voltam a aparecer)", (await esperarAte(async () => (await claro()).every((v) => v > 0.95), 9000)) !== null, JSON.stringify(await claro())); await x.fim();
+  }
+  if (x.faz("marionete")) {
+    const m = await mana0(), foi = await x.conjurar("Marionete", "cognitiva_marionete", async () => {}, "Sentinela"), l = await x.efeitos("cognitiva_marionete");
+    registrar("C7 (Marionete em Sentinela)", foi && l.length === 1 && l[0].em === id("Sentinela") && (await mana0()) === m - 15, JSON.stringify([foi, l.length, m, await mana0()]));
+    registrar("C7b (desfeita, sai)", await x.desfazer(volta(m, "cognitiva_marionete")), ""); await x.fim();
+  }
+  if (x.faz("assombrar")) {
+    const m = await mana0(), foi = await x.conjurar("Assombrar", "cognitiva_assombrar", async () => {}, "Sentinela"), l = await x.efeitos("cognitiva_assombrar");
+    registrar("C8 (Assombrar: a sombra fica com Sentinela)", foi && l.length === 1, JSON.stringify([foi, l.length]));
+    registrar("C8b (desfeito, sai)", await x.desfazer(volta(m, "cognitiva_assombrar")), ""); await x.fim();
+  }
+  registrar("C (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+}
+
+async function sinaptica3(mesa: Mesa) {
+  const { n, j, id, campaignId, naTrilha, errosDePagina } = mesa, x = deNivel3(mesa, "sin"), mana = () => x.recurso("Corvo", "mana");
+  await semJanela(n);
+  const faixa = (p: Page) => t(p, "combate-troca"), reagiu = (p: Page, magia: string, pegou?: boolean) => p.locator(`[data-testid="reacao-na-acao"][data-magia="${magia}"]${pegou === undefined ? "" : `[data-pegou="${pegou}"]`}`);
+  const ultimaTroca = async () => ((await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).like("type", "attack%").order("created_at", { ascending: false }).limit(6)).data ?? []).find((l) => typeof (l.payload as { totalAtaque?: number }).totalAtaque === "number")?.payload as { totalAtaque: number; alvoOriginal?: { nome: string } } | undefined;
+  /** Antes da defesa o Recusar já está na faixa; depois dela, fica dentro de Corrigir defesa. */
+  const recusar = async () => {
+    const b = faixa(n).getByRole("button", { name: "Recusar" });
+    await esperarAte(async () => { if (await b.count()) return true; await t(n, "troca-corrigir").click({ timeout: 800 }).catch(() => {}); return false; }, 25000);
+    await b.click(); return (await esperarAte(async () => (await faixa(n).count()) + (await faixa(j).count()) === 0, 12000)) !== null;
+  };
+  await x.escolher(n, "Sentinela"); await x.menu(n, "Sentinela"); await t(n, "combate-maquina-autonoma").click();
+  const marcou = await esperarAte(async () => (await x.parte("Sentinela")).maquina?.cd === 10, 9000); await n.waitForTimeout(500); await x.foto("maquina"); await x.largar(n);
+  if (x.faz("maquina")) registrar("Y1 (o narrador marca a máquina autônoma, com CD 10)", marcou !== null, JSON.stringify((await x.parte("Sentinela")).maquina));
+  const laplace = async () => { await naTrilha((l) => [...l, efeitoNovo({ id: randomUUID(), magia: "sinaptica_laplace", de: id("Corvo"), em: id("Corvo"), vertente: 5 })]); await j.waitForTimeout(2500); };
+  if (x.faz("blackout")) {
+    const m = await mana(), foi = await x.conjurar("Blackout", "sinaptica_blackout", () => x.clicar("Sentinela")), l = await x.efeitos("sinaptica_blackout");
+    registrar("Y2 (Blackout: uma área de 15 m)", foi && l.length === 1 && l[0].lugar?.tam === 15 && (await mana()) === m - 6, JSON.stringify([foi, l[0]?.lugar?.tam, m, await mana()]));
+    registrar("Y2b (desfeito, sai)", await x.desfazer(async () => (await x.efeitos("sinaptica_blackout")).length === 0 && (await mana()) === m), ""); await x.fim();
+  }
+  if (x.faz("isolar")) {
+    const foi = await x.conjurar("Isolar", "sinaptica_isolar", async () => {}, "Sentinela"), l = await x.efeitos("sinaptica_isolar"), c = (await x.conjuracoes()).find((q) => q.magia === "sinaptica_isolar") as unknown as { resposta: { total: number; passou: boolean } | null };
+    registrar("Y3 (Isolar contra a CD do sistema: conclui sem ninguém responder)", foi && !!c?.resposta && c.resposta.passou === (c.resposta.total >= 10) && l.length === (c.resposta.passou ? 1 : 0), JSON.stringify([foi, c?.resposta, l.length])); await x.fim();
+  }
+  if (x.faz("redline")) {
+    const pv = (await x.parte("Bento")).paTotal, foi = await x.conjurar("Redline", "sinaptica_redline", async () => {}, "Bento"), l = await x.efeitos("sinaptica_redline");
+    registrar("Y4 (Redline fica na máquina)", foi && l.length === 1 && l[0].em === id("Bento"), JSON.stringify([foi, l.length, pv]));
+    await naTrilha((q) => q.filter((e) => e.magia !== "sinaptica_redline"));
+    const cobrou = await esperarAte(async () => (await x.conjuracoes()).some((c) => c.magia === "sinaptica_redline" && c.tipo === "sofrer" && c.fim !== null), 20000); await x.foto("redline-fim");
+    registrar("Y4b (acabou: 1d6 na máquina, sozinho)", cobrou !== null, JSON.stringify((await x.conjuracoes())[0]?.fim)); await x.fim();
+  }
+  if (x.faz("laplace")) {
+    const m = await mana(), foi = await x.conjurar("Laplace", "sinaptica_laplace", async () => {}), l = await x.efeitos("sinaptica_laplace");
+    registrar("Y5 (Laplace em quem conjura)", foi && l.length === 1 && l[0].em === id("Corvo") && (await mana()) === m - 9, JSON.stringify([foi, l.length, m, await mana()]));
+    await x.folego(); await atacarCom(n, mesa, "Sentinela", "Corvo", "Metralhadora", "Aumentar");
+    const oferta = t(j, `magia-antecipa:${id("Corvo")}`), veio = await oferta.waitFor({ timeout: 45000 }).then(() => true, () => false); await j.waitForTimeout(1200); await x.foto("laplace-oferta");
+    if (veio) await oferta.click();
+    const age = await esperarAte(async () => (await reagiu(j, "sinaptica_laplace", true).count()) > 0 && (await reagiu(n, "sinaptica_laplace", true).count()) > 0, 20000); await j.waitForTimeout(1500); await x.foto("laplace-antecipa");
+    const barra = await t(j, "combate-ultimo-ciclo").first().innerText({ timeout: 3000 }).catch(() => "");
+    registrar("Y6 (Antecipação: uma ação de 1 PA sem custo, antes do ataque)", veio && age !== null && /Antecipação/i.test(barra) && (await x.efeitos("sinaptica_laplace")).some((e) => e.livre === 1), JSON.stringify([veio, age, barra]));
+    await reagiu(n, "sinaptica_laplace", true).getByTestId("reacao-desfazer").click();
+    registrar("Y6b (desfeita, a ação e a Reação voltam)", (await esperarAte(async () => !(await x.efeitos("sinaptica_laplace")).some((e) => e.livre) && (await x.parte("Corvo")).reacoesGastas === 0, 12000)) !== null, JSON.stringify((await x.parte("Corvo")).reacoesGastas));
+    await recusar(); await x.fim();
+  }
+  if (x.faz("desfecho")) {
+    await laplace(); await x.folego(); await atacarCom(j, mesa, "Corvo", "Sentinela", "Metralhadora", "Aumentar");
+    await t(n, "troca-corrigir").waitFor({ timeout: 60000 }); const refaz = t(j, "magia-desfecho:ataque"), tem = await esperarAte(async () => {
+      for (const q of ["troca-ficar", "troca-liberar"]) { const b = t(n, q).first(); if (await b.isVisible().catch(() => false) && await b.isEnabled().catch(() => false)) await rolar(n, q).catch(() => {}); }
+      return (await refaz.count()) > 0;
+    }, 25000);
+    const antes = (await ultimaTroca())!.totalAtaque; await x.foto("desfecho-oferta"); if (tem !== null) await rolar(j, "magia-desfecho:ataque");
+    const dois = await esperarAte(async () => (await t(j, "desfecho-1").count()) > 0, 20000); await j.waitForTimeout(800); await x.foto("desfecho-dois");
+    const totais: number[] = [], qualVale = async (q: string) => (await t(j, q).getAttribute("aria-pressed").catch(() => null)) === "true";
+    for (const q of ["desfecho-0", "desfecho-1"]) {
+      if (dois === null) break;
+      if (!(await qualVale(q))) { const eram = (await ultimaTroca())!.totalAtaque; await t(j, q).click(); await esperarAte(async () => (await qualVale(q)) && (await ultimaTroca())!.totalAtaque !== eram, 25000); }
+      await x.foto(q); totais.push((await ultimaTroca())!.totalAtaque);
+    }
+    const dados = await Promise.all(["desfecho-0", "desfecho-1"].map(async (q) => parseInt(await t(j, q).locator("em").innerText().catch(() => "0"), 10)));
+    registrar("Y7 (Segundo Desfecho: escolher o dado muda o total)", tem !== null && dois !== null && totais.length === 2 && totais[1] - totais[0] === dados[1] - dados[0] && totais[0] === antes, JSON.stringify({ antes, dados, totais }));
+    if (await recusar()) await x.fim();
+  }
+  if (x.faz("usurpacao")) {
+    const m = await mana(); await x.folego(); await atacarCom(n, mesa, "Sentinela", "Corvo", "Metralhadora", "Aumentar");
+    const veio = await t(j, "magia-usurpacao").waitFor({ timeout: 25000 }).then(() => true, () => false); await j.waitForTimeout(1200); await x.foto("usurpacao-oferta");
+    for (let v = 1; v <= 5 && veio && !(await reagiu(j, "sinaptica_usurpacao", true).count()); v++) { await rolar(j, "magia-usurpacao"); await esperarAte(async () => (await reagiu(j, "sinaptica_usurpacao").count()) >= v, 15000); await x.folego(); }
+    const alvos = await t(j, "usurpacao-alvo").allInnerTexts(); await x.foto("usurpacao-pegou");
+    await t(j, "usurpacao-alvo").filter({ hasText: "Vigia" }).click({ timeout: 6000 }).catch(() => {});
+    const foi = await esperarAte(async () => (await ultimaTroca())?.alvoOriginal?.nome === "Vigia", 15000); await j.waitForTimeout(2500); await x.foto("usurpacao-vigia");
+    registrar("Y8 (Usurpação: a máquina passa a atacar Vigia)", veio && foi !== null && !alvos.includes("Corvo") && !alvos.includes("Sentinela"), JSON.stringify([veio, alvos, (await ultimaTroca())?.alvoOriginal?.nome]));
+    await reagiu(n, "sinaptica_usurpacao", true).getByTestId("reacao-desfazer").click();
+    registrar("Y8b (desfeita, o ataque volta para Corvo)", (await esperarAte(async () => (await ultimaTroca())?.alvoOriginal?.nome === "Corvo", 12000)) !== null, JSON.stringify([(await ultimaTroca())?.alvoOriginal?.nome, m, await mana()]));
+    await recusar(); await x.fim();
+  }
+  registrar("Y (nenhum erro nas páginas)", errosDePagina.length === 0, errosDePagina.slice(0, 4).join(" | ") || "nenhum");
+}
+
+const PARTES = { troca, cenas, defesas, armas, golpes, criticos, fila, visao, magias, reacoes, consequencias, escolhas, cognitiva3, sinaptica3, fluidez };
 async function main() {
   const so = process.env.SO as keyof typeof PARTES | undefined;
   for (const parte of so ? [so] : (Object.keys(PARTES) as (keyof typeof PARTES)[])) {

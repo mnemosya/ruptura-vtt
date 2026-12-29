@@ -13,7 +13,8 @@ import {
 import { reacoesRestantes, type EstadoTrilha } from "./modelo";
 import { PROVAS, dadosDoEstrangular, ehManobra, faseDaProva, lerProvas, margemDe, pedeCd, type Muda, type ProvaLida, type RespostaDaProva } from "./prova";
 import type { Lutador } from "./troca";
-import { type MesaDaTela, dadosDaReacao } from "./useTroca";
+import { LAPLACE } from "./magias";
+import { type MaisDaReacao, type MesaDaTela, dadosDaReacao } from "./useTroca";
 
 const RESULTADO_MS = 9000;
 const COR = { acao: "#00d4ff", pn: "#ff6b7d", resposta: "#9fb4c7", dano: "#ff5f74" };
@@ -35,7 +36,7 @@ export interface ProvaNaTela {
   rolarDano: (p: ProvaLida, forca: number) => Promise<void>;
   cancelar: (p: ProvaLida) => Promise<void>;
   desfazer: (p: ProvaLida) => Promise<void>;
-  /** Hesitação e Pacote: uma Reação contra a ação de outra pessoa. */ reagir: (p: ProvaLida, tokenId: string, magia: string, forca: number) => Promise<void>;
+  /** Hesitação e Pacote: uma Reação contra a ação de outra pessoa. */ reagir: (p: ProvaLida, tokenId: string, magia: string, forca: number, mais?: MaisDaReacao) => Promise<void>;
   desfazerReacao: (p: ProvaLida, id: string) => Promise<void>;
 }
 
@@ -125,8 +126,8 @@ export function useProva(p: {
     return danoDaProvaAction({ campaignId, id: x.id, dados: await lancar(Array.from({ length: n }, () => ({ lados: 4 })), COR.dano, forca, "public", { mao: x.de.tokenId }) });
   }), [campaignId, passo, lancar]);
   const cancelar = useCallback((x: ProvaLida) => passo(async () => { guardadas.current.delete(x.id); return cancelarProvaAction({ campaignId, id: x.id }); }), [campaignId, passo]);
-  const reagir = useCallback((x: ProvaLida, tokenId: string, magia: string, forca: number) => fazer(async () => {
-    const r = await reagirNaProvaAction({ campaignId, id: x.id, tokenId, magia, dados: await lancar(...dadosDaReacao(magia, tokenId, x.de.tokenId, forca)) });
+  const reagir = useCallback((x: ProvaLida, tokenId: string, magia: string, forca: number, mais: MaisDaReacao = {}) => fazer(async () => {
+    const r = await reagirNaProvaAction({ campaignId, id: x.id, tokenId, magia, ...(mais.para ? { para: mais.para } : {}), dados: magia === LAPLACE ? [] : await lancar(...dadosDaReacao(magia, tokenId, x.de.tokenId, forca, mais.semOperador)) });
     if (!r.ok) return erroDe(r);
     receber(r.dados ?? []);
     return null;

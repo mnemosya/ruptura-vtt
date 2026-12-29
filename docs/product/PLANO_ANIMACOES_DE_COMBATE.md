@@ -189,7 +189,7 @@ Capacidades 18 e parte da 16. O estudo punha a 14 aqui, mas só o Laplace e a li
 - [x] Hesitação e Pacote ligados à ação que está na faixa aberta, com o −2 e o +1 PA entrando na conta.
 - [x] Ruído com o −2 e Isolar com o bloqueio.
 - [x] Último Ciclo com a ação extra.
-- [ ] O que essas magias fazem em máquinas espera a fase 9.
+- [x] O que essas magias fazem em máquinas: feito na fase 9.
 
 **Pronto quando:** as nove tocam, e as cinco consequências mudam a conta sem ninguém digitar.
 
@@ -317,14 +317,52 @@ Testado na mesa com `SO=<parte> npm run check:vtt-familias`, com narrador e joga
 
 Capacidades 14, 15, 17 e o resto da 16.
 
-- [ ] Ler o texto de cada magia no Notion antes de escrever a regra.
-- [ ] Só alvo e efeito: Grito Psíquico, Assombrar, Gaiola de Pesadelos, Manada, Véu, Nublar e Canal.
-- [ ] Posição dos olhos no retrato (14), depois Marionete e Comando.
-- [ ] Reações na faixa aberta: Usurpação e Laplace.
-- [ ] Máquinas e aparelhos no mapa (17), depois Blackout, Redline e a parte de máquinas da fase 5.
-- [ ] Mostrar uma prancheta para o que não tem desenho: o Substituir da Usurpação e as escolhas do Assombrar.
+- [x] Ler o texto de cada magia no Notion antes de escrever a regra.
+- [x] Só alvo e efeito: Grito Psíquico, Assombrar, Gaiola de Pesadelos, Manada, Véu e Nublar.
+- [x] Posição dos olhos no retrato (14), depois Marionete e Comando.
+- [x] Reações na faixa aberta: Usurpação (Redirecionar) e Laplace.
+- [x] Máquinas e aparelhos no mapa (17), depois Blackout, Redline e a parte de máquinas da fase 5.
+- [x] Desenhar uma proposta para o que não tem prancheta: `PROPOSTA_ASSOMBRAR_E_SUBSTITUIR.html`, nesta pasta.
+- [ ] Aprovar a proposta e ligar na mesa o **Substituir** da Usurpação e as **escolhas do Assombrar**.
+- [ ] Canal: não existe no livro 1.5, só no conteúdo antigo (`content/v12`). Falta decidir se volta ao livro ou sai do plano.
 
-**Pronto quando:** as treze têm regra, animação e desfazer.
+**Onde está cada coisa:**
+
+- **Regra.** `combate/magias3.ts` tem custos, alcances e testes. `combate/mente.ts` tem o que as Cognitivas mudam na vez de quem as carrega (Assombrar, Manada, Nublar, Véu).
+- **Cenas.** `animacao/magias/cognitiva3.ts` e `sinaptica3.ts`. Quem decide a hora é `roteiroDasMagias.ts`.
+- **Reações.** `acoes/reacaoServidor.ts` trata Hesitação, Pacote, Usurpação e Laplace. A ação guarda cada uma em `reacoes`, e o Desfazer é da própria Reação, na faixa.
+- **Máquina.** É uma marca do narrador no cartão do token: Não, Operada ou Autônoma, com a CD do sistema. Fica em `estado.maquina`, na trilha, sem mudança no banco.
+- **Olhos no retrato.** Ficam junto da moldura do token, também sem mudança no banco. Sem ajuste, valem 0,16 do raio acima do centro.
+
+**Como cada uma funciona na mesa:**
+
+- **Assombrar.** O dano, a sombra e a perda das Reações estão prontos. A regra de Fugir, Confrontar e Ignorar e da direção da sombra também (`assustarAction`), mas sem tela até a aprovação.
+- **Manada, Atração.** Quem foi pego tem a linha "Aproximar-se de X" no próprio cartão. Ela gasta 1 PA, e a tela do narrador leva o token. O +1 PA e o dano de quem vai contra o impulso entram sozinhos, com Desfazer próprio.
+- **Gaiola, Manada e Marionete.** O teste repetido é um botão no cartão de quem está preso. O +1 da Gaiola a cada rodada entra sozinho.
+- **Marionete e Comando.** Quem controla o token segue a ordem dita em voz alta. "Ordem cumprida" encerra o Comando.
+- **Nublar.** Os protegidos esmaecem igual para todos. Quem age para fora aparece, e desfazer a ação devolve a proteção.
+- **Laplace.** A animação toca só em quem conjurou. A Antecipação dá uma ação de até 1 PA sem custo antes do Liberar. O Segundo Desfecho rola outro dado, e quem reagiu escolhe qual vale.
+- **Usurpação.** Só contra ataque de máquina, com um alvo e ainda sem defesa. Depois que ela pega, quem usurpou escolhe o novo alvo na faixa; a cena espera essa escolha.
+- **Redline.** +1 PA por rodada. Quando acaba, a tela do narrador rola 1d6 nos PD da máquina.
+- **0 PD.** Máquina fica "Inativa". O Último Ciclo guarda que já foi usado naquela cena.
+- **Sinais no mapa.** Isolar e Blackout apagam os aparelhos. Os que a Sonda ainda não achou aparecem só para o narrador.
+
+**Escolhas do VTT, onde o livro ou a prancheta não dizem:**
+
+- Empate com a CD do sistema passa. O operador usa a Tecnomagia da ficha do próprio token.
+- "Já usado nesta rodada" e "ciclo usado na cena" são aviso, e não trava.
+- O +1 do Comando e o +2 da Marionete entram pelo ajuste do teste.
+- No Grito, quem resistiu leva um tranco mais fraco e não perde a cor. Assombrar, Gaiola, Marionete e Usurpação resistidas usam a cena comum de quem resiste.
+- O Segundo Desfecho começa valendo o maior dado, e não muda mais depois de uma Sobrecarga usada no ataque.
+
+**Ficou de fora:**
+
+- A etiqueta de preço, ao arrastar o token, não mostra o +1 PA da Manada. O custo é cobrado certo.
+- Usurpação em ação que não é ataque.
+
+Testado na mesa com `SO=cognitiva3` e `SO=sinaptica3 npm run check:combate-animacoes`, com `CASO=<nome>` para uma magia só, e `SO=magias CASO=<nome>` para cada cena nas duas telas. A regra tem `tests/unit/test-vtt-combate-nivel-3.ts`.
+
+**Pronto quando:** as doze do livro têm regra, animação e desfazer, e as duas telas da proposta foram aprovadas e ligadas.
 
 ## Como conferir cada fase
 

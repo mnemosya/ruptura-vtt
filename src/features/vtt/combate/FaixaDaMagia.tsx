@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Shield, SlidersHorizontal, Undo2, Wind } from "lucide-react";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { VERTENTE_DO_ARSENAL, dadosDoUso } from "./arsenalNoMapa";
-import { type ConjuracaoLida, alcanceDoEmpurrao, alvoDoTeste, dadosDepois, faseDe, fraseDe, funcionou, oQueContar } from "./conjuracao";
+import { type ConjuracaoLida, alcanceDoEmpurrao, alvoDoTeste, dadosDepois, faseDe, fraseDe, funcionou, oQueContar, quemEscolhe } from "./conjuracao";
 import { BotaoDeSurto, PrecoDaSobrecarga } from "./BotaoDeSurto";
 import { useRecursosDoToken } from "./CartaoDeRecursos";
 import { EscolhasDaMira, type MagiaDeQuem } from "./EscolhasDaMagia";
@@ -129,15 +129,16 @@ export function FaixaDaConjuracao({ tela, c, trilha, narrador, tokens, campaignI
     );
   } else if (fase === "dano") {
     baixo = meu || (narrador && respondendo) ? (
-      <div className="inf p" style={{ justifyContent: "flex-end" }}><span className="rot2">Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{doArsenal && m.golpe ? [m.golpe.dado, m.golpe.mais?.dado].filter(Boolean).join("+") : `${dadosDepois(c).length - (c.impacto === 2 ? 1 : 0)}d${dadosDepois(c)[0]}+${c.vertente}`}</b></span>
+      <div className="inf p" style={{ justifyContent: "flex-end" }}><span className="rot2">Dano <b style={{ font: "inherit", color: "#eaf6ff" }}>{doArsenal && m.golpe ? [m.golpe.dado, m.golpe.mais?.dado].filter(Boolean).join("+") : `${dadosDepois(c).length - (c.impacto === 2 ? 1 : 0)}d${dadosDepois(c)[0]}${c.depois?.soma === false ? "" : `+${c.vertente}`}`}</b></span>
         <BotaoDeRolar className="u prim" style={{ height: 38 }} disabled={ocupada} mao={{ tokenId: c.de.tokenId, dados: dadosDepois(c).map((lados) => ({ lados, cor: DANO })) }} onRolar={(f) => void tela.rolarDado(c, f)} data-testid="magia-dano">Rolar o dano</BotaoDeRolar></div>
     ) : esperar(`${c.de.nome} rola o dano`, narrador ? c.de.nome : undefined);
   } else if (fase === "item") {
-    baixo = meu || (narrador && respondendo) ? (
-      <div className="inf"><span className="rot2">{para!.nome} solta</span>
+    const escolhe = quemEscolhe(c), solta = escolhe === c.de;
+    baixo = tela.meu(escolhe) || (narrador && respondendo) ? (
+      <div className="inf"><span className="rot2">{para!.nome} {solta ? "solta" : "encerra"}</span>
         {c.itens!.map((i) => <button key={i.id} type="button" className="u opc" disabled={ocupada} onClick={() => void tela.soltarItem(c, i.id)} data-testid="critico-item">{i.nome}</button>)}
       </div>
-    ) : esperar(`${c.de.nome} escolhe o item`, narrador ? c.de.nome : undefined);
+    ) : esperar(solta ? `${c.de.nome} escolhe o item` : `${escolhe.nome} escolhe o que encerra`, narrador ? escolhe.nome : undefined);
   } else if (fase === "destino") baixo = <div className="inf p"><Espera>{meu ? `Clique para onde levar, até ${alcanceDoEmpurrao(c)} m` : `${c.de.nome} escolhe para onde levar`}</Espera></div>;
   else if (fase === "freio") {
     const [so] = c.segura!.por, decide = c.segura!.por.length === 1 && tela.meu({ tokenId: so, characterId: null, nome: "", pn: false });
@@ -204,7 +205,7 @@ export function LinhaDeReacoes({ texto, itens, ocupada, ficar }: { texto?: strin
       {texto && <Espera>{texto}</Espera>}<Vao />
       {itens.map((i) => (
         <BotaoDeRolar key={i.chave} className="u opc t" disabled={ocupada} mao={i.mao ?? (i.dado ? { tokenId: i.tokenId, dados: [{ lados: 10, cor: TESTE }] } : undefined)} onRolar={i.usar} data-testid={`magia-${i.chave}`}>
-          <IconeDaMagia magia={i.magia} tam={18} traco={1.7} />{i.nome}<small className="mnc">{i.mana} Mana</small><em>{i.valor}</em><small>{i.nota}</small>
+          <IconeDaMagia magia={i.magia} tam={18} traco={1.7} />{i.nome}{i.mana > 0 && <small className="mnc">{i.mana} Mana</small>}<em>{i.valor}</em><small>{i.nota}</small>
         </BotaoDeRolar>
       ))}
       {ficar && <button type="button" className="u bt" disabled={ocupada} onClick={ficar}>Ficar no lugar</button>}

@@ -3,8 +3,8 @@
  * outros testes. Puro: quem cobra e grava é o servidor.
  */
 
-import { type Efeito, emQuem, valeEm } from "./efeitos";
-import { ABSORVER, EMBALO, ENLACE, ISOLAR, RUIDO } from "./magias";
+import { type Efeito, emQuem, laplaceDe, valeEm } from "./efeitos";
+import { ABSORVER, EMBALO, ENLACE, ISOLAR, RUIDO, VEU } from "./magias";
 import { type DadoExtra, type Parcela, TIPO_DO_EXTRA, maisNoDano, nomeDoDano } from "./troca";
 
 export const ARSENAL = "material_arsenal", HIPERFORCA = "biotica_hiperforca", BLINDAGEM = "material_blindagem", PELICULA = "cinetica_pelicula", PLASTICIDADE = "biotica_plasticidade";
@@ -83,6 +83,9 @@ export function daMagia(efeitos: readonly Efeito[], tokenId: string, pericia: st
   ];
 }
 
+/** Laplace: vê o golpe um instante antes, ao atacar e ao se defender. */
+export const doLaplace = (efeitos: readonly Efeito[], tokenId: string): Parcela[] => (laplaceDe(efeitos, tokenId) ? [{ nome: "Laplace", valor: 1 }] : []);
+
 const RUIDO_NA_CONTA = "ruido";
 /** Há um Ruído na cena e o teste é dos que ele atrapalha. Se a pessoa depende de um sensor, só a mesa sabe. */
 const naAreaDoRuido = (efeitos: readonly Efeito[], pericia: string | null) => (pericia === "percepcao" || pericia === "logica") && efeitos.some((e) => e.magia === RUIDO);
@@ -90,10 +93,10 @@ const naAreaDoRuido = (efeitos: readonly Efeito[], pericia: string | null) => (p
 /** Só quem joga sabe se vale neste teste: vira uma chave no ajuste. */
 export interface Chave { id: string; nome: string; parcela: Parcela }
 export const grupoDoEnlace = (e: Efeito): string => e.id.split(":")[0];
-export function chavesDoTeste(efeitos: readonly Efeito[], tokenId: string, x: { pericia: string | null; rodada: number; nomeDe: (id: string) => string }): Chave[] {
+export function chavesDoTeste(efeitos: readonly Efeito[], tokenId: string, x: { pericia: string | null; rodada: number; nomeDe: (id: string) => string; /** Dentro do Blackout. */ semSinal?: (id: string) => boolean }): Chave[] {
   const meu = valeEm(efeitos, tokenId, ENLACE), chave = (id: string, nome: string, parcela: string, valor: number): Chave => ({ id, nome, parcela: { nome: parcela, valor } });
   // Isolado, ninguém fala com o Assistente nem com os marcadores de fora.
-  const isolado = (id: string) => !!valeEm(efeitos, id, ISOLAR);
+  const isolado = (id: string) => !!valeEm(efeitos, id, ISOLAR) || !!x.semSinal?.(id);
   return [
     ...(naAreaDoRuido(efeitos, x.pericia) ? [chave(RUIDO_NA_CONTA, "Depende de sensor na área do Ruído", "Ruído", -2)] : []),
     ...(valeEm(efeitos, tokenId, "sinaptica_assistente") && !isolado(tokenId) ? [chave("assistente", "É a tarefa do Assistente", "Assistente", 1)] : []),
@@ -104,7 +107,8 @@ export function chavesDoTeste(efeitos: readonly Efeito[], tokenId: string, x: { 
 }
 /** Quem responde a uma ação alheia também pode depender de um sensor. */
 export const chavesDaResposta = (efeitos: readonly Efeito[], tokenId: string, pericia: string): Chave[] =>
-  chavesDoTeste(efeitos, tokenId, { pericia, rodada: 0, nomeDe: () => "" }).filter((c) => c.id === RUIDO_NA_CONTA);
+  [...chavesDoTeste(efeitos, tokenId, { pericia, rodada: 0, nomeDe: () => "" }).filter((c) => c.id === RUIDO_NA_CONTA),
+    ...(valeEm(efeitos, tokenId, VEU) ? [{ id: "veu", nome: "É uma tentativa de coerção", parcela: { nome: "Véu", valor: 2 } }] : [])];
 /** As ligadas, que ainda valem; do Enlace, só uma. */
 export function parcelasDasChaves(chaves: readonly Chave[], ligadas: readonly string[] | undefined): Parcela[] {
   let enlace = false;

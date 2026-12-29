@@ -23,7 +23,7 @@ import { type CenaDeAtaque, type Corpo, type Desfecho, entre, type LinhaDeAtaque
 const M = Math.sqrt(3);
 
 /** Um token na cena, para quem olha. `visto: false` = está no escuro. */
-export interface NoMapa { centro: PontoAxial; /** Do centro ao contorno do desenho, em metros. */ raio: number; visto: boolean }
+export interface NoMapa { centro: PontoAxial; /** Do centro ao contorno do desenho, em metros. */ raio: number; visto: boolean; /** Onde ficam os olhos no retrato, em raios. */ olhos?: readonly [number, number]; maquina?: true }
 export interface Contexto extends DaMesa {
   /** Quem não aparece aqui está oculto ou saiu da cena: não se mostra nem de onde veio. */
   mapa: ReadonlyMap<string, NoMapa>;

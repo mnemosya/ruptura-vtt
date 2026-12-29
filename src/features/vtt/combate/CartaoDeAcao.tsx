@@ -18,12 +18,12 @@ import { JanelaDaDescricao, type Leitura } from "./JanelaDaDescricao";
 import { descricaoDe } from "./descricao";
 import { maoDaMagia } from "./FaixaDaMagia";
 import { IconeDaAcao, IconeDaMagia, IconeDaOpcao } from "./icones";
-import { type Chave, PECONHA, daMagia, RAJADAS, danoDaRajada, ehDeArremesso, ehProjetilFisico, extrasDoAtaque, extrasDoRevestimento, parcelasDasChaves, penalidadeDoGiro, textoDoExtra } from "./noAtaque";
+import { type Chave, PECONHA, daMagia, doLaplace, RAJADAS, danoDaRajada, ehDeArremesso, ehProjetilFisico, extrasDoAtaque, extrasDoRevestimento, parcelasDasChaves, penalidadeDoGiro, textoDoExtra } from "./noAtaque";
 import type { Superficie } from "./quique";
 import { Passo, sinal } from "./FaixaDaTroca";
-import { EMBALO, ENLACE, ESFERAS, cdDe, magiaDoCombate, noNivel, pagaReacao, semTestar, testaTecnomagia } from "./magias";
+import { COMANDO, EMBALO, ENLACE, ESFERAS, MANADA, NUBLAR, cdDe, magiaDoCombate, noNivel, pagaReacao, semTestar, testaTecnomagia } from "./magias";
 import { Segmentos, estaForaDeAcao, nomeDaQueda } from "./Colapso";
-import { type EstadoDoCorpo, ajustesDoGolpe, ajustesDoTeste } from "./estado";
+import { type EstadoDoCorpo, type Maquina, ajustesDoGolpe, ajustesDoTeste } from "./estado";
 import { BotaoDeRolar } from "./mao";
 import type { Character } from "@/lib/character";
 import { useDicaPortal } from "../painel/ui/DicaPortal";
@@ -53,6 +53,7 @@ export interface AcoesDoCartao {
   onAtacar: (p: Omit<PedidoDaTela, "atacanteTokenId">, forca: number) => void;
   /** Só o narrador, nos PN. */
   onPreferir?: (d: DefesaPreferida) => void;
+  /** Só o narrador: quem age é uma máquina, e quem responde pelo sistema dela. */ onMaquina?: (m: Maquina | null) => void;
   /** Postura e turno preparado: fecha o cartão e manda. */ onComando: (c: ComandoCombate) => void;
   /** Gasta PA em algo que a mesa resolve falando. */
   onGastar: (pa: number) => void;
@@ -68,6 +69,8 @@ export interface AcoesDoCartao {
   /** Paga `pa` e usa o efeito: `tirar` encerra, `marcar` conta como usado na rodada. */
   onEfeito: (e: Efeito, pa: number, fim: "tirar" | "marcar" | "feito" | null) => void;
   onRepetir: (e: Efeito) => void;
+  /** Manada: o nome da fonte, se o primeiro PA ainda é para chegar perto dela. */ puxadoPor: (e: Efeito) => string | null; onAtrair: () => void;
+  /** Nublar: quem está na aura, e quem dela está protegido. */ naAura: (e: Efeito) => readonly { id: string; nome: string; protegido: boolean }[]; onProteger: (e: Efeito, id: string) => void;
   /** Carga para detonar, filamento preso: o que quem age pode fazer com o que deixou no mapa. */ noMapa: readonly { chave: string; magia: string; nome: string; sub?: string; pa: number | null; /** Gasta 1 Reação em vez de PA. */ reacao?: boolean; desligada?: boolean; usar: () => void }[];
   /** Tudo o que vale na cena, para as habilidades da arma. */ daCena: readonly Efeito[];
   /** Quem um cone na direção desta pessoa pega, e o desenho dele no palco. */ noCone: (alvoId: string, metros: number) => { ids: string[]; pontos: { x: number; y: number }[] };
@@ -258,6 +261,10 @@ function LinhasDosEfeitos({ bolso, acoes }: { bolso: Bolso; acoes: AcoesDoCartao
       if (c?.vertente === "cognitiva" && c.teste && x.de !== x.em && x !== e) por(`muralha:${x.id}`, `Repetir ${c.teste}`, `Contra ${c.nome}. A Muralha se desfaz`, 0, () => acoes.onMuralha(e, x));
     }
     if (e.magia === "biotica_musculo_elastico" && e.em && (["agarrado", "imobilizado"] as const).some((s) => acoes.estadoDe(e.em!).cond[s])) por("soltar", "Escorregar para fora", "Livra de Agarrado ou Imobilizado", 1, acoes.onSoltar);
+    const fonte = e.magia === MANADA ? acoes.puxadoPor(e) : null;
+    if (fonte) por("atrair", `Aproximar-se de ${fonte}`, "O primeiro PA da rodada vai para isso", 1, acoes.onAtrair);
+    if (e.magia === NUBLAR && e.em === e.de) for (const x of acoes.naAura(e)) por(`aura:${x.id}`, x.protegido ? `Deixar de proteger ${x.nome}` : `Proteger ${x.nome}`, "Nublar", 0, () => acoes.onProteger(e, x.id));
+    if (e.magia === COMANDO) por("cumpriu", "Ordem cumprida", "O Comando termina", 0, () => acoes.onEfeito(e, 0, "tirar"));
     if (m?.repete) por("repetir", `Repetir ${m.repete === "Vigor" ? "Vigor" : m.teste}`, `Contra ${m.nome}`, 0, () => acoes.onRepetir(e));
     return l;
   });
@@ -344,6 +351,7 @@ export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: 
           </div>
         </>
       )}
+      {acoes.onMaquina && <MarcaDeMaquina m={p.estado.maquina ?? null} onMudar={acoes.onMaquina} />}
       {(p.estado.cond.sangrando || p.estado.cond.queimando || !!arsenal?.noChao.length) && <div className="ls" style={{ marginBottom: 0 }}>
         {arsenal?.noChao.map((a) => <Linha key={a.id} icone={<IconeDaOpcao o={{ icone: { arma: a.nome } }} tam={18} traco={1.7} />} nome={`Pegar ${a.nome}`} sub="No chão" {...conta(bolso, 1)} tipo="ja" onClick={() => acoes.onPegar(a.id)} />)}
         <Socorro alvoId={p.id} bolso={bolso} acoes={acoes} /></div>}
@@ -389,6 +397,21 @@ export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: 
   );
 }
 
+const CD_INICIAL = 10;
+/** Quem responde pelo sistema: a Tecnomagia de quem opera a máquina ou a CD dela. */
+function MarcaDeMaquina({ m, onMudar }: { m: Maquina | null; onMudar: (m: Maquina | null) => void }) {
+  const ciclo = m?.ciclo ? { ciclo: true as const } : {}, op = [["Não", !m, null], ["Operada", !!m && m.cd === null, { cd: null, ...ciclo }], ["Autônoma", !!m && m.cd !== null, { cd: m?.cd ?? CD_INICIAL, ...ciclo }]] as const;
+  return (
+    <>
+      <span className="mh sgh">Máquina</span>
+      <div className="seg" role="group" aria-label="Máquina">
+        {op.map(([nome, on, novo]) => <button key={nome} type="button" className="u" aria-pressed={on} onClick={() => onMudar(novo)} data-testid={`combate-maquina-${nome.toLowerCase().replace(/[ãô]/g, "o")}`}>{nome}</button>)}
+      </div>
+      {m && m.cd !== null && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><span className="mh sgh">CD do sistema</span><Passo valor={m.cd} rotulo="CD do sistema" onMudar={(d) => onMudar({ ...m, cd: Math.max(1, Math.min(40, m.cd! + d)) })} /></div>}
+    </>
+  );
+}
+
 const NOME_DA_PREFERIDA: Record<DefesaPreferida, string> = { esquivar: "Esquivar", bloquear: "Bloquear", aparar: "Aparar", escolho: "Eu escolho" };
 
 /** O nível escolhido na faixa de mira, para o topo do cartão. */
@@ -402,8 +425,8 @@ function MagiaEscolhida(p: { o: Opcao; alvoId: string; quemId: string; mesmoLado
 }
 
 /** O que muda na magia, contra o quê e o botão. */
-export function CorpoDaMagia({ o, x, naMira, alvoId, quemId, mesmoLado, armas, impedido, semReacao, bolso, acoes, onMudar, onConjurar }: {
-  o: Opcao; x: Preparo; /** Nível, forma e centro já foram escolhidos na faixa. */ naMira: boolean; /** Em quem vai; sem isto, vai para o mapa. */ alvoId?: string; quemId: string; mesmoLado: boolean; armas?: readonly Objeto[];
+export function CorpoDaMagia({ o, x, naMira, alvoId, quemId, mesmoLado, armas, impedido, semReacao, bolso, acoes, fontes, onMudar, onConjurar }: {
+  /** Manada: de quem os alvos fogem ou se aproximam. */ fontes?: readonly { id: string; nome: string }[]; o: Opcao; x: Preparo; /** Nível, forma e centro já foram escolhidos na faixa. */ naMira: boolean; /** Em quem vai; sem isto, vai para o mapa. */ alvoId?: string; quemId: string; mesmoLado: boolean; armas?: readonly Objeto[];
   /** Por que o lugar não serve mais com estas escolhas. */ impedido?: string | null; semReacao?: boolean; bolso: Bolso; acoes: AcoesDoCartao; onMudar: (x: Preparo) => void; onConjurar: (x: Preparo, forca: number) => void;
 }) {
   const m = o.magia!, testa = !semTestar(m, mesmoLado), rola = dadosDoUso(m).length > 0, periciaDoUso = m.slug === PUXAR ? "vigor" : "precisao";
@@ -418,14 +441,14 @@ export function CorpoDaMagia({ o, x, naMira, alvoId, quemId, mesmoLado, armas, i
   const dele = (nome: string, valor?: number) => <span>{nome} <b>{sinal(valor ?? 0)}</b></span>;
   return (
     <>
-      <div className="mgx"><EscolhasDaMagia m={m} x={x} naMira={naMira} armas={armas} notados={notados} focos={focos} max={max} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={onMudar} />{doUso && <div className="ajm"><span>Modificador</span><Passo tam={14} valor={x.ajuste ? sinal(x.ajuste) : "0"} rotulo="modificador" onMudar={(d) => onMudar({ ...x, ajuste: Math.max(-20, Math.min(20, (x.ajuste ?? 0) + d)) })} /></div>}{impedido && <p className="ntc imp">{impedido}</p>}</div>
+      <div className="mgx"><EscolhasDaMagia m={m} x={x} naMira={naMira} armas={armas} notados={notados} focos={focos} fontes={fontes} max={max} carga={acoes.carga} ficha={acoes.ficha} livre={bolso.livre} onMudar={onMudar} />{doUso && <div className="ajm"><span>Modificador</span><Passo tam={14} valor={x.ajuste ? sinal(x.ajuste) : "0"} rotulo="modificador" onMudar={(d) => onMudar({ ...x, ajuste: Math.max(-20, Math.min(20, (x.ajuste ?? 0) + d)) })} /></div>}{impedido && <p className="ntc imp">{impedido}</p>}</div>
       <div className="pf">
         {esferas ? !x.noObjeto && <span className="fm"><span><b>1d10</b></span><span>Cinética <b>{sinal(m.naVertente)}</b></span><span>Precisão <b>{sinal(precisao)}</b></span></span>
           : tec ? <span className="fm"><span><b>1d10</b></span>{dele("Mente", acoes.arsenal?.atributos.find((a) => a.id === "mente")?.valor)}{dele("Tecnomagia", acoes.arsenal?.pericias.find((p) => p.id === "tecnomagia")?.valor)}</span>
           : doUso ? <Conta parcelas={doUso} /> : testa ? <span className="fm"><span>{m.teste} contra CD <b>{cdDe(m, m.naVertente)}</b></span></span> : null}
         <span className="pfb">
           <BotaoDeRolar className="u prim" disabled={acoes.ocupada || custo.falta || !!impedido} mao={esferas && !x.noObjeto ? { tokenId: quemId, dados: [{ lados: 10, cor: "#00d4ff" }, ...maoDosSurtos(acoes.ficha, surtos)] } : dadoDoPainel} data-testid="combate-conjurar"
-            onRolar={(f) => onConjurar({ ...x, surtos, ...(armas?.length ? { arma: x.arma ?? armas[0].id } : {}), ...(notados?.length ? { quem: x.quem ?? notados[0].id } : {}) }, f)}>{m.arsenal ?? "Conjurar"}<Custo {...custo} falta={custo.falta || semReacao} reacao={reacao} mana={linha.mana + (m.quantidade?.de === "mana" ? x.quantidade : 0)} /></BotaoDeRolar>
+            onRolar={(f) => onConjurar({ ...x, surtos, ...(armas?.length ? { arma: x.arma ?? armas[0].id } : {}), ...((notados ?? fontes)?.length ? { quem: x.quem && (notados ?? fontes)!.some((q) => q.id === x.quem) ? x.quem : (notados ?? fontes)![0].id } : {}) }, f)}>{m.arsenal ?? "Conjurar"}<Custo {...custo} falta={custo.falta || semReacao} reacao={reacao} mana={linha.mana + (m.quantidade?.de === "mana" ? x.quantidade : 0)} /></BotaoDeRolar>
         </span>
       </div>
     </>
@@ -509,7 +532,7 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
   const parcelas = golpe ? [
     ...(orbe ? [{ nome: "Cinética", valor: orbe.vertente }] : elemental ? [{ nome: "Energética", valor: elemental.vertente }] : atributo ? [{ nome: atributo.nome, valor: atributo.valor }] : []), ...(pericia ? [{ nome: pericia.nome, valor: pericia.valor }] : []),
     ...(segunda ? [{ nome: "Secundário", valor: golpe.corpoACorpo ? -1 : -2 }] : []),
-    ...daMagia(acoes.efeitos, quem.id, pericia?.id ?? null), ...parcelasDasChaves(chaves, aj.chaves), ...(hab?.ajustes ?? []),
+    ...daMagia(acoes.efeitos, quem.id, pericia?.id ?? null), ...doLaplace(acoes.efeitos, quem.id), ...parcelasDasChaves(chaves, aj.chaves), ...(hab?.ajustes ?? []),
     ...(superficie && desvio?.por === "cama" ? [{ nome: "Cama Elástica", valor: -1 }] : []), ...(giro ? [{ nome: "Barreira Giratória", valor: penalidadeDoGiro(golpe.subtipo) }] : []),
     ...ajustesDoAtaque({ corpoACorpo: golpe.corpoACorpo, correu: quem.correu, distancia: Math.min(0, ...Object.keys(alvos).map((id) => golpe.distancia(metrosDe(id)))), rajada: efeito?.penalidade ?? 0, corpo: corpo!.ajustes, ajuste: aj.mod }),
   ] : [];

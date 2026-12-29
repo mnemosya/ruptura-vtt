@@ -7,18 +7,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  aplicarConjuracaoAction, cancelarConjuracaoAction, conjurarAction, continuarConjuracaoAction, desequilibrarAction, desfazerConjuracaoAction, encerrarConjuracaoAction, escolherTesteAction, febreAction, frearAction, liberarConjuracaoAction, soltarEmpurraoAction,
-  detonarAction, escondidosAction, mudarEscondidoAction, parasitaAction, reacoesMagicasAction, responderConjuracaoAction, sairDaMagiaAction, sobressaltoNaMagiaAction, soltarAction, testarContraEfeitoAction, testesDaConjuracaoAction, type Escondido, type PedidoDeConjuracao, type TesteDisponivel,
+  aplicarConjuracaoAction, cancelarConjuracaoAction, cobrarAction, conjurarAction, continuarConjuracaoAction, desequilibrarAction, desfazerConjuracaoAction, encerrarConjuracaoAction, escolherTesteAction, febreAction, frearAction, liberarConjuracaoAction, soltarEmpurraoAction,
+  detonarAction, escondidosAction, mudarEscondidoAction, parasitaAction, reacoesMagicasAction, responderConjuracaoAction, sairDaMagiaAction, sobressaltoNaMagiaAction, soltarAction, terminarRedlineAction, testarContraEfeitoAction, testesDaConjuracaoAction, type Escondido, type PedidoDeConjuracao, type TesteDisponivel,
 } from "../acoes/conjuracaoActions";
 import type { PontoAxial } from "../dominio/escalaMapa";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { type Guardada, segueGuardada } from "./guardadas";
-import { type ConjuracaoLida, type Testada, buscaNoMapa, chaveDaFaixa, chaveDaVez, chaveDoResultado, dadosDepois, esperaOsOutros, faseDe, lerConjuracao, lerConjuracoes, oQueContar, pedeOVeredito, podeDesequilibrar, trocaEspera, trocou } from "./conjuracao";
+import { type ConjuracaoLida, type Testada, buscaNoMapa, chaveDaFaixa, chaveDaVez, chaveDoResultado, dadosDepois, esperaOsOutros, faseDe, lerConjuracao, lerConjuracoes, oQueContar, pedeOVeredito, podeDesequilibrar, quemEscolhe, trocaEspera, trocou } from "./conjuracao";
 import { condicaoAction } from "../acoes/corpoActions";
 import { ARPAO, ARPAO_NO_PONTO, CAMPO_CONGELADO, ESCONDIDA, MAR_DE_FOGO, METROS_DO_FILAMENTO, MINA, VERTENTE_DO_ARSENAL, dadosDoUso, ehInstalado } from "./arsenalNoMapa";
 import { metrosEntre } from "./area";
 import { type Dispositivo, type Efeito, type Lugar, dentroDoLugar, efeitoNovo, lugarAgora, metrosDentro, prazoDe } from "./efeitos";
-import { PARASITA, TROCA, dadosDaConjuracao, dadosDoGolpe, magiaDoCombate, testaTecnomagia } from "./magias";
+import { acabaram, cobraDeQuemIgnorou } from "./mente";
+import { PARASITA, REDLINE, TROCA, dadosDaConjuracao, dadosDoGolpe, magiaDoCombate, testaTecnomagia } from "./magias";
 import { type EstadoTrilha, encerrouTurno, reacoesRestantes } from "./modelo";
 import { pontosDos } from "./surtos";
 import type { Lutador } from "./troca";
@@ -120,7 +121,7 @@ export function useConjuracao(p: {
   const sozinho = useCallback((c: ConjuracaoLida) => narrador && !!c.para?.pn && faseDe(c) === "resposta" && defesaAutomatica && !(c.teste === "Esquivar" && participantes.find((x) => x.id === c.para!.tokenId)?.defesaPreferida === "escolho"), [narrador, defesaAutomatica, participantes]);
   const { atual, comoEsta, fechadas } = useMemo(() => {
     const abertas = todas.filter((c) => { const f = faseDe(c); return f !== "fim" && f !== "cancelada" && f !== "encerrada" && Math.abs(c.rodada - trilha.rodada) <= 1 && (!sozinha(c) || (prontas.current.ate.get(`${chaveDaVez(c)}:sozinha`) ?? c.mudou + RESULTADO_MS) > Math.max(agora, Date.now() - 500)); });
-    const pede = (c: ConjuracaoLida) => { const f = faseDe(c); return f === "teste" || pedeOVeredito(c) ? narrador : f === "freio" ? c.segura!.por.some((id) => meu({ tokenId: id, characterId: null, nome: "", pn: false })) : f === "resposta" ? !!c.para && meu(c.para) : f === "saida" ? !!c.para && (meu(c.para) || meu(c.sobressalto!.por)) : (f === "dano" || f === "destino" || f === "item") && meu(c.de) && !esperaOsOutros(c, todas); };
+    const pede = (c: ConjuracaoLida) => { const f = faseDe(c); return f === "teste" || pedeOVeredito(c) ? narrador : f === "freio" ? c.segura!.por.some((id) => meu({ tokenId: id, characterId: null, nome: "", pn: false })) : f === "resposta" ? !!c.para && meu(c.para) : f === "saida" ? !!c.para && (meu(c.para) || meu(c.sobressalto!.por)) : (f === "dano" || f === "destino" || f === "item") && meu(f === "item" ? quemEscolhe(c) : c.de) && !esperaOsOutros(c, todas); };
     const como = (c: ConjuracaoLida): Guardada => ({ fase: faseDe(c), pede: pede(c) && !sozinho(c) }), guardada = (c: ConjuracaoLida) => segueGuardada(guardadas.get(chaveDaFaixa(c)), como(c));
     const soltas = abertas.filter((c) => !guardada(c)), minhas = soltas.filter(pede), fora = abertas.filter((c) => guardada(c) && !soltas.some((x) => chaveDaFaixa(x) === chaveDaFaixa(c)));
     const aberta = (naFrente && (minhas.find((c) => chaveDaFaixa(c) === naFrente) ?? soltas.find((c) => chaveDaFaixa(c) === naFrente))) || (minhas[minhas.length - 1] ?? soltas[0]);
@@ -323,6 +324,45 @@ export function useConjuracao(p: {
       })().catch(() => { febres.current.delete(chave); });
     }
   }, [narrador, sceneId, trilha, campaignId, lancar]);
+
+  // A Manada e o Assombrar cobram depois de postos, e Nublar e Marionete podem acabar sozinhos.
+  const cobradas = useRef(new Set<string>());
+  useEffect(() => {
+    if (!narrador || !sceneId) return;
+    for (const e of trilha.efeitos) {
+      const ignorou = cobraDeQuemIgnorou(e, trilha.participantes.find((x) => x.id === e.em) ?? null, trilha.rodada), dado = ignorou ? "1d6" : e.deve?.dado, chave = `${e.id}:${ignorou ? trilha.rodada : e.deve?.rodada}`;
+      if (!dado || cobradas.current.has(chave)) continue;
+      cobradas.current.add(chave);
+      void (async () => {
+        const dados = await lancar(dadosDoGolpe(dado).map((lados) => ({ lados })), COR.dano, 0.35), r = await cobrarAction({ campaignId, sceneId, efeitoId: e.id, dados });
+        if (r.ok) receber([r.dados ?? null]);
+      })().catch(() => { cobradas.current.delete(chave); });
+    }
+    for (const e of acabaram(trilha, (id) => ref.current.lugarDe(id)?.centro ?? null)) {
+      if (cobradas.current.has(e.id)) continue;
+      cobradas.current.add(e.id);
+      ref.current.onAviso(`${magiaDoCombate(e.magia)!.nome} termina`);
+      ref.current.tirarEfeito(e.id);
+    }
+  }, [narrador, sceneId, trilha, p.tokenPorId, campaignId, lancar, receber]);
+
+  // O Redline acaba e cobra da máquina.
+  const redlines = useRef(new Set<string>());
+  useEffect(() => {
+    if (!narrador || !sceneId) return;
+    const valem = new Set(trilha.efeitos.flatMap((e) => (e.magia === REDLINE ? [e.id] : [])));
+    for (const id of valem) redlines.current.add(id);
+    for (const c of todas) {
+      if (c.magia !== REDLINE || c.tipo !== "conjurar" || !c.fim || c.desfeita || valem.has(c.id) || cobradas.current.has(c.id) || todas.some((x) => x.origem === c.id && x.tipo === "sofrer")) continue;
+      // O registro pode chegar antes do efeito.
+      if (!redlines.current.has(c.id) && Date.now() - c.mudou < 20000) continue;
+      cobradas.current.add(c.id);
+      void (async () => {
+        const [dado] = await lancar([{ lados: 6 }], COR.dano, 0.35), r = await terminarRedlineAction({ campaignId, sceneId, id: c.id, dado });
+        if (r.ok) receber([r.dados ?? null]);
+      })().catch(() => { cobradas.current.delete(c.id); });
+    }
+  }, [narrador, sceneId, trilha.efeitos, todas, campaignId, lancar, receber]);
 
   // A Estase acaba e o alvo volta ao chão.
   const suspensos = useRef<string[] | null>(null);

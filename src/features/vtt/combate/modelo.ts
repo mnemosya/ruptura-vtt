@@ -15,9 +15,12 @@
 import { FANTASMA, FIO, IMPULSO, SINTONIA } from "./arsenalNoMapa";
 import { recuperaFantasma } from "./familias";
 import { type Efeito, type MudancaDeEfeito, efeitoNovo, por, semEfeito, vencer } from "./efeitos";
-import { ULTIMO_CICLO } from "./magias";
-import { ESTADO_LIMPO, deslocamento, espelhar, marcaNova, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
+import { GAIOLA, MANADA, MARIONETE, REDLINE, ULTIMO_CICLO } from "./magias";
+import { ESTADO_LIMPO, deslocamento, espelhar, marcaNova, nomeSemSentidos, type Maquina, type Espelho, type EstadoDoCorpo, type Marca, type MudancaDeEstado, type Pedido, type Postura, type Queda, type ResultadoDoFim } from "./estado";
 import { type ItemSolto, desvencer, reabrirPrazos, vencerPrazos } from "./prazos";
+
+/** O alvo pode tentar de novo, com vantagem ou por causa disto, se sofreu dano. */
+export const COM_DOR: readonly string[] = [GAIOLA, MANADA, MARIONETE];
 
 export type Lado = "pj" | "pn";
 export type Janela = "rapidos" | "lentos";
@@ -108,11 +111,14 @@ export type ComandoCombate =
   | { t: "reacoes"; id: string; gastas: number }
   /** `inteiro`: não entra na ação sem custo do Último Ciclo. */
   | { t: "acao"; id: string; pa: number; inteiro?: true }
-  | { t: "mover"; id: string; metros: number; forma?: FormaDeMover }
+  /** `impulso`: contrariou a Manada, que cobra 1 PA a mais. */
+  | { t: "mover"; id: string; metros: number; forma?: FormaDeMover; impulso?: string }
   | { t: "encerrar"; id: string }
   | { t: "lentos" } | { t: "rapidos" } | { t: "rodada" } | { t: "tregua" } | { t: "retomar" }
   | { t: "chave"; qual: "defesa" | "liberacao"; ligada: boolean }
   | { t: "preferida"; id: string; defesa: DefesaPreferida }
+  /** Só o narrador: esta pessoa é uma máquina. */
+  | { t: "maquina"; id: string; maquina: Maquina | null }
   /** Só o servidor manda estes dois, junto do ataque a que pertencem. */
   | { t: "reagir"; id: string; vezes?: number }
   | { t: "devolverAcao"; id: string; pa: number; fecha: boolean; /** O deslocamento de antes, se a ação era um. */ mov?: Deslocamento | null }
@@ -139,6 +145,13 @@ export type ComandoCombate =
   | { t: "queda"; id: string; queda: Queda | null }
   /** Só o servidor: `por` causou dano em `id`, e talvez já uma condição. `nova`: ela não existia antes. `volta`: ela acaba no fim do próximo turno e volta a este nível. */
   | { t: "ferir"; id: string; por: string; condicao?: string; nova?: boolean; volta?: number }
+  /** Só o servidor: sofreu dano, e uma magia que o prende pode ser testada de novo com vantagem. */
+  | { t: "doeu"; id: string }
+  /** Só o servidor: sem Reações até abrir um turno. `por`: a magia que causou. `desde`: antes desta rodada, abrir turno não devolve. */
+  | { t: "semReacao"; id: string; por: string; desde: number }
+  | { t: "comReacao"; id: string; por: string }
+  /** Manada: 1 PA, e a mesa do narrador leva a pessoa para perto da fonte. */
+  | { t: "atrair"; id: string }
   /** Só o servidor: o item saiu da mão. */
   | { t: "soltar"; id: string; item: ItemSolto }
   /** Revenant: 1 Reação e as armas no chão voltam à mão, sem passar por ninguém. */
@@ -155,7 +168,7 @@ export type ComandoCombate =
 /** Comandos que mexem no relógio da mesa ou nos PN — só do narrador. */
 export function ehDoNarrador(c: ComandoCombate): boolean {
   return c.t === "lentos" || c.t === "rapidos" || c.t === "rodada" || c.t === "tregua" || c.t === "retomar"
-    || c.t === "chave" || c.t === "preferida" || c.t === "abrirFim" || c.t === "fecharFim";
+    || c.t === "chave" || c.t === "preferida" || c.t === "maquina" || c.t === "abrirFim" || c.t === "fecharFim";
 }
 export const ehDeEfeito = (c: ComandoCombate): c is Extract<ComandoCombate, { t: "porEfeito" | "mudarEfeito" | "tirarEfeito" }> =>
   c.t === "porEfeito" || c.t === "mudarEfeito" || c.t === "tirarEfeito";
@@ -186,19 +199,24 @@ export function saldoDePa(e: EstadoTrilha, p: Participante): number {
 
 /** Último Ciclo: uma ação de até 2 PA que não gasta nenhum. */
 export const PA_DO_ULTIMO_CICLO = 2;
-export const acaoSemCusto = (e: EstadoTrilha, id: string): Efeito | null => e.efeitos.find((x) => x.em === id && x.magia === ULTIMO_CICLO && !x.feito) ?? null;
+const pagaAte = (x: Efeito): number => (x.feito ? 0 : x.livre ?? (x.magia === ULTIMO_CICLO ? PA_DO_ULTIMO_CICLO : 0));
+/** Último Ciclo, a Antecipação de Laplace ou o Substituir da Usurpação: a próxima ação não gasta PA. */
+export const acaoSemCusto = (e: EstadoTrilha, id: string): Efeito | null => e.efeitos.find((x) => x.em === id && pagaAte(x) > 0) ?? null;
+/** De quantos PA pode ser essa ação. */
+export const paSemCusto = (e: EstadoTrilha, id: string): number => { const x = acaoSemCusto(e, id); return x ? pagaAte(x) : 0; };
 /** O que dá para gastar na próxima ação. */
-export const paDaProximaAcao = (e: EstadoTrilha, p: Participante): number => Math.max(saldoDePa(e, p), acaoSemCusto(e, p.id) ? PA_DO_ULTIMO_CICLO : 0);
+export const paDaProximaAcao = (e: EstadoTrilha, p: Participante): number => Math.max(saldoDePa(e, p), paSemCusto(e, p.id));
 /** `null`: a ação custa o de sempre. */
 function semCusto(e: EstadoTrilha, id: string, pa: number): EstadoTrilha | null {
-  const x = pa > 0 && pa <= PA_DO_ULTIMO_CICLO ? acaoSemCusto(e, id) : null;
-  return x && { ...e, efeitos: e.efeitos.map((q) => (q === x ? { ...x, feito: true } : q)) };
+  const x = pa > 0 && pa <= paSemCusto(e, id) ? acaoSemCusto(e, id) : null;
+  // A máquina do Último Ciclo ainda para; as outras ações acabam aqui.
+  return x && { ...e, efeitos: x.livre ? e.efeitos.filter((q) => q !== x) : e.efeitos.map((q) => (q === x ? { ...x, feito: true } : q)) };
 }
 
-/** A ação saiu de graça: o Último Ciclo como estava antes, para voltar se ela for cancelada. */
+/** A ação saiu de graça: o que a pagou, como estava antes, para voltar se ela for cancelada. */
 export function cicloUsado(antes: EstadoTrilha, depois: EstadoTrilha, id: string): Efeito | null {
   const x = acaoSemCusto(antes, id);
-  return x && depois.efeitos.some((q) => q.id === x.id && q.feito) ? x : null;
+  return x && !depois.efeitos.some((q) => q.id === x.id && !q.feito) ? x : null;
 }
 
 export const encerrouTurno = (p: Participante): boolean => !p.aberto && p.encerrou;
@@ -213,7 +231,7 @@ export function segmentosDaPlaca(e: EstadoTrilha, p: Participante): ("gasto" | "
 }
 
 export function reacoesRestantes(p: Participante): number {
-  return Math.max(0, p.reacoesTotal - p.reacoesGastas);
+  return p.estado.semReacao?.length ? 0 : Math.max(0, p.reacoesTotal - p.reacoesGastas);
 }
 
 /** Toda defesa feita sem gastar Reação (cap. 21, Defesa sem Reação). Não acumula. */
@@ -321,6 +339,7 @@ function abrir(e: EstadoTrilha, id: string): EstadoTrilha {
   // O que durava até o próximo turno desta pessoa acaba aqui.
   const abre = e.participantes.some((p) => p.id === id && !p.aberto), novo = abre && e.efeitos.some((x) => x.ateAbrir === id || (x.magia === SINTONIA && x.de === id) || (x.magia === FANTASMA && x.em === id));
   if (abre && e.participantes.some((p) => p.id === id && p.estado.marcas.some((m) => m.noInicio))) e = noEstado(e, id, (x) => ({ marcas: x.marcas.filter((m) => !m.noInicio) }));
+  if (abre && e.participantes.some((p) => p.id === id && p.estado.semReacao?.some((m) => m.desde <= e.rodada))) e = noEstado(e, id, (x) => comReacoes(x, (m) => m.desde > e.rodada));
   return {
     // A Sintonia pede um ataque por turno: a conta recomeça.
     ...e, agindoId: id, ...(novo ? { efeitos: recuperaFantasma(e.efeitos, id).filter((x) => x.ateAbrir !== id).map((x) => (x.magia === SINTONIA && x.de === id && x.feito ? { ...x, feito: false } : x)) } : {}),
@@ -355,25 +374,40 @@ function fecharTodos(e: EstadoTrilha, guarda = false): EstadoTrilha {
 const semReabrir = (e: EstadoTrilha): EstadoTrilha =>
   ({ ...e, participantes: e.participantes.map((p) => (p.reabre ? { ...p, reabre: false, mov: null, correu: false } : p)) });
 
+const comReacoes = (e: EstadoDoCorpo, fica: (m: { por: string; desde: number; ate: number }) => boolean): Pick<EstadoDoCorpo, "semReacao"> => { const l = e.semReacao?.filter(fica); return { semReacao: l?.length ? l : undefined }; };
 /** O que passa de uma rodada para a outra. */
 const virarEstado = (e: EstadoDoCorpo, rodada: number): EstadoDoCorpo =>
-  ({ ...e, preparado: null, limite: null, leve: null, secundario: false, vencidas: [], marcas: e.marcas.filter((m) => m.ate >= rodada) });
+  ({ ...e, ...(e.semReacao ? comReacoes(e, (m) => m.ate >= rodada) : {}), preparado: null, limite: null, leve: null, secundario: false, vencidas: [], marcas: e.marcas.filter((m) => m.ate >= rodada) });
 const noEstado = (e: EstadoTrilha, id: string, mudar: (x: EstadoDoCorpo) => Partial<EstadoDoCorpo>): EstadoTrilha =>
   trocar(e, id, (p) => ({ ...p, estado: { ...p.estado, ...mudar(p.estado) } }));
 /** O desfazer do turno devolve o que a pessoa pegou nele e não devolve à mão o que arrancaram dela depois. */
 const juntarSoltos = (agora: EstadoDoCorpo, antes: EstadoDoCorpo): Pick<EstadoDoCorpo, "caidas" | "soltos"> =>
   ({ caidas: [...new Set([...antes.caidas, ...agora.soltos.map((s) => s.id)])], soltos: [...agora.soltos, ...antes.soltos.filter((s) => !agora.soltos.some((q) => q.id === s.id))] });
+/** Sofreu dano: o próximo teste contra a magia que o prende tem o motivo. */
+const comDor = (e: EstadoTrilha, id: string): EstadoTrilha =>
+  (e.efeitos.some((x) => x.em === id && COM_DOR.includes(x.magia) && !x.ferido) ? { ...e, efeitos: e.efeitos.map((x) => (x.em === id && COM_DOR.includes(x.magia) ? { ...x, ferido: true as const } : x)) } : e);
 const gastarPa = (e: EstadoTrilha, id: string, pa: number): EstadoTrilha =>
   (e.modo === "tregua" || !pa ? e : semCusto(e, id, pa) ?? abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + pa, x.paTotal) })), id));
 
+/** Quantos PA a mais o Redline dá nesta rodada. */
+export const doRedline = (e: EstadoTrilha, id: string): number => e.efeitos.filter((x) => x.magia === REDLINE && x.em === id && x.feito).length;
+/** O PA a mais entra e sai junto com a magia. */
+function acertarRedline(antes: EstadoTrilha, depois: EstadoTrilha): EstadoTrilha {
+  if (antes.efeitos === depois.efeitos || ![...antes.efeitos, ...depois.efeitos].some((x) => x.magia === REDLINE)) return depois;
+  return { ...depois, participantes: depois.participantes.map((p) => { const d = doRedline(depois, p.id) - doRedline(antes, p.id), total = Math.max(0, p.paTotal + d); return d ? { ...p, paTotal: total, paGasto: Math.min(p.paGasto, total) } : p; }) };
+}
+/** Ainda não agiu nesta rodada: o que vale no começo do turno ainda vale. */
+export const naoAgiu = (p: Participante): boolean => !p.aberto && !p.encerrou && p.paGasto === 0 && p.agiuEm.length === 0;
+
 /** Aplica um comando. Comando sem efeito devolve o MESMO objeto. */
-export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
+export const aplicarComando = (e: EstadoTrilha, c: ComandoCombate): EstadoTrilha => acertarRedline(e, mudar(e, c));
+function mudar(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha {
   if (c.t === "lentos") return e.janela === "lentos" ? e : { ...semReabrir(fecharTodos(e, true)), janela: "lentos", agindoId: null, efeitos: vencer(e.efeitos, e.rodada, "rapidos") };
   if (c.t === "rapidos") return e.janela === "rapidos" ? e : { ...e, janela: "rapidos" };
   if (c.t === "rodada") {
     return {
       ...e, modo: e.modo === "emboscada" ? "combate" : e.modo, ladoSurpresa: null,
-      rodada: e.rodada + 1, janela: "rapidos", agindoId: null, efeitos: vencer(e.efeitos, e.rodada, "lentos"), fim: null,
+      rodada: e.rodada + 1, janela: "rapidos", agindoId: null, efeitos: vencer(e.efeitos, e.rodada, "lentos").map((x) => (x.magia === REDLINE && !x.feito ? { ...x, feito: true } : x)), fim: null,
       participantes: e.participantes.map((p) => ({ ...p, ...LIMPO_NA_RODADA, agiuEm: [], estado: virarEstado(vencerPrazos(p.aberto ? vencerPrazos(p.estado, e.rodada, false) : p.estado, e.rodada, true), e.rodada + 1) })),
     };
   }
@@ -408,6 +442,10 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     const agindo = c.participante.aberto ? id : e.agindoId === id ? null : e.agindoId;
     return { ...n, agindoId: agindo ?? n.participantes.filter((x) => x.aberto).pop()?.id ?? null };
   }
+  if (c.t === "maquina") return JSON.stringify(p.estado.maquina ?? null) === JSON.stringify(c.maquina) ? e : trocar(e, id, (x) => {
+    const { maquina: _m, ...resto } = x.estado, estado: EstadoDoCorpo = c.maquina ? { ...resto, maquina: c.maquina } : resto;
+    return { ...x, estado, incapaz: x.incapaz ? { motivo: nomeSemSentidos(estado) } : null };
+  });
   if (c.t === "preferida") return p.defesaPreferida === c.defesa ? e : trocar(e, id, (x) => ({ ...x, defesaPreferida: c.defesa }));
   if (c.t === "reacoes") return trocar(e, id, (x) => ({ ...x, reacoesGastas: limitar(c.gastas, x.reacoesTotal) }));
   if (c.t === "postura") return p.estado.postura === c.qual ? e : gastarPa(noEstado(e, id, () => ({ postura: c.qual })), id, 1);
@@ -427,7 +465,10 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
     return { ...noEstado(e, id, (y) => ({ marcas: [...y.marcas, marca] })), efeitos: e.efeitos.map((q) => (q === x ? { ...q, feito: true, usadoEm: e.rodada } : q)) };
   }
   if (c.t === "soltar") return noEstado(e, id, (x) => ({ caidas: [...x.caidas.filter((s) => s !== c.item.id), c.item.id], soltos: [...x.soltos.filter((s) => s.id !== c.item.id), c.item] }));
-  if (c.t === "ferir") return noEstado(e, id, (x) => {
+  if (c.t === "doeu") return comDor(e, id);
+  if (c.t === "semReacao") return noEstado(e, id, (x) => ({ semReacao: [...(x.semReacao ?? []).filter((m) => m.por !== c.por), { por: c.por, desde: c.desde, ate: Math.max(c.desde, e.rodada + 1) }] }));
+  if (c.t === "comReacao") return p.estado.semReacao?.some((m) => m.por === c.por) ? noEstado(e, id, (x) => comReacoes(x, (m) => m.por !== c.por)) : e;
+  if (c.t === "ferir") return noEstado(comDor(e, id), id, (x) => {
     const slug = c.condicao, ferido = { por: c.por, rodada: e.rodada };
     if (!slug) return { ferido };
     return {
@@ -444,7 +485,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
   }
   if (c.t === "espelhar") {
     const { estado, acordou, caiu } = espelhar(p.estado, c.espelho, p.lado === "pj", e.rodada, !!e.fim);
-    const incapaz = estado.queda || estado.cond.inconsciente ? { motivo: "Inconsciente" } : null;
+    const incapaz = estado.queda || estado.cond.inconsciente ? { motivo: nomeSemSentidos(estado) } : null;
     let n = trocar(e, id, (x) => ({ ...x, estado, incapaz }));
     if (caiu && p.aberto) n = fechar(n, id);
     // Quem caiu solta quem segurava; quem acorda só tem 1 PA até a rodada virar.
@@ -475,6 +516,7 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
       fragmentouEm: x.fragmentouEm ?? "lentos", estado: { ...x.estado, preparado: null, limite: x.paGasto } }));
     return abrir(n, id);
   }
+  if (c.t === "atrair") return e.efeitos.some((x) => x.magia === MANADA && x.em === id && x.escolha === 1) && p.estado.puxado !== e.rodada ? gastarPa(noEstado(e, id, () => ({ puxado: e.rodada })), id, 1) : e;
   if (c.t === "encerrar") return fechar(e, id, true);
   if (c.t === "pa") {
     const gasto = limitar(c.gasto, p.paTotal);
@@ -484,7 +526,13 @@ export function aplicarComando(e: EstadoTrilha, c: ComandoCombate): EstadoTrilha
   const deGraca = c.t === "acao" && !c.inteiro ? semCusto(e, id, c.pa) : null;
   if (deGraca) return deGraca;
   if (c.t === "acao") return abrir(trocar(e, id, (x) => ({ ...x, paGasto: limitar(x.paGasto + c.pa, x.paTotal) })), id);
-  const d = deslocar(p, c.metros, c.forma), andou = semCusto(e, id, d.pa);
+  const d = deslocar(p, c.metros, c.forma), contra = c.impulso ? e.efeitos.find((x) => x.id === c.impulso && x.em === id && x.magia === MANADA) : undefined;
+  if (contra) {
+    // O deslocamento custa 1 PA a mais; o dano, uma vez por rodada, quem rola é a mesa do narrador.
+    d.pa += 1;
+    if (contra.usadoEm !== e.rodada) e = { ...e, efeitos: e.efeitos.map((x) => (x === contra ? { ...x, usadoEm: e.rodada, deve: { rodada: e.rodada, dado: "1d4" } } : x)) };
+  }
+  const andou = semCusto(e, id, d.pa);
   if (andou) { e = andou; d.pa = 0; }
   return (andou ? (x: EstadoTrilha) => x : (x: EstadoTrilha) => abrir(x, id))(trocar(e, id, (x) => ({
     ...x, paGasto: limitar(x.paGasto + d.pa, x.paTotal), mov: d.mov, correu: x.correu || d.correu, andou: x.andou + Math.max(0, Math.round(c.metros)),

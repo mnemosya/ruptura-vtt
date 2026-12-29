@@ -11,7 +11,7 @@ import {
   PackagePlus, Pin, Pointer, Puzzle, Radar, Radio, RadioTower, Rainbow, Recycle, RedoDot, RefreshCw, Repeat, Rocket, RotateCcw, RotateCcwClock, Scale, ScanEye, ScanFace,
   Shapes, ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldMinus, ShieldPlus, Shrink, Shuffle, Skull, Slice, SlidersVertical, Snail, Snowflake, Sparkle, Spline,
   Sprout, Stamp, Sun, Stethoscope, SunDim, Syringe, TestTube, Thermometer, ThermometerSun, Tornado, TriangleAlert, TriangleDashed, Unlink, VenetianMask, Volume2,
-  WandSparkles, Waves, WavesHorizontal, Weight, WifiOff, Worm, Zap, ZapOff, type LucideIcon,
+  WandSparkles, Waves, WavesHorizontal, Weight, WifiOff, Worm, Zap, ZapOff, CircleGauge, Cloudy, Fence, Ghost, Hourglass, Joystick, Megaphone, MessageSquareQuote, PawPrint, PersonStanding, PowerOff, Umbrella, type LucideIcon,
 } from "lucide-react";
 import { FilledIcon } from "@/components/icons/FilledIcon";
 import { IconeVertente } from "@/components/icons/IconeVertente";
@@ -40,6 +40,9 @@ const MAGIA: Record<string, LucideIcon> = {
   arsenal: Anvil, blindagem: ShieldPlus, enfraquecer: ShieldMinus, escudo_instintivo: ShieldAlert, memoria_de_forma: RotateCcw, plano_de_corte: Slice,
   reforcar: ShieldCheck, cama_elastica: ChevronsUp, assistente: BookOpenCheck, compilacao: ChartNetwork, enlace: Network, extracao: ScanFace, interceptar: Antenna,
   isolar: WifiOff, pacote: PackagePlus, replay: Repeat, ultimo_ciclo: BatteryLow, marcador: MapPin,
+  // Nível 3 ou mais
+  grito_psiquico: Megaphone, assombrar: Ghost, gaiola_de_pesadelos: Fence, manada: PawPrint, veu: Umbrella, nublar: Cloudy, comando: MessageSquareQuote, marionete: PersonStanding,
+  blackout: PowerOff, redline: CircleGauge, usurpacao: Joystick, laplace: Hourglass,
   // Os testes do sucesso crítico
   atordoamento: Sparkle, desarme: Ban,
   // O Arsenal no mapa

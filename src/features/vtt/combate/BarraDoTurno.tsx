@@ -15,8 +15,9 @@ import { JanelaDaDescricao, type Leitura, useLerNaLista } from "./JanelaDaDescri
 import { descricaoDe } from "./descricao";
 import { EstadoNaBarra, estaForaDeAcao } from "./Colapso";
 import { IconeDaOpcao } from "./icones";
+import { nomeDoEfeito } from "./efeitos";
 import type { EstadoTrilha, Participante } from "./modelo";
-import { type ComandoCombate, PA_DO_ULTIMO_CICLO, acaoSemCusto, encerrouTurno, guardouPa, saldoDePa, surpreso, tetoDePa } from "./modelo";
+import { type ComandoCombate, acaoSemCusto, encerrouTurno, guardouPa, paSemCusto, reacoesRestantes, saldoDePa, surpreso, tetoDePa } from "./modelo";
 import { useReserva } from "./reserva";
 import { Custo, Retrato, corDoLado, estiloVar } from "./pecas";
 
@@ -91,9 +92,9 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
   const temMais = !!arsenal && arsenal.magias.length + arsenal.acessoRapido.length + arsenal.mochila.length + arsenal.noLugarDoDisparo.length > 0;
   const tregua = trilha.modo === "tregua";
   const saldo = saldoDePa(trilha, p), teto = tetoDePa(trilha, p), reserva = Math.min(useReserva(p.id), Math.max(0, saldo));
-  const reacoes = p.reacoesTotal ?? 0, reacoesLivres = Math.max(0, reacoes - (p.reacoesGastas ?? 0));
+  const reacoes = p.reacoesTotal ?? 0, reacoesLivres = reacoesRestantes(p);
   const sobra = p.mov?.sobra ?? 0;
-  const encerrado = encerrouTurno(p) || guardouPa(p), ciclo = !!acaoSemCusto(trilha, p.id), fora = estaForaDeAcao(p.estado) && !ciclo, guardou = !fora && !tregua ? p.estado.preparado : null;
+  const encerrado = encerrouTurno(p) || guardouPa(p), ciclo = acaoSemCusto(trilha, p.id), fora = estaForaDeAcao(p.estado) && !ciclo, guardou = !fora && !tregua ? p.estado.preparado : null;
   return (
     <div className="bs m d" role="group" aria-label={`Turno de ${p.nome}`} data-testid="combate-barra">
       <button type="button" className="u fb" aria-label="Menu da mesa" onClick={(e) => onMenu(e.currentTarget)} data-testid="combate-menu"><Menu size={24} strokeWidth={2} /></button>
@@ -108,7 +109,7 @@ export function BarraDoTurno({ trilha, p, token, narrador, arsenal, leitura, esc
         </>
       )}
       {fora && <EstadoNaBarra e={p.estado} />}
-      {ciclo && <div className="rec" data-testid="combate-ultimo-ciclo"><b>{PA_DO_ULTIMO_CICLO}</b><span>PA<span>Último Ciclo</span></span></div>}
+      {ciclo && <div className="rec" data-testid="combate-ultimo-ciclo"><b>{paSemCusto(trilha, p.id)}</b><span>PA<span>{nomeDoEfeito(ciclo)}</span></span></div>}
       {!fora && !ciclo && !tregua && guardou === null && !surpreso(trilha, p) && (
         <div className="rec" aria-label={`${saldo} PA`} data-testid="combate-pa">
           <b>{saldo - reserva}</b>

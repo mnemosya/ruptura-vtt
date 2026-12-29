@@ -21,11 +21,12 @@ import { carregarTrilha, expirarMarcasDaCena, iniciarTrilha, type TrilhaPersisti
 import {
   DEFESAS_PREFERIDAS, alvoDoComando, aplicarComando, comecarCombate, ehDeEfeito, ehDoNarrador, participanteNovo, receberDaFicha,
   type ComandoCombate, type QuemEntra,
+  doRedline,
 } from "../combate/modelo";
 import type { EstadoTrilha, Lado } from "../combate/modelo";
 import { efeitoDeJson, marcadorDeJson } from "../combate/efeitos";
 import { magiaDoCombate } from "../combate/magias";
-import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken, estadoDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
+import { ESTADO_LIMPO, espelhar, espelhoDaFicha, espelhoDoToken, estadoDeJson, maquinaDeJson, marcaDeJson, pedidoDeJson } from "../combate/estado";
 import { participanteDeJson, trilhaDeJson, trilhaParaJson } from "../combate/serializacao";
 import { trazerDaFicha } from "./corpoServidor";
 import { levarPrazos } from "./criticoServidor";
@@ -74,7 +75,7 @@ async function virarRodadaNasFichas(campaignId: string, sceneId: string, estado:
   const r = await gravar(sceneId, (e) => atrasados(tokens.filter((t) => t.character_id).reduce((s, t) => {
     const q = fichas.get(t.id);
     if (!q || q.paTotal === undefined) return s;
-    return receberDaFicha(s, t.id, { paTotal: q.paTotal, paGasto: q.paGasto ?? 0, reacoesTotal: q.reacoesTotal ?? 0, reacoesGastas: 0, desloc: q.desloc ?? 10 }, false);
+    return receberDaFicha(s, t.id, { paTotal: q.paTotal + doRedline(s, t.id), paGasto: q.paGasto ?? 0, reacoesTotal: q.reacoesTotal ?? 0, reacoesGastas: 0, desloc: q.desloc ?? 10 }, false);
   }, e)));
   if (r.ok && r.antes.efeitos.length !== r.depois.efeitos.length) await espelharNasFichas(campaignId, r.antes, r.depois).catch(() => undefined);
   return r.ok ? r.trilha : null;
@@ -113,7 +114,7 @@ function comandoValido(c: unknown): ComandoCombate | null {
     case "acao": return id && num(b.pa) && (b.pa as number) >= 0 ? { t: "acao", id: b.id as string, pa: Math.trunc(b.pa as number) } : null;
     case "mover": {
       const formas = ["andar", "correr", "manobrar", "saltar", "esconder", "magia"] as const;
-      return id && num(b.metros) ? { t: "mover", id: b.id as string, metros: b.metros as number, forma: formas.find((f) => f === b.forma) } : null;
+      return id && num(b.metros) ? { t: "mover", id: b.id as string, metros: b.metros as number, forma: formas.find((f) => f === b.forma), ...(typeof b.impulso === "string" ? { impulso: b.impulso } : {}) } : null;
     }
     case "postura": return id && (b.qual === null || b.qual === "defensiva" || b.qual === "ofensiva") ? { t: "postura", id: b.id as string, qual: b.qual } : null;
     case "preparar": return id && num(b.pa) ? { t: "preparar", id: b.id as string, pa: Math.trunc(b.pa as number) } : null;
@@ -131,12 +132,13 @@ function comandoValido(c: unknown): ComandoCombate | null {
     case "acender": { const a = b.arma as { id?: unknown; nome?: unknown } | null; return id && typeof a?.id === "string" && typeof a.nome === "string" ? { t: "acender", id: b.id as string, arma: { id: a.id, nome: a.nome.slice(0, 80) } } : null; }
     case "impulso": return id && typeof b.contra === "string" ? { t: "impulso", id: b.id as string, contra: b.contra } : null;
     case "abrirFim": case "fecharFim": return { t: b.t };
-    case "gatilho": case "encerrar": return id ? { t: b.t, id: b.id as string } : null;
+    case "gatilho": case "encerrar": case "atrair": return id ? { t: b.t, id: b.id as string } : null;
     case "chave": return (b.qual === "defesa" || b.qual === "liberacao") && typeof b.ligada === "boolean" ? { t: "chave", qual: b.qual, ligada: b.ligada } : null;
     case "preferida": {
       const defesa = DEFESAS_PREFERIDAS.find((d) => d === b.defesa);
       return id && defesa ? { t: "preferida", id: b.id as string, defesa } : null;
     }
+    case "maquina": return id && (b.maquina === null || maquinaDeJson(b.maquina)) ? { t: "maquina", id: b.id as string, maquina: maquinaDeJson(b.maquina) } : null;
     case "lentos": case "rapidos": case "rodada": case "tregua": case "retomar": return { t: b.t };
     // Só para desfazer: devolve o efeito que a pessoa acabou de tirar.
     case "porEfeito": { const efeito = efeitoDeJson(b.efeito); return efeito ? { t: "porEfeito", efeito } : null; }
@@ -144,9 +146,9 @@ function comandoValido(c: unknown): ComandoCombate | null {
     case "mudarEfeito": {
       const m = b.mudar && typeof b.mudar === "object" ? b.mudar as Record<string, unknown> : null, conta = (v: unknown) => num(v) && (v as number) >= 0 && (v as number) <= 999;
       // Da tela só vêm a Durabilidade e o "já usei nesta rodada"; o resto é do servidor.
-      return typeof b.efeitoId === "string" && m && (conta(m.pd) || conta(m.usadoEm) || m.usadoEm === null || typeof m.feito === "boolean")
+      return typeof b.efeitoId === "string" && m && (conta(m.pd) || conta(m.usadoEm) || m.usadoEm === null || typeof m.feito === "boolean" || Array.isArray(m.gente))
         // Junto do "feito", o Enlace manda onde o marcador está.
-        ? { t: "mudarEfeito", efeitoId: b.efeitoId, mudar: { ...(conta(m.pd) ? { pd: Math.trunc(m.pd as number) } : {}), ...(conta(m.usadoEm) || m.usadoEm === null ? { usadoEm: m.usadoEm as number | null } : {}), ...(typeof m.feito === "boolean" ? { feito: m.feito } : {}), ...("marca" in m ? { marca: marcadorDeJson(m.marca) } : {}) } } : null;
+        ? { t: "mudarEfeito", efeitoId: b.efeitoId, mudar: { ...(Array.isArray(m.gente) ? { gente: m.gente.filter((x): x is string => typeof x === "string").slice(0, 40) } : {}), ...(conta(m.pd) ? { pd: Math.trunc(m.pd as number) } : {}), ...(conta(m.usadoEm) || m.usadoEm === null ? { usadoEm: m.usadoEm as number | null } : {}), ...(typeof m.feito === "boolean" ? { feito: m.feito } : {}), ...("marca" in m ? { marca: marcadorDeJson(m.marca) } : {}) } } : null;
     }
     case "restaurar": {
       const participante = participanteDeJson(b.participante);

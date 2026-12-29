@@ -68,10 +68,10 @@ export function EscolhasDaMira({ m, x, onMudar, onGirar }: { m: MagiaDeQuem; x: 
   return <>{grupos.map((g) => <span key={g.nome} className="gpm"><span className="rot2">{g.nome}</span>{g.corpo}</span>)}</>;
 }
 
-export function EscolhasDaMagia({ m, x, naMira = false, noAtaque, armas, notados, focos, max, carga, ficha, livre, onMudar }: {
+export function EscolhasDaMagia({ m, x, naMira = false, noAtaque, armas, notados, focos, fontes, max, carga, ficha, livre, onMudar }: {
   /** De quem conjura: com ela aparecem os Surtos. */ ficha?: Character | null; /** Agir não custa PA. */ livre?: boolean;
   /** A energia absorvida: de que tipo é. */ carga?: { subtipo: string | null } | null;
-  /** Omissão: de quem o alvo pode deixar de saber. */ notados?: readonly ArmaDoAlvo[]; /** Túnel: quem pode ser o foco. */ focos?: readonly ArmaDoAlvo[]; /** Até quanto dá para ceder. */ max?: number;
+  /** Omissão: de quem o alvo pode deixar de saber. */ notados?: readonly ArmaDoAlvo[]; /** Túnel: quem pode ser o foco. */ focos?: readonly ArmaDoAlvo[]; /** Manada: quem pode ser a fonte. */ fontes?: readonly { id: string; nome: string }[]; /** Até quanto dá para ceder. */ max?: number;
   m: MagiaDeQuem; x: Preparo; /** Nível, forma e centro já foram escolhidos na faixa. */ naMira?: boolean; /** Dentro do cartão de ataque: a Rajada. */ noAtaque?: boolean;
   /** No que a magia pega, com o lugar de cada um. */ armas?: readonly Objeto[]; onMudar: (x: Preparo) => void;
 }) {
@@ -115,6 +115,7 @@ export function EscolhasDaMagia({ m, x, naMira = false, noAtaque, armas, notados
         </div>
       )}
       {!!notados?.length && grade("Quem deixa de ser notado", notados.map((a) => ({ nome: a.nome, on: (x.quem ?? notados[0].id) === a.id, escolher: () => onMudar({ ...x, quem: a.id }) })), true)}
+      {!!fontes?.length && grade("Fonte", fontes.map((a) => ({ nome: a.nome, on: (fontes.some((q) => q.id === x.quem) ? x.quem : fontes[0].id) === a.id, escolher: () => onMudar({ ...x, quem: a.id }) })), true)}
       {!!focos?.length && grade("Foco", [{ nome: "Outra coisa", on: !x.quem, escolher: () => onMudar({ ...x, quem: null }) }, ...focos.map((a) => ({ nome: a.nome, on: x.quem === a.id, escolher: () => onMudar({ ...x, quem: a.id }) }))], true)}
       {cargas.length > 0 && (noAtaque ? <Grupo nome="Carga absorvida"><Segmento nome="Carga absorvida" itens={cargas} /></Grupo> : grade("Carga absorvida", cargas))}
       {m.quantidade && (

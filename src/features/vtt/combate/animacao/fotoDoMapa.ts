@@ -143,8 +143,11 @@ async function revelar(svg: SVGSVGElement, els: readonly Element[], caixa: Retan
 // ── O fotógrafo ─────────────────────────────────────────────────────
 
 interface Traco { cv: HTMLCanvasElement | null; /** Em medidas do mapa. */ caixa: Retangulo; k: number; velho: boolean; fazendo: boolean; feitoEm: number }
+/** Para onde o token olha, em graus: o mapa gira a farpa por fora dela. */
+export const giroDoOlhar = (t: Element | null): number => Number(/^rotate\((\S+?)\)/.exec(t?.querySelector(".rv-token-olhar")?.getAttribute("transform") ?? "")?.[1] ?? 0);
+
 /** O corpo, a seta e as barras de um token, separados, e as folhas já montadas com eles. */
-interface Partes { velho: boolean; fazendo: boolean; feitoEm: number; k: number; meia: number; corpo: HTMLCanvasElement | null; /** Só de quem caiu: com a cor de antes. */ aceso: HTMLCanvasElement | null; seta: HTMLCanvasElement | null; barra: HTMLCanvasElement | null; imagem: SVGImageElement | null; raio: number; prontas: Map<string, HTMLCanvasElement> }
+interface Partes { velho: boolean; fazendo: boolean; feitoEm: number; k: number; meia: number; corpo: HTMLCanvasElement | null; /** Só de quem caiu: com a cor de antes. */ aceso: HTMLCanvasElement | null; seta: HTMLCanvasElement | null; barra: HTMLCanvasElement | null; imagem: SVGImageElement | null; raio: number; /** Graus. */ olha: number; prontas: Map<string, HTMLCanvasElement> }
 /** O retrato que mora num lugar que não deixa ler: entra por cima do disco, no mesmo recorte. O centro é a origem. */
 function porRetrato(g: Tela, imagem: SVGImageElement, R: number) {
   const { naturalWidth: w = 1, naturalHeight: h = 1 } = imagem as unknown as HTMLImageElement, s = (2 * R) / Math.min(w, h);
@@ -174,7 +177,9 @@ export function criarFotografo(svg: SVGSVGElement, aoMudar: () => void) {
         // Andar, recuar e corar é do quadro, não da imagem.
         if ((m.attributeName === "transform" && (alvo === token || DO_GESTO.some((x) => alvo.classList.contains(x)))) || alvo.closest(".rv-token-golpe")) continue;
         if ((m.attributeName === "style" || m.attributeName === "data-gesto") && alvo.hasAttribute("data-gesto")) continue;
-        for (const r of [retratos.get(token.dataset.tokenId!), folhas.get(token.dataset.tokenId!)]) if (r && !r.velho) { r.velho = true; mudou = true; }
+        // Virou o olhar: a folha gira a farpa sozinha.
+        const virou = m.attributeName === "transform" && alvo.classList.contains("rv-token-olhar");
+        for (const r of [retratos.get(token.dataset.tokenId!), virou ? undefined : folhas.get(token.dataset.tokenId!)]) if (r && !r.velho) { r.velho = true; mudou = true; }
         continue;
       }
       if (alvo.closest(".rv-camada-tokens")) continue;
@@ -334,10 +339,11 @@ export function criarFotografo(svg: SVGSVGElement, aoMudar: () => void) {
     folha(id: string, k: number, giro: number, barra: boolean, aceso = false): { cv: HTMLCanvasElement; m: number } | null {
       const t = mundo.querySelector<SVGGElement>(`g.rv-token[data-token-id="${CSS.escape(id)}"]`);
       let p = folhas.get(id);
-      if (!p) { if (!t) return null; folhas.set(id, p = { velho: true, fazendo: false, feitoEm: 0, k: 0, meia: 0, corpo: null, aceso: null, seta: null, barra: null, imagem: null, raio: 0, prontas: new Map() }); }
+      if (!p) { if (!t) return null; folhas.set(id, p = { velho: true, fazendo: false, feitoEm: 0, k: 0, meia: 0, corpo: null, aceso: null, seta: null, barra: null, imagem: null, raio: 0, olha: 0, prontas: new Map() }); }
       if (t && (p.velho || Math.abs(p.k / k - 1) > 0.01)) separar(t, p, k);
       if (!p.corpo) return null;
-      const graus = Math.round(giro * 180 / Math.PI), chave = `${graus}${barra ? "b" : ""}${aceso && p.aceso ? "a" : ""}`;
+      if (t) p.olha = giroDoOlhar(t);
+      const graus = (Math.round(p.olha + giro * 180 / Math.PI) % 360 + 360) % 360, chave = `${graus}${barra ? "b" : ""}${aceso && p.aceso ? "a" : ""}`;
       let cv = p.prontas.get(chave);
       if (!cv) {
         if (p.prontas.size > 80) p.prontas.clear();

@@ -32,6 +32,7 @@ import { planejarCaminho } from "./combate/caminho";
 import { type AlvoDoMenu, MesaDeCombate } from "./combate/MesaDeCombate";
 import type { PintorDoCombate } from "./combate/animacao/pintorDoCombate";
 import { type NoMapa, raioDoDesenho } from "./combate/animacao/roteiro";
+import { contraOImpulso, manadaEm } from "./combate/mente";
 import { type EstadoTrilha, type FormaDeMover, custoDeMover, paDaProximaAcao } from "./combate/modelo";
 import { CAMPO_CONGELADO, FUMACA } from "./combate/arsenalNoMapa";
 import { type Lugar, dentroDoLugar, ehBarreira, linhasDaBarreira } from "./combate/efeitos";
@@ -1742,10 +1743,12 @@ export function VttClient({
 
   const ataquesNoMapa = useRef<PintorDoCombate | null>(null);
   /** Onde cada token está e o tamanho do desenho dele, para os ataques: quem está no escuro também, só que sem estar à vista. */
+  const maquinas = useMemo(() => new Set((trilha?.participantes ?? []).flatMap((q) => (q.estado.maquina ? [q.id] : []))), [trilha?.participantes]);
   const corposDoCombate = useMemo<ReadonlyMap<string, NoMapa>>(() => new Map((estadoCena?.tokens ?? []).map((t) => [t.id, {
     centro: corpoDoToken({ q: t.q + t.offsetQ, r: t.r + t.offsetR }, pegadaDoBruto(t)).centro,
     raio: raioDoDesenho(t.tamanho, !!tokenPorId.get(t.id)?.estilo), visto: tokenPorId.has(t.id),
-  }])), [estadoCena?.tokens, tokenPorId]);
+    ...(tokenPorId.get(t.id)?.estilo?.olhos ? { olhos: tokenPorId.get(t.id)!.estilo!.olhos } : {}), ...(maquinas.has(t.id) ? { maquina: true as const } : {}),
+  }])), [estadoCena?.tokens, tokenPorId, maquinas]);
 
   /** Terreno PINTADO pelo narrador, cru — uma das fontes do mapa tático. */
   const terrenoPintado: MapaTerreno = useMemo(
@@ -2835,12 +2838,18 @@ export function VttClient({
     };
   }, [campaignId, escreverToken, filaDoToken, iniciarMovimentoVisual, olharAoChegar, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
 
+  /** Manada: este deslocamento vai contra o impulso de quem anda. */
+  const contraManada = useCallback((tokenId: string, destino: { q: number; r: number } | undefined, offset?: { q: number; r: number }): { impulso?: string } => {
+    const manada = manadaEm(trilhaRef.current?.efeitos ?? [], tokenId), t = tokenPorId.get(tokenId), fonte = manada?.quem ? tokenPorId.get(manada.quem) : null;
+    if (!manada || !t || !fonte || !destino) return {};
+    return contraOImpulso(manada, corpoDe(t).centro, { q: destino.q + (offset?.q ?? 0), r: destino.r + (offset?.r ?? 0) }, corpoDe(fonte).centro) ? { impulso: manada.id } : {};
+  }, [tokenPorId]);
   const onSoltarToken = useCallback((tokenId: string, rota: ReturnType<typeof montarRota>, offset?: { q: number; r: number }, encaixe?: { x: number; y: number }, trajeto?: { q: number; r: number }[], forma?: FormaDeMover) => {
     const mov = prepararMovimentoDeToken(tokenId, rota, offset, trajeto, true);
     if (!mov) return;
     // No combate, andar gasta PA junto. Recusado, os PA voltam.
     const metros = forma === "manobrar" || forma === "saltar" || forma === "magia" ? rota.distanciaTotal : rota.custoTotal;
-    const gasto = fazerNoCombate({ t: "mover", id: tokenId, metros, forma });
+    const gasto = fazerNoCombate({ t: "mover", id: tokenId, metros, forma, ...contraManada(tokenId, rota.pontos[rota.pontos.length - 1], offset) });
     // Dispara na hora — otimista, sem esperar o servidor.
     void mov.executar(encaixe).then((ok) => { if (!ok) void gasto?.desfazer(); });
     executarComando({
@@ -2848,7 +2857,7 @@ export function VttClient({
       executar: async () => { void gasto?.executar(); await mov.executar(); },
       desfazer: async () => { void gasto?.desfazer(); await mov.desfazer(); },
     });
-  }, [executarComando, fazerNoCombate, prepararMovimentoDeToken, usuarioId]);
+  }, [contraManada, executarComando, fazerNoCombate, prepararMovimentoDeToken, usuarioId]);
 
   /**
    * Arrasto em GRUPO (`MapaHex` → `onSoltarTokens`): uma rota por
@@ -2981,7 +2990,7 @@ export function VttClient({
     }));
     const encaixes = new Map(uteis.map((m) => [m.tokenId, m.encaixe]));
 
-    const gastos = uteis.flatMap((m) => fazerNoCombate({ t: "mover", id: m.tokenId, metros: m.rota.custoTotal }) ?? []);
+    const gastos = uteis.flatMap((m) => fazerNoCombate({ t: "mover", id: m.tokenId, metros: m.rota.custoTotal, ...contraManada(m.tokenId, m.rota.pontos[m.rota.pontos.length - 1], m.offset) }) ?? []);
     const devolver = () => { for (const g of [...gastos].reverse()) void g.desfazer(); };
     void moverGrupoEAnimar(pontos.map((m) => ({ ...m, encaixe: encaixes.get(m.tokenId) }))).then((ok) => { if (!ok) devolver(); });
     executarComando({
@@ -2990,7 +2999,7 @@ export function VttClient({
       executar: async () => { for (const g of gastos) void g.executar(); await moverGrupoEAnimar(pontos); },
       desfazer: async () => { devolver(); await moverGrupoEAnimar(invertidos); },
     });
-  }, [executarComando, fazerNoCombate, moverGrupoEAnimar, olharAoChegar, onSoltarToken, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
+  }, [contraManada, executarComando, fazerNoCombate, moverGrupoEAnimar, olharAoChegar, onSoltarToken, rotaDeAgora, rotaLivreDeAgora, tokenPorId, usuarioId]);
 
   // ── Rotação ────────────────────────────────────────────────────
   // A orientação NUNCA muda durante um deslocamento (preserva o

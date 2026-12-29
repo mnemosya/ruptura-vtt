@@ -11,6 +11,7 @@ import type { VistaDeAgora } from "../../mapa/pintorDaLuz";
 import type { PM } from "../area";
 import type { Momento } from "./ateOImpacto";
 import { CAIU_EM } from "./criticos";
+import { giroDoOlhar } from "./fotoDoMapa";
 import { type CenaDeAtaque, type CenaMontada, type LinhaMontada, montarCena, type Pose, posesDaCena, RT } from "./motor";
 import type { Magia, Pessoa, Pt } from "./magias/base";
 import type { Orbita } from "./magias/esferas";
@@ -121,18 +122,18 @@ export function criarPintorDoCombate(tela: HTMLCanvasElement, chao: () => HTMLCa
     const alfa = pose?.alfa ?? 1, daBarra = pose?.alfaDaBarra ?? 1, cinza = pose?.cinza ?? 0, vira = pose?.vira ?? 0, mexe = alfa < 0.999 || daBarra < 0.999 || cinza > 0.001 || Math.abs(vira) > 1e-4;
     if (!mexe && !mexidos.has(id)) return;
     if (mexe) mexidos.add(id); else mexidos.delete(id);
-    for (const el of t.querySelectorAll<SVGElement>(".rv-token-avatar > :is(.rv-token-corpo, .rv-token-orientacao, .rv-token-halo-frontal, .rv-token-pv, .rv-token-pe, ellipse)")) {
+    for (const el of t.querySelectorAll<SVGElement>(".rv-token-avatar > :is(.rv-token-corpo, .rv-token-pv, .rv-token-pe, ellipse), .rv-token-olhar > :is(.rv-token-orientacao, .rv-token-halo-frontal)")) {
       // Com o corpo desenhado pela magia, a sombra dele continua no chão.
       const chao = el.tagName === "ellipse", a = el.matches(".rv-token-pv, .rv-token-pe") ? daBarra : chao && alfa === 0 ? 1 : alfa;
       el.setAttribute("data-gesto", a < 0.999 || cinza > 0.001 ? "sim" : "");
       el.style.opacity = a < 0.999 ? (a * (chao ? 0.6 : 1)).toFixed(3) : "";
-      // A seta e a barra ficam fora do retrato e guardam a cor.
-      el.style.filter = cinza > 0.001 && el.matches(".rv-token-corpo") ? `grayscale(${cinza.toFixed(3)})` : "";
+      // A barra guarda a cor; a seta também, salvo quando a magia a apaga junto.
+      el.style.filter = cinza > 0.001 && el.matches(pose?.setaCinza ? ".rv-token-corpo, .rv-token-orientacao" : ".rv-token-corpo") ? `grayscale(${cinza.toFixed(3)})` : "";
       if (el.matches(".rv-token-orientacao, .rv-token-halo-frontal")) { if (Math.abs(vira) > 1e-4) el.setAttribute("transform", `rotate(${(vira * 180 / Math.PI).toFixed(2)})`); else el.removeAttribute("transform"); }
     }
   }
-  /** Para onde o token olha: a farpa da frente aponta. */
-  const rumoDe = (id: string): number => { const m = /^M(\S+) (\S+)/.exec(noToken(id)?.querySelector(".rv-token-orientacao")?.getAttribute("d") ?? ""); return m ? Math.atan2(Number(m[2]), Number(m[1])) : 0; };
+  /** Para onde o token olha, em radianos: o giro da farpa da frente. */
+  const rumoDe = (id: string): number => giroDoOlhar(noToken(id)) * Math.PI / 180;
   /** As cópias do corpo, por baixo dele: o Atordoamento que o dobra e os ecos do Empurrão. */
   function porFantasmas(t: Element, avatar: Element, corpo: Element, lista: NonNullable<Pose["fantasmas"]>) {
     const ja = [...t.querySelectorAll(".rv-token-fantasma")];

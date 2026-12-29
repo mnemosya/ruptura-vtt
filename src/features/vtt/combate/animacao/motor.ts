@@ -258,7 +258,7 @@ export interface Pose {
   /** Achatado na direção do golpe. */ amassa?: { angulo: number; x: number; y: number };
   /** Giro do corpo, em radianos. */ rot?: number; /** Quanto saiu do chão, de 0 a 1. */ alt?: number; /** No voo, a barra e o nome saem da frente. */ semPlacas?: boolean;
   /** Cópias do corpo, medidas do mesmo ponto que a pose. */ fantasmas?: { dx: number; dy: number; alfa: number }[];
-  /** Quanto o corpo e as barras aparecem, quanto ele perde a cor e quanto a seta gira: só as magias mexem. */ alfa?: number; alfaDaBarra?: number; cinza?: number; vira?: number;
+  /** Quanto o corpo e as barras aparecem, quanto ele perde a cor e quanto a seta gira: só as magias mexem. */ alfa?: number; alfaDaBarra?: number; cinza?: number; setaCinza?: boolean; vira?: number;
 }
 
 /** Em quanto tempo o braço vai, antes de a arma arremessada sair da mão, e quanto ele avança. */

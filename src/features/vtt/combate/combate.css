@@ -776,7 +776,7 @@
 .cbt .slt .fb.on .mub i { background: #041018; }
 
 /* ── Magias ─────────────────────────────────────────────────────────── */
-.cbt .inf.rxs { gap: 8px }
+.cbt .inf.rxs { flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-block: 13px }
 .cbt .inf.rxs .opc { flex: none; width: auto; gap: 9px; padding: 0 15px; white-space: nowrap }
 .cbt .inf.rxs .opc svg { flex: none }
 .cbt .inf.rxs .opc em { margin-left: 6px; text-transform: none }

@@ -17,7 +17,7 @@ import {
   COBERTURA_TOTAL, nomeDaDefesa, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, semDefesaPossivel, somar,
 } from "./troca";
 import { type Grau, NOMES_DA_COBERTURA } from "./cobertura";
-import { type LadoDoCorpo, ROTULO_DO_FERIMENTO } from "./estado";
+import { type LadoDoCorpo, ROTULO_DO_FERIMENTO, nomeSemSentidos } from "./estado";
 import { ignoraParcial } from "./familias";
 import { type Livre, useLugarDaFaixa } from "./useLugarDaFaixa";
 import type { Correcao, Resposta, TrocaNaTela } from "./useTroca";
@@ -422,7 +422,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
             <>
               <div className="cen" style={estiloVar({ "--ac": margem?.cor ?? "#54758a" })}>{margem ? <><b>{margem.n}</b><span>{margem.nome}</span></> : <Swords size={26} strokeWidth={1.6} aria-hidden="true" />}</div>
               <Lado direita l={l.defesa?.por ?? a.alvo} dado={l.defesa?.dado ?? null} parcelas={l.defesa?.parcelas ?? []} forte={vence === false} tokens={tokens}
-                sub={l.defesa ? l.defesa.nome + (l.defesa.por ? ` por ${a.alvo.nome}` : "") : a.bloqueioFalhou ? `${a.bloqueioFalhou.nome} não conseguiu bloquear` : inconsciente(a.alvo) ? "Inconsciente" : a.sobressalto && !a.sobressalto.aberto && !a.sobressalto.passou ? `Sobressalto não bastou: ${a.sobressalto.total}` : "Ainda sem defesa"}
+                sub={l.defesa ? l.defesa.nome + (l.defesa.por ? ` por ${a.alvo.nome}` : "") : a.bloqueioFalhou ? `${a.bloqueioFalhou.nome} não conseguiu bloquear` : inconsciente(a.alvo) ? nomeSemSentidos(trilha.participantes.find((q) => q.id === a.alvo.tokenId)?.estado ?? {}) : a.sobressalto && !a.sobressalto.aberto && !a.sobressalto.passou ? `Sobressalto não bastou: ${a.sobressalto.total}` : "Ainda sem defesa"}
                 total={l.defesa ? (l.defesa.total === null ? "–" : String(l.defesa.total)) : ""} />
             </>
           )}

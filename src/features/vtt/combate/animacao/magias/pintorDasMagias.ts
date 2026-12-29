@@ -30,9 +30,9 @@ const acabou = (v: Viva, t: number) => t > (v.m.dura ?? Infinity) || t > v.fim +
 export const somar = (a: Pose | undefined, b: Pose): Pose => !a ? b : {
   ...a, dx: a.dx + b.dx, dy: a.dy + b.dy, esc: a.esc * b.esc, tinta: Math.max(a.tinta, b.tinta), anel: Math.max(a.anel, b.anel), tom: a.anel >= b.anel ? a.tom : b.tom,
   rot: (a.rot ?? 0) + (b.rot ?? 0), alt: Math.max(a.alt ?? 0, b.alt ?? 0), semPlacas: a.semPlacas || b.semPlacas, base: a.base ?? b.base, amassa: a.amassa ?? b.amassa, fantasmas: a.fantasmas?.length ? a.fantasmas : b.fantasmas,
-  alfa: Math.min(a.alfa ?? 1, b.alfa ?? 1), alfaDaBarra: Math.min(a.alfaDaBarra ?? 1, b.alfaDaBarra ?? 1), cinza: Math.max(a.cinza ?? 0, b.cinza ?? 0), vira: (a.vira ?? 0) + (b.vira ?? 0),
+  alfa: Math.min(a.alfa ?? 1, b.alfa ?? 1), alfaDaBarra: Math.min(a.alfaDaBarra ?? 1, b.alfaDaBarra ?? 1), cinza: Math.max(a.cinza ?? 0, b.cinza ?? 0), setaCinza: a.setaCinza || b.setaCinza, vira: (a.vira ?? 0) + (b.vira ?? 0),
 };
-const poseDe = (x: Gesto): Pose => ({ dx: x.dx ?? 0, dy: x.dy ?? 0, esc: x.esc ?? 1, tinta: x.tinta ?? 0, anel: x.anel ?? 0, tom: x.tom ?? "bom", rot: x.rot, alt: x.alt, semPlacas: x.semPlacas, base: x.base && { x: x.base[0], y: x.base[1] }, amassa: x.amassa, fantasmas: x.fantasmas, alfa: x.alfa, alfaDaBarra: x.alfaDaBarra, cinza: x.cinza, vira: x.vira });
+const poseDe = (x: Gesto): Pose => ({ dx: x.dx ?? 0, dy: x.dy ?? 0, esc: x.esc ?? 1, tinta: x.tinta ?? 0, anel: x.anel ?? 0, tom: x.tom ?? "bom", rot: x.rot, alt: x.alt, semPlacas: x.semPlacas, base: x.base && { x: x.base[0], y: x.base[1] }, amassa: x.amassa, fantasmas: x.fantasmas, alfa: x.alfa, alfaDaBarra: x.alfaDaBarra, cinza: x.cinza, setaCinza: x.setaCinza, vira: x.vira });
 
 export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTMLCanvasElement | null, svg: SVGSVGElement, aoMudar: () => void) {
   const vivas = new Map<string, Viva>(), esferas = criarEsferas(), gc = cima.getContext("2d")!, vidro = document.createElement("canvas"), gv = vidro.getContext("2d")!;
@@ -69,7 +69,7 @@ export function criarPintorDasMagias(cima: HTMLCanvasElement, embaixo: () => HTM
     const corpo = (id: string): Pt | null => { const c = T.centro(id), p = poses.get(id); return c && [c[0] + (p?.dx ?? 0), c[1] + (p?.dy ?? 0)]; };
     const tela: Caixa = { x0: -X / k, y0: -Y / k, x1: (largura - X) / k, y1: (altura - Y) / k };
     const cabe = (c: Caixa) => c.x0 < tela.x1 && c.x1 > tela.x0 && c.y0 < tela.y1 && c.y1 > tela.y0;
-    const lista = [...vivas.values()].flatMap((v) => { const t = instante(v, agora, calmo); return Number.isFinite(t) ? [{ v, t, caixa: v.m.caixa({ corpo }) }] : []; }), daVolta = esferas.caixa(T.esferas);
+    const lista = [...vivas.values()].flatMap((v) => { const t = instante(v, agora, calmo); return Number.isFinite(t) ? [{ v, t, caixa: v.m.caixa({ corpo, t, fim: v.fim, avisos: v.avisos, gente: T.gente }) }] : []; }), daVolta = esferas.caixa(T.esferas);
     mexe = !esferas.vazia() && !calmo;
     for (const { v, t } of lista) if (v.em === undefined && !(calmo ? v.m.dura === undefined && v.fim === Infinity : v.m.parada?.({ t, fim: v.fim, golpes: v.golpes, avisos: v.avisos }) && v.m.dura === undefined && v.fim === Infinity)) mexe = true;
     const alturas = [...poses].filter(([, p]) => (p.alt ?? 0) > 0);

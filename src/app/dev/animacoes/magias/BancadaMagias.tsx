@@ -13,9 +13,11 @@ import { arpao, campoCongelado, claraoDifuso, conducao, estouro, fixacao, instal
 import { esporos } from "@/features/vtt/combate/animacao/magias/biotica";
 import { enterrada, estase, giratoria, troca } from "@/features/vtt/combate/animacao/magias/cinetica";
 import { crioforma, encostar, type FormaDoGelo, saturacao } from "@/features/vtt/combate/animacao/magias/energetica";
+import { assombrar, BATE_EM, chaveDoSusto, comando, FIM_DE, gaiola, grito, manada, marionete, nublar, SAI, veu } from "@/features/vtt/combate/animacao/magias/cognitiva3";
 import { fantasma, hesitacao, muralha, muralhaUsada, tunel, VOLTA } from "@/features/vtt/combate/animacao/magias/cognitiva";
 import { barreira, estilhacar } from "@/features/vtt/combate/animacao/magias/material";
 import { enlace, isolar, marcador, pacote, ruidoso, ultimoCiclo } from "@/features/vtt/combate/animacao/magias/sinaptica";
+import { blackout, chaveDoEvitado, ANTECIPA, laplace, redline, usurpacao } from "@/features/vtt/combate/animacao/magias/sinaptica3";
 import { resistida } from "@/features/vtt/combate/animacao/magias/vertentes";
 import type { CenaDeAtaque } from "@/features/vtt/combate/animacao/motor";
 import { ROTULOS, RT } from "@/features/vtt/combate/animacao/motor";
@@ -42,6 +44,8 @@ const explode = (tipo: Parameters<typeof estouro>[0]["tipo"], raio: number, de: 
 const dois = (tipo: "explosiva" | "luz" | "irritante" | "carga") => explode(tipo, 2, H("KE", -3, 0), naSala(0.5, 0), [H("VI", 1, -1), H("BA", 0, 1)], naSala(-0.2, 0.2));
 const tres = (tipo: "criogenica" | "acido" | "choque" | "pem") => explode(tipo, 3, H("KE", -3, 1), naSala(1.4, 0.866), [H("VI", 1, 0), H("BA", 1, 2)], naSala(0.9, 0.6));
 const abre = (c: Pt, a: number, R: number): Pt[] => [c, ...Array.from({ length: 31 }, (_, i) => { const x = a + (i / 30 - 0.5) * Math.PI / 4; return em(c, x, ateParede(c, x, R, PAREDES)); })];
+const SUSTOS: [string, number][] = [[1.7, 0, 25], [3.4, 1, 200], [5.1, 2, -30]].map(([em, n, a]) => [chaveDoSusto(n, a * Math.PI / 180), em]);
+const impulso = (medo: boolean): Cena => { const ke = p("KE", 16.6, 13.2), f = p("VE", 21.6, 12.5), l = [p("BA", 26.2, 11.6), p("CA", 26.6, 13.5), p("VI", 24.6, 13.7)]; return { gente: [g(ke, graus(ke.em, f.em)), p("MV", 15.6, 12.1), f, ...l.map((q) => g(q, graus(q.em, f.em)))], c: [21.5, 12.6], magia: manada({ de: ke, fonte: f, alvos: l.map((quem) => ({ quem, pega: true })), medo }), avisos: medo ? [[`${BATE_EM}BA`, 4.3]] : [], fim: 6.6, T: 8 }; };
 /** `t`: o instante pedido, para quem anda durante a cena; `null` ao tocar. */
 const CENAS: Record<string, (t: number | null) => Cena> = {
   explosiva: () => dois("explosiva"), criogenica: () => tres("criogenica"), acido: () => tres("acido"), choque: () => tres("choque"), luz: () => dois("luz"), irritante: () => dois("irritante"), pem: () => tres("pem"), remota: () => dois("carga"),
@@ -73,6 +77,22 @@ const CENAS: Record<string, (t: number | null) => Cena> = {
   "ultimo-ciclo": (t) => { const ke = p("KE", 17.8, 13.1), uc = p("UC", 23.3, 12.3), ba = p("BA", 26.5, 11.9); return { gente: [g(ke, graus(ke.em, uc.em)), g(ba, graus(ba.em, uc.em)), g(p("CA", 26.9, 13.5), 180), g(uc, mix(0, graus(uc.em, ba.em), vai(faixa(t ?? 0, 3.1, 3.45))))], c: [22.5, 12.6], magia: ultimoCiclo({ de: ke, alvo: uc }), fim: 4.35, T: 8 }; },
   enlace: () => { const ke = p("KE", 19.2, 12.6), ve = p("VE", 23.4, 8.4), mv = p("MV", 21.2, 16.8); return { gente: [ke, g(ve, 90), g(mv, -60), g(p("BA", 26, 12.12), 180)], c: [22.6, 12.6], magia: enlace({ de: ke, gente: [ke, ve, mv] }), depois: [[2.45, marcador({ quem: "KE", gente: [ke, ve, mv], em: [26, 12.12], alvo: p("BA", 26, 12.12), giro: Math.PI })], [5, marcador({ quem: "MV", gente: [ke, ve, mv], em: [19.5, 18.19], alvo: null, giro: 0 })]], T: 7 }; },
   "enlace-marca": (t) => { const ke = p("KE", 19.2, 12.6), ve = p("VE", 23.4, 8.4), mv = p("MV", 21.2, 16.8), u = vai(faixa(t ?? 0, 3.5, 4.6)); return { gente: [ke, g(ve, 90), g(mv, -60), g(p("BA", mix(26, 29.5, u), mix(12.12, 12.99, u)), 180)], c: [22.6, 12.6], magia: marcador({ quem: "KE", gente: [ke, ve, mv], em: [26, 12.12], alvo: p("BA", 26, 12.12), giro: Math.PI }), fim: 6.5, T: 7 }; },
+  grito: () => { const ke = p("KE", 16.8, 12.6), l = [p("BA", 22.7, 11.9), p("CA", 24.3, 13.1), p("VI", 26.1, 12.2)]; return { gente: [ke, p("MV", 15.6, 13.6), ...l.map((q) => g(q, 180))], c: [21.4, 12.5], magia: grito({ de: ke, alvos: l.map((quem) => ({ quem, pega: true })) }), T: 7 }; },
+  "grito-resistiu": () => { const ke = p("KE", 16.8, 12.6), l = [p("BA", 22.7, 11.9), p("CA", 24.3, 13.1), p("VI", 26.1, 12.2)]; return { gente: [ke, ...l.map((q) => g(q, 180))], c: [21.4, 12.5], magia: grito({ de: ke, alvos: l.map((quem, i) => ({ quem, pega: i !== 1 })) }), T: 4 }; },
+  assombrar: () => { const ke = p("KE", 17.2, 12.5), ca = p("CA", 23.8, 12.5); return { gente: [ke, p("MV", 16, 13.6), g(p("BA", 29.3, 12.7), 180), g(ca, 180)], c: [22.4, 12.5], magia: assombrar({ de: ke, alvo: ca }), avisos: SUSTOS, fim: 7, T: 8 }; },
+  gaiola: (t) => { const ke = p("KE", 18.2, 12.2), ba = p("BA", 25.6, 12.7); return { gente: [ke, p("VE", 17.4, 13.5), g(p("CA", mix(29.5, 27.6, vai(faixa(t ?? 0, 4, 5.4))), 11.5), 170), g(ba, 180)], c: [23, 12.5], magia: gaiola({ de: ke, alvo: ba }), fim: 6.3, T: 8 }; },
+  marionete: () => { const ke = p("KE", 19.6, 12.5), ba = p("BA", 23.8, 12.6); return { gente: [ke, g(p("VE", 18.4, 13.6), -6), g(p("CA", 27.6, 11.6), 180), g(ba, 180)], c: [23, 12.5], magia: marionete({ de: ke, alvo: ba }), fim: 6.6, T: 8 }; },
+  comando: () => { const ke = p("KE", 18.8, 12.6), l = [p("BA", 24.2, 12.6), p("CA", 26.2, 11.5), p("VI", 21.9, 11.7)]; return { gente: [ke, p("VE", 17.6, 13.7), ...l.map((q) => g(q, 180))], c: [23, 12.5], magia: comando({ de: ke, alvos: l.map((quem) => ({ quem, pega: true })) }), avisos: [[`${FIM_DE}BA`, 3.7], [`${FIM_DE}CA`, 5.3]], fim: 6.9, T: 8 }; },
+  atracao: () => impulso(false), medo: () => impulso(true),
+  veu: () => { const ke = p("KE", 18.5, 12.99), ve = p("VE", 21, 12.124), mv = p("MV", 21, 13.856); return { gente: [ke, ve, mv, g(p("CA", 26, 12.124), 180)], c: [22.2, 12.8], magia: veu({ de: ke, alvos: [ke, ve, mv] }), avisos: [[`${BATE_EM}VE`, 3.3]], fim: 6.5, T: 7 }; },
+  nublar: (t) => { const ke = p("KE", 22.5, 12.99), ve = p("VE", 21.5, 12.99), mv = p("MV", 22, 13.856), ba = p("BA", mix(28, 24.2, vai(faixa(t ?? 0, 2.2, 4.4))), 11.6); return { gente: [ke, ve, mv, g(ba, 170)], c: [23.5, 12.4], magia: nublar({ de: ke, raio: 3, protegidos: [ke, ve, mv], pegos: [{ quem: ba, pega: true }] }), avisos: [[`${SAI}VE`, 5.7]], fim: 7.3, T: 8 }; },
+  blackout: (t) => { const ke = p("KE", 4.6, 12.6), mq = p("MQ", mix(33.2, 39.4, vai(faixa(t ?? 0, 2.4, 5.6))), 12.55); return { gente: [ke, g(p("VI", 24.2, 12.4), 190), g(p("BA", 29, 13.3), 180), g(p("CA", 17.4, 6.2), 120), p("VE", 5.4, 13.9), { ...mq, maquina: true }], c: [21, 12.5], magia: blackout({ de: ke, centro: [22, 12.5], raio: 15, aparelhos: [[12.4, 10.95], [20.4, 14.05], [26.6, 10.95], [31.5, 14.05], [21.2, 3.4], [18.4, 21.2], [38.7, 10.95], [3.1, 14.05]] }), fim: 6.7, T: 8 }; },
+  usurpacao: () => { const ke = p("KE", 17.8, 13), ve = p("VE", 22.3, 11.9), mq = p("MQ", 25.4, 12.5), ba = p("BA", 24, 13.7); return { gente: [g(ke, graus(ke.em, mq.em)), ve, g(p("CA", 27.1, 11.7), 180), g(ba, 180), g(mq, graus(mq.em, ve.em))], c: [22.4, 12.6], magia: usurpacao({ de: ke, alvo: mq, novo: ba }), T: 7 }; },
+  laplace: (t) => {
+    const um = vai(faixa(t ?? 0, 3.4, 4.2)), ke = p("KE", mix(18.6, 21.1, um), mix(12.2, 12.5, um)), mv = p("MV", 17.6, 13.8), ba = p("BA", 26.6, 11.6), ca = p("CA", 27.9, 13.4);
+    return { gente: [g(ke, (t ?? 0) < 3 ? 5 : (t ?? 0) < 4.6 ? 6.8 : graus(ke.em, ca.em)), g(mv, graus(mv.em, ba.em)), g(ba, 180), g(ca, graus(ca.em, ke.em))], c: [22.5, 13], magia: laplace({ de: ke }), avisos: [[`${ANTECIPA}1`, 4.9], [chaveDoEvitado("a", "MV", em(mv.em, rumoDe(mv.em, ba.em), RT * 1.5), [27.1, 10.6]), 7.1]], fim: 9.2, T: 10 };
+  },
+  redline: (t) => { const ke = p("KE", 17.8, 13.1), a = vai(faixa(t ?? 0, 1.75, 2.1)), b = vai(faixa(t ?? 0, 3.2, 3.55)), mq = p("MQ", mix(mix(20.2, 22.4, a), 23.5, b), mix(mix(12.5, 11.7, a), 13.3, b)); return { gente: [ke, g(p("BA", 26.5, 11.9), 180), g(p("CA", 26.9, 13.5), 180), mq], c: [22.5, 12.6], magia: redline({ de: ke, alvo: mq }), fim: 5.7, T: 8 }; },
   "sinaptica-resistiu": () => ({ gente: [KE, VI, BA], c: [22.5, 12.2], magia: resistida({ de: KE, alvo: VI, vertente: "sinaptica" }), T: 3 }),
   "cognitiva-resistiu": () => ({ gente: [KE, VI, BA], c: [22.5, 12.2], magia: resistida({ de: KE, alvo: VI, vertente: "cognitiva" }), T: 3 }),
   ignea: () => ({ gente: [KE, VI, BA], c: [21.9, 12.2], rajada: "ignea", T: 5 }),
