@@ -14,9 +14,9 @@ import { type EstadoTrilha, reacoesRestantes } from "./modelo";
 import { Retrato, corDoLado, estiloVar } from "./pecas";
 import {
   type AlvoDaTroca, type DefesaFeita, type Lutador, type OpcaoDeDefesa, type Parcela, type TipoDeDefesa, type Troca,
-  COBERTURA_TOTAL, nomeDaDefesa, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, semDefesaPossivel, somar,
+  COBERTURA_TOTAL, SEM_DEFESA, cdDoAtaqueValida, nomeDaDefesa, ajustesDaDefesa, dadosDosExtras, desfecho, extrasDosGolpes, maisNoDano, minimoNoDado, nomeDaMargem, podeTrocarODado, semDefesaPossivel, somar,
 } from "./troca";
-import { type Grau, NOMES_DA_COBERTURA } from "./cobertura";
+import { type Grau, NOMES_DA_COBERTURA, ajusteDaCobertura } from "./cobertura";
 import { type LadoDoCorpo, ROTULO_DO_FERIMENTO, nomeSemSentidos } from "./estado";
 import { ignoraParcial } from "./familias";
 import { type Livre, useLugarDaFaixa } from "./useLugarDaFaixa";
@@ -69,6 +69,33 @@ function Passo({ valor, rotulo, tam = 13, parado, onMudar }: { valor: string | n
 }
 export { Passo };
 
+/** A CD do ataque: – e +, ou clicar no número e digitar. Enter ou sair do campo grava, Esc desiste. */
+function CampoDaCd({ valor, parado, onMudar, onDigitando }: { valor: number; parado: boolean; onMudar: (n: number) => void; onDigitando: (sim: boolean) => void }) {
+  const [texto, setTexto] = useState<string | null>(null);
+  /** O que foi digitado fica à vista enquanto a mesa grava. */
+  const [enviado, setEnviado] = useState<number | null>(null);
+  const desiste = useRef(false), mostra = texto ?? String(enviado ?? valor);
+  useEffect(() => { if (!parado) setEnviado(null); }, [valor, parado]);
+  const sair = () => {
+    const n = Number(texto);
+    if (!desiste.current && texto && n !== valor && cdDoAtaqueValida(n)) { setEnviado(n); onMudar(n); }
+    desiste.current = false; setTexto(null); onDigitando(false);
+  };
+  const passo = (d: 1 | -1) => { if (cdDoAtaqueValida(valor + d)) onMudar(valor + d); };
+  return (
+    <span className="stp cda" data-testid="troca-cd">
+      <button type="button" className="u" aria-label="Diminuir CD" disabled={parado} onClick={() => passo(-1)}><Minus size={11} strokeWidth={2.2} /></button>
+      <label onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>CD
+        <input value={mostra} inputMode="numeric" autoComplete="off" maxLength={2} aria-label="CD do ataque" readOnly={parado && texto === null} style={{ width: `${Math.max(2, mostra.length)}ch` }}
+          onFocus={(e) => { if (parado) return; setTexto(String(valor)); onDigitando(true); const campo = e.currentTarget; requestAnimationFrame(() => campo.select()); }}
+          onChange={(e) => setTexto(e.target.value.replace(/\D/g, ""))} onBlur={sair}
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") desiste.current = true; if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.currentTarget.blur(); } }} />
+      </label>
+      <button type="button" className="u" aria-label="Aumentar CD" disabled={parado} onClick={() => passo(1)}><Plus size={11} strokeWidth={2.2} /></button>
+    </span>
+  );
+}
+
 export const Espera = ({ children }: { children: ReactNode }) => <span className="agu2"><i />{children}</span>;
 export const Vao = () => <span className="vao" />;
 export const BAIXO = { height: 34 };
@@ -88,6 +115,8 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   const [cobertura, setCobertura] = useState<Grau | null>(null);
   const [membro, setMembro] = useState<LadoDoCorpo>("direito");
   const [trocadas, setTrocadas] = useState<Record<string, { defesa?: TipoDeDefesa; reacao?: boolean }>>({});
+  /** Narrador: a CD de quem não se defende, antes de liberar. */
+  const [cds, setCds] = useState<Record<string, number>>({}), [digitando, setDigitando] = useState(false);
   const [regioes, setRegioes] = useState<Record<string, BodyRegion>>({});
   /** Narrador: trocando a defesa que o PN já fez. */
   const [corrigindo, setCorrigindo] = useState(false), corrigindoRef = useRef(false);
@@ -111,20 +140,27 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   const sozinho = (x: AlvoDaTroca) => pelaMesa(x) || (narrador && x.alvo.pn && x.fase === "defesa" && trilha.defesaAutomatica && !tela.desistiu(x) && trilha.participantes.find((q) => q.id === x.alvo.tokenId)?.defesaPreferida !== "escolho");
   const corrigivel = (x: AlvoDaTroca) => narrador && !!x.correcao && x.dano === null && !x.aplicado, daParaCorrigir = t.alvos.some(corrigivel), corrige = corrigindo && daParaCorrigir, { segurar } = tela;
   // Corrigindo, o resultado não some sozinho.
-  useEffect(() => { if (!corrige) return; segurar(true); return () => segurar(false); }, [corrige, segurar]);
+  const prende = corrige || digitando;
+  useEffect(() => { if (!prende) return; segurar(true); return () => segurar(false); }, [prende, segurar]);
+  // A faixa que sai debaixo do ponteiro não avisa a saída: sem isto, o tempo ficaria parado para a próxima.
+  useEffect(() => () => segurar(false), [segurar]);
   const grauDe = (x: AlvoDaTroca): Grau => (varios ? null : cobertura) ?? tela.noMeio(t, x).grau;
   const daCobertura = (x: AlvoDaTroca) => ({ cobertura: grauDe(x), escudo: tela.opcoes(x)?.alvo?.escudo ?? 0 as const, ignoraParcial: ignoraParcial(t.armaUsada?.slug, t.parcelas) });
   const somaDaCobertura = (x: AlvoDaTroca) => somar(ajustesDaDefesa({ reacao: true, ajuste: 0, ...daCobertura(x) }));
   const temReacao = (x: AlvoDaTroca) => conta(x.alvo).livres >= (x.duas ? 2 : 1);
   const respostaDe = (x: AlvoDaTroca): Resposta => {
     const e = trocadas[x.workflowId] ?? {};
-    return { defesa: x.proposta ? e.defesa ?? x.proposta.tipo : null, reacao: !!x.proposta && (e.reacao ?? x.proposta.reacao) && temReacao(x), ajuste: varios ? 0 : ajuste, cobertura: grauDe(x) };
+    return { defesa: x.proposta ? e.defesa ?? x.proposta.tipo : null, reacao: !!x.proposta && (e.reacao ?? x.proposta.reacao) && temReacao(x), ajuste: varios ? 0 : ajuste, cobertura: grauDe(x), cd: cds[x.workflowId] };
   };
+  const cdDe = (x: AlvoDaTroca) => (automatica(x) ? cds[x.workflowId] : undefined) ?? x.cd;
   const ler = (x: AlvoDaTroca): Leitura => {
     if (!automatica(x)) return { defesa: x.defesa, margem: x.margem, acertou: x.acertou, bloqueou: x.bloqueou, regioes: x.regioes };
     const r = respostaDe(x), op = opcoesDe(x).find((o) => o.tipo === r.defesa);
     if (r.cobertura === 3) return { margem: null, acertou: false, bloqueou: false, regioes: [], defesa: { tipo: null, nome: COBERTURA_TOTAL, dado: null, parcelas: [], total: null, reacao: false, por: null } };
-    if (!x.proposta || !op) { const d = desfecho(t.total, null); return { ...d, defesa: { tipo: null, nome: "Sem defesa", dado: null, parcelas: [], total: null, reacao: false, por: null } }; }
+    if (!x.proposta || !op) {
+      const parcelas = ajusteDaCobertura(grauDe(x), 0, daCobertura(x).ignoraParcial);
+      return { ...desfecho(t.total, null, false, { cd: cdDe(x) + somar(parcelas), podeErrar: x.podeErrar }), defesa: { tipo: null, nome: SEM_DEFESA, dado: null, parcelas, total: null, reacao: false, por: null } };
+    }
     const parcelas = [...op.parcelas, ...ajustesDaDefesa({ ...r, ...daCobertura(x) })], total = x.proposta.dado + somar(parcelas);
     return { ...desfecho(t.total, { tipo: op.tipo, total }), defesa: { tipo: op.tipo, nome: nomeDaDefesa(op), dado: x.proposta.dado, parcelas, total, reacao: r.reacao, por: null } };
   };
@@ -133,6 +169,18 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   // O desvio é o mesmo disparo, e a área é um golpe só.
   const disparos = t.alvos.some((x) => x.habilidade?.escolhas.length) && t.alvos.every((x) => x.disparos === 1) ? 1 : t.alvos.reduce((s, x) => s + (x.habilidade?.desvioDe ? 0 : x.disparos), 0);
   const ver = (x: Lutador) => narrador || !x.pn;
+  /** Contra o que o ataque valeu, quando ninguém se defendeu. O narrador muda até o dano sair. */
+  const contraCd = (x: AlvoDaTroca, y: Leitura) => {
+    if (y.defesa?.nome !== SEM_DEFESA) return null;
+    const cd = cdDe(x), muda = narrador && !x.encerrado && x.dano === null && !x.aplicado, mudar = (n: number) => {
+      if (automatica(x)) setCds((e) => ({ ...e, [x.workflowId]: n })); else void tela.mudarCd(x, n);
+    };
+    return {
+      total: cd + somar(y.defesa.parcelas),
+      nota: <>{muda ? <CampoDaCd valor={cd} parado={tela.ocupada} onMudar={mudar} onDigitando={setDigitando} /> : <span>CD <b>{cd}</b></span>}
+        {y.defesa.parcelas.map((p) => <span key={p.nome}>+ {p.nome} <b>{p.valor}</b></span>)}</>,
+    };
+  };
 
   // ── Peças da linha de baixo ───────────────────────────────────────
   const botaoRecusar = (baixo?: boolean) => <button type="button" className="u bt" style={baixo ? BAIXO : undefined} disabled={tela.ocupada} onClick={() => void tela.cancelar(t)}>Recusar</button>;
@@ -277,7 +325,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
       return <span className="dnn"><span><b>{nomes.length ? `${lista(nomes)} ${nomes.length > 1 ? "atingidos" : "atingido"}` : "Ninguém foi atingido"}</b><small>{gasto}</small></span></span>;
     }
     // Com dano, a faixa já saiu: o número está no mapa e a conta, no chat.
-    const fez = l.defesa?.nome === COBERTURA_TOTAL ? "A cobertura segurou" : `${(l.defesa?.por ?? a.alvo).nome} ${l.defesa?.tipo === "aparar" ? "aparou" : l.defesa?.tipo === "bloquear" ? "bloqueou" : "esquivou"}`;
+    const fez = l.defesa?.nome === COBERTURA_TOTAL ? "A cobertura segurou" : l.defesa?.nome === SEM_DEFESA ? `${t.atacante.nome} errou` : `${(l.defesa?.por ?? a.alvo).nome} ${l.defesa?.tipo === "aparar" ? "aparou" : l.defesa?.tipo === "bloquear" ? "bloqueou" : "esquivou"}`;
     return <span className="dnn"><b className="z">0</b><span><b>{fez}</b><small>{gasto}</small></span></span>;
   };
 
@@ -376,7 +424,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
   };
 
   const linhaDeAlvo = (x: AlvoDaTroca) => {
-    const y = ler(x), quem = y.defesa?.por ?? x.alvo, defesas = defesasDe(x);
+    const y = ler(x), quem = y.defesa?.por ?? x.alvo, defesas = defesasDe(x), semDefesa = contraCd(x, y);
     const decidir = fase === "defesa" && x.fase === "defesa" && !automatica(x) && (tela.meu(x.alvo) || (narrador && respondendo)) && !sozinho(x);
     const usa = temReacao(x), golpe = fase === "regiao" && x.fase === "regiao" && decide && !corrige && !x.bloqueou && !x.naCobertura;
     const dano = x.aplicado ? (x.aplicado.desfeito ? 0 : ver(quem) ? x.aplicado.final : x.dano) : x.dano;
@@ -390,7 +438,7 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
               <button type="button" className="u sw2 swr" aria-pressed={defesas.reacao} disabled={defesas.semReacao || tela.ocupada} onClick={defesas.trocar}><i />Reação</button>
               <small className={y.acertou ? "at" : "es"}>{y.defesa?.nome === COBERTURA_TOTAL ? COBERTURA_TOTAL : saiu}</small>
             </span>
-          ) : <small>{y.defesa ? [y.defesa.nome, y.defesa.total ?? "", y.defesa.por ? `· ${y.defesa.por.nome}` : ""].filter((q) => q !== "").join(" ") : plural(x.disparos, "disparo", "disparos")}</small>}
+          ) : semDefesa ? <span className="co">{semDefesa.nota}</span> : <small>{y.defesa ? [y.defesa.nome, y.defesa.total ?? "", y.defesa.por ? `· ${y.defesa.por.nome}` : ""].filter((q) => q !== "").join(" ") : plural(x.disparos, "disparo", "disparos")}</small>}
         </span>
         <span className="vao" />
         {defesas && (
@@ -409,10 +457,11 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
     );
   };
 
+  const semDefesa = contraCd(a, l);
   const margem = !varios && l.margem !== null ? { ...nomeDaMargem(l.margem, l.bloqueou), n: sinal(l.margem) } : null;
   const recolher = espera && recolhida && !magicas && !onFechar;
   return (
-    <div {...lugar} className={recolher ? "fa mn" : onFechar ? "fa cx" : "fa"} role="status" data-testid="combate-troca" data-fase={fase} onPointerEnter={() => tela.segurar(true)} onPointerLeave={() => tela.segurar(corrige)}>
+    <div {...lugar} className={recolher ? "fa mn" : onFechar ? "fa cx" : "fa"} role="status" data-testid="combate-troca" data-fase={fase} onPointerEnter={() => tela.segurar(true)} onPointerLeave={() => tela.segurar(prende)}>
       {onFechar && <FecharFaixa onFechar={onFechar} />}
       {espera && !magicas && !onFechar && <button type="button" className="u rcl" aria-label={recolhida ? "Abrir" : "Recolher"} onClick={onRecolher}>{recolhida ? <ChevronUp size={15} strokeWidth={2.4} /> : <ChevronDown size={15} strokeWidth={2.4} />}</button>}
       <div className="jb"><div className="ji">
@@ -421,9 +470,9 @@ export function FaixaDaTroca({ tela, troca: t, trilha, narrador, tokens, campaig
           {varios ? <div className="mts">{t.alvos.map(linhaDeAlvo)}</div> : (
             <>
               <div className="cen" style={estiloVar({ "--ac": margem?.cor ?? "#54758a" })}>{margem ? <><b>{margem.n}</b><span>{margem.nome}</span></> : <Swords size={26} strokeWidth={1.6} aria-hidden="true" />}</div>
-              <Lado direita l={l.defesa?.por ?? a.alvo} dado={l.defesa?.dado ?? null} parcelas={l.defesa?.parcelas ?? []} forte={vence === false} tokens={tokens}
+              <Lado direita l={l.defesa?.por ?? a.alvo} dado={l.defesa?.dado ?? null} nota={semDefesa?.nota} parcelas={l.defesa?.parcelas ?? []} forte={vence === false} tokens={tokens}
                 sub={l.defesa ? l.defesa.nome + (l.defesa.por ? ` por ${a.alvo.nome}` : "") : a.bloqueioFalhou ? `${a.bloqueioFalhou.nome} não conseguiu bloquear` : inconsciente(a.alvo) ? nomeSemSentidos(trilha.participantes.find((q) => q.id === a.alvo.tokenId)?.estado ?? {}) : a.sobressalto && !a.sobressalto.aberto && !a.sobressalto.passou ? `Sobressalto não bastou: ${a.sobressalto.total}` : "Ainda sem defesa"}
-                total={l.defesa ? (l.defesa.total === null ? "–" : String(l.defesa.total)) : ""} />
+                total={l.defesa ? (semDefesa ? String(semDefesa.total) : l.defesa.total === null ? "–" : String(l.defesa.total)) : ""} />
             </>
           )}
         </div>

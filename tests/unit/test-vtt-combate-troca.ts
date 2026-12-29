@@ -4,7 +4,7 @@
  */
 import type { TableLogEntry } from "../../src/lib/table";
 import {
-  ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
+  cdDoAtaque, erraSemDefesa, ajustesDaDefesa, ajustesDoAtaque, componentesDoDano, defesaAutomaticaDe, defesasPossiveis, desfecho, lerTrocas, minimoNoDado, nomeDaMargem, opcoesDeJson, podeTrocarODado, repartir,
 } from "../../src/features/vtt/combate/troca";
 import { coladoEm } from "../../src/features/vtt/combate/cobertura";
 import { cobrarSobrecarga, devolverSobrecarga, lerCobranca } from "../../src/lib/character/sobrecargaCobranca";
@@ -28,7 +28,12 @@ igual("empate no Bloquear é do escudo", curto(desfecho(12, { tipo: "bloquear", 
 igual("aparou", curto(desfecho(12, { tipo: "aparar", total: 13 })), [-1, false, false, 0]);
 igual("bloquear vencido acerta", curto(desfecho(12, { tipo: "bloquear", total: 9 })), [3, true, false, 3]);
 igual("sem defesa conta contra 9", curto(desfecho(16, null)), [7, true, false, 4]);
-igual("sem defesa nunca erra", curto(desfecho(4, null)), [0, true, false, 1]);
+igual("sem defesa, o corpo a corpo nunca erra", curto(desfecho(4, null)), [0, true, false, 1]);
+igual("à distância, erra se não alcança a CD", curto(desfecho(7, null, false, { cd: 9, podeErrar: true })), [-2, false, false, 0]);
+igual("igualar a CD acerta", curto(desfecho(9, null, false, { cd: 9, podeErrar: true })), [0, true, false, 1]);
+igual("a CD do narrador manda na margem", [curto(desfecho(12, null, false, { cd: 5, podeErrar: true })), curto(desfecho(12, null, false, { cd: 11, podeErrar: false }))], [[7, true, false, 4], [1, true, false, 1]]);
+igual("quem pode errar sem defesa", [{}, { corpoACorpo: true }, { emArea: true }, { metade: true }, { resiste: true }].map(erraSemDefesa), [true, false, false, false, false]);
+igual("ataque de antes da CD conta contra 9", [cdDoAtaque({}), cdDoAtaque({ cdDoAtaque: 12 }), cdDoAtaque({ cdDoAtaque: 0 })], [9, 12, 9]);
 igual("mínimo no dado: esquivar passa, bloquear empata", [minimoNoDado(13, "esquivar", 5, true), minimoNoDado(13, "bloquear", 5, true)], [9, 8]);
 igual("sem Reação são sempre 2 a mais", minimoNoDado(12, "esquivar", 5, false), 10);
 igual("nem o 10 alcança", minimoNoDado(16, "esquivar", 5, true), null);

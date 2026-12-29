@@ -179,8 +179,8 @@ export function AttackWorkflowCard({
 
   /* O número grande é o teste. O dano fica na faixa; antes dela, entra no resumo. */
   const resumo = [
-    ...(cartao.totalDefesa != null
-      ? [`contra defesa ${cartao.totalDefesa}`, cartao.margem != null && `margem ${cartao.margem >= 0 ? "+" : "−"}${Math.abs(cartao.margem)}`]
+    ...(cartao.totalDefesa != null || cartao.cdDoAtaque != null
+      ? [cartao.totalDefesa != null ? `contra defesa ${cartao.totalDefesa}` : `contra CD ${cartao.cdDoAtaque}`, cartao.margem != null && `margem ${cartao.margem >= 0 ? "+" : "−"}${Math.abs(cartao.margem)}`]
       : [cartao.tags[0], cartao.dano == null && cartao.danoFormula, cartao.disparos > 1 && `rajada de ${cartao.disparos}`]),
     !resolvido && cartao.dano != null && `${cartao.dano} de dano`,
   ].filter(Boolean).join(" · ");

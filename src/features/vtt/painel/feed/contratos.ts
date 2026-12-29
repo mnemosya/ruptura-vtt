@@ -264,6 +264,8 @@ export interface CartaoAtaque extends CartaoComum {
   modulosDefesa: ModuloCartao[];
   totalAtaque: number | null;
   totalDefesa: number | null;
+  /** Sem defesa: a CD que o ataque enfrentou, já com a cobertura. */
+  cdDoAtaque: number | null;
   alvo: string | null;
   alvoTokenId: string | null;
   alvoCharacterId: string | null;
@@ -1009,13 +1011,14 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
   // Aplicar o dano troca o `source`; a marca `danoDireto` continua no card resolvido.
   const contestado = txt(p, "source") === "vtt_ataque_contestado" || p.danoDireto === true;
   const totalDefesa = num(p, "totalDefesa", "defensorTotal");
+  const base = num(p, "cdDoAtaque"), cdDoAtaque = base === null ? null : base + (num(p, "modificadorDefesa") ?? 0);
   const estado: EstadoAtaque =
     pvDepois != null || p.danoAplicado === true ? "resolvido"
       // Bloqueado não é erro: o dano vai para o escudo.
       : acertou === false && !(p.bloqueou === true && dano != null) ? "errou"
         // Sem ficha não há PV para descontar: o ataque termina no dano rolado.
         : dano != null ? (contestado && p.danoDireto !== true && !txt(p, "alvoCharacterId") ? "resolvido" : "aguardando_aplicacao")
-          : contestado && totalDefesa == null ? "aguardando_defesa"
+          : contestado && totalDefesa == null && cdDoAtaque == null ? "aguardando_defesa"
             : "aguardando_dano";
 
   const tipos = dano === null ? [] : partesDoDano(p, dano).map((x) => x.tipo), rolado = num(p, "danoBruto") ?? dano;
@@ -1034,6 +1037,7 @@ function projetarAtaque(entry: TableLogEntry): CartaoFeed {
     modulosDefesa: modDefesa,
     totalAtaque: num(p, "totalAtaque", "atacanteTotal"),
     totalDefesa,
+    cdDoAtaque,
     alvo: txt(p, "alvoNome", "defensorNome", "targetCharacterName"),
     alvoTokenId: txt(p, "alvoTokenId"),
     alvoCharacterId: txt(p, "alvoCharacterId", "defensorCharacterId", "targetCharacterId"),

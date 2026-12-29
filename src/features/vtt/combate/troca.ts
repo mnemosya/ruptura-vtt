@@ -24,8 +24,14 @@ export const DESARMADO = "desarmado";
 /** A arma do catálogo que golpeou ou aparou: é ela que escolhe a cena no mapa. */
 export interface ArmaUsada { slug: string; /** A categoria no catálogo. */ subtipo: string | null; /** Só nas armas com mais de um. */ modo: string | null; propriedades: string[]; /** A flecha ou o virote do disparo. */ flecha?: string }
 
-/** Quem não se defende é atingido com a margem contra 9, nunca abaixo de 0. */
-const SEM_DEFESA = 9;
+/** O nome gravado quando o alvo não se defende. */
+export const SEM_DEFESA = "Sem defesa";
+/** Sem defesa, a margem é contra uma CD do narrador (cap. 21), que começa daqui. */
+export const CD_SEM_DEFESA = 9;
+const CD_MAXIMA = 30;
+export const cdDoAtaqueValida = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= CD_MAXIMA;
+/** `cd`: já com a cobertura. `podeErrar`: ataque à distância; o corpo a corpo acerta com margem mínima 0. */
+export interface ContraACd { cd: number; podeErrar: boolean }
 /** Correr atrapalha os ataques à distância do mesmo turno (cap. 21). */
 const CORREU = -1;
 export const PA_DO_ATAQUE = 2;
@@ -54,11 +60,11 @@ const MARGEM_SEM_CRITICO = 6;
 export interface Desfecho { margem: number; acertou: boolean; bloqueou: boolean; faixa: ReturnType<typeof resolveMarginBand>["band"]; regioes: BodyRegion[] }
 
 /** Empate é de quem ataca, menos no Bloquear com escudo. `defesa: null` = não se defendeu. */
-export function desfecho(totalAtaque: number, defesa: { tipo: TipoDeDefesa; total: number } | null, /** O segundo impacto nunca é crítico. */ semCritico = false): Desfecho {
-  const cheia = defesa ? totalAtaque - defesa.total : Math.max(0, totalAtaque - SEM_DEFESA), margem = semCritico ? Math.min(MARGEM_SEM_CRITICO, cheia) : cheia;
-  const segura = !!defesa && (margem < 0 || (margem === 0 && defesa.tipo === "bloquear"));
+export function desfecho(totalAtaque: number, defesa: { tipo: TipoDeDefesa; total: number } | null, /** O segundo impacto nunca é crítico. */ semCritico = false, /** O que vale quando não há defesa. */ sem: ContraACd = { cd: CD_SEM_DEFESA, podeErrar: false }): Desfecho {
+  const cheia = defesa ? totalAtaque - defesa.total : Math.max(sem.podeErrar ? -Infinity : 0, totalAtaque - sem.cd), margem = semCritico ? Math.min(MARGEM_SEM_CRITICO, cheia) : cheia;
+  const segura = margem < 0 || (margem === 0 && defesa?.tipo === "bloquear");
   const f = resolveMarginBand(segura ? -1 : margem);
-  return { margem, acertou: !segura, bloqueou: segura && defesa!.tipo === "bloquear", faixa: f.band, regioes: f.allowedRegions };
+  return { margem, acertou: !segura, bloqueou: segura && defesa?.tipo === "bloquear", faixa: f.band, regioes: f.allowedRegions };
 }
 
 /** O menor número no dado que defende. `null` = nem o 10 alcança. */
@@ -213,6 +219,8 @@ export interface AlvoDaTroca {
   /** Só na tela do narrador: a defesa automática já rolada. */
   proposta: { tipo: TipoDeDefesa; dado: number; reacao: boolean } | null;
   defesa: DefesaFeita | null;
+  /** A CD que vale se ele não se defender, sem a cobertura. */ cd: number;
+  /** Sem defesa, este ataque ainda pode errar. */ podeErrar: boolean;
   margem: number | null;
   acertou: boolean;
   bloqueou: boolean;
@@ -388,6 +396,10 @@ function ferimentoDe(l: TableLogEntry | undefined): AlvoDaTroca["ferimento"] {
   return f && parte && tipo ? { parte, tipo, lado: f.lado === "esquerdo" || f.lado === "direito" ? f.lado : null } : false;
 }
 
+export const cdDoAtaque = (p: P): number => (cdDoAtaqueValida(p.cdDoAtaque) ? p.cdDoAtaque : CD_SEM_DEFESA);
+/** Área, segundo impacto e o que só se resiste pegam quem não se defende; o tiro e o arremesso podem errar. */
+export const erraSemDefesa = (p: P): boolean => p.corpoACorpo !== true && p.emArea !== true && p.metade !== true && p.resiste !== true;
+
 
 function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: number; mudou: number; fechado: boolean } | null {
   // `logs` vem do mais novo para o mais velho.
@@ -428,11 +440,11 @@ function lerAlvo(logs: readonly TableLogEntry[]): { a: AlvoDaTroca; p: P; em: nu
       } : null,
       proposta: tipoProposto && dadoProposto !== null ? { tipo: tipoProposto, dado: dadoProposto, reacao: proposto!.reacao === true } : null,
       defesa: margem === null ? null : {
-        tipo, nome: txt(p, "defesaNome") ?? "Sem defesa", dado: (p.dadosDefesa as number[] | undefined)?.[0] ?? null,
+        tipo, nome: txt(p, "defesaNome") ?? SEM_DEFESA, dado: (p.dadosDefesa as number[] | undefined)?.[0] ?? null,
         parcelas: [...parcelas(p.parcelasDefesa), ...parcelas(p.ajustesDefesa)], total: num(p, "totalDefesa"), reacao: p.usouReacao === true, por: lutador(p.bloqueadoPor),
         arma: tipo === "aparar" ? armaUsadaDe(p.armaDaDefesa) : null,
       },
-      margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
+      cd: cdDoAtaque(p), podeErrar: erraSemDefesa(p), margem, acertou, bloqueou, regioes: Array.isArray(p.regioesPermitidas) ? p.regioesPermitidas.filter(ehRegiao) : [],
       regiao: ehRegiao(p.regiao) ? p.regiao : null, dano,
       naCobertura, duas: p.duas === true, massivo, ferimento, critico: ehCritico(p), propriedades: propriedadesDoCritico(p), doCritico: aplicado ? criticoDeJson(p.critico) : null, empurrao: empurraoDeJson(logs.find((l) => l.type === "attack_pushed")?.payload.empurrao),
       extras: extrasDe(p), dispersao: p.dispersao === "perto" || p.dispersao === "longe" ? p.dispersao : null, habilidade: habilidadeDeJson(p.habilidade), sobressalto: sobressaltoDe(p.sobressalto), defletir: defletirDe(p.defletir), tipoDano: txt(p, "tipoDano"), nomeDoTipo: tipoDaArma(p), partes: dano === null ? [] : partesDoDano(p, dano), toxina: !!p.toxina,

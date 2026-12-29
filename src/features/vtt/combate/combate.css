@@ -601,6 +601,17 @@
 .cbt .fl.d .tt:empty { min-width: 0 }
 .cbt .fl.d small { overflow: hidden; text-overflow: ellipsis }
 .cbt .fl .co .sb { color: #ff8a1f }
+.cbt .stp.cda { gap: 2px }
+.cbt .stp.cda .u { width: 22px; height: 22px }
+.cbt .cda label { display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 5px; cursor: text; font: 700 12px/1 var(--font-mono), monospace; color: #eaf6ff; transition: background 120ms, box-shadow 120ms }
+.cbt .cda input { all: unset; box-sizing: content-box; text-align: center; font: inherit; color: inherit; cursor: text }
+.cbt .cda label:hover { background: #112a39 }
+.cbt .cda label:focus-within { background: #0a1a25; box-shadow: inset 0 0 0 1px #00d4ff }
+.cbt .mrw .co { display: flex; align-items: center; gap: 8px; font: 500 10px/1 var(--font-mono), monospace; letter-spacing: .02em; text-transform: uppercase; color: #7f95b3; white-space: nowrap }
+.cbt .mrw .nmx:has(.cda) { gap: 2px }
+.cbt .mrw .co .cda { margin-left: -6px }
+.cbt .mrw .co>span>b { font: 700 11px/1 var(--font-mono), monospace; color: #cfeff4 }
+.cbt .fl.d .co:has(.cda) { align-items: center; margin-top: 5px }
 .cbt .fl .hx { width: 58px; height: 58px }
 .cbt .cen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; height: 100%; color: var(--ac, #54758a) }
 .cbt .cen b { font: 600 40px/.7 var(--font-teko), sans-serif; padding-top: 7px }

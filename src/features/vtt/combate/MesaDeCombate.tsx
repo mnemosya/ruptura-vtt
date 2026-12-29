@@ -407,9 +407,10 @@ export function MesaDeCombate(p: {
   useEffect(() => {
     if (!idEmAcao || ocupado) return;
     const tecla = (e: KeyboardEvent) => {
-      const foco = document.activeElement as HTMLElement | null;
+      // O campo que grava no Enter já perdeu o foco quando a tecla chega aqui: vale também onde ela foi apertada.
+      const foco = document.activeElement as HTMLElement | null, de = e.target as HTMLElement | null;
       if (e.key !== "Enter" || e.defaultPrevented || e.repeat || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.querySelector('[aria-modal="true"]') || elementoEhEditavel(foco) || foco?.closest("button, a, [role=dialog], [role=menu]")) return;
+      if (document.querySelector('[aria-modal="true"]') || elementoEhEditavel(foco) || elementoEhEditavel(de) || foco?.closest("button, a, [role=dialog], [role=menu]")) return;
       e.preventDefault();
       abrirRef.current(idEmAcao);
     };

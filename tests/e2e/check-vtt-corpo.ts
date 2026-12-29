@@ -310,7 +310,7 @@ async function main(): Promise<void> {
       const rolarDano = t(j, "troca-rolar-dano"); await rolarDano.waitFor({ timeout: 15000 }); await foto("cob4-dano", j); await rolar(j, rolarDano);
       registrar("cob4 (o dano fica no caixote)", (await esperarAte(async () => (await pd()) < antes, 20000)) !== null && (await admin.from("vtt_tokens").select("pv_atual").eq("id", id("Vigia")).single()).data!.pv_atual === 10, `${antes} → ${await pd()}`);
       await n.waitForTimeout(700); await foto("cob5-fim-j", j); await foto("cob5-fim-n", n);
-      registrar("cob5 (a faixa diz onde ficou)", /Caixote/i.test(await faixa(j)), await faixa(j));
+      registrar("cob5 (o mapa diz que ficou na cobertura)", (await n.getByText("Coberto", { exact: true }).count()) > 0, "");
       // Total: o ataque para.
       await n.waitForTimeout(9000); await abrirTurno("Kestrel"); await atacar(j, "Vigia", "Pistola", 0);
       await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "combate-troca").getByRole("button", { name: /ajust/i }).first().click();
@@ -470,13 +470,52 @@ async function main(): Promise<void> {
       // O Dado de Sobrecarga vira o erro em acerto: o que o Aparar crítico deixou sai junto.
       const defendida = async () => (await admin.from("table_logs").select("id, payload").eq("campaign_id", campaignId).eq("type", "attack_defended").order("created_at", { ascending: false }).limit(1).single()).data!;
       const erro = await defendida(), x = erro.payload as Record<string, number>;
-      await admin.from("table_logs").update({ payload: { ...x, dadoNormal: 1, dadoSobrecarga: 10, totalAtaque: x.totalDefesa - 8, margem: -8 } }).eq("id", erro.id);
+      await admin.from("table_logs").update({ payload: { ...x, dadoNormal: 1, dadosAtaque: [1], dadoSobrecarga: 10, totalAtaque: x.totalDefesa - 8, margem: -8 } }).eq("id", erro.id);
       await t(j, "troca-sobrecarga").waitFor({ timeout: 9000 }); await foto("def4-errou", j); await foto("def4-errou-n", n);
       registrar("def4 (errou: o jogador ainda pode trocar o dado, e o narrador não espera)", (await t(j, "troca-ficar").count()) === 1 && (await n.locator('[data-testid="combate-troca"][data-fase="sobrecarga"]').count()) === 0, "");
       await t(j, "troca-sobrecarga").click();
       registrar("def5 (com o dado novo acerta, e abre a Região)", (await esperarAte(async () => (await j.locator('[data-testid^="troca-regiao-"]').count()) > 0, 15000)) !== null && ((await defendida()).payload as Record<string, number>).margem === 1, JSON.stringify(((await defendida()).payload as Record<string, number>).margem));
       registrar("def6 (Contragolpe e Aparado saem)", !(await de("Capataz")).estado.marcas.some((m) => m.d4) && !(await de("Kestrel")).estado.marcas.some((m) => m.onde === "defesa"), JSON.stringify([(await de("Capataz")).estado.marcas, (await de("Kestrel")).estado.marcas]));
       await foto("def5-acertou", j); await rolar(j, t(j, "troca-rolar-dano")); await n.waitForTimeout(9000);
+    }
+    if (parte("cd")) {
+      // Sem defesa: a margem é contra a CD, que o narrador muda antes e depois de liberar.
+      await porPv(kestrelId, (c) => ({ ...fichaCheia(c), inventario: c.inventario.map((i: any) => (/Faca|Pistola/.test(i.itemNome) ? { ...i, estado: "empunhado", ...(i.itemNome === "Pistola pesada" ? { municaoAtual: 6 } : {}) } : i)) }));
+      await admin.from("vtt_tokens").update({ condicoes: ["inconsciente"] }).eq("id", id("Vigia"));
+      await n.waitForTimeout(2500); await limparEstado(); await novoTurno("Kestrel");
+      const ultima = async () => (await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", "attack_defended").order("created_at", { ascending: false }).limit(1).maybeSingle()).data?.payload as Record<string, any> | undefined;
+      const mais = () => t(n, "troca-cd").getByRole("button", { name: "Aumentar CD" }), menos = () => t(n, "troca-cd").getByRole("button", { name: "Diminuir CD" });
+      const campo = t(n, "troca-cd").getByRole("textbox", { name: "CD do ataque" }), valorDaCd = () => campo.inputValue();
+      await atacar(j, "Vigia", "Pistola", -14); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await foto("cd1-conferir", n);
+      registrar("cd1 (sem defesa, a faixa mostra CD 9 e a falha)", (await valorDaCd()) === "9" && /Falha/i.test(await faixa(n)), await faixa(n));
+      await mais().click(); await n.waitForTimeout(200); registrar("cd2 (o narrador sobe a CD antes de liberar)", (await valorDaCd()) === "10", await faixa(n));
+      await t(n, "troca-liberar").click(); await esperarAte(async () => (await ultima())?.cdDoAtaque === 10, 12000);
+      const x = (await ultima())!; registrar("cd3 (à distância, erra se não alcança a CD)", x.acertou === false && x.margem === x.totalAtaque - 10, JSON.stringify([x.totalAtaque, x.margem, x.acertou]));
+      await esperarAte(async () => /CD 10/i.test(await faixa(j)), 6000); await foto("cd3-errou-n", n); await foto("cd3-errou-j", j);
+      registrar("cd4 (o jogador vê a CD e não a muda)", /CD 10/i.test(await faixa(j)) && /Kestrel errou/.test(await faixa(n)) && (await t(j, "troca-cd").count()) === 0, await faixa(j));
+      await menos().hover(); await n.waitForTimeout(10000); registrar("cd4b (com o ponteiro nela, a faixa espera)", (await t(n, "troca-cd").count()) === 1, "");
+      await menos().click(); registrar("cd5 (e muda depois, com a margem refeita)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 9 && y.margem === y.totalAtaque - 9; }, 9000)) !== null, JSON.stringify([(await ultima())!.cdDoAtaque, (await ultima())!.margem]));
+      await n.waitForTimeout(1500); registrar("cd5a (mudar a CD não fecha a faixa)", (await t(n, "troca-cd").count()) === 1, "");
+      await campo.click(); await n.waitForTimeout(150); await n.keyboard.type("12"); await foto("cd5b-digitando", n); await n.keyboard.press("Enter");
+      registrar("cd5b (digitar no número também muda)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 12 && y.margem === y.totalAtaque - 12; }, 9000)) !== null, String((await ultima())!.cdDoAtaque));
+      registrar("cd5d (o Enter do campo não abre o menu de quem está em ação)", (await cartao(n).count()) === 0, "");
+      await n.waitForTimeout(400); await campo.click(); await n.keyboard.type("20"); await n.keyboard.press("Escape"); await n.waitForTimeout(900);
+      registrar("cd5c (Esc desiste)", (await ultima())!.cdDoAtaque === 12 && (await valorDaCd()) === "12", `${(await ultima())!.cdDoAtaque} ${await valorDaCd()}`);
+      await n.mouse.move(5, 5); await n.waitForTimeout(10000); await novoTurno("Kestrel");
+      await atacar(j, "Vigia", "Pistola", 6); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await t(j, "troca-rolar-dano").waitFor({ timeout: 15000 });
+      const antes = (await ultima())!.margem; await mais().click();
+      registrar("cd6 (acertou: a CD ainda muda até o dano)", (await esperarAte(async () => { const y = await ultima(); return y?.cdDoAtaque === 10 && y.margem === antes - 1; }, 9000)) !== null, `${antes} → ${(await ultima())!.margem}`);
+      await n.waitForTimeout(500); await foto("cd6-acertou-n", n); await foto("cd6-acertou-j", j); await rolar(j, t(j, "troca-rolar-dano")); await n.waitForTimeout(3000); await admin.from("vtt_tokens").update({ condicoes: [] }).eq("id", id("Vigia"));
+    }
+    if (parte("cdc")) {
+      // Corpo a corpo contra quem não se defende. O Capataz tem ficha: a condição mora nela, não no token.
+      await porPv(kestrelId, (c) => ({ ...fichaCheia(c), inventario: c.inventario.map((i: any) => (/Faca/.test(i.itemNome) ? { ...i, estado: "empunhado" } : i)) }));
+      await porPv(capatazId, (c) => ({ ...fichaCheia(c), condicoes_ativas: [{ id: randomUUID(), conditionId: "inconsciente", nome: "Inconsciente", ativa: true, nivel: 1, aplicadaEm: new Date().toISOString() }] }));
+      await n.waitForTimeout(2500); await limparEstado(); await novoTurno("Kestrel");
+      const ultima = async () => (await admin.from("table_logs").select("payload").eq("campaign_id", campaignId).eq("type", "attack_defended").order("created_at", { ascending: false }).limit(1).maybeSingle()).data?.payload as Record<string, any> | undefined;
+      await atacar(j, "Capataz", "Faca", -15); await t(n, "troca-liberar").waitFor({ timeout: 25000 }); await t(n, "troca-liberar").click(); await t(j, "troca-rolar-dano").waitFor({ timeout: 15000 });
+      const z = (await ultima())!; registrar("cd7 (corpo a corpo acerta com margem 0)", z.acertou === true && z.margem === 0, JSON.stringify([z.totalAtaque, z.margem]));
+      await rolar(j, t(j, "troca-rolar-dano")); await n.waitForTimeout(3000); await porPv(capatazId, (c) => ({ ...fichaCheia(c), condicoes_ativas: [] }));
     }
     if (parte("ins")) {
       // A defesa do PN não chega ao banco: tenta de novo com o mesmo dado; se não der, o narrador escolhe.

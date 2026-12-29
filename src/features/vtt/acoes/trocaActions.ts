@@ -38,7 +38,7 @@ import { danificarObjeto } from "@/lib/vtt/sceneStorage";
 import { ehMagista } from "../combate/arsenal";
 import { empurraoDeJson, propriedadesDoCritico, type EmpurraoDoCritico } from "../combate/criticos";
 import { ehLeve, municaoDoTiro } from "../combate/bolsa";
-import { acertaCobertura, grauValido, type Grau } from "../combate/cobertura";
+import { acertaCobertura, ajusteDaCobertura, grauValido, type Grau } from "../combate/cobertura";
 import { ajustesDoGolpe, marcaNova, marcasDe, semMarcas, type EstadoDoCorpo, type Ferimento, type LadoDoCorpo, type TipoDeFerimento } from "../combate/estado";
 import { efeitoNovo, laplaceDe, valeEm, type Efeito } from "../combate/efeitos";
 import { ABSORVER, DEFLETIR, EMBALO, ESCUDO_INSTINTIVO, HESITACAO, LAPLACE, PACOTE, PRUMO, RAJADA, SOBRESSALTO, USURPACAO, magiaDoCombate } from "../combate/magias";
@@ -51,7 +51,7 @@ import { trilhaDeJson } from "../combate/serializacao";
 import { impactoNaMagia, pontosDos, surtosDeJson, urgenciaMaxima, type SurtosAoConjurar } from "../combate/surtos";
 import type { SurtoCobrado } from "@/lib/character/surtoCobranca";
 import {
-  COBERTURA_TOTAL, DESARMADO, SEM_PA_DO_PACOTE, chaveDaDefesa, ehProjetil, reacoesDeJson, semDefesaPossivel, usaSistema, vezDaDefesa, nomeDaDefesa, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, encerradosDe, trocadosPorOutro, type NaCobertura,
+  CD_SEM_DEFESA, SEM_DEFESA, cdDoAtaque, cdDoAtaqueValida, erraSemDefesa, COBERTURA_TOTAL, DESARMADO, SEM_PA_DO_PACOTE, chaveDaDefesa, ehProjetil, reacoesDeJson, semDefesaPossivel, usaSistema, vezDaDefesa, nomeDaDefesa, NOME_DA_DEFESA, PA_DO_ATAQUE, ajustesDaDefesa, ajustesDoAtaque, defesasPossiveis, defesaAutomaticaDe, desfecho, maisNoDano, massivoDe, opcoesDeJson, somar, encerradosDe, trocadosPorOutro, type NaCobertura,
   type ArmaUsada, type DadoExtra, type LaplaceFeita, type Lutador, type OpcaoDeDefesa, type ReacaoNaAcao, type Sobressalto, type Parcela, type TipoDeDefesa,
 } from "../combate/troca";
 import { ATRIBUTOS, MODIFICADOR_MAX, dadoNormalValido, nomePericia, num, travarPasso, txt, type P, ultimaDefesa } from "../painel/acoes/ataqueComum";
@@ -395,7 +395,7 @@ export async function atacarAction(pedido: PedidoDeAtaque): Promise<ResultadoPai
           ...(habilidades[i].ignoraMit ? { ignoraMit: habilidades[i].ignoraMit } : {}), ...(habilidades[i].gastaMit ? { gastaMit: habilidades[i].gastaMit } : {}), ...(habilidades[i].dobraPd ? { dobraPd: true } : {}),
           ...(desvios.length ? { segundos: desvios.map((d) => { const quem = lutadorDe(d.t, d.characterId); return { alvoOriginal: quem, alvoTokenId: quem.tokenId, alvoCharacterId: quem.characterId, alvoNome: quem.nome, ...defesaDe(d.t), disparos: d.disparos, danoFormula: golpe(d.disparos, distancias[0]).danoBase }; }) } : {}),
           armaNome: orbe ? "Esferas de Impacto" : raj ? `Rajada ${raj.nome}` : materia?.nome ?? (arma && itemDisplayName(arma, item ?? undefined)) ?? "Desarmado", ...(usada ? { armaUsada: velado ? { ...usada, slug: VELADA, subtipo: null, modo: null } : usada } : {}), ...(velado ? { velado: true } : {}), projetil, armaInstanceId: arma?.id ?? null, extras: habilidades[i].extras.length ? [...extras, ...habilidades[i].extras] : i === 0 && impacto ? [...extras, { nome: "Impacto", sinal: 1 as const, lados: impacto.lados, n: impacto.dados, mod: 0, efeitoId: null, ...(impacto.dados === 2 ? { maior: true as const } : {}) }] : extras, ...(surtos.discricao ? { discreta: true } : {}), ...(orbe ? { esferasId: orbe.id } : {}), corpoACorpo, disparos: a.disparos, ...(duas ? { duas } : {}), ...(pedido.pontoCego || a.costas ? { pontoCego: true } : {}), ...(quique ? { quique: { ponto: { q: quique.ponto.q, r: quique.ponto.r }, por: quique.por } } : {}),
-          ...(soResiste(ids) ? { resiste: true } : {}),
+          ...(soResiste(ids) ? { resiste: true } : {}), ...(area || cone ? { emArea: true } : {}),
           ...(area ? { danoFormula: area.dado, tipoDano: area.tipo, subtipoDano: area.subtipo } : raj ? { rajadaElemental: { escolha: raj.escolha }, danoFormula: maisNoDano(danoDaRajada(raj.escolha, raj.vertente), maisDano), tipoDano: "energetico", subtipoDano: pedido.rajada!.carga === "tipo" ? absorvida!.subtipo : raj.subtipo }
             : materia ? { danoFormula: maisNoDano(materia.dado, Math.trunc(ficha.atributos.corpo ?? 0) + maisDano), tipoDano: "fisico", subtipoDano: materia.subtipo } : orbe ? { danoFormula: maisNoDano(`${a.disparos}d4+${orbe.vertente}`, maisDano), tipoDano: "fisico", subtipoDano: "contundente" } : explode ? { danoFormula: maisNoDano(DANO_DA_EXPLOSIVA, maisDano), tipoDano: "energetico", subtipoDano: "igneo" } : { danoFormula: dano.danoBase && maisNoDano(dano.danoBase, maisDano), tipoDano: dano.tipoDano, subtipoDano: dano.subtipoDano ?? item?.subtiposDanoPossiveis?.[0] ?? null }),
           // O gelo tira a Perfuração do que ele cobre.
@@ -435,7 +435,7 @@ async function devolver(campaignId: string, sceneId: string, tokenId: string, ch
 // ── 2. Dado de Sobrecarga ───────────────────────────────────────────
 
 /** O que a defesa registrou e sai se ela tiver que ser feita de novo. */
-const DA_DEFESA = ["defesaTipo", "defesaNome", "defesaOrigem", "dadosDefesa", "parcelasDefesa", "ajustesDefesa", "modificadorDefesa", "totalDefesa", "usouReacao", "bloqueadoPor", "bloqueou", "acertou", "margem", "faixaMargem", "regioesPermitidas", "naCobertura", "daDefesa", "desviou", "armaDaDefesa"];
+const DA_DEFESA = ["defesaTipo", "defesaNome", "defesaOrigem", "dadosDefesa", "parcelasDefesa", "ajustesDefesa", "modificadorDefesa", "totalDefesa", "usouReacao", "bloqueadoPor", "bloqueou", "acertou", "margem", "faixaMargem", "regioesPermitidas", "naCobertura", "daDefesa", "desviou", "armaDaDefesa", "cdDoAtaque"];
 /** O que dá para refazer a conta da defesa se o total do ataque mudar. */
 interface DaDefesa { grau: Grau; objeto: { id: string; nome: string; grande: boolean } | null; /** Quantos extras já vinham no ataque e quantos a defesa pôs. */ extras: [number, number] }
 
@@ -453,7 +453,7 @@ const desviar = async (campaignId: string, q: Quem, log: TableLogEntry): Promise
   }));
 /** O que o resultado da defesa grava, dado o total do ataque. */
 function resultadoDaDefesa(p: P, d: { tipo: TipoDeDefesa | null; total: number | null; ajustes: Parcela[]; quem: string; grau: Grau; objeto: DaDefesa["objeto"]; extras: unknown[]; depois: unknown[] }, efeitos: readonly Efeito[], rodada: number) {
-  const r = desfecho(num(p, "totalAtaque")!, d.tipo ? { tipo: d.tipo, total: d.total! } : null, p.metade === true);
+  const r = desfecho(num(p, "totalAtaque")!, d.tipo ? { tipo: d.tipo, total: d.total! } : null, p.metade === true, { cd: cdDoAtaque(p) + somar(d.ajustes), podeErrar: erraSemDefesa(p) });
   // Errou por pouco: o golpe fica no que protegia.
   const cobriu = d.ajustes.find((x) => x.nome === "Cobertura" || x.nome === "Escudo"), alvoDoErro = !r.acertou && !r.bloqueou ? cobriu?.nome : undefined;
   const naCobertura: NaCobertura | null = alvoDoErro === "Escudo" && acertaCobertura(r.margem, 1, false) ? { id: null, nome: "escudo" }
@@ -590,6 +590,8 @@ export interface PedidoDeDefesa {
   /** O que há entre os dois. Total, só o narrador marca. */
   cobertura?: Grau;
   objeto?: { id: string; nome: string; grande: boolean } | null;
+  /** Sem defesa: a CD do ataque, antes da cobertura. Só do narrador. */
+  cd?: number;
 }
 
 export async function defenderAction(pedido: PedidoDeDefesa): Promise<ResultadoPainel<TableLogEntry>> {
@@ -659,8 +661,10 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
     ajustes = ajustesDaDefesa({ reacao, ajuste: Math.trunc(pedido.ajuste), cobertura: grau, escudo, ignoraParcial: semParcial(p) });
     totalDefesa = dado + somar(parcelas) + somar(ajustes);
   }
-  const objeto = pedido.objeto && typeof pedido.objeto.id === "string" ? pedido.objeto : null;
-  const { r, campos } = resultadoDaDefesa(p, { tipo: defesa, total: totalDefesa, ajustes, quem: quem.tokenId, grau, objeto, extras: Array.isArray(p.extras) ? p.extras : [], depois: [] }, trilha?.efeitos ?? [], rodada);
+  // Sem defesa, a cobertura do mapa soma na CD.
+  else ajustes = ajusteDaCobertura(grau, 0, semParcial(p));
+  const objeto = pedido.objeto && typeof pedido.objeto.id === "string" ? pedido.objeto : null, cd = defesa ? {} : { cdDoAtaque: q.narrador && cdDoAtaqueValida(pedido.cd) ? pedido.cd : CD_SEM_DEFESA };
+  const { r, campos } = resultadoDaDefesa({ ...p, ...cd }, { tipo: defesa, total: totalDefesa, ajustes, quem: quem.tokenId, grau, objeto, extras: Array.isArray(p.extras) ? p.extras : [], depois: [] }, trilha?.efeitos ?? [], rodada);
   const falhou = !!por && r.acertou;
   // Quem protege tem a própria trava: se não conseguir, o alvo ainda se defende.
   if (por && !(await travarPasso(campaignId, `${workflowId}:aliado`, "defesa", passo.id, { por: por.tokenId }))) return { ok: false, erro: "Alguém já tentou bloquear este ataque." };
@@ -681,7 +685,7 @@ async function registrarDefesa(q: Quem, pedido: PedidoDeDefesa, sozinho?: { scen
   const guarda = alvo.pn && dado !== null ? addLog({ campaignId, type: "attack_defense_proposed", visibility: "gm", payload: { workflowId, defesa, reacao, dado, opcoes: podia, escudo } }).catch(() => undefined) : undefined;
   if (falhou) return { ok: true, dados: await escrever(campaignId, q, passo, "attack_declared", { ...p, bloqueioFalhou: por }) };
   const [dados] = await Promise.all([escrever(campaignId, q, passo, "attack_defended", {
-    ...p, defesaTipo: defesa, defesaNome: defesa ? nomeDaDefesa(podia.find((o) => o.tipo === defesa) ?? { tipo: defesa }) : "Sem defesa", defesaOrigem: "rolagem",
+    ...p, ...cd, defesaTipo: defesa, defesaNome: defesa ? nomeDaDefesa(podia.find((o) => o.tipo === defesa) ?? { tipo: defesa }) : SEM_DEFESA, defesaOrigem: "rolagem",
     dadosDefesa: dado === null ? [] : [dado], parcelasDefesa: parcelas, ajustesDefesa: ajustes, modificadorDefesa: somar(ajustes), totalDefesa,
     usouReacao: reacao, bloqueadoPor: por, armaDaDefesa, ...campos,
     // O golpe interceptado é de quem bloqueou: escudo, armadura e PV dele.
@@ -765,6 +769,27 @@ export async function corrigirDefesaAction(pedido: { campaignId: string; workflo
     return { ok: true, dados };
   } catch (e) {
     return { ok: false, erro: mensagemDeErro(e, "Falha ao corrigir a defesa.") };
+  }
+}
+
+/** Narrador: outra CD para o ataque contra quem não se defendeu, enquanto o dano não sai. */
+export async function mudarCdDoAtaqueAction(pedido: { campaignId: string; workflowId: string; cd: number }): Promise<ResultadoPainel<TableLogEntry>> {
+  const { campaignId, workflowId, cd } = pedido;
+  try {
+    const v = await quemPede(campaignId);
+    if (!v.ok) return v;
+    if (!v.quem.narrador) return { ok: false, erro: "Só o narrador muda a CD." };
+    if (!cdDoAtaqueValida(cd)) return { ok: false, erro: "CD fora da faixa." };
+    const passo = (await lerPassos(campaignId, "workflowId", workflowId))[0], p = passo?.payload as P | undefined;
+    if (!p || passo.type !== "attack_defended") return { ok: false, erro: p ? "O dano deste ataque já saiu." : "Este ataque não está mais disponível." };
+    if (p.defesaNome !== SEM_DEFESA) return { ok: false, erro: "Este ataque foi contra uma defesa." };
+    const trilha = await trilhaDaCena(txt(p, "sceneId")!), { p: nova } = contraOutroTotal({ ...p, cdDoAtaque: cd }, trilha?.efeitos ?? [], trilha?.rodada ?? 0);
+    const dados = await escrever(campaignId, v.quem, passo, "attack_defended", nova);
+    if (!nova.acertou) { await depoisDoTiro(campaignId, nova, null, passo.visibility); await depoisDaHabilidade(campaignId, nova, null); }
+    await desviar(campaignId, v.quem, dados);
+    return { ok: true, dados };
+  } catch (e) {
+    return { ok: false, erro: mensagemDeErro(e, "Falha ao mudar a CD.") };
   }
 }
 
