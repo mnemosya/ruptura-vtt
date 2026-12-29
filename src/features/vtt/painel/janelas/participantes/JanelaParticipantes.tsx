@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Crosshair, Link2, MessageSquare, RotateCw, UserPlus, Users, X } from "lucide-react";
+import { Check, Copy, Crosshair, Link2, MessageSquare, RotateCw, UserPlus, Users, X } from "lucide-react";
 import { useCamada } from "@/hooks/camadas";
 import { useCampaignSession } from "@/features/campanhas/sessao/CampaignRealtimeProvider";
 import { estadoPresenca, presencaDisponivel, ordenarParticipantes, type EstadoPresenca } from "@/features/vtt/painel/participantesModelo";
@@ -34,6 +34,7 @@ import {
   criarConviteAction,
   enviarConviteAction,
   lerJogadoresConvitesAction,
+  lerLinkConviteAction,
   removerParticipanteAction,
   revogarConviteAction,
   type ConviteAdmin,
@@ -110,6 +111,7 @@ export function JanelaParticipantes({
   const [rotulo, setRotulo] = useState("");
   const [gerado, setGerado] = useState<{ link: string; aviso: boolean } | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [conviteCopiado, setConviteCopiado] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [pendente, setPendente] = useState<Pendente | null>(null);
@@ -229,6 +231,29 @@ export function JanelaParticipantes({
     setSel(userId); setCharIdx(0); setModo("pessoa"); setSuss(false); setTrocar(false); setRemArmado(false);
   };
 
+  async function copiarConvite(v: ConviteAdmin) {
+    if (ocupado) return;
+    setOcupado(`copiar:${v.id}`);
+    const pedido = lerLinkConviteAction(campaignId, v.id, window.location.origin);
+    try {
+      // A cópia começa ainda no clique: o Safari recusa se esperar o servidor antes.
+      const texto = pedido.then((r) => {
+        if (!r.dados) throw new Error("sem link");
+        return new Blob([r.dados.link], { type: "text/plain" });
+      });
+      texto.catch(() => undefined);
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": texto })]);
+      setConviteCopiado(v.id);
+      relogio("conviteCopiado", 2000, () => setConviteCopiado(null));
+      avisar("Link copiado.");
+    } catch {
+      const r = await pedido.catch(() => null);
+      avisar(r?.erro ?? "Não foi possível copiar o link.", { erro: true });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
   // ── Cards ──
   const card = (p: (typeof pessoas)[number]) => {
     const chars = personagensDe.get(p.userId) ?? [];
@@ -288,12 +313,16 @@ export function JanelaParticipantes({
                 onClick={() => { setRevArmado(null); adiar({ tipo: "revogar", id: v.id }, "Convite revogado."); }}>
                 Revogar?
               </button>
-            ) : (
-              <button type="button" className="pt-q" aria-label={`Revogar ${nomeDoConvite(v)}`}
+            ) : (<>
+              <button type="button" className="pt-q" aria-label={`Copiar link de ${nomeDoConvite(v)}`} title="Copiar link"
+                disabled={ocupado === `copiar:${v.id}`} onClick={() => void copiarConvite(v)} data-testid="participantes-convite-copiar">
+                {conviteCopiado === v.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+              </button>
+              <button type="button" className="pt-q" title="Revogar" aria-label={`Revogar ${nomeDoConvite(v)}`}
                 onClick={() => { setRevArmado(v.id); relogio("rev", ARMADO_MS, () => setRevArmado(null)); }}>
                 <X size={13} aria-hidden="true" />
               </button>
-            )}
+            </>)}
           </span>
         </span>
         <span className="pt-rodape">

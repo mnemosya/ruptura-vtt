@@ -27,10 +27,11 @@
  * ---------------------------------------------------------------------
  */
 
-import { randomBytes, createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import { getScopedTableClient } from "../auth/scopedClient";
 import { getCurrentUser } from "../auth/session";
 import { TableStorageError } from "./storage.errors";
+import { novoTokenConvite } from "./tokenConvite";
 import { CAMPAIGN_INVITE_SAFE_COLUMNS } from "./types";
 import type { Campaign, CampaignInvite, CampaignInviteKind, CampaignMember, TableLogEntry, TableLogVisibility } from "./types";
 
@@ -483,7 +484,7 @@ export async function listCampaignRoster(campaignId: string): Promise<CampaignRo
 
 export interface CreateInviteResult {
   invite: CampaignInvite;
-  /** Token BRUTO — só retornado aqui, no momento da criação. Nunca é relido do banco (só o hash é guardado). */
+  /** Token BRUTO. O banco só guarda o hash; para copiar o link depois, ele é derivado de novo (`tokenConvite.ts`). */
   rawToken: string;
 }
 
@@ -508,9 +509,9 @@ export interface ResolvedInvite {
 
 /**
  * Cria um convite LIMPO (reutilizável, sempre concede Jogador, nunca
- * associado a e-mail — aditivo §7) para uma mesa. Gera um token
- * aleatório forte server-side, guarda só o SHA-256 no banco e devolve o
- * token bruto UMA vez (para montar o link). Quando há narrador logado,
+ * associado a e-mail — aditivo §7) para uma mesa. Gera o token no
+ * servidor (`tokenConvite.ts`), guarda só o SHA-256 no banco e devolve o
+ * token bruto para montar o link. Quando há narrador logado,
  * recusa se ele não for o dono da mesa.
  */
 export async function createCampaignInvite(
@@ -533,11 +534,12 @@ export async function createCampaignInvite(
     }
   }
 
-  const rawToken = randomBytes(32).toString("base64url");
+  const { id, rawToken } = novoTokenConvite();
   const tokenHash = hashInviteToken(rawToken);
   const { data, error } = await client
     .from(CAMPAIGN_INVITES_TABLE)
     .insert({
+      id,
       campaign_id: campaignId,
       token_hash: tokenHash,
       label: label?.trim() ? label.trim() : null,
@@ -589,11 +591,12 @@ export async function createCampaignEmailInvite(
     }
   }
 
-  const rawToken = randomBytes(32).toString("base64url");
+  const { id, rawToken } = novoTokenConvite();
   const tokenHash = hashInviteToken(rawToken);
   const { data, error } = await client
     .from(CAMPAIGN_INVITES_TABLE)
     .insert({
+      id,
       campaign_id: campaignId,
       token_hash: tokenHash,
       label: label?.trim() ? label.trim() : null,

@@ -75,7 +75,7 @@ export type CampaignInviteKind = "email" | "clean";
  * Convite de mesa (tabela `campaign_invites`, migration 0008; `kind`/
  * `email`/`activated_by`/`activated_at` desde a migration 0059). Tipo
  * PÚBLICO seguro: NÃO inclui `token_hash` (nem o token bruto) — o hash
- * fica só no banco, o token bruto só aparece no momento da criação. Ver
+ * fica só no banco, o token bruto é derivado no servidor (`tokenConvite.ts`). Ver
  * createCampaignInvite/createCampaignEmailInvite/resolveCampaignInvite
  * em storage.ts.
  */
