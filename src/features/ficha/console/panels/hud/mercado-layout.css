@@ -90,6 +90,8 @@
 
 .hm-categorias-cab { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 12px; margin-bottom: 8px; border-bottom: 1px solid #24404c; }
 .hm-ferramentas .hx-busca { flex: 1; min-width: 0; }
+.hm-limpar-busca { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin-right: -8px; color: var(--hx-dim) !important; background: transparent !important; }
+.hm-limpar-busca:hover { color: var(--hx-ice) !important; }
 .hm-filtro, .hm-recolher { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--hx-dim) !important; }
 .hm-categorias-cab .hm-recolher { justify-items: end; padding: 0 !important; }
 .hm-filtro[hidden] { display: none; }

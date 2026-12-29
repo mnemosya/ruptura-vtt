@@ -274,9 +274,16 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
     }
     return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   }, [bases]);
-  const [cat, setCat] = useState<string | null>(null);
-  const [sub, setSub] = useState<string | null>(null);
+  const [catAberta, setCat] = useState<string | null>(null);
+  const [subAberta, setSub] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  /* A busca vale para o mercado inteiro: enquanto há texto, a categoria aberta
+     não filtra. Limpar o campo volta para ela. */
+  const termo = sem(q.trim());
+  const cat = termo ? null : catAberta;
+  const sub = termo ? null : subAberta;
+  const buscaId = useId();
+  const campoBusca = useRef<HTMLInputElement>(null);
   const [raridadesSelecionadas, setRaridadesSelecionadas] = useState<string[]>([]);
   const [ordenacao, setOrdenacao] = useState<"categorias" | "menor_preco" | "maior_preco" | "nome">("categorias");
   const [selSlug, setSel] = useState<string | null>(produtoInicial ?? null);
@@ -296,8 +303,8 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
     () => (wishlistAberta ? produtos.filter(p => desejos.includes(p.slug)) : bases).filter((p) =>
       (!cat || grupoDe(p) === cat) && (!sub || p.sub === sub) &&
       (raridadesSelecionadas.length === 0 || raridadesSelecionadas.includes(chaveRaridade(p.raridade))) &&
-      (sem(p.nome).includes(sem(q)) || produtos.some(c => c.parentSlugs?.includes(p.slug) && sem(c.nome).includes(sem(q))))),
-    [bases, produtos, cat, sub, q, raridadesSelecionadas, wishlistAberta, desejos],
+      (sem(p.nome).includes(termo) || produtos.some(c => c.parentSlugs?.includes(p.slug) && sem(c.nome).includes(termo)))),
+    [bases, produtos, cat, sub, termo, raridadesSelecionadas, wishlistAberta, desejos],
   );
   const porNome = (a: ProdutoHud, b: ProdutoHud) => a.nome.localeCompare(b.nome, "pt-BR");
   const ordenarProdutos = (xs: ProdutoHud[]) => xs.sort((a, b) =>
@@ -324,7 +331,7 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
     : (wishlistAberta ? [{ id: "wishlist", nome: "Wishlist", vertente: "", n: lista.length, subs: new Map<string, number>() }] : categorias.filter((c) => !cat || c.id === cat))
         .map((c) => ({ c, xs: ordenarProdutos(lista.filter((p) => wishlistAberta || grupoDe(p) === c.id)) }))
         .filter((g) => g.xs.length);
-  const abrirGrupo = (id: string | null) => { setCat(id); setSub(null); setSel(null); setComplemento(null); setFeito(false); setN(1); };
+  const abrirGrupo = (id: string | null) => { setQ(""); setCat(id); setSub(null); setSel(null); setComplemento(null); setFeito(false); setN(1); };
 
   const precoUnitario = alvo ? (precoCombinado?.slug === alvo.slug ? precoCombinado.valor : alvo.preco) : 0;
   const valorRascunho = Number(rascunhoPreco.replace(",", "."));
@@ -412,10 +419,11 @@ export function MercadoHud({ produtos, produtoInicial, saldo, onDefinirSaldo, us
               {categoriasVisiveis ? <PanelLeftClose size={20} aria-hidden="true" /> : <PanelLeftOpen size={20} aria-hidden="true" />}
             </button>
             {dicaMostrarCategorias.dica}
-            <label className="hx-busca">
-              <Search size={16} aria-hidden="true" />
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar mercadoria…" aria-label="Buscar mercadoria" />
-            </label>
+            <div className="hx-busca">
+              <label htmlFor={buscaId}><Search size={16} aria-hidden="true" /></label>
+              <input id={buscaId} ref={campoBusca} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar mercadoria…" aria-label="Buscar mercadoria" />
+              {q && <button type="button" className="hm-limpar-busca" aria-label="Limpar busca" onClick={() => { setQ(""); campoBusca.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}
+            </div>
             <SeletorMercado rotulo="Raridade" valor="" selecionados={raridadesSelecionadas} onAlternar={id => setRaridadesSelecionadas(atuais => id === "" ? [] : atuais.includes(id) ? atuais.filter(r => r !== id) : [...atuais, id])} icone={<Star size={18} aria-hidden="true" />} ativo={raridadesSelecionadas.length > 0} opcoes={[{ id: "", rotulo: "Todas as raridades" }, ...raridades.map(([id, rotulo]) => ({ id, rotulo }))]} />
             <SeletorMercado rotulo="Ordenar por" valor={ordenacao} icone={<ArrowDownUp size={18} aria-hidden="true" />} ativo={ordenacao !== "categorias"} opcoes={[{ id: "categorias", rotulo: "Categorias" }, { id: "menor_preco", rotulo: "Mais barato" }, { id: "maior_preco", rotulo: "Mais caro" }, { id: "nome", rotulo: "Ordem alfabética" }]} onChange={valor => setOrdenacao(valor as typeof ordenacao)} />
           </div>
