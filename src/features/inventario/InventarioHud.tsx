@@ -1,12 +1,13 @@
 "use client";
 
 import { estiloCategoria } from "@/styles/itemCategoryColors";
-import { AcaoPrincipalMenuItemHud, CabecalhoMenuItemHud } from "@/features/ficha/console/panels/hud/MenuContextoHud";
+import { LinhaConfirmarHud, LinhaMenuHud, MenuHud } from "@/features/ficha/console/panels/hud/MenuContextoHud";
 import { FichaItemModal, IconeDoEncaixe, type EncaixeHud, type PecaHud } from "@/features/ficha/console/panels/hud/EquipamentoHud";
 import { ResourceValueCard } from "@/features/ficha/console/panels/ResourceValueCard";
 import { IconeLinhaLista, LinhaLista } from "@/features/ficha/console/panels/LinhaLista";
+import { Caixa } from "@/features/vtt/combate/Cartao";
 import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
-import { ArrowRight, ArrowRightLeft, Backpack, Check, ChevronUp, GripVertical, Eye, ListChecks, RotateCcw, Search, Shirt, Tag, Trash2, Warehouse, X } from "lucide-react";
+import { ArrowRightLeft, Backpack, Check, ChevronUp, Eye, GripVertical, Hand, ListChecks, RotateCcw, Search, Shirt, Tag, Trash2, Warehouse, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ItemCategoryIcon } from "@/components/icons/itemIcons";
 
@@ -375,11 +376,11 @@ export function InventarioHud(props: PropsInventarioHud) {
               disabled={!escolhidos.length} onClick={() => setMenuLote(!menuLote)}>
               <ArrowRightLeft size={16} strokeWidth={1.7} /><span>Mover itens</span><ChevronUp size={14} data-aberto={menuLote || undefined} />
             </button>
-            {menuLote && <div id="ih-lote-destinos" className="ih-lote-menu" aria-label="Destino dos itens">
-              <span className="ih-tag">Mover para</span>
-              <button type="button" disabled={!escolhidos.some(i => i.local !== "mochila")} onClick={() => moverSelecionados("mochila")}><Backpack size={17} strokeWidth={1.6} />Mochila<ArrowRight size={14} /></button>
-              <button type="button" disabled={!escolhidos.some(i => i.local !== "abrigo")} onClick={() => moverSelecionados("abrigo")}><Warehouse size={17} strokeWidth={1.6} />Abrigo<ArrowRight size={14} /></button>
-            </div>}
+            {menuLote && <div id="ih-lote-destinos" className="cbt ih-lote-menu" role="menu" aria-label="Destino dos itens"><Caixa className="mnu solto"><div className="ls">
+              <span className="mh">Mover para</span>
+              <LinhaMenuHud icone={<Backpack size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Mochila" desligada={!escolhidos.some(i => i.local !== "mochila")} onClick={() => moverSelecionados("mochila")} />
+              <LinhaMenuHud icone={<Warehouse size={18} strokeWidth={1.7} aria-hidden="true" />} nome="Abrigo" desligada={!escolhidos.some(i => i.local !== "abrigo")} onClick={() => moverSelecionados("abrigo")} />
+            </div></Caixa></div>}
           </div>
           </>}
           {descarteLote ? (
@@ -794,11 +795,10 @@ export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar,
   onUsar: () => void; onAjustar: (d: number) => void; onMover: (destino: string) => void; onDescartar: () => void;
 }) {
   const [menu, setMenu] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
   const [editandoPreco, setEditandoPreco] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!menu) { setConfirmando(false); setEditandoPreco(false); return; }
+    if (!menu) { setEditandoPreco(false); return; }
     const fora = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false); };
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); if (editandoPreco) setEditandoPreco(false); else setMenu(false); } };
     window.addEventListener("pointerdown", fora);
@@ -827,22 +827,14 @@ export function RodapeItem({ item: it, podeCrescer, destinos, onUsar, onAjustar,
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
       </button>
       {menu && (
-        <div className="ih-modal-acoes-menu" role="menu">
+        <div className="cbt ih-modal-acoes-menu" role="menu"><Caixa className="mnu solto"><div className="ls">
           {/* Só os destinos possíveis — os indisponíveis só poluíam a lista. */}
-          {outros.map((d) => (
-            <button key={d.id} type="button" role="menuitem" className="ih-modal-acoes-item" onClick={() => { setMenu(false); onMover(d.id); }}>
-              {iconeDestino(d)}{rotuloDestino(d)}
-            </button>
-          ))}
+          {outros.map((d) => <LinhaMenuHud key={d.id} icone={iconeDestino(d)} nome={rotuloDestino(d)} onClick={() => { setMenu(false); onMover(d.id); }} />)}
           {onDefinirPreco && (editandoPreco
             ? <EditorDePreco item={it} onDefinir={onDefinirPreco} onFechar={() => setMenu(false)} />
-            : <button type="button" role="menuitem" className="ih-modal-acoes-item" onClick={() => { setConfirmando(false); setEditandoPreco(true); }}><Tag aria-hidden="true" />Editar preço</button>)}
-          {(outros.length > 0 || onDefinirPreco) && <span className="ih-modal-acoes-sep" />}
-          <button type="button" role="menuitem" className="ih-modal-acoes-item" data-perigo data-confirmando={confirmando || undefined}
-            onClick={() => { if (confirmando) { setMenu(false); onDescartar(); } else setConfirmando(true); }}>
-            <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para descartar" : "Descartar"}
-          </button>
-        </div>
+            : <LinhaMenuHud icone={<Tag aria-hidden="true" />} nome="Editar preço" onClick={() => setEditandoPreco(true)} />)}
+          <LinhaConfirmarHud key={`descartar-${editandoPreco}`} icone={<Trash2 aria-hidden="true" />} nome="Descartar" confirmar="Clique de novo para descartar" onConfirmar={() => { setMenu(false); onDescartar(); }} />
+        </div></Caixa></div>
       )}
     </div>
   );
@@ -919,69 +911,35 @@ function iconeDestino(d: DestinoHud) {
 }
 
 /**
- * Menu do botão direito numa linha do inventário — o mesmo desenho do
- * menu da aba Equipamentos (`.hx-menu`): cabeçalho com o item, a ação
- * principal em barra (a do item, como Instalar; senão Usar, quando há
- * uso; senão Ver item), o resto em lista e Descartar isolado, com
- * confirmação.
+ * Menu do botão direito numa linha do inventário: a ação do item primeiro
+ * (como Instalar; senão Usar, quando há uso), o resto em seguida e
+ * Descartar no fim, com confirmação.
  */
 function MenuDoItemInventario({ item: it, x, y, destinos, onFechar, onVer, onUsar, onMover, onDescartar, onDefinirPreco }: {
   onDefinirPreco?: (preco: number | null) => void;
   item: ItemHud; x: number; y: number; destinos: DestinoHud[];
   onFechar: () => void; onVer: (el: HTMLElement) => void; onUsar: () => void; onMover: (d: string) => void; onDescartar: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
-  const [confirmando, setConfirmando] = useState(false);
   const [editandoPreco, setEditandoPreco] = useState(false);
-  const editando = useRef(false);
-  editando.current = editandoPreco;
-  // O campo é mais alto que a linha: o menu sobe se passar da borda da tela.
-  useEffect(() => {
-    const el = ref.current;
-    if (el && editandoPreco) setPos((p) => ({ ...p, top: Math.min(p.top, window.innerHeight - el.offsetHeight - 8) }));
-  }, [editandoPreco]);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) setPos({ left: Math.min(x, window.innerWidth - el.offsetWidth - 8), top: Math.min(y, window.innerHeight - el.offsetHeight - 8) });
-    el?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-    const fora = (ev: PointerEvent) => { if (!ref.current?.contains(ev.target as Node)) onFechar(); };
-    const tecla = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); if (editando.current) setEditandoPreco(false); else onFechar(); } };
-    window.addEventListener("pointerdown", fora);
-    window.addEventListener("keydown", tecla, true);
-    return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
-  }, [x, y, onFechar]);
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const verItem = () => { const linha = document.querySelector<HTMLElement>(`.ih-lin[data-id="${it.id}"]`); if (linha) onVer(linha); };
   const principal = destinos.find((d) => d.principal && d.motivo == null);
   const possiveis = destinos.filter((d) => d.motivo == null && d !== principal);
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${it.nome}`}
-      style={{ ...estiloCategoria(it.temaCategoria ?? it.categoria, it.vertente), left: pos.left, top: pos.top }}
-      onContextMenu={(ev) => ev.preventDefault()}>
-      <CabecalhoMenuItemHud titulo={separarTipo(it.nome).titulo}
-        icone={<ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={18} strokeWidth={1.6} />}
-        detalhes={<><span>{it.categoriaRotulo}</span>{it.quantidade > 1 && <span>×{it.quantidade}</span>}</>}
-      />
-      <AcaoPrincipalMenuItemHud rotulo={principal ? rotuloDestino(principal) : it.examinar ? "Examinar" : it.usavel ? "Usar" : "Ver item"}
-        agir={fazer(principal ? () => onMover(principal.id) : it.usavel ? onUsar : verItem)} />
-      <div className="hx-menu-secao">
-        {(principal || it.usavel) && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(verItem)}><Eye aria-hidden="true" />Ver item</button>}
-        {possiveis.map((d) => (
-          <button key={d.id} type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onMover(d.id))}>{iconeDestino(d)}{rotuloDestino(d)}</button>
-        ))}
+  return (
+    <MenuHud ancora={{ x, y }} titulo={separarTipo(it.nome).titulo} sub={`${it.categoriaRotulo}${it.quantidade > 1 ? ` · ×${it.quantidade}` : ""}`}
+      dano={it.destaque?.rotulo === "Dano" ? { valor: it.destaque.valor, tipo: it.destaque.sufixo?.replace(/\n/g, " ") } : null}
+      icone={<ItemCategoryIcon category={it.categoria} weaponName={it.weaponName ?? it.nome} itemType={it.tipo} armorRegions={it.regioes} size={22} strokeWidth={1.6} />}
+      onFechar={onFechar} onEsc={editandoPreco ? () => setEditandoPreco(false) : undefined}>
+      <div className="ls">
+        {principal ? <LinhaMenuHud icone={iconeDestino(principal)} nome={rotuloDestino(principal)} onClick={fazer(() => onMover(principal.id))} />
+          : it.usavel && <LinhaMenuHud icone={it.examinar ? <Search aria-hidden="true" /> : <Hand aria-hidden="true" />} nome={it.examinar ? "Examinar" : "Usar"} onClick={fazer(onUsar)} />}
+        <LinhaMenuHud icone={<Eye aria-hidden="true" />} nome="Ver item" onClick={fazer(verItem)} />
+        {possiveis.map((d) => <LinhaMenuHud key={d.id} icone={iconeDestino(d)} nome={rotuloDestino(d)} onClick={fazer(() => onMover(d.id))} />)}
         {onDefinirPreco && (editandoPreco
           ? <EditorDePreco item={it} onDefinir={onDefinirPreco} onFechar={onFechar} />
-          : <button type="button" role="menuitem" className="hx-menu-item" onClick={() => { setConfirmando(false); setEditandoPreco(true); }}><Tag aria-hidden="true" />Editar preço</button>)}
+          : <LinhaMenuHud icone={<Tag aria-hidden="true" />} nome="Editar preço" onClick={() => setEditandoPreco(true)} />)}
+        <LinhaConfirmarHud key={`descartar-${editandoPreco}`} icone={<Trash2 aria-hidden="true" />} nome="Descartar" confirmar="Clique de novo para descartar" onConfirmar={fazer(onDescartar)} />
       </div>
-      <div className="hx-menu-secao">
-        <button type="button" role="menuitem" className="hx-menu-item" data-perigo data-confirmando={confirmando || undefined}
-          onClick={() => { if (confirmando) { onDescartar(); onFechar(); } else setConfirmando(true); }}>
-          <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para descartar" : "Descartar"}
-        </button>
-      </div>
-    </div>,
-    document.body,
+    </MenuHud>
   );
 }

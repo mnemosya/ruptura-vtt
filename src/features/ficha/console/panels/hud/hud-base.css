@@ -377,48 +377,11 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
    com ele — reservar no cartão inteiro espremia o título e soltava a tag. */
 .hx-cartao[data-acao] .hx-cartao-stats { padding-right: 96px; }
 
-/* ── Menu do botão direito (item disponível) ────────────────────────
-   Cabeçalho com a identidade do item (fio e ícone na cor dele, nome e
-   resumo), a ação principal como barra larga, o resto em lista, e o
-   destrutivo isolado. Curvas: entrada com desaceleração enfática (M3),
-   hover em ease-out de ~200 ms. */
-.hx-menu { --dec: cubic-bezier(.05, .7, .1, 1); --out: cubic-bezier(.4, 1, .6, 1);
-  position: fixed; z-index: 640; width: 240px; box-sizing: border-box; background: #0a1620; border: 1px solid #1a3646;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, .65); font-family: var(--font-corpo), sans-serif;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); animation: hx-menu-in .26s var(--dec) both;
-  font-weight: var(--corpo-peso); letter-spacing: var(--corpo-espaco);
-}
-.hx-menu::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--k); }
-@keyframes hx-menu-in { from { opacity: 0; translate: 0 -6px; } to { opacity: 1; translate: 0 0; } }
-.hx-menu-cab { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; padding: 14px 14px 12px; }
-.hx-menu-icone { width: 34px; height: 34px; display: grid; place-items: center; background: color-mix(in srgb, var(--k) 14%, #0a1620); }
-.hx-menu-id { display: grid; gap: 4px; min-width: 0; }
-.hx-menu-nome { font: 700 14px/1.1 var(--font-chakra), sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #e6f6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hx-menu-meta { display: flex; gap: 8px; font: 500 10px var(--font-mono), monospace; letter-spacing: 1.3px; text-transform: uppercase; color: #4f6285; white-space: nowrap; overflow: hidden; min-width: 0; }
-.hx-menu-meta span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.hx-menu-meta b { color: #ff5f74; font-weight: 700; }
-.hx-menu-acao { display: flex; align-items: center; justify-content: space-between; width: calc(100% - 20px); margin: 0 10px 10px; height: 38px; padding: 0 14px; border: 0; cursor: pointer;
-  background: #00d4ff; color: #06121c; font: 700 11px var(--font-mono), monospace; letter-spacing: 2px; text-transform: uppercase;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); transition: background .2s var(--out), letter-spacing .25s var(--dec); }
-.hx-menu-acao svg { width: 16px; height: 16px; stroke-width: 2; transition: translate .25s var(--dec); }
-.hx-menu-acao:hover, .hx-menu-acao:focus-visible { background: #45e0ff; letter-spacing: 2.6px; outline: none; }
-.hx-menu-acao:hover svg, .hx-menu-acao:focus-visible svg { translate: 3px 0; }
-.hx-menu-secao { padding: 4px 6px 6px; border-top: 1px solid #122a38; }
-.hx-menu-item { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; background: transparent; cursor: pointer; text-align: left;
-  font: 500 13px var(--font-corpo), sans-serif; color: #9fb2c8; transition: background .2s var(--out), color .2s var(--out);
-  letter-spacing: var(--corpo-espaco);
-}
-.hx-menu-item svg { width: 15px; height: 15px; stroke-width: 1.8; color: #4f6285; transition: color .2s var(--out), translate .2s var(--out); }
-.hx-menu-item::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: #00d4ff; transform: scaleY(0); transition: transform .26s var(--dec); }
-.hx-menu-item:hover, .hx-menu-item:focus-visible { background: rgba(0, 212, 255, .07); color: #e6f6ff; outline: none; }
-.hx-menu-item:hover::before, .hx-menu-item:focus-visible::before { transform: scaleY(1); }
-.hx-menu-item:hover svg, .hx-menu-item:focus-visible svg { color: #00d4ff; translate: 2px 0; }
-.hx-menu-item[data-perigo] { color: #c9707e; }
-.hx-menu-item[data-perigo] svg, .hx-menu-item[data-perigo]:hover svg { color: #ff5f74; }
-.hx-menu-item[data-perigo]::before { background: #ff5f74; }
-.hx-menu-item[data-perigo]:hover, .hx-menu-item[data-perigo]:focus-visible { background: rgba(255, 95, 116, .09); color: #ffb3bd; }
-.hx-menu-item[data-confirmando] { color: #ff5f74; }
-@media (prefers-reduced-motion: reduce) { .hx-menu, .hx-menu * { animation: none !important; transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important; } }
+/* Menu do botão direito: a caixa e as linhas são as dos cartões da mesa
+   (`combate/Cartao.tsx`); aqui, só o lugar. */
+.hx-menu { position: fixed; z-index: 640; width: max-content; min-width: 284px; max-width: min(372px, calc(100vw - 16px)); outline: none; }
+.cbt.hx-menu .lg > svg, .cbt.ih-modal-acoes-menu .lg > svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.hx-menu-escolhas { display: grid; gap: 12px; padding: 2px 0 16px; }
 
 /* ── Propriedades no detalhe do item ───────────────────────────────
    Uma linha de termos, como os termos de regra grifados no texto:
@@ -664,36 +627,3 @@ button.hx-mun-valor:hover { border-color: rgba(0, 212, 255, .35); background: rg
 @keyframes hx-folha-sobe { from { transform: translateY(100%); } }
 @keyframes hx-folha-veu { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hx-folha, .hx-folha-veu { animation: none; } }
-
-.hx-menu.hx-menu-contexto { max-width: calc(100vw - 16px); outline: none; }
-
-.hx-menu-magia-escolhas { display: grid; gap: 8px; padding: 0 10px 10px; }
-/* 13px + 1px de borda alinham com os 14px do botão Conjurar. */
-.hx-menu-magia-escolhas .rv-seletor-gatilho { padding-inline: 13px; }
-.hx-menu-magia-escolhas .rv-seletor-seta { width: 16px; height: 16px; }
-.hx-menu-magia-grupo { min-width: 0; margin: 0; padding: 0; border: 0; }
-.hx-menu-magia-grupo legend {
-  color: #9fb2c8;
-  font: 600 10px var(--font-corpo), sans-serif;
-  letter-spacing: .12em; text-transform: uppercase;
-}
-.hx-menu-magia-grupo legend { margin-bottom: 5px; padding: 0; }
-.hx-menu-magia-opcoes { display: flex; flex-wrap: wrap; gap: 4px; }
-.hx-menu-magia-opcao { position: relative; flex: 1 1 auto; min-width: 0; }
-.hx-menu-magia-opcao input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.hx-menu-magia-opcao span {
-  display: grid; place-items: center; min-height: 28px; padding: 3px 8px;
-  border: 1px solid #1a3646; background: #081925; color: #9fb2c8;
-  font: 600 11px var(--font-corpo), sans-serif;
-  text-align: center; overflow-wrap: anywhere;
-}
-.hx-menu-magia-opcao input:hover + span { color: #e6f6ff; border-color: var(--k); }
-.hx-menu-magia-opcao input:checked + span {
-  border-color: var(--k); color: var(--k);
-  background: color-mix(in srgb, var(--k) 13%, #081925);
-}
-.hx-menu-magia-opcao input:focus-visible + span { outline: 2px solid var(--k); outline-offset: -2px; }
-.rv-seletor-lista.hx-menu-magia-lista { z-index: 641; }
-.hx-menu-magia-motivo { margin: -4px 10px 10px; color: #9fb2c8; font-size: 11px; }
-.hx-menu-acao:disabled { opacity: .45; cursor: not-allowed; }
-.hx-menu-acao:disabled:hover { background: #00d4ff; letter-spacing: 2px; }

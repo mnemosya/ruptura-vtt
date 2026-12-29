@@ -11,6 +11,7 @@ import { useTemaVtt } from "@/features/vtt/tema/useTemaVtt";
 import "@/features/vtt/vtt.css";
 import "@/features/vtt/painel/painel.css";
 import "@/features/vtt/tema/tema-forja.css";
+import "@/features/vtt/combate/combate.css";
 
 export function FichaEmPagina({ children }: { children: ReactNode }) {
   useTemaVtt();

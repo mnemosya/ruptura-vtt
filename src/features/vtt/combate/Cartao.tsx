@@ -27,6 +27,17 @@ export function Cabecalho({ icone, titulo, sub, corDoSub, fim, onVoltar, rotuloD
   );
 }
 
+/** O topo do menu de um item: a linha de arma do cartão de ataque, com o ícone na caixinha e o dano à direita. */
+export function CabecalhoDoItem({ icone, nome, sub, dano }: { icone: ReactNode; nome: string; sub?: string; dano?: { valor: string; tipo?: string | null } | null }) {
+  return (
+    <div className="ats"><div className="atw"><span className="u atk idt">
+      <span className="ibx" aria-hidden="true">{icone}</span>
+      <span className="nm"><b title={nome}>{nome}</b>{sub && <small>{sub}</small>}</span>
+      {dano && <span className="dnv"><b>{dano.valor}</b>{dano.tipo}</span>}
+    </span></div></div>
+  );
+}
+
 /** A linha de todo cartão e menu da mesa: ícone, nome, uma frase embaixo e, à direita, o custo ou o `fim`. */
 export function Linha({ icone, nome, sub, pa = null, mana, falta, reacao, fim, tipo = "", quebra, desligada, onPassar, onLer, href, ...botao }: {
   /** Botão direito: abre a descrição. */ onLer?: () => void; /** No lugar do custo em PA. */ fim?: ReactNode; /** A frase pode ocupar mais de uma linha. */ quebra?: boolean;

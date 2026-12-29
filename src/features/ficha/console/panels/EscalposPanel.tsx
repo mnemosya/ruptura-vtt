@@ -3,7 +3,7 @@
 import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, ChevronDown, Cpu, Layers, Trash2, Wrench, type LucideProps } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Cpu, Eye, Layers, Trash2, Wrench, type LucideProps } from "lucide-react";
 import { formatTechnicalContentField, type TechnicalContentItem } from "@/lib/content";
 import type { InstalledEscalpo } from "@/lib/character";
 import { ARS_CONTENT_ID, ARS_REGIOES, arsMitMax, type ArsRegiao } from "@/lib/character/escalpos";
@@ -248,11 +248,11 @@ export function EscalposPanel({ api }: { api: EscalposApi }) {
     {registro && <JanelaEscalpo titulo={registro.nome} onFechar={() => setAberto(null)}><FichaItemConteudo p={pecaEscalpo(registro, api)} voltar={() => setAberto(null)} /><AcoesEscalpo key={registro.id} registro={registro} api={api} confirmarAoAbrir={aberto?.remover} onConcluir={() => setAberto(null)} /></JanelaEscalpo>}
 
     {menu && registroDoMenu && !api.somenteLeitura && (
-      <MenuContextoHud ancora={menu.ancora} titulo={menu.nome} cor={COR} icone={<IconeMenu size={18} />}
-        detalhes={<span>{regiaoDoMenu?.nome ?? "Escalpo instalado"}</span>}
-        principal={{ rotulo: "Ver item", agir: () => setAberto({ id: menu.id }) }}
+      <MenuContextoHud ancora={menu.ancora} titulo={menu.nome} icone={<IconeMenu size={22} />}
+        detalhes={regiaoDoMenu?.nome ?? "Escalpo instalado"}
         onFechar={() => setMenu(null)}
-        itens={[{ rotulo: registroDoMenu.rpi ? "Remover RPI…" : "Remover instalação…", icone: <Trash2 aria-hidden />, perigo: true, agir: () => setAberto({ id: menu.id, remover: true }) }]}
+        itens={[{ rotulo: "Ver item", icone: <Eye aria-hidden />, agir: () => setAberto({ id: menu.id }) },
+          { rotulo: registroDoMenu.rpi ? "Remover RPI…" : "Remover instalação…", icone: <Trash2 aria-hidden />, perigo: true, agir: () => setAberto({ id: menu.id, remover: true }) }]}
       />
     )}
   </div></section>;

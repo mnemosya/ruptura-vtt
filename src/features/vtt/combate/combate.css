@@ -40,6 +40,9 @@
 .cbt .lg.um small { white-space: nowrap; }
 .cbt .lg .ct { color: #cfeff4; }
 .cbt .lg[disabled] { opacity: .45; background: none; }
+/* À direita da linha: atalho, seta ou estado. `pg` é a linha que apaga. */
+.cbt .tkq { display: flex; align-items: center; gap: 8px; font: 700 12px / 1 var(--font-mono), monospace; color: #8fb0c2; }
+.cbt .lg.pg b, .cbt .lg.pg > svg { color: #ff8a98; }
 .cbt .dica { position: absolute; z-index: 9; padding: 9px 12px; background: #0c1c26; box-shadow: #1c3645 0 0 0 1px inset, #00d4ff 2px 0 0 inset, rgba(0, 0, 0, .55) 0 14px 30px; color: #cfeff4; font: 700 10px / 1.35 var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; pointer-events: none; display: flex; align-items: center; gap: 10px; }
 .cbt .cd { position: relative; }
 .cbt .cd .di2 { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); z-index: 40; padding: 7px 10px 7px 11px; background: #0b1c29; box-shadow: #1c2b45 0 0 0 1px inset, #00d4ff 2px 0 0 inset, rgba(0, 0, 0, .55) 0 14px 34px; color: #eaf6ff; font: 600 10px / 1 var(--font-oxanium), sans-serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
@@ -484,6 +487,11 @@
 .cbt .atk { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 47px; align-items: center; gap: 11px; width: 100%; min-height: 58px; padding: 11px 14px 11px 16px; transition: background 120ms; }
 .cbt .atk:hover { background: #0c2431; }
 .cbt .atk.sp { grid-template-columns: 36px minmax(0, 1fr) auto; }
+/* No topo de um menu de item: só informa, e não tem a coluna dos PA. */
+.cbt .atk.idt { grid-template-columns: 36px minmax(0, 1fr) auto; cursor: default; }
+.cbt .atk.idt:hover { background: none; }
+.cbt .atw:has(> .idt) { box-shadow: none; }
+.cbt .ctz.mnu > .ats:has(.idt) + .ls { margin-top: 0; }
 .cbt .ibx { position: relative; display: grid; place-items: center; width: 36px; height: 36px; background: #0b2331; color: #8fdcec; }
 .cbt .ibx kbd { position: absolute; left: 3px; top: 3px; font: 700 8.5px / 1 var(--font-mono), monospace; color: #7f95b3; }
 .cbt .atk .nm b { display: block; font: 600 14.5px / 1.15 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

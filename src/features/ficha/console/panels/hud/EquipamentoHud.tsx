@@ -31,9 +31,9 @@ import { useCentroDoConsole } from "@/features/ficha/console/useCentroDoConsole"
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
 import { BODY_SLOT_LABELS } from "@/features/ficha/console/slots";
 import { useCamada } from "@/hooks/camadas";
-import { ArrowLeftRight, ArrowRight, Crosshair, Eye, Hand, Package, Plus, RotateCcw, Trash2, Warehouse, X, Zap } from "lucide-react";
+import { ArrowLeftRight, Crosshair, Eye, Hand, Package, Plus, RotateCcw, Shirt, Trash2, Warehouse, X, Zap } from "lucide-react";
 import { useDicaPortal } from "@/features/vtt/painel/ui/DicaPortal";
-import { gatilhoMenuHud, MenuContextoHud, type AncoraMenuHud } from "./MenuContextoHud";
+import { gatilhoMenuHud, LinhaConfirmarHud, LinhaMenuHud, MenuContextoHud, MenuHud, type AncoraMenuHud } from "./MenuContextoHud";
 import { ResourceValueCard } from "../ResourceValueCard";
 import "./hud-base.css";
 import "./equipamento-motion.css";
@@ -226,20 +226,20 @@ export function EquipamentoHud(props: PropsEquipamentoHud) {
   const menuEncaixe = menuDoEncaixe && (pecaDoMenu || !props.somenteLeitura) ? (
     <MenuContextoHud ancora={menuDoEncaixe.ancora}
       titulo={pecaDoMenu ? separarTipo(pecaDoMenu.nome).titulo : ROTULO[menuDoEncaixe.encaixe]}
-      cor={pecaDoMenu ? corDe(pecaDoMenu) : CY}
       icone={pecaDoMenu
         ? <ItemCategoryIcon category={pecaDoMenu.categoria} itemType={pecaDoMenu.tipo}
-            weaponName={pecaDoMenu.weaponName ?? pecaDoMenu.nome} size={18} strokeWidth={1.6} />
-        : <Plus size={18} aria-hidden />}
-      detalhes={<span>{pecaDoMenu?.categoriaRotulo ?? "Encaixe vazio"}</span>}
-      principal={pecaDoMenu
-        ? { rotulo: "Ver item", agir: () => { abrir(null); setVer(pecaDoMenu); } }
-        : { rotulo: "Equipar…", agir: () => abrir(menuDoEncaixe.encaixe) }}
+            weaponName={pecaDoMenu.weaponName ?? pecaDoMenu.nome} armorRegions={pecaDoMenu.regioes} size={22} strokeWidth={1.6} />
+        : <IconeDoEncaixe encaixe={menuDoEncaixe.encaixe} size={22} />}
+      detalhes={pecaDoMenu?.categoriaRotulo ?? "Encaixe vazio"}
+      dano={danoDoMenu(pecaDoMenu)}
       onFechar={() => setMenuDoEncaixe(null)}
-      itens={pecaDoMenu && !props.somenteLeitura ? [
-        { rotulo: "Trocar…", icone: <ArrowLeftRight aria-hidden />, agir: () => abrir(menuDoEncaixe.encaixe) },
-        { rotulo: "Desequipar", icone: <X aria-hidden />, agir: () => props.onTirar(pecaDoMenu.id) },
-      ] : []}
+      itens={!pecaDoMenu ? [{ rotulo: "Equipar…", icone: <Shirt aria-hidden />, agir: () => abrir(menuDoEncaixe.encaixe) }] : [
+        { rotulo: "Ver item", icone: <Eye aria-hidden />, agir: () => { abrir(null); setVer(pecaDoMenu); } },
+        ...(props.somenteLeitura ? [] : [
+          { rotulo: "Trocar…", icone: <ArrowLeftRight aria-hidden />, agir: () => abrir(menuDoEncaixe.encaixe) },
+          { rotulo: "Desequipar", icone: <X aria-hidden />, agir: () => props.onTirar(pecaDoMenu.id) },
+        ]),
+      ]}
     />
   ) : null;
   const compacta = useFichaCompacta();
@@ -456,6 +456,7 @@ function separarTipo(nome: string): { titulo: string; tipo: string | null } {
 
 /** Os dois danos numa linha só; iguais, um basta. */
 const dadoCurto = (p: PecaHud) => (p.danos ? [...new Set(p.danos.map((d) => d.dado))].join(" / ") : p.dano?.dado);
+const danoDoMenu = (p: PecaHud | null) => { const valor = p && dadoCurto(p); return valor ? { valor, tipo: p.dano?.tipo?.replace(/\n/g, " ") } : null; };
 /** Um dano por linha, com o jeito de usar a arma ao lado. */
 function DanosPorModo({ danos, tam }: { danos: { dado: string; nome: string }[]; tam: number }) {
   return (
@@ -835,74 +836,35 @@ function Gaveta(props: PropsEquipamentoHud & { sel: EncaixeHud; onFechar: () => 
 }
 
 /**
- * Menu do botão direito de um item DISPONÍVEL. Cabeçalho com o item e
- * de onde ele vem; as duas ações mais usadas (equipar e ver) como blocos;
- * o resto em lista; "Descartar" isolado embaixo, com segundo clique de
- * confirmação (não dá para desfazer pela ficha). Só aparece o que faz
- * sentido para aquele item.
+ * Menu do botão direito de um item DISPONÍVEL. Equipar primeiro, o resto
+ * em seguida e "Descartar" no fim, com segundo clique de confirmação (não
+ * dá para desfazer pela ficha). Só aparece o que faz sentido para o item.
  */
 function MenuDoItem({ p, x, y, encaixe, onFechar, onEquipar, onTrazer, onVer, onMover, onDescartar }: {
   p: PecaHud; x: number; y: number; encaixe: EncaixeHud;
   onFechar: () => void; onEquipar: (e: EncaixeHud) => void; onTrazer: () => void; onVer: () => void;
   onMover?: (estado: "acesso_rapido" | "abrigo" | "mochila") => void; onDescartar?: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
-  const [confirmando, setConfirmando] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) setPos({ left: Math.min(x, window.innerWidth - el.offsetWidth - 8), top: Math.min(y, window.innerHeight - el.offsetHeight - 8) });
-    el?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-    const fora = (ev: PointerEvent) => { if (!ref.current?.contains(ev.target as Node)) onFechar(); };
-    const tecla = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); onFechar(); } };
-    window.addEventListener("pointerdown", fora);
-    window.addEventListener("keydown", tecla, true);
-    return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
-  }, [x, y, onFechar]);
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const noAbrigo = p.onde === "abrigo";
   const verbo = noAbrigo ? "Trazer" : ehArmadura(encaixe) ? "Vestir" : "Equipar";
   const outra: EncaixeHud | null = ehArma(encaixe) && !p.duasMaos && !noAbrigo ? (encaixe === "arma_primaria" ? "arma_secundaria" : "arma_primaria") : null;
   const titulo = separarTipo(p.nome).titulo;
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${p.nome}`} style={{ left: pos.left, top: pos.top, ["--k" as string]: corDe(p) }}
-      onContextMenu={(ev) => ev.preventDefault()}>
-      <div className="hx-menu-cab">
-        <span className="hx-menu-icone" aria-hidden="true">
-          <ItemCategoryIcon category={p.categoria} weaponName={p.weaponName ?? p.nome} itemType={p.tipo} armorRegions={p.regioes} size={18} color={corDe(p)} strokeWidth={1.6} />
-        </span>
-        <span className="hx-menu-id">
-          <span className="hx-menu-nome">{titulo}</span>
-          <span className="hx-menu-meta">
-            {p.dano ? <><b>{dadoCurto(p)}</b>{p.dano.tipo && <span>{p.dano.tipo.replace(/\n/g, "")}</span>}</>
-              : p.mit ? <span>MIT {p.mit[0]}/{p.mit[1]}</span>
-              : p.pd ? <span>PD {p.pd[0]}/{p.pd[1]}</span>
-              : <span>{separarTipo(p.nome).tipo ?? p.categoriaRotulo}</span>}
-          </span>
-        </span>
-      </div>
-      <button type="button" role="menuitem" className="hx-menu-acao" onClick={fazer(noAbrigo ? onTrazer : () => onEquipar(encaixe))}>
-        {verbo}<ArrowRight aria-hidden="true" />
-      </button>
-      <div className="hx-menu-secao">
-        <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(onVer)}><Eye aria-hidden="true" />Ver item</button>
-        {outra && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onEquipar(outra))}><ArrowLeftRight aria-hidden="true" />Equipar na outra mão</button>}
-        {onMover && !noAbrigo && p.espacos <= 1 && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onMover("acesso_rapido"))}><Zap aria-hidden="true" />Mover para acesso rápido</button>}
+  const sub = p.mit ? `MIT ${p.mit[0]}/${p.mit[1]}` : p.pd ? `PD ${p.pd[0]}/${p.pd[1]}` : separarTipo(p.nome).tipo ?? p.categoriaRotulo;
+  return (
+    <MenuHud ancora={{ x, y }} titulo={titulo} sub={sub} dano={danoDoMenu(p)} onFechar={onFechar}
+      icone={<ItemCategoryIcon category={p.categoria} weaponName={p.weaponName ?? p.nome} itemType={p.tipo} armorRegions={p.regioes} size={22} strokeWidth={1.6} />}>
+      <div className="ls">
+        <LinhaMenuHud icone={noAbrigo ? <Hand aria-hidden="true" /> : <IconeDoEncaixe encaixe={encaixe} size={18} />} nome={verbo} onClick={fazer(noAbrigo ? onTrazer : () => onEquipar(encaixe))} />
+        <LinhaMenuHud icone={<Eye aria-hidden="true" />} nome="Ver item" onClick={fazer(onVer)} />
+        {outra && <LinhaMenuHud icone={<ArrowLeftRight aria-hidden="true" />} nome="Equipar na outra mão" onClick={fazer(() => onEquipar(outra))} />}
+        {onMover && !noAbrigo && p.espacos <= 1 && <LinhaMenuHud icone={<Zap aria-hidden="true" />} nome="Mover para acesso rápido" onClick={fazer(() => onMover("acesso_rapido"))} />}
         {onMover && (noAbrigo
-          ? <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onMover("mochila"))}><Package aria-hidden="true" />Trazer para a mochila</button>
-          : <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => onMover("abrigo"))}><Warehouse aria-hidden="true" />Guardar no abrigo</button>)}
+          ? <LinhaMenuHud icone={<Package aria-hidden="true" />} nome="Trazer para a mochila" onClick={fazer(() => onMover("mochila"))} />
+          : <LinhaMenuHud icone={<Warehouse aria-hidden="true" />} nome="Guardar no abrigo" onClick={fazer(() => onMover("abrigo"))} />)}
+        {onDescartar && <LinhaConfirmarHud icone={<Trash2 aria-hidden="true" />} nome="Descartar" confirmar="Clique de novo para descartar" onConfirmar={fazer(onDescartar)} />}
       </div>
-      {onDescartar && (
-        <div className="hx-menu-secao">
-          <button type="button" role="menuitem" className="hx-menu-item" data-perigo data-confirmando={confirmando || undefined}
-            onClick={() => { if (confirmando) { onDescartar(); onFechar(); } else setConfirmando(true); }}>
-            <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para descartar" : "Descartar"}
-          </button>
-        </div>
-      )}
-    </div>,
-    document.body,
+    </MenuHud>
   );
 }
 

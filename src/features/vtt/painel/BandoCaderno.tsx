@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
-import { ArrowLeft, Check, CornerDownRight, MoreHorizontal, NotebookPen, Pin, PinOff, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, CornerDownRight, MoreHorizontal, NotebookPen, Pin, PinOff, Plus, Trash2 } from "lucide-react";
 import type { ConsoleApi } from "@/features/ficha/console/types";
 import { arquivoDoJogador, lerPaginaArquivo, type LeituraPagina, type PaginaArquivo } from "@/lib/campaign/arquivoActions";
 import { EditorBlocos, docDeTexto, type EditorBlocosApi } from "./janelas/organizador/editor/EditorBlocos";
@@ -156,10 +156,10 @@ export function BandoCaderno({ campaignId, sinal, itens, integrantes, api, onVol
     const e = entradas?.find((x) => x.id === ctx.id);
     if (!e) return null;
     return (
-      <MenuContextoHud ancora={ctx.ancora} titulo={tituloDe(e)} cor="#45b8c9" icone={<NotebookPen size={18} strokeWidth={1.6} aria-hidden="true" />}
-        detalhes={<span>{metaDe(e)}</span>}
-        principal={{ rotulo: "Abrir", agir: () => setAberta(e.id) }}
+      <MenuContextoHud ancora={ctx.ancora} titulo={tituloDe(e)} icone={<NotebookPen size={22} strokeWidth={1.6} aria-hidden="true" />}
+        detalhes={metaDe(e)}
         itens={[
+          { rotulo: "Abrir", icone: <BookOpen aria-hidden="true" />, agir: () => setAberta(e.id) },
           { rotulo: e.fixada ? "Desafixar" : "Fixar no topo", icone: e.fixada ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />, agir: () => void fixar(e.id, !e.fixada) },
           { rotulo: "Nova entrada aqui dentro", icone: <CornerDownRight aria-hidden="true" />, agir: () => void criar({ parentId: e.id }) },
           { rotulo: "Mandar para a lixeira", icone: <Trash2 aria-hidden="true" />, perigo: true, agir: () => void excluir(e.id) },
@@ -397,10 +397,10 @@ function PaginaEntrada({ campaignId, id, entradas, onVoltar, onAbrir, onCriarDen
         )}
       </div>
       {mais && entrada && (
-        <MenuContextoHud ancora={mais} titulo={titulo.trim() || "Sem título"} cor="#45b8c9" icone={<NotebookPen size={18} strokeWidth={1.6} aria-hidden="true" />}
-          detalhes={<span>{metaDe(entrada) || "Caderno"}</span>}
-          principal={{ rotulo: entrada.fixada ? "Desafixar" : "Fixar no topo", agir: () => { onFixar(id, !entrada.fixada); setEntrada({ ...entrada, fixada: !entrada.fixada }); } }}
+        <MenuContextoHud ancora={mais} titulo={titulo.trim() || "Sem título"} icone={<NotebookPen size={22} strokeWidth={1.6} aria-hidden="true" />}
+          detalhes={metaDe(entrada) || "Caderno"}
           itens={[
+            { rotulo: entrada.fixada ? "Desafixar" : "Fixar no topo", icone: entrada.fixada ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />, agir: () => { onFixar(id, !entrada.fixada); setEntrada({ ...entrada, fixada: !entrada.fixada }); } },
             { rotulo: "Nova entrada aqui dentro", icone: <CornerDownRight aria-hidden="true" />, agir: () => onCriarDentro(id) },
             { rotulo: "Mandar para a lixeira", icone: <Trash2 aria-hidden="true" />, perigo: true, agir: () => onExcluir(id) },
           ]}

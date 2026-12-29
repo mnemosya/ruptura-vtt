@@ -330,29 +330,11 @@ button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
 .ih-modal-acoes-passivo { font: 600 11px var(--font-mono), monospace; letter-spacing: 1.6px; text-transform: uppercase; color: #3a5068; }
 .ih-modal-acoes-mais { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid #17394a; background: transparent; color: #9fb2c8; cursor: pointer; transition: color .2s, border-color .2s; }
 .ih-modal-acoes-mais:hover, .ih-modal-acoes-mais[data-on] { color: #00d4ff; border-color: #00d4ff; }
-.ih-modal-acoes-menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5; width: 220px; padding: 4px; background: #0a1620; border: 1px solid #1a3646; box-shadow: 0 16px 36px rgba(0, 0, 0, .6); animation: ih-modal-acoes-menu .2s cubic-bezier(.05, .7, .1, 1) both; }
-@keyframes ih-modal-acoes-menu { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
-.ih-modal-acoes-item { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; background: transparent; cursor: pointer; text-align: left;
-  font: 500 13px var(--font-corpo), sans-serif; color: #9fb2c8; transition: background .2s cubic-bezier(.4, 1, .6, 1), color .2s cubic-bezier(.4, 1, .6, 1);
-  letter-spacing: var(--corpo-espaco);
-}
-.ih-modal-acoes-item svg { width: 15px; height: 15px; stroke-width: 1.8; color: #4f6285; transition: color .2s, translate .2s cubic-bezier(.4, 1, .6, 1); }
-.ih-modal-acoes-item::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; background: #00d4ff; transform: scaleY(0); transition: transform .26s cubic-bezier(.05, .7, .1, 1); }
-.ih-modal-acoes-item:hover, .ih-modal-acoes-item:focus-visible { background: rgba(0, 212, 255, .06); color: #e6f6ff; outline: none; }
-.ih-modal-acoes-item:hover::before, .ih-modal-acoes-item:focus-visible::before { transform: scaleY(1); }
-.ih-modal-acoes-item:hover svg, .ih-modal-acoes-item:focus-visible svg { color: #00d4ff; translate: 2px 0; }
-/* Descartar: neutro parado; o vermelho só aparece na mira (barra, ícone, texto quente). */
-.ih-modal-acoes-item[data-perigo] svg { color: #6a7f99; }
-.ih-modal-acoes-item[data-perigo]::before { background: #ff5f74; }
-.ih-modal-acoes-item[data-perigo]:hover, .ih-modal-acoes-item[data-perigo]:focus-visible { background: rgba(255, 95, 116, .06); color: #ff8a97; }
-.ih-modal-acoes-item[data-perigo]:hover svg, .ih-modal-acoes-item[data-perigo]:focus-visible svg { color: #ff5f74; }
-.ih-modal-acoes-item[data-confirmando], .ih-modal-acoes-item[data-confirmando] svg { color: #ff5f74; }
-.ih-modal-acoes-sep { display: block; height: 1px; margin: 4px 8px; background: #16303f; }
-@media (prefers-reduced-motion: reduce) { .ih-modal-acoes-menu { animation: none; } }
+.ih-modal-acoes-menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5; width: max-content; min-width: 284px; max-width: 340px; }
 
 /* Editar preço, dentro do menu do item (botão direito e "⋯"). O menu vive
    fora do `.ih`, então as cores são as do próprio menu. */
-.ih-preco { display: grid; gap: 6px; padding: 8px; }
+.ih-preco { display: grid; gap: 8px; padding: 12px 16px 14px; box-shadow: inset 0 1px 0 #10293a; }
 .ih-preco-rotulo { font: 500 10px var(--font-mono), monospace; letter-spacing: 1.3px; text-transform: uppercase; color: #7f95b3; }
 .ih-preco-linha { display: flex; gap: 6px; }
 .ih-preco-campo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; box-sizing: border-box; background: #06121c; border: 1px solid #1a3646; color: #ff8a1f; font: 700 14px var(--font-chakra), sans-serif; transition: border-color .2s; }
@@ -404,11 +386,7 @@ button.ih-modal-acoes-valor:hover { background: rgba(0, 212, 255, .06); }
 .ih-lote .ih-lote-fechar { justify-content: center; width: 30px; height: 32px; padding: 0; color: var(--ih-dim); background: transparent; }
 .ih-lote-fechar:hover { color: var(--ih-ice); background: color-mix(in srgb, var(--ih-cy) 8%, transparent); }
 .ih-lote-destinos { position: relative; }
-.ih-lote-menu { position: absolute; bottom: calc(100% + 14px); right: 0; width: 192px; padding: 8px; background: var(--ih-fundo-2); border: 1px solid color-mix(in srgb, var(--ih-cy) 22%, transparent); box-shadow: 0 12px 30px #0008; }
-.ih-lote-menu > .ih-tag { display: block; padding: 6px 8px 10px; color: var(--ih-dim); }
-.ih-lote-menu button { width: 100%; padding: 12px 8px; background: transparent; color: var(--ih-texto); text-align: left; font: 600 13px var(--ih-corpo); }
-.ih-lote-menu button > svg:last-child { margin-left: auto; color: var(--ih-dim); }
-.ih-lote-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--ih-cy) 8%, transparent); color: var(--ih-cy); }
+.ih-lote-menu { position: absolute; bottom: calc(100% + 14px); right: 0; width: 220px; }
 .ih-lin-icone[data-selecao] { border-color: transparent; color: var(--ih-cy); }
 .ih-marca { display: grid; place-items: center; opacity: .16; }
 .ih-marca[data-marcado] { opacity: 1; }

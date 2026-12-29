@@ -17,16 +17,15 @@
  */
 
 import { getVertenteCd } from "@/lib/character";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Select } from "@/features/vtt/dados3d/ResultadoRolagem";
-import { createPortal } from "react-dom";
-import { ArrowRight, Dices, Eye, HeartPulse, MessageSquare, Trash2, Zap } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dices, Eye, HeartPulse, MessageSquare, Sparkles, Trash2, Zap } from "lucide-react";
 import { oxanium } from "@/styles/oxanium";
 import { CartaoListaHud } from "./CartaoListaHud";
 import { BarraCatalogoHud } from "./BarraCatalogoHud";
 import { EstadoVazioHud } from "./EstadoVazioHud";
 import { daVertente as escolhasDaVertente, faltam, FaixaMagias, Selo, VazioPendente, type EscolhasHud } from "./EscolhaMagias";
 import { Glifo, VERT, VERTENTES_HUD, type VertDef } from "./vertentesHud";
+import { LinhaConfirmarHud, LinhaMenuHud, MenuHud } from "./MenuContextoHud";
 import "./hud-base.css";
 import { useFichaCompacta } from "@/features/ficha/console/useFichaCompacta";
 
@@ -387,42 +386,15 @@ function bordaHex(ang: number, { w, h }: { w: number; h: number }) {
 }
 
 /**
- * Menu de clique direito do card de magia — mesmo desenho do menu do
- * inventário (`.hx-menu`): ação principal em destaque, secundárias,
- * destrutiva por último com confirmação.
+ * Menu de clique direito do card de magia: Conjurar primeiro, com o
+ * custo, e Esquecer por último, com confirmação.
  */
 function MenuDaMagia({ m, x, y, props, onFechar, onVer, onAviso }: {
   m: MagiaHud; x: number; y: number;
   props: PropsMagiasHud; onFechar: () => void; onVer: () => void; onAviso: (t: string) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const idMenu = useId();
-  const [pos, setPos] = useState({ left: x, top: y });
-  const [confirmando, setConfirmando] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) setPos({ left: Math.min(x, window.innerWidth - el.offsetWidth - 8), top: Math.min(y, window.innerHeight - el.offsetHeight - 8) });
-    el?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-    const listaAberta = () => {
-      const id = ref.current?.querySelector("[aria-haspopup=listbox][aria-expanded=true]")?.getAttribute("aria-controls");
-      return id ? document.getElementById(id) : null;
-    };
-    const fora = (ev: PointerEvent) => {
-      const alvo = ev.target as Node;
-      if (!ref.current?.contains(alvo) && !listaAberta()?.contains(alvo)) onFechar();
-    };
-    const tecla = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape" || listaAberta()) return;
-      ev.stopPropagation();
-      onFechar();
-    };
-    window.addEventListener("pointerdown", fora);
-    window.addEventListener("keydown", tecla, true);
-    return () => { window.removeEventListener("pointerdown", fora); window.removeEventListener("keydown", tecla, true); };
-  }, [x, y, onFechar]);
   const fazer = (f: () => void) => () => { f(); onFechar(); };
   const v = VERT(m.vertente), acao = acaoDaMagia(m);
-  const custo = `${m.mana ?? "—"} mana · ${acao.valor}${acao.unidade ? ` ${acao.unidade}` : ""}`;
   const leitura = props.somenteLeitura;
   const [nivelOuCusto, setNivelOuCusto] = useState<number | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, string>>({});
@@ -439,76 +411,48 @@ function MenuDaMagia({ m, x, y, props, onFechar, onVer, onAviso }: {
     return valor ? [[grupo.id, valor.id]] : [];
   }));
 
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div ref={ref} className="hx-menu" role="menu" aria-label={`Ações de ${m.nome}`} style={{ ["--k" as string]: v.c, left: pos.left, top: pos.top }}
-      onContextMenu={(ev) => ev.preventDefault()}>
-      <div className="hx-menu-cab">
-        <span className="hx-menu-icone" aria-hidden="true"><Glifo v={v} tam={18} /></span>
-        <span className="hx-menu-id">
-          <span className="hx-menu-nome">{m.nome}</span>
-          <span className="hx-menu-meta"><span>{v.nome} · nv {m.nivel}</span><span>{custo}</span></span>
-        </span>
-      </div>
+  const niveis = m.escolha?.tipo === "nivel";
+  const demorada = acao.pa === null ? `${acao.valor}${acao.unidade ? ` ${acao.unidade}` : ""}` : null;
+  return (
+    <MenuHud ancora={{ x, y }} titulo={m.nome} sub={[v.nome, `nv ${m.nivel}`, demorada].filter(Boolean).join(" · ")} dano={m.dano ? { valor: m.dano } : null} icone={<Glifo v={v} tam={22} cor="currentColor" />} onFechar={onFechar}>
       {!leitura && !m.bloqueada && (grupos.length > 0 || opcoes.length > 0) && (
-        <div className="hx-menu-magia-escolhas">
+        <div className="hx-menu-escolhas">
           {opcao && (
-            <Select
-              label={m.escolha?.tipo === "nivel" ? "Nível da conjuração" : "Custo"}
-              value={String(opcao.chave)}
-              options={opcoes.map(o => ({
-                id: String(o.chave),
-                rotulo: o.rotulo,
-                valor: m.escolha?.tipo === "nivel" ? `${o.mana} MANA` : undefined,
-              }))}
-              onChange={id => setNivelOuCusto(Number(id))}
-              listaClassName="hx-menu-magia-lista"
-            />
+            <Escolha nome={niveis ? "Nível" : "Custo"} itens={opcoes.map(o => ({
+              id: String(o.chave), nome: niveis ? String(o.chave) : o.rotulo, mana: niveis ? o.mana : undefined, on: o === opcao, escolher: () => setNivelOuCusto(o.chave),
+            }))} />
           )}
           {grupos.map(grupo => (
-            <fieldset key={grupo.id} className="hx-menu-magia-grupo">
-              <legend>{grupo.rotulo}</legend>
-              <div className="hx-menu-magia-opcoes">
-                {grupo.opcoes.map(opcao => (
-                  <label key={opcao.id} className="hx-menu-magia-opcao" title={opcao.resumo}>
-                    <input type="radio" name={`${idMenu}-${grupo.id}`} value={opcao.id}
-                      checked={selecionadas[grupo.id] === opcao.id}
-                      onChange={() => setEscolhas(atuais => ({ ...atuais, [grupo.id]: opcao.id }))} />
-                    <span>{opcao.nome}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <Escolha key={grupo.id} nome={grupo.rotulo} itens={grupo.opcoes.map(o => ({
+              id: o.id, nome: o.nome, dica: o.resumo, on: selecionadas[grupo.id] === o.id, escolher: () => setEscolhas(atuais => ({ ...atuais, [grupo.id]: o.id })),
+            }))} />
           ))}
         </div>
       )}
-      {!leitura && (
-        <button type="button" role="menuitem" className="hx-menu-acao" disabled={!!motivo} title={motivo ?? undefined}
-          aria-describedby={motivo ? `motivo-conjurar-${m.slug}` : undefined}
-          onClick={fazer(() => props.onConjurar(m.slug, opcao?.mana, grupos.length ? selecionadas : undefined))}>
-          Conjurar<ArrowRight aria-hidden="true" />
-        </button>
-      )}
-      {!leitura && motivo && <p className="hx-menu-magia-motivo" id={`motivo-conjurar-${m.slug}`}>{motivo}</p>}
-      <div className="hx-menu-secao">
-        <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(onVer)}><Eye aria-hidden="true" />Ver magia</button>
-        {!leitura && m.dano && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => props.onRolarDano(m.slug))}><Dices aria-hidden="true" />Rolar dano {m.dano}</button>}
-        {!leitura && m.cura && props.onRolarCura && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => props.onRolarCura!(m.slug))}><HeartPulse aria-hidden="true" />Rolar cura {m.cura}</button>}
-        {!leitura && semMana && !m.bloqueada && props.onSurtoDeEnergia && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(props.onSurtoDeEnergia)}><Zap aria-hidden="true" />Surto de energia (+5 mana)</button>}
-        {props.onEnviarAoChat && <button type="button" role="menuitem" className="hx-menu-item" onClick={fazer(() => {
+      <div className="ls">
+        {!leitura && <LinhaMenuHud icone={<Sparkles aria-hidden="true" />} nome="Conjurar" sub={motivo} pa={acao.pa} mana={mana} falta={semMana} desligada={!!motivo}
+          onClick={fazer(() => props.onConjurar(m.slug, opcao?.mana, grupos.length ? selecionadas : undefined))} />}
+        <LinhaMenuHud icone={<Eye aria-hidden="true" />} nome="Ver magia" onClick={fazer(onVer)} />
+        {!leitura && m.dano && <LinhaMenuHud icone={<Dices aria-hidden="true" />} nome={`Rolar dano ${m.dano}`} onClick={fazer(() => props.onRolarDano(m.slug))} />}
+        {!leitura && m.cura && props.onRolarCura && <LinhaMenuHud icone={<HeartPulse aria-hidden="true" />} nome={`Rolar cura ${m.cura}`} onClick={fazer(() => props.onRolarCura!(m.slug))} />}
+        {!leitura && semMana && !m.bloqueada && props.onSurtoDeEnergia && <LinhaMenuHud icone={<Zap aria-hidden="true" />} nome="Surto de energia (+5 mana)" onClick={fazer(props.onSurtoDeEnergia)} />}
+        {props.onEnviarAoChat && <LinhaMenuHud icone={<MessageSquare aria-hidden="true" />} nome="Enviar ao chat" onClick={fazer(() => {
           void props.onEnviarAoChat!(m.slug).then((r) => onAviso(r.ok ? `${m.nome} enviada ao chat` : r.erro ?? "Falha ao enviar."));
-        })}><MessageSquare aria-hidden="true" />Enviar ao chat</button>}
+        })} />}
+        {!leitura && props.onEsquecer && <LinhaConfirmarHud icone={<Trash2 aria-hidden="true" />} nome="Esquecer magia" confirmar="Clique de novo para esquecer" onConfirmar={fazer(() => props.onEsquecer!(m.slug))} />}
       </div>
-      {!leitura && props.onEsquecer && (
-        <div className="hx-menu-secao">
-          <button type="button" role="menuitem" className="hx-menu-item" data-perigo data-confirmando={confirmando || undefined}
-            onClick={() => { if (confirmando) { props.onEsquecer!(m.slug); onFechar(); } else setConfirmando(true); }}>
-            <Trash2 aria-hidden="true" />{confirmando ? "Clique de novo para esquecer" : "Esquecer magia"}
-          </button>
-        </div>
-      )}
-    </div>,
-    document.body,
+    </MenuHud>
+  );
+}
+
+/** As opções à vista, com a escolhida marcada: as mesmas do cartão de conjurar da mesa. */
+function Escolha({ nome, itens }: { nome: string; itens: { id: string; nome: string; mana?: number; dica?: string; on: boolean; escolher: () => void }[] }) {
+  return (
+    <div className="mgc"><span className="mh sgh">{nome}</span>
+      <div className={itens.length > 5 ? "seg ln" : "seg"} role="group" aria-label={nome}>
+        {itens.map((i) => <button key={i.id} type="button" className={i.mana === undefined ? "u" : "u cmn"} title={i.dica} aria-pressed={i.on} onClick={i.escolher}>{i.nome}{i.mana !== undefined && <small>{i.mana} Mana</small>}</button>)}
+      </div>
+    </div>
   );
 }
 
