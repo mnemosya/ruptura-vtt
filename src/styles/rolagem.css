@@ -1,0 +1,46 @@
+/*
+ * Barra de rolagem do Ruptura: um fio reto de 4px, sem trilho, na cor do
+ * lugar. Vale para toda área que rola, inclusive o que abre fora da mesa
+ * (`document.body`). Nenhuma folha desenha a própria barra.
+ *
+ *   --rolagem-cor      cor do fio (padrão: ciano)
+ *   --rolagem-parada   cor sem o mouse por perto; `transparent` faz a barra
+ *                      aparecer só com o mouse em cima da área
+ *   --rolagem-caixa    espaço reservado (padrão: 10px)
+ *   --rolagem-borda    distância do fio até a borda de fora (padrão: 2px)
+ *
+ * Para esconder: `scrollbar-width: none`.
+ *
+ * NÃO usar `scrollbar-color` nem `scrollbar-width: thin` em folha nenhuma: no
+ * Chrome elas desligam este desenho (a cor até por herança) e devolvem a
+ * barra do sistema, que no macOS some quando ninguém está rolando.
+ */
+*::-webkit-scrollbar { width: var(--rolagem-caixa, 10px); height: var(--rolagem-caixa, 10px); }
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* A borda transparente é área de clique: o alvo é maior que o fio. O que
+   sobra do lado de dentro encolhe 2px com o mouse, e o fio vai a 6px. */
+*::-webkit-scrollbar-thumb {
+  min-width: 36px; min-height: 36px;
+  border: solid transparent;
+  border-width: 2px var(--rolagem-borda, 2px) 2px calc(var(--rolagem-caixa, 10px) - var(--rolagem-borda, 2px) - 4px);
+  background-color: var(--rolagem-parada, color-mix(in srgb, var(--rolagem-cor, #00d4ff) 70%, transparent));
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:horizontal { border-width: calc(var(--rolagem-caixa, 10px) - var(--rolagem-borda, 2px) - 4px) 2px var(--rolagem-borda, 2px); }
+*::-webkit-scrollbar-thumb:hover { border-left-width: max(0px, calc(var(--rolagem-caixa, 10px) - var(--rolagem-borda, 2px) - 6px)); background-color: var(--rolagem-cor, #00d4ff); }
+*::-webkit-scrollbar-thumb:horizontal:hover { border-left-width: 2px; border-top-width: max(0px, calc(var(--rolagem-caixa, 10px) - var(--rolagem-borda, 2px) - 6px)); }
+*::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--rolagem-cor, #00d4ff) 60%, #fff); }
+
+/* Firefox não tem `::-webkit-scrollbar`: fica com a barra fina padrão. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rolagem-parada, color-mix(in srgb, var(--rolagem-cor, #00d4ff) 70%, transparent)) transparent;
+  }
+}
+
+@media (prefers-contrast: more) {
+  *::-webkit-scrollbar-thumb { background-color: var(--rolagem-cor, #00d4ff); }
+}

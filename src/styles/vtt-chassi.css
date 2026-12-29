@@ -333,12 +333,8 @@
    carrega. Aqui ficam só as ~30 linhas de fato usadas.
    ===================================================================== */
 
-/* Barra de rolagem invisível até o hover. */
-.rup-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.rup-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-.rup-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--rv-r-peca); }
-.rup-scroll:hover { scrollbar-color: #2a3f5f transparent; }
-.rup-scroll:hover::-webkit-scrollbar-thumb { background: #223351; }
+/* Barra de rolagem invisível até o hover (o desenho vem de `rolagem.css`). */
+:is(.rup-scroll, .rv-jan-corpo, .rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo):not(:hover) { --rolagem-parada: transparent; }
 
 /* Chanfro angular do chassi. */
 /* ── VÉU DE ROLAGEM ──────────────────────────────────────────────────
@@ -558,12 +554,7 @@
 .rv-jan-corpo,
 :is(.rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo) {
   flex: 1; min-height: 0; overflow: auto;
-  scrollbar-width: thin; scrollbar-color: transparent transparent;
 }
-:is(.rv-jan-corpo, .rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo)::-webkit-scrollbar { width: 8px; }
-:is(.rv-jan-corpo, .rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo)::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--rv-r-peca); }
-:is(.rv-jan-corpo, .rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo):hover { scrollbar-color: #2a3f5f transparent; }
-:is(.rv-jan-corpo, .rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo):hover::-webkit-scrollbar-thumb { background: #223351; }
 
 /* Rodapé de ações. */
 .rv-jan-rodape,

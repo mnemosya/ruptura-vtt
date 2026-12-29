@@ -191,7 +191,7 @@ div.rp-card { cursor: default; }
 .rp-slots-vazio { align-self: center; min-width: 120px; padding-left: 6px; font-size: 12px; line-height: 1.5; color: var(--rp-apagado); }
 
 /* ------------------------------------------------------------ detalhe do card */
-.rp { position: relative; scrollbar-width: thin; scrollbar-color: #24404c transparent; }
+.rp { position: relative; }
 @keyframes rp-ficha-entra { 0% { opacity: 0; transform: translateY(10px) scale(.97) } 100% { opacity: 1; transform: none } }
 @keyframes rp-ficha-fundo { 0% { opacity: 0 } 100% { opacity: 1 } }
 .rp-ficha-fundo {

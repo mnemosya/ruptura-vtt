@@ -1017,32 +1017,6 @@
   .rm-drawer-toggle { display: flex; }
 }
 
-/* ── Scrollbar própria (F1) ────────────────────────────────────────
-   O Console desenha as dele com componente React (`scrollbar.tsx`,
-   porque a janela precisa de trilho posicionado por fora do conteúdo
-   rolável). Aqui não é preciso ir tão longe: as regiões roláveis da
-   campanha são retangulares comuns, então `::-webkit-scrollbar` +
-   `scrollbar-*` padrão resolvem com zero JS. O que importa é não
-   deixar a barra cinza do sistema operacional cortando o HUD.
-
-   Escopado a `.rm-root` de propósito: a janela do Console é portada
-   pro `document.body` e NÃO é descendente de `.rm-root`, então estas
-   regras não a alcançam — o que é exatamente o desejado, e é o que a
-   linha de base do Console confirma. */
-.rm-root * {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 212, 255, 0.28) transparent;
-}
-.rm-root *::-webkit-scrollbar { width: 10px; height: 10px; }
-.rm-root *::-webkit-scrollbar-track { background: transparent; }
-.rm-root *::-webkit-scrollbar-thumb {
-  background: rgba(0, 212, 255, 0.22);
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
-.rm-root *::-webkit-scrollbar-thumb:hover { background: rgba(0, 212, 255, 0.45); background-clip: content-box; }
-.rm-root *::-webkit-scrollbar-corner { background: transparent; }
-
 /* ── Entrada de conteúdo (F1, reapontada na fase de motion) ────────
    Aplicada só ao conteúdo da rota, nunca à casca: o trilho, o header e
    o painel de sessão PERSISTEM entre rotas (é a premissa da

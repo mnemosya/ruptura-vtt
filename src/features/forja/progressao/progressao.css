@@ -87,7 +87,7 @@
 /* ── Peças comuns ── */
 .fj-pg .pg-vidro { box-sizing: border-box; background: rgba(6,18,28,.55); border: 1px solid rgba(0,212,255,.18); border-radius: 0 12px 0 12px; corner-shape: bevel; }
 .fj-pg .pg-arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.fj-pg .pg-rolagem { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(0,212,255,.35) transparent; }
+.fj-pg .pg-rolagem { min-height: 0; overflow-y: auto; }
 
 /* Texto de regra do Notion: só o visual é da Forja. */
 .fj-pg .pg-md { font: 400 13.5px/1.62 var(--pg-c); color: var(--fj-texto); max-width: 76ch; }
@@ -147,7 +147,7 @@
 .fj-pg .pg-en-rank__hex { display: grid; place-items: center; width: 60px; height: 66px; font: 800 26px/1 var(--pg-d); color: var(--fj-abismo); background: var(--fj-am); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); box-shadow: 0 0 26px rgba(255,138,31,.45); }
 .fj-pg .pg-en-rank__titulo { margin: 6px 0 0; font: 800 40px/.9 var(--pg-d); letter-spacing: .03em; text-transform: uppercase; color: var(--fj-gelo); }
 .fj-pg .pg-en-secao { margin-top: 26px; }
-.fj-pg .pg-en-lista { flex: 1; min-height: 0; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(0,212,255,.35) transparent; }
+.fj-pg .pg-en-lista { flex: 1; min-height: 0; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .fj-pg .pg-en-item { font: -webkit-small-control; flex: 1 1 0; max-height: 96px; display: flex; align-items: center; gap: 16px; width: 100%; padding: 15px 18px; border: 1px solid rgba(0,212,255,.2); background: rgba(6,18,28,.55); border-radius: 0 12px 0 12px; corner-shape: bevel; cursor: pointer; text-align: left; color: inherit; transition: border-color .16s ease, background .16s ease; }
 .fj-pg .pg-en-item:hover { border-color: rgba(0,212,255,.55); background: rgba(6,18,28,.75); }
 /* O verde vai por cima do mesmo vidro dos outros cards, para não ficar mais transparente. */
@@ -241,7 +241,7 @@
 .fj-pg .pg-vt-nivel__rot { font: 600 10px/1 var(--pg-d); letter-spacing: .16em; text-transform: uppercase; color: color-mix(in srgb, var(--vx) 31%, #f0f0f0); }
 .fj-pg .pg-vt-nivel__valor { display: flex; align-items: center; gap: 8px; font: 800 22px/1 var(--pg-d); color: color-mix(in srgb, var(--vx-l) 31%, #ffffff); }
 .fj-pg .pg-vt-nivel__valor em { font-style: normal; color: var(--vx-l); }
-.fj-pg .pg-vt-lista { width: 380px; flex: none; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(0,212,255,.35) transparent; }
+.fj-pg .pg-vt-lista { width: 380px; flex: none; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .fj-pg .pg-vt-lista .pg-mono { margin-bottom: 2px; }
 .fj-pg .pg-vt-row { font: -webkit-small-control; flex: 1 1 0; max-height: 72px; display: flex; align-items: center; gap: 13px; width: 100%; padding: 8px 14px 8px 8px; border: 1px solid rgba(0,212,255,.16); background: rgba(6,18,28,.55); border-radius: 0 12px 0 12px; corner-shape: bevel; cursor: pointer; text-align: left; color: inherit; transition: border-color .16s ease; }
 .fj-pg .pg-vt-row:hover:not(:disabled) { border-color: rgba(0,212,255,.45); }
@@ -311,7 +311,7 @@
 .fj-pg .pg-at-muda__formula { display: block; margin-top: 5px; font: 400 12px/1 var(--pg-c); color: #8fb6c9; }
 .fj-pg .pg-at-muda__valor { font: 800 20px/1 var(--pg-d); color: var(--fj-gelo); }
 .fj-pg .pg-at-muda__valor em { font-style: normal; color: var(--fj-am); }
-.fj-pg .pg-at-lista { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(0,212,255,.35) transparent; }
+.fj-pg .pg-at-lista { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .fj-pg .pg-at-lista > .pg-mono { margin-bottom: 2px; }
 .fj-pg .pg-at-row { font: -webkit-small-control; flex: 1 1 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; width: 100%; padding: 16px 20px 14px 22px; border: 1px solid rgba(0,212,255,.16); background: rgba(6,18,28,.55); border-radius: 0 12px 0 12px; corner-shape: bevel; cursor: pointer; text-align: left; color: inherit; transition: border-color .16s ease; }
 .fj-pg .pg-at-row:hover:not(:disabled) { border-color: rgba(0,212,255,.45); }

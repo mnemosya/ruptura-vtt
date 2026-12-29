@@ -54,7 +54,7 @@ html[data-arrastando-handout] .og-fundo .og { filter: opacity(.12); }
 .og-preparo { --og-c: 10px; --og-anel: rgba(0, 212, 255, .35); }
 .og-cab-ret { --og-c: 12px; --og-anel: rgba(0, 212, 255, .3); }
 .og-tag { font: 600 10px var(--og-mono); letter-spacing: .2em; text-transform: uppercase; }
-.og-rol { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #24404c transparent; }
+.og-rol { overflow-y: auto; }
 
 .og-casco { position: relative; height: 100%; display: flex; flex-direction: column; background: linear-gradient(175deg, #0c1f2b, #071621 60%); }
 

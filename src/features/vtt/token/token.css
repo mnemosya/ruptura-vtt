@@ -32,11 +32,11 @@
 .cbt .tk-erro { font: 500 12.5px / 1.4 var(--font-corpo), sans-serif; color: #ff8a98; }
 
 /* Tela baixa: o cartão rola por dentro e o cabeçalho fica. */
-.cbt .ctz.tk > .tk-corpo { display: flex; flex-direction: column; gap: 13px; min-height: 0; margin: -4px -16px -12px; padding: 4px 16px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; }
+.cbt .ctz.tk > .tk-corpo { display: flex; flex-direction: column; gap: 13px; min-height: 0; margin: -4px -16px -12px; padding: 4px 16px 12px; overflow-y: auto; overscroll-behavior: contain; }
 .cbt .ctz.tk > .tk-corpo > * { flex: none; }
 
 .cbt.cbt-frente > .men.tk-men { z-index: 46; right: auto; pointer-events: auto; animation: cbt-ctz 140ms cubic-bezier(.23, 1, .32, 1); }
-.cbt .men.tk-men > div { max-height: var(--tk-alto); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; }
+.cbt .men.tk-men > div { max-height: var(--tk-alto); overflow-y: auto; overscroll-behavior: contain; }
 
 .cbt.cbt-frente > .tkm { position: absolute; z-index: 46; pointer-events: auto; transform: translateX(-50%); }
 .cbt .tkm input { all: unset; box-sizing: border-box; width: 120px; padding: 3px 6px; text-align: center; border-bottom: 1px solid #00d4ff; font: 600 13px / 1.25 var(--font-corpo), sans-serif; color: #eaf6ff; text-shadow: 0 1px 2px #06121c; background: rgba(6, 18, 28, .85); }

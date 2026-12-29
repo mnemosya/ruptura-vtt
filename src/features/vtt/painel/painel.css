@@ -286,7 +286,7 @@
   /* 8px nos quatro lados — o mesmo número do vão entre os cartões. Era
      6px em cima e 8 nos outros, diferença que ninguém pediu e que
      desalinhava o primeiro cartão do resto da coluna. */
-  padding: 8px; scrollbar-width: thin;
+  padding: 8px;
 }
 .rv-pn-rodape {
   flex: none; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
@@ -554,7 +554,7 @@
 .rv-pn-chat-feedwrap { position: relative; flex: 1; min-height: 0; display: flex; }
 .rv-pn-chat-scroll {
   flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  padding: 6px 8px 8px; scrollbar-width: thin;
+  padding: 6px 8px 8px;
   display: flex; flex-direction: column; gap: 5px;
 }
 .rv-pn-chat-carregar {
@@ -1080,7 +1080,7 @@
 .rv-pn-chat .pn-fixados-chevron { margin-left: auto; color: var(--rv-ink-faint); transition: transform .14s; }
 .rv-pn-chat .pn-fixados-cab[aria-expanded="false"] .pn-fixados-chevron { transform: rotate(-90deg); }
 .rv-pn-chat .pn-fixados-lista {
-  list-style: none; margin: 0; padding: 0 4px 4px; max-height: 132px; overflow-y: auto; scrollbar-width: thin;
+  list-style: none; margin: 0; padding: 0 4px 4px; max-height: 132px; overflow-y: auto;
   border-top: 1px solid var(--rv-line-2, #16233a);
 }
 .rv-pn-chat .pn-fixados-item {

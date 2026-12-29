@@ -194,7 +194,7 @@
   max-height: calc(100% - 16px);
   overflow-x: hidden; overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: rgba(var(--rv-marca-rgb, 0, 212, 255), .25) transparent;
+  --rolagem-cor: rgb(var(--rv-marca-rgb, 0, 212, 255)); --rolagem-caixa: 6px;
 }
 /* Relógio no rodapé: 12px da borda + 38px do chip + 10px de folga. */
 .rv-mesa:has(.rv-tempo-chip:not(.rv-contexto-cena)) .rv-ferramentas { max-height: calc(100% - 8px - 60px); }
@@ -1769,8 +1769,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
   display: flex; flex-direction: column; gap: 12px;
   padding: 11px 12px 12px; overflow-y: auto; min-height: 0;
 }
-.rv-fp-corpo::-webkit-scrollbar { width: 5px; }
-.rv-fp-corpo::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: var(--rv-r-pill); }
 
 /* Grupo rotulado — dá a hierarquia que a barra horizontal não tinha. */
 .rv-fp-grupo { display: flex; flex-direction: column; gap: 6px; }
@@ -2213,13 +2211,6 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    ampliado pelo devicePixelRatio. */
 .rup-mesa-arena { position: relative; z-index: 2; }
 .rup-mesa-arena canvas { display: block; width: 100%; height: 100%; }
-
-/* barra de rolagem discreta, como no design */
-.rup-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.rup-scroll::-webkit-scrollbar { width: 8px; }
-.rup-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--rv-r); }
-.rup-scroll:hover { scrollbar-color: #2a3f5f transparent; }
-.rup-scroll:hover::-webkit-scrollbar-thumb { background: #223351; }
 
 /* ══════════════ JANELAS DE FERRAMENTA — TRANSCRIÇÃO DO ESTUDO ══════════════
    Valores COPIADOS de `charge dice/src/components/tools.tsx` (as
@@ -3910,29 +3901,8 @@ fieldset.rv-field { border: none; margin: 0; padding: 0; }
    nenhum outro sinal de que há mais coisa embaixo — e uma barra que só
    aparece quando o mouse já está lá dentro não avisa ninguém.
 
-   Fina (5px), no tom da ferramenta, e SEM TRILHO: o sulco cinza atrás
-   do polegar desenhava uma segunda coluna ao lado do conteúdo. */
-.rv-gav-trilho, .rv-gav-conteudo, .rv-pasta-cenas {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--jf-acento) 45%, transparent) transparent;
-}
-.rv-gav-trilho::-webkit-scrollbar,
-.rv-gav-conteudo::-webkit-scrollbar,
-.rv-pasta-cenas::-webkit-scrollbar { width: 5px; }
-.rv-gav-trilho::-webkit-scrollbar-track,
-.rv-gav-conteudo::-webkit-scrollbar-track,
-.rv-pasta-cenas::-webkit-scrollbar-track { background: transparent; }
-.rv-gav-trilho::-webkit-scrollbar-thumb,
-.rv-gav-conteudo::-webkit-scrollbar-thumb,
-.rv-pasta-cenas::-webkit-scrollbar-thumb {
-  border-radius: var(--rv-r-pill);
-  background: color-mix(in srgb, var(--jf-acento) 45%, transparent);
-}
-.rv-gav-trilho:hover::-webkit-scrollbar-thumb,
-.rv-gav-conteudo:hover::-webkit-scrollbar-thumb,
-.rv-pasta-cenas:hover::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--jf-acento) 70%, transparent);
-}
+   No tom da ferramenta; o desenho vem de `rolagem.css`. */
+.rv-gav-trilho, .rv-gav-conteudo, .rv-pasta-cenas { --rolagem-cor: var(--jf-acento); }
 
 .rv-gav-trilho {
   flex: 0 0 230px; min-width: 0; overflow-y: auto;

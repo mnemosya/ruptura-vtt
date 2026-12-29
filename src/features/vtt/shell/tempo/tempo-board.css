@@ -55,15 +55,9 @@
 .tb .ev-bar { flex: none; width: 3px; align-self: stretch; }
 .tb .ev-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; margin-left: 3px; }
 .tb .agenda-rol { padding: 0 14px 10px; display: flex; flex-direction: column; gap: 7px; }
-.tb .colD-rol::-webkit-scrollbar { width: 8px; }
-.tb .colD-rol::-webkit-scrollbar-track { background: rgba(0,212,255,.04); }
-.tb .colD-rol::-webkit-scrollbar-thumb { background: rgba(0,212,255,.28); border-radius: 0; }
-.tb .colD-rol::-webkit-scrollbar-thumb:hover { background: rgba(0,212,255,.45); }
 .tb .cmp { width: 100%; background: #0b1a26; border: 1px solid rgba(0,212,255,.22); color: var(--gelo); font-family: var(--font-mono), monospace; font-size: 12px; padding: 7px 9px; }
 .tb .cmp:focus { outline: 1px solid var(--cy); }
 .tb .editwrap { overflow: auto; }
-.tb .editwrap::-webkit-scrollbar { width: 8px; }
-.tb .editwrap::-webkit-scrollbar-thumb { background: rgba(0,212,255,.25); }
 .tb .menu { position: absolute; z-index: 50; width: 188px; background: #081826; border: 1px solid rgba(0,212,255,.3); box-shadow: 0 14px 40px rgba(0,0,0,.7); }
 .tb .menu-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--texto); font-family: var(--font-corpo), sans-serif; font-size: 13px; transition: background .12s, color .12s; }
 .tb .menu-item:hover { background: rgba(0,212,255,.12); color: var(--gelo); }

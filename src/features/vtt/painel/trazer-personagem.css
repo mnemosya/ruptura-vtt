@@ -72,14 +72,8 @@
 .rv-tp .rv-tp-trilho {
   flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px;
   padding: 18px 24px 4px; overflow-x: auto; scroll-behavior: smooth;
+  --rolagem-caixa: 14px; /* alvo de clique maior, fio igual */
 }
-/* Barra de 4px à vista, mas 14px de alvo: os 10px de cima são borda
-   transparente do polegar (fora do fundo), então o clique pega e o
-   desenho continua fino, no mesmo lugar. */
-.rv-tp .rv-tp-trilho::-webkit-scrollbar { height: 14px; }
-.rv-tp .rv-tp-trilho::-webkit-scrollbar-track { background: transparent; }
-.rv-tp .rv-tp-trilho::-webkit-scrollbar-thumb { background: #1a3a4b; background-clip: padding-box; border: solid transparent; border-width: 10px 0 0; }
-.rv-tp .rv-tp-trilho::-webkit-scrollbar-thumb:hover { background-color: #2a5a70; }
 .rv-tp .rv-tp-estado { flex: 1; text-align: center; font: 12px var(--font-corpo), sans-serif; color: #7f95b3; }
 
 .rv-tp .rv-tp-card {

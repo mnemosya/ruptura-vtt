@@ -214,7 +214,7 @@
 .cbt .ctz.pgm.b .st.i { border-left-color: transparent; border-right-color: transparent; }
 .cbt .ctz.pgm .cb { flex: none; align-items: center; margin-top: 0; }
 .cbt .ctz.pgm .cb b { font: 600 10px / 1 var(--font-mono), monospace; letter-spacing: .14em; color: #8fb0c2; }
-.cbt .ctz.pgm .ats { min-height: 0; margin-bottom: -8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
+.cbt .ctz.pgm .ats { min-height: 0; margin-bottom: -8px; overflow-y: auto; overscroll-behavior: contain; clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%, 0 calc(100% - 6px)); }
 .cbt :is(.ctz.pgm, .men.gr) .atw { flex: none; }
 .cbt :is(.ctz, .men.gr) .atk:focus-visible { outline-offset: -2px; }
 .cbt .bs.d .lz { gap: 1px; height: 16px; padding: 0; margin-left: -4px; }
@@ -423,7 +423,7 @@
 .cbt .par .ba:first-child:last-of-type { margin: 0; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
 .cbt .par .ba.fim { justify-content: center; width: 46px; margin: 0; padding: 0; }
 .cbt .bs .men.gr { width: 368px; right: 0; left: auto; }
-.cbt .men.gr > .ats { margin: 0; max-height: min(560px, calc(100cqh - 190px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e transparent; }
+.cbt .men.gr > .ats { margin: 0; max-height: min(560px, calc(100cqh - 190px)); overflow-y: auto; overscroll-behavior: contain; }
 .cbt .mh { display: flex; justify-content: space-between; padding: 15px 16px 9px; font: 600 10px / 1 var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: #8fb0c2; }
 .cbt .mh em { font-style: normal; color: #cfeff4; letter-spacing: .06em; }
 .cbt .men.gr .ats > span:first-child > .mh { box-shadow: none; }
@@ -446,7 +446,7 @@
 .cbt .lh .lt small { font: 500 12px / 1 var(--font-corpo), sans-serif; color: #8fb0c2; }
 .cbt .lh .lq { flex: none; }
 .cbt .lh .jf-mini { margin: -4px -4px -4px -6px; flex: none; }
-.cbt .lr { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 9px; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822; }
+.cbt .lr { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 9px; }
 .cbt .lr > * { flex: none; }
 .cbt .lr dl { margin: 0 0 4px; padding: 10px 0; display: grid; gap: 7px; box-shadow: inset 0 1px 0 #16364a, inset 0 -1px 0 #16364a; }
 .cbt .lr dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; }
@@ -478,7 +478,7 @@
 .cbt .ats { display: flex; flex-direction: column; margin: 0 -16px; }
 /* A lista emenda nas linhas de baixo: sem o vão entre blocos do cartão. */
 .cbt .ctz .ats + .ls { margin-top: -13px; }
-.cbt .ats.rol { max-height: 512px; overflow-y: scroll; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822; }
+.cbt .ats.rol { max-height: 512px; overflow-y: scroll; }
 .cbt .ats.rol .atk { padding-right: 8px; }
 .cbt .atw { display: grid; box-shadow: #10293a 0 1px 0 inset; }
 .cbt .atw > * { grid-column: 1; min-width: 0; }
@@ -804,7 +804,7 @@
 /* Sem lugar ao lado do rótulo, os nomes descem juntos para a linha de baixo e quebram ali. */
 .cbt .rjd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px 0; box-shadow: inset 0 1px 0 #123243 }
 .cbt .rjd small { flex: 1 0 auto; line-height: 32px }
-.cbt .rjq { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; max-height: 146px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822 }
+.cbt .rjq { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; max-height: 146px; overflow-y: auto;}
 .cbt .rjq .u > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3 }
 .cbt .rjd .u { display: flex; align-items: center; gap: 8px; max-width: 100%; box-sizing: border-box; height: 32px; padding: 0 11px 0 4px; background: #0b2331; color: #eaf6ff; font: 600 12.5px/1 var(--font-corpo), sans-serif; transition: background 120ms, box-shadow 120ms }
 .cbt .rjd .u:hover { box-shadow: inset 0 0 0 1px #00d4ff }
@@ -922,7 +922,7 @@
 .cbt .fa.mi .gpm:has(+ .bt) .seg { margin-right: 14px }
 .cbt .fa.mi .seg .u.cmn { height: 46px; min-width: 52px; padding: 0 4px }
 .cbt .fa.mi .seg.gi .u { width: 38px; padding: 0 }
-.cbt .obl { display: flex; flex-direction: column; gap: 4px; max-height: clamp(98px, calc(100cqh - 600px), 174px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f5a6e #0a1822 }
+.cbt .obl { display: flex; flex-direction: column; gap: 4px; max-height: clamp(98px, calc(100cqh - 600px), 174px); overflow-y: auto; overscroll-behavior: contain;}
 .cbt .obj { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 11px; flex: none; width: 100%; height: 46px; padding: 0 12px 0 6px; background: #05101a; box-shadow: inset 0 0 0 1px #1a3a4b; text-align: left; transition: background 120ms, box-shadow 120ms }
 .cbt .obj .ibx { width: 34px; height: 34px }
 .cbt .obn b { display: block; font: 600 14px/1.15 var(--font-corpo), sans-serif; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }

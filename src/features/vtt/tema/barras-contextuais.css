@@ -38,8 +38,7 @@
   gap: 5px;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: #30485a transparent;
+  --rolagem-cor: var(--jf-acento);
   overscroll-behavior-inline: contain;
 }
 .rv-barra-contextual__opcoes { display: flex; align-items: stretch; gap: 4px; flex: none; }

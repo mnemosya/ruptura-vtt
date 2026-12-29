@@ -176,23 +176,7 @@
   .fj-capa__texto p { font-size: 16px; }
 }
 
-.fj-livro .fj-codex__leitura {
-  --livro-scroll-cor: color-mix(in srgb, var(--fj-teal) 55%, var(--fj-fundo));
-  --livro-scroll-hover: color-mix(in srgb, var(--fj-teal) 70%, var(--fj-fundo));
-  scrollbar-width: thin;
-  scrollbar-color: var(--livro-scroll-cor) transparent;
-}
-@supports selector(::-webkit-scrollbar) {
-  .fj-livro .fj-codex__leitura { scrollbar-width: auto; scrollbar-color: auto; }
-}
-.fj-livro .fj-codex__leitura::-webkit-scrollbar { width: 5px; }
-.fj-livro .fj-codex__leitura::-webkit-scrollbar-track { background: transparent; }
-.fj-livro .fj-codex__leitura::-webkit-scrollbar-thumb {
-  background: var(--livro-scroll-cor);
-  border: 0;
-  border-radius: var(--hud-radius-hard);
-}
-.fj-livro .fj-codex__leitura::-webkit-scrollbar-thumb:hover { background: var(--livro-scroll-hover); }
+.fj-livro .fj-codex__leitura { --rolagem-cor: var(--fj-teal); }
 .fj-codex__leitura:focus { outline: none; }
 
 /* ── Texto ─────────────────────────────────────────────── */
@@ -536,7 +520,7 @@
   .fj-livro-verbete .fj-livro-enviar { top: 12px; right: var(--hud-space-3); font-size: 10px; letter-spacing: 0.08em; }
 
   /* Tabelas: rolam de lado, sem espremer o texto. */
-  .fj-livro-tabela-rolagem { margin-inline: calc(-1 * var(--hud-space-6)); padding-inline: var(--hud-space-6); scrollbar-width: thin; }
+  .fj-livro-tabela-rolagem { margin-inline: calc(-1 * var(--hud-space-6)); padding-inline: var(--hud-space-6); }
   .fj-livro-tabela { font-size: 14px; }
   .fj-livro-tabela th, .fj-livro-tabela td { padding: var(--hud-space-2) var(--hud-space-3); }
   .fj-livro-tabela td { min-width: 96px; }

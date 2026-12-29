@@ -192,7 +192,7 @@
    Busca + lista com seleção múltipla à esquerda, efeito à direita.
    ===================================================================== */
 .rc-aux:has(> .cd) { width: 640px; }
-.cd-corpo { display: flex; flex-direction: column; gap: 14px; padding: 16px 22px 12px; max-height: 440px; overflow-y: auto; scrollbar-width: thin; }
+.cd-corpo { display: flex; flex-direction: column; gap: 14px; padding: 16px 22px 12px; max-height: 440px; overflow-y: auto; }
 
 /* Título de família: losango + nome + fio que termina em ponta, como os cabeçalhos de árvore de runas. */
 .cd-familia-titulo { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono), monospace; font-weight: 400; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--cd-cor); }

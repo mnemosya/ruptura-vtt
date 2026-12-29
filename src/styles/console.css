@@ -625,62 +625,25 @@ button.rc-modo-chip[data-icone="true"]::after { content: none; }
 .rc-body, .rc-tabpanel { scrollbar-width: none; }
 .rc-body::-webkit-scrollbar, .rc-tabpanel::-webkit-scrollbar { display: none; }
 
-/* Barras desenhadas por `<Scrollbar>` — finas e sem cantos
-   arredondados, grudadas na borda de `.rc-window` (mesma posição de
-   uma scrollbar nativa). Param antes dos cantos de resize (18px) pra
-   não brigar com a área de arraste. O estado de hover (trilho mais
-   grosso) vale pro CONTAINER inteiro, não só o trilho — e cresce pro
-   lado de DENTRO da janela (`align-items: flex-end`/`flex-end`
-   mantêm a borda externa fixa), nunca por cima da borda da janela. */
-.rc-hscroll {
-  position: absolute; left: 19px; right: 19px; bottom: 1px;
-  height: 8px;
-  display: flex; align-items: flex-end;
-  z-index: 2;
-  pointer-events: none;
+/* Barras desenhadas por `<Scrollbar>`: o mesmo fio de `rolagem.css`
+   (4px, sem trilho, 6px com o mouse em cima). O trilho tem 8px só como
+   área de clique. Param antes dos cantos de resize (18px) pra não brigar
+   com a área de arraste. */
+.rc-hscroll, .rc-vscroll { position: absolute; z-index: 2; pointer-events: none; }
+.rc-hscroll { left: 19px; right: 19px; bottom: 1px; height: 8px; }
+.rc-vscroll { top: 1px; bottom: 19px; right: 1px; width: 8px; }
+.rc-hscroll-trilho, .rc-vscroll-trilho { position: relative; width: 100%; height: 100%; pointer-events: auto; }
+.rc-hscroll-polegar, .rc-vscroll-polegar {
+  position: absolute; box-sizing: border-box;
+  border: 0 solid transparent; background-clip: padding-box;
+  background-color: color-mix(in srgb, var(--rolagem-cor, #00d4ff) 70%, transparent);
+  cursor: pointer; touch-action: none;
 }
-.rc-hscroll-trilho {
-  position: relative;
-  width: 100%; height: 4px;
-  background: rgba(12, 25, 32, 0.6);
-  border-top: 1px solid rgba(0, 212, 255, 0.14);
-  pointer-events: auto;
-  transition: height 0.12s;
-}
-.rc-hscroll:hover .rc-hscroll-trilho { height: 8px; }
-.rc-hscroll-polegar {
-  position: absolute; top: 0; height: 100%;
-  background: rgba(0, 212, 255, 0.45);
-  border: none; border-radius: 0;
-  cursor: pointer;
-  touch-action: none;
-}
-.rc-hscroll-polegar:hover { background: rgba(0, 212, 255, 0.65); }
-
-.rc-vscroll {
-  position: absolute; top: 1px; bottom: 19px; right: 1px;
-  width: 8px;
-  display: flex; justify-content: flex-end;
-  z-index: 2;
-  pointer-events: none;
-}
-.rc-vscroll-trilho {
-  position: relative;
-  width: 4px; height: 100%;
-  background: rgba(12, 25, 32, 0.6);
-  border-left: 1px solid rgba(0, 212, 255, 0.14);
-  pointer-events: auto;
-  transition: width 0.12s;
-}
-.rc-vscroll:hover .rc-vscroll-trilho { width: 8px; }
-.rc-vscroll-polegar {
-  position: absolute; left: 0; width: 100%;
-  background: rgba(0, 212, 255, 0.45);
-  border: none; border-radius: 0;
-  cursor: pointer;
-  touch-action: none;
-}
-.rc-vscroll-polegar:hover { background: rgba(0, 212, 255, 0.65); }
+.rc-hscroll-polegar { top: 0; height: 100%; border-width: 2px 0; }
+.rc-vscroll-polegar { left: 0; width: 100%; border-width: 0 2px; }
+.rc-hscroll-polegar:hover { border-top-width: 0; background-color: var(--rolagem-cor, #00d4ff); }
+.rc-vscroll-polegar:hover { border-left-width: 0; background-color: var(--rolagem-cor, #00d4ff); }
+:is(.rc-hscroll-polegar, .rc-vscroll-polegar):active { background-color: color-mix(in srgb, var(--rolagem-cor, #00d4ff) 60%, #fff); }
 
 /* A barra do corpo começa abaixo do cabeçalho da janela. As barras
    internas acompanham a borda inteira da aba, sem reserva de resize. */

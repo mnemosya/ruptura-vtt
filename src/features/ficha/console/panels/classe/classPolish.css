@@ -62,7 +62,7 @@
 .hc-module-dialog[data-core]>header h2 { font: 700 clamp(21px,3vw,27px)/1.25 var(--hc-font); letter-spacing: .035em; margin: 4px 0 0; }
 .hc-module-dialog[data-core]>header button { align-self: center; flex: none; width: 34px; height: 34px; border-color: #3b5560; background: transparent; color: #a5bdc8; }
 .hc-module-dialog[data-core]>header button:hover { color: #fff; border-color: var(--hc-accent); }
-.hc-module-dialog .hc-module-content { padding: 26px 28px 30px; scrollbar-width: thin; scrollbar-color: #3a5966 #081721; }
+.hc-module-dialog .hc-module-content { padding: 26px 28px 30px; }
 .hc-module-dialog .hc-module-content :is(p,li,ul,ol,blockquote) { font: 13px/1.7 var(--hc-body); color: #afc4ce; }
 .hc-module-dialog .hc-module-content p { margin: 0 0 13px; }
 .hc-module-dialog .hc-module-content li { margin: 6px 0; }

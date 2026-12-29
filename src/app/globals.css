@@ -27,6 +27,8 @@
 /* Reservas com a medida das fontes de verdade (sem salto quando elas chegam). */
 @import "../styles/fontes-reserva.css";
 @import "../styles/dica.css";
+/* A barra de rolagem única do app. */
+@import "../styles/rolagem.css";
 
 :root {
   color-scheme: dark;

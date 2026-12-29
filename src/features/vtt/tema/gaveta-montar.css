@@ -50,14 +50,9 @@
   flex: none; width: calc(4 * 92px + 3 * 8px + 8px); height: 126px;
   padding: 4px; margin: -4px -4px -18px; scroll-padding: 4px;
   overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain;
-  /* A cor herdada da mesa desliga o ::-webkit-scrollbar e a barra some no macOS. */
-  scrollbar-width: auto; scrollbar-color: auto;
+  --rolagem-caixa: 14px; --rolagem-borda: 5px;
 }
 .rv-mt-pecas.is-vazia { align-items: center; justify-content: center; height: 112px; margin-bottom: -4px; }
-.rv-mt-pecas::-webkit-scrollbar { height: 14px; }
-.rv-mt-pecas::-webkit-scrollbar-track { background: transparent; }
-.rv-mt-pecas::-webkit-scrollbar-thumb { background: #1a3a4b; background-clip: padding-box; border: solid transparent; border-width: 5px 4px; }
-.rv-mt-pecas::-webkit-scrollbar-thumb:hover { background-color: #2a5a70; }
 
 .rv-mt-seta {
   display: block; flex: none; width: 12px; height: 7px; background: #00d4ff;

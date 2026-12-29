@@ -274,8 +274,6 @@
   max-height: 180px;
   margin: 14px -20px 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #1a3a4b transparent;
 }
 .da .lh {
   display: grid;
