@@ -553,7 +553,7 @@
 /* Corpo — rolagem discreta, mesmo respiro. */
 .rv-jan-corpo,
 :is(.rv-fp-corpo, .pn-jan-corpo, .rv-modal-corpo) {
-  flex: 1; min-height: 0; overflow: auto;
+  flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable;
 }
 
 /* Rodapé de ações. */

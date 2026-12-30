@@ -314,7 +314,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
 
   /* ── clima (aba) ───────────────────────────────────────────────── */
   const clima = (
-    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px")}>
+    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:12px 2px 12px 12px;display:flex;flex-direction:column;gap:12px")}>
       {hero(true)}
       {aviso}
       {!ehNarrador && p.existeEstado && t.descricao && <p style={css("margin:0;font-family:'Exo 2',sans-serif;font-size:13px;line-height:1.5;color:var(--texto)")}>{t.descricao}</p>}
@@ -363,7 +363,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
   const doDia = destaque && eventos.filter(({ m }) => m.ano === destaque.ano && m.mes === destaque.mes && m.dia === destaque.dia);
   const listaAgenda = doDia && doDia.length > 0 ? doDia : eventos;
   const agenda = (
-    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:7px")}>
+    <div className="colD-rol" style={css("flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:12px 2px 12px 12px;display:flex;flex-direction:column;gap:7px")}>
       {doDia && doDia.length > 0 && destaque && (
         <div style={css("flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 5px")}>
           <span style={css("display:flex;flex-direction:column;gap:3px;min-width:0")}>
@@ -398,7 +398,7 @@ export function JanelaTempo(p: PropsJanelaTempo) {
       </div>
 
       {/* COMPACTO */}
-      {!completo && <div className="colD-rol" style={css("position:relative;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px")}>
+      {!completo && <div className="colD-rol" style={css("position:relative;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:12px 2px 12px 12px;display:flex;flex-direction:column;gap:10px")}>
         {hero(false)}
         {aviso}
         <div style={css("display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0")}>

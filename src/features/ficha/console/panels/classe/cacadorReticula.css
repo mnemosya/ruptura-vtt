@@ -181,7 +181,7 @@
 .cr-detalhe .ar-hab-texto{margin:0;max-width:none;line-height:1.6}
 /* Folha do painel: o miolo rola, o rodapé fica preso embaixo. */
 .cr-folha{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin:0 -24px -24px}
-.cr-rola{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 24px 16px;--rolagem-cor:var(--cr)}
+.cr-rola{flex:1 1 auto;min-height:0;overflow-y:auto; scrollbar-gutter: stable;overscroll-behavior:contain;padding:0 14px 16px 24px;--rolagem-cor:var(--cr)}
 .cr-fim{flex:none;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 24px 20px;background:#0a171d;border-top:1px solid #142836}
 .cr-fim>span{font:500 12px/1 var(--ar-mono);letter-spacing:.12em;color:#8fa6b4}
 .cr-primario{width:240px;min-height:56px;border:0;background:var(--cr);font:700 15px/1 var(--ar-oxa) !important;letter-spacing:.12em;color:var(--cr-tinta) !important;transition:filter .14s,transform .1s}

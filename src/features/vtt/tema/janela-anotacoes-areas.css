@@ -78,7 +78,7 @@
 .rv-anot-erro, .rv-area-erro-f { margin: 0; font-size: 12px; color: #ff8a98; }
 
 /* ══ ÁREAS ═════════════════════════════════════════════════════════ */
-.rv-fp--f .rv-fp-corpo.rv-area-f { gap: 18px; padding: 2px 24px 22px; counter-reset: none; }
+.rv-fp--f .rv-fp-corpo.rv-area-f { gap: 18px; padding: 2px 14px 22px 24px; counter-reset: none; }
 .rv-area-f p { margin: 0; }
 
 /* Vitrine: ficha do formato. */

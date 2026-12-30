@@ -282,11 +282,11 @@
      chassi) — o fundo do próprio painel. */
   --rv-veu-cor: var(--fj-fundo-2, #080f1e);   /* o fundo do painel (`.rv-painel`) */
   --rv-veu-recuo: 8px;     /* o padding abaixo, que o véu precisa cobrir */
-  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overflow-x: hidden;
   /* 8px nos quatro lados — o mesmo número do vão entre os cartões. Era
      6px em cima e 8 nos outros, diferença que ninguém pediu e que
      desalinhava o primeiro cartão do resto da coluna. */
-  padding: 8px;
+  padding: 8px 0 8px 8px;
 }
 .rv-pn-rodape {
   flex: none; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
@@ -553,8 +553,8 @@
 }
 .rv-pn-chat-feedwrap { position: relative; flex: 1; min-height: 0; display: flex; }
 .rv-pn-chat-scroll {
-  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  padding: 6px 8px 8px;
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overflow-x: hidden;
+  padding: 6px 0 8px 8px;
   display: flex; flex-direction: column; gap: 5px;
 }
 .rv-pn-chat-carregar {
@@ -876,7 +876,7 @@
   --pn-bandeja-altura: 37px;
   /* 16 = os 8 do respiro da coluna mais os 8 do vão entre a bandeja e
      o composer, que a medida não inclui. */
-  padding: 8px 8px calc(var(--pn-bandeja-altura) + 16px); gap: 8px;
+  padding: 8px 0 calc(var(--pn-bandeja-altura) + 16px) 8px; gap: 8px;
 }
 /* SEM VÉU no feed. Tentado e removido: a bandeja de dados flutua no pé
    dele e nenhuma posição do degradê ficou boa. O atalho "ir para o
@@ -1865,8 +1865,8 @@
 @container pnaba (min-width: 560px) {
   .rv-pn-dossie { flex-direction: row; gap: 10px; }
   .rv-pn-dossie-lista, .rv-pn-dossie-detalhe { display: flex !important; }
-  .rv-pn-dossie-lista { flex: 0 0 200px; border-right: 1px solid var(--pn-line-hair); padding-right: 10px; overflow-y: auto; }
-  .rv-pn-dossie-detalhe { flex: 1; min-width: 0; overflow-y: auto; }
+  .rv-pn-dossie-lista { flex: 0 0 200px; border-right: 1px solid var(--pn-line-hair); padding-right: 0; overflow-y: auto; scrollbar-gutter: stable; }
+  .rv-pn-dossie-detalhe { flex: 1; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; }
 }
 
 .rv-pn-dossie-vazio {
@@ -1969,7 +1969,7 @@
   border: 1px solid color-mix(in srgb, var(--fg-a, var(--rv-cy, #45b8c9)) 40%, transparent);
   background: color-mix(in srgb, var(--fg-a, var(--rv-cy, #45b8c9)) 9%, transparent);
 }
-.rv-fg-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 20px; }
+.rv-fg-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 6px 16px 16px; display: flex; flex-direction: column; gap: 20px; }
 
 /* Lista à esquerda — cartão fino com cabeçalho + linhas. */
 .rv-fg-lista-card {
@@ -1985,7 +1985,7 @@
   margin-top: 2px; font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pn-dim);
 }
-.rv-fg-lista-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.rv-fg-lista-corpo { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 12px 2px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
 
 /* Linha — avatar + nome/subtítulo + marca, com barra de acento quando selecionada. */
 .rv-pn-linha {
@@ -2301,7 +2301,7 @@
 .pn-jan-btns { display: flex; align-items: center; gap: 5px; flex: none; }
 /* Respiro e container-query próprios do corpo — casca e rolagem vêm da
    moldura única. */
-.pn-jan-corpo { padding: 12px 14px; container-type: inline-size; container-name: pnaba; }
+.pn-jan-corpo { padding: 12px 4px 12px 14px; container-type: inline-size; container-name: pnaba; }
 
 
 .pn-jan-dock {
@@ -2364,7 +2364,7 @@
 .rv-org-chip[data-ativo] { background: rgba(var(--rv-marca-rgb, 0, 212, 255), 0.16); border-color: rgba(var(--rv-marca-rgb, 0, 212, 255), 0.6); color: #d8eef8; }
 .rv-org-chip[data-ativo][data-acento="am"] { background: rgba(240, 190, 90, 0.16); border-color: rgba(240, 190, 90, 0.6); color: #f6e6c6; }
 
-.rv-org-itens { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.rv-org-itens { list-style: none; margin: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .rv-org-vazio { padding: 16px 4px; font-size: 12px; color: var(--txt-dim); line-height: 1.6; }
 .rv-org-item {
   width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: baseline;
@@ -2390,7 +2390,7 @@
 .rv-org-selo[data-estado="publicado"] { background: rgba(var(--rv-marca-rgb, 0, 212, 255), 0.14); color: rgba(150, 224, 250, 0.95); }
 .rv-org-selo[data-estado="arquivado"] { background: rgba(150, 174, 186, 0.14); color: rgba(180, 198, 208, 0.9); }
 
-.rv-org-detalhe { padding-left: 16px; overflow-y: auto; min-height: 0; }
+.rv-org-detalhe { padding-left: 16px; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
 .rv-org-nenhuma { display: flex; align-items: center; gap: 8px; padding-top: 24px; font-size: 13px; color: var(--txt-dim); }
 .rv-org-det { display: flex; flex-direction: column; gap: 10px; }
 .rv-org-det-cab { display: flex; flex-direction: column; gap: 3px; }

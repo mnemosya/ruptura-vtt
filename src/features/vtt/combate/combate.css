@@ -445,7 +445,7 @@
 .cbt .ctz.lei.llado { position: absolute; right: auto; bottom: auto; z-index: 12; }
 .cbt .ctz.lei.lsolta { position: absolute; right: auto; bottom: 60px; z-index: 12; transform-origin: 50% 100%; }
 @keyframes cbt-le-en { from { opacity: 0; transform: scale(.98); } }
-.cbt .lr { overflow-y: auto; overscroll-behavior: contain; min-height: 0; margin: 0 -16px; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 9px; }
+.cbt .lr { overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; min-height: 0; margin: 0 -16px; padding: 0 6px 14px 16px; display: flex; flex-direction: column; gap: 9px; }
 .cbt .lr > * { flex: none; }
 .cbt .lr dl { margin: 0 0 4px; padding: 10px 0; display: grid; gap: 7px; box-shadow: inset 0 1px 0 #16364a, inset 0 -1px 0 #16364a; }
 .cbt .lr dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; }

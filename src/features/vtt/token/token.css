@@ -29,7 +29,7 @@
 .cbt .tk-erro { font: 500 12.5px / 1.4 var(--font-corpo), sans-serif; color: #ff8a98; }
 
 /* Tela baixa: o cartão rola por dentro e o cabeçalho fica. */
-.cbt .ctz.tk > .tk-corpo { display: flex; flex-direction: column; gap: 13px; min-height: 0; margin: -4px -16px -12px; padding: 4px 16px 12px; overflow-y: auto; overscroll-behavior: contain; }
+.cbt .ctz.tk > .tk-corpo { display: flex; flex-direction: column; gap: 13px; min-height: 0; margin: -4px -16px -12px; padding: 4px 6px 12px 16px; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
 .cbt .ctz.tk > .tk-corpo > * { flex: none; }
 
 .cbt .ctz.tk-men { width: 356px; overflow-y: auto; overscroll-behavior: contain; }

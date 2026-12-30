@@ -112,7 +112,7 @@
 .ar-painel-cab h3{margin:0;font:700 15px/1 var(--ar-oxa);letter-spacing:.14em;color:#eaf6f2}
 .ar-painel-cab button{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#8fa6b4 !important}
 .ar-painel-intro{margin:0 24px 18px;font-size:13px;line-height:1.5;color:#8fa6b4}
-.ar-painel-corpo{flex-grow:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:0 24px 24px}
+.ar-painel-corpo{flex-grow:1;min-height:0;overflow-y:auto; scrollbar-gutter: stable;overscroll-behavior:contain;display:flex;flex-direction:column;padding:0 14px 24px 24px}
 
 .ar-hab{border-top:1px solid #142836}
 .ar-hab>button{width:100%;min-height:50px;display:flex;align-items:center;gap:16px;padding:0;border:0;background:none;text-align:left}

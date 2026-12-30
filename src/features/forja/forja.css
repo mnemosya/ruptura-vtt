@@ -240,17 +240,17 @@
 
 /* A coluna é sempre definida: implícita, ela crescia até o filho mais
    largo e o `overflow: hidden` da Forja cortava o resto à direita. */
-.fj-grade { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--hud-space-6); overflow-y: auto; padding: var(--hud-space-5) var(--hud-space-3); }
+.fj-grade { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr); gap: var(--hud-space-6); overflow-y: auto; scrollbar-gutter: stable; padding: var(--hud-space-5) 0 var(--hud-space-5) var(--hud-space-3); }
 .fj-centro { position: relative; min-height: 520px; }
 .fj-lateral { display: flex; min-height: 0; flex-direction: column; gap: var(--hud-space-5); }
 
 @container forja (min-width: 1024px) {
   .fj-palco { padding: var(--hud-space-6); }
-  .fj-grade { padding-inline: var(--hud-space-7); }
+  .fj-grade { padding-inline: var(--hud-space-7) calc(var(--hud-space-7) - 10px); }
 }
 @container forja (min-width: 1280px) {
   .fj-grade { grid-template-columns: 220px minmax(0, 1fr) 380px; overflow: hidden; }
-  .fj-lateral { overflow-y: auto; }
+  .fj-lateral { overflow-y: auto; scrollbar-gutter: stable; margin-right: -10px; }
 }
 
 /* ── Topo ── */
@@ -333,7 +333,7 @@
 .fj-progressao__header > span { color: var(--fj-cy); font: 600 10px var(--fj-mono); letter-spacing: .17em; }
 .fj-progressao__header h2 { margin: 8px 0 2px; font: 700 25px var(--fj-display); }
 .fj-progressao__header p, .fj-progressao__resumo, .fj-progressao__estado { margin: 0; color: var(--fj-cy); font: 12px var(--fj-mono); }
-.fj-progressao__corpo { overflow-y: auto; padding: 18px 24px; }
+.fj-progressao__corpo { overflow-y: auto; scrollbar-gutter: stable; padding: 18px 14px 18px 24px; }
 .fj-progressao__estado { padding: 22px 24px; }
 .fj-progressao__grupo { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
 .fj-progressao__grupo legend { margin-bottom: 10px; color: var(--fj-am); font: 600 11px var(--fj-mono); letter-spacing: .13em; text-transform: uppercase; }
@@ -553,7 +553,7 @@
 .fj-indice-lista__item--custom .fj-indice-lista__nome { color: color-mix(in srgb, var(--fj-am) 75%, var(--fj-gelo)); }
 .fj-indice-lista__mais { margin-left: auto; font: 700 19px/1 var(--fj-display); color: var(--fj-am); }
 
-.fj-registro { position: relative; height: 100%; max-height: 560px; overflow-y: auto; padding: var(--hud-space-7); }
+.fj-registro { position: relative; height: 100%; max-height: 560px; overflow-y: auto; scrollbar-gutter: stable; padding: var(--hud-space-7) calc(var(--hud-space-7) - 10px) var(--hud-space-7) var(--hud-space-7); }
 .fj-registro--traco { display: flex; flex-direction: column; max-height: 562px; }
 .fj-registro--traco .fj-registro__linha > .fj-mono:first-child { font-weight: 700; }
 .fj-registro--traco-custom { overflow-y: auto; }
@@ -785,7 +785,7 @@
 .fj-indice__sub:hover { color: var(--fj-gelo); }
 .fj-indice__sub--ativo, .fj-indice__sub--ativo:hover { border-left-color: var(--fj-am); background: color-mix(in srgb, var(--fj-am) 10%, transparent); color: var(--fj-am); }
 
-.fj-codex__leitura { min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
+.fj-codex__leitura { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; scroll-behavior: smooth; }
 .fj-codex__heroi { position: relative; overflow: hidden; border-bottom: 1px solid color-mix(in srgb, var(--fj-cy) 15%, transparent); }
 .fj-codex__heroi-arte--regiao { position: absolute; inset-block: 0; right: 0; width: 60%; }
 .fj-codex__heroi-arte--regiao img { height: 100%; width: 100%; object-fit: cover; opacity: 0.7; }
@@ -1014,7 +1014,7 @@
 .fj-contador--ok .fj-contador__n { color: var(--fj-cy); }
 .fj-contador--excesso .fj-contador__n { color: var(--fj-perigo); }
 .fj-pericias { min-height: 0; flex: 1; }
-.fj-pericias__rolagem { height: 100%; overflow-y: auto; padding: var(--hud-space-5); }
+.fj-pericias__rolagem { height: 100%; overflow-y: auto; scrollbar-gutter: stable; padding: var(--hud-space-5) calc(var(--hud-space-5) - 10px) var(--hud-space-5) var(--hud-space-5); }
 .fj-pericias__aviso { margin-bottom: var(--hud-space-4); font-size: 15px; color: var(--fj-am); }
 .fj-pericias__grade { display: grid; gap: var(--hud-space-2) var(--hud-space-6); }
 @container forja (min-width: 900px) { .fj-pericias__grade { grid-template-columns: 1fr 1fr; } }
@@ -1149,7 +1149,7 @@
 .fj-perfis--faixa .fj-perfil:first-child { clip-path: polygon(0 0, 100% 0, calc(100% - var(--fj-costura)) 100%, 0 100%); }
 .fj-perfis--faixa .fj-perfil:not(:first-child):not(:last-child) { clip-path: polygon(var(--fj-costura) 0, 100% 0, calc(100% - var(--fj-costura)) 100%, 0 100%); }
 .fj-perfis--faixa .fj-perfil:last-child { clip-path: polygon(var(--fj-costura) 0, 100% 0, 100% 100%, 0 100%); }
-.fj-pericias__rolagem { padding: var(--hud-space-4) var(--hud-space-5); }
+.fj-pericias__rolagem { padding: var(--hud-space-4) calc(var(--hud-space-5) - 10px) var(--hud-space-4) var(--hud-space-5); }
 .fj-pericias__aviso { margin-bottom: var(--hud-space-3); font-size: 14px; }
 .fj-pericias__grade { row-gap: 0; }
 .fj-pericias .fj-pericia { padding-block: 10px; }
@@ -1310,7 +1310,7 @@
 .fj-prog-trilha__no--on .fj-prog-hex__miolo { background: color-mix(in srgb, var(--fj-cy) 25%, var(--fj-abismo)); color: var(--fj-gelo); }
 
 .fj-prog__moldura { min-height: 0; display: flex; }
-.fj-prog__corpo { flex: 1; overflow-y: auto; padding: var(--hud-space-6) var(--hud-space-7); display: flex; flex-direction: column; gap: var(--hud-space-3); }
+.fj-prog__corpo { flex: 1; overflow-y: auto; scrollbar-gutter: stable; padding: var(--hud-space-6) calc(var(--hud-space-7) - 10px) var(--hud-space-6) var(--hud-space-7); display: flex; flex-direction: column; gap: var(--hud-space-3); }
 .fj-prog__cab { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--hud-space-2); }
 .fj-prog__rank { font: 800 28px var(--fj-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--fj-gelo); }
 .fj-prog__ganhos { list-style: none; margin: 0 0 var(--hud-space-3); padding: 0 0 var(--hud-space-5); display: flex; flex-direction: column; gap: var(--hud-space-3); border-bottom: 1px solid color-mix(in srgb, var(--fj-cy) 15%, transparent); }
@@ -1574,7 +1574,7 @@
 .fj-gaveta__titulo { font: 800 17px/1.25 var(--fj-display); text-transform: uppercase; letter-spacing: 0.14em; color: var(--fj-gelo); }
 .fj-gaveta__fechar { display: grid; width: 44px; height: 44px; flex: none; place-items: center; border: 1px solid color-mix(in srgb, var(--fj-cy) 35%, transparent); color: color-mix(in srgb, var(--fj-gelo) 80%, transparent); transition: var(--fj-trans); }
 .fj-gaveta__fechar:hover { border-color: var(--fj-cy); color: var(--fj-cy); }
-.fj-gaveta__corpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--hud-space-4) var(--hud-space-4) max(var(--hud-space-4), env(safe-area-inset-bottom)); }
+.fj-gaveta__corpo { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; padding: var(--hud-space-4) calc(var(--hud-space-4) - 10px) max(var(--hud-space-4), env(safe-area-inset-bottom)) var(--hud-space-4); }
 .fj-gaveta .fj-boot { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .fj-gaveta__veu, .fj-gaveta__painel { transition: none; }
@@ -1588,7 +1588,7 @@
 .fj-gaveta--passos .fj-menu__mesa { padding-top: var(--hud-space-5); }
 
 /* Detalhe na gaveta: o registro inteiro rola com a gaveta e a ação fica presa no pé. */
-.fj-gaveta--registro .fj-gaveta__corpo { padding: var(--hud-space-3) var(--hud-space-3) 0; }
+.fj-gaveta--registro .fj-gaveta__corpo { padding: var(--hud-space-3) 0 0 var(--hud-space-3); }
 .fj-gaveta--registro .fj-registro { height: auto; max-height: none; overflow: visible; padding: var(--hud-space-5) var(--hud-space-5) 0; }
 .fj-gaveta--registro .fj-registro__marca-dagua { font-size: 96px; top: -12px; }
 .fj-gaveta--registro .fj-registro__texto { font-size: 16px; line-height: 1.45; }
@@ -1637,7 +1637,7 @@
 
   /* Linhas do tamanho do conteúdo, empilhadas do topo: esticadas, dividiam a
      altura da tela por igual e o centro invadia a lateral. */
-  .fj-grade { align-content: start; gap: var(--hud-space-6); padding: var(--hud-space-5) var(--hud-space-4) var(--hud-space-7); }
+  .fj-grade { align-content: start; gap: var(--hud-space-6); padding: var(--hud-space-5) calc(var(--hud-space-4) - 10px) var(--hud-space-7) var(--hud-space-4); }
   .fj-grade > .fj-menu { display: none; }
   .fj-centro { min-height: auto; }
   .fj-centro > :is(.fj-conceito, .fj-carrossel, .fj-atributos, .fj-passo) { height: auto; }

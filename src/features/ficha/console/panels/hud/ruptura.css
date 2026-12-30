@@ -18,11 +18,11 @@
   --rp-texto: #a9c4d4;
   --rp-branco: #e8f6fb;
   container-type: inline-size;
-  flex: 1; min-height: 0; overflow-y: auto;
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px 22px 20px;
+  padding: 24px 12px 20px 22px;
   color: var(--rp-texto);
 }
 .rp-k { font-family: var(--hx-mono); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--rp-apagado); }
@@ -199,8 +199,8 @@ div.rp-card { cursor: default; }
   background: rgba(3, 9, 15, .78); backdrop-filter: blur(2px); animation: rp-ficha-fundo .18s ease-out;
 }
 .rp-ficha {
-  position: relative; overflow: hidden; width: min(460px, 100%); min-height: min(400px, 100%); max-height: 100%; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 18px; padding: 26px 26px 24px;
+  position: relative; overflow: hidden; width: min(460px, 100%); min-height: min(400px, 100%); max-height: 100%; overflow-y: auto; scrollbar-gutter: stable;
+  display: flex; flex-direction: column; gap: 18px; padding: 26px 16px 24px 26px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rp-fundo) 90%, transparent) 0%, #060e15 55%);
   border: 1px solid color-mix(in srgb, var(--rp-cor) 45%, #12283a);
   box-shadow: inset 0 0 0 4px #060e15, inset 0 0 0 5px color-mix(in srgb, var(--rp-cor) 18%, transparent), 0 30px 60px rgba(0, 0, 0, .6);
@@ -405,7 +405,7 @@ div.rp-card { cursor: default; }
   .rp-roda { max-width: 280px; }
 }
 @container (max-width: 460px) {
-  .rp { padding: 14px 14px 18px; }
+  .rp { padding: 14px 4px 18px 14px; }
   .rp-marca-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp-etapa { font-size: 0; gap: 0; }
   .rp-stat { padding: 10px 12px; }

@@ -130,7 +130,7 @@
 .og-hd .fb:hover{background:#12304a;box-shadow:inset 0 0 0 1px #00d4ff;color:#fff}
 .og-hd .fb:first-child:hover{background:#5ee4ff;color:#06121c}
 .og-hd .tot-chip{display:inline-flex;align-items:center;gap:6px;font:600 9.5px var(--font-mono),monospace;letter-spacing:.08em;text-transform:uppercase}
-.og-hd .rol{overflow-y:auto;}
+.og-hd .rol{overflow-y:auto;scrollbar-gutter:stable;}
 
 /* Enquadrar: a foto fica livre (sem os botões por cima), com a mão de arrastar e o aviso no pé. */
 .og-hd .foto-ed.is-enq{outline:2px solid #00d4ff;outline-offset:3px;cursor:grab;user-select:none}

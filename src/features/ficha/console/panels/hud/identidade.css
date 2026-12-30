@@ -169,7 +169,7 @@
 .hi-janela>header { padding:14px 20px;border-bottom:1px solid #00d4ff30;display:flex;align-items:center;justify-content:space-between;flex:none;color:var(--hx-cy); }
 .hi-janela header button { width:32px;height:32px;display:grid;place-items:center;background:#00d4ff12; }
 .hi-janela form { display:flex;flex-direction:column;min-height:0;flex:1; }
-.hi-editor,.hi-detalhe { overflow:auto;padding:24px;flex:1;min-height:0; }
+.hi-editor,.hi-detalhe { overflow:auto; scrollbar-gutter: stable;padding:24px 14px 24px 24px;flex:1;min-height:0; }
 .hi-janela h2 {font:800 25px var(--hx-display);margin:0 0 14px;}
 .hi-editor>p,.hi-detalhe p {font-size:13px;color:var(--hx-texto);line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;}
 .hi-editor fieldset {display:grid;grid-template-columns:1fr 1fr;gap:16px;border:0;border-top:1px solid #00d4ff30;padding:22px 0;margin-top:20px;min-width:0;}
@@ -221,7 +221,7 @@
  .hi-nota-grupo {grid-template-columns:1fr;}
  .hi-status {margin-left:0;}
 }
-@media(max-width:480px) { .hi-editor fieldset{grid-template-columns:1fr;} .hi-janela footer span{display:none;} .hi-editor,.hi-detalhe{padding:20px;} }
+@media(max-width:480px) { .hi-editor fieldset{grid-template-columns:1fr;} .hi-janela footer span{display:none;} .hi-editor,.hi-detalhe{padding:20px 10px 20px 20px;} }
 @media (prefers-reduced-motion:reduce) {
  .hi-painel *,.hi-painel *::before,.hi-painel *::after,.hi-emblema * {animation:none!important;transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke !important;}
 }

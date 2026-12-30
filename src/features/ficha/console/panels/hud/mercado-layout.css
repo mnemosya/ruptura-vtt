@@ -36,7 +36,7 @@
 .hm-mercado .hx-fechar-quad { width: 44px; height: 44px; }
 .hm-fechar { flex: none; }
 .hm-corpo { position: relative; display: grid; min-height: 0; flex: 1; grid-template-columns: 232px minmax(0,1fr) clamp(320px,29cqw,360px); }
-.hm-categorias { min-height: 0; overflow-y: auto; border-right: 1px solid rgba(0,212,255,.1); padding: 16px 10px; background: var(--hx-abismo); }
+.hm-categorias { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; border-right: 1px solid rgba(0,212,255,.1); padding: 16px 0 16px 10px; background: var(--hx-abismo); }
 .hm-categorias > div + div { margin-top: 4px; }
 .hm-categorias .hx-cat-linha { gap: 8px; padding: 10px !important; min-height: 44px; border: 1px solid transparent !important; }
 .hm-categorias .hx-cat-linha[data-ativo] { border-color: color-mix(in srgb, var(--k, var(--hx-amb)) 35%, transparent) !important; }
@@ -52,7 +52,7 @@
 .hm-filtro-fundo, .hm-voltar { display: none; }
 .hm-catalogo { display: flex; min-height: 0; min-width: 0; flex-direction: column; }
 .hm-ferramentas { flex: none; display: flex; align-items: center; gap: 12px; padding: 18px 20px 0; }
-.hm-lista { min-height: 0; flex: 1; overflow-y: auto; margin-top: 10px; padding: 20px; display: flex; flex-direction: column; gap: 28px; }
+.hm-lista { min-height: 0; flex: 1; overflow-y: auto; scrollbar-gutter: stable; margin-top: 10px; padding: 20px 10px 20px 20px; display: flex; flex-direction: column; gap: 28px; }
 .hm-lista section { min-width: 0; }
 .hm-secao-titulo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .hm-secao-titulo > svg { flex: none; }
@@ -71,7 +71,7 @@
 .hm-produto-tags .hx-tag { overflow-wrap: anywhere; }
 .hm-produto-identidade { position: relative; padding-right: 28px; }
 .hm-produto-nome { margin: 0; font-size: 26px; font-weight: 900; text-transform: uppercase; line-height: 1.1; letter-spacing: .02em; text-shadow: 0 2px 0 #000; overflow-wrap: anywhere; outline: none; }
-.hm-leitura { min-height: 0; flex: 1; overflow-y: auto; }
+.hm-leitura { min-height: 0; flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
 .hm-descricao { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .hm-detalhe { --hm-cor-texto: var(--k); }
 .hm-descricao .rc-negrito { color: var(--hm-cor-texto); }
@@ -125,7 +125,7 @@
   .jm-janela .hm-mercado .hm-corpo > .hm-detalhe { animation: none; }
   .hm-mercado[data-detalhe] .hm-catalogo { display: none; }
   .hm-ferramentas { padding: 14px 14px 0; }
-  .hm-lista { padding: 18px 14px; gap: 24px; }
+  .hm-lista { padding: 18px 4px 18px 14px; gap: 24px; }
   .hm-grade { grid-template-columns: repeat(auto-fill,minmax(min(100%,max(144px,calc((100% - 20px)/3))),1fr)); gap: 10px; }
   .hm-secao-titulo .hx-display { font-size: 12px !important; letter-spacing: .1em !important; }
   .hm-voltar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px !important; flex: none; border-bottom: 1px solid rgba(0,212,255,.1) !important; color: var(--hx-dim) !important; font-size: 13px !important; }
@@ -176,7 +176,7 @@
 .hm-compra-botoes { display: flex; gap: 8px; }
 .hm-compra-botoes > :first-child { flex: 1; min-width: 0; }
 .hm-ajustar-preco { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--hx-cy); background: var(--hx-casco); border: 1px solid rgba(0,212,255,.3); }
-.hm-negociacao { position: absolute; bottom: 100%; left: 8px; right: 8px; z-index: 10; padding: 16px; max-height: min(420px, 60vh); overflow-y: auto; background: var(--hx-casco); border: 1px solid rgba(255,138,31,.5); box-shadow: 0 8px 30px #0008; }
+.hm-negociacao { position: absolute; bottom: 100%; left: 8px; right: 8px; z-index: 10; padding: 16px 6px 16px 16px; max-height: min(420px, 60vh); overflow-y: auto; scrollbar-gutter: stable; background: var(--hx-casco); border: 1px solid rgba(255,138,31,.5); box-shadow: 0 8px 30px #0008; }
 .hm-negociacao-cab, .hm-negociacao-acoes, .hm-preco-aplicado { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .hm-negociacao button:not(.hm-botao), .hm-preco-aplicado button { color: var(--hx-texto); background: transparent; border: 1px solid rgba(0,212,255,.2); padding: 8px; }
 .hm-negociacao-cab button { display: grid; place-items: center; }
@@ -199,6 +199,7 @@
 .hm-mercado .hm-ajustar-preco:hover:not(:disabled),
 .hm-mercado .hm-ajustar-preco[aria-expanded="true"] { background: var(--hx-cy); color: var(--hx-abismo); border-color: var(--hx-cy); }
 .hm-mercado .hm-negociacao { padding: 14px 16px; border-color: rgba(0,212,255,.3); box-shadow: 0 12px 32px #000b; }
+.hm-mercado .hm-negociacao { padding-right: 6px; }
 .hm-negociacao-cab > .hx-display { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--hx-ice); }
 .hm-negociacao-cab button { width: 28px; height: 28px; padding: 0 !important; border: 0 !important; color: var(--hx-dim) !important; }
 .hm-negociacao-cab button:hover { color: var(--hx-cy) !important; background: rgba(0,212,255,.1) !important; }

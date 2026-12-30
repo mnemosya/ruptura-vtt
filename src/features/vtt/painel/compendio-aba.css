@@ -49,7 +49,7 @@
 .cp-inicio button:focus-visible { outline: 2px solid #00d4ff; outline-offset: -2px; }
 
 /* Mesmo recuo lateral da aba Personagens. */
-.rv-pn-scroll.rv-pn-scroll--comp { padding-inline: 14px; }
+.rv-pn-scroll.rv-pn-scroll--comp { padding-inline: 14px 4px; }
 .rv-pn-aba[data-testid="painel-compendio"] > .rv-pn-rodape { padding: 10px 14px 14px; }
 
 /* Partes ilustradas compartilhadas pela aba e pelo índice do livro. */

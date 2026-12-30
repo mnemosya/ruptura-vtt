@@ -69,8 +69,10 @@
   display: flex; flex-direction: column; gap: 18px;
   padding: 2px 20px 20px;
 }
+.rv-fp--f .rv-fp-corpo { padding-right: 10px; }
 .rv-fp--f.rv-fp--gestao .rv-fp-corpo,
 .rv-fp--f.rv-fp--gestao .jf-corpo { padding: 2px 24px 22px; }
+.rv-fp--f.rv-fp--gestao .rv-fp-corpo { padding-right: 14px; }
 
 /* ── Tecla (`kbd`) — a mesma em título, rodapé e botão ─────────────── */
 .rv-fp-tecla,

@@ -9,6 +9,10 @@
  *   --rolagem-caixa    espaço reservado (padrão: 10px)
  *   --rolagem-borda    distância do fio até a borda de fora (padrão: 2px)
  *
+ * A barra não empurra o conteúdo: a área que rola leva
+ * `scrollbar-gutter: stable` e a margem direita já desconta os 10px
+ * (margem de 20px à vista = `padding-right: 10px`).
+ *
  * Para esconder: `scrollbar-width: none`.
  *
  * NÃO usar `scrollbar-color` nem `scrollbar-width: thin` em folha nenhuma: no
