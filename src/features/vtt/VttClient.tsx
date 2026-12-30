@@ -18,7 +18,7 @@ import { useTargets } from "./realtime/useTargets";
 import { lerDaMesa } from "./leituras/lerDaMesa";
 import { ChartPie, ChevronRight, HeartPulse, CloudRainWind, DoorClosed, FilePlus, Flashlight, Footprints, Lightbulb, LockKeyhole, MoonStar } from "lucide-react";
 import { AcoesRapidasToken } from "./shell/AcoesRapidasToken";
-import type { CategoriaAcaoToken } from "./dominio/targets";
+import { type CategoriaAcaoToken, type PedidoDaFicha, valeSemTurno } from "./dominio/targets";
 import { type AlcaArea, type AreaDesenhavel, type EstadoVisualArea, type GuiaGesto } from "./mapa/CamadaAreas";
 import { type Hex, type TamanhoCriatura, hexDistancia, hexKey, hexNoRaio, hexIguais, hexParaPixel, centroDaGrade, panParaCentralizar } from "@/lib/vtt/hex";
 import { type ObjetoCena } from "./dados/cenaDemo";
@@ -3256,10 +3256,12 @@ export function VttClient({
   useEffect(() => { definirVisibilidadeNoMapa?.(JSON.parse(visibilidadeDosMeus) as VisibilidadeNoMapa[]); }, [definirVisibilidadeNoMapa, visibilidadeDosMeus]);
   useEffect(() => () => definirVisibilidadeNoMapa?.([]), [definirVisibilidadeNoMapa]);
   useEffect(() => { setRadialTokenId(null); }, [estadoCena?.cena.id]);
-  const [pedidoDeAtaque, setPedidoDeAtaque] = useState({ n: 0, arma: "" }), [pedidoDeTela, setPedidoDeTela] = useState<{ n: number; faz: "conjurar" | "item" | "acoes" }>({ n: 0, faz: "conjurar" });
+  const [pedidoDeAtaque, setPedidoDeAtaque] = useState({ n: 0, arma: "" }), [pedidoDeTela, setPedidoDeTela] = useState<{ n: number; faz: "conjurar" | "item" | "acoes" | "ficha"; pedido?: PedidoDaFicha }>({ n: 0, faz: "conjurar" });
   const filaDeItens = useRef<Promise<void>>(Promise.resolve());
   /** Atacar, Conjurar, Usar item e Ações usam as telas do combate, com ou sem ele. `false`: não é a vez deste token. */
   const agirNaMesaRef = useRef<(tokenId: string, categoria: CategoriaAcaoToken | "acoes", arma?: string) => boolean>(() => false);
+  /** O que se escolheu na ficha, para o token do personagem fazer. */
+  const daFichaRef = useRef<{ pode: (tokenId: string, x: PedidoDaFicha) => boolean; fazer: (tokenId: string, x: PedidoDaFicha) => void }>({ pode: () => false, fazer: () => {} });
   const abrirRadial = useCallback((id: string) => {
     const t = tokenPorId.get(id);
     if (!t?.characterId || !t.podeControlar || !consoleDaMesa) return;
@@ -3312,18 +3314,24 @@ export function VttClient({
     window.addEventListener("keydown", ouvir);
     return () => window.removeEventListener("keydown", ouvir);
   }, [abrirRadial, selecionadoId, ehNarrador, controlledCharacterIds, tokenPorId, consoleDaMesa, fecharCartaoToken, fecharRadial]);
-  // O botão Atacar da ficha precisa saber qual token é do personagem.
+  // As ações da ficha precisam saber qual token é do personagem.
   useEffect(() => {
     if (!consoleDaMesa) return;
-    consoleDaMesa.registrarAtaqueNoMapa((characterId, armaId) => {
+    const tokenDe = (characterId: string) => {
       const dele = [...tokenPorId.values()].filter((t) => t.characterId === characterId && t.podeControlar);
-      if (dele.length !== 1) return false;
-      // Em combate age quem está selecionado: primeiro seleciona, depois ataca.
-      setSelecionadoId(dele[0].id);
-      requestAnimationFrame(() => agirNaMesaRef.current(dele[0].id, "atacar", `arma:${armaId}`));
-      return true;
+      return dele.length === 1 ? dele[0].id : null;
+    };
+    consoleDaMesa.registrarAcoesNoMapa({
+      pode: (characterId, pedido) => { const id = tokenDe(characterId); return !!id && daFichaRef.current.pode(id, pedido); },
+      fazer: (characterId, pedido) => {
+        const id = tokenDe(characterId);
+        if (!id) return;
+        // Em combate age quem está selecionado: primeiro seleciona, depois faz.
+        setSelecionadoId(id);
+        requestAnimationFrame(() => daFichaRef.current.fazer(id, pedido));
+      },
     });
-    return () => consoleDaMesa.registrarAtaqueNoMapa(null);
+    return () => consoleDaMesa.registrarAcoesNoMapa(null);
   }, [consoleDaMesa, tokenPorId]);
   const fluxoTokenRef = useRef(fluxoToken);
   useEffect(() => { fluxoTokenRef.current = fluxoToken; }, [fluxoToken]);
@@ -7740,6 +7748,15 @@ export function VttClient({
     }
     if (faz === "atacar") setPedidoDeAtaque((x) => ({ n: x.n + 1, arma })); else setPedidoDeTela((x) => ({ n: x.n + 1, faz }));
     return true;
+  };
+  daFichaRef.current = {
+    // Fora do combate que está em curso, só atacar e usar item respondem, com o aviso de sempre: o resto fica com a ficha.
+    pode: (id, x) => podeMoverToken(id) && (!trilha ? valeSemTurno(x) : trilha.participantes.some((q) => q.id === id) || (x.faz === "opcao" && !x.chave.startsWith("magia:"))),
+    fazer: (id, x) => {
+      if (!trilha) setAgindoFora({ id, faz: x.faz === "opcao" ? (x.chave.startsWith("magia:") ? "conjurar" : x.chave.startsWith("item:") ? "item" : "atacar") : x.faz === "prova" && x.acao !== "escapar" ? "alvo" : "acoes" });
+      else if (emAcao?.id !== id) { setErroAcao(`${tokenPorId.get(id)?.nome ?? "Este token"} não está no combate.`); return; }
+      setPedidoDeTela((a) => ({ n: a.n + 1, faz: "ficha", pedido: x }));
+    },
   };
   // Botão direito de novo no mesmo lugar abre o menu de sempre (ficha, camada, apagar).
   const cartaoFechadoRef = useRef<{ alvo: AlvoDoMenu; em: number } | null>(null);

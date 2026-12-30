@@ -46,6 +46,7 @@ import { ConsoleWindow } from "./ConsoleWindow";
 import { TrocarPersonagem } from "./TrocarPersonagem";
 import { Scrollbar } from "./scrollbar";
 import { DecoTop } from "./deco";
+import { SEM_MESA, type NaMesa } from "./naMesa";
 import { EquipmentPanel } from "./panels/EquipmentPanel";
 import { InventarioPanel } from "./panels/InventarioPanel";
 import { MagiasPanel } from "./panels/MagiasPanel";
@@ -147,6 +148,11 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
    */
   const [aux, setAux] = useState<Aux>(null);
   const consoleDaMesa = useConsoleDaMesa();
+  /** Na mesa, com um token só na cena, agir pela ficha abre a tela do combate no mapa. */
+  const quemAge = api.somenteLeitura ? null : api.mesa?.characterId ?? null;
+  const naMesa = useMemo<NaMesa>(() => (!consoleDaMesa || !quemAge ? SEM_MESA : {
+    pode: (x) => consoleDaMesa.podeAgir(quemAge, x), fazer: (x) => consoleDaMesa.agirCom(quemAge, x),
+  }), [consoleDaMesa, quemAge]);
   const [avisoRecarga, setAvisoRecarga] = useState<{ ok: boolean; mensagem: string; desfazer?: () => void; seq: number } | null>(null);
   const fecharAvisoRecarga = useMemo(() => () => setAvisoRecarga(null), []);
   /**
@@ -166,6 +172,8 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
       const bancada = api.bancadaSuporte(instancia.id);
       if (bancada) { setAux({ tipo: "bancada", instancia, bancada }); return; }
     }
+    // No combate, recarregar custa PA: é a mesa que faz.
+    if (naMesa.fazer({ faz: "recarregar", armaId: instancia.id })) return;
     const info = api.fontesRecarga(instancia.id);
     if (!info) { api.recarregar(instancia.id); return; }
     if (info.cheia) { avisar({ ok: false, mensagem: "A arma já está cheia." }); return; }
@@ -538,24 +546,26 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
           {aba !== "equipamentos" && aba !== "mochila" && aba !== "magias" && aba !== "escalpos" && aba !== "caracteristicas" && aba !== "classe" && aba !== "acoes" && aba !== "ruptura" && <DecoTop />}
           <div className="rc-tabpanel" role="tabpanel" ref={tabpanelRef}>
             {aba === "mochila" ? (
-              <InventarioPanel api={api} onGerenciarSuporte={(id) => {
+              <InventarioPanel api={api} naMesa={naMesa} onGerenciarSuporte={(id) => {
                 const instancia = api.character.inventario?.find((i) => i.id === id);
                 if (instancia?.aljava) iniciarRecarga(instancia);
               }} />
             ) : aba === "magias" ? (
-              <MagiasPanel api={api} magiaInicial={comandoAberto?.familia === "m" ? comandoAberto.id : null} />
+              <MagiasPanel api={api} naMesa={naMesa} magiaInicial={comandoAberto?.familia === "m" ? comandoAberto.id : null} />
             ) : aba === "escalpos" ? (
               <EscalposPanel api={api} />
             ) : aba === "acoes" ? (
               <AcoesPanel
                 api={api}
+                naMesa={naMesa}
                 onAbrirClasse={() => escolherAba("classe")}
                 acaoInicial={comandoAberto?.familia === "a" ? comandoAberto.id : null}
                 onRolar={(prefill) => { if (!api.somenteLeitura) setAux({ tipo: "rolagem", prefill }); }}
-                onAtacar={(instanceId) => {
+                onAtacar={(instanceId, custoPa) => {
                   if (api.somenteLeitura) return;
                   // Mesmo caminho do Atacar de Equipamentos: na mesa, alvo no mapa; fora, a janela da arma.
-                  if (instanceId && api.mesa && consoleDaMesa?.atacarCom(api.mesa.characterId, instanceId)) return;
+                  if (naMesa.fazer({ faz: "opcao", chave: `arma:${instanceId ?? "desarmado"}` })) return;
+                  if (!instanceId) { setAux({ tipo: "rolagem", prefill: { tipo: "acao", periciaId: "luta", acao: "Atacar · desarmado", custoPa: custoPa ?? 0 } }); return; }
                   const slot = projecao.slots.find((s) => s.instance && s.instance.id === instanceId);
                   const modelo = slot?.instance ? api.catalogo.get(slot.instance.itemSlug) : undefined;
                   if (slot?.instance && modelo) setAux({ tipo: "ataque", instancia: slot.instance, modelo, slot: slot.id });
@@ -572,11 +582,12 @@ export function CharacterConsole({ aberto, onClose, api, abaInicial, comandoAber
               <EquipmentPanel
                 slots={projecao.slots}
                 api={api}
+                naMesa={naMesa}
                 onAbrirVazio={(slot) => setAux({ tipo: "mochila", slot })}
                 onAbrirAtaque={(instancia, modelo, slot) => {
                   // Na mesa, Atacar segue o fluxo do atalho (alvo no mapa → rolagem → chat);
                   // fora dela (ou sem token na cena), a janela da arma.
-                  if (api.mesa && consoleDaMesa?.atacarCom(api.mesa.characterId, instancia.id)) return;
+                  if (naMesa.fazer({ faz: "opcao", chave: `arma:${instancia.id}` })) return;
                   setAux({ tipo: "ataque", instancia, modelo, slot });
                 }}
                 onUsarItem={(instancia, modelo) =>

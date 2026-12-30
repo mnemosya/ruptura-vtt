@@ -5,6 +5,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import type { PontoAxial } from "../dominio/escalaMapa";
+import type { PedidoDaFicha } from "../dominio/targets";
 import type { TokenApresentacao } from "../dominio/tokenApresentacao";
 import { elementoEhEditavel } from "../ferramentas/controlador";
 import { AnimacoesDeCombate } from "./animacao/AnimacoesDeCombate";
@@ -45,7 +46,7 @@ import { envenenarAction } from "../acoes/conjuracaoActions";
 import { grausDaDirecao, pelasCostas } from "../dominio/direcao";
 import type { EstadoPorta } from "../dominio/paredes";
 import { type PortaNoMapa, type Segmento, paraAxial, paraMundo, seVe } from "../dominio/visao";
-import { type AcoesDoCartao, CartaoDoAliado, CartaoDoAlvo, CartaoDoChao, CartaoDoPersonagem, TelaCarregando, TelaDeItens, TelaDeMagias } from "./CartaoDeAcao";
+import { type AcoesDoCartao, type EscolhaDaFicha, type ParteDoCartao, CartaoDoAliado, CartaoDoAlvo, CartaoDoChao, CartaoDoPersonagem, TelaCarregando, TelaDeItens, TelaDeMagias } from "./CartaoDeAcao";
 import { CartaoDaMagia, resumoDaMira } from "./CartaoDaMagia";
 import { FaixaDaProva } from "./FaixaDaProva";
 import { ArcosDoDesvio, FaixaDoDesvio, quemDesvia, useDesvio } from "./DesvioNoMapa";
@@ -104,7 +105,7 @@ export const metrosDaForma = (c: { custo: number; metros: number }, f?: FormaDeM
 
 export function MesaDeCombate(p: {
   campaignId: string; sceneId: string | null; trilha: EstadoTrilha; podeComandar: (tokenId: string) => boolean;
-  /** Atacar pedido por fora (Shift+Q): `n` muda a cada pedido; `arma`, quando já veio escolhida. */ pedidoDeAtaque: { n: number; arma: string }; /** O que se pediu pelo anel ou pelo teclado, além de Atacar. */ pedidoDeTela: { n: number; faz: "conjurar" | "item" | "acoes" };
+  /** Atacar pedido por fora (Shift+Q): `n` muda a cada pedido; `arma`, quando já veio escolhida. */ pedidoDeAtaque: { n: number; arma: string }; /** O que se pediu pelo anel ou pelo teclado, além de Atacar. */ pedidoDeTela: { n: number; faz: "conjurar" | "item" | "acoes" | "ficha"; /** O que se escolheu na ficha. */ pedido?: PedidoDaFicha };
   /** Usa o item já escolhido, em si ou em quem está perto. */ onUsarItem: (tokenId: string, o: Opcao, alvoId: string) => void; /** Alvo marcado por quem age. */ marcado: string | null; narrador: boolean; tokenPorId: ReadonlyMap<string, TokenApresentacao>;
   /** Quem a barra e o menu comandam. */ emAcao: Participante | null;
   alvo: AlvoDoMenu | null; onAlvo: (a: AlvoDoMenu | null, direito?: boolean) => void;
@@ -397,14 +398,18 @@ export function MesaDeCombate(p: {
   useEffect(() => { if (pedidoVisto.current !== p.pedidoDeAtaque.n) { pedidoVisto.current = p.pedidoDeAtaque.n; prepararRef.current(p.pedidoDeAtaque.arma); } }, [p.pedidoDeAtaque]);
   // ── Conjurar, Usar item e Ações pelo anel ou pelo teclado: abrem ao lado de quem age ──
   const [lista, setLista] = useState(false), [itens, setItens] = useState<{ chave: string | null; para: string | null } | null>(null), telaVista = useRef(p.pedidoDeTela.n), abrirEmSi = useRef(() => {});
+  /** Escolhido na ficha: espera as armas e magias de quem age chegarem. */
+  const [daEscolha, setDaEscolha] = useState<PedidoDaFicha | null>(null), /** A ação que o cartão do próximo alvo já abre. */ [provaPedida, setProvaPedida] = useState<AcaoDaProva | null>(null), /** A parte em que o cartão de quem age abre. */ [parteInicial, setParteInicial] = useState<ParteDoCartao | null>(null), [escolhaDaFicha, setEscolhaDaFicha] = useState<EscolhaDaFicha>({});
   abrirEmSi.current = () => { if (idEmAcao) abrirNoToken(idEmAcao); };
   useEffect(() => {
     if (telaVista.current === p.pedidoDeTela.n) return;
     telaVista.current = p.pedidoDeTela.n;
-    const { faz } = p.pedidoDeTela;
-    fechar(); setArmado(null); setPonteiro(null); setComArma(null); setApontado(null); setTrazido(null); setArma(null); setFeitico(null); setMarcado(null); setLista(faz === "conjurar"); setItens(faz === "item" ? { chave: null, para: null } : null);
+    const { faz, pedido } = p.pedidoDeTela, deMagia = pedido?.faz === "opcao" && pedido.chave.startsWith("magia:"), deItem = pedido?.faz === "opcao" && pedido.chave.startsWith("item:"), daArma = pedido?.faz === "opcao" && pedido.chave.startsWith("arma:") ? pedido.chave : null;
+    fechar(); setArmado(null); setPonteiro(null); setComArma(null); setApontado(null); setTrazido(null); setArma(null); setFeitico(null); setMarcado(null); setLista(faz === "conjurar" || deMagia); setItens(faz === "item" || deItem ? { chave: null, para: null } : null); setDaEscolha(faz === "ficha" && !daArma ? pedido ?? null : null); setProvaPedida(null); setParteInicial(null);
     if (faz === "acoes") abrirEmSi.current();
+    if (daArma) prepararRef.current(daArma);
   }, [p.pedidoDeTela, fechar]);
+  useEffect(() => { if (alvoAberto || comArma !== null) return; setProvaPedida(null); setParteInicial(null); }, [alvoAberto, comArma, provaPedida, parteInicial]);
   // Sem combate, quem ataca ou conjura só age enquanto escolhe e aponta.
   const escolhendo = comArma !== null || !!alvo || lista || !!itens || !!feitico || !!armado, mirou = useRef(false), pararRef = useRef(p.onParar);
   pararRef.current = p.onParar;
@@ -625,6 +630,57 @@ export function MesaDeCombate(p: {
     onEstabilizar: (o, alvoId) => { fechar(); p.pelaFicha((onde) => estabilizarAction({ ...onde, deTokenId: emAcao.id, alvoTokenId: alvoId, itemId: o.opcaoId })); },
     onFechar: (direito) => onAlvo(null, direito),
   };
+
+  // ── O que se escolheu na ficha ────────────────────────────────────
+  const cumprir = (x: PedidoDaFicha) => {
+    if (!acoes || !emAcao || !arsenal) return;
+    setEscolhaDaFicha(x.faz === "parte" ? { pericia: x.pericia, pa: x.pa } : x.faz === "prova" ? { pericia: x.pericia } : {});
+    const noCartao = (parte: ParteDoCartao) => { setParteInicial(parte); abrirNoToken(emAcao.id); };
+    /** Feito na hora, sem tela: sem combate, ninguém fica agindo. */
+    const pronto = () => { if (fora) p.onParar?.(); };
+    const nada = (texto: string) => { onAviso(texto); pronto(); };
+    if (caido) { setLista(false); setItens(null); abrirNoToken(emAcao.id); return; }
+    if (x.faz === "opcao") {
+      const o = [...arsenal.magias, ...arsenal.acessoRapido, ...arsenal.mochila].find((q) => q.chave === x.chave);
+      if (o) {
+        usar(o);
+        const nivel = 1 + (o.magia?.niveis?.findIndex((n) => n.mana === x.mana) ?? -1);
+        if (nivel > 0) setFeitico((f) => f && { ...f, x: { ...f.x, nivel } });
+        return;
+      }
+      // Sem combate a lista não traz as que respondem a um ataque.
+      const m = magiaDoCombate(x.chave.slice("magia:".length));
+      if (m?.uso === "reacao") { setLista(false); nada(`${m.nome} aparece na faixa do ataque`); }
+      return;
+    }
+    if (x.faz === "prova") {
+      if (x.acao === "escapar") { noCartao("escapar"); return; }
+      const alvoDela = [x.acao === "estrangular" ? emAcao.estado.agarra : null, p.marcado].find((id): id is string => !!id && p.tokenPorId.has(id) && doOutroLado(id));
+      setProvaPedida(x.acao);
+      if (alvoDela) abrirNoToken(alvoDela); else setComArma("");
+      return;
+    }
+    if (x.faz === "mover") { setArmado({ forma: x.forma, caminho: null }); return; }
+    if (x.faz === "parte") {
+      const bolsa = arsenal.paraSacar.rapido.length + arsenal.paraSacar.mochila.length, { recargas } = arsenal;
+      if (x.parte === "sacar" && !bolsa) { nada("Nada para sacar"); return; }
+      if (x.parte !== "recarregar" || recargas.length > 1) { noCartao(x.parte); return; }
+      if (!recargas.length) { nada("Nada para recarregar"); return; }
+      void acoes.onRecarregar(recargas[0]); pronto();
+      return;
+    }
+    if (x.faz === "recarregar") {
+      const r = arsenal.recargas.find((q) => q.id === x.armaId);
+      if (r) { void acoes.onRecarregar(r); pronto(); } else nada(arsenal.semRecarga[x.armaId] ?? "A arma já está cheia");
+      return;
+    }
+    if (x.faz === "postura") { acoes.onComando({ t: "postura", id: emAcao.id, qual: emAcao.estado.postura === x.qual ? null : x.qual }); pronto(); return; }
+    if (x.faz === "levantar") { if (acoes.onLevantar) { acoes.onLevantar(); pronto(); } else nada(`${emAcao.nome} não está Caído`); return; }
+    acoes.onGastar(1); pronto();
+  };
+  const cumprirRef = useRef(cumprir), daParaCumprir = !!daEscolha && !!acoes && !!arsenal;
+  cumprirRef.current = cumprir;
+  useEffect(() => { if (!daParaCumprir) return; setDaEscolha(null); cumprirRef.current(daEscolha!); }, [daParaCumprir, daEscolha]);
 
   // 1 a 6: os atalhos da barra.
   const usarAtalho = useRef<(n: number) => boolean>(() => false);
@@ -1220,7 +1276,7 @@ export function MesaDeCombate(p: {
             onMover={(o) => { fechar(); if (caminho) p.mover(emAcao.id, caminho, o.forma); }} />
         )}
         {alvo && emAcao && acoes && alvo.tokenId === emAcao.id && !emSi && !caido && (
-          <CartaoDoPersonagem key={alvo.tokenId} ancora={alvo.tela} folga={folgaDe(alvo.tokenId)} p={emAcao} bolso={bolso} acoes={acoes}
+          <CartaoDoPersonagem key={`${alvo.tokenId}${parteInicial ?? ""}`} ancora={alvo.tela} folga={folgaDe(alvo.tokenId)} p={emAcao} bolso={bolso} acoes={acoes} inicial={parteInicial} escolha={escolhaDaFicha}
             onArmar={(forma) => { fechar(); setArmado({ forma, caminho: null }); }} />
         )}
         {alvo && emAcao && acoes && alvoToken && !caido && (alvo.tokenId !== emAcao.id || emSi) && (() => {
@@ -1228,7 +1284,7 @@ export function MesaDeCombate(p: {
           // Conjurando pelo anel, voltar é voltar para a lista de magias.
           const escolher = (chave: string | null) => { escolherNoCartao(chave); if (conjurando && chave === null) { fechar(); setLista(true); } };
           const magia = opcaoDe(arma)?.magia, ajuda = fora ? !!magia && (alvoToken.id === emAcao.id || serveAoAliado(magia)) && (alvoToken.lado === "pj") === (emAcao.lado === "pj") : (alvoToken.lado === "pj") === (emAcao.lado === "pj");
-          return ajuda ? <CartaoDoAliado key={alvoToken.id} {...comum} quem={emAcao} corpo={corpoDe(alvoToken.id)} inicial={arma} onEscolher={escolher} pv={alvoToken.pv !== null && alvoToken.pvMax ? { atual: alvoToken.pv, max: alvoToken.pvMax } : null} /> : <CartaoDoAlvo key={alvoToken.id} {...comum} {...ladoLivre(alvoToken)} token={alvoToken} quem={emAcao} vizinhos={vizinhosDe(alvoToken.id)} inicial={arma} onEscolher={escolher} onVerRetrato={p.verRetrato(alvoToken.id)} />;
+          return ajuda ? <CartaoDoAliado key={alvoToken.id} {...comum} quem={emAcao} corpo={corpoDe(alvoToken.id)} inicial={arma} onEscolher={escolher} pv={alvoToken.pv !== null && alvoToken.pvMax ? { atual: alvoToken.pv, max: alvoToken.pvMax } : null} /> : <CartaoDoAlvo key={alvoToken.id} {...comum} {...ladoLivre(alvoToken)} token={alvoToken} quem={emAcao} vizinhos={vizinhosDe(alvoToken.id)} inicial={arma} acaoInicial={provaPedida} periciaInicial={escolhaDaFicha.pericia} onEscolher={escolher} onVerRetrato={p.verRetrato(alvoToken.id)} />;
         })()}
         <AnimacoesDeCombate registro={tela.mesa.registro} sceneId={p.sceneId} pintor={p.ataques} palco={palco} corpos={p.corpos} objetos={p.objetos} paredes={segmentos} efeitos={efeitosNaMesa} aoDesenhar={setDesenhadas}
           dispositivos={p.narrador ? p.dispositivos : vistos} doJogador={(id) => p.tokenPorId.get(id)?.lado === "pj"} />

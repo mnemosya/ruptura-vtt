@@ -76,6 +76,12 @@ export const BotaoDeAjustar = ({ aj, onMudar }: { aj: Ajuste; onMudar: (a: Ajust
 
 /** Usar Perícia começa pela escolha: a pessoa pode não ter nenhuma em mente que o livro sugira. */
 export const ajusteInicial = (acao: AcaoDaProva): Ajuste => (acao === "pericia" ? { ...SEM_AJUSTE, aberto: true, lista: true } : SEM_AJUSTE);
+/** O mesmo, com a perícia já escolhida na ficha. */
+export const ajusteComPericia = (acao: AcaoDaProva, id: string | undefined, arsenal: Arsenal | null): Ajuste => {
+  const x = arsenal?.pericias.find((q) => q.id === id);
+  if (!x) return ajusteInicial(acao);
+  return { ...ajusteInicial(acao), lista: false, ...(acao !== "pericia" && x.id === PROVAS[acao].pericia ? {} : { pericia: x.id }) };
+};
 
 /** Uma ação menor com teste. `aj` mora no cartão: ele muda de altura quando o ajuste abre. */
 export function Teste({ acao, quem, alvoId, pa = PROVAS[acao].pa, aj, onAjuste, bolso, acoes, onRolar }: {

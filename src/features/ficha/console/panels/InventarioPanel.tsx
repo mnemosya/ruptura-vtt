@@ -36,6 +36,8 @@ import { precoDaInstancia } from "@/lib/character/inventory";
 import { TextoComRegras } from "../TextoComRegras";
 import { itemCabeNoSlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
+import { SEM_MESA, type NaMesa } from "../naMesa";
+import { deriveItemUseKind } from "@/lib/character/itemUse";
 import { pecaDe } from "./EquipmentPanel";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { InventarioHud, type DestinoHud, type ItemHud, type LocalHud } from "@/features/inventario/InventarioHud";
@@ -430,7 +432,7 @@ export function produtoDoModelo(api: Pick<ConsoleApi, "catalogo" | "glossario" |
   };
 }
 
-export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; onGerenciarSuporte?: (id: string) => void }) {
+export function InventarioPanel({ api, naMesa = SEM_MESA, onGerenciarSuporte }: { api: ConsoleApi; naMesa?: NaMesa; onGerenciarSuporte?: (id: string) => void }) {
   const [mercado, setMercado] = useState(false);
   const fecharMercado = useCallback(() => setMercado(false), []);
   const inventario = api.character.inventario ?? [];
@@ -556,6 +558,9 @@ export function InventarioPanel({ api, onGerenciarSuporte }: { api: ConsoleApi; 
               // Objeto de handout: abre o documento na mesa (Examinar).
               const inst = api.character.inventario?.find((i) => i.id === id);
               if (inst?.origemHandout && ehObjetoDeHandout(inst.itemSlug)) return lerNaMesa(inst.origemHandout, "entregue");
+              const modelo = inst && api.catalogo.get(inst.itemSlug);
+              // Na mesa, a mesma tela de Usar item do mapa: em quem, e o custo de sacar.
+              if (modelo && deriveItemUseKind(modelo) && inst.estado !== "abrigo" && naMesa.fazer({ faz: "opcao", chave: `item:${id}` })) return;
               api.usarItem(id);
             }}
             onAjustar={(id, d) => api.ajustarQuantidade(id, d)}

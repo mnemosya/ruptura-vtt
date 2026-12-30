@@ -38,6 +38,7 @@ import { oxanium } from "@/styles/oxanium";
 import { useSessaoDaTrama } from "../sessaoDaTrama";
 import { TextoComRegras } from "../TextoComRegras";
 import type { ConsoleApi } from "../types";
+import { SEM_MESA, pedidoDaAcao, type NaMesa } from "../naMesa";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import type { PrefillRolagem } from "./PainelRolagem";
 import "./hud/hud-base.css";
@@ -103,14 +104,16 @@ function ataquesDaFicha(api: AcoesApi, nomePericia: (id: string) => string): Ata
   return out;
 }
 
-export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial }: {
+export function AcoesPanel({ api, naMesa = SEM_MESA, onRolar, onAtacar, onAbrirClasse, acaoInicial }: {
   api: AcoesApi;
+  /** Com token na cena, a ação abre a tela do combate no mapa. */
+  naMesa?: NaMesa;
   acaoInicial?: string | null;
   onAbrirClasse?: () => void;
   /** Abre o painel de rolagem com a ação como intenção. */
   onRolar: (prefill: PrefillRolagem) => void;
   /** Fluxo de ataque do Console (alvo no mapa na mesa, janela da arma fora dela). `null` = desarmado. */
-  onAtacar: (instanceId: string | null) => void;
+  onAtacar: (instanceId: string | null, custoPa?: number) => void;
 }) {
   const leitura = !!api.somenteLeitura;
   const [fixadas, setFixadas] = useState<string[]>([]);
@@ -230,6 +233,8 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
       else avisar({ texto: "Use esta habilidade na aba Classe para escolher o aliado." });
       return;
     }
+    const pedido = pedidoDaAcao(acao.slug, escolha);
+    if (pedido && naMesa.fazer(pedido)) return;
     if (acao.estado === "postura") {
       const ativa = item.ativa;
       const outra = acao.slug === "postura_ofensiva" ? "postura_defensiva" : "postura_ofensiva";
@@ -252,7 +257,7 @@ export function AcoesPanel({ api, onRolar, onAtacar, onAbrirClasse, acaoInicial 
       const forma = escolha.opcao === "corpo_a_corpo" ? "Corpo a corpo" : escolha.opcao === "distancia" ? "À distância" : null;
       const arma = aba.ataques.find((a) => !forma || a.forma === forma);
       if (arma) { onAtacar(arma.instanceId); return; }
-      if (escolha.opcao === "corpo_a_corpo") { onRolar({ tipo: "acao", periciaId: "luta", acao: "Atacar · desarmado", custoPa: escolha.pa }); return; }
+      if (escolha.opcao === "corpo_a_corpo") { onAtacar(null, escolha.pa); return; }
       avisar({ texto: "Nenhuma arma à distância empunhada" });
       return;
     }

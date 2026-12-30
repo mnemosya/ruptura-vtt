@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { SURTO_DE_ENERGIA, canonicalVertenteId, checkSpellVertenteLevel, escolhasDeMagia, vertentesConhecidas, describeSpellManualEffects, getSpellAttackProfile, getSpellCostChoice, getSpellDamageEffect, getSpellHealEffect, separarTabelaDeNiveis, getVertenteCd, getVertenteLevel, resolveSpellResistance, type SpellContent } from "@/lib/character";
 import type { ConsoleApi } from "../types";
+import { SEM_MESA, type NaMesa } from "../naMesa";
 import { TextoComRegras } from "../TextoComRegras";
 import { enviarMagiaAoChatAction } from "@/features/vtt/acoes/magiaChatActions";
 import { CabecalhoModulo } from "./CabecalhoModulo";
@@ -45,13 +46,13 @@ function evolucaoDeMagias(api: ConsoleApi): boolean {
  * fica para o Modo Evolução v1 (aprender/esquecer) e para o catálogo
  * indisponível, que o HUD não trata.
  */
-export function MagiasPanel({ api, magiaInicial }: { api: ConsoleApi; magiaInicial?: string | null }) {
+export function MagiasPanel({ api, naMesa = SEM_MESA, magiaInicial }: { api: ConsoleApi; naMesa?: NaMesa; magiaInicial?: string | null }) {
   const m = api.magias;
-  if (!evolucaoDeMagias(api) && !m.catalogError) return <MagiasEmJogo api={api} magiaInicial={magiaInicial} />;
+  if (!evolucaoDeMagias(api) && !m.catalogError) return <MagiasEmJogo api={api} naMesa={naMesa} magiaInicial={magiaInicial} />;
   return <MagiasLista api={api} />;
 }
 
-function MagiasEmJogo({ api, magiaInicial }: { api: ConsoleApi; magiaInicial?: string | null }) {
+function MagiasEmJogo({ api, naMesa, magiaInicial }: { api: ConsoleApi; naMesa: NaMesa; magiaInicial?: string | null }) {
   const m = api.magias;
   /* `chave`: a escolha que abriu o catálogo; `null` = botão Catálogo. */
   const [catalogoAberto, setCatalogoAberto] = useState<{ chave: string | null } | null>(null);
@@ -124,7 +125,7 @@ function MagiasEmJogo({ api, magiaInicial }: { api: ConsoleApi; magiaInicial?: s
           primaria={primaria}
           mana={mana}
           somenteLeitura={api.somenteLeitura}
-          onConjurar={m.onCast}
+          onConjurar={(slug, custoMana, opcoes) => { if (!naMesa.fazer({ faz: "opcao", chave: `magia:${slug}`, mana: custoMana })) m.onCast(slug, custoMana, opcoes); }}
           onRolarDano={m.onRollDamage}
           onRolarCura={m.onRollHeal}
           onAbrirCatalogo={() => setCatalogoAberto({ chave: null })}

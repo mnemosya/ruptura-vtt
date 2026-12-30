@@ -1,3 +1,6 @@
+import type { FormaDeMover } from "../combate/modelo";
+import type { AcaoDaProva } from "../combate/prova";
+
 export interface TargetVtt { tokenId: string; autorId: string; expiresAt: string }
 export interface AlvoAcaoToken {
   tokenId: string; characterId: string | null; nome: string;
@@ -12,6 +15,23 @@ export interface AlvoAcaoToken {
   distancias?: Record<string, number>;
 }
 export type CategoriaAcaoToken = "atacar" | "conjurar" | "item";
+/**
+ * O que se escolheu na ficha e a mesa faz: a ficha fecha e o mapa abre a tela
+ * do combate já nessa escolha. As chaves são as do arsenal: `arma:<id>`,
+ * `arma:desarmado`, `magia:<slug>` e `item:<id>`.
+ */
+export type PedidoDaFicha =
+  | { faz: "opcao"; chave: string; /** O custo escolhido na ficha: diz o nível da magia. */ mana?: number }
+  | { faz: "prova"; acao: Exclude<AcaoDaProva, "pericia" | "manobrar" | "saltar" | "esconder">; /** A escolhida na ficha. */ pericia?: string }
+  | { faz: "mover"; forma: Exclude<FormaDeMover, "magia"> }
+  | { faz: "parte"; parte: "preparar" | "sacar" | "recarregar" | "pericia"; /** A escolhida na ficha. */ pericia?: string; /** Os guardados em Preparar turno. */ pa?: number }
+  | { faz: "recarregar"; armaId: string }
+  | { faz: "postura"; qual: "defensiva" | "ofensiva" }
+  | { faz: "levantar" }
+  | { faz: "interagir" };
+/** Sem combate ninguém tem turno: mover é arrastar o token, e não há PA para guardar nem gastar. */
+export const valeSemTurno = (x: PedidoDaFicha): boolean =>
+  !(x.faz === "mover" || x.faz === "interagir" || x.faz === "recarregar" || (x.faz === "parte" && (x.parte === "preparar" || x.parte === "sacar")));
 export interface PedidoAcaoToken {
   tokenId: string;
   categoria: CategoriaAcaoToken;

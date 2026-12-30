@@ -22,6 +22,7 @@ import { espacosDoItem, espacosDaInstancia } from "@/lib/character/carga";
 import type { InventoryItemInstance, ItemContent } from "@/lib/character";
 import { itemCabeNoSlot, type BodySlot, type BodySlotId } from "../slots";
 import type { ConsoleApi } from "../types";
+import { SEM_MESA, type NaMesa } from "../naMesa";
 import { TextoComRegras } from "../TextoComRegras";
 import { CabecalhoModulo } from "./CabecalhoModulo";
 import { EquipamentoHud, type EncaixeHud, type PecaHud } from "./hud/EquipamentoHud";
@@ -97,11 +98,13 @@ export function pecaDe(api: ConsoleApi, inst: InventoryItemInstance, encaixe?: B
 export function EquipmentPanel({
   slots,
   api,
+  naMesa = SEM_MESA,
   onAbrirAtaque,
   onRecarregar,
 }: {
   slots: BodySlot[];
   api: ConsoleApi;
+  naMesa?: NaMesa;
   /** Mantido na assinatura: a gaveta do HUD substituiu a mochila filtrada. */
   onAbrirVazio?: (slot: BodySlotId) => void;
   onAbrirAtaque: (inst: InventoryItemInstance, modelo: ItemContent, slot: "arma_primaria" | "arma_secundaria") => void;
@@ -165,7 +168,7 @@ export function EquipmentPanel({
               if (inst && modelo) onAbrirAtaque(inst, modelo, e);
             }}
             onRecarregar={(id) => { const inst = porId.get(id); if (inst) onRecarregar(inst); }}
-            onUsar={(id) => api.usarItem(id)}
+            onUsar={(id) => { if (!naMesa.fazer({ faz: "opcao", chave: `item:${id}` })) api.usarItem(id); }}
             custoRecarga={(id) => {
               // Regra: suporte/acesso rápido 1 PA, mochila 2 PA. Com uma fonte
               // só, é o custo dela; senão, a faixa entre as fontes.

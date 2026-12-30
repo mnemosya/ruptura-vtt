@@ -37,7 +37,7 @@ import { DEFESAS_PREFERIDAS, type ComandoCombate, type DefesaPreferida, type For
 import { Custo, Retrato, corDoLado, estiloVar } from "./pecas";
 import { type DadoExtra, ajustesDoAtaque, daCriatura, emComum, nomeDoDano, repartir } from "./troca";
 import { type AcaoDaProva, MANOBRAS, PROVAS, ehManobra, ehOfensiva, paDeEscapar } from "./prova";
-import { type Ajuste, AjustesDaRolagem, BotaoDeAjustar, Chaves, Conta, Interruptor, PontoCegoDoAlvo, PontoCegoNoAjuste, PontoCegoPelasCostas, SEM_AJUSTE, Teste, ajusteInicial, cegoContra, comPontoCego, conta, trocarCegoContra } from "./Teste";
+import { type Ajuste, AjustesDaRolagem, BotaoDeAjustar, Chaves, Conta, Interruptor, PontoCegoDoAlvo, PontoCegoNoAjuste, PontoCegoPelasCostas, SEM_AJUSTE, Teste, ajusteComPericia, ajusteInicial, cegoContra, comPontoCego, conta, trocarCegoContra } from "./Teste";
 import { ArcoDasCostas, type LugarDasCostas } from "./ArcoDasCostas";
 import { METROS_DA_VARREDURA, ajustesDaArma, danoDaArea, jaGastouAutonomia } from "./familias";
 import { ConeNoPalco, HabilidadesDaArma, naHabilidade } from "./HabilidadesDaArma";
@@ -296,8 +296,8 @@ function LinhaDaBolsa({ icone, nome, sub, pa, bolso, onClick, testid }: { icone:
 }
 
 /** Quantos PA ficam guardados. A ação e o gatilho se dizem à mesa. */
-function PrepararTurno({ ancora, folga, p, bolso, acoes, onVoltar }: { ancora: { x: number; y: number }; folga: number; p: Participante; bolso: Bolso; acoes: AcoesDoCartao; onVoltar: () => void }) {
-  const max = Math.max(1, bolso.saldo), [pa, setPa] = useState(Math.min(2, max));
+function PrepararTurno({ ancora, folga, p, bolso, acoes, guardar = 2, onVoltar }: { ancora: { x: number; y: number }; folga: number; p: Participante; bolso: Bolso; acoes: AcoesDoCartao; guardar?: number; onVoltar: () => void }) {
+  const max = Math.max(1, bolso.saldo), [pa, setPa] = useState(Math.min(guardar, max));
   return (
     <Moldura ancora={ancora} folga={folga} abaixo tipo="vc" titulo={p.nome} sub="Preparar turno" onVoltar={onVoltar} onFechar={acoes.onFechar}>
       <span className="mh sgh">PA guardados</span>
@@ -371,14 +371,19 @@ export function TelaDeItens({ ancora, folga, p, arsenal, bolso, acoes, inicial, 
   );
 }
 
-export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, onArmar }: {
+/** O que a janela da ficha já perguntou: a perícia do teste e os PA a guardar. */
+export interface EscolhaDaFicha { pericia?: string; pa?: number }
+/** As telas que o cartão de quem age abre por dentro. */
+export type ParteDoCartao = "preparar" | "sacar" | "recarregar" | "escapar" | "pericia" | "magias";
+export function CartaoDoPersonagem({ ancora, folga, p, bolso, acoes, inicial, escolha, onArmar }: {
+  /** Já escolhida na ficha. */ inicial?: ParteDoCartao | null; escolha?: EscolhaDaFicha;
   ancora: { x: number; y: number }; folga: number; p: Participante; bolso: Bolso; acoes: AcoesDoCartao; onArmar: (f: FormaDeMover) => void;
 }) {
   const ler = useLerNoCartao(acoes), um = () => acoes.onGastar(1), { arsenal, presoPor } = acoes, magias = acoes.arsenal ? magiasNoCartao(acoes.arsenal) : [];
-  const [parte, setParte] = useState<"preparar" | "sacar" | "recarregar" | "escapar" | "pericia" | "magias" | null>(null), [alturaDoMenu, setAlturaDoMenu] = useState(0), [aj, setAj] = useState<Ajuste>(SEM_AJUSTE), { postura } = p.estado;
+  const [parte, setParte] = useState<ParteDoCartao | null>(inicial ?? null), [alturaDoMenu, setAlturaDoMenu] = useState(0), [aj, setAj] = useState<Ajuste>(() => (inicial === "pericia" ? ajusteComPericia(inicial, escolha?.pericia, acoes.arsenal) : SEM_AJUSTE)), { postura } = p.estado;
   /** A que está em uso se encerra; a outra entra no lugar. */
   const assumir = (qual: "defensiva" | "ofensiva") => acoes.onComando({ t: "postura", id: p.id, qual: postura === qual ? null : qual });
-  if (parte === "preparar") return <PrepararTurno ancora={ancora} folga={folga} p={p} bolso={bolso} acoes={acoes} onVoltar={() => setParte(null)} />;
+  if (parte === "preparar") return <PrepararTurno ancora={ancora} folga={folga} p={p} bolso={bolso} acoes={acoes} guardar={escolha?.pa} onVoltar={() => setParte(null)} />;
   if (parte === "magias") return <TelaDeMagias key={parte} ancora={ancora} folga={folga} p={p} magias={magias} alturaDeAntes={alturaDoMenu} bolso={bolso} acoes={acoes} onVoltar={() => setParte(null)} />;
   const comum = { ancora, folga, titulo: p.nome, onVoltar: () => setParte(null), onFechar: acoes.onFechar };
   if (parte === "escapar" || parte === "pericia") {
@@ -547,15 +552,15 @@ function BotaoDaMunicao({ antes, o, vazia, recarga, semFonte, bolso, acoes }: { 
 }
 
 /** Do outro lado: com o que atacar, da arma que alcança para a que não alcança. */
-export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, token, metros, bolso, acoes, quem, vizinhos, inicial, onEscolher, onVerRetrato }: {
+export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, token, metros, bolso, acoes, quem, vizinhos, inicial, acaoInicial, periciaInicial, onEscolher, onVerRetrato }: {
   onVerRetrato?: () => void;
   ancora: { x: number; y: number }; folga: number; alvoId: string; nome: string; token: TokenApresentacao; metros: number; bolso: Bolso; acoes: AcoesDoCartao;
   quem: Participante; vizinhos: Vizinho[]; /** O cartão abre do lado oposto a quem ataca. */ aEsquerda: boolean; /** Onde o arco das costas fica no palco. */ costas: LugarDasCostas | null;
-  /** Veio do atalho: a arma já entra escolhida. */ inicial: string | null;
+  /** Veio do atalho: a arma já entra escolhida. */ inicial: string | null; /** Veio da ficha: Agarrar, Fintar, Mirar… já aberta. */ acaoInicial?: AcaoDaProva | null; periciaInicial?: string;
   /** A barra acende a arma escolhida aqui. */ onEscolher: (chave: string | null) => void;
 }) {
   const perto = metros <= 1, { arsenal } = acoes, ler = useLerNoCartao(acoes);
-  const [acao, setAcao] = useState<AcaoDaProva | null>(null);
+  const [acao, setAcao] = useState<AcaoDaProva | null>(acaoInicial ?? null);
   const atalhos = arsenal ? atalhosDaBarra(arsenal) : [];
   const [uso, setUso] = useState<string | null>(inicial), /** Na mão ou arremessada, quando os dois alcançam. */ [modo, setModo] = useState<string | null>(null);
   const opcoes = (arsenal ? [...(acoes.esferas ? [{ opcao: acoes.esferas, fora: metros > 12 }] : []), ...acoes.materia.map((x) => { const opcao = noAlcance(x, metros); return { opcao, fora: !opcao.cabeA(metros) }; }), ...opcoesContra(arsenal, metros)] : [])
@@ -564,7 +569,7 @@ export function CartaoDoAlvo({ ancora, folga, aEsquerda, costas, alvoId, nome, t
   const { leve, secundario } = quem.estado;
   const segundas = arsenal && leve?.alvos.includes(alvoId) ? opcoes.filter((x) => x.opcao.golpe?.leve && x.opcao.opcaoId !== leve.arma && !x.fora).map((x) => ({ ...x, opcao: { ...x.opcao, chave: SEGUNDA + x.opcao.chave, pa: 1 } })) : [];
   const [escolhidos, setRaj] = useState<Record<string, number> | null>(null);
-  const [aj, setAj] = useState<Ajuste>(SEM_AJUSTE);
+  const [aj, setAj] = useState<Ajuste>(() => (acaoInicial ? ajusteComPericia(acaoInicial, periciaInicial, acoes.arsenal) : SEM_AJUSTE));
   // Rajada Elemental, Ricochete e Cama Elástica.
   const [el, setEl] = useState<Preparo | null>(null), [desvio, setDesvio] = useState<{ por: "ricochete" | "cama"; i: number } | null>(null), [metal, setMetal] = useState(false);
   /** As habilidades da arma: quais estão ligadas e quem mais elas alcançam. */

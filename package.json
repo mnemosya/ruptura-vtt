@@ -114,6 +114,7 @@
     "check:sessao-ao-vivo": "tsx tests/e2e/check-sessao-ao-vivo.ts",
     "check:ficha-ao-vivo": "tsx tests/e2e/check-ficha-ao-vivo.ts",
     "check:ficha-em-aba": "tsx tests/e2e/check-ficha-em-aba.ts",
+    "check:ficha-na-mesa": "tsx tests/e2e/check-ficha-na-mesa.ts",
     "check:ficha-pontaria-finesse": "tsx tests/e2e/check-ficha-pontaria-finesse.ts",
     "check:magias-para-aprender": "tsx tests/e2e/check-magias-para-aprender.ts",
     "check:cena-ao-vivo": "tsx tests/e2e/check-cena-ao-vivo.ts",
